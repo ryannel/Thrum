@@ -3,11 +3,11 @@
 //! macOS scans every library and program that is new to it before it runs, one at a time for the whole
 //! computer. A game's first build loads some fifteen macro libraries of the engine's, which is two
 //! seconds of scans on a quiet Mac and half a minute beside other builds. So these are a small download of
-//! their own that comes first, and the compiler loads each once while the rest is on its way.
+//! their own that comes first, and the tool loads each once while the rest is on its way, with the
+//! compiler if that is missing too. A library that one program has loaded is known to all.
 
 use std::{
-    ffi::{OsStr, OsString},
-    fmt::Write as _,
+    env,
     fs::{self, File},
     io::{self, Write as _},
     path::{Path, PathBuf},
@@ -24,7 +24,7 @@ use crate::{Result, refusal::Refusal};
 /// The sets of a release that a game on this computer uses: while it is being made, and for its
 /// players. There are none for a computer the release was not compiled for.
 pub(crate) fn of_this_computer(release: &Release) -> Option<[String; 2]> {
-    let computer = format!("{}-apple-darwin", std::env::consts::ARCH);
+    let computer = format!("{}-apple-darwin", env::consts::ARCH);
     let sets = ["dev", "ship"].map(|kind| format!("{computer}-{kind}"));
     let come = sets.iter().all(|name| release.part(name).is_some());
     (cfg!(target_os = "macos") && come).then_some(sets)
@@ -44,7 +44,7 @@ pub(super) fn arrive(checkout: &Checkout, fit: &Fit) -> Result<()> {
     }
     let name = fit.name();
     if release.part(&name).is_some() {
-        fetch(release, &name, || Some(fit.compiler.clone()))?;
+        fetch(release, &name)?;
     }
     Ok(())
 }
@@ -79,13 +79,8 @@ fn another_rust(release: &Release) -> Refusal {
     )
 }
 
-/// Fetch a set. It is as if it had been compiled here. `compiler` answers which compiler is going to use
-/// it, and may have to fetch that first.
-pub(crate) fn fetch(
-    release: &Release,
-    name: &str,
-    compiler: impl FnOnce() -> Option<OsString> + Send,
-) -> release::Result<()> {
+/// Fetch a set. It is as if it had been compiled here.
+pub(crate) fn fetch(release: &Release, name: &str) -> release::Result<()> {
     let place = release.folder.join("parts").join(name);
     if place.is_dir() {
         return Ok(());
@@ -99,15 +94,9 @@ pub(crate) fn fetch(
     ));
     let first = release.folder.join("macros").join(name);
     thread::scope(|scope| {
-        let compiler = scope.spawn(compiler);
         if release.part(&macros).is_some() {
             release.fetch(&macros, &first, unpack)?;
-            let first = &first;
-            scope.spawn(move || {
-                if let Ok(Some(compiler)) = compiler.join() {
-                    load(&compiler, first);
-                }
-            });
+            scope.spawn(|| load(&first));
         }
         release.fetch(name, &place, |archive, folder| {
             unpack(archive, folder)?;
@@ -134,35 +123,23 @@ fn libraries(folder: &Path) -> Vec<(PathBuf, PathBuf)> {
     libraries
 }
 
-/// Have the compiler load the macro libraries of a set. What it says is of no use here, because the
-/// game's own build loads them again.
-fn load(compiler: &OsStr, folder: &Path) {
-    let mut names = String::new();
-    let mut rustc = Command::new(compiler);
-    rustc.args(["--crate-type", "lib", "--emit", "dep-info=-"]);
-    for (library, _) in libraries(folder) {
-        let name = library.file_name().and_then(OsStr::to_str);
-        let name = name.and_then(|name| name.strip_prefix("lib")?.rsplit_once('-'));
-        if let Some((name, _)) = name {
-            let _written = writeln!(names, "extern crate {name};");
-            rustc
-                .arg("--extern")
-                .arg(format!("{name}={}", library.display()));
-        }
+/// Load the macro libraries of a set into this program, started once more for that alone.
+fn load(folder: &Path) {
+    // The libraries of the tests are empty files, which end the program that is to load them.
+    if cfg!(any(test, not(target_os = "macos"))) {
+        return;
     }
-    let loading = rustc
-        .arg("-")
-        .stdin(Stdio::piped())
+    let libraries = libraries(folder).into_iter().map(|(library, _)| library);
+    let (Ok(libraries), Ok(ours)) = (env::join_paths(libraries), env::current_exe()) else {
+        return;
+    };
+    // Unloaded they only cost the game's first build the wait.
+    let _loaded = Command::new(ours)
+        .arg("--version")
+        .env("DYLD_INSERT_LIBRARIES", libraries)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn();
-    if let Ok(mut loading) = loading {
-        // It reads to the end, which comes when this is dropped.
-        if let Some(mut to) = loading.stdin.take() {
-            let _asked = to.write_all(names.as_bytes());
-        }
-        let _loaded = loading.wait();
-    }
+        .status();
 }
 
 /// Unpack `zstd`, which the system's own `tar` cannot read.

@@ -216,7 +216,8 @@ def main():
         shutil.rmtree(WORK, ignore_errors=True)
     downloads = out / "downloads"
     downloads.mkdir(parents=True, exist_ok=True)
-    for old in [*downloads.iterdir(), *out.glob("*.crate")]:
+    # sdk_arrival.py keeps a folder of its own there.
+    for old in [*downloads.glob("thrum-*"), *out.glob("*.crate")]:
         old.unlink()
 
     # The crate as a person gets it, but for the list of downloads.

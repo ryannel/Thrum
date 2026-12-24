@@ -4,6 +4,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     process::ExitCode,
+    thread,
 };
 
 use serde_json::json;
@@ -32,9 +33,15 @@ pub(crate) fn first_picture(
     let folder = &folder.canonicalize()?;
     // Without rustup there may be no use for the engine, which the build then says.
     if parts::rustup() {
-        // It brings the compiler meanwhile, if that is missing.
-        let compiler = || rules::compiler(environment.rustc.clone(), folder).ok();
-        parts::fetch(release, &making, compiler)?;
+        thread::scope(|scope| {
+            // It installs the compiler meanwhile, if that is missing.
+            scope.spawn(|| {
+                rules::compiler(environment.rustc.clone(), folder)
+                    .map(drop)
+                    .ok()
+            });
+            parts::fetch(release, &making)
+        })?;
     }
     let picture = folder.join("target/first.png");
     fs::create_dir_all(folder.join("target"))?;
@@ -83,7 +90,7 @@ fn get(context: &mut CliContext<'_>) -> Result<ExitCode> {
         && let Some(sets) = parts::of_this_computer(release)
     {
         for name in sets {
-            parts::fetch(release, &name, || None)?;
+            parts::fetch(release, &name)?;
             folders.push(release.folder.join("parts").join(name));
         }
     } else {

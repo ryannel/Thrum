@@ -135,8 +135,8 @@ The right Rust was there each time, and the launcher did not check the rules. Th
 for byte. **The slow runs waited for macOS**, which scans each program and library when it is first loaded, one at a
 time: 0.16 s each with nothing waiting, far longer while other builds queue theirs. The engine brings 15 macro
 libraries, so 2.4 s at best, and 41 s once here. A scan is for one file for good: a rename and a hard link keep it, and a
-copy is scanned again. So these libraries are a download of their own that comes first, the compiler loads each once while
-the rest is on its way, and then they are linked into the set.
+copy is scanned again. So these libraries are a download of their own that comes first, the tool loads each once into
+itself while the rest and a missing Rust are on their way, and then they are linked into the set.
 
 Then a small engine of the same shape, to find what breaks. Each of these did, and each cure was run:
 
@@ -168,6 +168,31 @@ it on:
   save still shows in 0.45 s. A playtest runs 12% more instructions in the platformer and 14% more in the 3D template
   than with the engine at level 2, which trials had before. For the next change here, count instructions with
   `/usr/bin/time -l`: a busy Mac changes the seconds and not the count.
+
+Then slices 3 and 4, on the evening of 24 December, with [the two scripts](../../../CONTRIBUTING.md#a-release-on-this-mac):
+
+| From an empty account | Result |
+|---|---|
+| The first picture, with the right Rust there | 17, 19 and 25 s after the last byte, loads 39, 45 and 50 to 62 |
+| The first picture, with only Rust 1.99.1 | 26, 38, 43 and 63 s after the last byte, loads 43 to 61 |
+| `thrum check`, `cargo test`, `cargo build --release` after it | 1.3 s, 5.9 s and 4.3 s, load 39 |
+| A second game, in 3D, without a network | 25 s, load 39 |
+| Another Rust compiles the source, asked by `THRUM_BUILD=source` | 4 min 49 s, load 36 to 48; the next commands find it |
+| A damaged download, a stopped one, a killed command, a full disk | Nothing half installed, and one line says why |
+| rust-analyzer in all seven templates | No mistake in any, in 4 to 11 s |
+| A saved rule in `thrum run`, and `thrum export --mac` | Reloads from memory; 11 s, load 70 |
+| `Sprite` in an editor; a mistake that is saved | Explained, and opened in `~/.thrum`; shown after 0.8 to 1.1 s |
+| `cargo add` of `serde` and `rand` | Known 23 s after the next save, with their macros, load 40 |
+
+`rust-analyzer scip`, which was to show the explanation, writes none for crates outside the game. So the script asks as an
+editor does, over the language server protocol.
+
+**The goal was 30 seconds on a quiet Mac,** which this one was not. With the right Rust the picture beat it each time, and
+with only another one time in four. In the slowest of those the scans of the 15 macro libraries took 37 s of the 63,
+because other builds had their programs in the same queue, and 3 s where they had not. Installing Rust takes 8 to 18 s, and
+the scan of its compiler 4 to 5 more. The check of the new game's rules takes another 8 to 11 s. To leave that out was
+tried, and the engine refuses to start a program whose rules were not checked. A release that checks its templates could
+bring their digests.
 
 ## Decisions
 
@@ -370,14 +395,10 @@ its own types would be errors, since only this file can name a compiled macro li
 
 1. **A game sees one crate.** Built.
 2. **The tool works on it.** Built.
-3. **An editor knows the engine.** Start with half a day on a file written by hand. *Proof:* with nothing compiled of
-   the engine, `rust-analyzer diagnostics` finds nothing in any template, `rust-analyzer scip` gives `Sprite` its
-   documentation and its place in the source, and both hold after a `cargo add`.
-4. **It arrives compiled.** The sets for the Mac, `release.txt`, `thrum-cli`, `~/.thrum`, macro libraries first, the
-   picture. *Proof:* on a quiet Mac, an empty account and the loopback server give the first picture within 30 seconds
-   of the download's last byte, once with the right Rust there and once with only another. A damaged file, a full disk
-   and a stopped download each leave nothing half installed. In the Linux container of `thrum export --server`,
-   `thrum check` and `cargo test` pass from source.
+3. **An editor knows the engine.** Built.
+4. **It arrives compiled.** Built for the Mac. Left of its proof: [the time on a quiet Mac](#still-open) with only another
+   Rust there, and `thrum check` and `cargo test` from source in the Linux container of `thrum export --server`. That the
+   starter and the build script compile for Linux is all that is known.
 5. **Versions.** Two side by side, the toolchain file, `thrum get`, and `--offline` tried before the network, because
    Cargo asks the registry about every new game. *Proof:* a game goes forward and back by its one line, the way back
    with no network, and keeps its save. A newer default Rust changes nothing.
@@ -413,12 +434,9 @@ which a plain `cargo test` cannot give it. `curl ... | sh` adds a server and a s
 
 ## Still open
 
-- **The 30 seconds on a quiet Mac.** This one had a load of 25 or more throughout. By parts: unpacking `zstd` 3 s, scans
-  2.4 s, compiling and drawing 7 s. Unpacking Rust and its first scan are not in that. If it misses, remove macro
-  libraries first: `tokio`, `tracing` and `thiserror` bring theirs by features.
-- **`rust-project.json` was not run.** It rests on rust-analyzer's source and book. rust-analyzer is not on this Mac;
-  rustup has it, 8 MB. If it fails, point the editor at the one-graph manifest of slice 6. That is plain Cargo, for one
-  setting in each editor and the 22 MB.
+- **The first picture on a quiet Mac, with only another Rust there.** `scripts/sdk_arrival.py <release> start --other` says
+  it. If it misses 30 seconds, bring the digests of the templates' rules, then remove macro libraries: `tokio`,
+  `tracing` and `thiserror` bring theirs by features.
 - **Paths.** An engine error says `crates/thrum/src/...`. The tool should print the place in `~/.thrum/0.2.0/source`.
 - **The same set twice.** If two folders give the same files, anybody can check a release against its source. Try it.
 - **Linux** needs sets compiled there, for Chrome too, because macro libraries belong to the computer that compiles.
