@@ -195,6 +195,8 @@ pub(crate) fn fullscreen_bundle(
         sample_count: 1,
         multiview: None,
     });
+    #[cfg(live_shaders)]
+    pipeline.recorded_in_a_bundle();
     encoder.set_pipeline(pipeline);
     for (index, group) in (0..).zip(groups) {
         encoder.set_bind_group(index, *group, &[]);

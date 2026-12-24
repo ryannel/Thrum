@@ -22,8 +22,8 @@ fn explained(parts: Vec<Part>) -> ExplainedPixel {
     ExplainedPixel {
         pixel: [6, 8],
         extent: [16, 16],
-        whole: reading(100.0),
-        again: Some(reading(101.0)),
+        whole: reading(101.0),
+        again: Some(reading(100.0)),
         parts,
         identity: "nobody wrote it down",
     }
@@ -42,7 +42,6 @@ fn a_shadowed_pixel_says_which_part_darkens_it() {
         part(PicturePart::SunShadows, 700.0),
         part(PicturePart::ContactShading, 120.0),
         part(PicturePart::BouncedLight, 60.0),
-        // Within what the pixel moves by itself.
         part(PicturePart::Reflections, 101.4),
         Part {
             part: PicturePart::Bloom,
@@ -81,19 +80,43 @@ fn a_shadowed_pixel_says_which_part_darkens_it() {
 }
 
 #[test]
-fn bloom_is_judged_by_colour_and_its_light_reading_shows_how_far_the_pixel_moves() {
-    let mut bloom = part(PicturePart::Bloom, 94.0);
-    // Its light moved six percent with nothing changed, so four percent says nothing.
-    let quiet = explained(vec![part(PicturePart::ContactShading, 96.0), bloom.clone()]);
-    let report = quiet.report();
-    assert_eq!(report["parts"][0]["effect"], "nothing");
-    assert_eq!(report["parts"][1]["effect"], "nothing");
+fn a_change_no_larger_than_the_pixel_makes_by_itself_is_uncertain_either_way() {
+    let mut pixel = explained(vec![
+        part(PicturePart::ContactShading, 103.0),
+        part(PicturePart::Reflections, 96.0),
+        part(PicturePart::LampShadows, 98.5),
+    ]);
+    // The picture asked about was not as settled as the readings that followed.
+    pixel.whole = reading(98.0);
+    let report = pixel.report();
+    let effects = |report: &serde_json::Value| -> Vec<String> {
+        let rows = report["parts"].as_array().unwrap().iter();
+        rows.map(|row| row["effect"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(effects(&report), ["uncertain", "uncertain", "nothing"]);
     assert_eq!(
         report["says"],
-        "None of the parts that can be left out changes this pixel."
+        "No part clearly changes this pixel. What contact shading, reflections may do is no more \
+         than it moves by itself."
     );
+    // What is compared is the settled reading, so the same effects are found from a settled picture.
+    pixel.whole = reading(100.1);
+    let report = pixel.report();
+    assert_eq!(effects(&report), ["darkens", "brightens", "nothing"]);
+    assert!((report["parts"][0]["light_without"].as_f64().unwrap() - 1.03).abs() < 1e-4);
+}
+
+#[test]
+fn bloom_is_judged_by_colour_and_its_light_reading_shows_how_far_the_pixel_moves() {
+    let mut bloom = part(PicturePart::Bloom, 94.0);
+    // Its light moved six percent with nothing changed, so four percent is not sure.
+    let quiet = explained(vec![part(PicturePart::ContactShading, 96.0), bloom.clone()]);
+    let report = quiet.report();
+    assert_eq!(report["parts"][0]["effect"], "uncertain");
+    assert_eq!(report["parts"][1]["effect"], "nothing");
     bloom.without.as_mut().unwrap().displayed = [20, 28, 190];
-    let report = explained(vec![part(PicturePart::ContactShading, 96.0), bloom]).report();
+    let report = explained(vec![part(PicturePart::ContactShading, 99.0), bloom]).report();
     assert_eq!(report["parts"][1]["effect"], "brightens");
     assert_eq!(
         report["says"],

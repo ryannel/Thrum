@@ -666,6 +666,6 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             vec![("wait_ms", whole("Wait this long for the first row. Default 0.", 0, Some(3000)), false)],
             &[],
         ),
-        tool("log", "Take the errors the game has reported since the last call.", vec![], &[]),
+        tool("log", "Take the errors the game has reported since the last call, and every saved file that an engine scene refuses.", vec![], &[]),
     ]
 }

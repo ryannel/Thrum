@@ -428,10 +428,11 @@ impl<'a> Session<'a> {
             }
             "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
             "log" => {
-                if let Some(Connection::Scene(scene)) = &self.running {
-                    let cooked = scene.asset_errors();
-                    self.errors
-                        .extend(cooked.into_iter().map(|error| json!({"error": error})));
+                if let Some(Connection::Scene(_)) = &self.running {
+                    let reply = self.wire("saves", json!({}))?;
+                    let refused = reply["result"]["refused_saves"].as_array();
+                    let rows = refused.into_iter().flatten();
+                    self.errors.extend(rows.map(|why| json!({"error": why})));
                 }
                 return Ok(json!({"errors": std::mem::take(&mut self.errors)}));
             }
@@ -577,7 +578,7 @@ impl<'a> Session<'a> {
 
     /// The broker accepts an ordered list. A picture completes on a later
     /// submission, so collect every reply by ID and keep subscriptions live.
-    fn batch(&mut self, pending: Vec<Value>) -> Result<Vec<Value>> {
+    fn batch(&mut self, mut pending: Vec<Value>) -> Result<Vec<Value>> {
         let timeout = if pending.len() == 1 && pending[0]["request"] == "await_edits" {
             WATCH_WAIT
         } else if pending.len() == 1 && pending[0]["request"] == "trace_prepare" {
@@ -585,7 +586,23 @@ impl<'a> Session<'a> {
         } else {
             DEADLINE
         };
-        self.collect_replies(pending, timeout)
+        let Some(Connection::Scene(scene)) = &mut self.running else {
+            return self.collect_replies(pending, timeout);
+        };
+        let refused = scene.cook_saves(&mut pending);
+        let shows: Vec<_> = pending.iter().map(crate::scene::shows_saves).collect();
+        let mut replies = self.collect_replies(pending, timeout)?;
+        for (reply, _) in replies.iter_mut().zip(shows).filter(|(_, shows)| *shows) {
+            if let Some(result) = reply["result"].as_object_mut()
+                && !refused.is_empty()
+            {
+                let rows = result.entry("refused_saves").or_insert_with(|| json!([]));
+                if let Some(rows) = rows.as_array_mut() {
+                    rows.extend(refused.iter().map(|why| json!(why)));
+                }
+            }
+        }
+        Ok(replies)
     }
 
     fn first_status(&mut self, timeout: Duration) -> Result<Value> {
@@ -771,8 +788,25 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Point a call that found no game to the workspace's scenes, where it has some.
+    fn or_a_scene(&self, error: Box<dyn std::error::Error>) -> Box<dyn std::error::Error> {
+        if refusal::document(error.as_ref())["error_code"] == "no-game"
+            && crate::scene::all(self.game).is_ok_and(|scenes| !scenes.is_empty())
+        {
+            let told = "there is no game in this folder. `scenes` lists the engine scenes of this workspace, and `start` opens the one its `folder` names";
+            return Refusal::new("no-game", told)
+                .with("folder", self.game.display().to_string())
+                .into();
+        }
+        error
+    }
+
     fn check(&self) -> Value {
-        match crate::scene::chosen(self.game, None) {
+        let running = match &self.running {
+            Some(Connection::Scene(scene)) => Some(scene.folder.as_str()),
+            _ => None,
+        };
+        match crate::scene::chosen(self.game, running) {
             Ok(None) => {}
             Ok(Some(scene)) => {
                 return scene
@@ -803,7 +837,7 @@ impl<'a> Session<'a> {
             },
         ) {
             Ok(result) => result,
-            Err(error) => refusal::document(error.as_ref()),
+            Err(error) => refusal::document(self.or_a_scene(error).as_ref()),
         }
     }
 
@@ -943,7 +977,8 @@ impl<'a> Session<'a> {
                 None,
                 self.environment,
                 |cargo, path, _| launch::agent_game(cargo, &command, path),
-            )?;
+            )
+            .map_err(|error| self.or_a_scene(error))?;
             game.wait_for_link()?;
             game
         };

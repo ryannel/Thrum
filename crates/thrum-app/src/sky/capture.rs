@@ -360,6 +360,12 @@ pub(super) fn write_png(path: &Path, extent: [u32; 2], pixels: &[u8]) -> Result<
     std::fs::write(path, png).map_err(|error| format!("write: {error}"))
 }
 
+/// The parameter file that the program was started with.
+#[cfg(target_os = "macos")]
+pub(super) fn params_file() -> Option<PathBuf> {
+    std::env::var_os("THRUM_PARAMS").map(PathBuf::from)
+}
+
 /// Apply `THRUM_PARAMS` as the window would at start; a capture refuses a file it cannot read.
 #[cfg(target_os = "macos")]
 #[expect(
@@ -367,7 +373,7 @@ pub(super) fn write_png(path: &Path, extent: [u32; 2], pixels: &[u8]) -> Result<
     reason = "parameter diagnostics are for the person editing the file"
 )]
 pub(super) fn apply_params(name: &str, game: &mut SkyGame) -> Result<(), String> {
-    let Some(path) = std::env::var_os("THRUM_PARAMS").map(PathBuf::from) else {
+    let Some(path) = params_file() else {
         return Ok(());
     };
     let text = std::fs::read_to_string(&path)

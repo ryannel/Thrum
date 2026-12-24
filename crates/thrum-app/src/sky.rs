@@ -899,6 +899,8 @@ pub struct SkyGame {
     /// New loader failures once content has drawn, each with the generation that stays drawn.
     kept: Option<KeptProbe>,
     reload: Option<(Reload, ReloadReport)>,
+    #[cfg(all(feature = "dev-link", target_os = "macos"))]
+    outcomes: linked::Outcomes,
     /// The files `reload` reads, watched by the window and a live capture.
     #[cfg(target_os = "macos")]
     reload_files: Vec<PathBuf>,
@@ -1271,6 +1273,8 @@ impl SkyGame {
             shown_status: None,
             kept: None,
             reload: None,
+            #[cfg(all(feature = "dev-link", target_os = "macos"))]
+            outcomes: linked::Outcomes::default(),
             #[cfg(target_os = "macos")]
             reload_files: Vec::new(),
             #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
@@ -1855,6 +1859,13 @@ impl SkyGame {
     fn poll_reload(&mut self) {
         if let Some((_, report)) = self.reload.as_mut() {
             for line in report() {
+                #[cfg(all(feature = "dev-link", target_os = "macos"))]
+                {
+                    self.outcomes.reloaded = Some(match &line {
+                        Ok(_) => Ok(()),
+                        Err(error) => Err(error.to_string()),
+                    });
+                }
                 match line {
                     Ok(line) => eprintln!("{}: {line}", self.name),
                     Err(error) => eprintln!("{}: {error}", self.name),
@@ -1955,6 +1966,8 @@ impl SkyGame {
             match &status {
                 ContentStatus::Loading => {}
                 ContentStatus::Drawn(generation) => {
+                    #[cfg(all(feature = "dev-link", target_os = "macos"))]
+                    self.outcomes.content_drawn();
                     eprintln!("{}: content generation {generation} drawn", self.name);
                 }
                 ContentStatus::Failed(error) => {
@@ -1979,6 +1992,8 @@ impl SkyGame {
         };
         let kept = kept();
         for (generation, error) in &kept {
+            #[cfg(all(feature = "dev-link", target_os = "macos"))]
+            self.outcomes.refuse_content(error);
             eprintln!(
                 "{}: content generation {generation} kept: {error}",
                 self.name
@@ -2154,9 +2169,17 @@ impl Game for SkyGame {
         reason = "a file that cannot be reloaded is explained to the person editing it"
     )]
     fn reload(&mut self) {
+        #[cfg(all(feature = "dev-link", target_os = "macos"))]
+        {
+            self.outcomes.reloaded = None;
+        }
         if let Some((reload, _)) = self.reload.as_mut()
             && let Err(error) = reload()
         {
+            #[cfg(all(feature = "dev-link", target_os = "macos"))]
+            {
+                self.outcomes.reloaded = Some(Err(error.to_string()));
+            }
             eprintln!(
                 "{}: {error}; nothing changed (fix it and save, or press L)",
                 self.name

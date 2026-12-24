@@ -1190,10 +1190,19 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     fn submitted(&mut self, _history_advanced: bool) {}
 
     /// GPU memory this contribution holds, under the name of what it draws, for a tool that asks
-    /// where memory went. The default says that it keeps no account.
+    /// where memory went. The default says that it keeps no account, under the names its passes
+    /// have in [`Self::pass_owners`], or else its type's.
     fn memory(&self) -> Vec<crate::memory::MemoryHeld> {
+        let named = self.pass_owners(crate::timing::ContributedPass::Upload);
+        let owner = if named.systems().is_empty() {
+            let whole = std::any::type_name::<Self>();
+            let plain = whole.split('<').next().unwrap_or(whole);
+            plain.rsplit("::").next().unwrap_or(plain).to_owned()
+        } else {
+            named.systems().join(", ")
+        };
         vec![crate::memory::MemoryHeld::unknown(
-            std::any::type_name::<Self>(),
+            owner,
             "this part of the scene keeps no account of its memory",
         )]
     }

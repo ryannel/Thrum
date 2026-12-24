@@ -125,6 +125,7 @@ fn trim_shader_caches(caches: &Path, limit: u64) -> io::Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         if name.to_string_lossy().starts_with(SHADER_CACHE_PREFIX)
+            && entry.file_type()?.is_dir()
             && bytes_in(&entry.path())? > limit
         {
             std::fs::remove_dir_all(entry.path())?;
@@ -211,6 +212,8 @@ mod tests {
             std::fs::create_dir_all(&folder).unwrap();
             std::fs::write(folder.join("functions.data"), vec![0; bytes]).unwrap();
         }
+        // Another checkout's tool may keep a file under the same name.
+        std::fs::write(caches.join(format!("{SHADER_CACHE_PREFIX}lock")), [0; 20]).unwrap();
         trim_shader_caches(&caches, 10).unwrap();
         assert!(caches.join("thrum-gpu-tests.small").exists());
         assert!(!caches.join("thrum-gpu-tests.large").exists());
