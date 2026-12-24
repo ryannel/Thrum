@@ -910,19 +910,13 @@ struct Attached {
 }
 
 impl Attached {
-    /// Its own transform as the step leaves it, and what that is relative to, with its parent now
-    /// at `onto`.
-    ///
-    /// The solver says where a dynamic body is, whatever its parent did in the step. A kinematic
-    /// or a fixed one goes on with its parent, and a kinematic one by its own velocity as well.
+    /// Its own transform as the step leaves it, relative to its parent at `onto`.
     fn settle(
         &self,
         state: &mut BodyState,
         mut own: Transform3d,
         onto: Transform3d,
     ) -> Seat<Transform3d> {
-        let dynamic = state.kind() == BodyKind::Dynamic;
-        let onto = if dynamic { onto } else { self.onto };
         let carried = onto != self.onto;
         let (went, spun) = (state.position != self.position, state.turn != self.turn);
         if went || spun || carried {
@@ -931,7 +925,7 @@ impl Attached {
                 rotation: rotation_of(state.turn),
                 ..onto.compose(own)
             });
-            if !dynamic {
+            if state.kind() == BodyKind::Kinematic {
                 // By the way it went, so that what the world's numbers round off far from the
                 // origin does not add up on a parent that travels for an hour.
                 let way = from_point(state.position - self.position);
@@ -954,6 +948,37 @@ impl Attached {
             onto,
             own,
         }
+    }
+
+    /// Give the entity what the step made of its body, if it was in the step, with its parent at
+    /// `onto`. Returns its own transform.
+    fn write(
+        &self,
+        solved: Option<(&Body, u64)>,
+        bodies: &mut Rows<'_, '_, '_, '_>,
+        onto: Transform3d,
+    ) -> Transform3d {
+        let (_, body, at, _) = bodies.get(self.entity).expect("a body the step was given");
+        let (was, own) = (*body, *at);
+        let mut body = was;
+        body.acceleration = Vec3::ZERO;
+        if let Some((stepped, shape)) = solved {
+            body.state = stepped.state();
+            body.shape = shape;
+            body.on = Some(self.settle(&mut body.state, own, onto));
+        } else {
+            body.state.clear_applied();
+            body.on = None;
+        }
+        let now = body.on.map_or(own, |seat| seat.own);
+        if body != was || now != own {
+            let (_, row, at, _) = bodies.get_mut(self.entity).expect("the row just read");
+            *row = body;
+            if now != own {
+                *at = now;
+            }
+        }
+        now
     }
 }
 
@@ -1234,45 +1259,41 @@ impl Scratch {
         self.write_attached(bodies, family);
     }
 
-    /// Give each attached body its place as a transform relative to its parent, parents before
-    /// what is on them, since a body may be on a body.
+    /// Give each attached body its place as a transform relative to its parent.
     fn write_attached(&mut self, bodies: &mut Rows<'_, '_, '_, '_>, family: &Family<'_>) {
-        let (attached, entries, shapes) = (&self.attached, &self.entries, &self.shapes);
-        self.places.clear();
-        let mut place = |entity: Entity, onto: Option<Transform3d>| {
-            let row = bodies.get(entity).map(|(_, body, at, _)| (*body, *at));
-            let own = row.map(|(_, at)| at).or_else(|| family.own3d(entity));
-            let own = own.unwrap_or(Transform3d::ORIGIN);
-            let Some(onto) = onto else {
-                return own;
-            };
-            let hung = attached.binary_search_by_key(&entity, |attached| attached.entity);
-            let (Ok(hung), Some((was, _))) = (hung, row) else {
-                return onto.compose(own);
-            };
-            let hung = &attached[hung];
-            let mut body = was;
-            body.acceleration = Vec3::ZERO;
-            if let Some(rank) = hung.rank {
-                body.state = entries[rank].body.state();
-                body.shape = shapes[rank].2;
-                body.on = Some(hung.settle(&mut body.state, own, onto));
-            } else {
-                body.state.clear_applied();
-                body.on = None;
-            }
-            let now = body.on.map_or(own, |seat| seat.own);
-            if body != was || now != own {
-                let (_, body_row, at, _) = bodies.get_mut(entity).expect("the row just read");
-                *body_row = body;
-                if now != own {
-                    *at = now;
-                }
-            }
-            onto.compose(now)
+        let Self {
+            attached,
+            entries,
+            shapes,
+            places,
+            ..
+        } = self;
+        let solved = |hung: &Attached| hung.rank.map(|rank| (&entries[rank].body, shapes[rank].2));
+        let dynamic = |hung: &Attached| {
+            solved(hung).is_some_and(|(body, _)| body.kind() == BodyKind::Dynamic)
         };
-        for hung in attached {
-            self.places.answer(family.tree(), hung.entity, &mut place);
+        // A kinematic or a fixed body goes on with its parent, wherever the step has taken that,
+        // and a kinematic one by its own velocity as well.
+        for hung in attached.iter().filter(|hung| !dynamic(hung)) {
+            hung.write(solved(hung), bodies, hung.onto);
+        }
+        // The solver says where a dynamic body is, whatever its parent did in the step. The parent
+        // comes first, since it may be a body too.
+        places.clear();
+        for hung in attached.iter().filter(|hung| dynamic(hung)) {
+            places.answer(family.tree(), hung.entity, |entity, onto| {
+                let hung = attached.binary_search_by_key(&entity, |attached| attached.entity);
+                let hung = hung.ok().map(|hung| &attached[hung]);
+                let hung = hung.filter(|hung| dynamic(hung));
+                let own = if let (Some(onto), Some(hung)) = (onto, hung) {
+                    hung.write(solved(hung), bodies, onto)
+                } else {
+                    let own = bodies.get(entity).map(|(_, _, at, _)| *at);
+                    let own = own.or_else(|| family.own3d(entity));
+                    own.unwrap_or(Transform3d::ORIGIN)
+                };
+                onto.map_or(own, |onto| onto.compose(own))
+            });
         }
     }
 }

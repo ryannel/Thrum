@@ -269,8 +269,9 @@ A child can have a body of its own. The step moves it in the world, among the ot
   with a spin turns on a helicopter that flies, at the rate they have on one that stands. You give the velocity in
   the world, as for any body, and it goes round with the parent as that turns. A rule that writes the child's own
   `Transform2d` moves it there in that tick instead.
-- A dynamic child is carried by a parent that a rule moves, and falls and collides as it goes. On a parent that has
-  a body, the step moves each by itself. Nothing joins the two, so detach the child to throw it.
+- A dynamic child is carried by a parent that a rule moves, and falls and collides as it goes. A parent that moves
+  by its own body carries it nowhere: the step moves each by itself. Nothing joins the two, so detach the child to
+  throw it.
 
 The step takes a body's place and turn and not its scale. Size a body with its collider, and keep the
 `scale` of a body and of what it is attached to at 1, so that `Space2d` and the picture agree with it.

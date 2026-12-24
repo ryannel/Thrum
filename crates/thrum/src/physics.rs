@@ -1061,11 +1061,7 @@ struct Attached {
 }
 
 impl Attached {
-    /// Its own transform as the step leaves it, and what that is relative to, with its parent now
-    /// at `onto`.
-    ///
-    /// The solver says where a dynamic body is, whatever its parent did in the step. A kinematic
-    /// or a fixed one goes on with its parent, and a kinematic one by its own velocity as well.
+    /// Its own transform as the step leaves it, relative to its parent at `onto`.
     fn settle(
         &self,
         body: &mut Body,
@@ -1073,18 +1069,18 @@ impl Attached {
         onto: Transform2d,
         geometry: Geometry,
     ) -> Seat<Transform2d> {
-        let dynamic = body.kind() == BodyKind::Dynamic;
-        let onto = if dynamic { onto } else { self.onto };
+        let kinematic = body.kind() == BodyKind::Kinematic;
         let carried = onto != self.onto;
         let went = body.position != self.position;
-        let spun = body.rotation != self.rotation;
+        // The solver's rounding alone does not turn a body that has no spin.
+        let spun = body.rotation != self.rotation && !(kinematic && body.angular == N::ZERO);
         if went || spun || carried {
             let mut local = onto.local(Transform2d {
                 position: from_planar(body.position),
                 turn: angle_of(body.rotation, geometry),
                 ..onto.compose(own)
             });
-            if !dynamic {
+            if kinematic {
                 // By the way it went, so that what the world's numbers round off far from the
                 // origin does not add up on a parent that travels for an hour.
                 let way = from_planar(body.position) - from_planar(self.position);
@@ -1109,6 +1105,28 @@ impl Attached {
             onto,
             own,
         }
+    }
+
+    /// Give the entity what the step made of its body, with its parent at `onto`. Returns its own
+    /// transform.
+    fn write(
+        &self,
+        stepped: Body,
+        bodies: &mut Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>,
+        onto: Transform2d,
+    ) -> Transform2d {
+        let row = bodies.get_mut(self.entity);
+        let (_, body2d, at, collider) = row.expect("a body the step was given");
+        body2d.body = stepped;
+        let seat = self.settle(&mut body2d.body, *at, onto, collider.geometry());
+        if seat.own != *at {
+            *at = seat.own;
+        }
+        let stands = seat.place();
+        body2d.placed = stands.position;
+        body2d.turned = stands.turn;
+        body2d.on = Some(seat);
+        seat.own
     }
 }
 
@@ -1409,41 +1427,42 @@ fn run(
     Ok(())
 }
 
-/// Give each attached body its place as a transform relative to its parent, parents before what is
-/// on them, since a body may be on a body.
+/// Give each attached body its place as a transform relative to its parent.
 fn write_attached(
     scratch: &mut Scratch,
     bodies: &mut Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>,
     family: &Family<'_>,
 ) {
-    let (attached, entries) = (&scratch.attached, &scratch.entries);
-    scratch.places.clear();
-    let mut place = |entity: Entity, onto: Option<Transform2d>| {
-        let hung = attached.binary_search_by_key(&entity, |attached| attached.entity);
-        let (Some(onto), Ok(hung)) = (onto, hung) else {
-            // Nothing of the step's, or a body it has given its place already.
-            let own = bodies.get(entity).map(|(_, _, at, _)| *at);
-            let own = own.or_else(|| family.own2d(entity));
-            let own = own.unwrap_or(Transform2d::ORIGIN);
-            return onto.map_or(own, |onto| onto.compose(own));
-        };
-        let hung = &attached[hung];
-        let (_, body2d, at, collider) = bodies.get_mut(entity).expect("a body the step was given");
-        body2d.body = entries[hung.rank].body;
-        let seat = hung.settle(&mut body2d.body, *at, onto, collider.geometry());
-        if seat.own != *at {
-            *at = seat.own;
-        }
-        let stands = seat.place();
-        body2d.placed = stands.position;
-        body2d.turned = stands.turn;
-        body2d.on = Some(seat);
-        onto.compose(seat.own)
-    };
-    for hung in attached {
-        scratch
-            .places
-            .answer(family.tree(), hung.entity, &mut place);
+    let Scratch {
+        attached,
+        entries,
+        places,
+        ..
+    } = scratch;
+    let stepped = |hung: &Attached| entries[hung.rank].body;
+    let dynamic = |hung: &Attached| stepped(hung).kind() == BodyKind::Dynamic;
+    // A kinematic or a fixed body goes on with its parent, wherever the step has taken that, and a
+    // kinematic one by its own velocity as well.
+    for hung in attached.iter().filter(|hung| !dynamic(hung)) {
+        hung.write(stepped(hung), bodies, hung.onto);
+    }
+    // The solver says where a dynamic body is, whatever its parent did in the step. The parent
+    // comes first, since it may be a body too.
+    places.clear();
+    for hung in attached.iter().filter(|hung| dynamic(hung)) {
+        places.answer(family.tree(), hung.entity, |entity, onto| {
+            let hung = attached.binary_search_by_key(&entity, |attached| attached.entity);
+            let hung = hung.ok().map(|hung| &attached[hung]);
+            let hung = hung.filter(|hung| dynamic(hung));
+            let own = if let (Some(onto), Some(hung)) = (onto, hung) {
+                hung.write(stepped(hung), bodies, onto)
+            } else {
+                let own = bodies.get(entity).map(|(_, _, at, _)| *at);
+                let own = own.or_else(|| family.own2d(entity));
+                own.unwrap_or(Transform2d::ORIGIN)
+            };
+            onto.map_or(own, |onto| onto.compose(own))
+        });
     }
 }
 

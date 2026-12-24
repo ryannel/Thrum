@@ -933,7 +933,12 @@ fn a_kinematic_child_goes_by_its_own_velocity_on_what_carries_it() -> Result {
         hang(&mut game, lift, ship, mounted);
         lift
     });
+    // One with no velocity keeps its very transform.
+    let braced = Transform3d::at(-1, 1, 0).facing(vec3(1, 1, 0));
+    let brace = game.spawn((braced, Body3d::kinematic(), Collider3d::cuboid(1, 0.2, 0.2)))?;
+    hang(&mut game, brace, ships[1], braced);
     game.step_ticks(40)?;
+    assert_eq!(at(&game, brace), braced);
     let still = at(&game, lifts[0]);
     let gone = still.position - mounted.position;
     let expected = vec3(num(0.5), 1, 0) * num(40.0 / 60.0);
@@ -980,6 +985,11 @@ fn open_and_close(mut hatches: Query<'_, (&mut Transform3d, &Hatch)>, tick: Tick
     }
 }
 
+/// Reads the space, so that it is built from every collider, however small.
+fn feel(space: Space3d<'_>) {
+    let _ = space.nearest(Vec3::ZERO).count();
+}
+
 /// Pushes the blocks hard upward for as long as they are gone.
 fn heave(mut blocks: Query<'_, &mut Body3d, With<Hero>>, tick: Tick) {
     let now = tick.number();
@@ -996,7 +1006,7 @@ fn heave(mut blocks: Query<'_, &mut Body3d, With<Hero>>, tick: Tick) {
 fn a_body_goes_and_comes_back_with_the_size_of_its_parent() -> Result {
     let mut game = started(|scene| {
         scene.ground(Ground::flat().on(STONE));
-        scene.rules((open_and_close, heave, physics3d::step));
+        scene.rules((open_and_close, feel, heave, physics3d::step));
     });
     let mount = Transform3d::at(0, 0.5, 0);
     let mut columns = Vec::new();

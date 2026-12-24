@@ -1833,7 +1833,14 @@ fn a_kinematic_child_goes_by_its_own_velocity_on_what_carries_it() {
         attached(&mut game, lift, ship.expect("a ship"), mounted);
         lift
     });
+    // One with no velocity keeps its very transform.
+    let braced = Transform2d::at(1, -1).turned(Angle::degrees(37));
+    let brace = game.spawn((braced, Body2d::kinematic(), Collider2d::rect(1, 0.2)));
+    let brace = brace.expect("a brace");
+    let ship = game.find::<With<Arm>>();
+    attached(&mut game, brace, ship[0], braced);
     steps(&mut game, 40);
+    assert_eq!(at(&game, brace), braced);
     let still = at(&game, lifts[0]);
     let gone = still.position - mounted.position;
     let expected = vec2(num(0.5), 1) * num(40.0 / 60.0);
