@@ -178,9 +178,7 @@ pub struct MaterialRecord {
     pub emissive_cutoff: [f32; 4],
     /// Occlusion strength, roughness, metallic and normal scale.
     pub surface: [f32; 4],
-    /// Bit 0 of the first marks an occlusion-only texture. Bits 1 and 2 say that the second and the
-    /// third hold two more materials of a ground, each the root of its colour and its roughness in
-    /// a byte a channel, which a vertex mixes in by its texture coordinates.
+    /// Versioned semantic flags/IDs; synthetic profile requires all zero.
     pub flags: [u32; 4],
     /// Base, normal, ORM and emissive layer, all validated against their class.
     pub texture_layers: [u32; 4],

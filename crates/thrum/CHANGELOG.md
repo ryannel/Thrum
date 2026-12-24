@@ -11,6 +11,9 @@
   `[[bin]] required-features`, and the engine is compiled once for every game on a Mac. In the game's `Cargo.toml`, keep
   one line: `thrum = { git = "...", rev = "..." }`. See [the manifest chapter](../../docs/sdk/manifest.md).
 - `thrum run --log warn` prints what the engine and wgpu log.
+- `scene.ground` takes a `Terrain`, and `Terrain::shaped` makes one from a function: hills up to 2,048 cells a side. `Soil`s
+  lie on it by slope, height, patches or a painted map, six come with Thrum, and a game's own come from folders of
+  pictures. `Level3d::soil_at` says what lies at a point. See [hills with soils](../../docs/sdk/worlds.md).
 - A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
   outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
   reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).

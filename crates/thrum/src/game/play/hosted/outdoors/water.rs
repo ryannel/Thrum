@@ -19,7 +19,7 @@ use thrum_water_model::{
     Map, River, Stage,
 };
 
-use crate::{TestGame, Weather, level3d::Land};
+use crate::{TestGame, Weather, level3d::Flooded};
 
 /// The wind that the waves are made for. A calmer one is a share of them, so that a turn of the
 /// weather makes no new waves.
@@ -46,7 +46,7 @@ pub(in super::super) struct Lakes {
 
 #[derive(Default)]
 struct Shown {
-    land: Option<Arc<Land>>,
+    land: Option<Arc<Flooded>>,
     map: Option<Arc<Mutex<Map>>>,
     waves: Option<Waves>,
     notice: Option<String>,
@@ -69,7 +69,7 @@ pub(super) fn prepare(
         place: ScenePlace::default(),
         shown: Mutex::default(),
     };
-    if let Some(land) = game.authority.state.level3d.land() {
+    if let Some(land) = game.authority.state.level3d.flooded() {
         let mut shown = lakes.shown.lock().unwrap_or_else(PoisonError::into_inner);
         let water = shown.pour(land, wind(game)).map_err(FrameError::Scene)?;
         scene.sun_path = water.sun_path_provider().or(scene.sun_path);
@@ -93,7 +93,7 @@ impl Lakes {
     /// Bring the water to the level and the weather of the picture.
     pub(in super::super) fn show(&self, game: &TestGame) {
         let shown = &mut *self.shown.lock().unwrap_or_else(PoisonError::into_inner);
-        let land = game.authority.state.level3d.land();
+        let land = game.authority.state.level3d.flooded();
         let same = match (&shown.land, land) {
             (Some(shown), Some(land)) => Arc::ptr_eq(shown, land) || shown.id() == land.id(),
             (None, None) => true,
@@ -129,7 +129,7 @@ impl Lakes {
 }
 
 impl Shown {
-    fn pour(&mut self, land: &Arc<Land>, wind: [f64; 2]) -> Result<thrum_water::Water, String> {
+    fn pour(&mut self, land: &Arc<Flooded>, wind: [f64; 2]) -> Result<thrum_water::Water, String> {
         // Whatever comes of it, this land is not tried again.
         *self = Self {
             land: Some(Arc::clone(land)),
@@ -241,7 +241,7 @@ impl Waves {
 }
 
 /// The level's water as one chart on the lattice of its terrain.
-fn chart(land: &Land) -> Result<Map, String> {
+fn chart(land: &Flooded) -> Result<Map, String> {
     /// Cells of bank round the lattice: a chart may not lie on its bed's edge, and water that runs
     /// off the terrain has to end there. It stands a little above what is beside it.
     const WALL: usize = 2;
@@ -271,7 +271,7 @@ fn chart(land: &Land) -> Result<Map, String> {
         let row = nearest(index / width, lattice.depth - 1);
         let here = row * lattice.width + column;
         let height = heights[(row + lattice.first[1]) * across + column + lattice.first[0]];
-        bed[index] = f64::from(height.float());
+        bed[index] = f64::from(crate::Num(height).float());
         let level = f64::from(lattice.level[here]);
         if (row + WALL) * width + column + WALL != index {
             bed[index] = bed[index].max(level) + 1.0;
@@ -378,8 +378,11 @@ mod tests {
             level.pour(Water::lake((4, -6)).dug(20, 3));
             return;
         }
-        let (size, along, across) = [(192, 100, 200), (128, 14, 80)][which - 1];
-        let shape = move |x: Num, z: Num| x * x / across + (Num::from(size / 2) - z) / along;
+        let shapes: [(i32, fn(Num, Num) -> Num); 2] = [
+            (192, |x, z| x * x / 200 + (Num::from(96) - z) / 100),
+            (128, |x, z| x * x / 80 + (Num::from(64) - z) / 14),
+        ];
+        let (size, shape) = shapes[which - 1];
         level.load(&Terrain::shaped(size, 1, shape), ground);
         let end = if which == 1 {
             level.pour(Water::lake((0, 48)).dug(18, 4));
@@ -398,7 +401,7 @@ mod tests {
                     scene.on_enter(move |mut level: LevelMut3d<'_>| poured(&mut level, which));
                 })
                 .test()?;
-            let land = game.authority.state.level3d.land().expect("water").clone();
+            let land = game.authority.state.level3d.flooded().expect("water").clone();
             let map = super::chart(&land).expect("a map");
             let lattice = land.lattice();
             let (origin, cell) = (land.ground().origin(), land.ground().cell());

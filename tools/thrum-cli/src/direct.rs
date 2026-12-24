@@ -49,22 +49,20 @@ pub(crate) fn capture(cargo: &Cargo<'_>, build: &mut Command, folder: &Path) -> 
     Ok(())
 }
 
-/// Write the script in `folder`, unless it is there.
-fn wrapper(folder: &Path) -> std::io::Result<PathBuf> {
-    fs::create_dir_all(folder)?;
+/// Write the script in `folder`, unless it is there. The rules check and the game's build ask for it
+/// at the same moment.
+fn wrapper(folder: &Path) -> Result<PathBuf> {
     let version = format!("{:x}", Sha256::digest(WRAPPER));
     let wrapper = folder.join(format!("compiler-wrapper-{}.sh", &version[..12]));
-    if fs::read_to_string(&wrapper).ok().as_deref() != Some(WRAPPER) {
-        // Two commands can start together. Neither may run half a script.
-        let staged = wrapper.with_extension(std::process::id().to_string());
-        fs::write(&staged, WRAPPER)?;
+    engine::once(&wrapper, |file| {
+        fs::write(file, WRAPPER)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
-            fs::set_permissions(&staged, fs::Permissions::from_mode(0o755))?;
+            fs::set_permissions(file, fs::Permissions::from_mode(0o755))?;
         }
-        fs::rename(staged, &wrapper)?;
-    }
+        Ok(())
+    })?;
     Ok(wrapper)
 }
 

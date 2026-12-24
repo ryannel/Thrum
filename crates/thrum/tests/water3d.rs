@@ -108,7 +108,7 @@ fn long(flow: Vec3) -> Num {
 }
 
 fn bowl(level: &mut LevelMut3d<'_>) {
-    level.load(&Terrain::shaped(40, 1, |x, z| (x * x + z * z) / 100), GROUND);
+    level.load(&Terrain::shaped(40, num(0.625), |x, z| (x * x + z * z) / 100), GROUND);
     level.pour(Water::lake((3, 2)).height(2));
 }
 
@@ -131,6 +131,34 @@ fn a_lake_fills_its_hollow_to_the_height_a_rule_gives() -> Result {
             "{x:?} {z:?}: {depth:?} over {ground:?}"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn water_cuts_the_hills_a_scene_stands_on_and_gives_them_back() -> Result {
+    let sand = SoilAsset::SAND;
+    let mut game = Game::new("Hills")
+        .scene(move |scene: &mut Scene| {
+            let land = Terrain::shaped(256, 1, valley).material(SoilAsset::GRASS);
+            scene.ground(land.shore(sand).on(GROUND));
+        })
+        .test()?;
+    let bed = |game: &TestGame| game.level3d().ground_height(8, -20).expect("ground");
+    let (before, digest) = (bed(&game), game.digest());
+    assert_eq!(game.level3d().soil_at(vec3(8, 0, -20)), Some(SoilAsset::GRASS));
+    let river = game.run(|mut level: LevelMut3d<'_>| {
+        level.pour(Water::lake((0, 60)));
+        level.pour(Water::river(COURSE))
+    })?;
+    assert!(bed(&game) < before - 0.4, "the bed is cut: {:?}", bed(&game));
+    assert!(game.level3d().water((8, -20)).is_some());
+    // The shore's soil lies under the water and beside it, and nowhere else.
+    assert_eq!(game.level3d().soil_at(vec3(8, 0, -20)), Some(sand));
+    assert_eq!(game.level3d().soil_at(vec3(40, 0, -20)), Some(SoilAsset::GRASS));
+    game.run(move |mut level: LevelMut3d<'_>| assert!(level.remove(river)))?;
+    assert_eq!(bed(&game), before);
+    assert_eq!(game.level3d().soil_at(vec3(8, 0, -20)), Some(SoilAsset::GRASS));
+    assert_ne!(game.digest(), digest, "the lake is left");
     Ok(())
 }
 
@@ -162,7 +190,7 @@ fn a_walker_wades_in_to_the_neck_where_the_shore_is_drawn() -> Result {
         .scene(|scene: &mut Scene| {
             scene.on_enter(|mut level: LevelMut3d<'_>| {
                 level.load(
-                    &Terrain::shaped(48, 1, |x, z| (x * x + z * z) / 60),
+                    &Terrain::shaped(48, num(0.75), |x, z| (x * x + z * z) / 60),
                     GROUND,
                 );
                 level.pour(Water::lake((0, 0)).height(2.4));
@@ -261,7 +289,7 @@ fn fifty_leaves_ride_from_the_source_to_the_lake() -> Result {
     }
     assert!((60..300).contains(&last), "all arrived after {last} s");
     // The world is the same on every machine, and this is the number a page and a phone give too.
-    assert_eq!(game.digest(), 7_480_758_744_263_745_674);
+    assert_eq!(game.digest(), 15_749_409_554_671_290_182);
     Ok(())
 }
 
@@ -296,15 +324,15 @@ fn a_river_falls_all_the_way_and_runs_flush_into_its_lake() -> Result {
 #[test]
 fn rivers_meet_leave_lakes_and_run_off_the_edge() -> Result {
     let game = opened(|level| {
-        level.load(&Terrain::shaped(160, 1, |_, z| (num(80.0) - z) / 40), GROUND);
+        level.load(&Terrain::shaped(192, 1, |_, z| (num(96.0) - z) / 40), GROUND);
         level.pour(Water::lake((0, -30)).dug(16, 3));
         // Out of the lake and off the south edge, with a brook into it from the east.
-        level.pour(Water::river([(0, -30), (4, 10), (-4, 40), (0, 78)]).width(8));
+        level.pour(Water::river([(0, -30), (4, 10), (-4, 40), (0, 94)]).width(8));
         level.pour(Water::river([(50, -10), (25, 0), (3, 12)]).width(4).depth(0.4));
     })?;
     let level = game.level3d();
     let lake = level.water((0, -30)).expect("lake").height;
-    let heights = [(0, -10), (4, 10), (-4, 40), (0, 79)].map(|at| {
+    let heights = [(0, -10), (4, 10), (-4, 40), (0, 95)].map(|at| {
         let water = level.water(at).unwrap_or_else(|| panic!("dry at {at:?}"));
         assert!(water.flow.z > 0.3, "{at:?} {water:?}");
         water.height
@@ -326,11 +354,11 @@ fn water_that_cannot_stand_is_refused_with_what_would() -> Result {
             level.pour(Water::lake((0, 0)));
         }),
         ("T0620", "the most .height that holds is 3.99", |level| {
-            level.load(&Terrain::shaped(40, 1, |x, z| (x * x + z * z) / 100), GROUND);
+            level.load(&Terrain::shaped(40, num(0.625), |x, z| (x * x + z * z) / 100), GROUND);
             level.pour(Water::lake((0, 0)).height(4));
         }),
         ("T0620", "no lower than 0.00 m", |level| {
-            level.load(&Terrain::shaped(40, 1, |x, z| (x * x + z * z) / 100), GROUND);
+            level.load(&Terrain::shaped(40, num(0.625), |x, z| (x * x + z * z) / 100), GROUND);
             level.pour(Water::lake((0, 0)).height(-1));
         }),
         ("T0620", "another lake near", |level| {

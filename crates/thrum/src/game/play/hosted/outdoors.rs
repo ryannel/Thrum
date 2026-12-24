@@ -20,15 +20,17 @@ pub(super) use drawn::{Outdoors, Parts, prepare};
 #[cfg(not(feature = "outdoors"))]
 pub(super) use missing::{Outdoors, Parts, prepare};
 
-/// Attach what is drawn beside the rows of a scene: the game's model files, its water, the clouds
-/// over that and, over them all, what its walkers have in mind.
+/// Attach what is drawn beside the rows of a scene: the game's model files, the hills it stands on,
+/// its water, the clouds over that and, over them all, what its walkers have in mind.
 pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     host: &mut FrameHost<W, V>,
     models: Option<thrum_asset_gpu::CookedAssets>,
+    hills: Option<thrum_land_gpu::Ground>,
     parts: Option<Parts>,
     minds: Option<Box<dyn SceneContribution>>,
 ) -> Result<(), GameError> {
-    let mut members: Vec<_> = models.map(member).into_iter().collect();
+    let beside = models.map(member).into_iter().chain(hills.map(member));
+    let mut members: Vec<_> = beside.collect();
     #[cfg(feature = "outdoors")]
     if let Some(Parts { water, sky }) = parts {
         let mut list = SceneContributions::new(members);
@@ -122,7 +124,7 @@ mod missing {
     ) -> Result<Option<(Outdoors, Parts)>, GameError> {
         let (named, has) = if game.has_weather() {
             ("scene.weather", "a 3D scene has weather")
-        } else if game.authority.state.level3d.land().is_some() {
+        } else if game.authority.state.level3d.flooded().is_some() {
             ("level.pour", "a level has water")
         } else {
             return Ok(None);

@@ -21,20 +21,17 @@ use crate::{
 };
 
 mod image;
-mod land;
+mod flooded;
 mod shapes;
 mod shown;
+mod soil;
 mod survey;
 mod terrain;
 mod water;
 
-pub(crate) use land::Land;
+pub(crate) use flooded::Flooded;
+pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
-#[cfg(all(
-    feature = "play",
-    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-))]
-pub(crate) use terrain::Dress;
 pub use water::{GroundPoint, Water, WaterAt};
 
 // The byte that says what a piece is, in a world's digest and in its image.
@@ -43,9 +40,9 @@ const MODEL: u8 = 1;
 const BOX: u8 = 2;
 /// A terrain with a material.
 const MADE_TERRAIN: u8 = 3;
-const WATER: u8 = 4;
-/// A terrain with a material and others for its shore and its slopes.
-const DRESSED_TERRAIN: u8 = 5;
+/// A terrain with soils.
+const SOIL_TERRAIN: u8 = 4;
+const WATER: u8 = 5;
 
 #[expect(
     clippy::large_enum_variant,
@@ -77,7 +74,7 @@ impl Solid {
             (Self::Model(a, at, _), Self::Model(b, there, _)) => {
                 a.solid == b.solid && a.size.same_encoding(&b.size) && at.same_encoding(there)
             }
-            (Self::Terrain(a, _), Self::Terrain(b, _)) => a.id() == b.id(),
+            (Self::Terrain(a, _), Self::Terrain(b, _)) => a.same_shape(b),
             (Self::Box(at, size, _), Self::Box(there, other, _)) => {
                 at.same_encoding(there) && size.same_encoding(other)
             }
@@ -88,22 +85,21 @@ impl Solid {
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
         match self {
             Self::Terrain(terrain, layer) => {
-                // A plain terrain is written as it was before a terrain had a material, so the
-                // worlds and saves that hold one keep their digests.
-                let look = terrain.shown();
-                let kind = if look == Terrain::plain().into() {
-                    TERRAIN
-                } else if look == look.material.into() {
-                    MADE_TERRAIN
-                } else {
-                    DRESSED_TERRAIN
+                // A plain terrain is written as it was before a terrain had a material, and one of a
+                // material as before it had soils, so the worlds and saves that hold one keep their
+                // digests.
+                let material = terrain.whole();
+                let kind = match material {
+                    Some(material) if material == Terrain::plain() => TERRAIN,
+                    Some(_) => MADE_TERRAIN,
+                    None => SOIL_TERRAIN,
                 };
                 kind.write(writer);
                 terrain.id().write(writer);
-                match kind {
-                    TERRAIN => {}
-                    MADE_TERRAIN => look.material.write(writer),
-                    _ => look.write(writer),
+                match (kind, material) {
+                    (MADE_TERRAIN, Some(material)) => material.write(writer),
+                    (SOIL_TERRAIN, _) => terrain.soils_name().write(writer),
+                    _ => {}
                 }
                 layer.write(writer);
             }
@@ -144,18 +140,8 @@ pub(crate) struct Recipe {
 /// One thing a level shows.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Drawn<'t> {
-    #[cfg_attr(
-        not(any(
-            test,
-            all(
-                feature = "play",
-                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-            )
-        )),
-        expect(dead_code, reason = "the play host draws the level's pieces from here")
-    )]
-    /// The ground as it stands, and what its water did to it.
-    Terrain(&'t Terrain, Option<&'t Land>),
+    /// The ground as it stands, cut by its water.
+    Terrain(&'t Terrain),
     Model(&'t Model, Transform3d),
 }
 
@@ -290,9 +276,35 @@ impl Recipe {
     }
 }
 
-/// The scene's own ground: solid to the horizon, with its top at height zero.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct Floor(pub(crate) Option<Layer>);
+/// The scene's own ground.
+#[derive(Clone, Default, PartialEq)]
+pub(crate) struct Floor {
+    /// Hills, or none where it is level to the horizon with its top at height zero.
+    land: Option<Terrain>,
+    /// The layer it is solid on.
+    layer: Option<Layer>,
+}
+
+impl Floor {
+    /// The ground a scene declares, if a level can stand on it.
+    pub(crate) fn of(ground: Option<&crate::Ground>) -> Result<Self> {
+        let land = ground.and_then(crate::Ground::land).cloned();
+        if let Some(land) = &land {
+            land.check()?;
+        }
+        let layer = ground.and_then(|ground| ground.layer);
+        Ok(Self { land, layer })
+    }
+
+    /// Its collision, and what that is made from.
+    fn solid(&self) -> Option<Solid> {
+        let layer = self.layer?;
+        Some(match &self.land {
+            Some(land) => Solid::Terrain(land.clone(), layer),
+            None => Solid::Box(vec3(0, -FLOOR_DEPTH, 0), vec3(0, 0, 0), layer),
+        })
+    }
+}
 
 /// What built a piece of collision, so that a changed level builds only what changed.
 struct Source {
@@ -314,33 +326,47 @@ pub(crate) struct Built {
     layers: Vec<Layer>,
     bounds: Bounds3d,
     /// The terrain as its water cut it, for a level that has any.
-    land: Option<Arc<Land>>,
+    flooded: Option<Arc<Flooded>>,
 }
 
 impl Built {
     /// Build a recipe's collision, taking what stands unchanged from an earlier build.
     pub(crate) fn compile(recipe: &Recipe, floor: Floor, earlier: &Self) -> Result<Self> {
+        let flooded = flooded(recipe, &floor, earlier.flooded.as_ref())?;
+        let (layer, mut solid) = (floor.layer, floor.solid());
+        // What water cut is what is stood on, so a level whose water goes builds the ground it had
+        // before.
+        let cut = flooded.as_ref().map(|flooded| flooded.ground().clone());
+        if let (Some(Solid::Terrain(land, _)), Some(cut)) = (&mut solid, &cut) {
+            land.clone_from(cut);
+        }
         let mut out = Self {
             floor,
+            flooded,
             ..Self::default()
         };
-        out.land = land(recipe, floor, earlier.land.as_ref())?;
         let mut bounds: Option<Bounds3d> = None;
         let mut next = 0;
-        if let Some(layer) = floor.0 {
-            let solid = Solid::Box(vec3(0, -FLOOR_DEPTH, 0), vec3(0, 0, 0), layer);
+        if let (Some(layer), Some(solid)) = (layer, solid) {
             let bit = out.bit(layer)?;
-            let half = Number::from_i32(thrum_sim3d::DOMAIN_BOUND);
-            let [x, y, z] = Vector3::AXES;
-            let edges = [x * half, y * Number::from_i32(FLOOR_DEPTH), z * half];
-            let fixed = earlier.kept(&solid, bit, &mut next).map_or_else(
-                || PieceBuilder::default().solid_box(bit, point(vec3(0, -FLOOR_DEPTH, 0)), edges),
-                Ok,
-            );
+            let fixed = match (earlier.kept(&solid, bit, &mut next), &solid) {
+                (Some(fixed), _) => Ok(fixed),
+                (None, Solid::Terrain(land, _)) => {
+                    let field = land.field(true);
+                    field.and_then(|field| PieceBuilder::default().heightfield(bit, field))
+                }
+                (None, _) => {
+                    let half = Number::from_i32(thrum_sim3d::DOMAIN_BOUND);
+                    let [x, y, z] = Vector3::AXES;
+                    let edges = [x * half, y * Number::from_i32(FLOOR_DEPTH), z * half];
+                    let middle = point(vec3(0, -FLOOR_DEPTH, 0));
+                    PieceBuilder::default().solid_box(bit, middle, edges)
+                }
+            };
             out.sources.push(Source {
                 solid,
                 bit,
-                fixed: fixed.expect("the scene's ground is inside the world"),
+                fixed: fixed.map_err(|error| refused("the scene's ground", error.to_string()))?,
                 entry: None,
                 inside: None,
             });
@@ -349,15 +375,19 @@ impl Built {
             let Some(layer) = piece.solid.layer() else {
                 continue;
             };
+            if matches!(piece.solid, Solid::Terrain(..)) && out.floor.land.is_some() {
+                return Err(refused(
+                    "terrain",
+                    "the scene's own ground is a Terrain already".to_owned(),
+                ));
+            }
             let bit = out.bit(layer)?;
             let inside = match &piece.solid {
                 Solid::Model(model, pose, _) => Some(shapes::Placed::new(model, *pose)),
                 _ => None,
             };
-            // What water cut is what is stood on, so a level whose water goes builds the ground
-            // it had before.
-            let solid = match (&piece.solid, &out.land) {
-                (Solid::Terrain(..), Some(land)) => Solid::Terrain(land.ground().clone(), layer),
+            let solid = match (&piece.solid, &cut) {
+                (Solid::Terrain(..), Some(cut)) => Solid::Terrain(cut.clone(), layer),
                 (solid, _) => solid.clone(),
             };
             let fixed = match earlier.kept(&solid, bit, &mut next) {
@@ -449,6 +479,9 @@ const FLOOR_DEPTH: i32 = 64;
 /// image of the world that a link closes on when it passes 4 MiB.
 const SHARED_HEIGHTS: usize = 1_000_000;
 
+/// The most heights of a terrain that water lies on: 1,024 cells a side.
+const WET_HEIGHTS: usize = 1_025 * 1_025;
+
 fn refused(object: &str, reason: String) -> Error {
     refused_with(
         object,
@@ -462,33 +495,46 @@ fn refused_with(object: &str, reason: String, fix: &'static str) -> Error {
 }
 
 /// The ground of a level that has water, or none where nothing was poured.
-fn land(recipe: &Recipe, floor: Floor, earlier: Option<&Arc<Land>>) -> Result<Option<Arc<Land>>> {
+fn flooded(
+    recipe: &Recipe,
+    floor: &Floor,
+    earlier: Option<&Arc<Flooded>>,
+) -> Result<Option<Arc<Flooded>>> {
     if recipe.waters().next().is_none() {
         return Ok(None);
     }
-    let missing = |reason: &str, fix: &'static str| {
-        Err(Error::refused("T0622", "level water", reason.to_owned(), fix))
+    let missing = |reason: String, fix: &'static str| {
+        Err(Error::refused("T0622", "level water", reason, fix))
     };
-    let terrain = recipe.pieces.iter().find_map(|piece| match &piece.solid {
+    let loaded = recipe.pieces.iter().find_map(|piece| match &piece.solid {
         Solid::Terrain(terrain, _) => Some(terrain),
         _ => None,
     });
-    let Some(terrain) = terrain else {
+    if loaded.is_some() && floor.layer.is_some() && floor.land.is_none() {
         return missing(
-            "the level has no terrain for its water to lie on",
-            "Load one first: level.load(&Terrain::flat(128), GROUND).",
+            "the scene's own ground is level, and lies across every hollow that holds water"
+                .to_owned(),
+            "Take scene.ground(..) out: the terrain is the ground.",
+        );
+    }
+    let Some(terrain) = loaded.or(floor.land.as_ref()) else {
+        return missing(
+            "the level has no terrain for its water to lie on".to_owned(),
+            "Give the scene one: scene.ground(Terrain::flat(128).on(GROUND)).",
         );
     };
-    if floor.0.is_some() {
+    terrain.check()?;
+    if terrain.count() > WET_HEIGHTS {
         return missing(
-            "the scene's own ground is level, and lies across every hollow that holds water",
-            "Take scene.ground(..) out, and load Terrain::flat(128) in its place.",
+            format!(
+                "the terrain has {} heights, and water is laid over all of them at once, up to \
+                 {WET_HEIGHTS}",
+                terrain.count()
+            ),
+            "Use a terrain of at most 1,024 cells a side: fewer metres across, or larger cells.",
         );
     }
-    if let Some(fault) = terrain.fault() {
-        return Err(refused("terrain", fault.to_owned()));
-    }
-    land::of(terrain, recipe.waters(), earlier).map(Some)
+    flooded::of(terrain, recipe.waters(), earlier).map(Some)
 }
 
 fn build(solid: &Solid, bit: u8, inside: Option<&shapes::Placed>) -> Result<Fixed> {
@@ -496,10 +542,8 @@ fn build(solid: &Solid, bit: u8, inside: Option<&shapes::Placed>) -> Result<Fixe
         |object: &'static str| move |error: SourceError| refused(object, error.to_string());
     match solid {
         Solid::Terrain(terrain, _) => {
-            if let Some(fault) = terrain.fault() {
-                return Err(refused("terrain", fault.to_owned()));
-            }
-            let field = terrain.field().map_err(invalid("terrain"))?;
+            terrain.check()?;
+            let field = terrain.field(false).map_err(invalid("terrain"))?;
             PieceBuilder::default()
                 .heightfield(bit, field)
                 .map_err(invalid("terrain"))
@@ -604,7 +648,11 @@ impl Cache {
             return Ok(Arc::clone(built));
         }
         self.builds += 1;
-        Ok(Arc::new(Built::compile(recipe, earlier.floor, earlier)?))
+        Ok(Arc::new(Built::compile(
+            recipe,
+            earlier.floor.clone(),
+            earlier,
+        )?))
     }
 }
 
@@ -811,6 +859,28 @@ impl<'t> Level3d<'t> {
         first.map(|piece| self.layer_of(piece))
     }
 
+    /// What the ground is made of at a point, whatever its height: the soil there is most of. Nothing
+    /// off the [`Terrain`], or where the scene has none.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn grip(level: Level3d, wheel: Vec3) -> Num {
+    ///     if level.soil_at(wheel) == Some(SoilAsset::MUD) { num(0.5) } else { num(1.0) }
+    /// }
+    /// ```
+    pub fn soil_at(&self, point: Vec3) -> Option<SoilAsset> {
+        if let Some(flooded) = &self.built.flooded {
+            return flooded.ground().soil_at(point);
+        }
+        let loaded = self.recipe.pieces.iter().rev().find_map(|piece| {
+            let Solid::Terrain(terrain, _) = &piece.solid else {
+                return None;
+            };
+            terrain.soil_at(point)
+        });
+        loaded.or_else(|| self.built.floor.land.as_ref()?.soil_at(point))
+    }
+
     /// Height of the highest solid at these coordinates, on any layer. Nothing where there is no
     /// ground.
     ///
@@ -957,11 +1027,16 @@ impl<'t> Level3d<'t> {
         let named = |level: &Level3d<'_>| -> BTreeMap<(u64, u128), [Vector3; 2]> {
             let pieces = level.built.sources.iter().filter_map(|source| {
                 let (min, max) = source.fixed.world_bounds();
+                // The scene's own ground is as large as the world, and does not change but by water.
                 let ground = match &source.solid {
-                    Solid::Terrain(terrain, _) => terrain.id(),
+                    Solid::Terrain(terrain, _) if level.built.flooded.is_some() => terrain.id(),
                     _ => 0,
                 };
-                let id = level.recipe.pieces[source.entry?].id.0;
+                let id = match source.entry {
+                    Some(entry) => level.recipe.pieces[entry].id.0,
+                    None if ground != 0 => 0,
+                    None => return None,
+                };
                 Some(((id, ground), [min, max]))
             });
             pieces.collect()
@@ -976,11 +1051,11 @@ impl<'t> Level3d<'t> {
     /// ground. A piece that changes is another piece with another name.
     pub(crate) fn pieces(&self) -> (&'t FixedLevel, impl Iterator<Item = u64> + 't) {
         let names = &self.recipe.pieces;
-        let cut = self.built.land.is_some();
+        let cut = self.built.flooded.is_some();
         let name = move |source: &Source| match (&source.solid, source.entry) {
-            (_, None) => 0,
             // No handle is so high, because they are given from the first.
             (Solid::Terrain(terrain, _), _) if cut => terrain.low_id() | 1 << 63,
+            (_, None) => 0,
             (_, Some(entry)) => names[entry].id.0,
         };
         (&self.built.index, self.built.sources.iter().map(name))
@@ -1090,15 +1165,9 @@ impl<'t> Level3d<'t> {
                 continue;
             }
             let holds = match (&source.solid, &source.inside) {
-                (Solid::Terrain(..), _) => {
-                    let (min, max) = source.fixed.world_bounds();
-                    let at = point(centre);
-                    at.x >= min.x
-                        && at.x <= max.x
-                        && at.z >= min.z
-                        && at.z <= max.z
-                        && at.y <= max.y
-                        && self.under(piece, centre)
+                (Solid::Terrain(terrain, _), _) => {
+                    let over = terrain.surface(centre);
+                    over.is_some_and(|height| centre.y <= height)
                 }
                 (_, Some(placed)) => placed.holds(centre),
                 _ => false,
@@ -1107,21 +1176,6 @@ impl<'t> Level3d<'t> {
                 found(piece);
             }
         }
-    }
-
-    /// Whether a terrain's surface is above a point.
-    fn under(&self, piece: usize, at: Vec3) -> bool {
-        let sky = Num(self.built.sources[piece].fixed.world_bounds().1.y) + 1;
-        let mut above = false;
-        let rise = vec3(0, sky - at.y, 0);
-        let mask = 1 << self.built.sources[piece].bit;
-        let cast = self
-            .built
-            .index
-            .each_ray(point(at), point(rise), mask, |found| {
-                above |= found.id.piece == piece;
-            });
-        cast.is_ok() && above
     }
 }
 
@@ -1274,7 +1328,7 @@ impl Held {
     /// Nothing but the scene's own ground, with names from the first.
     #[cfg(feature = "dev")]
     pub(crate) fn clear(&mut self) -> Result {
-        *self = Self::build(Recipe::default(), self.built.floor)?;
+        *self = Self::build(Recipe::default(), self.built.floor.clone())?;
         Ok(())
     }
 
@@ -1282,6 +1336,31 @@ impl Held {
     #[cfg(feature = "multiplayer")]
     pub(crate) fn same(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.recipe, &other.recipe) || self.recipe.same_recipe(&other.recipe)
+    }
+
+    /// The hills this level stands on or was given, for the picture: a loaded terrain with soils, or
+    /// else the scene's own. Water has cut either.
+    pub(crate) fn land(&self) -> Option<&Terrain> {
+        let own = self.built.floor.land.as_ref();
+        if let Some(flooded) = &self.built.flooded {
+            let ground = flooded.ground();
+            return (own.is_some() || ground.whole().is_none()).then_some(ground);
+        }
+        let loaded = self.drawn().find_map(|(_, drawn)| match drawn {
+            Drawn::Terrain(terrain) if terrain.whole().is_none() => Some(terrain),
+            _ => None,
+        });
+        loaded.or(own)
+    }
+
+    /// What was found wrong with a function of heights since it was first asked.
+    pub(crate) fn fault(&self) -> Option<Error> {
+        let floor = self.built.floor.land.iter();
+        let loaded = self.recipe.pieces.iter().filter_map(|piece| match &piece.solid {
+            Solid::Terrain(terrain, _) => Some(terrain),
+            _ => None,
+        });
+        floor.chain(loaded).find_map(Terrain::found)
     }
 
     pub(crate) fn view<'t>(

@@ -19,7 +19,7 @@ use thrum_render::{
 use crate::{
     Pose3d, Terrain, TestGame,
     frame::model::Material,
-    level3d::{Drawn, Dress, Held, Land, Recipe},
+    level3d::{Drawn, Held, Recipe},
 };
 
 use super::{
@@ -45,8 +45,19 @@ pub(super) struct LevelModels {
     /// A terrain has to be asked for again, once the one before it is drawn.
     waits: bool,
     ground: Ground,
-    /// What the terrain is made of, and the material that shows it.
-    dress: Option<(u32, Dress)>,
+}
+
+/// Whether anything beside these rows draws ground with soils.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Soils {
+    Drawn,
+    /// Such ground is a mesh here, as any other is, in the colour of the soil that lies everywhere.
+    OneColour,
+}
+
+/// Which terrains these rows draw.
+fn is_mesh(terrain: &Terrain, soils: Soils) -> bool {
+    terrain.whole().is_some() || soils == Soils::OneColour
 }
 
 impl LevelModels {
@@ -59,7 +70,13 @@ impl LevelModels {
         u32::try_from(limits.max().unwrap_or(0)).unwrap_or(u32::MAX)
     }
 
-    pub(super) fn new(game: &TestGame, first_row: u32, first_material: u32, binding: u64) -> Self {
+    pub(super) fn new(
+        game: &TestGame,
+        first_row: u32,
+        first_material: u32,
+        binding: u64,
+        soils: Soils,
+    ) -> Self {
         Self {
             first: [first_row, first_material],
             places: vec![false; Self::places_in(game) as usize],
@@ -67,8 +84,7 @@ impl LevelModels {
             recipe: None,
             rows: Vec::new(),
             waits: false,
-            ground: Ground::new(&game.authority.state.level3d, binding),
-            dress: None,
+            ground: Ground::new(&game.authority.state.level3d, binding, soils),
         }
     }
 
@@ -104,11 +120,6 @@ impl LevelModels {
         self.ground.notice.take()
     }
 
-    /// The material that shows the terrain, and what the terrain's shore and slopes are made of.
-    pub(super) const fn dress(&self) -> Option<(u32, Dress)> {
-        self.dress
-    }
-
     /// The rows of what stands now.
     pub(super) fn standing(&self) -> &[RenderRow] {
         &self.rows
@@ -134,7 +145,6 @@ impl LevelModels {
         self.waits = false;
         let before = std::mem::take(&mut self.held);
         self.places.fill(false);
-        let dressed = self.dress.take();
         for (piece, _) in level.drawn() {
             if let Some(&place) = before.get(&piece.0) {
                 self.held.insert(piece.0, place);
@@ -144,6 +154,9 @@ impl LevelModels {
         self.rows.clear();
         let mut free = (0..).zip(&self.places).filter(|(_, taken)| !**taken);
         for (piece, drawn) in level.drawn() {
+            if matches!(drawn, Drawn::Terrain(terrain) if !is_mesh(terrain, self.ground.soils)) {
+                continue;
+            }
             let known = self.held.get(&piece.0).copied();
             // A level never holds more than its scene's limit, which these places are.
             let Some(place) = known.or_else(|| free.next().map(|(place, _)| place)) else {
@@ -154,15 +167,10 @@ impl LevelModels {
             let slot = self.first[1] + place;
             let material = match drawn {
                 Drawn::Model(model, _) => model.material,
-                Drawn::Terrain(terrain, _) => {
-                    self.dress = Some((slot, terrain.shown()));
-                    terrain.shown().material
-                }
+                Drawn::Terrain(terrain) => terrain.lowest(),
             };
-            let undressed = self.dress.filter(|(at, _)| *at == slot) != dressed;
-            let redressed = undressed && matches!(drawn, Drawn::Terrain(..));
             if let Some(row) = materials.get_mut(slot as usize)
-                && (*row != material || redressed)
+                && *row != material
             {
                 *row = material;
                 changed(slot);
@@ -186,9 +194,9 @@ impl LevelModels {
                             .with_mesh(part.mesh())
                     }));
                 }
-                Drawn::Terrain(terrain, land) => {
+                Drawn::Terrain(terrain) => {
                     let [x, y, z] = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| axis.to_array());
-                    if let Some(mesh) = self.ground.mesh(terrain, land) {
+                    if let Some(mesh) = self.ground.mesh(terrain) {
                         self.rows
                             .push(row(0, [0.0; 3]).with_basis([x, y, z]).with_mesh(mesh));
                     } else {
@@ -213,18 +221,20 @@ struct Ground {
     writing: Option<u64>,
     /// The largest buffer the device binds.
     binding: u64,
+    soils: Soils,
     notice: Option<String>,
 }
 
 impl Ground {
-    fn new(level: &Held, binding: u64) -> Self {
+    fn new(level: &Held, binding: u64, soils: Soils) -> Self {
         let mut prepared: Vec<_> = Mesh::ALL.map(Mesh::build).into();
         let mut held = BTreeMap::new();
         for (_, drawn) in level.drawn() {
-            if let Drawn::Terrain(terrain, land) = drawn {
-                let id = land.map_or(terrain.id(), Land::id);
-                held.insert(id, (mesh_index(prepared.len()), 0));
-                prepared.push(surface(terrain, land));
+            if let Drawn::Terrain(terrain) = drawn
+                && is_mesh(terrain, soils)
+            {
+                held.insert(terrain.id(), (mesh_index(prepared.len()), 0));
+                prepared.push(surface(terrain));
             }
         }
         let spare = TERRAINS.saturating_sub(held.len());
@@ -236,24 +246,32 @@ impl Ground {
             busy: false,
             writing: None,
             binding,
+            soils,
             notice: None,
         }
     }
 
     /// The mesh of a terrain, made when no mesh holds it. `None` for a terrain that is too large to
     /// draw, or while the device takes the ones before it.
-    fn mesh(&mut self, terrain: &Terrain, land: Option<&Land>) -> Option<u32> {
-        let id = land.map_or(terrain.id(), Land::id);
+    fn mesh(&mut self, terrain: &Terrain) -> Option<u32> {
         self.asked += 1;
         self.busy = self.writing.is_some();
-        if let Some((mesh, asked)) = self.held.get_mut(&id) {
+        if let Some((mesh, asked)) = self.held.get_mut(&terrain.id()) {
             *asked = self.asked;
             return Some(*mesh);
         }
         if self.busy {
             return None;
         }
-        let made = MeshRowGeometry::new(surface(terrain, land), self.binding).and_then(|geometry| {
+        if terrain.whole().is_none() {
+            self.notice = Some(
+                "a terrain with soils is drawn in the colour of its first one, because no scene of \
+                 this game stands on such ground and the game started without. Give it to \
+                 `scene.ground`, or load it in the first scene's `on_enter`."
+                    .to_owned(),
+            );
+        }
+        let made = MeshRowGeometry::new(surface(terrain), self.binding).and_then(|geometry| {
             if let Ok(mesh) = self.meshes.add(geometry.clone()) {
                 return Ok(mesh);
             }
@@ -267,7 +285,7 @@ impl Ground {
         });
         match made {
             Ok(mesh) => {
-                self.held.insert(id, (mesh, self.asked));
+                self.held.insert(terrain.id(), (mesh, self.asked));
                 Some(mesh)
             }
             // The mesh to replace has not reached the device yet.
@@ -316,14 +334,6 @@ impl Ground {
     }
 }
 
-/// How much of the ground is steep, by the rise in its unnormalised normal: from none at 30
-/// degrees to all of it at 40.
-fn steep(normal: Vec3) -> f32 {
-    let rise = normal.x.hypot(normal.z);
-    let part = ((rise - 0.577) / (0.839 - 0.577)).clamp(0.0, 1.0);
-    part * part * (3.0 - 2.0 * part)
-}
-
 fn mesh_index(count: usize) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
@@ -331,17 +341,15 @@ fn mesh_index(count: usize) -> u32 {
 /// How far a terrain's edge goes down below its lowest height, so that it has a thickness.
 const DEPTH: f32 = 1.0;
 
-/// The closed solid under a terrain's heights. Each cell is the two triangles it is stood on. A
-/// height's texture coordinates say how much of the ground there is shore, and how much is steep.
-fn surface(terrain: &Terrain, land: Option<&Land>) -> SyntheticMesh {
-    let water = land.map(Land::lattice);
+/// The closed solid under a terrain's heights. Each cell is the two triangles it is stood on.
+fn surface(terrain: &Terrain) -> SyntheticMesh {
     let (width, depth) = terrain.size();
     let cell = terrain.cell().float();
     let origin = Vec3::from_array(terrain.origin().f32());
     let heights: Vec<f32> = terrain
         .heights()
         .iter()
-        .map(|height| height.float())
+        .map(|height| f32::from_bits(height.to_bits()))
         .collect();
     let floor = heights.iter().copied().fold(f32::INFINITY, f32::min) - DEPTH;
     let height = |x: usize, z: usize| heights[z.min(depth - 1) * width + x.min(width - 1)];
@@ -366,10 +374,11 @@ fn surface(terrain: &Terrain, land: Option<&Land>) -> SyntheticMesh {
                 1.0,
                 slope(height(x, north), height(x, south), south - north),
             );
-            let shore = water.map_or(0.0, |water| water.shore_at(x, z));
-            let made = [shore, steep(normal)];
-            mesh.vertices
-                .push(vertex(place(x, z, height(x, z)), normal.normalize(), made));
+            mesh.vertices.push(vertex(
+                place(x, z, height(x, z)),
+                normal.normalize(),
+                [0.0; 2],
+            ));
         }
     }
     for z in 0..depth - 1 {
@@ -431,7 +440,7 @@ fn surface(terrain: &Terrain, land: Option<&Land>) -> SyntheticMesh {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Camera3d, Color, Game, Layer, LevelMut3d, Model, Result, Scene, vec3};
+    use crate::{Camera3d, Color, Game, Layer, LevelMut3d, Model, Result, Scene, Soil, vec3};
 
     type At = crate::Vec3;
 
@@ -444,7 +453,7 @@ mod tests {
     #[test]
     fn a_terrain_is_drawn_as_the_closed_ground_it_is_stood_on() {
         let terrain = hill(3);
-        let built = surface(&terrain, None);
+        let built = surface(&terrain);
         assert_eq!(super::super::meshes::tests::open_edges(&built), 0);
         let (min, max) = built.vertices.iter().fold(
             [Vec3::MAX, Vec3::MIN].into(),
@@ -471,7 +480,7 @@ mod tests {
             })
             .test()?;
         let mut materials = [Material::matte(Color::WHITE); 6];
-        let mut models = LevelModels::new(&game, 100, 2, 1 << 27);
+        let mut models = LevelModels::new(&game, 100, 2, 1 << 27, Soils::Drawn);
         let red = Material::matte(Color::RED);
         let [ball, post] = game.run(move |mut level: LevelMut3d<'_>| {
             let ball = level.place(Model::sphere(1), vec3(0, 1, 0));
@@ -520,7 +529,7 @@ mod tests {
             .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
             .test()?;
         let mut materials = [Material::matte(Color::WHITE); 256];
-        let mut models = LevelModels::new(&game, 1, 0, 1 << 27);
+        let mut models = LevelModels::new(&game, 1, 0, 1 << 27, Soils::OneColour);
         for height in (0..9).chain([3, 3]) {
             game.run(move |mut level: LevelMut3d<'_>| {
                 level.load(&hill(height).material(Color::GREEN), SOLID);
@@ -535,12 +544,33 @@ mod tests {
         }
         assert_eq!(models.take_notice(), None);
 
-        let models = LevelModels::new(&game, 1, 0, 1 << 27);
+        let models = LevelModels::new(&game, 1, 0, 1 << 27, Soils::Drawn);
         assert_eq!(
             models.prepared().len(),
             Mesh::ALL.len() + 1,
             "a level that stands already"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn soils_that_nothing_else_draws_are_drawn_in_one_colour_and_said() -> Result {
+        let mut game = Game::new("Moor")
+            .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
+            .test()?;
+        game.run(|mut level: LevelMut3d<'_>| {
+            let rock = Soil::new(Color::GREY).steep(20, 30);
+            level.load(&hill(2).material(Color::GREEN).soil(rock), SOLID);
+        })?;
+        let mut materials = [Material::matte(Color::WHITE); 256];
+        for (soils, rows) in [(Soils::Drawn, 0), (Soils::OneColour, 1)] {
+            let mut models = LevelModels::new(&game, 1, 0, 1 << 27, soils);
+            models.ground.held.clear();
+            models.follow(&game.authority.state.level3d, &mut materials, |_| ());
+            assert_eq!(models.standing().len(), rows);
+            assert_eq!(models.take_notice().is_some(), rows == 1);
+        }
+        assert_eq!(materials[0], Material::matte(Color::GREEN));
         Ok(())
     }
 }

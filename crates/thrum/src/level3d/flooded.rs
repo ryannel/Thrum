@@ -7,6 +7,8 @@ use super::{
     survey::{Report, Survey},
     water::{Water, WaterAt},
 };
+use thrum_land::Map;
+
 use crate::{Num, Result, data::schema_hash, vec3};
 
 /// How far from the water its shore reaches, over the ground and up it, in metres.
@@ -14,7 +16,7 @@ const SHORE_REACH: f64 = 5.0;
 const SHORE_RISE: f64 = 0.7;
 
 /// A terrain with water on it.
-pub(crate) struct Land {
+pub(crate) struct Flooded {
     /// What the terrain and its water were compiled from.
     key: u128,
     ground: Terrain,
@@ -42,13 +44,13 @@ pub(crate) struct Lattice {
     pub(crate) shore: Vec<f32>,
 }
 
-impl std::fmt::Debug for Land {
+impl std::fmt::Debug for Flooded {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Land({:x})", self.key)
+        write!(f, "Flooded({:x})", self.key)
     }
 }
 
-impl Land {
+impl Flooded {
     /// The key of a terrain with this water.
     pub(super) fn key<'w>(terrain: &Terrain, waters: impl Iterator<Item = &'w Water>) -> u128 {
         waters.fold(terrain.id(), |key, water| {
@@ -64,11 +66,12 @@ impl Land {
         waters: impl Iterator<Item = &'w Water> + Clone,
     ) -> Result<Self> {
         let survey = Survey::of(terrain, waters)?;
-        let heights = survey.ground.iter().map(|&metres| rounded(metres)).collect();
+        let heights = survey.ground.iter().map(|&metres| rounded(metres).0).collect();
+        let lattice = Lattice::of(&survey);
         Ok(Self {
             key,
-            ground: terrain.with_heights(heights),
-            lattice: Lattice::of(&survey),
+            ground: terrain.flooded(heights, lattice.shores(terrain.size().into())),
+            lattice,
             reports: survey.reports,
         })
     }
@@ -136,7 +139,7 @@ impl Land {
         let whole = self.ground.size().0;
         let heights = self.ground.heights();
         let corner = |dx: usize, dz: usize| Corner {
-            ground: heights[(row + dz) * whole + column + dx],
+            ground: Num(heights[(row + dz) * whole + column + dx]),
             water: (row + dz - first[1]) * width + column + dx - first[0],
         };
         // Both triangles share the edge from the lowest x and z to the highest.
@@ -175,13 +178,28 @@ struct Corner {
 }
 
 impl Lattice {
-    /// How much of the ground at one of the terrain's heights is shore.
-    pub(crate) fn shore_at(&self, x: usize, z: usize) -> f32 {
-        let column = x.checked_sub(self.first[0]).filter(|x| *x < self.width);
-        let row = z.checked_sub(self.first[1]).filter(|z| *z < self.depth);
-        column
-            .zip(row)
-            .map_or(0.0, |(column, row)| self.shore[row * self.width + column])
+    /// How much of each cell of the whole terrain is shore, as a picture laid over it.
+    fn shores(&self, [across, down]: [usize; 2]) -> Map {
+        let mut grey = vec![0; (across - 1) * (down - 1)];
+        let cells = |of: usize| of.saturating_sub(1);
+        for row in 0..cells(self.depth) {
+            for column in 0..cells(self.width) {
+                let first = row * self.width + column;
+                let corners = [first, first + 1, first + self.width, first + self.width + 1];
+                let part = corners.map(|at| self.shore[at].min(1.0)).iter().sum::<f32>() / 4.0;
+                let at = (row + self.first[1]) * (across - 1) + column + self.first[0];
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "a part is from 0 to 1"
+                )]
+                {
+                    grey[at] = (part * 255.0 + 0.5) as u8;
+                }
+            }
+        }
+        let [width, depth] = [across, down].map(|side| u32::try_from(side - 1).unwrap_or(u32::MAX));
+        Map::from_grey(width, depth, grey).expect("a terrain is no larger than a picture may be")
     }
 
     fn of(survey: &Survey) -> Self {
@@ -320,12 +338,12 @@ const fn whole_cells(value: f64) -> usize {
 pub(super) fn of<'w>(
     terrain: &Terrain,
     waters: impl Iterator<Item = &'w Water> + Clone,
-    earlier: Option<&Arc<Land>>,
-) -> Result<Arc<Land>> {
-    let key = Land::key(terrain, waters.clone());
+    earlier: Option<&Arc<Flooded>>,
+) -> Result<Arc<Flooded>> {
+    let key = Flooded::key(terrain, waters.clone());
     match earlier.filter(|land| land.is(key)) {
         // The same ground may have been given another material since.
-        Some(land) if land.ground.shown() == terrain.shown() => Ok(Arc::clone(land)),
-        _ => Ok(Arc::new(Land::compile(key, terrain, waters)?)),
+        Some(land) if land.ground.soils() == terrain.soils() => Ok(Arc::clone(land)),
+        _ => Ok(Arc::new(Flooded::compile(key, terrain, waters)?)),
     }
 }

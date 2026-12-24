@@ -111,17 +111,12 @@ impl LiveMaterials {
     }
 }
 
-/// The flags that say a ground has two more materials.
-const DRESSED: u32 = 6;
-
-/// Encode a row this single opaque closure can shade: no images, and no flags but a ground's.
+/// Encode a row this single opaque closure can shade: no flags, no images.
 fn pack(
     material: &MaterialRecord,
     classes: &TextureClasses,
 ) -> Result<[u8; MATERIAL_BYTES], RenderError> {
-    if material.flags[0] & !DRESSED != 0
-        || material.flags[3] != 0
-        || material.texture_layers != [0; 4] {
+    if material.flags != [0; 4] || material.texture_layers != [0; 4] {
         return Err(RenderError::UnsupportedSyntheticMaterial);
     }
     Ok(material.pack(classes)?)

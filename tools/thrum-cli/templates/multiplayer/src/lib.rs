@@ -9,7 +9,12 @@ pub fn game() -> Game {
         .max_entities(736)
         .multiplayer(Multiplayer::players(1..=4))
         .save(rules::capture)
-        .lobby(Lobby::standard().ready_up().starts(rules::Arena).continues::<rules::Journey>(Slot::AUTO))
+        .lobby(
+            Lobby::standard()
+                .ready_up()
+                .starts(rules::Arena)
+                .continues::<rules::Journey>(Slot::AUTO),
+        )
         .scene((rules::arena, screen))
         .scene(ended)
 }
@@ -74,7 +79,9 @@ fn upgrade_cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, rules::Upgrade>) {
             } else {
                 card.chosen()
             };
-            if chosen { offer.choose(upgrade.clone()); }
+            if chosen {
+                offer.choose(upgrade.clone());
+            }
         }
     });
 }
@@ -96,17 +103,6 @@ mod tests {
         game.step_for(seconds(4.5))?;
         assert_eq!(game.resource::<rules::Wave>()?.number, 2);
         assert_eq!(game.resource::<rules::Wave>()?.upgrades, [1, 0, 0, 0]);
-        Ok(())
-    }
-
-    #[test]
-    fn save_fixture_when_requested() -> Result {
-        let Ok(path) = std::env::var("THRUM_MATCH_TEST_SAVE") else { return Ok(()); };
-        let mut game = game().test()?;
-        game.screen().click("Play alone")?;
-        game.step_for(seconds(10))?;
-        let bytes = game.save_bytes(Slot::AUTO)?.expect("the wave saved its checkpoint");
-        std::fs::write(path, bytes).expect("write the requested fixture");
         Ok(())
     }
 
@@ -133,7 +129,10 @@ mod tests {
         }
         let ended = table.host().scene::<rules::Ended>()?;
         assert!(ended.wave > 0 && ended.kills > 0);
-        println!("Match defeat at tick {}: {ended:?}", table.host().committed_tick());
+        println!(
+            "Match defeat at tick {}: {ended:?}",
+            table.host().committed_tick()
+        );
         table.step_for(seconds(10))?;
         assert_eq!(table.host().scene::<rules::Ended>()?, ended);
         assert_eq!(table.peer(guest).scene::<rules::Ended>()?, ended);
@@ -158,7 +157,10 @@ mod tests {
         assert!(table.host().get::<rules::Health>(last)?.0 > 0);
         table.set(last, rules::Health(0))?;
         table.step_for(seconds(0.5))?;
-        assert_eq!(table.host().scene::<rules::Ended>()?, table.peer(guest).scene::<rules::Ended>()?);
+        assert_eq!(
+            table.host().scene::<rules::Ended>()?,
+            table.peer(guest).scene::<rules::Ended>()?
+        );
         assert!(table.digests_agree());
         Ok(())
     }

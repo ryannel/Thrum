@@ -402,7 +402,7 @@ impl Level3d<'_> {
     /// ```
     pub fn water(&self, place: impl Into<GroundPoint>) -> Option<WaterAt> {
         let place = place.into();
-        self.built.land.as_ref()?.water([place.x, place.z])
+        self.built.flooded.as_ref()?.water([place.x, place.z])
     }
 }
 

@@ -106,7 +106,7 @@ impl Survey {
             ground: terrain
                 .heights()
                 .iter()
-                .map(|height| metres(*height))
+                .map(|height| metres(Num(*height)))
                 .collect(),
             level: vec![None; count],
             bank: vec![None; count],
