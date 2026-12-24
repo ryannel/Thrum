@@ -216,8 +216,14 @@ fn apply_providers(source: String, cloud: bool, shadowed: SunShadows) -> String 
     if !cloud {
         return source;
     }
+    let direct = "sun_irradiance(input.world_position)*sun_factor";
+    // Ground that clouds do not shade looks plausible, so a line that no longer fits is an error.
+    assert!(
+        source.contains(direct),
+        "the light step has no place for the clouds' shade"
+    );
     let shaded = source.replace(
-        "sun_irradiance(input.world_position)*sun_factor",
+        direct,
         "sun_irradiance(input.world_position)*sun_factor*cloud_factor(input.world_position)",
     );
     format!("{shaded}\n{}", crate::atmosphere::CLOUD_SHADER_SOURCE)
@@ -503,6 +509,11 @@ fn compose_probes(mut source: String, has_environment: bool) -> String {
             "probe composition must scale every environment reflection site"
         );
         source = unocc_parts.join(unocc_replacement);
+        // What contact leaves of the reflection is dimmed too, or a room has no contact shade.
+        source = source.replace(
+            "min(ao, specular)*environment*ess",
+            "min(ao, specular)*(environment_open_sky*environment)*ess",
+        );
     }
     source
 }
@@ -983,7 +994,8 @@ mod ambient_occlusion_selection {
                     translucent: false,
                     reflections: false,
                 });
-                let expected_sites = if occlusion.is_some() { 2 } else { 1 };
+                // With occlusion, the light contact leaves is dimmed as the whole of it is.
+                let expected_sites = if occlusion.is_some() { 3 } else { 1 };
                 assert_eq!(
                     source.matches("environment_open_sky*environment").count(),
                     expected_sites,
