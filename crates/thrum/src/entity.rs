@@ -105,7 +105,7 @@ macro_rules! bundle {
     )+};
 }
 
-bundle!((A 0), (A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3), (A 0, B 1, C 2, D 3, E 4), (A 0, B 1, C 2, D 3, E 4, F 5));
+bundle!((A 0), (A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3), (A 0, B 1, C 2, D 3, E 4), (A 0, B 1, C 2, D 3, E 4, F 5), (A 0, B 1, C 2, D 3, E 4, F 5, G 6), (A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7));
 
 /// Spawn, despawn, insert and remove at the end of a rule.
 /// ```
@@ -212,7 +212,7 @@ impl Changes {
         columns: &[Column],
     ) -> Result {
         self.apply_family(candidate, world, bindings)?;
-        self.check(world, bindings, columns, "dev edit")?;
+        self.check(world, bindings, columns, "dev edit", &candidate.state)?;
         candidate.state.next_entity = self.next_entity;
         Ok(())
     }
@@ -697,9 +697,12 @@ impl Changes {
         bindings: &Bindings,
         columns: &[Column],
         rule: &str,
+        state: &crate::runtime::State,
     ) -> Result {
         let mut unknown = None;
+        let mut walks = false;
         let mut check = |column: Column| {
+            walks |= column.type_id == std::any::TypeId::of::<crate::Walker3d>();
             if !columns.iter().any(|known| known.key == column.key) {
                 unknown.get_or_insert(column.name);
             }
@@ -717,6 +720,13 @@ impl Changes {
                 format!("component {name} is not registered"),
                 "Declare it in a rule signature or register it with Game::component::<T>().",
             ));
+        }
+        if walks
+            && state
+                .resource::<crate::walkers3d::WalkersGround3d>()
+                .is_none()
+        {
+            return Err(crate::walkers3d::unstepped(rule));
         }
         for (_, birth) in &self.spawns {
             for hooks in crate::physics::bodies(columns) {
@@ -1001,7 +1011,13 @@ unsafe impl Param for Entities<'_> {
             .candidate
             .replaced_glyphs
             .append(&mut state.kept_glyphs);
-        state.check(&world, context.bindings, context.columns, context.name)?;
+        state.check(
+            &world,
+            context.bindings,
+            context.columns,
+            context.name,
+            &context.candidate.state,
+        )?;
         context.candidate.state.next_entity = state.next_entity;
         Ok(())
     }

@@ -549,6 +549,23 @@ impl<S: SceneType> Scene<S> {
         self.definition.resources.push(physics);
     }
 
+    /// Set how the scene's walkers are worked out: how many of them steer every tick. A scene that
+    /// names `walkers3d::step` and sets nothing steers the 400 nearest a player every tick.
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().walkers3d(Walkers3d::default().in_full(800));
+    /// ```
+    pub fn walkers3d(&mut self, walkers: crate::walkers3d::Walkers3d) {
+        let walkers: ValueRef = Arc::new(walkers);
+        self.definition.resources.retain(|known| {
+            known
+                .any()
+                .downcast_ref::<crate::walkers3d::Walkers3d>()
+                .is_none()
+        });
+        self.definition.resources.push(walkers);
+    }
+
     /// Describe the glyphs of maps loaded in this scene.
     ///
     /// ```

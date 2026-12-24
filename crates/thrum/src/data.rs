@@ -141,6 +141,27 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
         None
     }
 
+    /// Take in an edit of the 3D level the moment it stands.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Data, Level3d, Num};
+    /// fn edited(mut score: Num, before: &Level3d<'_>, after: &Level3d<'_>) { score.level3d_changed(before, after); }
+    /// ```
+    fn level3d_changed(&mut self, _before: &crate::Level3d<'_>, _after: &crate::Level3d<'_>) {}
+
+    /// What a reload of the code hands over besides the world, so that the new code need not work it out
+    /// again.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Data, Level3d, Num};
+    /// fn carried(level: &Level3d<'_>) -> bool { !Num::ONE.hand_over(level).is_empty() }
+    /// ```
+    fn hand_over(&self, _level: &crate::Level3d<'_>) -> Vec<Vec<u8>> {
+        Vec::new()
+    }
+
     /// How a rigid body meets the collider and transform beside it. None for other values.
     #[doc(hidden)]
     ///

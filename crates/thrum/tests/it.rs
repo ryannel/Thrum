@@ -105,6 +105,7 @@ mod save_level;
 mod save_profile;
 mod save_restore;
 mod touch_controls;
+mod walkers3d;
 
 mod demo_traps;
 #[cfg(all(feature = "dev", feature = "ui"))]

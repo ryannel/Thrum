@@ -33,7 +33,7 @@ fn reach(height: Num) -> Num {
 }
 
 /// The least upward part of a normal that a slope no steeper than this has.
-pub(super) fn walkable(slope: Angle) -> Num {
+pub(crate) fn walkable(slope: Angle) -> Num {
     (slope.direction().x - Num::from(1) / 1_024).max(0)
 }
 
@@ -183,6 +183,12 @@ impl<'t> Move3d<'t> {
     }
 
     /// Whether the shape stands on a floor where it is, on any layer.
+    /// Advance against what a filter lets through.
+    pub(crate) fn through(mut self, filter: Filter) -> Moved3d {
+        self.filter = filter;
+        self.resolve()
+    }
+
     pub(crate) fn stands(self) -> bool {
         self.resolve().on_floor()
     }

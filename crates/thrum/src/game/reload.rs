@@ -335,6 +335,9 @@ pub(crate) struct ReloadHandoff {
     /// Why there is none, when the old code's own level is refused in the world as it stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     level_refused: Option<String>,
+    /// What the resources had worked out, which the new code need not do again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    made: Vec<Vec<u8>>,
 }
 
 /// One setting clamped to the nearest end of its newly declared slider range.
@@ -498,6 +501,7 @@ impl TestGame {
             restart,
             level: None,
             level_refused: None,
+            made: self.authority.state.resources.hand_over(&self.level3d()),
         })
     }
 
@@ -723,15 +727,15 @@ impl Game {
         handoff: ReloadHandoff,
     ) -> Result<(TestGame, ReloadOutcome)> {
         let first = (self.first)();
-        #[cfg(feature = "dev")]
         let mut handoff = handoff;
+        crate::walkers3d::take_over(std::mem::take(&mut handoff.made));
         #[cfg(feature = "dev")]
         let (level, refused) = (handoff.level.take(), handoff.level_refused.take());
         let mut game = self.start_with_entry(
             first,
             0,
             super::DEFAULT_HISTORY,
-            &restart::Entry::Reload(handoff),
+            &restart::Entry::Reload(Box::new(handoff)),
         )?;
         #[cfg_attr(
             not(feature = "dev"),

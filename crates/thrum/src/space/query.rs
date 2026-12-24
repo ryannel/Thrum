@@ -64,6 +64,10 @@ impl Layers {
         self
     }
 
+    pub(crate) fn named(self) -> impl Iterator<Item = Layer> {
+        self.inline.into_iter().flatten().chain(self.more)
+    }
+
     pub(crate) fn contains(&self, layer: Layer) -> bool {
         self.inline.contains(&Some(layer)) || self.more.contains(&layer)
     }

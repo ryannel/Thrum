@@ -1310,20 +1310,36 @@ fn refusal(error: StepError, entries: &[BodyEntry]) -> crate::Error {
 /// The names the rigid-body steps are registered by.
 const STEP_NAME: &str = "thrum::physics::step";
 pub(crate) const STEP3D_NAME: &str = "thrum::physics3d::step";
+/// The name the walkers' step is registered by.
+const WALKERS3D_NAME: &str = "thrum::walkers3d::step";
 
 /// Whether a rule is one of the SDK's rigid-body steps.
 pub(crate) fn is_step(rule: &str) -> bool {
     rule == STEP_NAME || rule == STEP3D_NAME
 }
 
+/// Whether a rule is one of the SDK's own that a scene names.
+pub(crate) fn is_own(rule: &str) -> bool {
+    is_step(rule) || rule == WALKERS3D_NAME
+}
+
+/// Where a rigid-body step goes among a scene's rules.
+const PLACE: &str =
+    "Name the step once, between the rules that apply forces and the rules that read contacts.";
+
 /// Give a scene that names a step what the step steps with: the scene's settings, or the
 /// defaults, and the resource that holds every pair's contact. A scene names a step once.
 pub(crate) fn complete_scene(definition: &mut crate::scene::Definition) -> crate::Result {
-    let steps: [(&str, crate::runtime::ValueRef); 2] = [
-        (STEP_NAME, Arc::new(Physics2d::default())),
-        (STEP3D_NAME, Arc::new(crate::Physics3d::default())),
+    let steps: [(&str, crate::runtime::ValueRef, &str); 3] = [
+        (STEP_NAME, Arc::new(Physics2d::default()), PLACE),
+        (STEP3D_NAME, Arc::new(crate::Physics3d::default()), PLACE),
+        (
+            WALKERS3D_NAME,
+            Arc::new(crate::walkers3d::Walkers3d::default()),
+            "Name the step once, after the rules that give orders and before physics3d::step.",
+        ),
     ];
-    for (name, settings) in steps {
+    for (name, settings, place) in steps {
         let mut named = definition
             .main
             .iter()
@@ -1337,7 +1353,7 @@ pub(crate) fn complete_scene(definition: &mut crate::scene::Definition) -> crate
                 "T0250",
                 definition.label,
                 format!("{short} is named more than once in the scene's rules"),
-                "Name the step once, between the rules that apply forces and the rules that read contacts.",
+                place,
             ));
         }
         // Only the step's own signature leads to its contacts, so that a game without it does
