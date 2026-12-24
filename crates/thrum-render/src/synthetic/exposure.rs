@@ -54,7 +54,7 @@ fn incident_sun_source(body: &str, variant: crate::shaders::CloudVariant) -> Str
 
 pub(crate) fn world_light_source(variant: crate::shaders::CloudVariant) -> String {
     let body = exposure_source!(wgsl!(@exposure_body
-        "                let adapted = adapt_world_light_ev(raw_ev, measured, parameters.zw);\n                ev = adapted.x;\n                inverse = CAMERA_EXPOSURE_NORMALIZATION * exp2(ev);\n                flags = select(0u, WORLD_LIGHT_ADAPTING, adapted.y > 0.0);\n"));
+        "                let adapted = adapt_world_light_ev(raw_ev, caught);\n                ev = adapted.x;\n                inverse = CAMERA_EXPOSURE_NORMALIZATION * exp2(ev);\n                flags = select(0u, WORLD_LIGHT_ADAPTING, adapted.y > 0.0);\n"));
     let source = if variant.present() {
         incident_sun_source(body, variant)
     } else {
@@ -232,7 +232,7 @@ impl ExposureResolve {
             binding::uniform(4, visibility, ENVIRONMENT_BYTES),
             binding::uniform(2, visibility, history_gpu::SERIAL_BYTES),
             binding::storage(3, visibility, false, SAMPLE_BYTES),
-            binding::uniform(6, visibility, super::camera_eye::STATE_BYTES),
+            binding::storage(6, visibility, false, super::camera_eye::STATE_BYTES),
         ];
         let mut entries = Vec::from(entries);
         if adapt {

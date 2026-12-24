@@ -16,7 +16,7 @@ use thrum_render::{
     runtime::{FrameConfig, FrameError, FrameHost, SceneFrame, SceneSource},
 };
 
-use super::{RunningGame, Source, World, solids::Solids};
+use super::{RunningGame, Source, World, outdoors, solids::Solids};
 
 pub(super) const fn config(gpu: &Gpu<'_>) -> FrameConfig {
     FrameConfig {
@@ -45,14 +45,17 @@ pub(super) fn too_large(limit: u32, error: FrameError) -> GameError {
 pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
     gpu: Gpu<'_>,
     world: World,
-    source: Source,
+    mut source: Source,
     governed: bool,
     map_source: impl FnOnce(Source) -> V,
-) -> Result<FrameHost<World, V>, GameError> {
+) -> Result<(FrameHost<World, V>, Option<outdoors::Sky>), GameError> {
     let solids = source.solids()?;
     let (look, reconstruction) = solids.look();
     let limit = solids.limit();
-    let scene = solids.scene().map_err(FrameError::Render)?;
+    let mut scene = solids.scene().map_err(FrameError::Render)?;
+    let clouds = outdoors::prepare(&source.game.borrow_mut(), &mut scene)?;
+    let (clouds, sky) = clouds.unzip();
+    source.clouds = clouds;
     let mut host = FrameHost::new_preparing(
         gpu.capabilities,
         gpu.queue,
@@ -67,7 +70,7 @@ pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
     if governed {
         device_picture::govern(&look, reconstruction, &mut host)?;
     }
-    Ok(host)
+    Ok((host, sky))
 }
 
 /// The governor's answers that an agent reads.
@@ -248,6 +251,9 @@ impl Source {
             .draw(source, alpha, extent)
             .map_err(FrameError::Scene)?;
         self.show_props(source, alpha);
+        if let Some(clouds) = &self.clouds {
+            clouds.show(&self.game.borrow_mut(), source.tick)?;
+        }
         let mut frame = solids.frame(&self.game.borrow_mut(), extent)?;
         frame.view = frame.view.with_picture_seconds(seconds);
         Ok(frame)

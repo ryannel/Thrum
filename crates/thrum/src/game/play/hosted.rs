@@ -35,6 +35,7 @@ use crate::{
 mod level_models;
 mod look;
 mod meshes;
+mod outdoors;
 mod picture;
 #[cfg(all(feature = "dev", target_os = "macos"))]
 mod pixel;
@@ -550,6 +551,7 @@ impl Hosted {
         let source = Source {
             game,
             solids,
+            clouds: None,
             clock: Cell::new(Duration::ZERO),
             drawn: Cell::new(false),
             picture: None,
@@ -593,10 +595,10 @@ impl Hosted {
         let governed = !self.offscreen;
         #[cfg(not(target_os = "macos"))]
         let governed = true;
-        let mut host = if source.solids.is_some() {
+        let (mut host, sky) = if source.solids.is_some() {
             Box::pin(picture::prepare3d(gpu, world, source, governed, map_source)).await?
         } else {
-            FrameHost::new_2d_preparing(
+            let host = FrameHost::new_2d_preparing(
                 gpu.capabilities,
                 gpu.queue,
                 picture::config(&gpu),
@@ -605,11 +607,10 @@ impl Hosted {
                 scene,
                 SpriteSceneRequests::default(),
             )
-            .await?
+            .await?;
+            (host, None)
         };
-        if let Some(contribution) = contribution {
-            host.set_scene_contribution(Box::new(contribution))?;
-        }
+        outdoors::attach(&mut host, contribution, sky)?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }
@@ -1959,6 +1960,8 @@ impl InlineWorld for World {
 pub(super) struct Source {
     game: SceneState<RunningGame>,
     solids: Option<solids::Solids>,
+    /// Where the weather of a 3D game's pictures is posted, when any of its scenes has some.
+    clouds: Option<outdoors::Clouds>,
     /// The screen's clock at the last picture.
     clock: Cell<Duration>,
     /// This host frame has drawn a picture.

@@ -33,6 +33,11 @@
 - `--thrum-full-screen SECONDS` holds a game at full screen and prints every late picture.
 - A `Camera3d` that a frame function replaces in every picture may go faster than two metres a picture. Only the
   start of that is a cut, and not every picture of it.
+- `scene.weather(Weather::fair())` gives a 3D scene clouds that drift and a wind that rules read with
+  `wind_at`. `turn_to` changes the weather over a time. It is part of the world, so a rewind and a late
+  joiner see the same clouds, and a save that holds the `Weather` brings them back. Drawing
+  it takes the new `outdoors` feature, which the 3D templates turn on. See
+  [the outdoors chapter](../../docs/sdk/outdoors.md).
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,

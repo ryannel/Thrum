@@ -1291,8 +1291,9 @@ mod tests {
             (
                 Shader::CameraEye,
                 "camera_ev",
-                &["INCIDENT_METER_LUX_SCALE", "ADAPTED_LUX"][..],
+                &["INCIDENT_METER_LUX_SCALE"][..],
             ),
+            (Shader::CameraEye, "key_stops", &["ADAPTED_LUX"][..]),
         ] {
             let module =
                 wgpu::naga::front::wgsl::parse_str(&shader.source()).expect("production WGSL");

@@ -28,6 +28,8 @@ const BRICK_NODES: u64 = (BRICK_SIDE * BRICK_SIDE * BRICK_SIDE) as u64;
 const REACH_M: f64 = 70_000.0;
 /// The path direction may move this far before the cache is refilled.
 const PATH_BOUND_COS: f32 = 0.999_85;
+/// Jobs of the steady refresh a recording takes.
+pub(crate) const DEFAULT_FILL: u32 = 512;
 /// Ticks each arm holds when the diagnostic selection alternates.
 pub(crate) const ALTERNATE_TICKS: u64 = 120;
 
@@ -139,6 +141,8 @@ pub(crate) struct LightCache {
     jobs: Vec<[u32; 4]>,
     cycle: Cycle,
     budget: u32,
+    /// Frames over which the light that a view reads is refreshed while the weather turns.
+    visible_parts: u32,
     cached: bool,
     nodes: u64,
     filled: u64,
@@ -242,7 +246,8 @@ impl LightCache {
             brick_base,
             jobs: Vec::new(),
             cycle: Cycle::default(),
-            budget: 512,
+            budget: DEFAULT_FILL,
+            visible_parts: 1,
             cached: false,
             nodes: if enabled { nodes } else { 0 },
             filled: 0,
@@ -258,6 +263,13 @@ impl LightCache {
 
     pub(crate) fn set_selection(&mut self, selection: LocalLight) {
         self.selection = selection;
+    }
+
+    pub(crate) fn set_fill(&mut self, jobs: u32) {
+        self.budget = jobs.clamp(1, MAX_JOBS);
+        self.visible_parts = (DEFAULT_FILL / self.budget)
+            .next_power_of_two()
+            .clamp(1, 16);
     }
 
     /// Take the last completed fallback count, then copy out the next.
@@ -375,8 +387,9 @@ impl LightCache {
         let warming = self.bricks_waiting > 0 || self.fine.iter().any(|fine| !fine.ready);
         let mut budget = if warming { MAX_JOBS } else { self.budget };
         // Fine levels follow their window. A small move fills the columns that
-        // entered before the trace; a larger one refills the whole level while
-        // samples read the next level.
+        // entered before the trace, whatever the steady budget is, because a
+        // level that refills whole goes unlit and a deck then flashes. Only a
+        // move past the job array does that, and samples read the next level.
         for (index, (fine, level)) in self.fine.iter_mut().zip(frame.fine).enumerate() {
             if fine.origin == Some(level.origin) {
                 continue;
@@ -400,8 +413,8 @@ impl LightCache {
                 columns
             });
             match entering {
-                Some(columns) if columns.len() as u32 <= budget => {
-                    budget -= columns.len() as u32;
+                Some(columns) if self.jobs.len() + columns.len() <= MAX_JOBS as usize => {
+                    budget = budget.saturating_sub(columns.len() as u32);
                     self.jobs.extend(columns);
                 }
                 _ => {
@@ -622,7 +635,7 @@ impl LightCache {
             frame.extinction.max(1e-6),
             frame.pixel_angle,
             f32::from(self.refresh_visible),
-            0.0,
+            (frame.tick % u64::from(self.visible_parts)) as f32,
         ];
         queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&head));
         queue.write_buffer(&self.buffer, 32, bytemuck::cast_slice(&levels));
@@ -666,7 +679,7 @@ impl LightCache {
             pass.dispatch_workgroups(jobs, 1, 1);
         }
         if self.refresh_visible {
-            pass.dispatch_workgroups(REQUESTS / (2 * 128), 2, 1);
+            pass.dispatch_workgroups(REQUESTS / (2 * 128 * self.visible_parts), 2, 1);
         }
     }
 

@@ -3896,6 +3896,8 @@ dependencies = [
  "thrum-asset-gpu",
  "thrum-audio",
  "thrum-build-id",
+ "thrum-cloud-model",
+ "thrum-clouds",
  "thrum-controls",
  "thrum-core",
  "thrum-derive",

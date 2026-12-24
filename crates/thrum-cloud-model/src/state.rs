@@ -103,6 +103,34 @@ impl State {
         })
     }
 
+    /// The state of one tick, for a game that keeps the air's travel in its own world.
+    ///
+    /// `travel` and `previous` are the wind summed over the ticks to this one and to the one
+    /// before, in metres, and `age` is the weather's age in seconds. It holds the clouds that as
+    /// many calls of [`Self::step`] would leave, without a step from the tick before: a game can
+    /// be rewound, loaded or joined late. The weather is the committed one, so nothing ramps, and
+    /// there are no placed shapes and no stirred ground mist.
+    /// # Errors
+    /// Rejects invalid controls and nonfinite positions.
+    pub fn at(
+        tick: u64,
+        parameters: Parameters,
+        travel: [f64; 2],
+        previous: [f64; 2],
+        age: f64,
+    ) -> Result<Self, Error> {
+        if !age.is_finite() || !travel.iter().chain(&previous).all(|x| x.is_finite()) {
+            return Err(Error::Invalid);
+        }
+        let mut state = Self::new(parameters, 1.0, 0)?;
+        state.tick = tick;
+        state.travel = travel;
+        state.world_travel = travel.map(|x| x / parameters.time_scale);
+        state.previous = previous;
+        state.time = age;
+        Ok(state)
+    }
+
     /// Place tick zero at a chosen position on the weather timeline.
     ///
     /// The epoch changes the seeded field's age, not its wind integral. This
