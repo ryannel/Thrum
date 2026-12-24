@@ -41,6 +41,7 @@ mod controls;
 pub use controls::ControlBinding;
 mod page;
 mod page_exports;
+mod pipelines;
 pub use page::{ControlTiming, Page, PageGame, PageRuntime, create_page, parameter_json};
 mod recovery;
 mod store;
@@ -331,19 +332,19 @@ where
     .await?;
     let profiles = ProfileState::opened(DeviceProfiles::of(&gpu.capabilities));
     configure_surface(&surface, &gpu.device, &gpu.config).map_err(WebHostError::Configure)?;
-    let prepared = game
-        .prepare(
-            Gpu {
-                device: &gpu.device,
-                queue: &gpu.queue,
-                capabilities: &gpu.capabilities,
-                surface: SurfaceProfile {
-                    format: gpu.config.format,
-                    extent: [gpu.config.width, gpu.config.height],
-                },
+    let prepare = game.prepare(
+        Gpu {
+            device: &gpu.device,
+            queue: &gpu.queue,
+            capabilities: &gpu.capabilities,
+            surface: SurfaceProfile {
+                format: gpu.config.format,
+                extent: [gpu.config.width, gpu.config.height],
             },
-            Box::new(|| {}),
-        )
+        },
+        Box::new(|| {}),
+    );
+    let prepared = pipelines::together(prepare, GameError::Rejected)
         .await
         .map_err(WebHostError::Prepare)?;
     Ok(WebShell {

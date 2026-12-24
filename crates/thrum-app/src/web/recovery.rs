@@ -106,17 +106,15 @@ impl Replacement {
         let gpu = open_canvas_device(instance, surface, extent, generation, options)
             .await
             .map_err(|error| error.to_string())?;
-        let prepared = inputs
-            .prepare(
-                &gpu.capabilities,
-                &gpu.queue,
-                Some(SurfaceProfile {
-                    format: gpu.config.format,
-                    extent,
-                }),
-            )
-            .await
-            .map_err(|error| error.to_string())?;
+        let prepare = async {
+            let surface = SurfaceProfile {
+                format: gpu.config.format,
+                extent,
+            };
+            let prepared = inputs.prepare(&gpu.capabilities, &gpu.queue, Some(surface));
+            prepared.await.map_err(|error| error.to_string())
+        };
+        let prepared = super::pipelines::together(prepare, |failed| failed).await?;
         Ok(Box::new(Self {
             gpu,
             prepared,
