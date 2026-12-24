@@ -226,8 +226,7 @@ fn white_in(sky: Sky) -> f32 {
 /// The pieces a model draws at a pose, with a scale on each of its own axes. A piece with no
 /// volume is left out.
 pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
-    let axes = pose
-        .rotation
+    let axes = (pose.rotation * model.facing())
         .axes()
         .map(|axis| Vec3::from_array(axis.f32()));
     let size = model.size.f32();

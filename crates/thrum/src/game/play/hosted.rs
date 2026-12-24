@@ -1371,7 +1371,7 @@ impl World {
     #[cfg(target_arch = "wasm32")]
     pub(super) fn set_touch_visible(&self, visible: bool) {
         if visible {
-            self.game.borrow_mut().screen.input.touch.visible = true;
+            self.game.borrow_mut().screen.input.show_touch();
         }
     }
 

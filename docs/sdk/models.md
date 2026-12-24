@@ -26,14 +26,33 @@ error[E0425]: cannot find value `CRAET` in module `art::props`
 
 ## Place and size
 
-A model stands on its entity's `Transform3d` by the origin of its own file, and faces `-z` if its
-author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can do:
+A model stands on its entity's `Transform3d` by the origin of its own file. Ahead is `-z`, for an entity and
+for the file of its model, so `Transform3d::facing`, a child's place and a held gun all agree on where the
+front is. The tool never turns a file, and many face the other way: glTF gives a model's front as `+z`, which
+is what Blender's exporter writes for a model that faces you in the front view. Such a model shows its back.
+Turn it where you name it, and rules need never know:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn duck() -> Model {
+    Model::new(art::DUCK).turned_y(Angle::degrees(180))
+}
+```
+
+A [`Figure`](figures.md) needs no turn: it finds the front of its file by the way the feet go. The turn is the
+model's alone, so its `.collider()` and its solid in a level turn with it and the entity's own axes do not.
+
+Everything a [shape](scenes3d.md) can do, a model can do:
 
 | Call | What it does |
 | --- | --- |
 | `.standing()` | Puts the entity at the middle of the model's foot, wherever its file's origin is. |
 | `.height(1.8)` | Grows or shrinks the whole model until it is that many metres tall. |
-| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth. |
+| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth, along its file's own axes. |
+| `.turned_y(angle)` | Turns it on its entity, for a file that faces another way than `-z`. |
 | `.material(..)` | Paints the whole model in one material. Its relief and its cut-outs stay. |
 | `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
 | `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |

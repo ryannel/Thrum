@@ -3,8 +3,6 @@
 
 [names]
 KickParts = "the calls that add a part to a Kick; the prelude brings it, and the chapter on game feel teaches the calls"
-Pose3d = "a 3D entity's drawn pose, read as Pose2d is; the 3D chapter needs none"
-SceneCamera = "either camera, as scene.camera takes it; a game passes a Camera2d or a Camera3d"
 Scheduling = "the words .during, .every and .when on a rule, which the prelude brings; a file without the prelude imports it"
 SoundSpot = "a place in either kind of scene, as a sound's `at` takes it; a game passes a Vec2, a Vec3 or three numbers"
 

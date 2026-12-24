@@ -113,6 +113,47 @@ An entity that is [attached](prefabs.md#attach-and-detach-things) to another is 
 it: it turns, moves and hides as its parent does, between ticks and after a frame function has dressed
 the parent. A lamp or a sound on it is there too, and a camera can follow it.
 
+## Read where a thing is drawn
+
+A frame function sees where things are drawn as `Pose3d`: the place between the last two ticks that the
+picture shows, on its parent if it has one, in plain `f32`. Ask for `&Pose3d` in a frame function's query where
+a rule would ask for `&Transform3d`, which a frame function's query refuses. Here a sign shines while the
+camera is near and in front of it:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Sign;
+
+fn shine(
+    signs: Query<(Entity, &Pose3d), With<Sign>>,
+    camera: Screen<Camera3d>,
+    mut shown: Shown<Model>,
+) {
+    let [x, y, z] = camera.eye();
+    let eye = vec3(x, y, z);
+    for (sign, pose) in &signs {
+        let [x, y, z] = pose.position;
+        let away = eye - vec3(x, y, z);
+        let in_front = pose.rotation.forward().dot(away) > 0;
+        if in_front && away.length() < 4 {
+            shown.of(sign).material(Material::glowing(Color::GOLD));
+        }
+    }
+}
+```
+
+| Of a `Pose3d` | What it is |
+| --- | --- |
+| `position` | Three numbers in metres, in the world. |
+| `rotation` | A `Rot3`, as a transform has: `forward()` is ahead, and `rotate(v)` takes a direction of the thing's own into the world. |
+| `scale` | How large it is drawn. |
+| `cut` | True in the first picture after a jump, such as a teleport, which nothing should be drawn across. |
+
+A rule never sees a pose, which differs from one screen to the next. A lamp, a sound or a camera that only has
+to be on the thing needs none: give each the entity.
+
 ## Cameras
 
 | Camera | What it does |
@@ -194,6 +235,29 @@ fn click(camera: Screen<Camera3d>, pick: MyInput<Pick>, pointer: Pointer, mut ou
         let _ = outbox.send(GoTo(place));
     }
 }
+```
+
+A function that sets up scenes of both kinds takes `impl Into<SceneCamera>`, which a `Camera2d` and a
+`Camera3d` both are, and hands it to `scene.camera` as it came:
+
+```rust
+use thrum::prelude::*;
+use thrum::SceneCamera;
+
+fn stage(scene: &mut Scene, camera: impl Into<SceneCamera>) {
+    scene.camera(camera);
+    scene.rules(keep_score);
+}
+
+fn table(scene: &mut Scene) {
+    stage(scene, Camera2d::fit_height(14.0));
+}
+
+fn valley(scene: &mut Scene) {
+    stage(scene, Camera3d::looking_at([0.0, 6.0, 12.0], [0.0, 1.0, 0.0]));
+}
+
+fn keep_score() {}
 ```
 
 ## Light

@@ -92,6 +92,7 @@ pub(super) fn replace(
     next.dev_link = current.dev_link.take();
     next.screen.input.aims.carry_on(&current.screen.input.aims);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
+    next.screen.input.device = current.screen.input.device;
     next.storage.carry_on(&mut current.storage);
     next.carry_choices(current);
     #[cfg(feature = "multiplayer")]

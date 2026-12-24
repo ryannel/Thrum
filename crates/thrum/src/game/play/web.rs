@@ -158,7 +158,7 @@ pub(super) fn launch(game: Game) -> Result {
                 game.test().map_err(js)?
             };
             if is_touch_viewport(&window) {
-                game.screen.input.touch.visible = true;
+                game.screen.input.show_touch();
             }
             #[cfg(feature = "multiplayer")]
             if !live {

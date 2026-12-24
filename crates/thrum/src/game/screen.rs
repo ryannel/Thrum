@@ -752,6 +752,18 @@ impl TestScreen<'_> {
             .collect()
     }
 
+    /// Make this screen one to touch, as a phone's is: it shows the touch controls, and its prompts
+    /// say how to touch until the player uses something else.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().touch_screen();
+    /// ```
+    pub fn touch_screen(&mut self) {
+        self.0.screen.input.show_touch();
+    }
+
     /// Set the virtual touch viewport size and safe-area insets `[left, top, right, bottom]` in points.
     ///
     /// ```

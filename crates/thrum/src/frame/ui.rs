@@ -672,7 +672,8 @@ pub struct PromptView<'a> {
 }
 
 impl PromptView<'_> {
-    /// Name what the prompt does beside its glyph.
+    /// Name what the prompt does beside its glyph. A button on a touch screen that says as much
+    /// itself is shown once.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -683,7 +684,8 @@ impl PromptView<'_> {
         if let Element::Prompt(prompt) =
             &mut self.state.borrow_mut().draft[self.group].elements[self.element]
         {
-            prompt.caption = Some(text.into());
+            let text = text.into();
+            prompt.caption = (text != prompt.label).then_some(text);
         }
     }
 }

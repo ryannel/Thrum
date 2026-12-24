@@ -10,14 +10,17 @@ pub(super) fn camera(view: View) -> Value {
 
 /// The box on the screen around a model, or `None` when a part of it is behind the view.
 fn bounds(view: View, extent: [f32; 2], model: Model, shown: &ShownAs) -> Option<[f32; 4]> {
-    let axis = |x, y, z| Vec3::from_array(shown.pose.rotation.rotate(crate::vec3(x, y, z)).f32());
-    let turned = Mat3::from_cols(axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1));
+    let on_axes = |rotation: crate::Rot3| {
+        Mat3::from_cols_array_2d(&rotation.axes().map(|axis| axis.f32()))
+    };
+    let turned = on_axes(shown.pose.rotation);
+    let own = on_axes(model.facing());
     let half = Vec3::from_array(model.size.f32()) * 0.5;
     let middle = Vec3::from_array(model.centre().f32());
     let (mut min, mut max) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
     for corner in 0..8 {
         let side = |bit: u32| if corner & bit == 0 { -1.0 } else { 1.0 };
-        let local = half * Vec3::new(side(1), side(2), side(4)) + middle;
+        let local = own * (half * Vec3::new(side(1), side(2), side(4))) + middle;
         let point = turned * (local * Vec3::from_array(shown.scale));
         let point = (point + Vec3::from_array(shown.pose.position)).to_array();
         let point = shown.held.map_or(point, |held| held.point(point));
