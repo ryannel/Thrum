@@ -15,7 +15,9 @@ pub mod r#person {
     pub const RUN: ::thrum::ModelClip = ::thrum::ModelClip::gait("person", "Run", 0.62, 4.9992);
     /// The gait "Walk" of person, at 1.4216 metres a second.
     pub const WALK: ::thrum::ModelClip = ::thrum::ModelClip::gait("person", "Walk", 1.02, 1.4216);
-    const _: &[::thrum::ModelClip] = &[IDLE, RUN, WALK];
+    const _: ::thrum::ModelClip = IDLE;
+    const _: ::thrum::ModelClip = RUN;
+    const _: ::thrum::ModelClip = WALK;
 }
 /// Assets in sounds.
 pub mod r#sounds {

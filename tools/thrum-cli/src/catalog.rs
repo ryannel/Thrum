@@ -196,10 +196,11 @@ impl Assets {
         }
         let expected = rust_catalog(&inventory)?;
         let current = previous.as_deref().is_some_and(|previous| {
-            previous == expected
-                || previous
-                    .strip_prefix(LEGACY)
-                    .is_some_and(|body| expected.strip_prefix(GENERATED) == Some(body))
+            let body = |text: &str| {
+                let own = text.strip_prefix(LEGACY).or(text.strip_prefix(GENERATED));
+                own.map(unspaced)
+            };
+            body(previous).is_some() && body(previous) == body(&expected)
         });
         // A game may name a WGSL-only asset with its own ShaderAsset
         // constant. Preserve hand-written art modules in those projects.
@@ -1047,6 +1048,19 @@ fn scope<'m, 'a>(
     Ok((parent, name))
 }
 
+/// A catalog without the space, and the commas before a closing bracket, that a formatter may set
+/// its own way: a game's `rustfmt` breaks long lines as its settings say, and says nothing new.
+fn unspaced(catalog: &str) -> String {
+    let mut text = String::with_capacity(catalog.len());
+    for letter in catalog.chars().filter(|letter| !letter.is_whitespace()) {
+        if matches!(letter, ')' | ']') && text.ends_with(',') {
+            text.pop();
+        }
+        text.push(letter);
+    }
+    text
+}
+
 fn insert(
     constants: &mut BTreeMap<String, (&'static str, String)>,
     name: &str,
@@ -1097,7 +1111,7 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         };
         let name = format!("{indent}pub const {key}: ::thrum::{kind} =");
         let value = format!("::thrum::{constructor}({arguments});");
-        // As rustfmt would have it, or formatting the game would leave its catalog stale.
+        // As rustfmt has all but the longest, so that formatting a game seldom changes its catalog.
         if name.len() + 1 + value.len() > RUSTFMT_WIDTH {
             writeln!(output, "{name}\n{indent}    {value}")?;
         } else {
@@ -1107,14 +1121,11 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
     let mut kinds = module.constants.values().map(|(kind, _)| *kind);
     if kinds.any(|kind| kind == "ModelClip::gait") {
         // A figure plays its clips by itself, so a game that names none leaves none unused.
-        let clips = module.constants.iter();
-        let clips = clips.filter(|(_, (kind, _))| kind.starts_with("ModelClip"));
-        let clips: Vec<_> = clips.map(|(key, _)| key.as_str()).collect();
-        let clips = clips.join(", ");
-        writeln!(
-            output,
-            "{indent}const _: &[::thrum::ModelClip] = &[{clips}];"
-        )?;
+        for (key, (kind, _)) in &module.constants {
+            if kind.starts_with("ModelClip") {
+                writeln!(output, "{indent}const _: ::thrum::ModelClip = {key};")?;
+            }
+        }
     }
     for (key, module) in &module.modules {
         let identifier = if matches!(key.as_str(), "self" | "super" | "crate" | "Self") {
@@ -1136,6 +1147,8 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
 
 #[cfg(test)]
 mod tests {
+    use thrum_test_support::Scratch;
+
     use super::*;
 
     #[test]
@@ -1203,9 +1216,66 @@ pub mod r#props {
         assert!(catalog.contains(
             r#"    /// The gait "Trot" of deer, at 3.5 metres a second.
     pub const TROT: ::thrum::ModelClip = ::thrum::ModelClip::gait("deer", "Trot", 0.6, 3.5);
-    const _: &[::thrum::ModelClip] = &[IDLE, TROT];"#
+    const _: ::thrum::ModelClip = IDLE;
+    const _: ::thrum::ModelClip = TROT;"#
         ));
         assert!(rig_products(&inventory[0]).contains(&"deer#figure".to_owned()));
+    }
+
+    fn rustfmt(file: &Path) -> String {
+        let mut rustfmt = std::process::Command::new("rustfmt");
+        let status = rustfmt.args(["--edition", "2024"]).arg(file).status();
+        assert!(status.expect("the toolchain's rustfmt").success());
+        fs::read_to_string(file).expect("a catalog")
+    }
+
+    #[test]
+    fn a_catalog_says_the_same_however_rustfmt_breaks_its_lines() {
+        let clips: Vec<Value> = (0..40)
+            .map(|clip| json!({"name": format!("Swing_Sword_{clip}"), "seconds": 1.2333}))
+            .chain([json!({"name": "Walk", "seconds": 1.02, "pace": 1.4216})])
+            .collect();
+        let written = |high: f32| {
+            let inventory = json!([{
+                "model": "characters/soldier", "low": [-0.3126, 0.0021, -0.1661],
+                "high": [0.3126, high, 0.2122], "clips": clips,
+            }, {"music": "night", "layers": ["calm", "hunt", "horde", "boss", "storm", "surf", "sea"]}]);
+            rust_catalog(&inventory).expect("a validated inventory")
+        };
+        let catalog = written(1.8023);
+        let folder = Scratch::new("formatted-catalog");
+        let art = folder.join("art.rs");
+        fs::write(&art, &catalog).expect("a catalog");
+        let formatted = rustfmt(&art);
+        assert_ne!(formatted, catalog, "nothing here is long enough to break");
+        assert!(formatted.contains("const _: ::thrum::ModelClip = SWING_SWORD_39;\n"));
+        assert_eq!(unspaced(&formatted), unspaced(&catalog));
+        assert_ne!(unspaced(&formatted), unspaced(&written(1.8024)));
+    }
+
+    #[test]
+    fn formatting_a_game_leaves_its_catalog_fresh() {
+        let game = Scratch::new("formatted-game");
+        let folder = game.join("assets/people/of_the_long_road");
+        fs::create_dir_all(&folder).expect("an asset folder");
+        fs::create_dir_all(game.join("src")).expect("a source folder");
+        let person = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/templates/3d/assets/person.glb"
+        );
+        fs::copy(person, folder.join("person.glb")).expect("the person");
+        let read = |check| {
+            let (assets, output) = (game.join("assets"), game.join("output"));
+            Assets::describe(game.as_ref(), assets, output, check, false).map(drop)
+        };
+        read(false).expect("a catalog");
+        let art = game.join("src/art.rs");
+        let written = fs::read_to_string(&art).expect("a catalog");
+        assert_ne!(rustfmt(&art), written);
+        read(true).expect("still fresh");
+        fs::write(&art, written.replace("RUN", "RAN")).expect("a catalog");
+        let stale = read(true).expect_err("an old catalog").to_string();
+        assert!(stale.contains("T0612"), "{stale}");
     }
 
     #[test]
