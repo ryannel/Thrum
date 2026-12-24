@@ -180,9 +180,10 @@ Save a soil's picture, the function, a soil's line with what is said of its gras
 where you stand. A picture is only cooked, so it is there in well under a second. The others are part of the program and take
 as long as any [saved rule](run.md).
 
-Near by, each pixel mixes the soils that lie at its corners, and blades stand on them for some hundred metres around you. Far off, whole pages of ground are painted once and drawn like a
-photograph. Ground that has just come into view may be coarse for a moment and then sharpens; nothing jumps, and there is
-never a hole. A [still picture](run.md#take-a-picture-of-the-game) waits for all of it.
+Near by, each pixel mixes the soils that lie at its corners, and blades stand on them for some hundred metres around you. Far
+off, whole pages of ground are painted once and drawn like a photograph. Ground that has just come into view may be coarse for
+a moment and then sharpens; nothing jumps, and there is never a hole. A
+[still picture](run.md#take-a-picture-of-the-game) waits for all of it.
 
 A long lens keeps the ground fine farther out: up to four times as far on 1,024 cells, and a third farther on 2,048, where
 there is room for no more. Beyond that a scope shows soft ground.

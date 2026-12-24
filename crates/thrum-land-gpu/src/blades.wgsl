@@ -146,7 +146,9 @@ fn grass_shade(input: GrassOutput, shadowed: bool) -> FragmentOutput {
     let open = mix(0.42, 1.0, along * (2.0 - along));
     let canopy = grass_canopy(input.colour, slope, v, sun);
     let rough = mix(mix(0.42, 0.62, input.ground.w), 0.92, far);
-    let colour = mix(input.colour * (0.80 + 0.55 * along), canopy.colour, far);
+    // A blade is lighter towards its tip. A petal is one colour, and gives back less than falls on it.
+    let bright = select(0.80 + 0.55 * along, 0.72, input.place.x > 1.5);
+    let colour = mix(input.colour * bright, canopy.colour, far);
     var normal = normalize(mix(normalize(n + slope * 0.25), canopy.normal, far));
     // One that leans to a Sun ahead may turn from the eye, which is lit by nothing.
     normal = normalize(normal + v * max(0.02 - dot(normal, v), 0.0));
