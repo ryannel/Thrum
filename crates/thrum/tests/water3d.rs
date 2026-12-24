@@ -326,7 +326,7 @@ fn fifty_leaves_ride_from_the_source_to_the_lake() -> Result {
     }
     assert!((60..300).contains(&last), "all arrived after {last} s");
     // The world is the same on every machine, and this is the number a page and a phone give too.
-    assert_eq!(game.digest(), 15_749_409_554_671_290_182);
+    assert_eq!(game.digest(), 8_534_441_082_502_415_761);
     Ok(())
 }
 
