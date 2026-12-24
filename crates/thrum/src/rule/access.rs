@@ -125,7 +125,9 @@ impl Column {
                 registry
                     .register_cloned_profile::<Stored<T>>(schema, |_| 0)
                     .map(|key| {
-                        if T::SELDOM {
+                        // A world that holds none of an engine component keeps its digest
+                        // when the engine gains that component or changes it.
+                        if type_name::<T>().starts_with("thrum::") {
                             registry.leave_out_while_unused(key);
                         }
                     })
