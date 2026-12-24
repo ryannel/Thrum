@@ -108,7 +108,7 @@ pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
     }
     let wait = wait_setting(env::var(WAIT_ENV).ok().as_deref())?;
     if let Some(file) = lock(&directory()?.join("gpu.lock"), wait)? {
-        if let Some(told) = shader_cache::tidy(shader_cache::LIMIT)? {
+        if let Some(told) = shader_cache::tidy(shader_cache::LIMIT) {
             writeln!(io::stdout().lock(), "{told}")?;
         }
         return Ok(Ok(Slot { _held: Some(file) }));
