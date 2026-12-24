@@ -195,6 +195,7 @@ impl Cooker {
                         model: Arc::clone(model),
                         part: ModelPart::Map(index),
                     }),
+                    soil: None,
                 });
             }
         }
@@ -264,6 +265,7 @@ impl Cooker {
                     model: Arc::clone(model),
                     part,
                 }),
+                soil: None,
             });
         }
         Some(family)

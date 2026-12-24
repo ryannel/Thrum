@@ -3751,6 +3751,7 @@ dependencies = [
  "thrum-build-id",
  "thrum-cook",
  "thrum-engine",
+ "thrum-land",
  "thrum-playtest",
  "thrum-render",
  "thrum-review",
@@ -3901,6 +3902,7 @@ dependencies = [
  "thrum-derive",
  "thrum-dynamics3d",
  "thrum-land",
+ "thrum-land-gpu",
  "thrum-link",
  "thrum-network",
  "thrum-playtest",
@@ -3928,6 +3930,22 @@ dependencies = [
  "png",
  "thrum-build-id",
  "thrum-core",
+]
+
+[[package]]
+name = "thrum-land-gpu"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "pollster",
+ "thrum-asset",
+ "thrum-core",
+ "thrum-land",
+ "thrum-render",
+ "thrum-test-support",
+ "web-time",
+ "wgpu",
 ]
 
 [[package]]

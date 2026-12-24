@@ -85,6 +85,11 @@ pub(crate) fn data_mips(image: image::RgbaImage) -> TextureMips {
     )
 }
 
+/// A square picture of four independent values with no smaller mips, which whoever draws it makes.
+pub(crate) fn plain(side: u32, texels: Vec<u8>) -> TextureMips {
+    TextureMips::new(true, vec![(side, side, texels)])
+}
+
 /// A tangent-space normal map. Each mip stores the unit mean direction, and in alpha one less the
 /// widening of a GGX lobe that the averaged-away tilt amounts to.
 ///
@@ -140,6 +145,12 @@ pub(crate) fn normal_mips(image: &image::RgbaImage) -> TextureMips {
 }
 
 impl TextureMips {
+    /// The texels of the largest mip.
+    #[cfg(test)]
+    pub(crate) fn first(&self) -> &[u8] {
+        &self.levels[0].2
+    }
+
     fn new(linear: bool, levels: Vec<(u32, u32, Vec<u8>)>) -> Self {
         let has_alpha = levels.iter().any(|level| {
             level

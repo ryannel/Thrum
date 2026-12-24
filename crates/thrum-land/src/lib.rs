@@ -18,7 +18,7 @@ mod soil;
 pub use land::{Fault, HeightRule, Heights, Land, Tile};
 pub use map::{Map, MapError};
 pub use noise::Noise;
-pub use page::{Page, PageKey, Paint, Texel};
+pub use page::{Page, PageKey, PageWork, Paint, Texel};
 pub use soil::{Mix, Patches, Soil};
 pub use thrum_core::profile::Number;
 

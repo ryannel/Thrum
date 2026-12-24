@@ -14,6 +14,7 @@ use std::{
 use glam::Vec3;
 use thrum_app::device_picture;
 use thrum_core::sim::PublicationPage;
+use thrum_asset_gpu::CookedSource;
 #[cfg(feature = "dev")]
 use thrum_render::look::ResolvedLook;
 use thrum_render::{
@@ -35,7 +36,7 @@ use crate::{
     frame::model::{Material, Solid},
 };
 
-use super::{level_models::LevelModels, meshes::Mesh};
+use super::{lands::Lands, level_models::LevelModels, meshes::Mesh};
 
 /// Rows a world slot owns: one for each mesh, and a second dome for a capsule's other end.
 const POOLS: u32 = FAR_DOME + 1;
@@ -81,6 +82,8 @@ pub(super) struct Solids {
 /// What the renderer holds of the world, kept between pictures.
 struct Retained {
     level: LevelModels,
+    /// The hills the scenes stand on, for a game with some.
+    lands: Option<Lands>,
     /// Each world slot's own material as the last extraction read it, then each level place's.
     materials: Vec<Material>,
     /// World slots and level places whose row of the table must be written in the next picture.
@@ -278,24 +281,52 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
 }
 
 impl Solids {
-    pub(super) fn new(game: &TestGame, capacity: u32, device: &DeviceCapabilities) -> Self {
+    pub(super) fn new(
+        game: &TestGame,
+        capacity: u32,
+        device: &DeviceCapabilities,
+        cooked: Option<CookedSource>,
+    ) -> Self {
         let binding = device.limits().max_storage_buffer_binding_size;
         let reconstruction = game.look.drawn().sampling.reconstruction(device);
-        Self::of(game, capacity, reconstruction, binding)
+        let lands = Lands::of(game, cooked);
+        Self::of(game, capacity, reconstruction, binding, lands)
     }
 
-    /// The game that a reload brings, on the same device.
+    /// The game that a reload brings, on the same device, with where its assets are now if that
+    /// could have changed.
     #[cfg(feature = "dev")]
-    pub(super) fn reloaded(&self, game: &TestGame, capacity: u32) -> Self {
+    pub(super) fn reloaded(
+        &self,
+        game: &TestGame,
+        capacity: u32,
+        cooked: Option<Option<CookedSource>>,
+    ) -> Self {
         // How edges are drawn is chosen with the device, so a new choice waits for the next start.
-        let binding = self.retained.borrow().level.binding();
-        Self::of(game, capacity, self.reconstruction, binding)
+        let retained = self.retained.borrow();
+        let mut lands = Lands::again(retained.lands.as_ref(), game);
+        if let (Some(lands), Some(cooked)) = (&mut lands, cooked) {
+            lands.read(cooked, &game.authority.state.level3d);
+        }
+        let binding = retained.level.binding();
+        Self::of(game, capacity, self.reconstruction, binding, lands)
     }
 
     /// Whether these rows hold everything another build of the game can put in a level.
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn holds_levels_of(&self, game: &TestGame) -> bool {
         self.retained.borrow().level.places() == LevelModels::places_in(game)
+    }
+
+    /// Whether these hills, or none, are what another build of the game needs.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn holds_lands_of(&self, game: &TestGame) -> bool {
+        self.retained.borrow().lands.is_some() == Lands::needed(game)
+    }
+
+    /// What draws the hills it stands on, for a game with some.
+    pub(super) fn hills(&self) -> Option<thrum_land_gpu::Ground> {
+        self.retained.borrow().lands.as_ref().map(Lands::ground)
     }
 
     /// Whether `game` asks for the look this scene was prepared with.
@@ -323,7 +354,13 @@ impl Solids {
         })
     }
 
-    fn of(game: &TestGame, capacity: u32, reconstruction: Reconstruction, binding: u64) -> Self {
+    fn of(
+        game: &TestGame,
+        capacity: u32,
+        reconstruction: Reconstruction,
+        binding: u64,
+        lands: Option<Lands>,
+    ) -> Self {
         let slots = capacity as usize;
         let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding);
         let places = level.places() as usize;
@@ -347,6 +384,7 @@ impl Solids {
             reported: Cell::new(None),
             retained: RefCell::new(Retained {
                 level,
+                lands,
                 materials,
                 changed: Vec::new(),
                 dressed: Vec::new(),
@@ -459,6 +497,9 @@ impl Solids {
             .follow(&state.level3d.recipe, &mut retained.materials, |material| {
                 changed.push(material);
             });
+        if let Some(lands) = &mut retained.lands {
+            lands.follow(&state.level3d);
+        }
         into.extract(source, [0.0; 3], |sink| {
             if level_ground(game).is_some() {
                 sink.push_row(retained.ground[0].row());
@@ -931,7 +972,7 @@ mod tests {
             entities.attach(turret).to(hull).keep_local(mount);
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, None);
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut row = |game: &TestGame| {
@@ -986,7 +1027,7 @@ mod tests {
             flag
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, None);
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         for ticks in [1, 1, 2, 3, 1] {
@@ -1074,7 +1115,7 @@ mod tests {
         let load = game.spawn((Transform3d::at(0, 1, -2), cube()))?;
         game.set_resource(Pair(Some(cart), Some(load)))?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, None);
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut last = [None; 2];

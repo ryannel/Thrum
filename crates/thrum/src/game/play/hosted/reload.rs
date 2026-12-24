@@ -141,7 +141,9 @@ pub(super) fn install_program(
         && source.assets.pending_shader.is_none()
         && source.assets.catalog.matches_prepared(&new_assets)
         && source.solids.as_ref().is_none_or(|solids| {
-            solids.holds_levels_of(&new_test_game) && solids.draws(&new_test_game)
+            solids.holds_levels_of(&new_test_game)
+                && solids.holds_lands_of(&new_test_game)
+                && solids.draws(&new_test_game)
         })
         && u32::try_from(source.game.borrow_mut().runtime.read().capacity()) == Ok(new_capacity)
         && new_test_game.max_particle_capacity() <= source.game.borrow_mut().max_particle_capacity()
@@ -162,7 +164,8 @@ pub(super) fn install_program(
         .map(|_| interface::Display::config());
     #[cfg(not(feature = "ui"))]
     let new_interface_config = None;
-    let cooked = new_assets.store.clone().map(Into::into);
+    let cooked: Option<thrum_asset_gpu::CookedSource> = new_assets.store.clone().map(Into::into);
+    let soils = cooked.clone();
     let sprite_capacity = if new_assets.frames.is_empty() {
         0
     } else {
@@ -191,8 +194,13 @@ pub(super) fn install_program(
     let stats = contribution
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);
+    let still = {
+        let game = host.source().game.borrow_mut();
+        let link = game.dev_link.as_ref();
+        link.is_some_and(|link| link.offscreen_extent.is_some())
+    };
     let solids = host.source().solids.as_ref();
-    let solids = solids.map(|solids| solids.reloaded(&new_test_game, new_capacity));
+    let solids = solids.map(|solids| solids.reloaded(&new_test_game, new_capacity, Some(soils)));
     if let Some(solids) = &solids {
         let scene = solids.scene().map_err(FrameError::Render)?;
         pollster::block_on(host.replace_scene(scene, new_interface_config))
@@ -200,8 +208,8 @@ pub(super) fn install_program(
     } else {
         pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
     }
-    if let Some(contribution) = contribution {
-        host.set_scene_contribution(Box::new(contribution))?;
+    if let Some(contribution) = super::lands::contribution(contribution, solids.as_ref(), still) {
+        host.set_scene_contribution(contribution)?;
     }
     {
         let source = host.source_mut();

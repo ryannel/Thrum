@@ -1,0 +1,1068 @@
+//! What the device holds for a ground, and the programs that make and draw it.
+use thrum_land::{Page, Paint, TILE_SIDE};
+use thrum_render::{
+    contribution::{SceneShadowSurface, SceneSurface},
+    memory::MemoryTally,
+    runtime::{ComputePipeline, DeviceSite, RenderPipeline},
+};
+
+use crate::{
+    feed::{MadeSoil, Pictures, SoilLook, SoilPictures},
+    pages::{SHARP, Square, sizes},
+    select::PATCH,
+};
+
+/// Soils a land can have.
+const SOILS: usize = 128;
+/// Mips of a painted page, down to one texel a cell and a half.
+const PAINT_MIPS: u32 = 4;
+/// Texels along a side of a painted page.
+const PAINT_SIDE: u32 = Paint::side(SHARP).cast_unsigned();
+const PAIR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// Bytes a pass's numbers have to begin at a multiple of.
+const ALIGN: u64 = 256;
+
+/// `GroundFrame` of `ground.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct Frame {
+    pub(crate) origin: [f32; 2],
+    pub(crate) cell: f32,
+    pub(crate) ring: f32,
+    pub(crate) eye: [f32; 2],
+    pub(crate) lens: f32,
+    pub(crate) history: u32,
+    pub(crate) size: [f32; 2],
+    pub(crate) top: u32,
+    pub(crate) start: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+struct Soil {
+    colour: [f32; 4],
+    shape: [f32; 4],
+    varies: [f32; 4],
+}
+
+/// Layers before the first soil's: how all ground varies from place to place.
+const VARIES: u32 = 2;
+/// The kind of `made.wgsl` that makes them.
+const VARIES_KIND: u32 = 6;
+
+/// How unlike itself a soil is from place to place, and how much its picture shows again, larger.
+const fn varies(pictures: &Pictures) -> [f32; 4] {
+    let [apart, larger] = match pictures {
+        // One material all over is the colour somebody asked for.
+        Pictures::None => [0.0, 0.0],
+        Pictures::Made(MadeSoil::Grass) => [1.0, 0.0],
+        Pictures::Made(MadeSoil::Rock) => [0.7, 1.0],
+        Pictures::Made(MadeSoil::Mud) => [0.45, 0.0],
+        Pictures::Made(MadeSoil::Snow) => [0.16, 0.25],
+        Pictures::Made(MadeSoil::Sand) => [0.3, 0.0],
+        Pictures::Made(MadeSoil::Gravel) => [0.6, 0.35],
+        Pictures::Held(_) => [0.6, 0.35],
+    };
+    [apart, larger, 0.0, 0.0]
+}
+
+/// `GroundPaint` of `paint.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct PaintPlace {
+    pub(crate) corner: [f32; 2],
+    pub(crate) metres: f32,
+    pub(crate) side: u32,
+}
+
+const fn buffer(binding: u32, stages: wgpu::ShaderStages, uniform: bool) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: stages,
+        ty: wgpu::BindingType::Buffer {
+            ty: if uniform {
+                wgpu::BufferBindingType::Uniform
+            } else {
+                wgpu::BufferBindingType::Storage { read_only: true }
+            },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    }
+}
+
+const fn texture(
+    binding: u32,
+    stages: wgpu::ShaderStages,
+    sample_type: wgpu::TextureSampleType,
+) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: stages,
+        ty: wgpu::BindingType::Texture {
+            sample_type,
+            view_dimension: wgpu::TextureViewDimension::D2Array,
+            multisampled: false,
+        },
+        count: None,
+    }
+}
+
+const fn sampler(binding: u32, stages: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: stages,
+        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+        count: None,
+    }
+}
+
+const fn written(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::StorageTexture {
+            access: wgpu::StorageTextureAccess::WriteOnly,
+            format: PAIR,
+            view_dimension: wgpu::TextureViewDimension::D2Array,
+        },
+        count: None,
+    }
+}
+
+const FILTERED: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: true };
+const PLAIN: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: false };
+
+/// The layouts every pass of a ground is bound by.
+pub(crate) struct Bindings {
+    /// The shape alone, for the maps of the Sun.
+    shape: wgpu::BindGroupLayout,
+    /// The shape and what lies on it.
+    whole: wgpu::BindGroupLayout,
+    paint: wgpu::BindGroupLayout,
+    soils: wgpu::BindGroupLayout,
+    halve: wgpu::BindGroupLayout,
+    make: wgpu::BindGroupLayout,
+}
+
+impl Bindings {
+    fn new(device: &wgpu::Device) -> Self {
+        use wgpu::ShaderStages as S;
+        let layout = |label, entries: &[wgpu::BindGroupLayoutEntry]| {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some(label),
+                entries,
+            })
+        };
+        let shape = [
+            buffer(0, S::VERTEX_FRAGMENT, true),
+            buffer(1, S::VERTEX, false),
+            texture(2, S::VERTEX, PLAIN),
+        ];
+        let soils = |stages| {
+            [
+                buffer(3, stages, true),
+                texture(4, stages, FILTERED),
+                sampler(5, stages),
+            ]
+        };
+        let near = [
+            texture(6, S::FRAGMENT, wgpu::TextureSampleType::Uint),
+            texture(7, S::FRAGMENT, FILTERED),
+            sampler(8, S::FRAGMENT),
+        ];
+        let mut written_heights = buffer(2, S::COMPUTE, false);
+        written_heights.ty = wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: false },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        };
+        Self {
+            shape: layout("ground shape", &shape),
+            whole: layout(
+                "ground",
+                &[&shape[..], &soils(S::FRAGMENT), &near].concat(),
+            ),
+            paint: layout(
+                "ground paint",
+                &[
+                    buffer(0, S::COMPUTE, false),
+                    buffer(1, S::COMPUTE, true),
+                    written(2),
+                ],
+            ),
+            soils: layout("ground soils", &soils(S::COMPUTE)),
+            halve: layout("ground halving", &[texture(0, S::COMPUTE, PLAIN), written(1)]),
+            make: layout(
+                "ground soil",
+                &[buffer(0, S::COMPUTE, true), written(1), written_heights],
+            ),
+        }
+    }
+}
+
+/// The programs, compiled against one prepared scene.
+pub(crate) struct Programs {
+    pub(crate) forward: RenderPipeline,
+    pub(crate) receiver: Option<RenderPipeline>,
+    pub(crate) caster: Option<RenderPipeline>,
+}
+
+/// The programs that paint, which no scene changes.
+pub(crate) struct Painters {
+    paint: ComputePipeline,
+    halve: ComputePipeline,
+    raise: ComputePipeline,
+    light: ComputePipeline,
+}
+
+fn grouped(source: &str, group: &str) -> String {
+    source.replace("@group(GROUND)", group)
+}
+
+/// The scene's own source with the ground's entries after it.
+pub(crate) fn forward_source(scene: &str) -> String {
+    let mut forward = include_str!("forward.wgsl").to_owned();
+    if scene.contains("fn shadow_tangent_surface(") {
+        let still = "mat4x4<f32>(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)";
+        forward = forward
+            .replace("//SHADOW_FIELD", "@location(12) shadow_surface: vec4<f32>,")
+            .replace(
+                "//SHADOW_WRITE",
+                &format!(
+                    "output.shadow_surface = shadow_tangent_surface({still}, vec3(point.world.x - ground.origin.x, point.world.y, point.world.z - ground.origin.y), point.normal);"
+                ),
+            )
+            .replace("//SHADOW_READ", "output.shadow_surface = input.shadow_surface;");
+    }
+    [
+        scene,
+        &grouped(include_str!("ground.wgsl"), "@group(2)"),
+        &grouped(include_str!("soils.wgsl"), "@group(2)"),
+        &forward,
+    ]
+    .join("\n")
+}
+
+fn caster_source() -> String {
+    grouped(include_str!("ground.wgsl"), "@group(1)") + include_str!("caster.wgsl")
+}
+
+fn paint_source() -> String {
+    grouped(include_str!("soils.wgsl"), "@group(1)") + include_str!("paint.wgsl")
+}
+
+const SQUARES: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+    array_stride: size_of::<Square>() as u64,
+    step_mode: wgpu::VertexStepMode::Instance,
+    attributes: &wgpu::vertex_attr_array![0 => Sint32x4, 1 => Uint32x4, 2 => Uint32x4],
+};
+
+impl Programs {
+    pub(crate) fn new(surface: &SceneSurface<'_>, bindings: &Bindings) -> Self {
+        let device = surface.device;
+        let source = forward_source(surface.shader_source);
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("ground"),
+            source: wgpu::ShaderSource::Wgsl(source.into()),
+        });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("ground"),
+            bind_group_layouts: &[
+                Some(surface.view_layout),
+                Some(surface.light_layout),
+                Some(&bindings.whole),
+            ],
+            immediate_size: 0,
+        });
+        let pipeline = |label, entry: &str, colours: &[wgpu::TextureFormat], format, again: bool| {
+            let targets: Vec<_> = colours
+                .iter()
+                .map(|&format| {
+                    Some(wgpu::ColorTargetState {
+                        format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })
+                })
+                .collect();
+            device.render(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("ground_vertex"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    buffers: &[Some(SQUARES)],
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: Some(wgpu::Face::Back),
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format,
+                    depth_write_enabled: Some(!again),
+                    depth_compare: Some(if again {
+                        wgpu::CompareFunction::Equal
+                    } else {
+                        wgpu::CompareFunction::Greater
+                    }),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &targets,
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let entry = match surface.fragment_entry {
+            "shadowed_fragment" => "ground_shadowed_fragment",
+            _ => "ground_fragment",
+        };
+        Self {
+            forward: pipeline(
+                "ground",
+                entry,
+                &surface.color_formats,
+                surface.depth_format,
+                false,
+            ),
+            receiver: surface.ambient_receiver.map(|receiver| {
+                pipeline(
+                    "ground ambient receiver",
+                    receiver.fragment_entry,
+                    &[receiver.color_format],
+                    receiver.depth_format,
+                    true,
+                )
+            }),
+            caster: surface
+                .shadow
+                .as_ref()
+                .map(|shadow| caster(device, shadow, bindings)),
+        }
+    }
+}
+
+fn caster(
+    device: &DeviceSite,
+    shadow: &SceneShadowSurface<'_>,
+    bindings: &Bindings,
+) -> RenderPipeline {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("ground Sun casters"),
+        source: wgpu::ShaderSource::Wgsl(caster_source().into()),
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("ground Sun casters"),
+        bind_group_layouts: &[Some(shadow.view_layout), Some(&bindings.shape)],
+        immediate_size: 0,
+    });
+    device.render(&wgpu::RenderPipelineDescriptor {
+        label: Some("ground Sun casters"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("ground_caster"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[Some(SQUARES)],
+        },
+        // A hill is seen by a low Sun from its far side too.
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: shadow.depth_format,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::Greater),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: None,
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+impl Painters {
+    fn new(device: &DeviceSite, bindings: &Bindings) -> Self {
+        let program = |label, source: String, layouts: &[&wgpu::BindGroupLayout], entry: &str| {
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(label),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            let layouts: Vec<_> = layouts.iter().copied().map(Some).collect();
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some(label),
+                bind_group_layouts: &layouts,
+                immediate_size: 0,
+            });
+            device.compute(&wgpu::ComputePipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                module: &module,
+                entry_point: Some(entry),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                cache: None,
+            })
+        };
+        let made = || include_str!("made.wgsl").to_owned();
+        Self {
+            paint: program(
+                "ground paint",
+                paint_source(),
+                &[&bindings.paint, &bindings.soils],
+                "paint_page",
+            ),
+            halve: program(
+                "ground halving",
+                include_str!("mips.wgsl").to_owned(),
+                &[&bindings.halve],
+                "halve",
+            ),
+            raise: program("ground soil heights", made(), &[&bindings.make], "raise"),
+            light: program("ground soil normals", made(), &[&bindings.make], "light"),
+        }
+    }
+}
+
+/// What lasts as long as the device.
+pub(crate) struct Kit {
+    pub(crate) device: DeviceSite,
+    pub(crate) queue: wgpu::Queue,
+    pub(crate) bindings: Bindings,
+    painters: Painters,
+    pub(crate) grid: wgpu::Buffer,
+    pictured: wgpu::Sampler,
+    painted: wgpu::Sampler,
+}
+
+/// Corners of a patch's triangles.
+pub(crate) const CORNERS: u32 = (PATCH * PATCH * 6).cast_unsigned();
+
+impl Kit {
+    pub(crate) fn new(device: &DeviceSite, queue: &wgpu::Queue) -> Self {
+        let bindings = Bindings::new(device);
+        let painters = Painters::new(device, &bindings);
+        let grid = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ground patch corners"),
+            size: u64::from(CORNERS) * 2,
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let side = PATCH.cast_unsigned();
+        let corners: Vec<u16> = (0..side * side)
+            .flat_map(|cell| {
+                let north = cell / side * (side + 1) + cell % side;
+                let south = north + side + 1;
+                // Cut from the lowest x and z to the highest, as collision is.
+                [north, south, south + 1, north, south + 1, north + 1]
+            })
+            .map(|corner| u16::try_from(corner).unwrap_or(0))
+            .collect();
+        queue.write_buffer(&grid, 0, bytemuck::cast_slice(&corners));
+        let sampler = |label, address| {
+            device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some(label),
+                address_mode_u: address,
+                address_mode_v: address,
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                anisotropy_clamp: 8,
+                ..Default::default()
+            })
+        };
+        Self {
+            pictured: sampler("ground soils", wgpu::AddressMode::Repeat),
+            painted: sampler("ground pages", wgpu::AddressMode::ClampToEdge),
+            device: device.clone(),
+            queue: queue.clone(),
+            bindings,
+            painters,
+            grid,
+        }
+    }
+}
+
+/// The pictures of a land's soils.
+pub(crate) struct Soils {
+    looks: Vec<SoilLook>,
+    /// Each picture there is, whose first layer is twice its place.
+    pictures: Vec<Pictures>,
+    texture: wgpu::Texture,
+    uniform: wgpu::Buffer,
+    group: wgpu::BindGroup,
+    /// The pictures are not on the device yet.
+    waits: bool,
+}
+
+/// Mips of a soil's picture, the last of which is one pixel.
+const SOIL_MIPS: u32 = SoilPictures::SIDE.ilog2() + 1;
+
+impl Soils {
+    pub(crate) fn new(kit: &Kit, looks: &[SoilLook]) -> Self {
+        let mut pictures: Vec<Pictures> = Vec::new();
+        let mut table = [Soil {
+            colour: [0.5, 0.5, 0.5, 0.9],
+            shape: [0.4, -1.0, 0.0, 0.0],
+            varies: [0.0; 4],
+        }; SOILS];
+        for (row, look) in table.iter_mut().zip(looks) {
+            let place = (look.pictures != Pictures::None).then(|| {
+                let known = pictures.iter().position(|known| *known == look.pictures);
+                known.unwrap_or_else(|| {
+                    pictures.push(look.pictures.clone());
+                    pictures.len() - 1
+                })
+            });
+            let [r, g, b] = look.colour;
+            #[expect(clippy::cast_precision_loss, reason = "a land has at most 128 soils")]
+            let layer = place.map_or(-1.0, |place| (2 * place) as f32 + VARIES as f32);
+            *row = Soil {
+                colour: [r, g, b, look.roughness],
+                shape: [look.covers.recip(), layer, look.metal, 0.0],
+                varies: varies(&look.pictures),
+            };
+        }
+        let layers = u32::try_from(2 * pictures.len()).unwrap_or(0) + VARIES;
+        // With no picture nothing varies either, and there is one pixel to bind.
+        let side = if pictures.is_empty() { 1 } else { SoilPictures::SIDE };
+        let texture = kit.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ground soils"),
+            size: wgpu::Extent3d {
+                width: side,
+                height: side,
+                depth_or_array_layers: layers,
+            },
+            mip_level_count: side.ilog2() + 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: PAIR,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::STORAGE_BINDING
+                | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let uniform = kit.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ground soils"),
+            size: size_of_val(&table) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        kit.queue.write_buffer(&uniform, 0, bytemuck::cast_slice(&table));
+        let mut soils = Self {
+            looks: looks.to_vec(),
+            waits: !pictures.is_empty(),
+            pictures,
+            group: kit.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("ground soils"),
+                layout: &kit.bindings.soils,
+                entries: &soil_entries(&uniform, &whole_view(&texture), &kit.pictured),
+            }),
+            texture,
+            uniform,
+        };
+        soils.send(kit);
+        soils
+    }
+
+    pub(crate) fn looks(&self) -> &[SoilLook] {
+        &self.looks
+    }
+
+    /// Send the pictures that a game brings.
+    fn send(&mut self, kit: &Kit) {
+        for (place, pictures) in (0_u32..).zip(&self.pictures) {
+            let Pictures::Held(held) = pictures else {
+                continue;
+            };
+            for (layer, bytes) in (2 * place + VARIES..).zip(held.bytes()) {
+                let side = SoilPictures::SIDE;
+                kit.queue.write_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        texture: &self.texture,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d {
+                            x: 0,
+                            y: 0,
+                            z: layer,
+                        },
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    bytes,
+                    wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(side * 4),
+                        rows_per_image: Some(side),
+                    },
+                    wgpu::Extent3d {
+                        width: side,
+                        height: side,
+                        depth_or_array_layers: 1,
+                    },
+                );
+            }
+        }
+    }
+
+    pub(crate) const fn waits(&self) -> bool {
+        self.waits
+    }
+
+    /// The frame that made the pictures was sent to the device.
+    pub(crate) const fn submitted(&mut self) {
+        self.waits = false;
+    }
+
+    /// Make the pictures that Thrum makes, and halve all of them.
+    pub(crate) fn encode(&self, kit: &Kit, pass: &mut wgpu::ComputePass<'_>) {
+        let side = SoilPictures::SIDE;
+        self.make(kit, pass, VARIES_KIND, 0);
+        for mip in 1..SOIL_MIPS {
+            halve(kit, pass, &self.texture, [0, mip], side);
+        }
+        for (place, pictures) in (0_u32..).zip(&self.pictures) {
+            let layer = 2 * place + VARIES;
+            if let Pictures::Made(made) = pictures {
+                self.make(kit, pass, *made as u32, layer);
+            }
+            for mip in 1..SOIL_MIPS {
+                halve(kit, pass, &self.texture, [layer, mip], side);
+            }
+        }
+    }
+
+    fn make(&self, kit: &Kit, pass: &mut wgpu::ComputePass<'_>, kind: u32, layer: u32) {
+        let side = SoilPictures::SIDE;
+        let uniform = kit.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ground soil"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let kind = [kind, 0, 0, 0];
+        kit.queue.write_buffer(&uniform, 0, bytemuck::cast_slice(&kind));
+        let heights = kit.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ground soil heights"),
+            size: u64::from(side) * u64::from(side) * 8,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
+        let view = pair_view(&self.texture, layer, 0);
+        let group = kit.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ground soil"),
+            layout: &kit.bindings.make,
+            entries: &[
+                bound(0, uniform.as_entire_binding()),
+                bound(1, wgpu::BindingResource::TextureView(&view)),
+                bound(2, heights.as_entire_binding()),
+            ],
+        });
+        pass.set_bind_group(0, &group, &[]);
+        for program in [&kit.painters.raise, &kit.painters.light] {
+            pass.set_pipeline(program);
+            pass.dispatch_workgroups(side / 8, side / 8, 1);
+        }
+    }
+}
+
+const fn bound(binding: u32, resource: wgpu::BindingResource<'_>) -> wgpu::BindGroupEntry<'_> {
+    wgpu::BindGroupEntry { binding, resource }
+}
+
+fn soil_entries<'a>(
+    uniform: &'a wgpu::Buffer,
+    pictures: &'a wgpu::TextureView,
+    sampler: &'a wgpu::Sampler,
+) -> [wgpu::BindGroupEntry<'a>; 3] {
+    [
+        bound(3, uniform.as_entire_binding()),
+        bound(4, wgpu::BindingResource::TextureView(pictures)),
+        bound(5, wgpu::BindingResource::Sampler(sampler)),
+    ]
+}
+
+fn whole_view(texture: &wgpu::Texture) -> wgpu::TextureView {
+    texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    })
+}
+
+/// One mip of a pair of layers.
+fn pair_view(texture: &wgpu::Texture, layer: u32, mip: u32) -> wgpu::TextureView {
+    texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        base_mip_level: mip,
+        mip_level_count: Some(1),
+        base_array_layer: layer,
+        array_layer_count: Some(2),
+        ..Default::default()
+    })
+}
+
+/// Make a mip of a pair of layers from the one before it.
+fn halve(
+    kit: &Kit,
+    pass: &mut wgpu::ComputePass<'_>,
+    texture: &wgpu::Texture,
+    [layer, mip]: [u32; 2],
+    side: u32,
+) {
+    let [above, under] = [mip - 1, mip].map(|mip| pair_view(texture, layer, mip));
+    let group = kit.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("ground halving"),
+        layout: &kit.bindings.halve,
+        entries: &[
+            bound(0, wgpu::BindingResource::TextureView(&above)),
+            bound(1, wgpu::BindingResource::TextureView(&under)),
+        ],
+    });
+    let count = (side >> mip).max(1).div_ceil(8);
+    pass.set_pipeline(&kit.painters.halve);
+    pass.set_bind_group(0, &group, &[]);
+    pass.dispatch_workgroups(count, count, 1);
+}
+
+/// The textures and buffers of one land.
+pub(crate) struct Store {
+    heights: wgpu::Texture,
+    near: wgpu::Texture,
+    painted: wgpu::Texture,
+    frame: wgpu::Buffer,
+    cones: wgpu::Buffer,
+    pub(crate) squares: wgpu::Buffer,
+    sources: wgpu::Buffer,
+    places: wgpu::Buffer,
+    pub(crate) shape: wgpu::BindGroup,
+    pub(crate) whole: wgpu::BindGroup,
+}
+
+impl Store {
+    pub(crate) fn new(kit: &Kit, land: &thrum_land::Land, soils: &Soils) -> Self {
+        let [heights, near, painted] = sizes(land).map(|count| u32::try_from(count).unwrap_or(1));
+        let device = &kit.device;
+        let texture = |label, side: i32, layers: u32, mips, format, usage| {
+            device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: side.cast_unsigned(),
+                    height: side.cast_unsigned(),
+                    depth_or_array_layers: layers.max(1),
+                },
+                mip_level_count: mips,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | usage,
+                view_formats: &[],
+            })
+        };
+        let copied = wgpu::TextureUsages::COPY_DST;
+        let heights = texture(
+            "ground heights",
+            Page::SIDE,
+            heights,
+            1,
+            wgpu::TextureFormat::R32Float,
+            copied,
+        );
+        let near = texture(
+            "ground soils near by",
+            TILE_SIDE,
+            near,
+            1,
+            wgpu::TextureFormat::R32Uint,
+            copied,
+        );
+        let painted = texture(
+            "ground painted",
+            Paint::side(SHARP),
+            2 * painted.max(1),
+            PAINT_MIPS,
+            PAIR,
+            wgpu::TextureUsages::STORAGE_BINDING,
+        );
+        let buffer = |label, size, usage| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage: usage | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        let frame = buffer(
+            "ground frame",
+            size_of::<Frame>() as u64,
+            wgpu::BufferUsages::UNIFORM,
+        );
+        let cones = buffer("ground late pages", 32 * 1_024, wgpu::BufferUsages::STORAGE);
+        let (shape, whole) = groups(kit, soils, [&heights, &near, &painted], &frame, &cones);
+        Self {
+            squares: buffer(
+                "ground patches",
+                size_of::<Square>() as u64 * 2_048,
+                wgpu::BufferUsages::VERTEX,
+            ),
+            sources: buffer("ground paint", 1 << 16, wgpu::BufferUsages::STORAGE),
+            places: buffer("ground paint places", ALIGN, wgpu::BufferUsages::UNIFORM),
+            heights,
+            near,
+            painted,
+            frame,
+            cones,
+            shape,
+            whole,
+        }
+    }
+
+    /// Bind other soils.
+    pub(crate) fn rebind(&mut self, kit: &Kit, soils: &Soils) {
+        (self.shape, self.whole) = groups(
+            kit,
+            soils,
+            [&self.heights, &self.near, &self.painted],
+            &self.frame,
+            &self.cones,
+        );
+    }
+
+    pub(crate) fn write_page(&self, kit: &Kit, sent: &crate::pages::Send) {
+        let write = |texture: &wgpu::Texture, layer: u32, side: i32, bytes: &[u8]| {
+            let side = side.cast_unsigned();
+            kit.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d {
+                        x: 0,
+                        y: 0,
+                        z: layer,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                bytes,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(side * 4),
+                    rows_per_image: Some(side),
+                },
+                wgpu::Extent3d {
+                    width: side,
+                    height: side,
+                    depth_or_array_layers: 1,
+                },
+            );
+        };
+        let page = &sent.page;
+        write(
+            &self.heights,
+            sent.heights,
+            Page::SIDE,
+            bytemuck::cast_slice(&page.heights),
+        );
+        if let Some(layer) = sent.near {
+            write(
+                &self.near,
+                layer,
+                TILE_SIDE,
+                bytemuck::cast_slice(&page.soils),
+            );
+        }
+    }
+
+    /// Write what a picture draws. The cones are a storage buffer that a larger picture replaces.
+    pub(crate) fn write_frame(
+        &mut self,
+        kit: &Kit,
+        soils: &Soils,
+        frame: &Frame,
+        cones: &[u8],
+        squares: &[Square],
+    ) {
+        kit.queue.write_buffer(&self.frame, 0, bytemuck::bytes_of(frame));
+        if grow(kit, &mut self.cones, cones.len() as u64) {
+            self.rebind(kit, soils);
+        }
+        kit.queue.write_buffer(&self.cones, 0, cones);
+        let squares: &[u8] = bytemuck::cast_slice(squares);
+        grow(kit, &mut self.squares, squares.len() as u64);
+        kit.queue.write_buffer(&self.squares, 0, squares);
+    }
+
+    /// Write what this frame's pages are painted from, one after another.
+    pub(crate) fn write_paint(&mut self, kit: &Kit, pages: &[(PaintPlace, &Paint)]) {
+        let mut sources: Vec<u8> = Vec::new();
+        let mut places: Vec<u8> = Vec::new();
+        let align = usize::try_from(ALIGN).unwrap_or(256);
+        for (place, paint) in pages {
+            for texel in &paint.texels {
+                sources.extend_from_slice(bytemuck::bytes_of(&[texel.soils, texel.normal]));
+            }
+            sources.resize(sources.len().next_multiple_of(align), 0);
+            places.extend_from_slice(bytemuck::bytes_of(place));
+            places.resize(places.len().next_multiple_of(align), 0);
+        }
+        grow(kit, &mut self.sources, sources.len() as u64);
+        grow(kit, &mut self.places, places.len() as u64);
+        kit.queue.write_buffer(&self.sources, 0, &sources);
+        kit.queue.write_buffer(&self.places, 0, &places);
+    }
+
+    /// Paint pages, each in its layer, with so many texels a cell.
+    pub(crate) fn encode_paint(
+        &self,
+        kit: &Kit,
+        soils: &Soils,
+        pages: &[(u32, i32)],
+        pass: &mut wgpu::ComputePass<'_>,
+    ) {
+        let mut source = 0;
+        for (place, &(layer, density)) in (0_u64..).zip(pages) {
+            // One texel a cell fills the third mip, and leaves the finer two for later.
+            let first = (SHARP / density).ilog2();
+            let side = Paint::side(density).cast_unsigned();
+            let bytes = u64::from(side) * u64::from(side) * 8;
+            let view = pair_view(&self.painted, 2 * layer, first);
+            let slice = |buffer, offset, size| {
+                wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer,
+                    offset,
+                    size: std::num::NonZeroU64::new(size),
+                })
+            };
+            let group = kit.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("ground paint"),
+                layout: &kit.bindings.paint,
+                entries: &[
+                    bound(0, slice(&self.sources, source, bytes)),
+                    bound(
+                        1,
+                        slice(&self.places, place * ALIGN, size_of::<PaintPlace>() as u64),
+                    ),
+                    bound(2, wgpu::BindingResource::TextureView(&view)),
+                ],
+            });
+            pass.set_pipeline(&kit.painters.paint);
+            pass.set_bind_group(0, &group, &[]);
+            pass.set_bind_group(1, &soils.group, &[]);
+            pass.dispatch_workgroups(side.div_ceil(8), side.div_ceil(8), 1);
+            for mip in first + 1..PAINT_MIPS {
+                halve(kit, pass, &self.painted, [2 * layer, mip], PAINT_SIDE);
+            }
+            source += bytes.next_multiple_of(ALIGN);
+        }
+    }
+
+    pub(crate) fn memory(&self, soils: &Soils, held: &mut MemoryTally) {
+        held.texture("heights", &self.heights);
+        held.texture("soils near by", &self.near);
+        held.texture("painted pages", &self.painted);
+        held.texture("soil pictures", &soils.texture);
+        for buffer in [
+            &self.frame,
+            &self.cones,
+            &self.squares,
+            &self.sources,
+            &self.places,
+            &soils.uniform,
+        ] {
+            held.buffer("patches and paint", buffer);
+        }
+    }
+}
+
+/// Replace a buffer that is too small for so many bytes. It is true when the buffer is another one.
+fn grow(kit: &Kit, buffer: &mut wgpu::Buffer, bytes: u64) -> bool {
+    if bytes <= buffer.size() {
+        return false;
+    }
+    *buffer = kit.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("ground"),
+        size: bytes.next_power_of_two(),
+        usage: buffer.usage(),
+        mapped_at_creation: false,
+    });
+    true
+}
+
+fn groups(
+    kit: &Kit,
+    soils: &Soils,
+    [heights, near, painted]: [&wgpu::Texture; 3],
+    frame: &wgpu::Buffer,
+    cones: &wgpu::Buffer,
+) -> (wgpu::BindGroup, wgpu::BindGroup) {
+    let [heights, near, painted, pictures] =
+        [heights, near, painted, &soils.texture].map(whole_view);
+    let shape = [
+        bound(0, frame.as_entire_binding()),
+        bound(1, cones.as_entire_binding()),
+        bound(2, wgpu::BindingResource::TextureView(&heights)),
+    ];
+    let soils = soil_entries(&soils.uniform, &pictures, &kit.pictured);
+    let ground = [
+        bound(6, wgpu::BindingResource::TextureView(&near)),
+        bound(7, wgpu::BindingResource::TextureView(&painted)),
+        bound(8, wgpu::BindingResource::Sampler(&kit.painted)),
+    ];
+    let group = |label, layout, entries: &[wgpu::BindGroupEntry<'_>]| {
+        kit.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout,
+            entries,
+        })
+    };
+    (
+        group("ground shape", &kit.bindings.shape, &shape),
+        group(
+            "ground",
+            &kit.bindings.whole,
+            &[&shape[..], &soils, &ground].concat(),
+        ),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wgpu::naga;
+
+    fn compiles(name: &str, source: &str) {
+        let module = naga::front::wgsl::parse_str(source)
+            .unwrap_or_else(|error| panic!("{name}: {}", error.emit_to_string(source)));
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .unwrap_or_else(|error| panic!("{name}: {}", error.emit_to_string(source)));
+    }
+
+    #[test]
+    fn every_program_compiles_with_the_scenes_own_source() {
+        let sources = thrum_render::composed_sources();
+        let scene = sources.iter().find(|(name, _)| *name == "Scene");
+        let scene = &scene.expect("the scene's source").1;
+        compiles("forward", &forward_source(scene));
+        compiles("caster", &caster_source());
+        compiles("paint", &paint_source());
+        compiles("mips", include_str!("mips.wgsl"));
+        compiles("made", include_str!("made.wgsl"));
+    }
+
+    #[test]
+    fn records_have_the_layout_the_programs_read() {
+        assert_eq!(size_of::<Frame>(), 48);
+        assert_eq!(size_of::<Square>(), 48);
+        assert_eq!(size_of::<Soil>(), 48);
+        assert_eq!(size_of::<PaintPlace>(), 16);
+    }
+}

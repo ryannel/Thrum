@@ -173,7 +173,7 @@ pub(super) fn install(
     }
     replace(&mut source.game.borrow_mut(), next, &source.assets.catalog);
     if let Some(solids) = &mut source.solids {
-        *solids = solids.reloaded(&source.game.borrow_mut(), capacity);
+        *solids = solids.reloaded(&source.game.borrow_mut(), capacity, None);
     }
     let retained = source.retained.get_mut().emptied();
     source.retained = RefCell::new(retained);

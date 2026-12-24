@@ -534,7 +534,7 @@ fn shot(
         ..
     } = pollster::block_on(open_device(&game))?;
     let target = u64::from(game.rate()) * 3 / 4;
-    let mut offscreen = Offscreen::new(game.offscreen(), &device, &capabilities, &queue, extent)?;
+    let mut offscreen = Offscreen::new(game.still(), &device, &capabilities, &queue, extent)?;
     // A proof's display density: the interface lays out at it, as a window on such a display does.
     #[cfg(feature = "ui")]
     if let Some(density) = density {

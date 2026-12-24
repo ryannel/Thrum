@@ -1,5 +1,7 @@
 //! What a square of the picture is made from.
 
+use std::ops::Range;
+
 use thrum_core::profile::Number;
 
 use crate::{Land, TILE_CELLS, index, n};
@@ -49,8 +51,8 @@ impl PageKey {
 pub struct Page {
     /// Which square it is.
     pub key: PageKey,
-    /// Heights at the page's stride, row by row, [`Self::SIDE`] a side: one before its first corner
-    /// and one after its last.
+    /// Heights at the page's stride, row by row, [`Self::SIDE`] a side: [`Self::EDGE`] before its
+    /// first corner and as many after its last.
     pub heights: Vec<f32>,
     /// The lowest and the highest of them.
     pub range: [f32; 2],
@@ -105,8 +107,99 @@ fn normal([dx, dz]: [Number; 2]) -> u32 {
 }
 
 impl Page {
+    /// Heights the page has beyond either edge.
+    pub const EDGE: i32 = 2;
     /// Heights along a side of [`Self::heights`].
-    pub const SIDE: i32 = TILE_CELLS + 3;
+    pub const SIDE: i32 = TILE_CELLS + 1 + 2 * Self::EDGE;
+}
+
+/// A page being made, a little at a time.
+pub struct PageWork {
+    key: PageKey,
+    density: i32,
+    /// Tiles to make before anything is read from them.
+    tiles: Vec<[i32; 2]>,
+    heights: Vec<f32>,
+    soils: Vec<u32>,
+    texels: Vec<Texel>,
+}
+
+/// Rows of texels painted at a time.
+const ROWS: i32 = 16;
+
+impl PageWork {
+    /// Begin the page of a square, with `density` texels a cell to paint: 1, 2 or 4.
+    #[must_use]
+    pub fn new(land: &Land, key: PageKey, density: i32) -> Self {
+        let mut tiles = Vec::new();
+        // Where nearly every cell is read, tiles are quicker than so many single questions.
+        if land.by_tiles() && (key.level == 0 || (density > 1 && key.stride() <= density)) {
+            let reach = if key.level == 0 { 0 } else { 2 * key.stride() };
+            let [across, down] = [0, 1].map(|axis| {
+                let last = land.cells()[axis] - 1;
+                let first = (key.corner()[axis] - reach).clamp(0, last);
+                let end = (key.corner()[axis] + key.side() - 1 + reach).clamp(0, last);
+                first / TILE_CELLS..=end / TILE_CELLS
+            });
+            tiles.extend(down.flat_map(|z| across.clone().map(move |x| [x, z])));
+        }
+        Self {
+            key,
+            density,
+            tiles,
+            heights: Vec::new(),
+            soils: Vec::new(),
+            texels: Vec::new(),
+        }
+    }
+
+    /// Do a part of the work that takes under a millisecond. It is true once all is done.
+    pub fn step(&mut self, land: &Land) -> bool {
+        if let Some([x, z]) = self.tiles.pop() {
+            land.tile(x, z);
+            return false;
+        }
+        if self.heights.is_empty() {
+            self.heights = land.page_heights(self.key);
+            return false;
+        }
+        if self.key.level == 0 {
+            if self.soils.is_empty() {
+                self.soils = land.page_soils(self.key);
+            }
+            return true;
+        }
+        let side = Paint::side(self.density);
+        let first = i32::try_from(self.texels.len()).unwrap_or(i32::MAX) / side;
+        let rows = first..(first + ROWS).min(side);
+        let done = rows.end == side;
+        if self.key.stride() >= self.density {
+            land.coarse(self.key, self.density, rows, &mut self.texels);
+        } else {
+            land.fine(self.key, self.density, rows, &mut self.texels);
+        }
+        done
+    }
+
+    /// The page, with whatever of it was still to be done.
+    #[must_use]
+    pub fn finish(mut self, land: &Land) -> Page {
+        while !self.step(land) {}
+        let range = self.heights.iter().fold(
+            [f32::INFINITY, f32::NEG_INFINITY],
+            |[low, high], &height| [low.min(height), high.max(height)],
+        );
+        Page {
+            key: self.key,
+            heights: self.heights,
+            range,
+            soils: self.soils,
+            paint: (!self.texels.is_empty()).then(|| Paint {
+                side: Paint::side(self.density),
+                texels: self.texels,
+            }),
+        }
+    }
 }
 
 impl Land {
@@ -129,55 +222,43 @@ impl Land {
     /// than one thread may ask at a time.
     #[must_use]
     pub fn page(&self, key: PageKey, density: i32) -> Page {
-        let (stride, [west, north]) = (key.stride(), key.corner());
-        let mut heights = Vec::with_capacity(index(Page::SIDE * Page::SIDE));
-        for row in -1..=TILE_CELLS + 1 {
-            for column in -1..=TILE_CELLS + 1 {
-                let height = self.height(west + column * stride, north + row * stride);
-                heights.push(float(height));
-            }
-        }
-        let range = heights.iter().fold(
-            [f32::INFINITY, f32::NEG_INFINITY],
-            |[low, high], &height| [low.min(height), high.max(height)],
-        );
-        let (soils, paint) = if key.level == 0 {
-            let corners = (0..=TILE_CELLS).flat_map(|z| (0..=TILE_CELLS).map(move |x| [x, z]));
-            let soils = corners.map(|[x, z]| self.mix(west + x, north + z).packed());
-            (soils.collect(), None)
-        } else if stride >= density {
-            (Vec::new(), Some(self.coarse(key, density)))
-        } else {
-            (Vec::new(), Some(self.fine(key, density)))
-        };
-        Page {
-            key,
-            heights,
-            range,
-            soils,
-            paint,
-        }
+        PageWork::new(self, key, density).finish(self)
     }
 
-    /// Texels as wide as a cell of the land or wider. Each lies between four heights.
-    fn coarse(&self, key: PageKey, density: i32) -> Paint {
+    fn page_heights(&self, key: PageKey) -> Vec<f32> {
+        let (stride, [west, north]) = (key.stride(), key.corner());
+        let along = -Page::EDGE..=TILE_CELLS + Page::EDGE;
+        along
+            .clone()
+            .flat_map(|row| along.clone().map(move |column| (column, row)))
+            .map(|(column, row)| float(self.height(west + column * stride, north + row * stride)))
+            .collect()
+    }
+
+    fn page_soils(&self, key: PageKey) -> Vec<u32> {
+        let [west, north] = key.corner();
+        let corners = (0..=TILE_CELLS).flat_map(|z| (0..=TILE_CELLS).map(move |x| [x, z]));
+        corners
+            .map(|[x, z]| self.mix(west + x, north + z).packed())
+            .collect()
+    }
+
+    /// Rows of texels as wide as a cell of the land or wider. Each lies between four heights.
+    fn coarse(&self, key: PageKey, density: i32, rows: Range<i32>, texels: &mut Vec<Texel>) {
         let (step, side) = (key.stride() / density, Paint::side(density));
         let [west, north] = key.corner().map(|at| at - Paint::EDGE * key.stride());
-        let wide = side + 1;
-        let mut heights = Vec::with_capacity(index(wide * wide));
-        for row in 0..wide {
-            for column in 0..wide {
-                heights.push(self.height(west + column * step, north + row * step));
-            }
-        }
+        let across = |row: i32| -> Vec<Number> {
+            let height = |column: i32| self.height(west + column * step, north + row * step);
+            (0..=side).map(height).collect()
+        };
         let spacing = self.cell() * n(2 * step);
         let half = n(step) / n(2);
-        let mut texels = Vec::with_capacity(index(side * side));
-        for row in 0..side {
+        let mut above = across(rows.start);
+        for row in rows {
+            let under = across(row + 1);
             for column in 0..side {
-                let at = index(row * wide + column);
-                let [a, b] = [heights[at], heights[at + 1]];
-                let [c, d] = [heights[at + index(wide)], heights[at + index(wide) + 1]];
+                let at = index(column);
+                let [a, b, c, d] = [above[at], above[at + 1], under[at], under[at + 1]];
                 let slope = [(b + d - a - c) / spacing, (c + d - a - b) / spacing];
                 let middle = [n(west + column * step) + half, n(north + row * step) + half];
                 let mix = self.mix_at(middle, (a + b + c + d) / n(4), slope);
@@ -186,36 +267,46 @@ impl Land {
                     normal: normal(slope),
                 });
             }
+            above = under;
         }
-        Paint { side, texels }
     }
 
-    /// Texels narrower than a cell. Each lies on one of the cell's two triangles, and its slope runs
-    /// evenly between those of the corners, as light does over the ground that is drawn.
-    fn fine(&self, key: PageKey, density: i32) -> Paint {
+    /// Rows of texels narrower than a cell. Each lies on one of the cell's two triangles, and its
+    /// slope runs evenly between those of the corners, as light does over the ground that is drawn.
+    fn fine(&self, key: PageKey, density: i32, rows: Range<i32>, texels: &mut Vec<Texel>) {
         let (split, side) = (density / key.stride(), Paint::side(density));
         let [west, north] = key.corner().map(|at| at - Paint::EDGE * key.stride());
-        let wide = side / split + 1;
-        let mut corners = Vec::with_capacity(index(wide * wide));
-        for row in 0..wide {
-            for column in 0..wide {
-                let (x, z) = (west + column, north + row);
-                corners.push((self.height(x, z), self.slope(x, z)));
-            }
-        }
+        let across = |z: i32| -> Vec<_> {
+            let corner = |x: i32| {
+                (
+                    self.height(west + x, north + z),
+                    self.slope(west + x, north + z),
+                )
+            };
+            (0..=side / split).map(corner).collect()
+        };
         let part = |at: i32| (n(at % split) + Number::literal(0.5)) / n(split);
-        let mut texels = Vec::with_capacity(index(side * side));
-        for row in 0..side {
+        let mut held = (
+            rows.start / split,
+            across(rows.start / split),
+            across(rows.start / split + 1),
+        );
+        for row in rows {
+            let z = row / split;
+            if z != held.0 {
+                held = (z, held.2, across(z + 1));
+            }
+            let (_, above, under) = &held;
             for column in 0..side {
-                let (x, z) = (column / split, row / split);
+                let x = column / split;
                 let (u, v) = (part(column), part(row));
-                let at = index(z * wide + x);
-                let (a, d) = (corners[at], corners[at + index(wide) + 1]);
+                let at = index(x);
+                let (a, d) = (above[at], under[at + 1]);
                 // The diagonal runs from the lowest x and z to the highest.
                 let (between, [first, middle, last]) = if u > v {
-                    (corners[at + 1], [Number::ONE - u, u - v, v])
+                    (above[at + 1], [Number::ONE - u, u - v, v])
                 } else {
-                    (corners[at + index(wide)], [Number::ONE - v, v - u, u])
+                    (under[at], [Number::ONE - v, v - u, u])
                 };
                 let mix = |a: Number, b: Number, c: Number| a * first + b * middle + c * last;
                 let slope = [0, 1].map(|axis| mix(a.1[axis], between.1[axis], d.1[axis]));
@@ -227,7 +318,6 @@ impl Land {
                 });
             }
         }
-        Paint { side, texels }
     }
 }
 
@@ -285,7 +375,7 @@ mod tests {
             key
         );
         // The fine page begins at cells 320, 64: the coarse one's sixteenth height along both.
-        let at = |page: &Page, x: i32, z: i32| page.heights[index((z + 1) * Page::SIDE + x + 1)];
+        let at = |page: &Page, x: i32, z: i32| page.heights[index((z + 2) * Page::SIDE + x + 2)];
         for (x, z) in [(0, 0), (4, 8), (64, 32)] {
             assert_eq!(at(&fine, x, z), at(&coarse, 16 + x / 4, 16 + z / 4));
         }

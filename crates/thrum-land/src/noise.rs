@@ -55,6 +55,7 @@ impl Noise {
     }
 
     /// Other noise, for a second use of one seed.
+    #[must_use]
     pub const fn other(self, stream: u32) -> Self {
         Self(self.0 ^ stream.wrapping_mul(0x9E37_79B1).rotate_left(11))
     }

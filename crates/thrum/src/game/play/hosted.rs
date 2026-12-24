@@ -32,6 +32,7 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+mod lands;
 mod level_models;
 mod look;
 mod meshes;
@@ -112,6 +113,9 @@ pub(super) struct Hosted {
     /// Draw at the picture's own size whatever it costs, where nobody plays to feel the rate.
     #[cfg(target_os = "macos")]
     offscreen: bool,
+    /// Draw all of a picture before it is taken, with nothing that would come a moment later.
+    #[cfg(target_os = "macos")]
+    still: bool,
     prefer_apple_tile_with: &'static [thrum_render::capabilities::HardwareFeature],
     assets: Assets,
     cooked: Option<CookedSource>,
@@ -219,6 +223,14 @@ impl Hosted {
         self
     }
 
+    /// Draw for whoever looks at one picture at a time. Ground that would come up in the next
+    /// moments of play is there in this one.
+    #[cfg(target_os = "macos")]
+    pub(super) fn still(mut self) -> Self {
+        self.still = true;
+        self.offscreen()
+    }
+
     pub(super) fn with_game(
         mut game: RunningGame,
         assets: Assets,
@@ -265,6 +277,8 @@ impl Hosted {
             prefer_apple_tile_with: look.prefer_apple_tile_with(),
             #[cfg(target_os = "macos")]
             offscreen: false,
+            #[cfg(target_os = "macos")]
+            still: false,
             #[cfg(feature = "ui")]
             has_interface: game.frames.iter().flatten().any(|frame| frame.uses_ui)
                 || game.has_touch_bindings(),
@@ -523,6 +537,7 @@ impl Hosted {
             .checked_add(sprite_capacity)
             .and_then(|total| total.checked_add(tile_capacity))
             .ok_or_else(|| rejected("too many world sprite slots"))?;
+        let cooked = self.cooked.clone();
         let (assets, contribution) = AssetReader::prepare(
             std::mem::take(&mut self.assets),
             self.cooked.take(),
@@ -543,7 +558,7 @@ impl Hosted {
         let solids = {
             let game = game.borrow_mut();
             game.is_3d()
-                .then(|| solids::Solids::new(&game, capacity, gpu.capabilities))
+                .then(|| solids::Solids::new(&game, capacity, gpu.capabilities, cooked))
         };
         let source = Source {
             game,
@@ -591,6 +606,11 @@ impl Hosted {
         let governed = !self.offscreen;
         #[cfg(not(target_os = "macos"))]
         let governed = true;
+        #[cfg(target_os = "macos")]
+        let still = self.still;
+        #[cfg(not(target_os = "macos"))]
+        let still = false;
+        let contribution = lands::contribution(contribution, source.solids.as_ref(), still);
         let mut host = if source.solids.is_some() {
             Box::pin(picture::prepare3d(gpu, world, source, governed, map_source)).await?
         } else {
@@ -606,7 +626,7 @@ impl Hosted {
             .await?
         };
         if let Some(contribution) = contribution {
-            host.set_scene_contribution(Box::new(contribution))?;
+            host.set_scene_contribution(contribution)?;
         }
         host.finish_preparation();
         Ok(Prepared::inline(host))

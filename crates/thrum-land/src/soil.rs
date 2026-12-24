@@ -81,6 +81,19 @@ pub(crate) struct Spot {
     pub(crate) across: [Number; 2],
 }
 
+/// Where a soil only begins, it lies in tongues and islands some metres across, and no line runs
+/// along a height or a slope. None stays none and all stays all.
+fn broken(index: i32, share: Number, spot: &Spot) -> Number {
+    const EDGES: Noise = Noise::new(0x1E5A_60D3);
+    const WIDE: Number = Number::literal(13.0);
+    let noise = EDGES
+        .other(index.unsigned_abs())
+        .hills(spot.x, spot.z, WIDE);
+    let half = Number::literal(0.5);
+    let moved = share + noise * n(2) * share * (Number::ONE - share);
+    ((moved - half) * Number::literal(1.6) + half).clamp(Number::ZERO, Number::ONE)
+}
+
 impl Soil {
     /// How much of a point this soil covers.
     pub(crate) fn share(&self, index: i32, spot: &Spot) -> Number {
@@ -93,6 +106,9 @@ impl Soil {
         }
         if let Some([high, low]) = self.below {
             share = share.min(ramp(-spot.height, -high, -low));
+        }
+        if share > Number::ZERO && share < Number::ONE {
+            share = broken(index, share, spot);
         }
         // The two that take time are asked only where the rest leaves something.
         if share > Number::ZERO
@@ -193,8 +209,8 @@ mod tests {
         }
     }
 
-    fn pair(low: f32, high: f32) -> Option<[Number; 2]> {
-        Some([low, high].map(Number::literal))
+    fn pair(low: f32, high: f32) -> [Number; 2] {
+        [low, high].map(Number::literal)
     }
 
     #[test]
@@ -202,16 +218,16 @@ mod tests {
         let soils = [
             Soil::default(),
             Soil {
-                steep: pair(0.4, 0.6),
+                steep: Some(pair(0.4, 0.6)),
                 ..Soil::default()
             },
             Soil {
-                above: pair(220.0, 260.0),
+                above: Some(pair(220.0, 260.0)),
                 steep: None,
                 ..Soil::default()
             },
             Soil {
-                below: pair(4.0, 2.0),
+                below: Some(pair(4.0, 2.0)),
                 ..Soil::default()
             },
         ];
@@ -225,10 +241,35 @@ mod tests {
         assert_eq!(at(10, 0.9), alone(1));
         assert_eq!(at(300, 0.9), alone(2), "snow over the rock");
         assert_eq!(at(1, 0.9), alone(3));
-        let half = at(10, 0.5);
-        assert_eq!((half.most.min(half.less), half.most.max(half.less)), (0, 1));
-        assert!((120..=128).contains(&half.share), "{half:?}");
         assert_eq!(at(3, 0.0).packed() >> 16, u32::from(at(3, 0.0).share));
+    }
+
+    #[test]
+    fn a_soil_that_begins_lies_in_tongues_and_keeps_its_share() {
+        let steep = Soil {
+            steep: Some(pair(0.4, 0.6)),
+            ..Soil::default()
+        };
+        let soils = [Soil::default(), steep];
+        for (slope, least, most) in [(0.39, 0.0, 0.0), (0.5, 0.45, 0.55), (0.61, 1.0, 1.0)] {
+            let mut rock = 0.0;
+            let mut alone = 0;
+            for at in 0..4_000 {
+                let place = Spot {
+                    x: n(at % 50 * 7),
+                    z: n(at / 50 * 7),
+                    ..spot(10, slope)
+                };
+                let mix = Mix::of(&soils, &place);
+                let less = f64::from(mix.share) / 255.0;
+                rock += if mix.most == 1 { 1.0 - less } else { less * f64::from(mix.less) };
+                alone += i32::from(mix.share == 0);
+            }
+            let share = rock / 4_000.0;
+            assert!((least..=most).contains(&share), "{share} at {slope}");
+            // Half-way up, much of the ground is all of one or all of the other.
+            assert!(alone > 400, "{alone} at {slope}");
+        }
     }
 
     #[test]

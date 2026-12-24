@@ -1,0 +1,180 @@
+//! What a game wants its ground to show.
+use std::sync::{Arc, Mutex, PoisonError};
+
+use thrum_asset::{Ktx2, Ktx2Format};
+use thrum_land::Land;
+
+/// A soil that Thrum makes itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MadeSoil {
+    /// Meadow grass, short and a little dry.
+    Grass,
+    /// Grey rock, split and weathered.
+    Rock,
+    /// Wet brown mud with stones in it.
+    Mud,
+    /// Wind-packed snow.
+    Snow,
+    /// Rippled sand.
+    Sand,
+    /// Loose grey stones.
+    Gravel,
+}
+
+/// The two cooked pictures of a soil, [`Self::SIDE`] pixels a side, with four bytes a pixel.
+#[derive(Debug)]
+pub struct SoilPictures {
+    colour: Ktx2,
+    shape: Ktx2,
+}
+
+impl SoilPictures {
+    /// Pixels along a side.
+    pub const SIDE: u32 = 1_024;
+
+    /// The square root of the colour with the height, and the normal along x and z with the
+    /// roughness and the occlusion. `None` when either is not the size and format of a soil.
+    #[must_use]
+    pub fn new(colour: Ktx2, shape: Ktx2) -> Option<Self> {
+        let sound = |picture: &Ktx2| {
+            let first = picture.levels().first();
+            picture.format() == Ktx2Format::Rgba8Unorm
+                && first.is_some_and(|level| {
+                    [level.width, level.height, level.depth] == [Self::SIDE, Self::SIDE, 1]
+                })
+        };
+        (sound(&colour) && sound(&shape)).then_some(Self { colour, shape })
+    }
+
+    /// The pixels of both.
+    pub(crate) fn bytes(&self) -> [&[u8]; 2] {
+        [&self.colour, &self.shape].map(|picture| picture.level_data(&picture.levels()[0]))
+    }
+
+    /// Its colour in light from so far off that it is one colour.
+    #[must_use]
+    pub fn far_colour(&self) -> [f32; 3] {
+        // One pixel in 61 says as much as all of them.
+        let texels = self.bytes()[0].as_chunks::<4>().0.iter().step_by(61);
+        let mut sum = [0.0; 3];
+        let mut count = 0.0_f32;
+        for texel in texels {
+            count += 1.0;
+            for (sum, code) in sum.iter_mut().zip(texel) {
+                *sum += (f32::from(*code) / 255.0).powi(2);
+            }
+        }
+        sum.map(|sum| sum / count.max(1.0))
+    }
+}
+
+/// Where a soil's pictures come from.
+#[derive(Clone, Debug)]
+pub enum Pictures {
+    /// It has none, and is one material all over.
+    None,
+    /// Thrum makes them.
+    Made(MadeSoil),
+    /// The game brings them.
+    Held(Arc<SoilPictures>),
+}
+
+impl PartialEq for Pictures {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::None, Self::None) => true,
+            (Self::Made(a), Self::Made(b)) => a == b,
+            (Self::Held(a), Self::Held(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
+/// How one soil of a land looks.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SoilLook {
+    /// Its pictures.
+    pub pictures: Pictures,
+    /// Metres of ground they cover.
+    pub covers: f32,
+    /// The colour of a soil with no pictures, and otherwise what theirs is multiplied by.
+    pub colour: [f32; 3],
+    /// Its colour from far off, which light that comes back from it has.
+    pub far_colour: [f32; 3],
+    /// The roughness of a soil with no pictures.
+    pub roughness: f32,
+    /// How much of a soil with no pictures is metal.
+    pub metal: f32,
+}
+
+/// A land and how each of its soils looks, in its soils' order.
+#[derive(Clone, Debug)]
+pub struct Shown {
+    /// The ground.
+    pub land: Arc<Land>,
+    /// Its soils.
+    pub soils: Arc<[SoilLook]>,
+}
+
+impl Shown {
+    pub(crate) fn same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.land, &other.land) && self.soils == other.soils
+    }
+}
+
+#[derive(Debug, Default)]
+struct State {
+    shown: Option<Shown>,
+    patient: bool,
+    withheld: Option<u32>,
+    stands: Option<[f32; 2]>,
+}
+
+/// What a picture is to draw, and how.
+pub(crate) struct Asked {
+    pub(crate) shown: Option<Shown>,
+    pub(crate) patient: bool,
+    pub(crate) withheld: Option<u32>,
+    pub(crate) stands: Option<[f32; 2]>,
+}
+
+/// Tells a [`Ground`](crate::Ground) what to draw, from the next picture on.
+#[derive(Clone, Debug, Default)]
+pub struct Feed(Arc<Mutex<State>>);
+
+impl Feed {
+    /// Show this ground, or none. The same one again costs nothing.
+    pub fn show(&self, shown: Option<Shown>) {
+        self.state().shown = shown;
+    }
+
+    /// Wait in every picture until all it shows is there and sharp, as a still needs.
+    pub fn wait(&self, wait: bool) {
+        self.state().patient = wait;
+    }
+
+    /// Never bring one page in so many, so that somebody can look at ground that is late.
+    pub fn withhold(&self, one_in: Option<u32>) {
+        self.state().withheld = one_in;
+    }
+
+    /// Choose the ground for somebody who stands here, along x and z, and not for the camera. Two
+    /// pictures from one camera then differ in nothing but what a change of level does.
+    pub fn stand(&self, at: Option<[f32; 2]>) {
+        self.state().stands = at;
+    }
+
+    pub(crate) fn asked(&self) -> Asked {
+        let state = self.state();
+        Asked {
+            shown: state.shown.clone(),
+            patient: state.patient,
+            withheld: state.withheld,
+            stands: state.stands,
+        }
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}

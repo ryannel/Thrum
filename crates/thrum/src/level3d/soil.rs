@@ -60,24 +60,41 @@ impl SoilAsset {
         }))
     }
 
+    /// The catalog's name for it, unless it is one material.
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) const fn name(self) -> Option<&'static str> {
+        match self.0 {
+            MadeOf::Pictures(name) => name.label,
+            MadeOf::Plain(_) => None,
+        }
+    }
+
     /// Its colour from far off.
     pub(crate) fn colour(self) -> Color {
+        self.material().color
+    }
+
+    /// The one material that is most like it.
+    pub(crate) fn material(self) -> Material {
         if let MadeOf::Plain(material) = self.0 {
-            return material.color;
+            return material;
         }
         let made = Self::MADE.iter().find(|(made, _)| *made == self);
-        Color::hex(made.map_or(0x76736c, |&(_, colour)| colour))
+        Material::matte(Color::hex(made.map_or(0x76_73_6c, |&(_, colour)| colour)))
     }
 
     /// The soils that Thrum makes itself, in the order the picture knows them by, and the colour of
     /// each from far off.
     pub(crate) const MADE: [(Self, u32); 6] = [
-        (Self::GRASS, 0x56603a),
-        (Self::ROCK, 0x76736c),
-        (Self::MUD, 0x4d4136),
-        (Self::SNOW, 0xdfe4ea),
-        (Self::SAND, 0xb59a72),
-        (Self::GRAVEL, 0x7d7a74),
+        (Self::GRASS, 0x56_60_3a),
+        (Self::ROCK, 0x76_73_6c),
+        (Self::MUD, 0x4d_41_36),
+        (Self::SNOW, 0xdf_e4_ea),
+        (Self::SAND, 0xb5_9a_72),
+        (Self::GRAVEL, 0x7d_7a_74),
     ];
 }
 
@@ -185,8 +202,8 @@ impl fmt::Debug for Soil {
     }
 }
 
-fn pair(from: impl Into<Num>, to: impl Into<Num>) -> Option<[Num; 2]> {
-    Some([from.into(), to.into()])
+fn pair(from: impl Into<Num>, to: impl Into<Num>) -> [Num; 2] {
+    [from.into(), to.into()]
 }
 
 impl Soil {
@@ -216,7 +233,7 @@ impl Soil {
     /// ```
     #[must_use]
     pub fn steep(mut self, from: impl Into<Num>, to: impl Into<Num>) -> Self {
-        self.steep = pair(from, to);
+        self.steep = Some(pair(from, to));
         self
     }
 
@@ -229,7 +246,7 @@ impl Soil {
     /// ```
     #[must_use]
     pub fn above(mut self, from: impl Into<Num>, to: impl Into<Num>) -> Self {
-        self.above = pair(from, to);
+        self.above = Some(pair(from, to));
         self
     }
 
@@ -242,7 +259,7 @@ impl Soil {
     /// ```
     #[must_use]
     pub fn below(mut self, from: impl Into<Num>, to: impl Into<Num>) -> Self {
-        self.below = pair(from, to);
+        self.below = Some(pair(from, to));
         self
     }
 
@@ -270,7 +287,7 @@ impl Soil {
     /// ```
     #[must_use]
     pub fn patchy(mut self, wide: impl Into<Num>, share: impl Into<Num>) -> Self {
-        self.patchy = pair(wide, share);
+        self.patchy = Some(pair(wide, share));
         self
     }
 

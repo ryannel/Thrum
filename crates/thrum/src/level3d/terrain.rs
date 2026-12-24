@@ -36,6 +36,7 @@ use crate::{
 pub struct Terrain {
     grid: Arc<Grid>,
     /// The first lies everywhere.
+    #[expect(clippy::rc_buffer, reason = "a soil is added to the list that nobody else has")]
     soils: Arc<Vec<Soil>>,
     /// The ground made of both, once somebody asks. Every clone shares its tiles.
     land: Arc<OnceLock<Arc<Land>>>,
@@ -52,7 +53,7 @@ struct Grid {
 }
 
 enum Shape {
-    Heights(Arc<Vec<Number>>),
+    Heights(Arc<[Number]>),
     Function(fn(Num, Num) -> Num),
 }
 
@@ -205,7 +206,7 @@ impl Terrain {
             cell,
             width,
             depth,
-            heights: Shape::Heights(Arc::new(heights.into_iter().map(|num| num.0).collect())),
+            heights: Shape::Heights(heights.into_iter().map(|num| num.0).collect()),
             fault,
         })
     }
@@ -456,12 +457,12 @@ impl Terrain {
                 None
             }
         };
-        (0..width * depth).map(move |at| match made {
-            Some(heights) => Num(heights[at]),
-            None => {
-                let side = |at: usize| i32::try_from(at).unwrap_or(0);
-                Num(self.land().height(side(at % width), side(at / width)))
-            }
+        (0..width * depth).map(move |at| {
+            let side = |at: usize| i32::try_from(at).unwrap_or(0);
+            Num(made.map_or_else(
+                || self.land().height(side(at % width), side(at / width)),
+                |heights| heights[at],
+            ))
         })
     }
 
