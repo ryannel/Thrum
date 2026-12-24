@@ -127,7 +127,6 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
 - **One storage buffer and one image hold it all**, because a browser's pass reads no more than sixteen images and twelve
   uniform buffers. The distances of four probes share a tile, one to a channel (`probe_volume/records.wgsl`). A step
   updates the four together, so none is written without the others.
-
 - **Grids move by whole cells**, so a probe stays where it is in the world. Light that slid with the camera would swim.
   Probes that enter are skipped until their first update. Readers use their neighbours, or the next grid out.
 - **A probe must not shine through a wall.** The reader weights each of eight probes by whether the point lies within
@@ -144,6 +143,9 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
 - **Bounces after the first cost nothing extra.** A ray's hit is lit from the volume as it was, so light travels one
   bounce further each update. Probe rays get no sky fallback, so a closed room converges to dark and never lights itself
   from a sky it cannot see.
+- **In a new volume a hit is dark until a probe beside it has light.** Later it would take the next grid's, but the
+  first of those to fill stand out of doors, several metres apart. Their daylight got into a closed white room with the
+  first rays, and the walls passed it on for a thousand pictures.
 - **Rest is steady, and a change hurries it.** A probe averages its first 32 updates and then keeps 97% of the old
   value. Each probe also keeps the mean and the spread of the light its rays see. When it and the four beside it have
   together stayed far enough to one side of their means, it takes most of each new sample for some updates. One stray

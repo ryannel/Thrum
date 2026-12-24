@@ -342,6 +342,30 @@ fn box_scene(doorway: bool, probes: bool) -> SyntheticScene {
     scene
 }
 
+/// A white room without a lamp, closed by walls of 15 cm, on which a game may open at noon. It is
+/// exposed as for the light of a lamp.
+fn closed_white_room() -> SyntheticScene {
+    let mut scene = base_scene([2.3, 1.6, 2.2], [-0.6, 1.0, -1.4], true);
+    scene.view = scene.view.with_exposure(1.0 / 800.0).unwrap();
+    scene.materials = vec![MaterialRecord {
+        base_rgba: [0.75, 0.73, 0.7, 1.0],
+        ..Default::default()
+    }];
+    scene.instances = [
+        ([0.0, -0.5, 0.0], [40.0, 0.5, 40.0]),
+        ([0.0, 2.775, 0.0], [3.0, 0.075, 3.0]),
+        ([0.0, 1.35, -2.9], [3.0, 1.35, 0.075]),
+        ([0.0, 1.35, 2.9], [3.0, 1.35, 0.075]),
+        ([-2.9, 1.35, 0.0], [0.075, 1.35, 3.0]),
+        ([2.9, 1.35, 0.0], [0.075, 1.35, 3.0]),
+    ]
+    .into_iter()
+    .zip(0..)
+    .map(|((middle, half), slot)| cube(slot, 0, middle.into(), half.into()))
+    .collect();
+    scene
+}
+
 /// The room with a doorway, its roof and its other three walls each a single plane that faces out.
 fn room_of_planes() -> SyntheticScene {
     let mut vertices = Vec::new();
@@ -715,6 +739,19 @@ fn lights_what_the_camera_sees(provider: RayProvider, gpu: &crate::test_device::
         closed_lum < open_lum / 200.0,
         "closed box centre lum {closed_lum:.4} must be under 1/200 of open ground {open_lum:.4}"
     );
+
+    // A closed room is as dark in the very first picture. The daylight round it may not get in with
+    // the probes' first rays: between white walls it takes a thousand pictures to go.
+    let mut dark = Draw::new(gpu, closed_white_room(), noon);
+    let first = dark.frame(true);
+    for place in [[-0.5, 0.0, -0.5], [-2.825, 1.0, -0.5], [1.0, 2.0, -2.825]] {
+        let light = linear_lum(rgb(&dark.scene.view, &first, place.into()));
+        println!("a closed white room at {place:?} in its first picture: {light:.4}");
+        assert!(
+            light < 0.01,
+            "a closed room opens with daylight in it at {place:?}: {light:.4}"
+        );
+    }
 
     // 1b. Smooth metal wall inside the closed room vs under open sky (with ScreenSpace occlusion):
     // sky reflection must be dimmed by open_sky (< 1/20 of open sky).

@@ -96,7 +96,8 @@ fn probe_overshoot(cascade_idx: u32, probe: u32, from_probe: vec3<f32>) -> f32 {
 // In a tight corner a point may be out of every probe's sight, and some of them on the other side of
 // the wall. The best guess at the point's own side is the probe that comes nearest to seeing
 // it, and of those as near the dimmest, so that daylight does not run along the joints of a closed
-// room. Nothing where no probe has light, or one has just come into the volume and has none yet.
+// room. `w` is 0 where every probe is inside a thing, and -1 where one has just come into the volume
+// and has no light yet.
 fn probe_unseen(cascade_idx: u32, world_position: vec3<f32>, normal: vec3<f32>, place: vec3<f32>) -> vec4<f32> {
     let around = probes_around(cascade_idx, place);
     let spacing = probe_volume.cascades[cascade_idx].spacing;
@@ -109,7 +110,7 @@ fn probe_unseen(cascade_idx: u32, world_position: vec3<f32>, normal: vec3<f32>, 
         let st = probe_volume.states[cascade_idx * PROBES_IN_CASCADE + number];
         let kind = st.state & 0xffu;
         if kind == PROBE_STATE_NEW {
-            return vec4<f32>(0.0);
+            return vec4<f32>(0.0, 0.0, 0.0, -1.0);
         }
         if kind != PROBE_STATE_ACTIVE {
             continue;
@@ -196,8 +197,12 @@ fn probe_sample_cascade(
     }
     if sum.w < SEEN_WEIGHT {
         let unseen = probe_unseen(cascade_idx, world_position, normal, biased);
-        if unseen.w == 0.0 {
-            return ProbeCascadeSample(vec3<f32>(0.0), false, 1.0);
+        if unseen.w <= 0.0 {
+            // The next grid has the light then. In a volume that is new as a whole that grid is as empty,
+            // and the first of its probes to fill may stand in the daylight round a closed room: there a
+            // point is dark until its own probes have light.
+            let dark = unseen.w < 0.0 && probe_volume.cascades[3].reset != 0u;
+            return ProbeCascadeSample(vec3<f32>(0.0), dark, clamp(1.0 - min_margin, 0.0, 1.0));
         }
         sum += unseen * (SEEN_WEIGHT - sum.w);
     }
