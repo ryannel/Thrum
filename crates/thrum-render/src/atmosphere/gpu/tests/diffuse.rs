@@ -580,7 +580,7 @@ fn analytic_fields_preserve_direction_colour_and_physical_units() {
             frame[20] = 1.0;
             frame[23] = lux;
             frame[24..27].copy_from_slice(&colour);
-            frame[27] = 1.0 / 1024.0;
+            frame[27] = 0.0;
             frame[28..32].copy_from_slice(&super::super::super::model::sky_mapping(2.0));
             let observed = gpu.project(&sky, frame);
             let solar = colour.map(|c| f64::from(c * lux));

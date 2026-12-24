@@ -15,8 +15,9 @@
     let h=atmosphere.camera_altitude.w;
     let trans=sample_sun_transmittance(h,direction.y,transmittance,lut_sampler);
     let beam=disk*trans/(PI*sin(angular_radius)*sin(angular_radius));
-    let solar=atmosphere.sun_lux.w*atmosphere.colour_pre_exposure.rgb;
-    let radiance=(encoded.rgb/SKY_LUT_GAIN+beam)*solar+vec3(encoded.a/NIGHT_LUT_GAIN);
+    let solar=atmosphere.sun_lux.w*atmosphere.colour_brightness.rgb;
+    let air=encoded.rgb/SKY_LUT_GAIN;
+    let radiance=(air*seen_brightness(atmosphere,air)+beam)*solar+vec3(encoded.a/NIGHT_LUT_GAIN);
     let stored=radiance*sky_exposure.x;
     return SkyOutput(vec4(clamp(stored,vec3(0.0),vec3(MAX_FINITE_HALF)),1.0),infinity_motion(direction,disk), sky_motion.extent.z);
 }

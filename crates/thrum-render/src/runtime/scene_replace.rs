@@ -69,6 +69,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.interface = prepared_interface;
         self.contribution = None;
         self.contribution_error = None;
+        self.ray_refusal = None;
         let capacity = scene.instances.len();
         self.scene = scene;
         self.extractor = RenderExtractor::new(capacity, capacity);

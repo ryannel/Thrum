@@ -9,7 +9,7 @@ thrum_test_support::macos_gpu_test! {
 fn shadow_fallback_keeps_the_map_frame() {
     use ray_support::support;
     use thrum_render::capabilities::RayStructureSelection as Reason;
-    use thrum_render::synthetic::{ShadowSelection, SunShadowMethod, SyntheticScene};
+    use thrum_render::synthetic::{LampShadowMethod, ShadowSelection, SunShadowMethod, SyntheticScene};
 
     let Some(gpu) = support::gate("shadow selection") else {
         return;
@@ -69,7 +69,7 @@ fn shadow_fallback_keeps_the_map_frame() {
                 requested_sun: SunShadowMethod::Traced,
                 sun: SunShadowMethod::Maps,
                 requested_lamps: true,
-                lamps: false,
+                lamps: Some(LampShadowMethod::Drawn),
                 fallback: Some(reason),
             }
         );
@@ -93,7 +93,10 @@ fn shadow_fallback_keeps_the_map_frame() {
     scene.lamp_shadows = true;
     let (traced, target) = support::prepare(&ray_device, &ray_queue, &ray_caps, &scene);
     assert_eq!(traced.shadow_selection().sun, SunShadowMethod::Traced);
-    assert!(traced.shadow_selection().lamps);
+    assert_eq!(
+        traced.shadow_selection().lamps,
+        Some(LampShadowMethod::Traced)
+    );
     assert_eq!(traced.shadow_selection().fallback, None);
     assert_eq!(
         support::submit_bytes(&ray_device, &ray_queue, &traced, &target).len(),

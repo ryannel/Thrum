@@ -30,6 +30,7 @@ fn hit_radiance_selection_fallback_and_device_replacement() {
     struct AskingContribution {
         asks: bool,
         supports_candidates: bool,
+        refuses_rays: bool,
         saw_hit_radiance: Arc<AtomicBool>,
         rebuilds: Arc<AtomicUsize>,
     }
@@ -42,6 +43,7 @@ fn hit_radiance_selection_fallback_and_device_replacement() {
                 Self {
                     asks,
                     supports_candidates,
+                    refuses_rays: false,
                     saw_hit_radiance: Arc::clone(&saw),
                     rebuilds: Arc::clone(&rebuilds),
                 },
@@ -85,9 +87,12 @@ fn hit_radiance_selection_fallback_and_device_replacement() {
             &mut self,
             surface: &SceneSurface<'_>,
         ) -> Result<(), thrum_render::runtime::FrameError> {
-            self.saw_hit_radiance
-                .store(surface.ray_hit_radiance().is_some(), Ordering::Relaxed);
+            let has_hit = surface.ray_hit_radiance().is_some();
+            self.saw_hit_radiance.store(has_hit, Ordering::Relaxed);
             self.rebuilds.fetch_add(1, Ordering::Relaxed);
+            if self.refuses_rays && has_hit {
+                return Err(thrum_render::runtime::FrameError::Scene("no rays".into()));
+            }
             Ok(())
         }
 
@@ -239,7 +244,7 @@ fn hit_radiance_selection_fallback_and_device_replacement() {
         SunShadowMethod::Maps,
         "Maps scene keeps Maps shadows when asking only for radiance at a hit"
     );
-    assert!(!sample.shadow_selection.lamps);
+    assert_eq!(sample.shadow_selection.lamps, None);
 
     // 3. Three unmet cases: MissingRayQuery, UnsupportedRecipe, UnsupportedContribution.
     // 3a. Device without ray-query
@@ -278,25 +283,50 @@ fn hit_radiance_selection_fallback_and_device_replacement() {
     assert!(!saw_port.load(Ordering::Relaxed));
     drop(draw_bytes(&ray_device, &ray_queue, &mut portable, 16));
 
-    // 3c. Contribution list containing a leaf without candidate preparation
-    let mut unsupported_list = make_host(&ray_caps, &ray_queue);
-    let (c_ok, saw_ok, _) = AskingContribution::new(true, true);
-    let (c_legacy, _, _) = AskingContribution::new(false, false);
-    let list = SceneContributions::new(vec![Box::new(c_ok), Box::new(c_legacy)]);
-    unsupported_list
-        .attach_scene_contribution(Box::new(list))
-        .expect("attach list with legacy leaf");
-    unsupported_list.finish_preparation();
-    assert_eq!(
-        unsupported_list.hit_radiance_selection(),
-        HitRadianceSelection {
-            requested: true,
-            enabled: false,
-            fallback: Some(Reason::UnsupportedContribution),
+    // 3c. A list with a member that can only be prepared in place keeps its rays, and keeps them
+    // when the scene is prepared again. One that refuses the scene takes them away and is named.
+    for refuses_rays in [false, true] {
+        let mut host = make_host(&ray_caps, &ray_queue);
+        let (able, saw, _) = AskingContribution::new(true, true);
+        let (mut in_place, _, rebuilds) = AskingContribution::new(false, false);
+        in_place.refuses_rays = refuses_rays;
+        let list = SceneContributions::new(vec![Box::new(able), Box::new(in_place)]);
+        host.attach_scene_contribution(Box::new(list))
+            .expect("attach a list with a member prepared in place");
+        host.finish_preparation();
+        for attempt in 0..2 {
+            assert_eq!(
+                host.hit_radiance_selection(),
+                HitRadianceSelection {
+                    requested: true,
+                    enabled: !refuses_rays,
+                    fallback: refuses_rays.then_some(Reason::UnsupportedContribution),
+                },
+                "attempt {attempt}"
+            );
+            assert_eq!(saw.load(Ordering::Relaxed), !refuses_rays);
+            let look = host.resolved_look();
+            let refusal = look.refusal.as_deref().unwrap_or_default();
+            assert_eq!(
+                refusal.ends_with("::AskingContribution refused: no rays"),
+                refuses_rays,
+                "{refusal}"
+            );
+            assert!(look.to_string().ends_with(refusal));
+            drop(draw_bytes(&ray_device, &ray_queue, &mut host, 16));
+            let before = rebuilds.load(Ordering::Relaxed);
+            let mut again =
+                pollster::block_on(host.visual_prepare_inputs().prepare(lighting, 1.0, None))
+                    .expect("prepare the scene again");
+            assert!(host.publish_visual(&mut again).expect("publish it"));
+            assert!(rebuilds.load(Ordering::Relaxed) > before);
         }
-    );
-    assert!(!saw_ok.load(Ordering::Relaxed));
-    drop(draw_bytes(&ray_device, &ray_queue, &mut unsupported_list, 16));
+        // The effect goes with the scene it was in, and so does what is said of it.
+        let next = SyntheticScene::grid(1).expect("grid");
+        pollster::block_on(host.replace_scene(next, None)).expect("replace the scene");
+        let look = host.resolved_look();
+        assert_eq!(look.refusal, None, "{look}");
+    }
 
     // 4. Device replacement rebuilds the hit table before its first ready frame.
     let before_rebuilds = rebuilds_ask.load(Ordering::Relaxed);

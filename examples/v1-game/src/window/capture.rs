@@ -18,7 +18,7 @@ fn shadow_selection(selection: thrum_render::synthetic::ShadowSelection) -> Valu
         "requested_sun": format!("{:?}", selection.requested_sun),
         "sun": format!("{:?}", selection.sun),
         "requested_lamps": selection.requested_lamps,
-        "lamps": selection.lamps,
+        "lamps": selection.lamps == Some(thrum_render::synthetic::LampShadowMethod::Traced),
         "fallback": selection.fallback.map(|reason| format!("{reason:?}")),
     })
 }

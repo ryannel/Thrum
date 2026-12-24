@@ -17,11 +17,13 @@ fn key_value(lux: f32) -> f32 {
     return 1.03 - 2.0 / (2.0 + log2(luminance + 1.0) * 0.30103);
 }
 // The light the camera exposes for, given the eye's settled reading: log2 lux, then whether there is
-// one. An eye follows the picture where it is stops away from what the light on open ground would
-// show: under a roof by day, or among lamps by night.
-fn seen_light(measured: f32, eye: vec2<f32>) -> f32 {
+// one, then the stops by which a sky drawn brighter than it is raised the reading. An eye follows the picture
+// where it is stops away from what the light on open ground would show: under a roof by day, or
+// among lamps by night. A sky that was only drawn brighter does not darken the ground under it.
+fn seen_light(measured: f32, eye: vec3<f32>) -> f32 {
     if eye.y == 0.0 { return measured; }
-    let apart = clamp(eye.x - log2(max(measured, 1e-6)), -6.0, 12.0);
+    let brighter = clamp(eye.x - log2(max(measured, 1e-6)), -6.0, 12.0);
+    let apart = select(brighter,max(brighter-eye.z,0.0),brighter > 0.0);
     return measured * exp2(apart * smoothstep(1.0, 3.0, abs(apart)));
 }
 // The EV for a light in lux, before the camera's bounds: the one its storage scale follows, then the

@@ -340,7 +340,8 @@ allowed_workspace_dependencies = ["thrum-sea-model", "thrum-fixtures"]
 
 [packages.thrum-water]
 manifest = "crates/thrum-water/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset-gpu", "thrum-render", "thrum-sea", "thrum-sea-model", "thrum-water-model", "thrum-test-support", "thrum-core", "thrum-fixtures", "thrum-rain-model"]
+# thrum-nav-overlay is a dev-dependency only: one case proves that every effect prepared in place leaves a scene its rays.
+allowed_workspace_dependencies = ["thrum-nav-overlay", "thrum-asset-gpu", "thrum-render", "thrum-sea", "thrum-sea-model", "thrum-water-model", "thrum-test-support", "thrum-core", "thrum-fixtures", "thrum-rain-model"]
 
 [packages.water-scene]
 manifest = "examples/water/Cargo.toml"

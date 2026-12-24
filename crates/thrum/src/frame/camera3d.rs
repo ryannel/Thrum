@@ -147,6 +147,8 @@ pub struct Camera3d {
     cut: bool,
     ease: Option<Ease>,
     shown: View,
+    /// How far it has lately moved and turned in a picture, as [`View::way_to`] gives it.
+    pace: [f32; 2],
     viewport: Option<[f32; 2]>,
 }
 
@@ -230,10 +232,12 @@ impl View {
         }
     }
 
-    /// Whether going from `self` to `to` in one picture is a jump rather than a movement.
-    fn jumps(self, to: Self) -> bool {
-        Point::from_array(self.eye).distance(Point::from_array(to.eye)) > JUMP_METRES
-            || self.rotation.angle_between(to.rotation) > JUMP_RADIANS
+    /// How far `to` is moved from here, in metres, and turned, in radians.
+    fn way_to(self, to: Self) -> [f32; 2] {
+        [
+            Point::from_array(self.eye).distance(Point::from_array(to.eye)),
+            self.rotation.angle_between(to.rotation),
+        ]
     }
 }
 
@@ -290,9 +294,12 @@ impl Room<'_> {
     }
 }
 
-/// A camera moved further than this in one picture has jumped.
-const JUMP_METRES: f32 = 2.0;
-const JUMP_RADIANS: f32 = 0.5;
+/// A camera moved or turned further than this in one picture, in metres and radians, has jumped,
+/// unless it goes on as it did: a jump is also more than this many times its pace, of which each
+/// picture leaves so much.
+const JUMP: [f32; 2] = [2.0, 0.5];
+const JUMP_PACE: f32 = 4.0;
+const PACE_KEPT: f32 = 0.8;
 /// An orbiting camera keeps at least this far from the ground and walls, in metres.
 const CLEARANCE: f32 = 0.2;
 /// How much wider the way to an orbiting camera's pivot is than the way back from it, in metres, so
@@ -346,6 +353,7 @@ impl Camera3d {
                 fov: 50.0,
                 near: 0.1,
             },
+            pace: [0.0; 2],
             viewport: None,
         }
     }
@@ -353,7 +361,8 @@ impl Camera3d {
     /// Stand at one point and look at another.
     ///
     /// A frame function that moves the camera along a path of its own puts one of these in the
-    /// screen for every picture. A move of more than two metres in one picture is a cut.
+    /// screen for every picture. A move of more than two metres in one picture is a cut, unless the
+    /// camera has been going about as fast.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -657,6 +666,7 @@ impl Camera3d {
             shake: self.shake,
             kicks: self.kicks,
             shown: self.shown,
+            pace: self.pace,
             viewport: self.viewport,
             cut: ease.is_none(),
             track: None,
@@ -758,6 +768,7 @@ impl Camera3d {
     pub(crate) fn rewind(&mut self, before: &Self) {
         self.track = before.track;
         self.shown = before.shown;
+        self.pace = before.pace;
     }
 
     /// Take the player's look, which holds while none is given.
@@ -770,6 +781,7 @@ impl Camera3d {
     pub(crate) fn carry_view(&mut self, from: &Self) {
         self.turn = from.turn;
         self.shown = from.shown;
+        self.pace = from.pace;
         self.shake = self.shake.or(from.shake);
         self.kicks.carry(&from.kicks);
     }
@@ -813,7 +825,10 @@ impl Camera3d {
         self.shown = self
             .ease
             .map_or(view, |ease| ease.from.between(view, ease.progress()));
-        self.ease.is_none() && (jumped || (fresh && before.jumps(view)))
+        let way = before.way_to(view);
+        let leapt = (0..2).any(|of| way[of] > JUMP[of].max(self.pace[of] * JUMP_PACE));
+        self.pace = std::array::from_fn(|of| self.pace[of].max(way[of]));
+        self.ease.is_none() && (jumped || (fresh && leapt))
     }
 
     /// An orbiting camera's view with everything between it and its character clear.
@@ -1016,6 +1031,7 @@ impl Camera3d {
 
     /// The picture was drawn: a playing ease goes on by its time.
     pub(crate) fn advance(&mut self, dt: f32) {
+        self.pace = self.pace.map(|pace| pace * PACE_KEPT);
         if let Some(ease) = &mut self.ease {
             ease.elapsed += dt.max(0.0);
             if ease.elapsed >= ease.duration {

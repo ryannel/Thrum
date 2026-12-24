@@ -76,7 +76,7 @@ pub(super) struct Solids {
     retained: RefCell<Retained>,
     /// The look last told to `status`.
     #[cfg(feature = "dev")]
-    reported: Cell<Option<ResolvedLook>>,
+    reported: RefCell<Option<ResolvedLook>>,
     /// What gave way when that was last told, and the display's rate then.
     #[cfg(feature = "dev")]
     reported_rate: Cell<Option<(Option<QualityState>, u32)>>,
@@ -318,8 +318,10 @@ impl Solids {
     /// What each part of the look became, once for each change.
     #[cfg(feature = "dev")]
     pub(super) fn report(&self, resolved: ResolvedLook) -> Option<serde_json::Value> {
-        (self.reported.replace(Some(resolved)) != Some(resolved)).then(|| {
-            resolved
+        let mut reported = self.reported.borrow_mut();
+        (reported.as_ref() != Some(&resolved)).then(|| {
+            reported
+                .insert(resolved)
                 .parts(&self.look)
                 .into_iter()
                 .map(|part| {
@@ -355,7 +357,7 @@ impl Solids {
             look: game.look.drawn(),
             reconstruction,
             #[cfg(feature = "dev")]
-            reported: Cell::new(None),
+            reported: RefCell::new(None),
             #[cfg(feature = "dev")]
             reported_rate: Cell::new(None),
             retained: RefCell::new(Retained {

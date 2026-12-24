@@ -408,7 +408,7 @@ impl SecondaryPrepared {
                 prepared.capabilities().adapter().backend,
             ),
             sun: crate::capabilities::SunShadowMethod::Maps,
-            traced_lamps: false,
+            lamps: None,
             soft_sun: false,
             occlusion: None,
             bounce: false,

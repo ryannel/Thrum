@@ -120,16 +120,12 @@ the lamp out. In a test, `game.screen().lights3d()` returns the lamps the last p
 
 One picture shows at most 64 lit lamps; one that is out does not count. When a scene holds more, the
 ones that matter least from the camera are left out, and the screen's diagnostics and the game's
-output name the scene. `Look::lamps` raises the limit to at most 256. The 32 that matter most cast
-shadows. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
+output name the scene. `Look::lamps` raises the limit to at most 256.
+
+The 32 that matter most cast shadows, on every device: a wall stops their light and a person who walks by
+throws a shadow. A lamp past those 32 shines through walls, so in a large building keep each lamp's reach
+inside its room. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
 where many stand together give each a short reach.
-
-### Where a lamp shines through a wall
-
-A lamp's light stops at a wall only on a device that can trace rays, as a Mac with Apple silicon can. In
-Chrome and on the iPhone simulator a lamp lights everything within its reach, the next room too. For
-those devices keep a lamp's reach inside its room, or aim a cone. The Sun and the Moon cast shadows
-everywhere.
 
 ## The look
 

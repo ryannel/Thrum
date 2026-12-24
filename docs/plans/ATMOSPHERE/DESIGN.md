@@ -108,6 +108,24 @@ keeps a grey that reflects 10%, which both multiple-scattering shaders (`lut_mul
 and the night table still hold as a constant. Rejected: taking the colour from the terrain under the camera, because the
 light would change as the player walks.
 
+### The sky as it is seen
+
+`AtmosphereFrame::with_sky_brightness` draws the daylit sky brighter than it is, together with the haze before distant things
+and the mirror image of both. The standard look asks for 2. A maker names a colour as it looks, and so named, grass and brick
+are about twice as bright as the real ones. Under a true sky such a yard looked grey and near evening. The light the sky gives
+stays true: twice the light would fill every shadow. Three things hold it back:
+
+- It fades to 1 as the Sun sinks from 20 degrees, because at dusk the sky already outshines the ground.
+- It is 1 under a Moon.
+- A part of the sky that outshines sunlit ground is raised less. When all of it was raised alike, the glow round the Sun
+  filled the picture.
+
+Shaders ask `seen_brightness` (`records/observer.wgsl`). A ray that gathers light for the probes takes
+`EnvironmentReflection.light`, which is the true sky.
+
+Two things are left as they are. The reflection cube of a sky with cloud is stored already lit, so it stays at its true
+brightness, and a cloud provider that reads `environment_sky_radiance` as light is given the brighter sky.
+
 ### Night
 
 Night light is off until a scene asks for it (`SkyGame::with_nightglow`). It is a clear, moonless rural sky: airglow

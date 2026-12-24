@@ -391,7 +391,7 @@ pub(super) fn compose_reflections(
                  \x20   if traced == 1.0 {{ return AmbientResponse(unoccluded, vec3(0.0)); }}\n\
                  \x20   let combined = ao * traced;\n\
                  \x20   let specular = clamp(pow(nov + combined, exp2(-16.0 * r - 1.0)) - 1.0 + combined, 0.0, 1.0);\n\
-                 \x20   let occluded = diffuse*traced + min(ao, specular)*environment*ess;"
+                 \x20   let occluded = diffuse*traced + min(ao, specular)*{env_expr}*ess;"
             );
             let amb_replacement = format!(
                 "    let ssr = screen_reflection(world_position, n, v, ray, r, pixel_position);\n\
@@ -1493,7 +1493,7 @@ mod tests {
                             shadows: SunShadows::Enabled,
                             mapped_sun: MappedSunFilter::WideGather,
                             sun: SunShadowMethod::Maps,
-                            traced_lamps: false,
+                            lamps: None,
                             soft_sun: false,
                             occlusion,
                             bounce: occlusion.is_some(),

@@ -108,5 +108,5 @@ fn resolve_skyline(p: vec2<i32>, extent: vec2<u32>, occupied: bool, local: bool)
     let previous = skyline_seed(old);
     var state = advance_skyline(previous,occupied,limit);
     let fraction = skyline_estimate(&state,previous,surface.a/(surface.a+sky.a),steps);
-    return CoverageMatch(mix(sky.rgb/sky.a,surface.rgb/surface.a,fraction),state);
+    return CoverageMatch(blend_shown(sky.rgb/sky.a,surface.rgb/surface.a,fraction),state);
 }

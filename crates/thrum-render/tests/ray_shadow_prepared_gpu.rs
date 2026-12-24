@@ -125,7 +125,8 @@ fn shadow_pipelines_are_closed_when_each_generation_is_ready() {
                 || host.poll_completed().expect("poll"),
             );
             assert_eq!(sample.shadow_selection.sun, SunShadowMethod::Traced);
-            assert!(sample.shadow_selection.lamps && sample.shadow_selection.fallback.is_none());
+            assert!(sample.shadow_selection.lamps == Some(thrum_render::synthetic::LampShadowMethod::Traced)
+                    && sample.shadow_selection.fallback.is_none());
             assert_eq!(
                 host.capture_pixels().expect("capture variant").len(),
                 64 * 64 * 4

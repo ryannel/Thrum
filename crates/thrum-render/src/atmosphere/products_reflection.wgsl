@@ -1,6 +1,8 @@
 struct EnvironmentReflection {
     radiance: vec3<f32>,
     split_sum: vec2<f32>,
+    // The same sky as it lights things, not as the camera sees it.
+    light: vec3<f32>,
 }
 fn environment_reflection(direction: vec3<f32>, roughness: f32, view_cosine: f32) -> EnvironmentReflection {
     let r=clamp(roughness,0.045,1.0);

@@ -72,6 +72,8 @@ mod ray_hit_radiance_selection_gpu;
 mod ray_instances_seam;
 mod ray_lamp_shadow_gpu;
 #[cfg(feature = "creation-counters")]
+mod ray_light_timing_gpu;
+#[cfg(feature = "creation-counters")]
 mod ray_quality_knobs_gpu;
 mod ray_request_gpu;
 mod ray_shadow_band_gpu;

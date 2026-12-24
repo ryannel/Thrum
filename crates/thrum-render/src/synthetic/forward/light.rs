@@ -31,7 +31,7 @@ impl LightBindings<'_> {
         layout: &wgpu::BindGroupLayout,
         exposure: &[wgpu::Buffer; 2],
         structure: Option<&wgpu::Tlas>,
-        lamps: Option<&super::super::raytrace::LampShadows>,
+        lamps: Option<&super::super::lamp_shadows::LampShadows>,
         soft: Option<(&super::super::raytrace::soft::SoftTarget, usize)>,
         ambient: Option<(&wgpu::Buffer, &wgpu::TextureView)>,
         bounce: Option<super::super::screen_occlusion::BounceInputs<'_>>,

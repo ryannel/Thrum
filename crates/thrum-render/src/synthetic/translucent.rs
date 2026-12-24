@@ -684,7 +684,7 @@ mod tests {
             ),
         ];
 
-        for (atmosphere, lighting, shadows, occlusion, bounce, probes, traced_lamps) in cases {
+        for (atmosphere, lighting, shadows, occlusion, bounce, probes, lamps) in cases {
             let base = SceneVariant {
                 lighting,
                 atmosphere,
@@ -695,7 +695,7 @@ mod tests {
                 shadows,
                 mapped_sun: MappedSunFilter::WideGather,
                 sun: SunShadowMethod::Maps,
-                traced_lamps,
+                lamps: lamps.then_some(crate::capabilities::LampShadowMethod::Traced),
                 soft_sun: false,
                 occlusion,
                 bounce,

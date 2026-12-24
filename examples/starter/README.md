@@ -177,10 +177,9 @@ every capture, and `game.observe_look()` returns it:
 thrum-starter: reconstruction MetalFX, occlusion screen-space, bounced light probes, reflections screen-space, bloom on; AppleTile recipe
 ```
 
-Probes need hardware rays, which Chrome does not offer yet. On a Mac they also need every part of the scene to give
-the rays its geometry: cooked meshes, water and clouds do, while a custom contribution such as the mirror pool in
-`examples/clearing` does not unless it implements `supports_candidate_preparation`. The printed line then names the
-reason, as in `bounced light screen-space (no probes: RayStructure(UnsupportedContribution))`.
+Probes need hardware rays, which Chrome does not offer yet. The printed line then names the reason, as in
+`bounced light screen-space (no probes: RayStructure(MissingRayQuery))`. A custom contribution such as the mirror pool in
+`examples/clearing` leaves them on. The rays meet only what is offered to them, as cooked meshes, water and clouds are.
 
 At night the sky is black unless the scene asks for `.with_nightglow()`, which opens the exposure to starlight and
 so over-exposes anything a lamp lights.

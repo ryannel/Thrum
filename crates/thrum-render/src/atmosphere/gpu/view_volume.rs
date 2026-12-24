@@ -1114,7 +1114,7 @@ mod tests {
                         shadows,
                         mapped_sun,
                         sun,
-                        traced_lamps: false,
+                        lamps: None,
                         soft_sun: false,
                         occlusion: None,
                         bounce: false,

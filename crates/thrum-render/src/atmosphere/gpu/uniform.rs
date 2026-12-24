@@ -14,7 +14,7 @@ impl AtmosphereUniform {
             inverse_view_projection: view.inverse_view_proj_columns(),
             camera_altitude: [x, y, z, altitude],
             sun_lux: [sx, sy, sz, frame.solar_illuminance_lux],
-            colour_pre_exposure: [r, g, b, crate::render_config::PRE_EXPOSURE],
+            colour_brightness: [r, g, b, frame.seen_sky_brightness() - 1.0],
             sky_mapping: crate::atmosphere::model::sky_mapping(
                 altitude.clamp(0.0, crate::shader_constants::ATMOSPHERE_TOP),
             ),
@@ -46,7 +46,7 @@ mod tests {
             std::mem::offset_of!(AtmosphereUniform, inverse_view_projection),
             std::mem::offset_of!(AtmosphereUniform, camera_altitude),
             std::mem::offset_of!(AtmosphereUniform, sun_lux),
-            std::mem::offset_of!(AtmosphereUniform, colour_pre_exposure),
+            std::mem::offset_of!(AtmosphereUniform, colour_brightness),
             std::mem::offset_of!(AtmosphereUniform, sky_mapping),
             std::mem::offset_of!(AtmosphereUniform, ground),
         ];
@@ -80,7 +80,7 @@ mod tests {
                 .chain(frame.toward_sun)
                 .chain([frame.solar_illuminance_lux])
                 .chain(frame.solar_colour)
-                .chain([crate::render_config::PRE_EXPOSURE])
+                .chain([0.0])
                 .chain(crate::atmosphere::model::sky_mapping(
                     frame.camera_altitude_m,
                 ))
