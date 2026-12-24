@@ -6,10 +6,10 @@
 use thrum_core::profile::Number as N;
 use thrum_sim3d::{ContactManifold, Vector3};
 
-use super::{SLOP, Settings, joints::Joints, seams::unit};
+use super::{SLOP, Settings, cars::Cars, joints::Joints, seams::unit};
 use crate::{
     Body, BodyKind, BodyState, Inertia, Turn,
-    contacts::{ContactEntry, ContactKey, ContactPoint},
+    contacts::{ContactEntry, ContactKey, ContactPoint, Press},
 };
 
 /// Stiffness of a contact between two moving bodies, as a share of the sub-step rate.
@@ -414,6 +414,26 @@ impl Constraint {
         &mut self.points[..self.count]
     }
 
+    /// Where the two pressed each other over a tick this long.
+    pub(super) fn pressed<'a>(
+        &'a self,
+        motions: &[Motion],
+        tick: N,
+    ) -> impl Iterator<Item = Press> + use<'a> {
+        let (a, partner) = self.key.partner();
+        let normal = self.normal;
+        let moved = motions[[self.ranks.0, self.ranks.1][self.held]].moved;
+        let pressed = self.points().iter();
+        let pressed = pressed.filter(|point| point.total_impulse > N::ZERO);
+        pressed.map(move |point| Press {
+            a,
+            partner,
+            point: point.position + moved,
+            normal,
+            load: point.total_impulse / tick,
+        })
+    }
+
     /// The contact as the next tick starts from it.
     pub(super) fn kept(&self) -> ContactEntry {
         let mut points = [ContactPoint::default(); 4];
@@ -628,6 +648,7 @@ pub(super) fn solve<'a>(
     motions: &mut [Motion],
     constraints: &mut [Constraint],
     joints: &mut Joints,
+    cars: &mut Cars,
 ) {
     let h = rates.h;
     for substep in 0..settings.substeps {
@@ -644,6 +665,7 @@ pub(super) fn solve<'a>(
         for contact in constraints.iter() {
             contact.warm_start(motions);
         }
+        cars.solve(motions, rates);
         for contact in constraints.iter_mut() {
             contact.solve(motions, rates, true, reverse);
         }

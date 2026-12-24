@@ -278,3 +278,37 @@ fn the_tools_hold_outlasts_a_scene_and_a_games_own_pause() {
     assert!(!paused(&mut link));
     assert!(link.game.resource::<Clock>().unwrap().0 > clock);
 }
+
+#[test]
+fn a_trigger_is_pulled_part_of_the_way() {
+    #[derive(Actions)]
+    struct Pedals {
+        #[bind(Key::W, Pad::RIGHT_TRIGGER)]
+        gas: Pull,
+        #[bind(Pad::LEFT_STICK_X)]
+        steer: Axis,
+    }
+    #[derive(Component, Default)]
+    struct Kart {
+        went: Num,
+        turned: Num,
+    }
+    fn road(scene: &mut Scene) {
+        scene.players().spawn(|| (Kart::default(),)).control(go);
+    }
+    fn go(kart: &mut Kart, pedals: &Pedals) {
+        kart.went += *pedals.gas;
+        kart.turned += *pedals.steer;
+    }
+    let mut link = Link::to(Game::new("Kart").scene(road).test().expect("a game"));
+    let kart = link.game.find::<With<Kart>>()[0];
+    screen(
+        &mut link,
+        json!({"triggers": [0, 0.5], "left_stick": [-1, 0], "ticks": 10}),
+    );
+    let Kart { went, turned } = link.game.get(kart).expect("the kart");
+    assert!(
+        (went - 5).abs() < 0.1 && turned == -10,
+        "{went:?} {turned:?}"
+    );
+}

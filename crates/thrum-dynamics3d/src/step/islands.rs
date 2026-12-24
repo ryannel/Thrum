@@ -1,13 +1,14 @@
 //! Sleeping islands: what wakes a resting group, and when a group falls asleep.
 //!
-//! An island is a set of dynamic bodies joined through their contacts and joints. Static and kinematic
-//! bodies, level pieces and sensors join nothing, so two stacks on one floor are two islands.
+//! An island is a set of dynamic bodies joined through their contacts, their joints and the wheels
+//! that stand on them. Static and kinematic bodies, level pieces and sensors join nothing, so two
+//! stacks on one floor are two islands.
 use thrum_core::profile::Number as N;
 use thrum_sim3d::{Vector3, contact_manifold};
 
-use super::{BodyEntry, BodyStep, LevelInput, Pieces, SPECULATIVE, Settings, StepError};
+use super::{BodyEntry, BodyStep, Joined, LevelInput, Pieces, SPECULATIVE, Settings, StepError};
 use crate::{
-    BodyKind, JointEntry,
+    BodyKind, CarEntry,
     body::Stillness,
     contacts::{ContactTarget, Contacts},
 };
@@ -44,11 +45,11 @@ impl BodyStep {
     /// rested on something changed or gone. Returns whether the tick has anything to do.
     pub(super) fn wake(
         &mut self,
-        bodies: &[BodyEntry],
-        joints: &[JointEntry],
+        world: &Joined<'_>,
         level: Option<LevelInput<'_>>,
         contacts: &Contacts,
     ) -> bool {
+        let bodies = &*world.bodies;
         self.asleep.clear();
         self.waves.clear();
         self.still.clear();
@@ -96,7 +97,8 @@ impl BodyStep {
         parted |= contacts.sensors.iter().any(|pair| {
             self.ids.binary_search(&pair.a).is_err() || self.ids.binary_search(&pair.b).is_err()
         });
-        parted |= self.wake_joined(joints, contacts, &mut stirred);
+        parted |= self.wake_joined(world.joints, contacts, &mut stirred);
+        parted |= self.wake_cars(world.cars, contacts, &mut stirred);
         self.wake_islands(&stirred, 1);
         self.stirred = stirred;
         parted || self.waves.iter().any(|&wave| wave != 0)
@@ -226,9 +228,15 @@ impl BodyStep {
     }
 
     /// Wake each sleeping island that a moving body reaches this tick, and find its own pairs.
-    pub(super) fn wake_struck(&mut self, bodies: &[BodyEntry]) {
+    pub(super) fn wake_struck(
+        &mut self,
+        settings: &Settings,
+        bodies: &[BodyEntry],
+        cars: &[CarEntry],
+    ) {
         let mut struck = std::mem::take(&mut self.stirred);
         struck.clear();
+        self.find_run_over(settings, bodies, cars, &mut struck);
         for &(a, b) in self.pairs.iter().chain(&self.supports) {
             let ranks = [self.placement.slot_ranks[a], self.placement.slot_ranks[b]];
             let Some(sleeper) = ranks.into_iter().find(|&rank| self.asleep[rank]) else {
@@ -307,6 +315,7 @@ impl BodyStep {
             }
         }
         self.join_joined();
+        self.join_driven();
         let moves = |step: &Self, rank: usize| {
             step.waves[rank] != 0 && bodies[step.order[rank]].body.kind() == BodyKind::Dynamic
         };
