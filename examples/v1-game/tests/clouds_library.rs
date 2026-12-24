@@ -97,17 +97,14 @@ fn check_column(footprint: &[u8], voxels: &[u8]) {
     let floor = -f32_at(1) - extent * 0.5;
     let spacing = extent / 128.0;
     // Check the densest column to exercise all three stored measurements, on every slab.
-    let (column, sum, bottom, top) = (0..128 * 128)
-        .map(|column| {
-            let (x, z) = (column % 128, column / 128);
-            let density = |y: usize| voxels[(z * 128 + y) * 128 + x];
-            let sum = (0..128).map(|y| u32::from(density(y))).sum::<u32>();
-            let bottom = (0..128).find(|&y| density(y) > 0);
-            let top = (0..128).rfind(|&y| density(y) > 0).map(|y| y + 1);
-            (column, sum, bottom, top)
-        })
-        .max_by_key(|&(_, sum, _, _)| sum)
+    let column = (0..128 * 128)
+        .max_by(|a, b| f32_at(5 + a * 3).total_cmp(&f32_at(5 + b * 3)))
         .expect("footprint columns");
+    let (x, z) = (column % 128, column / 128);
+    let density = |y: usize| voxels[(z * 128 + y) * 128 + x];
+    let sum = (0..128).map(|y| u32::from(density(y))).sum::<u32>();
+    let bottom = (0..128).find(|&y| density(y) > 0);
+    let top = (0..128).rfind(|&y| density(y) > 0).map(|y| y + 1);
     let index = 5 + column * 3;
     assert!((f32_at(index) - f64::from(sum) * spacing / 255.0).abs() < 0.001);
     assert!(

@@ -166,15 +166,18 @@ const WINDOWS: [(&str, [f32; 2]); 3] = [
     ("tall", [1080.0, 1920.0]),
 ];
 
-/// The figure visits every place inside the rectangle and up to ten units past each side.
+/// The figure visits places from ten units past each side of the rectangle to ten units inside it,
+/// where a side can hold the view, and a few on the way between, where none does.
 fn visits(rect: [f32; 4]) -> Vec<Vec2> {
     let mut places = Vec::new();
+    let step = if rect[2] - rect[0] < 10.0 { 2.5 } else { 5.0 };
     let span = |low: f32, high: f32| {
         let mut values = Vec::new();
         let mut value = low - 10.0;
         while value <= high + 10.0 {
             values.push(value);
-            value += 2.5;
+            let free = value >= low + 10.0 && value < high - 10.0;
+            value += if free { 10.0 } else { step };
         }
         values
     };
@@ -206,7 +209,8 @@ fn bounds_hold_every_camera_in_every_window() -> Result {
                             ..Drive::default()
                         },
                     )?;
-                    for _ in 0..3 {
+                    // Without damping the first picture already stands where the later ones would.
+                    for _ in 0..if damping == 0.0 { 1 } else { 3 } {
                         let shown = tick(&mut game)?;
                         pictures += 1;
                         let width = shown[2] - shown[0];

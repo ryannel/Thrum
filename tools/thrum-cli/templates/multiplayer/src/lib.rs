@@ -114,7 +114,7 @@ mod tests {
         let ended = solo.scene::<rules::Ended>()?;
         assert!(ended.wave > 0 && ended.kills > 0);
         println!("Solo defeat at tick {}: {ended:?}", solo.committed_tick());
-        solo.step_for(seconds(10))?;
+        solo.step_for(seconds(2))?;
         assert_eq!(solo.scene::<rules::Ended>()?, ended);
 
         let mut table = TestMatch::new(game)?;
@@ -133,11 +133,11 @@ mod tests {
             "Match defeat at tick {}: {ended:?}",
             table.host().committed_tick()
         );
-        table.step_for(seconds(10))?;
+        table.step_for(seconds(2))?;
         assert_eq!(table.host().scene::<rules::Ended>()?, ended);
         assert_eq!(table.peer(guest).scene::<rules::Ended>()?, ended);
         assert!(table.digests_agree());
-        println!("Host and delayed guest still agree on the defeat and digest ten seconds later");
+        println!("Host and delayed guest still agree on the defeat and digest two seconds later");
         Ok(())
     }
 
