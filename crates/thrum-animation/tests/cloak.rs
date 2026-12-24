@@ -559,15 +559,26 @@ fn record() {
     std::fs::write(file("THRUM_CLOAK_PERSON"), person).expect("a person");
 }
 
-/// A cloak that comes into view on somebody who runs streams already.
+/// A cloak that comes into view on somebody who runs streams already, and goes on as one that they
+/// have worn all along.
 #[test]
 fn it_starts_as_if_it_had_always_been_there() {
-    let mut along = Hero::new(Vec3::ZERO);
-    (90..200).for_each(|tick| along.go(course(tick)));
-    let settled = |hero: &mut Hero| hero.cloak.hung().expect("it swings").lowest;
-    let was = settled(&mut along);
-    along.start();
-    let now = settled(&mut along);
-    assert!((was.y - now.y).abs() < 0.1, "{was} and {now}");
-    assert!(now.z > 0.3, "it streams behind: {now}");
+    let [mut along, mut seen] = [(); 2].map(|()| {
+        let mut hero = Hero::new(Vec3::ZERO);
+        (0..200).for_each(|_| hero.go(Vec3::NEG_Z * 5.0));
+        hero
+    });
+    seen.start();
+    let middle = |hero: &Hero| {
+        let places: Vec<_> = hero.cloak.places().collect();
+        // How it sways from side to side is chance: only its height and how far it streams count.
+        (places.iter().sum::<Vec3>() / places.len() as f32).with_x(0.0)
+    };
+    for tick in 0..60 {
+        let [was, now] = [&along, &seen].map(middle);
+        assert!(was.distance(now) < 0.06, "tick {tick}: {was} and {now}");
+        assert!(now.z > 0.2, "tick {tick}: it streams behind: {now}");
+        along.go(Vec3::NEG_Z * 5.0);
+        seen.go(Vec3::NEG_Z * 5.0);
+    }
 }

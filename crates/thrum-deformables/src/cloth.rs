@@ -157,7 +157,7 @@ pub struct Cloth {
 }
 
 impl Cloth {
-    /// A cloth whose points are at `places` and go at `speed` with their wearer.
+    /// A cloth whose points are at `places` and go at `speed` with their wearer, as it feels it.
     ///
     /// # Panics
     /// `places` is not one for each point, or `wearer` does not have the net's limbs and held points.
@@ -198,6 +198,11 @@ impl Cloth {
     /// How fast each point goes, in metres a second.
     pub fn speeds(&self) -> &[Vector3] {
         &self.speeds
+    }
+
+    /// The speed of its wearer as it feels it, in metres a second.
+    pub fn felt(&self) -> Vector3 {
+        self.felt
     }
 
     /// Its wearer's limbs at the last tick.

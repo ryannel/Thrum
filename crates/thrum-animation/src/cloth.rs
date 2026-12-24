@@ -302,7 +302,7 @@ impl Worn {
             .collect();
         let (places, speeds) = coarse.finer(&self.coarse, &shares, &self.full);
         let wearer = self.wearer(ClothLevel::Full, Went::NOWHERE, stands, Vec3::ZERO);
-        let mut full = Cloth::new(&self.full, &places, Vector3::ZERO, &wearer);
+        let mut full = Cloth::new(&self.full, &places, coarse.felt(), &wearer);
         full.set(&self.full, &places, &speeds, Number::literal(dt));
         self.cloth = Some((ClothLevel::Full, full));
     }
