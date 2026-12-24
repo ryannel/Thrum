@@ -11,16 +11,28 @@ pub const PERSON: ::thrum::ModelAsset =
     ::thrum::ModelAsset::new("person", [-0.3696, 0.002, -0.31], [0.3696, 1.8023, 0.212]);
 /// Assets in person.
 pub mod r#person {
+    /// The clip "Climb" of person.
+    pub const CLIMB: ::thrum::ModelClip = ::thrum::ModelClip::new("person", "Climb", 1.1);
     /// The cloth "Cloak" of person.
     pub const CLOAK: ::thrum::ClothPart = ::thrum::ClothPart::new("person", "Cloak");
+    /// The clip "Fall" of person.
+    pub const FALL: ::thrum::ModelClip = ::thrum::ModelClip::new("person", "Fall", 1.2);
     /// The clip "Idle" of person.
     pub const IDLE: ::thrum::ModelClip = ::thrum::ModelClip::new("person", "Idle", 4.0);
-    /// The gait "Run" of person, at 4.9992 metres a second.
-    pub const RUN: ::thrum::ModelClip = ::thrum::ModelClip::gait("person", "Run", 0.62, 4.9992);
+    /// The clip "Jump_Start" of person.
+    pub const JUMP_START: ::thrum::ModelClip = ::thrum::ModelClip::new("person", "Jump_Start", 0.5);
+    /// The clip "Land" of person.
+    pub const LAND: ::thrum::ModelClip = ::thrum::ModelClip::new("person", "Land", 0.45);
+    /// The gait "Run" of person, at 4.9997 metres a second.
+    pub const RUN: ::thrum::ModelClip = ::thrum::ModelClip::gait("person", "Run", 0.62, 4.9997);
     /// The gait "Walk" of person, at 1.4216 metres a second.
     pub const WALK: ::thrum::ModelClip = ::thrum::ModelClip::gait("person", "Walk", 1.02, 1.4216);
+    const _: ::thrum::ModelClip = CLIMB;
     const _: ::thrum::ClothPart = CLOAK;
+    const _: ::thrum::ModelClip = FALL;
     const _: ::thrum::ModelClip = IDLE;
+    const _: ::thrum::ModelClip = JUMP_START;
+    const _: ::thrum::ModelClip = LAND;
     const _: ::thrum::ModelClip = RUN;
     const _: ::thrum::ModelClip = WALK;
 }
