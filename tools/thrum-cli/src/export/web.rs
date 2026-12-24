@@ -49,16 +49,17 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Val
             fs::copy(sound.scripts.join(script), target.join(script))?;
         }
     }
-    let store_bytes = match cargo.assets.cooked_store() {
+    let store = match cargo.assets.cooked_store() {
         Some(cooked) => store::copy(cooked, &folder.join("store"), store::Layout::Static)?,
-        None => 0,
+        None => store::Copied::default(),
     };
     let size = |name: &str| fs::metadata(folder.join(name)).map_or(0, |file| file.len());
-    let mut files = json!({"game_bg.wasm": size("game_bg.wasm")});
-    if sound.is_some() {
-        files["sound/mix.wasm"] = size("sound/mix.wasm").into();
-    }
-    let page = page(face, &files, store_bytes > 0, sound.is_some())?;
+    let files = json!({
+        "game_bg.wasm": size("game_bg.wasm"),
+        "sound/mix.wasm": size("sound/mix.wasm"),
+        "store": store.fetched,
+    });
+    let page = page(face, &files)?;
     fs::write(folder.join("index.html"), page)?;
     let program = fs::read(folder.join("game_bg.wasm"))?;
     Ok(json!({
@@ -66,21 +67,23 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Val
             "game_bg.wasm": size("game_bg.wasm"),
             "game.js": size("game.js"),
             "sound/mix.wasm": size("sound/mix.wasm"),
-            "store": store_bytes,
+            "store": store.bytes,
         },
         "sound": sound.is_some(),
         "advice": advice(program.len(), packed(&program)?),
     }))
 }
 
-/// The page, with the game's name and colours on what stands there until the game draws.
-fn page(face: &Value, files: &Value, store: bool, sound: bool) -> Result<String> {
+/// The page, with the game's name and colours on what stands there until the game draws. `files`
+/// holds the bytes it fetches of each part before the game starts, 0 for a part there is not.
+fn page(face: &Value, files: &Value) -> Result<String> {
+    let has = |part: &str| (files[part].as_u64() > Some(0)).to_string();
     let name = text(face, "name")?
         .replace('&', "&amp;")
         .replace('<', "&lt;");
     Ok(PAGE
-        .replace("__THRUM_EXPORTED_STORE__", &store.to_string())
-        .replace("__THRUM_SOUND__", &sound.to_string())
+        .replace("__THRUM_EXPORTED_STORE__", &has("store"))
+        .replace("__THRUM_SOUND__", &has("sound/mix.wasm"))
         .replace("__THRUM_FILES__", &files.to_string())
         .replace("__THRUM_PANEL__", text(face, "panel")?)
         .replace("__THRUM_INK__", text(face, "ink")?)
@@ -116,8 +119,8 @@ mod tests {
     #[test]
     fn the_page_waits_in_the_games_name_and_colours_and_knows_its_files() {
         let face = json!({"name": "Salt & <Smoke>", "panel": "#102030", "ink": "#fff6e6", "accent": "#e08a2b"});
-        let files = json!({"game_bg.wasm": 9_000_000});
-        let page = page(&face, &files, true, false).expect("page");
+        let files = json!({"game_bg.wasm": 9_000_000, "sound/mix.wasm": 0, "store": 31_000_000});
+        let page = page(&face, &files).expect("page");
         assert!(page.contains("<h1>Salt &amp; &lt;Smoke></h1>"));
         assert!(page.contains("<title>Salt &amp; &lt;Smoke></title>"));
         for said in [
@@ -127,7 +130,9 @@ mod tests {
         ] {
             assert!(page.contains(said), "{said}");
         }
-        assert!(page.contains("const files = {\"game_bg.wasm\":9000000};"));
+        assert!(page.contains(
+            "const files = {\"game_bg.wasm\":9000000,\"sound/mix.wasm\":0,\"store\":31000000};"
+        ));
         assert!(!page.contains("__THRUM_"), "every place is filled");
         // What is wrong is said in words before anything large is fetched.
         let refusal = page.find("await refusal()").expect("the browser is asked");

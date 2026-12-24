@@ -136,12 +136,11 @@ pub(crate) fn run(
     record["game"] = json!(name);
     record["tool"] = json!({"version": source::VERSION, "revision": source::REVISION});
     record["release"] = json!(true);
-    record["sdk_features"] = match closure {
-        Some(features) => json!(features),
-        None => {
-            let fit = cargo.fit(Some(triple(target)), plan.stage())?;
-            fit.features().split(',').collect()
-        }
+    record["sdk_features"] = if let Some(features) = closure {
+        json!(features)
+    } else {
+        let fit = cargo.fit(Some(triple(target)), plan.stage())?;
+        fit.features().split(',').collect()
     };
     record["bytes"] = json!(folder_bytes(&staging.0)?);
     fs::write(
@@ -242,9 +241,9 @@ impl Plan<'_> {
             return Ok(0);
         };
         let destination = folder.join("sdk").join(text(self.cargo.game, "name")?);
-        let bytes = store::copy(store, &destination.join("store"), store::Layout::Native)?;
+        let copied = store::copy(store, &destination.join("store"), store::Layout::Native)?;
         fs::create_dir_all(&destination)?;
-        Ok(bytes + fs::copy(&self.catalog, destination.join("catalog.json"))?)
+        Ok(copied.bytes + fs::copy(&self.catalog, destination.join("catalog.json"))?)
     }
 
     /// The path of the one binary or library Cargo reported for the game's package.

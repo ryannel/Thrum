@@ -240,6 +240,8 @@ pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
             insets: [0.0; 4],
         })?;
     }
+    #[cfg(not(feature = "ui"))]
+    let _ = film.density;
     settle(&mut offscreen, Duration::ZERO)?;
     let first = offscreen.last_submission().map_or(0, |index| index + 1);
     // Six readbacks in flight, as the engine's other Mac realtime captures keep, so a loaded

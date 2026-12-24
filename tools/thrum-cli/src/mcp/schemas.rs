@@ -681,9 +681,9 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "frame_costs",
-            "What one pictured frame cost: rules, host, GPU passes, sprites and sheets. In 3D, also time by system, what culling kept, what the renderer chose and why, and memory by owner.",
+            "What one pictured frame cost: rule and host times, GPU passes, sprites and sheet memory. In 3D, time by system, what culling kept, what the renderer chose and why, and memory by owner.",
             vec![
-                ("operation", choice("read (default) gives one picture's report. start keeps costs for later pictures. stop ends that.",
+                ("operation", choice("read (default) gives one picture's report, by session and submission. start keeps costs for later pictures. stop ends that.",
                     &["read", "start", "stop"]).with_default("read"), false),
                 ("session", whole("The picture's `session`.", 0, None), false),
                 ("submission", whole("The picture's `submission`.", 0, None), false),
