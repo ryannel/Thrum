@@ -16,7 +16,7 @@ use thrum_cli::{
 
 /// Exact built-in `thrum help` output (`core` entries + trailing newline).
 const BUILTIN_HELP: &str = "\
-usage: thrum new <folder> [--template 2d|platformer|top-down|3d|first-person|multiplayer]
+usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-person|multiplayer]
        thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]
        thrum run --offscreen [--scene <name>]
        thrum serve [--port <port>|--bind <address>]

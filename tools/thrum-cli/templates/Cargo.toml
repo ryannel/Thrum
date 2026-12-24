@@ -17,6 +17,11 @@ path = "third_person.rs"
 
 # Apart: a whole game too, with its own `crate::rules`.
 [[test]]
+name = "empty"
+path = "empty.rs"
+
+# Apart: a whole game too, with its own `crate::rules`.
+[[test]]
 name = "first-person"
 path = "first_person.rs"
 
