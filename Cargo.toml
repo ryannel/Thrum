@@ -56,8 +56,11 @@ overflow-checks = true
 [profile.dev.package.thrum-river-model]
 opt-level = 3
 
-# A game that is being written makes its ground in the picture's own time.
+# A game that is being written makes its ground in the picture's own time. `thrum play` says the same for a game outside
+# this workspace.
 [profile.dev.package.thrum-land]
+opt-level = 3
+[profile.dev.package.thrum-land-gpu]
 opt-level = 3
 
 [workspace.package]

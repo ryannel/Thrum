@@ -24,9 +24,9 @@ impl Recipe {
                 terrain.cell().write(writer);
                 (terrain.size().0 as u64).write(writer);
                 (terrain.count() as u64).write(writer);
-                for height in terrain.heights() {
-                    height.write(writer);
-                }
+                writer
+                    .digest
+                    .bytes(&thrum_land::to_bytes(&terrain.heights()));
                 if terrain.whole().is_none() {
                     write_soils(terrain.soils(), writer);
                 }
@@ -92,9 +92,7 @@ impl Solid {
                 let cell = value(input)?;
                 let width = usize::try_from(word(input)?).map_err(|_| StateDecodeError::Limit)?;
                 let held = count::<Num>(input, usize::MAX)?;
-                let heights = (0..held)
-                    .map(|_| value(input))
-                    .collect::<Result<Vec<_>, _>>()?;
+                let heights = input.0.read_slice(held * size_of::<Num>())?;
                 let terrain = Terrain::read(cell, width, heights)
                     .filter(|terrain| terrain.id() == id)
                     .ok_or(StateDecodeError::Invalid)?;

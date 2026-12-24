@@ -161,6 +161,10 @@ impl Land {
         ]
     }
 
+    pub(crate) const fn heights(&self) -> &Heights {
+        &self.heights
+    }
+
     /// Whether its heights come from a function, a tile at a time.
     pub(crate) const fn by_tiles(&self) -> bool {
         matches!(self.heights, Heights::Rule(_))
@@ -253,7 +257,7 @@ impl Land {
     }
 
     /// Make every tile there is not yet, on a few threads.
-    fn make_tiles(&self) {
+    pub(crate) fn make_tiles(&self) {
         let wide = self.cells[0].div_euclid(TILE_CELLS) + 1;
         let made = |&[x, z]: &[i32; 2]| self.tiles[index(z) * index(wide) + index(x)].get();
         let missing: Vec<_> = self.places().filter(|at| made(at).is_none()).collect();

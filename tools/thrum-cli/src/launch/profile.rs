@@ -64,12 +64,19 @@ fn settings<'a>(info: &'a Value, sdk: &'a Value, web: bool) -> Vec<(&'a str, &'s
             settings.push((id, "opt-level=1"));
         }
     }
-    // It makes a million heights for a new valley. Of a checkout, its own manifest says so.
-    let published = |id: &&str| id.starts_with("git+") || id.starts_with("registry+");
-    if let Some(land) = dependency(sdk, "thrum-land")
-        && let Some(id) = land["id"].as_str().filter(published)
-    {
-        settings.push((id, "opt-level=3"));
+    // They make a million heights for a new valley and choose its squares for ten Sun maps. A game in
+    // the engine's own workspace has this from its manifest, and Cargo takes it from one place only.
+    let member = |id: &str| {
+        let members = info["workspace_members"].as_array();
+        members.is_some_and(|members| members.iter().any(|member| member == id))
+    };
+    for name in ["thrum-land", "thrum-land-gpu"] {
+        if let Some(land) = dependency(sdk, name)
+            && let Some(id) = land["id"].as_str()
+            && !member(id)
+        {
+            settings.push((id, "opt-level=3"));
+        }
     }
     let metal = ["wgpu", "wgpu-hal", "objc2"]
         .into_iter()
@@ -84,7 +91,8 @@ fn settings<'a>(info: &'a Value, sdk: &'a Value, web: bool) -> Vec<(&'a str, &'s
         // The generated launcher links and binds this code on every save.
         for name in ["thrum-app", "thrum-asset-gpu", "thrum-render"] {
             if let Some(package) = dependency(sdk, name)
-                && let Some(id) = package["id"].as_str().filter(published)
+                && let Some(id) = package["id"].as_str()
+                && (id.starts_with("git+") || id.starts_with("registry+"))
             {
                 settings.push((id, r#"opt-level="s""#));
             }
@@ -130,7 +138,7 @@ mod tests {
             (
                 "thrum-engine",
                 "game-sdk",
-                vec!["i", "git+renderer", "path+app", "w", "git+land"],
+                vec!["i", "git+renderer", "path+app", "w", "land", "ground"],
             ),
             ("image", "i", vec!["p"]),
             ("png", "p", vec!["registry+miniz-old", "f"]),
@@ -144,18 +152,20 @@ mod tests {
             ("objc2", "registry+objc2-old", vec![]),
             ("thrum-app", "path+app", vec![]),
             ("thrum-render", "git+renderer", vec![]),
-            ("thrum-land", "git+land", vec![]),
+            ("thrum-land", "land", vec![]),
+            ("thrum-land-gpu", "ground", vec![]),
             ("thrum-asset-gpu", "git+unrelated", vec![]),
         ] {
             packages.push(json!({"name":name, "id":id}));
             let deps: Vec<_> = children.iter().map(|pkg| json!({"pkg":pkg})).collect();
             nodes.push(json!({"id":id,"deps":deps}));
         }
-        let info = json!({"packages":packages,"resolve":{"nodes":nodes}});
+        let mut info = json!({"packages":packages,"resolve":{"nodes":nodes}});
         let encoder = [
             ("registry+miniz", "opt-level=1"),
             ("registry+adler", "opt-level=1"),
-            ("git+land", "opt-level=3"),
+            ("land", "opt-level=3"),
+            ("ground", "opt-level=3"),
         ];
         let metal = [("registry+objc2", "debug-assertions=false")];
         assert_eq!(
@@ -166,6 +176,11 @@ mod tests {
         assert_eq!(
             settings(&info, &sdk, true),
             [&encoder[..], &renderer].concat()
+        );
+        info["workspace_members"] = json!(["land", "ground"]);
+        assert_eq!(
+            settings(&info, &sdk, false),
+            [&encoder[..2], &metal].concat()
         );
     }
 

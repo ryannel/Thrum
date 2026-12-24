@@ -346,7 +346,11 @@ fn surface(terrain: &Terrain) -> SyntheticMesh {
     let (width, depth) = terrain.size();
     let cell = terrain.cell().float();
     let origin = Vec3::from_array(terrain.origin().f32());
-    let heights: Vec<f32> = terrain.heights().map(crate::Num::float).collect();
+    let heights: Vec<f32> = terrain
+        .heights()
+        .iter()
+        .map(|height| f32::from_bits(height.to_bits()))
+        .collect();
     let floor = heights.iter().copied().fold(f32::INFINITY, f32::min) - DEPTH;
     let height = |x: usize, z: usize| heights[z.min(depth - 1) * width + x.min(width - 1)];
     #[expect(

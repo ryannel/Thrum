@@ -7,6 +7,7 @@ use crate::{
     Angle, Color, Data, Material, Num,
     data::{DataWriter, schema_id},
     frame::model::Name,
+    num,
 };
 
 /// What ground is made of: a soil from the game's asset catalog, one that Thrum makes itself, a
@@ -453,7 +454,7 @@ impl Noise {
 
 /// A point, and a width of a centimetre at least.
 fn apart(x: impl Into<Num>, z: impl Into<Num>, wide: impl Into<Num>) -> [Number; 3] {
-    let wide = wide.into().max(Num::ratio(1, 100));
+    let wide = wide.into().max(num(0.01));
     [x.into().0, z.into().0, wide.0]
 }
 

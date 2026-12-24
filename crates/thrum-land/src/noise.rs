@@ -61,7 +61,8 @@ impl Noise {
     }
 
     /// Round hills some `wide` metres from one to the next, from -1 to 1.
-    #[inline]
+    // Compiled here, where it is optimised: a game being written has its own crate unoptimised.
+    #[inline(never)]
     pub fn hills(self, x: Number, z: Number, wide: Number) -> Number {
         let mut sum = Number::ZERO;
         self.octaves(x, z, wide, |high, value| sum = sum + high * value);
@@ -72,7 +73,7 @@ impl Noise {
     }
 
     /// Ridges with sharp crests some `wide` metres apart, from -1 in the valleys to 1 on a crest.
-    #[inline]
+    #[inline(never)]
     pub fn ridges(self, x: Number, z: Number, wide: Number) -> Number {
         let mut sum = Number::ZERO;
         // Small crests stand on large ones and leave the valley floors smooth.

@@ -339,8 +339,7 @@ fn ground_of_no_size_is_refused_with_the_nearest_one() {
     let refused = |across: i32, cell: Num| {
         standing_on(Terrain::shaped(across, cell, hills))
             .err()
-            .map(|error| error.to_string())
-            .unwrap_or_default()
+            .map_or_default(|error| error.to_string())
     };
     let odd = refused(1_000, num(1.0));
     assert!(odd.contains("T0631") && odd.contains("1024"), "{odd}");

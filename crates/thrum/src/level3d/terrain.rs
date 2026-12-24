@@ -1,4 +1,5 @@
 use std::{
+    borrow::Cow,
     fmt,
     sync::{Arc, OnceLock},
 };
@@ -136,6 +137,7 @@ impl Terrain {
         if fault.is_none() && !(cell.0.is_finite() && cell > 0) {
             fault = Some(format!("cell: {cell:?} is not a distance"));
         }
+        let heights = heights.into_iter().map(|height| height.0).collect();
         Self::new(cell, width, depth, heights, fault.map(Fault::Field))
     }
 
@@ -197,13 +199,19 @@ impl Terrain {
         Ground::plain()
     }
 
-    fn new(cell: Num, width: usize, depth: usize, heights: Vec<Num>, fault: Option<Fault>) -> Self {
+    fn new(
+        cell: Num,
+        width: usize,
+        depth: usize,
+        heights: Arc<[Number]>,
+        fault: Option<Fault>,
+    ) -> Self {
         Self::of(Grid {
             id: OnceLock::new(),
             cell,
             width,
             depth,
-            heights: Shape::Heights(heights.into_iter().map(|num| num.0).collect()),
+            heights: Shape::Heights(heights),
             fault,
         })
     }
@@ -334,14 +342,13 @@ impl Terrain {
         name(&self.soils)
     }
 
-    pub(super) fn read(cell: Num, width: usize, heights: Vec<Num>) -> Option<Self> {
+    /// A terrain of heights as [`thrum_land::to_bytes`] wrote them.
+    pub(super) fn read(cell: Num, width: usize, heights: &[u8]) -> Option<Self> {
+        let heights = thrum_land::from_bytes(heights)?;
         let sound = width >= 2 && heights.len() >= 2 * width && heights.len().is_multiple_of(width);
         let depth = heights.len() / width.max(1);
-        (sound
-            && cell.0.is_finite()
-            && cell > 0
-            && heights.iter().all(|height| height.0.is_finite()))
-        .then(|| Self::new(cell, width, depth, heights, None))
+        (sound && cell.0.is_finite() && cell > 0)
+            .then(|| Self::new(cell, width, depth, heights.into(), None))
     }
 
     /// Why no level can stand on this ground, naming the field at fault.
@@ -430,15 +437,14 @@ impl Terrain {
     /// The name of the ground's shape. It takes every height.
     pub(crate) fn id(&self) -> u128 {
         *self.grid.id.get_or_init(|| {
-            let hash = |hash, value: Number| schema_hash(hash, &value.to_bits().to_le_bytes());
             let size = [self.grid.width, self.grid.depth].map(|side| side as u64);
             let seed = size
                 .iter()
                 .fold(crate::data::schema_id("thrum::Terrain", &[]), |id, side| {
                     schema_hash(id, &side.to_le_bytes())
                 });
-            let seed = hash(seed, self.grid.cell.0);
-            self.heights().map(|height| height.0).fold(seed, hash)
+            let seed = thrum_land::name(seed, &[self.grid.cell.0]);
+            thrum_land::name(seed, &self.heights())
         })
     }
 
@@ -454,23 +460,12 @@ impl Terrain {
 
     /// Every height, with x varying fastest. Each cell is stood on as two triangles that share
     /// the edge from its lowest x and z to its highest, so it must be drawn as those two.
-    pub(crate) fn heights(&self) -> impl Iterator<Item = Num> + '_ {
-        let (width, depth) = self.size();
-        let made = match &self.grid.heights {
-            Shape::Heights(heights) => Some(heights),
-            // Make every tile once, and read each height there.
-            Shape::Function(_) => {
-                let _whole = self.land().range();
-                None
-            }
-        };
-        (0..width * depth).map(move |at| {
-            let side = |at: usize| i32::try_from(at).unwrap_or(0);
-            Num(made.map_or_else(
-                || self.land().height(side(at % width), side(at / width)),
-                |heights| heights[at],
-            ))
-        })
+    pub(crate) fn heights(&self) -> Cow<'_, [Number]> {
+        match &self.grid.heights {
+            // A terrain that is not sound has heights too, and no land.
+            Shape::Heights(heights) => Cow::Borrowed(heights),
+            Shape::Function(_) => self.land().whole(),
+        }
     }
 
     /// How many heights there are.

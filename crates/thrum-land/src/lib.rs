@@ -15,6 +15,7 @@ mod noise;
 mod page;
 mod soil;
 mod spread;
+mod whole;
 
 pub use land::{Fault, HeightRule, Heights, Land, Tile};
 pub use map::{Map, MapError};
@@ -23,6 +24,7 @@ pub use page::{Page, PageKey, PageWork, Paint, Texel};
 pub use soil::{Mix, Patches, Soil};
 pub use spread::spread;
 pub use thrum_core::profile::Number;
+pub use whole::{from_bytes, name, to_bytes};
 
 /// Fingerprint of this crate's sources, for a match to compare machines by.
 pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");
