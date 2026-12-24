@@ -11,13 +11,77 @@ impl Game {
     /// ```
     #[doc(hidden)]
     pub fn __check_play(self) -> Result {
+        let mut game = self.checked_start()?;
+        for line in game.idle_entities() {
+            crate::notice::say(&format!("note: {line}"));
+        }
+        Ok(())
+    }
+
+    /// Start the game as `thrum check` does, and say what nothing in its description uses. The
+    /// entities are left to the game that runs next, which says it of its own.
+    pub(super) fn checked_start(self) -> Result<super::TestGame> {
         self.checked_digest()?;
         #[cfg(feature = "multiplayer")]
         self.check_multiplayer()?;
         let assets =
             super::assets::Assets::load(self.description.rules_module.expect("checked digest"))?;
+        let unread = self.__unread();
         let game = self.test()?;
-        assets.verify(&game)
+        assets.verify(&game)?;
+        for line in unread {
+            crate::notice::say(&format!("note: {line}"));
+        }
+        Ok(game)
+    }
+
+    /// What the game sends, keeps or describes that nothing in it reads, in a sentence each.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Resource)] struct Score(u32);
+    /// let sketch = Game::new("Sketch").scene(|scene: &mut Scene| scene.resource(Score(0)));
+    /// assert!(sketch.__unread()[0].starts_with("resource Score is provided"));
+    /// ```
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __unread(&self) -> Vec<String> {
+        let game = &self.description;
+        let scenes = game.scenes.iter().filter_map(|scene| scene.as_ref().ok());
+        crate::scene::check::unread::notes(
+            &scenes.collect::<Vec<_>>(),
+            &crate::scene::check::unread::Kept {
+                resources: game
+                    .resources
+                    .iter()
+                    .map(|value| (value.id(), value.name()))
+                    .collect(),
+                settings: game
+                    .shared_settings
+                    .iter()
+                    .map(|setting| (setting.kind, setting.name))
+                    .collect(),
+                local_settings: game
+                    .local_settings
+                    .iter()
+                    .map(|setting| (setting.kind, setting.name))
+                    .collect(),
+                captures: game
+                    .captures
+                    .iter()
+                    .flat_map(super::save::Capture::signatures)
+                    .collect(),
+                saved: game
+                    .persisted
+                    .iter()
+                    .map(super::save::Persisted::saves)
+                    .collect(),
+                #[cfg(feature = "multiplayer")]
+                lobby: game.multiplayer.is_some(),
+                #[cfg(not(feature = "multiplayer"))]
+                lobby: false,
+            },
+        )
     }
 
     /// The canonical receipt checked by the installed command.

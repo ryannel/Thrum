@@ -444,6 +444,11 @@ impl Assets {
             });
             result?;
         }
+        for (_, drawn) in game.authority.state.level3d.recipe.drawn() {
+            if let crate::level3d::Drawn::Model(model, _) = drawn {
+                self.model(model, "the level")?;
+            }
+        }
         let cooked = !self.sheets.is_empty() || !self.models.is_empty();
         if cooked && !available(self.store.as_ref()) {
             return Err(missing_store());

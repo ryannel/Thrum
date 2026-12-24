@@ -16,6 +16,9 @@ pub(super) struct SceneView {
     pub(super) shader: Option<crate::ShaderAsset>,
     pub(super) camera: crate::Camera2d,
     pub(super) camera3d: Option<crate::Camera3d>,
+    /// Whether the scene names its `Camera3d` or a frame function aims it. A 3D game shows any
+    /// other scene over the sky.
+    pub(super) aimed: bool,
     pub(super) sky: crate::Sky,
     pub(super) ground: Option<crate::Ground>,
     pub(super) acoustics: crate::Acoustics,
@@ -515,6 +518,7 @@ impl TestGame {
         screen.draw(
             &mut self.frames[frame_scene],
             state,
+            self.authority.program.names(),
             self.frames_events.as_ref().unwrap_or(&empty),
             committed,
             frame,
@@ -555,9 +559,6 @@ impl TestGame {
             &self.effects,
         );
         report_sprite_limit(&mut self.screen, self.hosted);
-        if space {
-            report_flat_drawing(&mut self.screen, self.hosted);
-        }
         self.screen.drawn_alpha = Some(alpha);
         #[cfg(feature = "play")]
         self.draw_figures(&page, alpha, tick.dt().float(), effective_viewport);
@@ -577,6 +578,7 @@ impl TestGame {
         if !self.hosted {
             self.gather_sprite_poses(&page, alpha);
         }
+        self.tell_idle();
         let saves = std::mem::take(self.screen.save_requests.get_mut());
         self.save_committed_requests(saves);
         #[cfg(feature = "multiplayer")]
@@ -1867,25 +1869,6 @@ fn finish_sound(
         }
         screen.diagnostics.push(line);
     }
-}
-
-/// Say once that a 3D scene shows none of what `Draw2d` drew.
-#[expect(
-    clippy::print_stderr,
-    reason = "publish the game-maker diagnostic in the hosted game"
-)]
-fn report_flat_drawing(screen: &mut crate::frame::ScreenState, hosted: bool) {
-    const SAID: &str = "Draw2d: this is a 3D scene, which shows no 2D drawing. Give an entity a Model, or put it on the screen with Ui.";
-    let looks = screen.looks.get_mut();
-    let drew =
-        !looks.sprites.is_empty() || !looks.bursts.is_empty() || !looks.shapes.settled.is_empty();
-    if !drew || !screen.said_once.insert(SAID) {
-        return;
-    }
-    if hosted {
-        eprintln!("{SAID}");
-    }
-    screen.diagnostics.push(SAID.to_owned());
 }
 
 #[expect(

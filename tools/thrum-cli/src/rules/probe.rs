@@ -328,7 +328,12 @@ fn current(library: &Path) -> bool {
     })
 }
 
-pub(super) fn run(cargo: &Cargo<'_>, probe: &Path, validate: bool) -> Result<String> {
+/// Run the probe for the game's own answer, and what it noted for the maker on the way.
+pub(super) fn run(
+    cargo: &Cargo<'_>,
+    probe: &Path,
+    validate: bool,
+) -> Result<(String, Vec<String>)> {
     let mut command = Command::new(probe);
     command.current_dir(cargo.directory);
     cargo.assets.apply(&mut command);
@@ -342,7 +347,16 @@ pub(super) fn run(cargo: &Cargo<'_>, probe: &Path, validate: bool) -> Result<Str
             .to_owned()
             .into());
     }
-    Ok(String::from_utf8(output.stdout)?)
+    Ok((String::from_utf8(output.stdout)?, notes(&output.stderr)))
+}
+
+/// The lines a starting game wrote for its maker: what nothing in it uses.
+pub(crate) fn notes(stderr: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(stderr)
+        .lines()
+        .filter_map(|line| line.strip_prefix("note: "))
+        .map(str::to_owned)
+        .collect()
 }
 
 fn compile(

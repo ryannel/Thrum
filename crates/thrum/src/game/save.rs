@@ -55,6 +55,11 @@ pub(super) struct Persisted {
 }
 
 impl Persisted {
+    /// The type of the value the slot keeps.
+    pub(super) const fn saves(&self) -> TypeId {
+        self.saves
+    }
+
     fn new<T: SaveType + Resource + Default>(slot: Slot, owner: Owner) -> Self {
         let (initial, confirmed): (InitialValue, ConfirmedValue) = if owner == Owner::Player {
             (player_value::<T>, |state, player| {
@@ -832,6 +837,16 @@ impl Decoder {
 }
 
 impl Capture {
+    /// What the capture and its condition read.
+    pub(super) fn signatures(&self) -> Vec<crate::rule::access::Signature> {
+        let reader = self.reader.lock().expect("save capture").signature.clone();
+        let condition = self.condition.as_ref().map(|condition| {
+            let condition = condition.lock().expect("save condition");
+            condition.signature.clone()
+        });
+        std::iter::once(reader).chain(condition).collect()
+    }
+
     fn new<M, T: SaveType>(capture: impl ReadFunction<M, T>) -> Self {
         let Invocation {
             name,

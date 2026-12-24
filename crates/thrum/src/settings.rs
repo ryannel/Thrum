@@ -519,6 +519,7 @@ fn control_error(error: &ControlError) -> Error {
 #[derive(Clone, Copy)]
 pub(crate) struct Local {
     pub(crate) kind: TypeId,
+    pub(crate) name: &'static str,
     group: fn() -> String,
     initialize: fn(&mut ScreenState),
     snapshot: fn(&dyn Any) -> Box<dyn Any + Send>,
@@ -532,7 +533,6 @@ pub(crate) struct Local {
 pub(crate) struct Shared {
     pub(crate) name: &'static str,
     pub(crate) decode: crate::runtime::DecodeValue,
-    #[cfg(feature = "dev")]
     pub(crate) kind: TypeId,
     group: fn() -> String,
     declare: fn(&Resources, &str, &mut Panel) -> Result,
@@ -554,6 +554,7 @@ impl Local {
     pub(crate) fn of<T: SettingFields>() -> Self {
         Self {
             kind: TypeId::of::<T>(),
+            name: type_name::<T>(),
             group: group::<T>,
             initialize: |screen| screen.set_value(T::default()),
             snapshot: |value| Box::new(value.downcast_ref::<T>().expect("local setting").clone()),
@@ -624,7 +625,6 @@ impl Shared {
         Self {
             name: type_name::<T>(),
             decode: crate::game::restart::decode::<T>,
-            #[cfg(feature = "dev")]
             kind: TypeId::of::<T>(),
             group: group::<T>,
             declare: |world, group, panel| {

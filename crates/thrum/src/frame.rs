@@ -309,8 +309,7 @@ type FrameCall = dyn FnMut(&FrameContext<'_>, &mut EventCursor) -> Result + Send
 /// let _ = (|_: thrum::Frame| {}).compile();
 /// ```
 pub struct FrameCallback {
-    #[cfg(feature = "dev")]
-    name: &'static str,
+    pub(crate) name: &'static str,
     call: Box<FrameCall>,
     screens: Vec<MakeValue>,
     cursor: EventCursor,
@@ -321,10 +320,29 @@ pub struct FrameCallback {
     ))]
     pub(crate) uses_ui: bool,
     pub(crate) columns: Vec<crate::rule::access::Column>,
+    pub(crate) needs: Vec<Need>,
     capture: Vec<(Option<InputContext>, bool)>,
     pub(crate) touch: Vec<(Option<InputContext>, &'static [touch::TouchBinding])>,
     pub(crate) aims: Vec<aim::AimMap>,
 }
+
+#[doc(hidden)]
+/// The parameter types a function is written with, whether or not a frame function can take them.
+///
+/// Asked first, so that the compiler knows each type and names the one that is wrong.
+///
+/// ```
+/// fn view(_: thrum::Frame) {}
+/// fn shaped<M>(_: impl thrum::__derive::FrameShape<M>) {}
+/// shaped((view, view));
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "this is not a frame function, or a tuple of them",
+    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`. A tuple holds up to seven functions."
+)]
+pub trait FrameShape<M> {}
+
+impl<F: FnMut()> FrameShape<crate::rule::Function<()>> for F {}
 
 #[doc(hidden)]
 /// A callable made entirely of frame parameters.
@@ -334,11 +352,10 @@ pub struct FrameCallback {
 /// let _ = thrum::__derive::FrameFunction::compile(view);
 /// ```
 #[diagnostic::on_unimplemented(
-    message = "this function takes a parameter unavailable to a frame function",
-    note = "A frame function can read the published world and edit the screen. Move world writes to rules.",
-    note = "For a transform in a frame query, ask for `&Pose2d` or `&Pose3d`."
+    message = "this is not a frame function",
+    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`."
 )]
-pub trait FrameFunction<M> {
+pub trait FrameFunction<M>: FrameShape<crate::rule::Function<M>> {
     /// Compile the argument loans.
     ///
     /// ```
@@ -357,12 +374,10 @@ pub trait FrameFunction<M> {
 /// Scene::<()>::default().each_frame((draw, || {}));
 /// ```
 #[diagnostic::on_unimplemented(
-    message = "this function takes a parameter unavailable to a frame function",
-    note = "A frame function can read the published world and edit the screen. Move world writes to rules.",
-    note = "For a transform in a frame query, ask for `&Pose2d` or `&Pose3d`.",
-    note = "A frame function takes up to eight parameters, and a tuple holds up to seven functions."
+    message = "this is not a frame function, or a tuple of them",
+    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`. A tuple holds up to seven functions."
 )]
-pub trait FrameFunctions<M> {
+pub trait FrameFunctions<M>: FrameShape<M> {
     /// Compile each function, in the written order.
     ///
     /// ```
@@ -382,6 +397,9 @@ impl<M, F: FrameFunction<M>> FrameFunctions<crate::rule::Function<M>> for F {
 
 macro_rules! function_tuples {
     ($(($($ty:ident $marker:ident $binding:ident),+)),+ $(,)?) => {$(
+        impl<$($ty: FrameShape<$marker>, $marker,)+>
+            FrameShape<crate::rule::Group<($($marker,)+)>> for ($($ty,)+) {}
+
         impl<$($ty: FrameFunctions<$marker>, $marker,)+>
             FrameFunctions<crate::rule::Group<($($marker,)+)>> for ($($ty,)+)
         {
@@ -409,6 +427,7 @@ pub struct FrameContext<'a> {
     trace: Option<&'a HandlerTrace>,
     pub(crate) frame: Frame,
     pub(crate) world: &'a State,
+    pub(crate) names: &'a crate::scene::Names,
     pub(crate) events: &'a EventRing,
     pub(crate) committed_tick: u64,
     pub(crate) page: &'a thrum_core::sim::PublicationPage,
@@ -456,12 +475,55 @@ pub struct EventCursor {
 }
 
 #[doc(hidden)]
+/// Something a frame function reads and its scene has to provide.
+///
+/// ```
+/// let _needs: Vec<thrum::__derive::Need> = Vec::new();
+/// ```
+#[derive(Clone, Copy)]
+pub struct Need {
+    pub(crate) kind: NeedKind,
+    pub(crate) id: std::any::TypeId,
+    pub(crate) name: &'static str,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NeedKind {
+    Phase,
+    Resource,
+    /// The events a frame function reads, which some rule has to send.
+    Event,
+    /// The offers a frame function shows, which some rule has to open.
+    Offer,
+    /// A parameter that draws in a 2D game alone.
+    Flat,
+    /// A parameter that draws in a 3D game alone.
+    Deep,
+}
+
+impl Need {
+    pub(crate) fn of<T: ?Sized + 'static>(kind: NeedKind) -> Self {
+        Self {
+            kind,
+            id: std::any::TypeId::of::<T>(),
+            name: std::any::type_name::<T>(),
+        }
+    }
+}
+
+#[doc(hidden)]
 /// An argument lent to a frame function for one picture.
 ///
 /// ```
 /// use thrum::__derive::FrameArgument;
 /// assert!(!<thrum::Frame as FrameArgument>::READS_EVENTS);
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "T0102: a frame function cannot take `{Self}`",
+    label = "this parameter is not one a frame function can take",
+    note = "It reads what a picture shows and edits the screen: `Query`, `Res`, `Phase`, `Events`, `Frame`, `Ui`, `Screen`, `Shown`, `Draw2d` and the rest of `thrum docs interface`.",
+    note = "To change the world, send a `Command` with `Outbox` and read it in a rule, or move the work into a rule."
+)]
 pub trait FrameArgument {
     /// Storage kept by the invocation.
     ///
@@ -568,6 +630,16 @@ pub trait FrameArgument {
     /// ```
     fn columns(_: &mut Vec<crate::rule::access::Column>) {}
 
+    /// What the scene has to provide for this argument.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// let mut needs = Vec::new();
+    /// <thrum::Frame as FrameArgument>::needs(&mut needs);
+    /// assert!(needs.is_empty());
+    /// ```
+    fn needs(_: &mut Vec<Need>) {}
+
     /// Prepare and lend the argument.
     ///
     /// ```
@@ -660,6 +732,10 @@ impl<T: Data> FrameArgument for Res<'_, T> {
     type Scratch = ();
     type Item<'a> = Res<'a, T>;
 
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<T>(NeedKind::Resource));
+    }
+
     fn item<'a>(
         (): &'a mut (),
         context: &'a FrameContext<'_>,
@@ -671,6 +747,23 @@ impl<T: Data> FrameArgument for Res<'_, T> {
                 "the published world has no such resource",
             )
         })
+    }
+}
+
+impl<P: crate::PhaseType> FrameArgument for crate::Phase<'_, P> {
+    type Scratch = crate::scene::PhaseRequests<P>;
+    type Item<'a> = crate::Phase<'a, P>;
+
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<P>(NeedKind::Phase));
+    }
+
+    fn item<'a>(
+        scratch: &'a mut Self::Scratch,
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Self::Item<'a>> {
+        crate::Phase::published(scratch, context.world, context.names, context.frame.tick)
     }
 }
 
@@ -786,6 +879,10 @@ impl<E: Event> FrameArgument for Events<'_, E> {
     type Item<'a> = Events<'a, E>;
     const READS_EVENTS: bool = true;
 
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<E>(NeedKind::Event));
+    }
+
     fn item<'a>(
         scratch: &'a mut FrameEvents<E>,
         context: &'a FrameContext<'_>,
@@ -845,13 +942,13 @@ impl FrameCallback {
 impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
     fn compile(mut self) -> FrameCallback {
         FrameCallback {
-            #[cfg(feature = "dev")]
             name: std::any::type_name::<F>(),
             call: Box::new(move |_, _| {
                 self();
                 Ok(())
             }),
             screens: Vec::new(),
+            needs: Vec::new(),
             cursor: EventCursor::default(),
             reads_events: false,
             #[cfg(all(
@@ -869,6 +966,8 @@ impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
 
 macro_rules! functions {
     ($(($($p:ident $v:ident $i:tt),+)),+ $(,)?) => {$(
+        impl<F: FnMut($($p),+), $($p,)+> FrameShape<crate::rule::Function<($($p,)+)>> for F {}
+
         impl<F, $($p,)+> FrameFunction<($($p,)+)> for F
         where
             F: FnMut($($p),+) + for<'a> FnMut($($p::Item<'a>),+) + Send + 'static,
@@ -881,16 +980,17 @@ macro_rules! functions {
                 let mut capture = Vec::new();
                 let mut touch = Vec::new();
                 let mut aims = Vec::new();
-                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::aims(&mut aims);)+
+                let mut needs = Vec::new();
+                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::aims(&mut aims); $p::needs(&mut needs);)+
                 FrameCallback {
-                    #[cfg(feature="dev")]
-                    name:std::any::type_name::<F>(),
+                    name: std::any::type_name::<F>(),
                     call: Box::new(move |context, cursor| {
                         $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
                         self($($v),+);
                         Ok(())
                     }),
                     screens,
+                    needs,
                     cursor: EventCursor::default(),
                     reads_events: false $(|| $p::READS_EVENTS)+,
                     #[cfg(all(
@@ -1107,8 +1207,6 @@ pub(crate) struct ScreenState {
     pub(crate) sway: held::Sway,
     /// The fraction between ticks the last picture was drawn at.
     pub(crate) drawn_alpha: Option<f32>,
-    /// Mistakes named once and not in every picture that repeats them.
-    pub(crate) said_once: std::collections::BTreeSet<&'static str>,
     /// Counts the cuts of the 3D view: a picture after a cut keeps nothing of the one before.
     pub(crate) view3d_cuts: u64,
     /// The figures of a 3D scene, on this screen alone.
@@ -1242,6 +1340,7 @@ impl ScreenState {
         &mut self,
         callbacks: &mut [FrameCallback],
         world: &State,
+        names: &crate::scene::Names,
         events: &EventRing,
         tick: u64,
         frame: Frame,
@@ -1278,6 +1377,7 @@ impl ScreenState {
                 trace: self.trace.as_deref(),
                 frame,
                 world,
+                names,
                 events,
                 committed_tick: tick,
                 page,

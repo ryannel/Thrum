@@ -189,7 +189,7 @@ impl TestScreen<'_> {
         return self.0.screen.figures.host.as_ref()?.look(entity);
         #[cfg(not(feature = "play"))]
         {
-            let _ = entity;
+            let _ = (self, entity);
             None
         }
     }

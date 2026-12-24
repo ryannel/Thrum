@@ -959,6 +959,11 @@ pub(crate) struct Speaker {
 }
 
 impl Speaker {
+    /// The entities whose sound a frame function changed in this picture.
+    pub(crate) fn dressed(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.shown.keys().copied()
+    }
+
     fn next_fraction(&mut self) -> f32 {
         // A screen's own variation: SplitMix64, never the world's random.
         self.seed = self.seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -1069,6 +1074,10 @@ impl Speaker {
     }
 
     /// Hear from the mix which plays started, and take back the ones that did not.
+    #[cfg_attr(
+        not(feature = "sound"),
+        expect(clippy::unused_self, reason = "there is no mix to hear from")
+    )]
     pub(crate) fn settle(&mut self) {
         #[cfg(feature = "sound")]
         {

@@ -712,6 +712,10 @@ impl Camera3d {
         self.shown
     }
 
+    pub(crate) const fn follows_my_character(self) -> bool {
+        matches!(self.target, Target::Character)
+    }
+
     pub(crate) const fn has_cut(&self) -> bool {
         self.cut
     }

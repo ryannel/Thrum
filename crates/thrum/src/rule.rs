@@ -157,6 +157,23 @@ pub struct Function<M>(std::marker::PhantomData<M>);
 #[doc(hidden)]
 pub struct Group<M>(std::marker::PhantomData<M>);
 
+/// The parameter types a function is written with, whether or not a rule can take them.
+///
+/// Asked first, so that the compiler knows each type and names the one that is wrong.
+/// ```
+/// use thrum::{Tick, __derive::RuleShape};
+/// fn shaped<M>(_: impl RuleShape<M, ()>) {}
+/// shaped(|_: Tick| {});
+/// ```
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "this is not one plain function",
+    note = "Give one function, not a tuple. It takes up to eight parameters of `thrum docs rules`."
+)]
+pub trait RuleShape<M, O> {}
+
+impl<F: FnMut() -> O, O> RuleShape<(), O> for F {}
+
 /// Parameter and return-type information inferred from a plain Rust function.
 /// ```
 /// use thrum::{Tick, __derive::RuleFunction};
@@ -164,7 +181,7 @@ pub struct Group<M>(std::marker::PhantomData<M>);
 /// require_tick(|_: Tick| {});
 /// ```
 #[doc(hidden)]
-pub trait RuleFunction<M, O> {
+pub trait RuleFunction<M, O>: RuleShape<M, O> {
     /// Compile the function's parameter adapters.
     /// ```
     /// use thrum::{Tick, __derive::RuleFunction};
@@ -225,6 +242,8 @@ fn stream(name: &str) -> u64 {
 
 macro_rules! functions {
     ($(($($parameter:ident $value:ident $index:tt),*)),+ $(,)?) => {$(
+        impl<F: FnMut($($parameter),*) -> O, O, $($parameter,)*> RuleShape<($($parameter,)*), O> for F {}
+
         impl<F, O: 'static, $($parameter,)*> RuleFunction<($($parameter,)*), O> for F
         where
             F: FnMut($($parameter),*) -> O + for<'t> FnMut($($parameter::Item<'t>),*) -> O + Send + 'static,
@@ -492,11 +511,10 @@ impl Rule {
 /// add(&mut Scene::default(), (|| {}, || {}));
 /// ```
 #[diagnostic::on_unimplemented(
-    message = "this function takes a parameter unavailable to a rule",
-    note = "Take Ui, Outbox, Screen or Shown in a frame function registered with Scene::each_frame.",
-    note = "A rule takes up to eight parameters. Its signature must name each one's type exactly, as `thrum docs rules` shows."
+    message = "this is not a rule, or a tuple of rules",
+    note = "A rule is a plain function that returns nothing or `thrum::Result`, and takes up to eight parameters of `thrum docs rules`. A tuple holds up to seven rules."
 )]
-pub trait Rules<M> {
+pub trait Rules<M>: Scheduling<M> {
     /// Build the ordered list of registered rules.
     /// ```
     /// use thrum::Rules;
@@ -506,16 +524,30 @@ pub trait Rules<M> {
     /// ```
     #[doc(hidden)]
     fn into_rules(self, out: &mut Vec<Rule>);
+}
 
+/// When a rule, or a tuple of rules, runs: how often, in which phases and on what condition.
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Phase)] enum Stage { Play }
+/// fn drain() {}
+/// let _ = drain.every(seconds(1)).during(Stage::Play);
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "this is not a rule, or a tuple of rules",
+    note = "A rule is a plain function that returns nothing or `thrum::Result`, and takes up to eight parameters of `thrum docs rules`. A tuple holds up to seven rules."
+)]
+pub trait Scheduling<M>: Sized {
     /// Run this rule or group once at the end of each interval.
     /// ```
-    /// use thrum::{Rules, Tick, seconds};
+    /// use thrum::prelude::*;
     /// fn advance(_: Tick) {}
     /// let _ = advance.every(seconds(2));
     /// ```
     fn every(self, interval: Seconds) -> ConfiguredRules
     where
-        Self: Sized,
+        Self: Rules<M>,
     {
         let mut rules = Vec::new();
         self.into_rules(&mut rules);
@@ -534,7 +566,7 @@ pub trait Rules<M> {
     /// ```
     fn during(self, phases: impl PhaseSelection) -> ConfiguredRules
     where
-        Self: Sized,
+        Self: Rules<M>,
     {
         let mut rules = Vec::new();
         self.into_rules(&mut rules);
@@ -547,15 +579,15 @@ pub trait Rules<M> {
 
     /// Run this rule or group in ticks where a read-only condition holds.
     /// ```
-    /// use thrum::{Rules, Tick};
+    /// use thrum::prelude::*;
     /// fn advance(_: Tick) {}
     /// fn active(_: Tick) -> bool { true }
     /// let _ = (advance, advance).when(active);
     /// ```
     fn when<C, CM>(self, condition: C) -> ConfiguredRules
     where
-        Self: Sized,
-        C: ReadFunction<CM, bool>,
+        Self: Rules<M>,
+        C: RuleShape<CM, bool> + ReadFunction<CM, bool>,
     {
         let mut rules = Vec::new();
         self.into_rules(&mut rules);
@@ -569,7 +601,7 @@ pub trait Rules<M> {
     /// Run these rules when a paused tick admits input.
     ///
     /// ```
-    /// use thrum::{Game, Rules, Scene};
+    /// use thrum::prelude::*;
     /// fn accept_join() {}
     /// let _game = Game::new("Room").scene(|scene: &mut Scene| {
     ///     scene.rules(accept_join.even_when_paused());
@@ -577,7 +609,7 @@ pub trait Rules<M> {
     /// ```
     fn even_when_paused(self) -> ConfiguredRules
     where
-        Self: Sized,
+        Self: Rules<M>,
     {
         let mut rules = Vec::new();
         self.into_rules(&mut rules);
@@ -605,11 +637,27 @@ pub trait PhaseSelection: Send + Sync + 'static {
     /// assert!(Stage::Play.has(&Stage::Play));
     /// ```
     fn has(&self, phase: &dyn Any) -> bool;
+
+    /// The type and value of the first phase here that is none of the declared ones.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// use thrum::__derive::PhaseSelection;
+    /// #[derive(Phase)] enum Stage { Play, Rest }
+    /// assert!(Stage::Play.missing(&[&Stage::Play]).is_none());
+    /// assert!((Stage::Play, Stage::Rest).missing(&[&Stage::Play]).is_some());
+    /// ```
+    fn missing(&self, declared: &[&dyn Any]) -> Option<(&'static str, String)>;
 }
 
 impl<P: crate::PhaseType> PhaseSelection for P {
     fn has(&self, phase: &dyn Any) -> bool {
         phase.downcast_ref() == Some(self)
+    }
+
+    fn missing(&self, declared: &[&dyn Any]) -> Option<(&'static str, String)> {
+        let known = declared.iter().any(|phase| self.has(*phase));
+        (!known).then(|| (type_name::<P>(), format!("{self:?}")))
     }
 }
 
@@ -620,6 +668,10 @@ macro_rules! phase_selections {
                 let Some(phase) = phase.downcast_ref::<P>() else { return false; };
                 $(phase == &self.$index)||+
             }
+
+            fn missing(&self, declared: &[&dyn Any]) -> Option<(&'static str, String)> {
+                None$(.or_else(|| self.$index.missing(declared)))+
+            }
         }
     )+};
     (@type $ty:ty, $phase:ident) => { $ty };
@@ -628,17 +680,20 @@ phase_selections!((A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3));
 
 /// An ordered rule or group with a cadence or condition.
 /// ```
-/// use thrum::{ConfiguredRules, Rules, Scene, seconds};
+/// use thrum::{ConfiguredRules, prelude::*};
 /// let updates: ConfiguredRules = (|| {}).every(seconds(2)).when(|| true);
 /// Scene::<()>::default().rules(updates);
 /// ```
 pub struct ConfiguredRules(Vec<Rule>);
 
+impl Scheduling<()> for ConfiguredRules {}
 impl Rules<()> for ConfiguredRules {
     fn into_rules(self, out: &mut Vec<Rule>) {
         out.extend(self.0);
     }
 }
+
+impl<F: RuleShape<M, O>, M, O> Scheduling<Function<(M, O)>> for F {}
 
 impl<F, M, O> Rules<Function<(M, O)>> for F
 where
@@ -652,6 +707,8 @@ where
 
 macro_rules! rule_tuples {
     ($(($($ty:ident $marker:ident $binding:ident),+)),+ $(,)?) => {$(
+        impl<$($ty: Scheduling<$marker>, $marker,)+> Scheduling<Group<($($marker,)+)>> for ($($ty,)+) {}
+
         impl<$($ty: Rules<$marker>, $marker,)+> Rules<Group<($($marker,)+)>> for ($($ty,)+) {
             fn into_rules(self, out: &mut Vec<Rule>) {
                 let ($($binding,)+) = self;

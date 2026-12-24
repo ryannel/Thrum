@@ -39,6 +39,46 @@ fn the_numbers_page_compiles_with_the_written_values() {
     assert_eq!(Vec3::ZERO.normalized_or_zero(), Vec3::ZERO);
 }
 
+/// The marble game's own arithmetic, which it had to write with `num(..)` around every literal.
+#[test]
+fn whole_numbers_and_literals_mix_with_a_num_on_either_side() {
+    let (column, row) = (num(2.5), num(1.0));
+    assert!((column * 0.96 - (4 - row) * 0.48 - 0.96).abs() < 0.000_001);
+    assert_eq!(1 + row * 2, 3);
+    assert_eq!(0.5 * column, 1.25);
+    assert_eq!(5 / column, 2);
+    assert_eq!(2 * vec2(1, 0.5) + row * vec2(0, 1), vec2(2, 2));
+    assert_eq!(0.5 * vec3(2, 4, 6) - column * Vec3::Z, vec3(1, 2, 0.5));
+    let mut speed = num(3.0);
+    speed += 1;
+    speed *= 0.5;
+    speed -= row;
+    speed /= 4;
+    assert_eq!(speed, 0.25);
+    let gaps = [num(1.5), num(2.0), num(0.5)];
+    assert_eq!(gaps.into_iter().sum::<Num>(), 4);
+    assert_eq!([Vec3::X, Vec3::Y].into_iter().sum::<Vec3>(), vec3(1, 1, 0));
+}
+
+#[test]
+fn a_rotation_turns_about_any_axis() {
+    let near = |got: Vec3, want: Vec3| assert!(got.distance(want) < 0.000_01, "{got:?}");
+    let over = Rot3::about(Vec3::X, Angle::degrees(180));
+    near(over.rotate(Vec3::UP), -Vec3::UP);
+    near(over.rotate(Vec3::X), Vec3::X);
+    let lean = Rot3::about(Vec3::Z * 3, Angle::degrees(90));
+    near(lean.rotate(Vec3::X), Vec3::UP);
+    let angle = Angle::degrees(120);
+    let corner = Rot3::about(vec3(1, 1, 1), angle);
+    near(corner.rotate(Vec3::X), Vec3::Y);
+    assert_eq!(Rot3::about(-Vec3::UP, angle), Rot3::about_y(-angle));
+    assert_eq!(Rot3::about(Vec3::ZERO, angle), Rot3::IDENTITY);
+    assert_eq!(
+        Transform3d::from(vec3(1, 2, 3)).rotated(over).position,
+        vec3(1, 2, 3)
+    );
+}
+
 #[test]
 fn a_float_literal_alone_cannot_initialize_a_num() {
     let output = crate::support::compile_fixture(

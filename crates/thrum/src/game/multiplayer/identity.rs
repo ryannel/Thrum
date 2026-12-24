@@ -231,7 +231,7 @@ impl Identity {
             .scenes
             .iter()
             .filter_map(|known| known.as_ref().ok())
-            .map(|(names, _)| u8::from(scene.accepts.contains(&names.id)))
+            .map(|(names, _)| u8::from(scene.accepts.contains_key(&names.id)))
             .collect();
         self.field(&accepted);
         self.data(&scene.away);

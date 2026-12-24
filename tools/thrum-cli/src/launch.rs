@@ -260,11 +260,16 @@ fn launch_game(
                 .map(|(path, _)| path)
             });
         }
-        let (digest, source) = crate::rules::check_saved_identities(
+        let crate::rules::Checked {
+            digest,
+            source,
+            notes,
+        } = crate::rules::check_saved_identities(
             cargo,
             output,
             edition.map(|edition| &edition.inputs),
         )?;
+        crate::rules::tell(&notes);
         if command.trace_size.is_some()
             && let Some(recording) = &command.replay
         {
@@ -621,7 +626,8 @@ fn reload(
         assets: &assets,
         ..cargo.clone()
     };
-    let digest = crate::rules::check(&rebuilt, output)?;
+    // The notes were told when the game started.
+    let digest = crate::rules::check_saved_identities(&rebuilt, output, None)?.digest;
     // A pin can also change during the isolated rules check. Don't build
     // or launch a game on a graph different from the one just checked.
     let current = {

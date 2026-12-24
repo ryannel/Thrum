@@ -38,7 +38,7 @@ struct Plan {
 fn walk(mut bodies: Query<'_, &mut Transform2d, With<Dressed>>) {
     for at in &mut bodies {
         at.position.x += num(0.25);
-        at.turn = at.turn + Angle::degrees(3);
+        at.turn += Angle::degrees(3);
     }
 }
 
@@ -391,7 +391,7 @@ fn an_attached_sprite_goes_with_its_parent() -> Result {
     fn spin(mut bodies: Query<'_, &mut Transform2d, With<Dressed>>) {
         for at in &mut bodies {
             at.position.x += num(1.0);
-            at.turn = at.turn + Angle::degrees(90);
+            at.turn += Angle::degrees(90);
         }
     }
 

@@ -95,12 +95,13 @@ pub(crate) fn start_web<T>(
             Ok((probe, browser?))
         })
     })?;
-    super::validate_probe(
+    let notes = super::validate_probe(
         cargo,
         &candidate.built.0,
         super::text(&candidate.pass, "module")?,
         super::text(&candidate.pass, "digest")?,
     )?;
+    super::tell(&notes);
     candidate.accepted(cargo)?;
     Ok(candidate.built.1)
 }

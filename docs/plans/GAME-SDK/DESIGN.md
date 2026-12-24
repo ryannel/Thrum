@@ -35,6 +35,13 @@ rewind and an input trace are each the same rules run again over the same input.
 and gives it to `thrum-core`'s `GameRuntime`. Nothing about the schedule changes after that, so every startup refusal
 can be found by `thrum check` without a window.
 
+**Nothing a maker writes is ignored without a word.** Each thing that would come to nothing is answered by the first of
+these that can see it. `scene/check.rs` refuses at boot what no game means, such as a phase its scene never declares or
+a setting of the other kind of scene. `scene/check/unread.rs` lists what is right in some games, such as an event nobody
+hears yet, and `thrum check` prints it as notes. `game/idle.rs` says once, in the log of a game being made and in a test
+screen's `diagnostics`, what only the running world shows, such as an entity or a level that no picture draws. A player's copy
+looks for none of it.
+
 **There is one running game type.** `TestGame` is what a test steps, what the shells host (`RunningGame` in
 `game/play/hosted.rs`, or a match around one) and what a match host with no window runs. A test therefore exercises the
 code a player runs. Don't add a second runtime for a special case; add an entry to `boot`.
@@ -352,6 +359,7 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
 
 - **A level is drawn from its recipe.** `hosted/level_models.rs` gives each piece rows that stand still beside the
   entities', and a terrain a mesh of its own, so an edit writes the pieces that changed and nothing else.
+  `hosted/props.rs` shows a piece that is a file's model with the entities' models.
 
 Limits: every entity is visited for every page, and every model under `assets/` is loaded when the game starts.
 [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)

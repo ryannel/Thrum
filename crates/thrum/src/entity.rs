@@ -715,12 +715,7 @@ impl Changes {
             check(change.column());
         }
         if let Some(name) = unknown {
-            return Err(Error::refused(
-                "T0301",
-                rule,
-                format!("component {name} is not registered"),
-                "Declare it in a rule signature or register it with Game::component::<T>().",
-            ));
+            return Err(crate::rule::access::unregistered(rule, name));
         }
         for (_, birth) in &self.spawns {
             for hooks in crate::physics::bodies(columns) {

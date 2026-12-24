@@ -10,7 +10,7 @@ struct Head;
 fn turn2d(mut heads: Query<'_, &mut Transform2d, With<Head>>) {
     for at in &mut heads {
         at.position.x += num(0.1);
-        at.turn = at.turn + Angle::degrees(5);
+        at.turn += Angle::degrees(5);
     }
 }
 

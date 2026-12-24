@@ -65,6 +65,7 @@ mod test_screen;
 mod ui_style;
 mod whole_game_recordings;
 mod worked_examples;
+mod written_wrong;
 
 mod family;
 mod family_overlap;
@@ -109,6 +110,8 @@ mod save_level;
 mod save_profile;
 mod save_restore;
 mod touch_controls;
+mod unheard_names;
+mod used_by_nothing;
 
 mod demo_traps;
 #[cfg(all(feature = "dev", feature = "ui"))]

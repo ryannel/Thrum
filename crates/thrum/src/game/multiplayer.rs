@@ -670,6 +670,10 @@ pub(super) mod tests {
     #[derive(Resource)]
     struct Speed(u32);
 
+    fn stands() -> impl Spawn {
+        (Transform2d::ORIGIN,)
+    }
+
     fn reads_crowd(_: Query<'_, &Transform2d>) {}
 
     fn moves_using_confirmed_reads(
@@ -689,6 +693,7 @@ pub(super) mod tests {
             Game::new("Arena")
                 .multiplayer(Multiplayer::players(1..=4))
                 .scene(|scene: &mut Scene| {
+                    scene.players().spawn(stands);
                     scene.players().control(reads_crowd);
                 })
         }
@@ -696,6 +701,7 @@ pub(super) mod tests {
             Game::new("Arena")
                 .multiplayer(Multiplayer::players(1..=4))
                 .scene(|scene: &mut Scene| {
+                    scene.players().spawn(stands);
                     scene.players().control(reads_crowd).unpredicted();
                 })
         }

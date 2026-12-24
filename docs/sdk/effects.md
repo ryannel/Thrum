@@ -112,7 +112,7 @@ fn animate(heroes: Query<'_, (Entity, &Hero)>, mut shown: Shown<'_, Sprite>) {
 
 A frame function sees where things are drawn as `Pose2d`: the place between the last two ticks that
 the picture shows, in plain `f32`. Ask for `&Pose2d` in a frame function's query where a rule would ask
-for `&Transform2d`. `cut` is true in the first picture after a jump, such as a teleport, when the
+for `&Transform2d`, which a frame function's query refuses. `cut` is true in the first picture after a jump, such as a teleport, when the
 picture didn't slide the thing across.
 
 ```rust

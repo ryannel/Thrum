@@ -7,6 +7,10 @@
         reason = "a game's rules compile without the picture, which reads the rest"
     )
 )]
+#![expect(
+    clippy::implied_bounds_in_impls,
+    reason = "rustc names the parameter that is wrong when the looser bound stands first"
+)]
 
 extern crate self as thrum;
 
@@ -121,7 +125,7 @@ pub use rule::params::{Emit, Events, Random, Res, ResMut};
 pub use rule::query::{
     Disabled, Filter, Iter, IterMut, Query, QueryData, Single, With, WithDisabled, Without,
 };
-pub use rule::{ConfiguredRules, Rules};
+pub use rule::{ConfiguredRules, Rules, Scheduling};
 pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset};
 pub use settings::Settings;
 pub use sound::{
@@ -282,12 +286,13 @@ pub use thrum_derive::Save;
 /// assert_eq!(Score(3).0, 3);
 /// ```
 pub mod prelude {
+    pub use crate::rule::Scheduling as _;
     pub use crate::{
         Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding,
         Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned,
         ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d, ContactKind,
         Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities,
-        Entity, Error, Event, Events, Family, Figure, Frame, Game, Ground, Heading, Hit, Id,
+        Entity, Error, Event, Events, Family, Figure, Frame, Game, Ground, Heading, Id,
         InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d,
         Light3d, Lighting2d, List, LocalActions, Look, Mark, Material, Mix, Model, ModelAsset,
         ModelClip, Music, MusicAsset, MusicLayer, MyInput, MyOffer, Num, Offer, OfferId,
@@ -337,7 +342,7 @@ pub mod __derive {
     pub use crate::dev::{ActionEdit, FieldValue, field_unknown, fields_value, variants_shape};
     pub use crate::frame::shader::shader_input;
     pub use crate::level::{GlyphSpawn, TileSpawn};
-    pub use crate::rule::PhaseSelection;
+    pub use crate::rule::{PhaseSelection, RuleShape};
     pub use crate::save::kept::Respawn;
     pub use crate::save::{SaveCheck, SaveHeader, read_save_data, read_saved};
     #[cfg(feature = "dev")]
@@ -356,7 +361,7 @@ pub mod __derive {
     pub use crate::frame::touch::TouchBinding;
     pub use crate::frame::{
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameFunctions,
-        FrameTime, MakeValue,
+        FrameShape, FrameTime, MakeValue, Need,
     };
     pub use crate::game::{FirstScene, GamePart, Measured, Steering, link_figures, link_models};
     pub use crate::input::aim::AimLimits;

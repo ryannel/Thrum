@@ -54,7 +54,7 @@ thread_local! {
 fn drive(mut tanks: Query<'_, (&mut Transform2d, &Drive)>) {
     for (at, drive) in &mut tanks {
         at.position += drive.step;
-        at.turn = at.turn + drive.spin;
+        at.turn += drive.spin;
     }
 }
 

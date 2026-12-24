@@ -31,14 +31,23 @@ fn build(mut level: LevelMut3d) {
 }
 
 fn yard(scene: &mut Scene) {
+    scene.camera(Camera3d::looking_at([0.0, 8.0, 14.0], [0.0, 1.0, 0.0]));
     scene.ground(Ground::flat().on(GROUND));
     scene.on_enter(build);
 }
 ```
 
+Only a scene with a `Camera3d` shows its level. Without one, or in a 2D game, the level is solid and not
+drawn, and `thrum check` and the log say so.
+
 A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
-faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
+faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`. A [model from a file](models.md) is
+drawn as it is, and is solid as the box around it.
+
+Turn a piece about any axis with `Rot3::about(Vec3::X, Angle::degrees(90))`, which turns as a right hand
+curls when its thumb points along the axis, and give it to a place with `rotated`:
+`Transform3d::from(place).rotated(rotation)`.
 
 A piece from `add`, or a terrain, also keeps an [orbiting camera](scenes3d.md#cameras) out of it. One from
 `place` or `add_box` does not: a character and the camera go through what is only drawn, and nobody sees

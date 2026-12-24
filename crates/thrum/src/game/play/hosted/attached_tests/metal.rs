@@ -51,7 +51,7 @@ fn drive(mut tanks: Query<'_, &mut Transform2d, With<Tank>>, tick: Tick) {
     }
     for at in &mut tanks {
         at.position.x += num(0.25);
-        at.turn = at.turn + Angle::degrees(25);
+        at.turn += Angle::degrees(25);
     }
 }
 

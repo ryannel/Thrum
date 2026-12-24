@@ -409,7 +409,7 @@ fn run_lift(mut lifts: Query<'_, &mut Body2d, With<Lift>>) {
 fn write_lift(mut lifts: Query<'_, &mut Transform2d, With<Lift>>, mut seen: ResMut<'_, Seen>) {
     for at in &mut lifts {
         at.position += vec2(num(2.0) / Num::from(RATE_I), 0);
-        at.turn = at.turn + Angle::degrees(0.25);
+        at.turn += Angle::degrees(0.25);
         seen.written = at.position;
         seen.written_turn = at.turn;
     }
@@ -1802,7 +1802,7 @@ fn sail(mut arms: Query<'_, &mut Transform2d, With<Arm>>, tick: Tick) {
     let sails = tick.number() > tick_no(1);
     for at in arms.iter_mut().filter(|_| sails) {
         at.position.x += num(0.05);
-        at.turn = at.turn + Angle::degrees(3);
+        at.turn += Angle::degrees(3);
     }
 }
 

@@ -38,6 +38,9 @@ fn status(mut ui: Ui<'_>, run: Res<'_, Run>, frame: Frame) {
 }
 ```
 
+A frame function reads the world as the last tick left it: `Query` for components, `Res` for resources,
+`Phase` for [the scene's phase](rules.md#split-a-scene-into-phases) and `Events` for what rules sent.
+
 ## Style a line and fade it in
 
 `ui.text` and `ui.title` return a `TextView`. Call `.style(s)` on it to give that line a `Style` for

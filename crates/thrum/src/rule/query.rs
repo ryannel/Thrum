@@ -1059,6 +1059,10 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Option<Single<'_, 
     }
 }
 
+#[diagnostic::on_unimplemented(
+    message = "T0102: a rule's query cannot ask for `{Self}`",
+    note = "Ask for components, such as `(Entity, &Speed, &mut Transform3d)`. A pose is what a picture shows: in a rule, ask for the transform."
+)]
 trait RuleProjection: QueryData {}
 
 trait RuleReadProjection: RuleProjection {}
@@ -1074,6 +1078,11 @@ struct Sampled<'a> {
     jumped: Jumped<'a>,
 }
 
+#[diagnostic::on_unimplemented(
+    message = "T0102: a frame function's query cannot ask for `{Self}`",
+    note = "A picture reads components and never writes them: ask for `&T`. To change one, send a `Command` with `Outbox` and read it in a rule.",
+    note = "For a transform, ask for `&Pose2d` or `&Pose3d`, which is where this picture shows the entity."
+)]
 trait ReadProjection: QueryData {
     fn bind_frame(page: &PublicationPage) -> Self::Columns;
     fn sample(_: &Sampled<'_>, _: Handle, _: Entity) -> Option<Self::Owned> {
