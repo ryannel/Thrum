@@ -45,6 +45,78 @@ mod tests {
     use super::{PictureOptions, WindowState};
     use crate::prelude::*;
 
+    #[derive(crate::Actions)]
+    struct Walk {
+        #[bind(Keys::WASD, Keys::ARROWS, Pad::LEFT_STICK)]
+        go: Stick,
+        #[bind(Key::Space, Pad::SOUTH)]
+        #[label("Jump, or climb what is in front")]
+        jump: Button,
+        #[bind(Key::Q, Pad::WEST)]
+        #[hold]
+        run: Button,
+        #[bind(Mouse::look(), Pad::RIGHT_STICK)]
+        look: Aim,
+    }
+
+    fn walk(input: Inputs<'_, Walk>) {
+        let walk = input.of(Player::FIRST);
+        let _ = (walk.go, walk.jump, walk.run, walk.look);
+    }
+
+    fn ring(mut audio: Audio<'_>, mut camera: Screen<'_, Camera3d>, frame: Frame) {
+        if frame.seconds() > 1000.0 {
+            audio.play(SoundAsset::new("sounds/bell"));
+            camera.shake(0.1);
+        }
+    }
+
+    #[cfg(feature = "ui")]
+    #[test]
+    fn every_page_has_room_for_its_words_on_every_screen_at_every_size() {
+        let mut game = Game::new("Room")
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.rules(walk);
+                scene.each_frame(ring);
+                scene.pause_menu(PauseMenu::new());
+            })
+            .test()
+            .unwrap();
+        game.window_is(WindowState {
+            full_screen: Some(false),
+            paces: true,
+            closes: true,
+        });
+        let mut screen = game.screen();
+        screen.key(Key::Escape, true);
+        screen.picture(true).unwrap();
+        screen.click("Options").unwrap();
+        screen.picture(true).unwrap();
+        for size in ["Standard", "Large", "Largest"] {
+            screen.click("Accessibility").unwrap();
+            screen.picture(true).unwrap();
+            screen.set("Text size", size).unwrap();
+            for page in ["Sound", "Controls", "Picture", "Accessibility"] {
+                screen.click(page).unwrap();
+                screen.picture(true).unwrap();
+                if page == "Picture" {
+                    for row in ["Full screen", "Pictures a second", "Brightness"] {
+                        assert!(screen.has_text(row), "{row}");
+                    }
+                }
+                let laptop = [([960, 540], 1.0), ([1920, 1080], 1.0), ([1280, 720], 2.0)];
+                for (extent, density) in laptop
+                    .into_iter()
+                    .chain([([1170, 2532], 3.0), ([2532, 1170], 3.0)])
+                {
+                    let cut = screen.cut_text(extent, density).unwrap();
+                    assert!(cut.is_empty(), "{page} at {size} on {extent:?}: {cut:?}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_window_opens_as_its_player_left_it_and_then_says_how_it_is() {
         let mut game = Game::new("Room")
