@@ -65,6 +65,9 @@ fn a_sky_of_banks_or_a_deck_covers_the_share_it_is_asked_for() {
 fn heaps_show_at_a_low_cover_and_leave_the_sky_open_at_every_cover() {
     let field = field();
     let shares = [0.25, 0.42, 1.0].map(|share| hidden(&field, &Weather::fair().cover(num(share))));
-    assert!(0.0 < shares[0] && shares[0] < shares[1] && shares[1] < shares[2], "{shares:?}");
+    assert!(
+        0.0 < shares[0] && shares[0] < shares[1] && shares[1] < shares[2],
+        "{shares:?}"
+    );
     assert!(shares[2] < 0.5, "{shares:?}");
 }

@@ -60,7 +60,8 @@ const COLUMNS: [f32; 3] = [0.0, 0.33, 0.455];
 #[cfg(feature = "outdoors")]
 pub(super) fn coverage(kind: Num, share: Num) -> Num {
     let part = (share / most(kind)).min(Num::ONE);
-    let [thinner, broken] = [0, 1].map(|at| super::part(kind, COLUMNS[at], COLUMNS[at + 1]).float());
+    let [thinner, broken] =
+        [0, 1].map(|at| super::part(kind, COLUMNS[at], COLUMNS[at + 1]).float());
     let filled = FILLED.map(|(coverage, [storm, deck, banks])| {
         let filled = storm + (deck - storm) * thinner + (banks - deck) * broken;
         (filled, coverage)
