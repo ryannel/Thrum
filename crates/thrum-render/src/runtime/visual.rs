@@ -74,7 +74,8 @@ impl VisualPrepareInputs {
             self.scene.ray_admission(&self.capabilities),
             self.supports_candidates,
         );
-        let (scene, presenter) = preparation::prepare_3d_transition(admission, async |selection| {
+        let failed = |error: &FrameError| self.capabilities.rays_failed(error);
+        let (scene, presenter) = preparation::prepare_3d_transition(admission, failed, async |selection| {
             preparation::validate_attempt(&self.capabilities, selection, async || {
                 let (passes, owners, graph) = if preparation::is_candidate_transition(selection) {
                     (

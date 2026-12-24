@@ -37,6 +37,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let queue = self.queue.clone();
         let mut gpu = preparation::prepare_3d_transition(
             scene.ray_admission(&capabilities),
+            |error| capabilities.rays_failed(error),
             async |selection| {
                 preparation::validate_attempt(&capabilities, selection, async || {
                     preparation::prepare_scene(

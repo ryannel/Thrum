@@ -1035,6 +1035,11 @@ impl Game for Hosted {
         reload::apply_pending(host)?;
         #[cfg(feature = "dev")]
         picture::report_look(host);
+        if let Some(why) = host.device_capabilities().take_ray_failure() {
+            crate::notice::say(&format!(
+                "thrum: this picture goes on without rays, because they could not be made ready: {why}"
+            ));
+        }
         let prior = host.last_submission();
         let source = host.continuous_source_mut();
         source.begin_frame(prior);

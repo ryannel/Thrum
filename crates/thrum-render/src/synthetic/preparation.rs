@@ -49,9 +49,10 @@ impl PreparedSynthetic {
             ))
             .await
             {
-                Err(RenderError::RayPreparation | RenderError::Gpu(_))
+                Err(error @ (RenderError::RayPreparation | RenderError::Gpu(_)))
                     if admission == RayStructureSelection::Enabled =>
                 {
+                    capabilities.rays_failed(&error);
                     admission = RayStructureSelection::PreparationFailed;
                 }
                 result => return result,

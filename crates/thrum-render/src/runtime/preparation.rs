@@ -449,10 +449,12 @@ pub(super) fn is_candidate_transition(selection: RayStructureSelection) -> bool 
 // transitions. Each attempt returns owned resources for installation.
 pub(super) async fn prepare_3d_transition<T>(
     selection: RayStructureSelection,
+    failed: impl FnOnce(&FrameError),
     mut attempt: impl AsyncFnMut(RayStructureSelection) -> Result<T, FrameError>,
 ) -> Result<T, FrameError> {
     match attempt(selection).await {
-        Err(_) if selection == RayStructureSelection::Enabled => {
+        Err(error) if selection == RayStructureSelection::Enabled => {
+            failed(&error);
             attempt(RayStructureSelection::PreparationFailed).await
         }
         result => result,
@@ -612,7 +614,7 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
         inputs: TransitionInputs<'_>,
         contribution: Option<&dyn SceneContribution>,
     ) -> Result<SceneTransition, FrameError> {
-        pollster::block_on(prepare_3d_transition(selection, async |selection| {
+        pollster::block_on(prepare_3d_transition(selection, |_| (), async |selection| {
             let mut scene = match detached.take() {
                 Some(scene)
                     if scene.prepared.ray_structure_selection() == selection

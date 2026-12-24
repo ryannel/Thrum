@@ -171,7 +171,7 @@ fn nested_legacy_member_routes_directly_to_maps() {
         ]);
         let selection = contribution_admission(request, supports_candidates(Some(&list)));
         assert_eq!(selection, expected);
-        let result = pollster::block_on(prepare_3d_transition(selection, async |attempt| {
+        let result = pollster::block_on(prepare_3d_transition(selection, |_| (), async |attempt| {
             events
                 .lock()
                 .expect("test record")
@@ -253,7 +253,9 @@ fn scene_and_list_commit_only_after_the_complete_attempt() {
         let mut list = three_members(&events);
         let (mut prepared, mut slots, mut view) = (9, 19, 29);
         assert!(supports_candidates(Some(&list)));
-        let result = pollster::block_on(prepare_3d_transition(Enabled, async |attempt| {
+        let mut told = 0;
+        let tell = |_: &FrameError| told += 1;
+        let result = pollster::block_on(prepare_3d_transition(Enabled, tell, async |attempt| {
             events
                 .lock()
                 .expect("test record")
@@ -297,6 +299,7 @@ fn scene_and_list_commit_only_after_the_complete_attempt() {
                 .any(|event| matches!(event, Event::Commit(_)))
         );
         let retry = leaf.is_some() || final_validation;
+        assert_eq!(told, i32::from(retry), "a fallback tells why, once");
         {
             let events = events.lock().expect("test record");
             let start = events
@@ -388,6 +391,7 @@ fn empty_list_and_standalone_member_admit_and_prepare() {
         assert!(supports_candidates(Some(owner.as_ref())));
         let (selection, candidate) = pollster::block_on(prepare_3d_transition(
             RayStructureSelection::Enabled,
+            |_| (),
             async |selection| Ok((selection, mock_prepare(owner.as_ref(), None)?)),
         ))
         .expect("owner can prepare");

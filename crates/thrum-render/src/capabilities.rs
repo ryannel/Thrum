@@ -1,6 +1,8 @@
 //! Immutable facts captured once by the platform for one adapter generation.
 //! Render preparation consumes this record; pass recording never probes a device.
 
+use std::sync::{Arc, Mutex};
+
 use crate::runtime::DeviceSite;
 #[cfg(native_pinned_metal)]
 pub mod metallib;
@@ -541,6 +543,8 @@ pub struct DeviceCapabilities {
     recipe: Result<Recipe, RecipeError>,
     preferred_recipe: Option<Recipe>,
     preferred_recipe_declined: Option<RecipeError>,
+    /// Why the last scene fell back from rays, until a host takes it to tell someone.
+    ray_failure: Arc<Mutex<Option<String>>>,
     reconstructor: Reconstructor,
     hardware: Vec<HardwareSelection>,
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -691,6 +695,7 @@ impl DeviceCapabilities {
             recipe: Ok(Recipe::Portable),
             preferred_recipe: None,
             preferred_recipe_declined: None,
+            ray_failure: Arc::default(),
             reconstructor: Reconstructor::Taau,
             features: device.features(),
             limits: device.limits(),
@@ -806,6 +811,19 @@ impl DeviceCapabilities {
         } else {
             RayStructureSelection::Enabled
         }
+    }
+
+    /// Keep why a scene could not be made with rays, for the host that goes on without them.
+    pub(crate) fn rays_failed(&self, why: &dyn std::fmt::Display) {
+        *self.ray_failure.lock().expect("ray failure") = Some(why.to_string());
+    }
+
+    /// Why the last scene that asked for rays goes on without them although this device has them:
+    /// a ray shader that does not compile, or a structure that could not be made. Taken once, so
+    /// that a host tells it once.
+    #[must_use]
+    pub fn take_ray_failure(&self) -> Option<String> {
+        self.ray_failure.lock().expect("ray failure").take()
     }
 
     /// Inject a shader validation failure after allocating the traced candidate's structure.

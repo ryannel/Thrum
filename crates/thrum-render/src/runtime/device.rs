@@ -150,8 +150,9 @@ impl DevicePrepareInputs {
                     inputs.scene.ray_admission(capabilities),
                     inputs.supports_candidates,
                 );
+                let failed = |error: &FrameError| capabilities.rays_failed(error);
                 let (scene, presenter) =
-                    preparation::prepare_3d_transition(selection, async |selection| {
+                    preparation::prepare_3d_transition(selection, failed, async |selection| {
                         preparation::validate_attempt(capabilities, selection, async || {
                             let mut scene = prepare_scene(
                                 capabilities,

@@ -2120,6 +2120,9 @@ impl Game for SkyGame {
             )
             .await?;
         eprintln!("{}: {}", self.name, host.resolved_look());
+        if let Some(why) = host.device_capabilities().take_ray_failure() {
+            eprintln!("{}: no rays: {why}", self.name);
+        }
         let prepared = Prepared::inline(host);
         #[cfg(target_os = "macos")]
         let prepared = Prepared {

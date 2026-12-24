@@ -129,7 +129,8 @@ where many stand together give each a short reach.
 A lamp's light stops at a wall only on a device that can trace rays, as a Mac with Apple silicon can. In
 Chrome and on the iPhone simulator a lamp lights everything within its reach, the next room too. For
 those devices keep a lamp's reach inside its room, or aim a cone. The Sun and the Moon cast shadows
-everywhere.
+everywhere. A device that can trace rays and fails to make them ready draws the same way, and the game's
+output then says that it goes on without rays and why.
 
 ## The look
 
