@@ -321,6 +321,11 @@ fn hit_radiance_selection_fallback_and_device_replacement() {
             assert!(host.publish_visual(&mut again).expect("publish it"));
             assert!(rebuilds.load(Ordering::Relaxed) > before);
         }
+        // The effect goes with the scene it was in, and so does what is said of it.
+        let next = SyntheticScene::grid(1).expect("grid");
+        pollster::block_on(host.replace_scene(next, None)).expect("replace the scene");
+        let look = host.resolved_look();
+        assert_eq!(look.refusal, None, "{look}");
     }
 
     // 4. Device replacement rebuilds the hit table before its first ready frame.
