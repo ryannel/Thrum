@@ -162,6 +162,12 @@ impl Bridge {
         Err(format!("timed out waiting for the running game to confirm {name}. The active revision is unconfirmed. Check status and the submitted picture before continuing.").into())
     }
 
+    /// The first exchange of a page that has just started, after the page before it was reloaded.
+    pub(super) fn joined(&self) {
+        self.0.lock().expect("tools broker").joined();
+        self.1.notify_all();
+    }
+
     pub(super) fn exchange(&self, input: &[u8]) -> String {
         let mut broker = self.0.lock().expect("tools broker");
         broker.expire_game();
