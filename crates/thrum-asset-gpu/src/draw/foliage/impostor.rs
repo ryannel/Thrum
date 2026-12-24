@@ -8,8 +8,8 @@ use glam::{Mat4, Vec3};
 use thrum_render::{
     binding,
     contribution::{
-        ContributionFrame, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
-        SecondaryViewFrame, ShadowBounds,
+        CasterChanges, CasterTargets, ContributionFrame, SceneShadowSurface, SceneSurface,
+        SecondaryShadowCascade, SecondaryViewFrame, ShadowBounds,
     },
 };
 
@@ -167,7 +167,7 @@ pub(in crate::draw) struct ImpostorPipelines {
     forward: thrum_render::runtime::RenderPipeline,
     secondary: Vec<thrum_render::runtime::RenderPipeline>,
     /// Whole and dissolving Sun caster pipelines.
-    shadow: Option<[thrum_render::runtime::RenderPipeline; 2]>,
+    shadow: CasterTargets<[thrum_render::runtime::RenderPipeline; 2]>,
     secondary_shadow: Vec<Option<[thrum_render::runtime::RenderPipeline; 2]>>,
     forward_group: wgpu::BindGroupLayout,
     shadow_group: wgpu::BindGroupLayout,
@@ -296,9 +296,9 @@ impl ImpostorPipelines {
             })
             .collect();
 
-        let shadow = surface
-            .shadow
-            .map(|shadow| Self::caster_pipeline(device, shadow, &shadow_group));
+        let shadow = CasterTargets::without_lamps(surface, |shadow| {
+            Self::caster_pipeline(device, *shadow, &shadow_group)
+        });
         let secondary_shadow = surface
             .secondary_surfaces
             .iter()
@@ -349,7 +349,7 @@ impl ImpostorPipelines {
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     buffers: &instance_layout(),
                 },
-                primitive: crate::draw::caster_primitive(),
+                primitive: crate::draw::caster_primitive(&surface),
                 depth_stencil: Some(caster_depth(&surface)),
                 multisample: wgpu::MultisampleState::default(),
                 fragment: Some(wgpu::FragmentState {
@@ -479,6 +479,7 @@ impl ImpostorPipelines {
             pending_history: Cell::new(None),
             retained_history: Cell::new(None),
             active_bounds: Cell::new(rest_bounds),
+            casts: super::casts::Casts::default(),
         }
     }
 
@@ -580,7 +581,7 @@ impl ImpostorPipelines {
                 .set(batch.sun_double_casts.get() + doubles as u64);
         }
         let pipelines = match secondary {
-            None => self.shadow.as_ref(),
+            None => self.shadow.get(cascade.as_ref()),
             Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
         };
         let Some(pipelines) = pipelines else {
@@ -697,6 +698,7 @@ pub(in crate::draw) struct BoundImpostorBatch {
     pending_history: Cell<Option<History>>,
     retained_history: Cell<Option<History>>,
     active_bounds: Cell<Option<ShadowBounds>>,
+    casts: super::casts::Casts,
 }
 
 impl BoundImpostorBatch {
@@ -743,6 +745,10 @@ impl BoundImpostorBatch {
 
     pub(in crate::draw) fn caster_bounds(&self) -> Option<ShadowBounds> {
         self.active_bounds.get().filter(|_| self.casts_shadows)
+    }
+
+    pub(in crate::draw) fn caster_changes(&self, changes: &mut CasterChanges) {
+        self.casts.changes(changes);
     }
 
     pub(in crate::draw) fn gpu_instance_buffer_bytes(&self) -> u64 {
@@ -802,7 +808,6 @@ impl BoundImpostorBatch {
             previous.is_some(),
             self.coarse_for_geometry.get(),
             toward_sun,
-            frame.sun_casters.as_ref(),
             tiers,
             stats,
         );
@@ -823,6 +828,9 @@ impl BoundImpostorBatch {
         self.sun_double_casts.set(0);
         self.pending_history.set(Some(current));
         self.shadow_count.set(out.shadow_count);
+        let cast = self.caster_bounds().filter(|_| out.shadow_count > 0);
+        self.casts
+            .stage(current, out.casters, cast, frame.history_reset);
     }
 
     pub(in crate::draw) fn stage_secondary(
@@ -892,6 +900,7 @@ impl BoundImpostorBatch {
         if let Some(history) = self.pending_history.take() {
             self.retained_history.set(Some(history));
         }
+        self.casts.submitted();
         self.stage.borrow_mut().submitted(stats);
     }
 

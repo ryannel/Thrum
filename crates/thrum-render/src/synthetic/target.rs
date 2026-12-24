@@ -1,7 +1,7 @@
 //! Target preparation and late surface rebinding; no frame recording.
 use super::{
     AirShadowTarget, GraphTextures, OffscreenTarget, PreToneViews, PreparedPreToneInput,
-    PreparedSynthetic, RenderError, ShadowTarget, TargetResources, temporal,
+    PreparedSynthetic, RenderError, TargetResources, temporal,
 };
 impl OffscreenTarget {
     pub(crate) fn bind_surface_graph(
@@ -207,49 +207,32 @@ impl super::SyntheticTargetInputs {
         )
     }
 
-    pub(super) fn prepare_target_shadows(
+    pub(super) fn prepare_target_air_shadow(
         &self,
         device: &wgpu::Device,
         textures: &GraphTextures,
         ids: &TargetResources,
-    ) -> Result<(Option<ShadowTarget>, Option<AirShadowTarget>), RenderError> {
-        let shadow = match (&self.shadow, &ids.shadow) {
-            (Some(_prepared_shadow), Some(id)) => Some(ShadowTarget::new(
-                textures.texture(id).ok_or(RenderError::GraphPassMismatch)?,
-            )),
-            (None, None) => None,
-            _ => return Err(RenderError::GraphPassMismatch),
-        };
-        let air_shadow = match (&self.air_shadow, &ids.air_shadow) {
-            (Some(air), Some(id)) => Some(
-                air.target(
+    ) -> Result<Option<AirShadowTarget>, RenderError> {
+        match (&self.air_shadow, &ids.air_shadow) {
+            (Some(air), Some(id)) => air
+                .target(
                     device,
                     textures.texture(id).ok_or(RenderError::GraphPassMismatch)?,
-                    self.shadow
-                        .as_ref()
-                        .map(|(samples, _)| samples)
-                        .zip(shadow.as_ref()),
+                    self.shadow.as_ref().map(|sun| (&sun.samples, &sun.maps)),
                     &self.directional_buffer,
-                )?,
-            ),
-            (None, None) => None,
-            _ => return Err(RenderError::GraphPassMismatch),
-        };
-
-        Ok((shadow, air_shadow))
+                )
+                .map(Some),
+            (None, None) => Ok(None),
+            _ => Err(RenderError::GraphPassMismatch),
+        }
     }
 
-    pub(super) fn prepare_target_volume(
-        &self,
-        device: &wgpu::Device,
-        shadow: Option<&ShadowTarget>,
-    ) -> Option<wgpu::BindGroup> {
+    pub(super) fn prepare_target_volume(&self, device: &wgpu::Device) -> Option<wgpu::BindGroup> {
         self.atmosphere.as_ref()?.prepare_volume_scene_group(
             device,
             self.shadow
                 .as_ref()
-                .map(|(samples, _)| samples)
-                .zip(shadow.map(|target| &target.array_view)),
+                .map(|sun| (&sun.samples, &sun.maps.array_view)),
             self.cloud.as_ref(),
         )
     }

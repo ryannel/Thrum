@@ -158,7 +158,7 @@ fn members_follow_upload_activity_churn() {
                 instance.set_generation(u32::from(!instance.is_active()));
             }
             upload
-                .replace(&queue, &instances, &changed, None, |_, _| false)
+                .replace(&queue, &instances, &changed, None)
                 .expect("replace");
         }
         for (slot, instance) in (0..count).zip(&instances) {

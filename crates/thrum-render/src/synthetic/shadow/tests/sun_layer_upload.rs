@@ -17,7 +17,7 @@ fn camera(x: f32, y: f32) -> SyntheticView {
 }
 
 fn inputs(x: f32) -> FitInputs {
-    FitInputs::new(
+    fit_inputs(
         &camera(x, 0.0).with_sun_shadow_profile(2, 32.0).unwrap(),
         (&[], None),
         Vec3::Y,
@@ -67,9 +67,10 @@ fn compare(
             }
         }
     }
+    // A caster above the range is held at its end, and one below it shades nothing.
     let upstream = point(inverse.project_point3(Vec3::Z * 2.0));
-    assert!(layer.overlaps(upstream));
-    assert!(!draw.overlaps(upstream));
+    assert!(layer.overlaps(upstream) && draw.overlaps(upstream));
+    assert!(!draw.overlaps(point(inverse.project_point3(Vec3::NEG_Z))));
 }
 
 fn key(slot: Option<usize>, cascade: usize, sample: usize) -> SunLayerKey {
@@ -86,7 +87,7 @@ fn refracted_layer_follows_the_bent_ray_and_preserves_every_air_layer() {
     for angle in [5.0_f32, 29.0, 89.0] {
         let (y, x) = angle.to_radians().sin_cos();
         let sun = Vec3::new(x, y, 0.0);
-        let mut world = FitInputs::new(&eye, (&[], None), sun).unwrap();
+        let mut world = fit_inputs(&eye, (&[], None), sun).unwrap();
         let dry = world.fit(None).unwrap();
         world.refraction = Some(1.333);
         let wet = world.fit(None).unwrap();
@@ -102,7 +103,8 @@ fn refracted_layer_follows_the_bent_ray_and_preserves_every_air_layer() {
         let bend = (x / 1.333).asin();
         let ray = Vec3::new(bend.sin(), bend.cos(), 0.0);
         let delta = matrix.transform_vector3(ray);
-        assert!(delta.x.abs() < 1e-6 && delta.y.abs() < 1e-6 && delta.z > 0.0);
+        // It is drawn along the nearest step of the Sun.
+        assert!(delta.truncate().length() < SUN_STEP / 16.0 && delta.z > 0.0);
         let view = eye.raster_projection();
         let volume = SunCasterVolume::new(view, sun).include_direction(ray);
         let upstream = point(Vec3::NEG_Z + ray * 4.0);
@@ -122,7 +124,8 @@ fn refracted_layer_follows_the_bent_ray_and_preserves_every_air_layer() {
 #[test]
 fn main_before_bounds_tracks_cut_samples_height_and_off_camera_cast() {
     let mut previous = None;
-    for x in [15.99, 16.01] {
+    // The first cascade steps between these two places.
+    for x in [2.0, 2.07] {
         let world = inputs(x);
         let early = world.fit(None).unwrap();
         let layers = early.main_layers(true);
@@ -131,7 +134,9 @@ fn main_before_bounds_tracks_cut_samples_height_and_off_camera_cast() {
         let deep = world
             .fit(Some(ShadowBounds::new([-300.0; 3], [500.0; 3]).unwrap()))
             .unwrap();
-        assert_ne!(early.matrices[0].row(2), deep.matrices[0].row(2));
+        // Only the last cascade reaches for the farthest caster.
+        assert_eq!(early.matrices[0], deep.matrices[0]);
+        assert_ne!(early.matrices[1].row(2), deep.matrices[1].row(2));
         assert_ne!(
             early.matrices[HEIGHT_LAYER].row(2),
             deep.matrices[HEIGHT_LAYER].row(2)

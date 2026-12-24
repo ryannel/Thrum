@@ -6,15 +6,16 @@ use std::sync::{
     atomic::{AtomicU32, Ordering},
 };
 use thrum_render::binding;
+use thrum_render::contribution::{
+    CasterChanges, CasterTargets, ContributionFrame, ContributionPasses, SceneContribution,
+    SceneShadowSurface, SceneSurface, SecondaryShadowCascade, ShadowBounds,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use thrum_render::contribution::{ContributionCandidate, EffectGraph};
-use thrum_render::contribution::{
-    ContributionFrame, ContributionPasses, SceneContribution, SceneSurface, ShadowBounds,
-};
 
 struct Prepared {
     main: thrum_render::runtime::RenderPipeline,
-    sun: Option<thrum_render::runtime::RenderPipeline>,
+    sun: CasterTargets<thrum_render::runtime::RenderPipeline>,
     group: wgpu::BindGroup,
     placement: wgpu::Buffer,
     queue: wgpu::Queue,
@@ -27,6 +28,8 @@ pub(super) struct Mover {
     lamp_base: [f32; 3],
     gpu: Option<Prepared>,
     previous: Option<Pose>,
+    /// Where the last submitted picture drew the cargo's shadow from.
+    cast: Option<(Pose, ShadowBounds)>,
 }
 
 impl Mover {
@@ -57,10 +60,13 @@ impl Mover {
                 resource: placement.as_entire_binding(),
             }],
         });
-        let sun = self
-            .load
-            .as_ref()
-            .and_then(|_| sun_pipeline(surface, &layout));
+        let sun = if self.load.is_some() {
+            CasterTargets::new(surface, |shadow| {
+                sun_pipeline(surface.device, shadow, &layout)
+            })
+        } else {
+            CasterTargets::default()
+        };
         Prepared {
             main: pipeline(surface, &layout),
             sun,
@@ -73,6 +79,7 @@ impl Mover {
     fn install(&mut self, gpu: Prepared) {
         self.gpu = Some(gpu);
         self.previous = None;
+        self.cast = None;
     }
 }
 
@@ -153,15 +160,41 @@ impl SceneContribution for Mover {
     }
 
     fn shadow_bounds(&self) -> Option<ShadowBounds> {
-        self.gpu.as_ref()?.sun.as_ref()?;
+        if !self.gpu.as_ref()?.sun.any() {
+            return None;
+        }
         let [x, y, z, side] = self.previous?.base;
         let r = side * 0.5 * 3_f32.sqrt();
         ShadowBounds::new([x - r, y - r, z - r], [x + r, y + r, z + r])
     }
 
+    fn caster_changes(&self, changes: &mut CasterChanges) {
+        let (Some(now), Some(bounds)) = (self.previous, self.shadow_bounds()) else {
+            return;
+        };
+        match self.cast {
+            Some((was, before)) => changes.moved(before.union(bounds), now.moved(&was)),
+            None => changes.replaced(bounds),
+        }
+    }
+
+    fn submitted(&mut self, _: bool) {
+        self.cast = self.previous.zip(self.shadow_bounds());
+    }
+
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
+        self.shadow(None, pass);
+    }
+
+    fn draw_main_shadow(&self, layer: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.shadow(Some(&layer), pass);
+    }
+}
+
+impl Mover {
+    fn shadow(&self, layer: Option<&SecondaryShadowCascade>, pass: &mut wgpu::RenderPass<'_>) {
         if let Some(gpu) = &self.gpu
-            && let Some(sun) = &gpu.sun
+            && let Some(sun) = gpu.sun.get(layer)
         {
             pass.set_pipeline(sun);
             pass.set_bind_group(1, &gpu.group, &[]);
@@ -171,11 +204,10 @@ impl SceneContribution for Mover {
 }
 
 fn sun_pipeline(
-    surface: &SceneSurface<'_>,
+    device: &thrum_render::runtime::DeviceSite,
+    shadow: &SceneShadowSurface<'_>,
     placement: &wgpu::BindGroupLayout,
-) -> Option<thrum_render::runtime::RenderPipeline> {
-    let shadow = surface.shadow?;
-    let device = surface.device;
+) -> thrum_render::runtime::RenderPipeline {
     let label = Some("cargo sun caster");
     let source = concat!(
         include_str!("mover_geometry.wgsl"),
@@ -196,7 +228,7 @@ fn sun_pipeline(
         bind_group_layouts: &[Some(shadow.view_layout), Some(placement)],
         immediate_size: 0,
     });
-    Some(device.render(&wgpu::RenderPipelineDescriptor {
+    device.render(&wgpu::RenderPipelineDescriptor {
         label,
         layout: Some(&layout),
         vertex: wgpu::VertexState {
@@ -205,7 +237,10 @@ fn sun_pipeline(
             buffers: &[],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
-        primitive: wgpu::PrimitiveState::default(),
+        primitive: wgpu::PrimitiveState {
+            unclipped_depth: shadow.unclipped_depth,
+            ..Default::default()
+        },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: shadow.depth_format,
             depth_write_enabled: Some(true),
@@ -217,7 +252,7 @@ fn sun_pipeline(
         fragment: None,
         multiview_mask: None,
         cache: None,
-    }))
+    })
 }
 
 fn pipeline(

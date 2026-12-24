@@ -13,9 +13,9 @@ use super::{
     RayStructureSelection, RenderError, RetainedRayMeshes, SCENE_FORMAT, SYNTHETIC_REVISION,
     SdrToneStage, ShadowPrepared, ShadowSelection, StarPrepared, SunShadowMethod, SurfaceParts,
     SyntheticScene, TextureClasses, TransformHistory, VIEW_BYTES, VIEW_SLOTS, abi, admit_meshes,
-    camera_culling, caster_box, checked_display_gain, cluster, draw_witness_usage, forward,
-    history_gpu, mesh_arena, mesh_rows, native_witness, pack_frame_lighting,
-    packed_light_direction, raytrace, scene_source, shadow, storage_buffer, taau, temporal,
+    camera_culling, checked_display_gain, cluster, draw_witness_usage, forward, history_gpu,
+    mesh_arena, mesh_rows, native_witness, pack_frame_lighting, packed_light_direction, raytrace,
+    scene_source, shadow, storage_buffer, taau, temporal,
 };
 use crate::abi::AbiError;
 use crate::atmosphere::{AtmospherePrepared, CloudPrepared, ground_band};
@@ -300,7 +300,7 @@ impl PreparedSynthetic {
             bytemuck::cast_slice(&packed_instances.rows),
             instance_bytes,
         );
-        let mut instance_upload = InstanceUpload::new(
+        let instance_upload = InstanceUpload::new(
             instance_buffer,
             packed_instances,
             &scene.instances,
@@ -567,6 +567,7 @@ impl PreparedSynthetic {
                 direction,
                 refraction,
                 &instance_layout,
+                shadow_selection.sun == SunShadowMethod::Maps || sun_path.is_some() || view_volume,
             )?)
         } else {
             None
@@ -574,12 +575,6 @@ impl PreparedSynthetic {
         let air_shadow = (shadow.is_some() && atmosphere.is_some() && !view_volume).then(|| {
             AirShadowPrepared::new(device, shadow::SAMPLE_BYTES as u64, DIRECTIONAL_BYTES)
         });
-        if let Some(shadow) = shadow.as_ref() {
-            instance_upload.seed_shadow_clamps(&scene.instances, |slot, instance| {
-                instance.is_active()
-                    && !shadow.contains_caster(instance, caster_box(caster_boxes.as_deref(), slot))
-            });
-        }
         let views: Vec<wgpu::TextureView> = classes
             .arrays()
             .iter()

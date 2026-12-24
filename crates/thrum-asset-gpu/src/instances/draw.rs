@@ -11,8 +11,9 @@ use glam::{Mat4, Vec3, Vec4};
 use thrum_asset::animation::SkinVertex;
 use thrum_render::binding;
 use thrum_render::contribution::{
-    ContributionFrame, RAY_MASK_REFLECTED, RayInstances, SceneShadowSurface, SceneSurface,
-    SecondaryShadowCascade, SecondaryViewFrame, ShadowBounds, SunLayerKey,
+    CasterChanges, CasterTargets, ContributionFrame, RAY_MASK_REFLECTED, RayInstances,
+    SceneShadowSurface, SceneSurface, SecondaryShadowCascade, SecondaryViewFrame, ShadowBounds,
+    SunLayerKey,
 };
 use thrum_render::runtime::{DeviceSite, PipelineInput, RenderPipeline};
 
@@ -78,7 +79,7 @@ fn caster_source() -> String {
 /// Everything that draws one kind of geometry.
 struct Kind {
     models: ModelPipelines,
-    shadow: Option<RenderPipeline>,
+    shadow: CasterTargets<RenderPipeline>,
     secondary_shadows: Vec<Option<RenderPipeline>>,
 }
 
@@ -106,7 +107,7 @@ pub(super) fn open(surface: &SceneSurface<'_>, target: &Target) -> Box<dyn Stage
             solid_caster(device, &rows, &caster, view, solid, &cast[..2])
         };
         Kind {
-            shadow: surface.shadow.as_ref().map(shadow),
+            shadow: CasterTargets::new(surface, shadow),
             secondary_shadows: surface
                 .secondary_surfaces
                 .iter()
@@ -161,7 +162,7 @@ fn solid_caster(
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             buffers,
         },
-        primitive: crate::draw::caster_primitive(),
+        primitive: crate::draw::caster_primitive(surface),
         depth_stencil: Some(crate::draw::caster_depth(surface)),
         multisample: wgpu::MultisampleState::default(),
         fragment: None,
@@ -230,7 +231,7 @@ fn models(
                     fragment: view.fragment_entry,
                 })
                 .collect(),
-            shadow: surface.shadow.as_ref(),
+            scene: surface,
             secondary_shadows: surface
                 .secondary_surfaces
                 .iter()
@@ -442,6 +443,8 @@ struct Was {
     model: usize,
     transform: [Row; 3],
     stood: Stood,
+    /// Where it cast a shadow, if it did.
+    cast: Option<ShadowBounds>,
 }
 
 /// One frame's copies and their poses.
@@ -479,6 +482,8 @@ struct State {
     global: Vec<Mat4>,
     palette: Vec<Mat4>,
     bounds: Option<ShadowBounds>,
+    /// The last submitted frame was not kept as `before`.
+    astray: bool,
     stats: InstanceStats,
 }
 
@@ -546,6 +551,7 @@ impl State {
             global: Vec::new(),
             palette: Vec::new(),
             bounds: None,
+            astray: false,
             stats: InstanceStats::default(),
         }
     }
@@ -607,8 +613,22 @@ impl State {
             let (centre, half) = ((low + high) / 2.0, (high - low) / 2.0);
             let in_main = main.sees(centre, half);
             let in_view = in_main || others.iter().any(|view| view.sees(centre, half));
+            let transform = rows(transform);
+            // One that stays where it is keeps its place in the Sun's maps while the camera looks
+            // away from its shadow.
+            let rests = || {
+                self.before.copies.get(&copy.key).is_some_and(|old| {
+                    old.cast.is_some()
+                        && old.life == copy.life
+                        && old.model == copy.model
+                        && old.transform == transform
+                        && old.stood == Stood::Rest
+                        && posed.is_none()
+                })
+            };
             let casts = copy.casts_shadows
                 && (in_main
+                    || rests()
                     || frame
                         .sun_casters
                         .iter()
@@ -617,7 +637,8 @@ impl State {
             let mut was = Was {
                 life: copy.life,
                 model: copy.model,
-                transform: rows(transform),
+                transform,
+                cast: casts.then_some(bounds),
                 stood: if posed.is_some() {
                     Stood::Unseen
                 } else {
@@ -981,10 +1002,10 @@ impl BoundInstances for Bound {
         let list = cascade.map_or(List::Casters, |cascade| List::Sun(cascade.key));
         self.run(list, pass, 1, |kind| {
             let solid = match index {
-                None => kind.shadow.as_ref(),
+                None => kind.shadow.get(cascade.as_ref()),
                 Some(index) => kind.secondary_shadows.get(index).and_then(Option::as_ref),
             }?;
-            Some(kind.models.caster(index, solid))
+            Some(kind.models.caster(index, cascade.as_ref(), solid))
         })
     }
 
@@ -1015,9 +1036,14 @@ impl BoundInstances for Bound {
         }
     }
 
+    fn caster_changes(&self, changes: &mut CasterChanges) {
+        self.state.borrow().caster_changes(changes);
+    }
+
     fn submitted(&self, history_advanced: bool) {
         let mut state = self.state.borrow_mut();
         let state = &mut *state;
+        state.astray = !history_advanced;
         *self
             .shared
             .stats
@@ -1029,5 +1055,6 @@ impl BoundInstances for Bound {
     }
 }
 
+mod casts;
 #[cfg(test)]
 mod tests;

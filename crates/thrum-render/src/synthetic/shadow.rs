@@ -1,8 +1,13 @@
 //! Camera-centred reverse-Z Sun cascades and one top-down caster height
 //! map for the synthetic perspective view. Receivers beyond the cascades' reach
-//! march the height map toward the Sun. One depth array belongs to each target;
-//! the prepared pipelines and light matrices belong to its device generation and
-//! checked camera sample.
+//! march the height map toward the Sun.
+//!
+//! One depth array belongs to the prepared scene and every frame draws into it. A
+//! cascade's raster stands on a lattice in the light's space, so it stays put while
+//! the camera and the Sun move within a step, and [`kept`] draws again only the part
+//! of it where a caster moved.
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::binding;
 use glam::{Mat4, Vec3, Vec4};
@@ -11,17 +16,19 @@ use wgpu::util::DeviceExt;
 use super::view::SyntheticView;
 use super::{InstanceRecord, RenderError};
 use crate::contribution::{
-    SceneContribution, SceneShadowSurface, SecondaryShadowCascade, ShadowBounds, SunCasterVolume,
+    CasterChanges, SceneContribution, SceneShadowSurface, SecondaryShadowCascade, ShadowBounds,
+    SunCasterVolume,
 };
 use crate::graph::{CompiledPass, GraphDepthAttachment, ResourceId};
 use crate::records::{ShadowCascades, ShadowView};
 use crate::shader_constants::{
-    SHADOW_HEIGHT_LAYER, SHADOW_HEIGHT_SIZE, SUN_ANGULAR_RADIUS, SUN_CASCADE_COUNT,
-    SUN_OUTLINE_OFFSETS, SUN_OUTLINE_RADIUS, SUN_OUTLINE_SAMPLES,
+    SHADOW_HEIGHT_LAYER, SHADOW_HEIGHT_SIZE, SHADOW_REFRACTED_SIZE, SUN_ANGULAR_RADIUS,
+    SUN_CASCADE_COUNT, SUN_OUTLINE_OFFSETS, SUN_OUTLINE_RADIUS, SUN_OUTLINE_SAMPLES,
 };
 
-pub(super) const SIZE: u32 = 2048;
-pub(super) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// Texels across a map. A cascade needs 2,048 of them to hold its receivers with a guard round
+/// them; the rest let the camera walk half a [step](CASCADE_STEP_TEXELS) before the raster moves.
+pub(super) const SIZE: u32 = 2048 + CASCADE_STEP_TEXELS;
 pub(super) const SAMPLE_BYTES: usize = size_of::<ShadowCascades>();
 const CASTER_VIEW_BYTES: usize = size_of::<ShadowView>();
 /// The caster view uniform's bytes, for graph ranges.
@@ -36,11 +43,29 @@ pub(super) use crate::shader_constants::SHADOW_MAP_LAYERS as LAYERS;
 const HORIZON_RADIUS: f32 = 16384.0;
 const RECEIVER_REACH: f32 = 2048.0;
 const CASCADE_GUARD_TEXELS: f32 = 16.0;
-// Reserve half a texel for snapping and up to 3/8 for the rotated grid.
+/// How far a raster moves at a time. The step is whole texels, so the edges a map draws stay on
+/// the same grid across it.
+const CASCADE_STEP_TEXELS: u32 = 256;
+// Reserve half a step for the lattice and up to 3/8 of a texel for the rotated grid.
 // Round the allowance up for floating-point error, using it at every scale.
-const CASCADE_CENTRE_ALLOWANCE_TEXELS: f32 = 1.0;
-const MINIMUM_DEPTH_BIAS: f32 = 4e-7;
+const CASCADE_CENTRE_ALLOWANCE_TEXELS: f32 = CASCADE_STEP_TEXELS as f32 / 2.0 + 1.0;
+/// The height map moves by whole texels too: 512 m at a time.
+const HEIGHT_STEP_TEXELS: f32 = 16.0;
+/// How far the Sun turns, in radians, before a cascade is drawn from its new place: less than a
+/// twentieth of the disc's own radius, so no edge it softens can show the step.
+const SUN_STEP: f32 = 2.4e-4;
+/// A raster's step along the light, and the room it leaves for it at each end, in receiver radii.
+const DEPTH_STEP: f32 = 0.25;
+const DEPTH_ROOM: f32 = DEPTH_STEP / 2.0 + 0.01;
+/// How far toward the Sun of its receivers a cascade measures depth, in receiver radii. A caster
+/// farther up is held at the near end. The search for a penumbra goes to a coarser cascade for a
+/// blocker 1.7 radii away, and a receiver may lie one radius up, so the held depth is never read
+/// as a distance.
+const UPSTREAM_RADII: f32 = 3.0;
+/// The last cascade has no coarser one to ask. It reaches for its farthest caster, in doublings.
+const LAST_UPSTREAM_DOUBLINGS: i32 = 4;
 pub(super) mod cast_width;
+pub(super) mod kept;
 mod refracted;
 mod secondary;
 mod upload;
@@ -91,6 +116,49 @@ const CAST_WIDTH_TEXELS: f32 = 1.5;
 struct Cascade {
     buffer: wgpu::Buffer,
     view_group: wgpu::BindGroup,
+}
+
+/// How the Sun's maps store depth on one device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DepthStore {
+    /// Sixteen bits over a range as deep as the cascade is wide. The rasteriser holds a caster
+    /// above the range at its near end.
+    Held,
+    /// Thirty-two bits over every caster in the scene, for a device that can only cut there.
+    Spanned,
+}
+
+impl DepthStore {
+    pub(super) fn of(features: wgpu::Features) -> Self {
+        if features.contains(wgpu::Features::DEPTH_CLIP_CONTROL) {
+            Self::Held
+        } else {
+            Self::Spanned
+        }
+    }
+
+    pub(super) const fn format(self) -> wgpu::TextureFormat {
+        match self {
+            Self::Held => wgpu::TextureFormat::Depth16Unorm,
+            Self::Spanned => wgpu::TextureFormat::Depth32Float,
+        }
+    }
+
+    /// How far a stored depth may be from the depth that was drawn.
+    const fn rounding(self) -> f32 {
+        match self {
+            Self::Held => 0.55 / 65535.0,
+            Self::Spanned => 4e-7,
+        }
+    }
+
+    /// The least bias a receiver needs on its own surface.
+    const fn least_bias(self) -> f32 {
+        match self {
+            Self::Held => 1.1 / 65535.0,
+            Self::Spanned => 4e-7,
+        }
+    }
 }
 
 /// A caster's local bounding box: the unit cube for legacy scenes, or the
@@ -257,20 +325,13 @@ pub(super) struct FittedShadow {
     count: u32,
     matrices: [Mat4; MAPS],
     samples: ShadowCascades,
+    held: bool,
 }
 
 impl FittedShadow {
     pub(super) fn caster_volume(&self, index: usize) -> SecondaryShadowCascade {
         let view = self.caster_view(index, MAPS);
         layer_volume(None, index, Mat4::from_cols_array_2d(&view.light_view_proj))
-    }
-
-    fn contains_caster(&self, instance: &InstanceRecord, caster: CasterBox) -> bool {
-        let swept = caster.swept(instance);
-        self.matrices[..self.count as usize]
-            .iter()
-            .chain(std::iter::once(&self.matrices[HEIGHT_LAYER]))
-            .all(|matrix| matrix_contains_caster(*matrix, instance, caster, swept))
     }
 
     fn caster_view(&self, index: usize, base: usize) -> ShadowView {
@@ -294,42 +355,68 @@ impl FittedShadow {
                 metrics.map_or(0.0, |metrics| CAST_WIDTH_TEXELS * metrics[1]),
                 // Cull against the union of this cascade's shifted clip rectangles.
                 if multisampled { 2.0 / SIZE as f32 } else { 0.0 },
-                0.0,
+                f32::from(u8::from(self.held)),
                 0.0,
             ],
+            drawn_part: kept::Patch::WHOLE.corners(),
         }
     }
-}
 
-struct CascadeFit {
-    matrix: Mat4,
-    span: f32,
-    texel: f32,
-}
-
-fn matrix_contains_caster(
-    matrix: Mat4,
-    instance: &InstanceRecord,
-    caster: CasterBox,
-    swept: Option<f32>,
-) -> bool {
-    let row = matrix.row(2);
-    let (extent, centers) = caster.along(row.truncate(), instance, swept);
-    centers.iter().all(|center| {
-        let depth = row.truncate().dot(*center) + row.w;
-        depth - extent >= -1e-4 && depth + extent <= 1.0 + 1e-4
-    })
+    /// Every sheet this fit draws, by its place in [`kept::Kept`].
+    fn sheets(&self, cascades: bool) -> [Option<kept::Raster>; kept::SHEETS] {
+        std::array::from_fn(|sheet| {
+            let (view, texel) = match sheet {
+                kept::REFRACTED => (
+                    self.refracted_view().filter(|_| cascades)?,
+                    self.samples.refracted_metrics[1],
+                ),
+                HEIGHT_LAYER => (self.caster_view(sheet, MAPS), self.samples.horizon[3]),
+                _ if cascades && sheet < self.count as usize => (
+                    self.caster_view(sheet, MAPS),
+                    self.samples.cascade_metrics[sheet][1],
+                ),
+                _ => return None,
+            };
+            Some(kept::Raster {
+                matrix: Mat4::from_cols_array_2d(&view.light_view_proj),
+                size: sheet_place(sheet)[1],
+                texel,
+                least_width: view.minimum_cast_width[0],
+            })
+        })
+    }
 }
 
 pub(super) const FILTER_SAMPLER_BINDING: u32 = 8;
 
+/// Draws the scene's own casters, first without the faces turned from the light and then with.
+#[derive(Clone)]
+struct CasterPipelines {
+    rows: [crate::runtime::RenderPipeline; 2],
+    /// Fetch each instance from the member list, for scenes that select meshes.
+    members: Option<[crate::runtime::RenderPipeline; 2]>,
+}
+
+impl CasterPipelines {
+    fn choose(&self, casters: &CasterDraws<'_>) -> Option<&crate::runtime::RenderPipeline> {
+        let set = match casters.members {
+            Some(_) => self.members.as_ref()?,
+            None => &self.rows,
+        };
+        Some(&set[usize::from(casters.two_sided)])
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct ShadowPrepared {
-    pipeline: crate::runtime::RenderPipeline,
-    pipeline_two_sided: crate::runtime::RenderPipeline,
-    /// For scenes that select meshes: the member list's layout, and culled
-    /// and two-sided pipelines that fetch each instance from it.
-    members: Option<(wgpu::BindGroupLayout, [crate::runtime::RenderPipeline; 2])>,
+    store: DepthStore,
+    pipelines: CasterPipelines,
+    /// The same for the near view under water, which cuts casters off at both ends of its range.
+    cut: Option<CasterPipelines>,
+    /// Empties the part of a map that is drawn again.
+    blank: crate::runtime::RenderPipeline,
+    /// For scenes that select meshes: the member list's layout.
+    member_layout: Option<wgpu::BindGroupLayout>,
     cascades: Vec<Cascade>,
     refracted: Option<Cascade>,
     queue: wgpu::Queue,
@@ -338,6 +425,9 @@ pub(super) struct ShadowPrepared {
     fitted: Box<FittedShadow>,
     pub(super) sample_buffer: wgpu::Buffer,
     pub(super) filter_sampler: wgpu::Sampler,
+    /// The maps every frame of the main view draws into and reads.
+    maps: ShadowTarget,
+    kept: Arc<Mutex<kept::Kept>>,
 }
 
 #[derive(Clone)]
@@ -361,12 +451,9 @@ impl ShadowPrepared {
         outline_count(count, reach)
     }
 
-    pub(super) fn contains_caster(&self, instance: &InstanceRecord, caster: CasterBox) -> bool {
-        self.fitted.contains_caster(instance, caster)
-    }
-
     /// `casters` holds each slot's box when the scene selects meshes, and
     /// prepares the member pipelines; `None` keeps the unit cube.
+    /// `cascades` says whether anything will read the cascades.
     pub(super) fn new(
         device: &crate::runtime::DeviceSite,
         queue: &wgpu::Queue,
@@ -375,8 +462,10 @@ impl ShadowPrepared {
         light_direction: Vec3,
         refraction: Option<f32>,
         instance_layout: &wgpu::BindGroupLayout,
+        cascades: bool,
     ) -> Result<Self, RenderError> {
-        let mut inputs = FitInputs::new(view, (instances, casters), light_direction)?;
+        let store = DepthStore::of(device.features());
+        let mut inputs = FitInputs::new(view, (instances, casters), light_direction, store)?;
         inputs.refraction = refraction;
         let fitted = inputs.fit(None)?;
         let view_layout = caster_view_layout(device);
@@ -384,6 +473,24 @@ impl ShadowPrepared {
             .profile
             .unwrap_or((SUN_CASCADE_COUNT, RECEIVER_REACH));
         let layers = MAPS + outline_count(count, reach) as usize * OUTLINE_EXTRA as usize;
+        let maps = ShadowTarget::new(&device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Sun shadow maps"),
+            size: wgpu::Extent3d {
+                width: SIZE,
+                height: SIZE,
+                depth_or_array_layers: if cascades {
+                    u32::try_from(layers).expect("a handful of layers")
+                } else {
+                    LAYERS
+                },
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: store.format(),
+            usage: maps_usage(device, view),
+            view_formats: &[],
+        }));
         let allocate = |view: ShadowView| {
             let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("synthetic Sun cascade matrix"),
@@ -412,35 +519,55 @@ impl ShadowPrepared {
             immediate_size: 0,
         });
         let shader = crate::shaders::Shader::Shadow.compile(device, "synthetic Sun caster");
-        let create = |cull_mode, layout: &wgpu::PipelineLayout, entry_point| {
+        let depth = |depth_compare| {
+            Some(wgpu::DepthStencilState {
+                format: store.format(),
+                depth_write_enabled: Some(true),
+                depth_compare: Some(depth_compare),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            })
+        };
+        let vertex = |entry_point| wgpu::VertexState {
+            module: &shader,
+            entry_point: Some(entry_point),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
+        };
+        let create = |cull_mode, layout: &wgpu::PipelineLayout, entry_point, unclipped_depth| {
             device.render(&wgpu::RenderPipelineDescriptor {
                 label: Some("synthetic Sun caster"),
                 layout: Some(layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some(entry_point),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    buffers: &[],
-                },
+                vertex: vertex(entry_point),
                 primitive: wgpu::PrimitiveState {
                     cull_mode,
+                    unclipped_depth,
                     ..Default::default()
                 },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Greater),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
+                depth_stencil: depth(wgpu::CompareFunction::Greater),
                 multisample: wgpu::MultisampleState::default(),
                 fragment: None,
                 multiview_mask: None,
                 cache: None,
             })
         };
-        let pipeline = create(Some(wgpu::Face::Back), &layout, "vertex");
-        let pipeline_two_sided = create(None, &layout, "vertex");
+        let blank = device.render(&wgpu::RenderPipelineDescriptor {
+            label: Some("empty part of a Sun map"),
+            layout: Some(
+                &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("empty part of a Sun map"),
+                    bind_group_layouts: &[],
+                    immediate_size: 0,
+                }),
+            ),
+            vertex: vertex("blank"),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: depth(wgpu::CompareFunction::Always),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: None,
+            multiview_mask: None,
+            cache: None,
+        });
         let members = casters.is_some().then(|| {
             let member_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("synthetic Sun caster members"),
@@ -464,10 +591,17 @@ impl ShadowPrepared {
                 ],
                 immediate_size: 0,
             });
-            let pipelines =
-                [Some(wgpu::Face::Back), None].map(|cull| create(cull, &layout, "member_vertex"));
-            (member_layout.into_raw(), pipelines)
+            (member_layout.into_raw(), layout)
         });
+        let faces = [Some(wgpu::Face::Back), None];
+        let set = |unclipped| CasterPipelines {
+            rows: faces.map(|cull| create(cull, &layout, "vertex", unclipped)),
+            members: members.as_ref().map(|(_, layout)| {
+                faces.map(|cull| create(cull, layout, "member_vertex", unclipped))
+            }),
+        };
+        let pipelines = set(store == DepthStore::Held);
+        let cut = (refraction.is_some() && store == DepthStore::Held).then(|| set(false));
         let sample_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("synthetic Sun cascade samples"),
             contents: bytemuck::bytes_of(&fitted.samples),
@@ -476,9 +610,11 @@ impl ShadowPrepared {
                 | super::draw_witness_usage(),
         });
         Ok(Self {
-            pipeline,
-            pipeline_two_sided,
-            members,
+            store,
+            pipelines,
+            cut,
+            blank,
+            member_layout: members.map(|(layout, _)| layout),
             cascades,
             refracted,
             queue: queue.clone(),
@@ -490,20 +626,44 @@ impl ShadowPrepared {
                 label: Some("Sun depth gather"),
                 ..Default::default()
             }),
+            maps,
+            kept: Arc::new(Mutex::new(kept::Kept::new(instances))),
         })
     }
 
     pub(super) fn surface(&self) -> SceneShadowSurface<'_> {
         SceneShadowSurface {
             view_layout: &self.view_layout,
-            depth_format: FORMAT,
+            depth_format: self.store.format(),
+            unclipped_depth: self.store == DepthStore::Held,
         }
+    }
+
+    /// For the near view under water, whose casters end where its range does.
+    pub(super) fn submerged_surface(&self) -> Option<SceneShadowSurface<'_>> {
+        self.cut.is_some().then(|| SceneShadowSurface {
+            unclipped_depth: false,
+            ..self.surface()
+        })
+    }
+
+    pub(super) fn store(&self) -> DepthStore {
+        self.store
+    }
+
+    /// The main view's maps.
+    pub(super) fn maps(&self) -> &ShadowTarget {
+        &self.maps
+    }
+
+    pub(super) fn kept(&self) -> MutexGuard<'_, kept::Kept> {
+        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The member list's layout for the bucket route's caster bind group,
     /// when the scene selects meshes.
     pub(super) fn member_layout(&self) -> Option<&wgpu::BindGroupLayout> {
-        self.members.as_ref().map(|(layout, _)| layout)
+        self.member_layout.as_ref()
     }
 
     /// Each pass's caster view (light matrix and upstream clip flag), the
@@ -533,17 +693,17 @@ impl ShadowPrepared {
         view: &SyntheticView,
         casters: (&[InstanceRecord], Option<&[CasterBox]>),
         light_direction: Vec3,
+        presentation_alpha: f32,
     ) -> Result<(), RenderError> {
-        let mut inputs = FitInputs::new(view, casters, light_direction)?;
+        let mut inputs = FitInputs::new(view, casters, light_direction, self.store)?;
         inputs.profile = self.inputs.profile;
         inputs.refraction = self.inputs.refraction;
         *self.fitted = inputs.fit(None)?;
         self.inputs = inputs;
+        self.kept().present(presentation_alpha);
         Ok(())
     }
 
-    /// Upload the fit for this recording, including retries after discarded encoders.
-    /// Extreme contributed bounds can overflow the fit. Keep the base shadows in that case.
     pub(super) fn receiver_casters(&self, view: Mat4) -> SunCasterVolume {
         let volume = SunCasterVolume::new(view, self.inputs.rotation.row(2).truncate());
         self.inputs
@@ -551,33 +711,60 @@ impl ShadowPrepared {
             .map_or(volume, |sun| volume.include_direction(sun))
     }
 
-    pub(super) fn write_recording(
+    /// Choose what this recording draws into the maps and upload the fit, including retries after
+    /// discarded encoders.
+    /// Extreme contributed bounds can overflow the fit. Keep the base shadows in that case.
+    pub(super) fn record(
         &self,
-        bounds: Option<ShadowBounds>,
+        rows: &kept::Rows<'_>,
+        contribution: Option<&dyn SceneContribution>,
         cascades: bool,
-    ) -> Option<FittedShadow> {
-        let cooked = bounds.and_then(|bounds| self.inputs.fit(Some(bounds)).ok());
-        let fitted = cooked.as_ref().unwrap_or(&self.fitted);
+    ) -> Recording {
+        let cooked = contribution
+            .and_then(SceneContribution::shadow_bounds)
+            .and_then(|bounds| self.inputs.fit(Some(bounds)).ok());
+        let contributes = cooked.is_some();
+        let fit = cooked.unwrap_or_else(|| FittedShadow::clone(&self.fitted));
+        let mut changes = CasterChanges::default();
+        if let Some(contribution) = contribution {
+            contribution.caster_changes(&mut changes);
+        }
+        let recording = Recording {
+            redraws: self.kept().plan(&fit.sheets(cascades), rows, &changes),
+            contributes,
+            fit,
+        };
         let (count, outlines) = if cascades {
             (self.count(), self.outline_count())
         } else {
             (0, 0)
         };
-        for index in drawing_layers(count, outlines).map(|layer| layer as usize) {
-            let cascade = &self.cascades[index];
-            self.queue.write_buffer(
-                &cascade.buffer,
-                0,
-                bytemuck::bytes_of(&fitted.caster_view(index, MAPS)),
-            );
+        let layers = drawing_layers(count, outlines).map(|layer| {
+            let layer = layer as usize;
+            let view = recording.fit.caster_view(layer, MAPS);
+            (layer_sample(layer, MAPS).0, &self.cascades[layer], view)
+        });
+        let refracted = self
+            .refracted
+            .as_ref()
+            .zip(recording.fit.refracted_view())
+            .map(|(cascade, view)| (kept::REFRACTED, cascade, view));
+        for (sheet, cascade, view) in layers.chain(refracted) {
+            if let Some(patch) = recording.redraws[sheet].patch() {
+                let view = ShadowView {
+                    drawn_part: patch.corners(),
+                    ..view
+                };
+                self.queue
+                    .write_buffer(&cascade.buffer, 0, bytemuck::bytes_of(&view));
+            }
         }
-        if let (Some(cascade), Some(view)) = (&self.refracted, fitted.refracted_view()) {
-            self.queue
-                .write_buffer(&cascade.buffer, 0, bytemuck::bytes_of(&view));
-        }
-        self.queue
-            .write_buffer(&self.sample_buffer, 0, bytemuck::bytes_of(&fitted.samples));
-        cooked
+        self.queue.write_buffer(
+            &self.sample_buffer,
+            0,
+            bytemuck::bytes_of(&recording.fit.samples),
+        );
+        recording
     }
 
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -593,95 +780,64 @@ impl ShadowPrepared {
             .collect()
     }
 
-    pub(super) fn encode_cascade(
+    /// Draw what is due on one layer, and say whether a contribution drew anything.
+    pub(super) fn encode_layer(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        target: &ShadowTarget,
         instances: &wgpu::BindGroup,
-        casters: &CasterDraws<'_>,
-        refracted: Option<&CasterDraws<'_>>,
-        generation: u64,
-        index: usize,
-        compiled: &CompiledPass,
-        resource: &ResourceId,
-        timings: Option<(
-            &mut crate::timing::GpuTimings,
-            Option<&crate::timing::PassOwners>,
-        )>,
-        contribution: Option<CasterContribution<'_>>,
+        layer: &LayerDraw<'_>,
+        pass: LayerPass<'_>,
     ) -> Result<bool, RenderError> {
-        let (cascade, view) = self
-            .cascades
+        let index = layer.index;
+        let view = layer
+            .target
+            .views
             .get(index)
-            .zip(target.views.get(index))
             .ok_or(RenderError::StaleTarget)?;
-        let (timings, owners) = match timings {
+        let (timings, owners) = match pass.timings {
             Some((timings, owners)) => (Some(timings), owners),
             None => (None, None),
         };
-        let mut pass = compiled
+        let range = u64::try_from(index).expect("Sun map layer index");
+        let mut render = pass
+            .compiled
             .begin_render_with_owners(
                 encoder,
                 [],
                 Some(GraphDepthAttachment {
-                    resource,
-                    range: u64::try_from(index).expect("Sun map layer index")
-                        ..u64::try_from(index + 1).expect("Sun map layer index"),
+                    resource: pass.resource,
+                    range: range..range + 1,
                     view,
                     clear: 0.0,
+                    renewed: layer.renewed,
                 }),
-                generation,
+                pass.generation,
                 timings,
                 owners,
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
-        let pipeline = match (casters.members, &self.members) {
-            (None, _) if casters.two_sided => &self.pipeline_two_sided,
-            (None, _) => &self.pipeline,
-            (Some(_), Some((_, [culled, two_sided]))) => {
-                if casters.two_sided {
-                    two_sided
-                } else {
-                    culled
-                }
+        let mut contributed = false;
+        for sheet in layer.sheets.iter().flatten() {
+            let cascade = match sheet.sheet {
+                kept::REFRACTED => self.refracted.as_ref(),
+                _ => self.cascades.get(index),
             }
-            (Some(_), None) => return Err(RenderError::GraphPassMismatch),
-        };
-        if index == HEIGHT_LAYER {
-            // The height layer shares the allocation, with its original terrain grid.
-            let size = SHADOW_HEIGHT_SIZE as f32;
-            pass.set_viewport(0.0, 0.0, size, size, 0.0, 1.0);
-            pass.set_scissor_rect(0, 0, SHADOW_HEIGHT_SIZE, SHADOW_HEIGHT_SIZE);
-        }
-        let mut contributed = Self::draw_casters(
-            &mut pass,
-            pipeline,
-            cascade,
-            instances,
-            casters,
-            contribution,
-        );
-        if let Some(draws) = refracted {
-            let view = self
-                .refracted
-                .as_ref()
-                .ok_or(RenderError::GraphPassMismatch)?;
-            let size = SHADOW_HEIGHT_SIZE as f32;
-            pass.set_viewport(size, 0.0, size, size, 0.0, 1.0);
-            pass.set_scissor_rect(
-                SHADOW_HEIGHT_SIZE,
-                0,
-                SHADOW_HEIGHT_SIZE,
-                SHADOW_HEIGHT_SIZE,
-            );
-            let extra = match contribution {
-                Some(CasterContribution::Main(scene, _)) => self
-                    .fitted
-                    .refracted_volume()
-                    .map(|volume| CasterContribution::Main(scene, volume)),
-                _ => None,
-            };
-            contributed |= Self::draw_casters(&mut pass, pipeline, view, instances, draws, extra);
+            .ok_or(RenderError::StaleTarget)?;
+            let pipeline = match (&self.cut, sheet.sheet) {
+                (Some(cut), kept::REFRACTED) => cut,
+                _ => &self.pipelines,
+            }
+            .choose(&sheet.casters)
+            .ok_or(RenderError::GraphPassMismatch)?;
+            let [left, size] = sheet_place(sheet.sheet);
+            let [x, y, width, height] = sheet.patch.texels(size);
+            render.set_viewport(left as f32, 0.0, size as f32, size as f32, 0.0, 1.0);
+            render.set_scissor_rect(left + x, y, width, height);
+            if !layer.renewed {
+                render.set_pipeline(&self.blank);
+                render.draw(0..3, 0..1);
+            }
+            contributed |= Self::draw_casters(&mut render, pipeline, cascade, instances, sheet);
         }
         Ok(contributed)
     }
@@ -691,8 +847,11 @@ impl ShadowPrepared {
         pipeline: &crate::runtime::RenderPipeline,
         cascade: &Cascade,
         instances: &wgpu::BindGroup,
-        casters: &CasterDraws<'_>,
-        contribution: Option<CasterContribution<'_>>,
+        SheetDraw {
+            casters,
+            contribution,
+            ..
+        }: &SheetDraw<'_>,
     ) -> bool {
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &cascade.view_group, &[]);
@@ -723,7 +882,7 @@ impl ShadowPrepared {
                 None => (),
             }
         }
-        match contribution {
+        match *contribution {
             Some(CasterContribution::Main(contribution, cascade)) => {
                 contribution.draw_main_shadow(cascade, pass);
                 contribution.main_shadow_drew()
@@ -735,6 +894,88 @@ impl ShadowPrepared {
             None => false,
         }
     }
+}
+
+/// Where a sheet starts on its layer, and its size. The height map and the near view under water
+/// share one, side by side.
+fn sheet_place(sheet: usize) -> [u32; 2] {
+    match sheet {
+        HEIGHT_LAYER => [0, SHADOW_HEIGHT_SIZE],
+        kept::REFRACTED => [SHADOW_HEIGHT_SIZE, SHADOW_REFRACTED_SIZE],
+        _ => [0, SIZE],
+    }
+}
+
+fn maps_usage(device: &wgpu::Device, view: &SyntheticView) -> wgpu::TextureUsages {
+    let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+    #[cfg(feature = "creation-counters")]
+    if cfg!(test)
+        || view.sun_shadow_readback()
+        || device
+            .features()
+            .contains(wgpu::Features::EXPERIMENTAL_MESH_SHADER)
+    {
+        return usage | wgpu::TextureUsages::COPY_SRC;
+    }
+    #[cfg(not(feature = "creation-counters"))]
+    let _ = (device, view);
+    usage
+}
+
+/// What one recording draws into the main view's maps.
+pub(super) struct Recording {
+    fit: FittedShadow,
+    redraws: [kept::Redraw; kept::SHEETS],
+    contributes: bool,
+}
+
+impl Recording {
+    /// The part of a sheet this picture draws, if any.
+    pub(super) fn patch(&self, sheet: usize) -> Option<kept::Patch> {
+        self.redraws[sheet].patch()
+    }
+
+    pub(super) fn whole(&self, sheet: usize) -> bool {
+        self.redraws[sheet] == kept::Redraw::Whole
+    }
+
+    /// What a contribution draws of a layer's own sheet, or of the near view under water, if it
+    /// has casters.
+    pub(super) fn volume(&self, sheet: usize, layer: usize) -> Option<SecondaryShadowCascade> {
+        let patch = self.patch(sheet).filter(|_| self.contributes)?;
+        let volume = match sheet {
+            kept::REFRACTED => self.fit.refracted_volume()?,
+            _ => self.fit.caster_volume(layer),
+        };
+        Some(volume.within(patch.corners()))
+    }
+}
+
+/// One map drawn into a layer: the part of it that is due, and its casters.
+pub(super) struct SheetDraw<'a> {
+    pub(super) sheet: usize,
+    pub(super) patch: kept::Patch,
+    pub(super) casters: CasterDraws<'a>,
+    pub(super) contribution: Option<CasterContribution<'a>>,
+}
+
+pub(super) struct LayerDraw<'a> {
+    pub(super) target: &'a ShadowTarget,
+    pub(super) index: usize,
+    /// Nothing the layer held is kept, so the pass clears it instead of loading it.
+    pub(super) renewed: bool,
+    pub(super) sheets: [Option<SheetDraw<'a>>; 2],
+}
+
+/// The graph's pass for a layer, and who is timed for it.
+pub(super) struct LayerPass<'a> {
+    pub(super) compiled: &'a CompiledPass,
+    pub(super) resource: &'a ResourceId,
+    pub(super) generation: u64,
+    pub(super) timings: Option<(
+        &'a mut crate::timing::GpuTimings,
+        Option<&'a crate::timing::PassOwners>,
+    )>,
 }
 
 /// The group 0 every caster pipeline reads its light's view from, a contribution's included.
@@ -776,11 +1017,13 @@ impl ShadowTarget {
 #[derive(Clone)]
 pub(super) struct FitInputs {
     camera: Vec3,
+    /// The light's space for the Sun where it is now.
     rotation: Mat4,
     caster_depth: Option<(f32, f32)>,
     caster_height: Option<(f32, f32)>,
     profile: Option<(u32, f32)>,
     refraction: Option<f32>,
+    store: DepthStore,
 }
 
 impl FitInputs {
@@ -789,6 +1032,7 @@ impl FitInputs {
         view: &SyntheticView,
         (instances, casters): (&[InstanceRecord], Option<&[CasterBox]>),
         light_direction: Vec3,
+        store: DepthStore,
     ) -> Result<Self, RenderError> {
         if casters.is_some_and(|casters| casters.len() != instances.len()) {
             return Err(RenderError::ShadowCasterCount);
@@ -802,16 +1046,16 @@ impl FitInputs {
             caster_height: caster_depth_bounds(light_rotation(Vec3::NEG_Y), set),
             profile: view.sun_shadow_profile(),
             refraction: None,
+            store,
         })
     }
 
     fn fit(&self, bounds: Option<ShadowBounds>) -> Result<FittedShadow, RenderError> {
         let (count, reach) = self.profile.unwrap_or((SUN_CASCADE_COUNT, RECEIVER_REACH));
-        let rotation = self.rotation;
         let caster_depth = match (self.caster_depth, bounds) {
             (depth, None) => depth,
             (depth, Some(bounds)) => {
-                let (lo, hi) = bounds.depth_interval(depth_axis(rotation).to_array());
+                let (lo, hi) = bounds.depth_interval(depth_axis(self.rotation).to_array());
                 if !lo.is_finite() || !hi.is_finite() {
                     return Err(RenderError::InvalidView);
                 }
@@ -833,22 +1077,34 @@ impl FitInputs {
             profile: [count as f32, reach, reach * 0.6, MAPS as f32],
             eye: self.camera.extend(0.0).to_array(),
             height_view_proj: heights.to_cols_array_2d(),
+            // Depth falls toward the Sun, so the least one is the caster highest up the light.
+            height_support: [
+                0.0,
+                0.0,
+                caster_depth.map_or(-1e30, |(nearest, _)| -nearest),
+                self.store.rounding(),
+            ],
             ..bytemuck::Zeroable::zeroed()
         };
+        let sun = self.rotation.row(2).truncate();
         for (index, matrix) in matrices.iter_mut().enumerate().take(count as usize) {
             let radius = cascade_radius(count, reach, index);
-            let cascade = cascade_matrix(self.camera, radius, rotation, caster_depth)?;
+            let raster = Raster {
+                last: index + 1 == count as usize,
+                ..Raster::cascade(index, radius)
+            };
+            let cascade = raster.fit(self.camera, raster.sun(sun), caster_depth, self.store)?;
             *matrix = if radius <= SUN_OUTLINE_RADIUS {
                 shifted_matrix(cascade.matrix, SUN_OUTLINE_OFFSETS[0])
             } else {
                 cascade.matrix
             };
             samples.light_view_proj[index] = matrix.to_cols_array_2d();
-            samples.cascade_metrics[index] = cascade.metrics(radius);
+            samples.cascade_metrics[index] = cascade.metrics(radius, self.store);
         }
         self.fit_refracted(&mut samples)?;
         if let Some((_, max_y)) = caster_height {
-            let sun_y = rotation.row(2).y;
+            let sun_y = sun.y;
             let minimum_sun_y = sun_y * SUN_ANGULAR_RADIUS.cos()
                 - (1.0 - sun_y * sun_y).max(0.0).sqrt() * SUN_ANGULAR_RADIUS.sin();
             samples.height_support[0] = max_y;
@@ -864,70 +1120,143 @@ impl FitInputs {
             count,
             matrices,
             samples,
+            held: self.store == DepthStore::Held,
         })
     }
 }
 
-fn cascade_matrix(
-    eye: Vec3,
-    radius: f32,
-    rotation: Mat4,
-    caster_depth: Option<(f32, f32)>,
-) -> Result<CascadeFit, RenderError> {
-    cascade_matrix_at_size(eye, radius, rotation, caster_depth, SIZE)
+/// The nearest point of a lattice. The phase sets one map's lattice apart from its neighbours', so
+/// that they step at different moments and no picture has to draw them all.
+fn lattice(value: f32, step: f32, phase: f32) -> f32 {
+    ((value / step + phase).round() - phase) * step
 }
 
-fn cascade_matrix_at_size(
-    eye: Vec3,
+/// One end of a range that must hold every caster, moved outward so that it seldom moves at all.
+fn widened((low, high): (f32, f32)) -> (f32, f32) {
+    let step = ((high - low).max(1.0) / 8.0).log2().ceil().exp2();
+    (
+        ((low - 0.5) / step).floor() * step,
+        ((high + 0.5) / step).ceil() * step,
+    )
+}
+
+/// The square of the light's space one map draws.
+#[derive(Clone, Copy)]
+struct Raster {
+    /// Receivers this near the camera are always inside it.
     radius: f32,
-    rotation: Mat4,
-    caster_depth: Option<(f32, f32)>,
+    /// Texels across.
     size: u32,
-) -> Result<CascadeFit, RenderError> {
-    let half_width = radius
-        / (1.0 - 2.0 * (CASCADE_GUARD_TEXELS + CASCADE_CENTRE_ALLOWANCE_TEXELS) / size as f32);
-    let center = rotation.transform_point3(eye);
-    let texel = 2.0 * half_width / size as f32;
-    let x = (center.x / texel).round() * texel;
-    let y = (center.y / texel).round() * texel;
-    let light_view = Mat4::from_translation(Vec3::new(-x, -y, 0.0)) * rotation;
-    let (caster_min, caster_max) = caster_depth.unwrap_or((-center.z - radius, -center.z + radius));
-    let min_depth = (-center.z - radius).min(caster_min) - 0.5;
-    let max_depth = (-center.z + radius).max(caster_max) + 0.5;
-    let span = max_depth - min_depth;
-    if !half_width.is_finite()
-        || !texel.is_finite()
-        || texel <= 0.0
-        || !span.is_finite()
-        || span <= 0.0
-    {
-        return Err(RenderError::InvalidView);
+    phase: f32,
+    /// How far toward the Sun of its receivers it measures depth, in radii.
+    upstream: f32,
+    /// Whether that must reach the farthest caster.
+    last: bool,
+}
+
+struct CascadeFit {
+    matrix: Mat4,
+    span: f32,
+    texel: f32,
+}
+
+impl Raster {
+    fn cascade(index: usize, radius: f32) -> Self {
+        // Whole sixteenths of a step keep every cascade's texels on the grid through the origin.
+        let phase = f32::from(u8::try_from(index * 5 % 16).unwrap_or(0)) / 16.0;
+        Self {
+            radius,
+            size: SIZE,
+            phase,
+            upstream: UPSTREAM_RADII,
+            last: false,
+        }
     }
-    let matrix = Mat4::from_cols(
-        Vec4::X / half_width,
-        Vec4::Y / half_width,
-        Vec4::Z / span,
-        Vec4::new(0.0, 0.0, max_depth / span, 1.0),
-    ) * light_view;
-    if !matrix.is_finite() {
-        return Err(RenderError::InvalidView);
+
+    /// The direction this map is drawn from while the Sun is near it.
+    fn sun(self, direction: Vec3) -> Vec3 {
+        Vec3::from_array(
+            direction
+                .to_array()
+                .map(|lane| lattice(lane, SUN_STEP, self.phase)),
+        )
+        .normalize_or(direction)
     }
-    Ok(CascadeFit {
-        matrix,
-        span,
-        texel,
-    })
+
+    /// `casters` is the depth every caster lies in along the light, which only a map that must
+    /// reach them all looks at.
+    fn fit(
+        self,
+        eye: Vec3,
+        toward_sun: Vec3,
+        casters: Option<(f32, f32)>,
+        store: DepthStore,
+    ) -> Result<CascadeFit, RenderError> {
+        let Self {
+            radius,
+            size,
+            phase,
+            ..
+        } = self;
+        let rotation = light_rotation(toward_sun);
+        let half_width = radius
+            / (1.0 - 2.0 * (CASCADE_GUARD_TEXELS + CASCADE_CENTRE_ALLOWANCE_TEXELS) / size as f32);
+        let centre = rotation.transform_point3(eye);
+        let texel = 2.0 * half_width / size as f32;
+        let step = CASCADE_STEP_TEXELS as f32 * texel;
+        let [x, y] = [centre.x, centre.y].map(|at| lattice(at, step, phase));
+        let depth = lattice(-centre.z, DEPTH_STEP * radius, phase);
+        let mut nearest = depth - (self.upstream + DEPTH_ROOM) * radius;
+        let mut farthest = depth + (1.0 + DEPTH_ROOM) * radius;
+        match (store, casters) {
+            (DepthStore::Held, Some((caster, _))) if self.last && caster < nearest => {
+                let reach = ((depth - caster) / (self.upstream * radius)).log2().ceil();
+                let reach = reach.clamp(0.0, LAST_UPSTREAM_DOUBLINGS as f32).exp2();
+                nearest = depth - (self.upstream * reach + DEPTH_ROOM) * radius;
+            }
+            (DepthStore::Spanned, Some(casters)) if self.upstream > 1.0 => {
+                let (low, high) = widened(casters);
+                nearest = nearest.min(low);
+                farthest = farthest.max(high);
+            }
+            _ => {}
+        }
+        let span = farthest - nearest;
+        if !half_width.is_finite()
+            || !texel.is_finite()
+            || texel <= 0.0
+            || !span.is_finite()
+            || span <= 0.0
+        {
+            return Err(RenderError::InvalidView);
+        }
+        let matrix = Mat4::from_cols(
+            Vec4::X / half_width,
+            Vec4::Y / half_width,
+            Vec4::Z / span,
+            Vec4::new(0.0, 0.0, farthest / span, 1.0),
+        ) * Mat4::from_translation(Vec3::new(-x, -y, 0.0))
+            * rotation;
+        if !matrix.is_finite() {
+            return Err(RenderError::InvalidView);
+        }
+        Ok(CascadeFit {
+            matrix,
+            span,
+            texel,
+        })
+    }
 }
 
 /// Top-down reverse-Z orthographic map of the highest caster surface around the
 /// camera, snapped to whole texels so a moving camera keeps stable heights.
 fn height_matrix(eye: Vec3, caster_height: Option<(f32, f32)>) -> Result<(Mat4, f32), RenderError> {
     let rotation = light_rotation(Vec3::Y);
-    let (low, high) = caster_height.unwrap_or((0.0, 1.0));
-    let texel = 2.0 * HORIZON_RADIUS / SHADOW_HEIGHT_SIZE as f32;
+    let (low, high) = widened(caster_height.unwrap_or((0.0, 1.0)));
+    let step = HEIGHT_STEP_TEXELS * 2.0 * HORIZON_RADIUS / SHADOW_HEIGHT_SIZE as f32;
     let center = rotation.transform_point3(eye);
-    let snapped_x = (center.x / texel).round() * texel;
-    let snapped_y = (center.y / texel).round() * texel;
+    let snapped_x = lattice(center.x, step, 0.0);
+    let snapped_y = lattice(center.y, step, 0.0);
     let light_view = Mat4::from_translation(Vec3::new(-snapped_x, -snapped_y, 0.0)) * rotation;
     let min_depth = -high - 1.0;
     let max_depth = -low + 1.0;
@@ -1009,17 +1338,36 @@ mod tests {
 
     mod layout;
 
+    /// What a device that can hold a caster at the end of a map's range fits.
+    fn fit_inputs(
+        view: &SyntheticView,
+        set: (&[InstanceRecord], Option<&[CasterBox]>),
+        sun: Vec3,
+    ) -> Result<FitInputs, RenderError> {
+        FitInputs::new(view, set, sun, DepthStore::Held)
+    }
+
     #[test]
-    fn sun_cascades_use_reverse_32_bit_float_depth() {
-        assert_eq!(FORMAT, wgpu::TextureFormat::Depth32Float);
-        let direction = Vec3::new(1.0, 0.0, 1.0).normalize();
-        let matrix = cascade_matrix(Vec3::ZERO, 8.0, light_rotation(direction), None)
-            .unwrap()
-            .matrix;
-        let receiver = matrix.project_point3(Vec3::ZERO);
-        let caster = matrix.project_point3(direction);
-        assert!((receiver.truncate() - caster.truncate()).length() < 1e-5);
-        assert!(caster.z > receiver.z);
+    fn sun_cascades_store_depth_that_rises_toward_the_sun() {
+        for (features, format) in [
+            (
+                wgpu::Features::DEPTH_CLIP_CONTROL,
+                wgpu::TextureFormat::Depth16Unorm,
+            ),
+            (wgpu::Features::empty(), wgpu::TextureFormat::Depth32Float),
+        ] {
+            let store = DepthStore::of(features);
+            assert_eq!(store.format(), format);
+            let direction = Vec3::new(1.0, 0.0, 1.0).normalize();
+            let matrix = Raster::cascade(0, 8.0)
+                .fit(Vec3::ZERO, direction, None, store)
+                .unwrap()
+                .matrix;
+            let receiver = matrix.project_point3(Vec3::ZERO);
+            let caster = matrix.project_point3(direction);
+            assert!((receiver.truncate() - caster.truncate()).length() < 1e-5);
+            assert!(caster.z > receiver.z);
+        }
     }
 
     #[test]

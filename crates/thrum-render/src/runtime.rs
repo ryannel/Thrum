@@ -653,8 +653,6 @@ pub struct FrameSample {
     /// Authored presentation light channels clamped during CPU preparation.
     /// Does not count scene colour clamps after GPU exposure.
     pub clamped_light_channels: u32,
-    /// Active casters flattened to a prepared shadow depth plane.
-    pub clamped_shadow_casters: u32,
     /// Cooked visual product used by this submitted frame, if selected.
     pub visual_revision: Option<[u8; 32]>,
 }
@@ -2326,8 +2324,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 .unwrap_or(u32::MAX),
                 dropped_light_references: self.prepared.dropped_light_references(),
                 clamped_light_channels: u32::try_from(self.prepared.presentation_light_clamps())
-                    .unwrap_or(u32::MAX),
-                clamped_shadow_casters: u32::try_from(uploaded.clamped_shadow_casters)
                     .unwrap_or(u32::MAX),
                 visual_revision,
             },

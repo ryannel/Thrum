@@ -539,7 +539,8 @@ impl SecondaryPrepared {
                 match entry.binding {
                     2 => entry.resource = sun.prepared.sample_buffer.as_entire_binding(),
                     3 => {
-                        entry.resource = wgpu::BindingResource::TextureView(&sun.target.array_view);
+                        entry.resource =
+                            wgpu::BindingResource::TextureView(&sun.prepared.maps().array_view);
                     }
                     _ => (),
                 }
@@ -986,6 +987,7 @@ impl SceneContext<'_> {
                     range: 0..1,
                     view: &slot.handle.depth_view,
                     clear: 0.0,
+                    renewed: false,
                 }),
                 self.generation,
                 self.timings.as_deref_mut(),

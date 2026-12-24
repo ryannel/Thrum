@@ -344,7 +344,10 @@ impl SceneContribution for ProofContribution {
                     targets: &[],
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                 }),
-                primitive: wgpu::PrimitiveState::default(),
+                primitive: wgpu::PrimitiveState {
+                    unclipped_depth: shadow.unclipped_depth,
+                    ..Default::default()
+                },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: shadow.depth_format,
                     depth_write_enabled: Some(true),

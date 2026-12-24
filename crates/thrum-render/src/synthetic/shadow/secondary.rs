@@ -1,12 +1,19 @@
 //! Per-view cascade uniforms reuse the scene's caster pipelines and global
 //! caster bounds. The distant height map keeps the main scene's fit.
+use std::sync::{Arc, Mutex};
+
+use super::kept::Kept;
 use super::{
     CASTER_VIEW_RANGE, Cascade, FitInputs, RenderError, SAMPLE_BYTES, SECONDARY_CASCADES,
-    SECONDARY_LAYERS, ShadowBounds, ShadowPrepared, SyntheticView,
+    SECONDARY_LAYERS, ShadowBounds, ShadowPrepared, ShadowTarget, SyntheticView,
 };
 
 impl ShadowPrepared {
-    pub(in crate::synthetic) fn secondary(&self, device: &crate::runtime::DeviceSite) -> Self {
+    pub(in crate::synthetic) fn secondary(
+        &self,
+        device: &crate::runtime::DeviceSite,
+        maps: ShadowTarget,
+    ) -> Self {
         let cascades = (0..SECONDARY_LAYERS)
             .map(|_| {
                 let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -27,9 +34,11 @@ impl ShadowPrepared {
             })
             .collect();
         Self {
-            pipeline: self.pipeline.clone(),
-            pipeline_two_sided: self.pipeline_two_sided.clone(),
-            members: self.members.clone(),
+            store: self.store,
+            pipelines: self.pipelines.clone(),
+            cut: None,
+            blank: self.blank.clone(),
+            member_layout: self.member_layout.clone(),
             cascades,
             refracted: None,
             queue: self.queue.clone(),
@@ -38,6 +47,9 @@ impl ShadowPrepared {
                 refraction: None,
                 ..self.inputs
             },
+            maps,
+            // A view is drawn whole each time it is drawn.
+            kept: Arc::new(Mutex::new(Kept::new(&[]))),
             fitted: self.fitted.clone(),
             filter_sampler: self.filter_sampler.clone(),
             sample_buffer: device.create_buffer(&wgpu::BufferDescriptor {

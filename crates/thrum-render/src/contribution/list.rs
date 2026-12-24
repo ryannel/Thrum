@@ -789,6 +789,11 @@ impl SceneContribution for SceneContributions {
             .filter_map(|entry| entry.shadow_bounds())
             .reduce(ShadowBounds::union)
     }
+    fn caster_changes(&self, changes: &mut super::CasterChanges) {
+        for entry in &self.entries {
+            entry.caster_changes(changes);
+        }
+    }
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
         for entry in &self.entries {
             entry.draw_shadow(pass);

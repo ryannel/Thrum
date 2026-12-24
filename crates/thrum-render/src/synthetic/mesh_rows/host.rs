@@ -28,6 +28,13 @@ impl PreparedSynthetic {
     }
 
     fn refresh_mesh_rows(&mut self, queue: &wgpu::Queue) -> Result<(), RenderError> {
+        if let (Some(shadow), Some(route)) = (&self.shadow, &self.bucket_route) {
+            let rows = self.caster_rows();
+            let mut kept = shadow.kept();
+            for slot in route.reshaped_slots(&self.mesh_arena)? {
+                kept.note(slot, &rows, true);
+            }
+        }
         Self::refresh_mesh_records(
             &self.mesh_arena,
             queue,

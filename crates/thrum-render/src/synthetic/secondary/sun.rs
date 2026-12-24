@@ -14,7 +14,6 @@ const CULL_PASS: &str = "secondary view Sun caster cull";
 #[derive(Clone)]
 pub(super) struct Sun {
     pub(super) prepared: shadow::ShadowPrepared,
-    pub(super) target: shadow::ShadowTarget,
     texture: wgpu::Texture,
     pub(super) culling: Option<(CasterCulling, Vec<wgpu::BindGroup>)>,
 }
@@ -26,7 +25,21 @@ impl Sun {
         queue: &wgpu::Queue,
     ) -> Result<Self, RenderError> {
         let device = scene.capabilities.device();
-        let prepared = world.secondary(device);
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(PASS),
+            size: wgpu::Extent3d {
+                width: shadow::SIZE,
+                height: shadow::SIZE,
+                depth_or_array_layers: shadow::SECONDARY_LAYERS,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: world.store().format(),
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let prepared = world.secondary(device, shadow::ShadowTarget::new(&texture));
         let culling = match (&scene.bucket_route, &scene.visibility) {
             (Some(route), Some(_)) => {
                 let mut culling = CasterCulling::new(
@@ -67,23 +80,8 @@ impl Sun {
             }
             _ => None,
         };
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(PASS),
-            size: wgpu::Extent3d {
-                width: shadow::SIZE,
-                height: shadow::SIZE,
-                depth_or_array_layers: shadow::SECONDARY_LAYERS,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: shadow::FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        });
         Ok(Self {
             prepared,
-            target: shadow::ShadowTarget::new(&texture),
             texture,
             culling,
         })
@@ -99,19 +97,7 @@ impl Sun {
         opaque: &mut Vec<Access>,
     ) -> Result<ResourceId, RenderError> {
         let imported = ResourceScope::Imported { initialized: true };
-        let maps = graph.resource(
-            ResourceDescriptor::Texture {
-                dimension: crate::graph::TextureKind::D2,
-                width: shadow::SIZE,
-                height: shadow::SIZE,
-                layers: shadow::SECONDARY_LAYERS,
-                mips: 1,
-                samples: 1,
-                format: shadow::FORMAT,
-                usage: self.texture.usage(),
-            },
-            imported,
-        )?;
+        let maps = graph.resource(ResourceDescriptor::of_texture(&self.texture), imported)?;
         let matrices = (0..shadow::SECONDARY_LAYERS)
             .map(|_| {
                 graph.resource(
@@ -343,7 +329,7 @@ impl SceneContext<'_> {
             .draws
             .iter()
             .any(|draw| shadow::caster_command(draw, culled).is_some());
-        let secondary_contrib = self
+        let contribution = self
             .contribution
             .as_deref()
             .filter(|entry| entry.secondary_views_enabled())
@@ -364,24 +350,37 @@ impl SceneContext<'_> {
                 live_contrib.as_ref(),
             )
         });
-        sun.prepared
-            .encode_cascade(
-                self.encoder,
-                &sun.target,
-                prepared.history.read_group(),
-                &casters,
+        let draw = shadow::LayerDraw {
+            target: sun.prepared.maps(),
+            index: layer,
+            renewed: true,
+            sheets: [
+                Some(shadow::SheetDraw {
+                    sheet: cascade,
+                    patch: shadow::kept::Patch::WHOLE,
+                    casters,
+                    contribution,
+                }),
                 None,
-                self.generation,
-                layer,
-                pass,
-                self.graph_ids.secondary[index]
-                    .sun
-                    .as_ref()
-                    .ok_or(RenderError::GraphPassMismatch)?,
-                self.timings
-                    .as_deref_mut()
-                    .map(|timings| (timings, shadow_owners.as_ref())),
-                secondary_contrib,
+            ],
+        };
+        sun.prepared
+            .encode_layer(
+                self.encoder,
+                prepared.history.read_group(),
+                &draw,
+                shadow::LayerPass {
+                    compiled: pass,
+                    resource: self.graph_ids.secondary[index]
+                        .sun
+                        .as_ref()
+                        .ok_or(RenderError::GraphPassMismatch)?,
+                    generation: self.generation,
+                    timings: self
+                        .timings
+                        .as_deref_mut()
+                        .map(|timings| (timings, shadow_owners.as_ref())),
+                },
             )
             .map(|_| ())
     }

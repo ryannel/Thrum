@@ -236,6 +236,14 @@ impl PreparedSynthetic {
                 .shadow
                 .as_ref()
                 .map(super::shadow::ShadowPrepared::surface),
+            submerged_shadow: self
+                .shadow
+                .as_ref()
+                .and_then(super::shadow::ShadowPrepared::submerged_surface),
+            lamp_shadow: self
+                .lamp_shadows
+                .as_ref()
+                .and_then(super::lamp_shadows::LampShadows::faces),
         }
     }
 

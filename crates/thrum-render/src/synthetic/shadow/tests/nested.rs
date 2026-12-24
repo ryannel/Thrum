@@ -38,7 +38,7 @@ fn mark_box_rows_aloft(scene: &mut SyntheticScene, count: usize) {
     geometry.box_at(Vec3::ZERO, Vec3::splat(2.0));
     let mut slots = vec![SyntheticMeshChoice::Cube; scene.instances.len()];
     slots[..count].fill(SyntheticMeshChoice::Mesh(0));
-    scene.meshes = Some(std::sync::Arc::new(SyntheticMeshes {
+    scene.meshes = Some(Arc::new(SyntheticMeshes {
         meshes: vec![geometry.mesh()],
         updates: None,
         slots,
@@ -133,7 +133,7 @@ fn sun_cascades_gpu_handover_keeps_wide_casters_and_fades_fine_only_casters() {
     };
     let count = SUN_CASCADE_COUNT - 1;
     let mut scene = scene(2 * count);
-    let fit = FitInputs::new(&scene.view, (&[], None), Vec3::Y)
+    let fit = fit_inputs(&scene.view, (&[], None), Vec3::Y)
         .unwrap()
         .fit(None)
         .unwrap();
@@ -220,7 +220,7 @@ fn contact_beside_distant_penumbra(device: &wgpu::Device, queue: &wgpu::Queue) {
     let mut scene = scene(2);
     let (y, z) = 23.0_f32.to_radians().sin_cos();
     let sun = Vec3::new(0.0, y, z);
-    let fit = FitInputs::new(&scene.view, (&[], None), sun)
+    let fit = fit_inputs(&scene.view, (&[], None), sun)
         .unwrap()
         .fit(None)
         .unwrap();
@@ -272,7 +272,7 @@ fn solid_wall_across_search_split(device: &wgpu::Device, queue: &wgpu::Queue) {
     let mut scene = scene(3);
     let (y, z) = 23.0_f32.to_radians().sin_cos();
     let sun = Vec3::new(0.0, y, z);
-    let fit = FitInputs::new(&scene.view, (&[], None), sun)
+    let fit = fit_inputs(&scene.view, (&[], None), sun)
         .unwrap()
         .fit(None)
         .unwrap();
@@ -422,7 +422,7 @@ fn sun_cascades_gpu_threshold_casts_at_quarter_texel_grid_placements() {
         return;
     };
     let mut scene = scene(16);
-    let fit = FitInputs::new(&scene.view, (&[], None), Vec3::Y)
+    let fit = fit_inputs(&scene.view, (&[], None), Vec3::Y)
         .unwrap()
         .fit(None)
         .unwrap();
@@ -453,7 +453,7 @@ fn sun_cascades_gpu_thin_post_with_wide_arms_is_excluded() {
     for side in [-1.0, 1.0] {
         post.box_at(Vec3::new(0.8 * side, 1.6, 0.0), Vec3::new(1.4, 0.1, 0.1));
     }
-    scene.meshes = Some(std::sync::Arc::new(SyntheticMeshes {
+    scene.meshes = Some(Arc::new(SyntheticMeshes {
         meshes: vec![post.mesh()],
         updates: None,
         slots: vec![SyntheticMeshChoice::Mesh(0)],
@@ -487,7 +487,7 @@ fn sun_cascades_gpu_review_cactus_uses_width_in_every_drawing() {
     let capabilities = DeviceCapabilities::capture(&gpu.adapter, &device, 29);
     let mut scene = scene(1);
     scene.instances[0] = InstanceRecord::identity(0, 0);
-    scene.meshes = Some(std::sync::Arc::new(SyntheticMeshes {
+    scene.meshes = Some(Arc::new(SyntheticMeshes {
         meshes: vec![layout::review_cactus().mesh()],
         updates: None,
         slots: vec![SyntheticMeshChoice::Mesh(0)],
@@ -533,6 +533,99 @@ fn sun_cascades_gpu_review_cactus_uses_width_in_every_drawing() {
             changed > 0,
             drawing != HEIGHT_LAYER && cascade < 6,
             "drawing {drawing}"
+        );
+    }
+}
+
+/// Bodies come, go, move and stand still while the camera walks, and the maps that are kept from
+/// one picture to the next hold what a scene prepared that moment draws.
+#[test]
+fn sun_cascades_gpu_kept_maps_match_a_cold_frame() {
+    use crate::synthetic::tests::support::sun_depth_differences;
+    use crate::synthetic::{CaptureSource, FrameLighting};
+    let Some((device, queue)) = observer::device("Sun cascades are kept", None) else {
+        return;
+    };
+    let light = |lean: f32| SyntheticLight {
+        direction_to_light: Vec3::new(lean, 2.0, 2.0).normalize().to_array(),
+        irradiance: [1.0; 3],
+    };
+    // Each step is far enough for the coarsest map to follow it.
+    let steps: [(f32, f32, f32, f32); 7] = [
+        (0.0, 0.0, 4.0, -1.0),
+        (0.0, 0.0, 4.0, -1.0),
+        (0.0, 3.0, 4.0, -1.0),
+        (0.5, 6.0, 4.0, -1.0),
+        (9.0, 6.0, 0.0, -1.0),
+        (9.0, 6.0, 4.0, -1.0),
+        (9.0, 6.0, 4.0, 0.7),
+    ];
+    let placed = |(walk, along, post, _): (f32, f32, f32, f32)| {
+        let mut scene = scene(4);
+        scene.instances[0] = box_at(0, Vec3::new(0.0, -0.5, -12.0), Vec3::new(80.0, 1.0, 80.0));
+        scene.instances[1] = box_at(1, Vec3::new(along - 3.0, 2.0, -12.0), Vec3::splat(2.0));
+        scene.instances[2] = box_at(2, Vec3::new(100.0, 32.0, -250.0), Vec3::splat(64.0));
+        scene.instances[3] = box_at(3, Vec3::new(-6.0, 2.0, -20.0), Vec3::splat(post));
+        if post == 0.0 {
+            scene.instances[3].deactivate();
+        }
+        scene.view = SyntheticView::perspective(
+            [walk, 3.0, 4.0 - walk],
+            [walk, 0.0, -12.0 - walk],
+            [0.0, 1.0, 0.0],
+            1.0,
+            1.0,
+            0.1,
+            4000.0,
+        )
+        .unwrap();
+        scene
+    };
+    let prepare = |scene: &SyntheticScene, lean| {
+        let prepared = pollster::block_on(PreparedSynthetic::prepare_with_light(
+            &device,
+            &queue,
+            30,
+            scene,
+            light(lean),
+        ))
+        .unwrap();
+        let target = OffscreenTarget::with_capture_source(
+            &device,
+            &prepared,
+            64,
+            64,
+            CaptureSource::SceneLinear,
+        )
+        .unwrap();
+        (prepared, target)
+    };
+    let draw = |prepared: &mut PreparedSynthetic, target: &OffscreenTarget| {
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        prepared.encode(&mut encoder, 30, target, None).unwrap();
+        queue.submit([encoder.finish()]);
+        prepared.commit_frame();
+    };
+    let (mut live, mut live_target) = prepare(&placed(steps[0]), steps[0].3);
+    for (index, step) in steps.into_iter().enumerate() {
+        let scene = placed(step);
+        live.upload_instances(&queue, &scene.instances, &[1, 3])
+            .unwrap();
+        live.update_frame(
+            &queue,
+            &mut live_target,
+            &scene,
+            FrameLighting::Diagnostic(light(step.3)),
+            1.0,
+        )
+        .unwrap();
+        draw(&mut live, &live_target);
+        let (mut cold, cold_target) = prepare(&scene, step.3);
+        draw(&mut cold, &cold_target);
+        let differences = sun_depth_differences(&device, &queue, &live_target, &cold_target);
+        assert!(
+            differences.iter().all(|&count| count == 0),
+            "step {index}: {differences:?}"
         );
     }
 }
@@ -628,7 +721,9 @@ fn sun_cascades_gpu_live_view_and_sun_match_a_cold_frame() {
     )
     .unwrap();
     assert_eq!(prior, draw(&cold, &cold_target));
-    let differences = sun_depth_differences(&device, &queue, &live_target, &cold_target);
+    let mut differences = sun_depth_differences(&device, &queue, &live_target, &cold_target);
+    // The height map looks straight down whatever the Sun, and steps further than this walk.
+    assert_eq!(differences.remove(HEIGHT_LAYER), 0);
     assert!(
         differences.iter().all(|&count| count > 0),
         "{differences:?}"

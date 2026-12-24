@@ -4,7 +4,8 @@ use crate::floating::dock::{Dock, FLOOR};
 use glam::{Mat4, Vec3};
 use std::sync::{Arc, Mutex};
 use thrum_render::contribution::{
-    ContributionFrame, ContributionPasses, SceneContribution, SceneSurface, ShadowBounds,
+    CasterChanges, CasterTargets, ContributionFrame, ContributionPasses, SceneContribution,
+    SceneSurface, SecondaryShadowCascade, ShadowBounds,
 };
 use thrum_water::{BodyBounds, Cavity, OpticsBodies};
 use wgpu::util::DeviceExt;
@@ -15,7 +16,7 @@ const MAX_DYNAMIC: usize = 3 * 2 * 2 * 24 * 6;
 
 struct Prepared {
     pipeline: thrum_render::runtime::RenderPipeline,
-    shadow: Option<thrum_render::runtime::RenderPipeline>,
+    shadow: CasterTargets<thrum_render::runtime::RenderPipeline>,
     secondary: Vec<super::secondary::View>,
     mesh: wgpu::Buffer,
     streams: wgpu::Buffer,
@@ -35,6 +36,8 @@ pub(in crate::floating) struct DockDraw {
     openings: Option<(u8, u64)>,
     previous: Option<Mat4>,
     recorded: Mat4,
+    /// The openings the last submitted picture drew.
+    cast_openings: Option<(u8, u64)>,
 }
 
 impl DockDraw {
@@ -47,6 +50,16 @@ impl DockDraw {
             openings: None,
             previous: None,
             recorded: Mat4::IDENTITY,
+            cast_openings: None,
+        }
+    }
+
+    fn cast(&self, layer: Option<&SecondaryShadowCascade>, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(p) = &self.prepared
+            && let Some(shadow) = p.shadow.get(layer)
+        {
+            pass.set_pipeline(shadow);
+            self.solid(p, pass);
         }
     }
 
@@ -82,7 +95,7 @@ impl SceneContribution for DockDraw {
     fn draw_secondary_shadow(
         &self,
         index: usize,
-        _layer: thrum_render::contribution::SecondaryShadowCascade,
+        _layer: SecondaryShadowCascade,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(p) = &self.prepared
@@ -146,9 +159,9 @@ impl SceneContribution for DockDraw {
                     )
                 })
                 .collect(),
-            shadow: surface
-                .shadow
-                .map(|shadow| prepare_shadow(device, shadow, Geometry::Floating)),
+            shadow: CasterTargets::new(surface, |shadow| {
+                prepare_shadow(device, shadow, Geometry::Floating)
+            }),
             mesh: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Dock solids"),
                 contents: bytemuck::cast_slice(&mesh),
@@ -271,18 +284,31 @@ impl SceneContribution for DockDraw {
         ShadowBounds::new([-7.4, -2.5, -3.5], [7.4, 2.0, 0.85])
     }
 
-    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
-        if let Some(p) = &self.prepared
-            && let Some(shadow) = &p.shadow
-        {
-            pass.set_pipeline(shadow);
-            self.solid(p, pass);
+    fn caster_changes(&self, changes: &mut CasterChanges) {
+        let Some(bounds) = self.shadow_bounds() else {
+            return;
+        };
+        match self.previous {
+            Some(before) if self.cast_openings == self.openings => {
+                let [before, after] = [before, self.recorded].map(|pose| pose.to_cols_array_2d());
+                changes.moved(bounds, super::moved(&before, &after, 2.8));
+            }
+            _ => changes.replaced(bounds),
         }
+    }
+
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
+        self.cast(None, pass);
+    }
+
+    fn draw_main_shadow(&self, layer: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.cast(Some(&layer), pass);
     }
 
     fn submitted(&mut self, advanced: bool) {
         if advanced {
             self.previous = Some(self.recorded);
+            self.cast_openings = self.openings;
         }
     }
 }

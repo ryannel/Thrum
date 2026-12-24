@@ -79,8 +79,9 @@ use web_time::Instant;
 
 use thrum_asset::{ContentHash, Ktx2Format, Profile, RemoteGeneration};
 use thrum_render::contribution::{
-    ContributionFrame, ContributionPasses, QualityError, QualityInvalidation, QualityKnob,
-    QualitySettings, SceneContribution, SceneSurface, SecondaryShadowCascade, ShadowBounds,
+    CasterChanges, ContributionFrame, ContributionPasses, QualityError, QualityInvalidation,
+    QualityKnob, QualitySettings, SceneContribution, SceneSurface, SecondaryShadowCascade,
+    ShadowBounds,
 };
 
 /// Name of the quality knob that scales every foliage detail range, in percent of the reference
@@ -2591,6 +2592,18 @@ impl SceneContribution for CookedAssets {
             .fold(bound.shadow_bounds, |all, next| {
                 Some(all.map_or(next, |all| all.union(next)))
             })
+    }
+
+    fn caster_changes(&self, changes: &mut CasterChanges) {
+        let Some(live) = &self.live else { return };
+        let Some(bound) = live.drawn() else { return };
+        // A publication takes over in the picture that draws it for the first time.
+        if live.tentative.is_some_and(|tentative| tentative.swap) {
+            let before = live.current.as_ref().and_then(|(_, bound)| bound.as_ref());
+            bound.published_casters(before, changes);
+        } else {
+            bound.caster_changes(changes);
+        }
     }
 
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {

@@ -163,7 +163,7 @@ pub(crate) const CULLING_PASSES: [&str; 5] = [
 ];
 
 /// Match a collected scene batch against the frame's layout. `cleared` lists the
-/// Sun shadow passes the frame recorded as clears without a timestamp pair, in
+/// Sun shadow passes that drew nothing in this frame and hold no timestamp pair, in
 /// recording order; each must stand in for the Sun pass the layout expects at
 /// its position, so a missing, duplicated or misplaced pass refuses the batch.
 pub(crate) fn validate_pass_timings(
@@ -200,6 +200,10 @@ pub(crate) fn validate_pass_timings(
     let sun_passes = (layout.cascades + layout.outlines * super::shadow::OUTLINE_EXTRA) as usize
         + usize::from(layout.shadows != Shadows::Off);
     let mut cleared = cleared.iter().peekable();
+    // The caster cull has nothing to list where every Sun map holds what it should.
+    let caster_cull_idle = cleared
+        .next_if(|pass| pass.as_ref() == crate::visibility::casters::PASS)
+        .is_some();
     // `Some(None)` once every expected pass is matched; `None` when a cleared
     // pass is left without an expected Sun pass to replace.
     let mut next_expected = move || {
@@ -312,7 +316,7 @@ pub(crate) fn validate_pass_timings(
     if culled != culling
         || expects_volume != view_volume
         || (layout.star_pass.is_some() && stars.is_none())
-        || (layout.shadows == Shadows::Culled) != caster_cull.is_some()
+        || (layout.shadows == Shadows::Culled) != (caster_cull.is_some() != caster_cull_idle)
     {
         return None;
     }

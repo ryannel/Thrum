@@ -282,6 +282,7 @@ thrum-render	synthetic::shadow::tests::horizon::a_below_horizontal_sun_is_partia
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_behind_camera_caster_shadows_a_visible_receiver	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_far_penumbra_and_near_contact_use_different_maps	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_handover_keeps_wide_casters_and_fades_fine_only_casters	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_kept_maps_match_a_cold_frame	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_live_view_and_sun_match_a_cold_frame	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_low_sun_reach_is_radial_and_fades_to_height_map	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_review_cactus_uses_width_in_every_drawing	feature:thrum-render:creation-counters, workspace

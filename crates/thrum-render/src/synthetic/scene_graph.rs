@@ -19,6 +19,9 @@ use crate::sprite::interface;
 use crate::visibility::VisibilityPrepared;
 use std::collections::BTreeSet;
 
+/// Names the Sun's maps, which every frame of a prepared scene draws into.
+const SUN_MAPS_OWNER: u64 = 0x5355_4e4d;
+
 pub(crate) struct CompiledScene {
     pub(super) capture_layout: super::readback::CaptureLayout,
     pub(super) day: SceneGraphs<CompiledGraph>,
@@ -1520,36 +1523,18 @@ impl super::SyntheticTargetInputs {
         prepared_keys: &mut BTreeSet<PipelineKey>,
         (contribution_reads, simulate_draws): (&[Access], &[usize]),
     ) -> Result<Option<(ResourceId, Vec<ResourceId>)>, RenderError> {
-        if self.shadow.is_none() {
+        let Some(sun) = &self.shadow else {
             return Ok(None);
-        }
-
-        let layers_end = shadow::LAYERS + self.sun_outline_count * shadow::OUTLINE_EXTRA;
-        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
-        #[cfg(feature = "creation-counters")]
-        let usage = if cfg!(test)
-            || self.view_sample.sun_shadow_readback()
-            || self
-                .capabilities
-                .features()
-                .contains(wgpu::Features::EXPERIMENTAL_MESH_SHADER)
-        {
-            usage | wgpu::TextureUsages::COPY_SRC
-        } else {
-            usage
         };
+        let layers_end = shadow::LAYERS + self.sun_outline_count * shadow::OUTLINE_EXTRA;
+        // Every frame draws into the same maps and finds in them what the last one left.
         let maps = graph.resource(
-            ResourceDescriptor::Texture {
-                dimension: crate::graph::TextureKind::D2,
-                width: shadow::SIZE,
-                height: shadow::SIZE,
-                layers: layers_end,
-                mips: 1,
-                samples: 1,
-                format: shadow::FORMAT,
-                usage,
+            ResourceDescriptor::of_texture(sun.maps.array_view.texture()),
+            ResourceScope::Persistent {
+                owner: SUN_MAPS_OWNER,
+                epoch: self.key.device_generation,
+                initialized: true,
             },
-            ResourceScope::Transient,
         )?;
         // Every caster pass interpolates translations by the history
         // serials' presentation alpha.
@@ -1681,7 +1666,7 @@ impl super::SyntheticTargetInputs {
                         Access::new(
                             maps.clone(),
                             u64::from(index)..u64::from(index + 1),
-                            AccessKind::AttachmentClear,
+                            AccessKind::AttachmentLoad,
                         ),
                     ]
                     .into_iter()

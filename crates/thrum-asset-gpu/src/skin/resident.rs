@@ -14,6 +14,8 @@ pub(crate) struct Resident {
     pub(crate) indices: wgpu::Buffer,
     pub(crate) vertex_count: u32,
     pub(crate) count: u32,
+    /// What each joint moves.
+    pub(crate) limbs: super::limbs::Limbs,
     /// The locomotion set admitted for the skeleton, for placements posed from committed motion.
     pub(crate) locomotion: Option<Arc<thrum_animation::Locomotion>>,
 }
@@ -88,6 +90,7 @@ impl Resident {
             wgpu::BufferUsages::INDEX,
         )?;
         Ok(Self {
+            limbs: super::limbs::Limbs::of(skin, product.skeleton().joints().len()),
             product,
             vertices,
             material_vertices,

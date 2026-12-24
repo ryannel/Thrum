@@ -511,6 +511,7 @@ impl SceneContext<'_> {
                     view: &self.target.depth,
                     range: 0..1,
                     clear: 0.0,
+                    renewed: false,
                 }),
                 self.generation,
                 self.timings.as_deref_mut(),

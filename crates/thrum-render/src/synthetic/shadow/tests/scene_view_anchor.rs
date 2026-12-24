@@ -10,12 +10,13 @@ use crate::synthetic::{
 
 #[test]
 fn height_anchor_uses_declared_position_on_a_texel_edge() {
-    let cameras = [
-        ([16.0, 10.0, 0.0], [0.0, 0.0, -1.0]),
-        ([16.0, 10.0, 0.0], [-2.0, -1.7, -1.0]),
-        ([16.0, -70.0, 0.0], [-2.0, -1.6, -1.0]),
-        ([16.0, 0.0, 0.0], [-2.0, 1.7, -1.0]),
-    ];
+    // Halfway between two places that the map steps to.
+    let cameras = [10.0, -70.0, 0.0].into_iter().flat_map(|height| {
+        (0_u8..16).map(move |turn| {
+            let (x, z) = (f32::from(turn) * 0.4).sin_cos();
+            ([256.0, height, 256.0], [x, 0.7 * (z - x), z])
+        })
+    });
     let casters = [instance(0, [100.0, 125.0, -3000.0], [125.0, 125.0, 400.0])];
     let mut reference = None;
     let mut recovered_layouts = Vec::new();
@@ -31,7 +32,7 @@ fn height_anchor_uses_declared_position_on_a_texel_edge() {
         )
         .expect("camera");
         let inputs =
-            FitInputs::new(&view, (&casters, None), Vec3::ONE.normalize()).expect("scene inputs");
+            fit_inputs(&view, (&casters, None), Vec3::ONE.normalize()).expect("scene inputs");
         let fitted = inputs.fit(None).expect("scene fit");
         let layout = (
             fitted.matrices[HEIGHT_LAYER].to_cols_array(),
@@ -166,7 +167,7 @@ fn a_shared_main_height_map_cannot_cover_an_unrestricted_view_camera() {
             6000.0,
         )
         .expect("main camera");
-        let main = FitInputs::new(&displaced, (&scene.instances, None), direction)
+        let main = fit_inputs(&displaced, (&scene.instances, None), direction)
             .expect("main inputs")
             .fit(None)
             .expect("main fit");

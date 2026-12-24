@@ -1,8 +1,9 @@
 //! Share the drawing layout and fitted caster matrices with contribution upload.
 use super::{
     FitInputs, FittedShadow, HEIGHT_LAYER, MAPS, Mat4, OUTLINE_EXTRA, RenderError,
-    SECONDARY_CASCADES, SECONDARY_LAYERS, SHADOW_HEIGHT_SIZE, SIZE, SecondaryShadowCascade,
-    ShadowPrepared, SyntheticView, Vec3, drawing_layers, layer_sample, outline_count,
+    SECONDARY_CASCADES, SECONDARY_LAYERS, SHADOW_HEIGHT_SIZE, SHADOW_REFRACTED_SIZE, SIZE,
+    SecondaryShadowCascade, ShadowPrepared, SyntheticView, Vec3, drawing_layers, layer_sample,
+    outline_count,
 };
 use crate::contribution::{SunLayerKey, SunLayers};
 use crate::shader_constants::{SUN_CASCADE_COUNT, SUN_OUTLINE_SAMPLES};
@@ -49,7 +50,7 @@ impl FittedShadow {
             );
         }
         if cascades && let Some(view) = self.refracted_volume() {
-            layers.push(view, SHADOW_HEIGHT_SIZE);
+            layers.push(view, SHADOW_REFRACTED_SIZE);
         }
         layers
     }

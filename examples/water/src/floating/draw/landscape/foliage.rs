@@ -89,6 +89,17 @@ impl Motion {
         }
     }
 
+    /// How far the bend of any plant of `range` differs from the last submitted picture's.
+    pub(super) fn turned(&self, records: &[ShorePose], range: std::ops::Range<u32>) -> f32 {
+        let range = range.start as usize - 1..range.end as usize - 1;
+        let bend = |words: &[u32]| Vec2::new(f32::from_bits(words[0]), f32::from_bits(words[1]));
+        self.0[range.clone()]
+            .iter()
+            .zip(&records[1..][range])
+            .map(|(before, pose)| bend(before).distance(bend(&pose.words[8..10])))
+            .fold(0.0, f32::max)
+    }
+
     pub(super) fn commit(&mut self, records: &[ShorePose]) {
         for (previous, pose) in self.0.iter_mut().zip(&records[1..]) {
             previous.copy_from_slice(&pose.words[8..10]);
