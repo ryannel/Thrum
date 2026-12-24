@@ -66,7 +66,7 @@ struct GroundSurface {
 
 // Near ground: two soils and a share at each corner of the triangle. Equal ones are merged, and the
 // three there is most of are shown.
-fn ground_near_look(layer: u32, local: vec2<f32>, at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> GroundLook {
+fn ground_near_look(layer: u32, local: vec2<f32>, place: GroundPlace) -> GroundLook {
     let cell = clamp(vec2<i32>(floor(local)), vec2(0), vec2(63));
     let f = clamp(local - vec2<f32>(cell), vec2(0.0), vec2(1.0));
     let east = f.x > f.y;
@@ -76,7 +76,7 @@ fn ground_near_look(layer: u32, local: vec2<f32>, at: vec2<f32>, dx: vec2<f32>, 
         textureLoad(ground_near, cell + vec2(1), layer, 0).r);
     let most = corners & vec3(255u);
     let less = (corners >> vec3(8u)) & vec3(255u);
-    if all(most == most.xxx) && all(less == most.xxx) { return ground_soil(most.x, at, dx, dy); }
+    if all(most == most.xxx) && all(less == most.xxx) { return ground_soil(most.x, place); }
     let share = vec3<f32>((corners >> vec3(16u)) & vec3(255u)) / 255.0;
     let first = 1.0 - max(f.x, f.y);
     let last = min(f.x, f.y);
@@ -92,43 +92,61 @@ fn ground_near_look(layer: u32, local: vec2<f32>, at: vec2<f32>, dx: vec2<f32>, 
         else if held > shares.y { ids = vec3(ids.x, id, ids.y); shares = vec3(shares.x, held, shares.y); }
         else if held > shares.z { ids.z = id; shares.z = held; }
     }
-    return ground_meet(ids, shares, at, dx, dy);
+    return ground_meet(ids, shares, place);
 }
 
 // Texels of a painted page: its cells, and as many again as two cells past either edge.
 const GROUND_TEXELS: f32 = 272.0;
 
+// What a pixel covers of a page's picture, made wider all round by so much. Its two ways may lie
+// nearly along each other, so the long and the short way across it are found first: a picture that is
+// still coarse has nothing in its finer mips.
+fn ground_widened(dx: vec2<f32>, dy: vec2<f32>, more: f32) -> mat2x2<f32> {
+    let xx = dx.x * dx.x + dy.x * dy.x + more * more;
+    let yy = dx.y * dx.y + dy.y * dy.y + more * more;
+    let xy = dx.x * dx.y + dy.x * dy.y;
+    let middle = 0.5 * (xx + yy);
+    let apart = length(vec2(0.5 * (xx - yy), xy));
+    let turn = 0.5 * atan2(2.0 * xy, xx - yy);
+    let along = vec2(cos(turn), sin(turn));
+    return mat2x2(along * sqrt(middle + apart),
+        vec2(-along.y, along.x) * sqrt(max(middle - apart, more * more)));
+}
+
 // Far ground, from a page's picture. One that is still coarse is read no more sharply than it is.
 fn ground_far_look(layer: u32, cells: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, blur: f32) -> GroundSurface {
     let uv = (cells + 2.0) * 4.0 / GROUND_TEXELS;
-    let least = blur / GROUND_TEXELS;
-    let across = dx * (4.0 / GROUND_TEXELS);
-    let down = dy * (4.0 / GROUND_TEXELS);
-    let wide = across * max(1.0, least / max(length(across), 1e-9));
-    let deep = down * max(1.0, least / max(length(down), 1e-9));
+    var wide = dx * (4.0 / GROUND_TEXELS);
+    var deep = dy * (4.0 / GROUND_TEXELS);
+    if blur > 1.0 {
+        let both = ground_widened(wide, deep, 1.08 * sqrt(blur * blur - 1.0) / GROUND_TEXELS);
+        wide = both[0];
+        deep = both[1];
+    }
     let first = textureSampleGrad(ground_painted, ground_paint_sampler, uv, layer * 2u, wide, deep);
     let second = textureSampleGrad(ground_painted, ground_paint_sampler, uv, layer * 2u + 1u, wide, deep);
     let flat_part = second.xy * 2.0 - 1.0;
     let normal = vec3(flat_part.x, sqrt(max(1.0 - dot(flat_part, flat_part), 0.0)), flat_part.y);
     return GroundSurface(first.rgb * first.rgb, first.a, normal, second.z,
-        saturate(second.w * 4.0 - 3.0), min(second.w, 0.7) / 0.7);
+        saturate(second.w * 8.0 - 7.0), min(second.w, 0.75));
 }
 
 fn ground_surface(input: GroundOutput) -> GroundSurface {
     let bias = exp2(view.mip_bias);
-    let dx = dpdx(input.world_position.xz) * bias;
-    let dy = dpdy(input.world_position.xz) * bias;
+    let place = GroundPlace(input.world_position, normalize(input.normal),
+        dpdx(input.world_position) * bias, dpdy(input.world_position) * bias);
+    let dx = place.dx.xz;
+    let dy = place.dy.xz;
     let level = input.picture.x;
     let stride = f32(1u << level) * ground.cell;
     let blur = vec2<f32>(vec2(input.picture.w & 255u, (input.picture.w >> 8u) & 255u)) / 32.0;
     var surface: GroundSurface;
     if level == 0u {
         // Whole pictures of soils from the world's own middle, so that pages meet.
-        let look = ground_near_look(input.picture.y, input.uv, input.world_position.xz, dx, dy);
-        let up = normalize(input.normal);
+        let look = ground_near_look(input.picture.y, input.uv, place);
         surface.colour = look.colour;
         surface.occlusion = look.occlusion;
-        surface.normal = normalize(vec3(up.xz - look.rise * up.y, up.y).xzy);
+        surface.normal = normalize(place.normal - look.bends);
         surface.roughness = look.roughness;
         surface.metal = look.metal;
         surface.varies = look.varies;
@@ -151,13 +169,19 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
     }
     if surface.varies > 0.0 {
         // Near and far alike, so nothing in it changes as ground comes near.
-        let vary = ground_vary(input.world_position.xz, dx, dy);
-        surface.colour *= ground_tint(vary, surface.varies);
-        let rise = vary.rise * surface.varies;
-        let up = surface.normal;
-        surface.normal = normalize(vec3(up.x - rise.x * up.y, up.y, up.z - rise.y * up.y));
+        let vary = ground_vary(place, surface.varies);
+        surface.colour *= vary.tint;
+        surface.normal = normalize(surface.normal - vary.bends);
     }
     return surface;
+}
+
+// The Sun lights no lump on a slope that it does not reach, and one that it only grazes no more
+// than a little: what shades a slope is found for the slope and not for its lumps.
+fn ground_lit(normal: vec3<f32>, slope: vec3<f32>) -> vec3<f32> {
+    let sun = light.direction_to_light.xyz;
+    let most = max(dot(slope, sun), 0.0) * 6.0;
+    return normalize(normal - sun * max(dot(normal, sun) - most, 0.0));
 }
 
 fn ground_shade(input: GroundOutput, front_facing: bool, shadowed: bool) -> OpaqueFragmentOutput {
@@ -169,7 +193,8 @@ fn ground_shade(input: GroundOutput, front_facing: bool, shadowed: bool) -> Opaq
     var material: MaterialRecord;
     material.base = vec4(1.0);
     material.surface = vec4(1.0);
-    let colour = shade_texels(plain, receiver, front_facing, shadowed, material, surface.normal,
+    let colour = shade_texels(plain, receiver, front_facing, shadowed, material,
+        ground_lit(surface.normal, plain.normal),
         vec4(surface.colour, 1.0), vec4(surface.occlusion, surface.roughness, surface.metal, 1.0),
         vec4(0.0));
     return opaque_fragment_output(plain, colour);

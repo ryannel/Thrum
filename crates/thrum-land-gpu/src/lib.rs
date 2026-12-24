@@ -31,7 +31,7 @@ use thrum_render::{
 };
 use web_time::Instant;
 
-use gpu::{CORNERS, Frame, Kit, PaintPlace, Programs, Soils, Store};
+use gpu::{CORNERS, Frame, Kit, PaintPlace, Programs, Soils, Store, WALL};
 use maker::{Maker, Want, make_all};
 use pages::{Drawn, Pages, SHARP, float};
 use select::{Eye, RING, START};
@@ -65,7 +65,7 @@ struct Live {
     /// The pages to paint in this frame: each one's layer and texels a cell.
     painting: Vec<(u32, i32)>,
     /// Which patches each pass draws.
-    lists: Vec<(Option<SunLayerKey>, std::ops::Range<u32>)>,
+    lists: Vec<(Option<SunLayerKey>, [std::ops::Range<u32>; 2])>,
     /// The device has drawn this ground before.
     known: bool,
     #[cfg(not(target_arch = "wasm32"))]
@@ -151,7 +151,7 @@ impl Ground {
             return;
         };
         let list = live.lists.iter().find(|(known, _)| *known == key);
-        let Some((_, list)) = list.filter(|(_, list)| !list.is_empty()) else {
+        let Some((_, [ground, walls])) = list.filter(|(_, [ground, _])| !ground.is_empty()) else {
             return;
         };
         let Some(program) = program(programs) else {
@@ -166,7 +166,10 @@ impl Ground {
         pass.set_bind_group(group, bound, &[]);
         pass.set_vertex_buffer(0, live.store.squares.slice(..));
         pass.set_index_buffer(kit.grid.slice(..), wgpu::IndexFormat::Uint16);
-        pass.draw_indexed(0..CORNERS, 0, list.clone());
+        pass.draw_indexed(0..CORNERS, 0, ground.clone());
+        if !walls.is_empty() {
+            pass.draw_indexed(CORNERS..CORNERS + WALL, 0, walls.clone());
+        }
     }
 }
 
@@ -260,17 +263,22 @@ impl Live {
         let mut squares = Vec::new();
         self.lists.clear();
         let mut list = |key, wanted: &dyn Fn(ShadowBounds) -> bool| {
-            let first = squares.len();
-            let drawn = self.drawn.squares.iter();
-            squares.extend(drawn.filter(|(_, box_)| wanted(*box_)).map(|(square, _)| *square));
-            let count = |len: usize| u32::try_from(len).unwrap_or(0);
-            self.lists.push((key, count(first)..count(squares.len())));
+            let ranges = [&self.drawn.squares, &self.drawn.walls].map(|drawn| {
+                let count = |len: usize| u32::try_from(len).unwrap_or(0);
+                let first = count(squares.len());
+                let seen = drawn.iter().filter(|(_, bounds)| wanted(*bounds));
+                squares.extend(seen.map(|(square, _)| *square));
+                first..count(squares.len())
+            });
+            self.lists.push((key, ranges));
         };
         list(None, &|bounds| bounds.overlaps_clip(frame.view_proj));
         for layer in frame.sun_layers.as_slice() {
             list(Some(layer.key), &|bounds| {
                 layer.overlaps(bounds)
-                    && frame.sun_casters.is_none_or(|volume| volume.overlaps(bounds))
+                    && frame
+                        .sun_casters
+                        .is_none_or(|volume| volume.overlaps(bounds))
             });
         }
         let land = &self.shown.land;
@@ -286,6 +294,8 @@ impl Live {
             size,
             top: u32::from(land.top()),
             start: START,
+            floor: self.pages.floor(),
+            padding: [0.0; 3],
         };
         let cones = bytemuck::cast_slice(&self.drawn.selection.cones);
         self.store

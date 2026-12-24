@@ -34,7 +34,8 @@ pub(crate) struct Rays {
 fn mesh(land: &Land) -> Mesh {
     let [wide, deep] = land.cells();
     let stride = (wide.max(deep) + SQUARES - 1) / SQUARES;
-    let along = |cells: i32| (0..=(cells + stride - 1) / stride).map(move |at| (at * stride).min(cells));
+    let along =
+        |cells: i32| (0..=(cells + stride - 1) / stride).map(move |at| (at * stride).min(cells));
     let places: Vec<_> = along(deep)
         .flat_map(|z| along(wide).map(move |x| [x, z]))
         .map(|[x, z]| {
@@ -90,7 +91,11 @@ impl Rays {
         let Stage::Making(made) = &self.stage else {
             return;
         };
-        let mesh = if patient { made.recv().ok() } else { made.try_recv().ok() };
+        let mesh = if patient {
+            made.recv().ok()
+        } else {
+            made.try_recv().ok()
+        };
         if let Some(mesh) = mesh {
             self.stage = Stage::Built(self.structure(kit, encoder, &mesh));
         }

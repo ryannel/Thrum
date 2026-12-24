@@ -84,6 +84,8 @@ pub(crate) struct Square {
 pub(crate) struct Drawn {
     pub(crate) selection: Selection,
     pub(crate) squares: Vec<(Square, ShadowBounds)>,
+    /// The walls down from the land's edge. They close it, so a low Sun does not shine in under it.
+    pub(crate) walls: Vec<(Square, ShadowBounds)>,
 }
 
 pub(crate) struct Pages {
@@ -102,12 +104,7 @@ pub(crate) struct Pages {
 pub(crate) fn sizes(land: &Land) -> [usize; 3] {
     let [wide, deep] = land.cells();
     let pages = |level: u8| {
-        let side = PageKey {
-            level,
-            x: 0,
-            z: 0,
-        }
-        .side();
+        let side = PageKey { level, x: 0, z: 0 }.side();
         let along = |cells: i32| usize::try_from((cells + side - 1) / side).unwrap_or(1);
         along(wide) * along(deep)
     };
@@ -175,7 +172,10 @@ impl Pages {
         let paint = page.paint.take();
         if let Some(held) = self.held.get_mut(&key) {
             if let Some(paint) = paint
-                && want.density > held.density.max(held.source.as_ref().map_or(0, |(d, _)| *d))
+                && want.density
+                    > held
+                        .density
+                        .max(held.source.as_ref().map_or(0, |(d, _)| *d))
             {
                 held.source = Some((want.density, paint));
                 held.painting = false;
@@ -186,7 +186,13 @@ impl Pages {
         if self.free.heights.is_empty() {
             self.evict(|_| true)?;
         }
-        if if near { &self.free.near } else { &self.free.painted }.is_empty() {
+        if if near {
+            &self.free.near
+        } else {
+            &self.free.painted
+        }
+        .is_empty()
+        {
             self.evict(|other| (other.level == 0) == near)?;
         }
         let heights = self.free.heights.pop()?;
@@ -204,7 +210,11 @@ impl Pages {
                 source: paint.map(|paint| (want.density, paint)),
                 painting: false,
                 arrived: 0.0,
-                sharpened: if near || want.density == SHARP { 1.0 } else { 0.0 },
+                sharpened: if near || want.density == SHARP {
+                    1.0
+                } else {
+                    0.0
+                },
                 used: self.frame,
                 ranges: quarters(&page.heights),
             },
@@ -252,7 +262,13 @@ impl Pages {
             .filter_map(|(key, held)| {
                 held.painting = false;
                 let (density, paint) = held.source.as_ref()?;
-                Some((*density, std::cmp::Reverse(key.level), key.x, key.z, paint.texels.len()))
+                Some((
+                    *density,
+                    std::cmp::Reverse(key.level),
+                    key.x,
+                    key.z,
+                    paint.texels.len(),
+                ))
             })
             .collect();
         next.sort_unstable();
@@ -294,8 +310,7 @@ impl Pages {
     /// Whether a page can be drawn: it is there, and so is the coarser one it turns into.
     fn ready(&self, key: PageKey) -> bool {
         self.held.get(&key).is_some_and(Held::drawable)
-            && (key.level >= self.top
-                || self.held.get(&key.above()).is_some_and(Held::drawable))
+            && (key.level >= self.top || self.held.get(&key.above()).is_some_and(Held::drawable))
     }
 
     /// Choose the squares of a picture. `seconds` have passed since the last one, or all is to
@@ -303,6 +318,7 @@ impl Pages {
     pub(crate) fn draw(&mut self, eye: Eye, seconds: Option<f32>, out: &mut Drawn) {
         self.frame += 1;
         out.squares.clear();
+        out.walls.clear();
         self.want(eye, &mut out.selection);
         let root = PageKey {
             level: self.top,
@@ -344,9 +360,11 @@ impl Pages {
             select(self.land.cells(), self.top, eye, &cones, &mut out.selection);
             let before = late.len();
             let mut wholly = |key: PageKey| {
-                if key.level < self.top && !late.iter().any(|(known, cone)| {
-                    *known == key && cone.reach >= RING * whole(key.stride())
-                }) {
+                if key.level < self.top
+                    && !late.iter().any(|(known, cone)| {
+                        *known == key && cone.reach >= RING * whole(key.stride())
+                    })
+                {
                     late.push((key, Cone::over(key, 0.0)));
                 }
             };
@@ -372,11 +390,40 @@ impl Pages {
                 break;
             }
         }
+        let floor = self.floor();
         for patch in &out.selection.patches {
-            if let Some(square) = self.square(patch) {
-                out.squares.push(square);
+            let Some((square, bounds)) = self.square(patch) else {
+                continue;
+            };
+            out.squares.push((square, bounds));
+            for side in self.ends(patch) {
+                let mut wall = square;
+                wall.picture[3] = side;
+                let foot = [0, 1].map(|axis| self.at(axis, patch.corner[axis]));
+                let foot = [foot[0], floor, foot[1]];
+                let down = ShadowBounds::new(foot, foot).map_or(bounds, |foot| foot.union(bounds));
+                out.walls.push((wall, down));
             }
         }
+    }
+
+    /// The sides of a patch that lie on the edge of the land: north, south, west and east.
+    fn ends(&self, patch: &Patch) -> impl Iterator<Item = u32> + use<> {
+        let side = PATCH << patch.level;
+        let [x, z] = [0, 1].map(|axis| {
+            let first = patch.corner[axis];
+            [first == 0, first + side >= self.land.cells()[axis]]
+        });
+        let ends = [z[0], z[1], x[0], x[1]];
+        (0..)
+            .zip(ends)
+            .filter_map(|(side, end)| end.then_some(side))
+    }
+
+    /// Where a line of cells lies in the world, along x or along z.
+    fn at(&self, axis: usize, cells: i32) -> f32 {
+        let cells = cells.min(self.land.cells()[axis]);
+        float(self.land.origin()[axis]) + whole(cells) * float(self.land.cell())
     }
 
     /// Note the pages that the eye should have, and will have a little farther on.
@@ -407,7 +454,8 @@ impl Pages {
         for key in keys {
             let held = self.held.get_mut(&key).map(|held| {
                 held.used = self.frame;
-                held.density.max(held.source.as_ref().map_or(0, |(density, _)| *density))
+                held.density
+                    .max(held.source.as_ref().map_or(0, |(density, _)| *density))
             });
             let density = match held {
                 None if self.lost(key) => continue,
@@ -416,7 +464,11 @@ impl Pages {
                 Some(_) => continue,
             };
             // First whatever has nothing, the coarse before the fine, then what is near.
-            let order = if density == 1 { -f32::from(key.level) } else { away(key) };
+            let order = if density == 1 {
+                -f32::from(key.level)
+            } else {
+                away(key)
+            };
             wants.push((density, order, Want { key, density }));
         }
         wants.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
@@ -428,21 +480,21 @@ impl Pages {
         let held = self.held.get(&key)?;
         let over = self.held.get(&key.above()).filter(|_| key.level < self.top);
         let corner = key.corner();
-        let quarter = usize::from(patch.corner[0] > corner[0])
-            + 2 * usize::from(patch.corner[1] > corner[1]);
+        let quarter =
+            usize::from(patch.corner[0] > corner[0]) + 2 * usize::from(patch.corner[1] > corner[1]);
         let [low, high] = held.ranges[quarter];
-        let [origin, cell] = [self.land.origin().map(float), [float(self.land.cell()); 2]];
-        let at = |axis: usize, cells: i32| {
-            origin[axis] + whole(cells.min(self.land.cells()[axis])) * cell[axis]
-        };
         // A slid vertex stands on one that is a cell of the patch before it.
         let side = PATCH << patch.level;
         let bounds = ShadowBounds::new(
-            [at(0, patch.corner[0]), low, at(1, patch.corner[1])],
             [
-                at(0, patch.corner[0] + side),
+                self.at(0, patch.corner[0]),
+                low,
+                self.at(1, patch.corner[1]),
+            ],
+            [
+                self.at(0, patch.corner[0] + side),
                 high,
-                at(1, patch.corner[1] + side),
+                self.at(1, patch.corner[1] + side),
             ],
         )?;
         let pack = |blur: f32| {
@@ -470,19 +522,23 @@ impl Pages {
         ))
     }
 
+    /// A height under all the ground that is held.
+    pub(crate) fn floor(&self) -> f32 {
+        self.range().map_or(0.0, |[low, _]| low - 1.0)
+    }
+
+    fn range(&self) -> Option<[f32; 2]> {
+        let ranges = self.held.values().flat_map(|held| held.ranges);
+        ranges.reduce(|[low, high], [other, higher]| [low.min(other), high.max(higher)])
+    }
+
     /// The box round all the ground that is held.
     pub(crate) fn bounds(&self) -> Option<ShadowBounds> {
-        let origin = self.land.origin().map(float);
-        let cell = float(self.land.cell());
-        let [wide, deep] = self.land.cells().map(|cells| whole(cells) * cell);
-        let mut ranges = self.held.values().flat_map(|held| held.ranges);
-        let first = ranges.next()?;
-        let [low, high] = ranges.fold(first, |[low, high], [other, higher]| {
-            [low.min(other), high.max(higher)]
-        });
+        let [_, high] = self.range()?;
+        let [wide, deep] = self.land.cells();
         ShadowBounds::new(
-            [origin[0], low, origin[1]],
-            [origin[0] + wide, high, origin[1] + deep],
+            [self.at(0, 0), self.floor(), self.at(1, 0)],
+            [self.at(0, wide), high, self.at(1, deep)],
         )
     }
 }
@@ -506,4 +562,50 @@ fn quarters(heights: &[f32]) -> [[f32; 2]; 4] {
         }
     }
     ranges
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use thrum_land::{Heights, Number, Soil};
+
+    #[test]
+    fn a_wall_closes_every_edge_of_the_land_and_no_other_place() {
+        let n = Number::literal;
+        let rises = Box::new(move |x: Number, _: Number| x * n(0.25));
+        let soils = vec![Soil::default()];
+        let land = Land::new([512, 320], n(2.0), [n(0.0); 2], Heights::Rule(rises), soils);
+        let mut pages = Pages::new(Arc::new(land.expect("land")));
+        let mut drawn = Drawn::default();
+        let eye = Eye {
+            at: [130.0, 40.0],
+            lens: 1.0,
+        };
+        loop {
+            pages.draw(eye, None, &mut drawn);
+            if pages.wants.is_empty() {
+                break;
+            }
+            for (want, page) in crate::maker::make_all(&pages.land, &pages.wants) {
+                pages.accept(want, page);
+            }
+            pages.paint(usize::MAX);
+        }
+        let mut lengths = [0; 4];
+        for (wall, _) in &drawn.walls {
+            let [x, z, ..] = wall.corners;
+            let side = PATCH << wall.shape[0];
+            let ends = [z == 0, z + side >= 320, x == 0, x + side >= 512];
+            let on = wall.picture[3] as usize;
+            assert!(ends[on], "{x} {z} on side {on}");
+            // The last patches reach over the edge, and end on it.
+            let within = if on < 2 { 512 - x } else { 320 - z };
+            lengths[on] += side.min(within);
+        }
+        assert_eq!(lengths, [512, 512, 320, 320]);
+        assert!(
+            (pages.floor() + 1.0).abs() < 1e-6,
+            "a metre under the lowest"
+        );
+    }
 }

@@ -14,6 +14,8 @@ struct GroundFrame {
     size: vec2<f32>,
     top: u32,
     start: f32,
+    // A height under all of it, where the walls along its edge end.
+    floor: f32,
 }
 struct GroundCone { low: vec2<f32>, high: vec2<f32>, reach: f32, a: f32, b: f32, c: f32 }
 @group(GROUND) @binding(0) var<uniform> ground: GroundFrame;
@@ -25,7 +27,8 @@ struct GroundPatch {
     @location(0) corners: vec4<i32>,
     // Its level, the page's heights, and its first cone and their count.
     @location(1) shape: vec4<u32>,
-    // The page's soils or picture, the coarser page's picture, how sharp both are.
+    // The page's soils or picture, the coarser page's picture, how sharp both are, and the side of
+    // the patch that a wall stands on: north, south, west or east.
     @location(2) picture: vec4<u32>,
 }
 
@@ -62,8 +65,23 @@ fn ground_rise(layer: u32, texel: vec2<i32>, reach: i32, metres: f32) -> vec2<f3
     return vec2(east - west, south - north) / (2.0 * metres);
 }
 
+// Corners past the patch's own belong to a wall along one of its sides, first along the ground and
+// then along the floor, left to right as somebody outside sees it.
+const GROUND_CORNERS: u32 = 1089u;
+
+fn ground_grid(index: u32, side: u32) -> vec2<i32> {
+    if index < GROUND_CORNERS { return vec2<i32>(i32(index % 33u), i32(index / 33u)); }
+    let along = i32((index - GROUND_CORNERS) % 33u);
+    switch side {
+        case 0u: { return vec2(32 - along, 0); }
+        case 1u: { return vec2(along, 32); }
+        case 2u: { return vec2(0, along); }
+        default: { return vec2(32, 32 - along); }
+    }
+}
+
 fn ground_point(index: u32, square: GroundPatch) -> GroundPoint {
-    let grid = vec2<i32>(i32(index % 33u), i32(index / 33u));
+    let grid = ground_grid(index, square.picture.w);
     let level = square.shape.x;
     let layer = square.shape.y;
     let stride = i32(1u << level);
@@ -89,5 +107,10 @@ fn ground_point(index: u32, square: GroundPatch) -> GroundPoint {
     point.normal = normalize(vec3(-rise.x, 1.0, -rise.y));
     point.local = at - vec2<f32>(square.corners.zw);
     point.slid = slid;
+    if index >= GROUND_CORNERS {
+        let out = f32(square.picture.w & 1u) * 2.0 - 1.0;
+        point.normal = select(vec3(0.0, 0.0, out), vec3(out, 0.0, 0.0), square.picture.w >= 2u);
+        if index >= GROUND_CORNERS + 33u { point.world.y = ground.floor; }
+    }
     return point;
 }

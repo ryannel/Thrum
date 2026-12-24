@@ -104,12 +104,19 @@ mod threads {
         pub(crate) fn ask(&mut self, land: &Arc<Land>, wants: &[Want]) {
             let (orders, bell) = &*self.orders;
             let mut orders = orders.lock().unwrap_or_else(PoisonError::into_inner);
-            if !orders.land.as_ref().is_some_and(|known| Arc::ptr_eq(known, land)) {
+            if !orders
+                .land
+                .as_ref()
+                .is_some_and(|known| Arc::ptr_eq(known, land))
+            {
                 orders.land = Some(Arc::clone(land));
                 orders.epoch += 1;
                 orders.busy.clear();
             }
-            let next = wants.iter().rev().filter(|want| !orders.busy.contains(want));
+            let next = wants
+                .iter()
+                .rev()
+                .filter(|want| !orders.busy.contains(want));
             orders.wants = next.copied().collect();
             if !orders.wants.is_empty() {
                 bell.notify_all();
@@ -195,7 +202,11 @@ mod inline {
 
         /// Ask for these pages of a land, the first of them first, and for no others.
         pub(crate) fn ask(&mut self, land: &Arc<Land>, wants: &[Want]) {
-            if !self.land.as_ref().is_some_and(|known| Arc::ptr_eq(known, land)) {
+            if !self
+                .land
+                .as_ref()
+                .is_some_and(|known| Arc::ptr_eq(known, land))
+            {
                 self.land = Some(Arc::clone(land));
                 self.begun = None;
             }
@@ -263,7 +274,10 @@ mod tests {
             std::thread::yield_now();
         }
         made.sort_by_key(|(want, _)| want.key);
-        assert_eq!(made.iter().map(|(want, _)| *want).collect::<Vec<_>>(), [want(0), want(1)]);
+        assert_eq!(
+            made.iter().map(|(want, _)| *want).collect::<Vec<_>>(),
+            [want(0), want(1)]
+        );
         let whole = make_all(&second, &[want(0), want(1)]);
         for ((_, a), (_, b)) in made.iter().zip(whole.iter().rev()) {
             let same = a.key == b.key && a.heights == b.heights;

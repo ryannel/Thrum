@@ -105,6 +105,8 @@ pub struct SoilLook {
     pub roughness: f32,
     /// How much of a soil with no pictures is metal.
     pub metal: f32,
+    /// Whether it lies on cliffs, where its pictures are laid from the side.
+    pub cliff: bool,
 }
 
 /// A land and how each of its soils looks, in its soils' order.

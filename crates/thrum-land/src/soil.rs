@@ -262,7 +262,11 @@ mod tests {
                 };
                 let mix = Mix::of(&soils, &place);
                 let less = f64::from(mix.share) / 255.0;
-                rock += if mix.most == 1 { 1.0 - less } else { less * f64::from(mix.less) };
+                rock += if mix.most == 1 {
+                    1.0 - less
+                } else {
+                    less * f64::from(mix.less)
+                };
                 alone += i32::from(mix.share == 0);
             }
             let share = rock / 4_000.0;

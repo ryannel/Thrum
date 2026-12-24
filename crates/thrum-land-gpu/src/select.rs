@@ -59,11 +59,7 @@ impl Cone {
 
     /// Its least number over a square, which is at one of the corners.
     fn least(&self, low: [f32; 2], high: [f32; 2]) -> f32 {
-        let apart = |axis: usize, at: f32| {
-            (self.low[axis] - at)
-                .max(at - self.high[axis])
-                .max(0.0)
-        };
+        let apart = |axis: usize, at: f32| (self.low[axis] - at).max(at - self.high[axis]).max(0.0);
         let x = apart(0, low[0]).max(apart(0, high[0]));
         let z = apart(1, low[1]).max(apart(1, high[1]));
         self.reach - x.hypot(z)
@@ -290,5 +286,112 @@ mod tests {
             most = most.max(late.len());
         }
         assert!(most > 20);
+    }
+
+    /// The height of the ground at a point as a picture draws it.
+    fn drawn(
+        selection: &Selection,
+        top: u8,
+        eye: Eye,
+        height: &dyn Fn(i32, i32) -> f32,
+        at: [f32; 2],
+    ) -> f32 {
+        let under = |patch: &&Patch| {
+            let side = whole(PATCH << patch.level);
+            (0..2).all(|axis| {
+                let from = whole(patch.corner[axis]);
+                at[axis] >= from && at[axis] < from + side
+            })
+        };
+        let patch = selection.patches.iter().find(under).expect("a patch");
+        let stride = 1 << patch.level;
+        let corner = |x: i32, z: i32| {
+            let grid = [x, z];
+            let place = [0, 1].map(|axis| patch.corner[axis] + grid[axis] * stride);
+            let k = slid(selection, patch, top, eye, place.map(whole));
+            let even = [0, 1].map(|axis| place[axis] - (grid[axis] & 1) * stride);
+            let from = height(place[0], place[1]);
+            let onto = height(even[0], even[1]);
+            let across =
+                [0, 1].map(|axis| whole(place[axis]) + (whole(even[axis] - place[axis])) * k);
+            [across[0], across[1], from + (onto - from) * k]
+        };
+        let place = [0, 1].map(|axis| (at[axis] - whole(patch.corner[axis])) / whole(stride));
+        #[expect(clippy::cast_possible_truncation, reason = "a patch has 32 cells")]
+        let cell = place.map(|at| at.floor() as i32);
+        // A vertex slides by no more than a cell, so the triangle over the point is near its own.
+        for z in (cell[1] - 1).max(0)..=(cell[1] + 1).min(PATCH - 1) {
+            for x in (cell[0] - 1).max(0)..=(cell[0] + 1).min(PATCH - 1) {
+                let (first, last) = (corner(x, z), corner(x + 1, z + 1));
+                for middle in [corner(x + 1, z), corner(x, z + 1)] {
+                    let cross = |a: [f32; 3], b: [f32; 3]| {
+                        (b[0] - a[0]) * (at[1] - a[1]) - (b[1] - a[1]) * (at[0] - a[0])
+                    };
+                    let shares = [
+                        cross(middle, last),
+                        cross(last, first),
+                        cross(first, middle),
+                    ];
+                    let all: f32 = shares.iter().sum();
+                    if all.abs() > 1e-3 && shares.iter().all(|share| share / all >= -1e-4) {
+                        let heights = [first[2], middle[2], last[2]];
+                        let pairs = heights.iter().zip(shares);
+                        return pairs.map(|(height, share)| height * share / all).sum();
+                    }
+                }
+            }
+        }
+        panic!("no triangle of {patch:?} lies over {at:?}");
+    }
+
+    #[test]
+    fn ground_hardly_moves_when_its_level_changes() {
+        use thrum_land::{Noise, Number};
+        let float = |value: Number| f32::from_bits(value.to_bits());
+        let number = |value: i32| Number::literal(whole(value));
+        let land = Noise::new(44);
+        // Crags 140 m high, with humps two or three cells across on them.
+        let height = |x: i32, z: i32| {
+            let [x, z] = [x, z].map(number);
+            70.0 * float(land.ridges(x, z, number(380))) + 6.0 * float(land.hills(x, z, number(70)))
+        };
+        let mut most = 0.0_f32;
+        let mut changes = 0;
+        for place in 0..24 {
+            let at = [200.3 + whole(place * 26), 340.7 + whole(place * 13 % 90)];
+            let mut before: Option<f32> = None;
+            // Somebody flies past at 14 m/s, sixty pictures a second, through two rings' ends.
+            for picture in 0..200 {
+                let away = 108.0 + 160.0 * whole(place % 2) + 0.234 * whole(picture);
+                let eye = Eye {
+                    at: [at[0], at[1] + away],
+                    lens: 1.0,
+                };
+                let mut selection = Selection::default();
+                select([1024; 2], 4, eye, &[], &mut selection);
+                let here = drawn(&selection, 4, eye, &height, at);
+                if let Some(last) = before {
+                    most = most.max((here - last).abs());
+                }
+                changes += i32::from((here - height_of(&height, at)).abs() > 0.05);
+                before = Some(here);
+            }
+        }
+        println!("at most {most} m from one picture to the next");
+        assert!(most < 0.1, "{most} m");
+        assert!(changes > 100, "the ground did thin: {changes}");
+    }
+
+    /// The height of the finest ground at a point.
+    fn height_of(height: &dyn Fn(i32, i32) -> f32, at: [f32; 2]) -> f32 {
+        #[expect(clippy::cast_possible_truncation, reason = "a few hundred cells")]
+        let cell = at.map(|at| at.floor() as i32);
+        let [u, v] = [0, 1].map(|axis| at[axis] - whole(cell[axis]));
+        let (a, d) = (height(cell[0], cell[1]), height(cell[0] + 1, cell[1] + 1));
+        if u > v {
+            a * (1.0 - u) + height(cell[0] + 1, cell[1]) * (u - v) + d * v
+        } else {
+            a * (1.0 - v) + height(cell[0], cell[1] + 1) * (v - u) + d * u
+        }
     }
 }

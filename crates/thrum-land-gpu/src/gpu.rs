@@ -35,6 +35,8 @@ pub(crate) struct Frame {
     pub(crate) size: [f32; 2],
     pub(crate) top: u32,
     pub(crate) start: f32,
+    pub(crate) floor: f32,
+    pub(crate) padding: [f32; 3],
 }
 
 #[repr(C)]
@@ -45,25 +47,31 @@ struct Soil {
     varies: [f32; 4],
 }
 
+/// Bytes a texel to paint takes: its soils, its normal and its height.
+const TEXEL: u64 = 12;
+
 /// Layers before the first soil's: how all ground varies from place to place.
 const VARIES: u32 = 2;
 /// The kind of `made.wgsl` that makes them.
 const VARIES_KIND: u32 = 6;
 
-/// How unlike itself a soil is from place to place, and how much its picture shows again, larger.
-const fn varies(pictures: &Pictures) -> [f32; 4] {
-    let [apart, larger] = match pictures {
+/// How a soil varies from place to place (`ground_vary` in `soils.wgsl`), how much its picture shows
+/// again, larger, and whether it is laid from the side.
+const fn varies(look: &SoilLook) -> [f32; 4] {
+    const EARTH: f32 = 0.25;
+    const ROCK: f32 = 0.75;
+    let [apart, larger] = match look.pictures {
         // One material all over is the colour somebody asked for.
         Pictures::None => [0.0, 0.0],
-        Pictures::Made(MadeSoil::Grass) => [1.0, 0.0],
-        Pictures::Made(MadeSoil::Rock) => [0.7, 1.0],
-        Pictures::Made(MadeSoil::Mud) => [0.45, 0.0],
-        Pictures::Made(MadeSoil::Snow) => [0.16, 0.25],
-        Pictures::Made(MadeSoil::Sand) => [0.3, 0.0],
-        Pictures::Made(MadeSoil::Gravel) => [0.6, 0.35],
-        Pictures::Held(_) => [0.6, 0.35],
+        Pictures::Made(MadeSoil::Grass) => [EARTH, 0.0],
+        Pictures::Made(MadeSoil::Rock) => [ROCK, 1.0],
+        Pictures::Made(MadeSoil::Mud) => [0.45 * EARTH, 0.0],
+        Pictures::Made(MadeSoil::Snow) => [0.16 * EARTH, 0.25],
+        Pictures::Made(MadeSoil::Sand) => [0.3 * EARTH, 0.0],
+        Pictures::Held(_) if look.cliff => [0.6, 0.6],
+        Pictures::Made(MadeSoil::Gravel) | Pictures::Held(_) => [0.6 * EARTH, 0.35],
     };
-    [apart, larger, 0.0, 0.0]
+    [apart, larger, if look.cliff { 1.0 } else { 0.0 }, 0.0]
 }
 
 /// `GroundPaint` of `paint.wgsl`.
@@ -75,7 +83,11 @@ pub(crate) struct PaintPlace {
     pub(crate) side: u32,
 }
 
-const fn buffer(binding: u32, stages: wgpu::ShaderStages, uniform: bool) -> wgpu::BindGroupLayoutEntry {
+const fn buffer(
+    binding: u32,
+    stages: wgpu::ShaderStages,
+    uniform: bool,
+) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: stages,
@@ -180,10 +192,7 @@ impl Bindings {
         };
         Self {
             shape: layout("ground shape", &shape),
-            whole: layout(
-                "ground",
-                &[&shape[..], &soils(S::FRAGMENT), &near].concat(),
-            ),
+            whole: layout("ground", &[&shape[..], &soils(S::FRAGMENT), &near].concat()),
             paint: layout(
                 "ground paint",
                 &[
@@ -193,7 +202,10 @@ impl Bindings {
                 ],
             ),
             soils: layout("ground soils", &soils(S::COMPUTE)),
-            halve: layout("ground halving", &[texture(0, S::COMPUTE, PLAIN), written(1)]),
+            halve: layout(
+                "ground halving",
+                &[texture(0, S::COMPUTE, PLAIN), written(1)],
+            ),
             make: layout(
                 "ground soil",
                 &[buffer(0, S::COMPUTE, true), written(1), written_heights],
@@ -276,52 +288,53 @@ impl Programs {
             ],
             immediate_size: 0,
         });
-        let pipeline = |label, entry: &str, colours: &[wgpu::TextureFormat], format, again: bool| {
-            let targets: Vec<_> = colours
-                .iter()
-                .map(|&format| {
-                    Some(wgpu::ColorTargetState {
-                        format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
+        let pipeline =
+            |label, entry: &str, colours: &[wgpu::TextureFormat], format, again: bool| {
+                let targets: Vec<_> = colours
+                    .iter()
+                    .map(|&format| {
+                        Some(wgpu::ColorTargetState {
+                            format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })
                     })
-                })
-                .collect();
-            device.render(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("ground_vertex"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    buffers: &[Some(SQUARES)],
-                },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: Some(wgpu::Face::Back),
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format,
-                    depth_write_enabled: Some(!again),
-                    depth_compare: Some(if again {
-                        wgpu::CompareFunction::Equal
-                    } else {
-                        wgpu::CompareFunction::Greater
+                    .collect();
+                device.render(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some("ground_vertex"),
+                        compilation_options: wgpu::PipelineCompilationOptions::default(),
+                        buffers: &[Some(SQUARES)],
+                    },
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: Some(wgpu::Face::Back),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format,
+                        depth_write_enabled: Some(!again),
+                        depth_compare: Some(if again {
+                            wgpu::CompareFunction::Equal
+                        } else {
+                            wgpu::CompareFunction::Greater
+                        }),
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
                     }),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(entry),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    targets: &targets,
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some(entry),
+                        compilation_options: wgpu::PipelineCompilationOptions::default(),
+                        targets: &targets,
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
         let entry = match surface.fragment_entry {
             "shadowed_fragment" => "ground_shadowed_fragment",
             _ => "ground_fragment",
@@ -443,8 +456,9 @@ pub(crate) struct Kit {
     painted: wgpu::Sampler,
 }
 
-/// Corners of a patch's triangles.
+/// Corners of a patch's triangles, and of those of a wall along one side of it, which come after.
 pub(crate) const CORNERS: u32 = (PATCH * PATCH * 6).cast_unsigned();
+pub(crate) const WALL: u32 = (PATCH * 6).cast_unsigned();
 
 impl Kit {
     pub(crate) fn new(device: &DeviceSite, queue: &wgpu::Queue) -> Self {
@@ -452,16 +466,19 @@ impl Kit {
         let painters = Painters::new(device, &bindings);
         let grid = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ground patch corners"),
-            size: u64::from(CORNERS) * 2,
+            size: u64::from(CORNERS + WALL) * 2,
             usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let side = PATCH.cast_unsigned();
+        // Cut from the lowest x and z to the highest, as collision is. The wall's two rows follow
+        // the patch's as if they were two more.
+        let wall = (side + 1) * side + side + 1;
         let corners: Vec<u16> = (0..side * side)
-            .flat_map(|cell| {
-                let north = cell / side * (side + 1) + cell % side;
+            .map(|cell| cell / side * (side + 1) + cell % side)
+            .chain(wall..wall + side)
+            .flat_map(|north| {
                 let south = north + side + 1;
-                // Cut from the lowest x and z to the highest, as collision is.
                 [north, south, south + 1, north, south + 1, north + 1]
             })
             .map(|corner| u16::try_from(corner).unwrap_or(0))
@@ -528,12 +545,16 @@ impl Soils {
             *row = Soil {
                 colour: [r, g, b, look.roughness],
                 shape: [look.covers.recip(), layer, look.metal, 0.0],
-                varies: varies(&look.pictures),
+                varies: varies(look),
             };
         }
         let layers = u32::try_from(2 * pictures.len()).unwrap_or(0) + VARIES;
         // With no picture nothing varies either, and there is one pixel to bind.
-        let side = if pictures.is_empty() { 1 } else { SoilPictures::SIDE };
+        let side = if pictures.is_empty() {
+            1
+        } else {
+            SoilPictures::SIDE
+        };
         let texture = kit.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("ground soils"),
             size: wgpu::Extent3d {
@@ -556,7 +577,8 @@ impl Soils {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        kit.queue.write_buffer(&uniform, 0, bytemuck::cast_slice(&table));
+        kit.queue
+            .write_buffer(&uniform, 0, bytemuck::cast_slice(&table));
         let mut soils = Self {
             looks: looks.to_vec(),
             waits: !pictures.is_empty(),
@@ -648,10 +670,11 @@ impl Soils {
             mapped_at_creation: false,
         });
         let kind = [kind, 0, 0, 0];
-        kit.queue.write_buffer(&uniform, 0, bytemuck::cast_slice(&kind));
+        kit.queue
+            .write_buffer(&uniform, 0, bytemuck::cast_slice(&kind));
         let heights = kit.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ground soil heights"),
-            size: u64::from(side) * u64::from(side) * 8,
+            size: u64::from(side) * u64::from(side) * TEXEL,
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
@@ -887,7 +910,8 @@ impl Store {
         cones: &[u8],
         squares: &[Square],
     ) {
-        kit.queue.write_buffer(&self.frame, 0, bytemuck::bytes_of(frame));
+        kit.queue
+            .write_buffer(&self.frame, 0, bytemuck::bytes_of(frame));
         if grow(kit, &mut self.cones, cones.len() as u64) {
             self.rebind(kit, soils);
         }
@@ -904,7 +928,11 @@ impl Store {
         let align = usize::try_from(ALIGN).unwrap_or(256);
         for (place, paint) in pages {
             for texel in &paint.texels {
-                sources.extend_from_slice(bytemuck::bytes_of(&[texel.soils, texel.normal]));
+                sources.extend_from_slice(bytemuck::bytes_of(&[
+                    texel.soils,
+                    texel.normal,
+                    texel.height.to_bits(),
+                ]));
             }
             sources.resize(sources.len().next_multiple_of(align), 0);
             places.extend_from_slice(bytemuck::bytes_of(place));
@@ -929,7 +957,7 @@ impl Store {
             // One texel a cell fills the third mip, and leaves the finer two for later.
             let first = (SHARP / density).ilog2();
             let side = Paint::side(density).cast_unsigned();
-            let bytes = u64::from(side) * u64::from(side) * 8;
+            let bytes = u64::from(side) * u64::from(side) * TEXEL;
             let view = pair_view(&self.painted, 2 * layer, first);
             let slice = |buffer, offset, size| {
                 wgpu::BindingResource::Buffer(wgpu::BufferBinding {
@@ -1060,7 +1088,7 @@ mod tests {
 
     #[test]
     fn records_have_the_layout_the_programs_read() {
-        assert_eq!(size_of::<Frame>(), 48);
+        assert_eq!(size_of::<Frame>(), 64);
         assert_eq!(size_of::<Square>(), 48);
         assert_eq!(size_of::<Soil>(), 48);
         assert_eq!(size_of::<PaintPlace>(), 16);

@@ -63,14 +63,16 @@ pub struct Page {
     pub paint: Option<Paint>,
 }
 
-/// One texel of a page to paint: its soils packed, and the ground's normal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// One texel of a page to paint: its soils packed, the ground's normal and its height.
+#[derive(Clone, Copy, Debug, PartialEq)]
 #[repr(C)]
 pub struct Texel {
     /// The soils ([`Mix::packed`](crate::Mix::packed)).
     pub soils: u32,
     /// The unit normal's x in the low and z in the high 16 bits, as signed fractions of 32,767.
     pub normal: u32,
+    /// The ground's height in metres, by which a cliff's soil is laid on its side.
+    pub height: f32,
 }
 
 /// What a page's picture is painted from.
@@ -261,10 +263,11 @@ impl Land {
                 let [a, b, c, d] = [above[at], above[at + 1], under[at], under[at + 1]];
                 let slope = [(b + d - a - c) / spacing, (c + d - a - b) / spacing];
                 let middle = [n(west + column * step) + half, n(north + row * step) + half];
-                let mix = self.mix_at(middle, (a + b + c + d) / n(4), slope);
+                let height = (a + b + c + d) / n(4);
                 texels.push(Texel {
-                    soils: mix.packed(),
+                    soils: self.mix_at(middle, height, slope).packed(),
                     normal: normal(slope),
+                    height: float(height),
                 });
             }
             above = under;
@@ -311,10 +314,11 @@ impl Land {
                 let mix = |a: Number, b: Number, c: Number| a * first + b * middle + c * last;
                 let slope = [0, 1].map(|axis| mix(a.1[axis], between.1[axis], d.1[axis]));
                 let middle = [n(west + x) + u, n(north + z) + v];
-                let mix = self.mix_at(middle, mix(a.0, between.0, d.0), slope);
+                let height = mix(a.0, between.0, d.0);
                 texels.push(Texel {
-                    soils: mix.packed(),
+                    soils: self.mix_at(middle, height, slope).packed(),
                     normal: normal(slope),
+                    height: float(height),
                 });
             }
         }

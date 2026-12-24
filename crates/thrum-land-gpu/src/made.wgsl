@@ -243,17 +243,36 @@ fn gravel(uv: vec2<f32>) -> Made {
     return out;
 }
 
-// What makes no hundred metres of ground alike: lighter and darker, drier and greener, and the
-// lumps that go with it, at every size from the whole square to one pixel.
+// What makes no hundred metres of ground alike, as a square that is laid some 97 m wide and again
+// some 29. Earth is lighter and darker, drier and greener, with the lumps that go with it.
 const VARIES: u32 = 6u;
 fn varies(uv: vec2<f32>) -> Made {
     let bent = uv + 0.02 * vec2(fbm(uv, 5, 4, 0.6, 301u), fbm(uv, 5, 4, 0.6, 311u));
-    let light = fbm(bent, 4, 8, 0.74, 321u);
+    // Each size of blotch is as strong as the last, as in any picture of the outdoors.
+    let light = fbm(bent, 4, 8, 0.92, 321u) * 1.25;
     // Tussocks and bare spots have an edge where most of ground has none.
     let spots = smoothstep(0.10, 0.34, fbm(bent, 24, 5, 0.66, 331u));
     let warm = fbm(bent, 3, 6, 0.62, 341u);
     let lies = light * 1.5 - 0.34 * spots;
     return Made(lies, vec3(saturate(0.5 + 0.5 * lies), saturate(0.5 + warm), spots), 0.0);
+}
+
+// Rock breaks into leaning blocks of every size instead, with a dark split between two.
+fn crags(uv: vec2<f32>) -> vec2<f32> {
+    let bent = uv + 0.016 * vec2(fbm(uv, 7, 5, 0.6, 351u), fbm(uv, 7, 5, 0.6, 361u));
+    var height = 0.0;
+    var light = fbm(bent, 6, 7, 0.9, 371u) * 0.55;
+    var count = 7;
+    for (var size = 0u; size < 4u; size++) {
+        let block = stones(bent, count, 381u + size * 13u);
+        let turn = unit(block.id) * 6.2831853;
+        let split = 1.0 - smoothstep(0.0, 0.10, block.next - block.near);
+        let shut = smoothstep(-0.25, 0.3, fbm(uv, count, 2, 0.5, 383u + size * 13u));
+        height += (dot(block.away, vec2(cos(turn), sin(turn))) * 1.1 - 0.35 * split * shut) / f32(count);
+        light += (unit(block.id >> 9u) - 0.5) * 0.34 - split * shut * 0.42;
+        count = count * 5 / 2 + 1;
+    }
+    return vec2(height, light + 0.12);
 }
 
 fn soil(uv: vec2<f32>) -> Made {
@@ -282,7 +301,9 @@ fn spot(at: vec2<i32>) -> u32 {
     let found = soil((vec2<f32>(id.xy) + 0.5) / f32(SIDE));
     heights[id.y * SIDE + id.x] = vec2(found.height, found.rough);
     if made.kind == VARIES {
-        textureStore(pictures, id.xy, made.layer, vec4(found.colour, 1.0));
+        let rocky = crags((vec2<f32>(id.xy) + 0.5) / f32(SIDE));
+        heights[id.y * SIDE + id.x].y = rocky.x;
+        textureStore(pictures, id.xy, made.layer, vec4(found.colour, saturate(0.5 + 0.5 * rocky.y)));
         return;
     }
     let height = saturate(0.5 + (found.height - 0.32 * reach()) / reach());
@@ -294,9 +315,12 @@ fn spot(at: vec2<i32>) -> u32 {
     let here = heights[spot(at)];
     if made.kind == VARIES {
         // Steepness by itself: whoever lays it says how high its lumps are.
-        let rise = vec2(heights[spot(at + vec2(1, 0))].x - heights[spot(at - vec2(1, 0))].x,
-            heights[spot(at + vec2(0, 1))].x - heights[spot(at - vec2(0, 1))].x);
-        textureStore(pictures, id.xy, made.layer + 1u, vec4(saturate(rise * 1.6 + 0.5), 0.0, 1.0));
+        let rise = mat2x2(heights[spot(at + vec2(1, 0))] - heights[spot(at - vec2(1, 0))],
+            heights[spot(at + vec2(0, 1))] - heights[spot(at - vec2(0, 1))]);
+        let lumps = vec2(rise[0].x, rise[1].x) * 1.6;
+        let blocks = vec2(rise[0].y, rise[1].y) * f32(SIDE) * 0.5;
+        textureStore(pictures, id.xy, made.layer + 1u,
+            vec4(saturate(lumps + 0.5), blocks / (1.0 + abs(blocks)) * 0.5 + 0.5));
         return;
     }
     let step = METRES / f32(SIDE);
