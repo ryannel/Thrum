@@ -11,16 +11,12 @@ struct Poses {
 }
 
 impl Poses {
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "playout fraction is within 0..=1"
-    )]
     fn read(view: &ControllerView<Snapshot>) -> Self {
         let entity = view.current.entity;
         let cut = view.previous.entity != entity
             || view.previous.state.scene_entry != view.current.state.scene_entry
             || view.current.state.cuts.contains(&entity);
-        let alpha = view.interpolation as f32;
+        let alpha = fraction(view);
         let two =
             view.current.columns.get::<Transform2d>().map(|at| {
                 Pose2d::sample(*at, view.previous.columns.get().copied(), alpha, cut, cut)
@@ -62,6 +58,14 @@ impl Poses {
     }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "playout fraction is within 0..=1"
+)]
+fn fraction(view: &ControllerView<Snapshot>) -> f32 {
+    view.interpolation as f32
+}
+
 fn lerp(from: f32, to: f32, alpha: f32) -> f32 {
     from + (to - from) * alpha
 }
@@ -73,6 +77,22 @@ pub(crate) struct Presentation {
     shown: Poses,
     easing: Option<(Poses, f32)>,
     was_predicted: bool,
+    #[cfg(feature = "play")]
+    run: Option<Run>,
+}
+
+/// The last tick of the player's own character as its screen runs it, ahead of the match.
+#[cfg(feature = "play")]
+#[derive(Clone, Copy)]
+pub(crate) struct Run {
+    pub(crate) tick: u64,
+    pub(crate) from: Transform3d,
+    pub(crate) to: Transform3d,
+    /// The picture's place between the two.
+    pub(crate) alpha: f32,
+    pub(crate) cut: bool,
+    /// Counts the times the match put the character somewhere else than its screen had it.
+    pub(crate) corrections: u64,
 }
 
 impl Presentation {
@@ -94,6 +114,18 @@ impl Presentation {
         self.endpoint = Some(endpoint);
         self.raw = Poses::read(view);
         self.was_predicted = view.predicted;
+        #[cfg(feature = "play")]
+        {
+            let corrections = self.run.map_or(0, |run| run.corrections);
+            self.run = view.current.columns.get::<Transform3d>().map(|to| Run {
+                tick: view.tick,
+                from: view.previous.columns.get().copied().unwrap_or(*to),
+                to: *to,
+                alpha: fraction(view),
+                cut: self.raw.three.is_some_and(|pose| pose.cut),
+                corrections: corrections + u64::from(corrected),
+            });
+        }
         self.draw(0.0);
     }
 
@@ -110,6 +142,12 @@ impl Presentation {
         } else {
             self.raw
         };
+    }
+
+    /// How the screen runs the character it draws ahead of the match.
+    #[cfg(feature = "play")]
+    pub(crate) fn run(&self) -> Option<(Entity, Run)> {
+        Some((self.endpoint?.0, self.run?))
     }
 
     /// The entity drawn ahead of the match.

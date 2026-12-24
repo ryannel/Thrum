@@ -182,6 +182,12 @@ impl<'t> Move3d<'t> {
         self.resolve()
     }
 
+    /// Advance against every layer.
+    #[cfg(feature = "play")]
+    pub(crate) fn on_all(self) -> Moved3d {
+        self.resolve()
+    }
+
     /// Whether the shape stands on a floor where it is, on any layer.
     pub(crate) fn stands(self) -> bool {
         self.resolve().on_floor()

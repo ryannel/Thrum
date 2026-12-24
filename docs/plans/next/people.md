@@ -1,84 +1,23 @@
 # People and creatures
-Part 1 is the book page `docs/sdk/figures.md` as it reads when the work is done. Part 2 is for the builder.
+A person walks: [the book's page](../../sdk/figures.md) teaches the `Figure`, and the third-person template's hero is one. Part 1 is what that page
+says next. Part 2 is for the builder.
 
-# Part 1. Make a person walk
-A `Figure` is a model with legs that walks by itself. Your rule moves the entity, as [levels in 3D](../../sdk/levels3d.md#move-a-character) teaches, and the
-figure works out the steps: which foot goes where, when to break into a run, how to lean into a turn and how to stop. It works for people and for
-animals with legs.
-
-Put a rigged glTF with an idle and a walk in `assets/`, here `person.glb`, and give the entity a `Figure` beside its `Model`:
-```rust
-use thrum::prelude::*;
-
-const GROUND: Layer = Layer::new("ground");
-const PEOPLE: Layer = Layer::new("people");
-#[derive(Actions)]
-struct Walk {
-    #[bind(Keys::WASD, Pad::LEFT_STICK)] go: Stick,
-    #[bind(Mouse::look(), Pad::RIGHT_STICK)] look: Aim,
-    #[bind(Key::Space, Pad::SOUTH)] jump: Button,
-}
-#[derive(Component, Default)]
-struct Walker { velocity: Vec3, on_floor: bool }
-
-fn yard(scene: &mut Scene) {
-    scene.ground(Ground::flat().on(GROUND));
-    scene.camera(Camera3d::orbiting_my_character().look(Walk::LOOK).distance(4.0).height(1.6));
-    scene.players().spawn(hero).control(walk);
-}
-
-fn hero(joined: Joined) -> impl Spawn {
-    let body = Collider3d::capsule(0.35, 1.8).standing().on(PEOPLE);
-    let at = Transform3d::at(joined.player.index(), 0, 6);
-    (at, body, Walker::default(), Model::new(art::PERSON), Figure::new())
-}
-
-fn walk(at: &mut Transform3d, walker: &mut Walker, shape: &Collider3d, walk: &Walk, level: Level3d, tick: Tick) {
-    let ahead = walk.look.direction_xz();
-    let go = ahead * walk.go.y + ahead.right() * walk.go.x;
-    if go != Vec3::ZERO {
-        at.face(go);
-    }
-    let run = vec3(walker.velocity.x, 0, walker.velocity.z);
-    let mut velocity = run + (go * 4 - run).clamp_length(tick.dt() * 25);
-    velocity.y = walker.velocity.y - tick.dt() * 20;
-    if walk.jump.pressed && walker.on_floor {
-        velocity.y = num(7.0);
-    }
-    let moved = level.move_shape(at.position, shape, velocity * tick.dt()).on(GROUND);
-    walker.velocity = moved.slide(velocity);
-    walker.on_floor = moved.on_floor();
-    at.follow(&moved);
-}
-```
-The walking rule says nothing to the figure. It sees where the body went and what is under it.
-
-- **You set the speed and the figure takes the steps.** A body held back by a wall does not walk on the spot.
-- **Give it weight in the rule.** `clamp_length(tick.dt() * 25)` lets the speed change by 25 metres a second each second. A body that goes from
-  nothing to full speed in one tick starts with no first step and looks light.
-- **Turn it as sharply as you like.** After `at.face(go)` the rules see the new direction at once, and the picture turns as fast as a person could.
-  Leave `face` out and it walks sideways and backwards, which suits a character that aims.
-- **The picture never moves the body.** A clip that travels is played on the spot. So a figure moves the same in a match, in a replay and in a test.
-
-A spawn takes at most six components in one tuple, so make a hero with more of them a [prefab](../../sdk/prefabs.md), and add to it with
-`HERO.at_point(place).with(Health(3))`.
+# Part 1. What the page adds
+Facing: leave `at.face(go)` out and it walks sideways and backwards, which suits a character that aims. `Figure::new()` then stands on everything
+solid but other figures, entities' colliders among them.
 
 ## Name the clips
-A clip that repeats a way of going, such as a walk or a trot, is called a gait. The tool finds the gaits and the rest by name:
+Beside the idle and the gaits, the tool finds these by name:
 
 | It becomes | Names it knows |
 |---|---|
-| Standing | `Idle` |
-| A gait | `Walk`, `Jog`, `Run`, `Sprint`, `Trot`, `Canter`, `Gallop`, each also with `Fwd` |
 | Walking backwards | `Walk_Back`, `Walking_Backwards` |
 | Turning on the spot | `Turn_Left`, `Turn_Right` |
 | In the air | `Jump_Start`; then `Fall`, `Jump_Loop` or `Jump_Idle`; then `Land` or `Jump_Land` |
 | Climbing | `Climb` |
 | `art::person::CROUCHED` | `Crouch_Idle` with `Crouch_Walk` or `Crouch_Fwd` |
 
-`Walking` counts as `Walk`. Capitals, `_Loop`, and an exporter's prefix such as `Armature|` do not matter. Of `Walk_A` and `Walk_B` it takes the first
-by letter. Any other word makes a clip of its own: `Walk_Formal` is not the walk. Only an idle and one gait are needed. Without the rest, the figure
-tucks its legs in the air and steps round to turn.
+Without them it does as now: it tucks its legs in the air and steps round to turn.
 
 When the names say something else, write `person.figure.ron` beside `person.glb`. Every field is optional.
 ```ron
@@ -96,8 +35,6 @@ Run       gait       0.66     4.3 m/s   41 mm         left foot slides at 0.12-0
 Wave      own clip   1.60     -         -
 Not found: fall, land. The figure tucks its legs in the air and bends its knees as it lands.
 ```
-`art::person::RUN.pace()` is a gait's own speed in metres a second, so a rule can move as fast as the clip was made for. Far above its fastest gait a
-figure looks hurried: add a faster one.
 
 ## Crouch, wave, roll and climb
 ```rust
@@ -218,14 +155,11 @@ Figure(motion: ["../motion/Rig_Medium_General.glb", "../motion/Rig_Medium_Moveme
 | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) | Putting a skeleton and clips on a mesh that has none | Tool MIT, its art CC0 |
 
 Check the terms on the page on the day you download. Keep Mixamo's files out of a public repository. Most research capture sets forbid commercial use.
-**With no motion at all, write it.** The third-person template's hero is written by `assets/person.py`, which needs only Python. Its gaits are a few
-numbers and its other clips a few poses:
+**With no motion at all, write it.** `assets/person.py` writes gaits from a few numbers. Its other clips become a few poses:
 ```python
-WALK = Gait(seconds=1.05, stride=1.45, on_ground=0.62, lift=0.11, lean=3, arm_swing=18)
-RUN = Gait(seconds=0.66, stride=2.85, on_ground=0.35, lift=0.24, lean=9, arm_swing=42, bounce=0.06)
 WAVE = Poses(1.6, [(0.0, REST), (0.3, UP), (0.5, UP | OUT), (0.7, UP), (0.9, UP | OUT), (1.6, REST)])
 ```
-Change a number, run `python3 assets/person.py`, and the running game shows the new walk. For a realistic person use captured motion.
+For a realistic person use captured motion.
 
 ## When a step looks wrong
 1. **Look at the clip.** `thrum figure person` gives each clip's speed, and where a foot slides in the clip itself.
@@ -233,69 +167,35 @@ Change a number, run `python3 assets/person.py`, and the running game shows the 
    planted, how far it has slid, how far it is off the ground and why it was last let go. With `worst: 5` it gives the five worst steps of the last
    eight seconds, each with its tick.
 3. **Go back to it.** Pause, give `time` the operation `rewind` with that tick, then step on and take pictures.
-4. **Keep it fixed.** A test reads the same numbers with no window:
-```rust
-#[test]
-fn the_hero_never_skates() -> Result {
-    let mut game = game().test()?;
-    let hero = game.single::<With<Walker>>()?;
-    for tick in 0..240 {
-        game.steer(Walk::GO, [vec2(0, 1), vec2(1, 0), vec2(-1, -1), vec2(0, 0)][tick / 60]);
-        game.step()?;
-        game.screen().picture(true)?;
-        let look = game.screen().figure(hero).unwrap();
-        assert!(look.planted().all(|foot| foot.slide < 0.01 && foot.gap.abs() < 0.02), "{look:?}");
-    }
-    Ok(())
-}
-```
-`look.planted()` gives the feet that are down. A foot in the air has no slide and no gap.
 
-| What you see | Usual cause |
-|---|---|
-| It skates | The rule moves faster than the fastest gait can go. Compare the speeds in `thrum figure` |
-| It walks backwards | The model faces the wrong way in its file. Add `front: Back` to its `.figure.ron` |
-| It stands with bent knees | The capsule's foot is not at the entity. Add `.standing()` |
-| It stands on something it should fall through | Say what it stands on: `Figure::new().on(GROUND)`. Unless told, that is everything solid but other figures |
-| A distant one skates | Small in the picture, a figure plays its gait and does not place its feet |
-
-`Figure` on a model without legs or an idle is T0624: the model stands still and the message names what is missing. A motion file with another
-skeleton is T0625 from `thrum check`, with the first bones that differ. Birds do not fly yet.
+A motion file with another skeleton is T0625 from `thrum check`, with the first bones that differ. Birds do not fly yet.
 
 # Part 2. Build notes
-Paths and line numbers are those of commit `cd0ce13ab` unless a branch is named. The code and records were read; nothing was run.
 
 ## What exists
-| Piece | Where | State |
-|---|---|---|
-| One gait at a time, phase by distance, inertialised change, bend and lean, foot lock, two-bone legs, stop settling | `crates/thrum-animation/src/body.rs:694` (`advance`), `:1536` (`pose`), `body/settle.rs`, `inertial.rs`, `leg.rs` | Works, on clips our own scripts wrote |
-| Feet to the ground, hip drop, pitch and roll; a look chain with limits | `ground.rs`, asked through `Ground::probe(x, z, top)`; `look.rs` | Works |
-| Set cooker: strides, contacts, matching phases | `crates/thrum-cook/src/locomotion.rs` | Reads only `.thloco` JSON beside a `.thanim` |
-| glTF skeleton, skin and clips | branch `vision/models3d`, `thrum-cook/src/rig.rs` | Being built. Joint 0 stands still at the model's origin; clips are resampled at 30 a second |
-| A pool of skinned copies, replaced each picture | branch `vision/models3d`, `thrum-asset-gpu/src/instances.rs`, filled by `game/play/hosted/props.rs`, `Props::add` | Being built |
-| `ModelAsset`, `ModelClip`, `Play`, `Model::play`, `rest`, `finished` | branch `vision/models3d`, `crates/thrum/src/frame/model.rs` and `model/asset.rs` | Being built |
-| Children drawn where their parent is drawn, prediction and hiding included | branch `vision/kit3d`, `crates/thrum/src/game/models.rs`, `stood` | Being built. At `cd0ce13ab` a child's model is drawn at its local transform |
+| Piece | Where |
+|---|---|
+| One gait at a time, phase by distance, inertialised change, bend and lean, foot lock, two-bone legs, stop settling, legs drawn up in the air | `crates/thrum-animation/src/body.rs`, `body/settle.rs`, `inertial.rs`, `leg.rs` |
+| Feet to the ground, hip drop, pitch and roll; a look chain with limits | `ground.rs`, asked through `Ground::probe(x, z, top)`; `look.rs` |
+| The figure product: clips by name, legs, front, strides, contacts and matching phases from a glTF | `crates/thrum-cook/src/figure.rs`, over `locomotion.rs` and `rig.rs` |
+| `Figure` and what a test reads of it | `crates/thrum/src/frame/figure.rs` |
+| The figure host, the queue of samples, the floor and the reader without a window | `crates/thrum/src/game/figures.rs` and `figures/host.rs` |
+| Skinned copies in joints that the caller gives | `crates/thrum-asset-gpu/src/instances.rs`, `InstancePose::Joints` |
+| Children drawn where their parent is drawn | `crates/thrum/src/frame/standing.rs` |
+| The course the first slice passes, with no window | `tools/thrum-cli/tests/figures.rs` |
 
 ## What is wrong or missing
-1. **A glTF person cannot be cooked into a walking set.** The set cooker takes only our JSON.
-2. **The foot is one joint.** Contact is the ankle within 5 mm of its lowest height and under 5 cm/s (`locomotion.rs:20-24`), and the lock holds the
-   ankle's place and turn. A person's heel lifts in the last third of a step, so a captured walk loses contact early and the toe skates. The
-   clearing's flat-footed clips hide this. **This is the most important fix.**
-3. **The body's memory is in the renderer and needs every old tick.** `skin/draw.rs:784` holds an `Animator` that calls a closure for each tick since
-   it was last drawn (`body.rs:1764`). An SDK page holds two ticks.
-4. **A body in the air plays its idle** (`body.rs`, `step`), and one on a lift walks, because distance is counted against the world.
-5. **Forward is joint 0's rest turn times `+X`** (`thrum-animation/src/lib.rs:234`), and the cook measures strides along it. With `rig.rs`'s unturned
-   joint 0, a glTF person that faces `+Z` would measure a stride near zero.
-6. **One leg solve rebuilds every joint twice** (`leg.rs:142,150`), and the look once for each joint (`look.rs:92`). Recompute only those below the
-   one that changed.
+1. **The foot is one joint.** Contact is the ankle within 5 mm of its lowest height and under 5 cm/s (`locomotion.rs`), and the lock holds the
+   ankle's place and turn. A person's heel lifts in the last third of a step, so a captured walk loses contact early and the toe skates. Our own
+   scripts write clips that hide this. **This is the most important fix.** On steps it also lets a toe hang over an edge.
+2. **A body stands on the level alone.** On an entity's collider it is in the air, and on one that moves its distance would count against the world.
+3. **One leg solve rebuilds every joint twice** (`leg.rs`), and the look once for each joint (`look.rs`). Recompute only those below the one that
+   changed.
+4. **A clip played on the `Model` takes the whole body at once,** and gives it back at once: the body is posed by the renderer while it plays.
+5. **A code reload starts each body again,** because it builds a new `TestGame` and the host is not handed over. So does a saved model whose gaits
+   changed.
 
-## Needed from the other builders
-- **`models3d`.** Start when it lands. `InstancePose` holds clips; slice 1 adds a second kind, joint matrices given for this picture in the skeleton's
-  order. `ModelClip::new` gains a gait's pace, written by the catalogue (`tools/thrum-cli/src/catalog.rs`, `insert_model`).
-- **Which way a model faces.** glTF says `+Z` is the front and the SDK says `-Z` is ahead. `props.rs`, `transform`, does not turn a file. A car has
-  the same problem as a person, so ask `models3d` to turn every file. If they do not, a `Figure` turns its own.
-- **`kit3d`.** `stood` lands first. Sockets are one more case in it.
-- **Error codes.** The world page plans T0620 to T0623. Take the next free ones if T0624 to T0626 are gone.
+Take the next free error codes if T0625 or T0626 is gone.
 
 ## The shape
 ```text
@@ -307,42 +207,28 @@ picture                  figures.advance(samples, level)       floats, this scre
   stood()                socket = drawn joint; children, lamps, sounds, effects compose from it
 renderer                 ModelInstance { pose: joints }        skinned draw, shadows, motion vectors
 ```
-- **`Figure` is one component.** It holds the layers it stands on, `stance`, `climbing`, `right_arm`, `left_arm`, the look and aim targets, and the
-  clip of `play` or `perform` with the tick it started. It holds nothing about the floor. A whole-body clip is the one `Model` already keeps
-  (`Played`).
-- **The figure finds its own floor.** At each new tick the host sweeps the entity's own collider 5 cm down, or a short ray when the collider is
-  missing or compound. A surface within 60 degrees of level is a floor. The capsule stands where the move left it, so ledges agree with the move, and
-  the walking rule, the network and saves carry nothing. It reads the level through `state.level3d.view(..)`, as the camera on `vision/kit3d` does
-  (`game/camera3d.rs`). Slice 3 adds entities' colliders from the page, without sensors, the figure's own family or other figures. A floor that is an
+- **`Figure` is one component.** It holds the layers it stands on. Added to it are `stance`, `climbing`, `right_arm`, `left_arm`, the look and aim
+  targets, and the clip of `play` or `perform` with the tick it started. It holds nothing about the floor. A whole-body clip is the one `Model`
+  already keeps (`Played`).
+- **The figure finds its own floor.** At each new tick the host casts a short ray under the middle of the entity's collider, and sweeps the collider
+  only where the ray finds nothing: at an edge and on a slope. A surface within 60 degrees of level is a floor. The walking rule, the network and
+  saves carry nothing. Slice 3 adds entities' colliders from the page, without sensors, the figure's own family or other figures. A floor that is an
   entity is the deck; its two last places come from the page.
-- **How big a figure is in the picture** chooses near, mid or far detail, by `thrum-animation/src/tiers.rs`.
-- **The host is `crates/thrum/src/game/figures.rs`, in `ScreenState`,** beside `game/models.rs`, not under `play/hosted`, so
-  `game.screen().figure(..)` and `Footsteps` work in a windowless test. Bodies are keyed by stable identity and life.
-- **`FigureSample`** is the tick, the composed pose, the `Figure` and the `Model`'s clip. It is taken at commit, as `hosted.rs:1741` may step several
-  ticks before a picture. When the rules lane lands it rides in `Published`, which passes through the screen in order even when undrawn.
 - **An unseen figure advances only its phase** (`Playback`), so a footstep behind the camera is still heard. When seen, its body is seeded from that
   phase, speed and place. This replaces the catch-up loop.
-- **Drawn heading** is a critically damped turn with a half-life of 0.07 s, at most two turns a second. Meanwhile the gait keeps its direction and
-  each swinging foot lands where the body will be.
 - **Forward or backward is chosen from the rules' facing against the travel, never from the drawn heading, and only as a gait starts from slow,** or
   once the two have been opposed for 0.35 s. So neither an instant reversal nor an eased one plays a backward step, and a character that backs away
   from standing does so at once. Between the two, the hips turn up to 60 degrees under an upright chest and the strides are aimed along the travel for
   the rest.
 - **On a deck** the body runs in the deck's frame. `Body` gains one call that moves its state from one frame to another.
-- **A figure with a parent** is carried: no distance, no ground, and its idle or its clip plays.
 
 ## Work in the cook and `thrum-animation`
-- **A figure product, `<name>#figure`,** made from `rig.rs`'s skeleton and clips for any model with an idle and a gait. It is a `LocomotionSet` with a
-  stored forward direction, which replaces the rule in point 5; old sets store `+X`. Straight travel from first to last key is taken out of the hips
-  and reported, and the sway stays.
-- **Check the front** against the way the planted feet sweep, and refuse a disagreement with the `front:` line to add.
-- **Find the legs:** chains whose ends are lowest at rest and move in the walk, checked against known bone names. Hands, head and look chain come from
-  names, then from shape.
+- **Hands, head and look chain** come from names, then from shape, and join the figure product.
 - **Rebuild the foot.** Each foot has a heel point and a toe point: the lowest vertices weighted to the foot and toe joints, or the joint's end where
   there is no skin. Contact is found for each from its height and speed, with hysteresis and thresholds that scale with the leg. The lock holds
   whichever point is down and lets the ankle turn about it as the clip does. A hoof is one point.
-- **Air:** `jump` on take-off, `fall` while the height drops, and `land` only if the body then stands. The hips dip by landing speed on a spring in
-  every case. **Climb** is a gait whose phase follows height and that locks no hands or feet.
+- **Air clips:** `jump` on take-off, `fall` while the height drops, and `land` only if the body then stands. The dip of the hips
+  stays in every case. **Climb** is a gait whose phase follows height and that locks no hands or feet.
 - **One clip layer.** For `play`, the lower body is the legs and every joint above them to the root, and it yields to a gait. The upper body is turned
   in body space, so a swaying hip does not tip the arm. `perform` and a clip on the `Model` take every joint and switch off foot locks and ground
   fitting. Look, aim and arm poses stay on over `play` and a looping clip, and are eased out for `perform` and a `once` clip. Every handover is
@@ -365,27 +251,18 @@ renderer                 ModelInstance { pose: joints }        skinned draw, sha
 
 ## What must not break
 - **Replay and tests.** A body advances by samples, never by pictures. A figure that stays near and in view has the same pose at 60 and 120 pictures a
-  second at one tick and fraction. One that comes into view is seeded then, so its feet depend on when it was first seen. Test only the first claim.
-  The existing cadence tests move to the new host.
-- **A windowless test has no renderer.** `Assets::load` (`game/assets.rs:189`) reads only the catalogue. Add a reader that opens the skeleton, clips
-  and figure product from `Assets::store` with `AssetStore` (`thrum-asset/src/store.rs`). The window's host takes them from the resident set
-  (`load.rs:1255-1273`), so they are held once.
+  second at one tick and fraction. One that comes into view is seeded then, so its feet depend on when it was first seen.
 - **Rewind.** Nothing in the host is rewound. In a `dev` build it keeps the last 480 samples of each figure, about 40 KB, seeds a body 60 ticks before
   the tick asked for and advances it. Its feet stand close to where they stood, not exactly. The dev link rewinds only to a `mark` at most 120 ticks
   back (`game/recording/live.rs:82`); slice 5 lets it go to any tick the history holds.
 - **Late joiners and restores** seed from the world. A running person arrives running, not always on the foot another screen shows. A teleport
   (`state.cuts`) starts a new body with no motion history.
-
-- **Matches.** The player's own figure is sampled from the predicted copy, the one `prediction.pose3d` draws (`game/models.rs:39`), and its `Figure`
-  too when the control function reads it. A correction's easing shifts the body and counts as no walking. A client can skip ticks
-  (`thrum-network/src/session/client.rs:392`): up to 12 missing samples are walked in a straight line, and more seed the body again.
-- **Live reload.** A code reload builds a new `TestGame` (`game/reload.rs:607`), so the host is handed over with the world. A saved model or
-  `.figure.ron` cooks beside the running one. If `src/art.rs` changed, because a length or a speed did, the old figure keeps drawing until the rules
-  built with the new constants arrive, and both change between two frames. Phase carries over by role. A refused cook keeps the old figure. Older
-  recordings and match partners are refused, as after any change to the rules.
-- **A game without figures ships none of it.** `Figure::new`, and the column that reads a `Figure` from a save, install the host, as the generated
-  catalogue installs `props::install`. Nothing else names it. Prove it on an exported wasm: no `thrum_animation` symbols from this path and unchanged
-  size. If it fails, use a feature that the tool turns on when the catalogue has a figure.
+- **Live reload.** The host should be handed over with the world. A `.figure.ron` cooks beside the running one. If `src/art.rs` changed, because a
+  length or a speed did, the old figure keeps drawing until the rules built with the new constants arrive, and both change between two frames.
+  Phase carries over by role. A refused cook keeps the old figure.
+- **A game without figures ships no host.** The asset catalogue installs it with `__figures!` when it has a model with gaits, and nothing else names
+  it. What every 3D game does carry is the component itself, so that a `Figure` on a model that cannot walk is told with T0624: the exported
+  first-person template's wasm grew by 88 KB, to 10.4 MB. Look there first if that size matters.
 - **The clearing and the valley** keep their sets, `Animator` and looks. The new foot must leave a one-point foot as it is.
 
 ## Cost
@@ -399,19 +276,16 @@ Records are from `git show c719b002b^:docs/plans/ANIMATION/LOG.md` (11 and 14 De
 | 2,000 deer in all sizes, far ones from a pose texture | 7.8 ms processor p95, 5.4 ms graphics p95 | WP3.5, `6b0f43716` |
 | Matrices for a person of 65 joints | 6.2 KB a picture | 96 bytes a joint for two poses, `instances/live.wgsl` |
 | Clips of 65 joints | 78 KB a second, so 1.2 MB for 12 clips of 1.3 s | 40 bytes a joint a key at 30 a second |
-| A near person of 65 joints; the floor sweep and foot rays through `FixedLevel`; anything in Chrome | **No record** | Slice 1 |
+| The template's near person, 22 joints, on open ground, release build on the Mac | 42 to 64 µs a picture, 5 to 12 of it finding the floor and 20 to 47 in 6 to 9 rays under the feet | Slice 1, 24 December, load 86 |
+| The same in headless Chrome, as `thrum mcp` builds it | 356 µs a picture, 44 of it the floor and 145 in 9.5 rays | Slice 1, 24 December, load near 60 |
+| The floor by sweeping the collider at every tick, before the ray | 42 to 89 µs on the Mac, 508 µs in Chrome | The same |
 
-The rays may be the largest term. The clearing's ground is a different one, `FixedLevel` works in portable numbers through a tree
-(`thrum-sim3d/src/fixed.rs:122`), and Chrome has no SIMD yet. Slice 1 counts and times them on both targets. If they cost more than the posing, ask
-once for each foot as it lifts and keep the plane it lands on. The SDK builds no pose texture, so small figures use `MidPose` on the processor. Slice
-2 records 50 and 200 people on both targets, and the book then says how many are fine. Mac, iPhone and Chrome run the same code and clips. The
-windowless match host carries `Figure` as data and loads no clips.
+The rays are half the cost on both. Ask once for each foot as it lifts and keep the plane it lands on. The SDK builds no pose texture, so small
+figures use `MidPose` on the processor. Slice 2 records 50 and 200 people on both targets, and the book then says how many are fine. Mac, iPhone and
+Chrome run the same code and clips. The windowless match host carries `Figure` as data and loads no clips.
 
 ## Slices, each judged on the Mac and in Chrome by somebody who did not build it
-1. **A person walks in the template.** This reaches the roadmap's proof. `Figure`, the sample queue, the host and its floor, the headless reader, the
-   figure cook, clips by name, drawn heading, tucked legs in the air, `person.py` with an idle, a walk and a run, `game.screen().figure`. The person
-   replaces the template's capsule. *Proof:* circles, a figure of eight, hard reversals, steps and a slope, with no backward step; the page's test
-   passes; a second player sees the first walk, in a match with dropped ticks.
+1. **A person walks in the template.** Built.
 2. **Feet that hold on anyone's clips.** Heel and toe, longer steps, backing and strafing, cheaper solving, `thrum figure`, borrowed motion. *Proof:*
    a KayKit person on its separate motion files and Quaternius's own mannequin walk the same course and pass the same test, and the cost of 1, 50 and
    200 is recorded.

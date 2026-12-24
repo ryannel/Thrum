@@ -44,8 +44,8 @@ mod lease;
 #[cfg(feature = "fault-probe")]
 pub use fault::{FaultProbe, LoaderDrain};
 pub use instances::{
-    InstanceClip, InstanceLook, InstancePose, InstanceStats, InstancedModel, ModelInstance,
-    ModelInstances,
+    InstanceClip, InstanceClips, InstanceLook, InstancePose, InstanceStats, InstancedModel,
+    ModelInstance, ModelInstances,
 };
 mod load;
 mod lod;

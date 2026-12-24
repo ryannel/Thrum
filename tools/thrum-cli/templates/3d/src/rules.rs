@@ -2,6 +2,8 @@
 
 use thrum::prelude::*;
 
+use crate::art;
+
 /// What a player can do.
 #[derive(Actions)]
 pub struct Walk {
@@ -18,14 +20,16 @@ pub struct Walk {
 /// compares them.
 #[derive(Settings)]
 pub struct Feel {
-    /// Metres a second.
-    #[slider(2.0..=9.0, default = 5.0, label = "Walking speed")]
+    /// Metres a second. The run in `assets/person.py` covers five of them; much faster, and the legs hurry.
+    #[slider(1.0..=6.0, default = 5.0, label = "Walking speed")]
     pub speed: Num,
     /// Metres a second, upward, as a jump begins.
     #[slider(4.0..=14.0, default = 8.0, label = "Jump")]
     pub jump: Num,
 }
 
+/// How quickly the hero picks up speed, in metres a second, each second.
+const HASTE: Num = num(25.0);
 /// Metres a second, each second.
 const GRAVITY: Num = num(22.0);
 
@@ -122,17 +126,11 @@ prefabs! {
     const HERO: Prefab<Hero> = "hero";
 }
 
-/// The hero, made of shapes. A child stands where its place says, from the hero's feet.
+/// The hero: a person that `assets/person.py` writes. The figure walks as the rules move it.
 pub fn prefabs(game: Game) -> Game {
-    let cloak = Model::cone(0.42, 1.25).standing().material(CREAM);
-    let hood = Model::sphere(0.24).material(CORAL);
-    let scarf = Model::cuboid(0.16, 0.5, 0.05).material(CORAL);
-    game.prefab(
-        HERO,
-        PrefabDef::new((cloak, Collider3d::capsule(0.32, 1.5).standing()))
-            .child((Transform3d::at(0, 1.2, 0), hood))
-            .child((Transform3d::at(0.08, 0.85, 0.3), scarf)),
-    )
+    let body = Collider3d::capsule(0.32, 1.7).standing();
+    let hero = (Model::new(art::PERSON), Figure::new().on(GROUND), body);
+    game.prefab(HERO, PrefabDef::new(hero))
 }
 
 /// The rules of the island.
@@ -228,9 +226,11 @@ fn walk(
 ) {
     let way = walk.look.walk(walk.go);
     if way != Vec3::ZERO {
-        at.rotation = at.rotation.interpolate(Rot3::facing(way), 0.2);
+        at.face(way);
     }
-    let run = hero.velocity.lerp(way * feel.speed, 0.25);
+    // A body takes a moment to pick up speed and to lose it.
+    let run = vec3(hero.velocity.x, 0, hero.velocity.z);
+    let run = run + (way * feel.speed - run).clamp_length(HASTE * tick.dt());
     hero.velocity = vec3(run.x, hero.velocity.y - GRAVITY * tick.dt(), run.z);
     if walk.jump.pressed && hero.footing.running(tick) {
         hero.velocity.y = feel.jump;

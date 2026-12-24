@@ -557,6 +557,9 @@ impl TestGame {
             report_flat_drawing(&mut self.screen, self.hosted);
         }
         self.screen.drawn_alpha = Some(alpha);
+        #[cfg(feature = "play")]
+        self.draw_figures(&page, alpha, tick.dt().float(), effective_viewport);
+        let state = &self.authority.state;
         finish_sound(
             &mut self.screen,
             state,

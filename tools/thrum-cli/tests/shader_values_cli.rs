@@ -67,6 +67,8 @@ fn each_field_of_inputs_is_a_typed_constant_beside_the_shaders_own() {
     let catalog = scratch
         .catalog()
         .unwrap_or_else(|finding| panic!("{finding}"));
+    // A long line is broken as rustfmt has it.
+    let lines = catalog.split_whitespace().collect::<Vec<_>>().join(" ");
     for line in [
         "pub const DUSK: ::thrum::ShaderAsset = ::thrum::ShaderAsset::new(\"dusk\");",
         "pub mod r#dusk {",
@@ -75,7 +77,7 @@ fn each_field_of_inputs_is_a_typed_constant_beside_the_shaders_own() {
         "pub const GLOW: ::thrum::ShaderInput<[f32; 3]> = ::thrum::__derive::shader_input(\"dusk\", \"glow\");",
         "pub const TINT: ::thrum::ShaderInput<[f32; 4]> = ::thrum::__derive::shader_input(\"dusk\", \"tint\");",
     ] {
-        assert!(catalog.contains(line), "missing {line} in\n{catalog}");
+        assert!(lines.contains(line), "missing {line} in\n{catalog}");
     }
 }
 

@@ -27,6 +27,8 @@ pub struct InstancedModel {
     pub name: String,
     /// The names of its clips. A model without any stands still.
     pub clips: Vec<String>,
+    /// Whether it was cooked with gaits, which [`ModelInstances::gaits`] then gives.
+    pub walks: bool,
 }
 
 /// One copy of a model in the next picture.
@@ -77,9 +79,19 @@ pub struct InstanceClip {
     pub looping: bool,
 }
 
-/// The pose of one copy: a clip, and the clip it blends out of.
+/// The pose of one copy.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct InstancePose {
+pub enum InstancePose {
+    /// The model's own clips play.
+    Clips(InstanceClips),
+    /// Whoever wrote the list posed it: the place of its first joint among the joints given with
+    /// the list. They are in the skeleton's order, in the model's space.
+    Joints(usize),
+}
+
+/// A clip, and the clip it blends out of.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InstanceClips {
     /// The clip that plays.
     pub to: InstanceClip,
     /// The clip before it, while the two blend.
@@ -103,13 +115,18 @@ pub struct InstanceStats {
     pub poses: usize,
 }
 
+/// The copies of one picture and the joints of those posed by hand.
+#[derive(Default)]
+struct Picture {
+    copies: Vec<ModelInstance>,
+    joints: Vec<[[f32; 4]; 4]>,
+}
+
 pub(crate) struct Shared {
-    #[expect(
-        clippy::rc_buffer,
-        reason = "ModelInstances::show hands the vector back to be filled again"
-    )]
-    list: Mutex<Arc<Vec<ModelInstance>>>,
+    list: Mutex<Arc<Picture>>,
     stats: Mutex<InstanceStats>,
+    /// The gaits of each model in the resident set, admitted for its skeleton.
+    gaits: Mutex<Vec<Option<Arc<thrum_animation::Locomotion>>>>,
 }
 
 type Open = fn(&SceneSurface<'_>, &crate::material::Target) -> Box<dyn Stage>;
@@ -140,6 +157,7 @@ impl ModelInstances {
     /// let props = ModelInstances::new(vec![InstancedModel {
     ///     name: "props/crate".into(),
     ///     clips: Vec::new(),
+    ///     walks: false,
     /// }]);
     /// let mut config = CookedConfig::new(std::path::PathBuf::from("store"), Vec::new());
     /// config.instances = Some(props.clone());
@@ -152,6 +170,7 @@ impl ModelInstances {
             shared: Arc::new(Shared {
                 list: Mutex::default(),
                 stats: Mutex::default(),
+                gaits: Mutex::default(),
             }),
             open: draw::open,
         }
@@ -166,15 +185,38 @@ impl ModelInstances {
     /// Show exactly these copies from the next frame on. The list that was shown is returned
     /// empty when nothing holds it any more, to be filled again.
     pub fn show(&self, list: Vec<ModelInstance>) -> Vec<ModelInstance> {
+        self.show_posed(list, Vec::new()).0
+    }
+
+    /// [`Self::show`], with the joints that [`InstancePose::Joints`] counts from: each a
+    /// column-major transform from the joint to the model.
+    pub fn show_posed(
+        &self,
+        copies: Vec<ModelInstance>,
+        joints: Vec<[[f32; 4]; 4]>,
+    ) -> (Vec<ModelInstance>, Vec<[[f32; 4]; 4]>) {
         let mut shown = self
             .shared
             .list
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let old = std::mem::replace(&mut *shown, Arc::new(list));
-        let mut old = Arc::try_unwrap(old).unwrap_or_default();
-        old.clear();
-        old
+        let old = std::mem::replace(&mut *shown, Arc::new(Picture { copies, joints }));
+        let Picture {
+            mut copies,
+            mut joints,
+        } = Arc::try_unwrap(old).unwrap_or_default();
+        copies.clear();
+        joints.clear();
+        (copies, joints)
+    }
+
+    /// The gaits `model` was cooked with, once it is resident. A model saved again brings new
+    /// ones, for the skeleton that is then drawn.
+    #[must_use]
+    pub fn gaits(&self, model: usize) -> Option<Arc<thrum_animation::Locomotion>> {
+        let gaits = self.shared.gaits.lock();
+        let gaits = gaits.unwrap_or_else(PoisonError::into_inner);
+        gaits.get(model).cloned().flatten()
     }
 
     /// What the last submitted frame drew.
@@ -199,12 +241,14 @@ impl ModelInstances {
             let name = &model.name;
             let mut clips = model.clips.iter().map(|clip| format!("{name}#clip.{clip}"));
             let first = clips.next().unwrap_or_default();
-            SkinnedPlacement::new(
+            let mut skin = SkinnedPlacement::new(
                 still(format!("{name}#skin")),
                 format!("{name}#skeleton"),
                 first,
             )
-            .with_clips(clips)
+            .with_clips(clips);
+            skin.gaits = model.walks.then(|| format!("{name}#figure"));
+            skin
         });
         (meshes.collect(), skins.collect())
     }

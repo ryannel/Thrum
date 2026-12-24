@@ -251,6 +251,25 @@ macro_rules! __models {
     };
 }
 
+/// Link what makes a [`Figure`](crate::Figure) walk. The generated asset catalog says this when it
+/// has a model with gaits, so a game without one carries none of that code.
+///
+/// ```standalone_crate
+/// thrum::__figures!();
+/// ```
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __figures {
+    () => {
+        const _: () = {
+            extern "C" fn register() {
+                $crate::__derive::link_figures();
+            }
+            $crate::__at_startup!(register);
+        };
+    };
+}
+
 /// Declare typed record names that startup checks even in untaken rule branches.
 ///
 /// ```standalone_crate

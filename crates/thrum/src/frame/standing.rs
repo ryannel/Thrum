@@ -403,6 +403,22 @@ impl<'a> Standing<'a> {
         None
     }
 
+    /// How this screen runs the player's own character in a match.
+    #[cfg(all(feature = "multiplayer", feature = "play"))]
+    pub(crate) fn runs(
+        self,
+    ) -> Option<(
+        Entity,
+        crate::game::multiplayer::prediction::presentation::Run,
+    )> {
+        self.prediction.run()
+    }
+
+    #[cfg(feature = "play")]
+    pub(crate) const fn state(self) -> &'a State {
+        self.state
+    }
+
     /// The pose this screen runs the entity to, ahead of the world.
     #[cfg_attr(
         not(feature = "multiplayer"),
@@ -693,10 +709,17 @@ impl Placed for Transform3d {
         parent: Option<&Stood<Self>>,
         own: Pose3d,
     ) -> Option<Stood<Self>> {
-        let dressing = showing.looks?.models.get(entity)?;
-        if !dressing.moves() && !dressing.hides() {
-            return None;
-        }
+        let looks = showing.looks?;
+        let turning = looks.turning.get(&entity).copied();
+        let dressing = looks.models.get(entity);
+        let dressing = dressing.filter(|dressing| dressing.moves() || dressing.hides());
+        let own = turning.map_or(own, |turn| Pose3d {
+            rotation: Rot3::turned([0.0, turn, 0.0]) * own.rotation,
+            ..own
+        });
+        let Some(dressing) = dressing else {
+            return turning.map(|_| Self::stand(parent, own));
+        };
         let rotation = dressing.rotated(own.rotation);
         let mut stood = Self::stand(parent, Pose3d { rotation, ..own });
         dressing.lay_on(&mut stood.pose.position, &mut stood.scale);

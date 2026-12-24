@@ -14,6 +14,7 @@ mod dev_reads;
 mod discovery;
 mod effect_files_cli;
 mod export_guards;
+mod figures;
 mod frame_costs_cli;
 mod input_trace_cli;
 mod match_dev_authority;

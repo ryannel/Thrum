@@ -16,6 +16,7 @@
 - [Make a 3D scene](scenes3d.md): Shapes, materials, cameras and the Sun's light in a 3D game.
 - [Show models from files](models.md): glTF models with their materials and clips, by checked names.
 - [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
+- [Make a person walk](figures.md): A model with legs that walks, runs, turns and stops as a rule moves it.
 - [Put a 3D game together](first3d.md): A small whole 3D game: a level, a walk, a camera, light and a test.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world, and play it over a thousand seeds to compare two settings.

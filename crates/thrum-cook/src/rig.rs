@@ -15,8 +15,8 @@ use std::path::Path;
 
 use glam::{Mat3, Mat4, Quat, Vec3};
 use thrum_asset::animation::{
-    CLIP_MAGIC, Clip, Joint, JointTransform, MAX_JOINTS, ROOT_PARENT, SKIN_MAGIC, Skeleton, Skin,
-    SkinVertex, SkinnedProduct,
+    CLIP_MAGIC, Clip, Joint, JointTransform, LocomotionParts, LoopRole, MAX_JOINTS, NAME_BYTES,
+    ROOT_PARENT, SKIN_MAGIC, Skeleton, Skin, SkinVertex, SkinnedProduct,
 };
 use thrum_asset::layout::{Submesh, mesh_tag};
 use thrum_asset::{ContentHash, ProductBytes};
@@ -42,6 +42,8 @@ pub(crate) struct Rig {
     pub(crate) skin: Vec<u8>,
     /// One product for each of [`Model::clips`].
     pub(crate) clips: Vec<Vec<u8>>,
+    /// The gaits a figure walks by, of a model whose clips are named for them.
+    pub(crate) figure: Option<Vec<u8>>,
     /// What the file asks for that is drawn another way, one sentence each.
     pub(crate) notes: Vec<String>,
 }
@@ -295,17 +297,22 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
     let skin = skin(
         &document, &buffers, model, &layout, &bound, &binding, &mut notes,
     )?;
-    let animations: Vec<_> = document.animations().collect();
-    let clips = model
-        .clips
+    let sampled = sampled(&document, &buffers, &layout, &model.clips);
+    let figure = match figure(&document, &layout, &joints, &model.clips, &sampled) {
+        None => None,
+        Some(Gaits { set, missing, .. }) => {
+            notes.extend(missing.map(|reason| format!("a Figure cannot walk it: {reason}")));
+            Some(crate::figure::encode(&set)?)
+        }
+    };
+    let clips = sampled
         .iter()
-        .map(|clip| {
-            let (seconds, poses) = sample(&animations[clip.animation], &buffers, &layout);
+        .map(|(seconds, poses)| {
             let count = u32::try_from(joints.len()).unwrap_or(u32::MAX);
             ContainerWriter::new(CLIP_MAGIC)
                 .section(*b"BIND", &binding)
                 .section(*b"META", &[[count, seconds.to_bits(), 0]])
-                .section(*b"POSE", &poses)
+                .section(*b"POSE", poses)
                 .finish()
         })
         .collect::<Vec<_>>();
@@ -321,8 +328,114 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
         skeleton,
         skin,
         clips,
+        figure,
         notes,
     })
+}
+
+/// Each clip's length and poses.
+fn sampled(
+    document: &gltf::Gltf,
+    buffers: &[gltf::buffer::Data],
+    layout: &Layout,
+    clips: &[ClipName],
+) -> Vec<(f32, Vec<JointTransform>)> {
+    let animations: Vec<_> = document.animations().collect();
+    clips
+        .iter()
+        .map(|clip| sample(&animations[clip.animation], buffers, layout))
+        .collect()
+}
+
+/// What a figure found in a model whose clips are named like one's.
+pub(crate) struct Gaits {
+    pub(crate) set: LocomotionParts,
+    /// The speed of each clip that was chosen as a gait, in metres a second.
+    paces: BTreeMap<String, f32>,
+    /// Why the set only stands, when it does.
+    pub(crate) missing: Option<String>,
+}
+
+impl Gaits {
+    /// The speed of the gait that the clip `name` is, in metres a second.
+    pub(crate) fn pace(&self, name: &str) -> Option<f32> {
+        self.paces.get(name).copied()
+    }
+}
+
+/// The gaits of a model, or `None` when its clips are not named for an idle and a gait.
+pub(crate) fn gaits(path: &Path, clips: &[ClipName]) -> Result<Option<Gaits>, CookError> {
+    if crate::figure::chosen(clips.iter().map(|clip| &*clip.name)).is_none() {
+        return Ok(None);
+    }
+    let (document, buffers) = crate::mesh::open(path)?;
+    let layout = Layout::read(&document, clips);
+    let (joints, _) = joints(&document, &buffers, &layout, &mut Vec::new())?;
+    let sampled = sampled(&document, &buffers, &layout, clips);
+    Ok(figure(&document, &layout, &joints, clips, &sampled))
+}
+
+fn figure(
+    document: &gltf::Gltf,
+    layout: &Layout,
+    joints: &[Joint],
+    clips: &[ClipName],
+    sampled: &[(f32, Vec<JointTransform>)],
+) -> Option<Gaits> {
+    use crate::figure::{Motion, Use, chosen, find, standing, title};
+    let chosen = chosen(clips.iter().map(|clip| &*clip.name))?;
+    let nodes: Vec<_> = document.nodes().collect();
+    let mut names = vec!["origin".to_owned()];
+    for bone in &layout.bones {
+        let name = nodes[bone.node].name().unwrap_or_default().trim();
+        let own = !name.is_empty() && name.len() <= NAME_BYTES && !names.iter().any(|n| n == name);
+        names.push(if own {
+            name.to_owned()
+        } else {
+            format!("joint {}", names.len())
+        });
+    }
+    let skeleton = crate::locomotion::Skeleton {
+        names,
+        joints: joints.to_vec(),
+    };
+    let motions: Vec<_> = clips
+        .iter()
+        .zip(sampled)
+        .map(|(clip, (seconds, poses))| Motion {
+            name: &clip.name,
+            seconds: *seconds,
+            poses,
+        })
+        .collect();
+    match find(&skeleton, &motions, &chosen) {
+        Ok(set) => {
+            let pace = |&(clip, _): &(usize, Use)| {
+                let name = &clips[clip].name;
+                let own = title(name);
+                let mut gaits = set.loops.iter().filter(|l| l.role() == LoopRole::Travel);
+                let gait = gaits.find(|record| record.name() == own)?;
+                Some((name.clone(), gait.own_speed()))
+            };
+            Some(Gaits {
+                paces: chosen.iter().filter_map(pace).collect(),
+                set,
+                missing: None,
+            })
+        }
+        Err(reason) => Some(Gaits {
+            set: standing(&skeleton, &motions, &chosen).ok()?,
+            paces: BTreeMap::new(),
+            missing: Some(match reason {
+                // Its maker reads this, and never named a locomotion set.
+                CookError::Source(why) => match why.strip_prefix("locomotion: ") {
+                    Some(why) => why.to_owned(),
+                    None => why,
+                },
+                other => other.to_string(),
+            }),
+        }),
+    }
 }
 
 /// The skeleton in its bind pose.
