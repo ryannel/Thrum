@@ -17,7 +17,13 @@ pub(super) fn local(module: &Ident) -> TokenStream {
             .find(|argument| is_rust_source(argument) && argument.is_file())?;
         let root = root.canonicalize().ok()?;
         let text = fs::read_to_string(&root).ok()?;
-        let (inline, body) = inline_module(&text, module)?;
+        let (root, (inline, body)) = match inline_module(&text, module) {
+            Some(found) => (root, found),
+            None => included(&root, &text)?.into_iter().find_map(|file| {
+                let text = fs::read_to_string(&file).ok()?;
+                Some((file, inline_module(&text, module)?))
+            })?,
+        };
         let directory = root.parent()?;
         let mut files = BTreeMap::new();
         if inline {
@@ -47,8 +53,32 @@ pub(super) fn local(module: &Ident) -> TokenStream {
     })
 }
 
+/// The files that a program takes whole with `include!("...")`, one of which may be the game.
+fn included(root: &Path, source: &str) -> Option<Vec<PathBuf>> {
+    let directory = root.parent()?;
+    let items = parse(source)?.items.into_iter();
+    Some(
+        items
+            .filter_map(|item| match item {
+                Item::Macro(item) if item.mac.path.is_ident("include") => {
+                    let file: syn::LitStr = item.mac.parse_body().ok()?;
+                    directory.join(file.value()).canonicalize().ok()
+                }
+                _ => None,
+            })
+            .collect(),
+    )
+}
+
 // syn normally delegates tokenization to the compiler in a proc macro. The
 // fallback lexer gives this separately read file byte offsets on stable Rust.
+fn parse(source: &str) -> Option<syn::File> {
+    proc_macro2::fallback::force();
+    let parsed = syn::parse_file(source);
+    proc_macro2::fallback::unforce();
+    parsed.ok()
+}
+
 fn inline_module(source: &str, name: &Ident) -> Option<(bool, String)> {
     let name = name.to_string();
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
@@ -57,10 +87,7 @@ fn inline_module(source: &str, name: &Ident) -> Option<(bool, String)> {
     } else {
         source
     };
-    proc_macro2::fallback::force();
-    let parsed = syn::parse_file(source);
-    proc_macro2::fallback::unforce();
-    let mut modules = parsed.ok()?.items.into_iter().filter_map(|item| {
+    let mut modules = parse(source)?.items.into_iter().filter_map(|item| {
         let Item::Mod(module) = item else {
             return None;
         };

@@ -1,6 +1,6 @@
 //! One heavy GPU run at a time on this Mac.
 //!
-//! Device tests, long tests and exact images each hold a lock file while they use the GPU, and
+//! Device tests, long tests and the pictures each hold a lock file while they use the GPU, and
 //! wait for it while another checkout does. `scripts/device_lock.py` takes the same files, and names
 //! the ones it holds to its command in `THRUM_LOCKS_HELD`, so a command run under it takes nothing
 //! twice. The lock ends with the process that holds it, however that ends.
@@ -82,8 +82,9 @@ fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
                 let holder = std::fs::read_to_string(path).unwrap_or_default();
                 writeln!(
                     io::stdout().lock(),
-                    "waiting up to {} s for the GPU: {}",
+                    "waiting up to {} s for {}: {}",
                     wait.as_secs(),
+                    path.file_stem().unwrap_or_default().display(),
                     holder.trim()
                 )?;
             }
@@ -136,14 +137,24 @@ fn trim_shader_caches(caches: &Path, limit: u64) -> io::Result<()> {
 /// Takes the GPU for `what`. An error is a broken setup; `Err(code)` inside is the exit code of a
 /// run that was not granted the GPU, which judges nothing.
 pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
+    take_device("gpu", what)
+}
+
+/// Takes Chrome for `what`, as [`take`] takes the GPU. A run that needs both takes the GPU first, as
+/// `scripts/device_lock.py` does, so that two runs cannot hold one each.
+pub(crate) fn take_chrome(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
+    take_device("chrome", what)
+}
+
+fn take_device(device: &str, what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
     let held = env::var(HELD_ENV).unwrap_or_default();
     if env::var(SLOT_ENV).is_ok_and(|value| value == "none")
-        || held.split(',').any(|resource| resource == "gpu")
+        || held.split(',').any(|resource| resource == device)
     {
         return Ok(Ok(Slot { _held: None }));
     }
     let wait = wait_setting(env::var(WAIT_ENV).ok().as_deref())?;
-    if let Some(file) = lock(&directory()?.join("gpu.lock"), wait)? {
+    if let Some(file) = lock(&directory()?.join(format!("{device}.lock")), wait)? {
         // macOS keeps a user's caches in `C`, beside their temporary folder `T`.
         if let Some(user) = env::temp_dir().parent() {
             trim_shader_caches(&user.join("C"), SHADER_CACHE_BYTES)?;
@@ -152,7 +163,7 @@ pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
     }
     writeln!(
         io::stderr().lock(),
-        "{what}: the GPU stayed in use for {} s; nothing was judged (exit {EXIT_UNJUDGED})",
+        "{what}: the {device} stayed in use for {} s; nothing was judged (exit {EXIT_UNJUDGED})",
         wait.as_secs()
     )?;
     Ok(Err(EXIT_UNJUDGED))

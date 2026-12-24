@@ -79,9 +79,9 @@
         const exit = query.get('scene') === 'exit';
         let slotWaitMs = SLOT_WAIT_MS;
         // @proving
-        // This is a fixed-tick byte oracle. Give a contended device more time
+        // This draws pictures at fixed ticks. Give a contended device more time
         // to complete an already submitted frame, without stepping its clock.
-        if (exit && query.has('culling-proof')) slotWaitMs = 2000;
+        if (query.has('culling-proof')) slotWaitMs = 20000;
         // @end
         record.slot_wait_limit_ms = slotWaitMs;
         const game = await create_route_game(canvas, text, false, query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', exit);
