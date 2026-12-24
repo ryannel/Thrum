@@ -47,6 +47,7 @@ fn native_portable_and_restricted_devices_on_metal() {
         assert_eq!(
             browser_request.capabilities.features(),
             DeviceCapabilities::requested_timing_features(&browser_request.adapter)
+                | (browser_request.adapter.features() & wgpu::Features::DEPTH_CLIP_CONTROL)
         );
 
         let limits = wgpu::Limits {
@@ -116,13 +117,14 @@ fn texture_compression_option_on_metal_and_one_clean_retry(gpu: &thrum_test_supp
                 adjust: &dyn Fn(&mut wgpu::DeviceDescriptor<'static>)| {
         gpu.open_recipe(recipe, adjust)
     };
-    let timing = offered & (F::TIMESTAMP_QUERY | F::MAPPABLE_PRIMARY_BUFFERS);
+    let always =
+        offered & (F::TIMESTAMP_QUERY | F::MAPPABLE_PRIMARY_BUFFERS | F::DEPTH_CLIP_CONTROL);
     for (compressed_textures, restriction, expected) in [
-        (false, DeviceRestriction::default(), timing),
+        (false, DeviceRestriction::default(), always),
         (
             true,
             DeviceRestriction::default(),
-            timing | PORTABLE_TEXTURE_COMPRESSION,
+            always | PORTABLE_TEXTURE_COMPRESSION,
         ),
         (
             true,
@@ -130,7 +132,7 @@ fn texture_compression_option_on_metal_and_one_clean_retry(gpu: &thrum_test_supp
                 remove_features: F::TEXTURE_COMPRESSION_ASTC,
                 ..Default::default()
             },
-            timing | F::TEXTURE_COMPRESSION_BC,
+            always | F::TEXTURE_COMPRESSION_BC,
         ),
         (
             true,
@@ -184,12 +186,12 @@ fn texture_compression_option_on_metal_and_one_clean_retry(gpu: &thrum_test_supp
     let opened = open(&portable, &fail_compressed).expect("clean portable retry");
     assert_eq!(
         opened.capabilities.features(),
-        timing,
+        always,
         "nothing attempted is advertised"
     );
     assert_eq!(
         attempts.take(),
-        [timing | PORTABLE_TEXTURE_COMPRESSION, timing],
+        [always | PORTABLE_TEXTURE_COMPRESSION, always],
         "one compressed attempt, then one clean one"
     );
 

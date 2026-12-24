@@ -1,7 +1,7 @@
 //! What the device holds for a ground, and the programs that make and draw it.
 use thrum_land::{Page, Paint, TILE_SIDE};
 use thrum_render::{
-    contribution::{SceneShadowSurface, SceneSurface},
+    contribution::{CasterTargets, SceneShadowSurface, SceneSurface},
     memory::MemoryTally,
     runtime::{ComputePipeline, DeviceSite, RenderPipeline},
 };
@@ -230,7 +230,7 @@ impl Bindings {
 pub(crate) struct Programs {
     pub(crate) forward: RenderPipeline,
     pub(crate) receiver: Option<RenderPipeline>,
-    pub(crate) caster: Option<RenderPipeline>,
+    pub(crate) casters: CasterTargets<RenderPipeline>,
 }
 
 /// The programs that paint, which no scene changes.
@@ -371,10 +371,9 @@ impl Programs {
                     true,
                 )
             }),
-            caster: surface
-                .shadow
-                .as_ref()
-                .map(|shadow| caster(device, shadow, bindings)),
+            casters: CasterTargets::without_lamps(surface, |shadow| {
+                caster(device, shadow, bindings)
+            }),
         }
     }
 }
@@ -403,7 +402,10 @@ fn caster(
             buffers: &[Some(SQUARES)],
         },
         // A hill is seen by a low Sun from its far side too.
-        primitive: wgpu::PrimitiveState::default(),
+        primitive: wgpu::PrimitiveState {
+            unclipped_depth: shadow.unclipped_depth,
+            ..Default::default()
+        },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: shadow.depth_format,
             depth_write_enabled: Some(true),

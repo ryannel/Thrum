@@ -9,7 +9,8 @@ pub(super) struct Group {
     pub geometry: Range<u32>,
     pub instances: Range<u32>,
     pub bounds: ShadowBounds,
-    pub caster: bool,
+    /// Metres the tallest tip moves for one unit of bend. Zero for what stands still.
+    pub sway: f32,
 }
 
 // Spatial ordering keeps a range local when the mesh builder
@@ -44,7 +45,7 @@ fn partition(
             geometry: start..start + count,
             instances: 0..1,
             bounds,
-            caster: true,
+            sway: 0.0,
         });
         return;
     }

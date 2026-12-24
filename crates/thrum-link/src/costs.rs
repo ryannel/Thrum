@@ -263,8 +263,6 @@ pub struct Solid {
     pub dropped_lights: u64,
     /// Lamps whose brightness was clamped.
     pub clamped_lights: u32,
-    /// Shadow casters flattened to the edge of the shadow map.
-    pub clamped_casters: u32,
 }
 
 /// A completed frame sample's numbers, as the frame host recorded them.
@@ -587,7 +585,6 @@ fn build(entry: &Entry) -> Value {
             json!({
                 "left_out": solid.dropped_lights,
                 "clamped": solid.clamped_lights,
-                "clamped_shadow_casters": solid.clamped_casters,
             })
         },
     );

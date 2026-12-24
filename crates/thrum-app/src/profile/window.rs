@@ -206,6 +206,9 @@ impl ProfileWindow {
         presented: u64,
         web: bool,
     ) {
+        if !super::CARRIED {
+            return;
+        }
         if !self.enabled && self.refreshed.is_some() && self.published_ambient == self.ambient {
             return;
         }

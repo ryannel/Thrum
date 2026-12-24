@@ -1766,8 +1766,8 @@ fn arena(scene: &mut Scene) {
 - `#[label("Run")]` names the action in the menu. Without it the field's own name does.
 - `#[hold]` marks a button that works for as long as it is held. A player who chose "Press once" presses it to
   start and again to end, and `held` reads the same in your rules.
-- A stick takes four keys, one after the other, or a stick of the pad pushed any way. Escape or the pad's menu button
-  leaves things as they were.
+- A button takes the next key, button of the mouse or button of the pad, the shoulders too. A stick takes four keys, one
+  after the other, or a stick of the pad pushed any way. Escape or the pad's menu button leaves things as they were.
 
 For a controls screen of your own, `Bindings` is a frame-function argument. Each field of a map has a typed name: the
 field's name in capitals, such as
@@ -8178,8 +8178,9 @@ four. A part's row is what the picture saves without it.
 | `contact` | 0.1 | 0.4 | 0.6 | Things seem to float a little. |
 | `Look::plain()` | 3.1 | 4.0 | 5.1 | What is left with every part off. |
 
-What nobody sees costs little: a solid outside the picture is not drawn, and the Sun's shadow maps draw only
-what can throw a shadow into it.
+What nobody sees costs little: a solid outside the picture is not drawn. The Sun's shadow maps are kept from one
+picture to the next, and only the part where something moved is drawn again. So a scene that mostly stands still
+pays little for its shadows, and one with thousands of moving bodies pays for each of them.
 
 ### When a device cannot keep up
 
