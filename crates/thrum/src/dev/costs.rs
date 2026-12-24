@@ -193,8 +193,44 @@ pub struct Bound {
     pub publication: Option<u64>,
     /// Bytes of the sprite rows' storage at its capacity.
     pub row_storage_bytes: Option<u64>,
-    /// World point at the centre of the view and output pixels per world unit.
-    pub view: Option<([f64; 2], f32)>,
+    /// The camera the frame was drawn through.
+    pub view: Option<Seen>,
+}
+
+/// The camera of a picture, so that a tool can tell two pictures that frame the same thing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Seen {
+    /// The world point at the centre of a 2D view, and output pixels per world unit.
+    Flat([f64; 2], f32),
+    /// A 3D view.
+    Solid {
+        /// Where the camera is, in metres.
+        eye: [f32; 3],
+        /// The way it looks.
+        forward: [f32; 3],
+        /// The way that is up in the picture.
+        up: [f32; 3],
+        /// Its vertical field of view, in degrees.
+        fov: f32,
+    },
+}
+
+impl Seen {
+    /// The camera as a report spells it.
+    #[must_use]
+    pub fn told(self) -> Value {
+        match self {
+            Self::Flat(centre, pixels_per_unit) => {
+                json!({"centre": centre, "pixels_per_unit": pixels_per_unit})
+            }
+            Self::Solid {
+                eye,
+                forward,
+                up,
+                fov,
+            } => json!({"eye": eye, "forward": forward, "up": up, "fov": fov}),
+        }
+    }
 }
 
 /// The picture T2 returned for the bound submission.
@@ -381,8 +417,8 @@ fn build(entry: &Entry) -> Value {
         report["device_generation"] = pictured.device_generation.into();
         report["picture_tick"] = pictured.tick.into();
     }
-    if let Some((centre, pixels_per_unit)) = bound.view {
-        report["view"] = json!({"centre": centre, "pixels_per_unit": pixels_per_unit});
+    if let Some(view) = bound.view {
+        report["view"] = view.told();
     }
     let Some(completed) = &entry.completed else {
         report["state"] = "pending".into();

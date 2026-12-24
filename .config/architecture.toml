@@ -40,7 +40,7 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-network", "thrum-playtest", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
@@ -193,7 +193,7 @@ allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.helm-course]
 manifest = "examples/helm-course/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-engine", "thrum-playtest"]
+allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.skylark]
 manifest = "examples/skylark/Cargo.toml"
@@ -431,7 +431,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-playtest]
 manifest = "crates/thrum-playtest/Cargo.toml"
-# Headless seeded trial orchestration and worker protocol; no graphics, audio-device or network-host dependencies.
+# Many windowless plays of a game: what its worker says, the runner and the report. No game type, picture, sound or network.
 allowed_workspace_dependencies = []
 
 [packages.thrum-review]
@@ -449,7 +449,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-cli]
 manifest = "tools/thrum-cli/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-render", "thrum-review", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
 
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"

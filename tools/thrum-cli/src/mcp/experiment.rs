@@ -3,7 +3,7 @@
 pub(crate) mod motion;
 mod plan;
 mod recorded;
-mod retain;
+pub(crate) mod retain;
 pub(super) use recorded::recorded_plan;
 pub(super) use retain::TurnEvents;
 #[cfg(test)]

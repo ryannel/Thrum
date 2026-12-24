@@ -2,7 +2,7 @@ mod changes;
 pub(crate) mod ios;
 mod live;
 mod mac_reload;
-mod profile;
+pub(crate) mod profile;
 pub(crate) mod web;
 
 use std::{
@@ -841,14 +841,7 @@ fn compile_game(
         build.env_remove("THRUM_CHECKED_RULES_DIGEST");
     }
     if dev {
-        let sdk = cargo.game["dependencies"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|dependency| source::is_sdk(&dependency["name"]) && dependency["kind"].is_null())
-            .ok_or("the game must depend on thrum")?;
-        let name = sdk["rename"].as_str().unwrap_or(text(sdk, "name")?);
-        build.args(["--features", &format!("{name}/dev")]);
+        build.args(["--features", &source::dev_feature(cargo.game)?]);
     }
     if mode == Mode::Serve {
         build.arg("--no-default-features");

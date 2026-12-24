@@ -7,6 +7,12 @@
 
 ## Unreleased
 
+- `Game::playtest` registers a scenario: a scene, a bot or a recorded run, when the play is over and the numbers to read.
+  `thrum playtest` plays it over seeds and over values of a setting with no window, names the better value and
+  how sure that is, and records the seeds worth opening. See
+  [the testing chapter](../../docs/sdk/testing.md#play-it-a-thousand-times).
+- `thrum takes` pairs two takes of a 3D game by their camera, replays a take in one run of the game, and reads the
+  tick rate from the running game. `--tick-hz` is gone.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,

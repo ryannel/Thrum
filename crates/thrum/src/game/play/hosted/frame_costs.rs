@@ -154,7 +154,7 @@ pub(super) fn bound(
     declared: Vec<(String, String)>,
     (sheets, publication): (Vec<Sheet>, Option<u64>),
     row_storage_bytes: Option<u64>,
-    view: Option<thrum_render::sprite::SpriteView>,
+    view: Option<costs::Seen>,
 ) -> Bound {
     Bound {
         session,
@@ -165,7 +165,7 @@ pub(super) fn bound(
         sheets,
         publication,
         row_storage_bytes,
-        view: view.map(|view| (view.centre, view.pixels_per_unit)),
+        view,
     }
 }
 

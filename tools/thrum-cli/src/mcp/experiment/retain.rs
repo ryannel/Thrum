@@ -44,20 +44,20 @@ impl TurnEvents {
 }
 
 /// The world a turn starts from, as the SDK reported it before the first step.
-pub(super) struct TurnStart {
-    pub(super) assets: Value,
-    pub(super) settings: Value,
-    pub(super) tick: u64,
-    pub(super) digest: u64,
-    pub(super) seed: u64,
+pub(crate) struct TurnStart {
+    pub(crate) assets: Value,
+    pub(crate) settings: Value,
+    pub(crate) tick: u64,
+    pub(crate) digest: u64,
+    pub(crate) seed: u64,
     /// The SDK's `take_reload_handoff` bytes.
-    pub(super) image: Vec<u8>,
+    pub(crate) image: Vec<u8>,
 }
 
-pub(super) struct RetainedContext {
-    pub(super) start: TurnStart,
-    pub(super) recording_bytes: Vec<u8>,
-    pub(super) events: Vec<Value>,
+pub(crate) struct RetainedContext {
+    pub(crate) start: TurnStart,
+    pub(crate) recording_bytes: Vec<u8>,
+    pub(crate) events: Vec<Value>,
 }
 
 pub(super) fn persist_take(
@@ -99,7 +99,7 @@ pub(super) fn persist_take(
 }
 
 /// The dev link's `picture` reply as the frame a take holds.
-pub(super) fn paused_frame(
+pub(crate) fn paused_frame(
     offset: u64,
     frame: &Value,
     camera: Option<CameraDescriptor>,
@@ -149,16 +149,16 @@ pub(super) fn paused_frame(
 }
 
 /// What a finished turn is kept as.
-pub(super) struct Kept<'a> {
-    pub(super) label: Option<&'a str>,
-    pub(super) pinned: bool,
-    pub(super) sequence: Sequence,
-    pub(super) readings: Vec<TakeReading>,
-    pub(super) frames: Vec<FrameInput>,
+pub(crate) struct Kept<'a> {
+    pub(crate) label: Option<&'a str>,
+    pub(crate) pinned: bool,
+    pub(crate) sequence: Sequence,
+    pub(crate) readings: Vec<TakeReading>,
+    pub(crate) frames: Vec<FrameInput>,
 }
 
 /// Write a finished turn to the project's store. Returns its identity and the tool's reply.
-pub(super) fn keep(
+pub(crate) fn keep(
     project_dir: &Path,
     context: RetainedContext,
     mut kept: Kept<'_>,

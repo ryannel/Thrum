@@ -65,6 +65,22 @@ pub(super) fn backend_resolution_help(diagnostic: &str, web: bool) -> Option<Str
     }
 }
 
+/// The Cargo feature that puts the SDK's development parts in this game's build, by the name the
+/// game gives the SDK.
+pub(crate) fn dev_feature(game: &Value) -> crate::Result<String> {
+    let sdk = game["dependencies"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|dependency| is_sdk(&dependency["name"]) && dependency["kind"].is_null())
+        .ok_or("the game must depend on thrum")?;
+    let name = sdk["rename"].as_str().or(sdk["name"].as_str());
+    Ok(format!(
+        "{}/dev",
+        name.ok_or("Cargo metadata omitted name")?
+    ))
+}
+
 pub(super) fn resolved_thrum<'a>(info: &'a Value, game: &Value) -> Result<&'a Value, Refusal> {
     resolved_dependency(info, game, |package| is_sdk(&package["name"]))
         .or_else(|| {

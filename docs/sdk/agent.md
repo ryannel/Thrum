@@ -276,8 +276,7 @@ stopped first. `target` is `offscreen` or
 Its world is read only at the start of the turn. To read another moment,
 restore a frame.
 
-Playback runs at the tick rate it finds written in the game's `src/`, or 60.
-Pass `tick_hz` (`--tick-hz`) if the game works its rate out some other way.
+Playback runs at the tick rate the game itself reports.
 
 Compare two takes at the same offset of their turns:
 
@@ -288,7 +287,8 @@ thrum takes --compare baseline --with lighter --offset 12 --message-format json
 or `takes` `{"operation":"compare","take":"baseline","with":"lighter","offset":12}`.
 Add `fraction` (`--fraction`) for a frame between two ticks. Without it the
 fraction is 1. `paired` is true only when both have that offset and fraction, with the same
-camera, view and picture size. Otherwise `reason` says what differs. Don't
+camera, view and picture size. A 3D camera is the same when it stands in the same place, looks the
+same way and has the same field of view. Otherwise `reason` says what differs. Don't
 present an unpaired answer as a before and after: record the second turn again
 through the first one's camera.
 
@@ -308,8 +308,18 @@ the take. If the rules have changed since, restore refuses before it steps and
 names both rule sets. Check out the source the take was made from to restore it.
 
 The designer sees all of this on the tools page's **Review** tab. It plays,
-pauses and scrubs a turn, puts two paired turns side by side, copies markers
+pauses and scrubs a turn, puts two turns side by side and says whether they are paired, copies markers
 and downloads a turn as a `.zip` of its pictures with a `sequence.json`.
+
+### Find the turn worth looking at
+
+One turn shows one play. To find out what a rule or a number does to most of them, ask `playtest`
+`{"compare":{"feel.jump_speed":[14,16]}}` (`thrum playtest`). It plays a scenario from the game's own
+code over a thousand seeds with no window, and answers with `verdict`, each number's spread, every way a
+play broke and `look_at`: recordings to open with `trace_input`, each with the tick it ends at.
+`verdict.better` names the better value, or is null with the reason in `unsettled`. The same call of
+`playtest` with `{"watch":1}` keeps seed 1 as one take for each value of `compare`.
+[Play it a thousand times](testing.md#play-it-a-thousand-times) shows how to write a scenario.
 
 ### Watch without a comparison
 

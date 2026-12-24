@@ -26,6 +26,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
 - **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
   name or a question, and a wrong request is refused with the field at fault and what it may be.
+- **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
+  window, and any play of it opens in the trace, in an agent's session and on the review page.
 - **Checks follow the change.** `./dev quick` checks an edit while you work, `./dev check` runs once before a push, and
   `./dev slow` runs the rest.
 - **A game's window keeps its rate beside a build.** With the Mac at a load of 100, the slowest twentieth of frames took
@@ -132,10 +134,11 @@ whole-walk median hid the largest cost here.
 
 ### 8. Let agents play a game thousands of times
 
-*Ambitions 6 and 8.* `thrum playtest` runs a game headlessly over seeds and settings and reports what happened. Two
-variants can be compared side by side by a person and an agent.
+*Ambitions 6 and 8.* `thrum playtest` plays a scenario from the game's own code over seeds and settings, names the better
+setting with its interval, and keeps the seeds worth opening ([play it a thousand times](../sdk/testing.md#play-it-a-thousand-times)).
+Still to come: a scenario with several players, and taking over a recorded play part way through.
 
-Known by: a template game is balanced from the report, and the change is judged on the compare page.
+Known by: a template game is balanced from the report, and the change is judged on the review page.
 
 ### 9. Release River Bend
 

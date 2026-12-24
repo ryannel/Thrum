@@ -45,6 +45,8 @@ pub use multiplayer::{
     HostPanel, Invite, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, Session, SessionState,
     StandardLobby, TestMatch, TestMatchSetup, TestService,
 };
+mod playtest;
+pub use playtest::{Measured, Playtest, PlaytestNumber};
 pub(crate) mod recording;
 pub use recording::Recording;
 #[cfg(feature = "play")]
@@ -127,6 +129,8 @@ struct Description {
     lobby_selector: Option<multiplayer::lobby::SetupSelector>,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
+    #[cfg(feature = "dev")]
+    playtests: Vec<playtest::Scenario>,
 }
 
 #[doc = example!("A game described in Rust, ready to start in a test.", "let game: Game = Game::new(\"Example\").scene(|_: &mut Scene| {});")]
@@ -270,6 +274,8 @@ impl Game {
             lobby_selector: None,
             #[cfg(feature = "dev")]
             dev_key: Some(crate::Key::F1),
+            #[cfg(feature = "dev")]
+            playtests: Vec::new(),
         })
     }
 
@@ -377,6 +383,8 @@ impl Game {
             shared_settings,
             #[cfg(feature = "dev")]
             dev_key,
+            #[cfg(feature = "dev")]
+                playtests: _,
         } = self.description;
         if rate == 0 || rate > 1_000_000_000 {
             return Err(Error::refused(
@@ -771,7 +779,12 @@ impl Game {
             trace_session: None,
             screen_events: Vec::new(),
             recording: None,
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(feature = "dev")]
+            edits: 0,
+            #[cfg(any(
+                all(feature = "play", target_os = "macos"),
+                all(feature = "dev", not(target_arch = "wasm32"))
+            ))]
             recorded_file: None,
             replay_finished: false,
             playback: None,
@@ -1234,7 +1247,13 @@ pub struct TestGame {
     trace_session: Option<recording::trace::Session>,
     screen_events: Vec<screen_events::Observation>,
     recording: Option<Recording>,
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    /// Changes made to the world between ticks, which are no input of a recording.
+    #[cfg(feature = "dev")]
+    edits: u64,
+    #[cfg(any(
+        all(feature = "play", target_os = "macos"),
+        all(feature = "dev", not(target_arch = "wasm32"))
+    ))]
     recorded_file: Option<recording::Stream>,
     replay_finished: bool,
     playback: Option<recording::Playback>,
@@ -1928,7 +1947,10 @@ impl TestGame {
     /// The requested tick is outside the retained history.
     pub fn rewind(&mut self, ticks: usize) -> Result {
         self.storage.check_rewind()?;
-        #[cfg(all(feature = "play", target_os = "macos"))]
+        #[cfg(any(
+            all(feature = "play", target_os = "macos"),
+            all(feature = "dev", not(target_arch = "wasm32"))
+        ))]
         if self.recorded_file.is_some() {
             return Err(Error::invalid(
                 "recording",

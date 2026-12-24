@@ -14,9 +14,18 @@ pub struct Walk {
     pub look: Aim,
 }
 
-/// Metres a second.
-const SPEED: Num = num(5.0);
-const JUMP: Num = num(8.0);
+/// How the hero moves. `thrum tools` changes these while the game runs, and `thrum playtest`
+/// compares them.
+#[derive(Settings)]
+pub struct Feel {
+    /// Metres a second.
+    #[slider(2.0..=9.0, default = 5.0, label = "Walking speed")]
+    pub speed: Num,
+    /// Metres a second, upward, as a jump begins.
+    #[slider(4.0..=14.0, default = 8.0, label = "Jump")]
+    pub jump: Num,
+}
+
 /// Metres a second, each second.
 const GRAVITY: Num = num(22.0);
 
@@ -212,6 +221,7 @@ fn walk(
     at: &mut Transform3d,
     body: &Collider3d,
     walk: &Walk,
+    feel: Res<Feel>,
     level: Level3d,
     tick: Tick,
     mut heard: Emit<Heard>,
@@ -220,10 +230,10 @@ fn walk(
     if way != Vec3::ZERO {
         at.rotation = at.rotation.interpolate(Rot3::facing(way), 0.2);
     }
-    let run = hero.velocity.lerp(way * SPEED, 0.25);
+    let run = hero.velocity.lerp(way * feel.speed, 0.25);
     hero.velocity = vec3(run.x, hero.velocity.y - GRAVITY * tick.dt(), run.z);
     if walk.jump.pressed && hero.footing.running(tick) {
-        hero.velocity.y = JUMP;
+        hero.velocity.y = feel.jump;
         hero.footing.clear();
         heard.send(Heard::Jump);
     }

@@ -40,6 +40,7 @@ const TWO_D: &[TemplateFile] = &[
 const PLATFORMER: &[TemplateFile] = &[
     file!("platformer", "lib.rs.in", "src/lib.rs"),
     file!("platformer", "rules.rs.in", "src/rules.rs"),
+    file!("platformer", "playtests.rs.in", "src/playtests.rs"),
     file!("platformer", "screen.rs.in", "src/screen.rs"),
     file!(
         "platformer",
@@ -83,6 +84,7 @@ const TOP_DOWN: &[TemplateFile] = &[
 const THREE_D: &[TemplateFile] = &[
     file!("3d", "src/lib.rs", "src/lib.rs"),
     file!("3d", "src/rules.rs", "src/rules.rs"),
+    file!("3d", "src/playtests.rs", "src/playtests.rs"),
     file!("3d", "src/screen.rs", "src/screen.rs"),
     file!("3d", "assets/sounds/beacon.wav", "assets/sounds/beacon.wav"),
     file!("3d", "assets/sounds/ember.wav", "assets/sounds/ember.wav"),

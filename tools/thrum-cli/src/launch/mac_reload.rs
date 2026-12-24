@@ -200,14 +200,6 @@ fn library_build(cargo: &Cargo<'_>, edition: &Edition, tuned: bool) -> Result<Li
     let lib_name = text(lib_target, "name")?.replace('-', "_");
     let pkg_name = text(cargo.game, "name")?;
 
-    let sdk_dep = cargo.game["dependencies"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|dependency| source::is_sdk(&dependency["name"]) && dependency["kind"].is_null())
-        .ok_or("the game must depend on thrum")?;
-    let sdk_alias = sdk_dep["rename"].as_str().unwrap_or(text(sdk_dep, "name")?);
-
     let mut build = cargo.command("build");
     if tuned {
         super::profile::configure(cargo, &mut build, false);
@@ -219,7 +211,7 @@ fn library_build(cargo: &Cargo<'_>, edition: &Edition, tuned: bool) -> Result<Li
         pkg_name,
         "--lib",
         "--features",
-        &format!("{sdk_alias}/dev"),
+        &source::dev_feature(cargo.game)?,
         "--message-format=json",
     ]);
     direct::capture(cargo, &mut build, &target_dir, true)?;

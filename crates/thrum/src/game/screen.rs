@@ -63,6 +63,23 @@ impl TestGame {
         self.views.iter().any(|view| view.camera3d.is_some())
     }
 
+    /// The 3D camera the last picture was drawn through, in a scene that has one.
+    #[cfg(all(feature = "play", feature = "dev"))]
+    pub(super) fn seen_solid(&self) -> Option<crate::dev::costs::Seen> {
+        let state = &self.authority.state;
+        self.views[state.scene].camera3d?;
+        let view = self
+            .screen
+            .view3d
+            .filter(|_| self.shown_scene == Some(state.scene_entry))?;
+        Some(crate::dev::costs::Seen::Solid {
+            eye: view.eye,
+            forward: view.forward(),
+            up: view.up(),
+            fov: view.fov,
+        })
+    }
+
     pub(super) fn sync_input_state(&mut self) {
         self.test_picture_discarded = false;
         let state = &self.authority.state;

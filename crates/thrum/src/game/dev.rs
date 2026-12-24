@@ -1092,6 +1092,7 @@ impl TestGame {
             "scene": self.authority.program.dev_place(self.authority.state.scene, self.authority.state.phase),
             "paused": self.authority.state.paused(),
             "game_tick": self.authority.state.tick_number(self.runtime.tick()),
+            "tick_rate": self.authority.program.rate(),
             "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
             "frame_cost_work": self.dev_link.as_ref().map_or(0, |link| link.costs.work()),
             "frame_costs": self.dev_link.as_ref().map(|link| json!({
