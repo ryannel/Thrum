@@ -365,9 +365,43 @@ Notice:
   any.
 - `.up(direction)` changes which way counts as up, for a level whose floor is a wall.
 
-To collide with entities as well as the level, such as moving platforms or other characters, move
-through `Space2d` instead, and skip the character's own collider: `space.move_shape(at.position, body,
-step).except(me).on(TERRAIN)`.
+To collide with entities as well as the level, such as other characters, move through `Space2d` instead, and
+skip the character's own collider. A platform that is an entity carries whoever stands on it when the rule
+adds the platform's own motion:
+
+```rust
+use thrum::prelude::*;
+
+const TERRAIN: Layer = Layer::new("terrain");
+
+#[derive(Component, Default)]
+struct Rider {
+    fall: Num,
+    platform: Option<Entity>,
+}
+
+fn ride(
+    space: Space2d,
+    mut riders: Query<(Entity, &mut Transform2d, &mut Rider, &Collider2d)>,
+    tick: Tick,
+) {
+    // Runs after the rule that moves the platforms.
+    for (me, at, rider, body) in &mut riders {
+        rider.fall -= tick.dt() * 20;
+        let carried = rider.platform.map_or(Vec2::ZERO, |on| space.motion_of(on).delta());
+        let step = vec2(0, rider.fall * tick.dt()) + carried;
+        let moved = space.move_shape(at.position, body, step).except(me).on(TERRAIN);
+        rider.platform = moved.floor().and_then(|floor| floor.entity);
+        rider.fall = moved.slide(vec2(0, rider.fall)).y;
+        at.follow(&moved);
+    }
+}
+```
+
+A platform that rises into a character's foot, by no more than half the character's height, lifts it onto its
+top, even where the rule forgets to add the motion or runs before the platform's. A low platform that slides into a
+foot from the side picks the character up in the same way. Two characters in each other's
+way rise together, and only the level holds one down.
 
 ## Find things near a point
 

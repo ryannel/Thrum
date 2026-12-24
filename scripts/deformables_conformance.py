@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Run DEFORMABLES conformance digests and tick-cost baselines on Mac, Chrome and iPhone simulator."""
+"""Wear the recorded cloak on the Mac, in Chrome and on the iPhone simulator: one digest, and its cost."""
 
 import argparse
 import hashlib
 import itertools
 import json
-import math
 import os
 from pathlib import Path
 import subprocess
@@ -17,7 +16,13 @@ import simulator_lifecycle
 from rust_compiler import CHANNEL
 
 SCRATCH = ROOT / "tmp/deformables"
-RETAINED = ROOT / "tests/fixtures/deformables/wp1-digests.txt"
+FIXTURES = ROOT / "examples/deformables-run/tests/fixtures"
+RECORDING = FIXTURES / "cloak.bin"
+RETAINED = FIXTURES / "cloak-digests.txt"
+# The skeleton and gaits of the person who wears it, whose pose is timed. Made anew by every record.
+PERSON = SCRATCH / "person.bin"
+# Two nets, each through this many ticks.
+ROWS = 2 * 240
 CARGO = ["rustup", "run", CHANNEL, "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
@@ -48,53 +53,75 @@ def build(target, profile):
     return directory / ("deformables_run.wasm" if target == "chrome-webgpu" else "deformables-run")
 
 
-def execute(target, artifact, scratch, method):
-    invocation = [artifact, method]
-    if target == "mac-metal":
-        return command(invocation), {}
-    if target == "ios-sim":
+def execute(target, artifact, folder, method):
+    if target != "chrome-webgpu":
+        invocation = [artifact, method, *([PERSON] if method == "costs" else [])]
+        if target == "mac-metal":
+            return command(invocation), {}
         return simulator_lifecycle.run_program(invocation), {"scope": "function"}
     (ROOT / "tmp/sim2d").mkdir(parents=True, exist_ok=True)
     binding = Path.home() / ".cargo/bin/wasm-bindgen"
     subprocess.run(
-        [binding, "--target", "web", "--out-name", "deformables_run", "--out-dir", scratch, artifact],
+        [binding, "--target", "web", "--out-name", "deformables_run", "--out-dir", folder, artifact],
         cwd=ROOT,
         check=True,
     )
-    request = json.dumps({"method": method, "args": []})
-    browser_cmd = ["node", "scripts/sim2d_browser.mjs", scratch, request, "deformables_run"]
-    raw = device_command("chrome", browser_cmd)
-    result = json.loads(raw)
+    if method == "costs":
+        request = {"method": "timed", "args": [PERSON.read_bytes().hex()]}
+    else:
+        request = {"method": method, "args": []}
+    browser = ["node", "scripts/sim2d_browser.mjs", folder, json.dumps(request), "deformables_run"]
+    result = json.loads(device_command("chrome", browser))
     return result["result"], {
         "user_agent": result["userAgent"],
         "cross_origin_isolated": result["crossOriginIsolated"],
         "wasm_bindgen": command([binding, "--version"]).strip(),
-        "served_wasm_sha256": digest_file(scratch / "deformables_run_bg.wasm"),
+        "served_wasm_sha256": digest_file(folder / "deformables_run_bg.wasm"),
     }
 
 
 def compare_digests(expected, actual):
     expected_lines = expected.splitlines()
-    actual_lines = actual.splitlines()
-    if len(expected_lines) != 1800:
-        raise ValueError(f"expected 1800 retained digest rows, found {len(expected_lines)}")
-    for number, (want, got) in enumerate(itertools.zip_longest(expected_lines, actual_lines), start=1):
+    if len(expected_lines) != ROWS:
+        raise ValueError(f"expected {ROWS} retained digest rows, found {len(expected_lines)}")
+    pairs = itertools.zip_longest(expected_lines, actual.splitlines())
+    for number, (want, got) in enumerate(pairs, start=1):
         if want != got:
             raise ValueError(f"digest mismatch at row {number}: retained {want!r}, got {got!r}")
+
+
+def scratch():
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    return SCRATCH
+
+
+def write_recording(recording):
+    scratch()
+    names = {"THRUM_CLOAK_RECORDING": str(recording), "THRUM_CLOAK_PERSON": str(PERSON)}
+    subprocess.run(
+        [*CARGO, "test", "--locked", "--offline", "-p", "thrum-animation", "--test", "it", "--",
+         "--ignored", "--exact", "cloak::record"],
+        cwd=ROOT,
+        env=cargo_environment() | names,
+        check=True,
+    )
+
+
+def record():
+    """Record the cloak and its wearer anew, for when either or the nets' format has changed."""
+    write_recording(RECORDING)
+    return {"source": identity(), "recording": digest_file(RECORDING), "bytes": RECORDING.stat().st_size}
 
 
 def retain():
     artifact = build("mac-metal", "release")
     output = command([artifact, "run"])
-    rows = output.splitlines()
-    if len(rows) != 1800:
-        raise ValueError(f"expected 1800 digest rows (3 fixtures x 600 ticks), got {len(rows)}")
-    RETAINED.parent.mkdir(parents=True, exist_ok=True)
+    compare_digests(output, output)
     RETAINED.write_text(output)
     return {
         "source": identity(),
         "profile": "release",
-        "rows": len(rows),
+        "rows": ROWS,
         "artifact_sha256": digest_file(artifact),
         "reference_sha256": digest_file(RETAINED),
     }
@@ -103,11 +130,9 @@ def retain():
 def run_conformance(target, reference):
     source = identity()
     expected = reference.read_text()
-    profiles = ("release", "debug") if target == "mac-metal" else ("release",)
     runs = []
-    SCRATCH.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
-        for profile in profiles:
+    with tempfile.TemporaryDirectory(dir=scratch()) as temp:
+        for profile in ("release", "debug") if target == "mac-metal" else ("release",):
             artifact = build(target, profile)
             actual, details = execute(target, artifact, Path(temp), "run")
             compare_digests(expected, actual)
@@ -120,65 +145,44 @@ def run_conformance(target, reference):
                 "actual_sha256": hashlib.sha256(actual.encode()).hexdigest(),
                 **details,
             })
-    control = None
-    if target == "mac-metal":
-        mutated = expected.splitlines()
-        fixture, tick, word = mutated[99].split()
-        mutated[99] = f"{fixture} {tick} {int(word, 16) ^ 1:016x}"
-        try:
-            compare_digests("\n".join(mutated) + "\n", expected)
-        except ValueError as error:
-            if "row 100:" not in str(error):
-                raise
-            control = str(error)
-        else:
-            raise ValueError("mutated retained digest was accepted")
     return {
         "source": source,
         "reference": str(reference.relative_to(ROOT)),
         "reference_sha256": digest_file(reference),
         "runs": runs,
-        "changed_digest_control": control,
+        "changed_digest_control": changed_control(expected),
     }
 
 
-def validate_cost_rows(rows):
-    expected_keys = {
-        (fixture, size)
-        for fixture in ("strand", "patch", "block")
-        for size in (1000, 10000)
-    }
-    found_keys = set()
-    for row in rows:
-        key = (row["fixture"], row["target_particles"])
-        found_keys.add(key)
-        for field in ("particles", "constraints", "substeps", "particles_visited", "constraints_visited", "contacts_visited"):
-            val = row[field]
-            if type(val) is not int or val < 0:
-                raise ValueError(f"{key}: invalid {field}: {val!r}")
-        if not math.isfinite(row["tick_ms"]) or row["tick_ms"] < 0:
-            raise ValueError(f"{key}: invalid tick_ms: {row['tick_ms']!r}")
-    if found_keys != expected_keys or len(rows) != len(expected_keys):
-        raise ValueError(f"cost row mismatch: missing {expected_keys - found_keys}, unexpected {found_keys - expected_keys}")
+def changed_control(expected):
+    """A digest that differs in one bit is refused."""
+    rows = expected.splitlines()
+    net, tick, word = rows[99].split()
+    rows[99] = f"{net} {tick} {int(word, 16) ^ 1:016x}"
+    try:
+        compare_digests(expected, "\n".join(rows) + "\n")
+    except ValueError as error:
+        if "row 100:" in str(error):
+            return str(error)
+        raise
+    raise ValueError("a changed digest was accepted")
 
 
 def run_costs(target):
     source = identity()
-    artifact = build(target, "release")
-    SCRATCH.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=SCRATCH) as temp:
+    with tempfile.TemporaryDirectory(dir=scratch()) as temp:
+        # The person comes from the same test that records, which leaves the retained recording alone.
+        write_recording(Path(temp) / "cloak.bin")
+        artifact = build(target, "release")
         load_before = os.getloadavg()
         output, details = execute(target, artifact, Path(temp), "costs")
         load_after = os.getloadavg()
     rows = output if target == "chrome-webgpu" else json.loads(output)
-    validate_cost_rows(rows)
-    for row in rows:
-        row["mac_load_before"] = load_before
-        row["mac_load_after"] = load_after
+    if [row["what"] for row in rows] != ["coarse net", "full net", "pose at the tick"]:
+        raise ValueError(f"unexpected cost rows: {rows}")
     return {
         "source": source,
         "target": target,
-        "load_scope": "taken under load",
         "mac_load_before": load_before,
         "mac_load_after": load_after,
         "artifact_sha256": digest_file(artifact),
@@ -190,15 +194,18 @@ def run_costs(target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("retain", help="retain Mac release digests for the WP1 fixtures")
-    run_cmd = commands.add_parser("run", help="compare a target against retained WP1 digests")
+    commands.add_parser("record", help="record the template's cloak and its wearer anew")
+    commands.add_parser("retain", help="retain the Mac's release digests of the recording")
+    run_cmd = commands.add_parser("run", help="compare a target against the retained digests")
     run_cmd.add_argument("--target", required=True, choices=TARGETS)
     run_cmd.add_argument("--reference", default=RETAINED, type=Path)
-    cost_cmd = commands.add_parser("costs", help="measure tick costs at 1,000 and 10,000 particles")
+    cost_cmd = commands.add_parser("costs", help="time both nets, their frames and the pose at the tick")
     cost_cmd.add_argument("--target", required=True, choices=TARGETS[:2])
     args = parser.parse_args()
     try:
-        if args.command == "retain":
+        if args.command == "record":
+            report = record()
+        elif args.command == "retain":
             report = retain()
         elif args.command == "run":
             report = run_conformance(args.target, args.reference)

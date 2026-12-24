@@ -201,6 +201,12 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.restore_contribution()
     }
 
+    #[cfg(thrum_flat)]
+    fn prepare_receiver(&self) -> Result<PendingReceiver, FrameError> {
+        Err(FrameError::InvalidState(super::preparation::FLAT))
+    }
+
+    #[cfg(not(thrum_flat))]
     fn prepare_receiver(&self) -> Result<PendingReceiver, FrameError> {
         let lighting = self
             .replacement_frame(self.render_extent, self.visual_lighting)?
@@ -248,7 +254,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         {
             next.commit_mesh_rows(previous);
         }
-        self.install_prepared_for_display(super::PreparedRenderer::ThreeD(Box::new(next)));
+        self.install_prepared_for_display(super::PreparedRenderer::ThreeD(
+            crate::solid::Solid::new(next),
+        ));
         Ok(())
     }
 

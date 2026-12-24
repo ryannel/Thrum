@@ -250,6 +250,48 @@ fn a_moving_deck_carries_whoever_stands_on_it() -> Result {
     Ok(())
 }
 
+/// Two riders in each other's way, side by side and one on the other's shoulders, rise with their
+/// deck, and the level holds down what another rider does not.
+#[test]
+fn a_crowd_rises_with_its_deck() -> Result {
+    let mut game = Game::new("Lift")
+        .scene(|scene: &mut Scene| {
+            scene.rules((sail, ride));
+            scene.on_enter(|mut level: LevelMut3d<'_>| {
+                level.add_box(vec3(100, 2.7, 0), vec3(4, 1, 4), GROUND);
+            });
+        })
+        .test()?;
+    let mut lifts = Vec::new();
+    for (berth, shape) in [person(), Collider3d::cuboid(0.7, 1.8, 0.7).standing()]
+        .into_iter()
+        .enumerate()
+    {
+        let z = num(20.0) * i32::try_from(berth).unwrap();
+        let deck = Collider3d::cuboid(4, 0.4, 4).on(GROUND);
+        let deck = game.spawn((Transform3d::at(0, 0, z), deck, Deck(vec3(0, 2, 0))))?;
+        for (x, y) in [(-0.7, 0.2), (0.0, 0.2), (0.7, 0.2), (0.0, 2.0), (0.0, 3.8)] {
+            let at = Transform3d::at(x, y, z);
+            let rider = game.spawn((at, shape.on(GROUND), Rider::default()))?;
+            lifts.push((deck, rider, y));
+        }
+    }
+    let deck = Collider3d::cuboid(4, 0.4, 4).on(GROUND);
+    game.spawn((Transform3d::at(100, 0, 0), deck, Deck(vec3(0, 0.2, 0))))?;
+    let at = Transform3d::at(100, 0.2, 0);
+    let held = game.spawn((at, person().on(GROUND), Rider::default()))?;
+    game.step_ticks(120)?;
+    for (deck, rider, due) in lifts {
+        let deck = game.get::<Transform3d>(deck)?.position;
+        let height = game.get::<Transform3d>(rider)?.position.y - deck.y;
+        // One on another's shoulders is a tick behind it.
+        assert!((height - num(due)).abs() < 0.08, "{height:?} is not {due}");
+    }
+    let held = game.get::<Transform3d>(held)?.position.y;
+    assert!(held < num(0.401), "{held:?} is in the ceiling");
+    Ok(())
+}
+
 #[test]
 fn a_barrier_above_the_step_stops_a_walk_at_any_heading() -> Result {
     for (height, climbs) in [(0.3, true), (0.35, false), (0.5, false)] {

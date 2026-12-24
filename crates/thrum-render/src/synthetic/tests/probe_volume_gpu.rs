@@ -708,6 +708,8 @@ fn thin_wall_evenness(view: &SyntheticView, bytes: &[u8]) -> f32 {
 /// the floor, a roof takes the light of the ground under it, and a Sun that sets is followed.
 pub(super) fn verify_volume() {
     for (provider, gpu) in both_ways("the light of the probe volume") {
+        println!("the probes' rays traced by {provider:?}");
+        a_closed_room_opens_dark(&gpu);
         lights_what_the_camera_sees(provider, &gpu);
         if provider == RayProvider::Hardware {
             without_probes_a_hit_takes_the_open_skys_light(&gpu);
@@ -715,8 +717,22 @@ pub(super) fn verify_volume() {
     }
 }
 
+/// A closed room is as dark in the very first picture as it stays. The daylight round it may not
+/// get in with the probes' first rays: between white walls it takes a thousand pictures to go.
+fn a_closed_room_opens_dark(gpu: &crate::test_device::Opened) {
+    let mut dark = Draw::new(gpu, closed_white_room(), sky_light(noon_sun(), 1.8));
+    let first = dark.frame(true);
+    for place in [[-0.5, 0.0, -0.5], [-2.825, 1.0, -0.5], [1.0, 2.0, -2.825]] {
+        let light = linear_lum(rgb(&dark.scene.view, &first, place.into()));
+        println!("a closed white room at {place:?} in its first picture: {light:.4}");
+        assert!(
+            light < 0.01,
+            "a closed room opens with daylight in it at {place:?}: {light:.4}"
+        );
+    }
+}
+
 fn lights_what_the_camera_sees(provider: RayProvider, gpu: &crate::test_device::Opened) {
-    println!("the probes' rays traced by {provider:?}");
     // 1. Open ground vs closed 4m box under noon Sun.
     let noon = sky_light(noon_sun(), 1.8);
     let mut open_draw = Draw::new(gpu, open_ground_scene(true), noon).lit_by(provider);
@@ -739,19 +755,6 @@ fn lights_what_the_camera_sees(provider: RayProvider, gpu: &crate::test_device::
         closed_lum < open_lum / 200.0,
         "closed box centre lum {closed_lum:.4} must be under 1/200 of open ground {open_lum:.4}"
     );
-
-    // A closed room is as dark in the very first picture. The daylight round it may not get in with
-    // the probes' first rays: between white walls it takes a thousand pictures to go.
-    let mut dark = Draw::new(gpu, closed_white_room(), noon);
-    let first = dark.frame(true);
-    for place in [[-0.5, 0.0, -0.5], [-2.825, 1.0, -0.5], [1.0, 2.0, -2.825]] {
-        let light = linear_lum(rgb(&dark.scene.view, &first, place.into()));
-        println!("a closed white room at {place:?} in its first picture: {light:.4}");
-        assert!(
-            light < 0.01,
-            "a closed room opens with daylight in it at {place:?}: {light:.4}"
-        );
-    }
 
     // 1b. Smooth metal wall inside the closed room vs under open sky (with ScreenSpace occlusion):
     // sky reflection must be dimmed by open_sky (< 1/20 of open sky).

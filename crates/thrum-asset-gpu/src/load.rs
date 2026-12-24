@@ -22,7 +22,8 @@ use thrum_asset::{AssetStore, HeadWatcher, Manifest};
 use crate::CookedSource;
 use crate::mesh_upload::MeshUpload;
 use crate::skin::resident::Resident as SkinResident;
-use thrum_asset::animation::{Clip, LocomotionSet, Skeleton, Skin, SkinnedProduct};
+use thrum_animation::cloth::Garment;
+use thrum_asset::animation::{Clip, ClothRig, LocomotionSet, Skeleton, Skin, SkinnedProduct};
 
 type SkinHashes = Vec<ContentHash>;
 #[cfg(not(target_arch = "wasm32"))]
@@ -134,6 +135,15 @@ pub(crate) struct GpuTexture {
     pub(crate) mean_linear_rgb: Option<[f32; 3]>,
 }
 
+/// What a scene asks of the store besides its placements. A set prepared for another demand is
+/// prepared again from the same publication.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Demand {
+    pub(crate) font_scale: u32,
+    /// The models of [`CookedConfig::instances`] to hold, by index, in order.
+    pub(crate) models: Arc<[usize]>,
+}
+
 /// Every product one publication draws.
 #[derive(Clone)]
 pub(crate) struct ResidentSet {
@@ -144,7 +154,7 @@ pub(crate) struct ResidentSet {
     pub(crate) row_base_colours: Vec<Option<RowBaseColour>>,
     pub(crate) remote_generation: Option<Arc<RemoteGeneration>>,
     pub(crate) head: Head,
-    pub(crate) font_scale: u32,
+    pub(crate) demand: Demand,
     pub(crate) leased: Vec<(ContentHash, ContentHash, Profile, Arc<GpuTexture>)>,
     pub(crate) generation: u64,
     pub(crate) meshes: Vec<ResidentPlacement>,
@@ -281,11 +291,7 @@ impl ResidentSet {
         set
     }
 
-    pub(crate) fn report_mesh_storage(
-        &self,
-        placements: &[crate::MeshPlacement],
-        stats: &mut CookedStats,
-    ) {
+    pub(crate) fn report_mesh_storage(&self, config: &CookedConfig, stats: &mut CookedStats) {
         stats.mesh_stage_exclusions.clear();
         stats.mesh_buffer_bytes = 0;
         stats.mesh_stage_bytes = 0;
@@ -293,7 +299,7 @@ impl ResidentSet {
         #[cfg(feature = "draw-probe")]
         stats.ray_mesh_storage.clear();
         let mut counted = HashSet::new();
-        for (placed, placement) in self.meshes.iter().zip(placements) {
+        for (placed, placement) in self.meshes.iter().zip(config.held(&self.demand.models).0) {
             let mesh = &placed.mesh;
             if !counted.insert(Arc::as_ptr(mesh)) {
                 continue;
@@ -428,13 +434,21 @@ impl ResidentSet {
 pub(crate) struct PendingSet {
     /// Drawn generation whose resources this upload reuses.
     pub(crate) base_head: Option<Head>,
-    pub(crate) base_font_scale: u32,
+    pub(crate) base_demand: Demand,
     pub(crate) set: ResidentSet,
     pub(crate) upload: StagedUpload,
     pub(crate) head_seen: Instant,
     pub(crate) staged: Instant,
     /// Only the priority restore carries this ticket. Any terminal refusal releases its priority.
     pub(crate) restore: Option<RestoreAttempt>,
+}
+
+impl PendingSet {
+    /// Whether it was planned against what is drawn now, whose resources it reuses.
+    pub(crate) fn extends(&self, drawn: Option<&ResidentSet>) -> bool {
+        self.base_head == drawn.map(|drawn| drawn.head)
+            && self.base_demand == drawn.map_or_else(Demand::default, |drawn| drawn.demand.clone())
+    }
 }
 
 /// One device's attempt to restore the previous device's drawn publication.
@@ -466,7 +480,7 @@ impl RestoreAttempt {
 pub(crate) struct Confirmed {
     rows: HashMap<ContentHash, thrum_render::synthetic::mesh_rows::MeshRowGeometry>,
     pub(crate) head: Option<Head>,
-    pub(crate) font_scale: u32,
+    pub(crate) demand: Demand,
     fonts: HashMap<ContentHash, Arc<GpuTexture>>,
     row_base_colours: HashMap<ContentHash, RowBaseColour>,
     meshes: HashMap<ContentHash, Arc<GpuMesh>>,
@@ -573,18 +587,18 @@ impl Loader {
         let mut watcher = HeadWatcher::new(AssetStore::new(store));
         let mut latest = None;
         let restore_seen = Instant::now();
-        let mut scale = self.config.font_scale();
+        let mut demand = self.config.demand();
         // The newest posted upload still being filled. HEAD is polled between bounded fill
         // slices, so a newer publication supersedes it instead of waiting for it to finish.
         let mut filling: Option<Filler> = None;
-        let mut restore_scale = None;
+        let mut restore_demand = None;
         let mut refused_restore = None;
         #[cfg(feature = "staging-probe")]
         let mut filling_publication = None;
         while !stop.load(Ordering::Relaxed) {
-            let requested = self.config.font_scale();
-            let mut prepare = requested != scale;
-            scale = requested;
+            let requested = self.config.demand();
+            let mut prepare = requested != demand;
+            demand = requested;
             while let Ok(set) = resident.try_recv() {
                 confirmed = Self::confirm(&set);
                 // A newer HEAD may have been prepared behind this publication while it
@@ -613,7 +627,7 @@ impl Loader {
                     restore = None;
                 } else {
                     // New HEADs cannot supersede the first complete frame on this device.
-                    prepare = restore_scale != Some(scale);
+                    prepare = restore_demand.as_ref() != Some(&demand);
                 }
             }
             if let Some((head, seen)) = restore
@@ -622,14 +636,14 @@ impl Loader {
                 .or(latest)
                 && prepare
                 && Some(head) != refused_restore
-                && (Some(head) != confirmed.head || scale != confirmed.font_scale)
+                && (Some(head) != confirmed.head || demand != confirmed.demand)
             {
                 if restore.is_some() {
-                    restore_scale = Some(scale);
+                    restore_demand = Some(demand.clone());
                 }
                 let store = watcher.store();
                 let prepared = store_manifest(store, &head).and_then(|manifest| {
-                    self.prepare(Source::Store(store, &manifest), &head, scale, &confirmed)
+                    self.prepare(Source::Store(store, &manifest), &head, &demand, &confirmed)
                 });
                 match prepared {
                     Ok((set, upload, filler)) => {
@@ -638,7 +652,7 @@ impl Loader {
                         });
                         let pending = PendingSet {
                             base_head: confirmed.head,
-                            base_font_scale: confirmed.font_scale,
+                            base_demand: confirmed.demand.clone(),
                             set,
                             upload,
                             head_seen: seen,
@@ -698,7 +712,7 @@ impl Loader {
     pub(crate) fn prepare_remote(
         &self,
         generation: &Arc<RemoteGeneration>,
-        scale: u32,
+        demand: &Demand,
         confirmed: &Confirmed,
         mailbox: &Mailbox,
         stop: &AtomicBool,
@@ -713,7 +727,7 @@ impl Loader {
             return None;
         }
         let seen = Instant::now();
-        match self.prepare(Source::Remote(generation), &head, scale, confirmed) {
+        match self.prepare(Source::Remote(generation), &head, demand, confirmed) {
             Ok((mut set, upload, filler)) => {
                 if !set.row_base_colours.is_empty() || !set.skins.is_empty() {
                     set.remote_generation = Some(Arc::clone(generation));
@@ -723,7 +737,7 @@ impl Loader {
                 });
                 mailbox.post(PendingSet {
                     base_head: confirmed.head,
-                    base_font_scale: confirmed.font_scale,
+                    base_demand: confirmed.demand.clone(),
                     set,
                     upload,
                     head_seen: seen,
@@ -794,7 +808,7 @@ impl Loader {
         let mut next = Confirmed {
             rows: set.rows.iter().cloned().collect(),
             head: Some(set.head),
-            font_scale: set.font_scale,
+            demand: set.demand.clone(),
             ..Confirmed::default()
         };
         for placed in &set.meshes {
@@ -866,7 +880,7 @@ impl Loader {
     ) -> Result<Option<OpenedTexture>, AssetError> {
         let old = confirmed.fonts.get(hash);
         if let Some(texture) = old
-            && (scale == confirmed.font_scale
+            && (scale == confirmed.demand.font_scale
                 || texture
                     .font
                     .as_ref()
@@ -925,7 +939,7 @@ impl Loader {
     fn open(
         &self,
         source: Source<'_>,
-        scale: u32,
+        demand: &Demand,
         confirmed: &Confirmed,
     ) -> Result<(Opened, Option<Profile>, Option<Profile>), AssetError> {
         let mut opened = Opened {
@@ -938,7 +952,7 @@ impl Loader {
         let mut seen_meshes = HashSet::new();
         let mut seen_textures = HashSet::new();
         let pinned = self.config.pinned.is_some();
-        for placement in &self.config.meshes {
+        for placement in self.config.held(&demand.models).0 {
             let mesh = source
                 .resolve(&placement.mesh, &[Profile::Portable])
                 .ok_or_else(|| self.unavailable("mesh", &placement.mesh, &[Profile::Portable]))?
@@ -1075,7 +1089,7 @@ impl Loader {
                 ))));
             }
             let product = if kind == ProductKind::Font {
-                self.open_font(source, confirmed, &entry.product, scale)
+                self.open_font(source, confirmed, &entry.product, demand.font_scale)
             } else {
                 self.open_texture(source, confirmed, &entry.product, kind)
             }
@@ -1103,11 +1117,25 @@ impl Loader {
         &self,
         source: Source<'_>,
         head: &Head,
-        scale: u32,
+        demand: &Demand,
+        confirmed: &Confirmed,
+    ) -> Result<(ResidentSet, StagedUpload, Filler), String> {
+        let prepared = self.prepare_demand(source, head, demand, confirmed);
+        if let Some(list) = &self.config.instances {
+            list.refuse(prepared.is_err().then(|| Arc::clone(&demand.models)));
+        }
+        prepared
+    }
+
+    fn prepare_demand(
+        &self,
+        source: Source<'_>,
+        head: &Head,
+        demand: &Demand,
         confirmed: &Confirmed,
     ) -> Result<(ResidentSet, StagedUpload, Filler), String> {
         let (opened, texture_profile, volume_profile) = self
-            .open(source, scale, confirmed)
+            .open(source, demand, confirmed)
             .map_err(|error| error.to_string())?;
         let mut plan = StagingPlan::new(
             #[cfg(all(feature = "draw-probe", target_os = "macos"))]
@@ -1118,7 +1146,7 @@ impl Loader {
             row_base_colours: Vec::new(),
             remote_generation: None,
             head: *head,
-            font_scale: scale,
+            demand: demand.clone(),
             leased: Vec::new(),
             generation: head.generation,
             meshes: Vec::new(),
@@ -1172,8 +1200,10 @@ impl Loader {
         }
         let mut textures = HashMap::new();
         let mut details = DetailUpload::with_opened(opened.details);
+        let (placements, skinned) = self.config.held(&demand.models);
         set.meshes = self.stage_placements(
             &mut plan,
+            &placements,
             confirmed,
             opened.meshes,
             &mut details,
@@ -1249,8 +1279,14 @@ impl Loader {
                 set.row_base_colours.push(binding);
             }
         }
-        set.skins =
-            self.prepare_skins(source, confirmed, &mut textures, &mut details, &mut plan)?;
+        set.skins = self.prepare_skins(
+            source,
+            &skinned,
+            confirmed,
+            &mut textures,
+            &mut details,
+            &mut plan,
+        )?;
         set.staged_mesh_table_bytes = plan.mesh_table_bytes;
         let (upload, filler) = plan.finish(&self.ring)?;
         Ok((set, upload, filler))
@@ -1259,12 +1295,13 @@ impl Loader {
     fn prepare_skins(
         &self,
         source: Source<'_>,
+        skinned: &[&crate::SkinnedPlacement],
         confirmed: &Confirmed,
         textures: &mut HashMap<ContentHash, Arc<GpuTexture>>,
         details: &mut DetailUpload,
         plan: &mut StagingPlan,
     ) -> Result<Vec<ResidentSkin>, String> {
-        let mut placements = Vec::with_capacity(self.config.skinned.len());
+        let mut placements = Vec::with_capacity(skinned.len());
         let mut skins = HashMap::<SkinHashes, Arc<SkinResident>>::new();
         let hash = |name: &str, kind, profiles: &[Profile]| {
             let entry = source
@@ -1279,7 +1316,7 @@ impl Loader {
                 ))
             }
         };
-        for placement in &self.config.skinned {
+        for placement in skinned {
             let portable = &[Profile::Portable];
             let mut hashes = Vec::with_capacity(3 + placement.extra_clips.len());
             hashes.push(hash(&placement.skeleton, ProductKind::Skeleton, portable)?);
@@ -1292,6 +1329,10 @@ impl Loader {
             let moved = placement.locomoted.as_ref().map(|locomoted| &locomoted.set);
             if let Some(set) = moved.or(placement.gaits.as_ref()) {
                 hashes.push(hash(set, ProductKind::LocomotionSet, portable)?);
+            }
+            let cloths = hashes.len();
+            for cloth in &placement.cloths {
+                hashes.push(hash(cloth, ProductKind::ClothRig, portable)?);
             }
             let resident = if let Some(resident) =
                 skins.get(&hashes).or_else(|| confirmed.skins.get(&hashes))
@@ -1306,22 +1347,29 @@ impl Loader {
                     for clip_hash in &hashes[2..clips_end] {
                         clips.push(Clip::open(product(clip_hash)?)?);
                     }
-                    let locomotion = hashes[clips_end..]
+                    let garments = hashes[cloths..].iter().map(|cloth| {
+                        let rig = ClothRig::open(product(cloth)?)?;
+                        Garment::new(rig, &skeleton, &skin).map(Arc::new)
+                    });
+                    let garments = garments.collect::<Result<Vec<_>, _>>()?;
+                    let locomotion = hashes[clips_end..cloths]
                         .first()
                         .map(|set| {
                             let set = Arc::new(LocomotionSet::open(product(set)?)?);
                             thrum_animation::Locomotion::new(set, &skeleton).map(Arc::new)
                         })
                         .transpose()?;
-                    SkinnedProduct::with_clips(skeleton, skin, clips).map(|p| (p, locomotion))
+                    SkinnedProduct::with_clips(skeleton, skin, clips)
+                        .map(|p| (p, locomotion, garments))
                 })()
                 .map_err(|error| error.to_string())?;
-                let (assembled, locomotion) = assembled;
+                let (assembled, locomotion, garments) = assembled;
                 Arc::new(SkinResident::stage(
                     &self.device,
                     plan,
                     assembled,
                     locomotion,
+                    garments,
                 )?)
             };
             let (products, look) = self.prepare_skin_look(

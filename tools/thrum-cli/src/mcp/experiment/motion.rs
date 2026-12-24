@@ -26,6 +26,8 @@ pub(crate) const MOST_TICKS: u64 = 120;
 pub(crate) const MOST_FRAMES: u32 = 600;
 /// The longest one realtime capture runs.
 pub(crate) const MOST_MS: u32 = 10_000;
+/// The most frames a second one realtime capture asks for.
+pub(crate) const MOST_RATE: u32 = 240;
 const MOST_READS: usize = 8;
 /// Requests sent in one trip, below the broker's limit so that a tick's own always fit.
 const TRIP: usize = 28;
@@ -66,6 +68,10 @@ impl Request {
         let ticks = whole("ticks", MOST_TICKS)?;
         let frames = whole("frames", MOST_FRAMES.into())?;
         let duration = whole("duration_ms", MOST_MS.into())?;
+        let rate = whole("rate", MOST_RATE.into())?;
+        if rate.is_some() && input["mode"] == "fixed" {
+            return Err("fixed playback pictures every tick, so it has no `rate`".into());
+        }
         let length = match input["mode"].as_str() {
             Some("fixed") if frames.or(duration).is_none() => Length::Fixed {
                 ticks: ticks.ok_or("fixed playback needs `ticks`, from 1 to 120")?,
@@ -74,6 +80,7 @@ impl Request {
                 Length::Realtime(capture::Limits {
                     frames: u32::try_from(frames.unwrap_or(MOST_FRAMES.into()))?,
                     duration_ms: u32::try_from(duration.unwrap_or(MOST_MS.into()))?,
+                    rate: u32::try_from(rate.unwrap_or(capture::Limits::RATE.into()))?,
                 })
             }
             Some("fixed") => return Err("fixed playback is measured in `ticks` alone".into()),
@@ -105,6 +112,11 @@ impl Request {
             ),
         };
         let target = input["target"].as_str().unwrap_or("offscreen");
+        if target == "chrome-webgpu"
+            && rate.is_some_and(|rate| rate != u64::from(capture::Limits::RATE))
+        {
+            return Err("Chrome asks a page for 60 frames a second. Choose another `rate` with target offscreen".into());
+        }
         match (&length, target) {
             (_, "offscreen" | "chrome-webgpu") | (Length::Fixed { .. }, "attach") => {}
             (Length::Realtime(_), "attach") => {
@@ -197,7 +209,10 @@ fn attempt(game: &Path, environment: &ProcessEnvironment, request: &Request) -> 
     let mut session = Session::new(&table, game, environment);
     // The player's own saves and local settings must neither change the take nor be changed by it.
     session.slots = Some(folder.slots());
-    let started = session.start_game(&json!({"target": request.target}), None, None)?;
+    let started = session.start_game(
+        &json!({"target": request.target}),
+        &super::super::Purpose::default(),
+    )?;
     if !session.inspect_live {
         return Err(
             "this game keeps no recording to replay, because status has no recording.inspect"

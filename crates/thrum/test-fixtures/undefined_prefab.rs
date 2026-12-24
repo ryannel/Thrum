@@ -1,5 +1,7 @@
 //! Checks a linked prefab missing beside a definition, as a base, or as a part.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 
 prefabs! {

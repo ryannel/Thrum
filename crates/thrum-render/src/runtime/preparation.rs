@@ -11,6 +11,7 @@ use crate::{
     capabilities::{DeviceCapabilities, RayStructureSelection},
     contribution::ContributionPasses,
     present::{SurfacePresenter, SurfaceProfile},
+    solid::Solid,
     sprite::{PreparedSprites, SpriteTarget, interface::SpriteInputs},
     synthetic::{
         CaptureSource, ForwardObservationRequest, ForwardObservationSelection, FrameLighting,
@@ -109,7 +110,7 @@ pub(super) fn rebuild_3d_contribution(
 }
 
 pub(super) enum PreparedRenderer {
-    ThreeD(Box<PreparedSynthetic>),
+    ThreeD(Solid<PreparedSynthetic>),
     TwoD(Box<PreparedSprites>),
 }
 
@@ -122,7 +123,7 @@ impl PreparedRenderer {
 }
 
 pub(super) enum TargetInputs {
-    ThreeD(Box<SyntheticTargetInputs>),
+    ThreeD(Solid<SyntheticTargetInputs>),
     TwoD(Box<PreparedSprites>),
 }
 
@@ -173,7 +174,7 @@ impl TargetPreparation {
     pub(super) fn new(prepared: &PreparedRenderer) -> Self {
         let (inputs, timing) = match prepared {
             PreparedRenderer::ThreeD(scene) => (
-                TargetInputs::ThreeD(Box::new(scene.target_inputs())),
+                TargetInputs::ThreeD(Solid::new(scene.target_inputs())),
                 Some(SceneTimingLayout::from(&**scene)),
             ),
             PreparedRenderer::TwoD(scene) => {
@@ -261,7 +262,7 @@ impl PreparedRenderer {
 }
 
 pub(super) enum FrameTarget {
-    ThreeD(Box<OffscreenTarget>),
+    ThreeD(Solid<OffscreenTarget>),
     TwoD(Box<SpriteTarget>),
 }
 
@@ -457,10 +458,12 @@ pub(super) fn is_candidate_transition(selection: RayStructureSelection) -> bool 
 // transitions. Each attempt returns owned resources for installation.
 pub(super) async fn prepare_3d_transition<T>(
     selection: RayStructureSelection,
+    failed: impl FnOnce(&FrameError),
     mut attempt: impl AsyncFnMut(RayStructureSelection) -> Result<T, FrameError>,
 ) -> Result<T, FrameError> {
     match attempt(selection).await {
-        Err(_) if selection == RayStructureSelection::Enabled => {
+        Err(error) if selection == RayStructureSelection::Enabled => {
+            failed(&error);
             attempt(RayStructureSelection::PreparationFailed).await
         }
         result => result,
@@ -648,80 +651,85 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
     ) -> Result<SceneTransition, FrameError> {
         let refused = std::cell::RefCell::new(None);
         let refused = &refused;
-        pollster::block_on(prepare_3d_transition(selection, async |selection| {
-            let mut scene = match detached.take() {
-                Some(scene)
-                    if scene.prepared.ray_structure_selection() == selection
-                        && self.prepared.three_d().is_none_or(|current| {
-                            scene.prepared.can_refresh_mesh_rows(current)
-                        }) =>
-                {
-                    scene
-                }
-                _ => {
+        pollster::block_on(prepare_3d_transition(
+            selection,
+            |error| inputs.capabilities.rays_failed(error),
+            async |selection| {
+                let mut scene = match detached.take() {
+                    Some(scene)
+                        if scene.prepared.ray_structure_selection() == selection
+                            && self.prepared.three_d().is_none_or(|current| {
+                                scene.prepared.can_refresh_mesh_rows(current)
+                            }) =>
+                    {
+                        scene
+                    }
+                    _ => {
+                        validate_attempt(inputs.capabilities, selection, async || {
+                            let mut scene = self.scene.clone();
+                            scene.view = inputs.frame.view;
+                            prepare_scene(
+                                inputs.capabilities,
+                                inputs.queue,
+                                &scene,
+                                inputs.frame.lighting,
+                                inputs.exposure,
+                                inputs.extent,
+                                inputs.presenter.is_some(),
+                                ContributionPasses::default(),
+                                crate::timing::ContributionOwners::default(),
+                                crate::contribution::EffectGraph::default(),
+                                if selection == RayStructureSelection::Enabled
+                                    && **inputs.capabilities.device()
+                                        == **self.prepared.capabilities().device()
+                                {
+                                    self.prepared.retained_ray_meshes()
+                                } else {
+                                    None
+                                },
+                                selection,
+                                self.interface_inputs(),
+                            )
+                            .await
+                        })
+                        .await?
+                    }
+                };
+                let (view, contribution, inherit_rows) =
                     validate_attempt(inputs.capabilities, selection, async || {
-                        let mut scene = self.scene.clone();
-                        scene.view = inputs.frame.view;
-                        prepare_scene(
-                            inputs.capabilities,
-                            inputs.queue,
-                            &scene,
-                            inputs.frame.lighting,
-                            inputs.exposure,
-                            inputs.extent,
-                            inputs.presenter.is_some(),
-                            ContributionPasses::default(),
-                            crate::timing::ContributionOwners::default(),
-                            crate::contribution::EffectGraph::default(),
-                            if selection == RayStructureSelection::Enabled
-                                && **inputs.capabilities.device()
-                                    == **self.prepared.capabilities().device()
-                            {
-                                self.prepared.retained_ray_meshes()
-                            } else {
-                                None
-                            },
-                            selection,
-                            self.interface_inputs(),
-                        )
-                        .await
+                        let member = if let Some(contribution) =
+                            contribution.filter(|contribution| {
+                                is_candidate_transition(selection)
+                                    && contribution.supports_candidate_preparation()
+                            }) {
+                            let staged = scene.stage_contribution(
+                                contribution,
+                                inputs.queue,
+                                &self.scene,
+                                inputs.extent,
+                                inputs.presenter,
+                            );
+                            Some(staged.inspect_err(|error| {
+                                *refused.borrow_mut() = Some(refusal(contribution, error));
+                            })?)
+                        } else {
+                            scene.bind_presenter(inputs.presenter)?;
+                            None
+                        };
+                        let (view, inherit_rows) =
+                            self.refresh_replacement(&mut scene, inputs.queue, inputs.frame)?;
+                        Ok((view, member, inherit_rows))
                     })
-                    .await?
-                }
-            };
-            let (view, contribution, inherit_rows) =
-                validate_attempt(inputs.capabilities, selection, async || {
-                    let member = if let Some(contribution) = contribution.filter(|contribution| {
-                        is_candidate_transition(selection)
-                            && contribution.supports_candidate_preparation()
-                    }) {
-                        let staged = scene.stage_contribution(
-                            contribution,
-                            inputs.queue,
-                            &self.scene,
-                            inputs.extent,
-                            inputs.presenter,
-                        );
-                        Some(staged.inspect_err(|error| {
-                            *refused.borrow_mut() = Some(refusal(contribution, error));
-                        })?)
-                    } else {
-                        scene.bind_presenter(inputs.presenter)?;
-                        None
-                    };
-                    let (view, inherit_rows) =
-                        self.refresh_replacement(&mut scene, inputs.queue, inputs.frame)?;
-                    Ok((view, member, inherit_rows))
+                    .await?;
+                Ok(SceneTransition {
+                    scene,
+                    view,
+                    contribution: contribution.map(Box::new),
+                    inherit_rows,
+                    refusal: refused.borrow_mut().take(),
                 })
-                .await?;
-            Ok(SceneTransition {
-                scene,
-                view,
-                contribution: contribution.map(Box::new),
-                inherit_rows,
-                refusal: refused.borrow_mut().take(),
-            })
-        }))
+            },
+        ))
     }
 }
 
@@ -758,6 +766,31 @@ pub(super) fn bind_presenter(
     Ok(())
 }
 
+/// What a program built for 2D scenes answers when it is asked for a 3D one.
+#[cfg(thrum_flat)]
+pub(super) const FLAT: &str = "this program was built for 2D scenes and was asked for a 3D one";
+
+#[cfg(thrum_flat)]
+#[expect(clippy::unused_async, reason = "it stands for the one that waits")]
+pub(super) async fn prepare_scene(
+    _: &DeviceCapabilities,
+    _: &wgpu::Queue,
+    _: &SyntheticScene,
+    _: FrameLighting,
+    _: f32,
+    _: [u32; 2],
+    _: bool,
+    _: ContributionPasses,
+    _: crate::timing::ContributionOwners,
+    _: crate::contribution::EffectGraph,
+    _: Option<RetainedRayMeshes>,
+    _: RayStructureSelection,
+    _: Option<SpriteInputs>,
+) -> Result<PreparedScene, FrameError> {
+    Err(FrameError::InvalidState(FLAT))
+}
+
+#[cfg(not(thrum_flat))]
 pub(super) async fn prepare_scene(
     capabilities: &DeviceCapabilities,
     queue: &wgpu::Queue,
@@ -788,7 +821,7 @@ pub(super) async fn prepare_scene(
     prepared.set_contribution_passes(contribution_passes);
     prepared.set_contribution_owners(contribution_owners);
     prepared.set_effect_graph(effect_graph);
-    let prepared = PreparedRenderer::ThreeD(Box::new(prepared));
+    let prepared = PreparedRenderer::ThreeD(Solid::new(prepared));
     let slots = prepare_capture_slots(&prepared, queue, extent, surface, None, CaptureSource::Sdr)?;
     Ok(PreparedScene { prepared, slots })
 }
@@ -802,6 +835,7 @@ pub(super) async fn prepare_sprites(
     interface: Option<SpriteInputs>,
 ) -> Result<PreparedScene, FrameError> {
     let pipelines = super::CompileTogether::begin();
+    let _only_2d = crate::shaders::For2d::begin();
     let mut scene = PreparedSprites::prepare(capabilities, queue, scene)
         .await
         .map_err(|error| FrameError::gpu("sprite scene prepare", error))?;
@@ -899,7 +933,11 @@ impl TargetPreparation {
                             FrameError::Render(crate::error::RenderError::EffectPassCount)
                         })?;
                     let passes = target.timed_pass_count().saturating_add(tick_passes);
-                    (FrameTarget::ThreeD(Box::new(target)), timing_layout, passes)
+                    (
+                        FrameTarget::ThreeD(Solid::new(target)),
+                        timing_layout,
+                        passes,
+                    )
                 }
                 TargetInputs::TwoD(prepared) => {
                     if let Some(limits) = capture_limits {

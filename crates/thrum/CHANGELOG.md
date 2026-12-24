@@ -7,12 +7,43 @@
 
 ## Unreleased
 
+- A game names one crate, `thrum`, by a Git revision or by a checkout's path. It has no features, no wgpu patches and no
+  `[[bin]] required-features`, and the engine is compiled once for every game on a Mac. In the game's `Cargo.toml`, keep
+  one line: `thrum = { git = "...", rev = "..." }`. See [the manifest chapter](../../docs/sdk/manifest.md).
+- `thrum run --log warn` prints what the engine and wgpu log.
+- `scene.ground` takes a `Terrain`, and `Terrain::shaped` makes one from a function: hills up to 2,048 cells a side. `Soil`s
+  lie on it by slope, height, patches or a painted map, six come with Thrum, and a game's own come from folders of
+  pictures. `Level3d::soil_at` says what lies at a point. See [hills with soils](../../docs/sdk/worlds.md).
+- A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
+  outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
+  reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).
+- `Game::local_players` seats up to four people at one Mac or page. Start on a second pad asks, **A** joins, and
+  `Split::shared` with `keeping_us_in_view` keeps everybody in one picture. `LocalSeats` is for a lobby or a menu of your
+  own, and `TestGame::plug_in_pad` for a test. See [the chapter on playing together](../../docs/sdk/together.md).
+- In a browser every pad with the standard mapping is read, not the first pad alone. A pad with another mapping, which
+  was read as if it had the standard one, does nothing.
+- `start` in `thrum mcp` takes `beside`: the same game with other settings, as it was at a commit, or a recorded turn by
+  the rules it was made with. Both step together, `picture` joins them, and `watch` finds the first tick at which they
+  differ. *Play beside* on the tools page's Review tab does it with an open turn. See
+  [the agent chapter](../../docs/sdk/agent.md#play-two-versions-side-by-side).
+- A take keeps the files of the game it was made from, and a recording the layout of its actions. So a turn plays under
+  rules that were edited since, and a saved rule that adds or removes an action keeps the running world.
 - `thrum mcp` has a `screen` tool that reads the texts and controls on the screen and plays with a pointer, keys and a
   pad as a player does. A tool's hold on the clock no longer shows in the game's `Pause`.
 - A run without a window plays no sound, reads no pad and keeps its saves in the project's `target` folder. `start` takes
   `slots` and `sound`.
 - `thrum check --cook` brings changed art and sound into the game with no window.
 - `thrum new` names a game after its folder, and `--template 3d-empty` starts one with a floor and one body.
+- A game's own program answers `--help` with what it takes, and refuses an argument it doesn't know before it
+  opens a window.
+- `thrum shot throw --plan throw.json` films what a player does with the keys and the mouse, at 1 to 240 pictures a
+  second. `thrum takes --record realtime --rate 120` captures a turn at another rate.
+- A game that a tool holds paused holds its picture clock too, in Chrome and in a window as it did off the screen.
+- `thrum check` tells of a layer that only one side of the game uses, of records nobody reads or loads and of an
+  action map whose input context nothing enters. A running game tells of a prompt for a map that nothing reads and
+  of a clip on a model that doesn't have it.
+- A scene named without its values, such as `thrum shot --scene Results`, is refused with its fields and an example.
+  A field of a scene or a record that is a word of Rust, such as `r#type`, is written `type` in RON.
 - `Game::playtest` registers a scenario: a scene, a bot or a recorded run, when the play is over and the numbers to read.
   `thrum playtest` plays it over seeds and over values of a setting with no window, names the better value and
   how sure that is, and records the seeds worth opening. See
@@ -35,9 +66,14 @@
   start of that is a cut, and not every picture of it.
 - `scene.weather(Weather::fair())` gives a 3D scene clouds that drift and a wind that rules read with
   `wind_at`. `turn_to` changes the weather over a time. It is part of the world, so a rewind and a late
-  joiner see the same clouds, and a save that holds the `Weather` brings them back. Drawing
-  it takes the new `outdoors` feature, which the 3D templates turn on. See
+  joiner see the same clouds, and a save that holds the `Weather` brings them back. See
   [the outdoors chapter](../../docs/sdk/outdoors.md).
+- `Walker3d` finds its own way in 3D. `walk_to` and `run_to` send it to a place or after somebody, `walkers3d::step`
+  among the scene's rules moves it round walls and other walkers, and `Walkable3d` tells a rule where one can walk. The
+  ground is made from the level's solid pieces and follows every edit. See
+  [the chapter](../../docs/sdk/minds.md).
+- `thrum mcp`'s `picture` with `minds` draws the walkers' ground and ways over the game.
+- A tuple of up to eight components can be spawned.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,

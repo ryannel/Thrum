@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path},
 };
 
-use crate::source::{COMPILER, PACKAGED, REVISION, SDK, URL, VERSION, VERSIONS, patches};
+use crate::source::{COMPILER, GAME_CRATE, PACKAGED, VERSION, dependency};
 
 type TemplateFile = (&'static str, &'static [u8]);
 
@@ -18,136 +18,80 @@ pub(crate) const NAMES: [&str; 7] = [
     "multiplayer",
 ];
 
+/// A file of a template, which lies where a game has it.
 macro_rules! file {
-    ($template:literal, $source:literal, $target:literal) => {
+    ($template:literal, $path:literal) => {
         (
-            $target,
-            include_bytes!(concat!("../templates/", $template, "/", $source)),
+            $path,
+            include_bytes!(concat!("../templates/", $template, "/", $path)),
         )
     };
 }
 
 const TWO_D: &[TemplateFile] = &[
-    file!("2d", "lib.rs.in", "src/lib.rs"),
-    file!("2d", "rules.rs.in", "src/rules.rs"),
-    file!(
-        "2d",
-        "assets/ship/ship.sheet.ron",
-        "assets/ship/ship.sheet.ron"
-    ),
-    file!("2d", "assets/ship/ship.png", "assets/ship/ship.png"),
+    file!("2d", "src/lib.rs"),
+    file!("2d", "src/rules.rs"),
+    file!("2d", "assets/ship/ship.sheet.ron"),
+    file!("2d", "assets/ship/ship.png"),
 ];
 
 const PLATFORMER: &[TemplateFile] = &[
-    file!("platformer", "lib.rs.in", "src/lib.rs"),
-    file!("platformer", "rules.rs.in", "src/rules.rs"),
-    file!("platformer", "playtests.rs.in", "src/playtests.rs"),
-    file!("platformer", "screen.rs.in", "src/screen.rs"),
-    file!(
-        "platformer",
-        "assets/content/levels/foundry.ron",
-        "assets/content/levels/foundry.ron"
-    ),
-    file!(
-        "platformer",
-        "assets/content/levels/rooftops.ron",
-        "assets/content/levels/rooftops.ron"
-    ),
-    file!("platformer", "assets/dusk/dusk.png", "assets/dusk/dusk.png"),
-    file!(
-        "platformer",
-        "assets/dusk/dusk.sheet.ron",
-        "assets/dusk/dusk.sheet.ron"
-    ),
-    file!("platformer", "assets/hero/hero.png", "assets/hero/hero.png"),
-    file!(
-        "platformer",
-        "assets/hero/hero.sheet.ron",
-        "assets/hero/hero.sheet.ron"
-    ),
-    file!(
-        "platformer",
-        "assets/roofs/roofs.png",
-        "assets/roofs/roofs.png"
-    ),
-    file!(
-        "platformer",
-        "assets/roofs/roofs.sheet.ron",
-        "assets/roofs/roofs.sheet.ron"
-    ),
+    file!("platformer", "src/lib.rs"),
+    file!("platformer", "src/rules.rs"),
+    file!("platformer", "src/playtests.rs"),
+    file!("platformer", "src/screen.rs"),
+    file!("platformer", "assets/content/levels/foundry.ron"),
+    file!("platformer", "assets/content/levels/rooftops.ron"),
+    file!("platformer", "assets/dusk/dusk.png"),
+    file!("platformer", "assets/dusk/dusk.sheet.ron"),
+    file!("platformer", "assets/hero/hero.png"),
+    file!("platformer", "assets/hero/hero.sheet.ron"),
+    file!("platformer", "assets/roofs/roofs.png"),
+    file!("platformer", "assets/roofs/roofs.sheet.ron"),
 ];
 
 const TOP_DOWN: &[TemplateFile] = &[
-    file!("top-down", "lib.rs.in", "src/lib.rs"),
-    file!("top-down", "rules.rs.in", "src/rules.rs"),
+    file!("top-down", "src/lib.rs"),
+    file!("top-down", "src/rules.rs"),
 ];
 
 const THREE_D: &[TemplateFile] = &[
-    file!("3d", "src/lib.rs", "src/lib.rs"),
-    file!("3d", "src/rules.rs", "src/rules.rs"),
-    file!("3d", "src/playtests.rs", "src/playtests.rs"),
-    file!("3d", "src/screen.rs", "src/screen.rs"),
-    file!("3d", "assets/person.glb", "assets/person.glb"),
-    file!("3d", "assets/person.py", "assets/person.py"),
-    file!("3d", "assets/sounds/beacon.wav", "assets/sounds/beacon.wav"),
-    file!("3d", "assets/sounds/ember.wav", "assets/sounds/ember.wav"),
-    file!("3d", "assets/sounds/jump.wav", "assets/sounds/jump.wav"),
-    file!("3d", "assets/sounds/splash.wav", "assets/sounds/splash.wav"),
+    file!("3d", "src/lib.rs"),
+    file!("3d", "src/rules.rs"),
+    file!("3d", "src/playtests.rs"),
+    file!("3d", "src/screen.rs"),
+    file!("3d", "assets/person.glb"),
+    file!("3d", "assets/person.py"),
+    file!("3d", "assets/sounds/beacon.wav"),
+    file!("3d", "assets/sounds/ember.wav"),
+    file!("3d", "assets/sounds/jump.wav"),
+    file!("3d", "assets/sounds/splash.wav"),
 ];
 
 const THREE_D_EMPTY: &[TemplateFile] = &[
-    file!("3d-empty", "src/lib.rs", "src/lib.rs"),
-    file!("3d-empty", "src/rules.rs", "src/rules.rs"),
+    file!("3d-empty", "src/lib.rs"),
+    file!("3d-empty", "src/rules.rs"),
 ];
 
 const FIRST_PERSON: &[TemplateFile] = &[
-    file!("first-person", "src/lib.rs", "src/lib.rs"),
-    file!("first-person", "src/rules.rs", "src/rules.rs"),
-    file!("first-person", "src/screen.rs", "src/screen.rs"),
-    file!(
-        "first-person",
-        "assets/sounds/bounce.wav",
-        "assets/sounds/bounce.wav"
-    ),
-    file!(
-        "first-person",
-        "assets/sounds/evening.wav",
-        "assets/sounds/evening.wav"
-    ),
-    file!(
-        "first-person",
-        "assets/sounds/jump.wav",
-        "assets/sounds/jump.wav"
-    ),
-    file!(
-        "first-person",
-        "assets/sounds/light.wav",
-        "assets/sounds/light.wav"
-    ),
-    file!(
-        "first-person",
-        "assets/sounds/throw.wav",
-        "assets/sounds/throw.wav"
-    ),
+    file!("first-person", "src/lib.rs"),
+    file!("first-person", "src/rules.rs"),
+    file!("first-person", "src/screen.rs"),
+    file!("first-person", "assets/sounds/bounce.wav"),
+    file!("first-person", "assets/sounds/evening.wav"),
+    file!("first-person", "assets/sounds/jump.wav"),
+    file!("first-person", "assets/sounds/light.wav"),
+    file!("first-person", "assets/sounds/throw.wav"),
 ];
 
 const MULTIPLAYER: &[TemplateFile] = &[
-    file!("multiplayer", "lib.rs.in", "src/lib.rs"),
-    file!("multiplayer", "rules.rs.in", "src/rules.rs"),
-    file!(
-        "2d",
-        "assets/ship/ship.sheet.ron",
-        "assets/ship/ship.sheet.ron"
-    ),
-    file!("2d", "assets/ship/ship.png", "assets/ship/ship.png"),
+    file!("multiplayer", "src/lib.rs"),
+    file!("multiplayer", "src/rules.rs"),
+    file!("2d", "assets/ship/ship.sheet.ron"),
+    file!("2d", "assets/ship/ship.png"),
 ];
 
-pub(crate) fn create(
-    folder: &Path,
-    template: &str,
-    registry: Option<&str>,
-    engine: &crate::engine::Settings,
-) -> Result<(), String> {
+pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> Result<(), String> {
     let Some(Component::Normal(name)) = folder.components().next_back() else {
         return Err("give the new game folder a Cargo package name".to_owned());
     };
@@ -161,38 +105,16 @@ pub(crate) fn create(
         })
         .ok_or("give the new game folder a Cargo package name")?;
     let crate_name = name.replace('-', "_");
-    let (alias, source) = if PACKAGED == "yes" {
+    let (engine, locked) = if PACKAGED == "yes" {
         let registry = registry.map_or_else(String::new, |name| format!(", registry = {name:?}"));
-        (SDK, format!("version = {VERSION:?}{registry}"))
+        let engine = format!("{GAME_CRATE} = {{ version = \"={VERSION}\"{registry} }}");
+        (engine, None)
     } else {
-        (
-            "thrum",
-            format!("package = {SDK:?}, git = {URL:?}, rev = {REVISION:?}"),
-        )
-    };
-    let patches = patches();
-    let runtime = if template == "multiplayer" {
-        "multiplayer"
-    } else {
-        "pinned-metal"
-    };
-    let play = if template == "multiplayer" {
-        format!(", \"{alias}/pinned-metal\"")
-    } else {
-        String::new()
-    };
-    // The 3D templates can show weather: `scene.weather(Weather::fair())` needs nothing else.
-    let play = match template {
-        "3d" | "first-person" => format!(", \"{alias}/outdoors\""),
-        _ => play,
-    };
-    let requires_play = if template == "multiplayer" {
-        ""
-    } else {
-        "required-features = [\"play\"]\n"
+        let (engine, source) = dependency();
+        (engine, Some(lock_file(name, &source)))
     };
     let manifest = format!(
-        "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[features]\ndefault = [\"play\"]\nplay = [\"{alias}/play\", \"{alias}/ui\", \"{alias}/sound\"{play}]\n\n[[bin]]\nname = {name:?}\npath = \"src/main.rs\"\n{requires_play}\n[dependencies]\n{alias} = {{ {source}, default-features = false, features = [{runtime:?}] }}\n\n{patches}"
+        "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[dependencies]\n{engine}\n"
     );
     let entry = format!("fn main() -> thrum::Result {{\n    {crate_name}::game().run()\n}}\n");
     let test = format!(
@@ -220,9 +142,9 @@ pub(crate) fn create(
             }
         }
         put(folder, "Cargo.toml", manifest.as_bytes())?;
-        let resolved = engine.lockfile(&manifest, name);
-        let versions = resolved.as_deref().unwrap_or(VERSIONS);
-        put(folder, "Cargo.lock", versions.as_bytes())?;
+        if let Some(locked) = locked {
+            put(folder, "Cargo.lock", locked.as_bytes())?;
+        }
         put(folder, "src/main.rs", entry.as_bytes())?;
         put(folder, "tests/game.rs", test.as_bytes())?;
         let toolchain = format!(
@@ -263,6 +185,20 @@ fn titled(source: &str, title: &str) -> String {
     let start = source.find(NEW).expect("a template names its game") + NEW.len();
     let end = start + source[start..].find('"').expect("the name ends");
     format!("{}{title}{}", &source[..start], &source[end..])
+}
+
+/// The lock file Cargo would write for a new game. Without one, the first command runs Cargo three
+/// more times to get it.
+fn lock_file(game: &str, engine_source: &str) -> String {
+    let mut packages = [
+        format!("name = {game:?}\nversion = \"0.1.0\"\ndependencies = [\n {GAME_CRATE:?},\n]\n"),
+        format!("name = {GAME_CRATE:?}\nversion = {VERSION:?}\n{engine_source}"),
+    ];
+    packages.sort();
+    let [first, second] = packages;
+    format!(
+        "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n[[package]]\n{first}\n[[package]]\n{second}"
+    )
 }
 
 fn put(folder: &Path, name: &str, data: &[u8]) -> std::io::Result<()> {

@@ -1,3 +1,4 @@
+use crate::names::as_reached;
 use std::{borrow::Cow, fmt};
 
 /// The reason a game description, rule or test operation was refused.
@@ -80,8 +81,8 @@ impl Error {
     /// ```
     pub fn invalid(object: impl Into<String>, cause: impl Into<String>) -> Self {
         Self::Invalid {
-            object: object.into(),
-            cause: cause.into(),
+            object: as_reached(object.into()),
+            cause: as_reached(cause.into()),
         }
     }
 
@@ -100,6 +101,9 @@ impl Error {
     pub(crate) fn why(&self) -> String {
         let (Self::Invalid { object, cause } | Self::Refused(Diagnostic { object, cause, .. })) =
             self;
+        if object.is_empty() {
+            return cause.clone();
+        }
         format!("{object}: {cause}")
     }
 
@@ -111,8 +115,8 @@ impl Error {
     ) -> Self {
         Self::Refused(Diagnostic {
             code,
-            object: object.into(),
-            cause: cause.into(),
+            object: as_reached(object.into()),
+            cause: as_reached(cause.into()),
             remedy: remedy.into(),
         })
     }
@@ -183,7 +187,7 @@ pub(crate) fn unknown_name<'a>(
     )
 }
 
-fn edit_distance(left: &str, right: &str) -> usize {
+pub(crate) fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
     let mut row: Vec<usize> = (0..=right.len()).collect();
     for (index, a) in left.chars().enumerate() {

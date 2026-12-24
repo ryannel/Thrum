@@ -193,11 +193,13 @@ compiles from the library's metadata while its code is still being generated, an
 for the host to find. A changed manifest, lockfile, configuration, toolchain, asset catalog or path dependency takes the
 Cargo path, as does a game with a build script.
 
-**Games share one engine build** (`engine.rs`). The first game on an SDK revision, or on a checkout for a path
-dependency, copies the units it compiled that are not its own to `~/Library/Caches/thrum/engine`. Later builds with the
-same compiler, features and profile receive them before Cargo runs, and Cargo's fingerprints still decide whether each
-one fits. A second game that starts during a first build waits for it. `THRUM_ENGINE_CACHE` moves the cache or turns it
-off. A game in the engine's own workspace keeps the workspace's target folder.
+**Games share one compiled engine.** A game's Cargo sees one small crate, `crates/sdk`, whose build script tells the
+compiler where the engine's compiled crates are. The engine is compiled apart from every game, with its own copies of
+what it uses, into a set: a folder under `~/.thrum` for one compiler, one target and one kind of build. A set never
+changes, and an edit in a checkout makes another. The tool compiles the script's own code (`crates/sdk/engine.rs`) and
+finds the same set without running it, then tells Cargo the answer in the script's place. The shared library that a
+saved rule links against is made once in each set. [The delivery design](../next/deliver.md) holds the reasons. The
+examples in this repository name `thrum-engine` itself and compile it with themselves.
 
 **The world moves as an image.** `game/reload.rs` writes the committed world, and the new program compares its shape:
 capacity, prefabs, components, resources, then scenes, phases and whether a scene holds 3D space. If they match, the whole image is read, and entity
@@ -362,7 +364,7 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   entities', and a terrain a mesh of its own, so an edit writes the pieces that changed and nothing else.
   `hosted/props.rs` shows a piece that is a file's model with the entities' models.
 
-Limits: every entity is visited for every page, and every model under `assets/` is loaded when the game starts.
+Limits: every entity is visited for every page. A scene's models are resident while it runs, with those of the scenes that may follow it (`game/play/hosted/loading.rs`), and a page still fetches every model's file at its start.
 [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
 says what 3D games need next.
 
@@ -424,6 +426,10 @@ means the same as for a player. A recording keeps `tool_hold` beside each commit
 `export.rs` builds in release from the locked graph, with content and the rules pass compiled in, into a staging folder
 that replaces the old export only when it is complete. The Mac gives an app, Chrome a folder with relative addresses,
 the iPhone an app, and the server a Linux host built without default features. Paths of this machine are removed.
+A player fetches Chrome's program each time, so a game whose scenes are all 2D is compiled for it with
+`--cfg thrum_flat`: `thrum_render::solid::Solid`, which boxes each part that draws 3D, then has no value, and the
+linker leaves out what only those parts reach. A 2D game's program falls from 9.7 to 6.2 MB, and from 3.6 to 2.4 MB
+with gzip. A shader that 2D scenes come to need is named in `Shader::draws_2d`, and a debug build refuses one that is not.
 
 ## Decisions
 

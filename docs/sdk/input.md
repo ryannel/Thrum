@@ -369,6 +369,9 @@ Notice:
 - `scene.input_context` chooses the context at the scene's first picture.
 - While the shop is open, Space drives `Shop::buy` and the `Play` map reads idle, so the world keeps
   ticking but the character does not jump. A key held across the switch does not carry over.
+- A map whose context nothing enters is a note of `thrum check`, and so is a context whose name is
+  nearly that of a map's. A context with no map at all is a way to take the controls away, so
+  nothing is said of it.
 - An open modal from `ui.modal` takes the keys for itself in the same way. Local maps with no context
   still work, which is how Escape closes it.
 
@@ -494,6 +497,10 @@ Notice:
   felt.
 - A test connects a pad, holds its buttons and reads each `RumblePulse`, with its `strength` and
   `seconds`, from `game.screen().rumbles()`.
+- In a browser a pad is read if the browser knows its layout (its `mapping` is `standard`). Any other
+  does nothing, as its buttons could be anywhere.
+- One person plays, whichever pad they press, unless the game says
+  [`.local_players(..)`](together.md). Then each pad has its player, and `rumble.of(player)` shakes theirs.
 - An open modal also answers to the pad: the D-pad or left stick moves the focus, `Pad::SOUTH`
   activates and `Pad::EAST` cancels.
 
@@ -560,7 +567,7 @@ Notice:
 - An `Aim` can move to `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`. `rebind` ignores a key or another pad
   button for it, so a player cannot leave the look with nothing to turn it. `listen` hears no stick, so
   offer the two sticks as buttons. Move whatever uses the other stick as well, or one stick does both.
-- The bindings and look settings belong to this machine. They are kept across restarts with the
+- The bindings and look settings belong to this machine, and to everybody who plays at it. They are kept across restarts with the
   player's settings and never travel to a match, so each player has their own.
 - The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
   [Test a game with no window](testing.md).
@@ -591,7 +598,8 @@ fn hint(mut ui: Ui<'_>) {
 Notice:
 
 - The prompt shows `E` until the player touches the pad, then the pad's face glyph, `X` for
-  `Pad::WEST`. After a remap it shows the new binding.
+  `Pad::WEST`. After a remap it shows the new binding. On a touch screen it names the touch control from the
+  first picture on, so give an action with a prompt a `Touch::` binding too: one without shows its key.
 - `Pad::WEST.glyph()` reads a pad control's glyph yourself. A test reads every prompt on screen, with
   the `Device` it was drawn for, from `game.screen().prompts()`.
 

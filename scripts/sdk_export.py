@@ -141,7 +141,6 @@ def artifacts(output):
     service = f"http://127.0.0.1:{service_port}"
     game = WORK / "swarm"
     run(log, [tool, "new", game, "--template", "multiplayer"], WORK, env)
-    shutil.copyfile(ROOT / "Cargo.lock", game / "Cargo.lock")
     edit(game / "src/lib.rs", ".multiplayer(Multiplayer::players(1..=4))",
          f'.multiplayer(Multiplayer::players(1..=4).service("{service}").page("{page}"))')
     edit(game / "src/lib.rs", "    scene.each_frame(upgrade_cards);\n",
@@ -188,7 +187,7 @@ def artifacts(output):
     # link's text, and no release build's does.
     builds = Path(env["CARGO_TARGET_DIR"]).parent
     contrast = {str(path.relative_to(builds)): scan(path, forbidden)["dev_link"]
-                for path in sorted(builds.rglob("libthrum-*.rlib"))}
+                for path in sorted(builds.rglob("libthrum_engine-*.rlib"))}
     assert any(len(found) == len(DEV_LINK) for found in contrast.values()), contrast
     assert all(not found for path, found in contrast.items() if "/release/" in path), contrast
 

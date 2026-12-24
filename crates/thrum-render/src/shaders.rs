@@ -561,6 +561,50 @@ pub(crate) struct SceneVariant {
     pub(crate) reflections: bool,
 }
 
+/// The answer for a 3D shader in a program that holds the 2D ones alone.
+#[cold]
+fn left_out() -> Cow<'static, str> {
+    unreachable!("a program for 2D scenes asked for a 3D shader")
+}
+
+/// While this is held, a debug build refuses a shader that the thread compiles and that
+/// [`Shader::draws_2d`] does not name, because an exported 2D game would not hold it.
+pub(crate) struct For2d(bool);
+
+thread_local! {
+    static FOR_2D: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+impl For2d {
+    pub(crate) fn begin() -> Self {
+        let outer = FOR_2D.get();
+        FOR_2D.set(true);
+        Self(outer)
+    }
+}
+
+impl Drop for For2d {
+    fn drop(&mut self) {
+        FOR_2D.set(self.0);
+    }
+}
+
+impl Shader {
+    /// Whether 2D scenes are drawn with it, so that a program for them alone holds it.
+    const fn draws_2d(self) -> bool {
+        matches!(
+            self,
+            Self::Present
+                | Self::DisplayReferred
+                | Self::CopyMarker
+                | Self::Sprite
+                | Self::SpriteInterface
+                | Self::SpriteLit
+                | Self::SpriteLights
+        )
+    }
+}
+
 macro_rules! shader_catalog {
     ($($name:ident => $source:expr;)*) => {
         #[derive(Clone, Copy)]
@@ -577,14 +621,30 @@ macro_rules! shader_catalog {
 
         impl Shader {
             pub(crate) fn source(self) -> Cow<'static, str> {
+                debug_assert!(
+                    !FOR_2D.get() || self.draws_2d(),
+                    "a 2D scene is drawn with a shader that Shader::draws_2d does not name"
+                );
                 match self {
-                    $(Self::$name => ($source).into(),)*
+                    $(Self::$name => {
+                        const HELD: bool = !cfg!(thrum_flat) || Shader::$name.draws_2d();
+                        if HELD { ($source).into() } else { left_out() }
+                    })*
+                    #[cfg(thrum_flat)]
+                    _ => left_out(),
+                    #[cfg(not(thrum_flat))]
                     Self::GroundBandExposure(variant) => crate::synthetic::exposure::ground_band_source(variant).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::WorldLightExposure(variant) => crate::synthetic::exposure::world_light_source(variant).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::Scene(variant) => crate::synthetic::scene_source::main_source(variant).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::ViewVolume(cascades, cloud, medium, near) => crate::atmosphere::gpu::view_volume::source(cascades, cloud, medium, near).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::AtmosphereChartOverlay(haze, cloud) => crate::atmosphere::overlay::chart_overlay_source(haze, cloud).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::AtmosphereOverlayDiffuse(haze, cloud) => crate::atmosphere::overlay::diffuse_source(haze, cloud).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::SecondaryScene(variant) => crate::synthetic::secondary::composed_source(variant).into(),
                 }
             }

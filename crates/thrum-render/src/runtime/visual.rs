@@ -74,52 +74,58 @@ impl VisualPrepareInputs {
             self.scene.ray_admission(&self.capabilities),
             self.refuses_rays,
         );
-        let (scene, presenter) = preparation::prepare_3d_transition(admission, async |selection| {
-            preparation::validate_attempt(&self.capabilities, selection, async || {
-                let (passes, owners, graph) = if preparation::is_candidate_transition(selection) {
-                    (
-                        ContributionPasses::default(),
-                        crate::timing::ContributionOwners::default(),
-                        crate::contribution::EffectGraph::default(),
+        let failed = |error: &FrameError| self.capabilities.rays_failed(error);
+        let (scene, presenter) =
+            preparation::prepare_3d_transition(admission, failed, async |selection| {
+                preparation::validate_attempt(&self.capabilities, selection, async || {
+                    let (passes, owners, graph) = if preparation::is_candidate_transition(selection)
+                    {
+                        (
+                            ContributionPasses::default(),
+                            crate::timing::ContributionOwners::default(),
+                            crate::contribution::EffectGraph::default(),
+                        )
+                    } else {
+                        (
+                            self.contribution_passes,
+                            self.contribution_owners.clone(),
+                            self.effect_graph.clone(),
+                        )
+                    };
+                    let mut scene = prepare_scene(
+                        &self.capabilities,
+                        &self.queue,
+                        &self.scene,
+                        lighting,
+                        exposure,
+                        self.render_extent,
+                        self.surface || surface_profile.is_some(),
+                        passes,
+                        owners,
+                        graph,
+                        self.retained_ray_meshes.clone(),
+                        selection,
+                        self.interface_inputs.clone(),
                     )
-                } else {
-                    (
-                        self.contribution_passes,
-                        self.contribution_owners.clone(),
-                        self.effect_graph.clone(),
-                    )
-                };
-                let mut scene = prepare_scene(
-                    &self.capabilities,
-                    &self.queue,
-                    &self.scene,
-                    lighting,
-                    exposure,
-                    self.render_extent,
-                    self.surface || surface_profile.is_some(),
-                    passes,
-                    owners,
-                    graph,
-                    self.retained_ray_meshes.clone(),
-                    selection,
-                    self.interface_inputs.clone(),
-                )
-                .await?;
-                let presenter = if let Some(profile) = surface_profile {
-                    let presenter =
-                        SurfacePresenter::prepare(&self.capabilities, self.render_extent, profile)
-                            .await
-                            .map_err(|error| FrameError::gpu("extent presenter", error))?;
-                    scene.bind_presenter(Some(&presenter))?;
-                    Some(presenter)
-                } else {
-                    None
-                };
-                Ok((scene, presenter))
+                    .await?;
+                    let presenter = if let Some(profile) = surface_profile {
+                        let presenter = SurfacePresenter::prepare(
+                            &self.capabilities,
+                            self.render_extent,
+                            profile,
+                        )
+                        .await
+                        .map_err(|error| FrameError::gpu("extent presenter", error))?;
+                        scene.bind_presenter(Some(&presenter))?;
+                        Some(presenter)
+                    } else {
+                        None
+                    };
+                    Ok((scene, presenter))
+                })
+                .await
             })
-            .await
-        })
-        .await?;
+            .await?;
         drop(region);
         Ok(PreparedVisual {
             lighting,

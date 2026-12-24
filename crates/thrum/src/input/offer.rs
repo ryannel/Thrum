@@ -1,15 +1,11 @@
-use std::{
-    any::{TypeId, type_name},
-    cell::RefCell,
-    marker::PhantomData,
-    sync::Arc,
-};
+use std::{any::TypeId, cell::RefCell, marker::PhantomData, sync::Arc};
 
 use thrum_core::profile::{Digest, StateEncode};
 
 use crate::{
     Data, Error, Player, Players, Result, TickNumber,
     frame::{EventCursor, FrameArgument, FrameContext},
+    names::type_name,
     rule::{
         Invocation, ReadFunction, RuleIdentity,
         params::{Context, Param, ParameterList, ReadContext, ReadOnly},
@@ -1228,7 +1224,8 @@ impl std::fmt::Display for OfferStatus {
     }
 }
 
-/// The local player's current question of this kind.
+/// The local player's current question of this kind. In a picture that several people share, it is
+/// that of the first of them who has one, and then the next's.
 ///
 /// ```
 /// fn cards(offer: thrum::MyOffer<u32>) { let _ = offer.open(); }
@@ -1248,6 +1245,20 @@ impl<T: Data> MyOffer<'_, T> {
     /// ```
     pub fn open(&self) -> Option<Pending<T>> {
         self.book.pending(self.player)
+    }
+
+    /// Whose question it is.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn cards(offer: MyOffer<u32>, mut ui: Ui) {
+    ///     if offer.open().is_some() {
+    ///         ui.text(format!("Player {}, choose", offer.player().index() + 1));
+    ///     }
+    /// }
+    /// ```
+    pub const fn player(&self) -> Player {
+        self.player
     }
 
     /// Queue the player's chosen value.
@@ -1298,12 +1309,22 @@ impl<T: Data> FrameArgument for MyOffer<'_, T> {
         context: &'a FrameContext<'_>,
         _: &EventCursor,
     ) -> Result<Self::Item<'a>> {
-        Ok(MyOffer {
+        let mut offer = MyOffer {
             book: &context.world.offers,
             player: context.player,
             replies: context.replies,
             kind: PhantomData,
-        })
+        };
+        for friend in &context.input.friends {
+            if offer.status() == OfferStatus::Waiting {
+                break;
+            }
+            offer.player = friend.player;
+        }
+        if offer.status() != OfferStatus::Waiting {
+            offer.player = context.player;
+        }
+        Ok(offer)
     }
 }
 

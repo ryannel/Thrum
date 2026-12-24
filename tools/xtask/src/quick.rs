@@ -14,6 +14,7 @@ use std::{
 use crate::{
     check::{self, CheckRecord},
     cpu_tests::{self, Depth},
+    doc_tests::{self, Examples},
     nextest::PoolWidth,
     python_cpu_only, script_suites,
     selection::{self, Change, Graph, MAIN_BRANCH, suites},
@@ -42,6 +43,8 @@ const EDITION: &str = "2024";
 /// What a quick run does with a change.
 struct Scope {
     packages: BTreeSet<String>,
+    /// The packages whose examples the change can break.
+    examples: BTreeSet<String>,
     /// Suites under `scripts/` that read a changed file outside every package.
     suites: suites::Selection,
     chapters: Vec<String>,
@@ -69,6 +72,7 @@ impl Scope {
             .collect();
         Self {
             packages,
+            examples: BTreeSet::new(),
             suites: suites::select_read(root, graph, &outside),
             chapters: outside
                 .iter()
@@ -85,6 +89,32 @@ impl Scope {
     }
 }
 
+/// The packages with doc tests in which the change since `base` rewrites documentation or a public item.
+/// An example breaks when either changes, and seldom when the inside of a function does.
+fn examples(root: &Path, graph: &Graph, base: &str) -> Result<BTreeSet<String>, String> {
+    let diff = selection::git(
+        root,
+        &["diff", "--unified=0", "--no-color", base, "--", "*.rs"],
+    )?;
+    let mut owners = BTreeSet::new();
+    let mut owner = None;
+    for line in String::from_utf8_lossy(&diff).lines() {
+        if let Some(path) = line
+            .strip_prefix("+++ b/")
+            .or_else(|| line.strip_prefix("--- a/"))
+        {
+            owner = graph.owner(path).map(|package| package.name.clone());
+        } else if line.starts_with(['+', '-'])
+            && ["///", "//!", "pub "]
+                .iter()
+                .any(|said| line.contains(said))
+        {
+            owners.extend(owner.clone());
+        }
+    }
+    Ok(doc_tests::packages(graph, Some(&owners)))
+}
+
 pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>> {
     let started = Instant::now();
     crate::BUILD_INCREMENTALLY.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -99,6 +129,7 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
     scope
         .packages
         .extend(crate::device_tests::unlisted(root, &base));
+    scope.examples = examples(root, &graph, &base)?;
     writeln!(
         std::io::stdout().lock(),
         "{} paths {whence}; packages: {}",
@@ -119,7 +150,11 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
         "Clippy on the packages that depend on these",
         "Windows and wasm",
         "the tests of the feature lines",
-        "doc tests",
+        if scope.examples.is_empty() {
+            "doc tests"
+        } else {
+            "the doc tests behind a feature"
+        },
         "the whole-repository guards",
     ];
     let mut later = "; for ./dev slow check-all: the tests of the packages that depend on these";
@@ -145,32 +180,54 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
 /// Long enough for the tests' build to be first at the build folder, which one Cargo uses at a time.
 const AFTER_THE_TESTS: Duration = Duration::from_secs(3);
 
-/// Runs `tests`, and Clippy on the code that `packages` hide behind the features of a line of
-/// `.config/long-tests.txt`, such as the SDK's `dev`. It waits for the tests to be built and lints
-/// while they run, so it costs a run little time.
-fn lint_features_beside(
-    record: &mut CheckRecord,
-    root: &Path,
-    packages: &BTreeSet<String>,
-    tests: impl FnOnce(&mut CheckRecord) -> crate::TaskResult,
-) -> crate::TaskResult {
-    let Some(args) = check::feature_lint(root, Some(packages))? else {
-        return tests(record);
-    };
-    let mut beside = record.beside();
-    let (ran, linted) = thread::scope(|scope| {
-        let lint = scope.spawn(|| {
-            thread::sleep(AFTER_THE_TESTS);
-            let step = beside.captured_step("Clippy with the feature lines' features", |_| {
+/// Starts a step that uses what the tests build, once their build has the build folder.
+fn beside<'scope>(
+    threads: &'scope thread::Scope<'scope, '_>,
+    record: &CheckRecord,
+    name: &'static str,
+    work: impl FnOnce() -> crate::TaskResult + Send + 'scope,
+) -> thread::ScopedJoinHandle<'scope, (CheckRecord, Result<(), String>)> {
+    let mut record = record.beside();
+    threads.spawn(move || {
+        thread::sleep(AFTER_THE_TESTS);
+        let step = record.captured_step(name, |_| work());
+        (record, step.map_err(|error| error.to_string()))
+    })
+}
+
+/// Runs the tests of the scope's packages. Beside them, where they cost a run little time, run the
+/// doc tests that the change can break, and Clippy on the code that the packages hide behind the
+/// features of a line of `.config/long-tests.txt`, such as the SDK's `dev`.
+fn tests(record: &mut CheckRecord, root: &Path, graph: &Graph, scope: &Scope) -> crate::TaskResult {
+    let lint = check::feature_lint(root, Some(&scope.packages))?;
+    let (mut ran, others) = thread::scope(|threads| {
+        let mut others = Vec::new();
+        if let Some(args) = &lint {
+            let name = "Clippy with the feature lines' features";
+            others.push(beside(threads, record, name, || {
                 check::clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
-            });
-            step.map_err(|error| error.to_string())
+            }));
+        }
+        if !scope.examples.is_empty() {
+            others.push(beside(threads, record, "doc tests", || {
+                doc_tests::run(root, graph, Some(&scope.examples), Examples::OfTheWorkspace)
+            }));
+        }
+        let ran = record.step("tests", |record| {
+            cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Quick)
         });
-        (tests(record), lint.join())
+        let others: Vec<_> = others
+            .into_iter()
+            .map(thread::ScopedJoinHandle::join)
+            .collect();
+        (ran, others)
     });
-    record.add(beside);
-    ran?;
-    Ok(linted.map_err(|_| "the lint's thread panicked")??)
+    for other in others {
+        let (beside, step) = other.map_err(|_| "a step beside the tests panicked")?;
+        record.add(beside);
+        ran = ran.and(step.map_err(Into::into));
+    }
+    ran
 }
 
 fn steps(
@@ -207,11 +264,7 @@ fn steps(
             args.push("--all-targets".into());
             check::clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
         })?;
-        lint_features_beside(record, root, &scope.packages, |record| {
-            record.step("tests", |record| {
-                cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Check)
-            })
-        })?;
+        tests(record, root, graph, scope)?;
     }
     if !matches!(&scope.suites, suites::Selection::Suites(names) if names.is_empty()) {
         record.step("script suites", |_| {

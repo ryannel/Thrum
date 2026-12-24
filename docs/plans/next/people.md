@@ -255,8 +255,8 @@ renderer                 ModelInstance { pose: joints }        skinned draw, sha
 - **Rewind.** Nothing in the host is rewound. In a `dev` build it keeps the last 480 samples of each figure, about 40 KB, seeds a body 60 ticks before
   the tick asked for and advances it. Its feet stand close to where they stood, not exactly. The dev link rewinds only to a `mark` at most 120 ticks
   back (`game/recording/live.rs:82`); slice 5 lets it go to any tick the history holds.
-- **Late joiners and restores** seed from the world. A running person arrives running, not always on the foot another screen shows. A teleport
-  (`state.cuts`) starts a new body with no motion history.
+- **Late joiners and restores** seed from the world. A running person arrives running, not always on the foot another screen shows. A body
+  that is teleported (`state.cuts`) goes on there in the stride it was in, as its [cloak](../../sdk/cloth.md) does in its folds.
 - **Live reload.** The host should be handed over with the world. A `.figure.ron` cooks beside the running one. If `src/art.rs` changed, because a
   length or a speed did, the old figure keeps drawing until the rules built with the new constants arrive, and both change between two frames.
   Phase carries over by role. A refused cook keeps the old figure.

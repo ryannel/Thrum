@@ -65,6 +65,38 @@ impl Geometry {
             .fold(Num::ZERO, |far, point| far.max(point.length()))
     }
 
+    /// The geometry of an entity with this scale. A mirrored entity keeps its collider's sides.
+    pub(crate) fn scaled(self, scale: Num) -> Self {
+        let by = scale.abs();
+        match self {
+            Self::Circle(radius) => Self::Circle(radius * by),
+            Self::Rect(half) => Self::Rect(half * by),
+            Self::Capsule(radius, half) => Self::Capsule(radius * by, half * by),
+            Self::Polygon(points, count) => Self::Polygon(points.map(|point| point * by), count),
+        }
+    }
+
+    /// How far it reaches from its centre along the longer of its sides.
+    pub(crate) fn reach(self) -> Num {
+        match self {
+            Self::Circle(radius) => radius,
+            Self::Rect(half) => half.x.max(half.y),
+            Self::Capsule(radius, half) => radius + half,
+            Self::Polygon(points, count) => {
+                Self::polygon_bound(&points[..usize::from(count).min(MAX_POLYGON_POINTS)])
+            }
+        }
+    }
+
+    /// How far it reaches from its centre that way, a unit direction.
+    pub(crate) fn reach_along(self, way: Vec2) -> Num {
+        match self {
+            Self::Rect(half) => half.x * way.x.abs() + half.y * way.y.abs(),
+            Self::Capsule(radius, half) => radius + half * way.y.abs(),
+            Self::Circle(_) | Self::Polygon(..) => self.reach(),
+        }
+    }
+
     /// The shape `Space2d` asks about: a polygon is the circle that bounds it.
     pub(crate) fn queried(self) -> Self {
         match self {
@@ -677,17 +709,7 @@ impl<'t> SpaceColumns<'t> {
         } else {
             (Vec2::ZERO, offset, Num::ONE)
         };
-        let magnification = scale.abs();
-        collider.geometry = match collider.geometry {
-            Geometry::Circle(radius) => Geometry::Circle(radius * magnification),
-            Geometry::Rect(half) => Geometry::Rect(half * magnification),
-            Geometry::Capsule(radius, half) => {
-                Geometry::Capsule(radius * magnification, half * magnification)
-            }
-            Geometry::Polygon(points, count) => {
-                Geometry::Polygon(points.map(|point| point * magnification), count)
-            }
-        };
+        collider.geometry = collider.geometry.scaled(scale);
         Some(Body {
             entity,
             centre,

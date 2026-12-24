@@ -26,9 +26,6 @@ def write(path, value):
 def new_one_file(tool, log, work, env, name, source):
     game = work / name
     run(log, [tool, "new", game, "--template", "2d"], work, env)
-    # Seed dependency resolution from the candidate's lock, including the
-    # wasm-bindgen version used by this project's installed browser tool.
-    shutil.copyfile(ROOT / "Cargo.lock", game / "Cargo.lock")
     for path in (game / "src").glob("*.rs"):
         path.unlink()
     shutil.rmtree(game / "assets", ignore_errors=True)
@@ -42,8 +39,9 @@ def endpoint(run_file):
     return json.loads(header), [json.loads(tick) for tick in ticks]
 
 
-def cargo_test(log, game, env, run_file, trace, expected=None, dev=False, refuse=False):
-    flags = ["--features", "thrum/dev"] if dev else []
+def cargo_test(log, game, env, run_file, trace, expected=None, refuse=False):
+    # An engine compiled to be shipped has no development link.
+    flags = ["--release"] if refuse else []
     expected = expected or {}
     x, y = expected.get("pose", (0, 0))
     run(log, ["cargo", "test", "--locked", "--bin", game.name, *flags, "replay_the_retained_run",
@@ -210,7 +208,7 @@ pub fn __recording_readback(game: &thrum::TestGame) -> thrum::Result<(u32, Num)>
     assert len(ticks[setting["tick"] - 1]["input"]["settings"]) == 1
     assert ticks[-1]["tick"] == expected["commit_tick"]
     write(output / "mcp-end.json", expected)
-    cargo_test(log, game, env, run_file, output / "mcp-test.json", expected=expected, dev=True)
+    cargo_test(log, game, env, run_file, output / "mcp-test.json", expected=expected)
     actual = json.loads((output / "mcp-test.json").read_text())
     assert actual == expected, (actual, expected)
     cargo_test(log, game, env, run_file, output / "plain-refusal.txt", refuse=True)

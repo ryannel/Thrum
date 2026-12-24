@@ -384,6 +384,7 @@ pub(crate) struct StagedUpload {
     first_held: usize,
     next: usize,
     total: u64,
+    copied: u64,
 }
 
 impl Drop for StagedUpload {
@@ -398,6 +399,12 @@ impl StagedUpload {
     /// Bytes this upload moves (including row padding).
     pub(crate) fn total(&self) -> u64 {
         self.total
+    }
+
+    /// How much of it the submitted frames have copied, 0 to 1.
+    #[expect(clippy::cast_precision_loss, reason = "a share of a progress bar")]
+    pub(crate) fn fraction(&self) -> f32 {
+        self.copied as f32 / self.total.max(1) as f32
     }
 
     /// Whether a chunk could not be filled, so the upload can never complete.
@@ -500,6 +507,7 @@ impl StagedUpload {
     pub(crate) fn commit(&mut self, recorded: Recorded) {
         if recorded.end > self.next && recorded.end <= self.stream.copies.len() {
             self.next = recorded.end;
+            self.copied += recorded.bytes;
         }
         while self
             .stream
@@ -778,6 +786,7 @@ impl StagingPlan {
                 first_held: 0,
                 next: 0,
                 total,
+                copied: 0,
             },
             filler,
         ))

@@ -3,7 +3,7 @@
 //! Each case starts the windowless host `thrum serve` builds and runs, as its own process with the
 //! contract's values in its environment, and joins it over loopback with a player's game: the same
 //! program run as a scripted peer, since a replica restores only a world of its own build. The
-//! setup script `build_sdk_serve_fixture.py` builds the program outside the case timers.
+//! setup script `build_sdk_programs.py` finds the program outside the case timers.
 
 use std::{
     io::{BufRead as _, BufReader, Write as _},
@@ -30,24 +30,7 @@ const GRACE: Duration = Duration::from_secs(3);
 
 fn fixture() -> &'static Path {
     static FIXTURE: OnceLock<PathBuf> = OnceLock::new();
-    FIXTURE.get_or_init(|| {
-        if let Some(path) = std::env::var_os("THRUM_SDK_SERVE_FIXTURE") {
-            return path.into();
-        }
-        let output = Command::new("python3")
-            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/build_sdk_serve_fixture.py"))
-            .output()
-            .expect("build the windowless host");
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout)
-            .expect("a UTF-8 executable path")
-            .trim()
-            .into()
-    })
+    FIXTURE.get_or_init(|| super::sdk_programs::sdk_program("THRUM_SDK_SERVE"))
 }
 
 fn free_port() -> SocketAddr {
@@ -488,13 +471,16 @@ fn contract_hosts_keep_saves_in_memory_beside_a_hand_run_folder() {
     peer.seated();
     assert!(!peer.offers_continue(), "an empty folder has no checkpoint");
     assert_eq!(peer.start(), (1, 1));
+    // A save is written beside its name and then given it.
+    let names = |files: &[(String, _)]| files.iter().map(|(name, _)| name.clone()).collect();
     thrum_test_support::wait::until("the hand-run host saves", STOP, || {
-        (folder.files().len() >= 2).then_some(())
+        let names: Vec<_> = names(&folder.files());
+        (names == ["auto.save", "tally.save"]).then_some(())
     });
     drop(peer);
     drop(by_hand);
     let saved = folder.files();
-    let names: Vec<_> = saved.iter().map(|(name, _)| name.as_str()).collect();
+    let names: Vec<_> = names(&saved);
     assert_eq!(names, ["auto.save", "tally.save"]);
 
     // Two contract hosts at once, then a third on the port the first held. Each offers Start

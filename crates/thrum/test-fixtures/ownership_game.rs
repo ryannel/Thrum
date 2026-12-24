@@ -2,6 +2,8 @@
 
 #![forbid(unsafe_code)]
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 
 prefabs! {

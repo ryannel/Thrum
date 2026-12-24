@@ -153,7 +153,8 @@ impl Server {
             .ok_or("no development game page")?
             .clone();
         page.sound = cargo.assets.has_sound();
-        let sound = crate::launch::sound_module(cargo)?.map(std::sync::Arc::new);
+        let sound = crate::launch::sound_module(cargo, crate::engine::Stage::Making)?
+            .map(std::sync::Arc::new);
         write_inputs(cargo.directory, &root, pass)?;
         let active = bridge.ready();
         let handoff = if active {

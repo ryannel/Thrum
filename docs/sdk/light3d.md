@@ -143,7 +143,8 @@ that comes in at its door and is dark once the door is shut. There is nothing to
 - **It reaches 80 m from the camera to each side, and 40 m up and down.** Past that the sky lights the shade.
 
 It is the same on every device. Where the hardware traces rays it finds what each lights, and elsewhere, as in
-Chrome, a shader does.
+Chrome, a shader does. A device that can trace rays and fails to make them ready draws as one that cannot, and
+the game's output then says that it goes on without rays and why.
 
 ## The look
 

@@ -21,7 +21,7 @@ fn section(bed: &Bed, wave: Component) -> BreakerSection {
 }
 
 #[test]
-fn the_bed_and_incident_swell_determine_overturning() {
+fn a_swell_overturns_at_the_ledge_of_a_reef() {
     let (bed, wave) = reef();
     let full = section(&bed, wave);
     let run = full.breaker().unwrap();
@@ -64,11 +64,21 @@ fn the_bed_and_incident_swell_determine_overturning() {
     assert!((first as f64 * interval - event[0]).abs() < interval);
     let released = run.venting().map(|v| v[0] * interval).sum::<f64>();
     assert!(released > 0.1 && released < 2. * event[5] * wave.amplitude);
+}
+
+#[test]
+fn the_same_swell_over_a_flat_bed_does_not_overturn() {
+    let (_, wave) = reef();
     let flat = Bed::new([0.0, 0.0], 1.0, [121, 2], vec![-9.0; 242]).unwrap();
     let quiet = section(&flat, wave);
     let no_lip = quiet.breaker().unwrap();
     assert!(no_lip.strike().is_none());
     assert_eq!(no_lip.roller().len(), 0);
+}
+
+#[test]
+fn a_small_swell_does_not_overturn_at_the_ledge() {
+    let (bed, wave) = reef();
     let small = Component {
         amplitude: 0.3,
         ..wave

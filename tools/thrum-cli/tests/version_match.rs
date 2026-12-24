@@ -361,7 +361,7 @@ impl Scratch {
             b"[package]\nname=\"game\"\nversion=\"0.0.0\"\n",
         );
         game.write("src/lib.rs", b"mod rules {}\n");
-        game.write("src/art.rs", include_bytes!("../templates/2d/art.rs.in"));
+        game.write("src/art.rs", include_bytes!("../templates/2d/src/art.rs"));
         game.write(
             "assets/ship/ship.sheet.ron",
             include_bytes!("../templates/2d/assets/ship/ship.sheet.ron"),
@@ -372,18 +372,36 @@ impl Scratch {
         );
         game.write("target/keep", b"original build contents");
         game.write("Cargo.lock", b"original lock contents");
+        // The checkout Cargo made of the engine, with as much as the tool asks it for.
+        let checkout = game.0.join("engine");
+        for (file, text) in [
+            (".cargo-ok", ""),
+            ("crates/thrum/Cargo.toml", ""),
+            ("crates/sdk/Cargo.toml", ""),
+            ("crates/thrum-audio/web/audio.mjs", ""),
+            ("crates/thrum-audio/web/port.mjs", ""),
+            ("crates/thrum-audio/web/worklet.mjs", ""),
+            (
+                "Cargo.lock",
+                "[[package]]\nname = \"wasm-bindgen\"\nversion = \"0.2.130\"\n",
+            ),
+        ] {
+            let file = checkout.join(file);
+            fs::create_dir_all(file.parent().expect("a folder")).expect("the engine's folders");
+            fs::write(file, text).expect("the engine's files");
+        }
         let engine = format!("git+https://example.invalid/Thrum?rev={rev}#{rev}");
         let metadata = json!({
             "packages": [
                 {"id": "game", "name": "game", "manifest_path": game.0.join("Cargo.toml"),
                     "targets": [{"name": "game", "kind": ["lib"], "src_path": game.0.join("src/lib.rs")}]},
-                {"id": "engine", "name": env!("THRUM_SDK_PACKAGE"), "version": version, "source": engine},
-                {"id": "binding", "name": "wasm-bindgen", "version": "0.2.130"}
+                {"id": "engine", "name": "thrum", "version": version, "source": engine,
+                    "manifest_path": checkout.join("crates/sdk/Cargo.toml")},
             ],
             "target_directory": game.0.join("target"),
             "resolve": {"nodes": [
                 {"id": "game", "deps": [{"name": "thrum", "pkg": "engine"}]},
-                {"id": "engine", "deps": [{"name": "wasm_bindgen", "pkg": "binding"}]}
+                {"id": "engine", "deps": []}
             ]}
         });
         game.write("metadata.json", format!("{metadata}\n").as_bytes());
@@ -420,6 +438,7 @@ impl Scratch {
             .args(args)
             .current_dir(root)
             .env("THRUM_FIXTURE", root)
+            .env("THRUM_HOME", root.join("thrum-home"))
             .env("PATH", &bin)
             .env("RUSTC", bin.join("rustc"))
             .output()

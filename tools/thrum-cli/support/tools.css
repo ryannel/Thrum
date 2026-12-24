@@ -105,6 +105,13 @@ figcaption strong { min-width: 0; overflow-wrap: anywhere }
 .pairing.unpaired { border-color: #6f5443; background: #332720 }
 .pairing.unpaired strong { color: #f0bf90 }
 .pairing button { margin-left: auto }
+#beside { margin-top: 1rem }
+#beside .caption { display: grid; grid-template-columns: 1fr 1fr; gap: 4px }
+#beside .caption strong::first-letter { text-transform: uppercase }
+#beside figure + div { margin-top: .5rem; align-items: center }
+#beside .shot img { cursor: default }
+#beside-shot { --wide: 2; --ratio: 2 }
+#beside-place { margin-left: auto; font: 12px ui-monospace, monospace }
 .player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 14px; padding: .55rem .65rem; background: var(--panel); border: 1px solid var(--line); border-top: 0 }
 .transport { display: flex; gap: 4px }
 .transport button { min-height: 32px }

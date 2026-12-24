@@ -1,4 +1,4 @@
-use std::ops::{Add, Div, Mul, Sub};
+use std::ops::{Add, AddAssign, Div, Mul, MulAssign, Sub, SubAssign};
 
 use crate::{Data, Num};
 
@@ -101,6 +101,24 @@ impl Mul<Num> for Seconds {
 
     fn mul(self, rhs: Num) -> Self {
         seconds(f64::from((self.num() * rhs).float()))
+    }
+}
+
+impl AddAssign for Seconds {
+    fn add_assign(&mut self, rhs: Self) {
+        *self = *self + rhs;
+    }
+}
+
+impl SubAssign for Seconds {
+    fn sub_assign(&mut self, rhs: Self) {
+        *self = *self - rhs;
+    }
+}
+
+impl MulAssign<Num> for Seconds {
+    fn mul_assign(&mut self, rhs: Num) {
+        *self = *self * rhs;
     }
 }
 

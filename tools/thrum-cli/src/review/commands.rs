@@ -68,6 +68,11 @@ const FLAGS: &[Flag] = &[
         "With --record realtime, how long",
     ),
     Flag::taking(
+        "--rate",
+        "<1-240>",
+        "With --record realtime, frames a second (default 60)",
+    ),
+    Flag::taking(
         "--set",
         "<key>=<value>",
         "With --record, a setting to use. Repeatable",
@@ -117,7 +122,7 @@ fn schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "operation": choice("list is the default. open reads one and replay checks it. record makes one from a fresh game. mark names a frame, resolve finds a marker's frame, restore replays to it.", OPERATIONS),
+            "operation": choice("list is the default. open reads one, replay checks it. record makes one from a fresh game. mark names a frame, resolve finds a marker's, restore replays to it.", OPERATIONS),
             "take": text("A take's ID, or for compare its label."),
             "label": text("A take's label. With record, the new take's name."),
             "target": choice("Default offscreen. attach records a paused `thrum run`, fixed mode only.",
@@ -126,11 +131,12 @@ fn schema() -> Value {
             "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
                 "description": "With mark, a point [x, y] as shares of the picture."},
             "marker": text("The marker line to resolve or restore."),
-            "mode": choice("fixed pictures every tick and needs ticks. realtime films the clock and needs frames or duration_ms.",
+            "mode": choice("fixed pictures every tick, for ticks. realtime films the clock, for frames or duration_ms.",
                 &["fixed", "realtime"]),
             "ticks": whole("With fixed, how many ticks.", 1, Some(motion::MOST_TICKS)),
             "frames": whole("With realtime, how many frames.", 1, Some(motion::MOST_FRAMES.into())),
             "duration_ms": whole("With realtime, how long.", 1, Some(motion::MOST_MS.into())),
+            "rate": whole("With realtime offscreen, frames a second. Default 60.", 1, Some(motion::MOST_RATE.into())),
             "settings": {"type": "object", "additionalProperties": true,
                 "description": "With record, setting keys from `catalog` and the values to use."},
             "actions": actions("With record, input to play."),
@@ -177,7 +183,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
             &[
                 "thrum takes [--label <name>|--open <id|label>|--replay <id|label>] [--target offscreen|chrome-webgpu] [--message-format text|json]",
                 "thrum takes --mark <id|label> [--frame <index>] [--point <x>,<y>] | --resolve <marker>",
-                "thrum takes --record fixed --ticks <1-120> | --record realtime [--frames <1-600>] [--duration-ms <1-10000>]",
+                "thrum takes --record fixed --ticks <1-120> | --record realtime [--frames <1-600>] [--duration-ms <1-10000>] [--rate <1-240>]",
                 "    [--set <key>=<value>]... [--action <json>]... [--read <json>]... [--label <name>] [--pin] [--target offscreen|chrome-webgpu|attach]",
                 "thrum takes --compare <id|label> --with <id|label> --offset <ticks> [--fraction <0-1>]",
                 "thrum takes --restore <marker|id|label> [--frame <index>] [--read <json>]... [--target offscreen|chrome-webgpu]",
@@ -514,6 +520,18 @@ pub(super) fn resolve_take_id(
             .ok_or_else(|| format!("no retained take with label `{label}`").into());
     }
     Err("specify a take identity (`take`) or `label`".into())
+}
+
+/// Open the take a caller names by its identity or its label. Of several with one label it is the
+/// last.
+pub(crate) fn named_take(project_dir: &std::path::Path, name: &str) -> Result<(TakeStore, Take)> {
+    let store = TakeStore::open_project(project_dir)?;
+    let (id, label) = match TakeId::from_hex(name) {
+        Some(_) => (Some(name), None),
+        None => (None, Some(name)),
+    };
+    let take = store.open_take(resolve_take_id(&store, id, label)?)?;
+    Ok((store, take))
 }
 
 fn list_takes(project_dir: &std::path::Path, label: Option<&str>) -> Result<Value> {

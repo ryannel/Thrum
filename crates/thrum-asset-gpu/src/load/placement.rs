@@ -134,6 +134,7 @@ impl Loader {
     pub(super) fn stage_placements(
         &self,
         plan: &mut StagingPlan,
+        placements: &[&crate::MeshPlacement],
         confirmed: &Confirmed,
         opened: Vec<OpenedPlacement>,
         details: &mut DetailUpload,
@@ -142,7 +143,7 @@ impl Loader {
         let mut staged_meshes = HashMap::new();
         opened
             .into_iter()
-            .zip(&self.config.meshes)
+            .zip(placements)
             .map(|(opened, placement)| {
                 let OpenedPlacement {
                     products,

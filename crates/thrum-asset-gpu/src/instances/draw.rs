@@ -18,7 +18,7 @@ use thrum_render::runtime::{DeviceSite, PipelineInput, RenderPipeline};
 
 use super::{
     BoundInstances, Camera, InstanceClip, InstanceClips, InstanceLook, InstancePose, InstanceStats,
-    ModelInstances, Picture, Shared, Stage,
+    Lent, ModelInstances, Picture, Shared, Stage,
 };
 use crate::MeshPlacement;
 use crate::draw::Pipelines;
@@ -269,41 +269,53 @@ impl Stage for Arc<Opened> {
                 geometry,
             }
         };
-        let mut meshes = set.meshes[set.meshes.len() - list.models.len()..].iter();
-        let moving = list.moving().count();
+        let kept = &set.demand.models;
+        let mut meshes = set.meshes[set.meshes.len() - kept.len()..].iter();
+        let moving = list.moving().filter(|(model, _)| kept.contains(model));
+        let moving = moving.count();
         let mut skins = set.skins[set.skins.len() - moving..].iter();
-        let shapes: Vec<[Option<Shape>; 2]> = list
+        let shapes: Vec<Shapes> = list
             .models
             .iter()
-            .map(|model| {
+            .enumerate()
+            .map(|(index, model)| {
+                if !kept.contains(&index) {
+                    return [None, None, None];
+                }
                 let still = meshes
                     .next()
                     .map(|placed| shape(Geometry::Still(Arc::clone(&placed.mesh)), &placed.look));
-                let moving = (!model.clips.is_empty())
-                    .then(|| skins.next())
-                    .flatten()
+                let skin = (!model.clips.is_empty()).then(|| skins.next()).flatten();
+                let moving = skin
                     .map(|placed| shape(Geometry::Moving(Arc::clone(&placed.skin)), &placed.look));
-                [still, moving]
+                let worn = skin
+                    .filter(|placed| placed.skin.cloth_points() > 0)
+                    .map(|placed| shape(Geometry::Worn(Arc::clone(&placed.skin)), &placed.look));
+                [still, moving, worn]
             })
             .collect();
         for shape in shapes.iter().flatten().flatten() {
             let kind = match shape.geometry {
                 Geometry::Still(_) => &self.still,
-                Geometry::Moving(_) => &self.moving,
+                Geometry::Moving(_) | Geometry::Worn(_) => &self.moving,
             };
             kind.models.prepare(&shape.wears[0].parts);
         }
-        let gaits = shapes
-            .iter()
-            .map(|[_, moving]| match &moving.as_ref()?.geometry {
-                Geometry::Moving(resident) => resident.locomotion.clone(),
-                Geometry::Still(_) => None,
-            });
+        let lent = shapes.iter().map(|[_, moving, _]| {
+            let Some(Geometry::Moving(resident)) = moving.as_ref().map(|shape| &shape.geometry)
+            else {
+                return Lent::default();
+            };
+            Lent {
+                gaits: resident.locomotion.clone(),
+                garments: resident.garments.clone(),
+            }
+        });
         *list
             .shared
-            .gaits
+            .lent
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = gaits.collect();
+            .unwrap_or_else(PoisonError::into_inner) = lent.collect();
         Box::new(Bound {
             opened: Arc::clone(self),
             shared: Arc::clone(&list.shared),
@@ -316,7 +328,12 @@ impl Stage for Arc<Opened> {
 enum Geometry {
     Still(Arc<GpuMesh>),
     Moving(Arc<Resident>),
+    /// A posed skin whose cloths swing: the same triangles over other vertices.
+    Worn(Arc<Resident>),
 }
+
+/// One model at rest, posed, and posed with its cloths swinging.
+type Shapes = [Option<Shape>; 3];
 
 /// One model's geometry, at rest or posed, with what its copies wear in this frame.
 struct Shape {
@@ -440,6 +457,8 @@ impl Stood {
 struct Was {
     life: u64,
     model: usize,
+    /// Which of the model's [`Shapes`] it was.
+    shape: usize,
     transform: [Row; 3],
     stood: Stood,
 }
@@ -457,13 +476,14 @@ struct Seen {
 #[derive(Clone, Copy)]
 enum Posed<'a> {
     Clips(InstanceClips),
+    /// With the points of its cloths, when they swing.
     Joints(&'a [[[f32; 4]; 4]]),
 }
 
 type PoseKey = (usize, [u32; 3], Option<[u32; 3]>, u32);
 
 struct State {
-    shapes: Vec<[Option<Shape>; 2]>,
+    shapes: Vec<Shapes>,
     rows: wgpu::Buffer,
     group: wgpu::BindGroup,
     lists: wgpu::Buffer,
@@ -529,7 +549,7 @@ fn at(clip: &thrum_asset::animation::Clip, moment: InstanceClip) -> f32 {
 }
 
 impl State {
-    fn new(opened: &Opened, shapes: Vec<[Option<Shape>; 2]>) -> Self {
+    fn new(opened: &Opened, shapes: Vec<Shapes>) -> Self {
         let (rows, group) = opened.rows(256);
         Self {
             shapes,
@@ -585,19 +605,31 @@ impl State {
                 continue;
             };
             let transform = Mat4::from_cols_array_2d(&copy.transform);
-            let posed = copy.pose.and_then(|pose| {
-                let moving = shapes[1].as_ref()?;
-                Some(match pose {
-                    InstancePose::Clips(clips) => Posed::Clips(clips),
-                    InstancePose::Joints(first) => {
-                        Posed::Joints(moving.geometry.joints(&list.joints, first)?)
+            let (posed, reach) = copy.pose.map_or((None, 0.0), |pose| {
+                let joints = |shape: usize, first| {
+                    let shape = shapes[shape].as_ref()?;
+                    shape
+                        .geometry
+                        .joints(&list.joints, first)
+                        .map(Posed::Joints)
+                };
+                match pose {
+                    InstancePose::Clips(clips) => {
+                        (shapes[1].is_some().then_some(Posed::Clips(clips)), 0.0)
                     }
-                })
+                    InstancePose::Joints(first) => (joints(1, first), 0.0),
+                    InstancePose::Worn { first, reach } => (joints(2, first), reach),
+                }
             });
-            let Some(shape) = &mut shapes[usize::from(posed.is_some())] else {
+            let kind = match copy.pose.filter(|_| posed.is_some()) {
+                None => 0,
+                Some(InstancePose::Worn { .. }) => 2,
+                Some(_) => 1,
+            };
+            let Some(shape) = &mut shapes[kind] else {
                 continue;
             };
-            let Some((low, high)) = shape.geometry.bounds(transform) else {
+            let Some((low, high)) = shape.geometry.bounds(transform, reach) else {
                 continue;
             };
             let Some(bounds) = ShadowBounds::new(low.to_array(), high.to_array()) else {
@@ -617,6 +649,7 @@ impl State {
             let mut was = Was {
                 life: copy.life,
                 model: copy.model,
+                shape: kind,
                 transform: rows(transform),
                 stood: if posed.is_some() {
                     Stood::Unseen
@@ -629,7 +662,9 @@ impl State {
                 if casts {
                     self.bounds = Some(self.bounds.map_or(bounds, |all| all.union(bounds)));
                 }
-                if let (Some(pose), Geometry::Moving(resident)) = (posed, &shape.geometry) {
+                if let (Some(pose), Geometry::Moving(resident) | Geometry::Worn(resident)) =
+                    (posed, &shape.geometry)
+                {
                     was.stood = Stood::Posed(self.now.pose(
                         &mut self.posed,
                         [&mut self.global, &mut self.palette],
@@ -641,12 +676,9 @@ impl State {
                 let old = self.before.copies.get(&copy.key).filter(|old| {
                     old.life == copy.life
                         && old.model == copy.model
+                        && old.shape == kind
                         && !frame.history_reset
-                        && match old.stood {
-                            Stood::Rest => posed.is_none(),
-                            Stood::Posed(_) => posed.is_some(),
-                            Stood::Unseen => false,
-                        }
+                        && old.stood != Stood::Unseen
                 });
                 let painted = matches!(copy.look, InstanceLook::Painted { .. });
                 let wear = &mut shape.wears[usize::from(painted)];
@@ -748,13 +780,17 @@ impl Seen {
             Posed::Clips(clips) => clips,
             Posed::Joints(joints) => {
                 let first = self.poses.len();
-                let bones = joints.iter().zip(product.skeleton().joints());
-                self.poses.extend(bones.flat_map(|(joint, bone)| {
-                    rows(
-                        Mat4::from_cols_array_2d(joint)
-                            * Mat4::from_cols_array_2d(&bone.inverse_bind),
-                    )
-                }));
+                let bones = product.skeleton().joints();
+                self.poses
+                    .extend(joints.iter().zip(bones).flat_map(|(joint, bone)| {
+                        rows(
+                            Mat4::from_cols_array_2d(joint)
+                                * Mat4::from_cols_array_2d(&bone.inverse_bind),
+                        )
+                    }));
+                let points = joints.iter().skip(bones.len());
+                self.poses
+                    .extend(points.flat_map(|point| rows(Mat4::from_cols_array_2d(point))));
                 self.sampled += 1;
                 return u32::try_from(first).unwrap_or(0);
             }
@@ -810,26 +846,30 @@ impl Seen {
 }
 
 impl Geometry {
-    /// The joints of a skin from the `first` on, or `None` when they are not all there and finite.
+    /// The joints of a skin from the `first` on, and the points of its cloths when they swing, or
+    /// `None` when they are not all there and finite.
     fn joints<'a>(&self, joints: &'a [[[f32; 4]; 4]], first: usize) -> Option<&'a [[[f32; 4]; 4]]> {
-        let Self::Moving(resident) = self else {
-            return None;
+        let (resident, points) = match self {
+            Self::Still(_) => return None,
+            Self::Moving(resident) => (resident, 0),
+            Self::Worn(resident) => (resident, resident.cloth_points()),
         };
-        let count = resident.product.skeleton().joints().len();
+        let count = resident.product.skeleton().joints().len() + points;
         let joints = joints.get(first..first.checked_add(count)?)?;
         let finite = joints.iter().flatten().flatten().all(|x| x.is_finite());
         finite.then_some(joints)
     }
 
-    /// The box a copy fills, whatever its pose.
-    fn bounds(&self, transform: Mat4) -> Option<(Vec3, Vec3)> {
+    /// The box a copy fills, whatever its pose, whose cloths' furthest point is at `reach` from the
+    /// model's origin.
+    fn bounds(&self, transform: Mat4, reach: f32) -> Option<(Vec3, Vec3)> {
         match self {
             Self::Still(mesh) => {
                 let (low, high) = mesh.caster_box?;
                 crate::draw::world_box(transform, low, high)
             }
-            Self::Moving(skin) => {
-                let half = Vec3::splat(skin.product.radius());
+            Self::Moving(skin) | Self::Worn(skin) => {
+                let half = Vec3::splat(skin.product.radius().max(reach));
                 crate::draw::world_box(transform, -half, half)
             }
         }
@@ -887,7 +927,7 @@ impl Bound {
         let passes = [view(&self.opened.still), view(&self.opened.moving)];
         let mut draws = 0;
         for ((shape, wear), range) in state.wears().zip(ranges) {
-            let kind = usize::from(matches!(shape.geometry, Geometry::Moving(_)));
+            let kind = usize::from(!matches!(shape.geometry, Geometry::Still(_)));
             let Some(view) = passes[kind] else { continue };
             if range.is_empty() {
                 continue;
@@ -906,8 +946,12 @@ impl Bound {
                     pass.set_vertex_buffer(2, third);
                     pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
                 }
-                Geometry::Moving(skin) => {
-                    pass.set_vertex_buffer(0, skin.vertices_for(own).slice(..));
+                Geometry::Moving(skin) | Geometry::Worn(skin) => {
+                    let vertices = match &shape.geometry {
+                        Geometry::Worn(_) => skin.worn_vertices_for(own),
+                        _ => skin.vertices_for(own),
+                    };
+                    pass.set_vertex_buffer(0, vertices.slice(..));
                     pass.set_vertex_buffer(1, rows);
                     pass.set_index_buffer(skin.indices.slice(..), wgpu::IndexFormat::Uint32);
                 }

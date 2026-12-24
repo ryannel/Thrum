@@ -1862,3 +1862,107 @@ fn a_kinematic_child_goes_by_its_own_velocity_on_what_carries_it() {
     let gone = at(&game, lifts[1]).position - put.position;
     assert!(near(gone.length(), num(1.118 / 60.0), 0.001), "{gone:?}");
 }
+
+/// A hatch, which shrinks by a step a tick to an exact zero or by a share of what is left.
+#[derive(Component)]
+struct Hatch {
+    exact: bool,
+}
+
+fn open_and_close(mut hatches: Query<'_, (&mut Transform2d, &Hatch)>, tick: Tick) {
+    let step = num(1.0 / 30.0);
+    for (at, hatch) in &mut hatches {
+        at.scale = if tick.number() > tick_no(150) {
+            (at.scale + step).min(1)
+        } else if hatch.exact {
+            (at.scale - step).max(0)
+        } else {
+            at.scale * num(0.7)
+        };
+    }
+}
+
+/// Pushes the blocks hard upward for as long as they are gone.
+fn heave(mut blocks: Query<'_, &mut Body2d, With<Probe>>, tick: Tick) {
+    if (tick_no(60)..tick_no(140)).contains(&tick.number()) {
+        for body in &mut blocks {
+            body.push(vec2(0, 5000));
+        }
+    }
+}
+
+// (14) A body is as large to the step as it looks. One whose parent shrinks to nothing leaves the
+// world, so what stood on it falls and no push is saved up for it, and it is back as that grows.
+#[test]
+fn a_body_goes_and_comes_back_with_the_size_of_its_parent() {
+    let mut game = start(|scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            let floor = Collider2d::rect(200, 1);
+            entities.spawn((Transform2d::at(0, -0.5), Body2d::fixed(), floor));
+        });
+        scene.rules((open_and_close, heave, physics::step));
+    });
+    let mount = Transform2d::at(0, 0.5);
+    let crate_at = |x: i32| {
+        let body = Body2d::dynamic();
+        (Transform2d::at(x, 1.5), body, Collider2d::rect(1, 1))
+    };
+    let mut columns = Vec::new();
+    for (column, kind) in (0..).zip([
+        Body2d::kinematic(),
+        Body2d::fixed(),
+        Body2d::dynamic(),
+        Body2d::dynamic().upright(),
+    ]) {
+        for exact in [false, true] {
+            let x = 8 * column + 4 * i32::from(exact);
+            let hatch = game.spawn((Transform2d::at(x, 0), Hatch { exact }));
+            let block = game.spawn((mount, kind, Collider2d::rect(1, 1), Probe));
+            let block = block.expect("a block");
+            attached(&mut game, block, hatch.expect("a hatch"), mount);
+            columns.push((block, game.spawn(crate_at(x)).expect("a crate")));
+        }
+    }
+    steps(&mut game, 145);
+    for &(_, above) in &columns {
+        let fell = at(&game, above).position.y;
+        assert!(near(fell, num(0.5), 0.02), "{fell:?}");
+    }
+    steps(&mut game, 120);
+    for (block, above) in columns {
+        let (stood, lifted) = (stands(&mut game, block), at(&game, above));
+        assert_eq!(stood.scale, Num::ONE);
+        // Two crates that are pushed apart may end side by side, but neither was flung.
+        assert!(stood.position.y < num(1.6), "{stood:?}");
+        assert!(stood.position.distance(lifted.position) > num(0.9));
+    }
+}
+
+// (15) A body takes the scale of its entity: one twice as large rests twice as high and has four
+// times the mass, and it is resized while it lies.
+#[test]
+fn a_body_is_as_large_as_its_entity() {
+    let mut game = start(|scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn(floor());
+        });
+        scene.rules(physics::step);
+    });
+    let crate_of = |x: i32, scale: i32| {
+        let at = Transform2d::at(x, 2).scaled(scale);
+        (at, Body2d::dynamic(), Collider2d::rect(1, 1))
+    };
+    let small = game.spawn(crate_of(-3, 1)).expect("a crate");
+    let large = game.spawn(crate_of(3, 2)).expect("a large crate");
+    let mass = |game: &TestGame, crate_: Entity| body(game, crate_).mass_now();
+    assert_eq!(mass(&game, large), mass(&game, small) * 4);
+    steps(&mut game, 90);
+    let high = |game: &TestGame, crate_: Entity| at(game, crate_).position.y;
+    assert!(near(high(&game, small), num(0.5), 0.02));
+    assert!(near(high(&game, large), num(1.0), 0.02));
+    let grown = at(&game, small).scaled(2);
+    game.set(small, grown).expect("a write");
+    steps(&mut game, 90);
+    let stands = high(&game, small);
+    assert!(near(stands, num(1.0), 0.02), "{stands:?}");
+}

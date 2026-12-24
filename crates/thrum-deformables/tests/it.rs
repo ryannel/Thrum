@@ -1,3 +1,3 @@
-//! Integration test binary for `thrum-deformables`.
+//! The package's one test program.
 
-mod fixtures;
+mod cloth;

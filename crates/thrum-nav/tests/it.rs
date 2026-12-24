@@ -28,4 +28,5 @@ mod store;
 mod support;
 mod tile_bytes;
 mod tiles;
+mod walk;
 mod walkable;

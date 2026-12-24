@@ -1,5 +1,7 @@
 //! Checks refusal and rollback when a rule asks for an undefined part.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 prefabs! { const BAT: Prefab = "bat"; }
 const EYE: Part = Part::new("eye");

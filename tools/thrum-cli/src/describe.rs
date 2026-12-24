@@ -127,14 +127,9 @@ const ENVIRONMENT: &[(&str, bool, &str)] = &[
         "How many compile jobs to run. Builds then run one after another.",
     ),
     (
-        "THRUM_ENGINE_CACHE",
+        "THRUM_HOME",
         true,
-        "The folder that keeps engine builds for games to share. `off` makes each game build its own.",
-    ),
-    (
-        "THRUM_ENGINE_CACHE_GIB",
-        true,
-        "How large that folder may grow, in GiB. It is 10 otherwise.",
+        "The folder that keeps the compiled engine for every game. It is .thrum in your home folder otherwise.",
     ),
     (
         "THRUM_BROWSER",
@@ -591,7 +586,7 @@ mod tests {
         let reach = |id| capability(id).unwrap().reach();
         assert_eq!(reach("game_ui"), "in the SDK: `thrum docs interface`");
         assert!(reach("open_sea").starts_with("not in the SDK; engine crate thrum-water"));
-        assert_eq!(reach("split_screen"), "does not exist yet");
+        assert_eq!(reach("identity_and_schemas"), "does not exist yet");
         assert_eq!(reach("merge_checks"), "a game cannot use it");
         for row in CAPABILITIES {
             if row.level() == "sdk" {

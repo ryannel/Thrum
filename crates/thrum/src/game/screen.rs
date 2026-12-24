@@ -26,9 +26,14 @@ pub(super) struct SceneView {
     pub(super) background: crate::Color,
     pub(super) context: crate::InputContext,
     pub(super) lighting: Option<crate::Lighting2d>,
+    /// Somebody plays here. Any pad works a scene that is all menus.
+    pub(super) players: bool,
     pub(super) max_particles: usize,
     pub(super) has_max_particles: bool,
     pub(super) label: &'static str,
+    /// The models it names, and the scenes its screen may ask for.
+    pub(super) models: Vec<crate::ModelAsset>,
+    pub(super) leads: Vec<usize>,
 }
 
 /// The ticks between two pictures of a display that shows fifteen a second.
@@ -36,6 +41,11 @@ pub(super) struct SceneView {
 const MOST_UNSEEN: u32 = 4;
 
 impl SceneView {
+    /// How high level ground lies, or none where there are hills or nothing.
+    fn floor(&self) -> Option<f32> {
+        self.ground.as_ref()?.level().map(|_| 0.0)
+    }
+
     /// Give the screen what this scene starts with.
     fn start(&self, screen: &mut crate::frame::ScreenState, viewport: Option<[f32; 2]>) {
         let mut camera = self.camera;
@@ -69,7 +79,7 @@ impl SceneView {
 impl TestGame {
     /// Whether this game's scenes show a 3D world.
     pub(super) fn is_3d(&self) -> bool {
-        self.views.iter().any(|view| view.camera3d.is_some())
+        !cfg!(thrum_flat) && self.views.iter().any(|view| view.camera3d.is_some())
     }
 
     /// The 3D camera the last picture was drawn through, in a scene that has one.
@@ -101,6 +111,7 @@ impl TestGame {
             self.screen.set_value(context);
             self.screen.input.context(context);
             self.input_scene = Some(entry);
+            self.screen.seats.seating.enter_scene();
         }
         self.sync_touch_bindings();
     }
@@ -168,15 +179,18 @@ impl TestGame {
     }
 
     pub(crate) fn screen_key(&mut self, key: Key, pressed: bool) {
-        self.observe_input(|| Raw::Key(format!("{key:?}"), pressed));
-        if self.screen.input.key(key, pressed) {
+        let Some((place, down)) = self.hand_key(key, pressed) else {
+            return;
+        };
+        self.observe_input_at(place, || Raw::Key(format!("{key:?}"), pressed));
+        if down {
             self.screen.interface.get_mut().key(key);
         }
     }
 
     /// Take a reading of this screen's pad, and work a modal with its new presses.
     pub(crate) fn screen_pad(&mut self, reading: crate::__derive::PadReading) {
-        self.observe_pad(reading);
+        self.observe_pad(0, reading);
         for (intent, down) in self.screen.input.pad(reading) {
             if down {
                 self.screen.interface.get_mut().key(intent.key());
@@ -184,29 +198,39 @@ impl TestGame {
         }
     }
 
-    // With no display each tick supplies one interval. Reading the same
-    // tick again advances neither effects nor shader clocks.
-    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-    pub(super) fn picture_dt(&mut self, display: f32) -> f32 {
-        if let Some(link) = &mut self.dev_link
-            && link.offscreen_extent.is_some()
-        {
-            return std::mem::take(&mut link.pending_screen_dt);
+    /// The screen time of the next picture. With no display, and while a tool holds the game
+    /// paused, each tick supplies one interval, and reading the same tick again advances neither
+    /// effects nor shader clocks.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(super) fn picture_dt(&mut self, display: f32, viewport: [f32; 2]) -> f32 {
+        let held = self.screen.tool_hold.is_some() && self.authority.state.paused();
+        let Some(link) = &mut self.dev_link else {
+            return display;
+        };
+        link.viewport = Some(viewport);
+        let ticked = std::mem::take(&mut link.pending_screen_dt);
+        if ticked > 0.0 || link.has_no_display() || held {
+            ticked
+        } else {
+            display
         }
-        display
     }
 
     /// The host draws the last tick of a batch. If another tick comes first,
     /// consume the previous tick's events and start its effect lifetimes here.
-    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-    pub(super) fn finish_offscreen_tick(&mut self) -> Result {
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(super) fn finish_unseen_tick(&mut self) -> Result {
         let Some(link) = &mut self.dev_link else {
             return Ok(());
         };
-        let Some(extent) = link.offscreen_extent else {
-            return Ok(());
-        };
         let dt = std::mem::take(&mut link.pending_screen_dt);
+        #[cfg(target_os = "macos")]
+        let viewport = link
+            .offscreen_extent
+            .map(|extent| extent.map(|v| v as f32))
+            .or(link.viewport);
+        #[cfg(not(target_os = "macos"))]
+        let viewport = link.viewport;
         if dt > 0.0 {
             if !self.publish_screen_page() {
                 return Err(crate::Error::invalid(
@@ -214,8 +238,9 @@ impl TestGame {
                     "no current publication is available",
                 ));
             }
-            self.draw_sample(dt, Some(1.0), Some(extent.map(|v| v as f32)))?;
+            self.draw_sample(dt, Some(1.0), viewport)?;
             self.submit_screen_picture();
+            #[cfg(target_os = "macos")]
             if let Some(link) = &mut self.dev_link {
                 link.unseen_ticks += 1;
             }
@@ -302,9 +327,8 @@ impl TestGame {
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(
-            clippy::unused_self,
             clippy::unnecessary_wraps,
-            reason = "a match screen reads its seat and the pause setting"
+            reason = "in a match not everybody may pause"
         )
     )]
     fn hold_player(&self) -> Option<crate::Player> {
@@ -320,7 +344,7 @@ impl TestGame {
                 pausing == Pausing::Anyone || (pausing == Pausing::Host && player.seat() == 0);
             return may.then_some(player);
         }
-        Some(crate::Player::FIRST)
+        Some(self.first_here())
     }
 
     /// Ask for this screen's modal hold while the world's record of it differs
@@ -473,6 +497,7 @@ impl TestGame {
         self.screen.input.turn_sticks(dt);
         #[cfg(feature = "dev")]
         self.screen.input.reads.clear();
+        self.screen.seats.seating.pass(dt);
         #[cfg(feature = "multiplayer")]
         self.prepare_lobby_picture();
         let state = &self.authority.state;
@@ -567,7 +592,7 @@ impl TestGame {
             alpha,
             dt,
             viewport: effective_viewport,
-            ground: view.ground.map(|_| 0.0),
+            ground: view.floor(),
             entering,
             snap: screen.snap_camera || entering || (dt <= 0.0 && !screen.keep_camera),
         });
@@ -662,6 +687,7 @@ impl TestGame {
             camera.advance(dt);
             screen.set_value(camera);
         }
+        self.grant_seat_wishes();
         let requested = self.ask_for_pause();
         if let Some(queues) = queues {
             self.observe_frame_outputs(&queues, requested);
@@ -816,6 +842,18 @@ impl TestScreen<'_> {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Make this screen one to touch, as a phone's is: it shows the touch controls, and its prompts
+    /// say how to touch until the player uses something else.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().touch_screen();
+    /// ```
+    pub fn touch_screen(&mut self) {
+        self.0.screen.input.show_touch();
     }
 
     /// Set the virtual touch viewport size and safe-area insets `[left, top, right, bottom]` in points.
