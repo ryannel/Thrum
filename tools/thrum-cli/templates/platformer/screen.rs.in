@@ -12,9 +12,9 @@ const MENU: InputContext = InputContext::new("menu");
 /// The colour each player's hero is seen in.
 const COATS: [Color; 4] = [
     Color::WHITE,
-    Color::rgb(0.55, 0.85, 1.0),
-    Color::rgb(1.0, 0.75, 0.5),
-    Color::rgb(0.7, 1.0, 0.65),
+    Color::rgb(1.0, 0.45, 0.35),
+    Color::rgb(0.35, 1.0, 0.7),
+    Color::rgb(1.0, 1.0, 0.3),
 ];
 
 #[derive(LocalActions)]
