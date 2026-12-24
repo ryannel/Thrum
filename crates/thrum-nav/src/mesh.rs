@@ -60,6 +60,68 @@ pub(crate) struct Loaded {
     pub(crate) component: Vec<u16>,
 }
 
+impl Loaded {
+    /// Work out once what the queries ask of a tile's polygons.
+    pub(crate) fn new(tile: NavTile, grid: &Grid) -> Self {
+        let scale = (grid.cs, grid.ch);
+        let world: Vec<Vector3> = tile
+            .vertices
+            .iter()
+            .map(|&v| {
+                let [x, y, z] = world(scale, tile.coord, v);
+                Vector3::new(x, y, z)
+            })
+            .collect();
+        let mut bounds = Vec::with_capacity(tile.polygons.len());
+        let mut anticlockwise = Vec::with_capacity(tile.polygons.len());
+        let mut sides: [Vec<SideEdge>; 4] = Default::default();
+        for (index, polygon) in tile.polygons.iter().enumerate() {
+            let count = usize::from(polygon.count);
+            let points: Vec<Vector3> = polygon.vertices[..count]
+                .iter()
+                .map(|&v| world[usize::from(v)])
+                .collect();
+            bounds.push(
+                points
+                    .iter()
+                    .skip(1)
+                    .fold([points[0], points[0]], |[lo, hi], p| {
+                        [
+                            Vector3::new(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z)),
+                            Vector3::new(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z)),
+                        ]
+                    }),
+            );
+            let mut twice_area = 0i64;
+            for e in 0..count {
+                let a = tile.vertices[usize::from(polygon.vertices[e])];
+                let b = tile.vertices[usize::from(polygon.vertices[(e + 1) % count])];
+                twice_area += i64::from(a[0]) * i64::from(b[2]) - i64::from(b[0]) * i64::from(a[2]);
+                if let Some(side) = polygon.portal_side(e) {
+                    let axis = if side % 2 == 0 { 2 } else { 0 };
+                    let base = tile.coord[axis / 2] * TILE_CELLS;
+                    sides[side].push(SideEdge {
+                        poly: u16::try_from(index).unwrap_or(u16::MAX),
+                        edge: u8::try_from(e).unwrap_or(u8::MAX),
+                        along: [base + a[axis], base + b[axis]],
+                        height: [a[1], b[1]],
+                    });
+                }
+            }
+            anticlockwise.push(twice_area > 0);
+        }
+        let component = crate::coarse::components(&tile);
+        Self {
+            tile,
+            world,
+            bounds,
+            anticlockwise,
+            sides,
+            component,
+        }
+    }
+}
+
 /// A point of interest: tiles whose square lies within its radius across the
 /// ground are wanted.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -369,7 +431,7 @@ impl NavMesh {
     }
 
     fn place(&mut self, coord: [i32; 2], identity: TileId, tile: NavTile) {
-        let loaded = Arc::new(self.load(tile));
+        let loaded = Arc::new(Loaded::new(tile, &self.grid));
         self.cache.insert(identity, Arc::clone(&loaded));
         let generation = self.state.slots.get(&coord).map_or(0, |s| s.generation);
         self.install(coord, Resident { generation, loaded });
@@ -893,65 +955,6 @@ impl NavMesh {
         let resident = self.resident.get(&coord)?;
         (resident.generation == slot.generation).then_some(&*resident.loaded)
     }
-    fn load(&self, tile: NavTile) -> Loaded {
-        let scale = (self.grid.cs, self.grid.ch);
-        let world: Vec<Vector3> = tile
-            .vertices
-            .iter()
-            .map(|&v| {
-                let [x, y, z] = world(scale, tile.coord, v);
-                Vector3::new(x, y, z)
-            })
-            .collect();
-        let mut bounds = Vec::with_capacity(tile.polygons.len());
-        let mut anticlockwise = Vec::with_capacity(tile.polygons.len());
-        let mut sides: [Vec<SideEdge>; 4] = Default::default();
-        for (index, polygon) in tile.polygons.iter().enumerate() {
-            let count = usize::from(polygon.count);
-            let points: Vec<Vector3> = polygon.vertices[..count]
-                .iter()
-                .map(|&v| world[usize::from(v)])
-                .collect();
-            bounds.push(
-                points
-                    .iter()
-                    .skip(1)
-                    .fold([points[0], points[0]], |[lo, hi], p| {
-                        [
-                            Vector3::new(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z)),
-                            Vector3::new(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z)),
-                        ]
-                    }),
-            );
-            let mut twice_area = 0i64;
-            for e in 0..count {
-                let a = tile.vertices[usize::from(polygon.vertices[e])];
-                let b = tile.vertices[usize::from(polygon.vertices[(e + 1) % count])];
-                twice_area += i64::from(a[0]) * i64::from(b[2]) - i64::from(b[0]) * i64::from(a[2]);
-                if let Some(side) = polygon.portal_side(e) {
-                    let axis = if side % 2 == 0 { 2 } else { 0 };
-                    let base = tile.coord[axis / 2] * TILE_CELLS;
-                    sides[side].push(SideEdge {
-                        poly: u16::try_from(index).unwrap_or(u16::MAX),
-                        edge: u8::try_from(e).unwrap_or(u8::MAX),
-                        along: [base + a[axis], base + b[axis]],
-                        height: [a[1], b[1]],
-                    });
-                }
-            }
-            anticlockwise.push(twice_area > 0);
-        }
-        let component = crate::coarse::components(&tile);
-        Loaded {
-            tile,
-            world,
-            bounds,
-            anticlockwise,
-            sides,
-            component,
-        }
-    }
-
     /// Polygons beyond one edge, with the portal between them as (left, right)
     /// seen walking out of `from`. Tiles that are absent give none.
     pub(crate) fn neighbors(
@@ -994,7 +997,7 @@ impl NavMesh {
                 .copied();
             let Some(mine) = mine else { continue };
             for theirs in &beyond.sides[(side + 2) % 4] {
-                if let Some((a, b)) = self.overlap(mine, *theirs) {
+                if let Some((a, b)) = overlap(&self.grid, mine, *theirs) {
                     let point = |t: Number| va + (vb - va) * t;
                     let (pa, pb) = (point(a), point(b));
                     let (l, r) = if ccw { (pb, pa) } else { (pa, pb) };
@@ -1041,7 +1044,7 @@ impl NavMesh {
             return;
         };
         for theirs in &beyond.sides[(side + 2) % 4] {
-            if let Some(span) = self.overlap(mine, *theirs) {
+            if let Some(span) = overlap(&self.grid, mine, *theirs) {
                 out.push(span);
             }
         }
@@ -1051,34 +1054,34 @@ impl NavMesh {
             order(a.0, b.0).then(order(a.1, b.1))
         });
     }
+}
 
-    /// Where two side edges overlap by a positive length with floors within a
-    /// step, as fractions along the first.
-    pub(crate) fn overlap(&self, mine: SideEdge, theirs: SideEdge) -> Option<(Number, Number)> {
-        let (a0, a1) = (mine.along[0], mine.along[1]);
-        let (lo, hi) = (a0.min(a1), a0.max(a1));
-        let (b_lo, b_hi) = (
-            theirs.along[0].min(theirs.along[1]),
-            theirs.along[0].max(theirs.along[1]),
-        );
-        let (start, end) = (lo.max(b_lo), hi.min(b_hi));
-        if end <= start || a0 == a1 {
+/// Where two side edges overlap by a positive length with floors within a
+/// step, as fractions along the first.
+pub(crate) fn overlap(grid: &Grid, mine: SideEdge, theirs: SideEdge) -> Option<(Number, Number)> {
+    let (a0, a1) = (mine.along[0], mine.along[1]);
+    let (lo, hi) = (a0.min(a1), a0.max(a1));
+    let (b_lo, b_hi) = (
+        theirs.along[0].min(theirs.along[1]),
+        theirs.along[0].max(theirs.along[1]),
+    );
+    let (start, end) = (lo.max(b_lo), hi.min(b_hi));
+    if end <= start || a0 == a1 {
+        return None;
+    }
+    let height = |edge: SideEdge, at: i32| {
+        let [s, e] = edge.along;
+        n(edge.height[0]) + n(edge.height[1] - edge.height[0]) * n(at - s) / n(e - s)
+    };
+    let climb = n(grid.climb);
+    for at in [start, end] {
+        if (height(mine, at) - height(theirs, at)).abs() > climb {
             return None;
         }
-        let height = |edge: SideEdge, at: i32| {
-            let [s, e] = edge.along;
-            n(edge.height[0]) + n(edge.height[1] - edge.height[0]) * n(at - s) / n(e - s)
-        };
-        let climb = n(self.grid.climb);
-        for at in [start, end] {
-            if (height(mine, at) - height(theirs, at)).abs() > climb {
-                return None;
-            }
-        }
-        let fraction = |at: i32| n(at - a0) / n(a1 - a0);
-        let (t0, t1) = (fraction(start), fraction(end));
-        Some((t0.min(t1), t0.max(t1)))
     }
+    let fraction = |at: i32| n(at - a0) / n(a1 - a0);
+    let (t0, t1) = (fraction(start), fraction(end));
+    Some((t0.min(t1), t0.max(t1)))
 }
 
 pub(crate) fn corners<'a>(
@@ -1097,7 +1100,7 @@ pub fn level_tiles(level: NavLevel<'_>, agent: &NavAgent) -> Vec<[i32; 2]> {
         .fixed
         .pieces()
         .iter()
-        .filter(|piece| agent.layers & (1 << piece.layer()) != 0)
+        .filter(|piece| level.read_layers(agent) & (1 << piece.layer()) != 0)
         .map(thrum_sim3d::Piece::world_bounds)
         .collect();
     boxes.extend(level.nav_boxes.iter().map(|b| (b.min, b.max)));

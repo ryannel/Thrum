@@ -289,7 +289,7 @@ fn write_bodies<B: Rigid>(
     .map_err(|error| {
         Error::refused(
             "T0308",
-            std::any::type_name::<B>(),
+            crate::names::type_name::<B>(),
             error.to_string(),
             "Correct the rule's component value.",
         )

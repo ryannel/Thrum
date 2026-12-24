@@ -74,6 +74,9 @@ fn shadow_fallback_keeps_the_map_frame() {
             }
         );
         assert_eq!(fallback.ray_structure_selection(), reason);
+        let told = caps.take_ray_failure();
+        assert_eq!(told.is_some(), reason == Reason::PreparationFailed, "{case}: {told:?}");
+        assert_eq!(caps.take_ray_failure(), None, "{case} is told once");
         assert_eq!(fallback.ray_mesh_structure_count(), 0);
         assert!(fallback.ray_structure_instances().is_none());
         assert_eq!(

@@ -1,5 +1,7 @@
 //! Checks how linked player and bot prefabs enter a scene.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 
 #[derive(Component)]

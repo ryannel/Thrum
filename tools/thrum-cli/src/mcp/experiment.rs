@@ -6,6 +6,11 @@ mod recorded;
 pub(crate) mod retain;
 pub(super) use recorded::recorded_plan;
 pub(super) use retain::TurnEvents;
+
+/// Turn one `read` argument into the request it stands for.
+pub(super) fn one_read(value: &Value) -> Result<Value> {
+    plan::read(value)
+}
 #[cfg(test)]
 mod tests;
 use self::plan::Plan;

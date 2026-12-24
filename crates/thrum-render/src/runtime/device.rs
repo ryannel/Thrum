@@ -10,6 +10,7 @@ use crate::{
     capabilities::DeviceCapabilities,
     contribution::ContributionPasses,
     present::{SurfacePresenter, SurfaceProfile},
+    solid::Solid,
     sprite::{InterfaceConfig, interface::PreparedInterface},
     synthetic::{FrameLighting, SyntheticScene},
 };
@@ -29,7 +30,7 @@ pub struct DevicePrepareInputs {
 }
 
 enum RetainedScene {
-    ThreeD(Box<RetainedThreeD>),
+    ThreeD(Solid<RetainedThreeD>),
     TwoD(crate::sprite::SpriteScene),
 }
 
@@ -146,8 +147,9 @@ impl DevicePrepareInputs {
             RetainedScene::ThreeD(inputs) => {
                 let extent = self.render_extent;
                 let selection = inputs.scene.ray_admission(capabilities);
+                let failed = |error: &FrameError| capabilities.rays_failed(error);
                 let (scene, presenter) =
-                    preparation::prepare_3d_transition(selection, async |selection| {
+                    preparation::prepare_3d_transition(selection, failed, async |selection| {
                         preparation::validate_attempt(capabilities, selection, async || {
                             let mut scene = prepare_scene(
                                 capabilities,
@@ -239,7 +241,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 )?;
                 let mut scene = self.scene.clone();
                 scene.view = frame.view;
-                RetainedScene::ThreeD(Box::new(RetainedThreeD {
+                RetainedScene::ThreeD(Solid::new(RetainedThreeD {
                     scene,
                     lighting: frame.lighting,
                     exposure: prepared.fallback_exposure(),

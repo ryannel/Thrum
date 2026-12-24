@@ -15,7 +15,7 @@
 //! 4. every polygon edge or portal along a tile boundary once as a **tile edge** in the usable tile colour,
 //!    at mesh height, so a usable tile's outline follows its mesh and never lands on what stands on it;
 //! 5. the **portals** inside tiles in a lighter colour over the outlines, so the mesh's boundary stays dark;
-//! 6. the **path** as a bright ribbon with a marker at each corner.
+//! 6. the **paths**, each a bright ribbon with a marker at each corner.
 //!
 //! Lines keep a minimum width in pixels, so they stay visible at a distance, and a path ribbon also keeps a
 //! world width, so it reads at walking height.

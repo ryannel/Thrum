@@ -2,7 +2,8 @@
 use std::{cell::RefCell, collections::HashMap, hash::BuildHasherDefault};
 
 use crate::{
-    Collider3d, Color, Component, Data, Entity, Num, Seconds, Tick, Transform3d, Vec3, vec3,
+    Angle, Collider3d, Color, Component, Data, Entity, Num, Rot3, Seconds, Tick, Transform3d, Vec3,
+    vec3,
 };
 
 use super::{
@@ -13,6 +14,8 @@ use super::{
 };
 
 mod asset;
+
+pub(crate) use asset::Name;
 pub use asset::{ModelAsset, ModelClip, Play};
 pub(crate) use asset::{Played, PlayedPose, Playing};
 
@@ -47,6 +50,8 @@ pub struct Model {
     pub(crate) solid: Solid,
     pub(crate) size: Vec3,
     pub(crate) standing: bool,
+    /// How far the shape is turned from its own ahead to its entity's.
+    pub(crate) turn: Angle,
     /// What the shape is made of. A rule can change it at any tick.
     ///
     /// ```
@@ -64,6 +69,7 @@ impl Model {
             solid,
             size,
             standing: false,
+            turn: Angle::ZERO,
             material: Material::matte(Color::WHITE),
             played: None,
         }
@@ -150,7 +156,23 @@ impl Model {
         self
     }
 
-    /// Stretch the model to a width, height and depth.
+    /// Turn the model about its own upright axis on its entity, to the left for a positive angle.
+    /// An entity's ahead is `-z`, and so is its model's: this turns a file made to face another
+    /// way. A [`Figure`](crate::Figure) finds the front of its file by itself and leaves this out.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const DUCK: ModelAsset = ModelAsset::new("duck", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+    /// // Its file faces +z, as many do.
+    /// let _duck = Model::new(DUCK).turned_y(Angle::degrees(180));
+    /// ```
+    #[must_use]
+    pub const fn turned_y(mut self, angle: Angle) -> Self {
+        self.turn = angle;
+        self
+    }
+
+    /// Stretch the model to a width, height and depth, on its own axes before any turn.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -262,7 +284,17 @@ impl Model {
             _ => Collider3d::cuboid(x, y, z),
         };
         let centre = self.centre();
-        shape.offset(centre.x, centre.y, centre.z)
+        shape
+            .turned(self.facing())
+            .offset(centre.x, centre.y, centre.z)
+    }
+
+    /// The turn from the shape's own axes to its entity's.
+    pub(crate) fn facing(&self) -> Rot3 {
+        if self.turn == Angle::ZERO {
+            return Rot3::IDENTITY;
+        }
+        Rot3::about_y(self.turn)
     }
 
     /// How far the size stretches an asset on each axis. An asset that is flat on an axis
@@ -277,13 +309,14 @@ impl Model {
         )
     }
 
-    /// The middle of the model's box from its transform, on the model's own axes.
+    /// The middle of the model's box from its transform, on its entity's axes.
     pub(crate) fn centre(&self) -> Vec3 {
         match self.solid {
             _ if self.standing => Vec3::UP * (self.size.y / 2),
             Solid::Asset(asset) => {
                 let (middle, by) = (asset.middle(), self.stretch(asset));
-                vec3(middle.x * by.x, middle.y * by.y, middle.z * by.z)
+                self.facing()
+                    .rotate(vec3(middle.x * by.x, middle.y * by.y, middle.z * by.z))
             }
             _ => Vec3::ZERO,
         }
@@ -479,14 +512,14 @@ impl ModelDressing {
     pub(crate) fn posed(&self, own: crate::Pose3d) -> crate::Pose3d {
         let mut posed = own;
         if self.turned() {
-            posed.rotation = own.rotation * crate::Rot3::turned(self.turn);
+            posed.rotation = own.rotation * Rot3::turned(self.turn);
         }
         if let Some(kicked) = self.kicked {
             let [x, y, z] = kicked.shift().to_array();
             let away = posed.rotation.rotate(vec3(x, y, z)).f32();
             posed.position = std::array::from_fn(|axis| own.position[axis] + away[axis]);
             let [x, y, z, w] = kicked.turn().to_array();
-            let turn = crate::Rot3::from_quaternion(vec3(x, y, z), crate::num(w));
+            let turn = Rot3::from_quaternion(vec3(x, y, z), crate::num(w));
             posed.rotation = posed.rotation * turn;
         }
         posed
@@ -497,7 +530,7 @@ impl ModelDressing {
         let hold = self.hold?;
         let mut pose = hand.pose(&hold, self.kicked.unwrap_or_default(), scale);
         if self.turned() {
-            pose.rotation = pose.rotation * crate::Rot3::turned(self.turn);
+            pose.rotation = pose.rotation * Rot3::turned(self.turn);
         }
         Some((pose, hold.fov))
     }

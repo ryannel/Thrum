@@ -1,9 +1,10 @@
-use std::any::{TypeId, type_name};
+use std::any::TypeId;
 
 use thrum_core::sim::{Executor, WorldRead, WorldTxn};
 
 use crate::{
     Data, Entity, Error, Event, Num, Result, Tick,
+    names::type_name,
     runtime::{Candidate, LiveDirectory},
 };
 
@@ -59,6 +60,10 @@ impl ParameterList {
                 },
             },
         ));
+    }
+
+    pub(crate) fn content<T: 'static>(&mut self) {
+        self.0.0.push(Parameter::Content(TypeId::of::<T>()));
     }
 
     pub(crate) fn family(&mut self) {

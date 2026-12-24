@@ -1,5 +1,7 @@
 //! The worker `thrum playtest` builds for a game, for a small game whose settings break it.
 
+extern crate thrum_engine as thrum;
+
 use std::io::Write as _;
 
 use thrum::{Playtest, prelude::*};

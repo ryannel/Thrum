@@ -14,8 +14,10 @@ use crate::{
         camera::{Followed, RigSnapshot, Target},
         standing::Source,
     },
+    player::SEAT_COUNT,
     runtime::{Authority, State},
 };
+use smallvec::SmallVec;
 use thrum_core::sim::{GameRuntime, PublicationPage};
 
 /// What `settle_before_frame` recorded so `finish_after_frame` can re-settle if a frame function
@@ -26,16 +28,33 @@ pub(super) struct PictureSettle {
     snap: bool,
 }
 
-/// What the rig follows in this picture, as the world page shows it.
-fn target_of(camera: &Camera2d, screen: &ScreenState, state: &State) -> Option<(Entity, bool)> {
+/// The characters of everybody who plays at this machine, the first player's first.
+pub(super) fn ours(screen: &ScreenState, state: &State) -> SmallVec<[Entity; SEAT_COUNT]> {
+    let first = screen.player.unwrap_or(Player::FIRST);
+    let friends = screen.input.friends.iter().map(|friend| friend.player);
+    std::iter::once(first)
+        .chain(friends)
+        .filter_map(|player| state.roster.get(player)?.character)
+        .collect()
+}
+
+/// What the rig follows in this picture, as the world page shows it, and whether it is the first
+/// player's character.
+fn target_of(
+    camera: &Camera2d,
+    screen: &ScreenState,
+    state: &State,
+) -> (SmallVec<[Entity; SEAT_COUNT]>, bool) {
     match camera.target {
-        Target::Point => None,
-        Target::Character => state
-            .roster
-            .get(screen.player.unwrap_or(Player::FIRST))
-            .and_then(|entry| entry.character)
-            .map(|entity| (entity, true)),
-        Target::Entity(entity) => Some((entity, false)),
+        Target::Point => (SmallVec::new(), false),
+        Target::Character => {
+            let player = screen.player.unwrap_or(Player::FIRST);
+            let entry = state.roster.get(player);
+            let mine = entry.and_then(|entry| entry.character);
+            (mine.into_iter().collect(), true)
+        }
+        Target::Entity(entity) => (std::iter::once(entity).collect(), false),
+        Target::Us(_) => (ours(screen, state), true),
     }
 }
 
@@ -53,25 +72,49 @@ fn sample_followed(
     rate: u32,
     snap: bool,
 ) -> Option<Followed> {
-    let target = target_of(camera, screen, state);
-    screen.drawn_camera_character = target.and_then(|(entity, mine)| mine.then_some(entity));
-    let (target, mine) = target?;
-    let handle = runtime.handle(target.stable())?;
+    let (targets, mine) = target_of(camera, screen, state);
+    let first = targets.first().copied();
+    screen.drawn_camera_character = first.filter(|_| mine);
     let standing = screen.standing(state, runtime, Source::Page(page));
     // The rig settles before frame functions dress anything, so it follows the world.
     let stood = standing.showing(alpha, None);
-    let position = stood.place::<Transform2d>(handle, target)?.pose.position;
-    let ends = standing.ends::<Transform2d>(handle, target);
+    let mut places = SmallVec::<[_; SEAT_COUNT]>::new();
+    for &target in &targets {
+        let Some(handle) = runtime.handle(target.stable()) else {
+            continue;
+        };
+        let Some(place) = stood.place::<Transform2d>(handle, target) else {
+            continue;
+        };
+        let ends = standing.ends::<Transform2d>(handle, target);
+        places.push((place.pose.position, ends.now.position - ends.from.position));
+    }
+    #[expect(clippy::cast_precision_loss, reason = "tick rates are small integers")]
+    let rate = rate as f32;
+    let &(position, step) = places.first()?;
+    if places.len() > 1 {
+        // The view stands in the middle of them, and leads nobody's run.
+        let ends = |axis: usize| {
+            let along = places.iter().map(move |(place, _)| place[axis]);
+            let low = along.clone().fold(f32::INFINITY, f32::min);
+            (low, along.fold(f32::NEG_INFINITY, f32::max))
+        };
+        return Some(Followed {
+            position: std::array::from_fn(|axis| f32::midpoint(ends(axis).0, ends(axis).1)),
+            velocity: [0.0; 2],
+            reach: std::array::from_fn(|axis| (ends(axis).1 - ends(axis).0) / 2.0),
+            snap,
+        });
+    }
+    let target = first?;
     let jumped = standing.any_carrier(target, |entity| {
         screen.pending_camera_cuts.contains(&entity)
     });
     let replaced = mine && screen.submitted_camera_character != Some(target);
-    #[expect(clippy::cast_precision_loss, reason = "tick rates are small integers")]
-    let rate = rate as f32;
-    let step = ends.now.position - ends.from.position;
     Some(Followed {
         position,
         velocity: step.f32().map(|axis| axis * rate),
+        reach: [0.0; 2],
         snap: snap || replaced || jumped,
     })
 }

@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote};
-use syn::{Data, DeriveInput, Fields, Member, Path, spanned::Spanned};
+use syn::{Data, DeriveInput, Fields, Member, Path, ext::IdentExt as _, spanned::Spanned};
 
 pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     let name = &input.ident;
@@ -25,6 +25,14 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     }
     let mut bind = Vec::new();
     let mut references = Vec::new();
+    let sample = match &input.data {
+        Data::Struct(data) => sample(name, &data.fields),
+        Data::Enum(data) => data.variants.first().map_or_else(
+            || quote!(None),
+            |variant| sample(&variant.ident, &variant.fields),
+        ),
+        Data::Union(_) => quote!(None),
+    };
     let decode = match &input.data {
         Data::Struct(data) => {
             let shape = shape(&data.fields);
@@ -119,6 +127,10 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 #decode
             }
 
+            fn sample() -> ::core::option::Option<::std::string::String> {
+                #sample
+            }
+
             fn check(&mut self, check: &mut ::thrum::__derive::FieldCheck<'_>) -> ::thrum::Result {
                 #(#bind)*
                 let _ = check;
@@ -139,13 +151,29 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     })
 }
 
-fn shape(fields: &Fields) -> Tokens {
+/// How a value with these fields is written.
+fn sample(name: &syn::Ident, fields: &Fields) -> Tokens {
+    let label = name.to_string();
+    let fields = fields.iter().map(|field| {
+        let ty = &field.ty;
+        let name = super::authored_name(field);
+        quote!((#name, <#ty as ::thrum::__derive::ContentField>::sample()))
+    });
+    quote!(::thrum::__derive::written(#label, &[#(#fields),*]))
+}
+
+/// The fields of a value as RON names them.
+pub(super) fn shape(fields: &Fields) -> Tokens {
     match fields {
         Fields::Named(fields) => {
-            let fields = fields
-                .named
-                .iter()
-                .map(|field| field.ident.as_ref().expect("named field").to_string());
+            let fields = fields.named.iter().map(|field| {
+                field
+                    .ident
+                    .as_ref()
+                    .expect("named field")
+                    .unraw()
+                    .to_string()
+            });
             quote!(::thrum::__derive::ContentShape::Named(&[#(#fields),*]))
         }
         Fields::Unnamed(fields) => {
@@ -159,7 +187,7 @@ fn shape(fields: &Fields) -> Tokens {
 fn field(member: &Member) -> Tokens {
     match member {
         Member::Named(name) => {
-            let name = name.to_string();
+            let name = name.unraw().to_string();
             quote!(fields.named(#name)?)
         }
         Member::Unnamed(index) => {

@@ -437,7 +437,12 @@ impl Column<'_> {
     fn centred(&self) -> bool {
         matches!(
             self.place,
-            Place::TopCenter | Place::Center | Place::BottomCenter | Place::Modal | Place::Page
+            Place::TopCenter
+                | Place::Center
+                | Place::BottomCenter
+                | Place::Modal
+                | Place::Page
+                | Place::Cover
         )
     }
 
@@ -783,7 +788,7 @@ impl Column<'_> {
                     fill,
                     ..Plate::default()
                 };
-                let track = if self.bare {
+                let track = if self.bare && self.place != Place::Cover {
                     [0.0, 0.004, 0.012, 0.6]
                 } else {
                     [ink[0], ink[1], ink[2], 0.13]
@@ -1108,20 +1113,26 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
     let play = play.0;
     placed.items.extend(play.items);
     placed.lines.extend(play.lines);
-    let page = scene.groups.iter().any(|group| group.place == Place::Page);
-    if page || scene.groups.iter().any(|group| group.place == Place::Modal) {
+    let has = |place| scene.groups.iter().any(|group| group.place == place);
+    let (page, cover) = (has(Place::Page), has(Place::Cover));
+    if page || cover || has(Place::Modal) {
+        let [red, green, blue, _] = linear(scene.theme.panel);
         placed.over.push(Item {
             key: Identity::Scrim,
             rect: [0.0, 0.0, canvas.extent[0], canvas.extent[1]],
             draw: Draw::Plate(
                 Plate {
-                    fill: [0.004, 0.008, 0.018, if page { 0.46 } else { 0.6 }],
+                    fill: if cover {
+                        [red, green, blue, 1.0]
+                    } else {
+                        [0.004, 0.008, 0.018, if page { 0.46 } else { 0.6 }]
+                    },
                     ..Plate::default()
                 },
                 None,
             ),
         });
-        for place in [Place::Page, Place::Modal] {
+        for place in [Place::Page, Place::Modal, Place::Cover] {
             let Some(block) = stack(kind, scene, place, room, 0) else {
                 continue;
             };

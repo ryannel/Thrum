@@ -200,6 +200,15 @@ pub struct WindowMenu {
     pub script: Option<thrum_app::InterfaceScript>,
 }
 
+const ARGUMENTS: &[thrum_app::arguments::Argument] = &[
+    #[cfg(feature = "proving")]
+    thrum_app::arguments::Argument {
+        name: "--join-ticket",
+        value: "<ticket>",
+        says: "Show this ticket in the menu of THRUM_INTERFACE_TEXT=menu.",
+    },
+];
+
 /// Run the V1 scene in a macOS window and print its frames report when it closes.
 /// `THRUM_V1_FRAMES` bounds the run; `THRUM_PARAMS` names a parameter file applied at
 /// start and on `L`. Failures are reported on standard error with a nonzero exit.
@@ -273,6 +282,7 @@ pub fn run_window(
         .map(|(extent, _)| extent);
     let config = Config {
         name: "v1-game",
+        arguments: Some(ARGUMENTS),
         frames_variable: "THRUM_V1_FRAMES",
         window_title,
         title,

@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
+// What only 3D scenes reach is left out of a 2D game's export, and is no fault here.
+#![cfg_attr(thrum_flat, allow(dead_code, unused_imports, unused_variables))]
 #![cfg_attr(
     not(feature = "play"),
     expect(
@@ -27,6 +29,8 @@ mod level;
 mod level3d;
 mod library;
 mod list;
+mod logging;
+mod names;
 mod notice;
 mod number;
 pub mod physics;
@@ -58,6 +62,7 @@ mod space;
 mod space3d;
 mod time;
 mod transform;
+pub mod walkers3d;
 mod weather;
 
 pub use content::{Content, ContentType, Id, test_id};
@@ -68,6 +73,7 @@ pub use error::{Diagnostic, Error, Result};
 pub use frame::SceneRequest;
 pub use frame::camera::Camera2d;
 pub use frame::camera3d::{Camera3d, Ray3d};
+pub use frame::cloth::{ClothLook, ClothPart};
 pub use frame::figure::{Figure, FigureLook, FootLook};
 pub use frame::held::HeldModel;
 pub use frame::input::Key;
@@ -87,13 +93,13 @@ pub use frame::sky::{Ground, Sky};
 pub use frame::spot::Spot3d;
 pub use frame::{Align, Panel, ShownText, Size, Style, Theme};
 pub use frame::{
-    Binding, Bindings, ButtonView, Device, Frame, InputContext, Me, Modal, MyInput, Pad, Pause,
-    Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse, Screen,
-    TextView, Ui,
+    Binding, Bindings, ButtonView, Device, Frame, InputContext, LocalPlayer, LocalSeats, Me, Modal,
+    MyInput, Pad, PadId, Pause, Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request,
+    Rumble, RumblePulse, Screen, TextView, Ui,
 };
 pub use game::{
-    Game, NewGame, Playtest, PlaytestNumber, Recording, RulesModule, TestGame, TestPlayer,
-    TestScreen, TestSetup,
+    Game, LocalPlayers, NewGame, Playtest, PlaytestNumber, Recording, RulesModule, Split, TestGame,
+    TestPad, TestPlayer, TestScreen, TestSetup,
 };
 #[cfg(feature = "multiplayer")]
 pub use game::{
@@ -110,7 +116,10 @@ pub use level::{
     Cell, FoundTiles, Level2d, LevelMut2d, LevelPiece, Mark, Placed, Tile, TileLoad, Tilemap,
     Tileset,
 };
-pub use level3d::{Bounds3d, FoundPieces3d, Level3d, LevelMut3d, Terrain, Touched3d};
+pub use level3d::{
+    Bounds3d, FoundPieces3d, Level3d, LevelMut3d, MapAsset, Noise, Soil, SoilAsset, Terrain,
+    Touched3d,
+};
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
 pub use physics::{Body2d, Contact2d, ContactKind, Physics2d};
@@ -149,6 +158,7 @@ pub use space3d::{
 pub use thrum_derive::Command;
 pub use time::{Cooldown, PhaseClock, Seconds, Tick, TickNumber, Timer, seconds};
 pub use transform::{Angle, Rot3, Transform2d, Transform3d, Vec3, vec3};
+pub use walkers3d::{Goal3d, Going, Walkable3d, Walker3d, Walkers3d};
 pub use weather::Weather;
 
 /// Declare data attached to an entity.
@@ -296,24 +306,25 @@ pub mod prelude {
         Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities,
         Entity, Error, Event, Events, Family, Figure, Frame, Game, Ground, Heading, Id,
         InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d,
-        Light3d, Lighting2d, List, LocalActions, Look, Mark, Material, Mix, Model, ModelAsset,
-        ModelClip, Music, MusicAsset, MusicLayer, MyInput, MyOffer, Num, Offer, OfferId,
-        OfferStatus, Offers, Outbox, Pad, Panel, Params, Part, Pause, Pending, PerPlayer, Phase,
-        PhaseClock, PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack, PlayerJoined,
-        PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef,
-        Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble,
-        Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d,
-        Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset,
-        Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
-        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Weather, With,
-        WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2,
-        vec3,
+        Light3d, Lighting2d, List, LocalActions, LocalPlayer, LocalPlayers, LocalSeats, Look, Mark,
+        Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset, MusicLayer, MyInput,
+        MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Outbox, Pad, PadId, Panel, Params, Part,
+        Pause, Pending, PerPlayer, Phase, PhaseClock, PhaseMut, Physics2d, Placed, Player,
+        PlayerAway, PlayerBack, PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut,
+        Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query, Random, Ray3d, Rect, Request, Res,
+        ResMut, Resource, Result, Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings,
+        ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, Sound,
+        SoundAsset, Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme,
+        Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d,
+        Ui, Unheard, Vec2, Vec3, Weather, With, WithDisabled, Without, ids, num, physics, prefabs,
+        rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
         Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,
-        Level3d, LevelMut3d, Me, Physics3d, Slide3d, Space3d, Spot3d, Spring, Terrain, Tether3d,
-        Weld3d, physics3d,
+        Level3d, LevelMut3d, Me, Noise, Physics3d, Slide3d, Soil, SoilAsset, Space3d, Spot3d,
+        Spring, Terrain, Tether3d, Weld3d, physics3d,
     };
+    pub use crate::{Goal3d, Going, Walkable3d, Walker3d, Walkers3d, walkers3d};
     #[cfg(feature = "multiplayer")]
     pub use crate::{
         Invite, Link, Lobby, Multiplayer, Pausing, Peer, Session, SessionState, StandardLobby,
@@ -338,7 +349,7 @@ pub mod __derive {
     pub use crate::__thrum_dev_fields as dev_fields;
     pub use crate::content::{
         Catalog as ContentCatalog, ContentField, ContentFields, ContentInput, ContentShape,
-        FieldCheck, IdDeclaration, ValidateContent,
+        FieldCheck, IdDeclaration, ValidateContent, written,
     };
     #[cfg(feature = "dev")]
     #[cfg_attr(docsrs, doc(cfg(feature = "dev")))]
@@ -366,7 +377,9 @@ pub mod __derive {
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameFunctions,
         FrameShape, FrameTime, MakeValue, Need,
     };
-    pub use crate::game::{FirstScene, GamePart, Measured, Steering, link_figures, link_models};
+    pub use crate::game::{
+        FirstScene, GamePart, Measured, Steering, link_cloths, link_figures, link_models,
+    };
     pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::input::{
@@ -382,7 +395,7 @@ pub mod __derive {
         Function, Group, Invocation, ReadFunction, Rule, RuleFunction, RuleOutput,
         ScheduledFunction,
     };
-    pub use crate::scene::authored::{ReadSceneField, SceneField};
+    pub use crate::scene::authored::{AuthoredField, ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests};
     pub use crate::settings::{

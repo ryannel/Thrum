@@ -1,0 +1,12 @@
+--- a/src/observer.rs
++++ b/src/observer.rs
+@@ -25,7 +25,8 @@
+     //   - It does not call an overridden method.
+     //   - It does not `retain` itself.
+     #[unsafe(super(CAMetalLayer))]
+-    #[name = "RawWindowMetalLayer"]
++    // A program's Objective-C classes share one set of names, and a game may bring the released crate.
++    #[name = "ThrumWindowMetalLayer"]
+     #[ivars = Weak<CALayer>]
+     pub(crate) struct ObserverLayer;
+ 

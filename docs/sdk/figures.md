@@ -90,6 +90,8 @@ In the air the figure tucks its legs up, and its knees give as it lands. While a
 function [plays a clip](models.md#play-a-clip) on the model, that clip has the whole body; `model.rest()`
 gives the legs back.
 
+A mesh called Cloak in the figure's model [swings as it walks](cloth.md).
+
 ## Name the clips
 
 A clip that repeats a way of going, such as a walk or a trot, is called a gait. The tool finds what the

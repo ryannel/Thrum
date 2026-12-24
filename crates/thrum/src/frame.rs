@@ -1,6 +1,7 @@
 pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
+pub(crate) mod cloth;
 pub(crate) mod figure;
 pub(crate) mod held;
 pub(crate) mod input;
@@ -14,6 +15,7 @@ pub(crate) mod particle;
 mod pose;
 pub(crate) mod rendering;
 mod request;
+pub(crate) mod seats;
 pub(crate) mod shader;
 pub(crate) mod shape;
 pub(crate) mod sky;
@@ -22,9 +24,10 @@ pub(crate) mod standing;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
-pub use pad::{Binding, Bindings, Device, Pad, Rumble, RumblePulse};
+pub use pad::{Binding, Bindings, Device, Pad, PadId, Rumble, RumblePulse};
 pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
+pub use seats::{LocalPlayer, LocalSeats};
 pub use ui::{
     Align, ButtonView, Modal, Panel, PromptView, ShownText, Size, Style, TextView, Theme, Ui,
 };
@@ -226,7 +229,7 @@ impl<T> DerefMut for Screen<'_, T> {
             trace
                 .lock()
                 .expect("frame trace")
-                .push(serde_json::json!({"screen_write":std::any::type_name::<T>()}));
+                .push(serde_json::json!({"screen_write":crate::names::type_name::<T>()}));
         }
         &mut self.0
     }
@@ -457,7 +460,8 @@ pub struct FrameContext<'a> {
     pub(crate) requested_restore: &'a RefCell<Option<crate::save::params::RestoreRequest>>,
     #[cfg(feature = "multiplayer")]
     pub(crate) match_saves: &'a crate::save::params::ScreenSaveAccess,
-    input: &'a input::ScreenInput,
+    pub(crate) input: &'a input::ScreenInput,
+    seats: &'a seats::Seats,
     pub(crate) looks: &'a RefCell<look::Looks>,
     pub(crate) speaker: &'a RefCell<crate::sound::Speaker>,
 }
@@ -494,6 +498,10 @@ pub struct Need {
 pub(crate) enum NeedKind {
     Phase,
     Resource,
+    /// The records a frame function reads.
+    Content,
+    /// The action map a frame function reads, and the input context it works in.
+    Actions(Option<InputContext>),
     /// The events a frame function reads, which some rule has to send.
     Event,
     /// The offers a frame function shows, which some rule has to open.
@@ -509,7 +517,7 @@ impl Need {
         Self {
             kind,
             id: std::any::TypeId::of::<T>(),
-            name: std::any::type_name::<T>(),
+            name: crate::names::type_name::<T>(),
         }
     }
 }
@@ -746,7 +754,7 @@ impl<T: Data> FrameArgument for Res<'_, T> {
     ) -> Result<Res<'a, T>> {
         context.world.resource::<T>().map(Res::new).ok_or_else(|| {
             Error::invalid(
-                std::any::type_name::<T>(),
+                crate::names::type_name::<T>(),
                 "the published world has no such resource",
             )
         })
@@ -773,6 +781,10 @@ impl<P: crate::PhaseType> FrameArgument for crate::Phase<'_, P> {
 impl<T: crate::ContentType> FrameArgument for crate::Content<'_, T> {
     type Scratch = ();
     type Item<'a> = crate::Content<'a, T>;
+
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<T>(NeedKind::Content));
+    }
 
     fn item<'a>(
         (): &'a mut (),
@@ -831,7 +843,7 @@ impl<T: Default + Send + 'static> FrameArgument for Screen<'_, T> {
         context: &'a FrameContext<'_>,
         _: &EventCursor,
     ) -> Result<Screen<'a, T>> {
-        let name = std::any::type_name::<T>();
+        let name = crate::names::type_name::<T>();
         let value = context.screens[&std::any::TypeId::of::<T>()]
             .try_borrow_mut()
             .map_err(|_| {
@@ -945,7 +957,7 @@ impl FrameCallback {
 impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
     fn compile(mut self) -> FrameCallback {
         FrameCallback {
-            name: std::any::type_name::<F>(),
+            name: crate::names::type_name::<F>(),
             call: Box::new(move |_, _| {
                 self();
                 Ok(())
@@ -986,7 +998,7 @@ macro_rules! functions {
                 let mut needs = Vec::new();
                 $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::aims(&mut aims); $p::needs(&mut needs);)+
                 FrameCallback {
-                    name: std::any::type_name::<F>(),
+                    name: crate::names::type_name::<F>(),
                     call: Box::new(move |context, cursor| {
                         $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
                         self($($v),+);
@@ -1155,6 +1167,8 @@ pub(crate) struct ScreenState {
     pub(crate) trace: Option<Box<HandlerTrace>>,
     values: Values,
     pub(crate) input: input::ScreenInput,
+    /// Who sits at this machine, and the devices each has.
+    pub(crate) seats: seats::Seats,
     pub(crate) looks: RefCell<look::Looks>,
     places: standing::Kept,
     pub(crate) speaker: RefCell<crate::sound::Speaker>,
@@ -1364,6 +1378,7 @@ impl ScreenState {
         self.looks.get_mut().begin(frame.seconds());
         self.speaker.get_mut().begin();
         self.interface.get_mut().begin();
+        self.seats.own.set(false);
         let (kind, initialize) = input::context_value();
         self.values.entry(kind).or_insert_with(initialize);
         for callback in callbacks {
@@ -1411,6 +1426,7 @@ impl ScreenState {
                 session: &self.session,
                 replies: &self.replies,
                 input: &self.input,
+                seats: &self.seats,
                 looks: &self.looks,
                 speaker: &self.speaker,
             };

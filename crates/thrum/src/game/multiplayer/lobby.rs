@@ -237,7 +237,7 @@ pub(in crate::game) fn decode_ready(
     bytes: &[u8],
     content: &crate::content::Catalog,
 ) -> Option<std::result::Result<ValueRef, String>> {
-    (name == std::any::type_name::<ReadyMarks>())
+    (name == crate::names::type_name::<ReadyMarks>())
         .then(|| crate::game::restart::decode::<ReadyMarks>(bytes, content))
 }
 
@@ -269,6 +269,7 @@ fn picture(
     mut panel: Screen<'_, Panel>,
     mut request: Request<'_>,
     mut session: super::Session<'_>,
+    seats: crate::LocalSeats<'_>,
 ) {
     if let Some(ticket) = session.dropped_ticket() {
         session.join(ticket);
@@ -309,10 +310,18 @@ fn picture(
     }
     if panel.solo_start.is_some() {
         ui.title("Lobby");
-        if session.can_host() && ui.button("Host").pressed_by(LobbyKeys::HOST).clicked() {
+        let together = seats.iter().count() > 1;
+        if together {
+            people_here(&mut ui, seats);
+        } else if seats.have_a_free_pad() && !seats.are_full() {
+            ui.text("Press Start on a pad to play together here.");
+        }
+        // A match has one seat for each machine.
+        let far = !together;
+        if far && session.can_host() && ui.button("Host").pressed_by(LobbyKeys::HOST).clicked() {
             session.host();
         }
-        if session.can_join() && ui.button("Join").pressed_by(LobbyKeys::JOIN).clicked() {
+        if far && session.can_join() && ui.button("Join").pressed_by(LobbyKeys::JOIN).clicked() {
             panel.paste_prompt = true;
         }
         if panel.paste_prompt {
@@ -323,7 +332,11 @@ fn picture(
             });
         }
         if ui
-            .button("Play alone")
+            .button(if together {
+                "Play together"
+            } else {
+                "Play alone"
+            })
             .pressed_by(LobbyKeys::START)
             .clicked()
             && let Some(start) = &panel.solo_start
@@ -336,6 +349,26 @@ fn picture(
         ui.left(|ui| roster(ui, players, &panel));
         ui.right(|ui| match_actions(ui, &mut panel, &session));
     }
+}
+
+/// Who sits at this machine, and a way home for each but the first.
+fn people_here(ui: &mut Ui<'_>, seats: crate::LocalSeats<'_>) {
+    for here in seats.iter() {
+        let who = here.player().index() + 1;
+        let device = match here.device() {
+            _ if here.needs_a_pad() => "No pad",
+            crate::Device::Pad => "Pad",
+            _ => "Keyboard",
+        };
+        ui.text(format!("Player {who} / {device}"));
+    }
+    for here in seats.iter().skip(1) {
+        let who = here.player().index() + 1;
+        if ui.button(format!("Player {who} leaves")).clicked() {
+            here.leave();
+        }
+    }
+    ui.text("To play over the network, one person sits at each machine.");
 }
 
 fn roster(ui: &mut Ui<'_>, players: Players<'_>, panel: &Panel) {

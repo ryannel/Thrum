@@ -1,14 +1,11 @@
-use std::{
-    any::{TypeId, type_name},
-    marker::PhantomData,
-    sync::Arc,
-};
+use std::{any::TypeId, marker::PhantomData, sync::Arc};
 
 use thrum_core::profile::{Digest, StateEncode};
 
 use crate::{
     Data, Player, Result,
     frame::{EventCursor, FrameArgument, FrameContext},
+    names::type_name,
     rule::params::{Context, Param, ParameterList, ReadContext},
     runtime::ValueRef,
 };

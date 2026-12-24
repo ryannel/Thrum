@@ -1,4 +1,5 @@
 mod check;
+pub(crate) mod layers;
 mod literals;
 pub(crate) mod package;
 pub(crate) mod probe;
@@ -19,7 +20,9 @@ use syn::{Attribute, Item, Macro, spanned::Spanned, visit::Visit};
 use crate::{
     Result,
     catalog::{self, Assets},
-    direct, engine, source,
+    direct,
+    engine::{self, Stage},
+    source,
 };
 
 const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
@@ -211,6 +214,14 @@ fn build_probe(
     probe::build(cargo, target, &probe_dir, inputs, &probe::Program::rules())
 }
 
+/// The name a checked game gives itself and its interface's colours, for a page that shows them
+/// before the game runs.
+pub(crate) fn face(cargo: &Cargo<'_>, output: &Path) -> Result<Value> {
+    let probe = build_probe(cargo, output, None)?;
+    let (face, _) = probe::run(cargo, &probe, Some("face"))?;
+    Ok(serde_json::from_str(&face)?)
+}
+
 fn validate_probe(
     cargo: &Cargo<'_>,
     probe: &Path,
@@ -218,7 +229,7 @@ fn validate_probe(
     digest: &str,
 ) -> Result<Vec<String>> {
     let root = Path::new(text(target(cargo.game)?, "src_path")?);
-    let (result, _) = probe::run(cargo, probe, false)?;
+    let (result, _) = probe::run(cargo, probe, None)?;
     let (declared, compiled) = result.trim_end().split_once('\n').unwrap_or((&result, ""));
     if declared != expected {
         return Err(format!("{}: checked rules need a matching rules module declaration. Add .add(rules_module!({expected})).", root.display()).into());
@@ -228,7 +239,9 @@ fn validate_probe(
             "checked rules do not match the compiled digest. Run thrum check again.".into(),
         );
     }
-    probe::run(cargo, probe, true).map(|(_, notes)| notes)
+    let (_, mut notes) = probe::run(cargo, probe, Some("validate"))?;
+    notes.extend(layers::notes(cargo)?);
+    Ok(notes)
 }
 
 fn validate_package(package: &Value) -> Result<()> {
@@ -243,15 +256,16 @@ fn validate_package(package: &Value) -> Result<()> {
         .into_iter()
         .flatten()
         .any(|dep| {
-            !source::is_sdk(&dep["name"])
-                || !dep["kind"].is_null()
-                || dep["uses_default_features"] == true
+            let whole = dep["uses_default_features"] == true
                 || dep["features"]
                     .as_array()
-                    .is_some_and(|features| !features.is_empty())
+                    .is_some_and(|features| !features.is_empty());
+            !source::is_sdk(&dep["name"])
+                || !dep["kind"].is_null()
+                || dep["name"] == source::SDK && whole
         })
     {
-        return Err("the rules package depends on thrum alone, with default features off".into());
+        return Err("the rules package depends on thrum alone".into());
     }
     Ok(())
 }
@@ -332,6 +346,25 @@ fn read_local(
         files.insert("lib.rs".to_owned(), "pub mod rules;\n".to_owned());
     }
     Ok(expanded_root)
+}
+
+/// The identity that a game compiled from these saved rules records in its runs, read from the files
+/// alone. `library` is the root of the crate that holds them, and `package` says that it is a
+/// package of rules.
+pub(crate) fn saved_identity(library: &Path, package: bool) -> Result<String> {
+    let mut selected = BTreeMap::new();
+    if package {
+        let folder = library.parent().ok_or("rules target has no folder")?;
+        read_sources(folder, folder, &mut selected)?;
+    } else {
+        read_local(
+            library,
+            &fs::read_to_string(library)?,
+            &mut BTreeMap::new(),
+            &mut selected,
+        )?;
+    }
+    Ok(source_identity(&selected))
 }
 
 // Trust built-ins and the SDK's inert derives. An arbitrary derive or
@@ -562,6 +595,17 @@ impl<'ast> Visit<'ast> for RuleSyntax<'_> {
             self.deny(call.method.span(), ".f32()", FLOAT);
         }
         syn::visit::visit_expr_method_call(self, call);
+    }
+
+    fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
+        let mut names = path.path.segments.iter().rev().map(|part| &part.ident);
+        if let (Some(method), Some(kind)) = (names.next(), names.next())
+            && method == "f32"
+            && ["Num", "Vec2", "Vec3"].iter().any(|number| kind == number)
+        {
+            self.deny(method.span(), &format!("{kind}::f32"), FLOAT);
+        }
+        syn::visit::visit_expr_path(self, path);
     }
 
     fn visit_signature(&mut self, sig: &'ast syn::Signature) {
@@ -815,15 +859,13 @@ fn check_isolated(
     )?;
     write_changed(&project.join("clippy.toml"), PROFILE)?;
     let target = Path::new(text(cargo.metadata, "target_directory")?).join("rules-check");
-    let locked = lock_as_game(cargo, &project)?;
+    let mut command = cargo.command("clippy");
+    let set = cargo.use_engine(&mut command, None, Stage::Making)?;
     let inputs = direct::Inputs::read(
         cargo,
         &project,
-        &[
-            rules_manifest(cargo)?.as_bytes(),
-            PROFILE,
-            locked.as_bytes(),
-        ],
+        set.as_ref(),
+        &[rules_manifest(cargo)?.as_bytes(), PROFILE],
     )?;
     if let Some(commands) = direct::recall(&project, &target, &inputs)
         && let Some(answers) = clippy_directly(&project, &commands, tests)?
@@ -834,11 +876,6 @@ fn check_isolated(
         } else {
             Err(clippy_refusal(cargo, root, &messages, b""))
         };
-    }
-    let mut command = cargo.command("clippy");
-    let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
-    if let Some(registry) = sdk["source"].as_str().and_then(source::registry_index) {
-        command.env("CARGO_REGISTRIES_THRUM_RESOLVED_INDEX", registry);
     }
     command
         .current_dir(&project)
@@ -851,21 +888,19 @@ fn check_isolated(
     for lint in LINTS {
         command.arg("-F").arg(format!("clippy::{lint}"));
     }
-    direct::capture(cargo, &mut command, &target, false)?;
+    direct::capture(cargo, &mut command, &target)?;
     let started = SystemTime::now();
-    let checked = engine::build(cargo, engine::Lane::Rules, &target, || {
-        let clippy = without_network(&mut command)?;
-        let messages: Vec<Value> = clippy
-            .stdout
-            .split(|byte| *byte == b'\n')
-            .filter_map(|line| serde_json::from_slice(line).ok())
-            .collect();
-        if clippy.status.success() {
-            Ok(messages)
-        } else {
-            Err(clippy_refusal(cargo, root, &messages, &clippy.stderr))
-        }
-    });
+    let clippy = without_network(&mut command)?;
+    let messages: Vec<Value> = clippy
+        .stdout
+        .split(|byte| *byte == b'\n')
+        .filter_map(|line| serde_json::from_slice(line).ok())
+        .collect();
+    let checked = if clippy.status.success() {
+        Ok(messages)
+    } else {
+        Err(clippy_refusal(cargo, root, &messages, &clippy.stderr))
+    };
     // Cargo builds the rules as a library and again with their tests. Its commands are as good for
     // the next save when it refused this one.
     let mut commands: Vec<_> = match &checked {
@@ -902,26 +937,6 @@ impl CheckedBy {
             Self::Cargo => "cargo",
         }
     }
-}
-
-/// Check the rules against the versions the game itself uses. Cargo would otherwise ask the network
-/// for the newest ones, and make every other Cargo on the computer wait while it does.
-fn lock_as_game(cargo: &Cargo<'_>, project: &Path) -> Result<String> {
-    let seed = cargo.metadata["workspace_root"]
-        .as_str()
-        .and_then(|workspace| fs::read_to_string(Path::new(workspace).join("Cargo.lock")).ok())
-        .and_then(|lockfile| {
-            let game = cargo.game["name"].as_str()?;
-            engine::relock(&lockfile, game, "checked-game-rules")
-        })
-        .unwrap_or_default();
-    // Cargo drops the packages rules never use, so its lockfile cannot say what it came from.
-    let kept = project.join("game.lock");
-    if !seed.is_empty() && fs::read_to_string(&kept).ok().as_ref() != Some(&seed) {
-        fs::write(project.join("Cargo.lock"), &seed)?;
-        fs::write(kept, &seed)?;
-    }
-    Ok(seed)
 }
 
 /// Run a Cargo build with what is already downloaded. Reading the game's metadata downloaded all it
@@ -1010,52 +1025,30 @@ fn source_path(root: &Path, name: &str) -> PathBuf {
     }
 }
 
+/// The manifest of the rules on their own, with the engine the game names.
 fn rules_manifest(cargo: &Cargo<'_>) -> Result<String> {
-    let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
-    let package = text(sdk, "name")?;
-    let (dependency, patches) = if let Some(registry) =
-        sdk["source"].as_str().and_then(source::registry_index)
+    let engine = source::resolved_thrum(cargo.metadata, cargo.game)?;
+    let (alias, name) = (source::GAME_CRATE, text(engine, "name")?);
+    let place = if let Some(git) = engine["source"]
+        .as_str()
+        .and_then(|source| source.strip_prefix("git+"))
     {
-        let version = format!("={}", text(sdk, "version")?);
-        let default = "https://github.com/rust-lang/crates.io-index";
-        let registry = if registry == default {
-            ""
-        } else {
-            ", registry = \"thrum-resolved\""
-        };
-        (format!("version = {version:?}{registry}"), String::new())
-    } else if let Some(source) = sdk["source"].as_str() {
-        let (git, rev) = source
-            .strip_prefix("git+")
-            .and_then(|source| source.rsplit_once('#'))
-            .ok_or("unsupported thrum source")?;
+        let (git, revision) = git.rsplit_once('#').ok_or("unsupported thrum source")?;
         let url = git.split_once('?').map_or(git, |(url, _)| url);
-        let git = format!("git = {url:?}, rev = {rev:?}");
-        (
-            git.clone(),
-            format!("[patch.crates-io]\nwgpu-core = {{ {git} }}\nwgpu-hal = {{ {git} }}\n"),
-        )
+        format!("git = {url:?}, rev = {revision:?}")
     } else {
-        let folder = Path::new(text(sdk, "manifest_path")?)
-            .parent()
-            .ok_or("thrum has no package folder")?;
-        let repo = folder
-            .ancestors()
-            .nth(2)
-            .ok_or("thrum has no repository folder")?;
-        let core = repo.join("vendor/wgpu-core-30.0.1");
-        let hal = repo.join("vendor/wgpu-hal-30.0.1");
-        (
-            format!("path = {:?}", folder.to_string_lossy()),
-            format!(
-                "[patch.crates-io]\nwgpu-core = {{ path = {:?} }}\nwgpu-hal = {{ path = {:?} }}\n",
-                core.to_string_lossy(),
-                hal.to_string_lossy()
-            ),
-        )
+        let manifest = Path::new(text(engine, "manifest_path")?);
+        let folder = manifest.parent().ok_or("thrum has no package folder")?;
+        format!("path = {:?}", folder.to_string_lossy())
+    };
+    // The engine's own crate, in this repository's examples, brings a renderer the rules never see.
+    let own = if name == alias {
+        ""
+    } else {
+        ", default-features = false"
     };
     Ok(format!(
-        "[workspace]\n[package]\nname = \"checked-game-rules\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[dependencies]\nthrum = {{ package = {package:?}, {dependency}, default-features = false }}\n{patches}"
+        "[workspace]\n[package]\nname = \"checked-game-rules\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[dependencies]\n{alias} = {{ package = {name:?}, {place}{own} }}\n"
     ))
 }
 
@@ -1085,7 +1078,7 @@ pub(crate) fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, check_syntax, compiler_findings, rules_file};
+    use super::{BTreeMap, Path, check_syntax, compiler_findings, read_local, rules_file};
     use serde_json::json;
 
     #[test]
@@ -1114,6 +1107,38 @@ mod tests {
     }
 
     #[test]
+    fn a_game_has_one_rules_module_and_nothing_else_of_that_name() {
+        let root = Path::new("/game/src/lib.rs");
+        let read = |source: &str| {
+            let (mut files, mut digest) = (BTreeMap::new(), BTreeMap::new());
+            read_local(root, source, &mut files, &mut digest).map(|expands| (expands, files))
+        };
+        let (expands, files) = read("mod rules { pub fn score() {} }\nfn draw() {}").unwrap();
+        assert!(!expands);
+        assert!(files["lib.rs"].contains("pub fn score() {}"));
+        // Only the compiler knows what this makes, so the check asks it.
+        assert!(read("mod rules {}\nmake_more!();").unwrap().0);
+        for (source, said) in [
+            ("fn score() {}", "lib.rs: define mod rules in the game"),
+            (
+                "mod rules {}\nmod rules {}",
+                "lib.rs: declare one rules module",
+            ),
+            (
+                "#[cfg(unix)]\nmod rules {}",
+                "attributes cannot change the rules declaration",
+            ),
+            (
+                "mod rules {}\nfn rules() {}",
+                "lib.rs:2: root item rules conflicts with the rules module",
+            ),
+        ] {
+            let error = read(source).unwrap_err().to_string();
+            assert!(error.contains(said), "{source}: {error}");
+        }
+    }
+
+    #[test]
     fn rules_refusal_syntax_before_expansion() {
         let path = Path::new("rules.rs");
         let check =
@@ -1132,6 +1157,16 @@ mod tests {
                 "static X: Option<::std::sync::Mutex<u8>> = None;",
                 "Mutex",
                 "Keep changing state",
+            ),
+            (
+                "fn f(x: Num) -> f32 { x.f32() }",
+                ".f32()",
+                "a rule keeps a Num",
+            ),
+            (
+                "fn f(at: &[Vec2]) { at.iter().copied().map(thrum::Vec2::f32); }",
+                "Vec2::f32",
+                "a rule keeps a Num",
             ),
             ("static mut X: u8 = 0;", "static mut", "Keep changing state"),
             ("pub unsafe fn f() {}", "unsafe fn", "Use safe Rust"),

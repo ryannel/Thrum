@@ -26,6 +26,16 @@ pub trait ContentField: Send + Sync + Sized + 'static {
     /// assert_eq!(value, 7);
     /// ```
     fn decode(input: ContentInput<'_>) -> Result<Self>;
+    /// A value of this type as RON, to show how one is written. None for a type whose values only
+    /// the game knows, such as the ID of a record.
+    ///
+    /// ```
+    /// use thrum::__derive::ContentField;
+    /// assert_eq!(<(thrum::Num, bool)>::sample().unwrap(), "(1.5, true)");
+    /// ```
+    fn sample() -> Option<String> {
+        None
+    }
     ///
     /// ```
     /// use thrum::__derive::{ContentField, FieldCheck};
@@ -42,6 +52,27 @@ pub trait ContentField: Send + Sync + Sized + 'static {
     fn references(&self, _: &mut FieldCheck<'_>) -> Result {
         Ok(())
     }
+}
+
+/// A record or a variant as RON writes it, from its name and its fields' names and values.
+///
+/// ```
+/// let fields = [(Some("score"), Some("3".to_owned()))];
+/// assert_eq!(thrum::__derive::written("Ended", &fields).unwrap(), "Ended(score: 3)");
+/// ```
+#[doc(hidden)]
+pub fn written(name: &str, fields: &[(Option<&str>, Option<String>)]) -> Option<String> {
+    if fields.is_empty() {
+        return Some(name.to_owned());
+    }
+    let fields = fields.iter().map(|(field, value)| {
+        let value = value.as_ref()?;
+        Some(field.map_or_else(|| value.clone(), |field| format!("{field}: {value}")))
+    });
+    Some(format!(
+        "{name}({})",
+        fields.collect::<Option<Vec<_>>>()?.join(", ")
+    ))
 }
 
 enum Stage<'a> {
@@ -231,33 +262,28 @@ pub(super) fn check_glyphs(
 }
 
 macro_rules! serde_fields {
-    ($($ty:ty),+ $(,)?) => {$(
+    ($sample:literal: $($ty:ty),+) => {$(
         impl ContentField for $ty {
             fn decode(input: ContentInput<'_>) -> Result<Self> {
                 input.parse()
+            }
+            fn sample() -> Option<String> {
+                Some($sample.into())
             }
         }
     )+};
 }
 
-serde_fields!(
-    (),
-    bool,
-    char,
-    String,
-    u8,
-    u16,
-    u32,
-    u64,
-    u128,
-    i8,
-    i16,
-    i32,
-    i64,
-    i128
-);
+serde_fields!("()": ());
+serde_fields!("true": bool);
+serde_fields!("'a'": char);
+serde_fields!("\"name\"": String);
+serde_fields!("3": u8, u16, u32, u64, u128, i8, i16, i32, i64, i128);
 
 impl ContentField for Num {
+    fn sample() -> Option<String> {
+        Some("1.5".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let value: f32 = input.parse()?;
         if value.is_finite() {
@@ -269,6 +295,9 @@ impl ContentField for Num {
 }
 
 impl ContentField for Seconds {
+    fn sample() -> Option<String> {
+        Some("2.5".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let value: f64 = input.parse()?;
         if value.is_finite() && value >= 0.0 {
@@ -280,6 +309,9 @@ impl ContentField for Seconds {
 }
 
 impl ContentField for Vec2 {
+    fn sample() -> Option<String> {
+        Some("(1.5, 2.0)".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let shape = ContentShape::Tuple(2);
         let fields = input.fields("", shape)?;
@@ -289,6 +321,9 @@ impl ContentField for Vec2 {
 }
 
 impl ContentField for Vec3 {
+    fn sample() -> Option<String> {
+        Some("(1.5, 2.0, 3.0)".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let shape = ContentShape::Tuple(3);
         let fields = input.fields("", shape)?;
@@ -302,6 +337,9 @@ impl ContentField for Vec3 {
 }
 
 impl ContentField for Angle {
+    fn sample() -> Option<String> {
+        Some("Degrees(90.0)".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let (kind, fields) = input.variant(
             "Angle",
@@ -320,18 +358,27 @@ impl ContentField for Angle {
 }
 
 impl ContentField for Rot3 {
+    fn sample() -> Option<String> {
+        Angle::sample()
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         Angle::decode(input).map(Self::about_y)
     }
 }
 
 impl ContentField for TickNumber {
+    fn sample() -> Option<String> {
+        u64::sample()
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         input.parse().map(Self)
     }
 }
 
 impl ContentField for PhaseClock {
+    fn sample() -> Option<String> {
+        Some("(elapsed: 2.5, remaining: None)".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let shape = ContentShape::Named(&["elapsed", "remaining"]);
         let fields = input.fields("PhaseClock", shape)?;
@@ -345,6 +392,9 @@ impl ContentField for PhaseClock {
 }
 
 impl ContentField for Timer {
+    fn sample() -> Option<String> {
+        Some("Idle".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         input.variant("Timer", &[("Idle", ContentShape::Unit)])?;
         Ok(Self::IDLE)
@@ -352,6 +402,9 @@ impl ContentField for Timer {
 }
 
 impl ContentField for Cooldown {
+    fn sample() -> Option<String> {
+        Some("Ready".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         input.variant("Cooldown", &[("Ready", ContentShape::Unit)])?;
         Ok(Self::READY)
@@ -359,6 +412,9 @@ impl ContentField for Cooldown {
 }
 
 impl ContentField for Side {
+    fn sample() -> Option<String> {
+        Some("Left".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let (variant, _) = input.variant(
             "Side",
@@ -373,6 +429,9 @@ impl ContentField for Side {
 }
 
 impl ContentField for Layer {
+    fn sample() -> Option<String> {
+        String::sample()
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let name: String = input.parse()?;
         Ok(Self::new(&name))
@@ -380,6 +439,9 @@ impl ContentField for Layer {
 }
 
 impl ContentField for Mark {
+    fn sample() -> Option<String> {
+        String::sample()
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let name: String = input.parse()?;
         Ok(Self::from_name(&name))
@@ -387,6 +449,9 @@ impl ContentField for Mark {
 }
 
 impl ContentField for Part {
+    fn sample() -> Option<String> {
+        String::sample()
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let name: String = input.parse()?;
         Ok(Self::from_name(&name))
@@ -394,6 +459,9 @@ impl ContentField for Part {
 }
 
 impl<const N: usize> ContentField for Text<N> {
+    fn sample() -> Option<String> {
+        Some(if N < 4 { "\"\"" } else { "\"name\"" }.into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let value: String = input.parse()?;
         Ok(Self::from(value.as_str()))
@@ -401,6 +469,9 @@ impl<const N: usize> ContentField for Text<N> {
 }
 
 impl<T: ContentField> ContentField for Option<T> {
+    fn sample() -> Option<String> {
+        Some(T::sample().map_or("None".into(), |some| format!("Some({some})")))
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         input.option()
     }
@@ -414,6 +485,9 @@ impl<T: ContentField> ContentField for Option<T> {
 }
 
 impl<T: ContentField> ContentField for Vec<T> {
+    fn sample() -> Option<String> {
+        Some(format!("[{}]", T::sample().unwrap_or_default()))
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         input.sequence()
     }
@@ -430,6 +504,9 @@ impl<T: ContentField> ContentField for Vec<T> {
 }
 
 impl<T: ContentField, const N: usize> ContentField for [T; N] {
+    fn sample() -> Option<String> {
+        Some(format!("[{}]", vec![T::sample()?; N].join(", ")))
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         input.array()
     }
@@ -448,6 +525,9 @@ impl<T: ContentField, const N: usize> ContentField for [T; N] {
 macro_rules! tuple_fields {
     ($($($ty:ident $index:tt),+);+ $(;)?) => {$(
         impl<$($ty: ContentField),+> ContentField for ($($ty,)+) {
+            fn sample() -> Option<String> {
+                Some(format!("({})", [$($ty::sample()?),+].join(", ")))
+            }
             fn decode(input: ContentInput<'_>) -> Result<Self> {
                 let shape = ContentShape::Tuple([$(stringify!($index)),+].len());
                 let fields = input.fields("", shape)?;
@@ -532,6 +612,9 @@ impl<N: crate::prefab::Fields + crate::Data> ContentField for crate::Prefab<N> {
 }
 
 impl ContentField for Tilemap {
+    fn sample() -> Option<String> {
+        Some("[\"\"]".into())
+    }
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         let rows: Vec<String> = input.parse()?;
         Ok(Self::from_rows(rows))
@@ -542,6 +625,9 @@ impl ContentField for Tilemap {
 }
 
 impl<T: ContentField, const N: usize> ContentField for crate::List<T, N> {
+    fn sample() -> Option<String> {
+        Some("[]".into())
+    }
     fn decode(value: ContentInput<'_>) -> Result<Self> {
         let mut list = Self::new();
         for item in value.sequence()? {

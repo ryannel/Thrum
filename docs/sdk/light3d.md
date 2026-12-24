@@ -128,6 +128,9 @@ throws a shadow. A lamp past those 32 shines through walls, so in a large buildi
 inside its room. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
 where many stand together give each a short reach.
 
+A device that can trace rays and fails to make them ready draws as one that cannot, and the game's output
+then says that it goes on without rays and why.
+
 ## The look
 
 `Game::look` names how the game is drawn. `Look::standard()` is what a game has with nothing set. Turn

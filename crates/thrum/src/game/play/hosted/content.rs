@@ -93,7 +93,9 @@ pub(super) fn replace(
     next.dev_link = current.dev_link.take();
     next.screen.tool_hold = current.screen.tool_hold;
     next.screen.input.aims.carry_on(&current.screen.input.aims);
+    next.carry_seats(current);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
+    next.screen.input.device = current.screen.input.device;
     next.storage.carry_on(&mut current.storage);
     next.carry_choices(current);
     #[cfg(feature = "multiplayer")]
@@ -175,7 +177,7 @@ pub(super) fn install(
     }
     replace(&mut source.game.borrow_mut(), next, &source.assets.catalog);
     if let Some(solids) = &mut source.solids {
-        *solids = solids.reloaded(&source.game.borrow_mut(), capacity);
+        **solids = solids.reloaded(&source.game.borrow_mut(), capacity);
     }
     let retained = source.retained.get_mut().emptied();
     source.retained = RefCell::new(retained);

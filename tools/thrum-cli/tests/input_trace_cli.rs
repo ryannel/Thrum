@@ -197,6 +197,16 @@ fn export(game: &mut Game, tick: u64) -> Value {
     serde_json::from_str(&bytes).expect("retained recording")
 }
 
+/// The run without its pictures: the screen's clock goes on when the world goes back.
+fn rules_alone(mut run: Value) -> Value {
+    for tick in run["ticks"].as_array_mut().expect("a run's ticks") {
+        tick.as_object_mut()
+            .expect("a tick")
+            .remove("screen_events");
+    }
+    run
+}
+
 #[test]
 fn live_buffer_keeps_only_the_repeated_branch_after_rewind() {
     for mode in ["--retain-inputs", "--retain-reload"] {
@@ -224,7 +234,8 @@ fn live_buffer_keeps_only_the_repeated_branch_after_rewind() {
         assert_eq!(restored["result"]["digest"], mark["result"]["digest"]);
         assert_eq!(prefix, export(&mut game, at));
         game.request(step);
-        assert_eq!(intended, export(&mut game, at + limit));
+        let repeated = export(&mut game, at + limit);
+        assert_eq!(rules_alone(intended), rules_alone(repeated));
         game.request(json!({"request":"step","ticks":1}));
         let expired = game.exchange(json!({"request":"rewind"}));
         assert!(expired.get("error").is_some());
@@ -435,16 +446,21 @@ fn live_buffer_starts_at_a_kept_image_and_reports_only_later_ticks() {
 fn live_buffer_retains_the_last_segment_at_image_rollover() {
     let mut game = Game::start(true, Some(Path::new("--retain-inputs")));
     game.request(json!({"request":"pause"}));
-    for _ in 0..35 {
+    for _ in 0..69 {
         game.request(json!({"request":"step","ticks":120}));
     }
     let status = game.request(json!({"request":"status"}));
-    assert_eq!(status["result"]["recording"]["first_tick"], 1);
+    assert_eq!(status["result"]["recording"]["first_tick"], 4097);
     assert_eq!(status["result"]["recording"]["latest_tick"], status["tick"]);
-    let prior = export(&mut game, 4096);
-    assert_eq!(prior["ticks"].as_array().unwrap().len(), 4096);
-    let next = export(&mut game, 4097);
-    assert_eq!(next["image"]["tick"], 4096);
-    assert_eq!(next["initial_digest"], prior["ticks"][4095]["digest"]);
-    assert_eq!(next, export(&mut game, 4201));
+    let prior = export(&mut game, 8192);
+    assert_eq!(prior["image"]["tick"], 4096);
+    let prior_ticks = prior["ticks"].as_array().unwrap();
+    assert_eq!(prior_ticks.len(), 4096);
+    // The image at 8192 has no screen, so what was drawn before it comes with a later tick.
+    let next = export(&mut game, 8193);
+    assert_eq!(next["image"], prior["image"]);
+    let ticks = next["ticks"].as_array().unwrap();
+    assert!(ticks.starts_with(prior_ticks));
+    assert_eq!(ticks.last().unwrap()["tick"], status["tick"]);
+    assert_eq!(next, export(&mut game, 8281));
 }

@@ -55,7 +55,7 @@ impl AimMap {
             .iter()
             .any(|field| field.aim.is_some())
             .then(|| Self {
-                map: std::any::type_name::<A>(),
+                map: crate::names::type_name::<A>(),
                 context: A::CONTEXT,
                 fields: A::FIELDS,
             })
@@ -124,6 +124,17 @@ impl Aims {
                 });
             }
         }
+    }
+
+    /// The same looks for somebody new, who has turned none of them.
+    pub(crate) fn at_rest(&self) -> Self {
+        let looks = self.0.iter().map(|aim| Turned {
+            key: aim.key.clone(),
+            yaw: 0.0,
+            pitch: aim.limits.hold_degrees(0.0),
+            ..*aim
+        });
+        Self(looks.collect())
     }
 
     /// Carry on from where another build of the same maps was looking.
@@ -234,7 +245,7 @@ impl LiveLook {
     pub(crate) fn of<A: ScreenActions, T: super::input::Look>(action: Action<A, T>) -> Self {
         let field = pad::field_of(action);
         Self {
-            map: std::any::type_name::<A>(),
+            map: crate::names::type_name::<A>(),
             field: field.map_or("", |field| field.name),
             limits: field
                 .and_then(|field| field.aim)

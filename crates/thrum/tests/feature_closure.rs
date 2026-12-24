@@ -78,15 +78,26 @@ fn packages(tree: &str) -> std::collections::BTreeSet<&str> {
 
 #[test]
 fn the_dev_feature_adds_only_what_the_tools_speak_and_a_shared_browser_clock() {
-    for mode in [&[][..], &["--no-default-features"][..]] {
-        // The link is shared with engine scenes. A page plays no trials, so only a native build talks
-        // to `thrum playtest`.
+    // A page that draws sends its pictures to the tools as PNG. A Mac's game films itself, so it holds
+    // these without the tools. Every game holds the PNG format itself, which a painted map is in.
+    let drawing_page = [
+        "byteorder-lite",
+        "image",
+        "moxcms",
+        "num-traits",
+        "pxfm",
+        "thrum-link",
+    ];
+    // The link is shared with engine scenes. A page plays no trials, so only a native build talks
+    // to `thrum playtest`.
+    let native = &["thrum-link", "thrum-playtest"][..];
+    for (mode, page) in [
+        (&[][..], &drawing_page[..]),
+        (&["--no-default-features"][..], &["thrum-link"][..]),
+    ] {
         for (target, added) in [
-            (
-                "aarch64-apple-darwin",
-                &["thrum-link", "thrum-playtest"][..],
-            ),
-            ("wasm32-unknown-unknown", &["thrum-link"]),
+            ("aarch64-apple-darwin", native),
+            ("wasm32-unknown-unknown", page),
         ] {
             let mut args = vec!["--target", target];
             args.extend_from_slice(mode);
@@ -118,7 +129,9 @@ fn the_dev_feature_adds_only_what_the_tools_speak_and_a_shared_browser_clock() {
 fn multiplayer_is_opt_in_and_does_not_require_a_renderer() {
     for target in ["aarch64-apple-darwin", "wasm32-unknown-unknown"] {
         let default = closure(&["--target", target]);
-        assert!(!packages(&default).contains("thrum-network"), "{default}");
+        for absent in ["thrum-network", "thrum-transport"] {
+            assert!(!packages(&default).contains(absent), "{default}");
+        }
 
         let host = closure(&[
             "--target",
@@ -128,7 +141,9 @@ fn multiplayer_is_opt_in_and_does_not_require_a_renderer() {
             "multiplayer",
         ]);
         let packages = packages(&host);
-        assert!(packages.contains("thrum-network"), "{host}");
+        for present in ["thrum-network", "thrum-transport"] {
+            assert!(packages.contains(present), "{host}");
+        }
         for absent in ["thrum-app", "thrum-render", "wgpu", "winit"] {
             assert!(!packages.contains(absent), "{host}");
         }

@@ -1,5 +1,7 @@
 //! Checks typed glyph placement, rules-module identity, and replay.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 
 mod save_level;

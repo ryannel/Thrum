@@ -19,4 +19,10 @@ Thrum's changes are kept beside the copy, one patch for each, so they can be rev
 
 wgpu-core carries [a patch of its own](../../vendor/wgpu-core-patches/0001-metal-cache-header.patch). wgpu, wgpu-types and
 Naga are as published.
+
+raw-window-metal 1.1.0, which wgpu-hal draws a window through, is kept the same way for
+[one line](../../vendor/raw-window-metal-patches/0001-own-class-name.patch): its Objective-C class has a name of the
+engine's own. A program's classes share one set of names, so a Mac game that brings wgpu for itself would otherwise have
+two of one name, which the linker warns of and link-time optimisation refuses. Its license is MIT or Apache-2.0.
+
 Run `python3 scripts/apple_presentation.py wgpu-pin` to verify the copy against the retained crates.io release and patches.

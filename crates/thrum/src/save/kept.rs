@@ -477,7 +477,7 @@ impl<T: crate::Component> KeptComponents for T {
             .find(|(kind, _)| *kind == TypeId::of::<T>())
             .and_then(|(_, value)| value.any().downcast_ref::<T>())
             .copied()
-            .ok_or(std::any::type_name::<T>())
+            .ok_or(crate::names::type_name::<T>())
     }
 }
 

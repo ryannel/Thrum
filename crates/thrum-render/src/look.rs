@@ -333,7 +333,9 @@ fn ray_reason(selection: RayStructureSelection) -> &'static str {
         RayStructureSelection::UnsupportedContribution => {
             "an effect in the scene cannot be drawn beside rays"
         }
-        RayStructureSelection::PreparationFailed => "the ray structure could not be made",
+        RayStructureSelection::PreparationFailed => {
+            "the ray shaders or structure could not be made, and the log says why"
+        }
     }
 }
 

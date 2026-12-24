@@ -195,13 +195,16 @@ impl Cooker {
                         model: Arc::clone(model),
                         part: ModelPart::Map(index),
                     }),
+                    soil: None,
                 });
             }
         }
     }
 
     /// The jobs of a model that has clips: `<name>#skeleton`, `<name>#skin`, one
-    /// `<name>#clip.<clip>` for each, and `<name>#figure` when they are named for walking. They publish together, so their names are returned.
+    /// `<name>#clip.<clip>` for each, `<name>#figure` when they are named for walking and one
+    /// `<name>#cloth.<mesh>` for each mesh named for cloth on such a model. They publish together,
+    /// so their names are returned.
     pub(super) fn plan_rig(
         &self,
         name: &str,
@@ -213,6 +216,8 @@ impl Cooker {
         if model.clips.is_empty() {
             return None;
         }
+        let walks = crate::figure::lacks(model.clips.iter().map(|clip| &*clip.name)).is_none();
+        let cloths = if walks { &model.cloths[..] } else { &[] };
         let parts = [
             (
                 "#skeleton".to_owned(),
@@ -229,15 +234,20 @@ impl Cooker {
                 ModelPart::Clip(index),
             )
         }))
-        .chain(
-            crate::figure::chosen(model.clips.iter().map(|clip| &*clip.name)).map(|_| {
-                (
-                    "#figure".to_owned(),
-                    ProductKind::LocomotionSet,
-                    ModelPart::Rig,
-                )
-            }),
-        );
+        .chain(walks.then(|| {
+            (
+                "#figure".to_owned(),
+                ProductKind::LocomotionSet,
+                ModelPart::Rig,
+            )
+        }))
+        .chain(cloths.iter().enumerate().map(|(index, cloth)| {
+            (
+                format!("#cloth.{cloth}"),
+                ProductKind::ClothRig,
+                ModelPart::Cloth(index),
+            )
+        }));
         let quality = self.config.quality;
         let mut family = Vec::with_capacity(3 + model.clips.len());
         for (suffix, kind, part) in parts {
@@ -246,6 +256,10 @@ impl Cooker {
             let mut which = format!("rig {}{suffix}", crate::rig::VERSION);
             if kind == ProductKind::LocomotionSet {
                 which = format!("{which} {}", crate::figure::VERSION);
+            }
+            if kind == ProductKind::ClothRig {
+                let gaits = crate::figure::VERSION;
+                which = format!("{which} {gaits} {}", crate::cloth::VERSION);
             }
             let which = PathBuf::from(which);
             inputs.push((which, inputs[0].1));
@@ -264,6 +278,7 @@ impl Cooker {
                     model: Arc::clone(model),
                     part,
                 }),
+                soil: None,
             });
         }
         Some(family)

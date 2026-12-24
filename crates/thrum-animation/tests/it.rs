@@ -3,6 +3,7 @@
 mod activity;
 mod admission;
 mod air;
+mod cloak;
 mod face_eval;
 mod footing;
 mod ground;

@@ -1,5 +1,7 @@
 //! Windowless fixture with the dev feature and the tool's launch address.
 
+extern crate thrum_engine as thrum;
+
 mod fixture;
 
 fn main() -> thrum::Result {
