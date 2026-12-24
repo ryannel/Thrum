@@ -64,7 +64,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Costs and paired timing | `thrum-bench`, `scripts/paired_timing.py` | [PAIRED-TIMING](../PAIRED-TIMING.md) |
 | Writing a test, and running the checks | `thrum-test-support`, `thrum-fixtures`, `tools/xtask` | [CONTRIBUTING](../../CONTRIBUTING.md), [GATE-TIME](GATE-TIME/DESIGN.md) |
 | Rules on how the repository is laid out | `scripts/repo_check.py` | [the repository rules](GATE-TIME/DESIGN.md#the-guard-rules) |
-| Reference pictures that must stay the same to the byte | `scripts/exact_baselines.py` | [exact images](GATE-TIME/DESIGN.md#exact-images) |
+| Reference pictures that must go on looking the same | `./dev pictures`, in `tools/xtask/src/pictures.rs` | [reference pictures](GATE-TIME/DESIGN.md#reference-pictures) |
 | Whole scenes that test everything at once | `examples/v1-game`, `examples/v1-game-ios` | [SHOWCASE](SHOWCASE/DESIGN.md) |
 
 ## Examples
@@ -92,18 +92,17 @@ places where the renderer's own modules share one file or one frame, and which o
 | Waves | [SEA](SEA/DESIGN.md) makes one field and does not know where water is. [WATERS](WATERS/DESIGN.md) scales, draws and floats things on it |
 | A recorded turn of play | The SDK owns saves and recordings. [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) stores and points at them and has no format of its own |
 
-## Exact baselines
+## Reference pictures
 
-Some scenes have reference pictures that a new drawing must equal byte for byte. `./dev slow exact-images` draws and compares
-them. `./dev check` only checks that nobody changed a reference, or the way it is compared, without saying why
-([how](GATE-TIME/DESIGN.md#exact-images), [how to refresh one](../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard)).
-Two rules decide when a reference may change:
+A few scenes have reference pictures that a new drawing must look the same as. `./dev pictures` draws and compares them
+([how](GATE-TIME/DESIGN.md#reference-pictures), [how to accept a change](../../CONTRIBUTING.md#reference-pictures)). Two
+rules decide when a reference may change:
 
-- **A new default never moves one.** A reference scene names every setting it depends on. If a change to the standard look
-  moves one, give the scene the missing setting and leave its reference alone.
-- **A reference changes for a named reason.** A repair that is meant to change the picture may refresh it, after somebody has
-  looked at what moved. "The rounding differs" is a reason only when the change that caused it was meant, and is small enough
-  that nobody could see it. Otherwise the change is the fault.
+- **A new default never moves the proving ground's.** Its scenes name every setting they depend on. If a change to the
+  standard look moves one, give the scene the missing setting and leave its reference alone. The pictures of Lamplight and
+  of the templates are the standard look, and move with it.
+- **A reference changes for a named reason.** Somebody looks at what moved, and the commit that accepts it says why it was
+  meant. Otherwise the change is the fault.
 
 ## Thought through and not built
 

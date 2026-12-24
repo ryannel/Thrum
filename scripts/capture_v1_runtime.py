@@ -658,7 +658,7 @@ if __name__ == "__main__":
     parser.add_argument('--render-scale', type=int, choices=[100, 67, 50],
                         help='hold a fixed internal render scale (100, 67 or 50 percent) at the requested output extent')
     parser.add_argument("--case", choices=[
-        "pan", "route", "variants", "running", "render-stall", "input-stall", "off", "writer-slow",
+        "pan", "route", "running", "render-stall", "input-stall", "off", "writer-slow",
         "reconstruction-pan", "content-edits", "reconstruction-stars", "reconstruction-scrub",
         "atmosphere-scrub", "atmosphere-ground-pan", "clouds-inspect", "clouds-drift", "clouds-wind", "clouds-life-fast",
         *LONG_WEATHER_CASES, "clouds-placed", "clouds-dusk", "clouds-still", "checkpoint", "clouds-route",

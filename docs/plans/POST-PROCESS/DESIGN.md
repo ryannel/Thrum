@@ -72,7 +72,7 @@ white near 235. The older `NeutralHighlights` and `Filmic` put grey near 97, and
 - **Hue is kept** by reducing colour at a constant luminance.
 - **Local tone mapping was rejected.** It can hide a fault in the lighting.
 
-The other curves stay, because exact reference scenes name them. `SdrToneMap`'s own default is the oldest, Reinhard. A host
+The other curves stay, because reference scenes name them. `SdrToneMap`'s own default is the oldest, Reinhard. A host
 that builds a `SyntheticView` by hand gets that unless it uses a `Look`.
 
 ### Defaults live in one value
@@ -82,7 +82,7 @@ passes its scene through `hardware_requests`, `request`, `dress` and `light`. Wh
 drifted apart.
 
 **Changing the standard look must not move a reference scene,** so a reference scene names every setting it depends on. See
-[exact baselines](../ARCHITECTURE.md#exact-baselines).
+[reference pictures](../ARCHITECTURE.md#reference-pictures).
 
 **The standard meter also looks at the Sun when it is low** (`with_sun_facing_meter`). The plain meter reads level ground. At a
 low Sun a wall facing it is several times brighter and clipped to white. Above 30 degrees nothing changes. The meter does not

@@ -54,15 +54,15 @@ scenes refuse a store (`attach_selected` in `src/content.rs`).
 | Where props stand and balloons fly | `assets/exit/layout.json` |
 | Entity positions, peers and time | `src/simulation.rs`, on the tick |
 | Hour and camera of a stop | its parameter file, and nothing else |
-| Exact reference pictures | `tests/fixtures/exact-images/`, listed in `.config/exact-baselines.json` |
+| Reference pictures | the repository's `tests/fixtures/pictures/valley-*.png`, which `./dev pictures --accept` writes |
 
 ## What is frozen
 
 These are read by other modules' checks. Changing one moves pictures or refuses runs elsewhere.
 
-- **The valley's source,** `assets/showcase/`. The registered exact pictures draw it, and every valley route names its
+- **The valley's source,** `assets/showcase/`. The reference pictures draw it, and every valley route names its
   cooked root. A changed vertex gives a new root.
-- **The grid** and the default settings. The valley scene carries both, so a change to either can reach the exact
+- **The grid** and the default settings. The valley scene carries both, so a change to either can reach the reference
   pictures.
 - **The six stops.** The scripts for frame cost, sky and display use the same files.
 - **The routes.** A route names a cooked root and generation, because a route flown over other ground proves nothing. The
@@ -75,17 +75,13 @@ If you must change the valley's terrain, these move together, in one landing:
 2. `assets/rain/generate.py` rebuilds the rain patch, which lies on the valley's triangles.
 3. `generate_exit.py --write-terrain --write-layout` rebuilds the exit, whose terrain starts from the valley's.
 4. Cook both. Each route that names an old valley or exit root takes the new one.
-5. Refresh the exact pictures. `./dev slow exact-images` compares them byte for byte on Metal and in Chrome.
-
-`./dev check` refuses an edit to a reference picture or a comparison script until its entry in
-`.config/exact-baselines.json` has a new `pin` and a new `refresh` reason. Commit the edit first, because the pin is
-taken from the commit (`guard` in `scripts/exact_baselines.py`). Never widen a comparison to make a change pass.
+5. Run `./dev pictures`, look at what moved, and accept it with `./dev pictures --accept`.
 
 New work goes in a new scene or behind a launch setting that is off by default.
 
 ## Decisions that bind
 
-**The exit scene is new content beside the valley.** Populating the valley itself would have moved every exact picture.
+**The exit scene is new content beside the valley.** Populating the valley itself would have moved every reference picture.
 So the exit has its own terrain and store, and shares the camera, the hours and the code. Its generator checks that the
 ground seen from the shared camera, and along the route, matches the valley to within 1 mm.
 

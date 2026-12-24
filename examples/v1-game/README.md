@@ -2,7 +2,7 @@
 
 **This package is engine test content, not the V1 showcase game.**
 
-It holds the engine's proving ground and frozen qualification content: the grid, field and valley scenes, the frozen valley sources (`assets/showcase/`), presets (`params/`), routes (`routes/`), web capture pages (`web/`), and engine-module rigs and tests that Thrum's registered exact baselines and engine work packages read. It keeps the folder and package name `v1-game` because checks and registered baselines name it.
+It holds the engine's proving ground and frozen qualification content: the grid, field and valley scenes, the frozen valley sources (`assets/showcase/`), presets (`params/`), routes (`routes/`), web capture pages (`web/`), and engine-module rigs and tests that Thrum's reference pictures and engine work packages read. It keeps the folder and package name `v1-game` because checks and scripts name it.
 
 ## Where the V1 showcase game lives
 

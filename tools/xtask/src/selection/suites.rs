@@ -16,13 +16,6 @@ use crate::script_suites::GAME_RULES;
 /// no entry here runs in every check, so a new one needs none.
 const DECLARED_INPUTS: &[(&str, Inputs)] = &[
     (
-        "test_exact_baselines.py",
-        Inputs {
-            paths: &[".config/exact-baselines.json"],
-            packages: &[],
-        },
-    ),
-    (
         "test_forest_terrain.py",
         Inputs {
             paths: &["examples/v1-game/assets/forest-terrain/"],
@@ -70,17 +63,6 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         "test_apple_presentation.py",
         Inputs {
             paths: &["examples/v1-game/routes/moving-v1.json"],
-            packages: &[],
-        },
-    ),
-    (
-        "test_apple_tile_matrix_selection.py",
-        Inputs {
-            paths: &[
-                "examples/v1-game/routes/moving-v1.json",
-                "examples/v1-game/params/",
-                "examples/v1-game/tests/fixtures/exact-images/native/",
-            ],
             packages: &[],
         },
     ),
@@ -279,11 +261,7 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
 
 // Script-to-script reads whose filenames the source does not spell. These edges join the
 // same transitive closure as import and filename links (including for deleted inputs).
-const INDIRECT_SCRIPT_INPUTS: &[(&str, &[&str])] = &[(
-    "scripts/exact_baselines_native.py",
-    // The --matrix choices reach import_module by module name, without a filename.
-    &["scripts/apple_tile_m1.py", "scripts/apple_tile_m2.py"],
-)];
+const INDIRECT_SCRIPT_INPUTS: &[(&str, &[&str])] = &[];
 
 struct Inputs {
     paths: &'static [&'static str],

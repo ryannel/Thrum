@@ -44,7 +44,7 @@ fn parts(selection: &CheckSelection) -> Vec<Part> {
         .collect()
 }
 
-const ALWAYS: [Step; 3] = [Step::ExactBaseline, Step::RepoGuards, Step::UndeclaredReads];
+const ALWAYS: [Step; 2] = [Step::RepoGuards, Step::UndeclaredReads];
 const COMPILING: [Step; 7] = [
     Step::ClippyWorkspace,
     Step::ClippyWasm,

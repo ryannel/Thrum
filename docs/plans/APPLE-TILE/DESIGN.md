@@ -98,7 +98,7 @@ fields, so a new reconstructor needs no change to toning, capture or the interfa
 An 8-bit picture is made in two passes. The first writes encoded sRGB into `Rgba8Unorm` with a small dither that leaves pure
 black and white exact. The second copies it to the surface unchanged (`present.wgsl`). Doing both in one pass would save
 a target. It was not done, because Metal's fast maths gives no promise that the merged shader produces the same bytes, and the
-exact image baselines and captures read that 8-bit image. On an extended-range surface one float pass writes straight to the
+reference pictures and captures read that 8-bit image. On an extended-range surface one float pass writes straight to the
 drawable, and [the first pass is left out](../APPLE-PRESENTATION/DESIGN.md#extended-range).
 
 ### Encoding stays on one thread

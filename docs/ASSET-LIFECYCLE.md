@@ -17,8 +17,8 @@ For anybody adding a file to this repository, making an asset, or leaving gigaby
 | Anything you are trying out | `tmp/<task>/` | no |
 | Build output | `target/`. Delete it whenever you like | no |
 
-Engine code never depends on a tool, an example or `tmp/`. The exact reference pictures are listed in
-`.config/exact-baselines.json`.
+Engine code never depends on a tool, an example or `tmp/`. The reference pictures are in
+`tests/fixtures/pictures/`, and `./dev pictures --accept` writes them.
 
 **`.orchestrate/evidence/` has no copy anywhere else.** Every worktree on this Mac shares it, and a lost disk loses it. Keep a
 short note there with the command, the revision and a few small pictures, not whole recordings. Older evidence is in Git's

@@ -18,7 +18,6 @@ pub(crate) enum Step {
     Profile2d,
     SdkSurface,
     SdkGuides,
-    ExactBaseline,
     RepoGuards,
     UndeclaredReads,
     ScriptSuites,
@@ -39,7 +38,6 @@ impl Step {
             Self::Profile2d => "2D profile guard",
             Self::SdkSurface => "game SDK surface guard",
             Self::SdkGuides => "SDK guide examples",
-            Self::ExactBaseline => "exact-baseline reference guard",
             Self::RepoGuards => "repository guards",
             Self::UndeclaredReads => "undeclared-read guard",
             Self::ScriptSuites => "script suites",
@@ -95,7 +93,7 @@ const LANES: &[Lane] = &[
 ];
 
 /// These build nothing. When one fails, no lane starts another step.
-const GUARDS: &[Step] = &[Step::ExactBaseline, Step::RepoGuards, Step::UndeclaredReads];
+const GUARDS: &[Step] = &[Step::RepoGuards, Step::UndeclaredReads];
 
 /// The lanes that compile at the same time: those with a folder, and the two that share `target`.
 const COMPILING: usize = 7;
