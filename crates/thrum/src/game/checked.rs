@@ -76,6 +76,15 @@ impl Game {
                     .iter()
                     .map(super::save::Persisted::saves)
                     .collect(),
+                content: game
+                    .content
+                    .iter()
+                    .map(crate::content::Source::records)
+                    .collect(),
+                unlisted: crate::content::unlisted(
+                    std::path::Path::new("assets/content"),
+                    &game.content,
+                ),
                 #[cfg(feature = "multiplayer")]
                 lobby: game.multiplayer.is_some(),
                 #[cfg(not(feature = "multiplayer"))]

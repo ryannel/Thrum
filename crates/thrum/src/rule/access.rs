@@ -350,6 +350,8 @@ pub(crate) enum Parameter {
     GlyphIdentity(String),
     #[cfg(feature = "multiplayer")]
     ConfirmedOnly(&'static str),
+    /// The records a rule reads.
+    Content(TypeId),
     /// The events a rule reads, which a trace counts.
     Events(String, TypeId, &'static str),
 }
@@ -368,6 +370,7 @@ impl Parameter {
             | Self::GlyphIdentity(name) => name,
             Self::Family => "Family",
             Self::Keep => "Keep",
+            Self::Content(_) => "Content",
             Self::Space => "Space2d",
             Self::Space3d => "Space3d",
             #[cfg(feature = "multiplayer")]
@@ -622,7 +625,7 @@ impl Signature {
                 | Parameter::GlyphIdentity(_) => {}
                 #[cfg(feature = "multiplayer")]
                 Parameter::ConfirmedOnly(_) => {}
-                Parameter::Events(..) => {}
+                Parameter::Events(..) | Parameter::Content(_) => {}
             }
         }
         columns
@@ -682,6 +685,7 @@ impl Signature {
                 | Parameter::CharacterIdentity(_)
                 | Parameter::Phase(..)
                 | Parameter::Events(..)
+                | Parameter::Content(_)
                 | Parameter::Random(_) => continue,
             };
             return Err(Error::refused(

@@ -1250,6 +1250,10 @@ impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
         aims.extend(AimMap::of::<A>());
     }
 
+    fn needs(needs: &mut Vec<super::Need>) {
+        needs.push(super::Need::of::<A>(super::NeedKind::Actions(A::CONTEXT)));
+    }
+
     fn item<'a>(
         scratch: &'a mut Self::Scratch,
         context: &'a FrameContext<'_>,

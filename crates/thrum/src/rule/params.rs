@@ -61,6 +61,10 @@ impl ParameterList {
         ));
     }
 
+    pub(crate) fn content<T: 'static>(&mut self) {
+        self.0.0.push(Parameter::Content(TypeId::of::<T>()));
+    }
+
     pub(crate) fn family(&mut self) {
         self.0.0.push(Parameter::Family);
     }

@@ -9,6 +9,9 @@
 
 - A game's own program answers `--help` with what it takes, and refuses an argument it doesn't know before it
   opens a window.
+- `thrum check` tells of a layer that only one side of the game uses, of records nobody reads or loads and of an
+  action map whose input context nothing enters. A running game tells of a prompt for a map that nothing reads and
+  of a clip on a model that doesn't have it.
 - A scene named without its values, such as `thrum shot --scene Results`, is refused with its fields and an example.
 - `Game::playtest` registers a scenario: a scene, a bot or a recorded run, when the play is over and the numbers to read.
   `thrum playtest` plays it over seeds and over values of a setting with no window, names the better value and
