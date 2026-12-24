@@ -14,6 +14,16 @@ const PROBE_STATE_INACTIVE: u32 = 2u;
 // Moves after which a probe keeps its mean. One in a gap too tight to clear never stops moving,
 // and would otherwise show a new 64-ray sample every update.
 const RESTARTING_MOVES: u32 = 4u;
+// How the light a probe's rays see tells that something changed. Each sample is measured in the
+// probe's own noise, never taken for less than NOISE_FLOOR of what it sees, and what keeps to one
+// side past SLACK adds up. A lasting shift of two deviations is found in a few updates, and one as
+// large as an opened door in two.
+const NOISE_FLOOR: f32 = 0.025;
+const SLACK: f32 = 0.75;
+const CHANGED: f32 = 6.0;
+// Updates for which a probe follows a change, and the most it then keeps of its mean at each.
+const FOLLOWING_UPDATES: u32 = 8u;
+const FOLLOWING_HYSTERESIS: f32 = 0.6;
 const IRR_INTERIOR: u32 = 6u;
 const IRR_TILE: u32 = 8u;
 const DIST_INTERIOR: u32 = 10u;
@@ -34,6 +44,7 @@ var<workgroup> shared_rad: array<vec3<f32>, 64>;
 var<workgroup> shared_dist: array<f32, 64>;
 var<workgroup> shared_kind: array<u32, 64>;
 var<workgroup> shared_hysteresis: f32;
+var<workgroup> shared_skip: u32;
 
 fn oct_decode(oct: vec2<f32>) -> vec3<f32> {
     var v = vec3<f32>(oct.x, oct.y, 1.0 - abs(oct.x) - abs(oct.y));
@@ -44,6 +55,32 @@ fn oct_decode(oct: vec2<f32>) -> vec3<f32> {
         v.y = (1.0 - abs(oct.x)) * sy;
     }
     return normalize(v);
+}
+
+fn encoded_light(radiance: vec3<f32>) -> f32 {
+    return pow(max(dot(radiance, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0), 0.2);
+}
+
+// The corner of a probe's tile in an atlas whose tiles are `side` across.
+fn tile_corner(probe_idx: u32, side: u32) -> vec3<i32> {
+    let dims = probe_config.dims_frame.xyz;
+    let per_cascade = dims.x * dims.y * dims.z;
+    let local = probe_idx % per_cascade;
+    return vec3<i32>(i32((local % dims.x) * side), i32((local / dims.x) * side), i32(probe_idx / per_cascade));
+}
+
+// Hand a settled probe's own light to the write pass, which writes every probe of the step.
+fn keep(slot: u32, tid: u32, probe_idx: u32) {
+    if tid < IRR_INTERIOR * IRR_INTERIOR {
+        let corner = tile_corner(probe_idx, IRR_TILE);
+        let texel = corner.xy + vec2<i32>(i32(1u + tid % IRR_INTERIOR), i32(1u + tid / IRR_INTERIOR));
+        staged_irr[slot * (IRR_INTERIOR * IRR_INTERIOR) + tid] = textureLoad(probe_irradiance_in, texel, corner.z, 0);
+    }
+    for (var t = tid; t < DIST_INTERIOR * DIST_INTERIOR; t = t + 64u) {
+        let corner = tile_corner(probe_idx, DIST_TILE);
+        let texel = corner.xy + vec2<i32>(i32(1u + t % DIST_INTERIOR), i32(1u + t / DIST_INTERIOR));
+        staged_dist[slot * (DIST_INTERIOR * DIST_INTERIOR) + t] = textureLoad(probe_distance_in, texel, corner.z, 0).rg;
+    }
 }
 
 @compute @workgroup_size(64, 1, 1)
@@ -79,7 +116,11 @@ fn main(
         shared_dist[tid] = res.distance;
         shared_kind[tid] = res.hit_kind;
     }
-    workgroupBarrier();
+    if tid == 0u { shared_skip = u32(req0.reach <= 0.0); }
+    if workgroupUniformLoad(&shared_skip) != 0u {
+        keep(slot, tid, probe_idx);
+        return;
+    }
 
     // Thread 0: Majercik 2021 probe relocation, active/inactive classification,
     // outer-cascade seeding for newly entered cells, and running-mean warmup
@@ -90,14 +131,19 @@ fn main(
         let was_new = prev_kind == PROBE_STATE_NEW;
         let prev_age = select((st.state >> 8u) & 0xffu, 0u, was_new);
         let prev_moves = select((st.state >> 16u) & 0xffu, 0u, was_new);
+        var following = select(st.state >> 24u, 0u, was_new);
 
         var backfaces = 0u;
+        var sheets = 0u;
+        var escapes = 0u;
         var closest_back_dist = 1e9;
         var closest_back_dir = vec3<f32>(0.0);
         var closest_front_dist = 1e9;
         var closest_front_dir = vec3<f32>(0.0);
         var farthest_front_dist = 0.0;
         var farthest_front_dir = vec3<f32>(0.0);
+        var light = 0.0;
+        var lit_rays = 0.0;
 
         for (var r = 0u; r < rays_per_probe; r = r + 1u) {
             let kind = shared_kind[r];
@@ -110,6 +156,10 @@ fn main(
                     closest_back_dir = dir;
                 }
             } else {
+                sheets += u32(kind == 3u);
+                escapes += u32(kind == 0u);
+                light += encoded_light(shared_rad[r]);
+                lit_rays += 1.0;
                 if d < closest_front_dist {
                     closest_front_dist = d;
                     closest_front_dir = dir;
@@ -123,7 +173,10 @@ fn main(
 
         let min_front = 0.15 * spacing;
         let max_offset = 0.45 * spacing;
-        let inside = f32(backfaces) / f32(max(rays_per_probe, 1u)) > 0.25;
+        // Behind a sheet is outside only where the rays also leave the scene, as they do under the
+        // ground. A ceiling of one plane closes the room that is behind it.
+        let quarter = rays_per_probe / 4u;
+        let inside = backfaces > quarter || (backfaces + sheets > quarter && escapes > quarter);
         var next_offset = st.offset;
 
         if inside && closest_back_dist < 1e8 {
@@ -146,20 +199,51 @@ fn main(
         let moved = any(next_offset != st.offset);
         st.offset = next_offset;
 
-        // Pure running-mean warmup: a newly entered probe averages its first 32 updates
-        // with exact 1/N weights (0.0, 0.5, 0.67, 0.75, ..., 0.97) instead of jumping
-        // straight to 0.97 after its first noisy 64-ray sample. Rays from inside geometry
-        // see black that lights nothing, so they never enter the mean.
-        let warmup_h = f32(prev_age) / f32(prev_age + 1u);
-        shared_hysteresis = select(min(warmup_h, probe_config.params.w), 1.0, inside);
+        // A probe that stood in a solid until now holds the light of another time.
+        let came_out = prev_kind == PROBE_STATE_INACTIVE && !inside;
+        // A new mean averages its first samples with equal weights, instead of keeping most of its
+        // first noisy one. A fill step that only passes light on starts again each time. Rays from
+        // inside geometry see black that lights nothing, so they never enter the mean.
+        let age = select(prev_age, 0u, came_out || probe_config.params.x == 1.0);
+        var keeps = min(f32(age) / f32(age + 1u), probe_config.params.w);
 
-        // The mean describes one place, so a probe that moves starts another.
+        // Follow a change: a door opened, a lamp lit, a crowd gone by.
+        let sample = light / max(lit_rays, 1.0);
+        if !inside {
+            if age == 0u {
+                st.seen = vec4<f32>(sample, 0.01 * sample * sample, 0.0, 0.0);
+                following = 0u;
+            } else {
+                let away = sample - st.seen.x;
+                let noise = sqrt(st.seen.y) + NOISE_FLOOR * max(st.seen.x, sample) + 1e-5;
+                let deviations = clamp(away / noise, -4.0, 4.0);
+                let rise = max(st.seen.z + deviations - SLACK, 0.0);
+                let fall = max(st.seen.w - deviations - SLACK, 0.0);
+                if max(rise, fall) > CHANGED {
+                    following = FOLLOWING_UPDATES;
+                    st.seen = vec4<f32>(sample, st.seen.y, 0.0, 0.0);
+                } else {
+                    let kept = min(f32(age) / f32(age + 1u), 0.95);
+                    st.seen = vec4<f32>(mix(sample, st.seen.x, kept),
+                        mix(away * away, st.seen.y, 0.9), rise, fall);
+                }
+            }
+        }
+        if following > 0u {
+            keeps = min(keeps, FOLLOWING_HYSTERESIS);
+            following -= 1u;
+        }
+        shared_hysteresis = select(keeps, 1.0, inside);
+
+        // The mean describes one place, so a probe that moves starts another. One that followed a
+        // change goes on from the few samples its mean then holds.
         let restart = moved && prev_moves < RESTARTING_MOVES;
-        let averaged = select(min(prev_age + 1u, 32u), prev_age, inside);
+        let held = select(age, 2u, following > 0u && age > 2u);
+        let averaged = select(min(held + 1u, 32u), prev_age, inside);
         let next_age = select(averaged, 0u, restart);
         let next_moves = min(prev_moves + u32(moved), RESTARTING_MOVES);
         let next_kind = select(PROBE_STATE_ACTIVE, PROBE_STATE_INACTIVE, inside);
-        st.state = next_kind | (next_age << 8u) | (next_moves << 16u);
+        st.state = next_kind | (next_age << 8u) | (next_moves << 16u) | (following << 24u);
         probe_states[probe_idx] = st;
     }
     workgroupBarrier();
@@ -194,8 +278,6 @@ fn main(
         );
         let encoded_old = textureLoad(probe_irradiance_in, tile_origin, i32(cascade_idx), 0).rgb;
 
-        // Pure CPU-scheduled hysteresis (0.97 at rest, lowered only when the Sun moves)
-        // keeps dark interiors rock-steady without 64-ray doorway noise tripping resets.
         let blended = mix(encoded_new, encoded_old, base_hysteresis);
         staged_irr[slot * (IRR_INTERIOR * IRR_INTERIOR) + tid] = vec4<f32>(blended, 1.0);
     }

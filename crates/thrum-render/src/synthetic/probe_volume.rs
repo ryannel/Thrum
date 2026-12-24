@@ -1,7 +1,9 @@
 //! Cascaded irradiance probe volume (LIGHTING WP2).
 //!
 //! Owns the camera-centred scrolling probe grids, irradiance and distance atlases,
-//! ray-request generation, blending, relocation and atlas writes. Delegates ray
+//! ray-request generation, blending, relocation and atlas writes. A picture takes one step, which
+//! updates every eighth probe. Where no light from before can be right it takes the rest of a fill
+//! as well, so that the first picture of a room is lit. Delegates ray
 //! tracing exclusively to `RAY-TRACING`'s batch provider (`raytrace::HardwareRayBatch`)
 //! and never names hardware ray queries itself.
 
@@ -26,8 +28,9 @@ use crate::synthetic::{RenderError, SceneContext};
 pub(crate) mod math;
 pub(crate) use math::{
     CASCADE_COUNT_U32, DISTANCE_ATLAS_HEIGHT, DISTANCE_ATLAS_WIDTH, DISTANCE_INTERIOR,
-    IRRADIANCE_ATLAS_HEIGHT, IRRADIANCE_ATLAS_WIDTH, IRRADIANCE_INTERIOR, PROBES_PER_FRAME,
-    ProbeState, ProbeVolumeConfig, RAYS_PER_FRAME, TOTAL_PROBES, VolumeSchedule,
+    IRRADIANCE_ATLAS_HEIGHT, IRRADIANCE_ATLAS_WIDTH, IRRADIANCE_INTERIOR, MAX_STEPS,
+    PROBES_PER_FRAME, ProbeState, ProbeVolumeConfig, RAYS_PER_FRAME, RAYS_PER_PROBE, TOTAL_PROBES,
+    VolumeSchedule,
 };
 
 /// Named compute passes for the probe volume.
@@ -35,6 +38,10 @@ pub(crate) const GENERATE_PASS: &str = "probe volume generate";
 pub(crate) const TRACE_PASS: &str = crate::synthetic::raytrace::batch::TRACE_PASS;
 pub(crate) const BLEND_PASS: &str = "probe volume blend";
 pub(crate) const WRITE_PASS: &str = "probe volume write";
+pub(crate) const FILL_PASS: &str = "probe volume fill";
+
+/// Bytes from one step's configuration to the next: every device can bind a uniform there.
+const CONFIG_STRIDE: usize = 256;
 
 /// Compute stage inside the scene frame graph.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -43,6 +50,8 @@ pub(crate) enum Stage {
     Trace,
     Blend,
     Write,
+    /// The rest of a fill, and nothing in most pictures.
+    Fill,
 }
 
 impl Stage {
@@ -52,6 +61,7 @@ impl Stage {
             Self::Trace => 1,
             Self::Blend => 2,
             Self::Write => 3,
+            Self::Fill => 4,
         }
     }
 
@@ -61,6 +71,7 @@ impl Stage {
             Self::Trace => TRACE_PASS,
             Self::Blend => BLEND_PASS,
             Self::Write => WRITE_PASS,
+            Self::Fill => FILL_PASS,
         }
     }
 }
@@ -94,8 +105,8 @@ pub(crate) fn read_wgsl(group: u32, first_binding: u32) -> String {
 
 /// WGSL helper supplied to `RAY-TRACING`'s batch provider so ray hits evaluate the
 /// exact same `probe_irradiance(world_point, world_normal, fallback)` as the forward
-/// light step. Ray hits pass `vec3(0.0)` as the unfilled fallback so
-/// closed rooms never seed their multi-bounce from open sky before probes fill.
+/// light step. Ray hits pass `vec3(0.0)` as the fallback, so that
+/// a closed room never takes its first bounce from the open sky.
 #[must_use]
 pub(crate) fn hit_indirect_wgsl(group: u32) -> String {
     format!(
@@ -150,7 +161,7 @@ impl ProbeVolume {
         [
             wgpu::BindGroupEntry {
                 binding: slots::PROBE_CONFIG,
-                resource: self.config_buffer.as_entire_binding(),
+                resource: step_config(&self.config_buffer),
             },
             wgpu::BindGroupEntry {
                 binding: slots::PROBE_STATES,
@@ -175,6 +186,8 @@ impl ProbeVolume {
 /// GPU resources and compute pipelines for the cascaded probe volume.
 pub(in crate::synthetic) struct ProbeVolume {
     schedule: VolumeSchedule,
+    /// Probes that each step of the pending picture updates.
+    steps: Vec<u32>,
     config_buffer: wgpu::Buffer,
     states_buffer: wgpu::Buffer,
     irradiance_view: wgpu::TextureView,
@@ -203,7 +216,7 @@ impl ProbeVolume {
         environment: EnvironmentProducts,
         hit_radiance: &HitRadianceProducts,
     ) -> Self {
-        let config_size = size_of::<ProbeVolumeConfig>() as u64;
+        let config_size = CONFIG_STRIDE as u64 * u64::from(MAX_STEPS);
         let batch_config_size = size_of::<RayBatchConfig>() as u64;
         let states_size = u64::from(TOTAL_PROBES) * size_of::<ProbeState>() as u64;
         let requests_size = u64::from(RAYS_PER_FRAME) * size_of::<RayBatchRequest>() as u64;
@@ -337,7 +350,7 @@ impl ProbeVolume {
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("probe volume read layout"),
                 entries: &[
-                    binding::uniform(0, compute_vis, config_size),
+                    step_config_layout(),
                     binding::storage(1, compute_vis, true, size_of::<ProbeState>() as u64),
                     binding::texture(
                         2,
@@ -361,7 +374,7 @@ impl ProbeVolume {
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: config_buffer.as_entire_binding(),
+                    resource: step_config(&config_buffer),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -387,7 +400,7 @@ impl ProbeVolume {
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("probe generate layout"),
                 entries: &[
-                    binding::uniform(0, compute_vis, config_size),
+                    step_config_layout(),
                     binding::storage(1, compute_vis, false, size_of::<ProbeState>() as u64),
                     binding::storage(2, compute_vis, false, size_of::<RayBatchRequest>() as u64),
                 ],
@@ -399,7 +412,7 @@ impl ProbeVolume {
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: config_buffer.as_entire_binding(),
+                    resource: step_config(&config_buffer),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -446,7 +459,7 @@ impl ProbeVolume {
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("probe blend layout"),
                 entries: &[
-                    binding::uniform(0, compute_vis, config_size),
+                    step_config_layout(),
                     binding::storage(1, compute_vis, false, size_of::<ProbeState>() as u64),
                     binding::storage(2, compute_vis, true, size_of::<RayBatchRequest>() as u64),
                     binding::storage(3, compute_vis, true, size_of::<RayBatchResult>() as u64),
@@ -473,7 +486,7 @@ impl ProbeVolume {
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: config_buffer.as_entire_binding(),
+                    resource: step_config(&config_buffer),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -525,7 +538,7 @@ impl ProbeVolume {
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("probe write layout"),
                 entries: &[
-                    binding::uniform(0, compute_vis, config_size),
+                    step_config_layout(),
                     binding::storage(1, compute_vis, true, 16),
                     binding::storage(2, compute_vis, true, 8),
                     binding::storage_texture(
@@ -551,7 +564,7 @@ impl ProbeVolume {
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: config_buffer.as_entire_binding(),
+                    resource: step_config(&config_buffer),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -588,6 +601,7 @@ impl ProbeVolume {
 
         Self {
             schedule: VolumeSchedule::new(),
+            steps: Vec::new(),
             config_buffer,
             states_buffer,
             irradiance_view,
@@ -618,19 +632,24 @@ impl ProbeVolume {
         RAYS_PER_FRAME
     }
 
-    /// Prepare the pending frame's probe config without committing state until `submitted()`.
+    /// Prepare the pending picture's steps without committing state until `submitted()`.
     pub(in crate::synthetic) fn update(
         &mut self,
         queue: &wgpu::Queue,
         camera: Vec3,
-        history_reset: bool,
+        cut: bool,
         sun_dir: Vec3,
         sun_irradiance: Vec3,
     ) {
-        let config = self
-            .schedule
-            .prepare(camera, history_reset, sun_dir, sun_irradiance);
-        queue.write_buffer(&self.config_buffer, 0, bytemuck::bytes_of(&config));
+        let configs = self.schedule.prepare(camera, cut, sun_dir, sun_irradiance);
+        let mut slots = vec![[0_u8; CONFIG_STRIDE]; configs.len()];
+        for (slot, config) in slots.iter_mut().zip(&configs) {
+            slot[..size_of::<ProbeVolumeConfig>()].copy_from_slice(bytemuck::bytes_of(config));
+        }
+        queue.write_buffer(&self.config_buffer, 0, slots.as_flattened());
+        self.steps.clear();
+        self.steps
+            .extend(configs.iter().map(|config| config.schedule[2]));
     }
 
     /// Commit the pending frame update after GPU submission succeeds.
@@ -643,7 +662,7 @@ impl ProbeVolume {
         self.schedule.invalidate();
     }
 
-    /// Declare the probe volume's resources and 4 ordered compute passes in the frame graph.
+    /// Declare the probe volume's resources and its ordered compute passes in the frame graph.
     pub(in crate::synthetic) fn append_graph(
         graph: &mut FrameGraph,
         keys: &mut BTreeSet<PipelineKey>,
@@ -716,9 +735,11 @@ impl ProbeVolume {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
         };
         let irradiance_prev = graph.resource(irr_desc.clone(), persistent(0x5056_0002))?;
-        let irradiance_next = graph.resource(irr_desc, persistent(0x5056_0003))?;
+        let irradiance_next = graph.resource(irr_desc.clone(), persistent(0x5056_0003))?;
         let distance_prev = graph.resource(dist_desc.clone(), persistent(0x5056_0004))?;
-        let distance_next = graph.resource(dist_desc, persistent(0x5056_0005))?;
+        let distance_next = graph.resource(dist_desc.clone(), persistent(0x5056_0005))?;
+        let irradiance_full = graph.resource(irr_desc, persistent(0x5056_0006))?;
+        let distance_full = graph.resource(dist_desc, persistent(0x5056_0007))?;
 
         let mut declare = |stage: Stage, accesses| {
             let key = PipelineRole::ProbeVolume(stage.slot()).key(base);
@@ -781,10 +802,23 @@ impl ProbeVolume {
             ],
         );
 
+        // Pass 5: all four again for each further step of a fill.
+        declare(
+            Stage::Fill,
+            vec![
+                Access::new(ray_structure.clone(), 0..1, AccessKind::RayQuery),
+                Access::new(states.clone(), 0..1, AccessKind::StorageRead),
+                Access::new(irradiance_next, 0..1, AccessKind::SampledRead),
+                Access::new(distance_next, 0..1, AccessKind::SampledRead),
+                Access::new(irradiance_full.clone(), 0..1, AccessKind::StorageWrite),
+                Access::new(distance_full.clone(), 0..1, AccessKind::StorageWrite),
+            ],
+        );
+
         // Forward opaque pass reads the updated probe volume.
         forward_accesses.push(Access::new(states.clone(), 0..1, AccessKind::StorageRead));
-        forward_accesses.push(Access::new(irradiance_next, 0..1, AccessKind::SampledRead));
-        forward_accesses.push(Access::new(distance_next, 0..1, AccessKind::SampledRead));
+        forward_accesses.push(Access::new(irradiance_full, 0..1, AccessKind::SampledRead));
+        forward_accesses.push(Access::new(distance_full, 0..1, AccessKind::SampledRead));
 
         Ok(GraphResources { states })
     }
@@ -795,55 +829,87 @@ impl ProbeVolume {
         frame: &mut SceneContext<'_>,
         compiled: &CompiledPass,
     ) -> Result<(), RenderError> {
-        match stage {
-            Stage::Generate => {
-                let mut pass = compiled
-                    .begin_compute(
-                        frame.encoder,
-                        frame.generation,
-                        frame.timings.as_deref_mut(),
-                    )?
-                    .ok_or(RenderError::GraphPassMismatch)?;
-                pass.set_pipeline(&self.generate_pipeline);
-                pass.set_bind_group(0, &self.generate_group, &[]);
-                pass.dispatch_workgroups(TOTAL_PROBES.div_ceil(64), 1, 1);
-                Ok(())
+        let fill = [Stage::Generate, Stage::Trace, Stage::Blend, Stage::Write];
+        let (stages, steps) = match stage {
+            Stage::Fill => (&fill[..], self.steps.get(1..).unwrap_or_default()),
+            _ => (&[stage][..], self.steps.get(..1).unwrap_or_default()),
+        };
+        if stage == Stage::Fill && steps.is_empty() {
+            if let Some(timings) = frame.timings.as_deref_mut() {
+                timings.record_cleared_pass(frame.generation, &compiled.name, compiled.timing)?;
             }
-            Stage::Trace => self.ray_batch.encode(
-                frame,
-                compiled,
-                &self.ray_batch_group,
-                &self.read_group,
-                RAYS_PER_FRAME,
-            ),
-            Stage::Blend => {
-                let mut pass = compiled
-                    .begin_compute(
-                        frame.encoder,
-                        frame.generation,
-                        frame.timings.as_deref_mut(),
-                    )?
-                    .ok_or(RenderError::GraphPassMismatch)?;
-                pass.set_pipeline(&self.blend_pipeline);
-                pass.set_bind_group(0, &self.blend_group, &[]);
-                pass.dispatch_workgroups(PROBES_PER_FRAME, 1, 1);
-                Ok(())
-            }
-            Stage::Write => {
-                let mut pass = compiled
-                    .begin_compute(
-                        frame.encoder,
-                        frame.generation,
-                        frame.timings.as_deref_mut(),
-                    )?
-                    .ok_or(RenderError::GraphPassMismatch)?;
-                pass.set_pipeline(&self.write_pipeline);
-                pass.set_bind_group(0, &self.write_group, &[]);
-                pass.dispatch_workgroups(PROBES_PER_FRAME, 1, 1);
-                Ok(())
+            return Ok(());
+        }
+        let scene = if stages.contains(&Stage::Trace) {
+            Some(self.ray_batch.scene_groups(frame)?)
+        } else {
+            None
+        };
+        let mut pass = compiled
+            .begin_compute(
+                frame.encoder,
+                frame.generation,
+                frame.timings.as_deref_mut(),
+            )?
+            .ok_or(RenderError::GraphPassMismatch)?;
+        let offsets = (0_u32..)
+            .step_by(CONFIG_STRIDE)
+            .skip(usize::from(stage == Stage::Fill));
+        for (offset, &probes) in offsets.zip(steps) {
+            for stage in stages {
+                match (stage, &scene) {
+                    (Stage::Generate, _) => {
+                        pass.set_pipeline(&self.generate_pipeline);
+                        pass.set_bind_group(0, &self.generate_group, &[offset]);
+                        pass.dispatch_workgroups(TOTAL_PROBES.div_ceil(64), 1, 1);
+                    }
+                    (Stage::Trace, Some(scene)) => self.ray_batch.dispatch(
+                        &mut pass,
+                        scene,
+                        &self.ray_batch_group,
+                        (&self.read_group, offset),
+                        probes * RAYS_PER_PROBE,
+                    ),
+                    (Stage::Blend, _) => {
+                        pass.set_pipeline(&self.blend_pipeline);
+                        pass.set_bind_group(0, &self.blend_group, &[offset]);
+                        pass.dispatch_workgroups(probes, 1, 1);
+                    }
+                    (Stage::Write, _) => {
+                        pass.set_pipeline(&self.write_pipeline);
+                        pass.set_bind_group(0, &self.write_group, &[offset]);
+                        pass.dispatch_workgroups(probes, 1, 1);
+                    }
+                    (Stage::Trace | Stage::Fill, _) => return Err(RenderError::GraphPassMismatch),
+                }
             }
         }
+        Ok(())
     }
+}
+
+/// One step's configuration, which a compute pass finds at the step's own offset.
+fn step_config(buffer: &wgpu::Buffer) -> wgpu::BindingResource<'_> {
+    wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+        buffer,
+        offset: 0,
+        size: wgpu::BufferSize::new(size_of::<ProbeVolumeConfig>() as u64),
+    })
+}
+
+fn step_config_layout() -> wgpu::BindGroupLayoutEntry {
+    let mut entry = binding::uniform(
+        0,
+        wgpu::ShaderStages::COMPUTE,
+        size_of::<ProbeVolumeConfig>() as u64,
+    );
+    if let wgpu::BindingType::Buffer {
+        has_dynamic_offset, ..
+    } = &mut entry.ty
+    {
+        *has_dynamic_offset = true;
+    }
+    entry
 }
 
 impl SceneContext<'_> {

@@ -231,7 +231,7 @@ impl HitTable {
             color,
             normal_offset,
             emission,
-            padding: 0,
+            sheet: u32::from(normals.is_some_and(RayNormals::is_sheet)),
         });
     }
 

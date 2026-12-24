@@ -143,7 +143,6 @@ pub(super) struct LampShadows {
     plan: Plan,
     /// The maps to fill for this picture.
     due: LampMapRefresh,
-    lamps: wgpu::Buffer,
     refresh: wgpu::Buffer,
     source: Source,
 }
@@ -155,10 +154,21 @@ enum Source {
 }
 
 struct Traced {
+    lamps: wgpu::Buffer,
     distances: wgpu::TextureView,
     sampler: wgpu::Sampler,
     layout: PipelineInput<wgpu::BindGroupLayout>,
     trace: crate::runtime::ComputePipeline,
+}
+
+/// A uniform buffer that holds one `T`.
+fn uniform<T>(device: &DeviceSite, label: &str) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size: size_of::<T>() as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
 }
 
 impl Traced {
@@ -211,6 +221,7 @@ impl Traced {
                 ..Default::default()
             });
         Self {
+            lamps: uniform::<LampMaps>(device, "lamp map places"),
             distances,
             sampler: device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("lamp maps"),
@@ -241,15 +252,7 @@ impl LampShadows {
             governor_steps: None,
         }])
         .expect("valid lamp shadow control");
-        let uniform = |label, size| {
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some(label),
-                size,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            })
-        };
-        let refresh = uniform("lamp map refresh", size_of::<LampMapRefresh>() as u64);
+        let refresh = uniform::<LampMapRefresh>(device, "lamp map refresh");
         let source = match method {
             LampShadowMethod::Traced => Source::Traced(Traced::new(device)),
             LampShadowMethod::Drawn => Source::Drawn(Box::new(drawn::Drawn::new(
@@ -260,7 +263,6 @@ impl LampShadows {
             settings,
             plan: Plan::default(),
             due: LampMapRefresh::zeroed(),
-            lamps: uniform("lamp map places", size_of::<LampMaps>() as u64),
             refresh,
             source,
         }
@@ -276,10 +278,13 @@ impl LampShadows {
         let most = self.settings.knobs()[0].value as usize;
         let maps;
         (maps, self.due) = self.plan.update(lights, eye, most);
-        queue.write_buffer(&self.lamps, 0, bytemuck::bytes_of(&maps));
-        // Drawing decides later which of the maps would come out as they are.
-        if matches!(self.source, Source::Traced(_)) {
-            queue.write_buffer(&self.refresh, 0, bytemuck::bytes_of(&self.due));
+        match &self.source {
+            Source::Traced(traced) => {
+                queue.write_buffer(&traced.lamps, 0, bytemuck::bytes_of(&maps));
+                queue.write_buffer(&self.refresh, 0, bytemuck::bytes_of(&self.due));
+            }
+            // Drawing decides later which of the maps would come out as they are.
+            Source::Drawn(drawn) => queue.write_buffer(&drawn.maps, 0, bytemuck::bytes_of(&maps)),
         }
     }
 
@@ -325,13 +330,9 @@ impl LampShadows {
 
     pub(super) fn layout_entries(method: LampShadowMethod) -> Vec<wgpu::BindGroupLayoutEntry> {
         let stage = wgpu::ShaderStages::FRAGMENT;
-        let mut entries = vec![binding::uniform(
-            slots::LAMP_MAPS,
-            stage,
-            size_of::<LampMaps>() as u64,
-        )];
         match method {
-            LampShadowMethod::Traced => entries.extend([
+            LampShadowMethod::Traced => vec![
+                binding::uniform(slots::LAMP_MAPS, stage, size_of::<LampMaps>() as u64),
                 binding::texture(
                     slots::LAMP_MAP_DISTANCES,
                     stage,
@@ -343,21 +344,23 @@ impl LampShadows {
                     stage,
                     wgpu::SamplerBindingType::NonFiltering,
                 ),
-            ]),
-            LampShadowMethod::Drawn => {
-                entries.push(binding::storage(slots::LAMP_MAP_DISTANCES, stage, true, 4));
-            }
+            ],
+            LampShadowMethod::Drawn => vec![binding::storage(
+                slots::LAMP_MAP_DISTANCES,
+                stage,
+                true,
+                drawn::MAP_BYTES,
+            )],
         }
-        entries
     }
 
     pub(super) fn bindings(&self) -> Vec<wgpu::BindGroupEntry<'_>> {
-        let mut entries = vec![wgpu::BindGroupEntry {
-            binding: slots::LAMP_MAPS,
-            resource: self.lamps.as_entire_binding(),
-        }];
         match &self.source {
-            Source::Traced(traced) => entries.extend([
+            Source::Traced(traced) => vec![
+                wgpu::BindGroupEntry {
+                    binding: slots::LAMP_MAPS,
+                    resource: traced.lamps.as_entire_binding(),
+                },
                 wgpu::BindGroupEntry {
                     binding: slots::LAMP_MAP_DISTANCES,
                     resource: wgpu::BindingResource::TextureView(&traced.distances),
@@ -366,13 +369,12 @@ impl LampShadows {
                     binding: slots::LAMP_MAP_SAMPLER,
                     resource: wgpu::BindingResource::Sampler(&traced.sampler),
                 },
-            ]),
-            Source::Drawn(drawn) => entries.push(wgpu::BindGroupEntry {
+            ],
+            Source::Drawn(drawn) => vec![wgpu::BindGroupEntry {
                 binding: slots::LAMP_MAP_DISTANCES,
-                resource: drawn.distances.as_entire_binding(),
-            }),
+                resource: drawn.maps.as_entire_binding(),
+            }],
         }
-        entries
     }
 }
 
@@ -397,7 +399,7 @@ pub(super) fn append_graph(
             let (faces, maps) = drawn::append_graph(graph, prepared_keys, base_key, casters)?;
             forward.push(Access::new(
                 maps,
-                0..drawn::DISTANCE_BYTES,
+                0..drawn::MAP_BYTES,
                 AccessKind::StorageRead,
             ));
             return Ok(Some(faces));

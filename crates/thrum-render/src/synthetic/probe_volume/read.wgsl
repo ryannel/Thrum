@@ -207,19 +207,12 @@ fn probe_irradiance(
     normal: vec3<f32>,
     fallback_sky: vec3<f32>,
 ) -> vec3<f32> {
-    let fill_alpha = probe_config.params.x;
-    if fill_alpha <= 0.0 {
-        return fallback_sky;
-    }
-
     var result = fallback_sky;
-    var found = false;
 
     for (var c = 0u; c < 4u; c = c + 1u) {
         let sample = probe_sample_cascade(c, world_position, normal);
         if sample.valid {
             result = sample.irradiance;
-            found = true;
             if sample.outer_blend > 0.0 {
                 var outer = fallback_sky;
                 if c + 1u < 4u {
@@ -234,8 +227,5 @@ fn probe_irradiance(
         }
     }
 
-    if !found {
-        return fallback_sky;
-    }
-    return mix(fallback_sky, result, fill_alpha);
+    return result;
 }

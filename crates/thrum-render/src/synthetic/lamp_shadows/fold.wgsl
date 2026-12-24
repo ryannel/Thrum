@@ -1,6 +1,6 @@
 @group(0) @binding(0) var faces: texture_depth_2d;
 @group(0) @binding(1) var<uniform> refresh: LampMapRefresh;
-@group(0) @binding(2) var<storage, read_write> distances: array<f32>;
+@group(0) @binding(2) var<storage, read_write> maps: DrawnLampMaps;
 
 // Further than any lamp reaches: nothing is in the way.
 const LAMP_CLEAR: f32 = 1e9;
@@ -43,5 +43,5 @@ fn fold(@builtin(global_invocation_id) id: vec3<u32>) {
     let corner = vec2<i32>(vec2(tile%columns,tile/columns))*side;
     let near = nearness(corner,side,vec2(across.x*0.5+0.5,0.5-across.y*0.5)*f32(side));
     let away = select(LAMP_CLEAR,row[2].w/max(near*ahead,1e-12),near > 0.0);
-    distances[(u32(row[1].w)*LAMP_MAP_TEXELS+id.y)*LAMP_MAP_TEXELS+id.x] = away;
+    maps.distances[(u32(row[1].w)*LAMP_MAP_TEXELS+id.y)*LAMP_MAP_TEXELS+id.x] = away;
 }

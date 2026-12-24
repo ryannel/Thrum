@@ -20,7 +20,7 @@ use crate::graph::{
     PipelineKey, ResourceDescriptor, ResourceId, ResourceScope,
 };
 use crate::pass_key::{PassKey, PipelineRole};
-use crate::records::{LampMapRefresh, ShadowView};
+use crate::records::{LampMapRefresh, LampMaps, ShadowView};
 use crate::runtime::{ComputePipeline, DeviceSite, RenderPipeline};
 
 /// The image all the faces are drawn in. It holds the faces of eight lamps at the size that makes
@@ -31,6 +31,8 @@ const FACE_SIDES: [u32; 2] = [256, 128];
 pub(crate) const CASTER_BITS: u32 = 27;
 /// No caster this near a lamp is drawn, whatever the lamp's own body is.
 const NEAREST: f32 = 0.01;
+/// Bytes from one face's view to the next: every device can bind a uniform there.
+const VIEW_STRIDE: usize = 256;
 /// Pictures a map is drawn again for after nothing round its lamp has changed. A recording that
 /// was never submitted cannot then leave an old map standing.
 const SETTLED: u8 = 4;
@@ -144,7 +146,8 @@ impl Recorded {
         self.casters.clear();
         for caster in casters {
             let swept = caster.bounds.swept(caster.instance);
-            let moves = caster.instance.previous[3] != caster.instance.current[3]
+            let place = |pose: [[f32; 4]; 4]| pose[3].map(f32::to_bits);
+            let moves = place(caster.instance.previous) != place(caster.instance.current)
                 || caster.instance.basis_blends();
             for (row, (lamp, (seen, changes))) in (0..).zip(due.maps.iter().zip(&mut round)) {
                 let [x, y, z, reach] = lamp[0];
@@ -170,6 +173,11 @@ impl Recorded {
         let mut kept = [None; MAPS];
         let mut refresh = LampMapRefresh::zeroed();
         for (row, (seen, changes)) in round.into_iter().enumerate() {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "the lane holds the number of a map"
+            )]
             let map = due.maps[row][1][3] as usize;
             let seen = seen.finish();
             let last = &mut self.round[map];
@@ -227,17 +235,13 @@ pub(in crate::synthetic) struct Drawn {
     refresh: wgpu::Buffer,
     entries_layout: wgpu::BindGroupLayout,
     casters: RenderPipeline,
-    pub(super) distances: wgpu::Buffer,
+    pub(super) maps: wgpu::Buffer,
     fold_group: wgpu::BindGroup,
     fold: ComputePipeline,
     recorded: Mutex<Recorded>,
 }
 
 impl Drawn {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one preparation makes the image, its two passes and the buffer they fill"
-    )]
     pub(super) fn new(
         device: &DeviceSite,
         queue: &wgpu::Queue,
@@ -245,7 +249,7 @@ impl Drawn {
         instances: &wgpu::BindGroupLayout,
     ) -> Self {
         let most = MAPS * 6;
-        let stride = u64::from(device.limits().min_uniform_buffer_offset_alignment.max(256));
+        let stride = VIEW_STRIDE as u64;
         let views = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("lamp faces"),
             size: stride * most as u64,
@@ -332,10 +336,10 @@ impl Drawn {
                 view_formats: &[],
             })
             .create_view(&wgpu::TextureViewDescriptor::default());
-        let distances = device.create_buffer(&wgpu::BufferDescriptor {
+        let maps = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("lamp maps"),
-            size: DISTANCE_BYTES,
-            usage: wgpu::BufferUsages::STORAGE,
+            size: MAP_BYTES,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let stage = wgpu::ShaderStages::COMPUTE;
@@ -349,7 +353,7 @@ impl Drawn {
                     wgpu::TextureViewDimension::D2,
                 ),
                 binding::uniform(1, stage, refresh_bytes),
-                binding::storage(2, stage, false, DISTANCE_BYTES),
+                binding::storage(2, stage, false, MAP_BYTES),
             ],
         });
         let fold_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -366,7 +370,7 @@ impl Drawn {
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: distances.as_entire_binding(),
+                    resource: maps.as_entire_binding(),
                 },
             ],
         });
@@ -393,7 +397,7 @@ impl Drawn {
             refresh: refresh.clone(),
             entries_layout: entries_layout.into_raw(),
             casters,
-            distances,
+            maps,
             fold_group,
             fold,
             recorded: Mutex::new(Recorded::default()),
@@ -411,9 +415,8 @@ impl Drawn {
         let refresh = recorded.place(due, casters, contributed);
         self.queue
             .write_buffer(&self.refresh, 0, bytemuck::bytes_of(&refresh));
-        let stride = self.views.size() as usize / self.view_groups.len();
-        let mut views = vec![0; refresh.count[0] as usize * 6 * stride];
-        for (tile, view) in views.chunks_exact_mut(stride).enumerate() {
+        let mut views = vec![[0; VIEW_STRIDE]; refresh.count[0] as usize * 6];
+        for (tile, view) in views.iter_mut().enumerate() {
             let lamp = &refresh.maps[tile / 6];
             let view_record = ShadowView {
                 light_view_proj: face_matrix(lamp, tile % 6).to_cols_array_2d(),
@@ -422,7 +425,8 @@ impl Drawn {
             };
             view[..size_of::<ShadowView>()].copy_from_slice(bytemuck::bytes_of(&view_record));
         }
-        self.queue.write_buffer(&self.views, 0, &views);
+        self.queue
+            .write_buffer(&self.views, 0, views.as_flattened());
         let entries: Vec<_> = recorded.casters.iter().map(|placed| placed.entry).collect();
         let bytes = size_of_val(entries.as_slice()) as u64;
         let held = recorded
@@ -514,7 +518,8 @@ fn face_matrix(lamp: &[[f32; 4]; 4], face: usize) -> Mat4 {
 
 const FACES_USAGE: wgpu::TextureUsages =
     wgpu::TextureUsages::RENDER_ATTACHMENT.union(wgpu::TextureUsages::TEXTURE_BINDING);
-pub(super) const DISTANCE_BYTES: u64 = MAPS as u64 * SIDE as u64 * SIDE as u64 * 4;
+pub(super) const MAP_BYTES: u64 =
+    size_of::<LampMaps>() as u64 + MAPS as u64 * SIDE as u64 * SIDE as u64 * 4;
 
 /// The graph's names for the faces and what draws them.
 pub(in crate::synthetic) struct DrawnReads<'a> {
@@ -551,7 +556,7 @@ pub(super) fn append_graph(
     )?;
     let maps = graph.resource(
         ResourceDescriptor::Buffer {
-            bytes: DISTANCE_BYTES,
+            bytes: MAP_BYTES,
             usage: wgpu::BufferUsages::STORAGE,
         },
         owned(1),
@@ -585,11 +590,7 @@ pub(super) fn append_graph(
             pipeline: Some(key),
             accesses: vec![
                 Access::new(faces.clone(), 0..1, AccessKind::SampledRead),
-                Access::new(
-                    maps.clone(),
-                    0..DISTANCE_BYTES,
-                    AccessKind::StorageReadWrite,
-                ),
+                Access::new(maps.clone(), 0..MAP_BYTES, AccessKind::StorageReadWrite),
             ],
             external_side_effect: true,
         },

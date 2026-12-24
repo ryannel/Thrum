@@ -1,11 +1,9 @@
-@group(1) @binding(16) var<uniform> lamp_maps: LampMaps;
-
 // How much of a lamp's light reaches this point past what stands round the lamp, filtered over
 // three texels. Each texel is compared with the plane of the surface in that texel's own
 // direction, so a surface seen at a slant does not shade itself.
 fn lamp_seen(index: u32, point: vec3<f32>, normal: vec3<f32>, arrives: vec3<f32>) -> f32 {
     if index >= 256u || all(arrives <= vec3(0.0)) { return 1.0; }
-    let map = lamp_maps.lamps[index];
+    let map = lamp_map_of(index);
     if map.w < 0.0 { return 1.0; }
     let away = point-map.xyz;
     // Winding flips under mirrored transforms and light falls on a leaf's either side. The side

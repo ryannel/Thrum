@@ -8,6 +8,13 @@ struct LampMapRefresh {
     maps: array<array<vec4<f32>,4>,32>,
 }
 
+// The maps of a device that draws them, in one buffer with the lamps they belong to: a portable
+// device has no uniform or image left for them.
+struct DrawnLampMaps {
+    lamps: array<vec4<f32>,256>,
+    distances: array<f32>,
+}
+
 // The octahedral map round a lamp: every direction from it on one square, with a gutter that
 // repeats the texels across each edge so a filter never sees a seam.
 const LAMP_MAP_SIDE: f32 = 252.0;

@@ -8,7 +8,8 @@ struct RayHitRecord {
     color: vec3<f32>,
     normal_offset: u32,
     emission: vec3<f32>,
-    padding: u32,
+    // One where the mesh closes no volume, so its back is no sign of being inside it.
+    sheet: u32,
 }
 
 struct RayHitConfig {
@@ -29,6 +30,7 @@ struct RayHitRadiance {
 struct RayHitRaw {
     hit: bool,
     front_face: bool,
+    sheet: bool,
     distance: f32,
     radiance: vec3<f32>,
 }
@@ -186,7 +188,7 @@ fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, see
     while rayQueryProceed(&query) {}
     let hit = rayQueryGetCommittedIntersection(&query);
     if hit.kind == RAY_QUERY_INTERSECTION_NONE {
-        return RayHitRaw(false, true, reach, vec3<f32>(0.0));
+        return RayHitRaw(false, true, false, reach, vec3<f32>(0.0));
     }
     let record = ray_hit_records[hit.instance_index];
     let hit_point = origin + direction * hit.t;
@@ -221,7 +223,7 @@ fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, see
     let hazed = aerial.transmission * surface
         + aerial_radiance(aerial.scatter.rgb)
         + vec3<f32>(aerial.night);
-    return RayHitRaw(true, surface_hit.front_face, hit.t, hazed);
+    return RayHitRaw(true, surface_hit.front_face, record.sheet != 0u, hit.t, hazed);
 }
 
 // Trace one closest-hit ray against reflected instances and return the lit
