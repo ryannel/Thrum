@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write person.glb: a small traveller in a cloak who stands, walks and runs.
+"""Write person.glb: a small traveller in a cloak who stands, walks, runs, jumps and climbs.
 
 Change a number and run `python3 assets/person.py`. A running game shows the new walk.
 It needs Python 3 and nothing else. The person faces +z, as glTF says, with +x to the left.
@@ -135,28 +135,40 @@ def pose_of(turns, hips):
 def bend_leg(turns, hips, side, ankle, foot, toe, out):
     """Bend a leg so that its ankle is at `ankle`, with its knee forward."""
     top = add(hips, rotate(turns["hips"], BONES[f"thigh_{side}"][1]))
-    down = sub(ankle, top)
-    reach = min(math.sqrt(sum(x * x for x in down)), 0.998 * (THIGH + SHIN))
-    along = unit(down)
     # The knee's hinge lies across the leg, turned out as far as the foot is.
-    hinge = unit(cross(along, rotate(turn(Y, out), Z)))
-    knee = math.acos((THIGH**2 + reach**2 - SHIN**2) / (2 * THIGH * reach))
-    middle = math.acos((SHIN**2 + reach**2 - THIGH**2) / (2 * SHIN * reach))
-    for bone, way in ((f"thigh_{side}", knee), (f"shin_{side}", -middle)):
-        bent = rotate(turn(hinge, math.degrees(way)), along)
-        turns[bone] = frame(hinge, bent)
+    ahead = rotate(turn(Y, out), Z)
+    bend_two(turns, (f"thigh_{side}", f"shin_{side}"), (THIGH, SHIN), top, ankle, ahead)
     turns[f"foot_{side}"] = times(turn(Y, out), turn(X, foot))
     turns[f"toe_{side}"] = times(turn(Y, out), turn(X, toe))
+
+
+def bend_two(turns, bones, lengths, top, end, toward):
+    """Turn two bones of these lengths so that they reach from `top` to `end`, bent `toward`."""
+    upper, lower = lengths
+    down = sub(end, top)
+    reach = min(math.sqrt(sum(x * x for x in down)), 0.998 * (upper + lower))
+    along = unit(down)
+    hinge = unit(cross(along, toward))
+    first = math.acos((upper**2 + reach**2 - lower**2) / (2 * upper * reach))
+    second = math.acos((lower**2 + reach**2 - upper**2) / (2 * lower * reach))
+    for bone, way in zip(bones, (first, -second)):
+        turns[bone] = frame(hinge, rotate(turn(hinge, math.degrees(way)), along))
 
 
 def frame(hinge, down):
     """The turn that takes -y to `down` and x to `hinge`, turned the short way."""
     x, y = scale(hinge, -1), scale(down, -1)
     z = cross(x, y)
-    rows = list(zip(x, y, z))
-    w = math.sqrt(max(0.0, 1 + rows[0][0] + rows[1][1] + rows[2][2])) / 2
-    return ((rows[2][1] - rows[1][2]) / (4 * w), (rows[0][2] - rows[2][0]) / (4 * w),
-            (rows[1][0] - rows[0][1]) / (4 * w), w)
+    # The largest part of the turn is found first, and the others from it.
+    a, b, c = zip(x, y, z)
+    trace = (a[0], b[1], c[2])
+    whole = [math.sqrt(max(0.0, 1 + 2 * part - sum(trace))) / 2 for part in trace]
+    whole.append(math.sqrt(max(0.0, 1 + sum(trace))) / 2)
+    pairs = {(0, 1): b[0] + a[1], (0, 2): c[0] + a[2], (1, 2): c[1] + b[2],
+             (0, 3): c[1] - b[2], (1, 3): a[2] - c[0], (2, 3): b[0] - a[1]}
+    most = max(range(4), key=lambda part: whole[part])
+    return tuple(whole[most] if part == most else
+                 pairs[min(part, most), max(part, most)] / (4 * whole[most]) for part in range(4))
 
 
 def foot_at(gait, at):
@@ -249,6 +261,102 @@ def idling(at):
         turns[f"upperarm_{side}"] = upper
         turns[f"forearm_{side}"] = times(upper, times(turn(Y, -sign * 18), turn(X, -17 - breath)))
         turns[f"hand_{side}"] = times(turns[f"forearm_{side}"], turn(X, -6))
+    return pose_of(turns, hips)
+
+
+def between(poses, at):
+    """The numbers of a few poses, eased from each to the next. Each pose has its time first."""
+    for (start, *a), (end, *b) in zip(poses, poses[1:]):
+        if at <= end:
+            share = smooth((at - start) / (end - start))
+            return [x + (y - x) * share for x, y in zip(a, b)]
+    return list(poses[-1][1:])
+
+
+def in_the_air(hips, lean, knees, arms):
+    """A pose off the ground: how high the hips are, how far the trunk leans, how far each knee is
+    drawn up and ahead, and how far the arms are lifted to the side and bent."""
+    hips = (0, hips, 0)
+    turns = {"hips": turn(X, lean * 0.5), "spine": turn(X, lean * 0.8), "chest": turn(X, lean),
+             "neck": turn(X, lean * 0.4), "head": turn(X, -lean * 0.2)}
+    leg = THIGH + SHIN
+    for (side, sign), (drawn, ahead) in zip((("l", 1), ("r", -1)), knees):
+        ankle = (sign * 0.10, hips[1] - 0.02 - leg * (1 - drawn), ahead)
+        bend_leg(turns, hips, side, ankle, 28 * min(1, drawn * 5), 0, sign * 7)
+        out, forward, bent = arms
+        upper = times(turn(Z, sign * out), turn(X, -forward))
+        turns[f"upperarm_{side}"] = upper
+        turns[f"forearm_{side}"] = times(upper, times(turn(Y, -sign * 30), turn(X, -bent)))
+        turns[f"hand_{side}"] = times(turns[f"forearm_{side}"], turn(X, -5))
+    return pose_of(turns, hips)
+
+
+# Poses in time: lean, how far the left knee is drawn up and ahead, the same of the right, and the
+# arms. The game leaves the ground at the first, and a figure falls once it no longer rises.
+LEAP = [(0, 8, 0.01, -0.10, 0.02, -0.02, 14, -20, 20), (0.35, 3, 0.05, -0.02, 0.20, 0.17, 38, 40, 55),
+        (1, 5, 0.10, 0.00, 0.22, 0.16, 46, 34, 48)]
+STOOD = 0.9215
+
+
+def leaping(at):
+    lean, left, left_ahead, right, right_ahead, *arms = between(LEAP, at)
+    return in_the_air(STOOD, lean, ((left, left_ahead), (right, right_ahead)), arms)
+
+
+def falling(at):
+    sway = wave(at)
+    knees = ((0.10 + 0.01 * sway, 0.02), (0.17 - 0.015 * sway, 0.14))
+    return in_the_air(STOOD, 6 + sway, knees, (52 + 5 * sway, 22, 42))
+
+
+def landing(at):
+    """Both feet stay where they come down, and the hips sink and rise over them."""
+    low, lean, out, forward, bent = between(
+        [(0, 0.035, 7, 48, 18, 38), (0.28, 0.15, 17, 30, 26, 46), (1, 0, 0, 8, 0, 18)], at)
+    hips = (0, STOOD - low, -0.35 * low)
+    turns = {"hips": turn(X, lean), "spine": turn(X, lean * 1.3), "chest": turn(X, 2 + lean * 1.6),
+             "neck": turn(X, 3), "head": turn(X, -lean * 0.3)}
+    for side, sign in (("l", 1), ("r", -1)):
+        bend_leg(turns, hips, side, (sign * 0.095, ANKLE, 0.0), 0, 0, sign * 9)
+        upper = times(turn(Z, sign * out), turn(X, -forward))
+        turns[f"upperarm_{side}"] = upper
+        turns[f"forearm_{side}"] = times(upper, times(turn(Y, -sign * 18), turn(X, -bent)))
+        turns[f"hand_{side}"] = times(turns[f"forearm_{side}"], turn(X, -6))
+    return pose_of(turns, hips)
+
+
+# A ladder ahead: how far off it is, how high it is climbed in two steps, and the share of that time
+# in which a hand or a foot is on a rung. The body goes up, so what is on a rung goes down here.
+LADDER, CLIMB, ON_RUNG = 0.27, 0.6, 0.62
+
+
+def on_ladder(at, low, out):
+    """How high something is that takes a rung, goes down with it and lets go for the next."""
+    at %= 1
+    if at < ON_RUNG:
+        return low + CLIMB * (ON_RUNG - at), LADDER
+    share = (at - ON_RUNG) / (1 - ON_RUNG)
+    return low + CLIMB * ON_RUNG * smooth(share), LADDER - out * math.sin(math.pi * share)
+
+
+def climbing(at):
+    sway = wave(at - ON_RUNG / 2 + 0.25)
+    hips = (0.02 * sway, 0.90, 0.0)
+    turns = {"hips": times(turn(Y, 3 * sway), turn(Z, -4 * sway)), "spine": turn(X, 3),
+             "chest": times(turn(X, 4), turn(Z, 3 * sway)), "neck": turn(X, -6), "head": turn(X, -9)}
+    chest = add(add(hips, rotate(turns["hips"], BONES["spine"][1])),
+                rotate(turns["spine"], BONES["chest"][1]))
+    for side, sign, late in (("l", 1, 0.0), ("r", -1, 0.5)):
+        height, off = on_ladder(at + late, 0.20, 0.13)
+        # The ball of the foot is on the rung.
+        ankle = (sign * 0.10, height + ANKLE, off - BALL)
+        bend_leg(turns, hips, side, ankle, 6, 0, sign * 14)
+        height, off = on_ladder(at + late + 0.5, 1.28, 0.10)
+        top = add(chest, rotate(turns["chest"], BONES[f"upperarm_{side}"][1]))
+        wrist = (sign * 0.17, height, off - 0.05)
+        bones, lengths = (f"upperarm_{side}", f"forearm_{side}"), (0.255, 0.235)
+        bend_two(turns, bones, lengths, top, wrist, (sign * 0.8, -1, -0.5))
+        turns[f"hand_{side}"] = turn(X, -160)
     return pose_of(turns, hips)
 
 
@@ -614,4 +722,8 @@ if __name__ == "__main__":
         ("Idle", IDLE_SECONDS, idling),
         ("Walk", WALK.seconds, lambda at: going(WALK, at)),
         ("Run", RUN.seconds, lambda at: going(RUN, at)),
+        ("Jump_Start", 0.5, leaping),
+        ("Fall", 1.2, falling),
+        ("Land", 0.45, landing),
+        ("Climb", 1.1, climbing),
     ])

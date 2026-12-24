@@ -355,7 +355,7 @@ fn library_with_volume(
         concat!(
             wgsl!(@bytes "synthetic_aerial.wgsl"),
             wgsl!(@bytes "atmosphere/volume_sample.wgsl"),
-            wgsl!(@bytes "synthetic_aerial_decode.wgsl"),
+            wgsl!(@bytes "atmosphere/volume_aerial_decode.wgsl"),
         )
     } else {
         super::overlay::aerial_source(lighting)

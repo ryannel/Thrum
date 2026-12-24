@@ -40,14 +40,16 @@ fn cloud_light_cache_fill_node(volume_point: vec3<f32>, word: u32) {
         probes.y * scale, probes.z * scale));
 }
 
-// One job a workgroup: a fine level's column of heights, or a coarse slot's
-// node brick. Jobs follow the header's fixed words.
+// A node to fill: where it is in the volume and its first word, or no word.
+struct CloudLightNode { point: vec3<f32>, word: u32 }
+const NO_LIGHT_NODE: CloudLightNode = CloudLightNode(vec3(0.0), 0xffffffffu);
+
 // Re-resolve the coordinates through this frame's mappings. A moved
 // window may make the request less useful, never a write to a stale slot.
-fn refresh_visible_light(bucket: u32) {
-    if bucket == 0u { return; }
+fn requested_light_node(bucket: u32) -> CloudLightNode {
+    if bucket == 0u { return NO_LIGHT_NODE; }
     let key = atomicExchange(&light_cache.requests[bucket], 0u);
-    if key == 0u { return; }
+    if key == 0u { return NO_LIGHT_NODE; }
     let index = (key >> 27u) - 1u;
     let at = vec3(key, key >> 18u, key >> 9u) & vec3(511u);
     let level = weather_volume.levels[index];
@@ -59,9 +61,9 @@ fn refresh_visible_light(bucket: u32) {
         let brick = at / n;
         let side = level.atlas.y;
         let entry = weather_page(level.atlas.x + brick.x + side * (brick.z + side * brick.y));
-        if entry == 0u || entry == WEATHER_MISSING { return; }
+        if entry == 0u || entry == WEATHER_MISSING { return NO_LIGHT_NODE; }
         let slot = entry - 1u;
-        if !cloud_light_cache_ready(slot) { return; }
+        if !cloud_light_cache_ready(slot) { return NO_LIGHT_NODE; }
         let local = at % n;
         node = vec3<f32>(brick * u32(WEATHER_BRICK) + 2u * local);
         word = light_cache.head.w + LIGHT_CACHE_NODE_WORDS *
@@ -72,46 +74,37 @@ fn refresh_visible_light(bucket: u32) {
         let column = (head.z + at.x) % size + size * ((head.w + at.z) % size);
         node = vec3<f32>(at) + 0.5;
         word = head.y + LIGHT_CACHE_NODE_WORDS * (column + size * size * at.y);
-    } else { return; }
+    } else { return NO_LIGHT_NODE; }
     let point = vec3(level.metres.x + node.x * level.metres.z, level.metres.w + node.y * level.shape.x,
         level.metres.y + node.z * level.metres.z);
-    cloud_light_cache_fill_node(point, word);
     atomicAdd(&light_cache.counters[2], 1u);
     let count = atomicAdd(&light_cache.requests[0], 1u) + 1u;
     atomicMax(&light_cache.counters[3], count);
+    return CloudLightNode(point, word);
 }
 
-@compute @workgroup_size(128)
-fn fill_light_cache(@builtin(workgroup_id) group: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>,
-                    @builtin(local_invocation_index) lane: u32) {
-    let job_index = group.x + groups.x * group.y;
-    if groups.y == 2u {
-        // A sparse refresh takes a part of the mailboxes a frame, in turn. The
-        // hash moves a node between them, so every seen node has its turn.
-        let part = u32(light_cache.params.w) * groups.x * 2u;
-        refresh_visible_light(128u * (part + job_index) + lane);
-        return;
-    }
-    if job_index >= light_cache.head.y { return; }
+// One job a workgroup: a fine level's column of heights, or a coarse slot's
+// node brick. Jobs follow the header's fixed words.
+fn swept_light_node(job_index: u32, lane: u32) -> CloudLightNode {
+    if job_index >= light_cache.head.y { return NO_LIGHT_NODE; }
     let job = vec4(light_cache.words[4u * job_index], light_cache.words[4u * job_index + 1u],
         light_cache.words[4u * job_index + 2u], light_cache.words[4u * job_index + 3u]);
     let index = job.x & 255u;
     let level = weather_volume.levels[index];
     if level.shape.y > 0.5 {
         let n = LIGHT_CACHE_BRICK_NODES;
-        if lane >= n * n * n { return; }
+        if lane >= n * n * n { return NO_LIGHT_NODE; }
         let node = vec3(lane % n, lane / (n * n), (lane / n) % n);
         let brick = vec3(job.z, job.x >> 8u, job.w);
         let at = vec3<f32>(brick * u32(WEATHER_BRICK) + 2u * node);
         let point = vec3(level.metres.x + at.x * level.metres.z, level.metres.w + at.y * level.shape.x,
             level.metres.y + at.z * level.metres.z);
-        let word = light_cache.head.w + LIGHT_CACHE_NODE_WORDS * (job.y * n * n * n + lane);
-        cloud_light_cache_fill_node(point, word);
-        return;
+        return CloudLightNode(point,
+            light_cache.head.w + LIGHT_CACHE_NODE_WORDS * (job.y * n * n * n + lane));
     }
     let head = light_cache.levels[2u * index];
     let shape = light_cache.levels[2u * index + 1u];
-    if lane >= shape.z { return; }
+    if lane >= shape.z { return NO_LIGHT_NODE; }
     // Cache-window columns; the level's window is shifted from it.
     let columns = vec2<f32>(vec2(job.y, job.z)) - vec2<f32>(bitcast<vec2<i32>>(shape.xy)) + 0.5;
     let point = vec3(level.metres.x + columns.x * level.metres.z,
@@ -119,5 +112,22 @@ fn fill_light_cache(@builtin(workgroup_id) group: vec3<u32>, @builtin(num_workgr
         level.metres.y + columns.y * level.metres.z);
     let size = shape.w;
     let column = (head.z + job.y) % size + size * ((head.w + job.z) % size);
-    cloud_light_cache_fill_node(point, head.y + LIGHT_CACHE_NODE_WORDS * (column + size * size * lane));
+    return CloudLightNode(point, head.y + LIGHT_CACHE_NODE_WORDS * (column + size * size * lane));
+}
+
+@compute @workgroup_size(128)
+fn fill_light_cache(@builtin(workgroup_id) group: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>,
+                    @builtin(local_invocation_index) lane: u32) {
+    let job_index = group.x + groups.x * group.y;
+    var node: CloudLightNode;
+    if groups.y == 2u {
+        // A sparse refresh takes a part of the mailboxes a frame, in turn. The
+        // hash moves a node between them, so every seen node has its turn.
+        let part = u32(light_cache.params.w) * groups.x * 2u;
+        node = requested_light_node(128u * (part + job_index) + lane);
+    } else {
+        node = swept_light_node(job_index, lane);
+    }
+    // One call: the compiler copies the taps out at each.
+    if node.word != NO_LIGHT_NODE.word { cloud_light_cache_fill_node(node.point, node.word); }
 }

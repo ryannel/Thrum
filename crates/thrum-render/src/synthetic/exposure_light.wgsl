@@ -40,12 +40,12 @@ fn seen_light(eye: Eye) -> f32 {
 fn followed(apart: f32) -> f32 {
     return apart * smoothstep(1.0, 3.0, abs(apart));
 }
-// A deck outshines the ground it lights by 2.5 stops, and by more than 4 with the Sun low, in every
-// view of it. Going all the way to it would leave the ground black, and not going would leave the
-// deck white. What outshines the deck itself is a lamp, and the eye follows that whole.
+// A deck outshines the ground it lights by 2.5 stops in every view of it. A picture of such a day shows
+// the ground as softly lit as it is and the deck nearly white, so the eye goes only far enough to keep
+// the deck's shape. What outshines the deck itself is a lamp, and the eye follows that whole.
 fn followed_under_deck(apart: f32) -> f32 {
     if apart <= 0.0 { return followed(apart); }
-    return apart * mix(0.5, 1.0, smoothstep(4.0, 7.0, apart));
+    return apart * mix(0.1, 1.0, smoothstep(4.0, 7.0, apart));
 }
 // How many stops the low-light key already darkens a picture lit by this many lux.
 fn key_stops(lux: f32) -> f32 {
