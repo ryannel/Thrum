@@ -86,10 +86,13 @@ fn the_dev_feature_uses_no_extra_native_dependency_and_only_a_shared_browser_clo
             args.extend(["--features", "dev"]);
             let dev = closure(&args);
             println!("{args:?}\nwithout dev:\n{plain}\nwith dev:\n{dev}");
+            let mut dev = packages(&dev);
+            // The link itself, which engine scenes share. It brings nothing with it.
+            assert!(dev.remove("thrum-link"));
             assert_eq!(
                 packages(&plain),
-                packages(&dev),
-                "dev adds no crate to the normal transitive closure on {target}"
+                dev,
+                "dev adds no other crate to the normal transitive closure on {target}"
             );
         }
     }

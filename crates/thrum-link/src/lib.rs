@@ -15,6 +15,7 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 pub mod costs;
+#[cfg(feature = "picture")]
 pub mod picture;
 
 /// The protocol both ends speak. A program reports it in its answer to `status`.

@@ -45,24 +45,34 @@ fn a_scene_uses_the_shell_without_the_sdk_and_has_one_program_and_assets() {
 }
 
 #[test]
-fn this_workspace_lists_its_scenes_and_names_the_nearest() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let water = chosen(&root, Some("examples/water")).unwrap().unwrap();
-    assert_eq!(water.name, "water-scene");
-    let here = chosen(&root.join("examples/starter"), None)
-        .unwrap()
-        .unwrap();
-    assert_eq!(here.path(), "examples/starter");
-    // A game made with the SDK is not one.
-    assert!(
-        chosen(&root.join("examples/skylark"), None)
-            .unwrap()
-            .is_none()
-    );
-    let wrong = chosen(&root, Some("examples/watr")).unwrap_err();
+fn a_workspace_opens_the_scene_of_a_folder_and_names_the_nearest() {
+    let root = std::env::temp_dir().join(format!("thrum-scene-choice-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = [\"*\"]\n").unwrap();
+    for (folder, dependency) in [
+        ("tide", "thrum-app"),
+        ("hills", "thrum-app"),
+        ("duel", "thrum-engine"),
+    ] {
+        let folder_path = root.join(folder);
+        std::fs::create_dir_all(folder_path.join("src")).unwrap();
+        std::fs::create_dir_all(folder_path.join("assets")).unwrap();
+        std::fs::write(folder_path.join("src/main.rs"), "fn main() {}\n").unwrap();
+        let manifest =
+            format!("[package]\nname = \"{folder}-scene\"\n[dependencies]\n{dependency} = \"1\"\n");
+        std::fs::write(folder_path.join("Cargo.toml"), manifest).unwrap();
+    }
+    let named = chosen(&root, Some("tide")).unwrap().unwrap();
+    let here = chosen(&root.join("hills"), None).unwrap().unwrap();
+    let game = chosen(&root.join("duel"), None).unwrap();
+    let wrong = chosen(&root, Some("tied")).unwrap_err();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(named.name, "tide-scene");
+    assert_eq!(here.path(), "hills");
+    assert!(game.is_none(), "a game made with the SDK is not a scene");
     let told = crate::refusal::document(&*wrong);
     assert_eq!(told["error_code"], "unknown-name");
-    assert_eq!(told["nearest"][0], "examples/water", "{told}");
+    assert_eq!(told["nearest"][0], "tide", "{told}");
 }
 
 #[test]

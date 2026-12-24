@@ -223,10 +223,12 @@ impl ExplainedPixel {
             "light": "cd/m2, linear Rec. 709, before exposure and the display curve",
             "gain": "what the display curve multiplies light by",
             "world": "metres",
+            "distance": "metres from the camera",
+            "depth": "one at the near plane, towards zero far away",
         });
         document["surface"] = match whole.surface {
             Some(surface) => json!({
-                "opaque": true, "distance": surface.distance, "world": surface.world,
+                "opaque": true, "depth": surface.depth, "distance": surface.distance, "world": surface.world,
                 "of": "the nearest opaque surface; water, cloud and glass in front of it are not in \
                        the depth",
             }),

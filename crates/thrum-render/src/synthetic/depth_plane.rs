@@ -33,6 +33,8 @@ pub struct SurfacePoint {
     pub world: [f64; 3],
     /// Distance from the camera, in metres.
     pub distance: f64,
+    /// Stored depth: one at the near plane, towards zero far away.
+    pub depth: f32,
 }
 
 /// Opaque depth over one submitted picture's scene pixels.
@@ -55,8 +57,8 @@ impl DepthPlane {
     /// The surface at a scene pixel, or `None` where the sky shows.
     #[must_use]
     pub fn surface(&self, pixel: [u32; 2]) -> Option<SurfacePoint> {
-        let depth = f64::from(self.stored(pixel)?);
-        if depth <= 0.0 {
+        let stored = self.stored(pixel)?;
+        if stored <= 0.0 {
             return None;
         }
         let [x, y] = pixel.map(f64::from);
@@ -64,12 +66,13 @@ impl DepthPlane {
         let clip = DVec3::new(
             (x + 0.5) / width * 2.0 - 1.0,
             1.0 - (y + 0.5) / height * 2.0,
-            depth,
+            f64::from(stored),
         );
         let offset = self.camera.clip_to_offset.project_point3(clip);
         Some(SurfacePoint {
             world: (self.camera.position + offset).to_array(),
             distance: offset.length(),
+            depth: stored,
         })
     }
 }
