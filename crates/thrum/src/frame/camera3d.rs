@@ -7,6 +7,9 @@ use glam::{EulerRot, Quat, Vec3 as Point};
 
 use crate::{Data, Entity, Level3d, Num, Seconds, Vec3, num, vec3};
 
+mod chase;
+
+use self::chase::Chase;
 use super::{
     aim::LiveLook,
     camera::{Target, tremor},
@@ -24,6 +27,8 @@ enum Rig {
     Orbit,
     /// At the point.
     Eyes,
+    /// Behind what it follows, in that thing's own frame.
+    Chase,
 }
 
 /// The view of a 3D scene. A scene with one is a 3D scene.
@@ -37,6 +42,7 @@ enum Rig {
 ///   about it with the player's look: a third-person view.
 /// - [`eyes_of_my_character`](Self::eyes_of_my_character) looks out from the character: a
 ///   first-person view.
+/// - [`chasing_my_character`](Self::chasing_my_character) keeps up behind a car.
 ///
 /// A frame function changes the running camera through `Screen<Camera3d>`.
 ///
@@ -60,15 +66,16 @@ pub struct Camera3d {
     rig: Rig,
     pub(crate) target: Target,
     pub(crate) look: Option<LiveLook>,
-    /// The time the camera takes to close most of the gap to the point it follows. The player's
-    /// look is never damped.
+    /// The time the camera takes to close most of the gap to the point it follows, or for a
+    /// chasing one to turn behind it. The player's look is never damped.
     ///
     /// ```
     /// use thrum::prelude::*;
     /// fn tight(mut camera: Screen<Camera3d>) { camera.damping = Seconds::ZERO; }
     /// ```
     pub damping: Seconds,
-    /// The vertical field of view in degrees, 50 unless set. A picture keeps it between 1 and 170.
+    /// The vertical field of view in degrees, 50 unless set. A picture keeps it between 1 and 170,
+    /// and a chasing camera widens it by up to 14 with its speed.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -90,7 +97,7 @@ pub struct Camera3d {
     /// fn dizzy(mut camera: Screen<Camera3d>, frame: Frame) { camera.roll = 4.0 * frame.seconds().sin(); }
     /// ```
     pub roll: f32,
-    /// How far behind the point it follows an orbiting camera stays, in metres.
+    /// How far behind the point it follows an orbiting or a chasing camera stays, in metres.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -98,15 +105,16 @@ pub struct Camera3d {
     /// ```
     pub distance: f32,
     /// How far above the followed entity's transform the camera looks at, or looks from for a
-    /// view from its eyes, in metres.
+    /// view from its eyes or a chase, in metres.
     ///
     /// ```
     /// use thrum::prelude::*;
     /// fn crouch(mut camera: Screen<Camera3d>) { camera.height = 0.9; }
     /// ```
     pub height: f32,
-    /// How far an orbiting camera or a view from the eyes looks up, in degrees, on top of the
-    /// player's look: −15 unless set for an orbiting camera, which looks a little down.
+    /// How far an orbiting camera, a chasing one or a view from the eyes looks up, in degrees, on
+    /// top of the player's look: −15 unless set for an orbiting camera and −7 for a chasing one,
+    /// which look a little down.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -170,6 +178,7 @@ struct Track {
     /// How far an orbiting camera's pivot is brought from its height toward the middle of the
     /// body, in metres, for what is over or under it.
     lowered: f32,
+    chase: Option<Chase>,
 }
 
 #[derive(Clone, Copy)]
@@ -454,6 +463,28 @@ impl Camera3d {
             height: 1.6,
             pitch: -15.0,
             ..Self::new(Rig::Orbit, Target::Character)
+        }
+    }
+
+    /// Keep up behind this screen's character as it drives: a view for a car.
+    ///
+    /// It stays at its [`distance`](Self::distance) and [`height`](Self::height) at any speed, and
+    /// eases only its turn, in 0.12 seconds unless [`damping`](Self::damping) says. In a slide it
+    /// looks part of the way to where the car goes, under the brakes the car comes nearer, and as it
+    /// goes faster the view widens. Ground, walls and roofs bring it in, as they do an orbiting
+    /// camera. The player's look does not turn it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _camera = Camera3d::chasing_my_character().distance(7.0).height(2.0);
+    /// ```
+    pub const fn chasing_my_character() -> Self {
+        Self {
+            damping: Seconds::lit(chase::TURNS as f64),
+            distance: 7.0,
+            height: 2.0,
+            pitch: -7.0,
+            ..Self::new(Rig::Chase, Target::Character)
         }
     }
 
@@ -836,6 +867,7 @@ impl Camera3d {
         }
         let fresh = self.track.is_none();
         let jumped = asked || followed.is_some_and(|followed| followed.snap);
+        let chase = self.track.and_then(|track| track.chase);
         let mut track = self.follow_on(followed, snap || jumped, dt);
         let body = followed.map(|followed| followed.pose.rotation);
         let point = Point::from_array(track.point);
@@ -850,6 +882,18 @@ impl Camera3d {
             };
             view = self.view_in(&mut track, view, body, room, kept);
             self.track = Some(track);
+        }
+        if self.rig == Rig::Chase {
+            let turns = self.damping.num().float();
+            let chase = match (&followed, chase.filter(|_| !(snap || jumped))) {
+                (Some(followed), chase) => Some(Chase::go_on(chase, followed, turns, dt)),
+                (None, chase) => chase,
+            };
+            if let Some(mut chase) = chase {
+                view = chase.view(self, track.middle.map(Point::from_array), room);
+                track.chase = Some(chase);
+                self.track = Some(track);
+            }
         }
         self.shown = self
             .ease
@@ -938,6 +982,7 @@ impl Camera3d {
                 tucked: 0.0,
                 middle: None,
                 lowered: 0.0,
+                chase: None,
             });
             self.track = Some(held);
             return held;
@@ -959,6 +1004,7 @@ impl Camera3d {
                 tucked,
                 middle,
                 lowered,
+                chase: None,
             },
             Some(last) => {
                 let yaw_wish = last.yaw_wish + shortest(heading - last.yaw_wish);
@@ -973,6 +1019,7 @@ impl Camera3d {
                     tucked,
                     middle,
                     lowered,
+                    chase: None,
                 }
             }
         };
@@ -1006,7 +1053,8 @@ impl Camera3d {
                 (eye, facing(Point::from_array(target) - eye))
             }
             (Rig::Beside, _) => (point + offset, facing(pivot - (point + offset))),
-            (Rig::Orbit, _) => {
+            // Until there is something to chase, as an orbit has it.
+            (Rig::Orbit | Rig::Chase, _) => {
                 let rotation = turned(self.pitch);
                 let arm = rotation * (offset + Point::Z * finite(self.distance, 0.0).max(0.0));
                 let reach = (arm.length() - drawn_in).max(0.0);

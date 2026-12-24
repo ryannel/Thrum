@@ -111,6 +111,7 @@ pub use input::command::{Command, Commands, Delivery, Outbox};
 pub use input::offer::{
     Answer, Asked, MyOffer, Offer, OfferId, OfferStatus, Offers, Pending, Tally,
 };
+pub use input::pull::Pull;
 pub use input::{Action, Actions, Axis, BotInputs, Button, Heading, Inputs, LocalActions, Stick};
 pub use level::{
     Cell, FoundTiles, Level2d, LevelMut2d, LevelPiece, Mark, Placed, Tile, TileLoad, Tilemap,
@@ -121,7 +122,8 @@ pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
 pub use physics::{Body2d, Contact2d, ContactKind, Physics2d};
 pub use physics3d::{
-    Ball3d, Body3d, Broke3d, Contact3d, Hinge3d, Physics3d, Slide3d, Tether3d, Weld3d,
+    Axle, Ball3d, Body3d, Broke3d, Car, Contact3d, Hinge3d, Physics3d, Slide3d, Tether3d, Weld3d,
+    Wheel,
 };
 pub use player::{
     Away, CharacterSpawned, Joined, PerPlayer, Player, PlayerAway, PlayerBack, PlayerJoined,
@@ -308,18 +310,18 @@ pub mod prelude {
         OfferStatus, Offers, Outbox, Pad, Panel, Params, Part, Pause, Pending, PerPlayer, Phase,
         PhaseClock, PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack, PlayerJoined,
         PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef,
-        Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble,
-        Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d,
-        Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset,
-        Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
-        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Weather, With,
-        WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2,
-        vec3,
+        Pull, Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules,
+        Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs,
+        Shape2d, Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite,
+        SpriteAsset, Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap,
+        TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Weather,
+        With, WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id,
+        vec2, vec3,
     };
     pub use crate::{
-        Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,
-        Level3d, LevelMut3d, Me, Physics3d, Slide3d, Space3d, Spot3d, Spring, Terrain, Tether3d,
-        Weld3d, physics3d,
+        Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d, Kick,
+        KickParts, Level3d, LevelMut3d, Me, Physics3d, Slide3d, Space3d, Spot3d, Spring, Terrain,
+        Tether3d, Weld3d, physics3d,
     };
     pub use crate::{Goal3d, Going, Walkable3d, Walker3d, Walkers3d, walkers3d};
     #[cfg(feature = "multiplayer")]

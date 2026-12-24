@@ -1016,10 +1016,20 @@ fn register_picture_columns(
         Column::of::<crate::Sound>(),
         Column::of::<crate::Light2d>(),
     ];
-    let own = frame_columns.into_iter().chain(model_columns(deep));
+    // Only a game that steps bodies has a place for cars.
+    let cars = Some(Column::of::<crate::Car>()).filter(|cars| deep && registry.holds(cars.key));
+    let own = frame_columns
+        .into_iter()
+        .chain(model_columns(deep))
+        .chain(cars);
     for column in own.chain(flat) {
         if !selected.contains(&column.key) {
-            let temporal = column.key == Column::of::<crate::Transform3d>().key;
+            // A picture shows both between the last two ticks.
+            let temporal = [
+                Column::of::<crate::Transform3d>().key,
+                Column::of::<crate::Car>().key,
+            ]
+            .contains(&column.key);
             (column.publish)(registry, temporal)?;
             selected.push(column.key);
         }

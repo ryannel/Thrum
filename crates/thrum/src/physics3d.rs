@@ -14,6 +14,7 @@
 //! }
 //! let _ = Game::new("yard").scene(yard);
 //! ```
+mod cars;
 mod joints;
 
 use std::cell::RefCell;
@@ -28,6 +29,8 @@ use thrum_dynamics3d::{
     ShapePart, StepError, StepStats, Turn, Vector3,
 };
 
+pub(crate) use self::cars::Rolling;
+pub use self::cars::{Axle, Car, Wheel};
 pub use self::joints::{Ball3d, Broke3d, Hinge3d, Joints, Slide3d, Tether3d, Weld3d};
 use crate::{
     Angle, Collider3d, ContactKind, Data, Emit, Entity, Family, Level3d, Num, Query, Res, ResMut,
@@ -714,6 +717,9 @@ pub struct PhysicsContacts3d {
     /// The joints as the last step left them.
     #[cfg(feature = "dev")]
     joints: Vec<thrum_dynamics3d::JointEntry>,
+    /// The cars as the last step left them.
+    #[cfg(feature = "dev")]
+    cars: Vec<thrum_dynamics3d::CarEntry>,
 }
 
 impl PartialEq for PhysicsContacts3d {
@@ -786,6 +792,7 @@ impl Data for PhysicsContacts3d {
             "resting": crate::physics::Resting::read(pairs),
             "sensors": sensors,
             "joints": joints::seen(&self.joints),
+            "cars": cars::seen(&self.cars),
         })
     }
 }
@@ -900,6 +907,7 @@ struct Scratch {
     attached: Vec<Attached>,
     places: Climb<Transform3d>,
     joints: joints::Scratch,
+    cars: cars::Scratch,
 }
 
 /// A body whose entity is attached to another. The step moves it in the world, as it does every
@@ -1007,7 +1015,7 @@ struct Carried {
 /// a rule after it reads that tick's [`Contact3d`]s. It moves every body a tick, meets
 /// the level's solid pieces, and writes each body's place and turn to its entity's
 /// `Transform3d`. The joints between the bodies, as a [`Hinge3d`], are solved in it too, and it
-/// says with a [`Broke3d`] which of them broke.
+/// says with a [`Broke3d`] which of them broke. So are the wheels of a [`Car`].
 ///
 /// A body that no step can move, as one that fell out of the world, stops the game with the
 /// entity and the reason.
@@ -1046,9 +1054,11 @@ pub fn step(
         let shapes = &scratch.shapes;
         let scale = |rank: usize| shapes[rank].1.0;
         scratch.joints.gather(&joints, &scratch.entries, scale)?;
+        scratch.cars.gather(&joints.cars, &scratch.entries, scale)?;
         scratch.run(&settings, &mut contacts, &level, tick)?;
         scratch.write(&mut bodies, &family);
         scratch.joints.write(&mut joints, scratch.step.breaks());
+        scratch.cars.write(&mut joints.cars);
         for event in &scratch.events {
             events.send(report(event));
         }
@@ -1210,7 +1220,7 @@ impl Scratch {
         let world = Joined {
             bodies: &mut self.entries,
             joints: &mut self.joints.entries,
-            cars: &mut [],
+            cars: &mut self.cars.entries,
         };
         self.step
             .step_joined(
@@ -1225,6 +1235,8 @@ impl Scratch {
         contacts.last = self.step.stats();
         #[cfg(feature = "dev")]
         contacts.joints.clone_from(&self.joints.entries);
+        #[cfg(feature = "dev")]
+        contacts.cars.clone_from(&self.cars.entries);
         if let Some(lost) = self
             .entries
             .iter()

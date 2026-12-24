@@ -1,6 +1,6 @@
 use crate::{
-    Action, Actions, Aim, Angle, Axis, Button, Camera3d, Heading, Num, Player, Players, Stick,
-    TestGame, Vec2,
+    Action, Actions, Aim, Angle, Axis, Button, Camera3d, Heading, Num, Player, Players, Pull,
+    Stick, TestGame, Vec2,
     frame::aim::LiveLook,
     input::frame::{Maps, OfferedFrame},
     player::{Roster, SEAT_COUNT},
@@ -500,6 +500,12 @@ pub trait Steering<V>: Copy {
 }
 
 impl<V: Into<Num>> Steering<V> for Axis {
+    fn steering(value: V) -> Self {
+        Self::of(value)
+    }
+}
+
+impl<V: Into<Num>> Steering<V> for Pull {
     fn steering(value: V) -> Self {
         Self::of(value)
     }

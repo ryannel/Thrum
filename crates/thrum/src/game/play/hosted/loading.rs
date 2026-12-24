@@ -15,10 +15,10 @@ use thrum_asset_gpu::{CookedStats, ModelInstances};
 
 use super::Instant;
 use crate::{
-    TestGame,
+    Car, TestGame,
     data::Stored,
     frame::model::{Model, Solid},
-    game::assets::CatalogModel,
+    game::assets::{self, CatalogModel},
 };
 
 /// A cover this old says what it waits for. A shorter wait is one plain moment.
@@ -64,12 +64,13 @@ impl Plan {
         let mut anywhere = Set::new();
         for prefab in game.authority.program.prefabs.entries() {
             prefab.visit(&mut |prefab| {
-                if let Some(model) = prefab
+                let model = prefab
                     .field(crate::__derive::Column::of::<Model>())
-                    .and_then(|field| field.read().downcast_ref::<Model>())
-                    && let Solid::Asset(asset) = model.solid
-                {
-                    anywhere.extend(index(asset.name.id));
+                    .and_then(|field| field.read().downcast_ref::<Model>().copied());
+                for model in model.into_iter().chain(assets::wheel_of(prefab)) {
+                    if let Solid::Asset(asset) = model.solid {
+                        anywhere.extend(index(asset.name.id));
+                    }
                 }
             });
         }
@@ -98,6 +99,10 @@ impl Plan {
             page.visit(|handle, _| {
                 if let Some(model) = page.component::<Stored<Model>>(handle) {
                     add(&model.0);
+                }
+                let car = page.component::<Stored<Car>>(handle);
+                if let Some(wheel) = car.and_then(|car| car.0.wheel_model()) {
+                    add(&wheel);
                 }
             });
         }

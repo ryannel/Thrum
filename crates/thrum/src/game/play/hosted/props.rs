@@ -298,6 +298,20 @@ impl Props {
             };
             self.add((&mut list, &mut joints), models, &shown);
         });
+        super::wheels::from_assets(game, &page, showing, |handle, wheel| {
+            let shown = Shown {
+                model: &wheel.model,
+                material: wheel.model.material,
+                pose: wheel.pose,
+                scale: wheel.scale,
+                played: None,
+                figure: None,
+                held: None,
+                key: wheel.key,
+                life: solids.life(handle, false),
+            };
+            self.add((&mut list, &mut joints), models, &shown);
+        });
         let state = &game.authority.state;
         let time = (
             state.tick_number(source.tick),

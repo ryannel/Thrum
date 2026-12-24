@@ -259,7 +259,8 @@ trait Jointed: crate::data::WritableComponent + Copy {
     fn held_mut(&mut self) -> &mut Held;
 }
 
-/// The joints of a scene, for its one step.
+/// What a scene's bodies are fitted with, for its one step: the joints between them and the wheels
+/// under them.
 ///
 /// ```
 /// use thrum::prelude::*;
@@ -273,6 +274,7 @@ pub struct Joints<'t> {
     balls: Query<'t, (Entity, &'t mut Ball3d)>,
     welds: Query<'t, (Entity, &'t mut Weld3d)>,
     tethers: Query<'t, (Entity, &'t mut Tether3d)>,
+    pub(super) cars: Query<'t, (Entity, &'t mut super::Car)>,
     broken: Emit<'t, Broke3d>,
 }
 

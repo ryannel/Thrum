@@ -51,6 +51,7 @@ pub(in crate::game) mod props;
 pub(super) mod scene_state;
 mod shapes;
 mod solids;
+mod wheels;
 #[cfg(feature = "ui")]
 use keys::key_code;
 use keys::{key, mouse_key};
