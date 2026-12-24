@@ -77,20 +77,22 @@ fn packages(tree: &str) -> std::collections::BTreeSet<&str> {
 }
 
 #[test]
-fn the_dev_feature_uses_no_extra_native_dependency_and_only_a_shared_browser_clock() {
+fn the_dev_feature_adds_only_the_playtest_protocol_and_a_shared_browser_clock() {
     for mode in [&[][..], &["--no-default-features"][..]] {
-        for target in ["aarch64-apple-darwin", "wasm32-unknown-unknown"] {
+        // A page plays no trials, so only a native build talks to `thrum playtest`.
+        for (target, added) in [
+            ("aarch64-apple-darwin", &["thrum-playtest"][..]),
+            ("wasm32-unknown-unknown", &[]),
+        ] {
             let mut args = vec!["--target", target];
             args.extend_from_slice(mode);
             let plain = closure(&args);
             args.extend(["--features", "dev"]);
             let dev = closure(&args);
             println!("{args:?}\nwithout dev:\n{plain}\nwith dev:\n{dev}");
-            assert_eq!(
-                packages(&plain),
-                packages(&dev),
-                "dev adds no crate to the normal transitive closure on {target}"
-            );
+            let (plain, dev) = (packages(&plain), packages(&dev));
+            let more: Vec<_> = dev.symmetric_difference(&plain).copied().collect();
+            assert_eq!(more, added, "what dev adds on {target}");
         }
     }
 

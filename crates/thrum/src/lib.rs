@@ -76,7 +76,8 @@ pub use frame::{
     TextView, Ui,
 };
 pub use game::{
-    Game, NewGame, Recording, RulesModule, TestGame, TestPlayer, TestScreen, TestSetup,
+    Game, NewGame, Playtest, PlaytestNumber, Recording, RulesModule, TestGame, TestPlayer,
+    TestScreen, TestSetup,
 };
 #[cfg(feature = "multiplayer")]
 pub use game::{
@@ -343,7 +344,7 @@ pub mod __derive {
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameFunctions,
         FrameTime, MakeValue,
     };
-    pub use crate::game::{FirstScene, GamePart, Steering, link_models};
+    pub use crate::game::{FirstScene, GamePart, Measured, Steering, link_models};
     pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::input::{

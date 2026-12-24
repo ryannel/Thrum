@@ -128,7 +128,6 @@
         "scripts/check_web_profile_choice.py": 1,
         "scripts/draw_residency_browser.mjs": 1,
         "scripts/generate_earth_night.c": 1,
-        "scripts/playtest_tree.py": 1,
         "scripts/recipe_cost.py": 1,
         "scripts/reference/cloud/air_reference.py": 1,
         "scripts/reference/cloud/far_air_fixture.py": 1,

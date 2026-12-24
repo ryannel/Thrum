@@ -26,7 +26,7 @@ sound = ["dep:thrum-audio", "thrum-asset?/audio-products"]
 multiplayer = ["dep:thrum-network", "dep:thrum-transport", "dep:sha2", "dep:getrandom", "dep:rustls", "dep:rustls-platform-verifier"]
 # Count pipelines and live GPU objects in `--thrum-costs` records (RENDER-2D's cost account).
 creation-counters = ["play", "thrum-render/creation-counters"]
-dev = ["dep:web-time", "thrum-transport?/conditioner", "thrum-app?/live-shaders"]
+dev = ["dep:thrum-playtest", "dep:web-time", "thrum-transport?/conditioner", "thrum-app?/live-shaders"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
 play = ["dep:thrum-app", "thrum-app/gamepad", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
 
@@ -67,6 +67,8 @@ thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-fea
 
 # The lobby's requests to an `https` match service, checked against the system's trusted certificates.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# What the development build's playtest worker says to the tool.
+thrum-playtest = { version = "=0.1.0", path = "../thrum-playtest", optional = true }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
 rustls-platform-verifier = { version = "0.7.1", optional = true }
 
@@ -152,6 +154,15 @@ doc = false
 [[bin]]
 name = "sdk-fixture-retired-parent"
 path = "test-fixtures/retired_parent.rs"
+test = false
+bench = false
+doc = false
+
+# thrum-cli's playtest cases run this game's trials as `thrum playtest` builds them.
+[[bin]]
+name = "sdk-fixture-playtest"
+path = "test-fixtures/playtest.rs"
+required-features = ["dev"]
 test = false
 bench = false
 doc = false

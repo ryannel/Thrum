@@ -2,6 +2,7 @@
 
 /// The generated sprite, animation and tile catalog.
 pub mod art;
+pub mod playtests;
 pub mod rules;
 mod screen;
 
@@ -15,6 +16,7 @@ pub fn game() -> Game {
         .content::<rules::LevelDef>("levels")
         .scene((rules::level, screen::level))
         .add(rules::prefabs)
+        .playtest(playtests::rooftops)
 }
 
 #[cfg(test)]

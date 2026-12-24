@@ -263,6 +263,8 @@ fn exit_codes_tell_a_missing_game_from_a_refused_one() {
         ("takes --target zz", 2, "invalid-command"),
         ("takes --open x --replay y", 2, "invalid-command"),
         ("takes --open x --pin", 2, "invalid-command"),
+        ("playtest", 3, "no-game"),
+        ("playtest --seeds none", 2, "invalid-command"),
         ("new", 2, "invalid-command"),
         ("docs watr", 2, "unknown-name"),
         ("describe nothing", 2, "unknown-name"),

@@ -700,6 +700,18 @@ fn mix_random_key(mut key: u64) -> u64 {
 }
 
 impl Random {
+    /// The chances of a playtest's bot, apart from every rule's.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn for_bot(seed: u64) -> Self {
+        const BOT: u64 = 0x626f_7462_6f74_626f;
+        let origin = mix_random_key(mix_random_key(seed ^ BOT).wrapping_add(BOT));
+        Self {
+            rule_origin: origin,
+            counter: origin,
+            stream: 0x626f_7421,
+        }
+    }
+
     fn word(&mut self) -> u64 {
         // Philox2x32 consumes the full counter and a 32-bit key. Keep the
         // game's seed in the counter origin, and advance it in draw order.

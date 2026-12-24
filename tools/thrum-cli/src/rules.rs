@@ -167,7 +167,7 @@ fn build_probe(
     let target = target(cargo.game)?;
     let probe_dir = output.join("probe");
     fs::create_dir_all(&probe_dir)?;
-    probe::build(cargo, target, &probe_dir, inputs)
+    probe::build(cargo, target, &probe_dir, inputs, &probe::Program::rules())
 }
 
 fn validate_probe(cargo: &Cargo<'_>, probe: &Path, expected: &str, digest: &str) -> Result<()> {

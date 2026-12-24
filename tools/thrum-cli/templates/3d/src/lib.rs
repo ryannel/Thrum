@@ -1,9 +1,11 @@
 // An island to climb: gather the embers, then light the beacon at the top.
 //
 // `rules.rs` is the world and everything that changes it. `screen.rs` is what a player sees and
-// hears. The tests at the end of this file play the game with no window.
+// hears. `playtests.rs` is a player for `thrum playtest`, which plays the climb over and over with
+// no window. The tests at the end of this file do so once.
 
 mod art;
+mod playtests;
 mod rules;
 mod screen;
 
@@ -12,8 +14,10 @@ use thrum::prelude::*;
 pub fn game() -> Game {
     Game::new("Beacon")
         .add(rules_module!(crate::rules))
+        .settings::<rules::Feel>()
         .scene((rules::island, screen::island))
         .add(rules::prefabs)
+        .playtest(playtests::climb)
 }
 
 #[cfg(test)]

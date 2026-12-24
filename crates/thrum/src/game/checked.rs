@@ -56,11 +56,11 @@ impl Game {
         Err(missing_pass(&self.description.name))
     }
 
-    #[cfg(all(
-        feature = "play",
-        feature = "dev",
-        any(target_os = "macos", target_arch = "wasm32")
-    ))]
+    #[cfg(feature = "dev")]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(feature = "play")),
+        expect(dead_code, reason = "a page without a picture checks no candidate")
+    )]
     pub(crate) fn verify_dev_rules(&self, pass: &serde_json::Value) -> Result {
         let module = self.require_rules_module()?;
         let expected = pass["module"]
@@ -86,7 +86,7 @@ impl Game {
             .ok_or_else(|| missing_pass(&self.description.name))?;
         #[cfg(target_arch = "wasm32")]
         let _ = proof;
-        #[cfg(target_os = "macos")]
+        #[cfg(not(target_arch = "wasm32"))]
         {
             if !std::env::current_exe().is_ok_and(|exe| {
                 exe.ancestors().any(|dir| {

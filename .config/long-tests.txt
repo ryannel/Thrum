@@ -30,7 +30,6 @@ thrum-water-model it::shore_blend release
 # production long-wave cache level can escape sampled checks.
 thrum-sea it release # forward_cache_gpu portable light and high wind: base-texel addressing, edge-block averaging and high/low carry faults in production-size filtered fields through the last mip, early and a day in
 thrum-sim2d it release # piles::sleep::two_thousand_*: a pile of 2,000 poured circles that never sleeps as one island, keeps solving contacts once asleep, or steps differently after a rewind; only a pile that size shows it, and the 200- and 120-circle piles in ./dev check prove the behaviour
-helm-course it release # sweep_scale::two_thousand_one_hundred_*: a 2,100-trial sweep across three steering settings and 700 distinct seeds exposes runners that truncate at 1,000 trials while smaller fast sweeps prove the statistics and controls
 
 # A feature line is
 #

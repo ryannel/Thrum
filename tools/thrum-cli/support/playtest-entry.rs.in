@@ -1,0 +1,3 @@
+fn main() -> std::process::ExitCode {
+    checked_game::game().__playtest_worker(checked_game::game)
+}

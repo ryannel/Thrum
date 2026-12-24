@@ -227,6 +227,8 @@ pub(crate) enum Lane {
     Rules,
     /// The startup check, and the game as `thrum shot` and a fixed run launch it.
     Game,
+    /// The windowless program that plays trials, whose rules are optimised.
+    Playtest,
 }
 
 impl Lane {
@@ -235,6 +237,7 @@ impl Lane {
             Self::Live => "live",
             Self::Rules => "rules",
             Self::Game => "game",
+            Self::Playtest => "playtest",
         }
     }
 }

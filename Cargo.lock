@@ -1323,9 +1323,7 @@ dependencies = [
 name = "helm-course"
 version = "0.1.0"
 dependencies = [
- "serde",
  "thrum-engine",
- "thrum-playtest",
 ]
 
 [[package]]
@@ -3751,6 +3749,7 @@ dependencies = [
  "thrum-build-id",
  "thrum-cook",
  "thrum-engine",
+ "thrum-playtest",
  "thrum-render",
  "thrum-review",
  "thrum-test-support",
@@ -3899,6 +3898,7 @@ dependencies = [
  "thrum-derive",
  "thrum-dynamics3d",
  "thrum-network",
+ "thrum-playtest",
  "thrum-render",
  "thrum-sim2d",
  "thrum-sim3d",

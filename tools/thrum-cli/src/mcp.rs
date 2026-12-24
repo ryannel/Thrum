@@ -23,7 +23,7 @@ use crate::{
 
 pub(crate) mod arguments;
 mod experiment;
-pub(crate) use experiment::motion;
+pub(crate) use experiment::{motion, retain};
 pub(crate) mod schemas;
 pub(super) mod trace;
 
