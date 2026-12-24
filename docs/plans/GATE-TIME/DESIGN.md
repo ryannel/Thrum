@@ -83,9 +83,9 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
   starts, one at a time, at about a second for every 100 MB. The rule `test-flags` keeps the flags true.
 - **Only what measures has the GPU to itself.** With twelve builders on one Mac, eleven runs once waited an hour for one
   lock while the processors idled, and nine of them timed nothing. A run of GPU tests fills the GPU by itself, so there is
-  one of those at a time. A few captures, films, page checks and
-  the pictures draw beside it. `quiet` waits for them all, lets nobody
-  else begin, and holds Chrome and the simulator too, which draw on the same GPU.
+  one of those at a time. A few captures, films, page checks and the pictures draw beside it. `quiet` waits for them
+  all, lets nobody else begin, and holds Chrome and the simulator too, which draw on the same GPU. While both kinds
+  wait they take turns of ten minutes, because at every change of turn the GPU idles until the last command has ended.
 - **Builds come before a lock.** The locks are files in `~/Library/Application Support/Thrum/locks`, always taken in one
   order, so two runs cannot wait for each other for ever. A run waits fifteen minutes and then answers 75.
 - **`check` does not compile incrementally; `quick` and `./dev cargo` do.** The compiler can crash on incremental
