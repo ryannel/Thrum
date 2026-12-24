@@ -7051,7 +7051,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `costs` adds the replayed picture's cost report. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
-| `log` | Drain coded dev-link errors since the last log read. |
+| `log` | Drain coded dev-link errors since the last log read. For an engine scene, also the saved files it refuses. |
 
 ## See a save in the running game
 
@@ -7553,8 +7553,10 @@ left. `says` answers in a sentence. Beside it are the numbers:
 - `surface`: the depth of the nearest opaque surface, how far away it is and its
   `world` position. Sky has none, and water and glass in front are not in it.
 - `parts`: the pixel again with one part of the look left out at a time. `effect`
-  says whether the part `darkens`, `brightens` or does `nothing`, and a part the
-  game does not draw has a `reason`.
+  says whether the part `darkens`, `brightens` or does `nothing`, which is any
+  change of 2 percent or less. It is `uncertain` when the change is larger and
+  still too close to `drift`, how far the pixel moves with nothing left out. A
+  part the game does not draw has a `reason`.
 - `identity`: that the frame does not keep which object drew the pixel. Compare
   `world` with your entities' positions to find it.
 

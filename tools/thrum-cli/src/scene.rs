@@ -7,19 +7,17 @@
 use std::{
     collections::VecDeque,
     fs,
-    io::{BufRead as _, BufReader, Write as _},
+    io::{self, BufRead as _, BufReader, Write as _},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex, PoisonError},
     thread::{self, JoinHandle},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 use serde_json::{Value, json};
-use thrum_cook::{CookConfig, CookReport, Cooker, Durability, Quality};
+use thrum_asset::AssetStore;
+use thrum_cook::{CookConfig, CookError, CookReport, Cooker, Durability, Quality};
 
 use crate::{
     ProcessEnvironment, Result, prepared_path,
@@ -34,6 +32,12 @@ const SHELL: &str = "thrum-app";
 const ATTACH: Duration = Duration::from_secs(60);
 /// Lines of a scene's own words kept for the message that says why it ended.
 const LAST_WORDS: usize = 12;
+/// How long another program that holds a scene's store may take to publish what was saved.
+const SHARED: Duration = Duration::from_secs(3);
+/// How long it may take to cook the store for the first time.
+const FIRST_COOK: Duration = Duration::from_secs(120);
+/// The requests whose answer shows what was saved.
+const SHOW_SAVES: [&str; 3] = ["picture", "pixel", "saves"];
 /// The cooked store a scene reads. A caller may name one that was cooked elsewhere.
 const STORE: &str = "THRUM_ASSET_STORE";
 
@@ -45,6 +49,8 @@ pub(crate) struct Package {
     folder: PathBuf,
     workspace: PathBuf,
     target: PathBuf,
+    /// The program opens a window and does not answer the link, as its manifest says.
+    window_only: bool,
 }
 
 /// Every engine scene of the workspace that holds `directory`.
@@ -117,6 +123,7 @@ fn scenes(metadata: &Value) -> Result<Vec<Package>> {
                 folder,
                 workspace: workspace.clone(),
                 target: target.clone(),
+                window_only: package["metadata"]["thrum"]["window-only"] == true,
             });
         }
     }
@@ -182,6 +189,7 @@ impl Package {
             "scene": self.name,
             "folder": self.path(),
             "readme": readme.is_file().then(|| readme.display().to_string()),
+            "window_only": self.window_only,
         })
     }
 
@@ -237,6 +245,16 @@ impl Package {
         options: Option<&Value>,
         environment: &ProcessEnvironment,
     ) -> Result<Scene> {
+        if self.window_only {
+            let message = format!(
+                "start: {} only opens a window, so it cannot answer here. `./dev scene {}` shows it",
+                self.name,
+                self.path()
+            );
+            return Err(Refusal::new("invalid-arguments", message)
+                .with("field", "folder")
+                .into());
+        }
         let options = launch_options(options)?;
         let messages = stages::time("build_ms", || self.messages("build", environment))?;
         let program = messages
@@ -321,6 +339,9 @@ fn launch_options(options: Option<&Value>) -> Result<Vec<(String, String)>> {
             Value::Number(number) => number.to_string(),
             _ => return Err(refuse("must be text or a number").into()),
         };
+        if name.contains(['\0', '=']) || value.contains('\0') {
+            return Err(refuse("holds a character that an environment variable cannot").into());
+        }
         chosen.push((name.clone(), value));
     }
     Ok(chosen)
@@ -351,7 +372,7 @@ impl Scene {
     }
 
     /// Why the scene is no longer running, in its own last words.
-    pub(crate) fn ended(&mut self) -> std::io::Result<Option<Refusal>> {
+    pub(crate) fn ended(&mut self) -> io::Result<Option<Refusal>> {
         let Some(status) = self.program.child.try_wait()? else {
             return Ok(None);
         };
@@ -366,16 +387,29 @@ impl Scene {
         ))
     }
 
-    /// What went wrong with assets cooked since the last call.
-    pub(crate) fn asset_errors(&self) -> Vec<String> {
-        std::mem::take(
-            &mut *self
-                .assets
-                .errors
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        )
+    /// Cook what was saved before `pending` is sent, when a request in it shows the scene. The scene
+    /// then waits for that generation. Returns the saves that did not cook.
+    pub(crate) fn cook_saves(&mut self, pending: &mut [Value]) -> Vec<String> {
+        let mut shown: Vec<_> = pending.iter_mut().filter(|row| shows_saves(row)).collect();
+        if shown.is_empty() {
+            return Vec::new();
+        }
+        let refused = self
+            .assets
+            .take_saves()
+            .unwrap_or_else(|error| vec![format!("saved assets were not cooked: {error}")]);
+        for row in &mut shown {
+            row["published"] = self.assets.generation().into();
+        }
+        refused
     }
+}
+
+/// Whether the answer to `request` shows what was saved.
+pub(crate) fn shows_saves(request: &Value) -> bool {
+    request["request"]
+        .as_str()
+        .is_some_and(|name| SHOW_SAVES.contains(&name))
 }
 
 /// The scene's process, whose standard error is passed on and its end remembered.
@@ -396,11 +430,8 @@ impl Program {
         let reader = thread::Builder::new()
             .name("scene messages".into())
             .spawn(move || {
-                for line in BufReader::new(errors)
-                    .lines()
-                    .map_while(std::io::Result::ok)
-                {
-                    let _passed_on = writeln!(std::io::stderr().lock(), "{line}");
+                for line in BufReader::new(errors).lines().map_while(io::Result::ok) {
+                    let _passed_on = writeln!(io::stderr().lock(), "{line}");
                     let mut words = heard.lock().unwrap_or_else(PoisonError::into_inner);
                     if words.len() == LAST_WORDS {
                         words.pop_front();
@@ -432,13 +463,20 @@ impl Drop for Program {
     }
 }
 
-/// The scene's cooked store, kept up to date with its sources.
+/// The scene's cooked store. It is cooked when a request is about to show the scene, so nothing that
+/// was saved before a picture is still cooking when the picture is taken, and it is held only
+/// meanwhile, so other tools can open the same scene.
 struct Assets {
+    /// What is cooked into the store. `None` when something else cooks it.
+    source: Option<PathBuf>,
     store: PathBuf,
-    errors: Arc<Mutex<Vec<String>>>,
-    stop: Arc<AtomicBool>,
-    watcher: Option<JoinHandle<()>>,
+    /// The sources that the store holds, or refused.
+    taken: Option<Sources>,
+    refused: Vec<String>,
 }
+
+/// Every source file with its size and when it was saved.
+type Sources = Vec<(PathBuf, u64, Option<SystemTime>)>;
 
 impl Assets {
     /// A store cooked elsewhere, which nothing here cooks again.
@@ -450,56 +488,115 @@ impl Assets {
                 .into());
         }
         Ok(Self {
+            source: None,
             store,
-            errors: Arc::default(),
-            stop: Arc::default(),
-            watcher: None,
+            taken: None,
+            refused: Vec::new(),
         })
     }
 
     fn cook(folder: &Path, output: &Path) -> Result<Self> {
-        let source = folder.join("assets");
         let store = output.join("store");
         fs::create_dir_all(output)?;
-        let mut cooker = Cooker::open(CookConfig {
-            source: source.clone(),
-            store: store.clone(),
-            profiles: thrum_asset::Profile::ALL.to_vec(),
-            quality: Quality::Fast,
-            durability: Durability::Process,
-        })?;
-        let failed = failures(&cooker.cook_all()?);
-        if !failed.is_empty() {
-            return Err(failed.join("\n").into());
-        }
-        let errors = Arc::new(Mutex::new(Vec::new()));
-        let stop = Arc::new(AtomicBool::new(false));
-        let watcher = thread::Builder::new().name("scene assets".into()).spawn({
-            let errors = Arc::clone(&errors);
-            let stop = Arc::clone(&stop);
-            move || {
-                let keep = |new: Vec<String>| {
-                    let mut errors = errors.lock().unwrap_or_else(PoisonError::into_inner);
-                    errors.extend(new);
-                };
-                let watched = thrum_cook::watch(&mut cooker, &source, &stop, |event| {
-                    keep(match &event.report {
-                        Ok(report) => failures(report),
-                        Err(error) => vec![error.to_string()],
-                    });
-                });
-                if let Err(error) = watched {
-                    keep(vec![format!("saved assets are no longer cooked: {error}")]);
-                }
-            }
-        })?;
-        Ok(Self {
+        let mut assets = Self {
+            source: Some(folder.join("assets")),
             store,
-            errors,
-            stop,
-            watcher: Some(watcher),
-        })
+            taken: None,
+            refused: Vec::new(),
+        };
+        assets.take_saves()?;
+        if !assets.refused.is_empty() {
+            return Err(assets.refused.join("\n").into());
+        }
+        Ok(assets)
     }
+
+    /// The newest generation the store holds.
+    fn generation(&self) -> Option<u64> {
+        let head = AssetStore::new(&self.store).read_head().ok()??;
+        Some(head.generation)
+    }
+
+    /// Cook what was saved since the last call, and say what did not cook. A refusal stands until
+    /// the sources change.
+    fn take_saves(&mut self) -> Result<Vec<String>> {
+        let Some(source) = &self.source else {
+            return Ok(Vec::new());
+        };
+        let mut sources = Sources::new();
+        list(source, &mut sources)?;
+        if self.taken.as_ref() == Some(&sources) {
+            return Ok(self.refused.clone());
+        }
+        let before = self.generation();
+        let asked = Instant::now();
+        loop {
+            let opened = Cooker::open(CookConfig {
+                source: source.clone(),
+                store: self.store.clone(),
+                profiles: thrum_asset::Profile::ALL.to_vec(),
+                quality: Quality::Fast,
+                durability: Durability::Process,
+            });
+            match opened {
+                Ok(mut cooker) => {
+                    self.refused = failures(&cooker.cook_all()?);
+                    self.taken = Some(sources);
+                    return Ok(self.refused.clone());
+                }
+                Err(CookError::Io(error)) if error.kind() == io::ErrorKind::WouldBlock => {}
+                Err(error) => return Err(error.into()),
+            }
+            // Another program cooks this folder, and publishes what was saved in it.
+            let published = before.is_some() && self.generation() > before;
+            let waited = asked.elapsed() > if before.is_some() { SHARED } else { FIRST_COOK };
+            if published || waited {
+                if before.is_none() {
+                    let store = self.store.display();
+                    return Err(
+                        format!("another program holds {store} and has not cooked it").into(),
+                    );
+                }
+                self.taken = Some(sources);
+                self.refused.clear();
+                return Ok(if published {
+                    Vec::new()
+                } else {
+                    vec![held(source)]
+                });
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+fn held(source: &Path) -> String {
+    format!(
+        "another program, such as an open `./dev scene`, cooks {} and has published nothing new in \
+         {} s. If you saved something there, that program may have refused it: read what it printed",
+        source.display(),
+        SHARED.as_secs()
+    )
+}
+
+/// Add every file under `folder` that the cooker reads.
+fn list(folder: &Path, files: &mut Sources) -> io::Result<()> {
+    let mut entries = fs::read_dir(folder)?.collect::<io::Result<Vec<_>>>()?;
+    entries.sort_by_key(fs::DirEntry::path);
+    for entry in entries {
+        if entry.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        // The file a link names, as the cooker reads it.
+        match fs::metadata(&path) {
+            Ok(about) if about.is_dir() => list(&path, files)?,
+            Ok(about) => files.push((path, about.len(), about.modified().ok())),
+            // Gone since the folder was read.
+            Err(_) => {}
+        }
+    }
+    Ok(())
 }
 
 fn failures(report: &CookReport) -> Vec<String> {
@@ -507,15 +604,6 @@ fn failures(report: &CookReport) -> Vec<String> {
     failed
         .map(|(asset, reason)| format!("asset {asset}: {reason}"))
         .collect()
-}
-
-impl Drop for Assets {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        if let Some(watcher) = self.watcher.take() {
-            drop(watcher.join());
-        }
-    }
 }
 
 #[cfg(test)]

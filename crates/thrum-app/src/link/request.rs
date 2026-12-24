@@ -24,6 +24,9 @@ pub(super) enum Request {
         /// Ticks to step before the frame the picture shows.
         #[serde(default)]
         step: u32,
+        /// The newest generation of the scene's cooked store, which the picture has to show.
+        #[serde(default)]
+        published: Option<u64>,
     },
     FrameCosts {
         #[serde(default)]
@@ -42,6 +45,13 @@ pub(super) enum Request {
         /// Draw the scene without one part at a time as well.
         #[serde(default = "yes")]
         parts: bool,
+        #[serde(default)]
+        published: Option<u64>,
+    },
+    /// Take every saved file and say which the scene refused.
+    Saves {
+        #[serde(default)]
+        published: Option<u64>,
     },
 }
 
@@ -112,7 +122,10 @@ mod tests {
         assert_eq!(read(json!({"request": "status"})), Ok(Request::Status));
         assert_eq!(
             read(json!({"request": "picture"})),
-            Ok(Request::Picture { step: 0 })
+            Ok(Request::Picture {
+                step: 0,
+                published: None,
+            })
         );
         assert_eq!(
             read(json!({"request": "set_setting", "key": "sun.elevation", "value": 8})),
@@ -131,11 +144,12 @@ mod tests {
             })
         );
         assert_eq!(
-            read(json!({"request": "pixel", "x": 3, "y": 4, "parts": false})),
+            read(json!({"request": "pixel", "x": 3, "y": 4, "parts": false, "published": 7})),
             Ok(Request::Pixel {
                 x: 3,
                 y: 4,
                 parts: false,
+                published: Some(7),
             })
         );
     }

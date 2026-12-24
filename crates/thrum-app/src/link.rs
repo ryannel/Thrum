@@ -9,12 +9,10 @@
 //! Only the `dev-link` feature builds this, and a shipped scene does not select it.
 
 use std::{
-    collections::BTreeMap,
     error::Error,
     fmt, io,
     net::SocketAddr,
-    path::PathBuf,
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
@@ -28,13 +26,19 @@ use thrum_render::{
 
 use crate::{
     Game,
-    offscreen::{Offscreen, OffscreenError, pixel::PixelError},
+    offscreen::{
+        Offscreen, OffscreenError,
+        pixel::{PixelError, RESTORE_WAIT},
+    },
     sky::ContentStatus,
 };
 
 mod request;
+mod saves;
 
 use request::{Operation, Request};
+pub use saves::Followed;
+use saves::Saves;
 
 /// How long a paused scene sleeps before it looks at its files and its link again.
 const IDLE: Duration = Duration::from_millis(12);
@@ -45,8 +49,6 @@ const CONTENT_WAIT: Duration = Duration::from_secs(40);
 const WORD: Duration = Duration::from_secs(1);
 /// How long a picture's timestamps may take to come back once its frame has finished.
 const SAMPLE_WAIT: Duration = Duration::from_secs(2);
-/// Frames that show what became of a reloaded material or shader.
-const RELOAD_FRAMES: u32 = 8;
 
 /// What the link asks of a scene besides what every [`Game`] gives its host.
 pub trait LinkedScene: Game {
@@ -54,6 +56,13 @@ pub trait LinkedScene: Game {
     fn look(&self) -> Look;
     /// Whether cooked content draws yet. `None` when the scene has none.
     fn content(&self) -> Option<ContentStatus>;
+    /// Whether its content is cooked, so that it counts the generations of the cooked store.
+    fn draws_store(&self) -> bool;
+    /// How many times it has kept its content because it refused a newer generation, and why the
+    /// last one was refused, if nothing newer has drawn since.
+    fn refused_content(&self) -> (u64, Option<&str>);
+    /// What became of the last [`Game::reload`], or `None` while that is not known.
+    fn reloaded(&self) -> Option<Result<(), &str>>;
     /// Frames its picture takes to settle after a change, on a held clock.
     fn settle_frames(&self) -> u32;
     /// Whether its clock ticks. A still scene has one picture for each set of settings.
@@ -110,7 +119,7 @@ impl From<FrameError> for LinkError {
 }
 
 /// Answer the tools at `address` from `output` until they close the link. `name` is what the scene
-/// calls itself.
+/// calls itself, and `parameters` the file its settings were read from.
 ///
 /// # Errors
 /// Returns a link that cannot be opened, content that never draws, and the first failure to draw.
@@ -118,11 +127,12 @@ impl From<FrameError> for LinkError {
 pub fn serve<G: LinkedScene>(
     name: &str,
     output: Offscreen<G>,
+    parameters: Option<Followed>,
     address: &str,
 ) -> Result<(), LinkError> {
     let address: SocketAddr = address.parse().map_err(LinkError::Address)?;
     let link = Link::open(address).map_err(LinkError::Connect)?;
-    let mut session = Session::new(name, output, link);
+    let mut session = Session::new(name, output, parameters, link);
     session.first_picture()?;
     while !session.link.closed() {
         session.turn()?;
@@ -168,21 +178,16 @@ struct Session<G: LinkedScene> {
     costs: costs::Recorder,
     /// The request being answered, and when the tools last heard about it.
     answering: Option<(u64, Instant)>,
-    files: BTreeMap<PathBuf, Option<SystemTime>>,
+    saves: Saves,
+    /// The content and the device that the last frame drew with. New ones have to settle.
+    drawn_with: (Option<u64>, u64),
 }
 
 impl<G: LinkedScene> Session<G> {
-    fn new(name: &str, mut output: Offscreen<G>, link: Link) -> Self {
+    fn new(name: &str, mut output: Offscreen<G>, parameters: Option<Followed>, link: Link) -> Self {
         output.set_timing_requested(false);
         let unsettled = output.game().settle_frames();
-        let files = output
-            .reload_files()
-            .into_iter()
-            .map(|path| {
-                let saved = saved(&path);
-                (path, saved)
-            })
-            .collect();
+        let saves = Saves::new(parameters, output.reload_files());
         Self {
             name: name.to_owned(),
             link,
@@ -194,7 +199,8 @@ impl<G: LinkedScene> Session<G> {
             pictures: 0,
             costs: costs::Recorder::default(),
             answering: None,
-            files,
+            saves,
+            drawn_with: (None, 0),
         }
     }
 
@@ -215,13 +221,8 @@ impl<G: LinkedScene> Session<G> {
                 Some(ContentStatus::Loading) => std::thread::sleep(Duration::from_millis(2)),
             }
         }
-        if !self.files.is_empty() {
-            self.output.reload();
-            for _ in 0..RELOAD_FRAMES {
-                self.draw()?;
-            }
-        }
-        self.unsettled = self.output.game().settle_frames();
+        self.reload_own()?;
+        self.unsettle();
         Ok(())
     }
 
@@ -256,7 +257,7 @@ impl<G: LinkedScene> Session<G> {
     /// The outer error ends the session: nothing can be drawn any more.
     fn answer(&mut self, request: Request) -> Result<Answer, LinkError> {
         Ok(match request {
-            Request::Status => Ok(self.status()),
+            Request::Status => Ok(self.with_refused(self.status())),
             Request::Settings => Ok(self.settings()),
             Request::SetSetting { key, value } => self.set(&key, &value),
             Request::Pause => {
@@ -271,24 +272,50 @@ impl<G: LinkedScene> Session<G> {
                 Ok(()) => Ok(Value::Null),
                 Err(refused) => Err(refused),
             },
+            Request::Picture { step, .. } if step > 0 && !self.output.game().ticks() => {
+                Err(no_clock())
+            }
             // The picture shows the frame of the last tick, so its costs are those of a moving scene.
-            Request::Picture { step } => match self.step(step.saturating_sub(1))? {
-                Ok(()) if step > 0 && !self.output.game().ticks() => Err(no_clock()),
-                Ok(()) => self.picture(step > 0)?,
-                Err(refused) => Err(refused),
-            },
+            Request::Picture { step, published } => {
+                self.take_saves(published)?;
+                match self.step(step.saturating_sub(1))? {
+                    Ok(()) => self
+                        .picture(step > 0)?
+                        .map(|picture| self.with_refused(picture)),
+                    Err(refused) => Err(refused),
+                }
+            }
             Request::FrameCosts {
                 operation,
                 gpu,
                 session,
                 submission,
             } => self.frame_costs(operation, gpu, session.zip(submission))?,
-            Request::Pixel { x, y, parts } => {
-                self.follow_files()?;
+            Request::Pixel {
+                x,
+                y,
+                parts,
+                published,
+            } => {
+                self.take_saves(published)?;
                 self.settle()?;
                 self.pixel([x, y], parts)?
+                    .map(|pixel| self.with_refused(pixel))
+            }
+            Request::Saves { published } => {
+                self.take_saves(published)?;
+                Ok(self.with_refused(json!({})))
             }
         })
+    }
+
+    /// `answer` with every save that is not in the picture, and why.
+    fn with_refused(&self, mut answer: Value) -> Value {
+        let refused = self.saves.refused();
+        if !refused.is_empty() {
+            answer["refused_saves"] = json!(refused);
+        }
+        answer
     }
 
     fn tick(&self) -> u64 {
@@ -354,9 +381,16 @@ impl<G: LinkedScene> Session<G> {
             Value::Number(number) => {
                 #[expect(
                     clippy::cast_possible_truncation,
-                    reason = "controls hold single precision, and refuse what is not finite"
+                    reason = "controls hold single precision, and what does not fit is refused below"
                 )]
                 let value = number.as_f64().unwrap_or(f64::NAN) as f32;
+                // A panel takes a number that is not finite for the end of its slider.
+                if !value.is_finite() {
+                    return Err(Refused::new(
+                        "refused",
+                        format!("`{key}` cannot hold {number}: it is too large"),
+                    ));
+                }
                 thrum_controls::Value::Number(value)
             }
             _ => {
@@ -371,7 +405,7 @@ impl<G: LinkedScene> Session<G> {
             .edit_control(key, value)
             .map_err(|error| Refused::new("refused", error.to_string()))?;
         if changed {
-            self.unsettled = self.output.game().settle_frames();
+            self.unsettle();
         }
         Ok(json!({"changed": changed}))
     }
@@ -404,38 +438,47 @@ impl<G: LinkedScene> Session<G> {
         }
         self.frames += 1;
         self.unsettled = self.unsettled.saturating_sub(1);
+        let content = match self.output.game().content() {
+            Some(ContentStatus::Drawn(generation)) => Some(generation),
+            _ => None,
+        };
+        let drawn_with = (
+            content,
+            self.output.host().device_capabilities().generation(),
+        );
+        if self.drawn_with != drawn_with || !self.output.host_mut().contribution_restored() {
+            self.drawn_with = drawn_with;
+            self.unsettle();
+        }
         Ok(())
+    }
+
+    /// Something changed that builds up over frames.
+    fn unsettle(&mut self) {
+        self.unsettled = self.output.game().settle_frames();
+        // Until a scene has its own materials back a plain one stands in, and the frame after
+        // draws them.
+        if !self.output.host_mut().contribution_restored() {
+            self.unsettled = self.unsettled.max(1);
+        }
     }
 
     /// Draw until the last change has settled, with the clock held.
     fn settle(&mut self) -> Result<u32, LinkError> {
-        let frames = self.unsettled;
-        for _ in 0..frames {
+        let started = Instant::now();
+        let mut frames = 0;
+        while self.unsettled > 0 {
+            if started.elapsed() > RESTORE_WAIT && !self.output.host_mut().contribution_restored() {
+                self.saves.materials_missing();
+                break;
+            }
             self.draw()?;
+            frames += 1;
         }
         Ok(frames)
     }
 
-    /// Reload the scene's own files that were saved since the last picture.
-    fn follow_files(&mut self) -> Result<(), LinkError> {
-        let mut changed = false;
-        for (path, seen) in &mut self.files {
-            let now = saved(path);
-            changed |= *seen != now;
-            *seen = now;
-        }
-        if changed {
-            self.output.reload();
-            for _ in 0..RELOAD_FRAMES {
-                self.draw()?;
-            }
-            self.unsettled = self.output.game().settle_frames();
-        }
-        Ok(())
-    }
-
     fn picture(&mut self, ticks: bool) -> Result<Answer, LinkError> {
-        self.follow_files()?;
         let settled = self.settle()?;
         if ticks {
             self.now += self.output.host().world().tick_duration();
@@ -596,7 +639,11 @@ impl<G: LinkedScene> Session<G> {
         match output.explain_pixel(at, *now, settle, parts, &mut told) {
             Ok(pixel) => Ok(Ok(pixel.report())),
             Err(PixelError::Host(error)) => Err(LinkError::Scene(error)),
-            Err(refused) => Ok(Err(Refused::new("refused", refused.to_string()))),
+            Err(refused) => {
+                // It may have been refused half way, with new frame histories.
+                self.unsettle();
+                Ok(Err(Refused::new("refused", refused.to_string())))
+            }
         }
     }
 }
@@ -610,12 +657,6 @@ fn say(link: &mut Link, answering: &mut Option<(u64, Instant)>, tick: u64, part:
         link.flush();
         *heard = Instant::now();
     }
-}
-
-fn saved(path: &std::path::Path) -> Option<SystemTime> {
-    std::fs::metadata(path)
-        .and_then(|file| file.modified())
-        .ok()
 }
 
 #[cfg(test)]
