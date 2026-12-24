@@ -506,7 +506,8 @@ impl<'a> Options<'a> {
                 (Vec::new(), Some(catch.asks()))
             } else {
                 let clashes = row.clashes(&rows);
-                let note = (!clashes.is_empty()).then(|| format!("Also {}", clashes.join(", ")));
+                let note =
+                    (!clashes.is_empty()).then(|| format!("Shared with {}", clashes.join(", ")));
                 (caps(&row.sources), note)
             };
             if ui.binding(row.field.label.to_owned(), &row.key, caps, note) && catch.is_none() {

@@ -225,12 +225,12 @@ fn an_action_that_takes_anothers_key_is_said_to() {
     tap(&mut game, Key::Escape);
     click_on(&mut game, "Options");
     click_on(&mut game, "Controls");
-    assert!(!game.screen().has_text("Also Jump"));
+    assert!(!game.screen().has_text("Shared with Jump"));
     click_on(&mut game, "Run fast");
     tap(&mut game, Key::Space);
     assert_eq!(game.screen().shown("Run fast").as_deref(), Some("Space, X"));
-    assert!(game.screen().has_text("Also Jump"));
-    assert!(game.screen().has_text("Also Run fast"));
+    assert!(game.screen().has_text("Shared with Jump"));
+    assert!(game.screen().has_text("Shared with Run fast"));
 
     // Each way of a stick has a key of its own, and a stick is pushed to be the one.
     click_on(&mut game, "Go");
@@ -253,7 +253,7 @@ fn an_action_that_takes_anothers_key_is_said_to() {
     screen.pad_stick(Pad::RIGHT_STICK, 0.0, 0.0);
     screen.picture(true).unwrap();
     assert_eq!(screen.shown("Go").as_deref(), Some("I J K L, Right stick"));
-    assert!(screen.has_text("Also Look"));
+    assert!(screen.has_text("Shared with Look"));
 
     // Escape lets a wait be, and leaves the menu where it is.
     click_on(&mut game, "Jump");

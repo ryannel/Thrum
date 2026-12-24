@@ -152,6 +152,8 @@ pub(crate) struct Group {
     pub(crate) menu: bool,
     /// The buttons of a pad that turn its pages, while its player holds one.
     pub(crate) turns: Option<[Prompt; 2]>,
+    /// Whether it is one button that stands on the scene with no panel round it.
+    pub(crate) lone: bool,
 }
 
 impl Group {
@@ -162,13 +164,15 @@ impl Group {
             foot: None,
             menu: false,
             turns: None,
+            lone: false,
         }
     }
 
     /// What this group says about the look of its texts.
     pub(crate) fn setting<'a>(&self, theme: &'a Theme) -> Setting<'a> {
         // A page, and a group round a banner, stand on the scene.
-        let bare = self.place == Place::Page
+        let bare = self.lone
+            || self.place == Place::Page
             || self.place != Place::Modal
                 && self.elements.iter().any(|element| match element {
                     Element::Text(_, rank, style) => style
@@ -729,6 +733,15 @@ impl<'a> Ui<'a> {
         let group = self.state.borrow().draft.len();
         self.modal(title, content).pausing();
         self.state.borrow_mut().draft[group].menu = true;
+    }
+
+    /// Describe the button in a corner that opens the game's menu, and check whether it was pressed.
+    pub(super) fn corner(&mut self, label: &str) -> bool {
+        let group = self.state.borrow().draft.len();
+        let mut pressed = false;
+        self.top_right(|ui| pressed = ui.button(label).key("menu").clicked());
+        self.state.borrow_mut().draft[group].lone = true;
+        pressed
     }
 
     /// Keep what comes next at the foot of the group, in sight while the rest of it scrolls.

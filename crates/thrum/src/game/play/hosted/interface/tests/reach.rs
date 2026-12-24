@@ -189,7 +189,11 @@ fn a_column_stops_where_a_row_begins_with_the_heading_over_it() {
     let walk = [(1, 0.0, 0.0), (2, 0.0, 104.0), (3, 104.0, 130.0)];
     let back = [(2, 130.0, 104.0), (1, 104.0, 52.0), (0, 52.0, 0.0)];
     for (row, at, there) in walk.into_iter().chain(back) {
-        assert_eq!(to(row, at).to_bits(), f64::to_bits(there), "{row} from {at}");
+        assert_eq!(
+            to(row, at).to_bits(),
+            f64::to_bits(there),
+            "{row} from {at}"
+        );
     }
 }
 

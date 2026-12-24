@@ -46,6 +46,7 @@ fn group(place: Place, elements: Vec<Element>) -> Group {
         foot: None,
         menu: false,
         turns: None,
+        lone: false,
     }
 }
 

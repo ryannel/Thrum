@@ -157,8 +157,9 @@ impl PauseMenu {
         match standing.open {
             None if !others => {
                 let mut opens = toggled || input.let_go;
-                if input.device == Device::Touch && !opens {
-                    ui.top_right(|ui| opens = ui.button("Menu").key("menu").clicked());
+                // It is there with the other controls on the glass, before the first touch.
+                if input.touch.visible && input.device != Device::Pad && !opens {
+                    opens = ui.corner("Menu");
                 }
                 if opens {
                     *standing = Standing {
