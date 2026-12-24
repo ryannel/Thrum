@@ -70,20 +70,25 @@ pub(super) struct GovernorHost {
     knobs: GovernorKnobs,
 }
 
-/// How long after its submission the graphics chip had finished the last picture, in nanoseconds.
-/// Zero until one is finished.
+/// How long after its submission the graphics chip had finished each of the last pictures, in
+/// nanoseconds, by the order they were submitted in. Zero until one is finished.
 #[derive(Clone, Default)]
-pub(super) struct Finished(Arc<AtomicU64>);
+pub(super) struct Finished(Arc<[AtomicU64; 8]>);
 
 impl Finished {
-    pub(super) fn after(&self, elapsed: Duration) {
+    pub(super) fn after(&self, order: u64, elapsed: Duration) {
         let nanoseconds = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
-        self.0.store(nanoseconds.max(1), Ordering::Release);
+        let at = usize::try_from(order % self.0.len() as u64).unwrap_or_default();
+        self.0[at].store(nanoseconds.max(1), Ordering::Release);
     }
 
-    fn get(&self) -> Option<Duration> {
-        Some(self.0.load(Ordering::Acquire))
+    /// The soonest of them. Everything else that runs on the machine can only make the news of a
+    /// picture later than the chip was, never sooner.
+    fn soonest(&self) -> Option<Duration> {
+        let finished = self.0.iter().map(|picture| picture.load(Ordering::Acquire));
+        finished
             .filter(|&nanoseconds| nanoseconds != 0)
+            .min()
             .map(Duration::from_nanos)
     }
 }
@@ -497,13 +502,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         }
     }
 
-    /// How long after its submission the graphics chip had finished the picture before the last
-    /// one. `None` when it is still at it, or when nothing governs the picture.
+    /// How soon after its submission the graphics chip has lately finished a picture. `None` when it
+    /// is still at the one before the last, or when nothing governs the picture.
     #[must_use]
     pub fn finished_in(&self) -> Option<Duration> {
         let governor = self.governor.as_ref()?;
         (self.pending_frames() <= 1)
-            .then(|| governor.finished.get())
+            .then(|| governor.finished.soonest())
             .flatten()
     }
 
@@ -692,5 +697,26 @@ impl GovernorHost {
             .policy
             .observe(sample.submission_order, frame.mark, cost);
         Some((cost, admitted))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Duration, Finished};
+
+    #[test]
+    fn late_news_of_a_quick_picture_does_not_speak_against_the_chip() {
+        let ms = Duration::from_millis;
+        let finished = Finished::default();
+        assert_eq!(finished.soonest(), None);
+        for (order, elapsed) in (0..).zip([9, 3, 12, 11, 9, 14, 10, 9]) {
+            finished.after(order, ms(elapsed));
+        }
+        assert_eq!(finished.soonest(), Some(ms(3)));
+        // Eight slow ones in a row are the chip's own.
+        for order in 8..16 {
+            finished.after(order, ms(12));
+        }
+        assert_eq!(finished.soonest(), Some(ms(12)));
     }
 }

@@ -2570,10 +2570,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             contribution.submitted(true);
         }
         let done = Arc::clone(&slot.render_done);
-        let submitted = Instant::now();
+        let (submitted, order) = (Instant::now(), sample.submission_order);
         self.queue.on_submitted_work_done(move || {
             if let Some(finished) = finished {
-                finished.after(submitted.elapsed());
+                finished.after(order, submitted.elapsed());
             }
             if let Some(native) = native {
                 native.completed();
