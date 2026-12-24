@@ -320,6 +320,13 @@ impl Layer {
             },
         };
         let choices = accepted.is_some_and(|layer| layer.programs.choices);
+        #[cfg_attr(
+            target_arch = "wasm32",
+            expect(
+                clippy::arc_with_non_send_sync,
+                reason = "a browser prepares and draws on one thread"
+            )
+        )]
         let programs = std::sync::Arc::new(recipe).make(choices);
         let (field_layout, field_group) = field_bindings(
             device,
