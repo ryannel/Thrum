@@ -535,8 +535,10 @@ mod tests {
                     // Nothing is there any more.
                 } else if thing.flags & MESH == 0 {
                     // The ray meets the far side of a box that it starts in.
-                    near = slab(Vec3::NEG_ONE, Vec3::ONE, here, on)
-                        .map(|(enter, leave)| if enter > 0.0 { enter } else { leave });
+                    let (enter, leave) = slab(Vec3::NEG_ONE, Vec3::ONE, here, on);
+                    if enter.max(0.0) <= leave {
+                        near = Some(if enter > 0.0 { enter } else { leave });
+                    }
                 } else {
                     let first = thing.triangles;
                     self.walk(0, thing.shape, here, on, &mut near, &mut |item, near| {
@@ -564,8 +566,7 @@ mod tests {
             visit: &mut dyn FnMut(u32, &mut T),
         ) {
             for branch in self.nodes[(nodes + node) as usize].branches {
-                let (low, high) = (branch.low.into(), branch.high.into());
-                if slab(low, high, origin, along).is_none() {
+                if !enters(branch.low.into(), branch.high.into(), origin, along) {
                     continue;
                 }
                 match leaf(branch.leads_to) {
@@ -584,10 +585,15 @@ mod tests {
     }
 
     /// How far along a ray a box starts and ends.
-    fn slab(low: Vec3, high: Vec3, origin: Vec3, along: Vec3) -> Option<(f32, f32)> {
+    fn slab(low: Vec3, high: Vec3, origin: Vec3, along: Vec3) -> (f32, f32) {
         let (a, b) = ((low - origin) / along, (high - origin) / along);
-        let (enter, leave) = (a.min(b).max_element(), a.max(b).min_element());
-        (low.x <= high.x && enter.max(0.0) <= leave * 1.000_001).then_some((enter, leave))
+        (a.min(b).max_element(), a.max(b).min_element())
+    }
+
+    /// Whether a ray as long as any goes into a branch, as `ray_box` of trace.wgsl has it.
+    fn enters(low: Vec3, high: Vec3, origin: Vec3, along: Vec3) -> bool {
+        let (enter, leave) = slab(low, high, origin, along);
+        enter.max(0.0) <= leave.min(1e9) * 1.000_001
     }
 
     fn meets(origin: Vec3, along: Vec3, corner: Vec3, one: Vec3, two: Vec3) -> Option<f32> {

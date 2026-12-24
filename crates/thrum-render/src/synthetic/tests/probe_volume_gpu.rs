@@ -420,12 +420,19 @@ fn lit_by_its_door(provider: RayProvider, gpu: &crate::test_device::Opened) -> [
     let mut door = Draw::new(gpu, door, sun);
     let shut = door.settle(SETTLE_FRAMES);
     let shut = floor(&door, &shut);
-    leaf.current[3][1] = -50.0;
+    // It jars in its frame, the one thing that moves, and is taken off its hinges.
+    leaf.current[3][2] += 0.01;
     leaf.previous = leaf.current;
-    door.scene.instances[8] = leaf;
-    door.prepared
-        .upload_instances(&gpu.queue, &door.scene.instances, &[8])
-        .expect("the open door");
+    for gone in [false, true] {
+        if gone {
+            leaf.deactivate();
+        }
+        door.scene.instances[8] = leaf;
+        door.prepared
+            .upload_instances(&gpu.queue, &door.scene.instances, &[8])
+            .expect("the door as it is now");
+        door.frame(false);
+    }
     let opened = door.settle(60);
     let opened = floor(&door, &opened);
 

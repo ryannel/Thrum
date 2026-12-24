@@ -18,8 +18,8 @@ const LEAF: u32 = 1 << 31;
 const MORE_SHIFT: u32 = 28;
 /// The most items one leaf holds.
 pub(super) const LEAF_MOST: usize = 1 << (31 - MORE_SHIFT);
-/// Where the box round nothing starts and ends. No ray meets it, and it can still be multiplied by
-/// the inverse of a direction.
+/// How far out along each axis the box round nothing is. No ray goes as far, and it can still be
+/// multiplied by the inverse of a direction.
 const NOWHERE: f32 = 1e15;
 /// Places along an axis at which a set of items may be parted.
 const BINS: usize = 12;
@@ -66,11 +66,13 @@ impl Bounds {
         size.x * size.y + size.y * size.z + size.z * size.x
     }
 
+    /// The way on to what the box holds. A ray puts a box's two ends in order, so the box round
+    /// nothing, whose ends are the wrong way about, would take in every ray. It becomes a point.
     pub(super) fn branch(self, leads_to: u32) -> RayBranch {
         RayBranch {
             low: self.low.to_array(),
             leads_to,
-            high: self.high.to_array(),
+            high: self.high.max(self.low).to_array(),
             padding: 0,
         }
     }
@@ -276,6 +278,11 @@ pub(super) mod tests {
         (leads_to & LEAF != 0).then_some(first..=first + more)
     }
 
+    fn holds_something(branch: &RayBranch) -> bool {
+        assert!(branch.low[0] <= branch.high[0], "a ray would sort its ends");
+        branch.low[0] < NOWHERE
+    }
+
     /// Every item a branch holds, and how many nodes the way to the furthest of them has.
     fn held_by(nodes: &[RayNode], leads_to: u32) -> (Vec<u32>, u32) {
         if let Some(items) = leaf(leads_to) {
@@ -284,7 +291,7 @@ pub(super) mod tests {
         let mut items = Vec::new();
         let mut deepest = 0;
         for branch in nodes[leads_to as usize].branches {
-            if branch.low[0] > branch.high[0] {
+            if !holds_something(&branch) {
                 continue;
             }
             let (held, depth) = held_by(nodes, branch.leads_to);
@@ -304,11 +311,7 @@ pub(super) mod tests {
         order.sort_unstable();
         assert_eq!(order, items, "each item has one place");
         for node in &tree.nodes {
-            for branch in node
-                .branches
-                .iter()
-                .filter(|each| each.low[0] <= each.high[0])
-            {
+            for branch in node.branches.iter().filter(|each| holds_something(each)) {
                 for item in held_by(&tree.nodes, branch.leads_to).0 {
                     let inside = boxes[tree.order[item as usize] as usize];
                     assert!(inside.low.cmpge(Vec3::from_array(branch.low)).all());
@@ -353,8 +356,8 @@ pub(super) mod tests {
     #[test]
     fn a_crowd_in_one_place_and_a_row_that_thins_out_stay_shallow() {
         check(&vec![unit_box(Vec3::ZERO); 3000], 1);
-        // Each is ten times as far out as the last, so parting by size takes one at a time.
-        let row: Vec<_> = (0..200_u8)
+        // Each is nearly half as far out again as the last, so parting by size takes a few at a time.
+        let row: Vec<_> = (0..100_u8)
             .map(|at| unit_box(Vec3::X * 1.4_f32.powi(i32::from(at))))
             .collect();
         check(&row, 1);
