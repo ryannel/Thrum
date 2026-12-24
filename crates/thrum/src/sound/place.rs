@@ -1,6 +1,6 @@
 //! Where a sound is, and who hears it.
 
-use crate::{Camera2d, Vec2, Vec3, frame::camera3d::View, vec3};
+use crate::{Camera2d, Spot3d, Vec2, Vec3, frame::camera3d::View, frame::spot::Spot as On, vec3};
 
 /// Where the pan softens near the listener, in world units.
 const NEAR: f32 = 1.0;
@@ -8,7 +8,8 @@ const NEAR: f32 = 1.0;
 /// How far off the air of a 3D scene has taken half the treble, in metres.
 const AIR: f32 = 40.0;
 
-/// A place a sound comes from: a [`Vec2`] in a 2D scene, a [`Vec3`] or `[f32; 3]` in a 3D one.
+/// A place a sound comes from: a [`Vec2`] in a 2D scene, a [`Vec3`], `[f32; 3]` or [`Spot3d`] in a
+/// 3D one. A sound on a [`Spot3d`] starts where the picture has the spot, and stays there.
 ///
 /// ```
 /// use thrum::prelude::*;
@@ -24,6 +25,8 @@ pub struct SoundSpot(pub(super) Spot);
 pub(super) enum Spot {
     Flat(Vec2),
     Deep(Vec3),
+    /// A point of an entity's model, known once every frame function has run.
+    On(Spot3d),
 }
 
 impl From<Vec2> for SoundSpot {
@@ -41,6 +44,15 @@ impl From<Vec3> for SoundSpot {
 impl From<[f32; 3]> for SoundSpot {
     fn from([x, y, z]: [f32; 3]) -> Self {
         Self(Spot::Deep(vec3(x, y, z)))
+    }
+}
+
+impl From<Spot3d> for SoundSpot {
+    fn from(spot: Spot3d) -> Self {
+        match spot.0 {
+            On::At(place) => place.into(),
+            On::On(..) => Self(Spot::On(spot)),
+        }
     }
 }
 

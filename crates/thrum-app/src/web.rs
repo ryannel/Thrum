@@ -41,8 +41,10 @@ mod controls;
 pub use controls::ControlBinding;
 mod page;
 mod page_exports;
+pub use page::{ControlTiming, PageGame, PageRuntime, parameter_json};
+#[cfg(feature = "scene-page")]
+pub use page::{Page, create_page};
 mod pipelines;
-pub use page::{ControlTiming, Page, PageGame, PageRuntime, create_page, parameter_json};
 mod recovery;
 mod store;
 pub use crate::web_profile_choice::DeviceProfiles;

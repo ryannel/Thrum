@@ -160,6 +160,9 @@ struct App<G: Game> {
     output_mode: ModeChange,
     scene_kind: SceneKind,
     window_mode: Option<window_mode::WindowMode>,
+    /// What the game was last told of its window, and what it last asked of it.
+    told: Option<crate::WindowState>,
+    asked: crate::WindowAsk,
     output_log: Option<std::fs::File>,
     proof_toggles: u8,
     #[cfg(feature = "interface")]
@@ -504,6 +507,8 @@ impl<G: WindowGame + 'static> App<G> {
             output_mode: ModeChange::default(),
             scene_kind: SceneKind::default(),
             window_mode: None,
+            told: None,
+            asked: crate::WindowAsk::default(),
             output_log: None,
             proof_toggles: 0,
             #[cfg(feature = "interface")]
@@ -632,7 +637,49 @@ impl<G: WindowGame + 'static> App<G> {
     fn sync_panel(&mut self) {
         if let Some(panel) = &mut self.panel {
             panel.sync(self.game.controls());
+        } else if let Err(error) = self.open_panel(!self.config.window_always_on_top) {
+            // The game declares its first controls as it is edited.
+            self.error = Some(error);
         }
+    }
+
+    /// Open the panel of a game that declares controls. One with none, as a finished game, has no
+    /// second window.
+    fn open_panel(&mut self, shows: bool) -> Result<(), String> {
+        if self.game.controls().specs().is_empty() && self.qualification.is_none() {
+            return Ok(());
+        }
+        let wake = self.wake.clone();
+        let panel = MacPanel::new(
+            self.game.controls(),
+            self.config.panel_title,
+            Some(Box::new(move || {
+                let _ = wake.send_event(UserEvent::ControlsEdited);
+            })),
+        )
+        .map_err(|error| error.to_string())?;
+        if let Some(background) = self.placement.unattended() {
+            if background.show_controls {
+                background.record_panel(panel.show_behind(background.panel_bounds()))?;
+            }
+        } else if shows {
+            panel.show(None);
+        }
+        self.panel = Some(panel);
+        Ok(())
+    }
+
+    fn close(&mut self, event_loop: &ActiveEventLoop) -> Result<(), String> {
+        self.render_stopped.store(true, Ordering::Release);
+        if self.run_deadline.is_none() {
+            self.window_closed = true;
+        } else {
+            self.closed_by_user |=
+                self.qualification_report.is_none() && self.presented < self.target_frames;
+        }
+        let result = self.invalidate_surface();
+        event_loop.exit();
+        result
     }
 
     #[cfg_attr(
@@ -1042,23 +1089,7 @@ impl<G: WindowGame + 'static> App<G> {
                 monitor.as_ref().map(|m| (m.name(), m.size(), m.refresh_rate_millihertz())), window.outer_position(), window.scale_factor()
             )).map_err(|e| e.to_string())?;
         }
-        let panel_wake = wake.clone();
-        let panel = MacPanel::new(
-            self.game.controls(),
-            self.config.panel_title,
-            Some(Box::new(move || {
-                let _ = panel_wake.send_event(UserEvent::ControlsEdited);
-            })),
-        )
-        .map_err(|error| error.to_string())?;
-        if let Some(background) = self.placement.unattended() {
-            if background.show_controls {
-                background.record_panel(panel.show_behind(background.panel_bounds()))?;
-            }
-        } else if !governor_proof && !self.config.window_always_on_top {
-            panel.show(None);
-        }
-        self.panel = Some(panel);
+        self.open_panel(!governor_proof && !self.config.window_always_on_top)?;
         self.thermal_states[thermal_state() as usize] = true;
         self.start_display_link(wake)?;
         self.adapter_name.clone_from(&gpu.adapter_name);
@@ -1276,7 +1307,7 @@ impl<G: WindowGame + 'static> App<G> {
         }
         if request.is_some_and(|request| self.edits.admits(request)) {
             self.game.observe(reply.platform.readback);
-            self.apply_pointer_capture();
+            self.follow_player();
         }
         self.sync_panel();
         self.worker_walls.push(reply.platform.worker_wall);
@@ -2037,6 +2068,7 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                     | WindowEvent::CursorMoved { .. }
                     | WindowEvent::CursorLeft { .. }
                     | WindowEvent::MouseInput { .. }
+                    | WindowEvent::MouseWheel { .. }
                     | WindowEvent::Touch(_)
             )
         {
@@ -2045,18 +2077,7 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
             return;
         }
         let result = match event {
-            WindowEvent::CloseRequested | WindowEvent::Destroyed => {
-                self.render_stopped.store(true, Ordering::Release);
-                if self.run_deadline.is_none() {
-                    self.window_closed = true;
-                } else {
-                    self.closed_by_user |=
-                        self.qualification_report.is_none() && self.presented < self.target_frames;
-                }
-                let result = self.invalidate_surface();
-                event_loop.exit();
-                result
-            }
+            WindowEvent::CloseRequested | WindowEvent::Destroyed => self.close(event_loop),
             WindowEvent::Moved(_) => {
                 self.refresh_monitor_period();
                 Ok(())
@@ -2104,6 +2125,10 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
             #[cfg(feature = "interface")]
             WindowEvent::MouseInput { state, button, .. } if self.game.wants_interface_input() => {
                 self.interface_mouse(button, state)
+            }
+            #[cfg(feature = "interface")]
+            WindowEvent::MouseWheel { delta, .. } if self.game.wants_interface_input() => {
+                self.interface_wheel(delta)
             }
             #[cfg(feature = "interface")]
             WindowEvent::Touch(touch) if self.game.wants_interface_input() => {
@@ -2156,6 +2181,12 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if self.render_stopped.load(Ordering::Acquire) {
+            return;
+        }
+        if self.asked.close {
+            if let Err(error) = self.close(event_loop) {
+                self.error = Some(error);
+            }
             return;
         }
         let now = self.origin.elapsed();

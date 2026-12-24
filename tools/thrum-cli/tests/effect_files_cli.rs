@@ -177,3 +177,34 @@ fn key_outside_zero_to_one_fails_with_file_and_field() {
     );
     assert!(err2.contains("color"), "missing field in: {err2}");
 }
+
+#[test]
+fn a_3d_effect_file_has_fields_of_its_own() {
+    let scratch = Scratch::new();
+    scratch.write(
+        "effects/smoke.effect.ron",
+        "// Behind a shot.\nEffect3d(look: Puff, count: 6, from: Sphere(0.02), cone: 40.0, gravity: (0.0, 0.3, 0.0), glow: 3.0)\n",
+    );
+    let catalog = scratch.catalog().expect("a 3D effect");
+    assert!(
+        catalog.contains("EffectAsset::new(\"effects/smoke\")"),
+        "{catalog}"
+    );
+    for (text, named) in [
+        ("Effect3d(cones: 4.0)", "cone"),
+        ("Effect3d(count: 1, direction: 0.5)", "direction"),
+        ("Effect3d(cone: 400.0)", "0 to 360 degrees"),
+        ("Effect3d(stretch: -1.0)", "stretch"),
+        ("Effect3d(stretch: 0.1, flat: true)", "flat"),
+        ("Effect3d(from: Disc(-1.0))", "from"),
+        ("Effect3d(life: (0.8, 0.2))", "life"),
+        ("Effect3d(from: Circle(1.0))", "Circle"),
+    ] {
+        scratch.write("effects/smoke.effect.ron", text);
+        let error = scratch.catalog().expect_err(text);
+        assert!(
+            error.contains("smoke.effect.ron") && error.contains(named),
+            "{text}: {error}"
+        );
+    }
+}

@@ -96,7 +96,11 @@ struct Shown {
 
 impl Shown {
     fn new() -> Self {
-        let mut game = describe().test().expect("a game");
+        Self::of(describe())
+    }
+
+    fn of(game: Game) -> Self {
+        let mut game = game.test().expect("a game");
         let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
         let address = listener.local_addr().expect("its address");
         game.__dev_connect(address).expect("a link");
@@ -129,7 +133,7 @@ impl Shown {
         if let Some(hands) = game.dev_link.as_mut().and_then(|link| link.hands.as_mut()) {
             hands.picture_shown();
         }
-        self.display.submit_layout(now);
+        self.display.submit_layout(game, now);
         self.now += Duration::from_millis(16);
     }
 
@@ -209,6 +213,59 @@ fn a_click_by_place_answers_with_the_screen_it_made() {
         twice["error"].as_str().unwrap().contains("`pointer`"),
         "{twice}"
     );
+}
+
+#[derive(crate::Settings)]
+struct Taste {
+    #[slider(0.0..=1.0, default = 0.5, step = 0.1)]
+    salt: f32,
+    #[toggle(default = true)]
+    subtitles: bool,
+}
+
+#[test]
+fn a_tool_works_the_options_menu_by_its_words() {
+    let game = Game::new("Taste").local_options::<Taste>();
+    let mut shown = Shown::of(game.scene(|scene: &mut Scene| scene.pause_menu(PauseMenu::new())));
+    let row = |screen: &Value, kind: &str, name: &str| {
+        let mut rows = screen["rows"].as_array().expect("rows").iter();
+        rows.find(|row| row[kind] == name)
+            .unwrap_or_else(|| panic!("no {kind} {name} in {screen}"))
+            .clone()
+    };
+    let focused = |screen: &Value| {
+        let mut rows = screen["rows"].as_array().expect("rows").iter();
+        rows.find(|row| row["focused"] == true)
+            .expect("a focus")
+            .clone()
+    };
+    shown.screen(json!({"pad": ["START"]}));
+    shown.screen(json!({"pad": ["DPAD_DOWN"]}));
+    let options = shown.screen(json!({"pad": ["SOUTH"]}));
+    assert_eq!(options["modal"], "Options");
+    // The focus is on the page and not on its name, and goes back to where it was.
+    assert!(focused(&options)["pages"].is_null(), "{options}");
+    let paused = shown.screen(json!({"pad": ["EAST"]}));
+    assert_eq!(focused(&paused)["button"], "Options", "{paused}");
+    shown.screen(json!({"pad": ["SOUTH"]}));
+    let paused = shown.screen(json!({"click": "Back"}));
+    assert_eq!(focused(&paused)["button"], "Options", "{paused}");
+    shown.screen(json!({"pad": ["SOUTH"]}));
+    let page = shown.screen(json!({"click": "Game"}));
+    // A page begins at its first row, not at the button that took the vanished row's place.
+    assert_eq!(focused(&page)["slider"], "Salt", "{page}");
+    assert_eq!(row(&page, "toggle", "Subtitles")["value"], "On");
+    let page = shown.screen(json!({"choose": "Salt=80%"}));
+    assert_eq!(row(&page, "slider", "Salt")["value"], "80%");
+    let page = shown.screen(json!({"choose": "Subtitles=Off"}));
+    assert_eq!(row(&page, "toggle", "Subtitles")["value"], "Off");
+    let refused = shown.ask(json!({"request": "screen", "choose": "Subtitles=Loud"}));
+    assert!(refused["error"].is_string(), "{refused}");
+    // By its place, as a finger does.
+    let page = shown.click_at("Reset to defaults");
+    assert_eq!(row(&page, "slider", "Salt")["value"], "50%");
+    let play = shown.screen(json!({"pad": ["START"]}));
+    assert_eq!(play["modal"], Value::Null, "{play}");
 }
 
 #[test]
