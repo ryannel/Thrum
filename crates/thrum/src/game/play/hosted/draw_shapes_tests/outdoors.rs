@@ -190,6 +190,28 @@ fn check_saved_rule(mut host: Host, saved: Game, output: &Path) -> Outcome {
     Ok(())
 }
 
+/// With the Sun low, a storm still shows its sky and the ground, and neither is white.
+#[cfg(feature = "outdoors")]
+fn check_storm_at_dusk(device: &OpenedDevice, output: &Path) -> Outcome {
+    let game = Game::new("Dusk").scene(|scene: &mut Scene| {
+        scene.sky(Sky::clear().sun(4.0, 190.0));
+        scene.ground(Ground::flat().material(Color::hex(0x006f_8f4a)));
+        scene.camera(Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 4.6, -10.0]).fov(65.0));
+        scene.weather(Weather::storm());
+    });
+    let mut host = hosted(game, device)?;
+    for millis in [20, 40, 60] {
+        let image = picture(&mut host, millis, output, "storm_at_dusk")?;
+        let green = |y| i32::from(image.px(320, y)[1]);
+        let (sky, ground) = (green(60), green(330));
+        assert!(
+            (90..225).contains(&sky) && (30..90).contains(&ground),
+            "picture {millis}: the sky is {sky} and the ground {ground}"
+        );
+    }
+    Ok(())
+}
+
 /// A storm closes the sky over a scene, and a scene without weather in the same game stays clear.
 #[cfg(feature = "outdoors")]
 pub(super) fn check_weather(device: &OpenedDevice, output: &Path) -> Outcome {
@@ -220,6 +242,7 @@ pub(super) fn check_weather(device: &OpenedDevice, output: &Path) -> Outcome {
         }
         Ok((host, sky))
     };
+    check_storm_at_dusk(device, output)?;
     let (_, clear) = light(game().test_in(Desert)?, "desert")?;
     let (host, storm) = light(game().test()?, "storm")?;
     assert!(

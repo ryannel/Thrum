@@ -267,7 +267,7 @@ Built in `thrum/src/weather.rs`. What the later slices need to know, and where t
 - **The air** is one engine value in the world state. It starts with the first scene that has weather, outlives scenes, and only the step moves it on. A `Weather` carries a copy, so a save that holds one holds the air, and a scene restored from a save starts with new air and takes that copy. Its travel is counted in 1/65,536 m: at 1/1024 a light wind lost a fifth of its speed to rounding.
 - **`turn_to`** compares with the weather last *asked* for, not with where the turn ends. A setter moves the end, and a rule that says `turn_to` every tick would otherwise start the turn again.
 - **Gusts** are three sines with fixed wave vectors in `weather.rs`, at `point - travel`, and repeat every 1,024 m. Plants need the same function in WGSL: slice 4 writes it, with a test that compares the two at 1,000 points to 1 %.
-- **The turn is not even.** From fair to storm in 40 s, most of the sky closes between 24 and 28 s, and it brightens a little as the deep heaps give way to a thinner deck. An easing of cover and kind in `outdoors/clouds.rs` is the place to spread it.
+- **The turn is not even.** From fair to storm in 40 s, most of the sky closes between 20 and 23 s: the sky goes white with small clouds, and then dark. In a turn of 5 or 10 s the far ones sparkle. An easing of cover and kind in `outdoors/clouds.rs` is the place to spread it.
 - **Presets.** `fair` and `cloudy` are heaps 0.7 to 1.9 km deep. V1's reach 3.8 km, and one of those overhead hid most of a small view.
 - **`open_sky`** casts from 0.1 m above the point to above `bounds().max`, on all layers. From the point itself it would fail for anything standing on the ground, because a ray that starts on a triangle's plane or a box's face hits at once (`thrum-sim3d/src/ray.rs:88`, `:444`). Test it on a box, a terrain and the scene's floor.
 
@@ -286,6 +286,7 @@ Built in `thrum/src/weather.rs`. What the later slices need to know, and where t
 
 - That is inside the 10 ms this page allowed, and there is little room beside it for water and woods in Chrome. A few rays that pass many distant clouds set the trace's time: a picture with a quarter of the pixels took 60 % of it, and tracing a quarter as many of those saved nothing more. So the settings lengthen a long ray's step, and the first thing to give way is the refresh, from one texel in 4 to one in 16. It is the one cloud control the governor may move (`Shade::with_governed_refresh`).
 - While the weather turns, one picture in 20 takes 20 ms, and Chrome shows about 48 a second instead of 60.
+- Timed again on the settings that landed, in three rounds beside others drawing on the same GPU (load 37 to 48): the trace took 7.0 ms under fair weather, 4.8 under cloudy and 5.6 under a storm. The time added to a picture, against `Weather::clear()`, was 6 to 13 ms and fell from round to round as the others stopped, so the quiet rounds are inside the 10 ms and a busy GPU is not.
 - Processor time in Chrome is 2.4 ms a picture under heaps and 1.0 under a deck. Much of it is walking the table of cloud bricks several times a picture, whether or not it changed.
 - **The first start in Chrome took 60 s**, twice, while the browser compiled the cloud shaders. Later starts took a second. A new program on the Mac waits as long: 50 to 60 s beside other builds, then 5 s. No page in the book should ask a player for that: find which shader it is before a game with weather is put on the web.
 - A trace in `Front`'s style (filtered 3D reads, one light model) stays the way to make room for a river. `Front`'s own storm added 2 to 6 ms in the same view.
@@ -355,7 +356,7 @@ An M3 Max, and none of it quiet. [The clouds' cost](#weather) is above.
 
 ## Slices
 
-Slice 1, weather, clouds and wind, is built. Each of the rest lands alone, with its part of the page. A look review by somebody who did not build it closes slices 3 and 4, in motion, at noon and low Sun.
+Slice 1, weather, clouds and wind, is built. Each of the rest lands alone, with its part of the page. A look review by somebody who did not build it closes slices 1, 3 and 4, in motion, at noon and low Sun. Slice 1 still waits for its own.
 
 2. **A lake.** The level contract, `replace_member`, `Terrain::flat` and `shaped`, `.shore`, `.steep`, `pour`, `level.water`, waves by wind. *Proof:* a walker wades in to the neck, and the waterline on the model is where the rule says; remove the lake and the ground closes.
 3. **A river.** *Proof:* the page's valley, with 50 leaves that ride from the source to the lake and never stop on a bank; one digest on the Mac and in Chrome; a late joiner sees the same.

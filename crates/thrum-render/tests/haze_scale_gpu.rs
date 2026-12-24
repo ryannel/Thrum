@@ -1,4 +1,5 @@
 //! Haze scales only the solar part of the lent aerial decode.
+mod low_sun;
 mod overcast;
 use crate::support;
 use crate::world_light_fixture;
@@ -129,6 +130,13 @@ fn sky_overlay_with_sun_path() {
         pollster::block_on(combined_lighting(&gpu));
         pollster::block_on(bed_light(&gpu));
         pollster::block_on(overcast::check(&gpu));
+    }
+}
+
+#[test]
+fn clouds_keep_a_low_sun_exposed_as_an_open_sky_is() {
+    if let Some(gpu) = metal() {
+        pollster::block_on(low_sun::check(&gpu));
     }
 }
 

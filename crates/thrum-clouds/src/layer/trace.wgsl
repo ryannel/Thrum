@@ -203,7 +203,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
     let jitter = cloud_ray_phase(texel, cloud.temporal.y);
     // A ray's step has doubled after this many samples.
     let lengthen = select(0.0, 1.0 / cloud.look.y, cloud.look.y > 0.0);
-    for (var coarse = 0u; (coarse < (cloud.sample_cap) || remaining > 0u) &&
+    for (var coarse = 0u; (coarse < cloud.sample_cap || remaining > 0u) &&
          distance < end && total.transmittance * part.transmittance > transmission_floor;) {
         if remaining == 0u { coarse += 1u; }
         let in_cloud=distance>=cloud_interval.x && distance<cloud_interval.y;

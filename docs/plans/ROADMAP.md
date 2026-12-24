@@ -40,7 +40,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 | Light | Lamps stop at walls on devices without rays too, and a room is lit in its first picture | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
 | Rate | A scene holds the screen's rate by itself, full screen at 120 Hz included, at two thirds of the screen's size or more | The same scenes and the templates, full screen, with what gave way named by `thrum mcp` |
 | Characters | Skinned models, gaits and held things ([design](next/people.md)) | A walking person in the template, driven by the same move |
-| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there. The cloud shaders compile in seconds, where the first start in Chrome takes a minute | `examples/starter` and the river valley are ported and lose their engine code |
 
 A fresh agent with only the installed tool makes a small 3D game from an empty folder. River Gun, which patches the engine
 today, then builds without its patches.

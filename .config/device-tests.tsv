@@ -356,6 +356,7 @@ thrum-render::it	gpu::sun_cascades_shadow_near_and_far_receivers_from_off_camera
 thrum-render::it	gpu::two_submitted_views_keep_their_own_camera_and_exposure_pixels	feature:thrum-render:creation-counters, workspace
 thrum-render::it	graph_kinds::metal_every_texel_every_mip_all_scopes_resize_and_replacement	feature:thrum-render:creation-counters, workspace
 thrum-render::it	graph_kinds::the_graphs_of_a_device_with_no_optional_feature_match_their_record	feature:thrum-render:creation-counters, workspace
+thrum-render::it	haze_scale_gpu::clouds_keep_a_low_sun_exposed_as_an_open_sky_is	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::ground_fog_sun_visibility	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::metal_clear_is_identity_and_clouds_scale_only_solar_scatter	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::sky_overlay_with_sun_path	feature:thrum-render:creation-counters, workspace
