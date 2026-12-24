@@ -113,7 +113,7 @@ car above.
 | `speed()` | Metres a second ahead. Times 3.6 for km/h |
 | `gear()`, `revs()` | The dial, and the pitch of the engine's [sound](sound.md) |
 | `drift()` | The degrees between where it points and where it goes |
-| `wheels()` | For each wheel, where it touches, on whom, its load in newtons and its slip. Past 1.2 it squeals |
+| `wheels()` | A `Wheel` for each: where it touches, on whom, its load in newtons and its slip. Past 1.2 it squeals |
 
 ```rust
 use thrum::prelude::*;
