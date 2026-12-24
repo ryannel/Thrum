@@ -158,8 +158,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 
 - **Game feel in 3D** ([design](next/feel.md)): a held model with its own field of view, recoil, effects, decals, a lens
   and echo in sound. River Gun wrote all of these by hand.
-- **Joints and vehicles** ([design](next/joints.md)): doors, ropes, ragdolls, a car and a hover craft that are good to
-  drive, as steady in a replay as the bodies are.
+- **Vehicles, ropes and falls** ([design](next/joints.md)): ropes, ragdolls, a car and a hover craft that are good to
+  drive, as steady in a replay as the bodies are. Doors, chains, cranes and bridges
+  [are built](../sdk/joints.md).
 - **People who find their own way** ([design](next/minds.md)): navigation, senses and crowds as SDK calls. The engine crates
   hold them ([NPC](NPC/DESIGN.md)) and no 3D game can reach them.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,

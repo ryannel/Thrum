@@ -4,7 +4,19 @@ use std::io::{self, Write};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut arguments = std::env::args().skip(1);
-    let output = match arguments.next().as_deref() {
+    let (command, scene) = (arguments.next(), arguments.next());
+    if let (Some(command @ ("digests" | "costs")), Some(scene)) =
+        (command.as_deref(), scene.as_deref())
+    {
+        let output = if command == "digests" {
+            dynamics3d_run::run_scene_digests(scene)
+        } else {
+            dynamics3d_run::run_scene_costs(scene) + "\n"
+        };
+        io::stdout().lock().write_all(output.as_bytes())?;
+        return Ok(());
+    }
+    let output = match command.as_deref() {
         None | Some("wp3-vectors") => dynamics3d_run::run_wp3_vectors(),
         Some("wp3-digests") => dynamics3d_run::run_wp3_digests(),
         Some("wp3-costs") => dynamics3d_run::run_wp3_costs() + "\n",

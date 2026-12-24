@@ -25,6 +25,7 @@ mod frame_events;
 mod frame_state;
 mod held_answers;
 mod input;
+mod joints3d;
 mod lights;
 mod lights3d;
 #[cfg(feature = "multiplayer")]

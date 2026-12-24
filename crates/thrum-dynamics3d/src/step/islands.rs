@@ -1,13 +1,13 @@
 //! Sleeping islands: what wakes a resting group, and when a group falls asleep.
 //!
-//! An island is a set of dynamic bodies joined through their contacts. Static and kinematic
+//! An island is a set of dynamic bodies joined through their contacts and joints. Static and kinematic
 //! bodies, level pieces and sensors join nothing, so two stacks on one floor are two islands.
 use thrum_core::profile::Number as N;
 use thrum_sim3d::{Vector3, contact_manifold};
 
 use super::{BodyEntry, BodyStep, LevelInput, Pieces, SPECULATIVE, Settings, StepError};
 use crate::{
-    BodyKind,
+    BodyKind, JointEntry,
     body::Stillness,
     contacts::{ContactTarget, Contacts},
 };
@@ -23,7 +23,7 @@ fn root(parents: &mut [usize], mut rank: usize) -> usize {
 
 /// Join two islands. The lesser rank is the root, so islands do not depend on the order
 /// of joins.
-fn join(parents: &mut [usize], a: usize, b: usize) {
+pub(super) fn join(parents: &mut [usize], a: usize, b: usize) {
     let (a, b) = (root(parents, a), root(parents, b));
     if a != b {
         parents[a.max(b)] = a.min(b);
@@ -45,6 +45,7 @@ impl BodyStep {
     pub(super) fn wake(
         &mut self,
         bodies: &[BodyEntry],
+        joints: &[JointEntry],
         level: Option<LevelInput<'_>>,
         contacts: &Contacts,
     ) -> bool {
@@ -95,6 +96,7 @@ impl BodyStep {
         parted |= contacts.sensors.iter().any(|pair| {
             self.ids.binary_search(&pair.a).is_err() || self.ids.binary_search(&pair.b).is_err()
         });
+        parted |= self.wake_joined(joints, contacts, &mut stirred);
         self.wake_islands(&stirred, 1);
         self.stirred = stirred;
         parted || self.waves.iter().any(|&wave| wave != 0)
@@ -263,6 +265,7 @@ impl BodyStep {
     pub(super) fn sleep(&mut self, settings: &Settings, bodies: &[BodyEntry]) {
         let delay = settings.sleep_delay.max(settings.tick);
         let near = settings.sleep_speed * delay;
+        self.note_unfinished();
         for (rank, &index) in self.order.iter().enumerate() {
             let body = &bodies[index].body;
             if self.waves[rank] == 0 || body.kind() != BodyKind::Dynamic {
@@ -276,11 +279,12 @@ impl BodyStep {
                 turn: motion.turn,
             };
             let speed = motion.linear.length() + reach * motion.angular.length();
+            let share = self.joints.patience(rank);
             let still = self.still[rank].filter(|since| {
                 // The distance between two unit turns is half the angle between them.
                 let turned = now.turn.distance(since.turn) * N::from_i32(2);
-                (now.centre - since.centre).length() + reach * turned <= near
-                    && speed <= settings.sleep_speed * SLEEP_PEAK
+                (now.centre - since.centre).length() + reach * turned <= near * share
+                    && speed <= settings.sleep_speed * SLEEP_PEAK * share
             });
             self.still[rank] = Some(still.map_or(now, |since| Stillness {
                 seconds: (since.seconds + settings.tick).min(delay),
@@ -302,6 +306,7 @@ impl BodyStep {
                 _ => {}
             }
         }
+        self.join_joined();
         let moves = |step: &Self, rank: usize| {
             step.waves[rank] != 0 && bodies[step.order[rank]].body.kind() == BodyKind::Dynamic
         };

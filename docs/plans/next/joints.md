@@ -1,100 +1,16 @@
 # Joints and vehicles
-Part 1 is the book page `docs/sdk/joints.md` as it reads when the work is done. Part 2 is for the builder.
+Doors, chains, cranes, bridges and what breaks are built: [their chapter](../../sdk/joints.md) teaches them and
+[the solver's design](../DYNAMICS-3D/DESIGN.md#what-is-joined-is-solved-together) says how they hold. This page is the
+rest. Part 1 is that chapter as it reads when the work is done, and Part 2 is for the builder.
 
-# Part 1. Doors, ropes, falls and things to drive
+# Part 1. Ropes, falls and things to drive
 Everything here moves with the [rigid bodies](../../sdk/bodies.md) of a 3D scene, in the one rule `physics3d::step`. It
-is saved, rewound and replayed, and it sleeps when nothing moves. You set an `Angle` and read a number of degrees.
+is saved, rewound and replayed, and it sleeps when nothing moves.
 
-## Hang a door
-A joint is a component beside a body. This one hangs a door by its left edge, stops it at both ends and swings it shut:
-```rust
-use thrum::prelude::*;
-#[derive(Event)] struct Creak { door: Entity }
-fn build(mut entities: Entities) {
-    let hinge = Hinge3d::new(vec3(-0.5, 0, 0), Vec3::UP).springs_to(Angle::ZERO, 0.5);
-    let hinge = hinge.stops(Angle::degrees(-100), Angle::degrees(100));
-    let door = (Body3d::dynamic().mass(25), Collider3d::cuboid(1, 2, 0.05), Model::cuboid(1, 2, 0.05));
-    entities.spawn((Transform3d::at(0, 1.02, 0), door.0, door.1, door.2, hinge));
-}
-fn listen(doors: Query<(Entity, &Hinge3d)>, mut creaks: Emit<Creak>) {
-    for (door, hinge) in &doors {
-        if hinge.degrees().abs() > 5 && hinge.speed().abs() > 0.1 { creaks.send(Creak { door }); }
-    }
-}
-```
-The point and the axis are the body's own, and zero is where things stand when the joint is made. Without `.to(..)` a
-joint holds on to the world, and with it to another body.
-
-| Joint | Leaves free | Its own settings |
-| --- | --- | --- |
-| `Hinge3d::new(point, axis)` | Turning about the axis | `stops`, `springs_to` and `motor`, by angle |
-| `Slide3d::new(point, axis)` | Moving along the axis: a lift, a drawer | The same, in metres |
-| `Ball3d::new(point)` | Turning every way: a link, a tow hitch | `.along(axis)`, then `leans(most)`, `twists(most)` |
-| `Weld3d::new()` | Nothing, until it breaks | |
-| `Tether3d::new(point, length)` | All but going farther than `length` | `length()`, `set_length`, `taut()` |
-
-- `.springs_to(rest, beats)` pulls back at that many swings a second, at any weight. `.damped(0.2)` lets it swing past.
-- `.motor(most)` gives a hinge that many newton metres. A rule then says `turn_to(angle, speed)`, `turn_at(speed)` or
-  `let_go()`, in turns a second. On a slide they are `move_to` and `move_at`, in metres and newtons.
-- `.friction(0.002)`, an oiled pin, is what a hinge or a slide starts with. A ball starts with 0.02, so a chain comes to
-  rest. With 0.02 this door would stay 3 degrees open. Two joined bodies do not meet each other, unless `.touching()`.
-- An entity can have one joint of each kind. For more, give an entity with no body `Hinge3d::new(..).of(this).to(that)`.
-  Two hinges on one door share its weight. Put them on one line, or the door cannot turn.
-
-## Build a chain, a crane and a drawbridge
-```rust
-use thrum::prelude::*;
-#[derive(Component)] struct Jib;
-#[derive(Component)] struct Bridge;
-#[derive(Resource, Default)] struct Works { swing: Num, winch: Num, raised: bool }
-fn build(mut entities: Entities) {
-    // Twelve links, the first hung on the world.
-    let mut above: Option<Entity> = None;
-    for link in 0..12 {
-        let (body, at) = (Body3d::dynamic().mass(2), Transform3d::at(6, num(5.0) - Num::from(link) * 0.2, 0));
-        let hold = Ball3d::new(vec3(0, 0.1, 0)).to(above);
-        above = Some(entities.spawn((at, body, Collider3d::capsule(0.03, 0.2), Model::capsule(0.03, 0.2), hold)));
-    }
-    // A crane: an arm that turns, and a hook on a line that is let out and pulled in.
-    let arm = (Body3d::dynamic().mass(900), Collider3d::cuboid(0.4, 0.4, 10), Model::cuboid(0.4, 0.4, 10));
-    let turning = Hinge3d::new(vec3(0, 0, 4), Vec3::UP).motor(20_000);
-    let jib = entities.spawn((Transform3d::at(-6, 8, 0), arm.0, arm.1, arm.2, turning, Jib));
-    let hook = (Body3d::dynamic().mass(80), Collider3d::sphere(0.25), Model::sphere(0.25));
-    let line = Tether3d::new(vec3(0, 0.25, 0), 4).to_point(jib, vec3(0, 0, -5));
-    entities.spawn((Transform3d::at(-6, 3.75, -5), hook.0, hook.1, hook.2, line));
-    // Two tonnes of drawbridge, hinged at its near end.
-    let deck = (Body3d::dynamic().mass(2000), Collider3d::cuboid(4, 0.3, 6), Model::cuboid(4, 0.3, 6));
-    let hinge = Hinge3d::new(vec3(0, 0, 3), vec3(1, 0, 0)).stops(Angle::ZERO, Angle::degrees(80)).motor(90_000);
-    entities.spawn((Transform3d::at(0, 0, -3), deck.0, deck.1, deck.2, hinge, Bridge));
-}
-fn work(works: Res<Works>, mut jibs: Query<&mut Hinge3d, With<Jib>>, mut lines: Query<&mut Tether3d>, tick: Tick) {
-    for jib in &mut jibs { jib.turn_at(works.swing * 0.05); }
-    for line in &mut lines { line.set_length((line.length() + works.winch * tick.dt()).clamp(1, 7)); }
-}
-fn raise(works: Res<Works>, mut bridges: Query<&mut Hinge3d, With<Bridge>>) {
-    for hinge in &mut bridges { hinge.turn_to(Angle::degrees(if works.raised { 80 } else { 0 }), 0.02); }
-}
-```
-Thirty links of a kilogram hold fifty tonnes without stretching. Crates on a hinged platform come to rest. **A rope** is
-one entity: `Rope3d::new(length)` hangs from its `Transform3d`, falls over things, piles up and is drawn as a rope.
-`.from(entity, point)` and `.to(entity, point)` tie its ends, `.thick(0.03)`, `.mass(4)` and `.material(..)` say what it
-is, and `rope.cut(metres)` parts it. A `Tether3d` weighs nothing; draw it with `draw.line`.
-
-## Let it break
-```rust
-use thrum::prelude::*;
-#[derive(Event)] struct Snap { at: Vec3 }
-fn lamp() -> impl Spawn {
-    let hook = Ball3d::new(vec3(0, 0.4, 0)).breaks_at(1_500);
-    (Transform3d::at(0, 4, 0), Body3d::dynamic().mass(12), Collider3d::sphere(0.4), Model::sphere(0.4), hook)
-}
-fn snap(broken: Events<Broke3d>, mut snaps: Emit<Snap>) {
-    for joint in broken.read() { snaps.send(Snap { at: joint.point }); }
-}
-```
-`joint.load()` is the pull a joint carries in newtons, 118 for this lamp at rest, and `joint.torque()` what it bears
-against turning. Past `breaks_at` or `breaks_at_torque` it holds nothing, `broken()` is true and one `Broke3d` says
-where. `mend()` holds again from where things stand then. Despawning either body breaks it too.
+## Hang a rope
+**A rope** is one entity: `Rope3d::new(length)` hangs from its `Transform3d`, falls over things, piles up and is drawn as
+a rope. `.from(entity, point)` and `.to(entity, point)` tie its ends, `.thick(0.03)`, `.mass(4)` and `.material(..)` say
+what it is, and `rope.cut(metres)` parts it.
 
 ## Fall down and get up
 `Ragdoll::new()` beside a rigged `Model` lets a character go limp. `thrum check` names a skeleton it cannot read.
@@ -232,53 +148,24 @@ truck goes on with the truck's speed, and one inside a van lands where it left t
 ## See what holds what
 **Joints and wheels** on the [tools page](../../sdk/tools.md) draws them over the picture: a dot at each joint and lines
 to its bodies that go from white to red as it nears breaking, an arc for its stops, an arrow for each contact, each
-wheel with its load, and a craft's hold on its track. An agent gets that from `picture` with `show` of `["physics"]`,
-and in numbers from `resource` on `PhysicsContacts3d`, the most loaded joint first. In a match your own car or craft
-runs ahead on your screen, as a character does. All else here is confirmed state.
+wheel with its load, and a craft's hold on its track. An agent gets that from `picture` with `show` of `["physics"]`.
+In a match your own car or craft runs ahead on your screen, as a character does. All else here is confirmed state.
 
 | What you see | What to change |
 | --- | --- |
-| A door jams, or flies out as the scene starts | It overlaps its frame: leave 2 cm. Or its hinges are off line |
-| Links slip through the bar they hang over | Make them heavier: a hundredth of the load or more |
-| A spring shakes | `springs_to` counts swings a second and is no strength. A door wants 0.5 to 2 |
-| A motor stops half way | It needs mass × 9.81 × metres from the hinge, and half as much again |
 | The car spins, or will not turn | Put `steady` back to 1; brake before the bend, or raise `grip` |
 | The craft scrapes in a dip | Its radius must be more than the speed squared over 300 metres |
 
 # Part 2. Build notes
-"Measured" means a copy of `thrum-dynamics3d` with all of this in it, in release on an M3 Max at a load of 11 to 61.
-`thrum-dynamics3d` takes four soft sub-steps a tick over contacts, with islands, sleep and a sweep for fast bodies, in
-portable arithmetic, and has no joints. A body on an entity with a parent is wrong, and nothing refuses it.
-`thrum-animation` poses a ragdoll's shapes in floats, and nothing drives them.
+The numbers here were measured on a copy of `thrum-dynamics3d` with all of this in it, in release on an M3 Max at a load
+of 11 to 61. A body on an entity with a parent is wrong, and nothing refuses it. `thrum-animation` poses a ragdoll's
+shapes in floats, and nothing drives them.
 
-## One joint in the kernel
-A joint is a frame on each of two bodies, and three ways to slide and three to turn between them, with X the axis of a
-hinge, a slide or a twist. Each way is held, stopped, driven or free. The SDK's joints are settings of that one thing, a
-tether is one stopped row between two points, and a ragdoll and a rope are many joints. **What is held is solved
-together, exactly, for each group of joined bodies.** Every sub-step writes the held rows where the bodies are now,
-makes a block of at most 6 × 6 for each joint and each pair of joints that share a moving body, and factors that by
-Cholesky, the joint with the fewest ties first. Both passes solve this last, after contacts.
-
-Thirty links of 1 kg, let go level with 100 kg on the end, come apart joint by joint, with 4 sub-steps (35 µs a tick)
-and with 16 (128). Together, for 51 µs, they open 0.12 cm at worst, and 0.02 with 1 to 50 tonnes. Under a tonne the top
-joint reads 10,103 N, by hand 10,104. Ten crates of a tonne sleep on a hinged platform after 1.2 s, and with joints
-before contacts never. What makes it hold, each found by leaving it out:
-- **What is held twice is solved once.** Two hinges on a door, or a loop of welds, hold some ways twice, and that matrix
-  has no inverse: solved as it is, each hinge soon reads millions of newtons and the door seizes. So a pivot under 2^-17
-  of its row's own diagonal marks the row as spare, left out for the sub-step (2^-21 is too small). Once a tick, if any
-  row is spare, two more solves move the kept pushes toward the least that do the same, a turning push counted 100 times
-  a straight one, and a spare stop lets go. Then each hinge of Part 1's door reads 144 N, as by hand.
-- **A tight joint adds inertia** to both its bodies for the tick: `2 h² × arm × last tick's pull`, `h` being a sub-step.
-  With half as much, 5 tonnes come apart: light links swing faster than a sub-step can follow.
-- **A stop that presses, a motor and a spring are held rows too.** A stop may only push. A spring adds its softness to
-  its own diagonal. A motor asked for more than it has gives all of it and leaves the matrix, and the sub-step is solved
-  again. So four motors in a row hold 500 kg without a sag, and one by one they sag 49 cm. In a heap a limb goes 10°
-  past its stop, and one by one 80. Twist is about the line between the X axes.
-- **Friction in the pin** is at most `friction × the pull held`, in a hinge only about its axis. Without it a chain hums
-  for ever. It, muscles and stops not yet reached are solved one by one just before the held rows.
-- **A spring finishes before it sleeps:** over 0.25° from its rest, its bodies sleep only at a tenth of the usual speed.
-- Held rows correct their error at 60 Hz, ratio 2, as in Box2D, and start warm. Joined bodies are one island and find no
-  contacts with each other. A new target, stop or length wakes them.
+## What the joints already give
+`thrum-dynamics3d` holds joints ([how](../DYNAMICS-3D/DESIGN.md#what-is-joined-is-solved-together)), and a ragdoll and a
+rope are many balls of them: a frame on each body, X the line that a ball leans from and twists about, and all that is
+joined solved as one. In a heap a limb goes 10° past its stop, and joint by joint 80. A muscle is missing: a spring in all
+three turns of a ball, with the most it has. Solve it one by one just before the held rows, as pin friction is.
 
 ## Wheels
 A wheel is a disc let down along its suspension, and no body. The triangles near it are gathered once a tick, along the
@@ -341,8 +228,9 @@ air half the time, but upright and within 2° of its way. A car costs 12 µs, wi
   `Hover` keep their wheels and plane. Limbs and rope pieces, about 60 bytes each, are in `PhysicsParts3d` beside
   `PhysicsContacts3d`; limb `n` has its entity's `StableId` with `n + 1` above bit 64, and its contacts name the entity.
   All of it is world state, so saves, rewind and late joiners need nothing more. The screen owns the easing of a heap, a
-  rope's tube, the camera, and wheels between ticks. `step` already has six parameters: put these into one
-  `#[derive(Params)]` group. A joint to an entity with no body is T0252.
+  rope's tube, the camera, and wheels between ticks. `step` has seven parameters, the joints'
+  in one `#[derive(Params)]` group: add these to a group too. Mark a component that few games use `SELDOM`, or every
+  recorded 3D run gets a new digest.
 - **Riders.** Adding a deck's shift to a step, as `levels3d.md` teaches, throws a rider out of a turning van. So the
   step moves each `Rider` after the bodies, by the deck's whole move, its turn included. In a van that banks at 80 m/s
   that drifts 0.00 m. In the air a rider keeps its deck until its feet find another floor or it leaves the deck's box.
@@ -353,7 +241,7 @@ air half the time, but upright and within 2° of its way. A car costs 12 µs, wi
 ## What it costs
 | Each tick: median, worst | Mac | Headless Chromium |
 | --- | --- | --- |
-| 16 cars at 200 km/h; 8 craft in a loop; 8 chains with a tonne each | 0.4, 0.5, 0.8 ms at worst | 0.4, 0.5, 1.1 ms |
+| 16 cars at 200 km/h; 8 craft in a loop | 0.4, 0.5 ms at worst | 0.4, 0.5 ms |
 | 20 people in one heap: 240 bodies, 220 joints | 1.2, 4.2 ms | 1.6, 5.0 ms |
 | That heap, the 16 cars and the 8 chains | 2.2, 5.4 ms | 2.9, 6.5 ms |
 
@@ -361,16 +249,10 @@ These scenes, cars and craft driven with every input, a chain cut over a beam, a
 300 ticks on one digest natively, in Chromium and on the iOS simulator, also when saved at tick 107 and rewound.
 
 ## Slices
-From slice 2 on, each adds its scene to `scripts/dynamics3d_conformance.py`: saved, rewound and replayed in the middle
-of the action, it ends on one digest on the Mac, in Chrome and on the simulator.
-1. **Fast bodies look only where they go.** `surfaces_near` gathers the level out to a body's travel on every side.
-   Gather along its way, plus its spin's reach. *Proof:* 16 cars at 80 m/s go from 1.4 to 0.15 ms, and nothing gets
-   through a wall in the `fast.rs` tests or out of a closed room at 200 m/s. Fast bodies that bounce inside a tick end
-   elsewhere, so retake the conformance digests once, here.
-2. **A door.** The kernel joint, `Hinge3d`, `Broke3d`, and joints in the `resource` tool. *Proof:* ten crates of a tonne
-   sleep on a hinged platform, and Part 1's door shuts to half a degree; on two hinges each reads 144 N after a minute.
-3. **Chains, cranes and bridges.** The other joints, and loops. *Proof:* the chains and the arm of motors above as
-   tests, and somebody works Part 1's crane and bridge for five minutes without breaking them.
+Slices 1 to 3, fast bodies, a door, and chains, cranes and bridges, are built. Each of the rest adds its scene to
+`scripts/dynamics3d_conformance.py`: saved, rewound and replayed in the middle of the action, it ends on one digest on the
+Mac, in Chrome and on the simulator.
+
 4. **Seeing it.** The overlay, from the lists the `resource` tool reads, in the `dev` host only; `show`. *Proof:* with
    `thrum mcp` alone, an agent finds the misplaced hinge, the weak motor and the overloaded chain in a yard of them.
 5. **A car,** `Pull` and the chase camera. *Proof:* tests hold the numbers above at every setting Part 1 names, over
@@ -392,7 +274,7 @@ lets a heavy chain part. **Factoring once a tick** explodes at a tonne. **Four s
 
 ## Open
 - **Feel** was judged by numbers and by no hand. Slices 5 and 6 settle the defaults in play.
-- **Unmeasured:** costs on an iPhone, and what joints add to a browser game with none. Slice 2 takes both.
+- **Unmeasured:** what a tick costs on an iPhone. The simulator runs at the Mac's speed and says nothing about it.
 - **Steering in a loop:** at 110 m/s round 40 m a simple pilot left a track 20 m wide. Slice 6 tries help or walls.
 - **Bumps under a craft:** 10 cm every 4 m at 150 m/s is 11.8 g, and 5.5 on springs. Slice 6 tries a smoother plane.
 - **Links over a beam** hold 130 kg at 1 kg each and slip at 1,300. Slice 10 tries contacts as rows of the same matrix.

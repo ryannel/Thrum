@@ -17,7 +17,7 @@ use super::{
     BodyEntry, BodyStep, SLOP, SPECULATIVE, Settings,
     seams::Surface,
     solver::Motion,
-    touch::{Given, surfaces_near},
+    touch::{Given, Search, surfaces_along},
 };
 use crate::{Body, BodyKind};
 
@@ -303,8 +303,8 @@ impl BodyStep {
             for slot in self.part_range(rank) {
                 let (middle, radius) = self.hearts[slot];
                 let way = self.way(given.bodies, rank);
-                let path = (way.carry(middle) - middle).length();
-                if path <= self.unwatched(slot) {
+                let path = way.carry(middle) - middle;
+                if path.length() <= self.unwatched(slot) {
                     continue;
                 }
                 near.clear();
@@ -312,7 +312,11 @@ impl BodyStep {
                     center: middle,
                     radius,
                 };
-                surfaces_near(&level, ball, path, &mut near);
+                let search = Search {
+                    ends: [path; 2],
+                    widen: SPECULATIVE,
+                };
+                surfaces_along(&level, ball, &search, &mut near);
                 for &Surface { shape, .. } in &near {
                     let way = self.way(given.bodies, rank);
                     if let Some(stop) = self.crossing(slot, &way, shape, &still) {

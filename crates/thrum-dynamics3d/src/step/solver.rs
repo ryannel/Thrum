@@ -6,7 +6,7 @@
 use thrum_core::profile::Number as N;
 use thrum_sim3d::{ContactManifold, Vector3};
 
-use super::{SLOP, Settings, seams::unit};
+use super::{SLOP, Settings, joints::Joints, seams::unit};
 use crate::{
     Body, BodyKind, BodyState, Inertia, Turn,
     contacts::{ContactEntry, ContactKey, ContactPoint},
@@ -32,7 +32,7 @@ const SAME_POINT: N = N::literal(0.02);
 pub(super) struct Rates {
     /// Seconds in a sub-step.
     pub(super) h: N,
-    inverse_h: N,
+    pub(super) inverse_h: N,
     /// Between two dynamic bodies.
     moving: Soft,
     /// Against a body or level piece that is not pushed.
@@ -55,14 +55,14 @@ impl Rates {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Soft {
-    bias_rate: N,
-    mass_scale: N,
-    impulse_scale: N,
+pub(super) struct Soft {
+    pub(super) bias_rate: N,
+    pub(super) mass_scale: N,
+    pub(super) impulse_scale: N,
 }
 
 impl Soft {
-    fn new(hertz: N, ratio: N, h: N) -> Self {
+    pub(super) fn new(hertz: N, ratio: N, h: N) -> Self {
         let omega = N::from_i32(2) * N::literal(std::f32::consts::PI) * hertz;
         let a1 = N::from_i32(2) * ratio + h * omega;
         let a2 = h * omega * a1;
@@ -87,6 +87,8 @@ pub(super) struct Motion {
     pub(super) inverse_mass: N,
     /// In world axes, at the start of the tick.
     inverse_inertia: Inertia,
+    /// Whether it stands still all tick. Its turn is then none, whichever way its body faces.
+    pub(super) stands: bool,
 }
 
 impl Motion {
@@ -99,6 +101,7 @@ impl Motion {
         start_turn: Turn::IDENTITY,
         inverse_mass: N::ZERO,
         inverse_inertia: Inertia::ZERO,
+        stands: true,
     };
 
     pub(super) fn new(body: &BodyState) -> Self {
@@ -115,6 +118,7 @@ impl Motion {
             } else {
                 Inertia::ZERO
             },
+            stands: false,
         }
     }
 
@@ -130,6 +134,46 @@ impl Motion {
         (centre - self.turn.rotate(body.local_centre()), self.turn)
     }
 
+    /// Resist turning by this much more in this tick, whichever way.
+    pub(super) fn brace(&mut self, more: N) {
+        if more <= N::ZERO {
+            return;
+        }
+        let Some(inertia) = self.inverse_inertia.inverse() else {
+            // Nothing turns it.
+            return;
+        };
+        let braced = inertia.combined(Inertia::principal(more, more, more));
+        if let Some(inverse) = braced.inverse() {
+            self.inverse_inertia = inverse;
+        }
+    }
+
+    /// The same body where it is, with no velocity.
+    pub(super) fn at_rest(self) -> Self {
+        Self {
+            linear: Vector3::ZERO,
+            angular: Vector3::ZERO,
+            ..self
+        }
+    }
+
+    /// Brace it in the middle of its turn. It keeps its spin's momentum and turns more slowly, or
+    /// the bracing would give it energy that it never had.
+    pub(super) fn brace_spinning(&mut self, more: N) {
+        let Some(inertia) = self.inverse_inertia.inverse() else {
+            return;
+        };
+        self.brace(more);
+        self.angular = self.inverse_inertia.apply(inertia.apply(self.angular));
+    }
+
+    /// Whether so much more to resist would at least double how much it resists turning.
+    pub(super) fn outruns(&self, more: N) -> bool {
+        let gives = &self.inverse_inertia;
+        more * (gives.xx + gives.yy + gives.zz) > N::ONE
+    }
+
     pub(super) fn is_pushed(&self) -> bool {
         self.inverse_mass > N::ZERO
     }
@@ -139,9 +183,9 @@ impl Motion {
     }
 }
 
-/// One direction along which two bodies push each other at a contact point.
+/// One direction along which two bodies push each other at a point, or about which they turn.
 #[derive(Clone, Copy, Debug, Default)]
-struct Row {
+pub(super) struct Row {
     axis: Vector3,
     /// Turning arm of a unit push on each side, and the spin that push gives.
     arms: [Vector3; 2],
@@ -150,8 +194,16 @@ struct Row {
 }
 
 impl Row {
-    fn new([a, b]: [&Motion; 2], anchors: [Vector3; 2], axis: Vector3) -> Self {
-        let arms = anchors.map(|anchor| anchor.cross(axis));
+    pub(super) fn new(sides: [&Motion; 2], anchors: [Vector3; 2], axis: Vector3) -> Self {
+        Self::with_arms(sides, axis, anchors.map(|anchor| anchor.cross(axis)))
+    }
+
+    /// A row that turns the pair about an axis and does not push it anywhere.
+    pub(super) fn about(sides: [&Motion; 2], axis: Vector3) -> Self {
+        Self::with_arms(sides, Vector3::ZERO, [axis; 2])
+    }
+
+    fn with_arms([a, b]: [&Motion; 2], axis: Vector3, arms: [Vector3; 2]) -> Self {
         let spins = [
             a.inverse_inertia.apply(arms[0]),
             b.inverse_inertia.apply(arms[1]),
@@ -169,14 +221,45 @@ impl Row {
         }
     }
 
+    /// The same row the other way round.
+    pub(super) fn flipped(mut self) -> Self {
+        self.axis = -self.axis;
+        self.arms = self.arms.map(|arm| -arm);
+        self.spins = self.spins.map(|spin| -spin);
+        self
+    }
+
+    pub(super) fn turns(&self) -> bool {
+        self.axis == Vector3::ZERO
+    }
+
+    pub(super) fn axis(&self) -> Vector3 {
+        self.axis
+    }
+
+    /// The turning arm of a unit push on the second body.
+    pub(super) fn arm(&self) -> Vector3 {
+        self.arms[1]
+    }
+
+    pub(super) fn mass(&self) -> N {
+        self.mass
+    }
+
+    /// The speed along this row, at its side `own`, that a unit push of another row at its side
+    /// `other` gives a body.
+    pub(super) fn gives(&self, by: &Self, own: usize, other: usize, body: &Motion) -> N {
+        self.axis.dot(by.axis) * body.inverse_mass + self.arms[own].dot(by.spins[other])
+    }
+
     /// Speed at which the pair parts along the axis.
-    fn speed(&self, motions: &[Motion], (a, b): (usize, usize)) -> N {
+    pub(super) fn speed(&self, motions: &[Motion], (a, b): (usize, usize)) -> N {
         let (a, b) = (&motions[a], &motions[b]);
         self.axis.dot(b.linear - a.linear) + self.arms[1].dot(b.angular)
             - self.arms[0].dot(a.angular)
     }
 
-    fn push(&self, motions: &mut [Motion], (a, b): (usize, usize), impulse: N) {
+    pub(super) fn push(&self, motions: &mut [Motion], (a, b): (usize, usize), impulse: N) {
         let a = &mut motions[a];
         if a.is_pushed() {
             a.linear = a.linear - self.axis * (impulse * a.inverse_mass);
@@ -251,7 +334,7 @@ pub(super) struct Constraint {
     points: [Point; 4],
 }
 
-fn tangents(normal: Vector3) -> [Vector3; 2] {
+pub(super) fn tangents(normal: Vector3) -> [Vector3; 2] {
     let pick = if normal.x.abs() < N::literal(0.9) {
         Vector3::AXES[0]
     } else {
@@ -401,6 +484,31 @@ impl Constraint {
         })
     }
 
+    /// The ranks of its two bodies.
+    pub(super) fn ranks(&self) -> (usize, usize) {
+        self.ranks
+    }
+
+    /// How hard its points press on each body, times how far from its centre of mass they do.
+    pub(super) fn presses(&self) -> impl Iterator<Item = (usize, N)> {
+        let ranks = [self.ranks.0, self.ranks.1];
+        self.points().iter().flat_map(move |point| {
+            let arms = point.local_anchors.map(Vector3::length);
+            let push = point.normal_impulse;
+            ranks.into_iter().zip(arms.map(|arm| arm * push))
+        })
+    }
+
+    /// Write its rows again for how its bodies now resist turning.
+    pub(super) fn brace(&mut self, motions: &[Motion]) {
+        let sides = [&motions[self.ranks.0], &motions[self.ranks.1]];
+        for point in self.points_mut() {
+            for row in &mut point.rows {
+                *row = Row::with_arms(sides, row.axis, row.arms);
+            }
+        }
+    }
+
     fn warm_start(&self, motions: &mut [Motion]) {
         for point in self.points() {
             let [normal, across, along] = &point.rows;
@@ -519,6 +627,7 @@ pub(super) fn solve<'a>(
     movers: &(impl Iterator<Item = (usize, &'a Body)> + Clone),
     motions: &mut [Motion],
     constraints: &mut [Constraint],
+    joints: &mut Joints,
 ) {
     let h = rates.h;
     for substep in 0..settings.substeps {
@@ -528,12 +637,18 @@ pub(super) fn solve<'a>(
                 advance_velocity(&mut motions[rank], body, settings.gravity, h);
             }
         }
+        if substep == 0 {
+            joints.brace(motions, rates, constraints);
+        }
+        joints.start(motions, rates, settings.tick, substep == 0);
         for contact in constraints.iter() {
             contact.warm_start(motions);
         }
         for contact in constraints.iter_mut() {
             contact.solve(motions, rates, true, reverse);
         }
+        // Joints come after the contacts, or crates on a hinged platform never come to rest.
+        joints.solve(motions, rates, constraints, true);
         for (rank, _) in movers.clone() {
             motions[rank].advance(h);
         }
@@ -543,6 +658,8 @@ pub(super) fn solve<'a>(
                 point.total_impulse = point.total_impulse + point.normal_impulse;
             }
         }
+        joints.solve(motions, rates, constraints, false);
+        joints.add_up(rates);
     }
     for contact in constraints {
         contact.bounce(motions);

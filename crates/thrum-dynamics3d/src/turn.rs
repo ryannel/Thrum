@@ -115,7 +115,7 @@ impl Turn {
         self.conjugate().rotate(v)
     }
 
-    fn conjugate(self) -> Self {
+    pub(crate) fn conjugate(self) -> Self {
         Self {
             w: self.w,
             x: -self.x,

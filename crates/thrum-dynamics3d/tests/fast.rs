@@ -306,3 +306,97 @@ fn two_small_fast_bodies_do_not_pass_through_each_other() {
         }
     }
 }
+
+/// A closed room about the origin, twelve metres wide, with walls four centimetres thick.
+fn room() -> FixedLevel {
+    let mut builder = PieceBuilder::default();
+    let mut walls = Vec::new();
+    for axis in 0..3 {
+        for side in [-6.02_f32, 6.02] {
+            let half = |along: usize| if along == axis { 0.02 } else { 6.04 };
+            let mut at = [0.0; 3];
+            at[axis] = side;
+            let edges = [
+                v(half(0), 0.0, 0.0),
+                v(0.0, half(1), 0.0),
+                v(0.0, 0.0, half(2)),
+            ];
+            let wall = builder.solid_box(0, v(at[0], at[1], at[2]), edges);
+            walls.push(wall.expect("wall"));
+        }
+    }
+    FixedLevel::assemble(&walls)
+}
+
+#[test]
+fn what_bounces_about_a_closed_room_never_gets_out() {
+    let ways = [
+        v(200.0, 0.0, 0.0),
+        v(120.0, 160.0, 0.0),
+        v(-115.0, 115.0, 115.0),
+        v(30.0, -190.0, 60.0),
+        v(0.0, 141.0, -141.0),
+        v(-199.0, 5.0, 10.0),
+    ];
+    let bodies: Vec<_> = ways
+        .into_iter()
+        .zip(small_shapes().into_iter().cycle())
+        .zip(0_u8..)
+        .map(|((way, (_, shape)), at)| {
+            let from = v(f32::from(at) - 2.5, 0.0, 0.0);
+            let body = Body::solid(shape, N::ONE, from, Turn::IDENTITY).expect("body");
+            let mut body = body.with_material(n(0.2), N::ONE).expect("bouncy");
+            body.linear = way;
+            body
+        })
+        .collect();
+    step(bodies, Some(&room()), 300, |entries| {
+        for entry in entries {
+            let at = entry.body.position;
+            let out = at.x.abs().max(at.y.abs()).max(at.z.abs());
+            assert!(out < n(6.0), "{:?} at {at:?}", entry.id);
+        }
+    });
+}
+
+#[test]
+fn a_fast_body_looks_for_the_level_only_where_it_goes() {
+    let ground = PieceBuilder::default().solid_box(
+        0,
+        v(0.0, -0.5, 0.0),
+        [v(50.0, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 50.0)],
+    );
+    let level = FixedLevel::assemble(&[ground.expect("ground")]);
+    // It covers three metres in a tick, half a metre over the ground.
+    let car = thrown(cuboid(2.0, 0.35, 0.85), v(-20.0, 0.85, 0.0), 180.0, 0.0);
+    let mut bodies = [BodyEntry {
+        id: StableId(1),
+        body: car,
+    }];
+    let settings = Settings {
+        gravity: Vector3::ZERO,
+        ..Settings::default()
+    };
+    let level = LevelInput {
+        level: &level,
+        layers: u64::MAX,
+        friction: n(0.6),
+        restitution: N::ZERO,
+        piece_ids: None,
+    };
+    let (mut run, mut contacts, mut events) = (BodyStep::new(), Contacts::new(), Vec::new());
+    for down in [0.0_f32, -30.0] {
+        bodies[0].body.linear.y = n(down);
+        run.step_with_level(
+            1,
+            &settings,
+            &mut bodies,
+            Some(level),
+            &mut contacts,
+            &mut events,
+        )
+        .expect("a step");
+        let found = usize::from(down < 0.0);
+        assert_eq!(run.stats().pairs, found, "going down at {down} m/s");
+    }
+}

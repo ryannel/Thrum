@@ -6,7 +6,7 @@ use thrum_core::{
 use thrum_sim3d::Vector3;
 
 use crate::{
-    Body, BodyEntry, BodyKind,
+    Body, BodyEntry, BodyKind, Joint, JointEntry, JointId,
     body::{decode_vector, encode_vector, vec_is_finite},
 };
 
@@ -218,6 +218,9 @@ pub struct Contacts {
     pub(crate) left: Vec<BodyEntry>,
     /// What the sleeping bodies settled in. None while nothing sleeps.
     pub(crate) surroundings: Option<Surroundings>,
+    /// Each joint that holds no moving body, as the last step left it, in identity order. A joint
+    /// that differs from its entry here, or has none, wakes the bodies that it holds.
+    pub(crate) joints: Vec<JointEntry>,
 }
 
 /// The gravity and fixed level a step ran under. A sleeping body wakes when they change.
@@ -354,6 +357,10 @@ impl Contacts {
     }
 }
 
+/// The bits of the one byte that says which of the last two parts follow it.
+const SURROUNDINGS: u8 = 1;
+const JOINTS: u8 = 2;
+
 impl StateEncode for Contacts {
     fn encode(&self, digest: &mut Digest<'_>) {
         u64::try_from(self.entries.len())
@@ -404,9 +411,21 @@ impl StateEncode for Contacts {
             entry.id.0.encode(digest);
             entry.body.encode(digest);
         }
-        self.surroundings.is_some().encode(digest);
+        let marks = (u8::from(self.surroundings.is_some()) * SURROUNDINGS)
+            | (u8::from(!self.joints.is_empty()) * JOINTS);
+        marks.encode(digest);
         if let Some(surroundings) = &self.surroundings {
             surroundings.encode(digest);
+        }
+        if !self.joints.is_empty() {
+            u64::try_from(self.joints.len())
+                .expect("joint count fits")
+                .encode(digest);
+            for entry in &self.joints {
+                entry.id.owner.0.encode(digest);
+                entry.id.slot.encode(digest);
+                entry.joint.encode(digest);
+            }
         }
     }
 }
@@ -514,14 +533,36 @@ impl StateDecode for Contacts {
             }
             left.push(BodyEntry { id, body });
         }
-        let surroundings = bool::decode(reader)?
+        let marks = u8::decode(reader)?;
+        if marks > SURROUNDINGS | JOINTS {
+            return Err(StateDecodeError::Invalid);
+        }
+        let surroundings = (marks & SURROUNDINGS != 0)
             .then(|| Surroundings::decode(reader))
             .transpose()?;
+        let joint_count = if marks & JOINTS == 0 {
+            0
+        } else {
+            usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?
+        };
+        let mut joints: Vec<JointEntry> = Vec::with_capacity(joint_count.min(1024));
+        for _ in 0..joint_count {
+            let id = JointId {
+                owner: StableId(u128::decode(reader)?),
+                slot: u8::decode(reader)?,
+            };
+            let joint = Joint::decode(reader)?;
+            if joint.is_broken() || joints.last().is_some_and(|prior| prior.id >= id) {
+                return Err(StateDecodeError::Invalid);
+            }
+            joints.push(JointEntry { id, joint });
+        }
         Ok(Self {
             entries,
             sensors,
             left,
             surroundings,
+            joints,
         })
     }
 }

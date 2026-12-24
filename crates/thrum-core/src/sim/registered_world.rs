@@ -677,6 +677,9 @@ impl RegisteredWorld {
         self.encode_metadata(digest);
         for component in self.schema_order() {
             let entry = &self.registry.entries[component];
+            if entry.seldom && self.columns[component].is_empty() {
+                continue;
+            }
             let mut column = Digest::default();
             self.encode_column(component, &mut column)?;
             let digest_value = column.finish();
@@ -960,7 +963,7 @@ impl RegisteredWorld {
         let columns = registry
             .entries
             .iter()
-            .map(|entry| (entry.storage)(capacity))
+            .map(|entry| entry.column(capacity))
             .collect();
         Ok(Self {
             epoch,
