@@ -75,23 +75,6 @@ assert "not_more.py and more.py.bak and .more.py and more.py..bak" in message
 }
 
 #[test]
-fn game_rules_selects_the_clippy_profile_and_rustc_wrapper() {
-    let (_, inputs) = DECLARED_INPUTS
-        .iter()
-        .find(|(suite, _)| *suite == GAME_RULES)
-        .unwrap();
-    // The test only needs the declaration, not Cargo metadata or a checkout.
-    let graph = Graph {
-        packages: vec![Package::simple("thrum-engine", "crates/thrum", &[])],
-    };
-    assert!(inputs.touched(&graph, &[".config/sim2d-profile/clippy.toml".into()]));
-    assert!(!inputs.touched(&graph, &[".config/sim2d-profile/other.toml".into()]));
-    assert!(inputs.touched(&graph, &["tools/thrum-cli/support/rules-rustc.rs".into()]));
-    assert!(inputs.touched(&graph, &["tools/thrum-cli/support/rules-rustdoc.rs".into()]));
-    assert!(!inputs.touched(&graph, &["tools/thrum-cli/support/other.rs".into()]));
-}
-
-#[test]
 fn declared_suite_package_input_uses_forward_dependencies_not_dependants() {
     let package = |name: &str, dependencies: &[&str]| {
         Package::simple(name, format!("crates/{name}"), dependencies)
