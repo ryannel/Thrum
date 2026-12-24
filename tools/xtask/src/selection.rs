@@ -37,6 +37,8 @@ const NO_TEST_FOLDERS: &[&str] = &[
     "scripts/",
     ".config/",
     "tests/fixtures/",
+    // The crate a game names is in no workspace, because it goes into the game's own.
+    "crates/sdk/",
 ];
 
 /// A test that reads another package's files or root test data, which Cargo's graph cannot show: a
@@ -52,11 +54,6 @@ pub(crate) struct Edge {
 
 // Edges for dependency reach and the undeclared-read guard. A change here does not choose the CLI's tests.
 const SDK_FIXTURE_EDGES: &[Edge] = &[
-    Edge {
-        path: "crates/sdk/",
-        package: "thrum-cli",
-        reader: "the tool compiles that crate's engine.rs, and the one_engine test builds games with it",
-    },
     Edge {
         path: "crates/thrum/",
         package: "thrum-cli",
@@ -84,6 +81,11 @@ pub(crate) fn declared_edges() -> impl Iterator<Item = &'static Edge> {
 }
 
 pub(crate) const DECLARED_EDGES: &[Edge] = &[
+    Edge {
+        path: "crates/sdk/",
+        package: "thrum-cli",
+        reader: "the tool compiles that crate's engine.rs, and the one_engine test builds games with it",
+    },
     Edge {
         path: "crates/thrum-asset-gpu/src/",
         package: "thrum-render",
@@ -1068,6 +1070,7 @@ mod tests {
             "scripts/repo_check.py",
             ".config/architecture.toml",
             "tests/fixtures/new-folder/data",
+            "crates/sdk/Cargo.toml",
         ] {
             assert!(matches!(rule(&graph, none), Rule::NoTest(_)), "{none}");
         }
