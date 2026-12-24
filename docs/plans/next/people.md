@@ -260,8 +260,9 @@ renderer                 ModelInstance { pose: joints }        skinned draw, sha
 - **Live reload.** The host should be handed over with the world. A `.figure.ron` cooks beside the running one. If `src/art.rs` changed, because a
   length or a speed did, the old figure keeps drawing until the rules built with the new constants arrive, and both change between two frames.
   Phase carries over by role. A refused cook keeps the old figure.
-- **A game without figures ships none of it.** The asset catalogue installs the host with `__figures!` when it has a model with gaits, and nothing
-  else names it. The catalogue does it because a `Figure` in a game with no such model has nothing to walk.
+- **A game without figures ships no host.** The asset catalogue installs it with `__figures!` when it has a model with gaits, and nothing else names
+  it. What every 3D game does carry is the component itself, so that a `Figure` on a model that cannot walk is told with T0624: the exported
+  first-person template's wasm grew by 88 KB, to 10.4 MB. Look there first if that size matters.
 - **The clearing and the valley** keep their sets, `Animator` and looks. The new foot must leave a one-point foot as it is.
 
 ## Cost
