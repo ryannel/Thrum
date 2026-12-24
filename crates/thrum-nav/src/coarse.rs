@@ -216,7 +216,7 @@ impl NavMesh {
                 let va = here.world[usize::from(polygon.vertices[e])];
                 let vb = here.world[usize::from(polygon.vertices[(e + 1) % count])];
                 for theirs in &there.sides[(side + 2) % 4] {
-                    let Some((t0, t1)) = self.overlap(*mine, *theirs) else {
+                    let Some((t0, t1)) = crate::mesh::overlap(&self.grid, *mine, *theirs) else {
                         continue;
                     };
                     let a = va + (vb - va) * t0;

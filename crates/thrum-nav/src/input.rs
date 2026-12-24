@@ -139,6 +139,29 @@ impl NavLink {
     }
 }
 
+/// A box at any angle that is ground and wall although the level does not hold it,
+/// such as a crate at rest.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NavSolid {
+    /// Its middle.
+    pub center: Vector3,
+    /// From the middle to the middle of three of its faces.
+    pub half_edges: [Vector3; 3],
+}
+
+impl NavSolid {
+    /// Lowest and highest corners of its bounds.
+    pub fn bounds(&self) -> [Vector3; 2] {
+        let reach = |axis: fn(&Vector3) -> Number| {
+            self.half_edges
+                .iter()
+                .fold(Number::ZERO, |sum, edge| sum + axis(edge).abs())
+        };
+        let half = Vector3::new(reach(|v| v.x), reach(|v| v.y), reach(|v| v.z));
+        [self.center - half, self.center + half]
+    }
+}
+
 /// What a nav build reads: a fixed level's collision and the pieces only
 /// navigation sees.
 #[derive(Clone, Copy)]
@@ -153,6 +176,11 @@ pub struct NavLevel<'a> {
     pub gates: &'a [NavGate],
     /// Nav links declared for this nav agent, in any order.
     pub links: &'a [NavLink],
+    /// Solids that stand on the level without being part of it, in any order.
+    pub solids: &'a [NavSolid],
+    /// The collision layers read in place of the nav agent's, for a level that numbers its layers
+    /// anew when it changes. A tile's identity then tells of what is there and not of the numbers.
+    pub layers: Option<u64>,
 }
 
 impl<'a> NavLevel<'a> {
@@ -164,6 +192,8 @@ impl<'a> NavLevel<'a> {
             area_boxes: &[],
             gates: &[],
             links: &[],
+            solids: &[],
+            layers: None,
         }
     }
 
@@ -189,6 +219,26 @@ impl<'a> NavLevel<'a> {
     #[must_use]
     pub fn with_links(self, links: &'a [NavLink]) -> Self {
         Self { links, ..self }
+    }
+
+    /// The same level with these solids standing on it.
+    #[must_use]
+    pub fn with_solids(self, solids: &'a [NavSolid]) -> Self {
+        Self { solids, ..self }
+    }
+
+    /// The same level read on these collision layers, whatever the nav agent's are.
+    #[must_use]
+    pub fn on(self, layers: u64) -> Self {
+        Self {
+            layers: Some(layers),
+            ..self
+        }
+    }
+
+    /// The collision layers a nav agent's tiles read.
+    pub(crate) fn read_layers(&self, agent: &NavAgent) -> u64 {
+        self.layers.unwrap_or(agent.layers)
     }
 
     /// The gate with an identity.
@@ -341,7 +391,7 @@ pub(crate) fn tile_input(
     let pieces = level.fixed.pieces();
     level
         .fixed
-        .visit_primitives(min, max, agent.layers, |id, primitive| {
+        .visit_primitives(min, max, level.read_layers(agent), |id, primitive| {
             if !level.gates.is_empty() {
                 let (low, high) = bounds(&primitive);
                 if level.is_leaf(low, high) {
@@ -364,6 +414,16 @@ pub(crate) fn tile_input(
     let reaches = |low: Vector3, high: Vector3| {
         low.x <= max_x && high.x >= min_x && low.z <= max_z && high.z >= min_z
     };
+    for solid in level.solids {
+        let [low, high] = solid.bounds();
+        if reaches(low, high) {
+            out.push(Primitive::Solid {
+                center: solid.center,
+                half_edges: solid.half_edges,
+                area: 0,
+            });
+        }
+    }
     for nav_box in level.nav_boxes {
         if reaches(nav_box.min, nav_box.max) {
             out.push(Primitive::Removed(*nav_box));
