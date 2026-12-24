@@ -1,7 +1,10 @@
 //! Generic fixed-tick authority boundary. Games own component types, candidate
 //! work and rules; the engine owns registered storage and complete publication.
 
+mod changes;
+mod dirty;
 mod image;
+use dirty::DirectDirty;
 pub use image::{RuleSetIdentity, WorldImageError};
 
 use std::{
@@ -34,7 +37,7 @@ use super::{
     publication::{PublicationCapture, PublicationPage},
     registered_world::{
         ChunkedVisit, EntityWriter, PreparedRead2, RegisteredWorld, RegisteredWorldError,
-        TentativeDirty, WorldCapture, WorldUndo,
+        WorldCapture, WorldUndo,
     },
     snapshot_ring::{PAGE_COUNT, PublicationBusy},
     transaction::{Edit, EditError, EditScratch, EditWriter},
@@ -494,42 +497,6 @@ fn check_edit_system<C, E: Error + 'static>(
     Ok(())
 }
 
-struct DirectDirty {
-    words: Vec<Vec<u64>>,
-}
-
-impl DirectDirty {
-    fn new(components: usize, capacity: usize) -> Self {
-        Self {
-            words: vec![vec![0; capacity.div_ceil(64)]; components],
-        }
-    }
-
-    fn clear(&mut self) {
-        for words in &mut self.words {
-            words.fill(0);
-        }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.words.iter().flatten().all(|&word| word == 0)
-    }
-
-    fn mark_and_clear(&mut self, world: &mut RegisteredWorld, tick: u64) {
-        for (component, words) in self.words.iter_mut().enumerate() {
-            for (index, word) in words.iter_mut().enumerate() {
-                let mut bits = std::mem::take(word);
-                while bits != 0 {
-                    let slot = index * 64 + bits.trailing_zeros() as usize;
-                    let slot = u32::try_from(slot).expect("validated slot index");
-                    world.mark_changed(component, world.handle_at(slot), tick);
-                    bits &= bits - 1;
-                }
-            }
-        }
-    }
-}
-
 struct QueryExclusions {
     words: Vec<u64>,
     slots: Vec<u32>,
@@ -557,22 +524,6 @@ impl QueryExclusions {
         for slot in self.slots.drain(..) {
             self.words[slot as usize / 64] &= !(1_u64 << (slot % 64));
         }
-    }
-}
-
-impl TentativeDirty for DirectDirty {
-    fn is_marked(&self, component: usize, slot: u32) -> bool {
-        self.words[component][slot as usize / 64] & (1_u64 << (slot % 64)) != 0
-    }
-
-    fn mark_first(&mut self, component: usize, slot: u32) -> bool {
-        let word = &mut self.words[component][slot as usize / 64];
-        let bit = 1_u64 << (slot % 64);
-        if *word & bit != 0 {
-            return false;
-        }
-        *word |= bit;
-        true
     }
 }
 
@@ -1553,7 +1504,7 @@ impl<G: TickGame> GameRuntime<G> {
                     .validate(&self.world, self.nonce, &self.edits, candidate)
                     .map_err(TickError::Edit)?;
             }
-            validate_tick_profile(&self.world, game, candidate)
+            validate_tick_profile(&mut self.world, txn_undo, game, candidate)
         }));
         if !matches!(&preparation, Ok(Ok(()))) {
             if self.rule_boundaries {
@@ -1709,12 +1660,13 @@ fn apply_rule_edits<G: TickGame>(
 }
 
 fn validate_tick_profile<G: TickGame>(
-    world: &RegisteredWorld,
+    world: &mut RegisteredWorld,
+    undo: &WorldUndo,
     game: &G,
     candidate: &G::Candidate,
 ) -> Result<(), TickError<G::Error>> {
     world
-        .validate_profile()
+        .validate_written(undo)
         .map_err(|error| TickError::Edit(EditError::World(error)))?;
     if game
         .profile_resource_encoding(candidate)
@@ -2077,12 +2029,7 @@ impl WorldRead<'_> {
         &self,
         permit: &ReadPermit<T>,
     ) -> Result<ColumnRead<'_, T>, RegisteredWorldError> {
-        if permit.nonce != self.nonce {
-            return Err(RegisteredWorldError::WrongRuntime);
-        }
-        if self.system.is_some_and(|system| system != permit.system) {
-            return Err(RegisteredWorldError::WrongSystem);
-        }
+        self.check(permit)?;
         Ok(ColumnRead {
             column: self.world.column_at(permit.component),
             world: self.world,
@@ -2115,12 +2062,7 @@ impl WorldRead<'_> {
         handle: Handle,
         read: impl FnOnce(&T) -> R,
     ) -> Result<R, RegisteredWorldError> {
-        if permit.nonce != self.nonce {
-            return Err(RegisteredWorldError::WrongRuntime);
-        }
-        if self.system.is_some_and(|system| system != permit.system) {
-            return Err(RegisteredWorldError::WrongSystem);
-        }
+        self.check(permit)?;
         self.world.with_index(permit.component, handle, read)
     }
 }

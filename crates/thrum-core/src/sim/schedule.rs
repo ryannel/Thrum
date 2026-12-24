@@ -153,27 +153,22 @@ impl ComponentRegistry {
             storage_bytes: TypedStore::<T>::allocation_bytes,
             encode: |world, component, digest| {
                 use crate::profile::StateEncode;
-                for slot in 0..world.capacity() {
-                    let row = world.row_of_slot(u32::try_from(slot).expect("slot fits"));
-                    let value = world.column_at::<T>(component).get(row);
-                    value.is_some().encode(digest);
-                    if let Some(value) = value {
-                        value.encode(digest);
-                    }
-                }
+                let column = world.column_at::<T>(component);
+                // A slot without the component is one zero byte.
+                let mut absent = 0;
+                world.visit_present(component, |slot, row| {
+                    digest.zeros(slot - absent);
+                    absent = slot + 1;
+                    true.encode(digest);
+                    column.get(row).expect("present value").encode(digest);
+                });
+                digest.zeros(world.capacity() - absent);
             },
-            validate: |world, component| {
-                for slot in 0..world.capacity() {
-                    let slot = u32::try_from(slot).expect("slot fits");
-                    if world
-                        .column_at::<T>(component)
-                        .get(world.row_of_slot(slot))
-                        .is_some_and(|value| !value.is_finite())
-                    {
-                        return Some(slot);
-                    }
-                }
-                None
+            finite: |world, component, slot| {
+                world
+                    .column_at::<T>(component)
+                    .get(world.row_of_slot(slot))
+                    .is_none_or(crate::profile::StateEncode::is_finite)
             },
         });
     }
@@ -254,6 +249,7 @@ impl ComponentRegistry {
             schema,
             indexed,
             seldom: false,
+            followed: false,
             publication_copy: Box::new(super::publication::PublicationCopy {
                 snapshot,
                 nested_bytes,
@@ -338,6 +334,14 @@ impl ComponentRegistry {
     pub fn leave_out_while_unused(&mut self, key: ComponentKey) {
         for entry in self.entries.iter_mut().filter(|entry| entry.key == key) {
             entry.seldom = true;
+        }
+    }
+
+    /// Keep a record of the slots written in this component, for a reader that keeps something
+    /// worked out from it and asks what changed.
+    pub fn follow(&mut self, key: ComponentKey) {
+        for entry in self.entries.iter_mut().filter(|entry| entry.key == key) {
+            entry.followed = true;
         }
     }
 
@@ -675,17 +679,14 @@ pub(super) struct ProfileComponent {
     pub(super) encode: fn(&RegisteredWorld, usize, &mut crate::profile::Digest<'_>),
     pub(super) decode: DecodeProfileValue,
     pub(super) storage_bytes: fn(usize, bool) -> Option<usize>,
-    pub(super) validate: fn(&RegisteredWorld, usize) -> Option<u32>,
+    /// Whether a slot's value, if it has one, holds only finite numbers.
+    pub(super) finite: fn(&RegisteredWorld, usize, u32) -> bool,
 }
 
 impl ComponentEntry {
-    /// An empty column. A published one has its rows, because a page copies all of them.
+    /// An empty column.
     pub(super) fn column(&self, capacity: usize) -> Box<dyn StorageColumn> {
-        let mut column = (self.storage)(capacity);
-        if self.publication.is_some() {
-            column.make_rows();
-        }
-        column
+        (self.storage)(capacity)
     }
 }
 
@@ -702,6 +703,8 @@ pub(super) struct ComponentEntry {
     pub(super) indexed: bool,
     /// Left out of a world's digest while nothing holds it.
     pub(super) seldom: bool,
+    /// Whether the world records which slots of it are written.
+    pub(super) followed: bool,
     publication_copy: Box<dyn Any + Send + Sync>,
     pub(super) publication: Option<super::publication::PublicationFactory>,
     pub(super) capture: CaptureColumn,
@@ -715,21 +718,17 @@ fn capture_component<T: Send + Sync + 'static>(
     snapshot: fn(&T) -> T,
     nested_bytes: fn(&T) -> usize,
 ) -> Box<dyn SnapshotColumn> {
-    let mut rows = world
-        .column::<T>()
-        .values()
-        .iter()
-        .enumerate()
-        .filter_map(|(row, value)| {
-            value.as_ref().map(|value| {
-                (
-                    u32::try_from(world.slot_at_row(row)).expect("validated slot capacity"),
-                    snapshot(value),
-                )
-            })
-        })
-        .collect::<Vec<_>>();
-    rows.sort_unstable_by_key(|(slot, _)| *slot);
+    let column = world.column::<T>();
+    let component = world
+        .component_index(ComponentKey::of::<T>())
+        .expect("registered component type");
+    let mut rows = Vec::new();
+    world.visit_present(component, |slot, row| {
+        rows.push((
+            u32::try_from(slot).expect("validated slot capacity"),
+            snapshot(column.get(row).expect("present value")),
+        ));
+    });
     Box::new(TypedColumn {
         rows,
         snapshot,

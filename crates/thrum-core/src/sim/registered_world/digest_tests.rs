@@ -36,14 +36,20 @@ fn every_covered_metadata_kind_changes_the_digest_independently() {
         ("structural tick", |world| {
             world.slots[0].structural_tick += 1;
         }),
-        ("free-list order", |world| world.free.swap(0, 1)),
+        ("free-list order", |world| {
+            world.free.swap(0, 1);
+            world.measure_used();
+        }),
         ("component presence", |world| {
             world.column_mut_index::<u32>(0).remove(0);
         }),
         ("component value", |world| {
             world.column_mut_index::<u32>(0).insert(0, 2);
         }),
-        ("change tick", |world| world.change_ticks[0] += 1),
+        ("change tick", |world| {
+            world.change_ticks[0] += 1;
+            world.trails[0].revised();
+        }),
         ("identity index", |world| world.ids.remove(StableId(1))),
         ("row directory", |world| {
             world
