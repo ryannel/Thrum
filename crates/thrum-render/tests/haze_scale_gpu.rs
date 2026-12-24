@@ -276,6 +276,19 @@ fn sun_path(point: vec3<f32>, toward_sun: vec3<f32>) -> SunPathSample {
             );
         }
     }
+    // The standard look beside clouds and water asks the light step for one image too many.
+    let look = thrum_render::look::Look::standard();
+    scene.ambient_occlusion = look.ambient_occlusion;
+    scene.global_illumination = look.global_illumination;
+    scene.reflections = look.reflections;
+    scene.sun_shadows = true;
+    let (mut host, _) =
+        world_light_fixture::prepare_scene(gpu, frame, Some(overlay), None, scene).await;
+    host.capture_pixels().expect("submit the standard look");
+    let drawn = host.resolved_look().to_string();
+    let bounce = "bounced light off (the sky, the ground and the water fill every image";
+    assert!(drawn.contains(bounce), "{drawn}");
+    assert!(drawn.contains("reflections screen-space"), "{drawn}");
 }
 
 fn fill_fog(surface: &thrum_render::contribution::SceneSurface<'_>) {

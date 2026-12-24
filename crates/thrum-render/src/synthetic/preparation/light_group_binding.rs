@@ -227,6 +227,39 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
     );
 }
 
+/// A lake under clouds asks for more images than a portable device's light step reads.
+#[test]
+fn the_look_gives_way_where_a_device_reads_no_more_images() {
+    use crate::shaders::CloudVariant;
+    let portable = wgpu::Limits {
+        max_sampled_textures_per_shader_stage: 16,
+        ..wgpu::Limits::default()
+    };
+    let fitted = |cloud, wetness, sun_path| {
+        let mut features = super::LightFeatures {
+            atmosphere: true,
+            overlay: true,
+            cloud,
+            sun_path,
+            wetness,
+            trace_lights: false,
+            ambient_enabled: true,
+            soft_sun: false,
+            lamp_shadows: Some(LampShadowMethod::Drawn),
+            bounce: Some(false),
+            probes: false,
+            reflections: true,
+        };
+        super::fit_lights(&portable, true, true, &mut features).expect("a layout that fits");
+        (features.bounce.is_some(), features.reflections)
+    };
+    let (clouds, clear) = (CloudVariant::GpuGround, CloudVariant::Absent);
+    assert_eq!(fitted(clear, false, true), (true, true));
+    assert_eq!(fitted(clouds, true, false), (true, true));
+    assert_eq!(fitted(clouds, false, true), (false, true));
+    assert_eq!(fitted(clouds, true, true), (false, false));
+}
+
 #[test]
 fn connected_front_fits_the_same_layout_on_wet_dry_and_mirror_draws() {
     use crate::{

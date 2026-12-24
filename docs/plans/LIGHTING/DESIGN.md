@@ -207,12 +207,12 @@ shown. [C08](../../design/CONTRACTS.md#c08-light-materials-and-transport--v3-wit
 
 - **Mind the shader's exact text.** Features are added by finding and replacing lines of the composed shader
   (`synthetic/scene_source.rs`, `screen_reflection.rs`, `translucent.rs`), and each looks for what the one before it
-  wrote. Most panic at preparation when the line is missing. Traced lamps and cloud shade (`traced`, `apply_providers`)
-  use a plain replace, and their shadows vanish with no error. Change a line and its searches together.
+  wrote. Most panic at preparation when the line is missing. The traced Sun (`traced`) uses a plain replace for some of its
+  lines, which vanish with no error. Change a line and its searches together.
 - **Take a slot in `light_group.rs`.** One table lists every binding of the light group with its owner.
-- **Count sampled textures.** Chrome allows 16. Clouds, wet ground, water's Sun path and occlusion together reach it, so
-  adding the bounce or reflections to that scene is refused at preparation and not reduced (`forward_layout` in
-  `synthetic/preparation.rs`).
+- **Count sampled textures.** Chrome allows 16, and the standard look takes 14. Clouds and wet ground take one each and
+  water's Sun path two, so a lake under clouds asks for too many. The mist's ground band gives way first, then the bounce,
+  then the reflections (`fit_lights` in `synthetic/preparation.rs`), and the look says so.
 - **Off means absent.** An unselected feature adds no text, pass or resource, and draws the same bytes.
 - **Refuse history honestly.** A cut, a reset or a depth mismatch falls back to this frame's answer.
 - **Report it.** Add the request, the selection and its reason to `ResolvedLook`.

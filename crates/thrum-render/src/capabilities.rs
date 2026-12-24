@@ -166,13 +166,13 @@ pub enum GlobalIlluminationMethod {
     Probes,
 }
 
-/// Why a `Probes` request resolved to `Screen`.
+/// Why a request resolved to less than it asked for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GlobalIlluminationFallback {
     /// The scene's ray structure was not admitted, for the reason given.
     RayStructure(RayStructureSelection),
-    /// No ray provider lights probes on this device yet.
-    NoRayProvider,
+    /// The scene's other light fills every image that one pass of this device may read.
+    NoImageLeft,
 }
 
 /// The ray provider lighting the scene's probe volume.
@@ -193,7 +193,7 @@ pub struct GlobalIlluminationSelection {
     pub method: Option<GlobalIlluminationMethod>,
     /// The ray provider lighting probes when `method == Some(GlobalIlluminationMethod::Probes)`.
     pub ray_provider: Option<RayProvider>,
-    /// Admission reason when `Probes` resolves to `Screen`.
+    /// Why the method is less than was asked for.
     pub fallback: Option<GlobalIlluminationFallback>,
 }
 
@@ -242,6 +242,13 @@ impl GlobalIlluminationSelection {
             ray_provider: None,
             fallback: None,
         })
+    }
+
+    /// Prepare nothing, because the light step has no image left for the bounce.
+    pub(crate) fn give_way(&mut self) {
+        if self.method.take().is_some() {
+            self.fallback = Some(GlobalIlluminationFallback::NoImageLeft);
+        }
     }
 
     /// Whether the prepared scene draws the screen-space bounce.
@@ -444,13 +451,14 @@ pub enum ReflectionsMethod {
 pub struct ReflectionsSelection {
     /// The scene's original request.
     pub requested: ReflectionsRequest,
-    /// The method prepared by the renderer.
+    /// The method prepared by the renderer. None where the scene asked for one and its other light
+    /// fills every image that one pass of this device may read.
     pub method: Option<ReflectionsMethod>,
 }
 
 impl ReflectionsSelection {
     /// Resolve a reflections request before any candidate allocates.
-    /// `Screen` resolves on every recipe and device.
+    /// `Screen` resolves on every recipe.
     #[must_use]
     pub const fn resolve(requested: ReflectionsRequest) -> Self {
         match requested {
@@ -463,6 +471,11 @@ impl ReflectionsSelection {
                 method: Some(ReflectionsMethod::Screen),
             },
         }
+    }
+
+    /// Whether the scene asked for reflections and the light step had no image left for them.
+    pub(crate) const fn gave_way(self) -> bool {
+        matches!(self.requested, ReflectionsRequest::Screen) && self.method.is_none()
     }
 
     /// Whether the prepared scene runs screen-space reflections.

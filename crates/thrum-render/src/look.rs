@@ -312,6 +312,9 @@ pub struct LookPart {
     pub why: Option<String>,
 }
 
+const NO_IMAGE_LEFT: &str =
+    "the sky, the ground and the water fill every image this device reads in one pass";
+
 fn ray_reason(selection: RayStructureSelection) -> &'static str {
     match selection {
         RayStructureSelection::NotRequested => "no part of the scene asked for rays",
@@ -399,9 +402,7 @@ impl ResolvedLook {
                 },
                 why: bounce.fallback.map(|reason| match reason {
                     GlobalIlluminationFallback::RayStructure(reason) => ray_reason(reason),
-                    GlobalIlluminationFallback::NoRayProvider => {
-                        "nothing on this device lights the probes".to_owned()
-                    }
+                    GlobalIlluminationFallback::NoImageLeft => NO_IMAGE_LEFT.to_owned(),
                 }),
             },
             LookPart {
@@ -415,7 +416,10 @@ impl ResolvedLook {
                 } else {
                     OFF
                 },
-                why: None,
+                why: self
+                    .reflections
+                    .gave_way()
+                    .then(|| NO_IMAGE_LEFT.to_owned()),
             },
             LookPart {
                 part: "lamp shadows",
@@ -478,6 +482,9 @@ impl fmt::Display for ResolvedLook {
         }
         let bounce = self.global_illumination;
         match bounce.method {
+            None if bounce.fallback.is_some() => {
+                write!(f, ", bounced light off ({NO_IMAGE_LEFT})")?
+            }
             None => f.write_str(", bounced light off")?,
             Some(method) => {
                 f.write_str(match method {
@@ -494,6 +501,9 @@ impl fmt::Display for ResolvedLook {
         } else {
             ", reflections off"
         })?;
+        if self.reflections.gave_way() {
+            write!(f, " ({NO_IMAGE_LEFT})")?;
+        }
         f.write_str(if self.camera_chain.bloom {
             ", bloom on"
         } else {
@@ -607,8 +617,8 @@ mod tests {
         assert_eq!(
             resolved.to_string(),
             "reconstruction TAAU, occlusion screen-space, bounced light screen-space (no \
-             probes: RayStructure(MissingRayQuery)), reflections screen-space, bloom on; \
-             Portable recipe"
+             probes: RayStructure(MissingRayQuery)), reflections screen-space, bloom on, lamp \
+             shadows drawn; Portable recipe"
         );
         let parts = resolved.parts(&look);
         let lamps = parts.iter().find(|part| part.part == "lamp shadows");
@@ -617,7 +627,7 @@ mod tests {
             Some(&LookPart {
                 part: "lamp shadows",
                 asked: "traced with rays",
-                chosen: "off",
+                chosen: "drawn round each lamp",
                 why: Some("this device offers no hardware rays".to_owned()),
             })
         );
@@ -626,7 +636,21 @@ mod tests {
                 || part.why.is_some()
                 || part.part == "edges")
         );
+        resolved.global_illumination.give_way();
+        resolved.reflections.method = None;
+        for part in ["bounced light", "reflections"] {
+            let parts = resolved.parts(&look);
+            let found = parts.iter().find(|found| found.part == part);
+            let found = found.expect("a part of the look");
+            assert_eq!(found.chosen, "off");
+            assert_eq!(found.why.as_deref(), Some(NO_IMAGE_LEFT));
+            let line = resolved.to_string();
+            assert!(
+                line.contains(&format!("{part} off ({NO_IMAGE_LEFT})")),
+                "{line}"
+            );
+        }
         resolved.global_illumination = GlobalIlluminationSelection::default();
-        assert!(resolved.to_string().contains("bounced light off"));
+        assert!(resolved.to_string().contains("bounced light off,"));
     }
 }

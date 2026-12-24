@@ -6,15 +6,14 @@ this way and what it cannot do yet.
 
 ## Who asks today
 
-- **Every scene on the sky kit asks, without being told to.** `Look::standard()` wants bounced light from the probe
-  volume, which needs rays, so `SkyGame` asks the device for ray queries and prefers the Apple tile recipe where it gets
-  them (`crates/thrum-render/src/look.rs`, `crates/thrum-app/src/sky.rs`). It is a preference: a device without rays draws
-  the screen-space bounce instead.
-- **Traced Sun, lamps and ambient occlusion are off until a scene asks.** The standard look uses shadow maps and
-  screen-space occlusion.
+- **Every scene on the sky kit and every 3D game made with the public SDK asks, without being told to.**
+  `Look::standard()` wants bounced light from the probe volume and a map traced round each lamp, so the host asks the device
+  for ray queries and prefers the Apple tile recipe where it gets them (`crates/thrum-render/src/look.rs`,
+  `crates/thrum-app/src/sky.rs`, `crates/thrum/src/game/play/hosted.rs`). It is a preference: a device without rays draws
+  the screen-space bounce instead, and draws the lamps' maps.
+- **Traced Sun and ambient occlusion are off until a scene asks.** The standard look uses shadow maps and screen-space
+  occlusion.
 - **`Look::reference()` asks for nothing.** Exact comparisons and cost runs use it.
-- **A game made with the public SDK never traces.** Its 3D host asks for no ray queries and draws on the portable recipe
-  (`crates/thrum/src/game/play/hosted.rs`, `hosted/solids.rs`).
 
 ## Ask
 
@@ -31,7 +30,7 @@ Rays need two things from the host before the device opens, and a request on the
 |---|---|---|
 | `sun_shadow_method: Traced` | Hard Sun shadows at any distance | Shadow maps |
 | `sun_penumbra` | A soft edge that widens with distance from the caster, on a traced Sun | Shadow maps |
-| `lamp_shadows` | A hard shadow from each lamp in the main view | No lamp shadows |
+| `lamp_shadows` | A shadow from each of the 32 lamps that matter most, in the main view | The same maps, drawn |
 | `ambient_occlusion` with `preferred: Traced` | Contact shade from things off screen | Screen-space, same radius |
 | `global_illumination: Probes` | Bounced light from the probe volume | The screen-space bounce |
 | `ray_hit_radiance` | The colour of what a reflected ray hits, for a water or mirror shader | Nothing |
