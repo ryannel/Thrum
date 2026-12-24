@@ -179,10 +179,10 @@ Then slices 3 and 4, on the evening of 24 December, with [the two scripts](../..
 | A second game, in 3D, without a network | 25 s, load 39 |
 | Another Rust compiles the source, asked by `THRUM_BUILD=source` | 4 min 49 s, load 36 to 48; the next commands find it |
 | A damaged download, a stopped one, a killed command, a full disk | Nothing half installed, and one line says why |
-| rust-analyzer in all seven templates | No mistake in any, in 4 to 11 s |
+| rust-analyzer in all seven templates | No mistake in any, in 4 to 11 s at a load of 40, 8 to 23 s at 60 |
 | A saved rule in `thrum run`, and `thrum export --mac` | Reloads from memory; 11 s, load 70 |
-| `Sprite` in an editor; a mistake that is saved | Explained, and opened in `~/.thrum`; shown after 0.8 to 1.1 s |
-| `cargo add` of `serde` and `rand` | Known 23 s after the next save, with their macros, load 40 |
+| `Sprite` in an editor; a mistake that is saved | Explained, and opened in `~/.thrum`; shown after 0.8 to 1.2 s |
+| `cargo add` of `serde` and `rand` | Known 23 and 45 s after the next save, with their macros, loads 40 and 55 |
 
 `rust-analyzer scip`, which was to show the explanation, writes none for crates outside the game. So the script asks as an
 editor does, over the language server protocol.
