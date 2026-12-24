@@ -26,7 +26,7 @@ CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
 # The worlds of examples/dynamics3d-run/src/scenes.rs. Each checks its own saves and rewind.
-SCENES = ("land", "room")
+SCENES = ("land", "room", "door", "chains", "crane")
 CASES = ("wp3", "wp4", "wp5", *SCENES)
 WP5_WITNESS_KEYS = ("slept", "woke", "most_asleep", "quiet_stack_ticks", "restores")
 WP4_WITNESS_KEYS = (

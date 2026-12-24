@@ -76,6 +76,7 @@ impl BodyStep {
         self.supports.sort_unstable();
         self.sensor_pairs.sort_unstable();
         self.sensor_pairs.dedup();
+        self.drop_joined();
     }
 
     /// Find the pairs that a blow or a push in the middle of the tick brought within reach, which
@@ -127,6 +128,7 @@ impl BodyStep {
             found.sort_unstable();
             found.dedup();
         }
+        self.drop_joined();
     }
 
     /// The most that any body but the one that travels furthest covers.

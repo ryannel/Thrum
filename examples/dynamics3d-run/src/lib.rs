@@ -388,48 +388,44 @@ fn apply_fixture_inputs(tick: u32, bodies: &mut [BodyEntry]) {
     }
 }
 
-fn state_digest(bodies: &[BodyEntry], contacts: &Contacts) -> u64 {
+fn write_world(bodies: &[BodyEntry], contacts: &Contacts, digest: &mut Digest<'_>) {
     let mut sorted: Vec<&BodyEntry> = bodies.iter().collect();
     sorted.sort_unstable_by_key(|e| e.id);
-    let mut digest = Digest::default();
     u32::try_from(sorted.len())
         .expect("body count fits")
-        .encode(&mut digest);
+        .encode(digest);
     for entry in &sorted {
-        entry.id.0.encode(&mut digest);
-        entry.body.encode(&mut digest);
+        entry.id.0.encode(digest);
+        entry.body.encode(digest);
     }
-    contacts.encode(&mut digest);
+    contacts.encode(digest);
+}
+
+fn state_digest(bodies: &[BodyEntry], contacts: &Contacts) -> u64 {
+    let mut digest = Digest::default();
+    write_world(bodies, contacts, &mut digest);
     digest.finish()
 }
 
 fn encode_world(bodies: &[BodyEntry], contacts: &Contacts) -> Vec<u8> {
-    let mut sorted: Vec<&BodyEntry> = bodies.iter().collect();
-    sorted.sort_unstable_by_key(|e| e.id);
     let mut bytes = StateBytes::new(WORLD_BYTES);
-    bytes.record(|digest| {
-        u32::try_from(sorted.len())
-            .expect("body count fits")
-            .encode(digest);
-        for entry in &sorted {
-            entry.id.0.encode(digest);
-            entry.body.encode(digest);
-        }
-        contacts.encode(digest);
-    });
+    bytes.record(|digest| write_world(bodies, contacts, digest));
     bytes.into_bytes().expect("world fits")
 }
 
 fn decode_world(bytes: &[u8]) -> (Vec<BodyEntry>, Contacts) {
-    let mut reader = StateReader::new(bytes, WORLD_BYTES).expect("reader");
-    let count = usize::try_from(u32::decode(&mut reader).expect("count")).expect("usize");
+    read_world(&mut StateReader::new(bytes, WORLD_BYTES).expect("reader"))
+}
+
+fn read_world(reader: &mut StateReader<'_>) -> (Vec<BodyEntry>, Contacts) {
+    let count = usize::try_from(u32::decode(reader).expect("count")).expect("usize");
     let mut bodies = Vec::with_capacity(count);
     for _ in 0..count {
-        let id = StableId(u128::decode(&mut reader).expect("id"));
-        let body = Body::decode(&mut reader).expect("body");
+        let id = StableId(u128::decode(reader).expect("id"));
+        let body = Body::decode(reader).expect("body");
         bodies.push(BodyEntry { id, body });
     }
-    let contacts = Contacts::decode(&mut reader).expect("contacts");
+    let contacts = Contacts::decode(reader).expect("contacts");
     (bodies, contacts)
 }
 

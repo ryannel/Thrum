@@ -8,13 +8,14 @@
 //! rounded once). A body's turn is a unit quaternion, a [`Turn`], advanced by
 //! multiplication and renormalised with a square root, so the step calls no sine or cosine.
 //!
-//! Bodies, retained sub-shape contact manifolds and active sensor overlaps are world state
-//! held in [`Contacts`]. The `ColliderIndex` the step builds is derived and rebuilt every
-//! tick, so the next tick depends on the bodies and contacts alone.
+//! Bodies, the joints between them, retained sub-shape contact manifolds and active sensor
+//! overlaps are world state, the last two held in [`Contacts`]. The `ColliderIndex` the step builds is derived and rebuilt every
+//! tick, so the next tick depends on the bodies, joints and contacts alone.
 
 mod body;
 mod contacts;
 mod inertia;
+mod joint;
 mod step;
 mod turn;
 
@@ -24,7 +25,12 @@ pub use contacts::{
     ContactTarget, Contacts, SensorOverlap, event_id,
 };
 pub use inertia::Inertia;
-pub use step::{BodyEntry, BodyStep, LevelInput, Settings, StepError, StepStats};
+pub use joint::{
+    Aim, Frame, Joint, JointEntry, JointError, JointId, JointKind, Motor, Reading, Spring,
+};
+pub use step::{
+    BodyEntry, BodyStep, Joined, JointBreak, LevelInput, Settings, StepError, StepStats,
+};
 pub use turn::Turn;
 
 pub use thrum_sim3d::{

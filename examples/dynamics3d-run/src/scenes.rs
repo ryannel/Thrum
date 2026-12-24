@@ -1,6 +1,8 @@
 //! Worlds that every device must step alike: each runs 600 ticks straight, from saves in the
 //! middle of the action and over a rewind, and says what it costs.
 
+mod joined;
+
 use std::fmt::Write;
 use std::hint::black_box;
 #[cfg(not(target_arch = "wasm32"))]
@@ -9,16 +11,19 @@ use std::time::Instant;
 use serde_json::{Value, json};
 use thrum_core::{
     StableId,
-    profile::{Number as N, Vector, normalize_turn, rotate_vector},
+    profile::{
+        Digest, Number as N, StateBytes, StateDecode, StateEncode, StateReader, Vector,
+        normalize_turn, rotate_vector,
+    },
 };
 use thrum_dynamics3d::{
-    Body, BodyEntry, BodyShape, BodyStep, ContactEvent, Contacts, FixedLevel, Heightfield,
-    LevelInput, Mass, PieceBuilder, Settings, Turn, Vector3,
+    Body, BodyEntry, BodyShape, BodyStep, ContactEvent, Contacts, FixedLevel, Heightfield, Joined,
+    Joint, JointEntry, LevelInput, Mass, PieceBuilder, Settings, Turn, Vector3,
 };
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
-use crate::{decode_world, encode_world, state_digest, v, wp4::encode_events_digest};
+use crate::{WORLD_BYTES, read_world, v, wp4::encode_events_digest, write_world};
 
 const TICKS: u32 = 600;
 const REWIND: u32 = 8;
@@ -30,7 +35,7 @@ const REPEATS: usize = 7;
 struct Scene {
     name: &'static str,
     level: fn() -> FixedLevel,
-    bodies: fn() -> Vec<Body>,
+    build: fn(&mut World),
     /// What happens before a tick, from 1.
     act: fn(u32, &mut World),
     /// Whether the world is still as it should be after a tick.
@@ -39,11 +44,11 @@ struct Scene {
     saves: [u32; 3],
 }
 
-const SCENES: [Scene; 2] = [
+const SCENES: [Scene; 5] = [
     Scene {
         name: "land",
         level: land_level,
-        bodies: land_bodies,
+        build: |world| land_bodies().into_iter().for_each(|body| world.add(body)),
         act: land_act,
         holds: |world| world.bodies.iter().all(|car| car.body.position.y > n(-1.0)),
         saves: [2, 107, 301],
@@ -51,15 +56,20 @@ const SCENES: [Scene; 2] = [
     Scene {
         name: "room",
         level: room_level,
-        bodies: room_bodies,
+        build: |world| room_bodies().into_iter().for_each(|body| world.add(body)),
         act: |_, _| {},
         holds: room_holds,
         saves: [2, 107, 301],
     },
+    joined::DOOR,
+    joined::CHAINS,
+    joined::CRANE,
 ];
 
+#[derive(Default)]
 struct World {
     bodies: Vec<BodyEntry>,
+    joints: Vec<JointEntry>,
     contacts: Contacts,
 }
 
@@ -68,13 +78,44 @@ impl World {
         &mut self.bodies[place].body
     }
 
-    fn save(&self) -> Vec<u8> {
-        encode_world(&self.bodies, &self.contacts)
+    fn add(&mut self, body: Body) {
+        let id = StableId(self.bodies.len() as u128 + 1);
+        self.bodies.push(BodyEntry { id, body });
     }
 
-    fn restored(save: &[u8]) -> Self {
-        let (bodies, contacts) = decode_world(save);
-        Self { bodies, contacts }
+    fn write(&self, digest: &mut Digest<'_>) {
+        write_world(&self.bodies, &self.contacts, digest);
+        for entry in &self.joints {
+            entry.joint.encode(digest);
+        }
+    }
+
+    fn digest(&self) -> u64 {
+        let mut digest = Digest::default();
+        self.write(&mut digest);
+        digest.finish()
+    }
+
+    fn save(&self) -> Vec<u8> {
+        let mut bytes = StateBytes::new(WORLD_BYTES);
+        bytes.record(|digest| self.write(digest));
+        bytes.into_bytes().expect("world fits")
+    }
+
+    /// This world again, with every body, joint and contact as it was saved.
+    fn restored(&self, save: &[u8]) -> Self {
+        let mut reader = StateReader::new(save, WORLD_BYTES).expect("reader");
+        let (bodies, contacts) = read_world(&mut reader);
+        let joint = |entry: &JointEntry| JointEntry {
+            joint: Joint::decode(&mut reader).expect("joint"),
+            ..*entry
+        };
+        let joints = self.joints.iter().map(joint).collect();
+        Self {
+            bodies,
+            joints,
+            contacts,
+        }
     }
 }
 
@@ -103,14 +144,8 @@ impl<'a> Run<'a> {
     }
 
     fn from_start(scene: Scene, level: &'a FixedLevel) -> Self {
-        let entry = |(id, body)| BodyEntry {
-            id: StableId(id),
-            body,
-        };
-        let world = World {
-            bodies: (1_u128..).zip((scene.bodies)()).map(entry).collect(),
-            contacts: Contacts::new(),
-        };
+        let mut world = World::default();
+        (scene.build)(&mut world);
         Self::new(scene, level, world)
     }
 
@@ -124,11 +159,15 @@ impl<'a> Run<'a> {
             restitution: N::ZERO,
             piece_ids: None,
         };
+        let world = Joined {
+            bodies: &mut self.world.bodies,
+            joints: &mut self.world.joints,
+        };
         self.step
-            .step_with_level(
+            .step_joined(
                 tick.into(),
                 &self.settings,
-                &mut self.world.bodies,
+                world,
                 Some(level),
                 &mut self.world.contacts,
                 &mut self.events,
@@ -139,10 +178,7 @@ impl<'a> Run<'a> {
     /// Advance one tick and return the digests of the world and of its events.
     fn tick(&mut self, tick: u32) -> (u64, u64) {
         self.advance(tick);
-        (
-            state_digest(&self.world.bodies, &self.world.contacts),
-            encode_events_digest(&self.events),
-        )
+        (self.world.digest(), encode_events_digest(&self.events))
     }
 }
 
@@ -175,7 +211,7 @@ pub fn run_scene_digests(name: &str) -> String {
         slept += run.step.stats().slept;
     }
     for (from, save) in &saves {
-        let mut again = Run::new(scene, &level, World::restored(save));
+        let mut again = Run::new(scene, &level, run.world.restored(save));
         for tick in *from..=TICKS {
             let want = digests[(tick - 1) as usize];
             assert_eq!(again.tick(tick), want, "{name} from {from}: tick {tick}");
@@ -183,7 +219,7 @@ pub fn run_scene_digests(name: &str) -> String {
     }
     // A rewind on the step that has already run on.
     let (from, save) = &saves[1];
-    run.world = World::restored(save);
+    run.world = run.world.restored(save);
     for tick in *from..from + REWIND {
         let want = digests[(tick - 1) as usize];
         assert_eq!(run.tick(tick), want, "{name} rewound: tick {tick}");
@@ -204,7 +240,7 @@ pub fn run_scene_digests(name: &str) -> String {
 fn measure(scene: Scene) -> Value {
     let level = (scene.level)();
     let mut fastest = vec![f64::MAX; TICKS as usize];
-    let mut bodies = 0;
+    let (mut bodies, mut joints) = (0, 0);
     for _ in 0..REPEATS {
         let mut run = Run::from_start(scene, &level);
         for (tick, fastest) in (1..).zip(&mut fastest) {
@@ -213,7 +249,7 @@ fn measure(scene: Scene) -> Value {
             *fastest = fastest.min(start.elapsed().as_secs_f64() * 1000.0);
             black_box(&run.world.bodies);
         }
-        bodies = run.world.bodies.len();
+        (bodies, joints) = (run.world.bodies.len(), run.world.joints.len());
     }
     let worst = (1..)
         .zip(&fastest)
@@ -224,6 +260,7 @@ fn measure(scene: Scene) -> Value {
     json!({
         "scenario": scene.name,
         "bodies": bodies,
+        "joints": joints,
         "timed_ticks": TICKS,
         "repeats": REPEATS,
         "median_ms": fastest[fastest.len() / 2],

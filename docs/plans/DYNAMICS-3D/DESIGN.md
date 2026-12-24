@@ -19,8 +19,10 @@ arithmetic from [the rules profile](../SIM-2D/DESIGN.md#the-rules-profile). Path
   SDK keeps that in `Body3d` and the shape in `Collider3d`, and joins the two for a step.
 - **`Contacts`** (`contacts.rs`) is what the last tick left behind: touching pairs with their points and impulses,
   sensor overlaps, and a copy of each sleeping, static and kinematic body.
-- **`BodyStep`** (`step.rs`) is reusable scratch with the calls `step`, for bodies alone, and `step_with_level`, over a
-  `FixedLevel`. It holds nothing a later tick depends on.
+- **`Joint`** (`joint.rs`) holds a body to another or to the world: a frame on each, which of the three ways to slide and
+  three to turn are held, and what stops, drives and breaks the rest. It keeps its last pushes and what it carried.
+- **`BodyStep`** (`step.rs`) is reusable scratch with the calls `step`, for bodies alone, `step_with_level`, over a
+  `FixedLevel`, and `step_joined`, with joints. It holds nothing a later tick depends on.
 - **`ContactEvent`** says that a pair began, pressed or ended, with the point, normal, speed and impulse.
 
 A rule applies forces, impulses or torques to bodies, calls the step once, and reads the events. A kinematic body pushes
@@ -37,20 +39,24 @@ only by its velocity. Writing its position is a jump, and what it lands in is ea
    struck wakes with its group, and its own pairs are found in a second pass (`step/pairs.rs`).
 5. **Touch.** For each pair, contact points are built, and each is judged against the surfaces around it
    (`step/touch.rs`, `step/seams.rs`).
-6. **Solve.** Four sub-steps of springy contacts and friction, then bounce (`step/solver.rs`).
-7. **Report and rest.** Sensors, then events, then sleep. Then everything is committed at once.
+6. **Solve.** Four sub-steps of springy contacts and friction, each followed by the joints (`step/joints.rs`), then
+   bounce (`step/solver.rs`).
+7. **Report and rest.** Joints that carried too much break. Sensors, then events, then sleep. Then everything is
+   committed at once.
 
 ### Who owns each kind of state
 
 | State | Owner |
 |---|---|
 | Pose, velocity, mass, material, sleep | `Body`, in the game's world |
-| Last impulses, sensor overlaps, the copies of resting bodies | `Contacts`, in the game's world |
+| A joint's frames, settings, last pushes and readings | `Joint`, in the game's world |
+| Last impulses, sensor overlaps, the copies of resting bodies and joints | `Contacts`, in the game's world |
 | The level's ground and its pieces' identities | the game, passed in as `LevelInput` |
 | A walking character's place | the rule that calls the kinematic move, never this step |
 | Index, contact points, islands | `BodyStep`, rebuilt each tick |
 
-Whoever keeps the world must save `Contacts` with the bodies. Restoring bodies alone gives a different next tick.
+Whoever keeps the world must save `Contacts` and the joints with the bodies. Restoring bodies alone gives a different
+next tick.
 
 ## Decisions that bind
 
@@ -135,6 +141,32 @@ surface. Between two bodies the lighter gives way, and against a wall that moved
 wall. So no wall is too thin for a body's middle, though a corner of a fast spinning body can be through one for a
 tick. A sensor is tested only where the tick ends.
 
+### What is joined is solved together
+
+One joint after another, thirty links of a kilogram come apart under a hundred, with 4 sub-steps or with 16. So every
+sub-step writes the rows that each joint holds where the bodies are then, makes one matrix for each group of joined
+bodies, in blocks of at most 6 × 6, and factors it, the joint with the fewest ties first (`step/joints/matrix.rs`). It
+is solved after the contacts, in both passes; before them, ten crates on a hinged platform never sleep. Eight such
+chains with a tonne on each take 0.82 ms a tick (24 December 2026, load 50 to 85), and no link opens by
+a fifth of a millimetre. What makes it hold, each found by leaving it out:
+
+- **What is held twice is solved once.** Two hinges on a door hold some ways twice, and that matrix has no inverse. A
+  pivot below 2^-17 of its row's own diagonal marks the row as spare, and it is left out. Once a tick the kept pushes are
+  moved toward the least that do the same, or the two hinges soon push against each other with millions of newtons.
+- **A light link under a great pull is braced.** It swings faster than a sub-step can follow. So each joined body resists
+  turning by `2 × h × arm × push` more, for the joints and contacts that push it, `h` being a sub-step. A slack chain
+  that snaps taut pulls a thousand times harder within one sub-step, so the brace is checked after each solve and the
+  sub-step solved again if it would double. A body braced in the middle of its turn keeps its spin's momentum and slows
+  down. Before that, fifty tonnes that landed on their own chain threw it apart at thousands of kilometres a second.
+- **Nothing gives what it does not have.** A stop that presses, a motor and a spring are held with the rest. A stop that
+  would have to pull lets go, a motor asked for more than it has gives all of it, and the sub-step is solved again.
+- **A tether is let out evenly** through the tick. Let out at the start of each, what hangs on a winch dropped and
+  caught sixty times a second, with a jerk of five times its weight.
+- **A pin rubs** by a share of the pull that it carries. Without that a chain hums for ever.
+- **A joint joins islands**, and its bodies do not meet unless it says so. A joint is compared with its copy as a body
+  is, so a new target, a stop or a missing joint wakes what it holds. What a motor still turns stays awake, and a spring
+  over a quarter of a degree from its rest lets its bodies sleep only at a tenth of the usual speed.
+
 ### Spin is kept simple
 
 The term that makes a spinning book tumble is left out, as large game engines do by default. Adding it to a step this
@@ -153,6 +185,9 @@ long makes fast, uneven bodies gain energy.
 - Sleep comes after **0.5 s** in which no point got further than **0.025 m**: `sleep_speed`, 0.05 m/s, times
   `sleep_delay`.
 - A body's quaternion is made unit length again each step with a square root. No sine or cosine is called.
+- A joint closes what has opened at 60 swings a second and a damping ratio of 2, at most 10 m/s.
+- What hangs on a chain may weigh up to **a hundred thousand times** a link. Past that the ratio does not fit in the
+  number, and the chain parts.
 - `max_bodies`, `max_contact_pairs` and `max_events` are unlimited by default. Passing one refuses the step.
 
 ## Tried and failed
@@ -166,7 +201,7 @@ long makes fast, uneven bodies gain energy.
 
 ## Known limits
 
-- **No joints, vehicles or breaking**, and nothing hands a skeleton to physics.
+- **No ropes, ragdolls or vehicles yet** ([the design](../next/joints.md)), and nothing hands a skeleton to physics.
 - **No body can be locked about one axis alone.** It is upright, which nothing turns, or it turns freely.
 - **Characters and bodies do not know each other.** A kinematic move does not push a crate, and a crate is not a floor
   that carries a character, unless a rule does the work. A character that is a body itself pushes and stands on others.
