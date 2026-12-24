@@ -101,7 +101,7 @@ fn edit() -> Value {
     object(
         "The change.",
         &json!({
-            "kind": choice("Buttons press, hold and release. All others steer, by x and y, and release.",
+            "kind": choice("Buttons press or hold. Others steer, by x and y. release ends both.",
                 &["press", "hold", "release", "steer"]),
             "x": {"type": "number", "description": "An axis from -1 to 1, or a heading or yaw in turns."},
             "y": {"type": "number", "description": "A stick's second axis, or a pitch in turns."},
@@ -230,7 +230,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "reload",
-            "Bring saved Rust, content, shader and art edits into the running solo game. Reports what was kept and each step's time.",
+            "Bring saved Rust, content, shader and art edits into the running solo game. Says what was kept and each step's time.",
             vec![],
             &[],
         ),
@@ -242,7 +242,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "experiment",
-            "Bring in saved edits, play timed input from the paused tick, picture it, then return to where it began. Send {} after each save to repeat and compare. Solo games only.",
+            "Bring in saved edits, play timed input from the paused tick, picture it and go back. Send {} after each save to repeat and compare. Solo games only.",
             vec![
                 (
                     "frames",
@@ -339,13 +339,13 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "status",
-            "The committed tick, scene, phase, pause state, sound and what this game supports. `sound` says whether the mix is played, the music, the loops near and sounding, and what was not heard and why.",
+            "The committed tick, scene, phase, pause state, sound and what this game supports. `sound` lists what plays, the loops near, and what was not heard and why.",
             vec![],
             &[],
         ),
         tool(
             "catalog",
-            "The running game's own names: scenes, phases, prefabs and components with entity counts, fields with types, actions with their edits, settings with ranges.",
+            "The running game's own names: scenes, phases, prefabs, components with entity counts and fields, actions with their edits, settings with ranges.",
             vec![
                 (
                     "section",
@@ -440,7 +440,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "settings",
-            "List the game's settings with ranges and owners, or set one. A value outside the range moves to its end. The reply gives what was stored.",
+            "List the game's settings with ranges and owners, or set one. The reply gives what was stored: a value outside the range moves to its end.",
             vec![
                 (
                     "operation",
@@ -524,7 +524,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "ticks",
                     whole(
-                        "How many ticks a hold or steer lasts, or 1 for a press. Needed while paused. Without it a running game holds until release.",
+                        "How many ticks a hold or steer lasts; 1 for a press. Needed while paused. A running game else holds until release.",
                         1,
                         Some(120),
                     ),
@@ -654,7 +654,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "trace_input",
-            "Explain one committed tick: its input, each rule that ran or why it did not, what its queries matched, what it changed and what was then drawn. With ticks, a live game's controls and changes instead.",
+            "Explain one committed tick: its input, each rule that ran or why it did not, what it matched and changed, and what was drawn. With ticks, a live game's controls and changes instead.",
             vec![
                 ("tick", whole("The committed tick to explain.", 1, None), true),
                 ("ticks", whole("How many ticks of the live game to return.", 1, Some(120)), false),
@@ -681,9 +681,9 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "frame_costs",
-            "What one pictured frame cost: rule and host times, GPU passes, sprites and sheet memory. In 3D, time by system, what culling kept, what the renderer chose and why, and memory by owner.",
+            "What one pictured frame cost: rules, host, GPU passes, sprites and sheets. In 3D, also time by system, what culling kept, what the renderer chose and why, and memory by owner.",
             vec![
-                ("operation", choice("read (default) returns one picture's report, by session and submission. start keeps costs for later pictures. stop ends that.",
+                ("operation", choice("read (default) gives one picture's report. start keeps costs for later pictures. stop ends that.",
                     &["read", "start", "stop"]).with_default("read"), false),
                 ("session", whole("The picture's `session`.", 0, None), false),
                 ("submission", whole("The picture's `submission`.", 0, None), false),
@@ -694,7 +694,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "pixel",
-            "Why one pixel of a 3D picture looks as it does: its colour, light, exposure, depth and world position, and what it becomes without shadows and each other part. Can take half a minute.",
+            "Why one pixel of a 3D picture looks as it does: colour, light, exposure, depth, world position, and what it becomes without shadows and each other part. Can take half a minute.",
             vec![
                 ("x", whole("Pixels from the left of the picture.", 0, Some(16_383)), true),
                 ("y", whole("Pixels from its top.", 0, Some(16_383)), true),
