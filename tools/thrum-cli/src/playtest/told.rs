@@ -2,13 +2,13 @@
 
 use std::fmt::Write as _;
 
-use thrum_playtest::{Comparison, Measured, Report, told};
+use thrum_playtest::{Change, Measured, Report, Verdict, told};
 
 /// A number with its sign.
 fn change(value: f64, goal: bool) -> String {
     // A goal is a share, and its change is told in points of a hundred.
     let value = if goal { value * 100.0 } else { value };
-    let shown = told((value * 1000.0).round() / 1000.0);
+    let shown = rounded(value);
     if value >= 0.0 {
         format!("+{shown}")
     } else {
@@ -32,7 +32,8 @@ fn cell(measured: &Measured) -> String {
 }
 
 fn rounded(value: f64) -> String {
-    told((value * 1000.0).round() / 1000.0)
+    let near = (value * 1000.0).round() / 1000.0;
+    told(if near.is_finite() { near } else { value })
 }
 
 /// Lay rows out in columns, the first to the left and the rest to the right.
@@ -57,14 +58,49 @@ fn columns(rows: &[Vec<String>]) -> String {
     text
 }
 
-fn by(comparison: &Comparison, goal: bool) -> String {
+fn by(by: &Change, goal: bool) -> String {
     format!(
         "{}{} (95%: {} to {})",
-        change(comparison.difference, goal),
+        change(by.difference, goal),
         if goal { " points" } else { "" },
-        change(comparison.low, goal),
-        change(comparison.high, goal),
+        change(by.low, goal),
+        change(by.high, goal),
     )
+}
+
+/// Which variant is better, or why that is not settled, and the plays that broke and so could not
+/// count.
+fn judged(verdict: &Verdict, goal: bool) -> String {
+    let Verdict { ahead, than, .. } = verdict;
+    let shown = format!(
+        "{} {}, over {} seeds",
+        verdict.measure,
+        by(&verdict.by, goal),
+        verdict.by.pairs
+    );
+    let mut text = match &verdict.better {
+        Some(better) => format!("{better} is better than {than}: {shown}"),
+        None => format!(
+            "No variant is shown to be better: {}. {ahead} against {than}: {shown}",
+            verdict.unsettled.as_deref().unwrap_or_default()
+        ),
+    };
+    if !verdict.broke.is_empty() {
+        // The two that are judged first, whether or not they broke, then any other that did.
+        let of = |name: &String| (name.clone(), verdict.broke.get(name).copied().unwrap_or(0));
+        let others = verdict
+            .broke
+            .iter()
+            .filter(|(name, plays)| **plays > 0 && *name != ahead && *name != than);
+        let others = others.map(|(name, plays)| (name.clone(), *plays));
+        let told: Vec<_> = [of(ahead), of(than)]
+            .into_iter()
+            .chain(others)
+            .map(|(name, plays)| format!("{plays} with {name}"))
+            .collect();
+        let _ = write!(text, ". Plays that broke: {}", told.join(", "));
+    }
+    text
 }
 
 /// The report in full, with the commands that open what it found.
@@ -82,9 +118,11 @@ pub(super) fn report(report: &Report, seconds: f64) -> String {
         report.ticks,
         report.rules.get(..12).unwrap_or(&report.rules),
     );
-    let goals: Vec<&str> = report.variants[0]
-        .measures
+    // A variant whose every play broke has nothing to say what its measures are.
+    let goals: Vec<&str> = report
+        .variants
         .iter()
+        .flat_map(|variant| &variant.measures)
         .filter(|measure| measure.goal.is_some())
         .map(|measure| measure.name.as_str())
         .collect();
@@ -105,20 +143,7 @@ pub(super) fn report(report: &Report, seconds: f64) -> String {
     text.push_str(&columns(&rows));
     if let Some(verdict) = &report.verdict {
         let goal = goals.contains(&verdict.measure.as_str());
-        let shown = by(&verdict.change, goal);
-        let _ = match &verdict.better {
-            Some(better) => writeln!(
-                text,
-                "\n{better} is better than {}: {} {shown}, over {} seeds",
-                verdict.than, verdict.measure, verdict.change.pairs
-            ),
-            None => writeln!(
-                text,
-                "\nNo variant is shown to be better: {} {shown}, {}",
-                verdict.measure,
-                verdict.change.unsettled.as_deref().unwrap_or_default()
-            ),
-        };
+        let _ = writeln!(text, "\n{}", judged(verdict, goal));
     }
     if !report.comparisons.is_empty() {
         let mut rows = Vec::new();
@@ -133,7 +158,7 @@ pub(super) fn report(report: &Report, seconds: f64) -> String {
             rows.push(vec![
                 format!("  {} against {}", found.variant, found.against),
                 found.measure.clone(),
-                by(&found.change, goal),
+                by(&found.change.by, goal),
                 better.to_owned(),
             ]);
         }
@@ -182,4 +207,54 @@ pub(super) fn report(report: &Report, seconds: f64) -> String {
         );
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_verdict_names_the_plays_that_broke_beside_what_it_judged() {
+        let mut verdict = Verdict {
+            measure: "cleared".into(),
+            better: Some("16".into()),
+            unsettled: None,
+            ahead: "16".into(),
+            than: "14".into(),
+            by: Change {
+                pairs: 299,
+                difference: 0.214,
+                low: 0.189,
+                high: 0.239,
+            },
+            broke: std::collections::BTreeMap::new(),
+        };
+        let shown = "cleared +21.4 points (95%: +18.9 to +23.9), over 299 seeds";
+        assert_eq!(
+            judged(&verdict, true),
+            format!("16 is better than 14: {shown}")
+        );
+        verdict.broke = [("14", 0), ("15", 2), ("16", 1), ("17", 0)]
+            .map(|(name, plays)| (name.to_owned(), plays))
+            .into();
+        let broke = "Plays that broke: 1 with 16, 0 with 14, 2 with 15";
+        assert_eq!(
+            judged(&verdict, true),
+            format!("16 is better than 14: {shown}. {broke}")
+        );
+        (verdict.better, verdict.unsettled) = (None, Some("no difference shown".into()));
+        assert_eq!(
+            judged(&verdict, true),
+            format!(
+                "No variant is shown to be better: no difference shown. 16 against 14: {shown}. {broke}"
+            )
+        );
+    }
+
+    #[test]
+    fn a_number_too_long_to_read_is_told_by_its_exponent() {
+        assert_eq!(rounded(1e300), "1.00e300");
+        assert_eq!(rounded(f64::MAX), "1.80e308");
+        assert_eq!(rounded(2_500_000.0), "2500000");
+    }
 }

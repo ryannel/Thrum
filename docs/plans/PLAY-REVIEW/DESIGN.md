@@ -93,12 +93,16 @@ settings, and every variant plays the same seeds.
   hung is a failure, with its words, its line and its tick, and it counts in no average. Counting a crash as a loss would
   make a broken build look like a hard game.
 - **A hang is a tick that takes too long,** not a play that does. The worker tells the runner the tick it is on, and one
-  that stays there is stopped. After five of them the runner starts no more plays.
+  that stays there is stopped. After five of them the runner starts no more plays. The worker speaks four times a second,
+  so the shortest wait is one second.
 - **A bot only works the controls.** One that sets, spawns or steps is refused, because a recording holds inputs alone. Its
   chances are drawn apart from the world's, so a bot that hesitates once more leaves the world as it was.
 - **Variants are compared seed by seed.** The report averages the differences between plays of one seed and gives a 95%
   interval (Student's t), because the spread between seeds is much wider than the effect. It needs eight pairs. When the
   interval includes no difference, it names no winner.
+- **A crash cannot win.** Plays that break are often those going badly, so the seeds left over flatter a variant that
+  crashes. A verdict stands only if it holds with each seed that broke under one of the two counted against it, as far as
+  any play went. Variants are ranked with their broken plays as the worst seen, and the report says how many each had.
 - **A play is kept by playing it again.** The first pass records nothing. The seeds chosen are played once more with a
   recording, and the tool checks that each came to the same tick and digest. A play with settings of its own starts its
   recording from an image of the world, because that holds the settings.

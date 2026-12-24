@@ -1,6 +1,7 @@
 //! The windowless program that plays trials for `thrum playtest`.
 
 use std::{
+    collections::BTreeMap,
     io::{self, BufRead as _, Write as _},
     num::NonZeroUsize,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -11,11 +12,10 @@ use std::{
         mpsc,
     },
     thread,
-    time::Duration,
 };
 
 use thrum_playtest::protocol::{
-    Answer, Better, End, Failure, FailureKind, MARK, Measure, Offered, Play, Settings, Trial,
+    Answer, BEAT, Better, End, Failure, FailureKind, MARK, Measure, Offered, Play, Settings, Trial,
 };
 
 use super::{Playtest, PlaytestNumber, Scenario, Source};
@@ -25,9 +25,6 @@ use crate::{
     runtime::Resources,
     settings::{self, Owner, Panel, SettingValue},
 };
-
-/// How often a worker says which tick it is in.
-const BEAT: Duration = Duration::from_millis(250);
 
 /// The play and tick this program is in, for the beat.
 static PLAY: AtomicUsize = AtomicUsize::new(0);
@@ -91,10 +88,14 @@ impl Game {
     /// Say what this game has to play, and what the settings asked about come to.
     fn offer(&self, asked: &str) -> Result<Offered> {
         let rules = self.identity()?;
-        let mut scenarios = Vec::new();
+        let (mut scenarios, mut unready) = (Vec::new(), BTreeMap::new());
         for scenario in &self.description.playtests {
             let name = scenario.known()?;
-            scenario.play(0).check(name)?;
+            let test = scenario.play(0);
+            test.check(name)?;
+            if let Some(Err(why)) = test.recording.as_deref().map(Hands::read) {
+                unready.insert(name.to_owned(), why.to_string());
+            }
             scenarios.push(name.to_owned());
         }
         let asked: Vec<Settings> = serde_json::from_str(asked).map_err(|why| unread(&why))?;
@@ -115,6 +116,7 @@ impl Game {
             rules,
             tick_rate: self.description.rate,
             scenarios,
+            unready,
             defaults: panel.controls.specs().iter().filter_map(value).collect(),
             settings,
         })
@@ -304,13 +306,16 @@ impl Playtest {
             }
             None => world.step()?,
         }
+        // Every number sees the tick that ends the play, wherever its goal was declared.
+        let mut reached = None;
         for number in &mut self.numbers {
-            if let Some(end) = number
+            let end = number
                 .after_tick(world)
-                .map_err(|why| by(number.name.as_str())(why))?
-            {
-                return Ok(Some(end));
-            }
+                .map_err(|why| by(number.name.as_str())(why))?;
+            reached = reached.or(end);
+        }
+        if reached.is_some() {
+            return Ok(reached);
         }
         for over in &self.ends {
             if over(world).map_err(by("ends_when"))? {
@@ -373,7 +378,8 @@ fn trial(game: fn() -> Game, play: &Play) -> Trial {
     let mut world = None;
     let ended = catch_unwind(AssertUnwindSafe(|| run(game, play, &mut world)));
     let tick = TICK.load(Ordering::Relaxed);
-    // A rule's panic leaves the last finished tick as it was.
+    // A rule's panic leaves the last finished tick as it was. A check's comes after its own tick.
+    let ticks = world.as_ref().map_or(0, TestGame::committed_tick);
     let digest = catch_unwind(AssertUnwindSafe(|| {
         let world: &TestGame = world.as_ref()?;
         Some(format!("{:016x}", world.digest()))
@@ -382,7 +388,6 @@ fn trial(game: fn() -> Game, play: &Play) -> Trial {
     let first = PANIC.lock().unwrap_or_else(PoisonError::into_inner).take();
     let (kind, message, at) = match ended {
         Ok(Ok((end, measures))) => {
-            let ticks = world.map_or(tick, |world| world.committed_tick());
             return Trial {
                 ticks,
                 digest,
@@ -410,6 +415,7 @@ fn trial(game: fn() -> Game, play: &Play) -> Trial {
             at,
             tick,
         },
+        ticks,
         digest,
     )
 }

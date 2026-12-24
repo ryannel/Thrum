@@ -7,7 +7,7 @@ use thrum_playtest::protocol::{End, Record, Trial};
 
 use super::{
     build,
-    run::{Ready, Request, bad, file_name},
+    run::{Ready, Request, bad, file_name, hung_once},
 };
 use crate::{ProcessEnvironment, Result, review::watch};
 
@@ -87,6 +87,13 @@ pub(super) fn moments(ready: &Ready<'_>, request: &Request, seed: u64) -> Result
     for (way, (trial, play)) in trials.into_iter().zip(plays).enumerate() {
         if again[way].as_ref() != Some(&trial) {
             let name = &ready.names[way];
+            let first = trial.failure().map(|failure| failure.kind);
+            if let Some(why) = again[way]
+                .as_ref()
+                .and_then(|again| hung_once(first, again))
+            {
+                return Err(format!("seed {seed} with {name}: {why}").into());
+            }
             return Err(format!("seed {seed} with {name} did not play the same way twice").into());
         }
         let record = play.record.ok_or("the play was not recorded")?;

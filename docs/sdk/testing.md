@@ -571,9 +571,14 @@ in `lasts` is up, or when a rule refuses or panics. Read what matters with these
 | `count::<E>(name)` | How many events of one type the rules sent. |
 | `times(name, check)` | How many times something became true. |
 
-Every play has `seconds` as well. The last three return a `PlaytestNumber`: call `more_is_better` or
-`less_is_better` on those that should choose between two variants. `scene` starts a play in another scene, `seed` tells a scenario which seed
-it is playing, and `recording` plays the input of a run you recorded in place of a bot.
+The tick that ends the play counts in all of them. Every play has `seconds` as well. The last three
+return a `PlaytestNumber`: call `more_is_better` or `less_is_better` on those that should choose
+between two variants.
+
+`scene` starts a play in another scene, and `seed` tells a scenario which seed it is playing.
+`recording` plays the input of a run in place of a bot. Give it one you kept with
+`thrum run --record`: a playtest's own recording under changed settings starts from an image of the
+world, not from a scene, and is refused.
 
 ### Compare two values
 
@@ -599,6 +604,10 @@ Each seed is played once under each value, with the same chances, and the two ar
 So the change is known far more closely than either share is. The interval holds the true change 95
 times in 100. When it includes no change at all, the report names no winner. Play more seeds then, with
 `--seeds 5000`, or take it that the setting does not matter.
+
+Give more than two values and only the best two are judged against each other. The best of many has
+often been lucky as well, and the interval does not allow for that. So play a narrow winner again
+against the runner-up, on seeds it has not seen.
 
 `--set key=value` holds a setting for every play. `--compare` with one value compares it with the
 game's own, and given twice it plays every combination. `--seeds 1000..1999` plays those seeds, and
@@ -626,12 +635,19 @@ thrum playtest --compare feel.jump_speed=14,16 --watch 1
 ```
 
 This pictures four seconds of the seed under each variant, around the end of the shorter play. `--from`
-names another tick to start at. An agent calls `playtest` with `{"watch":1,"watch_from":60}`. The tools page's **Review** tab plays the two side by side.
+names another tick to start at. An agent calls `playtest` with `{"watch":1,"watch_from":60}`. The tools
+page's **Review** tab plays the two side by side.
+
+The next playtest of a scenario clears away the recordings of the last one. Copy a file you want to keep.
 
 A rule that panics ends its own play and no other. The report gives its words, its line, the tick and
 every seed it happened on. A tick that takes ten seconds is taken to hang, and its play is stopped and
-named; `--stuck-after` changes the ten. Plays that broke are counted apart and never as a missed goal,
-so a bug doesn't look like a hard game.
+named; `--stuck-after` changes the ten, down to one. Plays that broke are counted apart and never as a
+missed goal, so a bug doesn't look like a hard game.
+
+They don't make a variant look good either. A play often breaks when it is going badly, so the ones
+left over flatter it. The report says how many plays of each variant broke, and names a winner only if
+it would still win had those seeds gone against it.
 
 A shipped game contains none of this. `.playtest(..)` does nothing in an exported build.
 

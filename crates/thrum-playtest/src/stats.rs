@@ -81,9 +81,9 @@ impl Proportion {
     }
 }
 
-/// One number under two variants, compared seed by seed.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Comparison {
+/// How far one number moved from one variant to another, seed by seed.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Change {
     /// Seeds that gave the number under both.
     pub pairs: usize,
     /// The average change from the first variant to the second.
@@ -92,6 +92,14 @@ pub struct Comparison {
     pub low: f64,
     /// The high end.
     pub high: f64,
+}
+
+/// One number under two variants, compared seed by seed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Comparison {
+    /// The change from the first variant to the second.
+    #[serde(flatten)]
+    pub by: Change,
     /// Whether the second variant is better, when the plays settle it.
     pub better: Option<bool>,
     /// Why they do not.
@@ -134,10 +142,12 @@ pub fn compare(
         Some(Better::Less) => Ok(high < 0.0),
     };
     Some(Comparison {
-        pairs,
-        difference,
-        low,
-        high,
+        by: Change {
+            pairs,
+            difference,
+            low,
+            high,
+        },
         better: settled.as_ref().ok().copied(),
         unsettled: settled.err(),
     })
@@ -228,9 +238,9 @@ mod tests {
             .map(|n| (f64::from(n), f64::from(n) + 1.0 + f64::from(n % 2)))
             .collect();
         let found = compare(noisy.clone(), Some(Better::More)).unwrap();
-        close(found.difference, 1.5);
+        close(found.by.difference, 1.5);
         // 2.262157 times the paired standard error, 0.527046 / sqrt(10).
-        close(found.high - found.difference, 0.3770);
+        close(found.by.high - found.by.difference, 0.3770);
         assert_eq!(found.better, Some(true));
         assert_eq!(
             compare(noisy.clone(), Some(Better::Less)).unwrap().better,

@@ -1019,7 +1019,7 @@ impl Hands {
         let start = run.start.ok_or_else(|| {
             Error::invalid(
                 file.display().to_string(),
-                "it starts part way through a play. Use a recording that starts with its scene",
+                "it starts from an image of the world, as one does that was begun part way through a play or by a playtest with settings of its own. Use one that starts with its scene, such as `thrum run --record` makes",
             )
         })?;
         Ok(Self {

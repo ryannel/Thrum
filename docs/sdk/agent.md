@@ -316,8 +316,9 @@ and downloads a turn as a `.zip` of its pictures with a `sequence.json`.
 One turn shows one play. To find out what a rule or a number does to most of them, ask `playtest`
 `{"compare":{"feel.jump_speed":[14,16]}}` (`thrum playtest`). It plays a scenario from the game's own
 code over a thousand seeds with no window, and answers with `verdict`, each number's spread, every way a
-play broke and `look_at`: recordings to open with `trace_input`, each with the tick it ends at. The same
-call of `playtest` with `{"watch":1}` keeps seed 1 as one take for each value of `compare`.
+play broke and `look_at`: recordings to open with `trace_input`, each with the tick it ends at.
+`verdict.better` names the better value, or is null with the reason in `unsettled`. The same call of
+`playtest` with `{"watch":1}` keeps seed 1 as one take for each value of `compare`.
 [Play it a thousand times](testing.md#play-it-a-thousand-times) shows how to write a scenario.
 
 ### Watch without a comparison

@@ -90,7 +90,9 @@ pub struct Runner {
     pub directory: PathBuf,
     /// Programs at once.
     pub workers: usize,
-    /// How long a tick may take before its play is stopped as stuck.
+    /// How long a tick may take before its play is stopped as stuck. A worker says its tick every
+    /// [`BEAT`](crate::protocol::BEAT), so less than
+    /// [`SHORTEST_WAIT`](crate::protocol::SHORTEST_WAIT) stops plays that are going well.
     pub stuck_after: Duration,
     /// The rule set every worker must hold.
     pub rules: String,
@@ -166,15 +168,23 @@ impl Runner {
         let broken = loop {
             match running.answers.recv_timeout(self.stuck_after) {
                 Ok(Ok(Answer::Played { id, trial })) if id == index => return Ok(trial),
-                Ok(Ok(Answer::Tick { id, tick: at })) if id == index => tick = at,
+                Ok(Ok(Answer::Tick { id, tick: at })) => {
+                    // A worker tells its tick from a second thread, so one can come after the play
+                    // it was of.
+                    if id == index {
+                        tick = at;
+                    }
+                }
                 Ok(Ok(answer)) => return Err(RunnerError::Garbled(format!("{answer:?}"))),
                 Ok(Err(line)) => return Err(RunnerError::Garbled(line)),
                 Err(RecvTimeoutError::Timeout) => {
                     let wait = self.stuck_after.as_secs_f64();
-                    break (
-                        FailureKind::Stuck,
-                        format!("tick {tick} had not finished after {wait} seconds"),
-                    );
+                    let what = if tick == 0 {
+                        "the play had not started".to_owned()
+                    } else {
+                        format!("tick {tick} had not finished")
+                    };
+                    break (FailureKind::Stuck, format!("{what} after {wait} seconds"));
                 }
                 Err(RecvTimeoutError::Disconnected) => {
                     break (FailureKind::Stopped, String::new());
@@ -192,7 +202,12 @@ impl Runner {
             at: None,
             tick,
         };
-        Ok(Trial::failed(failure, String::new()))
+        // What the world came to went with the worker. The tick before is the last it surely finished.
+        Ok(Trial::failed(
+            failure,
+            tick.saturating_sub(1),
+            String::new(),
+        ))
     }
 }
 
@@ -373,6 +388,15 @@ mod tests {
                 .all(|trial| trial.end == End::Ended)
         );
         assert_eq!(most.into_inner(), 20);
+    }
+
+    #[test]
+    fn a_tick_told_after_its_play_is_over_is_passed_over() {
+        let late = r#"say "{\"tick\":{\"id\":$id,\"tick\":9}}""#;
+        let script = format!("{PLAYED}; {late}");
+        let trials = runner(&script, 1).run(&plays(10), |_| {}).unwrap().trials;
+        let ended = trials.iter().flatten().filter(|t| t.end == End::Ended);
+        assert_eq!(ended.count(), 10);
     }
 
     #[test]

@@ -3,6 +3,7 @@
 use std::{path::Path, process::ExitCode, time::Instant};
 
 use serde_json::{Map, Value, json};
+use thrum_playtest::protocol::SHORTEST_WAIT;
 
 use super::{
     run::{self, Found, Request},
@@ -37,7 +38,7 @@ const FLAGS: &[Flag] = &[
     Flag::taking(
         "--stuck-after",
         "<seconds>",
-        "Stop a play whose tick takes this long (default 10)",
+        "Stop a play whose tick takes this long, 1 or more (default 10)",
     ),
     Flag::taking(
         "--watch",
@@ -66,7 +67,7 @@ fn schema() -> Value {
             "jobs": whole("Plays at once. Default: every core.", 1, Some(512)),
             "watch": whole("Play this one seed and keep four seconds of it as a take under each variant, for `takes` and the review page.", 0, None),
             "watch_from": whole("With watch, the tick to start from. Default: around the end of the shorter play.", 1, None),
-            "stuck_after": {"type": "number", "minimum": 0.1, "maximum": 3600,
+            "stuck_after": {"type": "number", "minimum": SHORTEST_WAIT.as_secs_f64(), "maximum": 3600,
                 "description": "Seconds a tick may take before its play is stopped. Default 10."},
         },
         "additionalProperties": false
@@ -348,6 +349,26 @@ mod tests {
         assert!(refused("--compare a=1,2,3,4 --compare b=1,2,3,4").contains("16 variants"));
         assert!(refused("--set a=1 --compare a=2").contains("also in `settings`"));
         assert!(refused("--from 9").contains("needs a seed"));
+        // These come from an agent, whose session a panic would end.
+        let refused = |call: Value| {
+            arguments::check("playtest", &tool(), &call).unwrap();
+            let why = Request::read(&call).err().unwrap();
+            crate::refusal::document(why.as_ref())
+        };
+        for (call, field) in [
+            (json!({"compare": {"a": []}}), "compare"),
+            (json!({"seeds": 2, "first_seed": u64::MAX}), "first_seed"),
+        ] {
+            let told = refused(call);
+            assert_eq!(
+                (&told["error_code"], &told["field"]),
+                (&"invalid-arguments".into(), &field.into())
+            );
+        }
+        assert!(Request::read(&json!({"seeds": 1, "first_seed": u64::MAX})).is_ok());
+        // A worker speaks four times a second, so a shorter wait would stop plays that go well.
+        let hasty = given("--stuck-after 0.1").unwrap();
+        assert!(arguments::check("playtest", &tool(), &hasty).is_err());
     }
 
     #[test]

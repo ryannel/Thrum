@@ -1,11 +1,17 @@
 //! What a playtest and its worker programs say to each other: one JSON value on a line.
 
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
 /// Opens every line a worker answers with, so what the game prints is never read as an answer.
 pub const MARK: &str = "@thrum-playtest ";
+
+/// How often a worker says which tick it is in.
+pub const BEAT: Duration = Duration::from_millis(250);
+
+/// The shortest wait that can tell a tick that hangs from a worker that has not spoken yet.
+pub const SHORTEST_WAIT: Duration = Duration::from_secs(1);
 
 /// Values of the game's own settings by key, such as `feel.jump_speed`.
 pub type Settings = BTreeMap<String, serde_json::Value>;
@@ -88,6 +94,10 @@ pub struct Offered {
     pub tick_rate: u32,
     /// The scenarios the game registers, in order.
     pub scenarios: Vec<String>,
+    /// Scenarios that cannot be played as things are, such as one whose recording is missing, and
+    /// why.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub unready: BTreeMap<String, String>,
     /// Every shared setting and its default.
     pub defaults: Settings,
     /// The settings asked about, as the game will hold them.
@@ -97,7 +107,7 @@ pub struct Offered {
 /// How one play went.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Trial {
-    /// Ticks played to the end.
+    /// Ticks the world finished.
     pub ticks: u64,
     /// The world's digest at the last finished tick, as 16 hexadecimal digits.
     pub digest: String,
@@ -108,11 +118,12 @@ pub struct Trial {
 }
 
 impl Trial {
-    /// A play that ended in `failure`.
+    /// A play that ended in `failure` after the world had finished `ticks`. That includes the
+    /// failure's own tick when what broke was the scenario's check of it.
     #[must_use]
-    pub const fn failed(failure: Failure, digest: String) -> Self {
+    pub const fn failed(failure: Failure, ticks: u64, digest: String) -> Self {
         Self {
-            ticks: failure.tick.saturating_sub(1),
+            ticks,
             digest,
             end: End::Failed(failure),
             measures: Vec::new(),

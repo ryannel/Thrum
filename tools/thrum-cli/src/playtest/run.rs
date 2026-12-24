@@ -66,13 +66,25 @@ impl Request {
         {
             return Err(bad("compare", format!("`{key}` is also in `settings`")));
         }
+        if let Some((key, _)) = compare.iter().find(|(_, values)| values.is_empty()) {
+            return Err(bad("compare", format!("gives `{key}` no value to compare")));
+        }
+        let first_seed = given["first_seed"].as_u64().unwrap_or(0);
+        let seeds = given["seeds"].as_u64().unwrap_or(SEEDS);
+        if first_seed.checked_add(seeds.saturating_sub(1)).is_none() {
+            let why = format!(
+                "is too large for {seeds} seeds. The largest seed is {}",
+                u64::MAX
+            );
+            return Err(bad("first_seed", why));
+        }
         if given["watch"].is_null() && !given["watch_from"].is_null() {
             return Err(bad("watch_from", "needs a seed to `watch`"));
         }
         Ok(Self {
             scenario: given["scenario"].as_str().map(str::to_owned),
-            first_seed: given["first_seed"].as_u64().unwrap_or(0),
-            seeds: usize::try_from(given["seeds"].as_u64().unwrap_or(SEEDS))?,
+            first_seed,
+            seeds: usize::try_from(seeds)?,
             settings: object("settings")
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect(),
@@ -211,6 +223,9 @@ pub(super) fn prepare<T>(
                 (None, [only]) => only.clone(),
                 (None, _) => return choose(offered),
             };
+            if let Some(why) = offered.unready.get(&scenario) {
+                return Err(format!("scenario `{scenario}` cannot be played: {why}").into());
+            }
             let names: Vec<_> = offered
                 .settings
                 .iter()
@@ -221,7 +236,20 @@ pub(super) fn prepare<T>(
                 .enumerate()
                 .find(|(at, name)| names[..*at].contains(name))
             {
-                return Err(bad("compare", format!("has {} twice", again.1)));
+                let own = |(key, values): &&(String, Vec<Value>)| {
+                    let given = offered.settings[again.0].get(key);
+                    values.len() == 1 && given.is_some() && given == offered.defaults.get(key)
+                };
+                return Err(match request.compare.iter().find(own) {
+                    Some((key, _)) => {
+                        let value = build::written(&offered.defaults[key]);
+                        let why = format!(
+                            "has only {key}={value}, which is the game's own value. Give another to compare with it"
+                        );
+                        bad("compare", why)
+                    }
+                    None => bad("compare", format!("has {} twice", again.1)),
+                });
             }
             ready(Ready {
                 cargo,
@@ -330,7 +358,9 @@ pub(super) fn record(
     for ((look, play), trial) in chosen.iter_mut().zip(&plays).zip(trials) {
         let file = play.record.as_ref().map(|record| &record.file);
         let file = file.filter(|file| file.exists());
-        look.problem = trial.as_ref().and_then(|trial| differs(look, trial));
+        look.problem = trial
+            .as_ref()
+            .and_then(|trial| hung_once(look.broke, trial).or_else(|| differs(look, trial)));
         if let Some(file) = file {
             if look.digest.is_empty()
                 && let Some((tick, digest)) = last_tick(file)?
@@ -351,18 +381,42 @@ pub(super) fn file_name(variant: &str, seed: u64) -> String {
         .replace(['/', '\\'], "_")
 }
 
+/// What to say of a play that hung in only one of its two runs. The clock stopped it, so this
+/// tells nothing of whether its rules repeat.
+pub(super) fn hung_once(first: Option<FailureKind>, again: &Trial) -> Option<String> {
+    let hung = |kind| kind == Some(FailureKind::Stuck);
+    let second = hung(again.failure().map(|failure| failure.kind));
+    let (one, other) = match (hung(first), second) {
+        (true, false) => ("first", format!("ended at tick {} the second", again.ticks)),
+        (false, true) => ("second", "ended the first".to_owned()),
+        _ => return None,
+    };
+    Some(format!(
+        "played twice, it was stopped as stuck the {one} time and {other}. A busy machine can make a tick wait: try a longer --stuck-after"
+    ))
+}
+
 /// Why a play's second run is not the first, if it is not.
 fn differs(look: &LookAt, again: &Trial) -> Option<String> {
-    let hung = |kind| matches!(kind, FailureKind::Stuck | FailureKind::Stopped);
-    if look.digest.is_empty() && again.failure().is_some_and(|failure| hung(failure.kind)) {
+    // A play whose program was stopped or ended has no last tick to hold the other to.
+    let lost = |kind| matches!(kind, Some(FailureKind::Stuck | FailureKind::Stopped));
+    if lost(look.broke) && lost(again.failure().map(|failure| failure.kind)) {
         return None;
     }
     ((look.tick, &look.digest) != (again.ticks, &again.digest)).then(|| {
         format!(
             "played again, it ended at tick {} with digest {}, not at tick {} with {}. These rules do not repeat",
-            again.ticks, again.digest, look.tick, look.digest
+            again.ticks,
+            shown(&again.digest),
+            look.tick,
+            shown(&look.digest),
         )
     })
+}
+
+/// A digest, or that a program which ended by itself left none.
+const fn shown(digest: &str) -> &str {
+    if digest.is_empty() { "none" } else { digest }
 }
 
 /// The last whole tick a recording holds, for a play whose own program could not say.
@@ -376,4 +430,37 @@ fn last_tick(file: &Path) -> Result<Option<(u64, String)>> {
         }
     }
     Ok(last)
+}
+
+#[cfg(test)]
+mod tests {
+    use thrum_playtest::protocol::{End, Failure};
+
+    use super::*;
+
+    #[test]
+    fn a_play_that_hung_once_is_not_told_as_rules_that_do_not_repeat() {
+        let ended = Trial {
+            ticks: 721,
+            digest: "a4a7".into(),
+            end: End::Ended,
+            measures: Vec::new(),
+        };
+        let failure = Failure {
+            kind: FailureKind::Stuck,
+            message: String::new(),
+            at: None,
+            tick: 3,
+        };
+        let stuck = Trial::failed(failure, 2, String::new());
+        let first = hung_once(Some(FailureKind::Stuck), &ended).unwrap();
+        assert!(
+            first.contains("stuck the first time and ended at tick 721"),
+            "{first}"
+        );
+        let second = hung_once(None, &stuck).unwrap();
+        assert!(second.contains("stuck the second time"), "{second}");
+        assert_eq!(hung_once(None, &ended), None);
+        assert_eq!(hung_once(Some(FailureKind::Stuck), &stuck), None);
+    }
 }

@@ -3,8 +3,8 @@ use std::{collections::BTreeMap, path::PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    protocol::{Better, Failure, Offered, Settings, Trial},
-    stats::{Comparison, Proportion, Spread, compare},
+    protocol::{Better, Failure, FailureKind, Offered, Settings, Trial},
+    stats::{Change, Comparison, Proportion, Spread, compare},
 };
 
 /// The most plays a report asks to keep.
@@ -60,13 +60,22 @@ pub struct Versus {
 pub struct Verdict {
     /// The measure it was judged by.
     pub measure: String,
-    /// The better variant, or `None` when no difference was shown.
+    /// The better variant, or `None` when the plays do not settle it.
     pub better: Option<String>,
-    /// The variant it was judged against: the next best on average.
+    /// Why they do not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unsettled: Option<String>,
+    /// The variant that did best on the seeds that both finished, settled or not.
+    pub ahead: String,
+    /// The variant it was judged against. The two are the best on average, a play that broke
+    /// counting as badly as the worst play did.
     pub than: String,
-    /// The change from the other variant to the better one.
+    /// The change from the other variant to the one ahead.
     #[serde(flatten)]
-    pub change: Comparison,
+    pub by: Change,
+    /// How many plays of each variant broke, when any did.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub broke: BTreeMap<String, usize>,
 }
 
 /// The same way of breaking, over all the plays that broke so.
@@ -93,6 +102,9 @@ pub struct LookAt {
     /// Which variant that is.
     #[serde(skip)]
     pub index: usize,
+    /// How it broke, if it did.
+    #[serde(skip)]
+    pub broke: Option<FailureKind>,
     /// Why it is worth it.
     pub why: String,
     /// The last tick it finished.
@@ -157,13 +169,16 @@ impl Report {
         let seeds: Vec<&[Option<Trial>]> = trials.chunks(ways).collect();
         let of = |variant: usize| seeds.iter().map(move |row| row.get(variant)?.as_ref());
         let tables = tables(&seeds, ways, offered.tick_rate);
+        let broke: Vec<Vec<bool>> = (0..ways)
+            .map(|variant| {
+                let broke = |trial: Option<&Trial>| trial.is_some_and(|t| t.failure().is_some());
+                of(variant).map(broke).collect()
+            })
+            .collect();
         let variants = names.iter().zip(&offered.settings).enumerate();
         let variants = variants
             .map(|(index, (name, settings))| {
-                let failed = of(index)
-                    .flatten()
-                    .filter(|t| t.failure().is_some())
-                    .count();
+                let failed = broke[index].iter().filter(|broke| **broke).count();
                 Variant {
                     name: name.clone(),
                     settings: settings.clone(),
@@ -180,7 +195,7 @@ impl Report {
                     variant: name.clone(),
                     against: names[0].clone(),
                     measure: table.name.clone(),
-                    change: table.change(0, index)?,
+                    change: table.change(&broke, 0, index)?,
                 })
             }));
         }
@@ -193,7 +208,7 @@ impl Report {
             ticks: trials.iter().flatten().map(|trial| trial.ticks).sum(),
             unplayed: trials.iter().filter(|trial| trial.is_none()).count(),
             variants,
-            verdict: verdict(&tables, names),
+            verdict: verdict(&tables, &broke, names),
             comparisons,
             failures,
             look_at: Vec::new(),
@@ -228,6 +243,7 @@ impl Report {
                     seed,
                     variant: names[variant].clone(),
                     index: variant,
+                    broke: trial.failure().map(|failure| failure.kind),
                     why,
                     tick: trial.ticks,
                     digest: trial.digest.clone(),
@@ -289,9 +305,59 @@ impl Table {
         }
     }
 
-    fn change(&self, from: usize, to: usize) -> Option<Comparison> {
+    /// The change over the seeds that both variants finished. It settles nothing when the plays
+    /// that broke could turn it round: a broken play is often one that was going badly, so leaving
+    /// it out flatters the variant that broke.
+    fn change(&self, broke: &[Vec<bool>], from: usize, to: usize) -> Option<Comparison> {
         let pairs = self.values[from].iter().zip(&self.values[to]);
-        compare(pairs.filter_map(|(from, to)| from.zip(*to)), self.better)
+        let mut found = compare(pairs.filter_map(|(from, to)| from.zip(*to)), self.better)?;
+        if let Some(better) = found.better {
+            let (ahead, behind) = if better { (to, from) } else { (from, to) };
+            if !self.stands(broke, ahead, behind) {
+                found.better = None;
+                found.unsettled = Some("so many plays broke that it could be otherwise".to_owned());
+            }
+        }
+        Some(found)
+    }
+
+    /// Whether one variant is still better when each seed that broke under one of the two went as
+    /// badly for that conclusion as any play did. A seed that broke under both says nothing of
+    /// either.
+    fn stands(&self, broke: &[Vec<bool>], ahead: usize, behind: usize) -> bool {
+        let (worst, best) = self.range();
+        let merit = |variant: usize, row: usize| self.values[variant][row].map(|v| self.merit(v));
+        let pairs = (0..self.values[ahead].len()).filter_map(|row| {
+            match (merit(behind, row), merit(ahead, row)) {
+                (Some(behind), None) if broke[ahead][row] => Some((behind, worst)),
+                (None, Some(ahead)) if broke[behind][row] => Some((best, ahead)),
+                (behind, ahead) => behind.zip(ahead),
+            }
+        });
+        compare(pairs, Some(Better::More)).is_some_and(|found| found.better == Some(true))
+    }
+
+    /// The least and the most merit a play had, or could have had of a goal.
+    fn range(&self) -> (f64, f64) {
+        if self.goal {
+            return (0.0, 1.0);
+        }
+        let merits = self.values.iter().flatten().flatten().copied();
+        merits.map(|value| self.merit(value)).fold(
+            (f64::INFINITY, f64::NEG_INFINITY),
+            |(least, most), merit| (least.min(merit), most.max(merit)),
+        )
+    }
+
+    /// A variant's average merit, a play that broke counting as the worst one.
+    fn standing(&self, broke: &[bool], variant: usize) -> Option<f64> {
+        let worst = self.range().0;
+        let plays = self.values[variant].iter().zip(broke);
+        let merits = plays.filter_map(|(value, broke)| {
+            let merit = value.map(|value| self.merit(value));
+            merit.or_else(|| broke.then_some(worst))
+        });
+        Some(Spread::of(merits)?.mean)
     }
 
     /// A value signed so that more is better.
@@ -398,24 +464,38 @@ fn tables(seeds: &[&[Option<Trial>]], ways: usize, tick_rate: u32) -> Vec<Table>
 }
 
 /// Judge the variants by the first measure that says what better is.
-fn verdict(tables: &[Table], names: &[String]) -> Option<Verdict> {
+fn verdict(tables: &[Table], broke: &[Vec<bool>], names: &[String]) -> Option<Verdict> {
     let table = tables.iter().find(|table| table.better.is_some())?;
     let mut order: Vec<(usize, f64)> = (0..names.len())
         .filter_map(|variant| {
-            let mean = Spread::of(table.values[variant].iter().flatten().copied())?.mean;
-            Some((variant, table.merit(mean)))
+            let standing = table.standing(&broke[variant], variant)?;
+            Some((variant, standing))
         })
         .collect();
     order.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let [(first, _), (second, _), ..] = order[..] else {
+    let [(mut ahead, _), (mut than, _), ..] = order[..] else {
         return None;
     };
-    let change = table.change(second, first)?;
+    let mut change = table.change(broke, than, ahead)?;
+    if table.merit(change.by.difference) < 0.0 {
+        // The two part ways between all of their plays and the seeds they share. The shared seeds
+        // are what is judged.
+        (ahead, than) = (than, ahead);
+        change = table.change(broke, than, ahead)?;
+    }
+    let mut lost = BTreeMap::new();
+    if broke.iter().flatten().any(|broke| *broke) {
+        let count = |broke: &Vec<bool>| broke.iter().filter(|broke| **broke).count();
+        lost.extend(names.iter().cloned().zip(broke.iter().map(count)));
+    }
     Some(Verdict {
         measure: table.name.clone(),
-        better: (change.better == Some(true)).then(|| names[first].clone()),
-        than: names[second].clone(),
-        change,
+        better: (change.better == Some(true)).then(|| names[ahead].clone()),
+        unsettled: change.unsettled,
+        ahead: names[ahead].clone(),
+        than: names[than].clone(),
+        by: change.by,
+        broke: lost,
     })
 }
 
@@ -465,6 +545,7 @@ mod tests {
             rules: "r".into(),
             tick_rate: 60,
             scenarios: vec!["rooftops".into()],
+            unready: BTreeMap::new(),
             defaults: Settings::new(),
             settings: vec![Settings::new(); ways],
         }
@@ -501,7 +582,7 @@ mod tests {
             at,
             tick,
         };
-        Trial::failed(failure, String::new())
+        Trial::failed(failure, tick - 1, String::new())
     }
 
     #[test]
@@ -513,13 +594,22 @@ mod tests {
             .collect();
         let report = Report::new("rooftops", &offered(2), &names(&["16", "18"]), 100, &trials);
 
-        let verdict = report.verdict.unwrap();
-        assert_eq!(verdict.better.as_deref(), Some("18"));
+        let verdict = report.verdict.as_ref().unwrap();
+        assert!(verdict.by.low > 0.1 && verdict.by.high < 0.6);
+        // An agent reads the document, where a flattened part could write over another's name.
+        let told = serde_json::to_value(&report).unwrap();
+        let said = &told["verdict"];
         assert_eq!(
-            (verdict.than.as_str(), verdict.measure.as_str()),
-            ("16", "cleared")
+            (&said["better"], &said["than"], &said["measure"]),
+            (&"18".into(), &"16".into(), &"cleared".into())
         );
-        assert!(verdict.change.low > 0.1 && verdict.change.high < 0.6);
+        assert_eq!((&said["pairs"], &said["ahead"]), (&30.into(), &"18".into()));
+        assert!(said.get("broke").is_none() && said.get("unsettled").is_none());
+        let versus = &told["comparisons"][0];
+        assert_eq!(
+            (&versus["variant"], &versus["better"], &versus["pairs"]),
+            (&"18".into(), &true.into(), &30.into())
+        );
         let first = &report.variants[0];
         assert_eq!((first.played, first.failed), (30, 0));
         assert_eq!(first.measures[0].goal.unwrap().reached, 20);
@@ -543,6 +633,66 @@ mod tests {
             report.look_at[1].why
         );
         assert_eq!(report.look_at[2].why, "falls 2");
+    }
+
+    #[test]
+    fn a_variant_that_breaks_on_its_bad_plays_is_not_the_better_one() {
+        let trip = || Some(broke(FailureKind::Panicked, "fell", 9));
+        let of = |names_of: &[&str], trials: &[Option<Trial>]| {
+            Report::new(
+                "rooftops",
+                &offered(names_of.len()),
+                &names(names_of),
+                0,
+                trials,
+            )
+        };
+        // 16 clears a third of the seeds that 14 misses, and breaks on a third that 14 clears.
+        let trials: Vec<_> = (0..300)
+            .flat_map(|n| {
+                let late = match n % 3 {
+                    0 => trip(),
+                    _ => Some(played(true, 0.0)),
+                };
+                [Some(played(n % 3 != 1, 0.0)), late]
+            })
+            .collect();
+        let report = of(&["14", "16"], &trials);
+        let verdict = report.verdict.unwrap();
+        assert_eq!((verdict.better, verdict.ahead.as_str()), (None, "16"));
+        assert_eq!(verdict.by.pairs, 200);
+        assert!(verdict.unsettled.unwrap().contains("plays broke"));
+        assert_eq!(verdict.broke, [("14".into(), 0), ("16".into(), 100)].into());
+        assert_eq!(report.comparisons[0].change.better, None);
+
+        // One crash among many changes nothing, and is still told.
+        let mut trials: Vec<_> = (0..300)
+            .flat_map(|n| [Some(played(n % 3 == 1, 0.0)), Some(played(true, 0.0))])
+            .collect();
+        trials[1] = trip();
+        let verdict = of(&["14", "16"], &trials).verdict.unwrap();
+        assert_eq!(verdict.better.as_deref(), Some("16"));
+        assert_eq!(verdict.broke["16"], 1);
+
+        // A third variant that finishes only its good plays does not hide which of the others is
+        // better.
+        let trials: Vec<_> = (0..300)
+            .flat_map(|n| {
+                let first = if n % 3 == 1 {
+                    Some(played(true, 0.0))
+                } else {
+                    trip()
+                };
+                [
+                    first,
+                    Some(played(n % 2 == 0, 0.0)),
+                    Some(played(n % 5 != 0, 0.0)),
+                ]
+            })
+            .collect();
+        let verdict = of(&["14", "15", "16"], &trials).verdict.unwrap();
+        assert_eq!(verdict.better.as_deref(), Some("16"));
+        assert_eq!((verdict.than.as_str(), verdict.broke["14"]), ("15", 200));
     }
 
     #[test]

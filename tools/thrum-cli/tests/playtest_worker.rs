@@ -98,6 +98,7 @@ fn seeds_repeat_on_any_worker_and_a_setting_tells_them_apart() {
         rules: "footpath".into(),
         tick_rate: 60,
         scenarios: vec!["walk_home".into()],
+        unready: std::collections::BTreeMap::new(),
         defaults: Settings::new(),
         settings: vec![Settings::new(); 2],
     };
@@ -109,7 +110,10 @@ fn seeds_repeat_on_any_worker_and_a_setting_tells_them_apart() {
         .iter()
         .find(|c| c.measure == "stumbles")
         .unwrap();
-    assert_eq!((falls.change.pairs, falls.change.better), (12, Some(true)));
+    assert_eq!(
+        (falls.change.by.pairs, falls.change.better),
+        (12, Some(true))
+    );
 
     let first = &alone[0];
     assert_eq!(first.end, End::Goal("home".into()));
@@ -118,6 +122,9 @@ fn seeds_repeat_on_any_worker_and_a_setting_tells_them_apart() {
     assert!(value(first, "steps").unwrap() < first.ticks as f64);
     assert!(value(first, "stumbles").unwrap() > 0.0);
     assert_eq!(value(first, "nothing"), None);
+    // The goal is declared before these, and they still see the tick that reached it.
+    assert_eq!(value(first, "homecomings"), Some(1.0));
+    assert_eq!(value(first, "at home"), Some(1.0));
     let seeds: std::collections::BTreeSet<_> = alone.iter().map(|t| &t.digest).collect();
     assert_eq!(
         seeds.len(),
@@ -133,6 +140,7 @@ fn a_rule_that_breaks_is_reported_with_its_words_line_and_tick() {
         with("ground.pit"),
         with("ground.wall"),
         with("ground.bog"),
+        with("ground.blind"),
         play("cheat", 3, &serde_json::json!({})),
         play("walk_home", 3, &serde_json::json!({})),
     ];
@@ -155,23 +163,29 @@ fn a_rule_that_breaks_is_reported_with_its_words_line_and_tick() {
     let bog = failure(2);
     assert_eq!((bog.kind, bog.tick), (FailureKind::Stuck, 7));
 
-    let cheat = failure(3);
+    // A check runs once its tick is finished, so that tick is the last.
+    let blind = failure(3);
+    assert_eq!((blind.kind, blind.tick), (FailureKind::Panicked, 7));
+    assert_eq!(trials[3].ticks, 7);
+
+    let cheat = failure(4);
     assert!(
         cheat.message.contains("the bot") && cheat.message.contains("changed the world"),
         "{cheat:?}"
     );
     // The worker that hung was replaced, and the other plays went on.
-    assert_eq!(trials[4].end, End::Goal("home".into()));
+    assert_eq!(trials[5].end, End::Goal("home".into()));
 }
 
 #[test]
 fn a_recorded_play_holds_the_same_world_and_its_hands_play_other_seeds() {
     let folder = Folder::new();
-    let files = ["hands", "set", "broken"].map(|name| folder.file(name));
+    let files = ["hands", "set", "broken", "blind"].map(|name| folder.file(name));
     let mut plays = [
         play("walk_home", 5, &serde_json::json!({})),
         play("walk_home", 5, &serde_json::json!({"ground.grip": 1.5})),
         play("walk_home", 5, &serde_json::json!({"ground.pit": true})),
+        play("walk_home", 5, &serde_json::json!({"ground.blind": true})),
     ];
     let once = trials(&runner(2), &plays);
     for (play, file) in plays.iter_mut().zip(&files) {
@@ -219,7 +233,7 @@ fn a_recorded_play_holds_the_same_world_and_its_hands_play_other_seeds() {
     fs::rename(part, whole).unwrap();
     let found = trials(&again, &[play("walk_again", 5, &serde_json::json!({}))]);
     let why = &found[0].failure().unwrap().message;
-    assert!(why.contains("starts part way through a play"), "{why}");
+    assert!(why.contains("starts from an image of the world"), "{why}");
 }
 
 #[test]
@@ -239,6 +253,8 @@ fn the_worker_says_what_the_game_offers_and_refuses_a_setting_it_does_not_have()
         .unwrap();
     let offered: Offered = serde_json::from_str(line).unwrap();
     assert_eq!(offered.scenarios, ["walk_home", "walk_again", "cheat"]);
+    // The recording this one plays is not here, which is said before any play of it.
+    assert_eq!(offered.unready.keys().collect::<Vec<_>>(), ["walk_again"]);
     assert_eq!(
         (offered.tick_rate, offered.rules.as_str()),
         (60, "footpath")

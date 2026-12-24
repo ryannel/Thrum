@@ -28,6 +28,9 @@ mod rules {
         pub(super) bog: bool,
         #[toggle]
         pub(super) wall: bool,
+        /// The scenario's own check breaks on this tick, after the world has finished it.
+        #[toggle]
+        pub(super) blind: bool,
     }
 
     #[derive(Component, Default)]
@@ -37,6 +40,9 @@ mod rules {
 
     #[derive(Event)]
     pub(super) struct Stepped;
+
+    #[derive(Event)]
+    pub(super) struct Home;
 
     #[derive(Scene, Default)]
     pub(super) struct Path {
@@ -59,11 +65,15 @@ mod rules {
         ground: Res<'_, Ground>,
         mut random: Random,
         mut stepped: Emit<'_, Stepped>,
+        mut home: Emit<'_, Home>,
     ) {
         walker.stumbling = random.chance(num(0.1));
         if !walker.stumbling {
             at.position.x += legs.walk * ground.grip * num(0.1);
             stepped.send(Stepped);
+            if at.position.x >= 10 {
+                home.send(Home);
+            }
         }
     }
 
@@ -88,7 +98,7 @@ mod rules {
     }
 }
 
-use rules::{Legs, Path, Stepped, Walker};
+use rules::{Ground, Home, Legs, Path, Stepped, Walker};
 
 /// Walk to the end of the path, at a pace the bot changes now and then.
 fn walk_home(test: &mut Playtest) {
@@ -125,6 +135,16 @@ fn measure(test: &mut Playtest) {
         Ok(game.get::<Transform2d>(walker)?.position.x)
     };
     test.goal("home", move |game| Ok(at(game)? >= 10));
+    test.count::<Home>("homecomings");
+    test.times("at home", move |game| Ok(at(game)? >= 10));
+    test.ends_when(|game| {
+        let blind = game.resource::<Ground>()?.blind;
+        assert!(
+            !blind || game.committed_tick() < 7,
+            "lost sight of the path"
+        );
+        Ok(false)
+    });
     test.number("reached", at).more_is_better();
     test.count::<Stepped>("steps");
     test.times("stumbles", |game| {
