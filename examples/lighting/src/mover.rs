@@ -77,6 +77,13 @@ impl Mover {
 }
 
 impl SceneContribution for Mover {
+    fn pass_owners(
+        &self,
+        _: thrum_render::timing::ContributedPass,
+    ) -> thrum_render::timing::PassOwners {
+        thrum_render::timing::PassOwners::system("moving block")
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     fn supports_candidate_preparation(&self) -> bool {
         true

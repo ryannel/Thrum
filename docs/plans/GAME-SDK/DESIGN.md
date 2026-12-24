@@ -370,7 +370,8 @@ A game built with the `dev` feature answers questions over a loopback socket, or
 (`crates/thrum/src/dev/wire.rs`, `game/dev.rs`). Reads come from the committed world between ticks. **Every change is
 input**: a dev edit is admitted at a tick, recorded, and reaches everyone in a match. A second way to change the world
 would break replay without any test noticing. No export has the link: `export.rs` resolves the features first and
-refuses a game that turned `dev` on itself.
+refuses a game that turned `dev` on itself. Engine scenes answer the same protocol from `thrum-app`
+([HOST](../HOST/DESIGN.md#the-tools-reach-a-scene-through-one-link)).
 
 ### The tools page
 

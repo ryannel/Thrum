@@ -45,10 +45,8 @@ pub enum Indirect {
 pub struct SceneOptions {
     /// Indirect lighting mode.
     pub indirect: Indirect,
-    /// Whether the leaf cards, cloth panel and stand select the thin translucent closure.
+    /// Whether the leaf cards and cloth panel select the thin translucent closure.
     pub transmission: bool,
-    /// Whether to include the 20,000-leaf-card canopy stand for WP3.5 cost measurement.
-    pub stand: bool,
     /// Glossy screen-space reflections request.
     pub reflections: ReflectionsRequest,
 }
@@ -60,7 +58,6 @@ impl SceneOptions {
         Self {
             indirect,
             transmission: true,
-            stand: false,
             reflections: ReflectionsRequest::Off,
         }
     }
@@ -82,7 +79,7 @@ pub fn build_with_bloom(indirect: Indirect, bloom: bool) -> Result<SkyGame, Box<
     build_with_options_and_bloom(SceneOptions::new(indirect), bloom)
 }
 
-/// Build the scene with explicit indirect, transmission and stand options, and bloom disabled.
+/// Build the scene with explicit indirect and transmission options, and bloom disabled.
 ///
 /// # Errors
 /// Returns invalid control declarations, scene data or cooked placements.
@@ -90,7 +87,7 @@ pub fn build_with_options(options: SceneOptions) -> Result<SkyGame, Box<dyn Erro
     build_with_options_and_bloom(options, false)
 }
 
-/// Build the scene with explicit indirect, transmission, stand and bloom options.
+/// Build the scene with explicit indirect, transmission and bloom options.
 ///
 /// # Errors
 /// Returns invalid control declarations, scene data or cooked placements.
@@ -112,7 +109,7 @@ pub fn build_journey(
 ) -> Result<SkyGame, Box<dyn Error>> {
     let mut meshes = match journey {
         Some("cargo") => cargo::deck(),
-        Some("store") | None => placements(options.transmission, options.stand),
+        Some("store") | None => placements(options.transmission),
         Some(name) => return Err(format!("unknown lighting journey {name}").into()),
     };
     let indirect = options.indirect;
@@ -272,7 +269,7 @@ fn paint(colour: [f32; 3], roughness: f32) -> CookedMaterial {
     }
 }
 
-fn placements(transmission: bool, stand: bool) -> Vec<MeshPlacement> {
+fn placements(transmission: bool) -> Vec<MeshPlacement> {
     let plaster = paint([0.8, 0.79, 0.76], 0.9);
     let red = paint(RED, 0.85);
     let grey = paint([GREY; 3], 0.85);
@@ -320,7 +317,7 @@ fn placements(transmission: bool, stand: bool) -> Vec<MeshPlacement> {
             p
         }
     };
-    let mut list = vec![
+    vec![
         place("ground", [0.0, 0.0, 0.0], stone),
         // The courtyard: inner faces at x = -4 and x = 4, from z = -9 to z = 9.
         place("west-wall", [-4.2, 0.0, -3.0], plaster),
@@ -360,27 +357,5 @@ fn placements(transmission: bool, stand: bool) -> Vec<MeshPlacement> {
         cloth_placement,
         place("lamp-post", [-2.8, 0.0, -3.2], iron),
         place("metal-sphere", [-0.2, 0.0, 2.5], chrome),
-    ];
-    if stand {
-        // WP3.5: 100 clusters x 200 leaf cards = 20,000 leaf cards filling the view.
-        for row in 0..2 {
-            for iy in 0..5 {
-                for ix in 0..10 {
-                    let x = -5.85 + (ix as f32) * 1.3 + (row as f32) * 0.45;
-                    let y = 0.25 + (iy as f32) * 1.15;
-                    let z = 9.5 + (row as f32) * 1.35 + ((ix + iy) % 3) as f32 * 0.22;
-                    let yaw = ((ix * 37 + iy * 61 + row * 97) % 360) as f32;
-                    let mut p = MeshPlacement::new("meshes/leaf-cluster", "textures/white")
-                        .yaw_degrees(yaw)
-                        .at([x, y, z])
-                        .material(leaf);
-                    if transmission {
-                        p = p.transmission(0.40, [0.68, 0.96, 0.24]);
-                    }
-                    list.push(p);
-                }
-            }
-        }
-    }
-    list
+    ]
 }

@@ -3639,12 +3639,14 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
  "pollster",
+ "serde",
  "serde_json",
  "sha2",
  "thrum-asset",
  "thrum-asset-gpu",
  "thrum-controls",
  "thrum-core",
+ "thrum-link",
  "thrum-render",
  "thrum-test-support",
  "thrum-ui",
@@ -3897,6 +3899,7 @@ dependencies = [
  "thrum-core",
  "thrum-derive",
  "thrum-dynamics3d",
+ "thrum-link",
  "thrum-network",
  "thrum-playtest",
  "thrum-render",
@@ -3937,6 +3940,15 @@ name = "thrum-lighthouse"
 version = "0.1.0"
 dependencies = [
  "thrum-app",
+]
+
+[[package]]
+name = "thrum-link"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

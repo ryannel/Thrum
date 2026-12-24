@@ -225,6 +225,18 @@ pub(crate) struct Layer {
 }
 
 impl Layer {
+    pub(crate) fn tally(&self, tally: &mut thrum_render::memory::MemoryTally) {
+        for texture in self
+            .textures
+            .iter()
+            .chain(self.temporal.targets.textures.iter().flatten())
+        {
+            tally.texture("traced sky", texture);
+        }
+        tally.buffer("light cache", &self.light_cache.buffer);
+        self.detail_noise.tally(tally);
+    }
+
     pub(crate) fn inherit_history(&mut self, accepted: &mut Self) {
         std::mem::swap(&mut self.temporal.clock, &mut accepted.temporal.clock);
     }

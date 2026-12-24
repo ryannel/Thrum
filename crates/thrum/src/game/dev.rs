@@ -208,6 +208,61 @@ impl TestGame {
         true
     }
 
+    /// Answer a request that was left for the host.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(super) fn dev_answer(&mut self, id: u64, result: Result<Value>) {
+        let tick = self.runtime.tick();
+        if let Some(link) = &mut self.dev_link {
+            link.send(&match result {
+                Ok(result) => json!({"id": id, "tick": tick, "result": result}),
+                Err(error) => json!({"id": id, "tick": tick,
+                                     "error": error.to_string(), "error_code": error.code()}),
+            });
+            link.flush();
+        }
+    }
+
+    /// Say that the host still works on a request, and on which part of it.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(super) fn dev_say(&mut self, id: u64, part: &str) {
+        let tick = self.runtime.tick();
+        if let Some(link) = &mut self.dev_link {
+            link.send(&json!({"id": id, "progress": {"tick": tick, "part": part}}));
+            link.flush();
+        }
+    }
+
+    /// Leave a pixel for the off-screen host, which draws the answer between two of its frames.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    fn ask_pixel(&mut self, id: u64, pixel: [u32; 2], parts: bool) -> Result<Reply> {
+        let refuse = |reason: &str| Err(Error::invalid("dev pixel", reason));
+        if !self.is_3d() {
+            return refuse(
+                "a 2D game's pixel has no scene light, exposure or depth. `picture` with `costs` lists its sprites",
+            );
+        }
+        if !self.authority.state.paused() {
+            return refuse("pause the game first: a pixel is explained while its clock is held");
+        }
+        let link = self.dev_link.as_mut().expect("attached tool");
+        if link.offscreen_extent.is_none() {
+            return refuse("only a solo game started with target offscreen explains a pixel");
+        }
+        if link.pixel.is_some() || link.picture.is_some() {
+            return refuse("wait for the picture or pixel already asked for");
+        }
+        link.pixel = Some(dev::PixelAsk { id, pixel, parts });
+        Ok(Reply::Defer)
+    }
+
+    #[cfg(not(all(feature = "play", target_os = "macos")))]
+    fn ask_pixel(&mut self, _: u64, _: [u32; 2], _: bool) -> Result<Reply> {
+        Err(Error::invalid(
+            "dev pixel",
+            "only a solo game started with target offscreen on a Mac explains a pixel",
+        ))
+    }
+
     fn check_picture_steps(&self, step: u32) -> Result {
         if step == 0 {
             return Ok(());
@@ -306,7 +361,15 @@ impl TestGame {
                         "name the session and submission of a picture taken after starting frame costs",
                     ));
                 };
-                link.costs.report(session, submission)
+                let started = dev::Instant::now();
+                let mut report = link
+                    .costs
+                    .report(session, submission)
+                    .map_err(|error| Error::invalid("frame costs", error.to_string()))?;
+                report["observer"]["report_ns"] = u64::try_from(started.elapsed().as_nanos())
+                    .unwrap_or(u64::MAX)
+                    .into();
+                Ok(report)
             }
         }
     }
@@ -770,6 +833,7 @@ impl TestGame {
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
             )),
+            Request::Pixel { x, y, parts } => self.ask_pixel(id, [x, y], parts.unwrap_or(true)),
             Request::FrameCosts {
                 operation,
                 gpu,
@@ -837,15 +901,9 @@ impl TestGame {
                 entity,
                 components,
                 field,
-            } => {
-                let (entity, handle) = self.dev_entity(&entity)?;
-                let world = self.runtime.read();
-                let mut read = self.dev_entity_read(&world, handle, entity, &components, &field)?;
-                if field.is_empty() {
-                    read["has"] = self.dev_components(&world, handle);
-                }
-                Ok(Reply::Now(read))
-            }
+            } => self
+                .dev_named_entity(&entity, &components, &field)
+                .map(Reply::Now),
             Request::Resource { name, field } => self
                 .authority
                 .state
@@ -957,6 +1015,22 @@ impl TestGame {
                 .dev_set_network(delay_ms, jitter_ms, loss_ppm, seat)
                 .map(Reply::Now),
         }
+    }
+
+    /// One entity's values, and what else it has when no field was named.
+    fn dev_named_entity(
+        &self,
+        entity: &str,
+        components: &[String],
+        field: &[String],
+    ) -> Result<Value> {
+        let (entity, handle) = self.dev_entity(entity)?;
+        let world = self.runtime.read();
+        let mut read = self.dev_entity_read(&world, handle, entity, components, field)?;
+        if field.is_empty() {
+            read["has"] = self.dev_components(&world, handle);
+        }
+        Ok(read)
     }
 
     fn dev_pause(&mut self) -> Result {

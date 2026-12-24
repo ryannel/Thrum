@@ -33,6 +33,17 @@ pub(super) struct TaauTarget {
     groups: [wgpu::BindGroup; 2],
 }
 
+impl TaauTarget {
+    pub(super) fn tally(&self, tally: &mut crate::memory::MemoryTally) {
+        for view in std::iter::once(&self.output)
+            .chain(&self.history)
+            .chain(&self.depth)
+        {
+            tally.texture("reconstruction history", view.texture());
+        }
+    }
+}
+
 impl Taau {
     pub(super) fn selection(&self) -> super::Reconstruction {
         if self.reference {

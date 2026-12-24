@@ -177,6 +177,35 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         }
     }
 
+    /// GPU memory by the part of the engine that made it: the frame targets, the scene's own
+    /// meshes, lighting and air, and each contribution. Allocates nothing on the GPU.
+    #[must_use]
+    pub fn memory(&self) -> Vec<crate::memory::MemoryHeld> {
+        let Some(scene) = self.prepared.three_d() else {
+            return Vec::new();
+        };
+        let mut targets = crate::memory::MemoryTally::default();
+        for slot in &self.slots {
+            if let Some(target) = slot.target.three_d() {
+                target.tally(&mut targets);
+            }
+        }
+        // MetalFX keeps its history inside the framework.
+        let hidden = scene
+            .native
+            .is_some()
+            .then_some("the platform's own reconstruction does not say what it holds");
+        let contributed = self
+            .contribution
+            .as_deref()
+            .map_or_default(crate::contribution::SceneContribution::memory);
+        crate::memory::join(
+            std::iter::once(targets.finish("targets", hidden))
+                .chain(scene.memory())
+                .chain(contributed),
+        )
+    }
+
     /// Resident bytes of the prepared forward wetness texture, when selected.
     #[must_use]
     pub fn wetness_bytes(&self) -> Option<u64> {

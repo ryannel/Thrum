@@ -33,6 +33,8 @@ const DEADLINE: Duration = Duration::from_secs(15);
 /// How long a trace's replay may commit no tick before the tool gives up on it. A replay of any
 /// length succeeds while it keeps committing ticks.
 const TRACE_SILENCE: Duration = Duration::from_secs(15);
+/// How long a started scene may take to answer: its first content draws before it does.
+const SCENE_START: Duration = Duration::from_secs(60);
 const WATCH_WAIT: Duration = Duration::from_secs(120);
 const MAX_EVENTS: usize = 256;
 const MAX_REQUEST: usize = 256 * 1024;
@@ -173,6 +175,8 @@ fn tool_result(name: &str, mut result: Value) -> Value {
 
 enum Connection {
     Owned(Box<AgentGame>),
+    /// An engine scene, which has no rules, entities or saves of its own.
+    Scene(Box<crate::scene::Scene>),
     Attached {
         socket: std::net::SocketAddr,
         client: String,
@@ -375,6 +379,13 @@ impl<'a> Session<'a> {
         let automatic = self.auto_reload
             && (name == "picture" || name == "time" && input["operation"] == "step");
         if name == "reload" || automatic {
+            if let Some(Connection::Scene(_)) = &self.running {
+                return Err(Refusal::new(
+                    "reload-unavailable",
+                    "a scene shows a saved shader, material or asset in its next picture. After a change to its Rust, stop it and start it again",
+                )
+                .into());
+            }
             let Some(Connection::Owned(game)) = &mut self.running else {
                 return Ok(
                     json!({"error":"reload needs a solo game started by this server","error_code":"reload-unavailable"}),
@@ -404,6 +415,7 @@ impl<'a> Session<'a> {
                 return Ok(json!({"stopped": stopped}));
             }
             "check" => return Ok(self.check()),
+            "scenes" => return self.scenes(),
             "settings" if input["operation"] == "set" => return self.set_setting(input),
             "catalog" => return self.catalog(&input),
             "docs" => return self.docs(&input),
@@ -415,7 +427,14 @@ impl<'a> Session<'a> {
                 )?);
             }
             "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
-            "log" => return Ok(json!({"errors": std::mem::take(&mut self.errors)})),
+            "log" => {
+                if let Some(Connection::Scene(scene)) = &self.running {
+                    let cooked = scene.asset_errors();
+                    self.errors
+                        .extend(cooked.into_iter().map(|error| json!({"error": error})));
+                }
+                return Ok(json!({"errors": std::mem::take(&mut self.errors)}));
+            }
             "events" => {
                 let until = Instant::now()
                     + Duration::from_millis(
@@ -438,7 +457,7 @@ impl<'a> Session<'a> {
         let request = match (name, action) {
             (
                 "status" | "entities" | "entity" | "resource" | "input" | "picture"
-                | "watch_entity",
+                | "watch_entity" | "pixel",
                 _,
             ) => name,
             ("settings", "list" | "") => "settings",
@@ -676,6 +695,10 @@ impl<'a> Session<'a> {
                     .tools
                     .bridge
                     .wait_for_reply("mcp", deadline.saturating_sub(start.elapsed())),
+                Some(Connection::Scene(scene)) => scene
+                    .tools
+                    .bridge
+                    .wait_for_reply("mcp", deadline.saturating_sub(start.elapsed())),
                 _ if waited => {}
                 // While a watched build runs, avoid opening one HTTP
                 // connection per 12 ms for minutes on a busy machine.
@@ -687,7 +710,77 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// The engine scenes that `start` can open from here, and the one that is running.
+    fn scenes(&self) -> Result<Value> {
+        let running = match &self.running {
+            Some(Connection::Scene(scene)) => json!({"scene": scene.name, "folder": scene.folder}),
+            _ => Value::Null,
+        };
+        let scenes = crate::scene::all(self.game)?;
+        let listed: Vec<_> = scenes.iter().map(crate::scene::Package::listed).collect();
+        Ok(json!({"scenes": listed, "running": running}))
+    }
+
+    /// Start an engine scene, which draws off-screen and stands at tick 0.
+    fn start_scene(&mut self, scene: &crate::scene::Package, input: &Value) -> Result<Value> {
+        let game_only = ["scene", "record", "host", "join", "auto_reload"]
+            .into_iter()
+            .find(|name| input.get(name).is_some_and(|value| *value != false));
+        if let Some(name) = game_only {
+            return Err(Refusal::new(
+                "invalid-arguments",
+                format!(
+                    "start: `{name}` is for a game made with the SDK, and {} is an engine scene",
+                    scene.name
+                ),
+            )
+            .with("field", name)
+            .into());
+        }
+        if input["target"].as_str().unwrap_or("offscreen") != "offscreen" {
+            return Err(Refusal::new(
+                "invalid-arguments",
+                "start: an engine scene answers only with `target` offscreen. `./dev scene` opens its window",
+            )
+            .with("field", "target")
+            .into());
+        }
+        crate::stages::taken();
+        let started = scene.start(input.get("options"), self.environment)?;
+        self.target = Mode::Offscreen;
+        self.generation += 1;
+        let mut reply = json!({
+            "session": self.generation,
+            "target": "offscreen",
+            "scene": started.name,
+            "folder": started.folder,
+            "tools": started.tools.address,
+        });
+        self.running = Some(Connection::Scene(Box::new(started)));
+        // Its shaders compile and its first content draws before it answers.
+        match self.first_status(SCENE_START) {
+            Ok(status) => {
+                reply["status"] = status;
+                reply["step_ms"] = crate::stages::taken();
+                Ok(reply)
+            }
+            Err(error) => {
+                self.close_running();
+                Err(error)
+            }
+        }
+    }
+
     fn check(&self) -> Value {
+        match crate::scene::chosen(self.game, None) {
+            Ok(None) => {}
+            Ok(Some(scene)) => {
+                return scene
+                    .check(self.environment)
+                    .unwrap_or_else(|error| refusal::document(error.as_ref()));
+            }
+            Err(error) => return refusal::document(error.as_ref()),
+        }
         let command = GameCommand {
             mode: Mode::Check,
             mcp: true,
@@ -732,6 +825,19 @@ impl<'a> Session<'a> {
             .into());
         }
         self.experiments = experiment::History::default();
+        if replay.is_none()
+            && let Some(scene) = crate::scene::chosen(self.game, input["folder"].as_str())?
+        {
+            return self.start_scene(&scene, input);
+        }
+        if input.get("options").is_some() {
+            return Err(Refusal::new(
+                "invalid-arguments",
+                "start: `options` are an engine scene's launch options. A game's are its `settings`",
+            )
+            .with("field", "options")
+            .into());
+        }
         let target = input["target"].as_str().unwrap_or("offscreen");
         self.auto_reload = input["auto_reload"].as_bool().unwrap_or(false);
         if self.auto_reload
@@ -745,36 +851,7 @@ impl<'a> Session<'a> {
             );
         }
         if target == "attach" {
-            let (address, timeout) = attachment(self.game, input)?;
-            let socket: std::net::SocketAddr = address
-                .trim_end_matches('/')
-                .strip_prefix("http://")
-                .and_then(|host| host.parse().ok())
-                .filter(|socket: &std::net::SocketAddr| socket.ip().is_loopback())
-                .ok_or("tools_url must be a loopback http:// address")?;
-            self.generation += 1;
-            let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
-            self.running = Some(Connection::Attached { socket, client });
-            return match self.first_status(timeout) {
-                Ok(status) => {
-                    self.inspect_live = status["result"]["recording"]["inspect"] == true;
-                    self.target = if status["result"]["adapter"]["backend"] == "BrowserWebGpu" {
-                        Mode::Web
-                    } else {
-                        Mode::Offscreen
-                    };
-                    Ok(json!({
-                        "session": self.generation,
-                        "target": target,
-                        "tools": address,
-                        "status": status,
-                    }))
-                }
-                Err(error) => {
-                    self.close_running();
-                    Err(error)
-                }
-            };
+            return self.attach(input);
         }
         let mode = match target {
             "offscreen" => Mode::Offscreen,
@@ -920,11 +997,45 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Watch the game a `thrum run` already holds.
+    fn attach(&mut self, input: &Value) -> Result<Value> {
+        let (address, timeout) = attachment(self.game, input)?;
+        let socket: std::net::SocketAddr = address
+            .trim_end_matches('/')
+            .strip_prefix("http://")
+            .and_then(|host| host.parse().ok())
+            .filter(|socket: &std::net::SocketAddr| socket.ip().is_loopback())
+            .ok_or("tools_url must be a loopback http:// address")?;
+        self.generation += 1;
+        let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
+        self.running = Some(Connection::Attached { socket, client });
+        match self.first_status(timeout) {
+            Ok(status) => {
+                self.inspect_live = status["result"]["recording"]["inspect"] == true;
+                self.target = if status["result"]["adapter"]["backend"] == "BrowserWebGpu" {
+                    Mode::Web
+                } else {
+                    Mode::Offscreen
+                };
+                Ok(json!({
+                    "session": self.generation,
+                    "target": "attach",
+                    "tools": address,
+                    "status": status,
+                }))
+            }
+            Err(error) => {
+                self.close_running();
+                Err(error)
+            }
+        }
+    }
+
     fn close_running(&mut self) -> bool {
         self.experiments = experiment::History::default();
         match self.running.take() {
             None => false,
-            Some(Connection::Owned(_)) => true,
+            Some(Connection::Owned(_) | Connection::Scene(_)) => true,
             Some(Connection::Attached { socket, client }) => {
                 drop(poll_attached(socket, &client, &[], true, false));
                 true
@@ -958,11 +1069,14 @@ impl<'a> Session<'a> {
                         Refusal::new("no-answer", format!("the game exited: {status}")).into(),
                     );
                 }
-                let bridge: &Bridge = &game.tools.bridge;
-                bridge
-                    .poll(&json!({"client": "mcp", "requests": pending}))
-                    .map(|events| (events, false))
-                    .ok_or_else(|| "cannot open a dev link client".into())
+                poll_owned(&game.tools.bridge, pending)
+            }
+            Connection::Scene(scene) => {
+                if let Some(why) = scene.ended()? {
+                    self.running.take();
+                    return Err(why.into());
+                }
+                poll_owned(&scene.tools.bridge, pending)
             }
             Connection::Attached { socket, client } => {
                 poll_attached(*socket, client, pending, false, wait)
@@ -975,6 +1089,13 @@ impl Drop for Session<'_> {
     fn drop(&mut self) {
         self.close_running();
     }
+}
+
+fn poll_owned(bridge: &Bridge, pending: &[Value]) -> Result<(VecDeque<Value>, bool)> {
+    bridge
+        .poll(&json!({"client": "mcp", "requests": pending}))
+        .map(|events| (events, false))
+        .ok_or_else(|| "cannot open a dev link client".into())
 }
 
 fn poll_attached(

@@ -36,6 +36,8 @@ mod level_models;
 mod look;
 mod meshes;
 mod picture;
+#[cfg(all(feature = "dev", target_os = "macos"))]
+mod pixel;
 pub(in crate::game) mod props;
 mod scene_state;
 mod shapes;
@@ -1082,7 +1084,7 @@ impl Game for Hosted {
                     submission,
                     game.digest(),
                     mail.call.take(),
-                    frame_costs::declared(host),
+                    thrum_app::frame_costs::declared(host),
                     mail.sheets(),
                     frame_costs::row_storage(host),
                     game.seen_solid().or_else(|| {
@@ -1092,6 +1094,8 @@ impl Game for Hosted {
                             view.pixels_per_unit,
                         ))
                     }),
+                    game.is_3d()
+                        .then(|| thrum_app::frame_costs::scene(host, &game.look.drawn())),
                 );
                 let link = game.dev_link.as_mut().expect("attached tool");
                 link.costs.bind(bound);
@@ -1330,6 +1334,12 @@ impl World {
             link.wait_for_input(interval)?;
         }
         Ok(())
+    }
+
+    /// The pixel an agent asked about since the last look.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn asked_pixel(&self) -> Option<pixel::AskedPixel> {
+        pixel::AskedPixel::of(&self.game)
     }
 
     #[cfg(target_os = "macos")]

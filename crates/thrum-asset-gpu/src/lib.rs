@@ -2012,6 +2012,33 @@ impl CookedAssets {
 }
 
 impl SceneContribution for CookedAssets {
+    fn pass_owners(
+        &self,
+        _: thrum_render::timing::ContributedPass,
+    ) -> thrum_render::timing::PassOwners {
+        thrum_render::timing::PassOwners::system("cooked models")
+    }
+
+    fn memory(&self) -> Vec<thrum_render::memory::MemoryHeld> {
+        let owner = "cooked models";
+        let Some((set, _)) = self.live.as_ref().and_then(|live| live.current.as_ref()) else {
+            return vec![thrum_render::memory::MemoryHeld::unknown(
+                owner,
+                "no cooked content has been drawn yet",
+            )];
+        };
+        let mut held = thrum_render::memory::MemoryTally::default();
+        held.bytes("textures", set.texture_bytes());
+        if let Ok(stats) = self.stats.lock() {
+            held.bytes("meshes", stats.mesh_buffer_bytes);
+            held.bytes("upload staging", stats.staging_bytes);
+        }
+        vec![held.finish(
+            owner,
+            (!set.skins.is_empty()).then_some("skinned meshes and their poses are not counted"),
+        )]
+    }
+
     fn quality_knobs(&self) -> Vec<QualityKnob> {
         self.foliage_quality.knobs().to_vec()
     }

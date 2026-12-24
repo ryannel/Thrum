@@ -49,3 +49,4 @@ v1-game features=draw-probe,creation-counters cpu-later lib it
 thrum-clouds features=thrum-render/creation-counters cpu-later it
 thrum-transport features=native,conditioner lib it # Conditioner timing and loss, and ticket pinning on loopback.
 thrum-engine features=multiplayer,dev lib it
+thrum-app features=dev-link lib # An engine scene's answers to `thrum mcp`.

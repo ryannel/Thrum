@@ -141,7 +141,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "start",
-            "Start this folder's game, paused. Then read `catalog` for its names.",
+            "Start this folder's game or engine scene, paused. Then read a game's `catalog` for its names, or a scene's `settings`.",
             vec![
                 (
                     "target",
@@ -156,6 +156,18 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                     text(
                         "A scene to start in, as the game's Rust writes it: `Room` or `Room(number: 3)`.",
                     ),
+                    false,
+                ),
+                (
+                    "folder",
+                    text(
+                        "An engine scene of this workspace, as `scenes` lists it, such as examples/water. Default: this folder.",
+                    ),
+                    false,
+                ),
+                (
+                    "options",
+                    json!({"type": "object", "additionalProperties": true, "description": "An engine scene's launch options, by the THRUM_ names in its README, such as {\"THRUM_WATER_WALK\": \"reef\"}. What it can change while it runs is in `settings`."}),
                     false,
                 ),
                 (
@@ -191,6 +203,12 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                     false,
                 ),
             ],
+            &[],
+        ),
+        tool(
+            "scenes",
+            "List the engine scenes of this workspace, which `start` opens by folder.",
+            vec![],
             &[],
         ),
         tool(
@@ -409,7 +427,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "value",
-                    json!({"type": ["number", "boolean"], "description": "The new value, in the units the list shows."}),
+                    json!({"type": ["number", "boolean", "string"], "description": "The new value, in the units the list shows."}),
                     false,
                 ),
             ],
@@ -596,7 +614,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "frame_costs",
-            "What one pictured 2D frame cost: rule and host times, GPU passes, sprites and sheet memory.",
+            "What one pictured frame cost: rule and host times and GPU passes, then sprites and sheet memory in 2D. In 3D, time by system, what culling kept, what the renderer chose and why, and memory by owner.",
             vec![
                 ("operation", choice("read (default) returns one picture's report and needs session and submission. start keeps costs for later pictures. stop ends that.",
                     &["read", "start", "stop"]).with_default("read"), false),
@@ -606,6 +624,16 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
                 ("wait_ms", whole("With read, how long to wait for the report. Default 2000.", 0, Some(10_000)), false),
             ],
             &[Need { field: "operation", value: "read", needs: &["session", "submission"] }],
+        ),
+        tool(
+            "pixel",
+            "Why one pixel of a 3D picture looks as it does: its colour, the light behind it, exposure, depth and world position, and what it becomes without shadows, bounced light, reflections and each other part. The clock is held, and the parts can take half a minute.",
+            vec![
+                ("x", whole("Pixels from the left of the picture.", 0, Some(16_383)), true),
+                ("y", whole("Pixels from its top.", 0, Some(16_383)), true),
+                ("parts", flag("Also draw the scene without one part at a time. Default true."), false),
+            ],
+            &[],
         ),
         tool(
             "profile",

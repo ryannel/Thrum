@@ -76,6 +76,17 @@ impl<T> Charts<T> {
             .unwrap_or_else(|never| match never {})
     }
 
+    /// Every chart's value.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &T> {
+        [
+            &self.transmittance,
+            &self.multiple_scattering,
+            &self.sky_view,
+            &self.ground,
+        ]
+        .into_iter()
+    }
+
     /// The value for `chart`.
     pub(crate) const fn get(&self, chart: Chart) -> &T {
         match chart {

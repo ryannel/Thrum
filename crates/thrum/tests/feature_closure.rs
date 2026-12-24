@@ -77,12 +77,13 @@ fn packages(tree: &str) -> std::collections::BTreeSet<&str> {
 }
 
 #[test]
-fn the_dev_feature_adds_only_the_playtest_protocol_and_a_shared_browser_clock() {
+fn the_dev_feature_adds_only_what_the_tools_speak_and_a_shared_browser_clock() {
     for mode in [&[][..], &["--no-default-features"][..]] {
-        // A page plays no trials, so only a native build talks to `thrum playtest`.
+        // The link is shared with engine scenes. A page plays no trials, so only a native build talks
+        // to `thrum playtest`.
         for (target, added) in [
-            ("aarch64-apple-darwin", &["thrum-playtest"][..]),
-            ("wasm32-unknown-unknown", &[]),
+            ("aarch64-apple-darwin", &["thrum-link", "thrum-playtest"][..]),
+            ("wasm32-unknown-unknown", &["thrum-link"]),
         ] {
             let mut args = vec!["--target", target];
             args.extend_from_slice(mode);

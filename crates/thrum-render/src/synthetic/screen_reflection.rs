@@ -750,6 +750,10 @@ pub(super) struct Target {
 }
 
 impl Target {
+    pub(super) fn tally(&self, tally: &mut crate::memory::MemoryTally) {
+        tally.texture("reflection history", &self.image_texture);
+    }
+
     pub(super) fn new(
         device: &wgpu::Device,
         pipelines: &Pipelines,

@@ -46,8 +46,12 @@ mod contributed;
 pub(crate) mod display;
 pub(crate) mod exposure;
 pub(crate) use camera_bloom::BloomStage;
+mod depth_plane;
+pub(crate) use depth_plane::RasterCamera;
+pub use depth_plane::{DepthPlane, SurfacePoint};
 mod forward;
 mod forward_observation;
+mod memory;
 use forward_observation::{
     ActiveForwardObservation, ForwardObservationMode, ForwardObservationTarget, ObservationVariant,
 };
@@ -1923,21 +1927,50 @@ impl PreparedSynthetic {
         segments: &mut Vec<wgpu::CommandBuffer>,
         interface: Option<&crate::sprite::interface::PreparedInterface>,
     ) -> Result<(), RenderError> {
-        if let Some(readback) = readback.as_deref() {
-            readback.check_target(target)?;
-        }
-        self.encode_inner(
+        let mut readback = readback;
+        let Some(depth) = readback.as_deref().and_then(PixelReadback::depth_buffer) else {
+            if let Some(readback) = readback.as_deref() {
+                readback.check_target(target)?;
+            }
+            return self.encode_inner(
+                encoder,
+                generation,
+                target,
+                timings,
+                readback,
+                contribution,
+                native,
+                Some(segments),
+                interface,
+                None,
+            );
+        };
+        let result = self.encode_contributed_with_observation(
             encoder,
             generation,
             target,
             timings,
-            readback,
+            readback.as_deref_mut(),
             contribution,
             native,
             Some(segments),
             interface,
-            None,
-        )
+            Some(ForwardObservationFrame {
+                destination: ForwardObservationDestination {
+                    request: ForwardObservationRequest::DEPTH,
+                    depth: Some((&depth, 0)),
+                    identity: None,
+                },
+                grants: &[],
+            }),
+        )?;
+        let (Some(readback), true) = (readback, result.selection.depth) else {
+            return Err(RenderError::Readback);
+        };
+        let view = self.pending_view().unwrap_or(&self.view_sample);
+        let [_, _, width, height] = result.active_rect;
+        readback.depth_recorded(encoder, [width, height], RasterCamera::of(view));
+        Ok(())
     }
 
     /// Encode the same scene with its dependent Copy pass in one checked graph.
@@ -1983,6 +2016,12 @@ impl PreparedSynthetic {
         }
     }
 
+    /// `depth` says that the scene was recorded with a copy of its depth, whose graph the surface
+    /// pass must continue.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the late half of the scene's recording shares its inputs"
+    )]
     pub(crate) fn encode_surface(
         &self,
         target: &OffscreenTarget,
@@ -1990,6 +2029,7 @@ impl PreparedSynthetic {
         surface: LateSurface<'_>,
         timings: Option<&mut GpuTimings>,
         readback: bool,
+        depth: bool,
         interface: Option<&crate::sprite::interface::PreparedInterface>,
     ) -> Result<(), RenderError> {
         self.encode_surface_for(
@@ -1999,7 +2039,11 @@ impl PreparedSynthetic {
             timings,
             readback,
             interface,
-            ForwardObservationMode::None,
+            if depth {
+                ForwardObservationMode::Depth
+            } else {
+                ForwardObservationMode::None
+            },
         )
     }
 

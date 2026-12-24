@@ -63,14 +63,13 @@ phases, and refuses a set it cannot use by name, keeping the last good one. Join
 parent-first and have stable names. The root convention is `in_place`: root local +X declares
 forward and its heading is measured in the Y-up XZ plane relative to rest.
 
-Run the native binary with `THRUM_ASSET_STORE` and `THRUM_CLEARING_INSPECT` for the T2 fixed and
-realtime submissions at 1280×720 (`TAKES` in `src/inspection.rs`; `THRUM_CLEARING_TAKES`, a
-comma-separated list of take names, captures only those; `THRUM_CLEARING_FIXED_ONLY` skips the
-realtime runs, and `THRUM_CLEARING_MOTION` captures instead every 30th of a second of each realtime
-run at its fixed time), then
-`examples/clearing/package_inspection.py metal <runs…> <output>` to package them (several runs
-when a capture is split by take, as Chrome's 4 GiB output allowance needs for the ground takes). Use
-`scripts/check_mirror_browser.mjs --case clearing` for the same takes in Chrome. Use
+`thrum mcp` opens the clearing off-screen ([engine scenes](../../docs/ENGINE-SCENES.md#ask-a-running-scene)).
+Set `clearing.shot` to a shot and `clearing.sample` to a moment in seconds, then take a picture. Its `options` pick
+a take below by its variable. For motion, `THRUM_SCENE_REPLAY=FOLDER` plays the timed control edits in
+`FOLDER/replay.json` at a fixed 60 Hz and writes every submitted frame. `scripts/check_mirror_browser.mjs --case clearing`
+records the takes in Chrome, `THRUM_CLEARING_TAKES`, a comma-separated list, picks some of them, and
+`examples/clearing/package_inspection.py <runs…> <output>` packages them (several runs when a capture is split by
+take, as Chrome's 4 GiB output allowance needs for the ground takes). Use
 `scripts/animation_cost.py capture WP1 --binary … --store …` under the shared GPU lock for the
 near and far cost pair, and `scripts/animation_cost.py capture WP2 --store …` for the ground
 take's pair with the ground layer on and off (`THRUM_CLEARING_COST_PAIR=ground`). The cost mode isolates the same lit main-view draw in one timestamped
@@ -103,8 +102,7 @@ Use `scripts/animation_cost.py capture WP4 --store …` on Metal and
 skinning rows checked by `scripts/animation_cost.py check WP4`. The Metal rows use the reference look; the Chrome
 rows draw the page's standard look, so compare Chrome's paired rows, not its whole-frame figures, with older records.
 
-Use the same inspection commands with `THRUM_HERD=1` for Metal and Chrome. The take names
-are `wide`, `travel` and `pool`. For the Metal shadow check also set `THRUM_HERD_REACH=1`.
-It holds the camera and time while varying mirror Sun reach, writing `reach.txt` in the
-inspection folder. Run `python3 scripts/animation_cost.py capture WP3 --store STORE` under the GPU
+The herd's takes are `wide`, `travel` and `pool`. For the Metal shadow check run the native binary with
+`THRUM_ASSET_STORE`, `THRUM_HERD=1` and `THRUM_HERD_REACH=FOLDER`. It holds the camera and time while varying
+mirror Sun reach, and writes `FOLDER/reach.txt`. Run `python3 scripts/animation_cost.py capture WP3 --store STORE` under the GPU
 lock for the tiered and all-near comparison, using the release binary and the clearing's cooked store.

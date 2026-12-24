@@ -142,6 +142,25 @@ pub(crate) struct AtmospherePrepared {
 }
 
 impl AtmospherePrepared {
+    /// Count the sky's charts, the air in front of the camera and the sky's reflection.
+    pub(crate) fn tally(&self, tally: &mut crate::memory::MemoryTally) {
+        for texture in self.textures.iter().chain(&self.aerial_textures) {
+            tally.texture("sky charts", texture);
+        }
+        tally.texture("sky reflection", &self.reflection.cube);
+        tally.texture("sky reflection", &self.reflection.dfg);
+        if let Some(overlay) = &self.overlay {
+            tally.texture("sky overlay", &overlay.texture);
+        }
+        for (name, bytes) in self
+            .volume_storage()
+            .into_iter()
+            .flat_map(|volume| volume.resources)
+        {
+            tally.bytes(name, bytes);
+        }
+    }
+
     pub(crate) fn quality(&self) -> &[crate::contribution::QualityKnob] {
         self.aerial_quality.knobs()
     }

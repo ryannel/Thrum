@@ -260,6 +260,11 @@ impl Session<'_> {
             )
             .into()),
             Some(Connection::Owned(game)) => Ok(game.reload()),
+            Some(Connection::Scene(_)) => Err(Refusal::new(
+                "not-in-a-scene",
+                "an engine scene has no turn to play again: set a setting, step and take a picture",
+            )
+            .into()),
             Some(Connection::Attached { .. }) => {
                 let mut reply = checked(self.wire("await_edits", json!({"observe":true}))?)?;
                 if reply["observing"] == true {

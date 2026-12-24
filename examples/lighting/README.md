@@ -9,25 +9,22 @@ The scene asks for screen-space ambient occlusion and the screen-space bounce (`
 `THRUM_LIGHTING_GI=off` on the Mac, or `?gi=off` in Chrome, keeps the occlusion and turns the bounce off.
 Run `python3 examples/lighting/generate_meshes.py` to regenerate the boxes and ground.
 
-## Submitted Metal inspection
+## Look at it without a window
 
-```sh
-cargo build --locked --offline --release -p lighting-scene -p thrum-cook
-target/release/thrum-cook cook examples/lighting/assets tmp/lighting/store
-python3 scripts/device_lock.py gpu -- env THRUM_ASSET_STORE=tmp/lighting/store \
-  THRUM_LIGHTING_INSPECT=tmp/lighting/run target/release/lighting-scene
-python3 examples/lighting/package_inspection.py tmp/lighting/run tmp/lighting/review
-```
+`thrum mcp` opens the courtyard off-screen, moves the eye and the Sun and takes pictures
+([engine scenes](../../docs/ENGINE-SCENES.md#ask-a-running-scene)). Compare a choice by starting it both ways:
+`options` takes `THRUM_LIGHTING_GI` (`off`, `screen` or `probes`), `THRUM_LIGHTING_TRANSMISSION` (`off` or `on`),
+`THRUM_LIGHTING_REFLECTIONS` (`off` or `screen`) and `THRUM_LIGHTING_BLOOM` (`on`). `status` says which one drew and why.
+`pixel` leaves the bounce, the reflections or the shadow out for you, at one point.
 
-The driver renders 1920×1080 T2 submissions: four views at noon and at a low Sun with the bounce off and
-on, each after 40 settling frames, and a realtime walk past the red wall that turns away from it. The packet
-holds lossless PNGs, off|on pairs, native-size crops and a lossless movie with submitted frame spacing.
+For motion, `THRUM_SCENE_REPLAY=FOLDER` plays the timed control edits in `FOLDER/replay.json` at a fixed 60 Hz and writes
+every submitted frame (`crates/thrum-app/src/sky/replay.rs`).
 
 ## Chrome and cost records
 
 Run `node examples/lighting/chrome.mjs tmp/lighting/web` under the Chrome lock. Use
-`python3 examples/lighting/package_inspection.py tmp/lighting/web tmp/lighting/web-review` for the
-same comparisons as on Metal. The fixed views hold the moving block at its midpoint. The realtime
+`python3 examples/lighting/package_inspection.py tmp/lighting/web tmp/lighting/web-review` for lossless
+stills, off|on pairs, crops and a movie. The fixed views hold the moving block at its midpoint. The realtime
 walk restores full travel.
 
 Build the proving ground's release example `lighting_cost` and run

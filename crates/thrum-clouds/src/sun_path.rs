@@ -111,6 +111,16 @@ pub struct SunPath {
 }
 
 impl SunPath {
+    pub(crate) fn tally(&self, tally: &mut thrum_render::memory::MemoryTally) {
+        for texture in &self.products {
+            tally.texture("light through the clouds", texture);
+        }
+        for buffer in &self.clear_columns {
+            tally.buffer("light through the clouds", buffer);
+        }
+        tally.texture("cloud shadow on the ground", &self.ground);
+    }
+
     pub(crate) fn set_maximum_ages(&mut self, ages: [f64; 3]) {
         self.schedule.set_maximum_ages(ages);
     }

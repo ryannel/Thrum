@@ -65,6 +65,7 @@ fn bound(session: u64, submission: u64, call: Call) -> Bound {
         publication: Some(4),
         row_storage_bytes: Some(1_048_576),
         view: Some(Seen::Flat([1.5, -2.25], 40.0)),
+        scene: None,
     }
 }
 
@@ -95,6 +96,7 @@ fn completed(submission: u64, gpu: Option<Gpu>) -> Completed {
             world_upload_bytes: 448,
             order_upload_bytes: 160,
         }),
+        solid: None,
         interface_dropped_rows: Some(0),
         uploaded_rows: 9,
         uploaded_bytes: 640,

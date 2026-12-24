@@ -1368,6 +1368,29 @@ impl Water {
 }
 
 impl SceneContribution for Water {
+    fn pass_owners(
+        &self,
+        pass: thrum_render::timing::ContributedPass,
+    ) -> thrum_render::timing::PassOwners {
+        use thrum_render::timing::{ContributedPass, PassOwners};
+        match pass {
+            ContributedPass::Upload
+            | ContributedPass::Compute
+            | ContributedPass::Effect(_)
+            | ContributedPass::AfterOpaque(_) => PassOwners::system("water"),
+            // It draws in passes of its own, never in the scene's.
+            _ => PassOwners::none(),
+        }
+    }
+
+    fn memory(&self) -> Vec<thrum_render::memory::MemoryHeld> {
+        vec![thrum_render::memory::MemoryHeld {
+            owner: "water".into(),
+            parts: self.resource_bytes(),
+            missing: None,
+        }]
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     fn supports_candidate_preparation(&self) -> bool {
         true

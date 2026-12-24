@@ -1,4 +1,9 @@
-//! What one submitted frame of a 2D game cost, joined by its capture session and submission.
+//! What one submitted frame cost, joined by its capture session and submission.
+//!
+//! A 2D game, a 3D game and an engine scene fill in the same report. Each has the host's stages and
+//! the graph's passes; a 2D frame adds its sprites and sheets, and a 3D one its systems, culling,
+//! the choices the renderer made and memory by owner. A number the frame did not have is replaced
+//! by the reason.
 //!
 //! The recorder keeps a short ring of pictured submissions while an agent has asked for frame
 //! costs. Each entry is bound when the host submits the pictured frame (the rule times of the
@@ -8,11 +13,9 @@
 //!
 //! Host time and GPU time are different clocks: the report never adds one into the other.
 
-use std::collections::VecDeque;
+use std::{collections::VecDeque, error::Error, fmt};
 
 use serde_json::{Value, json};
-
-use crate::{Error, Result};
 
 /// Version of the report's JSON shape.
 pub const SCHEMA: &str = "thrum.frame_costs/1";
@@ -23,8 +26,68 @@ pub const RETAINED: usize = 8;
 const NO_CULLING: &str =
     "the 2D sprite pass draws every accepted row and has no culling stage to count";
 const NO_3D: &str = "a 2D scene draws no 3D content";
-const NOT_COUNTED: &str =
-    "the report counts no 3D content; the time of each 3D pass is under `gpu`, by name";
+const NOT_COUNTED: &str = "the report keeps no count of these; their passes are under `gpu` and their time under `systems`";
+const NO_SPRITES: &str = "the frame drew no sprite pass";
+
+/// Why a report was refused.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CostsError {
+    /// The session was pictured before the oldest one still kept.
+    Expired {
+        /// The session asked for.
+        session: u64,
+    },
+    /// No picture was taken with costs under this session.
+    Unknown {
+        /// The session asked for.
+        session: u64,
+    },
+    /// The session pictured another submission.
+    OtherSubmission {
+        /// The session asked for.
+        session: u64,
+        /// The submission it pictured.
+        pictured: u64,
+        /// The submission asked for.
+        asked: u64,
+    },
+    /// The picture and the host disagree about which submission was pictured.
+    Mismatch {
+        /// The submission the picture shows.
+        pictured: u64,
+        /// The submission the host bound.
+        bound: u64,
+    },
+}
+
+impl fmt::Display for CostsError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Expired { session } => write!(
+                formatter,
+                "session {session} has expired: the game keeps the last {RETAINED} pictured submissions"
+            ),
+            Self::Unknown { session } => write!(
+                formatter,
+                "session {session} is unknown: take a picture after starting frame costs"
+            ),
+            Self::OtherSubmission {
+                session,
+                pictured,
+                asked,
+            } => write!(
+                formatter,
+                "session {session} pictured submission {pictured}, not {asked}"
+            ),
+            Self::Mismatch { pictured, bound } => write!(
+                formatter,
+                "the picture shows submission {pictured}, the host bound submission {bound}"
+            ),
+        }
+    }
+}
+
+impl Error for CostsError {}
 
 /// One rule's time over the ticks one host call committed.
 #[derive(Clone, Debug, PartialEq)]
@@ -120,6 +183,90 @@ pub struct Sprites {
     pub order_upload_bytes: u64,
 }
 
+/// GPU time by the system that spent it, over one submission's timed span.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Systems {
+    /// The span the parts below add up to.
+    pub span_ns: f64,
+    /// Time each system had the GPU to itself, by name.
+    pub alone: Vec<(String, f64)>,
+    /// Time two or more systems shared, by their names.
+    pub shared: Vec<(Vec<String>, f64)>,
+    /// Time in a pass that names no owner.
+    pub unowned_ns: f64,
+    /// Time inside the span when no timed pass ran.
+    pub idle_ns: f64,
+}
+
+/// What camera culling kept, out of the instances it judged.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Culled {
+    /// Active instances judged.
+    pub judged: u32,
+    /// Instances drawn.
+    pub drawn: u32,
+    /// Instances drawn first, into depth alone.
+    pub depth_first: u32,
+}
+
+/// One choice the renderer made: what the scene asked for, what draws it and why they differ.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Choice {
+    /// What was chosen, such as culling or contact shading.
+    pub part: String,
+    /// What the scene asked for.
+    pub asked: String,
+    /// What the device draws.
+    pub chosen: String,
+    /// Why the choice is not what was asked for.
+    pub why: Option<String>,
+}
+
+/// GPU memory one owner holds.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Held {
+    /// Who holds it, such as `targets` or `water`.
+    pub owner: String,
+    /// Its named parts, in bytes.
+    pub parts: Vec<(String, u64)>,
+    /// What the parts leave out, or why there are none.
+    pub missing: Option<String>,
+}
+
+impl Held {
+    /// The bytes of every part.
+    #[must_use]
+    pub fn bytes(&self) -> u64 {
+        self.parts.iter().map(|(_, bytes)| bytes).sum()
+    }
+}
+
+/// What the host knew about a 3D scene when it submitted the frame.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Scene {
+    /// The renderer's choices.
+    pub choices: Vec<Choice>,
+    /// Memory by owner.
+    pub memory: Vec<Held>,
+    /// All memory the driver reports for the device.
+    pub device_bytes: Option<u64>,
+}
+
+/// What a completed frame sample says about a 3D scene.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Solid {
+    /// GPU time by system, or why it is not known.
+    pub systems: Result<Systems, String>,
+    /// What culling kept, or why it was not counted.
+    pub culling: Result<Culled, String>,
+    /// Lamps left out where too many light one place.
+    pub dropped_lights: u64,
+    /// Lamps whose brightness was clamped.
+    pub clamped_lights: u32,
+    /// Shadow casters flattened to the edge of the shadow map.
+    pub clamped_casters: u32,
+}
+
 /// A completed frame sample's numbers, as the frame host recorded them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Completed {
@@ -149,6 +296,8 @@ pub struct Completed {
     pub gpu: Option<Gpu>,
     /// Sprite pass counts, for a 2D scene.
     pub sprites: Option<Sprites>,
+    /// Systems and culling, for a 3D scene.
+    pub solid: Option<Solid>,
     /// Interface rows dropped for invalid input or capacity.
     pub interface_dropped_rows: Option<u32>,
     /// Records whose changed bytes were enqueued.
@@ -195,6 +344,8 @@ pub struct Bound {
     pub row_storage_bytes: Option<u64>,
     /// The camera the frame was drawn through.
     pub view: Option<Seen>,
+    /// Choices and memory, for a 3D scene.
+    pub scene: Option<Scene>,
 }
 
 /// The camera of a picture, so that a tool can tell two pictures that frame the same thing.
@@ -246,7 +397,8 @@ struct Entry {
     bound: Bound,
     pictured: Option<Pictured>,
     completed: Option<Completed>,
-    mismatch: Option<String>,
+    /// The submission the picture turned out to show, when it is not the bound one.
+    mismatch: Option<u64>,
 }
 
 /// Frame costs for the pictured submissions of one running game.
@@ -349,10 +501,7 @@ impl Recorder {
             if entry.bound.submission == submission {
                 entry.pictured = Some(pictured);
             } else {
-                entry.mismatch = Some(format!(
-                    "the picture shows submission {submission}, the host bound submission {}",
-                    entry.bound.submission
-                ));
+                entry.mismatch = Some(submission);
             }
         }
     }
@@ -362,45 +511,36 @@ impl Recorder {
     /// # Errors
     /// Refuses a session and submission this game never pictured with costs, one that has left
     /// the retained ring, and one whose picture and host binding disagree.
-    pub fn report(&mut self, session: u64, submission: u64) -> Result<Value> {
+    pub fn report(&mut self, session: u64, submission: u64) -> Result<Value, CostsError> {
         let Some(entry) = self
             .entries
             .iter()
             .find(|entry| entry.bound.session == session)
         else {
-            let expired = self.newest_session.is_some_and(|newest| session <= newest);
-            return Err(Error::invalid(
-                "frame costs",
-                if expired {
-                    format!(
-                        "session {session} has expired: the game keeps the last {RETAINED} pictured submissions"
-                    )
+            return Err(
+                if self.newest_session.is_some_and(|newest| session <= newest) {
+                    CostsError::Expired { session }
                 } else {
-                    format!(
-                        "session {session} is unknown: take a picture after starting frame costs"
-                    )
+                    CostsError::Unknown { session }
                 },
-            ));
+            );
         };
         if entry.bound.submission != submission {
-            return Err(Error::invalid(
-                "frame costs",
-                format!(
-                    "session {session} pictured submission {}, not {submission}",
-                    entry.bound.submission
-                ),
-            ));
+            return Err(CostsError::OtherSubmission {
+                session,
+                pictured: entry.bound.submission,
+                asked: submission,
+            });
         }
-        if let Some(mismatch) = &entry.mismatch {
-            return Err(Error::invalid("frame costs", mismatch.clone()));
+        if let Some(pictured) = entry.mismatch {
+            return Err(CostsError::Mismatch {
+                pictured,
+                bound: entry.bound.submission,
+            });
         }
         self.work += 1;
-        let started = super::Instant::now();
         let mut report = build(entry);
-        report["observer"] = json!({
-            "report_ns": u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
-            "work": self.work,
-        });
+        report["observer"] = json!({"work": self.work});
         Ok(report)
     }
 }
@@ -431,25 +571,126 @@ fn build(entry: &Entry) -> Value {
     report["extent"] = json!(completed.extent);
     report["host"] = host(bound, completed);
     report["gpu"] = gpu(bound, completed);
-    report["sprites"] = sprites(completed);
-    report["memory"] = memory(bound, completed);
-    let (culling, solid) = if completed.sprites.is_some() {
-        (NO_CULLING, NO_3D)
-    } else {
-        (NOT_COUNTED, NOT_COUNTED)
-    };
-    report["inapplicable"] = json!({
-        "culling": culling,
-        "depth": solid,
-        "shadows": solid,
-        "lights": solid,
-        "meshes": solid,
-        "terrain": solid,
-        "plants": solid,
-        "water": solid,
-        "sky": solid,
-    });
+    if completed.sprites.is_some() {
+        report["sprites"] = sprites(completed);
+        report["memory"] = memory(bound, completed);
+        report["inapplicable"] = inapplicable(NO_3D);
+        report["inapplicable"]["culling"] = NO_CULLING.into();
+        return report;
+    }
+    report["sprites"] = json!({"state": "unavailable", "reason": NO_SPRITES});
+    report["systems"] = systems(completed);
+    report["culling"] = culling(completed);
+    report["lights"] = completed.solid.as_ref().map_or_else(
+        || missing(NO_SOLID),
+        |solid| {
+            json!({
+                "left_out": solid.dropped_lights,
+                "clamped": solid.clamped_lights,
+                "clamped_shadow_casters": solid.clamped_casters,
+            })
+        },
+    );
+    report["choices"] = bound.scene.as_ref().map_or_else(
+        || missing(NO_SOLID),
+        |scene| scene.choices.iter().map(choice).collect(),
+    );
+    report["memory"] = bound.scene.as_ref().map_or_else(|| missing(NO_SOLID), held);
+    report["inapplicable"] = inapplicable(NOT_COUNTED);
     report
+}
+
+const NO_SOLID: &str = "the host bound no 3D facts to this frame";
+
+fn missing(reason: &str) -> Value {
+    json!({"state": "unavailable", "reason": reason})
+}
+
+/// What the report has no section for. A 3D frame counts none of it apart.
+fn inapplicable(reason: &str) -> Value {
+    ["depth", "meshes", "terrain", "plants", "water", "sky"]
+        .into_iter()
+        .chain(
+            (reason == NO_3D)
+                .then_some(["shadows", "lights"])
+                .into_iter()
+                .flatten(),
+        )
+        .map(|part| (part.to_owned(), reason.into()))
+        .collect::<serde_json::Map<_, _>>()
+        .into()
+}
+
+fn choice(choice: &Choice) -> Value {
+    json!({"part": choice.part, "asked": choice.asked, "chosen": choice.chosen, "why": choice.why})
+}
+
+/// GPU time by system, the greatest first.
+fn systems(completed: &Completed) -> Value {
+    let systems = match completed.solid.as_ref().map(|solid| &solid.systems) {
+        None => return missing(NO_SOLID),
+        Some(Err(reason)) => return missing(reason),
+        Some(Ok(systems)) => systems,
+    };
+    let mut alone: Vec<_> = systems.alone.iter().collect();
+    alone.sort_by(|left, right| right.1.total_cmp(&left.1));
+    let mut shared: Vec<_> = systems.shared.iter().collect();
+    shared.sort_by(|left, right| right.1.total_cmp(&left.1));
+    json!({
+        "clock": "GPU timestamps",
+        "span_ns": systems.span_ns,
+        "alone": alone.iter().map(|(system, ns)| json!({"system": system, "ns": ns})).collect::<Vec<_>>(),
+        "shared": shared.iter().map(|(names, ns)| json!({"systems": names, "ns": ns})).collect::<Vec<_>>(),
+        "unowned_ns": systems.unowned_ns,
+        "idle_ns": systems.idle_ns,
+    })
+}
+
+fn culling(completed: &Completed) -> Value {
+    match completed.solid.as_ref().map(|solid| &solid.culling) {
+        None => missing(NO_SOLID),
+        Some(Err(reason)) => missing(reason),
+        Some(Ok(kept)) => json!({
+            "judged": kept.judged,
+            "drawn": kept.drawn,
+            "culled": kept.judged.saturating_sub(kept.drawn),
+            "drawn_depth_first": kept.depth_first,
+        }),
+    }
+}
+
+/// Memory by owner, the greatest first. An owner without a number says why.
+fn held(scene: &Scene) -> Value {
+    let mut owners: Vec<_> = scene.memory.iter().collect();
+    owners.sort_by_key(|held| std::cmp::Reverse(held.bytes()));
+    let owned: u64 = owners.iter().map(|held| held.bytes()).sum();
+    let rows: Vec<_> = owners
+        .iter()
+        .map(|held| {
+            let mut parts: Vec<_> = held.parts.iter().collect();
+            parts.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
+            let mut row = json!({
+                "owner": held.owner,
+                "bytes": (!parts.is_empty()).then(|| held.bytes()),
+                "parts": parts.iter().map(|(name, bytes)| json!({"name": name, "bytes": bytes})).collect::<Vec<_>>(),
+            });
+            if let Some(reason) = &held.missing {
+                row["reason"] = reason.as_str().into();
+            }
+            row
+        })
+        .collect();
+    let mut memory = json!({
+        "kind": "GPU bytes by the part of the engine that made them",
+        "owners": rows,
+        "owned_bytes": owned,
+        "device_bytes": scene.device_bytes,
+        "unowned_bytes": scene.device_bytes.map(|all| all.saturating_sub(owned)),
+    });
+    if scene.device_bytes.is_none() {
+        memory["device_reason"] = "this device's driver reports no total".into();
+    }
+    memory
 }
 
 fn host(bound: &Bound, completed: &Completed) -> Value {
@@ -606,10 +847,7 @@ pub struct SpanSplit {
 /// # Errors
 ///
 /// The reason there is no split: no timed span, or a timed pass without endpoints.
-pub fn span_split(
-    passes: &[Pass],
-    span: Option<f64>,
-) -> std::result::Result<SpanSplit, &'static str> {
+pub fn span_split(passes: &[Pass], span: Option<f64>) -> Result<SpanSplit, &'static str> {
     let Some(span) = span else {
         return Err(
             "the frame has no timed span: no timed pass ran up to the output's end, so \
@@ -674,7 +912,7 @@ pub fn span_split(
 fn sprites(completed: &Completed) -> Value {
     let output = u64::from(completed.extent[0]) * u64::from(completed.extent[1]);
     let Some(sprites) = completed.sprites else {
-        return json!({"state": "unavailable", "reason": "the frame drew no sprite pass"});
+        return missing(NO_SPRITES);
     };
     // The sprite pass measures coverage only for frames that requested timing.
     let measured = !matches!(completed.gpu, None | Some(Gpu::NotRequested));

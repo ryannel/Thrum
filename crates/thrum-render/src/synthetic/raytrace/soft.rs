@@ -103,6 +103,14 @@ pub(in crate::synthetic) struct SoftTarget {
     lights: Mutex<Option<(wgpu::Tlas, [[wgpu::BindGroup; 2]; 2])>>,
 }
 
+impl SoftTarget {
+    pub(in crate::synthetic) fn tally(&self, tally: &mut crate::memory::MemoryTally) {
+        for view in self.history.values.iter().chain(&self.history.samples) {
+            tally.texture("soft Sun shadow history", view.texture());
+        }
+    }
+}
+
 #[derive(Clone)]
 struct SoftHistory {
     identity: Arc<()>,

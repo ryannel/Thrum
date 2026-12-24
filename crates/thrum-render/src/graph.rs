@@ -1066,6 +1066,11 @@ impl GraphTextures {
         }
     }
 
+    /// Every texture allocated here, once each.
+    pub(crate) fn allocated(&self) -> impl Iterator<Item = &wgpu::Texture> {
+        self.slots.iter().flatten()
+    }
+
     /// Count unique allocated textures and their unpadded texel storage.
     pub(crate) fn allocation(&self) -> (u32, u64) {
         let mut count = 0;

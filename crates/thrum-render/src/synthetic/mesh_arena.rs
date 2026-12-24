@@ -199,6 +199,13 @@ pub(super) struct MeshArena {
 }
 
 impl MeshArena {
+    pub(super) fn tally(&self, tally: &mut crate::memory::MemoryTally) {
+        if let Some(gpu) = &self.gpu {
+            tally.buffer("vertices", &gpu.vertices);
+            tally.buffer("indices", &gpu.indices);
+        }
+    }
+
     /// An arena holding the cube (row 0) and its reversed winding (row 1).
     pub(super) fn new(limits: ArenaLimits) -> Result<Self, ArenaError> {
         let mut arena = Self {

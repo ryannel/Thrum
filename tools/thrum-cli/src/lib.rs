@@ -26,6 +26,7 @@ mod playtest;
 mod refusal;
 mod review;
 mod rules;
+mod scene;
 mod source;
 mod stages;
 mod template;
