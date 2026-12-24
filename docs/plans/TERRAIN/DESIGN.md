@@ -100,6 +100,7 @@ discarded frame leaves the old one.
 | Heights that things stand on | the game's level, or the host's `FixedLevel` |
 | What a soil is and where it lies | the `Terrain` in the game's level |
 | Pages and painted pictures of layered ground | `thrum_land_gpu::Ground`, for as long as the scene is drawn |
+| How many blades of grass a picture draws | the `grass` quality control of `thrum_land_gpu::Ground`, which the governor steps through 100, 60 and 35 hundredths as part of `GivesWay::Outdoors` |
 | Levels, errors, neighbours and stitches | cooked content and `CookedConfig` |
 | The level drawn this frame | the renderer, published as `GroundSelection` |
 | Material of the ground | the placement, or the host's material hook |
@@ -138,8 +139,11 @@ found when they are drawn. A test compares the colour of a meadow from 1.7 m and
 
 **Cliffs are read from the side.** A page is painted from above, so on a steep slope its texels are long. There it is read as
 coarsely across as they are long, its normals are those of a wider piece of the slope, and one more size of blocks is laid from
-the side when it is drawn. Blotches also show less where the ground is seen along: a flat pattern would be combed into streaks,
-and what is dark on real ground lies low and is hidden.
+the side when it is drawn.
+
+**What is seen along shows less.** A blotch that is round on a rock face is a streak to who looks along it, and no filter helps,
+because that is what a flat pattern does. On real rock what stands out hides what is dark. So the less squarely ground is seen,
+the nearer its lights, darks and lumps come to their mean, and rock that a page has painted takes that mean from the page.
 
 **Cracks are closed by shared edges, not skirts.** Neighbours must have the same points along a shared edge. A stitch
 does that, or every level keeps the full fine edge and needs no stitch. Skirts hide the crack and break picking and
