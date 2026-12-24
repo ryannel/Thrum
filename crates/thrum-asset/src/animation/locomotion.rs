@@ -44,13 +44,23 @@ pub enum LoopRole {
     /// An activity's clip played once by committed game time from the tick it started: its last
     /// frame is its end, and it does not wrap.
     Once,
+    /// Advanced by achieved distance over its stride, while the body goes backwards.
+    Back,
+    /// Advanced by achieved height over what one cycle climbs, backwards on the way down.
+    Climb,
 }
 
 impl LoopRole {
-    /// Whether this is an activity's clip, played as a loop or once.
+    /// Whether this is a gait, forwards or backwards.
+    #[must_use]
+    pub fn goes(self) -> bool {
+        matches!(self, Self::Travel | Self::Back)
+    }
+
+    /// Whether this is an activity's clip, played as a loop or once, or climbed by.
     #[must_use]
     pub fn is_activity(self) -> bool {
-        matches!(self, Self::Activity | Self::Once)
+        matches!(self, Self::Activity | Self::Once | Self::Climb)
     }
 }
 
@@ -61,7 +71,8 @@ pub struct LoopRecord {
     /// Name as authored, zero padded.
     pub name: [u8; NAME_BYTES],
     /// 0 idle, 1 travelling gait, 2 turn on the spot, 3 an activity's clip played as a loop, 4
-    /// an activity's clip played once.
+    /// an activity's clip played once, 5 a gait that goes backwards, 6 an activity's clip that
+    /// climbs.
     pub role: u32,
     /// Evenly spaced frames in the cycle. The cycle wraps from the last to the first.
     pub frames: u32,
@@ -69,9 +80,11 @@ pub struct LoopRecord {
     pub first: u32,
     /// Cycle duration in seconds, at the gait's own speed.
     pub duration: f32,
-    /// Ground covered in one cycle (travel), or heading covered in one cycle in radians (turn).
+    /// Ground covered in one cycle (travel and back), heading covered in one cycle in radians (turn),
+    /// or height (climb).
     pub cover: f32,
-    /// Turn side: +1 left (positive yaw about up), -1 right. Zero otherwise.
+    /// Turn side: +1 left (positive yaw about up), -1 right. A gait that goes backwards by playing
+    /// its frames from the last to the first has -1. Zero otherwise.
     pub side: f32,
     /// Slowest speed of a travelling gait's band, in metres per second at unit scale.
     pub band_low: f32,
@@ -88,6 +101,8 @@ impl LoopRecord {
             2 => LoopRole::Turn,
             3 => LoopRole::Activity,
             4 => LoopRole::Once,
+            5 => LoopRole::Back,
+            6 => LoopRole::Climb,
             _ => LoopRole::Idle,
         }
     }
@@ -96,6 +111,12 @@ impl LoopRecord {
     #[must_use]
     pub fn name(&self) -> &str {
         name(&self.name)
+    }
+
+    /// Whether the cycle runs through its frames from the last to the first.
+    #[must_use]
+    pub fn reversed(&self) -> bool {
+        self.role() == LoopRole::Back && self.side < 0.0
     }
 
     /// A travelling gait's own speed: stride over cycle duration.
@@ -109,7 +130,7 @@ impl LoopRecord {
 /// runs from `start` to `end`, wrapping past one when `end < start`. A foot that is down through
 /// the whole cycle has `start == 0` and `end == 1`.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct Contact {
     /// Cycle fraction at landing.
     pub start: f32,
@@ -237,6 +258,30 @@ impl Leg {
     pub fn foot(&self) -> u32 {
         self.joints[self.segments as usize]
     }
+}
+
+/// The two points a foot stands on, each in the space of the joint that carries it. A hoof has one
+/// point twice.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub struct Sole {
+    /// The heel, in the foot joint's space.
+    pub heel: [f32; 3],
+    /// The ball of the foot, or the front of one without toes, in the space of `toe_joint`.
+    pub ball: [f32; 3],
+    /// Palette index of the joint that carries the ball: the toes', or the foot's own.
+    pub toe_joint: u32,
+}
+
+/// When each point of a foot is on the ground in one loop. A point that never is has the same start
+/// and end.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub struct Roll {
+    /// The heel's part of the cycle.
+    pub heel: Contact,
+    /// The ball's.
+    pub ball: Contact,
 }
 
 /// A joint that bends into a turn: its share of the body's bend and its limit in radians.
@@ -386,6 +431,12 @@ pub struct LocomotionParts {
     /// The way the body faces and its gaits travel, level and of unit length. Without one it is
     /// joint 0's rest turn of `+X`.
     pub forward: Option<[f32; 3]>,
+    /// The points each leg's foot stands on, in leg order, or none when a foot is its joint.
+    pub soles: Vec<Sole>,
+    /// For each loop, when those points are down, in leg order.
+    pub rolls: Vec<Roll>,
+    /// The joints that keep the chest facing ahead while the hips turn under it, from the lowest.
+    pub torso: Vec<u32>,
 }
 
 /// An admitted locomotion set.
@@ -407,9 +458,12 @@ pub struct LocomotionSet {
     stances: Option<Range<usize>>,
     activities: Option<Range<usize>>,
     forward: Option<[f32; 3]>,
+    soles: Vec<Sole>,
+    rolls: Vec<Roll>,
+    torso: Vec<u32>,
     /// Each set's idle and travelling gaits, slowest first; the default set first.
     sets: Vec<SetLoops>,
-    /// Every travelling gait of every set, in loop order: the matching table's order.
+    /// Every gait of every set, forwards and backwards, in loop order: the matching table's order.
     travel: Vec<usize>,
 }
 
@@ -417,6 +471,7 @@ pub struct LocomotionSet {
 struct SetLoops {
     idle: Option<usize>,
     travel: Vec<usize>,
+    back: Vec<usize>,
 }
 
 impl LocomotionSet {
@@ -462,7 +517,10 @@ impl LocomotionSet {
                 || end > poses.len()
                 || !(l.duration.is_finite() && l.duration > 0.0)
                 || !l.cover.is_finite()
-                || (matches!(l.role(), LoopRole::Travel | LoopRole::Turn) && l.cover <= 0.0)
+                || (!matches!(
+                    l.role(),
+                    LoopRole::Idle | LoopRole::Activity | LoopRole::Once
+                ) && l.cover <= 0.0)
                 || !(l.band_low.is_finite() && l.band_high.is_finite() && l.band_low <= l.band_high)
             {
                 return Err(bad("locomotion loop"));
@@ -486,7 +544,7 @@ impl LocomotionSet {
         let travel: Vec<usize> = loops
             .iter()
             .enumerate()
-            .filter(|(_, l)| l.role() == LoopRole::Travel)
+            .filter(|(_, l)| l.role().goes())
             .map(|(i, _)| i)
             .collect();
         let pairs = travel.len() * travel.len().saturating_sub(1);
@@ -520,6 +578,23 @@ impl LocomotionSet {
         let forward = c.slice_or_empty::<[f32; 3]>(*b"FRWD")?.first().copied();
         if forward.is_some_and(|[x, y, z]| y != 0.0 || !(0.999..=1.001).contains(&x.hypot(z))) {
             return Err(bad("locomotion forward"));
+        }
+        let soles = c.slice_or_empty::<Sole>(*b"SOLE")?.to_vec();
+        let rolls = c.slice_or_empty::<Roll>(*b"ROLL")?.to_vec();
+        let torso = c.slice_or_empty::<u32>(*b"TRSO")?.to_vec();
+        let finite = |point: &[f32; 3]| point.iter().all(|axis| axis.is_finite());
+        let within = |c: &Contact| (0.0..=1.0).contains(&c.start) && (0.0..=1.0).contains(&c.end);
+        if !(soles.is_empty() || soles.len() == legs.len())
+            || rolls.len() != soles.len() * loops.len()
+            || soles.iter().any(|sole| {
+                sole.toe_joint as usize >= joints || !finite(&sole.heel) || !finite(&sole.ball)
+            })
+            || rolls.iter().any(|r| !within(&r.heel) || !within(&r.ball))
+        {
+            return Err(bad("locomotion soles"));
+        }
+        if torso.len() > joints || torso.iter().any(|&joint| joint as usize >= joints) {
+            return Err(bad("locomotion torso"));
         }
         let texture = c
             .range_or_empty::<[[f32; 4]; 4]>(*b"PTEX")?
@@ -563,6 +638,9 @@ impl LocomotionSet {
             stances,
             activities,
             forward,
+            soles,
+            rolls,
+            torso,
             sets,
             travel,
         })
@@ -598,8 +676,10 @@ impl LocomotionSet {
             {
                 return Err(bad("locomotion following clip"));
             }
-            if l.role() == LoopRole::Travel {
-                set.travel.push(i);
+            match l.role() {
+                LoopRole::Travel => set.travel.push(i),
+                LoopRole::Back => set.back.push(i),
+                _ => {}
             }
         }
         for (n, stance) in stances.iter().enumerate() {
@@ -660,6 +740,11 @@ impl LocomotionSet {
             section(*b"ACTV", &parts.activities),
             section(*b"PTEX", &parts.matrices),
         ];
+        if !parts.soles.is_empty() {
+            sections.push(section(*b"SOLE", &parts.soles));
+            sections.push(section(*b"ROLL", &parts.rolls));
+            sections.push(section(*b"TRSO", &parts.torso));
+        }
         if let Some(forward) = &parts.forward {
             sections.push(section(*b"FRWD", std::slice::from_ref(forward)));
         }
@@ -670,6 +755,26 @@ impl LocomotionSet {
     #[must_use]
     pub fn forward(&self) -> Option<[f32; 3]> {
         self.forward
+    }
+
+    /// The points each leg's foot stands on, in leg order. Empty for a set whose feet are their
+    /// joints alone.
+    #[must_use]
+    pub fn soles(&self) -> &[Sole] {
+        &self.soles
+    }
+
+    /// When the points of `leg`'s foot are down in loop `index`, for a set that has [`Self::soles`].
+    #[must_use]
+    pub fn roll(&self, index: usize, leg: usize) -> Roll {
+        let at = index * self.legs().len() + leg;
+        self.rolls.get(at).copied().unwrap_or_default()
+    }
+
+    /// The joints that keep the chest facing ahead while the hips turn under it, from the lowest.
+    #[must_use]
+    pub fn torso(&self) -> &[u32] {
+        &self.torso
     }
 
     /// Skin matrices in row order. Each loop starts at its first frame and wraps
@@ -750,6 +855,12 @@ impl LocomotionSet {
     #[must_use]
     pub fn travel_in(&self, set: usize) -> &[usize] {
         self.sets.get(set).map_or(&[], |s| &s.travel)
+    }
+
+    /// Indices of set `set`'s gaits that go backwards, slowest first.
+    #[must_use]
+    pub fn back_in(&self, set: usize) -> &[usize] {
+        self.sets.get(set).map_or(&[], |s| &s.back)
     }
 
     /// Set `set`'s turn on the spot to `side` (+1 left, -1 right), if it has one.

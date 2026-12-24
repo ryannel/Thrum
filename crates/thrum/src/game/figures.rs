@@ -15,12 +15,14 @@ use std::{
 };
 
 use super::{TestGame, TestScreen, assets::Assets};
-use crate::{ClothLook, Entity, Error, FigureLook, Model, frame::model::Solid};
+use crate::{ClothLook, Component, Entity, Error, FigureLook, Model, frame::model::Solid};
 
 #[cfg(feature = "play")]
 pub(super) mod cloths;
 #[cfg(feature = "play")]
 pub(super) mod host;
+#[cfg(feature = "play")]
+mod stage;
 
 /// The figures of one screen.
 #[derive(Default)]
@@ -138,31 +140,35 @@ impl TestGame {
     /// Note what every figure did at the tick just committed.
     pub(super) fn sample_figures(&mut self) {
         self.screen.figures.sampled = Some(self.runtime.tick());
-        let mut found = Vec::new();
-        {
-            let world = self.runtime.read();
-            let bindings = self.authority.program.bindings();
-            let Some(permit) = bindings.try_read::<crate::Figure>() else {
-                return;
-            };
-            let Ok(figures) = world.column(permit) else {
-                return;
-            };
-            for slot in 0..world.capacity() {
-                let Ok(slot) = u32::try_from(slot) else {
-                    break;
-                };
-                let Some(figure) = figures.at_slot(slot) else {
-                    continue;
-                };
-                if let Some(live) = world.live_at_slot(slot) {
-                    found.push((live.handle(), Entity(live.stable_id().0), figure.0));
-                }
-            }
-        }
+        let mut found = self.all_with::<crate::Figure>();
+        found.sort_unstable_by_key(|row| row.1);
         self.tell_figures(&found);
         #[cfg(feature = "play")]
-        self.walk_figures(&found);
+        {
+            let solids = if found.is_empty() {
+                Vec::new()
+            } else {
+                self.all_with::<crate::Collider3d>()
+            };
+            self.walk_figures(&found, &solids);
+        }
+    }
+
+    /// Every entity with a component as the last commit left it.
+    fn all_with<C: Component>(&self) -> Vec<(thrum_core::Handle, Entity, C)> {
+        let world = self.runtime.read();
+        let bindings = self.authority.program.bindings();
+        let column = bindings.try_read::<C>();
+        let Some(Ok(column)) = column.map(|permit| world.column(permit)) else {
+            return Vec::new();
+        };
+        let slots = 0..u32::try_from(world.capacity()).unwrap_or(u32::MAX);
+        let row = |slot| {
+            let value = column.at_slot(slot)?.0;
+            let live = world.live_at_slot(slot)?;
+            Some((live.handle(), Entity(live.stable_id().0), value))
+        };
+        slots.filter_map(row).collect()
     }
 
     fn tell_figures(&mut self, found: &[(thrum_core::Handle, Entity, crate::Figure)]) {

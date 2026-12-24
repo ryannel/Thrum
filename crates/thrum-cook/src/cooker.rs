@@ -1003,6 +1003,8 @@ impl Cooker {
             }
         }
         let layers = self.layered_music_sources(&files, &mut plan.retry);
+        let source = self.config.source.clone();
+        let lent = crate::figure::file::motions(&source, files.keys().map(PathBuf::as_path));
         let mut sources = BTreeMap::<String, Vec<_>>::new();
         let mut sdk_sheet_sources = BTreeMap::<String, Vec<(&PathBuf, &ContentHash)>>::new();
         for (path, hash) in &files {
@@ -1068,6 +1070,9 @@ impl Cooker {
                     images.push((path.clone(), *hash));
                     continue;
                 }
+            }
+            if lent.contains(path) {
+                continue;
             }
             if let Some((name, kind, linear)) = classify(path) {
                 if kind == ProductKind::Sound && layers.contains_key(&name) {

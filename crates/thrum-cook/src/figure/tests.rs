@@ -6,7 +6,7 @@ use glam::{Quat, Vec3};
 use thrum_asset::animation::LoopRole;
 use thrum_test_support::Scratch;
 
-use super::{Use, chosen, used_for};
+use super::{Use, chosen, names::used_for};
 use crate::demo::{Keys, ModelWriter, Node, Part};
 use crate::material::Model;
 use crate::rig::Gaits;
@@ -23,27 +23,44 @@ fn a_clip_is_known_by_its_name_however_a_tool_writes_it() {
         ("Running_A", Use::Gait(2)),
         ("SPRINT", Use::Gait(3)),
         ("Gallop", Use::Gait(6)),
+        ("Walk_Back", Use::Back(0)),
+        ("Walking_Backwards", Use::Back(0)),
+        ("Turn_Left", Use::TurnLeft),
+        ("Turn_R", Use::TurnRight),
+        ("Jump_Start", Use::Jump),
+        ("Jump_Loop", Use::Fall),
+        ("Jump_Idle", Use::Fall),
+        ("Fall", Use::Fall),
+        ("Falling", Use::Fall),
+        ("Jump_Land", Use::Land),
+        ("Climb_Loop", Use::Climb),
     ];
     for (name, kind) in known {
         assert_eq!(used_for(name).map(|(kind, _)| kind), Some(kind), "{name}");
     }
     for name in [
         "Walk_Formal",
-        "Walk_Back",
+        "Running_Strafe_Left",
+        "Jump_Full_Long",
         "Crouch_Idle",
         "Idle_Sad",
-        "Turn_Left",
+        "Land_Hard",
         "",
     ] {
         assert_eq!(used_for(name), None, "{name}");
     }
     let names = ["Walk_B", "Wave", "Idle", "Walk_A", "Run"];
+    let chosen = |names: &[&str]| chosen(names, None).ok().flatten();
     assert_eq!(
-        chosen(names.into_iter()).expect("an idle and gaits"),
+        chosen(&names).expect("an idle and gaits"),
         [(2, Use::Idle), (3, Use::Gait(0)), (4, Use::Gait(2))]
     );
-    assert_eq!(chosen(["Idle", "Wave"].into_iter()), None);
-    assert_eq!(chosen(["Walk", "Run"].into_iter()), None);
+    // A clip that is called for falling comes before one of a jump.
+    let air = ["Idle", "Walk", "Jump_Idle", "Fall", "Jump_Start"];
+    let air = chosen(&air).expect("an idle and a gait");
+    assert_eq!(air[2..], [(4, Use::Jump), (3, Use::Fall)]);
+    assert_eq!(chosen(&["Idle", "Wave"]), None);
+    assert_eq!(chosen(&["Walk", "Run"]), None);
 }
 
 /// Two legs of straight bones under hips. The walk swings them from the hip, and bends the knee
@@ -143,7 +160,7 @@ fn gaits_named(model: &ModelWriter, prefix: &str) -> Option<Gaits> {
     for clip in &mut model.clips {
         clip.name.insert_str(0, prefix);
     }
-    crate::rig::gaits(&path, &model.clips).expect("cooks")
+    crate::rig::gaits(&path, &model).expect("cooks")
 }
 
 #[test]
@@ -188,7 +205,7 @@ fn a_rig_in_another_unit_has_the_gaits_it_has_in_metres() {
 
 #[test]
 fn only_a_chosen_clip_has_a_gait_s_pace() {
-    let others = ["Walk_Formal", "Walk_Back", "Walkway", "Run_Stop"];
+    let others = ["Walk_Formal", "Walk_Backflip", "Walkway", "Run_Stop"];
     let mut model = walker(Vec3::Z, "foot", 0.0, 1.0);
     for clip in others {
         let still = Keys::Turn(vec![Quat::IDENTITY.to_array(); 2]);
@@ -231,7 +248,7 @@ fn the_template_s_person_walks_and_runs_with_her_feet_still_on_the_ground() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(assets);
     let bytes = std::fs::read(&path).expect("person.glb");
     let model = Model::read(Path::new(""), &path, &bytes).expect("glTF");
-    let found = crate::rig::gaits(&path, &model.clips)
+    let found = crate::rig::gaits(&path, &model)
         .expect("cooks")
         .expect("gaits");
     assert_eq!(found.missing, None);

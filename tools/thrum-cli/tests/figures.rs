@@ -140,6 +140,7 @@ struct Seen {
     jumped: bool,
     /// Where each foot last came down, and where the body was then.
     prints: [Option<([f32; 2], [f32; 2])>; 2],
+    down: [bool; 2],
     steps: usize,
 }
 
@@ -166,9 +167,12 @@ impl Seen {
             assert!(foot.slide < 0.01, "{when}: a foot slid: {look:?}");
             assert!(foot.gap.abs() < 0.02, "{when}: a foot is off: {look:?}");
         }
-        for (print, foot) in self.prints.iter_mut().zip(&look.feet) {
+        let feet = self.prints.iter_mut().zip(&mut self.down);
+        for ((print, down), foot) in feet.zip(&look.feet) {
             let here = flat(foot.place);
-            if !foot.planted || print.is_some_and(|(last, _)| away(last, here) < 0.02) {
+            let stood = std::mem::replace(down, foot.planted);
+            let landed = foot.planted && !stood;
+            if !landed || print.is_some_and(|(last, _)| away(last, here) < 0.02) {
                 continue;
             }
             if let Some((last, body_then)) = print.replace((here, body)) {

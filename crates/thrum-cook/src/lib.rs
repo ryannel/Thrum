@@ -51,6 +51,8 @@ pub use cooker::{
     CookConfig, CookReport, Cooker, CookerCapabilities, ProductSpec, SourceSpec,
     capabilities as cooker_capabilities, classify_source, supported_sources,
 };
+#[doc(hidden)]
+pub use figure::report::{FigureClip, FigureReport, sdk_figure};
 pub use nav::{NavCookReport, cook_nav, cook_nav_reaching};
 pub use release::{ReleaseConfig, ReleaseError, ReleaseReport, release_folder};
 pub use server::{AllowedOrigins, DevServer, Publications};
@@ -73,6 +75,17 @@ pub enum CookError {
         reason: String,
         /// What its author can do about it, as one instruction.
         remedy: &'static str,
+    },
+    /// A model's `.figure.ron`, or a motion file that it names, cannot be used.
+    Figure {
+        /// The `.figure.ron`.
+        file: std::path::PathBuf,
+        /// The line and column it is about, from 1.
+        place: [usize; 2],
+        /// What is wrong, as one sentence without its full stop.
+        reason: String,
+        /// What its author can do about it, as one instruction.
+        remedy: String,
     },
     /// A mesh source could not be parsed or its buffers imported.
     MeshImport {
@@ -109,6 +122,16 @@ impl fmt::Display for CookError {
             Self::Unreadable { reason, remedy } => {
                 write!(f, "source import failed: {reason}. {remedy}")
             }
+            Self::Figure {
+                file,
+                place: [line, column],
+                reason,
+                remedy,
+            } => write!(
+                f,
+                "{}:{line}:{column}: T0625: {reason}. {remedy}",
+                file.display()
+            ),
             Self::MeshImport { path, source } => {
                 if let Some(path) = path {
                     write!(f, "source import failed: {}: {source}", path.display())

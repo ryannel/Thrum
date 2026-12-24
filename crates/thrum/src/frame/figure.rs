@@ -24,22 +24,39 @@ const LAYERS: usize = 4;
 /// ```
 #[derive(Component, Default)]
 pub struct Figure {
-    /// The layers it stands on, or none for everything in the level.
+    /// The layers it stands on, or none for everything that bears it.
     on: [Option<Layer>; LAYERS],
+    /// Whether it is on a ladder, a wall or a rope. It plays its climb at the pace that the entity
+    /// goes up or down, and looks for no ground until this is `false` again.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # #[derive(Component)] struct Rung;
+    /// const RUNGS: Layer = Layer::new("rungs");
+    /// fn grab(hero: Single<(&Transform3d, &mut Figure)>, space: Space3d) {
+    ///     let (at, mut figure) = hero.into_inner();
+    ///     figure.climbing = space.within(at.position, 0.6).on(RUNGS).any();
+    /// }
+    /// ```
+    pub climbing: bool,
 }
 
 impl Figure {
-    /// A figure that stands on everything in the level.
+    /// A figure that stands on the level and on every entity's collider but a sensor's or another
+    /// figure's.
     ///
     /// ```
     /// let _figure = thrum::Figure::new();
     /// ```
     pub const fn new() -> Self {
-        Self { on: [None; LAYERS] }
+        Self {
+            on: [None; LAYERS],
+            climbing: false,
+        }
     }
 
-    /// Say what in the level it stands on, when it passes through some of it. It takes up to four
-    /// layers.
+    /// Say what it stands on, when it passes through some of the level or the entities. It takes up
+    /// to four layers. A lift that carries it is on one of them.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -61,6 +78,13 @@ impl Figure {
         for (slot, layer) in self.on.iter_mut().zip(layers.iter()) {
             *slot = Some(layer);
         }
+        self
+    }
+
+    /// The same figure, without what it does from tick to tick.
+    #[cfg_attr(not(feature = "play"), expect(dead_code, reason = "a picture asks"))]
+    pub(crate) const fn at_rest(mut self) -> Self {
+        self.climbing = false;
         self
     }
 
@@ -89,7 +113,8 @@ pub struct FigureLook {
     /// fn runs(look: &thrum::FigureLook) -> bool { look.clip == "Run" }
     /// ```
     pub clip: String,
-    /// How fast the body goes over the ground, in metres a second.
+    /// How fast the body goes over the ground, in metres a second. On a lift or a deck, that is over
+    /// the deck.
     ///
     /// ```
     /// fn stopped(look: &thrum::FigureLook) -> bool { look.speed < 0.05 }
@@ -140,19 +165,21 @@ pub struct FootLook {
     /// fn swings(foot: &thrum::FootLook) -> bool { !foot.planted }
     /// ```
     pub planted: bool,
-    /// Where the picture has the ankle, in the world.
+    /// Where the picture has the ankle, in the world. It rises over a planted ball.
     ///
     /// ```
     /// fn height(foot: &thrum::FootLook) -> f32 { foot.place[1] }
     /// ```
     pub place: [f32; 3],
-    /// How far a planted foot has moved over the ground since it came down, in metres.
+    /// How far the part of a planted foot that is down, its heel or its ball, has moved over the
+    /// ground since it came down, in metres. On a deck it is over the deck.
     ///
     /// ```
     /// fn skates(foot: &thrum::FootLook) -> bool { foot.slide > 0.01 }
     /// ```
     pub slide: f32,
-    /// How far a planted foot is over the ground, in metres. Under zero, it is in it.
+    /// How far a planted foot is over the ground, in metres, at its heel or its ball, whichever is
+    /// lower. Under zero, it is in it.
     ///
     /// ```
     /// fn sinks(foot: &thrum::FootLook) -> bool { foot.gap < -0.02 }

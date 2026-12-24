@@ -19,6 +19,7 @@ pub mod dev_link;
 mod direct;
 mod engine;
 mod export;
+mod figure;
 mod inspect;
 mod launch;
 mod mcp;

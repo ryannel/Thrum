@@ -5,9 +5,11 @@
 //! gaits, which bones are the legs, and which way the model faces. The way is read from the feet,
 //! since a foot on the ground is carried against the way the body goes.
 
+use std::collections::BTreeMap;
+
 use glam::{Mat4, Quat, Vec3};
 use thrum_asset::animation::{
-    JointTransform, LocomotionParts, LocomotionSet, MAX_FEET, NAME_BYTES,
+    JointTransform, LocomotionParts, LocomotionSet, MAX_FEET, NAME_BYTES, SkinVertex,
 };
 
 use crate::CookError;
@@ -17,115 +19,24 @@ use crate::locomotion::{
     globals,
 };
 
+mod air;
+pub(crate) mod file;
+mod names;
+pub(crate) mod report;
+mod sole;
+pub(crate) mod step;
+
+pub(crate) use names::{NotThere, Use, chosen, lacks, uses, words};
+use step::{Points, Slide, Step, Way};
+
 /// Version of what this finds. It joins the product's key.
-pub(crate) const VERSION: u32 = 2;
+pub(crate) const VERSION: u32 = 3;
 /// How far a turn at full rate bends the spine, in radians over its joints together.
 const SPINE_BEND: f32 = 0.35;
 /// How far one joint of the spine bends into a turn, in radians.
 const SPINE_LIMIT: f32 = 0.3;
 /// Hips that travel further than this share of the leg's length in a gait's clip travel with it.
 const TRAVEL_SHARE: f32 = 0.1;
-
-/// What a clip's name says it is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Use {
-    Idle,
-    /// A way of going, by its place in [`GAITS`].
-    Gait(usize),
-}
-
-/// The words that name a gait, each with the forms that count as it.
-const GAITS: [&[&str]; 7] = [
-    &["walk", "walking"],
-    &["jog", "jogging"],
-    &["run", "running"],
-    &["sprint", "sprinting"],
-    &["trot", "trotting"],
-    &["canter", "cantering"],
-    &["gallop", "galloping"],
-];
-
-/// The words of a clip's name in small letters, without the exporter's prefix or `loop`.
-pub(crate) fn words(name: &str) -> Vec<String> {
-    let name = name.rsplit('|').next().unwrap_or(name);
-    let mut words = vec![String::new()];
-    let mut before = ' ';
-    for letter in name.chars() {
-        if !letter.is_alphanumeric() || (letter.is_uppercase() && before.is_lowercase()) {
-            words.push(String::new());
-        }
-        if letter.is_alphanumeric()
-            && let Some(word) = words.last_mut()
-        {
-            word.extend(letter.to_lowercase());
-        }
-        before = letter;
-    }
-    words.retain(|word| !word.is_empty() && word != "loop");
-    words
-}
-
-/// What a clip called `name` is for, and which of several such clips it is: a plain name comes
-/// before one that ends in a letter, and those go by letter. Any other word makes it a clip of
-/// its own.
-fn used_for(name: &str) -> Option<(Use, String)> {
-    let words = words(name);
-    let (first, rest) = words.split_first()?;
-    let kind = if first == "idle" {
-        Use::Idle
-    } else {
-        Use::Gait(GAITS.iter().position(|names| names.contains(&&**first))?)
-    };
-    let rest = match rest {
-        [way, rest @ ..] if kind != Use::Idle && matches!(&**way, "fwd" | "forward") => rest,
-        rest => rest,
-    };
-    match rest {
-        [] => Some((kind, String::new())),
-        [letter] if letter.len() == 1 => Some((kind, letter.clone())),
-        _ => None,
-    }
-}
-
-/// The idle and the gaits among clips of these names, as places in the list. `None` without an
-/// idle and at least one gait.
-pub(crate) fn chosen<'n>(names: impl Iterator<Item = &'n str>) -> Option<Vec<(usize, Use)>> {
-    let mut found: Vec<(Use, String, usize)> = names
-        .enumerate()
-        .filter_map(|(index, name)| used_for(name).map(|(kind, which)| (kind, which, index)))
-        .collect();
-    found.sort();
-    found.dedup_by_key(|(kind, ..)| *kind);
-    let gaits = found.iter().any(|(kind, ..)| *kind != Use::Idle);
-    (gaits && found.first().is_some_and(|(kind, ..)| *kind == Use::Idle)).then(|| {
-        found
-            .into_iter()
-            .map(|(kind, _, index)| (index, kind))
-            .collect()
-    })
-}
-
-/// What a model with clips of these names lacks to walk as a figure, or `None` for one that has it.
-pub(crate) fn lacks<'n>(names: impl Iterator<Item = &'n str>) -> Option<&'static str> {
-    let (mut idle, mut gait, mut any) = (false, false, false);
-    for name in names {
-        any = true;
-        match used_for(name) {
-            Some((Use::Idle, _)) => idle = true,
-            Some((Use::Gait(_), _)) => gait = true,
-            None => {}
-        }
-    }
-    match (idle, gait) {
-        (true, true) => None,
-        (true, false) => Some("it has no clip of a gait, such as Walk or Run"),
-        (false, true) => Some("it has no clip called Idle"),
-        (false, false) if any => {
-            Some("it has no clip called Idle and none of a gait, such as Walk")
-        }
-        (false, false) => Some("it has no clips"),
-    }
-}
 
 /// One clip of a model: seconds, and its poses with the last at its end.
 pub(crate) struct Motion<'m> {
@@ -134,22 +45,64 @@ pub(crate) struct Motion<'m> {
     pub(crate) poses: &'m [JointTransform],
 }
 
-/// The set of `clips` on `skeleton`, where `chosen` says what they are for.
+/// A figure found in a model.
+pub(crate) struct Found {
+    pub(crate) set: LocomotionParts,
+    /// How the feet of each clip slide by themselves, by the clip's place in the model.
+    pub(crate) slides: BTreeMap<usize, Slide>,
+    /// Clips it goes without, one sentence each.
+    pub(crate) notes: Vec<String>,
+}
+
+/// One clip that is used, on the way to a loop of the set.
+struct Used<'m, 'c> {
+    index: usize,
+    kind: Use,
+    clip: &'c Motion<'m>,
+    frames: Vec<Vec<JointTransform>>,
+    /// Seconds from one frame to the next.
+    dt: f32,
+    step: Step,
+}
+
+impl Used<'_, '_> {
+    fn name(&self) -> String {
+        title(self.clip.name)
+    }
+
+    /// A clip that is played once, and does not lead to its own first frame.
+    fn once(&self) -> bool {
+        matches!(self.kind, Use::Jump | Use::Land)
+    }
+
+    fn goes(&self) -> bool {
+        matches!(self.kind, Use::Gait(_) | Use::Back(_))
+    }
+
+    /// How long its frames last.
+    fn seconds(&self) -> f32 {
+        let steps = self.frames.len() - usize::from(self.once() && self.frames.len() > 1);
+        self.dt * steps as f32
+    }
+}
+
+/// The set of `clips` on `skeleton`, where `chosen` says what they are for and `skin` follows the
+/// joints as they rest.
 ///
 /// # Errors
 /// The model has no legs to find, or a gait whose feet never stand: one sentence for its maker.
 pub(crate) fn find(
     skeleton: &Skeleton,
+    skin: &[SkinVertex],
     clips: &[Motion<'_>],
     chosen: &[(usize, Use)],
-) -> Result<LocomotionParts, CookError> {
-    let count = skeleton.joints.len();
+) -> Result<Found, CookError> {
     let rest = at_rest(&skeleton.joints);
-    let mut loops: Vec<(Use, &Motion<'_>, Vec<Vec<JointTransform>>)> = chosen
+    let mut used: Vec<Used<'_, '_>> = chosen
         .iter()
-        .map(|&(index, kind)| (kind, &clips[index], frames(&clips[index], count)))
+        .map(|&(index, kind)| used(&clips[index], index, kind, rest.len()))
         .collect();
-    let legs = legs(skeleton, &rest, &loops);
+    let legs = legs(skeleton, &rest, &used);
     if legs.is_empty() {
         return Err(CookError::Source(
             "no legs were found: a leg is a run of three bones, thigh, shin and foot, whose foot \
@@ -158,14 +111,142 @@ pub(crate) fn find(
         ));
     }
     let mut front = Vec3::ZERO;
-    for (kind, _, frames) in &mut loops {
-        if *kind != Use::Idle {
-            front += stand(skeleton, &rest, &legs, frames);
+    for used in &mut used {
+        match used.kind {
+            Use::Gait(_) => {
+                front += stand(skeleton, &rest, &legs, &mut used.frames);
+                front -= sweep(skeleton, &legs, &used.frames);
+            }
+            Use::Back(_) => {
+                stand(skeleton, &rest, &legs, &mut used.frames);
+            }
+            Use::TurnLeft | Use::TurnRight => face(skeleton, legs[0][0], &mut used.frames),
+            Use::Idle => front -= sweep(skeleton, &legs, &used.frames),
+            Use::Jump | Use::Fall | Use::Land | Use::Climb => {}
         }
-        front -= sweep(skeleton, &legs, frames);
     }
     let front = straight(front);
+    let place = |joint: usize| rest[joint].w_axis.truncate();
+    let length = |leg: &[usize; 3]| {
+        place(leg[0]).distance(place(leg[1])) + place(leg[1]).distance(place(leg[2]))
+    };
+    let length = legs.iter().map(length).fold(0.0, f32::max);
+    let soles: Vec<_> = {
+        let idle = used.iter().find(|used| used.kind == Use::Idle);
+        let stood = idle.map_or_else(
+            || rest.clone(),
+            |idle| globals(&skeleton.joints, &idle.frames[0]),
+        );
+        let goes: Vec<_> = used
+            .iter()
+            .filter(|used| matches!(used.kind, Use::Gait(_)))
+            .flat_map(|used| &used.frames)
+            .collect();
+        let one = legs.len() > 2;
+        legs.iter()
+            .map(|leg| {
+                let size = (front, length);
+                sole::find(skeleton, skin, leg[2], size, &stood, &goes, one)
+            })
+            .collect()
+    };
+    let points = |frames: &[Vec<JointTransform>]| -> Vec<Vec<Points>> {
+        let at = |frame: &Vec<JointTransform>| {
+            let global = globals(&skeleton.joints, frame);
+            let feet = legs.iter().zip(&soles);
+            feet.map(|(leg, sole)| sole::points(sole, leg[2], &global))
+                .collect()
+        };
+        frames.iter().map(at).collect()
+    };
+    let mut slides = BTreeMap::new();
+    let mut notes = Vec::new();
+    let mut kept = Vec::new();
+    // The floor of a model is where its idle stands, or a clip whose feet are on another floor would
+    // sink into it or float.
+    for mut used in used {
+        let way = match used.kind {
+            Use::Idle | Use::Fall | Use::Climb => Way::Still,
+            Use::Gait(_) => Way::Along(front),
+            Use::Back(_) => Way::Along(-front),
+            Use::TurnLeft | Use::TurnRight => Way::About,
+            Use::Jump | Use::Land => Way::Once,
+        };
+        let found = step::find(&points(&used.frames), way, used.dt, length);
+        let covers = |step: &Step| match used.kind {
+            Use::Gait(_) | Use::Back(_) => step.cover > 1e-3 * length,
+            Use::TurnLeft => step.cover > LEAST_TURN,
+            Use::TurnRight => step.cover < -LEAST_TURN,
+            _ => true,
+        };
+        let name = used.name();
+        let step = match found {
+            Ok(step) if covers(&step) => step,
+            found => {
+                let why = found.err().map_or_else(
+                    || format!("the feet of clip '{name}' do not go the way its name says"),
+                    |leg| {
+                        let foot = &skeleton.names[legs[leg][2]];
+                        format!("clip '{name}' has foot '{foot}' that never lands")
+                    },
+                );
+                if matches!(used.kind, Use::Gait(_)) {
+                    return Err(CookError::Source(why));
+                }
+                notes.push(format!("{why}, so a figure goes without it"));
+                continue;
+            }
+        };
+        used.step = step;
+        if used.kind == Use::Idle || used.goes() || matches!(way, Way::About) {
+            let floor = points(&[skeleton.joints.iter().map(|joint| joint.rest).collect()]);
+            let floor = floor[0].iter().flatten().map(|at| at.y);
+            let floor = floor.fold(f32::INFINITY, f32::min);
+            raise(skeleton, legs[0][0], &mut used.frames, |_| {
+                floor - used.step.stands
+            });
+            if let Some(slide) = step::slides(&points(&used.frames), way, used.dt, &used.step) {
+                slides.insert(used.index, slide);
+            }
+        }
+        kept.push(used);
+    }
+    air::fit(skeleton, &legs, length, &points, &mut kept);
+    let set = assembled(skeleton, front, &legs, soles, &kept)?;
+    Ok(Found { set, slides, notes })
+}
 
+/// The least a turn on the spot turns in a cycle, in radians.
+const LEAST_TURN: f32 = 0.02;
+
+/// The frames of a clip of `joints` as it is played.
+fn used<'m, 'c>(clip: &'c Motion<'m>, index: usize, kind: Use, joints: usize) -> Used<'m, 'c> {
+    let whole = clip.poses.len() / joints;
+    let dt = clip.seconds / (whole.max(2) as f32 - 1.0);
+    let mut used = Used {
+        index,
+        kind,
+        clip,
+        frames: Vec::new(),
+        dt,
+        step: Step::default(),
+    };
+    used.frames = if used.once() {
+        clip.poses.chunks_exact(joints).map(<[_]>::to_vec).collect()
+    } else {
+        frames(clip, joints)
+    };
+    used
+}
+
+/// The set of clips that are ready to be its loops.
+fn assembled(
+    skeleton: &Skeleton,
+    front: Vec3,
+    legs: &[[usize; 3]],
+    soles: Vec<thrum_asset::animation::Sole>,
+    used: &[Used<'_, '_>],
+) -> Result<LocomotionParts, CookError> {
     let feet = legs.iter().map(|chain| SourceFoot {
         name: skeleton.names[chain[2]].clone(),
         chain: chain
@@ -175,53 +256,125 @@ pub(crate) fn find(
     });
     let spine = spine(skeleton);
     let share = 1.0 / spine.len().max(1) as f32;
+    let named = |wanted: fn(&Use) -> bool| {
+        used.iter()
+            .filter(move |used| wanted(&used.kind))
+            .map(Used::name)
+    };
+    let gaits = |wanted| {
+        named(wanted)
+            .map(|clip| SourceGait { clip, band: None })
+            .collect()
+    };
+    // The chest turns back where the hips turn, over the joints of the trunk that carry no leg.
+    let carries = |joint: usize| {
+        let mut up = above(skeleton, legs[0][0]);
+        while let Some(here) = up {
+            if here == joint {
+                return true;
+            }
+            up = above(skeleton, here);
+        }
+        false
+    };
+    let trunk = |joint: &&usize| {
+        !carries(**joint) && self::named(skeleton, **joint, &["spine", "chest", "torso"])
+    };
+    let torso: Vec<String> = spine
+        .iter()
+        .filter(trunk)
+        .filter(|_| legs.len() == 2)
+        .map(|joint| skeleton.names[*joint].clone())
+        .collect();
     let source = Source {
-        idle: loops
-            .iter()
-            .find(|(kind, ..)| *kind == Use::Idle)
-            .map(|(_, clip, _)| title(clip.name)),
-        gaits: loops
-            .iter()
-            .filter(|(kind, ..)| *kind != Use::Idle)
-            .map(|(_, clip, _)| SourceGait {
-                clip: title(clip.name),
-                band: None,
-            })
-            .collect(),
+        idle: named(|kind| *kind == Use::Idle).next(),
+        gaits: gaits(|kind| matches!(kind, Use::Gait(_))),
+        back: gaits(|kind| matches!(kind, Use::Back(_))),
+        turns: named(|kind| matches!(kind, Use::TurnLeft | Use::TurnRight)).collect(),
+        activities: air::activities(used),
         feet: feet.collect(),
         bend: spine
-            .into_iter()
+            .iter()
             .map(|joint| SourceBend {
-                joint: skeleton.names[joint].clone(),
+                joint: skeleton.names[*joint].clone(),
                 share: share * SPINE_BEND,
                 limit: SPINE_LIMIT,
             })
             .collect(),
-        clips: loops
+        clips: used
             .iter()
-            .map(|(_, clip, frames)| {
-                let closed = clip.poses.len() / count > frames.len();
-                let steps = (clip.poses.len() / count).max(2) as f32 - 1.0;
-                let seconds = if closed {
-                    clip.seconds
-                } else {
-                    clip.seconds * (steps + 1.0) / steps
-                };
-                let clip_poses = frames.iter().map(|frame| {
+            .map(|used| {
+                let poses = used.frames.iter().map(|frame| {
                     let local = |t: &JointTransform| Transform(t.translation, t.rotation, t.scale);
                     frame.iter().map(local).collect()
                 });
                 let source = SourceClip {
                     joints: skeleton.names.clone(),
-                    duration: seconds,
-                    poses: clip_poses.collect(),
+                    duration: used.seconds(),
+                    poses: poses.collect(),
                 };
-                (title(clip.name), source)
+                (used.name(), source)
             })
             .collect(),
+        steps: used
+            .iter()
+            .map(|used| (used.name(), used.step.clone()))
+            .collect(),
+        soles,
+        torso,
         ..Source::default()
     };
     assemble(&source, skeleton, AxisConversion::None, Some(front))
+}
+
+/// Move the whole body of every frame up by what `by` gives for it.
+fn raise(
+    skeleton: &Skeleton,
+    thigh: usize,
+    frames: &mut [Vec<JointTransform>],
+    by: impl Fn(usize) -> f32,
+) {
+    // The joint that everything over the legs hangs from. Joint 0 is the origin and stands still.
+    let mut top = thigh;
+    while let Some(up) = above(skeleton, top) {
+        top = up;
+    }
+    for (index, frame) in frames.iter_mut().enumerate() {
+        frame[top].translation[1] += by(index);
+    }
+}
+
+/// Keep a turn's clip facing one way: what it turns from its first frame to its last is taken out.
+fn face(skeleton: &Skeleton, thigh: usize, frames: &mut [Vec<JointTransform>]) {
+    let count = frames.len();
+    let mut top = thigh;
+    while let Some(up) = above(skeleton, top) {
+        top = up;
+    }
+    let hips = above(skeleton, thigh).unwrap_or(thigh);
+    let turned = |frame: &[JointTransform]| {
+        globals(&skeleton.joints, frame)[hips]
+            .to_scale_rotation_translation()
+            .1
+    };
+    // How far it has turned since the first frame, step by step: a clip may go right round.
+    let mut turns = vec![0.0_f32];
+    for pair in frames.windows(2) {
+        let step = turned(&pair[1]) * turned(&pair[0]).inverse();
+        let step = 2.0 * step.y.atan2(step.w);
+        let step = (step + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU);
+        turns.push(turns[turns.len() - 1] + step - std::f32::consts::PI);
+    }
+    let whole = turns[count - 1] / (count.max(2) - 1) as f32;
+    if whole.abs() * (count as f32) < 0.1 {
+        return;
+    }
+    for (index, frame) in frames.iter_mut().enumerate() {
+        let back = Quat::from_rotation_y(-whole * index as f32);
+        let joint = &mut frame[top];
+        joint.rotation = (back * Quat::from_array(joint.rotation)).to_array();
+        joint.translation = (back * Vec3::from(joint.translation)).to_array();
+    }
 }
 
 /// `parts` as a product, checked by opening it.
@@ -301,7 +454,7 @@ fn named(skeleton: &Skeleton, joint: usize, parts: &[&str]) -> bool {
     let helper = words(&skeleton.names[joint]).iter().any(|word| {
         matches!(
             &**word,
-            "ik" | "ctrl" | "control" | "pole" | "target" | "roll" | "end"
+            "ik" | "ctrl" | "control" | "pole" | "target" | "roll" | "end" | "leaf"
         )
     });
     !helper && parts.iter().any(|part| name.contains(part))
@@ -309,11 +462,7 @@ fn named(skeleton: &Skeleton, joint: usize, parts: &[&str]) -> bool {
 
 /// The legs: thigh, shin and foot, by the names of the feet, and without those by which chains end
 /// lowest at rest and move in the gaits.
-fn legs(
-    skeleton: &Skeleton,
-    rest: &[Mat4],
-    loops: &[(Use, &Motion<'_>, Vec<Vec<JointTransform>>)],
-) -> Vec<[usize; 3]> {
+fn legs(skeleton: &Skeleton, rest: &[Mat4], loops: &[Used<'_, '_>]) -> Vec<[usize; 3]> {
     let count = rest.len();
     let place = |joint: usize| rest[joint].w_axis.truncate();
     let heights = || (1..count).map(|joint| place(joint).y);
@@ -331,11 +480,11 @@ fn legs(
     let moves = |joint: usize| {
         loops
             .iter()
-            .filter(|(kind, ..)| *kind != Use::Idle)
-            .map(|(.., frames)| {
+            .filter(|used| matches!(used.kind, Use::Gait(_)))
+            .map(|used| {
                 let mut low = Vec3::INFINITY;
                 let mut high = Vec3::NEG_INFINITY;
-                for frame in frames {
+                for frame in &used.frames {
                     let at = globals(&skeleton.joints, frame)[joint].w_axis.truncate();
                     (low, high) = (low.min(at), high.max(at));
                 }

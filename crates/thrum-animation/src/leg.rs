@@ -61,15 +61,19 @@ pub fn solve(pose: &mut Pose, parents: &[Option<usize>], leg: &Leg, target: Vec3
     {
         return;
     }
-    solve_about(pose, parents, leg, target, rotation, None, false);
+    let lasts = crate::lasts(parents);
+    solve_about(pose, (parents, &lasts), leg, target, rotation, None, false);
 }
 
 /// [`solve`], with a leg posed too straight to say which way its knee bends bending about
 /// `hinge`, an axis in its top joint's frame. A two-legged transition can
 /// overshoot straight. In that case recover the knee on the rig's side.
+///
+/// `skeleton` is each joint's parent and the last joint that hangs from it: only what hangs from the
+/// leg moves.
 pub(crate) fn solve_about(
     pose: &mut Pose,
-    parents: &[Option<usize>],
+    (parents, lasts): (&[Option<usize>], &[usize]),
     leg: &Leg,
     target: Vec3,
     rotation: Quat,
@@ -139,7 +143,7 @@ pub(crate) fn solve_about(
     }
     pose.rotations[top] = upper;
     pose.rotations[knee] = lower;
-    pose.globals(parents);
+    pose.globals_of(parents, top..=lasts[top]);
     if let Some(parent) = parents[foot] {
         let above = pose.model_rotation(parent);
         let local = (above.inverse() * rotation).normalize();
@@ -147,7 +151,7 @@ pub(crate) fn solve_about(
             return;
         }
         pose.rotations[foot] = local;
-        pose.globals(parents);
+        pose.globals_of(parents, foot..=lasts[foot]);
     }
 }
 
@@ -192,7 +196,7 @@ mod tests {
                 let (mut pose, parents, leg) = straight(axis);
                 solve_about(
                     &mut pose,
-                    &parents,
+                    (&parents, &[2; 3]),
                     &leg,
                     target,
                     Quat::IDENTITY,
@@ -219,7 +223,7 @@ mod tests {
         let mut plain = pose.clone();
         solve_about(
             &mut pose,
-            &parents,
+            (&parents, &[2; 3]),
             &leg,
             target,
             Quat::IDENTITY,

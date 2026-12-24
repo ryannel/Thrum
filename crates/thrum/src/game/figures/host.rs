@@ -2,31 +2,29 @@
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
     path::Path,
-    sync::{Arc, OnceLock, RwLock},
+    sync::{Arc, OnceLock},
 };
 
 use glam::{Mat4, Quat, Vec3};
 use thrum_animation::cloth::{Garment, Stands};
-use thrum_animation::{
-    Body, Ground, GroundHit, Locomotion, MidPose, Pose, Published, Support, Tier,
-};
+use thrum_animation::{Body, Foothold, Label, Locomotion, MidPose, Pose, Published, Support, Tier};
 use thrum_core::Handle;
 
 use super::{
     Models,
     cloths::{self, Clothes, Moment},
+    stage::{Footing, RISING, Shown, Stage, borne, identity},
 };
 use crate::{
-    Angle, ClothLook, ClothPart, Collider3d, Entity, Figure, FigureLook, FootLook, Layers, Model,
-    Num, Rot3, TestGame, Transform3d,
+    ClothLook, ClothPart, Collider3d, Entity, Figure, FigureLook, FootLook, Model, Rot3, TestGame,
+    Transform3d,
     frame::{
         camera3d::View,
         look::Looks,
         model::Solid,
         standing::{Showing, Standing},
     },
-    level3d::Held,
-    num, vec3,
+    vec3,
 };
 
 /// Samples kept for each figure while no picture is drawn.
@@ -38,27 +36,25 @@ const MISSING: u64 = 12;
 const TURN_HALF_LIFE: f32 = 0.07;
 /// The fastest a body turns, in radians a second: two turns.
 const FASTEST_TURN: f32 = 2.0 * std::f32::consts::TAU;
-/// A figure stands on what is this close under its collider, in metres.
-const FLOOR: f32 = 0.05;
-/// One that walks off something this low goes on walking, in metres.
-const STEP_DOWN: f32 = 0.35;
-/// One that rises faster than this has jumped, in metres a second.
-const RISING: f32 = 1.0;
-/// The steepest thing a figure stands on, in degrees.
-const STEEPEST: i32 = 60;
 /// A figure counts as this many times as tall when its detail is chosen: a planted foot is what the
 /// eye follows, so it is worth more pixels than its size.
 const WORTH: f32 = 2.0;
-/// How far under a foot the ground is looked for, in metres.
-const FOOT_RAY: f32 = 4.0;
+/// What a figure does on a ladder.
+const CLIMB: Label = Label::new("climb");
 
 type Matrix = [[f32; 4]; 4];
 
 /// What a screen asks of its figures. Only [`install`] names the type behind it, so a game whose
 /// catalog has no model with gaits holds none of its code.
 pub(super) trait Host: Send {
-    /// Note where the figures are at a tick just committed.
-    fn sample(&mut self, standing: Standing<'_>, found: &[(Handle, Entity, Figure)], seconds: f32);
+    /// Note where the figures are at a tick just committed, and what there is to stand on.
+    fn sample(
+        &mut self,
+        standing: Standing<'_>,
+        found: &[(Handle, Entity, Figure)],
+        colliders: &[(Handle, Entity, Collider3d)],
+        seconds: f32,
+    );
     /// Walk every body up to the picture's tick, and say how far each is turned from its rules.
     fn advance(&mut self, picture: Picture<'_>, turning: &mut HashMap<Entity, f32>);
     /// Pose every body where the picture shows it.
@@ -136,39 +132,6 @@ pub(in crate::game) fn install() {
     let _first = HOST.set(|| Box::new(People::default()));
 }
 
-/// The level under the figures, as the last commit left it.
-#[derive(Default)]
-struct Level(RwLock<Held>);
-
-/// The ground under one figure's feet.
-struct Footing {
-    level: Arc<Level>,
-    on: Option<Layers>,
-}
-
-impl Ground for Footing {
-    fn probe(&self, x: f32, z: f32, top: f32) -> Option<GroundHit> {
-        let held = self.level.0.read().ok()?;
-        let level = held.view(None, Num::ZERO);
-        let from = point(Vec3::new(x, top, z));
-        let ray = level.ray(from, from - vec3(0, num(FOOT_RAY), 0));
-        let ray = match &self.on {
-            Some(layers) => ray.on(layers.clone()),
-            None => ray,
-        };
-        let hit = ray.first_hit()?;
-        Some(GroundHit {
-            height: hit.point.y.float(),
-            normal: Vec3::from_array(hit.normal.f32()),
-        })
-    }
-}
-
-fn point(at: Vec3) -> crate::Vec3 {
-    let [x, y, z] = at.to_array().map(num);
-    vec3(x, y, z)
-}
-
 /// Where a figure is at one tick and what bears it.
 #[derive(Clone, Copy)]
 struct Place {
@@ -176,6 +139,9 @@ struct Place {
     /// The way the rules face it, about the up axis.
     heading: f32,
     support: Support,
+    /// The entity it stands on, or stood on when it left the ground, and 0 for the level.
+    on: u64,
+    climbs: bool,
 }
 
 /// What a body is built for: another model, size or footing asks for another body.
@@ -185,6 +151,7 @@ struct Build {
     model: u128,
     /// The model's own file coordinates in the entity's, before the file's front is turned.
     placed: Mat4,
+    /// What it stands on. What it does from tick to tick is left out.
     figure: Figure,
 }
 
@@ -192,12 +159,23 @@ struct Sample {
     tick: u64,
     /// Counts the ticks in which the world moved.
     clock: u64,
+    stage: Arc<Stage>,
     place: Place,
     build: Build,
     /// It went to another place at once, or came to be.
     cut: bool,
     /// Its model plays a clip with the whole body.
     plays: bool,
+}
+
+/// A point of a foot that is down, in the frame of what it stands on.
+#[derive(Clone, Copy)]
+struct Print {
+    point: usize,
+    on: u64,
+    /// Where the body holds it, and where the first picture of it had it.
+    held: Vec3,
+    first: Vec3,
 }
 
 /// The body of one figure and what it stands with.
@@ -207,11 +185,16 @@ struct Walker {
     build: Build,
     front: f32,
     clock: u64,
+    stage: Arc<Stage>,
+    /// The same, as its body reads it.
+    shown: Arc<Shown>,
     place: Place,
+    /// How far its deck took it since the last tick, and turned it.
+    rode: (Vec3, f32),
     /// The way it is drawn at the last two ticks, and how fast it turns.
     headings: [f32; 2],
     turning: f32,
-    /// How far it went over the ground in the last tick, in metres a second.
+    /// How fast it went over the ground in the last tick, in metres a second.
     speed: f32,
     tier: Tier,
     mid: MidPose,
@@ -224,8 +207,11 @@ struct Walker {
     reach: Option<f32>,
     /// Its model plays a clip with the whole body.
     plays: bool,
-    /// Where each foot came down, as pictures had it: its lock and the drawn joint.
-    prints: Vec<Option<(Vec3, Vec3)>>,
+    /// Where each foot came down, as pictures had it.
+    prints: Vec<Option<Print>>,
+    /// Where the last picture had the heel and the ball of each foot that was down, over the ground
+    /// at the end of its tick.
+    soles: Vec<Option<[Vec3; 2]>>,
     look: Option<FigureLook>,
     /// Corrections of the player's own character it has followed, when it is that.
     corrections: Option<u64>,
@@ -242,7 +228,7 @@ struct Person {
 
 #[derive(Default)]
 struct People {
-    level: Arc<Level>,
+    stage: Arc<Stage>,
     bodies: BTreeMap<Entity, Person>,
     gaits: Gaits,
     /// What the renderer lent last.
@@ -259,65 +245,10 @@ fn wrapped(angle: f32) -> f32 {
     (angle + PI).rem_euclid(TAU) - PI
 }
 
-/// What a body keys its own small differences by.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the low half tells entities apart as well"
-)]
-fn identity(entity: Entity) -> u64 {
-    entity.stable().0 as u64
-}
-
 /// The way a turn faces about the up axis, in radians.
 fn heading(rotation: Rot3) -> f32 {
     let [x, _, z] = rotation.forward().f32();
     (-x).atan2(-z)
-}
-
-/// What is under a figure at `at`, given what bore it last and how fast it rises.
-fn support(
-    level: &Held,
-    on: Option<&Layers>,
-    at: crate::Vec3,
-    shape: Option<&Collider3d>,
-    [last, rises]: [Option<bool>; 2],
-) -> Support {
-    let level = level.view(None, Num::ZERO);
-    let down = if last == Some(true) && rises != Some(true) {
-        STEP_DOWN
-    } else {
-        FLOOR
-    };
-    let down = num(down);
-    let above = vec3(0, num(0.25), 0);
-    let ray = level.ray(at + above, at - vec3(0, down, 0));
-    let ray = match on {
-        Some(layers) => ray.on(layers.clone()),
-        None => ray,
-    };
-    let under = ray.first_hit().is_some_and(|hit| hit.normal.y > num(0.5));
-    // A sweep costs as much as all the rays under the feet, and is only needed where nothing is
-    // under the middle of the collider: at an edge and on a slope.
-    let stands = under
-        || shape
-            .filter(|shape| shape.parts().len() == 1)
-            .is_some_and(|shape| {
-                let sweep = level.move_shape(at, shape, vec3(0, -down, 0));
-                let sweep = sweep
-                    .max_slope(Angle::degrees(STEEPEST))
-                    .step_up(0)
-                    .snap_down(0);
-                match on {
-                    Some(layers) => sweep.on(layers.clone()),
-                    None => sweep.on_all(),
-                }
-                .on_floor()
-            });
-    if stands {
-        Support::Ground
-    } else {
-        Support::Air
-    }
 }
 
 /// How much larger a placement draws a model than its file has it, over its three axes.
@@ -354,19 +285,46 @@ fn placed(model: &Model, scale: f32) -> Option<(u128, Mat4)> {
 }
 
 impl Place {
-    fn new(at: &Transform3d, support: Support) -> Self {
+    fn new(at: &Transform3d, support: Support, on: u64, climbs: bool) -> Self {
         Self {
             at: Vec3::from_array(at.position.f32()),
             heading: heading(at.rotation),
             support,
+            on,
+            climbs,
         }
+    }
+
+    /// Where a figure is at `at` and what bears it, given where it was `seconds` ago.
+    fn found(
+        at: &Transform3d,
+        (stage, build, shape): (&Stage, &Build, Option<&Collider3d>),
+        last: Option<(Self, &Stage)>,
+        seconds: f32,
+    ) -> Self {
+        let rises = last.is_some_and(|(last, before)| {
+            let from = stage.moved(last.on, before).transform_point3(last.at);
+            (at.position.y.float() - from.y) / seconds > RISING
+        });
+        let stood = last.is_some_and(|(last, _)| last.support == Support::Ground);
+        let layers = build.figure.layers();
+        let on = stage.support(layers.as_ref(), at.position, shape, [stood, rises]);
+        // In the air it goes on with what it left, as somebody who jumps on a train does.
+        let deck = on.or(last.map(|(last, _)| last.on)).unwrap_or(0);
+        Self::new(at, borne(on), deck, false)
+    }
+
+    /// The same place, as a body is told it.
+    fn published(self, heading: f32) -> Published {
+        let at = Published::new(self.at, heading).supported(self.support);
+        at.doing(self.climbs.then_some(CLIMB))
     }
 
     fn between(self, to: Self, share: f32) -> Self {
         Self {
             at: self.at.lerp(to.at, share),
             heading: self.heading + wrapped(to.heading - self.heading) * share,
-            support: to.support,
+            ..to
         }
     }
 }
@@ -378,7 +336,6 @@ impl Walker {
             garments,
         }: &Cooked,
         entity: Entity,
-        level: &Arc<Level>,
         sample: &Sample,
         dt: f32,
     ) -> Self {
@@ -386,8 +343,10 @@ impl Walker {
         let forward = rig.forward();
         // The turn that brings the file's own front to an entity's, which is -z.
         let front = -(-forward.x).atan2(-forward.z);
+        let shown = Arc::<Shown>::default();
+        shown.show(&sample.stage);
         let footing = Footing {
-            level: Arc::clone(level),
+            stage: Arc::clone(&shown),
             on: sample.build.figure.layers(),
         };
         let body = Body::on(
@@ -396,7 +355,7 @@ impl Walker {
             Mat4::from_rotation_y(front) * sample.build.placed,
             dt,
             0,
-            Published::new(place.at, place.heading).supported(place.support),
+            place.published(place.heading),
             Some(Arc::new(footing)),
         );
         Self {
@@ -405,7 +364,10 @@ impl Walker {
             build: sample.build.clone(),
             front,
             clock: sample.clock,
+            stage: Arc::clone(&sample.stage),
+            shown,
             place,
+            rode: (Vec3::ZERO, 0.0),
             headings: [place.heading; 2],
             turning: 0.0,
             speed: 0.0,
@@ -418,9 +380,28 @@ impl Walker {
             reach: None,
             plays: sample.plays,
             prints: vec![None; rig.set().legs().len()],
+            soles: Vec::new(),
             look: None,
             corrections: None,
         }
+    }
+
+    /// Go along with what moved under and beside it until `stage`.
+    fn ride(&mut self, stage: &Arc<Stage>) {
+        let before = std::mem::replace(&mut self.stage, Arc::clone(stage));
+        self.shown.show(stage);
+        if !stage.moves(self.place.at) && !before.moves(self.place.at) {
+            return;
+        }
+        let by = stage.moved(self.place.on, &before);
+        self.body.ride(&by, |id| stage.moved(id, &before));
+        let to = by.transform_point3(self.place.at);
+        let turned = by.x_axis;
+        let turned = (-turned.z).atan2(turned.x);
+        self.rode = (to - self.place.at, turned);
+        self.place.at = to;
+        self.place.heading += turned;
+        self.headings[1] += turned;
     }
 
     /// Walk to where the figure is `ticks` later.
@@ -449,7 +430,8 @@ impl Walker {
         } else {
             turn / dt
         };
-        self.headings = [heading, heading + turn];
+        let (carried, swung) = std::mem::take(&mut self.rode);
+        self.headings = [heading - swung, heading + turn];
         let step = place.at - self.place.at;
         self.speed = if place.support == Support::Held {
             0.0
@@ -457,8 +439,8 @@ impl Walker {
             step.with_y(0.0).length() / dt
         };
         self.place = place;
-        self.went = step;
-        let next = Published::new(place.at, self.headings[1]).supported(place.support);
+        self.went = step + carried;
+        let next = place.published(self.headings[1]);
         if self.tier == Tier::Near {
             self.body.advance(&self.rig, next);
         } else {
@@ -474,8 +456,8 @@ impl Walker {
                     turned: self.build.turned(self.headings[1] + self.front),
                     floor: floor(place.support),
                 },
-                by: step,
-                turned: turn,
+                by: self.went,
+                turned: swung + turn,
                 dt,
             });
         }
@@ -535,9 +517,9 @@ impl Walker {
         self.turning = 0.0;
         self.place = place;
         self.went = Vec3::ZERO;
+        self.rode = (Vec3::ZERO, 0.0);
         self.prints.fill(None);
-        let at = Published::new(place.at, place.heading).supported(place.support);
-        self.body.put(&self.rig, at);
+        self.body.put(&self.rig, place.published(place.heading));
         if let Some(clothes) = self.clothes.as_mut().filter(|clothes| clothes.swing()) {
             self.body.pose(&self.rig, 1.0, &mut self.pose);
             clothes.put(Moment {
@@ -557,6 +539,17 @@ impl Walker {
     fn heading(&self, alpha: f32) -> f32 {
         let [from, to] = self.headings;
         from + (to - from) * alpha
+    }
+
+    /// What the last picture showed of it. Only a reader pays for the rays under its feet.
+    fn look(&self) -> Option<FigureLook> {
+        let mut look = self.look.clone()?;
+        for (foot, soles) in look.feet.iter_mut().zip(&self.soles) {
+            let over = soles.iter().flatten();
+            let over = over.filter_map(|&point| self.body.clearance(point));
+            foot.gap = over.reduce(f32::min).unwrap_or_default();
+        }
+        Some(look)
     }
 
     /// How large the figure is in the picture, in pixels, or `None` behind it.
@@ -613,14 +606,19 @@ impl Walker {
         };
         let turned = root * Mat4::from_rotation_y(self.front) * self.build.placed;
         let legs = self.rig.set().legs();
+        self.soles.clear();
         let feet = legs.iter().enumerate().map(|(leg, bones)| {
             let place = turned.transform_point3(model[bones.foot() as usize].w_axis.truncate());
-            let locks = [self.body.held_before(leg), self.body.held(leg)];
+            let holds = self.body.stands_on(leg);
             let print = &mut self.prints[leg];
-            let near = self.tier == Tier::Near;
-            let [Some((before, _)), Some((held, _))] = locks.map(|lock| lock.filter(|_| near))
+            let Some(Foothold {
+                point,
+                place: held,
+                on,
+            }) = holds.filter(|_| self.tier == Tier::Near)
             else {
                 *print = None;
+                self.soles.push(None);
                 return FootLook {
                     planted: false,
                     place: place.to_array(),
@@ -628,18 +626,29 @@ impl Walker {
                     gap: 0.0,
                 };
             };
+            // What it stands on is on its way too.
+            let to_go = self.stage.still_to_go(on, alpha);
+            let points = self.body.soles(&self.rig, leg, &self.pose);
+            let points = points.map(|at| to_go.transform_point3(turned.transform_point3(at)));
+            self.soles.push(Some(points));
+            let own = self.stage.frame(on).inverse();
+            let [held, here] = [held, points[point]].map(|at| own.transform_point3(at));
             // It lands once, however many pictures show it.
-            let same = |(lock, _): &(Vec3, Vec3)| lock.distance(before) < 0.005;
-            let first = print.filter(same).map_or(place, |(_, first)| first);
-            *print = Some((held, first));
+            let same = |print: &Print| {
+                (print.point, print.on) == (point, on) && print.held.distance(held) < 0.005
+            };
+            let first = print.filter(same).map_or(here, |print| print.first);
+            *print = Some(Print {
+                point,
+                on,
+                held,
+                first,
+            });
             FootLook {
                 planted: true,
                 place: place.to_array(),
-                slide: (place - first).with_y(0.0).length(),
-                gap: self
-                    .body
-                    .over_ground(&self.rig, leg, place)
-                    .unwrap_or_default(),
+                slide: (here - first).with_y(0.0).length(),
+                gap: 0.0,
             }
         });
         let feet = feet.collect();
@@ -661,7 +670,7 @@ impl Person {
     fn advance(
         &mut self,
         entity: Entity,
-        (level, gaits): (&Arc<Level>, &Gaits),
+        gaits: &Gaits,
         tick: u64,
         dt: f32,
         seen: Option<(View, f32)>,
@@ -676,7 +685,7 @@ impl Person {
             .is_some_and(|sample| sample.tick <= tick)
         {
             let sample = self.samples.pop_front().expect("a sample");
-            self.take(entity, level, gaits, &sample, dt);
+            self.take(entity, gaits, &sample, dt);
             // The last one stays, for a body that is built only when its gaits have loaded.
             if self.samples.front().is_none_or(|next| next.tick > tick) {
                 self.samples.push_front(sample);
@@ -691,14 +700,7 @@ impl Person {
         }
     }
 
-    fn take(
-        &mut self,
-        entity: Entity,
-        level: &Arc<Level>,
-        gaits: &Gaits,
-        sample: &Sample,
-        dt: f32,
-    ) {
+    fn take(&mut self, entity: Entity, gaits: &Gaits, sample: &Sample, dt: f32) {
         let Some(cooked) = gaits.get(&sample.build.model) else {
             self.walker = None;
             return;
@@ -713,6 +715,7 @@ impl Person {
             let ticks = sample.clock - walker.clock;
             walker.clock = sample.clock;
             walker.plays = sample.plays;
+            walker.ride(&sample.stage);
             if sample.cut && ticks > 0 {
                 walker.put(sample.place, dt);
             } else {
@@ -720,7 +723,7 @@ impl Person {
             }
             return;
         }
-        let mut walker = Walker::new(cooked, entity, level, sample, dt);
+        let mut walker = Walker::new(cooked, entity, sample, dt);
         walker.tier = self.walker.as_ref().map_or(Tier::Near, |last| last.tier);
         // At its own first tick, so that it hangs the same whichever picture is the first.
         walker.dress(dt);
@@ -729,7 +732,13 @@ impl Person {
 }
 
 impl Host for People {
-    fn sample(&mut self, standing: Standing<'_>, found: &[(Handle, Entity, Figure)], seconds: f32) {
+    fn sample(
+        &mut self,
+        standing: Standing<'_>,
+        found: &[(Handle, Entity, Figure)],
+        colliders: &[(Handle, Entity, Collider3d)],
+        seconds: f32,
+    ) {
         let state = standing.state();
         let tick = standing.tick();
         if self.tick.is_some_and(|last| tick <= last) {
@@ -742,9 +751,8 @@ impl Host for People {
         if self.clock.replace(clock) == Some(clock) && !self.bodies.is_empty() {
             return;
         }
-        if let Ok(mut level) = self.level.0.write() {
-            level.clone_from(&state.level3d);
-        }
+        let stage = Arc::new(Stage::new(&self.stage, standing, colliders, found));
+        let before = std::mem::replace(&mut self.stage, Arc::clone(&stage));
         let found: Vec<_> = found
             .iter()
             .filter(|(_, entity, _)| !state.tree.is_disabled(*entity))
@@ -758,23 +766,20 @@ impl Host for People {
                 continue;
             };
             let person = self.bodies.entry(entity).or_default();
-            let at = Vec3::from_array(ends.now.position.f32());
-            let rises = person
-                .last
-                .map(|last| (at.y - last.at.y) / seconds > RISING);
-            let stood = person.last.map(|last| last.support == Support::Ground);
-            let bears = if standing.parent(entity).is_some() {
-                Support::Held
-            } else {
-                support(
-                    &state.level3d,
-                    figure.layers().as_ref(),
-                    ends.now.position,
-                    standing.read::<Collider3d>(handle).as_ref(),
-                    [stood, rises],
-                )
+            let climbs = figure.climbing;
+            let build = Build {
+                handle,
+                model: id,
+                placed,
+                figure: figure.at_rest(),
             };
-            let place = Place::new(&ends.now, bears);
+            let place = if climbs || standing.parent(entity).is_some() {
+                Place::new(&ends.now, Support::Held, 0, climbs)
+            } else {
+                let shape = standing.read::<Collider3d>(handle);
+                let last = person.last.map(|last| (last, &*before));
+                Place::found(&ends.now, (&stage, &build, shape.as_ref()), last, seconds)
+            };
             person.last = Some(place);
             if person.samples.len() == QUEUED {
                 person.samples.pop_front();
@@ -782,13 +787,9 @@ impl Host for People {
             person.samples.push_back(Sample {
                 tick,
                 clock,
+                stage: Arc::clone(&stage),
                 place,
-                build: Build {
-                    handle,
-                    model: id,
-                    placed,
-                    figure,
-                },
+                build,
                 cut: standing.cut(entity),
                 plays: model.played.is_some(),
             });
@@ -805,17 +806,11 @@ impl Host for People {
         for (&entity, person) in &mut self.bodies {
             #[cfg(feature = "multiplayer")]
             if let Some((_, run)) = standing.runs().filter(|(own, _)| *own == entity) {
-                person.run(entity, (&self.level, &self.gaits), &picture, run);
+                person.run(entity, &self.gaits, &picture, run);
                 person.turn(entity, picture.showing, turning);
                 continue;
             }
-            person.advance(
-                entity,
-                (&self.level, &self.gaits),
-                tick,
-                picture.dt,
-                picture.seen,
-            );
+            person.advance(entity, &self.gaits, tick, picture.dt, picture.seen);
             // A picture of a tick in which nothing moved shows the end of the last that did.
             let whole = person.samples.front().is_none_or(|last| last.tick != tick);
             person.alpha = if whole { 1.0 } else { picture.showing.alpha };
@@ -900,7 +895,7 @@ impl Host for People {
     }
 
     fn look(&self, entity: Entity) -> Option<FigureLook> {
-        self.bodies.get(&entity)?.walker.as_ref()?.look.clone()
+        self.bodies.get(&entity)?.walker.as_ref()?.look()
     }
 
     fn cloth(&mut self, entity: Entity, part: ClothPart) -> Option<ClothLook> {
@@ -921,7 +916,7 @@ impl Person {
             return;
         };
         // A carried figure is turned by what carries it.
-        if walker.place.support == Support::Held {
+        if walker.place.support == Support::Held && !walker.place.climbs {
             return;
         }
         let turn = wrapped(walker.heading(self.alpha) - heading(place.pose.rotation));
@@ -935,7 +930,7 @@ impl Person {
     fn run(
         &mut self,
         entity: Entity,
-        (level, gaits): (&Arc<Level>, &Gaits),
+        gaits: &Gaits,
         picture: &Picture<'_>,
         run: crate::game::multiplayer::prediction::presentation::Run,
     ) {
@@ -950,21 +945,16 @@ impl Person {
         };
         let standing = picture.showing.standing;
         let shape = standing.read::<Collider3d>(newest.build.handle);
-        let held = newest.place.support == Support::Held;
-        let bears = |at: &Transform3d, last: Option<Place>, ticks: u64| {
-            if held {
-                return Support::Held;
+        let stage = Arc::clone(&newest.stage);
+        let found = |at: &Transform3d, last: Option<Place>, ticks: u64| {
+            if newest.place.support == Support::Held {
+                return Place::new(at, Support::Held, 0, newest.place.climbs);
             }
-            let rise = at.position.y.float() - last.map_or(0.0, |last| last.at.y);
             #[expect(clippy::cast_precision_loss, reason = "at most a dozen ticks")]
-            let rises = last.map(|_| rise / (picture.dt * ticks.max(1) as f32) > RISING);
-            support(
-                &standing.state().level3d,
-                newest.build.figure.layers().as_ref(),
-                at.position,
-                shape.as_ref(),
-                [last.map(|last| last.support == Support::Ground), rises],
-            )
+            let seconds = picture.dt * ticks.max(1) as f32;
+            // What it stood on has taken its last place along already.
+            let last = last.map(|last| (last, &*stage));
+            Place::found(at, (&stage, &newest.build, shape.as_ref()), last, seconds)
         };
         let coasted = self.walker.as_ref().is_some_and(|w| w.tier != Tier::Near);
         let current = self.walker.as_mut().filter(|walker| {
@@ -976,6 +966,7 @@ impl Person {
         if let Some(walker) = current {
             walker.choose(picture.seen);
             walker.plays = newest.plays;
+            walker.ride(&stage);
             // One that was the world's until now goes on from where the screen has it.
             let taken = walker.corrections.is_none();
             let ticks = if taken {
@@ -995,10 +986,10 @@ impl Person {
                 walker.corrections = Some(run.corrections);
             }
             if ticks > 0 && run.cut {
-                walker.put(Place::new(&run.to, bears(&run.to, None, 1)), picture.dt);
+                walker.put(found(&run.to, None, 1), picture.dt);
             } else if ticks > 0 {
-                let support = bears(&run.to, Some(walker.place), ticks);
-                walker.walk(Place::new(&run.to, support), ticks, picture.dt);
+                let to = found(&run.to, Some(walker.place), ticks);
+                walker.walk(to, ticks, picture.dt);
                 if coasted && walker.tier == Tier::Near {
                     walker.body.stand(&walker.rig);
                 }
@@ -1008,11 +999,12 @@ impl Person {
         } else {
             let sample = Sample {
                 clock: run.tick,
-                place: Place::new(&run.to, bears(&run.to, None, 1)),
+                place: found(&run.to, None, 1),
                 build: newest.build.clone(),
+                stage: Arc::clone(&stage),
                 ..newest
             };
-            let mut walker = Walker::new(cooked, entity, level, &sample, picture.dt);
+            let mut walker = Walker::new(cooked, entity, &sample, picture.dt);
             walker.corrections = Some(run.corrections);
             walker.dress(picture.dt);
             self.walker = Some(walker);
@@ -1066,7 +1058,11 @@ fn open(store: &Path, name: &str, cloths: &[String]) -> Result<Cooked, String> {
 
 impl TestGame {
     /// The host of this game's figures, made when the first one is seen.
-    pub(super) fn walk_figures(&mut self, found: &[(Handle, Entity, Figure)]) {
+    pub(super) fn walk_figures(
+        &mut self,
+        found: &[(Handle, Entity, Figure)],
+        colliders: &[(Handle, Entity, Collider3d)],
+    ) {
         let figures = &mut self.screen.figures;
         if figures.host.is_none() {
             if found.is_empty() {
@@ -1082,7 +1078,7 @@ impl TestGame {
         };
         #[expect(clippy::cast_precision_loss, reason = "a rate is a small number")]
         let seconds = 1.0 / self.authority.program.rate() as f32;
-        host.sample(self.committed(), found, seconds);
+        host.sample(self.committed(), found, colliders, seconds);
         self.screen.figures.host = Some(host);
     }
 
