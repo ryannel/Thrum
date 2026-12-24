@@ -15,6 +15,7 @@ mod bodies3d_match;
 mod camera_follow;
 mod camera_rig;
 mod camera_zoom;
+mod draw3d;
 mod draw_shapes;
 #[cfg(all(feature = "dev", feature = "play"))]
 mod engine_shaders;
@@ -42,6 +43,7 @@ mod pad_input;
 mod particle_effects;
 #[cfg(feature = "multiplayer")]
 mod pause_holds;
+mod pause_menu;
 mod queued_offers;
 mod replay;
 mod rules;

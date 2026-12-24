@@ -18,6 +18,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that turns with the mouse, a stick or a
   finger, levels, [hills with soils](../sdk/worlds.md), characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
+  Bursts, streams, flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art.
   It is drawn with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On
   every device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, and a closed room is
   dark. It holds an even rate by itself, and says which part of the picture gave way.
@@ -99,10 +100,9 @@ picture within 30 seconds of the download with no engine crate compiled.
 ### 4. Let an agent find and drive everything
 
 *Ambition 1.* `thrum describe`, `thrum docs` and the refusals carried a newcomer through a whole 3D game without a look at
-the engine's source. Most of what got in its way is mended: silence where there was a mistake, a menu that no agent could
-press, text with no room and one size. One thing is left:
-
-- **An options menu from one line.** Today an exported web page or Mac app still shows its players the maker's own sliders.
+the engine's source. What got in its way is mended: silence where there was a mistake, a menu that no agent could press,
+text with no room and one size, and an exported game that offered its player the maker's sliders and no options. What is
+left is to see it work for somebody new.
 
 Known by: a second newcomer makes another game and meets none of the faults that the first wrote down.
 
@@ -161,8 +161,9 @@ second on this Mac and never below 30. It is published only when [the owner has 
 
 In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
-- **More game feel in 3D** ([design](next/feel.md)): effects, decals, a lens, a hit stop and echo in sound. River Gun wrote
-  these by hand. Kicks and things held in first person are built ([the book](../sdk/feel.md)).
+- **More game feel in 3D** ([design](next/feel.md)): a lens, a hit stop, empty cases that fly and echo in sound. River Gun
+  wrote these by hand. Kicks, things held in first person, smoke, flashes, tracers, trails and bullet holes are built
+  ([the book](../sdk/feel.md)).
 - **Vehicles, ropes and falls** ([design](next/joints.md)): ropes, ragdolls, a car and a hover craft that are good to
   drive, as steady in a replay as the bodies are. Doors, chains, cranes and bridges
   [are built](../sdk/joints.md).

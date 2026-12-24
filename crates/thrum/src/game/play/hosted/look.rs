@@ -66,6 +66,7 @@ fn order(parts: impl Iterator<Item = GivesWay>) -> Order {
             GivesWay::LampShadows => Part::LampShadows,
             GivesWay::BouncedLight => Part::BouncedLight,
             GivesWay::Contact => Part::Contact,
+            GivesWay::Particles => Part::Particles,
             GivesWay::Reflections => Part::Reflections,
         })
         .collect();
@@ -90,6 +91,7 @@ mod tests {
                     Part::LampShadows,
                     Part::BouncedLight,
                     Part::Contact,
+                    Part::Particles,
                     Part::Reflections,
                 ]),
                 camera_chain: Drawn::standard().camera_chain.with_eye(),

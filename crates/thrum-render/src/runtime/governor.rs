@@ -323,7 +323,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .contribution
             .as_ref()
             .map_or_else(Vec::new, |entry| entry.quality_knobs());
-        let effects = own.into_iter().map(|knob| (GivesWay::Effects, knob));
+        let effects = own
+            .into_iter()
+            .map(|knob| (GivesWay::of_effect(&knob.name), knob));
         effects.chain(self.prepared.three_d().into_iter().flat_map(|scene| {
             [
                 (GivesWay::LampShadows, scene.lamp_quality()),

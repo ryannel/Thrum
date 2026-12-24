@@ -193,7 +193,8 @@ fn atlas_layout(at: u32, stage: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntr
 
 /// Layout entries for the probe volume in the forward light group.
 pub(in crate::synthetic) fn forward_layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
-    reader_layout(FORWARD_SLOTS, wgpu::ShaderStages::FRAGMENT)
+    // A late draw asks once for each particle, in its vertex stage.
+    reader_layout(FORWARD_SLOTS, wgpu::ShaderStages::VERTEX_FRAGMENT)
 }
 
 impl ProbeVolume {

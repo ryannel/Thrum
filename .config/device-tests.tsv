@@ -106,6 +106,8 @@ thrum-engine	game::play::hosted::culling_tests::solids_out_of_sight_are_not_draw
 thrum-engine	game::play::hosted::draw_shapes_tests::a_storm_closes_the_sky_on_metal	ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_scenes_3d_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_shapes_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
+thrum-engine	game::play::hosted::drawn3d::tests::a_mark_in_the_floors_own_colour_vanishes_in_a_lamplit_room	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::drawn3d::tests::what_is_drawn_lies_on_a_wall_and_hides_behind_it	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::particle_effects_tests::particle_effects_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::sprite_looks_tests::sprite_looks_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace

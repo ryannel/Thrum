@@ -5,15 +5,24 @@ use crate::{
     Result,
     runtime::ValueRef,
     save::file::KeptFile,
-    settings::{self, Owner, Panel, SettingValue},
+    settings::{self, Chosen, Owner, Panel, SettingValue},
 };
 
 #[cfg(test)]
 mod tests;
 
+impl super::Game {
+    /// Have the world begin with the options its player keeps in this file. What cannot be read is
+    /// reported once the game has the file, in [`TestGame::use_settings`].
+    pub(crate) fn begin_with(&mut self, file: &KeptFile) {
+        self.description.save_setup.options = settings::kept_in(file).unwrap_or_default();
+    }
+}
+
 impl TestGame {
     #[cfg(all(
         feature = "play",
+        feature = "dev",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
     pub(super) fn has_settings(&self) -> bool {
@@ -52,7 +61,7 @@ impl TestGame {
         if shared {
             for setting in &self.shared_settings {
                 panel.register(Owner::Shared(*setting), |panel| {
-                    setting.declare(&self.authority.state.resources, panel)
+                    setting.declare(&self.authority.state.resources, &[], panel)
                 })?;
             }
         }
@@ -66,7 +75,7 @@ impl TestGame {
             let mut panel = Panel::collecting_clamps();
             for setting in &self.shared_settings {
                 panel.register(Owner::Shared(*setting), |panel| {
-                    setting.declare(resources, panel)
+                    setting.declare(resources, &[], panel)
                 })?;
             }
             let mut list =
@@ -120,15 +129,16 @@ impl TestGame {
         self.persist_settings()
     }
 
-    /// Keep this screen's local settings in a file, and take up what it holds.
+    /// Keep this player's options in a file, and take up what it holds.
     pub(crate) fn use_settings(&mut self, file: KeptFile) -> Result {
         self.settings_storage.file = file;
-        if self.local_settings.is_empty() {
+        let options = self.chosen();
+        if options.local.is_empty() && options.shared.is_empty() {
             // The file belongs to a build that has some. This one neither reads nor writes it.
             return Ok(());
         }
         let held = self.settings_storage.read();
-        self.restore_settings(held)
+        self.restore_settings(held, Owner::is_option)
     }
 
     /// Take over the local settings of the build this one replaces, as they are now.
@@ -142,24 +152,83 @@ impl TestGame {
         let values = self
             .settings_storage
             .carry_on(&mut from.settings_storage, &panel);
-        self.restore_settings(Ok(values))
+        // The world comes over whole, or begins with its options, so only what stands on this
+        // screen is taken up here.
+        self.restore_settings(Ok(values), |owner| matches!(owner, Owner::Local(_)))
+    }
+
+    /// The options of the running game, for the next build of it to begin with.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(super) fn options_now(&self) -> serde_json::Map<String, Json> {
+        let panel = self.chosen().panel();
+        panel.map_or_else(
+            |_| serde_json::Map::new(),
+            |panel| settings::options(&panel),
+        )
+    }
+
+    /// Whether this screen says what the world's settings are: always alone, and in a match the
+    /// host's.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(clippy::unused_self, reason = "a game alone is always its player's")
+    )]
+    pub(super) fn changes_the_world(&self) -> bool {
+        #[cfg(feature = "multiplayer")]
+        return self.check_shared_setting_authority("options").is_ok();
+        #[cfg(not(feature = "multiplayer"))]
+        true
+    }
+
+    /// What this player has chosen, with the world's options only where the world is theirs.
+    fn chosen(&self) -> Chosen<'_> {
+        let own_world = self.changes_the_world();
+        let local = self.local_settings.iter().copied();
+        let shared = self.shared_settings.iter().copied();
+        Chosen {
+            local: local
+                .filter(|setting| Owner::Local(*setting).is_option())
+                .collect(),
+            shared: shared
+                .filter(|setting| own_world && Owner::Shared(*setting).is_option())
+                .collect(),
+            screen: &self.screen,
+            world: &self.authority.state.resources,
+            queued: &self.inputs.settings,
+        }
     }
 
     /// What cannot be read leaves its setting at the game's default, and never stops the game.
-    fn restore_settings(&mut self, held: Result<serde_json::Map<String, Json>>) -> Result {
-        let panel = self.settings_panel(false)?;
+    fn restore_settings(
+        &mut self,
+        held: Result<serde_json::Map<String, Json>>,
+        takes: impl Fn(Owner) -> bool,
+    ) -> Result {
+        let panel = self.settings_panel(true)?;
         let mut unread = Vec::new();
         match held {
             Ok(stored) => {
                 for (key, value) in stored {
-                    let Some(Owner::Local(setting)) = panel.owner(&key) else {
+                    let Some(owner) = panel.owner(&key) else {
                         self.settings_storage.carried.insert(key, value);
                         continue;
                     };
+                    if !takes(owner) {
+                        continue;
+                    }
                     let (_, field) = settings::split(&key)?;
-                    if let Err(error) =
-                        setting.restore(&mut self.screen, field, &panel, &key, value)
-                    {
+                    let restored = match owner {
+                        Owner::Local(setting) => {
+                            setting.restore(&mut self.screen, field, &panel, &key, value)
+                        }
+                        // The world began with it.
+                        Owner::Shared(_) => panel.stored(&key, &value).map(drop),
+                    };
+                    if let Err(error) = restored {
                         unread.push(error.why());
                     }
                 }
@@ -177,14 +246,17 @@ impl TestGame {
     }
 
     pub(super) fn persist_settings(&mut self) -> Result {
-        if self
-            .settings_storage
-            .changed(&self.local_settings, &self.screen)
-        {
-            let panel = self.settings_panel(false)?;
-            self.settings_storage.sync(&panel)?;
-            self.settings_storage
-                .checkpoint(&self.local_settings, &self.screen);
+        if self.settings_storage.file.is_kept() {
+            let mut storage = std::mem::take(&mut self.settings_storage);
+            let options = self.chosen();
+            let kept = if storage.changed(&options) {
+                storage.checkpoint(&options);
+                options.panel().and_then(|panel| storage.sync(&panel))
+            } else {
+                Ok(())
+            };
+            self.settings_storage = storage;
+            kept?;
         }
         if let Some(why) = self.settings_storage.file.failure() {
             self.storage

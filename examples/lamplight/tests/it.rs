@@ -22,7 +22,7 @@ fn the_street_lamps_light_the_road_and_the_worn_one_cuts_out() -> Result {
         step(&mut game)?;
         let lights = game.screen().lights3d();
         assert_eq!(lights.len(), whole);
-        let lamp = lights.iter().find(|light| light.entity == worn);
+        let lamp = lights.iter().find(|light| light.entity == Some(worn));
         brightness.push(lamp.expect("the worn lamp").lumens);
     }
     assert!(brightness.contains(&2600.0), "it is lit");
@@ -42,7 +42,7 @@ fn the_fire_wavers_and_the_yard_holds_no_lamp() -> Result {
     for _ in 0..30 {
         step(&mut game)?;
         let lights = game.screen().lights3d();
-        let flame = lights.iter().find(|light| light.entity == fire);
+        let flame = lights.iter().find(|light| light.entity == Some(fire));
         brightness.insert(flame.expect("the fire").lumens.to_bits());
     }
     assert!(brightness.len() > 20, "the fire wavers");
