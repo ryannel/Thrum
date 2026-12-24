@@ -55,41 +55,39 @@ fn read3d(poses: Query<'_, &Pose3d>) {
 }
 
 /// Things that are each seen, lit, heard, touched and stepped. When `hung`, each is attached to the
-/// one before it, and the first moves and turns in every tick and in every picture.
+/// one before it, and the first to a head that moves and turns in every tick and in every picture.
 pub(in crate::game) fn things(links: i32, hung: bool, flat: bool) -> Game {
     let hum = Sound::looping(SoundAsset::new("rope/hum"));
     let out = num(0.2);
     let lay2d = move |mut entities: Entities<'_>| {
-        let mut before = None;
+        let art = Sprite::new(SpriteAsset::new("rope/head"));
+        let mut before = hung.then(|| entities.spawn((Transform2d::ORIGIN, art, Head)));
         for link in 0..links {
             let seen = Shape2d::circle(0.1).color(Color::RED);
             let lamp = Light2d::point(Color::WHITE, 1);
             let body = (Body2d::kinematic(), Collider2d::circle(0.1));
             let at = Transform2d::at(out * link, 0);
             let link = entities.spawn((at, seen, lamp, hum, body.0, body.1));
-            if let Some(before) = before.replace(link).filter(|_| hung) {
+            if let Some(before) = &mut before {
                 let on = Transform2d::at(out, 0);
-                entities.attach(link).to(before).keep_local(on);
-            } else if hung {
-                let art = Sprite::new(SpriteAsset::new("rope/head"));
-                entities.insert(link, art);
-                entities.insert(link, Head);
+                entities.attach(link).to(*before).keep_local(on);
+                *before = link;
             }
         }
     };
     let lay3d = move |mut entities: Entities<'_>| {
-        let mut before = None;
+        let art = Model::sphere(0.2);
+        let mut before = hung.then(|| entities.spawn((Transform3d::ORIGIN, art, Head)));
         for link in 0..links {
             let seen = Model::sphere(0.1);
             let lamp = Light3d::point(Color::WHITE, 1);
             let body = (Body3d::kinematic(), Collider3d::sphere(0.1));
             let at = Transform3d::at(out * link, 0, 0);
             let link = entities.spawn((at, seen, lamp, hum, body.0, body.1));
-            if let Some(before) = before.replace(link).filter(|_| hung) {
+            if let Some(before) = &mut before {
                 let on = Transform3d::at(out, 0, 0);
-                entities.attach(link).to(before).keep_local(on);
-            } else if hung {
-                entities.insert(link, Head);
+                entities.attach(link).to(*before).keep_local(on);
+                *before = link;
             }
         }
     };
@@ -208,8 +206,10 @@ fn a_rule_that_changes_every_link_costs_in_proportion_to_them() -> Result {
     for (index, (flat, change)) in changes.into_iter().enumerate() {
         let cost = |links: i32| -> Result<usize> {
             let mut game = things(links, true, flat).test()?;
+            game.step_ticks(3)?;
             // On a grown parent a body has another size than its own transform gives it.
-            game.run(|mut heads: Query<'_, &mut Transform3d, With<Head>>| {
+            game.run(move |mut heads: Query<'_, &mut Transform3d, With<Head>>| {
+                assert_eq!(heads.is_empty(), flat, "the rope is laid");
                 heads.iter_mut().for_each(|at| at.scale = num(1.5));
             })?;
             game.step()?;
@@ -224,6 +224,8 @@ fn a_rule_that_changes_every_link_costs_in_proportion_to_them() -> Result {
             "change {index}: {short}, then {long}"
         );
         assert!(short <= 2 * LINKS as usize, "change {index}: {short}");
+        // Only a 2D body that a rule set going is known by its own transform.
+        assert_eq!(short == 0, index == 0, "change {index}: {short}");
     }
     Ok(())
 }
