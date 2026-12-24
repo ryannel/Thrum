@@ -302,7 +302,9 @@ _gather_sleep = time.sleep
 
 def _run_alive(chain):
     """Whether every process of the launching run is the same live process it was when the lease began."""
-    return all(_process_info(pid) is not None and _process_info(pid)[1:] == (sec, usec) for pid, sec, usec in chain)
+    # Ask once for each: a process can end between two questions.
+    infos = ((_process_info(pid), sec, usec) for pid, sec, usec in chain)
+    return all(info is not None and info[1:] == (sec, usec) for info, sec, usec in infos)
 
 
 WAKE_NAME = "Thrum lease wake"

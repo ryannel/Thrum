@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -64,12 +65,31 @@ class DeviceLock(unittest.TestCase):
     def test_a_run_that_asks_again_at_once_comes_after_the_one_that_waits(self):
         with mock.patch.dict(os.environ, self.env, clear=True):
             first = device_lock.take("gpu", 0)
-            waiting = subprocess.Popen(device_lock.wrap("quiet", ["true"], wait="30s"), stderr=subprocess.PIPE, text=True)
-            self.assertIn("waiting up to 30 s for gpu", waiting.stderr.readline())
+            waiting = subprocess.Popen(device_lock.wrap("quiet", ["true"], wait="8s"), stderr=subprocess.PIPE, text=True)
+            self.assertIn("waiting up to 8 s for gpu", waiting.stderr.readline())
+            # For half its wait it lets others start. Then it is next.
+            self.give_back(device_lock.take("gpu", 0))
+            time.sleep(4.5)
             self.assertIsNone(device_lock.take("gpu", 0), "it would keep out the one that measures")
             self.give_back(first)
             self.assertEqual(waiting.wait(), 0)
             waiting.stderr.close()
+
+    def test_those_that_measure_go_one_after_another(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            first = device_lock.take("gpu", 0, alone=True)
+            drawing = subprocess.Popen(device_lock.wrap("gpu", ["true"], wait="30s"), stderr=subprocess.PIPE, text=True)
+            self.assertIn("waiting", drawing.stderr.readline())
+            second = subprocess.Popen(device_lock.wrap("quiet", ["sleep", "1"], wait="30s"), stderr=subprocess.PIPE,
+                                      text=True)
+            self.assertIn("waiting", second.stderr.readline())
+            time.sleep(0.5)
+            self.give_back(first)
+            time.sleep(1)
+            self.assertIsNone(drawing.poll(), "it waits for both that measure")
+            for command in (second, drawing):
+                self.assertEqual(command.wait(), 0)
+                command.stderr.close()
 
     def test_waits_read_as_seconds_minutes_or_hours(self):
         self.assertEqual([device_lock.seconds(text) for text in ("90", "10s", "5m", "1h")], [90, 10, 300, 3600])

@@ -38,22 +38,14 @@ command = ["python3", "crates/thrum/tests/resolve_feature_trees.py"]
 filter = 'package(thrum-engine) & test(/^feature_closure::/)'
 setup = "sdk-feature-trees"
 
-# The dev-link cases drive separately compiled SDK feature closures. Build
-# their fixtures at admission, so a cold Cargo cache is not part of a tick proof.
-[scripts.setup.sdk-dev-fixtures]
-command = ["python3", "tools/thrum-cli/tests/build_sdk_dev_fixtures.py"]
+# These cases start programs of the SDK: a game with the dev link in it, one without, and a match. The
+# check builds them all; the script finds them, and builds them for a run on its own.
+[scripts.setup.sdk-programs]
+command = ["python3", "tools/thrum-cli/tests/build_sdk_programs.py"]
 
 [[profile.default.scripts]]
-filter = 'package(thrum-cli) & test(/^(dev_(reads|changes|cost)::|playtest_worker::|frame_costs_cli::a_linked_game|input_trace_cli::live_buffer)/)'
-setup = "sdk-dev-fixtures"
-
-# The SDK owns the match worlds. Build their rehearsal before the CLI's case starts.
-[scripts.setup.sdk-match-dev-fixture]
-command = ["python3", "tools/thrum-cli/tests/build_sdk_match_dev_fixture.py"]
-
-[[profile.default.scripts]]
-filter = 'package(thrum-cli) & (test(/^match_(dev_authority|dev_network|dev_reads|invites|lobby|pause|prediction|prediction_3d|profiles|roster|saves|world)::/)|test(/^code_reload_world::code_reload_in_a_match_is_refused_with_reason$/))'
-setup = "sdk-match-dev-fixture"
+filter = 'package(thrum-cli) & test(/^(dev_(changes|cost|reads)::|playtest_worker::|serve_contract::|frame_costs_cli::a_linked_game|input_trace_cli::live_buffer|match_dev_network::mcp_)/)'
+setup = "sdk-programs"
 
 # The sprite-sheet Metal cases read a sheet the workspace's cooker cooks. Cook it first.
 [scripts.setup.sprite-looks-cooked]
@@ -62,14 +54,6 @@ command = ["python3", "crates/thrum/tests/cook_sprite_looks.py"]
 [[profile.default.scripts]]
 filter = 'package(thrum-engine) & test(/sprite_looks_on_metal|lights_on_metal|draw_shapes_on_metal|particle_effects_on_metal|parts_on_metal|draw_scenes_3d_on_metal/)'
 setup = "sprite-looks-cooked"
-
-# The launch contract's cases run the windowless host `thrum serve` builds. Build it first.
-[scripts.setup.sdk-serve-fixture]
-command = ["python3", "tools/thrum-cli/tests/build_sdk_serve_fixture.py"]
-
-[[profile.default.scripts]]
-filter = 'package(thrum-cli) & test(/^serve_contract::/)'
-setup = "sdk-serve-fixture"
 
 # Warm macOS first-launch scanning for the uplifted `thrum` binary and static CLI fixture scripts
 # before `thrum-cli::it` case timers start.
@@ -87,11 +71,6 @@ command = ["python3", "crates/thrum-lightbake/tests/warm_worker_launch.py"]
 [[profile.default.scripts]]
 filter = 'package(thrum-lightbake) & binary(=it)'
 setup = "lightbake-worker-warm-launch"
-
-# The SDK's sound check runs one prediction case of that rehearsal.
-[[profile.default.scripts]]
-filter = 'package(thrum-engine) & test(/^sound_mix::a_predicted_/)'
-setup = "sdk-match-dev-fixture"
 
 [profile.workspace-rerun]
 # The second run of a stopped case: alone, while the Mac's load is measured. Stopped again on a busy
