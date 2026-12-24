@@ -144,6 +144,7 @@ mod missing {
             match *self {}
         }
 
+        #[cfg(feature = "dev")]
         pub(in super::super) fn draws(&self, _: &TestGame) -> bool {
             match *self {}
         }

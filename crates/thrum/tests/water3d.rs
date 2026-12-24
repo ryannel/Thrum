@@ -62,6 +62,7 @@ mod rules {
         pub(super) still: u32,
     }
 
+    #[cfg(feature = "multiplayer")]
     pub(super) fn guest(_: Joined) -> impl Spawn {
         (Transform3d::ORIGIN,)
     }
