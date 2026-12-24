@@ -166,8 +166,11 @@ fn sampled_actions_match_a_device_and_local_controls_stay_on_the_screen() {
     );
     assert_eq!(state(&mut game)["digest"], from_link["digest"]);
     let reopened = Game::start(false, Some(&settings)).oracle("picture");
-    assert_eq!(reopened, json!({"angle": 37.5, "panel": 37.5}));
-    std::fs::remove_file(settings).expect("clean the settings fixture");
+    assert_eq!(
+        reopened,
+        json!({"angle": 25.0, "panel": 25.0}),
+        "what a maker tunes is never kept"
+    );
 }
 
 #[test]
@@ -203,7 +206,7 @@ fn shared_and_local_link_edits_use_the_owner_of_each_control() {
     assert_eq!(shared["tick"], 1);
     assert_eq!(state(&mut game)["assist"], true);
     let stored: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(stored["options.labels"], true);
+    assert_eq!(stored["options.labels"], true, "the player's own option");
     assert!(!stored.as_object().unwrap().contains_key("options.assist"));
     std::fs::remove_file(path).unwrap();
 }

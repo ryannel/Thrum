@@ -101,10 +101,9 @@ picture within 30 seconds of the download with no engine crate compiled.
 ### 4. Let an agent find and drive everything
 
 *Ambition 1.* `thrum describe`, `thrum docs` and the refusals carried a newcomer through a whole 3D game without a look at
-the engine's source. Most of what got in its way is mended: silence where there was a mistake, a menu that no agent could
-press, text with no room and one size. One thing is left:
-
-- **An options menu from one line.** Today an exported web page or Mac app still shows its players the maker's own sliders.
+the engine's source. What got in its way is mended: silence where there was a mistake, a menu that no agent could press,
+text with no room and one size, and an exported game that offered its player the maker's sliders and no options. What is
+left is to see it work for somebody new.
 
 Known by: a second newcomer makes another game and meets none of the faults that the first wrote down.
 

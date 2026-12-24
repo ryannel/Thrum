@@ -45,8 +45,9 @@ pub fn rules_sources(input: TokenStream) -> TokenStream {
 
 /// Declare portable world data.
 ///
-/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it.
-#[proc_macro_derive(Data, attributes(data))]
+/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it. An enum of plain
+/// names is also a `Choice` a player can make, whose words `#[label("..")]` on a name replaces.
+#[proc_macro_derive(Data, attributes(data, label))]
 pub fn data(input: TokenStream) -> TokenStream {
     derive_data(input, None)
 }
@@ -112,13 +113,13 @@ pub fn phase(input: TokenStream) -> TokenStream {
 }
 
 /// Declare a map of shared actions.
-#[proc_macro_derive(Actions, attributes(aim, bind, sent, context))]
+#[proc_macro_derive(Actions, attributes(aim, bind, context, hold, label, sent))]
 pub fn actions(input: TokenStream) -> TokenStream {
     derive_actions(input, true)
 }
 
 /// Declare a map of actions read by the local screen.
-#[proc_macro_derive(LocalActions, attributes(aim, bind, sent, context))]
+#[proc_macro_derive(LocalActions, attributes(aim, bind, context, hold, label, sent))]
 pub fn local_actions(input: TokenStream) -> TokenStream {
     derive_actions(input, false)
 }
@@ -168,6 +169,31 @@ fn context(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     })
 }
 
+/// What a player reads for an action in a menu of controls, and whether it is a button that does its
+/// work for as long as it is held.
+fn action_words(map: &Ident, field: &syn::Field) -> syn::Result<(String, bool)> {
+    let name = field.ident.as_ref().expect("named field");
+    let mut label = choice::words(&name.to_string());
+    let mut holds = false;
+    for attr in &field.attrs {
+        if attr.path().is_ident("label") {
+            label = attr.parse_args::<syn::LitStr>()?.value();
+        } else if attr.path().is_ident("hold") {
+            attr.meta.require_path_only()?;
+            let ty = &field.ty;
+            let written = quote!(#ty).to_string();
+            if written.rsplit("::").next().map(str::trim) != Some("Button") {
+                return Err(syn::Error::new(
+                    field.ty.span(),
+                    format!("T0231: {map}::{name} is not a Button, and only a button is held"),
+                ));
+            }
+            holds = true;
+        }
+    }
+    Ok((label, holds))
+}
+
 /// The constant that names one action, such as `Walk::JUMP`.
 fn action_constant(field: &syn::Field, name: &Ident) -> Tokens {
     let constant = format_ident!(
@@ -195,6 +221,27 @@ fn slot(field: &syn::Field, sent: bool) -> Tokens {
         }
     };
     quote!((stringify!(#name), <#ty as ::thrum::Data>::SCHEMA_ID, #size))
+}
+
+/// What binds an action, and what a player's menu calls it.
+fn field_binding(
+    field: &syn::Field,
+    sources: &[String],
+    aim: &Tokens,
+    (label, holds): (String, bool),
+) -> Tokens {
+    let (name, ty) = (&field.ident, &field.ty);
+    quote! {
+        ::thrum::__derive::FieldBinding {
+            name: stringify!(#name),
+            offset: ::core::mem::offset_of!(Self, #name),
+            bindings: &[#(#sources),*],
+            aim: if <#ty as ::thrum::__derive::BoundField>::AIMS { Some(#aim) } else { None },
+            kind: <#ty as ::thrum::__derive::BoundField>::KIND,
+            label: #label,
+            holds: #holds,
+        }
+    }
 }
 
 fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
@@ -273,14 +320,12 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                     &[#(#sources),*],
                 );
             });
-            field_table.push(quote! {
-                ::thrum::__derive::FieldBinding {
-                    name: stringify!(#field_name),
-                    offset: ::core::mem::offset_of!(Self, #field_name),
-                    bindings: &[#(#sources),*],
-                    aim: if <#ty as ::thrum::__derive::BoundField>::AIMS { Some(#aim) } else { None },
-                }
-            });
+            field_table.push(field_binding(
+                field,
+                &sources,
+                &aim,
+                action_words(name, field)?,
+            ));
         }
         constants.push(action_constant(field, field_name));
         defaults.push(quote!(#field_name: ::core::default::Default::default()));
@@ -502,7 +547,13 @@ fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
 
 fn derive_data(input: TokenStream, marker: Option<&str>) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
+    let choice = if marker.is_none() {
+        choice::expand(&input)
+    } else {
+        Ok(Tokens::new())
+    };
     expand_data(&input, marker)
+        .and_then(|data| choice.map(|choice| quote!(#data #choice)))
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
@@ -1165,8 +1216,8 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
                 fn touch_bindings(bindings: &mut Vec<(Option<::thrum::InputContext>, &'static [::thrum::__derive::TouchBinding])>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::touch_bindings(bindings);)*
                 }
-                fn aims(aims: &mut Vec<::thrum::__derive::AimMap>) {
-                    #(<#field_types as ::thrum::__derive::FrameArgument>::aims(aims);)*
+                fn actions(maps: &mut Vec<::thrum::__derive::ActionMap>) {
+                    #(<#field_types as ::thrum::__derive::FrameArgument>::actions(maps);)*
                 }
                 fn columns(columns: &mut Vec<::thrum::__derive::Column>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::columns(columns);)*
@@ -1221,6 +1272,7 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
     })
 }
 
+mod choice;
 mod content;
 mod settings;
 
@@ -1234,7 +1286,7 @@ pub fn content(input: TokenStream) -> TokenStream {
 }
 
 /// Register shared defaults as a game resource.
-#[proc_macro_derive(Settings, attributes(slider, toggle, readout))]
+#[proc_macro_derive(Settings, attributes(slider, toggle, choice, readout, label))]
 pub fn settings(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     settings::expand(&input)

@@ -64,7 +64,7 @@ yet is **free**.
 | Anything else is pressed on a free pad | Whoever was at the keyboard has changed to that pad |
 | A second has joined | Each has the devices they used last. Keyboard and mouse stay together |
 | A pad is unplugged, or its battery dies | Its player keeps the seat and the game pauses. The next free pad that is pressed is theirs |
-| Somebody goes home | `LocalPlayer::leave` in your menu. The seat is free, and the first player's place goes to the next |
+| Somebody goes home | They choose **Player 2 goes home** in [the pause menu](interface.md#give-the-game-its-options-menu), and the seat is free. In a menu of your own it is `LocalPlayer::leave` |
 
 A saved edit changes none of this: everybody plays on with the device they have. When you rewind to before somebody went
 home, the next pad that joins takes up their character.
@@ -90,8 +90,8 @@ In the picture they share:
 - `rumble.of(player)` shakes that player's pad. `rumble.pulse(..)` alone is the first player's.
 - `MyOffer` holds one question at a time: the first player's, then the next's. `offer.player()` says
   whose it is, for the title of your cards.
-- The controls a player [changes](input.md#let-the-player-remap-controls) are this machine's, and so
-  everybody's.
+- `scene.pause_menu(PauseMenu::new())` is everybody's too. Any of them opens it and works it, and the controls and
+  options they change are this machine's.
 
 ## Two on one keyboard
 
@@ -135,7 +135,7 @@ fn slide(bat: &mut Bat, at: &mut Transform2d, paddle: &Paddle, tick: Tick) {
 ```
 
 `thrum check` refuses an action that lacks a key in either half and names it
-([T0224](errors.md)). A pad that one of the two picks up is the second player's, and the keyboard is then
+([T0224](errors.md)). A key that one of them chooses in the options replaces the one on their own half. A pad that one of the two picks up is the second player's, and the keyboard is then
 the first's alone.
 
 ## Draw your own lobby
@@ -171,7 +171,7 @@ fn couch(mut ui: Ui, mut seats: LocalSeats) {
 ```
 
 - `iter()` is who sits here, the first player first, each a `LocalPlayer`. `leave()` frees their seat from
-  the next tick on. The last one here stays.
+  the next tick on. When the first goes, the next has their place. The last one here stays.
 - `waiting()` is the `PadId` of the pad that asks. **In a picture that reads it the question is yours, and no card is
   drawn**: the lobby above seats people as soon as they press Start. `join(pad)` seats them, and does
   nothing once the pad has a player or every seat is taken.

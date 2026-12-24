@@ -6,6 +6,7 @@ use thrum::prelude::*;
 #[derive(Actions)]
 pub struct Walk {
     #[bind(Keys::WASD, Keys::ARROWS, Pad::LEFT_STICK, Touch::stick())]
+    #[label("Walk")]
     pub go: Stick,
     #[bind(Key::Space, Pad::SOUTH, Touch::button("Jump"))]
     pub jump: Button,
