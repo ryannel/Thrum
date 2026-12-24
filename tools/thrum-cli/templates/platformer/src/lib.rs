@@ -97,7 +97,7 @@ mod tests {
         game.step()?;
         game.screen().click("Player 2 goes home")?;
         game.screen().advance(seconds(0.02))?;
-        game.screen().key(Key::Escape, true);
+        game.screen().click("Resume")?;
         game.step_ticks(3)?;
         assert_eq!(game.players().count(), 1);
         Ok(())

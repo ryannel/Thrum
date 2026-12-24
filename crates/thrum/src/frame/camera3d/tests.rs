@@ -229,7 +229,7 @@ fn a_shake_dies_away_and_leaves_the_view_where_it_was() {
     let mut moved = 0.0_f32;
     for picture in 0..30 {
         camera.settle(None, Room::default(), false, 1.0 / 60.0);
-        camera.apply_shake(picture as f32 / 60.0);
+        camera.apply_shake(picture as f32 / 60.0, 1.0);
         let away = Point::from_array(camera.eye()).distance(Point::from_array(still.eye));
         assert!(away < 0.75);
         moved = moved.max(away);

@@ -13,6 +13,7 @@ pub(super) fn start(
     handoff: ReloadHandoff,
 ) -> crate::Result<(TestGame, ReloadOutcome)> {
     next.description.save_setup = running.storage.hand_on();
+    next.description.save_setup.options = running.options_now();
     next.start_for_reload(handoff)
 }
 

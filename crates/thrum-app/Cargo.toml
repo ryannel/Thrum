@@ -13,10 +13,13 @@ autotests = false
 [features]
 # Native qualification captures use compressed spools. The SDK's window
 # and fixed-picture capture don't need them.
-default = ["qualification-compression", "scene-page"]
+default = ["qualification-compression", "scene-page", "panel"]
 # The page of an engine scene, opened by `sky::run`. A game has a page of its own, and without this
 # feature its program does not carry a second one.
 scene-page = []
+# The frame profiler among the controls that a maker works beside a running program. A finished game has
+# no such panel and declares nothing for one.
+panel = []
 # Keep SHA-2 tuning on the target dependency, not on this feature. Cargo
 # also resolves the feature alongside the non-Apple capture test dependencies.
 qualification-compression = ["dep:zstd"]
@@ -30,7 +33,7 @@ live-shaders = ["thrum-render/live-shaders"]
 # Answer `thrum mcp` from an engine scene that draws off-screen, and say what a frame cost and why a pixel
 # looks as it does. Only a development build selects it, so a shipped program has neither the link nor the
 # crate it needs.
-dev-link = ["live-shaders", "dep:thrum-link", "dep:serde"]
+dev-link = ["live-shaders", "panel", "dep:thrum-link", "dep:serde"]
 # The Mac shell's gamepad route: GameController input and Core Haptics rumble.
 gamepad = []
 

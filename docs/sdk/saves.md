@@ -426,10 +426,12 @@ an empty one for a fresh start. A run without a window keeps its own in the proj
 An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
 the slots in the page's storage for that address. A test keeps them in memory and writes nothing.
 
-The player's settings and changed controls are kept beside the slots, in `settings.json` and
-`bindings.json`, and written the same way. If one can't be read, the game opens on its defaults, prints
-`T0315`, and keeps the old file as `settings.unreadable.json` or `bindings.unreadable.json`. A stored
-setting outside today's range moves to the nearest value in it.
+The player's options and changed controls are kept beside the slots, in `settings.json` and
+`bindings.json`, and written the same way. The next start has them before its first tick. If one can't
+be read, the game opens on its defaults, prints `T0315`, and keeps the old file as
+`settings.unreadable.json` or `bindings.unreadable.json`. A stored option outside today's range moves to
+the nearest value in it. The values you tune, which `Game::settings` and `Game::local_settings`
+register, are not kept: they start as your source says.
 
 ## Record a run and replay it
 

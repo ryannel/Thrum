@@ -1,7 +1,4 @@
-use crate::frame::{
-    input::{DeviceInput, InputContext, ScreenInput},
-    pad::FieldBinding,
-};
+use crate::frame::input::{DeviceInput, InputContext, ScreenInput};
 
 use std::{
     any::{Any, TypeId},
@@ -234,7 +231,7 @@ pub(crate) struct Map {
         Option<InputContext>,
         &'static [crate::frame::touch::TouchBinding],
     ),
-    aims: Option<crate::frame::aim::AimMap>,
+    actions: crate::frame::actions::ActionMap,
 }
 
 impl Map {
@@ -260,7 +257,7 @@ impl Map {
             allocate: || Box::new(Values::<A>::default()),
             capture: (A::CONTEXT, A::MOUSE_LOOK),
             touch: (A::CONTEXT, A::TOUCH_CONTROLS),
-            aims: crate::frame::aim::AimMap::of::<A>(),
+            actions: crate::frame::actions::ActionMap::of::<A>(),
         }
     }
 }
@@ -395,15 +392,8 @@ impl Maps {
         self.maps.iter().map(|(map, _)| map.touch)
     }
 
-    /// Every action map's name, with its bound fields.
-    pub(crate) fn fields(&self) -> impl Iterator<Item = (&'static str, &'static [FieldBinding])> {
-        self.maps
-            .iter()
-            .map(|(map, values)| (map.name, values.bound()))
-    }
-
-    pub(crate) fn aims(&self) -> impl Iterator<Item = crate::frame::aim::AimMap> {
-        self.maps.iter().filter_map(|(map, _)| map.aims)
+    pub(crate) fn actions(&self) -> impl Iterator<Item = crate::frame::actions::ActionMap> {
+        self.maps.iter().map(|(map, _)| map.actions)
     }
 
     /// The heading or aim this player holds in a map.
@@ -671,7 +661,6 @@ trait MapValues: Send + Sync {
         sampled: Option<&ScreenInput>,
     ) -> Result<crate::dev::ActionEdit>;
 
-    fn bound(&self) -> &'static [FieldBinding];
     fn look(&self, seat: usize, field: &str) -> Option<crate::Aim>;
     fn poll_devices(&mut self, seat: usize, input: &ScreenInput, controls: Option<&dyn MapValues>);
     fn any(&self) -> &dyn Any;
@@ -713,10 +702,6 @@ impl<A: Actions> Default for Values<A> {
 }
 
 impl<A: Actions> MapValues for Values<A> {
-    fn bound(&self) -> &'static [FieldBinding] {
-        A::FIELDS
-    }
-
     #[cfg(all(
         feature = "dev",
         feature = "ui",

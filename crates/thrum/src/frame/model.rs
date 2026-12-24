@@ -10,7 +10,7 @@ use super::{
     EventCursor, FrameArgument, FrameContext,
     held::{Hand, Hold, Shrink},
     kick::{Kick, Kicks, Moved},
-    look::{IdentityHasher, Looks, Shown},
+    look::{Flash, IdentityHasher, Looks, Shown},
 };
 
 mod asset;
@@ -458,7 +458,7 @@ pub(crate) struct ModelDressing {
     scale: [f32; 3],
     tint: Option<Color>,
     material: Option<Material>,
-    flash_until: Option<f32>,
+    flash: Option<Flash>,
     hidden: bool,
     playing: Option<Screened>,
     /// Where the player holds it in this picture.
@@ -484,7 +484,7 @@ impl Default for ModelDressing {
             scale: [1.0; 3],
             tint: None,
             material: None,
-            flash_until: None,
+            flash: None,
             hidden: false,
             playing: None,
             hold: None,
@@ -548,11 +548,20 @@ impl ModelDressing {
 
     /// The material this picture shows for a model made of `own`.
     pub(crate) fn material(&self, own: Material) -> Material {
-        if self.flash_until.is_some() {
-            return Material::glowing(Color::WHITE);
-        }
         let shown = self.material.unwrap_or(own);
-        self.tint.map_or(shown, |tint| shown.tinted(tint))
+        let shown = self.tint.map_or(shown, |tint| shown.tinted(tint));
+        match self.flash {
+            Some(flash) if flash.strength >= 1.0 => Material::glowing(Color::WHITE),
+            Some(flash) => {
+                let by = crate::num(flash.strength);
+                let mut lit = shown.glow(shown.glow.max(by));
+                for channel in &mut lit.color.0[..3] {
+                    *channel += (Num::ONE - *channel) * by;
+                }
+                lit
+            }
+            None => shown,
+        }
     }
 
     /// Move a model that is already turned along the world's axes, and size it on its own.
@@ -584,17 +593,17 @@ impl ModelDressings {
         self.hand = None;
         self.index.clear();
         self.slots.retain_mut(|(_, dressing)| {
-            let flash_until = dressing.flash_until.filter(|until| *until > time);
+            let flash = dressing.flash.filter(|flash| flash.plays(time));
             let playing = dressing.playing.filter(|screened| screened.asked);
             *dressing = ModelDressing {
-                flash_until,
+                flash,
                 playing: playing.map(|screened| Screened {
                     asked: false,
                     ..screened
                 }),
                 ..ModelDressing::default()
             };
-            flash_until.is_some() || playing.is_some()
+            flash.is_some() || playing.is_some()
         });
         for (slot, (entity, _)) in (0..).zip(&self.slots) {
             self.index.insert(*entity, slot);
@@ -838,8 +847,8 @@ impl ShownModel<'_> {
     /// fn hit(hero: &mut thrum::ShownModel) { hero.flash(thrum::seconds(0.1)); }
     /// ```
     pub fn flash(&mut self, duration: Seconds) {
-        let until = self.time + duration.num().float().max(0.0);
-        self.set(|dressing| dressing.flash_until = Some(until));
+        let flash = self.looks.borrow().flashes.begin(self.time, duration);
+        self.set(|dressing| dressing.flash = flash);
     }
 
     /// Play a clip on this screen in place of the one the world plays, blending out of the clip

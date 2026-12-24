@@ -1160,8 +1160,8 @@ impl Camera3d {
         }
     }
 
-    /// Lay any playing shake over the settled view.
-    pub(crate) fn apply_shake(&mut self, clock: f32) {
+    /// Lay any playing shake over the settled view, as much of it as the player wants.
+    pub(crate) fn apply_shake(&mut self, clock: f32, strength: f32) {
         let Some(mut shake) = self.shake else { return };
         let start = *shake.start.get_or_insert(clock);
         let time = self.shake_time.num().float();
@@ -1171,7 +1171,7 @@ impl Camera3d {
             return;
         }
         let fade = 1.0 - elapsed.max(0.0) / time;
-        let reach = shake.amount * fade * fade;
+        let reach = shake.amount * fade * fade * strength;
         let [across, up, lean] = [0, 1, 2].map(|axis| reach * tremor(clock, axis));
         let moved = self.shown.rotation * Point::new(across, up, 0.0);
         self.shown.eye = (Point::from_array(self.shown.eye) + moved).to_array();

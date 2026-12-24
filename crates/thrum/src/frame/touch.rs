@@ -63,6 +63,10 @@ pub enum TouchBinding {
     Look,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing about the button, and they change apart"
+)]
 #[derive(Clone, Copy, Default)]
 pub(crate) struct TouchButtonState {
     pub(crate) label: &'static str,
@@ -76,6 +80,8 @@ pub(crate) struct TouchButtonState {
     pub(crate) shared_frames: usize,
     pub(crate) ticks: usize,
     pub(crate) released: bool,
+    /// Whether its last press put it on, for a player who presses once in place of holding.
+    pub(crate) latched: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -574,6 +580,7 @@ fn clamp_in_safe((origin, size): ([f32; 2], [f32; 2]), pos: [f32; 2], radius: f3
 
 fn press_button(button: &mut TouchButtonState, epoch: u64, accepts_play_presses: bool) {
     if !button.held {
+        button.latched = button.epoch != epoch || !button.latched;
         button.epoch = epoch;
         button.shared = accepts_play_presses;
         button.frames = button.frames.saturating_add(1);

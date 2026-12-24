@@ -48,7 +48,7 @@ fn marked(mut seen: ResMut<'_, Seen>, mut feel: ResMut<'_, Feel>) {
 
 fn describe(probe: Arc<Mutex<Picture>>) -> Game {
     Game::new("Settings")
-        .local_settings::<Sun>()
+        .local_options::<Sun>()
         .settings::<Feel>()
         .resource(Seen::default())
         .scene(move |scene: &mut Scene| {
@@ -233,8 +233,8 @@ fn settings_with_the_same_group_keep_the_owner_of_each_control() {
     let file = scratch.join("settings.json");
     let open = || {
         Game::new("Control owners")
-            .local_settings::<display::Options>()
-            .local_settings::<diagnostic::Options>()
+            .local_options::<display::Options>()
+            .local_options::<diagnostic::Options>()
             .settings::<difficulty::Options>()
             .scene(|_: &mut Scene| {})
             .test_setup()
@@ -260,4 +260,116 @@ fn settings_with_the_same_group_keep_the_owner_of_each_control() {
         );
     }
     assert!(!reopened.resource::<difficulty::Options>().unwrap().assist);
+}
+
+#[derive(Data, Default, Copy)]
+enum Difficulty {
+    Easy,
+    #[default]
+    Normal,
+    VeryHard,
+}
+
+#[derive(Settings)]
+struct Rules {
+    #[choice]
+    difficulty: Difficulty,
+    #[slider(1.0..=9.0, default = 3.0, step = 1.0)]
+    lives: Num,
+}
+
+#[derive(Settings)]
+struct Tuning {
+    #[slider(0.0..=9.0, default = 2.0)]
+    jump: Num,
+}
+
+#[derive(Settings)]
+struct Glare {
+    #[slider(0.0..=9.0, default = 2.0)]
+    amount: f32,
+}
+
+#[derive(Resource, Default)]
+struct Started(Option<(Difficulty, Num)>);
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "typed SDK rule parameters are passed by value"
+)]
+fn begin(rules: Res<'_, Rules>, mut started: ResMut<'_, Started>) {
+    started.0 = Some((rules.difficulty, rules.lives));
+}
+
+#[test]
+fn a_players_options_are_back_before_the_first_rule_and_a_tuning_value_is_not_kept() {
+    let scratch = Scratch::new("sdk-options");
+    let file = scratch.join("settings.json");
+    let open = || {
+        Game::new("Options")
+            .options::<Rules>()
+            .settings::<Tuning>()
+            .local_settings::<Glare>()
+            .resource(Started::default())
+            .scene(|scene: &mut Scene| scene.on_enter(begin))
+            .test_setup()
+            .settings_file(&file)
+            .start()
+            .unwrap()
+    };
+    let mut game = open();
+    game.step().unwrap();
+    let started = |game: &thrum::TestGame| game.resource::<Started>().unwrap().0;
+    assert_eq!(started(&game), Some((Difficulty::Normal, num(3.0))));
+    let mut screen = game.screen();
+    screen
+        .edit_setting("rules.difficulty", Difficulty::VeryHard)
+        .unwrap();
+    for (key, value) in [
+        ("rules.lives", 7.0),
+        ("tuning.jump", 5.0),
+        ("glare.amount", 4.0),
+    ] {
+        screen.edit_setting(key, value).unwrap();
+    }
+    // Two chosen before a tick are both admitted by it, and written once it has them.
+    game.step().unwrap();
+    game.screen().picture(true).unwrap();
+    drop(game);
+    let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(
+        kept,
+        serde_json::json!({"rules.difficulty": "VeryHard", "rules.lives": 7.0})
+    );
+
+    let mut again = open();
+    again.step().unwrap();
+    assert_eq!(started(&again), Some((Difficulty::VeryHard, num(7.0))));
+    assert_eq!(again.resource::<Tuning>().unwrap().jump, 2);
+}
+
+#[test]
+fn a_choice_that_is_gone_leaves_the_games_own() {
+    let scratch = Scratch::new("sdk-gone-choice");
+    let file = scratch.join("settings.json");
+    std::fs::write(
+        &file,
+        r#"{"rules.difficulty": "Nightmare", "rules.lives": 40}"#,
+    )
+    .unwrap();
+    let mut game = Game::new("Options")
+        .options::<Rules>()
+        .scene(|_: &mut Scene| {})
+        .test_setup()
+        .settings_file(&file)
+        .start()
+        .unwrap();
+    game.step().unwrap();
+    let rules = game.resource::<Rules>().unwrap();
+    assert_eq!(
+        (rules.difficulty, rules.lives),
+        (Difficulty::Normal, num(9.0))
+    );
+    let said = game.screen().diagnostics().join("\n");
+    assert!(said.contains("Easy, Normal, Very hard"), "{said}");
 }

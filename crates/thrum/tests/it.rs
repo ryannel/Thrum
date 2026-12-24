@@ -43,6 +43,7 @@ mod pad_input;
 mod particle_effects;
 #[cfg(feature = "multiplayer")]
 mod pause_holds;
+mod pause_menu;
 mod queued_offers;
 mod replay;
 mod rules;

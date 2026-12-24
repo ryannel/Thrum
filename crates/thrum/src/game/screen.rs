@@ -116,13 +116,41 @@ impl TestGame {
         self.sync_touch_bindings();
     }
 
-    /// Keep this screen's aims for every map a rule or a frame function reads.
-    pub(super) fn watch_aims(&mut self) {
-        let local = self.frames.iter().flatten().flat_map(|frame| &frame.aims);
-        self.screen
-            .input
-            .aims
-            .watch(self.authority.program.input.aims().chain(local.copied()));
+    /// Keep this screen's aims for every map a rule or a frame function reads, and the maps
+    /// themselves for the menu that lists them.
+    pub(super) fn watch_actions(&mut self) {
+        let shared = self.authority.program.input.actions();
+        let local = self
+            .frames
+            .iter()
+            .flatten()
+            .flat_map(|frame| &frame.actions);
+        let input = &mut self.screen.input;
+        input.maps.clear();
+        for map in shared.chain(local.copied()) {
+            if !input.maps.iter().any(|known| known.name == map.name) {
+                input.maps.push(map);
+            }
+        }
+        input.aims.watch(input.maps.iter().copied());
+    }
+
+    /// The platform took the pointer for this screen, or gave it back.
+    pub(super) fn pointer_captured(&mut self, captured: bool) {
+        let wanted = self.wants_pointer();
+        self.screen.input.captured(captured, wanted);
+    }
+
+    /// Say what of the picture this game gives its player to change.
+    pub(super) fn describe_window(&mut self) {
+        let cameras = [
+            std::any::TypeId::of::<crate::Camera2d>(),
+            std::any::TypeId::of::<crate::Camera3d>(),
+        ];
+        let mut frames = self.frames.iter().flatten();
+        let window = self.screen.window.get_mut();
+        window.shakes = frames.any(|frame| cameras.iter().any(|kind| frame.takes_screen(*kind)));
+        window.lit = self.views.iter().any(|view| view.camera3d.is_some());
     }
 
     /// Whether an aim holds the pointer, and so reads the mouse's raw movement.
@@ -479,6 +507,26 @@ impl TestGame {
         Some(pause)
     }
 
+    /// Write what the frame functions saved, and what the player chose.
+    fn keep_what_was_asked(&mut self) -> Result {
+        let saves = std::mem::take(self.screen.save_requests.get_mut());
+        self.save_committed_requests(saves);
+        #[cfg(feature = "multiplayer")]
+        for (slot, reason) in self.screen.match_saves.refused.get_mut().drain(..) {
+            self.storage.fail(slot.name(), reason);
+        }
+        self.persist_settings()?;
+        self.persist_bindings();
+        Ok(())
+    }
+
+    fn move_camera_on(&mut self, dt: f32) {
+        if let Some(mut camera) = self.screen.value::<crate::Camera2d>() {
+            camera.advance(dt);
+            self.screen.set_value(camera);
+        }
+    }
+
     pub(super) fn draw_sample(
         &mut self,
         dt: f32,
@@ -508,6 +556,7 @@ impl TestGame {
         } else {
             self.camera_turn(self.screen.value().as_ref())
         };
+        let world_is_theirs = self.changes_the_world();
         let world = self.runtime.read();
         let screen = &mut self.screen;
         #[cfg(feature = "multiplayer")]
@@ -516,7 +565,7 @@ impl TestGame {
         // A clip or a flash outlasts its picture, so its slot is freed with its entity;
         // a slot only this picture dressed is freed at the next picture's start.
         looks.dressing.retain(|entity, dressing| {
-            dressing.playing.is_none() && dressing.flash_until.is_none()
+            dressing.playing.is_none() && dressing.flash.is_none()
                 || world.handle(entity.stable()).is_some()
         });
         // A scene can draw as many sprites in a picture as it can hold entities.
@@ -610,6 +659,10 @@ impl TestGame {
         );
         let settled3d =
             picture3d.and_then(|picture| super::camera3d::settle_before_frame(screen, picture));
+        screen
+            .asked_options
+            .get_mut()
+            .clone_from(&self.inputs.settings);
         screen.draw(
             &mut self.frames[frame_scene],
             state,
@@ -625,7 +678,14 @@ impl TestGame {
                 &self.authority.program.content,
                 &self.authority.program.prefabs,
             ),
+            crate::frame::menu::Offered {
+                local: &self.local_settings,
+                shared: &self.shared_settings,
+                world_is_theirs,
+            },
         )?;
+        // What the menu changed about the world goes to its next tick.
+        self.inputs.settings = std::mem::take(self.screen.asked_options.get_mut());
         // A frame function that edited the rig, cut, retargeted or shook lands
         // in the picture that made the call.
         super::camera::finish_after_frame(
@@ -674,19 +734,8 @@ impl TestGame {
             self.gather_sprite_poses(&page, alpha);
         }
         self.tell_idle();
-        let saves = std::mem::take(self.screen.save_requests.get_mut());
-        self.save_committed_requests(saves);
-        #[cfg(feature = "multiplayer")]
-        for (slot, reason) in self.screen.match_saves.refused.get_mut().drain(..) {
-            self.storage.fail(slot.name(), reason);
-        }
-        self.persist_settings()?;
-        self.persist_bindings();
-        let screen = &mut self.screen;
-        if let Some(mut camera) = screen.value::<crate::Camera2d>() {
-            camera.advance(dt);
-            screen.set_value(camera);
-        }
+        self.keep_what_was_asked()?;
+        self.move_camera_on(dt);
         self.grant_seat_wishes();
         let requested = self.ask_for_pause();
         if let Some(queues) = queues {
@@ -1009,7 +1058,7 @@ impl TestScreen<'_> {
     /// ```
     pub fn pointer_captured(&mut self, captured: bool) {
         self.0.observe_input(|| Raw::Captured(captured));
-        self.0.screen.input.captured(captured);
+        self.0.pointer_captured(captured);
     }
 
     /// Offer a pointer click, with the option for the platform to capture on that gesture.
@@ -1559,20 +1608,61 @@ impl TestScreen<'_> {
         ))
     }
 
+    /// Give a slider, a toggle or a choice a value by the words a player reads: `"40%"`, `"Off"`,
+    /// `"Very hard"`. A slider also takes its number, `"0.4"`.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn menu(mut ui: Ui, mut mix: Screen<Mix>) { ui.slider("Music", &mut mix.music, 0.0..=1.0); }
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(menu)).test().unwrap();
+    /// game.screen().set("Music", "40%").unwrap();
+    /// assert_eq!(game.screen().shown("Music").as_deref(), Some("40%"));
+    /// ```
+    /// # Errors
+    /// The control is absent, blocked by a modal, ambiguous, or disabled, it cannot have that value,
+    /// or the picture could not be drawn.
+    pub fn set(&mut self, label: &str, value: &str) -> Result {
+        self.work(TestTarget::Label(label.to_owned()), Some(value))
+    }
+
+    /// The value a slider, a toggle or a choice shows, as a player reads it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn menu(mut ui: Ui, mut on: Screen<bool>) { ui.toggle("Subtitles", &mut on); }
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(menu)).test().unwrap();
+    /// assert_eq!(game.screen().shown("Subtitles").as_deref(), Some("Off"));
+    /// ```
+    pub fn shown(&mut self, label: &str) -> Option<String> {
+        self.observe_interface().ok()?;
+        let interface = self.0.screen.interface.borrow();
+        let mut controls = interface.controls();
+        controls
+            .find(|control| control.label == label)?
+            .works
+            .shown()
+    }
+
     fn activate(&mut self, target: TestTarget) -> Result {
+        self.work(target, None)
+    }
+
+    fn work(&mut self, target: TestTarget, value: Option<&str>) -> Result {
         self.observe_interface()?;
         let game = &mut *self.0;
         let interface = game.screen.interface.get_mut();
-        let id = target.resolve(interface)?;
+        let (id, edit) = target.resolve(interface, value)?;
         // The layout id contains a host-sized ordinal and cannot travel
         // between a native recording and a browser replay.
-        game.observe_input(|| match &target {
-            TestTarget::Label(text) => Raw::ClickLabel(text.clone()),
-            TestTarget::Key(text, _) => Raw::ChooseKey(text.clone()),
+        game.observe_input(|| match (&target, value) {
+            (TestTarget::Label(text), Some(value)) => Raw::SetValue(text.clone(), value.to_owned()),
+            (TestTarget::Label(text), None) => Raw::ClickLabel(text.clone()),
+            (TestTarget::Key(text, _), _) => Raw::ChooseKey(text.clone()),
         });
         game.screen.interface.get_mut().test_activation = Some(TestActivation {
             target,
             id,
+            edit,
             consumed: false,
         });
 
@@ -1621,6 +1711,7 @@ impl TestScreen<'_> {
                 Element::Text(label, ..) => label.contains(text),
                 Element::Control(control) => {
                     control.label.contains(text)
+                        || control.works.says(text)
                         || control
                             .detail
                             .as_ref()
@@ -1686,7 +1777,9 @@ impl TestScreen<'_> {
         let touch = (!modal)
             .then(|| self.0.screen.input.touch.buttons_on(points))
             .flatten();
-        Display::cut_text(&self.0.theme, (size, density), groups, touch.as_ref())
+        let larger = self.0.screen.comfort().text_size.times();
+        let theme = self.0.theme.scale(self.0.theme.scale * larger);
+        Display::cut_text(&theme, (size, density), groups, touch.as_ref())
     }
 
     /// Each text, title and control's label in the current picture, with the look it is drawn in,

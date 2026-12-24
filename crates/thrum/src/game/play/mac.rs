@@ -160,6 +160,9 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         Some(home.join("Library/Application Support/Thrum").join(package))
     });
     let choices = folder.clone();
+    if let Some(folder) = &folder {
+        game.begin_with_choices_in(folder);
+    }
     game.description.save_setup.backend =
         folder.map_or(crate::save::Backend::Memory, crate::save::Backend::native);
     #[cfg(feature = "multiplayer")]
@@ -341,7 +344,8 @@ fn offscreen(
     #[cfg(feature = "dev")]
     if options.dev_offscreen {
         return ControlFlow::Break(
-            dev_session::run(hosted, options.offscreen_extent()).map_err(|error| error.to_string()),
+            dev_session::run(hosted, options.offscreen_extent(), options.shot_density)
+                .map_err(|error| error.to_string()),
         );
     }
     if let Some(costs) = options.costs.take() {
@@ -647,6 +651,31 @@ impl LaunchOptions {
 /// Pictures in which smooth edges, bounced light and the eye settle after a cut.
 const SETTLED: u64 = 32;
 
+/// Lay the interface out as a window on a display of this density does.
+#[cfg_attr(
+    not(feature = "ui"),
+    expect(
+        unused_variables,
+        clippy::unnecessary_wraps,
+        reason = "a game without an interface looks the same at any density"
+    )
+)]
+fn at_density(
+    offscreen: &mut Offscreen<Hosted>,
+    extent: [u32; 2],
+    density: Option<f64>,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    #[cfg(feature = "ui")]
+    if let Some(density) = density {
+        offscreen.interface_output(thrum_app::OutputMetrics {
+            extent,
+            density,
+            insets: [0.0; 4],
+        })?;
+    }
+    Ok(())
+}
+
 fn shot(
     game: Hosted,
     file: &Path,
@@ -662,17 +691,7 @@ fn shot(
     } = pollster::block_on(open_device(&game))?;
     let target = u64::from(game.rate()) * 3 / 4;
     let mut offscreen = Offscreen::new(game.still(), &device, &capabilities, &queue, extent)?;
-    // A proof's display density: the interface lays out at it, as a window on such a display does.
-    #[cfg(feature = "ui")]
-    if let Some(density) = density {
-        offscreen.interface_output(thrum_app::OutputMetrics {
-            extent,
-            density,
-            insets: [0.0; 4],
-        })?;
-    }
-    #[cfg(not(feature = "ui"))]
-    let _ = density;
+    at_density(&mut offscreen, extent, density)?;
     // The camera takes its place for the shot. A 3D picture builds up over the frames after a cut.
     let snap = if offscreen.host().world().is_3d() {
         45 - SETTLED
