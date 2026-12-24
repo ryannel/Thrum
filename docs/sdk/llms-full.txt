@@ -4930,7 +4930,7 @@ thrum shot phone.png --size 1170x2532 --density 3
 `thrown.png` is then the last picture, and a path with no extension is a folder that keeps every
 picture:
 
-```json
+```text
 {"rate": 120, "seconds": 3, "script": [
   {"at": 0.2, "for": 0.8, "key": "W"},
   {"at": 0.6, "for": 0.5, "move": [260, -60]},
