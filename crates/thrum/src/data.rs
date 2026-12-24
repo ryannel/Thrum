@@ -978,7 +978,7 @@ pub trait PhaseType: Data {
 /// thrum::__derive::dev_fields! { const DEV_ONLY: bool = true; }
 /// ```
 #[doc(hidden)]
-#[cfg(feature = "dev")]
+#[cfg(all(feature = "dev", not(rust_analyzer)))]
 #[macro_export]
 macro_rules! __thrum_dev_fields { ($($methods:item)*) => { $($methods)* }; }
 
@@ -988,7 +988,7 @@ macro_rules! __thrum_dev_fields { ($($methods:item)*) => { $($methods)* }; }
 /// thrum::__derive::dev_fields! { const DEV_ONLY: bool = true; }
 /// ```
 #[doc(hidden)]
-#[cfg(not(feature = "dev"))]
+#[cfg(any(not(feature = "dev"), rust_analyzer))]
 #[macro_export]
 macro_rules! __thrum_dev_fields {
     ($($methods:item)*) => {};

@@ -77,6 +77,20 @@ An edit under `crates/` shows in the next build of every such game, and only the
 engine compiled for games is not the one `./dev` compiles, so the first game takes a few minutes. It is kept in
 `~/.thrum`, or in the folder `THRUM_HOME` names. [Pin the SDK](docs/sdk/manifest.md) has the rest.
 
+### A release on this Mac
+
+Two scripts show how the engine arrives for somebody who has no copy of it. Nothing leaves the Mac:
+
+```sh
+python3 scripts/sdk_release.py tmp/release           # the two crates and the downloads, 15 minutes the first time
+python3 scripts/sdk_arrival.py tmp/release start     # from an empty account to a picture; --other has another Rust
+```
+
+`sdk_arrival.py` also tries an editor in every template, a damaged and a stopped download with a full disk, and an engine
+compiled from the source in the crate. After a change to the tool alone, `sdk_release.py --again` takes a few minutes.
+Both work in `/private/tmp`: delete `/private/tmp/thrum-release` when you are done. [The delivery design](docs/plans/next/deliver.md)
+says why it is made so.
+
 ## Code
 
 Start from [the roadmap](docs/plans/ROADMAP.md), [where things live](docs/plans/ARCHITECTURE.md), the owning design and

@@ -30,7 +30,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **A game names one crate, and the engine is compiled once for every game on a Mac.** One line in `Cargo.toml` names a
   revision, or a checkout whose edits then show in every game that names it. There are no features to choose and nothing to
   patch, a game may add any crate beside the engine, and a page is refused only a second `wasm-bindgen`
-  ([the manifest](../sdk/manifest.md)).
+  ([the manifest](../sdk/manifest.md)). rust-analyzer explains the engine's items, opens their source and checks a save.
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
 - **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
   name or a question, and a wrong request is refused with the field at fault and what it may be.
@@ -88,10 +88,12 @@ Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step t
 812 MB of history, and the first game on an engine revision compiles the engine for 3 to 4 minutes.
 [Design](next/deliver.md).*
 
-- **A game names a version.** A registry holds the one crate that a game names today by a revision, and the small command
-  that fetches the rest.
-- **The engine arrives compiled,** as Rust's own library does, with its source beside it for editors and other compilers.
-- **It is built and tried here first,** from a registry and a download server on this Mac. Nothing goes out before
+A release can be made and installed on this Mac today ([how](../../CONTRIBUTING.md#a-release-on-this-mac)): a small command
+from a registry fetches the engine compiled, with its source beside it. What is left:
+
+- **Versions.** Two side by side, and forward and back by the one line in a game's manifest.
+- **Chrome and the iPhone.** Their engines arrive compiled too.
+- **One command makes a release** and stops at what must not go out. Nothing goes out before
   [its name, licence, home and keys are agreed](#waiting-for-the-owner).
 
 Known by: in an account with an empty Cargo folder and no copy of Thrum, one command installs it, and a new game shows its first
