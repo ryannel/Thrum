@@ -185,6 +185,33 @@ fn a_miss_that_the_graphics_chip_did_not_cause_costs_no_quality() {
 }
 
 #[test]
+fn a_page_whose_display_turned_slower_keeps_its_picture() {
+    // Every picture now stays for 16 ms on what was a 120 Hz display.
+    let quality_after = |finished| {
+        let mut policy = Governor::new(RenderScale::Native, display(8));
+        for order in 1..40 {
+            let cost = policy.animation_frame(ms(16), ms(1), finished);
+            policy.observe(order, policy.mark(), cost);
+            policy.commit(ms(order * 16));
+        }
+        (policy.state().scale, policy.state().limit)
+    };
+    // The chip had each one ready in 3 ms, so a smaller one would stay as long.
+    assert_eq!(
+        quality_after(Some(ms(3))),
+        (RenderScale::Native, Limit::Nothing)
+    );
+    // It took 12, or nobody knows: then the picture gives way.
+    for slow in [Some(ms(12)), None] {
+        let (scale, limit) = quality_after(slow);
+        assert!(
+            scale.percent() < 100 && limit == Limit::Graphics,
+            "{slow:?}"
+        );
+    }
+}
+
+#[test]
 fn animation_frame_budget_allows_idle_at_the_display_cadence() {
     let mut policy = Governor::new(RenderScale::Native, display(16));
     for order in 1..15 {

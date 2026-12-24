@@ -10,7 +10,13 @@ use crate::{
     synthetic::{NativeOutcome, NativeSegment, PreparedSynthetic},
     timing::TimingCategory,
 };
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
 
 // Browser validation scopes resolve on a later event-loop turn.
 pub(super) type PendingReceiver =
@@ -60,7 +66,26 @@ pub(super) struct GovernorHost {
     first_frame: bool,
     /// The world's last update, which holds up every picture beside it when both share a thread.
     world: Duration,
+    finished: Finished,
     knobs: GovernorKnobs,
+}
+
+/// How long after its submission the graphics chip had finished the last picture, in nanoseconds.
+/// Zero until one is finished.
+#[derive(Clone, Default)]
+pub(super) struct Finished(Arc<AtomicU64>);
+
+impl Finished {
+    pub(super) fn after(&self, elapsed: Duration) {
+        let nanoseconds = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
+        self.0.store(nanoseconds.max(1), Ordering::Release);
+    }
+
+    fn get(&self) -> Option<Duration> {
+        Some(self.0.load(Ordering::Acquire))
+            .filter(|&nanoseconds| nanoseconds != 0)
+            .map(Duration::from_nanos)
+    }
 }
 
 struct GovernorKnobs {
@@ -332,6 +357,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             frame_transition: (self.generation, self.presenter_generation),
             first_frame: false,
             world: Duration::ZERO,
+            finished: Finished::default(),
             knobs: GovernorKnobs {
                 committed: Arc::from([]),
                 apply_tier: true,
@@ -451,23 +477,39 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.governor.as_ref()?.policy.last_observed_order()
     }
 
-    /// Feed an elapsed RAF interval when the browser device cannot report GPU timestamps, and how
-    /// long the page itself worked in it.
-    pub fn governor_animation_frame(&mut self, order: u64, interval: Duration, page: Duration) {
+    /// Feed an elapsed RAF interval when the browser device cannot report GPU timestamps, how long
+    /// the page itself worked in it and how soon the graphics chip had finished its picture, as
+    /// [`finished_in`](Self::finished_in) says it.
+    pub fn governor_animation_frame(
+        &mut self,
+        order: u64,
+        interval: Duration,
+        page: Duration,
+        finished: Option<Duration>,
+    ) {
         if let Some(governor) = &mut self.governor {
             let mark = governor.policy.mark();
-            governor.policy.observe(
-                order,
-                mark,
-                FrameCost {
-                    elapsed: interval,
-                    scale_dependent: Duration::ZERO,
-                    processor: page,
-                    world: governor.world.min(page),
-                    source: TimingSource::AnimationFrame,
-                },
-            );
+            let cost = FrameCost {
+                world: governor.world.min(page),
+                ..governor.policy.animation_frame(interval, page, finished)
+            };
+            governor.policy.observe(order, mark, cost);
         }
+    }
+
+    /// How long after its submission the graphics chip had finished the picture before the last
+    /// one. `None` when it is still at it, or when nothing governs the picture.
+    #[must_use]
+    pub fn finished_in(&self) -> Option<Duration> {
+        let governor = self.governor.as_ref()?;
+        (self.pending_frames() <= 1)
+            .then(|| governor.finished.get())
+            .flatten()
+    }
+
+    /// Where a submission's completion tells the governor how long it took.
+    pub(super) fn governor_finished(&self) -> Option<Finished> {
+        Some(self.governor.as_ref()?.finished.clone())
     }
 
     pub(super) fn governor_boundary(&mut self, now: Duration) {

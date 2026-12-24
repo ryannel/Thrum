@@ -851,6 +851,7 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                     order,
                     now.saturating_sub(previous),
                     cadence.worked,
+                    self.host.finished_in(),
                 );
             }
         }

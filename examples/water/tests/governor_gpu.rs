@@ -109,7 +109,7 @@ fn water_governor_steps_down_and_recovers_without_changing_queries() {
                     opportunity += 1;
                     rig.host.governor_present_called();
                     rig.host.governor_display_tick(Duration::from_secs_f64(time), opportunity);
-                    rig.host.governor_animation_frame(1_000 + opportunity, interval / 4, Duration::ZERO);
+                    rig.host.governor_animation_frame(1_000 + opportunity, interval / 4, Duration::ZERO, None);
                 }
             }
             let sample = rig.frame_without_timings(time);

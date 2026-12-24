@@ -425,6 +425,31 @@ impl Governor {
         self.interval().mul_f64(0.85)
     }
 
+    /// What a picture on a page that cannot time the graphics chip cost, from how long it stayed up,
+    /// how long the page worked in that time and, when it is known, how long after its submission
+    /// the chip had finished it. A picture finished well within the refresh was not held up by the
+    /// chip, however long it stayed: the display turned slower, or something outside the page did.
+    #[must_use]
+    pub fn animation_frame(
+        &self,
+        stayed: Duration,
+        page: Duration,
+        finished: Option<Duration>,
+    ) -> FrameCost {
+        let quick = finished.is_some_and(|finished| finished <= self.budget());
+        FrameCost {
+            elapsed: if quick {
+                stayed.min(self.interval())
+            } else {
+                stayed
+            },
+            scale_dependent: Duration::ZERO,
+            processor: page,
+            world: Duration::ZERO,
+            source: TimingSource::AnimationFrame,
+        }
+    }
+
     /// The time between two pictures that the policy works to.
     fn interval(&self) -> Duration {
         self.display.interval * u32::from(self.refreshes)

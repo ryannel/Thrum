@@ -52,8 +52,11 @@ separate, so showing the page again doesn't resume a paused game. Accepted ticks
 
 **Governor.** Browsers don't report the display's rate or the machine's heat. `web_cadence.rs` measures the interval
 from the first 20 callbacks. It believes a faster rhythm after three in a row, and a slower one only after 40 in which no
-picture was late, because a heavy scene slows the callbacks too. Heat always reads as nominal. A page whose look is
-governed, as a 3D game's is, has a governor from the start; another asks with `enable_governor`.
+picture was late, because a heavy scene slows the callbacks too. Where the device has no GPU timestamps, how soon after
+its submission a picture was finished tells the two apart (`Governor::animation_frame`): one that the graphics chip had
+ready within the refresh was not held up by it, so a display that turned slower costs no quality. Heat always reads as
+nominal. A page whose look is governed, as a 3D game's is, has a governor from the start; another asks with
+`enable_governor`.
 
 ## Losing the graphics device
 

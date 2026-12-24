@@ -73,7 +73,7 @@ fn present(
 fn stayed_up(host: &mut support::Host, order: &mut u64, pictures: u64, interval: Duration) {
     for _ in 0..pictures {
         *order += 1;
-        host.governor_animation_frame(1_000 + *order, interval, Duration::ZERO);
+        host.governor_animation_frame(1_000 + *order, interval, Duration::ZERO, None);
     }
 }
 

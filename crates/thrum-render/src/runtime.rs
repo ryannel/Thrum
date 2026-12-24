@@ -2543,6 +2543,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .admission_trace
             .as_mut()
             .map(|trace| trace.callback_stamp(self.generation, self.next_submission_order));
+        let finished = self.governor_finished();
         let slot = &mut self.slots[slot_index];
         slot.render_done.store(false, Ordering::Release);
         Self::submit_segments(
@@ -2569,7 +2570,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             contribution.submitted(true);
         }
         let done = Arc::clone(&slot.render_done);
+        let submitted = Instant::now();
         self.queue.on_submitted_work_done(move || {
+            if let Some(finished) = finished {
+                finished.after(submitted.elapsed());
+            }
             if let Some(native) = native {
                 native.completed();
             }
