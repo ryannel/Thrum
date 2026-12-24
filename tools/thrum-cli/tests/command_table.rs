@@ -32,6 +32,7 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-p
        thrum inspect [<file>] [--message-format text|json]
        thrum describe [capabilities|commands|tools|errors|settings [<name>]]
        thrum help [<command>]
+       thrum cloth [<model>] [--message-format text|json]
 ";
 
 fn run_mcp_session(

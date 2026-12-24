@@ -11,6 +11,7 @@ mod bake;
 mod bench;
 mod book;
 mod catalog;
+mod cloth;
 #[doc(hidden)]
 pub mod command_table;
 mod describe;

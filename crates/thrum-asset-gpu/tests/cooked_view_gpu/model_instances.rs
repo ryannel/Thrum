@@ -2,7 +2,10 @@
 //! pose, and a thousand copies of one model take one draw for each of its materials in a pass.
 
 use std::fs;
+use std::path::Path;
 
+use glam::{Mat4, Vec3};
+use thrum_asset::animation::{ClothLevel, Skeleton};
 use thrum_asset::{AssetStore, Profile};
 use thrum_asset_gpu::{
     CookedConfig, InstanceClip, InstanceClips, InstanceLook, InstancePose, InstancedModel,
@@ -46,7 +49,7 @@ fn copy(at: [f32; 3], look: InstanceLook, pose: Option<InstancePose>) -> ModelIn
         model: 0,
         key: 1,
         life: 1,
-        transform: glam::Mat4::from_translation(at.into()).to_cols_array_2d(),
+        transform: Mat4::from_translation(at.into()).to_cols_array_2d(),
         look,
         pose,
         normals: None,
@@ -76,35 +79,20 @@ fn hue(picture: &Picture, point: [f32; 3]) -> &'static str {
     }
 }
 
-#[test]
-fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
-    let Some(Opened {
-        queue,
-        capabilities,
-        ..
-    }) = thrum_test_support::open(
-        "model instances",
+fn device(name: &str) -> Option<Opened> {
+    thrum_test_support::open(
+        name,
         Some(wgpu::Backend::Metal),
         thrum_test_support::Profile::Portable,
         &thrum_test_support::Restriction::default(),
     )
-    else {
-        return;
-    };
-    let scratch = Scratch::new("model-instances");
+}
+
+/// Cook the files that `write` puts in a folder.
+fn cooked(scratch: &Scratch, write: impl FnOnce(&Path)) -> AssetStore {
     let source = scratch.join("source");
     fs::create_dir_all(&source).expect("source folder");
-    gate().write_glb(&source.join("gate.glb")).expect("gate");
-    let mut wall = ModelWriter::default();
-    let blue =
-        r#"{"pbrMetallicRoughness":{"baseColorFactor":[0.03,0.03,0.8,1],"metallicFactor":0}}"#;
-    let blue = wall.material(blue).expect("material");
-    wall.node(Node::new("wall", None, [0.0; 3]));
-    wall.part(
-        Part::panel([0.0; 3], [3.0, 0.0, 0.0], [0.0, 3.0, 0.0]),
-        Some(blue),
-    );
-    wall.write_glb(&source.join("wall.glb")).expect("wall");
+    write(&source);
     let store = AssetStore::new(scratch.join("store"));
     let mut cooker = Cooker::open(CookConfig {
         source,
@@ -115,17 +103,46 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     })
     .expect("cooker");
     assert_eq!(cooker.cook_all().expect("cook").failed, []);
+    store
+}
+
+#[test]
+fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
+    let Some(Opened {
+        queue,
+        capabilities,
+        ..
+    }) = device("model instances")
+    else {
+        return;
+    };
+    let scratch = Scratch::new("model-instances");
+    let store = cooked(&scratch, |source| {
+        gate().write_glb(&source.join("gate.glb")).expect("gate");
+        let mut wall = ModelWriter::default();
+        let blue =
+            r#"{"pbrMetallicRoughness":{"baseColorFactor":[0.03,0.03,0.8,1],"metallicFactor":0}}"#;
+        let blue = wall.material(blue).expect("material");
+        wall.node(Node::new("wall", None, [0.0; 3]));
+        wall.part(
+            Part::panel([0.0; 3], [3.0, 0.0, 0.0], [0.0, 3.0, 0.0]),
+            Some(blue),
+        );
+        wall.write_glb(&source.join("wall.glb")).expect("wall");
+    });
 
     let list = ModelInstances::new(vec![
         InstancedModel {
             name: "gate".into(),
             clips: vec!["Open".into(), "Away".into()],
             walks: false,
+            cloths: Vec::new(),
         },
         InstancedModel {
             name: "wall".into(),
             clips: Vec::new(),
             walks: false,
+            cloths: Vec::new(),
         },
     ]);
     list.keep([0]);
@@ -179,7 +196,7 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
         ["green", "red", "none"]
     );
     // The skeleton is the model's origin and the door, and the caller puts the door up.
-    let joints = [here, OPEN].map(|place| glam::Mat4::from_translation(place.into()));
+    let joints = [here, OPEN].map(|place| Mat4::from_translation(place.into()));
     let joints = joints.map(|joint| joint.to_cols_array_2d()).to_vec();
     let posed = copy(here, OWN, Some(InstancePose::Joints(0)));
     list.show_posed(vec![posed], joints.clone());
@@ -196,7 +213,7 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     // Squeezed flat towards the camera, a copy is lit as the basis it is given says: as before with
     // its own, and otherwise with one that turns its faces from the Sun.
     let mut lit = |normals: glam::Mat3| {
-        let flat = glam::Mat4::from_scale(glam::Vec3::new(1.0, 1.0, 0.01));
+        let flat = Mat4::from_scale(Vec3::new(1.0, 1.0, 0.01));
         list.show(vec![ModelInstance {
             transform: flat.to_cols_array_2d(),
             normals: Some(normals.to_cols_array_2d()),
@@ -260,4 +277,72 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     let (gate, wall, other) = kept(&mut models, &[1]);
     assert_eq!((gate, wall), ("blue", "blue"));
     assert_eq!(one + other, both, "each gives back what it took");
+}
+
+/// The skin follows the joints and its cloak follows the points that come after them.
+#[test]
+fn a_cloak_is_drawn_where_its_points_are() {
+    let Some(Opened {
+        queue,
+        capabilities,
+        ..
+    }) = device("a worn cloak")
+    else {
+        return;
+    };
+    let scratch = Scratch::new("worn-instances");
+    let store = cooked(&scratch, |source| {
+        let person = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tools/thrum-cli/templates/3d/assets/person.glb");
+        fs::copy(person, source.join("person.glb")).expect("the template's person");
+    });
+    let head = store.read_head().expect("a head").expect("a cook");
+    let manifest = store.load_manifest(&head).expect("a manifest");
+    let skeleton = manifest.resolve("person#skeleton", &[Profile::Portable]);
+    let skeleton = store.map(&skeleton.expect("a skeleton").product);
+    let skeleton = Skeleton::open(skeleton.expect("a skeleton")).expect("joints");
+
+    let list = ModelInstances::new(vec![InstancedModel {
+        name: "person".into(),
+        clips: vec!["Idle".into()],
+        walks: true,
+        cloths: vec!["Cloak".into()],
+    }]);
+    let mut config = CookedConfig::new(store.root().to_path_buf(), Vec::new());
+    config.instances = Some(list.clone());
+    let mut models = Models::open(&queue, &capabilities, [EXPOSURE, SUN_LUX], config);
+    models.picture([0.0; 3], 14.0);
+    let garments = list.garments(0);
+    let points = garments[0].rig().points(ClothLevel::Full);
+    assert_eq!(garments[0].rig().name(), "Cloak");
+
+    // As the file has them, seen from behind.
+    let bones = skeleton.joints().iter();
+    let bound = bones.map(|joint| Mat4::from_cols_array_2d(&joint.inverse_bind).inverse());
+    let bound: Vec<_> = bound.map(|joint| joint.to_cols_array_2d()).collect();
+    let mut seen = |aside: f32, count: usize| {
+        let moved = Mat4::from_translation(Vec3::X * aside).to_cols_array_2d();
+        let mut joints = bound.clone();
+        joints.extend(std::iter::repeat_n(moved, count));
+        let pose = InstancePose::Worn {
+            first: 0,
+            reach: 2.0 + aside,
+        };
+        let worn = ModelInstance {
+            transform: Mat4::from_rotation_y(std::f32::consts::PI).to_cols_array_2d(),
+            ..copy([0.0; 3], OWN, Some(pose))
+        };
+        list.show_posed(vec![worn], joints);
+        let picture = models.picture([0.0, 1.0, 0.0], 14.0);
+        // The cloak is teal and the tunic under it cream, and beside them there is nothing.
+        [[0.0, 1.1, 0.2], [-1.5, 1.1, 0.2]].map(|point| match picture.at(point) {
+            [r, _, b] if b > r + 5.0 => "cloak",
+            [r, _, b] if r > b + 5.0 => "tunic",
+            _ => "none",
+        })
+    };
+    assert_eq!(seen(0.0, points), ["cloak", "none"]);
+    assert_eq!(seen(1.5, points), ["tunic", "cloak"]);
+    // Without a frame for every point it is drawn at rest.
+    assert_eq!(seen(1.5, points - 1), ["cloak", "none"]);
 }

@@ -141,6 +141,21 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "the native-rig tests cook and pose the clearing example's human rig",
     },
     Edge {
+        path: "tools/thrum-cli/templates/3d/assets/person.glb",
+        package: "thrum-animation",
+        reader: "the cloak tests cook the 3D template's person and walk it",
+    },
+    Edge {
+        path: "tools/thrum-cli/templates/3d/assets/person.glb",
+        package: "thrum-asset-gpu",
+        reader: "the cloak's GPU test cooks and draws the 3D template's person",
+    },
+    Edge {
+        path: "tools/thrum-cli/templates/3d/assets/person.glb",
+        package: "thrum-cook",
+        reader: "the cloth tests cook the cloak of the 3D template's person",
+    },
+    Edge {
         path: "examples/starter/assets/meshes/",
         package: "thrum-cli",
         reader: "the scene store's test cooks two of the starter's meshes",

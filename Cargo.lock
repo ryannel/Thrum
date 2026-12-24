@@ -806,7 +806,10 @@ checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 name = "deformables-run"
 version = "0.1.0"
 dependencies = [
+ "glam",
  "serde_json",
+ "thrum-animation",
+ "thrum-asset",
  "thrum-core",
  "thrum-deformables",
  "thrum-sim3d",
@@ -3625,6 +3628,9 @@ dependencies = [
  "serde_json",
  "thrum-asset",
  "thrum-cook",
+ "thrum-core",
+ "thrum-deformables",
+ "thrum-sim3d",
 ]
 
 [[package]]
@@ -3817,6 +3823,7 @@ dependencies = [
  "serde",
  "serde_json",
  "skrifa",
+ "thrum-animation",
  "thrum-app-web",
  "thrum-asset",
  "thrum-asset-gpu",

@@ -3,7 +3,7 @@
 This module lets a character walk a 3D level without falling through it, catching on it or passing through a wall. It
 also answers a game's questions about 3D space: which things overlap, what a shot hits first, how high the ground is. It
 moves one shape when asked and owns no bodies. [DYNAMICS-3D](../DYNAMICS-3D/DESIGN.md) builds rigid bodies over it, and
-navigation, deformables and the SDK use the same shapes and level.
+navigation and the SDK use the same shapes and level.
 
 General terms are in [the glossary](../GLOSSARY.md). Every number here is a `Number` from
 [the rules profile](../SIM-2D/DESIGN.md#the-rules-profile), so answers are the same bits on every device. Paths below

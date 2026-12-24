@@ -280,6 +280,8 @@ pub(crate) struct Model {
     pub(crate) notes: Vec<String>,
     /// What it can play, in file order.
     pub(crate) clips: Vec<crate::rig::ClipName>,
+    /// The names of its meshes that are cloth, each once.
+    pub(crate) cloths: Vec<String>,
     /// Names of maps left out because an image is missing or cannot be read.
     left_out: Vec<String>,
     materials: Vec<ModelMaterial>,
@@ -319,6 +321,7 @@ impl Model {
         reader.extensions();
         if !crate::face::is_source(path) {
             model.clips = crate::rig::clips(&document, &mut model.notes);
+            model.cloths = crate::rig::cloths(&document, &model.clips);
         }
         Ok(model)
     }

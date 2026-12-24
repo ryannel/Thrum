@@ -1,6 +1,7 @@
 pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
+pub(crate) mod cloth;
 pub(crate) mod figure;
 pub(crate) mod held;
 pub(crate) mod input;

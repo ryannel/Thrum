@@ -30,6 +30,8 @@ pub enum ProductKind {
     RagdollRig,
     /// One head's joint names, named shape weights, correctives and clip channels.
     FaceRig,
+    /// One part of a skin that swings as cloth: its nets, limbs and shapes.
+    ClothRig,
 }
 
 impl ProductKind {
@@ -50,6 +52,7 @@ impl ProductKind {
             Self::NavTile => 12,
             Self::RagdollRig => 13,
             Self::FaceRig => 14,
+            Self::ClothRig => 15,
         }
     }
 
@@ -70,6 +73,7 @@ impl ProductKind {
             12 => Some(Self::NavTile),
             13 => Some(Self::RagdollRig),
             14 => Some(Self::FaceRig),
+            15 => Some(Self::ClothRig),
             _ => None,
         }
     }

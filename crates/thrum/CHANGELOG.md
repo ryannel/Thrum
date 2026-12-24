@@ -7,6 +7,9 @@
 
 ## Unreleased
 
+- A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
+  outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
+  reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).
 - `thrum mcp` has a `screen` tool that reads the texts and controls on the screen and plays with a pointer, keys and a
   pad as a player does. A tool's hold on the clock no longer shows in the game's `Pause`.
 - A run without a window plays no sound, reads no pad and keeps its saves in the project's `target` folder. `start` takes

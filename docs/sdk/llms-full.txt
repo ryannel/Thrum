@@ -4446,6 +4446,8 @@ In the air the figure tucks its legs up, and its knees give as it lands. While a
 function [plays a clip](models.md#play-a-clip) on the model, that clip has the whole body; `model.rest()`
 gives the legs back.
 
+A mesh called Cloak in the figure's model [swings as it walks](cloth.md).
+
 ## Name the clips
 
 A clip that repeats a way of going, such as a walk or a trot, is called a gait. The tool finds what the
@@ -4526,6 +4528,114 @@ it came down and the `gap` between it and the ground, in metres.
 | It slides along with its legs still | A rule or a frame function plays a clip on its model. Call `model.rest()`. |
 | It goes backwards with its legs going forward | The rule does not face it the way it goes. Call `at.face(go)`. |
 | A distant one skates | Small in the picture, a figure plays its gait and does not place its feet. |
+
+# Give somebody a cloak
+
+Name a cloak in the model's file and it swings. It hangs from its top edge, lifts when the hero runs,
+wraps round when they turn and stays outside the legs and arms. There is nothing to write in the game:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn hero() -> impl Spawn {
+    (Transform3d::ORIGIN, Model::new(art::PERSON), Figure::new().on(GROUND))
+}
+```
+
+Here `person.glb` has a mesh called `Cloak` beside the body, and the model walks as a
+[`Figure`](figures.md). `thrum new island --template 3d` starts with one.
+
+A cloak is for the eye. It moves on each screen by itself: no rule can see it, it is never saved or
+sent, and the world is the same with it and without.
+
+## Name it in the file
+
+The tool reads the names of meshes a word at a time, whatever the capitals and numbers. `cape_01` and
+`LongCape` have the word Cape, and `Escape` does not.
+
+| In the file | It becomes |
+|---|---|
+| A mesh called Cloak or Cape | Cloth of wool, held where it is highest |
+| One of those that lies on the body all over | It follows the bones |
+| Any other mesh | It follows the bones, as always |
+
+Make the cloak a mesh of its own, as detailed as you like and seen from both sides, with the skin under
+it left in. Weight it to the bones as you would without cloth. Its top 5 cm follow those weights at all
+times, and the rest does from far away. Thrum moves a coarse net of points, and the drawn cloak follows that.
+`thrum cloth person` prints what was found:
+
+```text
+part   from  held by          points  far  fabric
+CLOAK  mesh  chest, top 5 cm  227     101  WOOL, by its name
+```
+
+`points` is how many move it, and `far` how many it starts with as it comes into view.
+
+- **Model it as it hangs on somebody who stands.** A point that the file has close to the body, or in it,
+  may stay that close. Everything else keeps 2 cm off the skin.
+- **The limbs are found from the body.** Each joint that carries skin is a limb, as thick as what it
+  carries, so there are no shapes to place by hand.
+- **Leave it open in front,** or wide enough for a stride. Cloth passes through itself.
+
+The template's `assets/person.py` writes a cloak as a sheet of points. Change its hoops, run the script,
+and the running game shows the new cut.
+
+## Good to know
+
+- **The same picture twice.** Played again or captured at a tick, a cloak hangs in the same folds. On
+  another kind of device the body's pose is rounded another way, so after a few seconds the folds differ.
+- It stands still in a pause, and goes along when `at.teleport(point)` puts its wearer elsewhere.
+- **When the camera cuts** to somebody who runs, their cloak already streams.
+- It feels at most 1.2 g of a character's start, stop or turn, for characters in games turn faster than
+  people can.
+- **It follows the bones** while its wearer is small in the picture, and while a clip has the whole body.
+  It swings again after that from the shape it has in the wearer's gait.
+- A cloak costs about a fifth of a millisecond a tick on an M3 Max, on the Mac and in Chrome, for every
+  figure near the camera that wears one. Give it to a few heroes and not to a crowd.
+- A game whose models have no cloth carries none of its code.
+
+What it does not do yet: skirts, hair, straps and flags, other fabrics, wind, cloth on a model without
+legs, and cloth that a rule can touch.
+
+## Test that it stays outside the body
+
+`game.screen().cloth(entity, part)` reads how a cloth hung in the last picture, with no window. Each
+cloth is a constant in the module of its model:
+
+```rust
+use thrum::{ClothLook, TestGame, prelude::*};
+
+mod art;
+
+fn stays_out_of_the_legs(game: &mut TestGame, hero: Entity) -> Result {
+    for _ in 0..60 {
+        game.step()?;
+        game.screen().picture(true)?;
+        let cloak: ClothLook = game.screen().cloth(hero, art::person::CLOAK).expect("the hero wears it");
+        assert!(cloak.inside < 0.01, "{cloak:?}");
+    }
+    Ok(())
+}
+```
+
+Call it after each `game.steer(Walk::GO, vec2(0, 1))`, with a few hard turns and a stop among them. A
+`ClothLook` has the `points` that move it, the `stretch` of its worst thread as a share of its length, how
+far its deepest vertex is `inside` a limb and which `limb` that is, and where its `lowest` vertex hangs.
+The constant is a `ClothPart`.
+
+## When it looks wrong
+
+| What you see | Usual cause |
+|---|---|
+| It does not swing | Run `thrum cloth`. Its mesh is not named Cloak or Cape, it lies on the body all over, or the model does not walk as a `Figure`. |
+| It stands off the body at the shoulders | The file has it further out there. It is held as it is in the file for its top 5 cm. |
+| A knee shows through | The skin under it was taken out, so the limb was found too thin. Leave the skin in. |
+| It hangs like a board | It is narrow, or closed in front. Give it a wider hem. |
+| It snaps when a clip begins | A clip that has the whole body has the cloak too. |
 
 # Put a 3D game together
 
@@ -11009,6 +11119,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
+| Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
+| Give somebody a cloak that swings | A mesh called Cloak in the model's file | [Give somebody a cloak](cloth.md) |
 | Show a gun or a torch in first person | `Shown<Model>` and `hold_at` | [Make a 3D game feel good](feel.md) |
 | Move a number of the screen smoothly | A `Spring` in a `Screen` value | [Make a 3D game feel good](feel.md) |
 | Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
@@ -14113,6 +14225,56 @@ pub const fn new(name: &'static str) -> Self
 Name a product of this kind in the asset catalog.
 ```rust
 const ITEM: thrum::ClipAsset = thrum::ClipAsset::new("hero/idle");
+```
+
+## `thrum::ClothLook`
+
+```rust
+pub struct ClothLook {
+    pub points: usize,
+    pub stretch: f32,
+    pub inside: f32,
+    pub limb: String,
+    pub lowest: [f32; 3],
+}
+```
+
+How a [`ClothPart`] hung at the tick of the last picture, as
+[`TestScreen::cloth`](crate::TestScreen::cloth) reads it.
+
+```rust
+fn hangs_well(look: &thrum::ClothLook) -> bool { look.inside < 0.01 && look.stretch < 0.05 }
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+## `thrum::ClothPart`
+
+```rust
+pub struct ClothPart {
+    /* private fields */
+}
+```
+
+A mesh of a [`Model`](crate::Model) that swings, by its name in the file. The game's asset
+catalog writes one for each mesh called Cloak or Cape of a model that walks.
+
+```rust
+const CLOAK: thrum::ClothPart = thrum::ClothPart::new("person", "Cloak");
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `ClothPart::new`
+
+```rust
+pub const fn new(model: &'static str, name: &'static str) -> Self
+```
+
+Name a cloth of a model in the asset catalog. The catalog writes this.
+
+```rust
+const CAPE: thrum::ClothPart = thrum::ClothPart::new("queen", "Cape");
 ```
 
 ## `thrum::Collider2d`
@@ -31380,6 +31542,30 @@ fn never_skates(game: &mut thrum::TestGame, hero: Entity) -> Result {
         game.screen().picture(true)?;
         let look = game.screen().figure(hero).expect("the hero walks");
         assert!(look.planted().all(|foot| foot.slide < 0.01), "{look:?}");
+    }
+    Ok(())
+}
+```
+
+### `TestScreen::cloth`
+
+```rust
+pub fn cloth(&mut self, entity: Entity, part: ClothPart) -> Option<ClothLook>
+```
+
+Read how a cloth of an entity's [`Model`] hung in the last picture. `None`
+before a picture, and for one that follows the bones: far from the camera, or while a clip
+has the whole body.
+
+```rust
+use thrum::prelude::*;
+const CLOAK: thrum::ClothPart = thrum::ClothPart::new("person", "Cloak");
+fn stays_out_of_the_legs(game: &mut thrum::TestGame, hero: Entity) -> Result {
+    for _ in 0..240 {
+        game.step()?;
+        game.screen().picture(true)?;
+        let cloak = game.screen().cloth(hero, CLOAK).expect("the hero wears it");
+        assert!(cloak.inside < 0.01, "{cloak:?}");
     }
     Ok(())
 }
