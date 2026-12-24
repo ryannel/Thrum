@@ -108,6 +108,27 @@ fn use_trace_content(game: &mut Game, records: Option<&Path>) -> Result {
     Ok(())
 }
 
+/// Start from a recording: to play it again, or to go on from its start as a turn of this game.
+#[cfg_attr(
+    not(feature = "dev"),
+    expect(
+        unused_mut,
+        reason = "only a development build reads a trace's content"
+    )
+)]
+fn recorded(mut game: Game, options: &mut LaunchOptions) -> Result<crate::TestGame> {
+    #[cfg(feature = "dev")]
+    use_trace_content(&mut game, options.trace_content.as_deref())?;
+    #[cfg(feature = "dev")]
+    if let Some(turn) = options.turn.take() {
+        return game.carry(crate::Recording::read(turn)?);
+    }
+    match options.replay.clone() {
+        Some(replay) => game.open_recording(crate::Recording::read(replay)?),
+        None => game.test(),
+    }
+}
+
 fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
     let name = game.description.name.clone();
     #[cfg_attr(
@@ -168,10 +189,8 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         start_match(game, true)?
     } else if live_local == Some(false) {
         game.test()?
-    } else if let Some(replay) = options.replay.clone() {
-        #[cfg(feature = "dev")]
-        use_trace_content(&mut game, options.trace_content.as_deref())?;
-        game.open_recording(crate::Recording::read(replay)?)?
+    } else if options.has_recording() {
+        recorded(game, &mut options)?
     } else if output.is_some() {
         let resume = options
             .entry_input
@@ -220,7 +239,11 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         {
             game.retain_inputs()?;
         }
-        if options.dev_paused && live_local.is_none() && !game.replay_finished {
+        if options.dev_paused
+            && live_local.is_none()
+            && !game.replay_finished
+            && !game.is_carrying()
+        {
             game.screen.tool_hold = Some(false);
             game.pause();
             game.step()?;
@@ -415,6 +438,9 @@ struct LaunchOptions {
     dev_paused: bool,
     #[cfg(feature = "dev")]
     dev_offscreen: bool,
+    /// A recording to play as a turn of this game, whatever its rules are.
+    #[cfg(feature = "dev")]
+    turn: Option<std::path::PathBuf>,
     #[cfg(feature = "ui")]
     interface_script: Option<std::path::PathBuf>,
     proof_window: Option<std::path::PathBuf>,
@@ -448,6 +474,15 @@ struct LaunchOptions {
 }
 
 impl LaunchOptions {
+    /// Whether this run starts from a recording.
+    fn has_recording(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.turn.is_some() {
+            return true;
+        }
+        self.replay.is_some()
+    }
+
     #[cfg(feature = "dev")]
     fn offscreen_extent(&self) -> [u32; 2] {
         self.shot_size.unwrap_or([960, 540])
@@ -524,6 +559,8 @@ impl LaunchOptions {
                 #[cfg(feature = "dev")]
                 "--thrum-trace-content" => options.trace_content = Some(value.into()),
                 "--thrum-replay" => options.replay = Some(value.into()),
+                #[cfg(feature = "dev")]
+                "--thrum-turn" => options.turn = Some(value.into()),
                 "--thrum-replay-start" => {
                     options.replay_start = Some(value.to_string_lossy().parse().map_err(
                         |why: std::num::ParseIntError| {
@@ -624,7 +661,7 @@ fn shot(
         ..
     } = pollster::block_on(open_device(&game))?;
     let target = u64::from(game.rate()) * 3 / 4;
-    let mut offscreen = Offscreen::new(game.offscreen(), &device, &capabilities, &queue, extent)?;
+    let mut offscreen = Offscreen::new(game.still(), &device, &capabilities, &queue, extent)?;
     // A proof's display density: the interface lays out at it, as a window on such a display does.
     #[cfg(feature = "ui")]
     if let Some(density) = density {

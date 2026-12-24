@@ -348,6 +348,25 @@ fn read_local(
     Ok(expanded_root)
 }
 
+/// The identity that a game compiled from these saved rules records in its runs, read from the files
+/// alone. `library` is the root of the crate that holds them, and `package` says that it is a
+/// package of rules.
+pub(crate) fn saved_identity(library: &Path, package: bool) -> Result<String> {
+    let mut selected = BTreeMap::new();
+    if package {
+        let folder = library.parent().ok_or("rules target has no folder")?;
+        read_sources(folder, folder, &mut selected)?;
+    } else {
+        read_local(
+            library,
+            &fs::read_to_string(library)?,
+            &mut BTreeMap::new(),
+            &mut selected,
+        )?;
+    }
+    Ok(source_identity(&selected))
+}
+
 // Trust built-ins and the SDK's inert derives. An arbitrary derive or
 // attribute can introduce root items, just like a macro invocation.
 fn passive(attr: &Attribute) -> bool {
@@ -576,6 +595,17 @@ impl<'ast> Visit<'ast> for RuleSyntax<'_> {
             self.deny(call.method.span(), ".f32()", FLOAT);
         }
         syn::visit::visit_expr_method_call(self, call);
+    }
+
+    fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
+        let mut names = path.path.segments.iter().rev().map(|part| &part.ident);
+        if let (Some(method), Some(kind)) = (names.next(), names.next())
+            && method == "f32"
+            && ["Num", "Vec2", "Vec3"].iter().any(|number| kind == number)
+        {
+            self.deny(method.span(), &format!("{kind}::f32"), FLOAT);
+        }
+        syn::visit::visit_expr_path(self, path);
     }
 
     fn visit_signature(&mut self, sig: &'ast syn::Signature) {
@@ -1048,7 +1078,7 @@ pub(crate) fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, check_syntax, compiler_findings, rules_file};
+    use super::{BTreeMap, Path, check_syntax, compiler_findings, read_local, rules_file};
     use serde_json::json;
 
     #[test]
@@ -1077,6 +1107,38 @@ mod tests {
     }
 
     #[test]
+    fn a_game_has_one_rules_module_and_nothing_else_of_that_name() {
+        let root = Path::new("/game/src/lib.rs");
+        let read = |source: &str| {
+            let (mut files, mut digest) = (BTreeMap::new(), BTreeMap::new());
+            read_local(root, source, &mut files, &mut digest).map(|expands| (expands, files))
+        };
+        let (expands, files) = read("mod rules { pub fn score() {} }\nfn draw() {}").unwrap();
+        assert!(!expands);
+        assert!(files["lib.rs"].contains("pub fn score() {}"));
+        // Only the compiler knows what this makes, so the check asks it.
+        assert!(read("mod rules {}\nmake_more!();").unwrap().0);
+        for (source, said) in [
+            ("fn score() {}", "lib.rs: define mod rules in the game"),
+            (
+                "mod rules {}\nmod rules {}",
+                "lib.rs: declare one rules module",
+            ),
+            (
+                "#[cfg(unix)]\nmod rules {}",
+                "attributes cannot change the rules declaration",
+            ),
+            (
+                "mod rules {}\nfn rules() {}",
+                "lib.rs:2: root item rules conflicts with the rules module",
+            ),
+        ] {
+            let error = read(source).unwrap_err().to_string();
+            assert!(error.contains(said), "{source}: {error}");
+        }
+    }
+
+    #[test]
     fn rules_refusal_syntax_before_expansion() {
         let path = Path::new("rules.rs");
         let check =
@@ -1095,6 +1157,16 @@ mod tests {
                 "static X: Option<::std::sync::Mutex<u8>> = None;",
                 "Mutex",
                 "Keep changing state",
+            ),
+            (
+                "fn f(x: Num) -> f32 { x.f32() }",
+                ".f32()",
+                "a rule keeps a Num",
+            ),
+            (
+                "fn f(at: &[Vec2]) { at.iter().copied().map(thrum::Vec2::f32); }",
+                "Vec2::f32",
+                "a rule keeps a Num",
             ),
             ("static mut X: u8 = 0;", "static mut", "Keep changing state"),
             ("pub unsafe fn f() {}", "unsafe fn", "Use safe Rust"),

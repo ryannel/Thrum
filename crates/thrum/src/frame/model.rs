@@ -14,6 +14,8 @@ use super::{
 };
 
 mod asset;
+
+pub(crate) use asset::Name;
 pub use asset::{ModelAsset, ModelClip, Play};
 pub(crate) use asset::{Played, PlayedPose, Playing};
 

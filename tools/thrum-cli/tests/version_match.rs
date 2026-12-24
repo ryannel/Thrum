@@ -361,7 +361,7 @@ impl Scratch {
             b"[package]\nname=\"game\"\nversion=\"0.0.0\"\n",
         );
         game.write("src/lib.rs", b"mod rules {}\n");
-        game.write("src/art.rs", include_bytes!("../templates/2d/art.rs.in"));
+        game.write("src/art.rs", include_bytes!("../templates/2d/src/art.rs"));
         game.write(
             "assets/ship/ship.sheet.ron",
             include_bytes!("../templates/2d/assets/ship/ship.sheet.ron"),

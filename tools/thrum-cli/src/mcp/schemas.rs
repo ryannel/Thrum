@@ -119,6 +119,7 @@ const MAP: &str = "An action map from `catalog`.";
 const ACTION: &str = "An action of that map.";
 const PATH: &str = "The field's path, such as [\"position\", \"x\"].";
 const ENTITY: &str = "An entity's ID from `entities`.";
+const SIDE: &str = "Which version.";
 const GPU: &str = "Time the GPU passes too. Default true.";
 
 fn tool(
@@ -146,7 +147,29 @@ pub(crate) fn builtin_tools() -> Vec<(&'static str, McpEntry)> {
     tools.extend(world_tools());
     tools.extend(change_tools());
     tools.extend(measure_tools());
+    for (name, entry) in &mut tools {
+        if ONE_SIDED.contains(name) {
+            entry.input_schema["properties"]["side"] = choice(SIDE, &["a", "b"]);
+        }
+    }
     tools
+}
+
+/// The tools that look at, or change, one of two versions of a game.
+const ONE_SIDED: [&str; 9] = [
+    "status", "entities", "entity", "resource", "settings", "edit", "picture", "pixel", "log",
+];
+
+fn beside() -> Value {
+    object(
+        "A second version, to step with this one.",
+        &json!({
+            "set": {"type": "object", "additionalProperties": true, "description": "Other settings, by key."},
+            "source": text("The game at a commit, such as HEAD."),
+            "take": text("A take's ID or label, played by its own rules. This side gets its start and inputs."),
+        }),
+        &[],
+    )
 }
 
 fn session_tools() -> Vec<(&'static str, McpEntry)> {
@@ -208,6 +231,18 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                     false,
                 ),
                 ("join", text("A match's ticket to join with."), false),
+                ("beside", beside(), false),
+                (
+                    "take",
+                    text("A take's ID or label, to play by its own rules."),
+                    false,
+                ),
+                (
+                    "watch",
+                    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare after each tick, such as {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
+                        "items": {"type": "object", "additionalProperties": true}}),
+                    false,
+                ),
                 (
                     "tools_url",
                     text(
@@ -495,6 +530,11 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                     false,
                 ),
                 (
+                    "with_pad",
+                    whole("Which pad, where several play at one screen.", 1, Some(4)),
+                    false,
+                ),
+                (
                     "left_stick",
                     pair("The pad's left stick, right and up, -1 to 1."),
                     false,
@@ -684,7 +724,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             "Picture what the game shows, with the ticks it was drawn from.",
             vec![
                 ("step", whole("First step a paused solo game this many ticks.", 0, Some(120)), false),
-                ("show", choices("Draw a 3D game's walkers' ways, or its joints and wheels, over it.", &["minds", "physics"]), false),
+                ("show", choices("Draw a 3D game's walkers' ways, or joints and wheels, over it.", &["minds", "physics"]), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
             ],

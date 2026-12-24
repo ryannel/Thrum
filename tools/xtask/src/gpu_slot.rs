@@ -69,36 +69,48 @@ fn lock(path: &Path, wait: Duration, with: With) -> Result<Option<File>, Box<dyn
     // Whoever is next holds a second lock while it waits. A run that gives the GPU back and asks
     // again at once, as the long tests do between two entries, then comes after it.
     let next = open(&path.with_extension("next"))?;
+    // Those that measure share this from when they ask for their turn until they end, and those that
+    // wait to draw share the other. By them the two take turns.
+    let quiet = open(&path.with_extension("quiet"))?;
+    let drawing = open(&path.with_extension("draw"))?;
+    if matches!(with, With::Others) {
+        drawing.lock_shared()?;
+    }
     let mut file = open(path)?;
+    let granted = || {
+        if matches!(with, With::Others) {
+            if !is_free(quiet.try_lock())? {
+                next.unlock()?;
+                return Ok(false);
+            }
+            quiet.unlock()?;
+        }
+        Ok::<_, io::Error>(
+            is_free(next.try_lock())?
+                && is_free(match with {
+                    With::Nobody => file.try_lock(),
+                    With::Others => file.try_lock_shared(),
+                })?,
+        )
+    };
     let started = Instant::now();
     let mut told = false;
-    for (wanted, with) in [(&next, With::Nobody), (&file, with)] {
-        loop {
-            let granted = match with {
-                With::Nobody => wanted.try_lock(),
-                With::Others => wanted.try_lock_shared(),
-            };
-            match granted {
-                Ok(()) => break,
-                Err(TryLockError::WouldBlock) => {}
-                Err(TryLockError::Error(error)) => return Err(error.into()),
-            }
-            if started.elapsed() >= wait {
-                return Ok(None);
-            }
-            if !told {
-                told = true;
-                let holder = std::fs::read_to_string(path).unwrap_or_default();
-                writeln!(
-                    io::stdout().lock(),
-                    "waiting up to {} s for {}: {}",
-                    wait.as_secs(),
-                    path.file_stem().unwrap_or_default().display(),
-                    holder.trim()
-                )?;
-            }
-            thread::sleep(Duration::from_millis(250).min(wait));
+    while !granted()? {
+        if started.elapsed() >= wait {
+            return Ok(None);
         }
+        if !told {
+            told = true;
+            let holder = std::fs::read_to_string(path).unwrap_or_default();
+            writeln!(
+                io::stdout().lock(),
+                "waiting up to {} s for {}: {}",
+                wait.as_secs(),
+                path.file_stem().unwrap_or_default().display(),
+                holder.trim()
+            )?;
+        }
+        thread::sleep(Duration::from_millis(250).min(wait));
     }
     // Whoever waits next reads who holds it.
     file.set_len(0)?;
@@ -109,6 +121,14 @@ fn lock(path: &Path, wait: Duration, with: With) -> Result<Option<File>, Box<dyn
         env::current_dir()?.display()
     )?;
     Ok(Some(file))
+}
+
+fn is_free(tried: Result<(), TryLockError>) -> io::Result<bool> {
+    match tried {
+        Ok(()) => Ok(true),
+        Err(TryLockError::WouldBlock) => Ok(false),
+        Err(TryLockError::Error(error)) => Err(error),
+    }
 }
 
 /// Takes the GPU for a run of its tests. An error is a broken setup; `Err(code)` inside is the exit
@@ -231,6 +251,22 @@ mod tests {
         assert!(ask(&path, Duration::ZERO, With::Others).is_none());
         drop(first);
         drop(waiting.join().unwrap());
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_run_that_draws_lets_those_that_measure_have_their_turn() {
+        let folder = env::temp_dir().join(format!("thrum-gpu-quiet-{}", std::process::id()));
+        let path = folder.join("gpu.lock");
+        drop(lock(&path, SOON, With::Others).unwrap());
+        // `device_lock.py quiet` holds this as soon as it asks.
+        let quiet = File::open(path.with_extension("quiet")).unwrap();
+        quiet.lock_shared().unwrap();
+        assert!(lock(&path, Duration::ZERO, With::Others).unwrap().is_none());
+        let next = File::open(path.with_extension("next")).unwrap();
+        next.try_lock().expect("it is not in the way of the next");
+        drop((quiet, next));
+        assert!(lock(&path, SOON, With::Others).unwrap().is_some());
         std::fs::remove_dir_all(folder).unwrap();
     }
 

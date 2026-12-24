@@ -6,6 +6,7 @@ fn at(position: [f32; 3], turn: f32) -> Followed {
     let place = Transform3d::at(x, y, z).turned_y(Angle::degrees(turn));
     Followed {
         pose: Pose3d::sample(place, None, 1.0, false, false),
+        reach: [0.0; 3],
         middle: None,
         snap: false,
     }

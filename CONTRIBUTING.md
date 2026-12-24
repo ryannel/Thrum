@@ -6,7 +6,8 @@ compiler for `./dev` (or `./dev.ps1` on PowerShell), every script and every new 
 compiler if this computer has it under another name, and else downloads it.
 
 **Run Cargo as `./dev cargo <command>`**, for example `./dev cargo test -p thrum-render`. It has the compiler the checks
-use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout.
+use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout
+and removes what older builds left.
 
 **Once, on a clean clone:**
 ```sh
@@ -36,7 +37,7 @@ cargo install --locked cargo-nextest   # requires 0.9.150+
 | When | Command | What it does |
 | --- | --- | --- |
 | While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, lints them again with the features that hide some of their code, runs their doc tests when the change rewrites documentation or a public item, runs the guards that read the changed files, and says in one line what it left out |
-| Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, the CPU tests and doc tests of the packages the branch changed, and the script suites that read a changed file. The tests of packages that depend on them wait for `./dev slow check-all` |
+| Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, the CPU tests and doc tests of the packages the branch changed, and the script suites that read a changed file. A change to the SDK or a crate beneath it also steps the example worlds whose timelines are kept. The tests of other packages that depend on what changed wait for `./dev slow check-all` |
 | When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the reference pictures, the cross-target builds, the browser's sound mix against the Mac's and a game's page listened to in Chrome, in one table. Name tiers to run only those; `--continue` runs whatever the table shows as not passed |
 
 Run `./dev slow gpu-tests` after changing a shader or GPU code, or `./dev gpu-tests --changed` for the changed packages
@@ -47,7 +48,7 @@ Run an unjudged tier again when the Mac is quieter.
 
 **Other checks:**
 - **In Chrome:** `sh examples/v1-game/web/build.sh`, then `node scripts/check_v1_browser.mjs --case all --output tmp/browser-check`.
-- **A game's rules crate:** `python3 scripts/game_rules.py /path/to/game`.
+- **A game's rules:** `thrum check` in the game's folder.
 - **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, the same for a 3D scene with
   [sdk_scene3d.py](scripts/sdk_scene3d.py) and [sdk_models.py](scripts/sdk_models.py) (whose props are
   `scripts/model_props.py`), `python3 scripts/sdk_match_build_identity.py`,

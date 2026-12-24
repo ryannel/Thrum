@@ -284,6 +284,9 @@ pub struct TakeInput {
     pub sequence: Sequence,
     /// Indexed capture frames in submission order.
     pub frames: Vec<FrameInput>,
+    /// The game's own files as they were when the turn was made, by their paths in its folder, so
+    /// that it can be built again. Empty when they are not known.
+    pub source: BTreeMap<String, Vec<u8>>,
 }
 
 /// Canonical manifest stored at `manifests/<take_id>.json`.
@@ -291,7 +294,7 @@ pub struct TakeInput {
 /// The BLAKE3-256 hash of this manifest's serialized bytes is the take's [`TakeId`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TakeManifest {
-    /// Manifest format version (currently `3`).
+    /// Manifest format version (currently `4`).
     pub format: u32,
     /// Opaque project identifier that owns this take.
     pub project_id: ProjectId,
@@ -314,6 +317,10 @@ pub struct TakeManifest {
     /// Content hashes (BLAKE3-256 hex) of optional picture blobs indexed by frame index.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pictures: BTreeMap<u32, String>,
+    /// Content hashes (BLAKE3-256 hex) of the game's files, by their paths in its folder. A take of
+    /// format 3 or before holds none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub source: BTreeMap<String, String>,
 }
 
 /// A verified take reopened from a [`crate::TakeStore`].

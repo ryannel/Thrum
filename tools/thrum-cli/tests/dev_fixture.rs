@@ -7,6 +7,8 @@ use std::{
 use serde_json::Value;
 use thrum_cli::dev_link::{Client, Listener};
 
+use super::sdk_programs::sdk_program;
+
 pub(super) struct Game {
     child: Child,
     commands: ChildStdin,
@@ -17,13 +19,14 @@ pub(super) struct Game {
 }
 
 impl Game {
+    /// Start the game with the dev link compiled in, or as it is sent to players.
     pub(super) fn start(dev: bool, path: Option<&Path>) -> Self {
-        Self::with_sdk_features(dev, false, path)
-    }
-
-    pub(super) fn with_sdk_features(dev: bool, defaults: bool, path: Option<&Path>) -> Self {
         let listener = Listener::bind().expect("tool bind on loopback");
-        let binary = build(dev, defaults);
+        let binary = sdk_program(if dev {
+            "THRUM_SDK_DEV"
+        } else {
+            "THRUM_SDK_PLAIN"
+        });
         let mut command = Command::new(binary);
         if let Some(path) = path {
             command.arg(path);
@@ -123,66 +126,5 @@ fn root() -> PathBuf {
 
 /// The windowless program that plays the playtest fixture's trials.
 pub(super) fn playtest() -> PathBuf {
-    built("dev", "sdk-fixture-playtest")
-}
-
-fn build(dev: bool, defaults: bool) -> PathBuf {
-    let mode = if dev {
-        "dev"
-    } else if defaults {
-        "default"
-    } else {
-        "plain"
-    };
-    let binary = if dev {
-        "sdk-fixture-dev-link-enabled"
-    } else {
-        "sdk-fixture-dev-link"
-    };
-    built(mode, binary)
-}
-
-/// A fixture as the setup script built it, or built now when a case runs on its own.
-fn built(mode: &str, binary: &str) -> PathBuf {
-    let executable = format!("{binary}{}", std::env::consts::EXE_SUFFIX);
-    if let Some(directory) = std::env::var_os("THRUM_SDK_DEV_FIXTURES") {
-        return PathBuf::from(directory)
-            .join(mode)
-            .join("debug")
-            .join(executable);
-    }
-    let root = root();
-    let directory = root.join("target/wp28-fixture").join(mode);
-    let build = std::env::var_os("CARGO_BUILD_BUILD_DIR")
-        .map_or_else(|| root.join("target"), PathBuf::from);
-    let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    cargo
-        .current_dir(root)
-        .env("CARGO_BUILD_BUILD_DIR", build)
-        .args([
-            "build",
-            "--locked",
-            "--offline",
-            "--profile",
-            "test",
-            "-p",
-            env!("THRUM_SDK_PACKAGE"),
-            "--bin",
-            binary,
-        ])
-        .arg("--target-dir")
-        .arg(&directory);
-    if mode != "default" {
-        cargo.arg("--no-default-features");
-    }
-    if mode == "dev" {
-        cargo.args(["--features", "dev"]);
-    }
-    let output = cargo.output().expect("build the feature-isolated fixture");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    directory.join("debug").join(executable)
+    sdk_program("THRUM_SDK_PLAYTEST")
 }

@@ -21,8 +21,8 @@ pub use compound::{
     PartSlot, PlacedPart, ShapePart, UnitTurn,
 };
 pub use fixed::{
-    FixedHit, FixedLevel, FixedNeighbor, FixedPrimitive, Heightfield, MeshPlacement, MeshSource,
-    Piece, PieceBuilder, PrimitiveId, SourceError,
+    FixedHit, FixedLevel, FixedNeighbor, FixedPrimitive, HeightTiles, Heightfield, MeshPlacement,
+    MeshSource, Piece, PieceBuilder, PrimitiveId, SourceError, TILE_CELLS,
 };
 pub use index::{
     BuildError, Collider, ColliderIndex, IndexedHit, Neighbor, QueryCounts, RayMode, SweepMode,

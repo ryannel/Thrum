@@ -1,7 +1,9 @@
+use std::sync::Arc;
+
 use thrum_core::profile::Number;
 use thrum_sim3d::{
-    DOMAIN_BOUND, FixedLevel, Heightfield, MeshPlacement, MeshSource, PieceBuilder, RayMode, Shape,
-    Vector3, ray,
+    DOMAIN_BOUND, FixedLevel, HeightTiles, Heightfield, MeshPlacement, MeshSource, PieceBuilder,
+    RayMode, Shape, TILE_CELLS, Vector3, ray,
 };
 
 use crate::{
@@ -434,4 +436,75 @@ fn oblique_solid_box_ray_meets_a_closed_corner_in_either_direction() {
             assert_eq!(at_corner.depth, n(0));
         }
     }
+}
+
+/// Heights of a rolling square of 130 by 130 cells, made 64 cells at a time.
+struct Rolling(Vec<Vec<Number>>);
+
+fn rolling(x: i32, z: i32) -> Number {
+    let (x, z) = (x.min(130), z.min(130));
+    n((x * 7 + z * 13) % 11 + (x * z) % 5) / n(4)
+}
+
+impl Rolling {
+    fn new() -> Self {
+        let tile = |at: i32| {
+            let (x, z) = (at % 3 * TILE_CELLS, at / 3 * TILE_CELLS);
+            (0..65)
+                .flat_map(|row| (0..65).map(move |column| rolling(x + column, z + row)))
+                .collect()
+        };
+        Self((0..9).map(tile).collect())
+    }
+}
+
+impl HeightTiles for Rolling {
+    fn heights(&self, x: i32, z: i32) -> &[Number] {
+        &self.0[usize::try_from(z * 3 + x).expect("a tile of the field")]
+    }
+
+    fn range(&self, x: i32, z: i32) -> [Number; 2] {
+        let heights = self.heights(x, z).iter();
+        heights.fold([n(99), n(-99)], |[low, high], &height| {
+            [low.min(height), high.max(height)]
+        })
+    }
+}
+
+#[test]
+fn ground_made_by_tiles_answers_as_ground_held_whole_does() {
+    let heights = (0..131).flat_map(|z| (0..131).map(move |x| rolling(x, z)));
+    let origin = v(-65, 2, -65);
+    let whole = Heightfield::new(131, 131, n(1), origin, heights.collect()).expect("a grid");
+    let range = [n(-40), n(40)];
+    let tiled = Heightfield::tiled(131, 131, n(1), origin, Arc::new(Rolling::new()), range)
+        .expect("the same grid by tiles");
+    assert_eq!(whole.encode(), tiled.encode());
+    let level = |grid| {
+        let piece = PieceBuilder::default()
+            .heightfield(0, grid)
+            .expect("a piece");
+        FixedLevel::assemble(&[piece])
+    };
+    let (whole, tiled) = (level(whole), level(tiled));
+    let mut met = 0;
+    for at in 0..60 {
+        let (x, z) = (
+            n(at * 17 % 130 - 64) + n(1) / n(3),
+            n(at * 29 % 130 - 64) + n(1) / n(5),
+        );
+        let height = whole.ground_height(x, z, 1).expect("a point");
+        assert_eq!(height, tiled.ground_height(x, z, 1).expect("a point"));
+        let (start, motion) = (Vector3::new(x, n(5), z), v(at - 30, -2, 25 - at));
+        let [mut a, mut b] = [Vec::new(), Vec::new()];
+        whole
+            .ray(start, motion, 1, RayMode::All, &mut a)
+            .expect("a ray");
+        tiled
+            .ray(start, motion, 1, RayMode::All, &mut b)
+            .expect("a ray");
+        assert_eq!(a, b);
+        met += a.len();
+    }
+    assert!(met > 60, "{met}");
 }

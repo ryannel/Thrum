@@ -16,7 +16,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in shapes and
   materials, [glTF models](../sdk/models.md) with their materials and clips, [people who walk](../sdk/figures.md) with planted
   feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that turns with the mouse, a stick or a
-  finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
+  finger, levels, [hills with soils](../sdk/worlds.md), characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
   It is drawn with the standard look, with lamps that stop at walls on every device and a sky that can be hazy, dusk or
   night ([light a 3D scene](../sdk/light3d.md)). It holds an even rate by itself, and says which part of the picture gave way.
@@ -109,7 +109,8 @@ Known by: a second newcomer makes another game and meets none of the faults that
 ### 5. Make a new scene look good with nothing set
 
 *Ambition 7.* `Look::standard()` gives reconstruction, contact shading, bounced light, reflections, gentle bloom and one tone
-curve. What is left is its cost, and faults a player would notice in motion.
+curve. What is left is its cost, and faults a player would notice in motion. One is the exposure over a valley in shade: from
+60 m up in `examples/dale` with a low Sun, the sunlit rock and snow above it burn out to one cream and a mud track looks pale.
 
 Known by: `examples/starter`, built only on defaults, passes a look review at noon, low Sun and night on both targets.
 
@@ -176,11 +177,13 @@ In rough order, by what each does for the vision. Take one when the item before 
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
   nets and things that squash.
-- **Split screen** ([design](next/views.md)): two players on one screen, and two variants of a game side by side for a person and
-  an agent to compare.
+- **Split screen** ([design](next/views.md)): a part of the window for each player, with a camera of its own. People at one Mac
+  [share one picture](../sdk/together.md) today, and an agent [plays two versions side by
+  side](../sdk/agent.md#play-two-versions-side-by-side). A person's window with both versions is to come.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
-- **Layered terrain and streamed worlds** ([design](next/worlds.md)) for places larger than one valley.
+- **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and
+  far shapes. One valley with layered soils [is built](../sdk/worlds.md).
 - **Motion matching and a free motion library** for people.
 - **Drawing beyond Apple:** a run on a discrete GPU on Windows and Linux.
 

@@ -51,17 +51,23 @@ impl Sampler {
         frames
     }
 
-    pub(super) fn poll_devices(&mut self, input: &crate::frame::input::ScreenInput) {
-        self.maps.poll_devices(Player::FIRST, input, &self.controls);
-    }
-
-    #[cfg(feature = "multiplayer")]
-    pub(super) fn poll_match_devices(
+    /// Sample one player's devices.
+    pub(super) fn poll_devices(
         &mut self,
         player: Player,
         input: &crate::frame::input::ScreenInput,
     ) {
         self.maps.poll_devices(player, input, &self.controls);
+    }
+
+    /// Put a recorded frame in the place of one player's devices.
+    #[cfg(feature = "dev")]
+    pub(super) fn stand_in(
+        &mut self,
+        player: Player,
+        frame: &crate::input::frame::RecordedFrame,
+    ) -> crate::Result {
+        self.maps.stand_in(player, frame)
     }
 
     #[cfg(feature = "dev")]
@@ -133,6 +139,20 @@ impl Sampler {
 }
 
 impl TestGame {
+    /// Sample the devices of everybody who plays at this machine, which is in no match.
+    pub(super) fn poll_devices(&mut self) {
+        let first = self.first_here();
+        let input = &self.screen.input;
+        if input.physical {
+            self.sampler.poll_devices(first, input);
+        }
+        for friend in &input.friends {
+            if friend.input.physical {
+                self.sampler.poll_devices(friend.player, &friend.input);
+            }
+        }
+    }
+
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(
@@ -159,7 +179,16 @@ impl TestGame {
                 },
             };
         }
-        self.player(Player::FIRST)
+        self.player(self.first_here())
+    }
+
+    /// Whether recorded hands move this game's players, whatever this machine's devices do.
+    pub(crate) fn is_playing_back(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.is_carrying() {
+            return true;
+        }
+        self.playback.is_some()
     }
 
     /// Where this screen's player looks now, ahead of the tick that will admit it. A camera reads
@@ -183,7 +212,7 @@ impl TestGame {
         linked
             .or_else(|| self.sampler.steered(player, look))
             .or_else(|| {
-                (!self.screen.input.physical || self.playback.is_some())
+                (!self.screen.input.physical || self.is_playing_back())
                     .then(|| {
                         self.authority
                             .state

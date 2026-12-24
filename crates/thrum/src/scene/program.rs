@@ -526,7 +526,7 @@ impl Program {
             scenes.push(ScenePlan {
                 space_cell,
                 space3d: false,
-                floor: crate::level3d::Floor(definition.ground.and_then(|ground| ground.layer)),
+                floor: crate::level3d::Floor::of(definition.ground.as_ref())?,
                 tiles: definition.tiles,
                 level_limit,
                 label: definition.label,
@@ -859,9 +859,9 @@ impl Program {
         Some((layout, plan.space_cell, plan.away))
     }
 
-    /// Whether a scene's rules use 3D space, and the layer its own ground is solid on.
+    /// Whether a scene's rules use 3D space, and its own ground.
     pub(crate) fn space3d(&self, scene: usize) -> (bool, crate::level3d::Floor) {
-        (self.scenes[scene].space3d, self.scenes[scene].floor)
+        (self.scenes[scene].space3d, self.scenes[scene].floor.clone())
     }
 
     pub(crate) fn level(&self, scene: usize) -> (&Arc<crate::Tileset>, usize) {

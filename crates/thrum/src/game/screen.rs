@@ -26,6 +26,8 @@ pub(super) struct SceneView {
     pub(super) background: crate::Color,
     pub(super) context: crate::InputContext,
     pub(super) lighting: Option<crate::Lighting2d>,
+    /// Somebody plays here. Any pad works a scene that is all menus.
+    pub(super) players: bool,
     pub(super) max_particles: usize,
     pub(super) has_max_particles: bool,
     pub(super) label: &'static str,
@@ -39,6 +41,11 @@ pub(super) struct SceneView {
 const MOST_UNSEEN: u32 = 4;
 
 impl SceneView {
+    /// How high level ground lies, or none where there are hills or nothing.
+    fn floor(&self) -> Option<f32> {
+        self.ground.as_ref()?.level().map(|_| 0.0)
+    }
+
     /// Give the screen what this scene starts with.
     fn start(&self, screen: &mut crate::frame::ScreenState, viewport: Option<[f32; 2]>) {
         let mut camera = self.camera;
@@ -104,6 +111,7 @@ impl TestGame {
             self.screen.set_value(context);
             self.screen.input.context(context);
             self.input_scene = Some(entry);
+            self.screen.seats.seating.enter_scene();
         }
         self.sync_touch_bindings();
     }
@@ -171,15 +179,18 @@ impl TestGame {
     }
 
     pub(crate) fn screen_key(&mut self, key: Key, pressed: bool) {
-        self.observe_input(|| Raw::Key(format!("{key:?}"), pressed));
-        if self.screen.input.key(key, pressed) {
+        let Some((place, down)) = self.hand_key(key, pressed) else {
+            return;
+        };
+        self.observe_input_at(place, || Raw::Key(format!("{key:?}"), pressed));
+        if down {
             self.screen.interface.get_mut().key(key);
         }
     }
 
     /// Take a reading of this screen's pad, and work a modal with its new presses.
     pub(crate) fn screen_pad(&mut self, reading: crate::__derive::PadReading) {
-        self.observe_pad(reading);
+        self.observe_pad(0, reading);
         for (intent, down) in self.screen.input.pad(reading) {
             if down {
                 self.screen.interface.get_mut().key(intent.key());
@@ -316,9 +327,8 @@ impl TestGame {
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(
-            clippy::unused_self,
             clippy::unnecessary_wraps,
-            reason = "a match screen reads its seat and the pause setting"
+            reason = "in a match not everybody may pause"
         )
     )]
     fn hold_player(&self) -> Option<crate::Player> {
@@ -334,7 +344,7 @@ impl TestGame {
                 pausing == Pausing::Anyone || (pausing == Pausing::Host && player.seat() == 0);
             return may.then_some(player);
         }
-        Some(crate::Player::FIRST)
+        Some(self.first_here())
     }
 
     /// Ask for this screen's modal hold while the world's record of it differs
@@ -487,6 +497,7 @@ impl TestGame {
         self.screen.input.turn_sticks(dt);
         #[cfg(feature = "dev")]
         self.screen.input.reads.clear();
+        self.screen.seats.seating.pass(dt);
         #[cfg(feature = "multiplayer")]
         self.prepare_lobby_picture();
         let state = &self.authority.state;
@@ -581,7 +592,7 @@ impl TestGame {
             alpha,
             dt,
             viewport: effective_viewport,
-            ground: view.ground.map(|_| 0.0),
+            ground: view.floor(),
             entering,
             snap: screen.snap_camera || entering || (dt <= 0.0 && !screen.keep_camera),
         });
@@ -676,6 +687,7 @@ impl TestGame {
             camera.advance(dt);
             screen.set_value(camera);
         }
+        self.grant_seat_wishes();
         let requested = self.ask_for_pause();
         if let Some(queues) = queues {
             self.observe_frame_outputs(&queues, requested);

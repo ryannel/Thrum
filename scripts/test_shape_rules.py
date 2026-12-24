@@ -144,6 +144,18 @@ pub fn open_device() {}
         self.pair("path-attribute", 'mod support { include!("local.rs"); }', 'mod support;',
                   "crates/engine/tests/render.rs")
 
+    def test_a_game_outside_reaches_the_engine_and_nothing_else_of_this_checkout(self):
+        engine = Path(__file__).resolve().parents[1]
+        manifest = f'[package]\nname = "arena"\nversion = "0.1.0"\n[dependencies]\nthrum = {{ path = "{engine}/crates/thrum" }}\n'
+        self.write("arena/Cargo.toml", manifest)
+        game = self.root / "arena"
+        self.assertEqual(shapes.external_boundary(game, engine), [])
+        for name, folder in (("crowd-2d", engine / "examples/crowd-2d"), ("outside", self.root / "outside")):
+            self.write("arena/Cargo.toml", f'{manifest}{name} = {{ path = "{folder}" }}\n')
+            error, = shapes.external_boundary(game, engine)
+            self.assertIn("package-reach", error)
+            self.assertIn(name, error)
+
     def test_game_names(self):
         self.write('.config/architecture.toml', '''
 [boundaries]
