@@ -1,5 +1,6 @@
 mod catalog;
-#[cfg(all(test, feature = "play"))]
+#[cfg(test)]
+#[cfg(feature = "play")]
 mod held_tests;
 
 use super::recording::DevEdit;

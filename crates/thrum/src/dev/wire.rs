@@ -302,6 +302,10 @@ pub(crate) struct Connection {
 impl Connection {
     /// Whether the screen's time comes from ticks alone, because no display gives it any.
     #[cfg(feature = "play")]
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(clippy::unused_self, reason = "a page always has a display")
+    )]
     pub(crate) fn has_no_display(&self) -> bool {
         #[cfg(target_os = "macos")]
         return self.offscreen_extent.is_some();
