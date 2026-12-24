@@ -1,14 +1,8 @@
 //! What a game says about people at one machine, held against what its scenes give them.
 use super::{Definition, named, short};
 use crate::{
-    Error, Key, LocalPlayers, Result,
-    frame::{
-        input::{axis_keys, button_key, stick_keys},
-        pad::FieldBinding,
-    },
-    game::seating::on_the_right,
-    input::frame::Maps,
-    player::SEAT_COUNT,
+    Error, LocalPlayers, Result, frame::actions::ActionMap, game::seating::side,
+    input::frame::Maps, player::SEAT_COUNT,
 };
 
 /// The game and its scenes disagree about who plays at one machine.
@@ -65,7 +59,7 @@ impl Party {
     /// takes a pad, the game has one seat here unless it says otherwise.
     pub(crate) fn seats(&self, maps: &Maps, match_seats: Option<usize>) -> Result<LocalPlayers> {
         let pads = || {
-            let mut bindings = maps.fields().flat_map(|(_, fields)| fields);
+            let mut bindings = maps.actions().flat_map(|map| map.fields);
             bindings.any(|field| field.bindings.iter().any(|key| key.starts_with("Pad")))
         };
         let players = self.said.unwrap_or_else(|| match match_seats {
@@ -73,7 +67,7 @@ impl Party {
             _ => LocalPlayers::one(),
         });
         if players.halves {
-            halves(maps.fields())?;
+            halves(maps.actions())?;
         }
         if let Some(scene) = self.split.filter(|_| players.most == 1) {
             return Err(Error::refused(
@@ -88,10 +82,10 @@ impl Party {
 }
 
 /// Refuse an action that only one half of the keyboard can do, in a game that seats a person on each.
-fn halves<'a>(maps: impl Iterator<Item = (&'static str, &'a [FieldBinding])>) -> Result {
-    for (map, fields) in maps {
-        for field in fields {
-            let action = format!("{}::{}", short(map), field.name.to_uppercase());
+fn halves(maps: impl Iterator<Item = ActionMap>) -> Result {
+    for map in maps {
+        for field in map.fields {
+            let action = format!("{}::{}", short(map.name), field.name.to_uppercase());
             let turns = |source: &&str| source.contains("look");
             if field.aim.is_some() || field.bindings.iter().any(turns) {
                 return Err(Error::refused(
@@ -119,13 +113,4 @@ fn halves<'a>(maps: impl Iterator<Item = (&'static str, &'a [FieldBinding])>) ->
         }
     }
     Ok(())
-}
-
-/// The half a source is on, and whether that is the right. The mouse is the first player's.
-fn side(source: &str) -> Option<bool> {
-    let keys = axis_keys(source).map(|keys| keys[0]);
-    let keys = keys.or_else(|| stick_keys(source).map(|keys| keys[0]));
-    let head = source.split("::").next().unwrap_or_default().trim();
-    let key = keys.or_else(|| matches!(head, "Key" | "Mouse").then(|| button_key(source)))?;
-    Key::named(key).map(on_the_right)
 }

@@ -48,6 +48,7 @@ pub(super) enum ScreenEvent {
     Up(Contact, Option<[f64; 2]>),
     Cancel(Contact),
     Hover([f64; 2]),
+    Scroll([f64; 2], [f64; 2]),
     Motion([f32; 2]),
     Captured(bool),
     Interrupted,
@@ -55,6 +56,8 @@ pub(super) enum ScreenEvent {
     Activate(u64),
     ClickLabel(String),
     ChooseKey(String),
+    /// A control given a value by its label and the words for it.
+    SetValue(String, String),
     Viewport([f32; 2], [f32; 4]),
     Draw {
         dt: f32,
@@ -231,6 +234,7 @@ impl ScreenEvent {
             E::Release(contact, at) => Self::Up(spatial(contact)?, *at),
             E::Cancel(contact) => Self::Cancel(spatial(contact)?),
             E::Hover(at) => Self::Hover(*at),
+            E::Scroll(at, by) => Self::Scroll(*at, *by),
             E::Interrupted => Self::Interrupted,
             E::Text(..) | E::Repeat(_) | E::Press { .. } => return None,
         })

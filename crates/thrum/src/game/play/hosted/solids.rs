@@ -790,7 +790,13 @@ impl Solids {
         } else {
             seen
         };
-        let mut seen = device_picture::meter_daylight(&seen, self.asked.exposure, DARKEST_EV)?;
+        let brighter =
+            game.screen
+                .with_value(|picture: Option<&crate::frame::menu::PictureOptions>| {
+                    picture.map_or(0.0, crate::frame::menu::PictureOptions::stops)
+                });
+        let exposure = self.asked.exposure + brighter;
+        let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?;
         // By day the sky outshines every star, and a view with none does not draw their pass.
         if sky.toward_sun()[1] < 0.0 {
             seen = seen

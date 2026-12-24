@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use crate::{Action, Aim, Error, Key, Result, input::aim::AimLimits};
+use crate::{Action, Aim, Error, Key, Result, game::seating::side, input::aim::AimLimits};
 
 use super::{
     EventCursor, FrameArgument, FrameContext,
@@ -262,7 +262,7 @@ impl Binding {
         }
     }
 
-    fn source(self) -> String {
+    pub(crate) fn source(self) -> String {
         match self {
             Self::Key(key) => format!("Key::{key:?}"),
             Self::Pad(pad) => format!("Pad::{}", pad.0),
@@ -325,6 +325,18 @@ pub(crate) fn source_label(binding: &str) -> Option<String> {
         ("Keys", "LEFT_RIGHT") => "←/→".to_owned(),
         ("Keys", "UP_DOWN") => "↑/↓".to_owned(),
         ("Touch", "look()") => "Drag".to_owned(),
+        // The keys a player chose one by one, from the lesser way to the greater.
+        ("Keys", keys) if keys.contains('+') => {
+            let keys: Vec<String> = keys
+                .split('+')
+                .filter_map(Key::named)
+                .map(key_label)
+                .collect();
+            match keys.as_slice() {
+                [left, right, down, up] => [up, left, down, right].map(String::as_str).join(" "),
+                keys => keys.join("/"),
+            }
+        }
         (_, name) => name.to_owned(),
     })
 }
@@ -653,6 +665,42 @@ impl Remap {
         self.looks.iter().find(|look| look.field == field)
     }
 
+    /// Give an action one source on a device, in place of those it has there. Where two people share
+    /// the keyboard, by `halves`, the one at the other half keeps theirs.
+    pub(crate) fn bind(
+        &mut self,
+        key: String,
+        field: &FieldBinding,
+        (device, source): (Device, String),
+        halves: bool,
+    ) {
+        let theirs = |other: &str| halves && device == Device::Keys && side(other) != side(&source);
+        let current: Vec<String> = self.binding(&key).map_or_else(
+            || field.bindings.iter().map(ToString::to_string).collect(),
+            <[String]>::to_vec,
+        );
+        let mut next: Vec<String> = current
+            .into_iter()
+            .filter(|other| source_device(other) != Some(device) || theirs(other))
+            .collect();
+        next.push(source);
+        if self.binding(&key) == Some(next.as_slice()) {
+            return;
+        }
+        self.bindings.retain(|(name, _)| *name != key);
+        self.bindings.push((key, next));
+        self.changed = true;
+    }
+
+    /// Go back to the game's own bindings and looks.
+    pub(crate) fn reset(&mut self) {
+        if !self.is_plain() {
+            self.bindings.clear();
+            self.looks.clear();
+            self.changed = true;
+        }
+    }
+
     pub(crate) fn encode(&self) -> Vec<u8> {
         serde_json::to_vec_pretty(self).unwrap_or_default()
     }
@@ -668,8 +716,8 @@ impl Remap {
 }
 
 /// The key naming one field of an action map in the remap table.
-pub(crate) fn field_key<A: 'static>(field: &str) -> String {
-    format!("{}.{field}", crate::names::type_name::<A>())
+pub(crate) fn field_key(map: &str, field: &str) -> String {
+    format!("{map}.{field}")
 }
 
 /// One bound field of an action map, as the derive declares it.
@@ -706,6 +754,35 @@ pub struct FieldBinding {
     /// fn aims(field: &thrum::__derive::FieldBinding) -> bool { field.aim.is_some() }
     /// ```
     pub aim: Option<AimLimits>,
+    /// What kind of action it is, as `BoundField::KIND`.
+    ///
+    /// ```
+    /// fn turns(field: &thrum::__derive::FieldBinding) -> bool { field.kind == 8 }
+    /// ```
+    pub kind: u8,
+    /// What a player reads for it.
+    ///
+    /// ```
+    /// use thrum::{Button, LocalActions, __derive::ScreenActions};
+    /// #[derive(LocalActions)] struct Menu { #[bind(Key::Escape)] go_back: Button }
+    /// assert_eq!(Menu::FIELDS[0].label, "Go back");
+    /// ```
+    pub label: &'static str,
+    /// Whether it is a button that does its work for as long as it is held.
+    ///
+    /// ```
+    /// use thrum::{Button, LocalActions, __derive::ScreenActions};
+    /// #[derive(LocalActions)] struct Eyes { #[bind(Key::Z)] #[hold] squint: Button }
+    /// assert!(Eyes::FIELDS[0].holds);
+    /// ```
+    pub holds: bool,
+}
+
+impl FieldBinding {
+    /// Whether it is a look, whose sensitivity and direction are the player's.
+    pub(crate) const fn turns(&self) -> bool {
+        self.kind & (8 | 16) != 0
+    }
 }
 
 /// The field an action names.
@@ -737,6 +814,7 @@ pub(crate) fn field_of<A: ScreenActions, T>(action: Action<A, T>) -> Option<&'st
 /// ```
 pub struct Bindings<'a> {
     input: &'a ScreenInput,
+    halves: bool,
 }
 
 impl Bindings<'_> {
@@ -746,10 +824,7 @@ impl Bindings<'_> {
     /// fn heard(mut bindings: thrum::Bindings) -> Option<thrum::Binding> { bindings.listen() }
     /// ```
     pub fn listen(&mut self) -> Option<Binding> {
-        let friends = self.input.friends.iter().map(|friend| &friend.input);
-        std::iter::once(self.input)
-            .chain(friends)
-            .find_map(ScreenInput::pressed_this_frame)
+        self.input.pressed_this_frame()
     }
 
     /// Bind an action to a key or a pad button in place of its bindings from the same device.
@@ -766,35 +841,14 @@ impl Bindings<'_> {
         let Some(field) = field_of(action) else {
             return;
         };
-        let key = field_key::<A>(field.name);
-        let mut remap = self.input.remap.borrow_mut();
-        let current: Vec<String> = remap.binding(&key).map_or_else(
-            || {
-                field
-                    .bindings
-                    .iter()
-                    .map(|source| (*source).to_owned())
-                    .collect()
-            },
-            <[String]>::to_vec,
-        );
-        let device = input.device();
         // Only a stick can stand in for an aim's devices; a key would leave it with nothing to turn it.
         if field.aim.is_some() && !matches!(input, Binding::Pad(Pad::LEFT_STICK | Pad::RIGHT_STICK))
         {
             return;
         }
-        let mut next: Vec<String> = current
-            .into_iter()
-            .filter(|source| source_device(source) != Some(device))
-            .collect();
-        next.push(input.source());
-        if remap.binding(&key) == Some(next.as_slice()) {
-            return;
-        }
-        remap.bindings.retain(|(name, _)| *name != key);
-        remap.bindings.push((key, next));
-        remap.changed = true;
+        let key = field_key(crate::names::type_name::<A>(), field.name);
+        let mut remap = self.input.remap.borrow_mut();
+        remap.bind(key, field, (input.device(), input.source()), self.halves);
     }
 
     /// Return every action and look setting to the game's defaults.
@@ -803,12 +857,7 @@ impl Bindings<'_> {
     /// fn defaults(mut bindings: thrum::Bindings) { bindings.reset(); }
     /// ```
     pub fn reset(&mut self) {
-        let mut remap = self.input.remap.borrow_mut();
-        if !remap.is_plain() {
-            remap.bindings.clear();
-            remap.looks.clear();
-            remap.changed = true;
-        }
+        self.input.remap.borrow_mut().reset();
     }
 
     /// The key or pad button an action shows in a prompt, for the device the player last used.
@@ -905,7 +954,7 @@ impl Bindings<'_> {
         self.input
             .remap
             .borrow()
-            .look(&field_key::<A>(field.name))
+            .look(&field_key(crate::names::type_name::<A>(), field.name))
             .cloned()
     }
 
@@ -914,15 +963,26 @@ impl Bindings<'_> {
         action: Action<A, T>,
         edit: impl FnOnce(&mut LookSetting),
     ) {
-        let Some(field) = field_of(action) else {
-            return;
-        };
-        let key = field_key::<A>(field.name);
+        if let Some(field) = field_of(action) {
+            let key = field_key(crate::names::type_name::<A>(), field.name);
+            self.input.set_look(&key, field.bindings, edit);
+        }
+    }
+}
+
+impl ScreenInput {
+    /// Change how one look turns for this player.
+    pub(crate) fn set_look(
+        &self,
+        key: &str,
+        bindings: &[&str],
+        edit: impl FnOnce(&mut LookSetting),
+    ) {
         // Continue from the heading the player sees now, so a change turns only what moves after it.
-        let (now, raw) = self.input.heading_parts(&key, field.bindings);
-        let mut remap = self.input.remap.borrow_mut();
-        let mut look = remap.look(&key).cloned().unwrap_or(LookSetting {
-            field: key.clone(),
+        let (now, raw) = self.heading_parts(key, bindings);
+        let mut remap = self.remap.borrow_mut();
+        let mut look = remap.look(key).cloned().unwrap_or(LookSetting {
+            field: key.to_owned(),
             sensitivity: 1.0,
             invert_x: false,
             invert_y: false,
@@ -951,6 +1011,7 @@ impl FrameArgument for Bindings<'_> {
     ) -> Result<Bindings<'a>> {
         Ok(Bindings {
             input: context.input,
+            halves: context.seats.seating.halves(),
         })
     }
 }

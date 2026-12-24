@@ -16,7 +16,7 @@ struct View {
 
 fn game(file: &Path) -> TestGame {
     let mut game = Game::new("Settings")
-        .local_settings::<View>()
+        .local_options::<View>()
         .scene(|_: &mut Scene| {})
         .test()
         .expect("test fixture");

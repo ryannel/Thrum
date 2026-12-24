@@ -34,6 +34,8 @@ fn screen(scene: &mut Scene<rules::Arena>) {
     scene.camera(Camera2d::fit(24.0, 17.0));
     scene.each_frame(hud);
     scene.each_frame(upgrade_cards);
+    // Escape, a pad's menu button or the button on a phone opens the player's options.
+    scene.pause_menu(PauseMenu::new());
 }
 
 fn hud(

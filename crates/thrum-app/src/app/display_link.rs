@@ -257,11 +257,13 @@ impl<G: super::WindowGame + 'static> super::App<G> {
         self.ask_for_rate();
     }
 
-    fn ask_for_rate(&mut self) {
+    pub(super) fn ask_for_rate(&mut self) {
         let rate = FrameRateRequest::resolve(
             self.panel_hz(),
             self.output_mode.fullscreen(),
-            self.config.mac_frame_rate,
+            self.config
+                .mac_frame_rate
+                .or(self.asked.sixty.then_some(crate::MacFrameRate::Sixty)),
             self.picture_refreshes,
         );
         if let Some(link) = &self.display_link {
