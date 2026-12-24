@@ -457,6 +457,17 @@ impl Layer {
         self
     }
 
+    /// The cost attribution's land arm: 0 production, 1 land traced in every frame, 2 no land rays.
+    fn land_arm(&self) -> f32 {
+        if !self.cost_arm.0.traces_land() {
+            2.0
+        } else if self.cost_arm.0.keeps_land_history() && !self.cost_arm.1 {
+            0.0
+        } else {
+            1.0
+        }
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "physical data narrows relative to the cloud anchor"
@@ -643,20 +654,9 @@ impl Layer {
                 self.march_arm.word() + self.billow_detail.flag_offset(),
             ],
             puff_noise: crate::noise::heaped_noise(anchor, self.local_volumes),
-            // The fourth word is the cost attribution's land arm: 0 production,
-            // 1 land traced in every frame, 2 no land rays.
-            previous_camera: [
-                previous_camera[0],
-                previous_camera[1],
-                previous_camera[2],
-                if !self.cost_arm.0.traces_land() {
-                    2.0
-                } else if self.cost_arm.0.keeps_land_history() && !self.cost_arm.1 {
-                    0.0
-                } else {
-                    1.0
-                },
-            ],
+            previous_camera: Vec3::from_array(previous_camera)
+                .extend(self.land_arm())
+                .to_array(),
             look: [
                 self.quality.sunlight as f32 / 100.0,
                 self.quality.lengthen as f32,
