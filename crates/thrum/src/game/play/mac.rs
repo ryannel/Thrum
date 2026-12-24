@@ -279,6 +279,8 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
             },
             || Ok::<_, Error>(hosted),
         );
+    } else if let Some(length) = options.full_screen {
+        thrum_app::run_full_screen_check(config, length, || Ok::<_, Error>(hosted));
     } else {
         thrum_app::run_until_closed(config, || Ok::<_, Error>(hosted));
     }
@@ -389,6 +391,8 @@ struct LaunchOptions {
     capture_plan: Option<std::path::PathBuf>,
     costs: Option<Costs>,
     window_witness: Option<(std::path::PathBuf, bool)>,
+    /// Hold the whole screen for this long and report every late picture.
+    full_screen: Option<Duration>,
     realtime: bool,
     pad: pad::PadProof,
     #[cfg(feature = "sound")]
@@ -493,6 +497,17 @@ impl LaunchOptions {
                 "--thrum-window-witness" | "--thrum-window-pointer-proof" => {
                     options.window_witness =
                         Some((value.into(), flag == "--thrum-window-pointer-proof"));
+                }
+                "--thrum-full-screen" => {
+                    let seconds = value
+                        .to_string_lossy()
+                        .parse()
+                        .ok()
+                        .filter(|seconds| (1..=600).contains(seconds))
+                        .ok_or_else(|| {
+                            Error::invalid("full screen", "expected a number of seconds up to 600")
+                        })?;
+                    options.full_screen = Some(Duration::from_secs(seconds));
                 }
                 "--thrum-shot" => options.shot = Some(value.into()),
                 "--thrum-shot-witness" => options.shot_witness = Some(value.into()),
