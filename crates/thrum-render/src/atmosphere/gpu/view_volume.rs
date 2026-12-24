@@ -687,7 +687,7 @@ impl ViewVolume {
         toward_sun: [f32; 3],
     ) {
         let previous = self.submitted.as_ref().filter(|frame| {
-            environment_epoch.follows(frame.environment_epoch)
+            frame.environment_epoch == environment_epoch
                 && frame.provider_epochs == provider_epochs
                 && frame.view.history_epoch() == view.history_epoch()
                 && !view.history_reset()
