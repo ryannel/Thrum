@@ -26,6 +26,9 @@ mod tests;
 const REFERENCES: &str = "tests/fixtures/pictures";
 /// What the last run drew, under `drawn/`, and what of it changed, under `changes/`.
 const RUN: &str = "target/pictures";
+/// Where a run draws. It becomes [`RUN`] once everything is drawn, so a run that does not get to
+/// draw, or is stopped, leaves the last one's pictures to be looked at and accepted.
+const DRAWING: &str = "target/pictures-drawing";
 const EXTENT: [usize; 2] = [960, 540];
 
 /// What drew a picture. Every picture has a reference from the Mac's own recipe, and the others are
@@ -155,7 +158,7 @@ fn parse(args: &[String]) -> Result<Asked, String> {
 pub(crate) fn command(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
     let asked = parse(args)?;
     if asked.accept {
-        accept(root, &asked.names)?;
+        write!(std::io::stdout().lock(), "{}", accept(root, &asked.names)?)?;
         return Ok(0);
     }
     Ok(run(root, &asked.names)?.code)
@@ -168,9 +171,16 @@ pub(crate) fn run(root: &Path, only: &[String]) -> Result<Judged, Box<dyn Error>
     }
     let started = Instant::now();
     let in_chrome = wanted(only).any(|(_, by)| by == By::Chrome);
+    // Before the build, which would swap the programs that another run here is drawing with.
+    let turn = root.join("target/pictures.lock");
+    let _turn = match gpu_slot::take_file(&turn, "pictures' folder", "pictures")? {
+        Ok(slot) => slot,
+        Err(code) => return Ok(Judged::unjudged(code)),
+    };
+    let building = Instant::now();
     build(root, in_chrome)?;
-    let built = started.elapsed();
-    let folder = root.join(RUN);
+    let built = building.elapsed();
+    let folder = root.join(DRAWING);
     if folder.exists() {
         fs::remove_dir_all(&folder)?;
     }
@@ -189,8 +199,13 @@ pub(crate) fn run(root: &Path, only: &[String]) -> Result<Judged, Box<dyn Error>
     let drawing = Instant::now();
     let failures = draw(&folder, takes);
     let drawn = drawing.elapsed();
+    let last = root.join(RUN);
+    if last.exists() {
+        fs::remove_dir_all(&last)?;
+    }
+    fs::rename(&folder, &last)?;
     let rows = judge(root, only, &failures)?;
-    fs::write(folder.join("table.txt"), table(&rows, true))?;
+    fs::write(last.join("table.txt"), table(&rows, true))?;
     let mut out = std::io::stdout().lock();
     writeln!(out, "\n{}", table(&rows, false))?;
     writeln!(
@@ -511,20 +526,21 @@ fn draw(folder: &Path, takes: Vec<Take>) -> Failures {
 /// Runs one program and keeps what it drew. Gives each picture that it did not leave, and why.
 fn draw_one(folder: &Path, mut take: Take) -> Vec<(String, String)> {
     let log = folder.join("drawn").join(format!("{}.log", take.name));
-    let ran = wait_for(&mut take.command, &log);
+    let ran = wait_for(&mut take.command, &log, LONGEST);
     let mut undrawn = Vec::new();
     for drawing in take.drawings {
         let kept = kept(folder, &drawing.name, take.by);
         let read = drawing.read().and_then(|image| image.write(&kept, false));
         if let Err(error) = read {
             let why = ran.as_ref().err().unwrap_or(&error);
-            undrawn.push((drawing.name, format!("{why} (see {})", log.display())));
+            let why = format!("{why} (see {RUN}/drawn/{}.log)", take.name);
+            undrawn.push((drawing.name, why));
         }
     }
     undrawn
 }
 
-fn wait_for(command: &mut Command, log: &Path) -> Result<(), Box<dyn Error>> {
+fn wait_for(command: &mut Command, log: &Path, longest: Duration) -> Result<(), Box<dyn Error>> {
     let file = fs::File::create(log)?;
     let mut child = command
         .stdin(Stdio::null())
@@ -536,10 +552,18 @@ fn wait_for(command: &mut Command, log: &Path) -> Result<(), Box<dyn Error>> {
         if let Some(status) = child.try_wait()? {
             break status;
         }
-        if started.elapsed() > LONGEST {
+        if started.elapsed() > longest {
+            // Asked first, because the script that drives Chrome has Chromes of its own to stop.
+            crate::command("kill")
+                .arg(child.id().to_string())
+                .status()?;
+            let asked = Instant::now();
+            while child.try_wait()?.is_none() && asked.elapsed() < Duration::from_secs(5) {
+                thread::sleep(Duration::from_millis(50));
+            }
             child.kill()?;
             child.wait()?;
-            return Err(format!("not done after {} s", LONGEST.as_secs()).into());
+            return Err(format!("not done after {} s", longest.as_secs()).into());
         }
         thread::sleep(Duration::from_millis(50));
     };
@@ -675,16 +699,20 @@ fn judge_one(
     Ok(difference.map_or(Found::OtherSize, |found| Found::Compared(found, same)))
 }
 
-/// What changed and by how much, or every drawing with `all`.
+/// What changed and by how much and what was not drawn, or every drawing with `all`.
 fn table(rows: &[Row], all: bool) -> String {
-    let changed = rows.iter().filter(|row| !row.passed()).count();
-    let end = if changed == 0 {
-        format!(
-            "all {} drawings look like their references; {RUN}/table.txt has the numbers",
+    let count = |of: fn(&Row) -> bool| rows.iter().filter(|row| of(row)).count();
+    let undrawn = count(|row| matches!(row.found, Found::NotDrawn(_)));
+    let changed = count(|row| !row.passed()) - undrawn;
+    let mut end = Vec::new();
+    if undrawn > 0 {
+        end.push(format!(
+            "{undrawn} of {} drawings were not drawn",
             rows.len()
-        )
-    } else {
-        format!(
+        ));
+    }
+    if changed > 0 {
+        end.push(format!(
             "{changed} of {} drawings changed\n\
              pixels: any difference. moved: over {STEP} steps of 255, of a million. most: the pixel \
              that moved most.\npatch: the 16 by 16 patch whose colour moved most, and its corner. \
@@ -692,9 +720,17 @@ fn table(rows: &[Row], all: bool) -> String {
              the old picture, the new one and the difference, 16 times as strong: {RUN}/changes\n\
              to make them the references, if the change was meant: ./dev pictures --accept [<picture>...]",
             rows.len()
-        )
-    };
-    if changed == 0 && !all {
+        ));
+    }
+    let passed = end.is_empty();
+    if passed {
+        end.push(format!(
+            "all {} drawings look like their references; {RUN}/table.txt has the numbers",
+            rows.len()
+        ));
+    }
+    let end = end.join("\n");
+    if passed && !all {
         return end;
     }
     let mut text = format!(
@@ -725,60 +761,70 @@ fn table(rows: &[Row], all: bool) -> String {
     text + "\n" + &end
 }
 
-/// Makes what the last run drew the reference of the named pictures, or of every one that changed.
-/// Another program's drawing gets a reference of its own only where it does not look like the Mac's.
-fn accept(root: &Path, only: &[String]) -> Result<(), Box<dyn Error>> {
+/// Makes what the last run drew the reference of the named pictures, or of every one that changed,
+/// and says what it did. Another program's drawing gets a reference of its own only where it does not
+/// look like the Mac's, so without the Mac's it is left alone.
+fn accept(root: &Path, only: &[String]) -> Result<String, Box<dyn Error>> {
     let folder = root.join(RUN);
     let references = root.join(REFERENCES);
-    let mut written = Vec::new();
-    for name in names() {
-        if !only.is_empty() && !only.contains(&name) {
-            continue;
+    let (mut drawn, undrawn): (Vec<_>, Vec<_>) =
+        wanted(only).partition(|(name, by)| kept(&folder, name, *by).exists());
+    drawn.retain(|(name, _)| !undrawn.contains(&(name.clone(), By::Mac)));
+    let mut missing = Vec::new();
+    for (name, by) in undrawn {
+        if by == By::Mac {
+            missing.push(name);
+        } else if !missing.contains(&name) {
+            missing.push(format!("{name} with {}", by.name()));
         }
-        for by in drawn_by(&name) {
-            let drawn = kept(&folder, &name, *by);
-            if !drawn.exists() {
-                if only.contains(&name) {
-                    return Err(format!(
-                        "the last ./dev pictures did not draw {name} with {}",
-                        by.name()
-                    )
-                    .into());
-                }
-                continue;
+    }
+    let missing = missing.join(", ");
+    if !only.is_empty() && !missing.is_empty() {
+        return Err(format!("no last run drew {missing}; run ./dev pictures first").into());
+    }
+    if drawn.is_empty() {
+        return Err("no last run drew anything to accept; run ./dev pictures first".into());
+    }
+    let mut written = Vec::new();
+    for (name, by) in &drawn {
+        let new = Image::read(&kept(&folder, name, *by))?;
+        let common = references.join(format!("{name}.png"));
+        let own = references.join(format!("{name}.{}.png", by.name()));
+        let like = |path: &Path, whose: By| -> Result<bool, Box<dyn Error>> {
+            Ok(path.exists()
+                && Difference::between(&Image::read(path)?, &new)
+                    .is_some_and(|found| found.within(&by.limits(whose))))
+        };
+        if like(&common, By::Mac)? {
+            if own.exists() {
+                fs::remove_file(&own)?;
+                written.push(own);
             }
-            let new = Image::read(&drawn)?;
-            let common = references.join(format!("{name}.png"));
-            let own = references.join(format!("{name}.{}.png", by.name()));
-            let like = |path: &Path, whose: By| -> Result<bool, Box<dyn Error>> {
-                Ok(path.exists()
-                    && Difference::between(&Image::read(path)?, &new)
-                        .is_some_and(|found| found.within(&by.limits(whose))))
-            };
-            if like(&common, By::Mac)? {
-                if own.exists() {
-                    fs::remove_file(&own)?;
-                    written.push(own);
-                }
-            } else {
-                let path = if *by == By::Mac { common } else { own };
-                if !(path.exists() && like(&path, *by)?) {
-                    new.write(&path, true)?;
-                    written.push(path);
-                }
+        } else {
+            let path = if *by == By::Mac { common } else { own };
+            if !(path.exists() && like(&path, *by)?) {
+                new.write(&path, true)?;
+                written.push(path);
             }
         }
     }
-    let mut out = std::io::stdout().lock();
+    let mut said = String::new();
     if written.is_empty() {
+        let drawn = drawn.len();
         writeln!(
-            out,
-            "nothing to accept: what was drawn looks like its references"
+            said,
+            "nothing to accept: the {drawn} drawings of the last run look like their references"
         )?;
     }
     for path in written {
         let what = if path.exists() { "wrote" } else { "removed" };
-        writeln!(out, "{what} {}", path.strip_prefix(root)?.display())?;
+        writeln!(said, "{what} {}", path.strip_prefix(root)?.display())?;
     }
-    Ok(())
+    if !missing.is_empty() {
+        writeln!(
+            said,
+            "not drawn by the last run, so not accepted: {missing}"
+        )?;
+    }
+    Ok(said)
 }

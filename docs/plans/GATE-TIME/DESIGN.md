@@ -179,8 +179,10 @@ has the rulings on when a reference may change.
   and one far post left out by 29. Chrome's own difference from the Mac is 1.9.
 - **The pictures are the same to the bit from run to run,** because every program steps its clock by hand and draws
   off-screen. If one is not, that is the fault to find.
-- **`--accept` draws nothing.** It copies what the last run drew, so what is accepted is what somebody looked at. Git's
-  difference and the commit message are the only record.
+- **A run leaves the last one's pictures alone until its own are drawn.** It draws in a folder of its own, which then takes
+  the place of `target/pictures`. A second run in the same checkout waits for the first before it builds anything.
+- **`--accept` draws nothing.** It copies what the last run drew, so what is accepted is what somebody looked at, and
+  names what that run did not draw. Git's difference and the commit message are the only record.
 
 Until 24 December 2026 five sets of pictures had to be equal byte for byte, with a pinned hash for each. A change of
 rounding in 51 pixels cost a refresh of all of them.

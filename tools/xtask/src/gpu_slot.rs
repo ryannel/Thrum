@@ -126,6 +126,7 @@ fn trim_shader_caches(caches: &Path, limit: u64) -> io::Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         if name.to_string_lossy().starts_with(SHADER_CACHE_PREFIX)
+            && entry.file_type()?.is_dir()
             && bytes_in(&entry.path())? > limit
         {
             std::fs::remove_dir_all(entry.path())?;
@@ -137,7 +138,12 @@ fn trim_shader_caches(caches: &Path, limit: u64) -> io::Result<()> {
 /// Takes the GPU for `what`. An error is a broken setup; `Err(code)` inside is the exit code of a
 /// run that was not granted the GPU, which judges nothing.
 pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
-    take_device("gpu", what)
+    let slot = take_device("gpu", what)?;
+    // macOS keeps a user's caches in `C`, beside their temporary folder `T`.
+    if let (Ok(Slot { _held: Some(_) }), Some(user)) = (&slot, env::temp_dir().parent()) {
+        trim_shader_caches(&user.join("C"), SHADER_CACHE_BYTES)?;
+    }
+    Ok(slot)
 }
 
 /// Takes Chrome for `what`, as [`take`] takes the GPU. A run that needs both takes the GPU first, as
@@ -153,17 +159,22 @@ fn take_device(device: &str, what: &str) -> Result<Result<Slot, u8>, Box<dyn Err
     {
         return Ok(Ok(Slot { _held: None }));
     }
+    take_file(&directory()?.join(format!("{device}.lock")), device, what)
+}
+
+/// Waits for `what`'s turn with `thing`, whose lock file is `path`, as long as for the GPU.
+pub(crate) fn take_file(
+    path: &Path,
+    thing: &str,
+    what: &str,
+) -> Result<Result<Slot, u8>, Box<dyn Error>> {
     let wait = wait_setting(env::var(WAIT_ENV).ok().as_deref())?;
-    if let Some(file) = lock(&directory()?.join(format!("{device}.lock")), wait)? {
-        // macOS keeps a user's caches in `C`, beside their temporary folder `T`.
-        if let Some(user) = env::temp_dir().parent() {
-            trim_shader_caches(&user.join("C"), SHADER_CACHE_BYTES)?;
-        }
+    if let Some(file) = lock(path, wait)? {
         return Ok(Ok(Slot { _held: Some(file) }));
     }
     writeln!(
         io::stderr().lock(),
-        "{what}: the {device} stayed in use for {} s; nothing was judged (exit {EXIT_UNJUDGED})",
+        "{what}: the {thing} stayed in use for {} s; nothing was judged (exit {EXIT_UNJUDGED})",
         wait.as_secs()
     )?;
     Ok(Err(EXIT_UNJUDGED))
@@ -222,6 +233,8 @@ mod tests {
             std::fs::create_dir_all(&folder).unwrap();
             std::fs::write(folder.join("functions.data"), vec![0; bytes]).unwrap();
         }
+        // Another checkout's tool may keep a file under the same name.
+        std::fs::write(caches.join(format!("{SHADER_CACHE_PREFIX}lock")), [0; 20]).unwrap();
         trim_shader_caches(&caches, 10).unwrap();
         assert!(caches.join("thrum-gpu-tests.small").exists());
         assert!(!caches.join("thrum-gpu-tests.large").exists());

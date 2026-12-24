@@ -27,6 +27,12 @@ for (const [index, route] of routes.entries()) {
   files.set(`/route-${index}.json`, await read('application/json', route.split('=')[0]));
 }
 const pages = await serve(files);
+// A run that takes too long is told to end. Its Chromes would outlive it.
+const chromes = new Set();
+process.once('SIGTERM', () => {
+  for (const chrome of chromes) chrome.kill('SIGKILL');
+  process.exit(1);
+});
 
 async function draw(route, index) {
   const [file, folder] = route.split('=');
@@ -39,6 +45,7 @@ async function draw(route, index) {
   const chrome = spawn(CHROME, [`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--headless=new',
     '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
     '--disable-component-update', '--window-size=1280,1100', 'about:blank'], { stdio: ['ignore', log.fd, log.fd] });
+  chromes.add(chrome);
   const ended = new Promise(resolve => chrome.once('exit', resolve));
   try {
     const [port, address] = await waitFor(async () => {
@@ -74,6 +81,7 @@ async function draw(route, index) {
     const kill = setTimeout(() => chrome.kill('SIGKILL'), 5000);
     chrome.kill();
     await ended;
+    chromes.delete(chrome);
     clearTimeout(kill);
     await log.close();
     await fs.rm(profile, { recursive: true, force: true, maxRetries: 5 });

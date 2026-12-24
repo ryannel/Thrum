@@ -1,7 +1,7 @@
 use super::*;
 
-const WIDTH: usize = 320;
-const HEIGHT: usize = 180;
+const WIDTH: usize = EXTENT[0];
+const HEIGHT: usize = EXTENT[1];
 
 /// A dim floor with a bright post on it, and noise so that no two neighbours are the same.
 fn scene() -> Image {
@@ -48,15 +48,21 @@ fn rounding_passes_and_what_a_person_sees_does_not() {
         }
     });
     assert!(!passes(&old, &shifted, By::Mac), "an edge one pixel over");
-    let missing = changed(&old, |x, y, level| {
-        if (20..24).contains(&x) && (30..34).contains(&y) {
-            level + 30
-        } else {
-            level
+    let spot = |size: usize| {
+        move |x: usize, y: usize, level: u8| {
+            if (20..20 + size).contains(&x) && (30..30 + size).contains(&y) {
+                level + 30
+            } else {
+                level
+            }
         }
-    });
-    assert!(!passes(&old, &missing, By::Mac), "something small and far");
-    assert!(!passes(&old, &missing, By::Chrome), "and in Chrome");
+    };
+    let small = changed(&old, spot(4));
+    assert!(!passes(&old, &small, By::Mac), "something small and far");
+    // Chrome's limits leave room for how far it always is from the Mac's picture.
+    assert!(passes(&old, &small, By::Chrome), "too small for Chrome");
+    let larger = changed(&old, spot(12));
+    assert!(!passes(&old, &larger, By::Chrome), "and in Chrome");
 }
 
 #[test]
@@ -120,7 +126,8 @@ fn accepting_writes_what_changed_and_one_picture_for_drawings_that_look_alike() 
         rows.iter().map(Row::passed).collect()
     };
     assert_eq!(judged(&["yard"]), [false, false], "no reference yet");
-    accept(&root, &["yard".to_owned()]).expect("accept one");
+    let said = accept(&root, &["yard".to_owned()]).expect("accept one");
+    assert_eq!(said, "wrote tests/fixtures/pictures/yard.png\n");
     assert_eq!(references(&root), ["yard.png"]);
     accept(&root, &[]).expect("accept the rest");
     assert_eq!(
@@ -158,10 +165,60 @@ fn a_picture_that_was_not_drawn_fails_with_the_reason() {
     let rows = judge(&root, &["yard".to_owned()], &failures).expect("compare");
     assert!(rows.iter().all(|row| !row.passed()));
     assert!(table(&rows, false).contains("the device was lost"));
-    assert!(
-        accept(&root, &["yard".to_owned()]).is_err(),
-        "nothing to accept"
+    let said = table(&rows, false);
+    assert!(said.contains("2 of 2 drawings were not drawn"), "{said}");
+    assert!(!said.contains("--accept"), "{said}");
+}
+
+#[test]
+fn accepting_says_what_was_not_drawn() {
+    let (day, night) = (scene(), paint(|_, _| 9));
+    let nothing = after_a_run("accept-nothing", &[]);
+    for only in [vec![], vec!["yard".to_owned()]] {
+        let why = accept(&nothing, &only).expect_err("no run").to_string();
+        assert!(why.contains("run ./dev pictures first"), "{why}");
+    }
+
+    let root = after_a_run(
+        "accept-part",
+        &[
+            ("yard", By::Mac, &day),
+            ("yard", By::Portable, &day),
+            ("street", By::Mac, &day),
+            ("room", By::Portable, &night),
+        ],
     );
+    let named = ["yard", "street"].map(str::to_owned);
+    let why = accept(&root, &named).expect_err("half a street");
+    assert!(why.to_string().contains("street with portable"), "{why}");
+    assert_eq!(references(&root), [""; 0], "all of them or none");
+    let said = accept(&root, &[]).expect("accept what was drawn");
+    assert_eq!(references(&root), ["street.png", "yard.png"]);
+    let left =
+        |said: &str| said.contains("not accepted: ") && said.contains("street with portable, room");
+    assert!(left(&said), "{said}");
+    let said = accept(&root, &[]).expect("nothing changed");
+    assert!(
+        said.contains("the 3 drawings of the last run look"),
+        "{said}"
+    );
+    assert!(left(&said), "{said}");
+    fs::remove_dir_all(root).expect("tidy up");
+}
+
+#[test]
+fn a_program_that_takes_too_long_is_told_before_it_is_stopped() {
+    let log = std::env::temp_dir().join(format!("thrum-pictures-late-{}", std::process::id()));
+    let mut late = Command::new("/bin/sh");
+    late.args([
+        "-c",
+        "trap 'echo told; exit' TERM; echo up; while :; do sleep 0.02; done",
+    ]);
+    let error = wait_for(&mut late, &log, Duration::from_secs(1)).expect_err("too long");
+    assert!(error.to_string().contains("not done"), "{error}");
+    let said = fs::read_to_string(&log).expect("its log");
+    assert!(said.ends_with("told\n"), "{said:?}");
+    fs::remove_file(log).expect("tidy up");
 }
 
 #[test]
