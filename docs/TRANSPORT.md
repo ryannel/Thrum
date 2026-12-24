@@ -38,16 +38,18 @@ No call on a `Link` waits, so use it from the tick. Three things not to assume:
 ```rust
 use thrum_transport::{Profile, native};
 
-let host = native::Host::start("0.0.0.0:7400".parse()?, Profile::default())?;
+// The address friends reach this machine at: here, one on the network they share. The ticket names it.
+let host = native::Host::start("192.168.1.20:7400".parse()?, Profile::default())?;
 let ticket = host.ticket();                    // None for the first few milliseconds
 while let Some(link) = host.accept() { /* a player's link, already open */ }
 ```
 
 The ticket is the host's address and the hash of its certificate, as the text `thrum1@<address>@<64 hex digits>`. Anyone
-who has it can connect, so treat it as a key to the match. A host bound to `0.0.0.0` names that in its ticket: use
-`Ticket::readdress` to put in the address players can reach. A ticket ends with its host, and a host must restart within 13
-days. A host takes four links at once by default (`Profile::links`), connections still starting included.
-`host.counters()` counts what it turned away.
+who has it can connect, so treat it as a key to the match. A host cannot tell which of a machine's addresses its players
+reach, so one bound to `0.0.0.0` names just that, which nobody can dial. Bind the address they reach. If it is not this
+machine's own, such as a router's, put it in the ticket with `Ticket::readdress`. A ticket ends with its host, and a host
+must restart within 13 days. A host takes four links at once by default (`Profile::links`), connections still starting
+included. `host.counters()` counts what it turned away.
 
 ## Connect
 
@@ -57,14 +59,16 @@ let link = browser::connect(&text.parse()?, Profile::default())?;    // a page o
 ```
 
 It returns at once. `link.event()` then gives `Event::Open` once and `Event::Closed(reason)` once. Closed is final: to
-reconnect, make a new link.
+reconnect, make a new link. Closing one that has not opened yet ends the attempt. A link also closes, with code 0, when the
+last handle to it is dropped.
 
 | Reason | When |
 |---|---|
 | `Local(code)` | This end closed, or dropped its host (code 0) |
 | `Peer(code)` | The other end closed. A page that reloads gives 0 |
 | `TimedOut` | Nothing heard for four seconds, or the start took too long, or this process was frozen for that long |
-| `Refused` | A wrong ticket, another version of the link, or a full host |
+| `Full` | The host has as many links as it may. Chrome does not say so, and gives `Refused` |
+| `Refused` | A wrong ticket or another version of the link |
 | `Protocol` | The other end broke the link's rules. None of the bad bytes are delivered |
 | `Transport` | The connection failed in some other way |
 

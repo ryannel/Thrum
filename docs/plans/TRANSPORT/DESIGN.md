@@ -29,7 +29,8 @@ a game that has no multiplayer links none of this.
 A `Link` is two bounded queues each way behind a lock. The game sends and receives through it, and no call blocks, waits
 or names a type of the libraries beneath. On native each host, and each client link, has one thread with a
 single-threaded Tokio runtime, which moves messages between the queues and Quinn. In Chrome the page's event loop does
-that job. The network thus never holds up a tick.
+that job. The network thus never holds up a tick. The I/O sleeps until a packet arrives or the game does something it
+waits for (`Link::when`): queues a message, makes room for one, or closes.
 
 ### Two kinds of client, one port
 
@@ -67,7 +68,11 @@ client is: anyone with the address and port can open a link, and the ticket's ha
   QUIC's flow control stops the sender. Other links do not notice.
 - **What a game receives before a close is an unbroken run from the first message.** Closing throws away everything
   still queued, at both ends, even messages that had arrived and not been read. A game that needs its last message to
-  arrive waits for an answer before closing. Dropping a host closes every link the same way, within about 10 ms.
+  arrive waits for an answer before closing.
+- **A link that is let go closes.** Dropping its last handle, or the host, closes it with code 0, and closing one that is
+  still connecting ends the attempt. The I/O's own handles do not keep a link open (`Link::io`). A process that ends does
+  the same for all its links, through C's `atexit`, because the Mac's Quit command runs no destructor
+  (`native/farewell.rs`). So the other end learns at once and not after four seconds.
 - **A datagram's age is limited only while it waits here** (`age_ms`, 250 ms). QUIC or the browser can hold it longer,
   and the network can delay it, so the receiver must judge it by its content.
 - **Datagrams in Quinn's own buffer are kept to a few** (`stack_bytes`, 4,096). They have no deadline there and cannot
@@ -105,6 +110,8 @@ client is: anyone with the address and port can open a link, and the ticket's ha
   after `idle_ms`, four seconds.
 - **Trusting packets that queued while the process was frozen.** They revived a link the peer had already closed. A link
   whose thread has not run for the idle time now closes itself (`check_alive`).
+- **Looking at the queues every millisecond.** An idle link then cost its machine a thousand wakings a second, and a
+  message waited for the next look.
 - **Dropping the last session handle first when closing.** Chrome then saw a broken stream and not the close code.
   `drive` keeps it until the close has gone.
 - **Reading Chrome's connection error as a refusal.** Chrome gives the same error when nobody answers, at about four
@@ -113,15 +120,16 @@ client is: anyone with the address and port can open a link, and the ticket's ha
 ## Known limits
 
 - **Four links to a host by default** (`Profile::links`), counting handshakes and links whose player has gone but not
-  yet timed out. The SDK keeps the default, so a windowless host with four players refuses a fifth connection here, as
-  `Refused`, before SESSION can say the match is full or give a returning player their seat.
+  yet timed out. The SDK allows as many as its session does, 16, so that SESSION can tell a fifth player the match is full
+  and give a returning one their seat.
 - **Strangers can hold those places.** Connections that never finish starting keep one for up to four seconds each.
 - **A frozen page is not a dead link.** Chrome's network process answers keep-alives for it. SESSION times out a player
   who sends nothing.
-- **Idle links poll.** Native loops look at their queues every millisecond and the page uses a 1 ms timer. A message
-  waits for the next look, and a sleeping phone does not sleep.
+- **A quiet native link still wakes** every quarter of a second to look at its clock, and a datagram the QUIC stack has
+  no room for is offered again every millisecond.
 - **A host's ticket names the address it bound.** Bound to `0.0.0.0` it is useless until `Ticket::readdress` gives it
-  the address players reach.
+  the address players reach. Asking the system which address it would speak from is no answer: with a VPN running it
+  named the VPN's, which nobody nearby can reach.
 - **A browser cannot host.** Safari and Firefox have not been tried, nor a physical iPhone, nor any path but this Mac's
   loopback.
 

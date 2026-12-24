@@ -1,6 +1,7 @@
 //! Opt-in Quinn carrier. Public calls only touch bounded application queues.
 use crate::{
     CloseReason, Controller, HELLO, HostCounters, Lane, Link, LinkError, Profile, Ticket,
+    link::Change,
     wire::{Decoder, Frame, WireError},
 };
 use rustls::{
@@ -14,11 +15,14 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
+use tokio::sync::Notify;
 use web_transport_quinn::{RecvStream, SendStream, Session};
+
+mod farewell;
 
 const ALPN: &[u8] = b"thrum-1";
 const PATH: &str = "/thrum/1";
@@ -29,6 +33,8 @@ const READ_CHUNK: usize = 16_384;
 const RULE_BROKEN: u32 = 0x5452;
 /// TLS `no_application_protocol`, as a QUIC crypto error: a client asked for another link version.
 const NO_APPLICATION_PROTOCOL: u8 = 120;
+/// How long an ended thread keeps its socket, so that a peer that missed the close hears it again.
+const FLUSH: Duration = Duration::from_millis(100);
 type IoResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 #[derive(Debug)]
@@ -75,12 +81,13 @@ impl Drop for Links {
     }
 }
 
-/// A host owns one network thread. Dropping it closes all links without joining that thread: each retained
-/// link reports `Closed(Local(0))` once the thread stops, within about 10 ms.
+/// A host owns one network thread. Dropping it wakes that thread to close all links, without joining it: each
+/// retained link reports `Closed(Local(0))` as the thread stops, and its peer `Closed(Peer(0))`. A process that
+/// ends does the same for its hosts and clients.
 #[derive(Debug)]
 pub struct Host {
     state: Arc<Mutex<HostState>>,
-    stop: Arc<AtomicBool>,
+    stop: Arc<Notify>,
 }
 impl Host {
     /// Start a host asynchronously, making its key and certificate in the I/O thread.
@@ -96,16 +103,18 @@ impl Host {
             failed: false,
             counters: HostCounters::default(),
         }));
-        let stop = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(Notify::new());
         let shared = Arc::clone(&state);
         let stopped = Arc::clone(&stop);
         std::thread::Builder::new()
             .name("transport host".into())
             .spawn(move || {
+                let finish = Arc::clone(&stopped);
+                let _registered = farewell::register(move || finish.notify_one());
                 // Declared before the runtime, so it drops after the runtime has cancelled the link tasks.
                 let links = Links::default();
                 let result = runtime()
-                    .and_then(|rt| rt.block_on(serve(address, profile, &shared, &links, stopped)));
+                    .and_then(|rt| rt.block_on(serve(address, profile, &shared, &links, &stopped)));
                 drop(links);
                 if result.is_err() {
                     shared.lock().expect("host state poisoned").failed = true;
@@ -149,7 +158,7 @@ impl Host {
 }
 impl Drop for Host {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.stop.notify_one();
     }
 }
 
@@ -167,29 +176,37 @@ pub fn connect(ticket: &Ticket, profile: Profile) -> Result<Link, LinkError> {
     let hash = ticket.hash;
     let link = Link::new(profile.clone());
     link.state.lock().expect("link state poisoned").clock = Some(Instant::now());
-    let io = link.clone();
+    let io = link.io();
     std::thread::Builder::new()
         .name("transport client".into())
         .spawn(move || {
-            let result =
-                runtime().and_then(|rt| rt.block_on(client(address, hash, profile, io.clone())));
+            let finish = io.io();
+            let _registered = farewell::register(move || finish.close(0));
+            let result = runtime().and_then(|rt| rt.block_on(client(address, hash, profile, &io)));
             if let Err(error) = result {
-                let reason = if error
-                    .downcast_ref::<tokio::time::error::Elapsed>()
-                    .is_some()
-                    || matches!(
-                        error.downcast_ref::<quinn::ConnectionError>(),
-                        Some(quinn::ConnectionError::TimedOut)
-                    ) {
-                    CloseReason::TimedOut
-                } else {
-                    CloseReason::Refused
-                };
-                io.state.lock().expect("link state poisoned").close(reason);
+                io.state
+                    .lock()
+                    .expect("link state poisoned")
+                    .close(unopened(&*error));
             }
         })
         .map_err(|_| LinkError::StartFailed)?;
     Ok(link)
+}
+/// Why a connection that never opened failed.
+fn unopened(error: &(dyn std::error::Error + 'static)) -> CloseReason {
+    if error.is::<tokio::time::error::Elapsed>() {
+        return CloseReason::TimedOut;
+    }
+    match error.downcast_ref::<quinn::ConnectionError>() {
+        Some(quinn::ConnectionError::TimedOut) => CloseReason::TimedOut,
+        Some(quinn::ConnectionError::ConnectionClosed(close))
+            if close.error_code == quinn::TransportErrorCode::CONNECTION_REFUSED =>
+        {
+            CloseReason::Full
+        }
+        _ => CloseReason::Refused,
+    }
 }
 fn runtime() -> IoResult<tokio::runtime::Runtime> {
     Ok(tokio::runtime::Builder::new_current_thread()
@@ -221,7 +238,7 @@ async fn serve(
     profile: Profile,
     shared: &Arc<Mutex<HostState>>,
     links: &Links,
-    stop: Arc<AtomicBool>,
+    stop: &Notify,
 ) -> IoResult<()> {
     let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)?;
     let mut params = rcgen::CertificateParams::new(vec!["localhost".into()])?;
@@ -248,6 +265,7 @@ async fn serve(
         hash,
     });
     let active = Arc::new(AtomicUsize::new(0));
+    let mut tasks = tokio::task::JoinSet::new();
     loop {
         tokio::select! {
             incoming = endpoint.accept() => {
@@ -264,20 +282,21 @@ async fn serve(
                 let profile = profile.clone();
                 let link = Link::new(profile.clone());
                 link.state.lock().expect("link state poisoned").clock = Some(Instant::now());
-                links.add(&link);
-                tokio::spawn(async move {
+                let io = link.io();
+                links.add(&io);
+                tasks.spawn(async move {
                     let started = tokio::time::timeout(
                         Duration::from_millis(profile.startup_ms),
-                        accept_link(incoming, &link, &shared, &profile),
+                        accept_link(incoming, link, &shared),
                     )
                     .await
                     .unwrap_or(Err(Startup::TimedOut));
                     match started {
                         Ok((session, connection, send, reader)) => {
-                            drive(link.clone(), session, connection, send, reader).await;
+                            drive(&io, session, connection, send, reader).await;
                         }
                         Err(failure) => {
-                            link.state.lock().expect("link state poisoned").close(CloseReason::TimedOut);
+                            io.state.lock().expect("link state poisoned").close(CloseReason::TimedOut);
                             let mut host = shared.lock().expect("host state poisoned");
                             let counters = &mut host.counters;
                             match failure {
@@ -285,7 +304,6 @@ async fn serve(
                                 Startup::Version => counters.refused_version += 1,
                                 Startup::Handshake => counters.handshake_failed += 1,
                                 Startup::RuleBroken => counters.broke_rules += 1,
-                                Startup::Full => counters.refused_full += 1,
                                 Startup::Failed => counters.startup_failed += 1,
                             }
                         }
@@ -294,14 +312,16 @@ async fn serve(
                     shared.lock().expect("host state poisoned").counters.active = count as u64;
                 });
             }
-            () = tokio::time::sleep(Duration::from_millis(10)) => { if stop.load(Ordering::Relaxed) { break; } }
+            Some(_) = tasks.join_next() => {}
+            () = stop.notified() => break,
         }
     }
-    // The game sees its links close first; the peers are then told, for a bounded flush, before the runtime
-    // and its link tasks go.
+    // The game sees its links close first. Each peer is then told the code its link closed with, and the
+    // sockets stay a moment longer, before the runtime and its link tasks go.
     links.close_all();
+    let _ = tokio::time::timeout(FLUSH, async { while tasks.join_next().await.is_some() {} }).await;
     endpoint.close(0_u32.into(), b"host dropped");
-    let _ = tokio::time::timeout(Duration::from_millis(100), endpoint.wait_idle()).await;
+    let _ = tokio::time::timeout(FLUSH, endpoint.wait_idle()).await;
     Ok(())
 }
 /// Why a connection never became a link the game could take.
@@ -310,7 +330,6 @@ enum Startup {
     Version,
     Handshake,
     RuleBroken,
-    Full,
     Failed,
 }
 /// A host's startup for one connection: the handshake, a browser's WebTransport request, the stream and the
@@ -318,9 +337,8 @@ enum Startup {
 /// learns at once rather than at its own timeout.
 async fn accept_link(
     incoming: quinn::Incoming,
-    link: &Link,
+    link: Link,
     shared: &Mutex<HostState>,
-    profile: &Profile,
 ) -> Result<(Session, quinn::Connection, SendStream, Reader), Startup> {
     let connection = incoming.await.map_err(|error| match error {
         quinn::ConnectionError::TransportError(error)
@@ -381,11 +399,7 @@ async fn accept_link(
     link.state.lock().expect("link state poisoned").opened();
     let mut host = shared.lock().expect("host state poisoned");
     host.accepted.retain(Link::is_open);
-    if host.accepted.len() >= profile.links {
-        drop(host);
-        return Err(refuse(RULE_BROKEN, Startup::Full));
-    }
-    host.accepted.push_back(link.clone());
+    host.accepted.push_back(link);
     host.counters.opened += 1;
     drop(host);
     Ok((session, connection, send, reader))
@@ -479,7 +493,12 @@ impl ServerCertVerifier for Pinned {
             .supported_schemes()
     }
 }
-async fn client(address: SocketAddr, hash: [u8; 32], profile: Profile, link: Link) -> IoResult<()> {
+async fn client(
+    address: SocketAddr,
+    hash: [u8; 32],
+    profile: Profile,
+    link: &Link,
+) -> IoResult<()> {
     let mut tls = rustls::ClientConfig::builder_with_provider(provider())
         .with_protocol_versions(&[&rustls::version::TLS13])?
         .dangerous()
@@ -512,14 +531,28 @@ async fn client(address: SocketAddr, hash: [u8; 32], profile: Profile, link: Lin
         }
         Ok::<_, Box<dyn std::error::Error + Send + Sync>>((connection, session, send, reader))
     };
-    let (connection, session, send, reader) =
-        tokio::time::timeout(Duration::from_millis(profile.startup_ms), setup).await??;
+    let (connection, session, send, reader) = tokio::select! {
+        started = tokio::time::timeout(Duration::from_millis(profile.startup_ms), setup) => started??,
+        reason = link.closed() => {
+            endpoint.close(local_code(&reason).into(), b"link closed");
+            let _ = tokio::time::timeout(FLUSH, endpoint.wait_idle()).await;
+            return Ok(());
+        }
+    };
     link.state.lock().expect("link state poisoned").opened();
     drive(link, session, connection, send, reader).await;
-    endpoint.wait_idle().await;
+    let _ = tokio::time::timeout(FLUSH, endpoint.wait_idle()).await;
     Ok(())
 }
 
+/// The code this end's game closed with, for the peer.
+const fn local_code(reason: &CloseReason) -> u32 {
+    if let CloseReason::Local(code) = reason {
+        *code
+    } else {
+        0
+    }
+}
 fn transport_reason(error: &(dyn std::error::Error + 'static)) -> CloseReason {
     if let Some(web_transport_quinn::SessionError::ConnectionError(error)) =
         error.downcast_ref::<web_transport_quinn::SessionError>()
@@ -546,7 +579,7 @@ fn transport_reason(error: &(dyn std::error::Error + 'static)) -> CloseReason {
 }
 
 async fn drive(
-    link: Link,
+    link: &Link,
     session: Session,
     connection: quinn::Connection,
     mut send: SendStream,
@@ -555,23 +588,26 @@ async fn drive(
     // Each future owns at most one message outside the capped application queues.
     let empty_stack_space = session.datagram_send_buffer_space();
     let mut received = (connection.stats().udp_rx.datagrams, Instant::now());
+    let idle = Duration::from_millis(
+        link.state
+            .lock()
+            .expect("link state poisoned")
+            .profile
+            .idle_ms,
+    );
+    // How often a link nobody uses looks at its clock and its counters.
+    let beat = (idle / 16).max(Duration::from_millis(1));
     let writer = async {
         loop {
             let bytes = link
-                .state
-                .lock()
-                .expect("link state poisoned")
-                .pop(Lane::Reliable);
-            if let Some(bytes) = bytes {
-                send.write_all(&crate::wire::encode_prefix(bytes.len()))
-                    .await
-                    .map_err(|error| transport_reason(&error))?;
-                send.write_all(&bytes)
-                    .await
-                    .map_err(|error| transport_reason(&error))?;
-            } else {
-                tokio::time::sleep(Duration::from_millis(1)).await;
-            }
+                .when(Change::Sent, |state| state.pop(Lane::Reliable))
+                .await;
+            send.write_all(&crate::wire::encode_prefix(bytes.len()))
+                .await
+                .map_err(|error| transport_reason(&error))?;
+            send.write_all(&bytes)
+                .await
+                .map_err(|error| transport_reason(&error))?;
         }
         #[expect(unreachable_code, reason = "loop returns only through a failed write")]
         Ok::<(), CloseReason>(())
@@ -587,16 +623,10 @@ async fn drive(
                 Err(error) => return Err(transport_reason(&*error)),
             };
             let length = bytes.len();
-            loop {
-                let ready = {
-                    let state = link.state.lock().expect("link state poisoned");
-                    state.inbound_bytes[0] + length <= state.profile.reliable_bytes
-                };
-                if ready {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(1)).await;
-            }
+            link.when(Change::Room, |state| {
+                (state.inbound_bytes[0] + length <= state.profile.reliable_bytes).then_some(())
+            })
+            .await;
             link.state
                 .lock()
                 .expect("link state poisoned")
@@ -620,21 +650,19 @@ async fn drive(
     };
     let datagrams_out = async {
         loop {
-            let bytes = {
-                let mut state = link.state.lock().expect("link state poisoned");
-                let now = u64::try_from(state.clock.expect("native clock").elapsed().as_millis())
-                    .unwrap_or(u64::MAX);
-                state.expire(now);
-                if session.datagram_send_buffer_space()
-                    >= state.outbound[1]
-                        .front()
-                        .map_or(usize::MAX, |m| m.bytes.len())
-                {
-                    state.pop(Lane::Datagram)
-                } else {
-                    None
-                }
-            };
+            let bytes = link
+                .when(Change::Sent, |state| {
+                    state.expire(state.time(0));
+                    let length = state.outbound[1].front()?.bytes.len();
+                    // A datagram waits in the link's queue, where a newer one can replace it, until the stack
+                    // has room.
+                    Some(
+                        (session.datagram_send_buffer_space() >= length)
+                            .then(|| state.pop(Lane::Datagram))
+                            .flatten(),
+                    )
+                })
+                .await;
             if let Some(bytes) = bytes {
                 session
                     .send_datagram_wait(bytes.into())
@@ -649,15 +677,13 @@ async fn drive(
     };
     let monitor = async {
         loop {
-            {
-                let mut state = link.state.lock().expect("link state poisoned");
+            // Asked whenever anything wakes this task, so the counters of a link in use stay current.
+            let closed = link.when(Change::Sent, |state| {
                 // A beat older than the idle timeout means this thread was frozen: close before anything that
                 // queued in the socket meanwhile is read.
                 state.check_alive();
                 state.beat = Some(Instant::now());
-                let now = u64::try_from(state.clock.expect("native clock").elapsed().as_millis())
-                    .unwrap_or(u64::MAX);
-                state.expire(now);
+                state.expire(state.time(0));
                 let stats = connection.stats();
                 if stats.udp_rx.datagrams != received.0 {
                     received = (stats.udp_rx.datagrams, Instant::now());
@@ -669,11 +695,11 @@ async fn drive(
                 state.counts.packets_sent = Some(stats.path.sent_packets);
                 state.counts.packets_lost = Some(stats.path.lost_packets);
                 state.counts.wire_bytes = Some(stats.udp_tx.bytes);
-                if let Some(reason) = &state.closed {
-                    return Err::<(), _>(reason.clone());
-                }
+                state.closed.clone()
+            });
+            if let Ok(reason) = tokio::time::timeout(beat, closed).await {
+                return Err::<(), _>(reason);
             }
-            tokio::time::sleep(Duration::from_millis(1)).await;
         }
     };
     let reason = tokio::select! {
@@ -696,17 +722,12 @@ async fn drive(
     ) || (matches!(
         connection.close_reason(),
         Some(quinn::ConnectionError::LocallyClosed)
-    ) && received.1.elapsed()
-        >= Duration::from_millis(
-            link.state
-                .lock()
-                .expect("link state poisoned")
-                .profile
-                .idle_ms,
-        )) {
+    ) && received.1.elapsed() >= idle.saturating_sub(beat))
+    {
         // H3's capsule reader may wrap this as a read error. The QUIC endpoint owns idle timeouts.
         // Its capsule task can also replace a timeout with LocallyClosed. Disambiguate only
-        // after the configured receive-idle interval; an earlier stream failure stays Transport.
+        // after the configured receive-idle interval, which `received` knows to within one beat; an earlier
+        // stream failure stays Transport.
         CloseReason::TimedOut
     } else {
         match session.close_reason() {
@@ -728,12 +749,7 @@ async fn drive(
             None => reason,
         }
     };
-    let code = if let CloseReason::Local(code) = reason {
-        code
-    } else {
-        0
-    };
-    session.close(code, b"link closed");
+    session.close(local_code(&reason), b"link closed");
     link.state
         .lock()
         .expect("link state poisoned")

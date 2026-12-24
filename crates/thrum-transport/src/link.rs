@@ -5,6 +5,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
+    task::{Poll, Waker},
 };
 
 /// Largest reliable message in bytes.
@@ -119,7 +120,15 @@ pub enum LinkError {
 }
 impl fmt::Display for LinkError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
+        f.write_str(match self {
+            Self::Empty => "a message needs at least one byte",
+            Self::TooLarge => "the message is larger than its lane carries",
+            Self::Full => "the link has no room for the message yet",
+            Self::NotOpen => "the link is not open",
+            Self::InvalidProfile => "the link's limits and timeouts cannot work together",
+            Self::InvalidTicket => "the join ticket is incomplete or not a join ticket",
+            Self::StartFailed => "this machine could not open a network connection",
+        })
     }
 }
 impl std::error::Error for LinkError {}
@@ -132,7 +141,10 @@ pub enum CloseReason {
     Peer(u32),
     /// No startup or liveness progress by the deadline.
     TimedOut,
-    /// Identity, version or host capacity refused the connection.
+    /// The host turned the connection away because it holds as many links as it may. A browser is not told this,
+    /// and reports `Refused`.
+    Full,
+    /// The host's identity or link version is not the ticket's, or nobody answers there any more.
     Refused,
     /// Peer violated framing, stream count or message limit.
     Protocol,
@@ -196,6 +208,14 @@ pub(crate) struct Message {
     pub at: u64,
     pub bytes: Vec<u8>,
 }
+/// What a link's I/O waits for the game to do.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Change {
+    /// The game queued a message.
+    Sent,
+    /// The game took a reliable message, so there is room for another.
+    Room,
+}
 #[derive(Debug)]
 pub(crate) struct State {
     pub clock: Option<std::time::Instant>,
@@ -211,8 +231,15 @@ pub(crate) struct State {
     pub inbound: [VecDeque<Vec<u8>>; 2],
     pub inbound_bytes: [usize; 2],
     pub counts: Counters,
+    /// The I/O waiting for each `Change`. A close wakes all of it.
+    waiting: [Vec<Waker>; 2],
 }
 impl State {
+    fn wake(&mut self, change: Change) {
+        for waker in self.waiting[change as usize].drain(..) {
+            waker.wake();
+        }
+    }
     pub(crate) fn time(&self, caller: u64) -> u64 {
         if let Some(clock) = self.clock_fn {
             return clock();
@@ -266,6 +293,8 @@ impl State {
         for lane in &mut self.counts.lanes {
             lane.queued_bytes = 0;
         }
+        self.wake(Change::Sent);
+        self.wake(Change::Room);
     }
     pub(crate) fn pop(&mut self, lane: Lane) -> Option<Vec<u8>> {
         let message = self.outbound[lane.index()].pop_front()?;
@@ -302,30 +331,87 @@ impl State {
     }
 }
 
-/// A game's nonblocking handle. Clones refer to the same link, never a new connection.
+/// Closes the link once the game holds no handle to it: nobody could read or close it any more.
+#[derive(Debug)]
+struct Held(Arc<Mutex<State>>);
+impl Drop for Held {
+    fn drop(&mut self) {
+        if let Ok(mut state) = self.0.lock() {
+            state.close(CloseReason::Local(0));
+        }
+    }
+}
+
+/// A game's nonblocking handle. Clones refer to the same link, never a new connection. Dropping the last one
+/// closes the link with code 0.
 #[derive(Clone, Debug)]
 pub struct Link {
     id: u64,
     pub(crate) state: Arc<Mutex<State>>,
+    /// Absent on the I/O's own handles, which do not keep a link open.
+    _held: Option<Arc<Held>>,
 }
 impl Link {
     pub(crate) fn new(profile: Profile) -> Self {
+        let state = Arc::new(Mutex::new(State {
+            clock: None,
+            beat: None,
+            clock_fn: None,
+            profile,
+            open: false,
+            closed: None,
+            events: VecDeque::new(),
+            outbound: std::array::from_fn(|_| VecDeque::new()),
+            inbound: std::array::from_fn(|_| VecDeque::new()),
+            inbound_bytes: [0; 2],
+            counts: Counters::default(),
+            waiting: [Vec::new(), Vec::new()],
+        }));
         Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
-            state: Arc::new(Mutex::new(State {
-                clock: None,
-                beat: None,
-                clock_fn: None,
-                profile,
-                open: false,
-                closed: None,
-                events: VecDeque::new(),
-                outbound: std::array::from_fn(|_| VecDeque::new()),
-                inbound: std::array::from_fn(|_| VecDeque::new()),
-                inbound_bytes: [0; 2],
-                counts: Counters::default(),
-            })),
+            _held: Some(Arc::new(Held(Arc::clone(&state)))),
+            state,
         }
+    }
+    /// The handle the link's own I/O keeps, which does not keep the link open.
+    pub(crate) fn io(&self) -> Self {
+        Self {
+            id: self.id,
+            state: Arc::clone(&self.state),
+            _held: None,
+        }
+    }
+    /// Wait until `ask` makes something of the link's state. It is asked now, and again after each `change` and
+    /// at the close.
+    #[cfg(any(
+        all(feature = "native", not(target_arch = "wasm32")),
+        all(feature = "browser", target_arch = "wasm32"),
+        test
+    ))]
+    pub(crate) fn when<T>(
+        &self,
+        change: Change,
+        mut ask: impl FnMut(&mut State) -> Option<T>,
+    ) -> impl Future<Output = T> {
+        std::future::poll_fn(move |context| {
+            let mut state = self.state.lock().expect("link state poisoned");
+            if let Some(answer) = ask(&mut state) {
+                return Poll::Ready(answer);
+            }
+            let waiting = &mut state.waiting[change as usize];
+            if !waiting.iter().any(|w| w.will_wake(context.waker())) {
+                waiting.push(context.waker().clone());
+            }
+            Poll::Pending
+        })
+    }
+    /// Wait until the link closes, and say why.
+    #[cfg(any(
+        all(feature = "native", not(target_arch = "wasm32")),
+        all(feature = "browser", target_arch = "wasm32")
+    ))]
+    pub(crate) fn closed(&self) -> impl Future<Output = CloseReason> {
+        self.when(Change::Sent, |state| state.closed.clone())
     }
     /// Process-unique link identity, retained after close.
     pub const fn id(&self) -> u64 {
@@ -382,6 +468,7 @@ impl Link {
         state.counts.lanes[index].queued_bytes += bytes.len();
         state.counts.lanes[index].sent += 1;
         state.counts.lanes[index].sent_bytes += bytes.len() as u64;
+        state.wake(Change::Sent);
         Ok(())
     }
     /// Take the next arrived whole message. This never reads a socket.
@@ -394,6 +481,9 @@ impl Link {
         state.inbound_bytes[lane.index()] -= bytes.len();
         state.counts.lanes[lane.index()].received += 1;
         state.counts.lanes[lane.index()].received_bytes += bytes.len() as u64;
+        if lane == Lane::Reliable {
+            state.wake(Change::Room);
+        }
         Some(bytes)
     }
     /// Take the next lifecycle event; at most open and closed are queued.
