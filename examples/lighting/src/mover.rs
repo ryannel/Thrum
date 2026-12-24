@@ -186,8 +186,8 @@ impl SceneContribution for Mover {
         self.shadow(None, pass);
     }
 
-    fn draw_main_shadow(&self, layer: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
-        self.shadow(Some(&layer), pass);
+    fn draw_main_shadow(&self, layer: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.shadow(Some(layer), pass);
     }
 }
 

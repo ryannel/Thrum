@@ -522,7 +522,7 @@ impl ImpostorPipelines {
         batch: &BoundImpostorBatch,
         pass: &mut wgpu::RenderPass<'_>,
         secondary: Option<usize>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
     ) -> bool {
         if !batch.casts_shadows {
             return false;
@@ -545,15 +545,15 @@ impl ImpostorPipelines {
         let runs = [false, true].map(|dissolving| {
             super::caster_runs(casters, count, |caster: ImpostorCaster| {
                 let drawn = main.map_or(!caster.coarse, |cascade| {
-                    caster.caster.reaches(&cascade)
+                    caster.caster.reaches(cascade)
                         && (!caster.coarse
-                            || !super::geometry_casts(caster.caster.crown_m, &cascade))
+                            || !super::geometry_casts(caster.caster.crown_m, cascade))
                 });
                 let geometry_here = caster.partner
                     && !caster.coarse
                     && main.is_none_or(|cascade| {
                         !batch.coarse_for_geometry.get()
-                            || super::geometry_casts(caster.caster.crown_m, &cascade)
+                            || super::geometry_casts(caster.caster.crown_m, cascade)
                     });
                 drawn && geometry_here == dissolving
             })
@@ -571,9 +571,9 @@ impl ImpostorPipelines {
                 .map(|i| casters[i as usize])
                 .filter(|c| {
                     (c.coarse || c.partner)
-                        && c.caster.reaches(&cascade)
+                        && c.caster.reaches(cascade)
                         && (!batch.coarse_for_geometry.get()
-                            || super::geometry_casts(c.caster.crown_m, &cascade))
+                            || super::geometry_casts(c.caster.crown_m, cascade))
                 })
                 .count();
             batch
@@ -581,7 +581,7 @@ impl ImpostorPipelines {
                 .set(batch.sun_double_casts.get() + doubles as u64);
         }
         let pipelines = match secondary {
-            None => self.shadow.get(cascade.as_ref()),
+            None => self.shadow.get(cascade),
             Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
         };
         let Some(pipelines) = pipelines else {

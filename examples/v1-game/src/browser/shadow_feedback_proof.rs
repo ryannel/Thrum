@@ -384,7 +384,7 @@ impl SceneContribution for ProofContribution {
         }
     }
 
-    fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_main_shadow(&self, cascade: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         let drew = self
             .shadow_bounds()
             .is_some_and(|bounds| cascade.overlaps(bounds));

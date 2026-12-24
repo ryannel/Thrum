@@ -179,8 +179,8 @@ gives the controls to one side and back. On the tools page's **Review** tab, *Pl
 | The rules have four seats. A `ScreenState` is one person's | `thrum/src/game.rs:1640`, `thrum/src/frame.rs:991` |
 | Only the first pad is read | `thrum-app/src/gamepad.rs:91`, `thrum/src/game/play/web.rs:667` |
 | A link is a seat, and a machine predicts one stay | `thrum-network/src/session/client.rs:349` |
-| `PreparedSynthetic` mixes scene and camera. Every texture exists twice, for two frames | `synthetic.rs:523`, `:2224` |
-| Ten Sun layers round the camera, radius 4 m to 2,048 m, the first three drawn four times | `synthetic/shadow.rs:71` |
+| `PreparedSynthetic` mixes scene and camera. Every texture but the Sun's maps exists twice, for two frames | `synthetic.rs:523`, `:2224` |
+| Ten Sun layers round the camera, radius 4 m to 2,048 m, the first three drawn four times. They are kept from picture to picture, and only what changed in them is drawn | `synthetic/shadow.rs`, `synthetic/shadow/kept.rs` |
 | A row's past counts only if the picture before this one wrote it | `synthetic.wgsl:81` |
 
 ## What it costs, measured
@@ -198,7 +198,7 @@ M3 Max, 24 December 2026, release build, off-screen, the standard look with rays
 - **Sharing gives back 1 to 3 ms of 15 to 21, and mostly memory.** Probes would add 0.4 to 0.8 at 8 and 30 m (below).
   The Sun's maps cost 0.6.
 - **Four quarters cost 1.6 to 2.3 whole views.** Any view takes the processor 2.2 to 3.6 ms. One whole view holds 1.23
-  GB and a half 0.97 more, and 671 MB of each is Sun maps. In 2D a half took 0.16 ms, with 5,000 moving circles.
+  GB and a half 0.97 more, and 671 MB of each was Sun maps, which now hold 212. In 2D a half took 0.16 ms, with 5,000 moving circles.
 
 Two people 8 m apart, drawn at two thirds of the screen's size. In brackets without bounced light and reflections:
 
@@ -229,7 +229,7 @@ water, then clouds. A scene with an effect that serves one view shows a shared p
 
 **Scratch textures belong to nobody.** Depth, scene colour and bloom do not outlive a view's passes, so views of one
 size use one set in turn, and so do both frames in flight. With the Sun's maps once, two half views that stand together
-should hold about 0.8 GB, and up to 1.0 when they part. The GPU may then overlap less: time it.
+should hold about 0.7 GB, and up to 0.8 when they part. The GPU may then overlap less: time it.
 
 **Turned down:** a host for each player, which is right only for two games side by side; one tall target, as MetalFX
 needs a texture for each view and bloom reads across the seam; multiview, which draws from nearly one place.
@@ -256,7 +256,7 @@ to 3.9 ms, and MetalFX at the view's own size 3.1 to 3.7. **Turned down:** a row
 | The far height map, and the air shadows made from it | They are within 4 km |
 | Sky charts, clouds round the eye, lamp maps, rays | Always. The sky is the first view's, a lamp the nearest eye's |
 
-At 2 m all ten Sun layers are shared, in 20 maps and 336 MB. At 8 m eight, in 28 and 470. At 30 m six, in 33 and 554.
+At 2 m all ten Sun layers are shared, in 20 maps and 212 MB. At 8 m eight, in 28 and 297. At 30 m six, in 33 and 350.
 
 - **A shared layer is centred between the two** and wider by half their distance, so its texels grow by a quarter at
   most. Change its radius only when a view leaves the slack, or shadows swim. A layer is named by Sun, centre, radius

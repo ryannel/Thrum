@@ -256,6 +256,11 @@ moved, and by how much. One that doesn't say has every map drawn whole in every 
 their leaves can have moved, a skinned figure the farthest any of its limbs did, and a plant that changes its level of
 detail is taken up within half a second.
 
+**Wind over a forest makes a fine map last a picture or two**, and then keeping it costs more than it saves: a map that is
+kept holds the plants on every side of the camera. So such a map is drawn for one picture. It is emptied, and holds only
+the part that picture reads and only the plants whose shadow the camera can see. Coarser maps outlast the wind and are
+kept as usual.
+
 `with_sun_shadow_profile(count, reach)` gives a view fewer cascades. The browser reads depth with single loads and
 native Metal with gathers. Gathers moved exact Chrome pixels, so keep both (`MappedSunFilter`). Rejected: cascades
 fitted to the view (they move as the camera turns), stepping the Sun by as much as an edge can show (every shadow jumps),

@@ -894,9 +894,9 @@ impl Pipelines {
         &self,
         batch: &Batch,
         pass: &mut wgpu::RenderPass<'_>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
     ) -> bool {
-        let pipelines = self.shadow.get(cascade.as_ref());
+        let pipelines = self.shadow.get(cascade);
         let Some(pipelines) = pipelines.filter(|_| batch.casts_shadows) else {
             return false;
         };
@@ -910,7 +910,7 @@ impl Pipelines {
             &stage.caster_boxes,
             count,
             batch.coarse_by_impostor.get(),
-            cascade.filter(|_| batch.detail.is_some()).as_ref(),
+            cascade.filter(|_| batch.detail.is_some()),
         );
         drop(stage);
         if runs.is_empty() {
@@ -931,7 +931,7 @@ impl Pipelines {
         batch: &Batch,
         pass: &mut wgpu::RenderPass<'_>,
         index: usize,
-        cascade: SecondaryShadowCascade,
+        cascade: &SecondaryShadowCascade,
     ) -> bool {
         if !batch.casts_shadows {
             return false;
@@ -947,7 +947,7 @@ impl Pipelines {
         } else {
             batch.total_instances
         };
-        let count = select::view_shadow_count(batch.active_bounds.get(), selected, &cascade);
+        let count = select::view_shadow_count(batch.active_bounds.get(), selected, cascade);
         if count == 0 {
             return false;
         }
@@ -1163,7 +1163,7 @@ impl Batch {
         }
     }
 
-    pub(super) fn in_caster_view(&self, view: Option<SecondaryShadowCascade>) -> bool {
+    pub(super) fn in_caster_view(&self, view: Option<&SecondaryShadowCascade>) -> bool {
         view.zip(self.active_bounds.get())
             .is_none_or(|(view, bounds)| view.overlaps(bounds))
     }

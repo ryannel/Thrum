@@ -2,7 +2,7 @@
 //! caster bounds. The distant height map keeps the main scene's fit.
 use std::sync::{Arc, Mutex};
 
-use super::kept::Kept;
+use super::kept::{Kept, Patch};
 use super::{
     CASTER_VIEW_RANGE, Cascade, FitInputs, RenderError, SAMPLE_BYTES, SECONDARY_CASCADES,
     SECONDARY_LAYERS, ShadowBounds, ShadowPrepared, ShadowTarget, SyntheticView,
@@ -61,13 +61,14 @@ impl ShadowPrepared {
         }
     }
 
+    /// Upload a view's own maps, and give each drawing's matrix with the part of the map it draws.
     pub(in crate::synthetic) fn write_secondary(
         &self,
         world: &Self,
         camera: &SyntheticView,
         profile: (u32, f32),
         bounds: Option<ShadowBounds>,
-    ) -> Result<[super::Mat4; SECONDARY_LAYERS as usize], RenderError> {
+    ) -> Result<[(super::Mat4, Patch); SECONDARY_LAYERS as usize], RenderError> {
         let world = world.inputs();
         let bounds = bounds.filter(|bounds| world.fit(Some(*bounds)).is_ok());
         let mut fitted = world.for_secondary(camera, profile).fit(bounds)?;
@@ -78,20 +79,25 @@ impl ShadowPrepared {
         fitted.samples.profile[3] = SECONDARY_CASCADES as f32;
         let active_drawings =
             SECONDARY_CASCADES + super::outline_count(profile.0, profile.1) * super::OUTLINE_EXTRA;
-        let mut drawing_matrices = [super::Mat4::IDENTITY; SECONDARY_LAYERS as usize];
-        for (index, cascade) in self
+        let mut drawings = [(super::Mat4::IDENTITY, Patch::WHOLE); SECONDARY_LAYERS as usize];
+        for (index, drawing) in self
             .cascades
             .iter()
             .take(active_drawings as usize)
             .enumerate()
         {
-            let view = fitted.caster_view(index, SECONDARY_CASCADES as usize);
-            drawing_matrices[index] = super::Mat4::from_cols_array_2d(&view.light_view_proj);
+            let mut view = fitted.caster_view(index, SECONDARY_CASCADES as usize);
+            let matrix = super::Mat4::from_cols_array_2d(&view.light_view_proj);
+            // No later picture reads it, so nothing waits round the part that this one does.
+            let (cascade, _) = super::layer_sample(index, SECONDARY_CASCADES as usize);
+            let part = fitted.read_part(fitted.matrices[cascade]);
+            view.drawn_part = part.corners();
+            drawings[index] = (matrix, part);
             self.queue
-                .write_buffer(&cascade.buffer, 0, bytemuck::bytes_of(&view));
+                .write_buffer(&drawing.buffer, 0, bytemuck::bytes_of(&view));
         }
         self.queue
             .write_buffer(&self.sample_buffer, 0, bytemuck::bytes_of(&fitted.samples));
-        Ok(drawing_matrices)
+        Ok(drawings)
     }
 }

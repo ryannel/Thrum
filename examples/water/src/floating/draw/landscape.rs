@@ -230,7 +230,7 @@ impl SceneContribution for Landscape {
     fn draw_secondary_shadow(
         &self,
         index: usize,
-        layer: SecondaryShadowCascade,
+        layer: &SecondaryShadowCascade,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(p) = &self.prepared
@@ -328,8 +328,8 @@ impl SceneContribution for Landscape {
         }
     }
 
-    fn draw_main_shadow(&self, layer: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
-        self.cast(Some(&layer), pass);
+    fn draw_main_shadow(&self, layer: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.cast(Some(layer), pass);
     }
 
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {

@@ -340,12 +340,60 @@ fn sun_maps_kept_a_contribution_answers_for_its_own_casters() {
     unknown.everything();
     let redraws = world.record(Some(&unknown));
     world.kept.submitted();
-    assert_eq!(redraws[..DRAWN], [Redraw::Whole; DRAWN]);
+    for (sheet, redraw) in redraws.into_iter().enumerate().take(DRAWN) {
+        let passes = matches!(redraw, Redraw::Passing(_));
+        assert_eq!(passes, sheet != HEIGHT_LAYER, "{redraw:?}");
+    }
     assert_eq!(drawn(&world.picture()), DRAWN);
     assert_eq!(drawn(&world.picture()), 0);
     // Nor can one that is gone.
     let redraws = world.record(None);
     assert_eq!(redraws[..DRAWN], [Redraw::Whole; DRAWN]);
+}
+
+#[test]
+fn sun_maps_kept_only_maps_that_outlast_the_wind_are_kept_whole() {
+    let mut world = World::new(vec![body(0, Vec3::ZERO, 1.0)]);
+    world.picture();
+    let woods = ShadowBounds::new([-3000.0, 0.0, -3000.0], [3000.0, 9.0, 3000.0]).unwrap();
+    let mut wind = CasterChanges::default();
+    wind.swayed(woods, 0.005);
+    let blow = |world: &mut World| {
+        let redraws = world.record(Some(&wind));
+        world.kept.submitted();
+        redraws
+    };
+    let texel = |world: &World, sheet: usize| world.wanted[sheet].unwrap().texel;
+    let mut drawings = [0_u32; SHEETS];
+    for picture in 0..40 {
+        let redraws = blow(&mut world);
+        for (sheet, redraw) in redraws.into_iter().enumerate().take(DRAWN) {
+            let lasts = VISIBLE_TEXELS * texel(&world, sheet) / 0.005;
+            let passes = matches!(redraw, Redraw::Passing(_));
+            assert!(!passes || lasts <= LASTS_PICTURES, "{sheet}");
+            drawings[sheet] += u32::from(redraw != Redraw::Keep);
+        }
+        let Redraw::Passing(read) = redraws[0] else {
+            panic!("picture {picture}: {:?}", redraws[0]);
+        };
+        assert!((0.78..0.80).contains(&read.share()), "{read:?}");
+    }
+    assert!(drawings[HEIGHT_LAYER] <= 1, "{drawings:?}");
+    assert!(
+        drawings[..HEIGHT_LAYER]
+            .windows(2)
+            .all(|pair| pair[0] >= pair[1]),
+        "{drawings:?}"
+    );
+    // The wind drops: what was drawn for one picture is drawn for good, once.
+    let calm = world.picture();
+    assert_eq!(calm[0], Redraw::Whole);
+    assert_eq!(world.picture(), [Redraw::Keep; SHEETS]);
+    // A bush in the wind is a patch of the map, which is kept.
+    let bush = ShadowBounds::new([4.0, 0.0, 0.0], [5.0, 1.0, 1.0]).unwrap();
+    let mut breath = CasterChanges::default();
+    breath.swayed(bush, 0.05);
+    assert!(matches!(world.record(Some(&breath))[0], Redraw::Part(_)));
 }
 
 #[test]

@@ -2,6 +2,15 @@
 
 use super::{SceneShadowSurface, SceneSurface, SecondaryShadowCascade, ShadowBounds, SunLayerKey};
 
+/// How far what casts inside a box went.
+#[derive(Clone, Copy)]
+pub(crate) struct CastersMoved {
+    pub(crate) bounds: ShadowBounds,
+    pub(crate) metres: f32,
+    /// It will be somewhere else again in the next picture.
+    pub(crate) sways: bool,
+}
+
 /// Which casters a contribution drew somewhere else in the last submitted picture.
 ///
 /// The Sun's maps are kept between pictures. A map is drawn again only where a caster moved by
@@ -9,7 +18,7 @@ use super::{SceneShadowSurface, SceneSurface, SecondaryShadowCascade, ShadowBoun
 /// keeps its old shadow.
 #[derive(Clone, Default)]
 pub struct CasterChanges {
-    moved: Vec<(ShadowBounds, f32)>,
+    moved: Vec<CastersMoved>,
     detail: Vec<ShadowBounds>,
     unknown: bool,
 }
@@ -18,8 +27,25 @@ impl CasterChanges {
     /// What casts inside `bounds` moved by at most `metres`. The box holds it both where it was
     /// and where it is.
     pub fn moved(&mut self, bounds: ShadowBounds, metres: f32) {
+        self.went(bounds, metres, false);
+    }
+
+    /// The same for casters that go on moving, as leaves do in wind.
+    ///
+    /// Keeping a map gains nothing where they alone have it drawn again at once. Such a map is
+    /// drawn for this picture only, and then [`SecondaryShadowCascade::overlaps`] also leaves out
+    /// the casters whose shadow falls where the camera does not look.
+    pub fn swayed(&mut self, bounds: ShadowBounds, metres: f32) {
+        self.went(bounds, metres, true);
+    }
+
+    fn went(&mut self, bounds: ShadowBounds, metres: f32, sways: bool) {
         if metres > 0.0 {
-            self.moved.push((bounds, metres));
+            self.moved.push(CastersMoved {
+                bounds,
+                metres,
+                sways,
+            });
         }
     }
 
@@ -39,7 +65,7 @@ impl CasterChanges {
         self.unknown = true;
     }
 
-    pub(crate) fn boxes(&self) -> &[(ShadowBounds, f32)] {
+    pub(crate) fn boxes(&self) -> &[CastersMoved] {
         &self.moved
     }
 

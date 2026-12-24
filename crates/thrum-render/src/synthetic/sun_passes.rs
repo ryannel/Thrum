@@ -10,13 +10,15 @@ impl SceneContext<'_> {
     pub(super) fn record_sun(&mut self) -> Result<(), RenderError> {
         if self.sun.is_none() {
             let prepared = self.prepared;
-            let shadow = prepared
+            let (shadow, receivers) = prepared
                 .shadow
                 .as_ref()
+                .zip(prepared.sun_receivers())
                 .ok_or(RenderError::GraphPassMismatch)?;
             self.sun = Some(shadow.record(
                 &prepared.caster_rows(),
                 self.contribution.as_deref(),
+                &receivers,
                 prepared.cascade_casters(),
             ));
         }

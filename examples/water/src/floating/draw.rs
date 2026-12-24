@@ -413,7 +413,7 @@ impl SceneContribution for Draw {
     fn draw_secondary_shadow(
         &self,
         index: usize,
-        _layer: SecondaryShadowCascade,
+        _layer: &SecondaryShadowCascade,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(p) = &self.prepared
@@ -601,8 +601,8 @@ impl SceneContribution for Draw {
         self.cast(None, pass);
     }
 
-    fn draw_main_shadow(&self, layer: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
-        self.cast(Some(&layer), pass);
+    fn draw_main_shadow(&self, layer: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.cast(Some(layer), pass);
     }
 
     fn submitted(&mut self, history_advanced: bool) {

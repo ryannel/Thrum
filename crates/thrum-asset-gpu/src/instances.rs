@@ -307,7 +307,7 @@ pub(crate) trait BoundInstances: wgpu::WasmNotSend {
     fn draw_shadow(
         &self,
         index: Option<usize>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
         pass: &mut wgpu::RenderPass<'_>,
     ) -> usize;
     fn shadow_bounds(&self) -> Option<ShadowBounds>;

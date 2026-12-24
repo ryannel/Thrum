@@ -28,6 +28,10 @@ const PATCH_MARGIN: f32 = 2.0;
 /// Pictures after which the first map takes up a caster's new level of detail. Each further map
 /// waits for one more, so that they do not all do it at once.
 const DETAIL_PICTURES: u8 = 20;
+/// For how many pictures a map has to stay good to be worth keeping while plants sway over it. One
+/// that is kept holds the plants on every side of the camera, two to three times as many as cast
+/// into what it sees.
+const LASTS_PICTURES: f32 = 2.0;
 /// Past this share of a map, drawing it whole costs less: a clear is cheaper than a load.
 const WHOLE_SHARE: f32 = 0.5;
 
@@ -43,6 +47,16 @@ impl Patch {
         low: [-1.0; 2],
         high: [1.0; 2],
     };
+    /// Round a point of a map this many texels across, and never past the map's sides.
+    pub(super) fn round(centre: Vec3, half: f32, size: u32) -> Self {
+        let centre = [centre.x, centre.y];
+        let patch = Self {
+            low: centre.map(|at| (at - half).max(-1.0)),
+            high: centre.map(|at| (at + half).min(1.0)),
+        };
+        patch.to_texels(size)
+    }
+
     const EMPTY: Self = Self {
         low: [f32::INFINITY; 2],
         high: [f32::NEG_INFINITY; 2],
@@ -112,13 +126,17 @@ pub(in crate::synthetic) enum Redraw {
     Keep,
     Part(Patch),
     Whole,
+    /// Emptied, and drawn for this picture alone, because something has it drawn again at once. So
+    /// it holds only the part this picture reads, and goes without the contributed casters whose
+    /// shadow the camera does not see.
+    Passing(Patch),
 }
 
 impl Redraw {
     pub(in crate::synthetic) fn patch(self) -> Option<Patch> {
         match self {
             Self::Keep => None,
-            Self::Part(patch) => Some(patch),
+            Self::Part(patch) | Self::Passing(patch) => Some(patch),
             Self::Whole => Some(Patch::WHOLE),
         }
     }
@@ -134,6 +152,8 @@ pub(in crate::synthetic) struct Raster {
     pub(in crate::synthetic) texel: f32,
     /// The narrowest caster it draws, in metres.
     pub(in crate::synthetic) least_width: f32,
+    /// The part of it that this picture reads. The rest waits for the camera to move.
+    pub(in crate::synthetic) read: Patch,
 }
 
 impl Raster {
@@ -162,6 +182,17 @@ impl Raster {
         } else {
             patch
         }
+    }
+
+    /// Whether what goes on moving over most of this map has it drawn again within a picture or two.
+    fn sways(&self, changes: &Changes) -> bool {
+        let mut swept = Patch::EMPTY;
+        for change in changes.moved.iter().filter(|change| change.sways) {
+            if change.moved * LASTS_PICTURES >= VISIBLE_TEXELS * self.texel {
+                swept = swept.union(self.patch_of(change.low, change.high));
+            }
+        }
+        swept.share() > WHOLE_SHARE
     }
 }
 
@@ -213,6 +244,8 @@ struct Change {
     /// How far it moved, in metres. Infinite for one that came, went or changed shape.
     moved: f32,
     width: f32,
+    /// It moves again in the next picture.
+    sways: bool,
 }
 
 /// Everything that casts and does not stand where the last submitted picture drew it.
@@ -227,7 +260,7 @@ struct Changes {
 }
 
 impl Changes {
-    fn stood(&mut self, stand: Stand, moved: f32) {
+    fn stood(&mut self, stand: Stand, moved: f32, sways: bool) {
         if let Some((bounds, width)) = stand {
             let (low, high) = corners(bounds);
             self.push(Change {
@@ -235,6 +268,7 @@ impl Changes {
                 high,
                 moved,
                 width,
+                sways,
             });
         }
     }
@@ -245,6 +279,7 @@ impl Changes {
             high: all.high.max(change.high),
             moved: all.moved.max(change.moved),
             width: all.width.max(change.width),
+            sways: all.sways || change.sways,
         }));
         self.moved.push(change);
     }
@@ -440,11 +475,19 @@ impl Kept {
                 return Redraw::Keep;
             };
             let patience = DETAIL_PICTURES.saturating_add(u8::try_from(index).unwrap_or(0));
-            let redraw = sheet.follow(raster, &changes, patience);
+            let mut redraw = sheet.follow(raster, &changes, patience);
             if redraw != Redraw::Keep {
+                // Casters nobody vouches for may stand anywhere in the next picture.
+                let mut lasts = !contributed.unknown();
+                // Other views read the height map too, all of it, and see other casters.
+                if redraw == Redraw::Whole && index != HEIGHT_LAYER {
+                    lasts = lasts && !raster.sways(&changes);
+                    if !lasts {
+                        redraw = Redraw::Passing(raster.read);
+                    }
+                }
                 *sheet = Sheet {
-                    // Casters nobody vouches for may stand anywhere in the next picture.
-                    drawn: (!contributed.unknown()).then_some(raster.matrix),
+                    drawn: lasts.then_some(raster.matrix),
                     ..Sheet::UNKNOWN
                 };
             }
@@ -509,11 +552,11 @@ impl Kept {
                 );
                 if moved > 0.0 {
                     let both = (before.union(after), was_width.max(width));
-                    changes.stood(Some(both), moved);
+                    changes.stood(Some(both), moved, self.in_motion[was.slot as usize]);
                 }
             } else {
-                changes.stood(was.stand, f32::INFINITY);
-                changes.stood(stand, f32::INFINITY);
+                changes.stood(was.stand, f32::INFINITY, false);
+                changes.stood(stand, f32::INFINITY, false);
             }
         }
         let passed = (self.alpha - self.drawn_alpha).abs();
@@ -521,17 +564,18 @@ impl Kept {
             for &slot in &self.moving {
                 if self.in_motion[slot as usize] && !self.noted[slot as usize] {
                     let farthest = farthest_in_a_tick(rows.row(slot), rows.caster(slot));
-                    changes.stood(self.stands[slot as usize], farthest * passed);
+                    changes.stood(self.stands[slot as usize], farthest * passed, true);
                 }
             }
         }
-        for &(bounds, moved) in contributed.boxes() {
-            let (low, high) = corners(bounds);
+        for went in contributed.boxes() {
+            let (low, high) = corners(went.bounds);
             changes.push(Change {
                 low,
                 high,
-                moved,
+                moved: went.metres,
                 width: f32::INFINITY,
+                sways: went.sways,
             });
         }
         changes
@@ -543,6 +587,7 @@ impl Kept {
                 high: Vec3::splat(1e15),
                 moved: f32::INFINITY,
                 width: f32::INFINITY,
+                sways: false,
             });
         }
         changes

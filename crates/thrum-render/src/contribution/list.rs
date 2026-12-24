@@ -420,7 +420,7 @@ impl SceneContribution for SceneContributions {
     fn draw_secondary_shadow(
         &self,
         index: usize,
-        cascade: SecondaryShadowCascade,
+        cascade: &SecondaryShadowCascade,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         for entry in &self.entries {
@@ -800,12 +800,12 @@ impl SceneContribution for SceneContributions {
         }
     }
 
-    fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_main_shadow(&self, cascade: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         for entry in &self.entries {
             entry.draw_main_shadow(cascade, pass);
         }
     }
-    fn draw_lamp_shadow(&self, face: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_lamp_shadow(&self, face: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         for entry in &self.entries {
             entry.draw_lamp_shadow(face, pass);
         }

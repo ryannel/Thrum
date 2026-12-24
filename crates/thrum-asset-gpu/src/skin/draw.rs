@@ -488,13 +488,13 @@ impl Pipelines {
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
         secondary: Option<usize>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
     ) -> usize {
         let key = cascade.map_or(thrum_render::contribution::SunLayerKey::Height, |c| c.key);
         let far = self.draw_far(instances, pass, far::View::Sun(key), |p| {
-            p.casters(secondary, cascade.as_ref())
+            p.casters(secondary, cascade)
         });
-        let Some(view) = self.casters(secondary, cascade.as_ref()) else {
+        let Some(view) = self.casters(secondary, cascade) else {
             return 0;
         };
         far + view.draw(instances, pass, 1, |instance| {

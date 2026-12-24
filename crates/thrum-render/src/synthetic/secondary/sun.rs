@@ -284,7 +284,7 @@ impl SceneContext<'_> {
             .shadow
             .as_ref()
             .ok_or(RenderError::GraphPassMismatch)?;
-        let matrices = sun.prepared.write_secondary(
+        let drawings = sun.prepared.write_secondary(
             world,
             &request.camera,
             (request.cascades, request.shadow_reach),
@@ -292,6 +292,7 @@ impl SceneContext<'_> {
                 .as_deref()
                 .and_then(crate::contribution::SceneContribution::shadow_bounds),
         )?;
+        let (matrix, patch) = drawings[layer];
         let arena = prepared
             .mesh_arena
             .buffers()
@@ -334,8 +335,8 @@ impl SceneContext<'_> {
             .as_deref()
             .filter(|entry| entry.secondary_views_enabled())
             .map(|entry| {
-                let cascade = shadow::layer_volume(Some(index), layer, matrices[layer]);
-                shadow::CasterContribution::Secondary(entry, index, cascade)
+                let cascade = shadow::layer_volume(Some(index), layer, matrix);
+                shadow::CasterContribution::Secondary(entry, index, cascade.within(patch.corners()))
             });
         let shadow_owners = self.timings.as_ref().map(|_| {
             let live_contrib = self
@@ -357,7 +358,7 @@ impl SceneContext<'_> {
             sheets: [
                 Some(shadow::SheetDraw {
                     sheet: cascade,
-                    patch: shadow::kept::Patch::WHOLE,
+                    patch,
                     casters,
                     contribution,
                 }),

@@ -1983,7 +1983,7 @@ fn offer_leases(
 impl CookedAssets {
     fn draw_sun_casters(
         &self,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(live) = &self.live {
@@ -2142,7 +2142,7 @@ impl SceneContribution for CookedAssets {
     fn draw_secondary_shadow(
         &self,
         index: usize,
-        cascade: SecondaryShadowCascade,
+        cascade: &SecondaryShadowCascade,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(live) = &self.live
@@ -2610,7 +2610,7 @@ impl SceneContribution for CookedAssets {
         self.draw_sun_casters(None, pass);
     }
 
-    fn draw_lamp_shadow(&self, face: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_lamp_shadow(&self, face: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         let Some(live) = &self.live else { return };
         let Some(bound) = live.drawn() else { return };
         let pipelines = live.draw_pipelines();
@@ -2623,7 +2623,7 @@ impl SceneContribution for CookedAssets {
         }
     }
 
-    fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_main_shadow(&self, cascade: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         self.draw_sun_casters(Some(cascade), pass);
     }
 

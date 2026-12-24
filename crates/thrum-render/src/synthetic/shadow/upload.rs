@@ -41,7 +41,7 @@ impl FittedShadow {
         for index in drawing_layers(count, outlines) {
             let index = index as usize;
             layers.push(
-                self.caster_volume(index),
+                &self.caster_volume(index),
                 if index == HEIGHT_LAYER {
                     SHADOW_HEIGHT_SIZE
                 } else {
@@ -50,7 +50,7 @@ impl FittedShadow {
             );
         }
         if cascades && let Some(view) = self.refracted_volume() {
-            layers.push(view, SHADOW_REFRACTED_SIZE);
+            layers.push(&view, SHADOW_REFRACTED_SIZE);
         }
         layers
     }
@@ -83,7 +83,7 @@ impl FitInputs {
                 let index = index as usize;
                 let view = fit.caster_view(index, SECONDARY_CASCADES as usize);
                 let matrix = Mat4::from_cols_array_2d(&view.light_view_proj);
-                layers.push(layer_volume(Some(slot), index, matrix), SIZE);
+                layers.push(&layer_volume(Some(slot), index, matrix), SIZE);
             }
         }
         Ok(layers)

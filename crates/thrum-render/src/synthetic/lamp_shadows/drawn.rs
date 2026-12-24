@@ -526,7 +526,7 @@ impl Drawn {
                 let lamp = &refresh.maps[(tile / 6) as usize];
                 let face = (tile % 6) as usize;
                 contribution.draw_lamp_shadow(
-                    SecondaryShadowCascade::for_lamp(face_matrix(lamp, face), lamp[0][3]),
+                    &SecondaryShadowCascade::for_lamp(face_matrix(lamp, face), lamp[0][3]),
                     pass,
                 );
             }

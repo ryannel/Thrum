@@ -1723,7 +1723,7 @@ impl Pipelines {
         &self,
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
-        plant_view: Option<SecondaryShadowCascade>,
+        plant_view: Option<&SecondaryShadowCascade>,
     ) -> usize {
         let rigid = self.draw_casters(bound, pass, None, plant_view);
         rigid
@@ -1763,7 +1763,7 @@ impl Pipelines {
         &self,
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
-        face: SecondaryShadowCascade,
+        face: &SecondaryShadowCascade,
     ) {
         self.draw_casters(bound, pass, None, Some(face));
     }
@@ -1774,14 +1774,14 @@ impl Pipelines {
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
         index: Option<usize>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
     ) -> usize {
         let (pipeline, stage_pipeline) = match index {
             None => (
-                self.shadow.get(cascade.as_ref()),
+                self.shadow.get(cascade),
                 self.stage_shadow
                     .as_ref()
-                    .and_then(|stages| stages.get(cascade.as_ref())),
+                    .and_then(|stages| stages.get(cascade)),
             ),
             Some(index) => (self.secondary_shadows[index].as_ref(), None),
         };
@@ -1796,7 +1796,7 @@ impl Pipelines {
         let view = self
             .models
             .as_ref()
-            .map(|models| models.caster(index, cascade.as_ref(), pipeline));
+            .map(|models| models.caster(index, cascade, pipeline));
         let mut draws = bound.draw_models(pass, view, casts, |_| None);
         let mut stages = None;
         for mesh in bound

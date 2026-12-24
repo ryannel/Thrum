@@ -301,6 +301,13 @@ impl PreparedSynthetic {
         surface
     }
 
+    /// What can shade something the view of the next encode sees.
+    pub(super) fn sun_receivers(&self) -> Option<crate::contribution::SunCasterVolume> {
+        let view = self.pending_view.as_ref().unwrap_or(&self.view_sample);
+        let view = glam::Mat4::from_cols_array_2d(&view.view_proj_columns());
+        Some(self.shadow.as_ref()?.receiver_casters(view))
+    }
+
     /// Camera facts of the view the next encode draws.
     pub(crate) fn contribution_frame(&self, render_extent: [u32; 2]) -> ContributionFrame {
         let view = self.pending_view.as_ref().unwrap_or(&self.view_sample);
@@ -319,9 +326,7 @@ impl PreparedSynthetic {
                 .map_or_else(Default::default, |shadow| {
                     shadow.main_layers(self.cascade_casters())
                 }),
-            sun_casters: self.shadow.as_ref().map(|shadow| {
-                shadow.receiver_casters(glam::Mat4::from_cols_array_2d(&view.view_proj_columns()))
-            }),
+            sun_casters: self.sun_receivers(),
             render_extent,
             view_uniform_offset: self.view_stride * u32::from(self.frame_revision & 1 != 0),
             camera: view.camera_position(),

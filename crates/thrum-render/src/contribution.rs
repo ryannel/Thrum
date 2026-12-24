@@ -686,6 +686,8 @@ pub struct SecondaryShadowCascade {
     planes: [glam::Vec4; 6],
     /// A face of the cube round a lamp, which has the key of the Sun's nearest cascade.
     lamp: bool,
+    /// What can shade something the camera sees, for a map that no later picture reads.
+    seen: Option<SunCasterVolume>,
 }
 
 impl SecondaryShadowCascade {
@@ -695,6 +697,7 @@ impl SecondaryShadowCascade {
             key: SunLayerKey::Height,
             planes: [w + x, w - x, w + y, w - y, z, w - z],
             lamp: false,
+            seen: None,
         }
     }
 
@@ -716,6 +719,12 @@ impl SecondaryShadowCascade {
         for (plane, inward) in self.planes.iter_mut().zip([left, -right, bottom, -top]) {
             plane.w -= 1.0 + inward;
         }
+        self
+    }
+
+    /// Leave out the casters whose shadow the camera cannot see.
+    pub(crate) fn seen_by(mut self, receivers: &SunCasterVolume) -> Self {
+        self.seen = Some(*receivers);
         self
     }
 
@@ -748,7 +757,7 @@ impl SecondaryShadowCascade {
     /// Casters outside the camera frustum can still overlap this volume.
     #[must_use]
     pub fn overlaps(&self, bounds: ShadowBounds) -> bool {
-        bounds.overlaps_planes(&self.planes)
+        bounds.overlaps_planes(&self.planes) && self.seen.is_none_or(|seen| seen.overlaps(bounds))
     }
 }
 
@@ -953,7 +962,7 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     fn draw_secondary_shadow(
         &self,
         _index: usize,
-        _cascade: SecondaryShadowCascade,
+        _cascade: &SecondaryShadowCascade,
         _pass: &mut wgpu::RenderPass<'_>,
     ) {
     }
@@ -1240,7 +1249,7 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
 
     /// Append main casters for this exact fitted Sun layer. Legacy casters
     /// keep the existing callback unless they opt into CPU layer culling.
-    fn draw_main_shadow(&self, _cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_main_shadow(&self, _cascade: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         self.draw_shadow(pass);
     }
 
@@ -1249,7 +1258,7 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// perspective, and `face` bounds what it sees. Only a device that traces no rays asks,
     /// for some forty faces a picture, and a contribution that leaves this empty lets the
     /// lamps shine through what it draws there.
-    fn draw_lamp_shadow(&self, _face: SecondaryShadowCascade, _pass: &mut wgpu::RenderPass<'_>) {}
+    fn draw_lamp_shadow(&self, _face: &SecondaryShadowCascade, _pass: &mut wgpu::RenderPass<'_>) {}
 
     /// Whether the last [`Self::draw_main_shadow`] call encoded any draw. A Sun layer
     /// that received no draw is timed as cleared: tile-based GPUs write no valid

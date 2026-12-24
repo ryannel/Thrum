@@ -56,7 +56,7 @@ impl Casts {
                         changes.other_detail(bounds);
                     }
                 }
-                changes.moved(bounds, swayed(before.sway, now.sway));
+                changes.swayed(bounds, swayed(before.sway, now.sway));
             }
             (Some(only), None) | (None, Some(only)) => changes.replaced(only.bounds),
             (None, None) => {}

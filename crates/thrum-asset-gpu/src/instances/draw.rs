@@ -996,16 +996,16 @@ impl BoundInstances for Bound {
     fn draw_shadow(
         &self,
         index: Option<usize>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
         pass: &mut wgpu::RenderPass<'_>,
     ) -> usize {
         let list = cascade.map_or(List::Casters, |cascade| List::Sun(cascade.key));
         self.run(list, pass, 1, |kind| {
             let solid = match index {
-                None => kind.shadow.get(cascade.as_ref()),
+                None => kind.shadow.get(cascade),
                 Some(index) => kind.secondary_shadows.get(index).and_then(Option::as_ref),
             }?;
-            Some(kind.models.caster(index, cascade.as_ref(), solid))
+            Some(kind.models.caster(index, cascade, solid))
         })
     }
 

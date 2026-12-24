@@ -387,6 +387,14 @@ impl FittedShadow {
         }
     }
 
+    /// The part of a cascade that receivers read, all of whom it finds round the eye.
+    fn read_part(&self, matrix: Mat4) -> kept::Patch {
+        // Two texels of the allowance are for rounding and for the outline's shifted drawings.
+        let half = 1.0 - 2.0 * (CASCADE_CENTRE_ALLOWANCE_TEXELS - 2.0) / SIZE as f32;
+        let eye = Vec4::from_array(self.samples.eye).truncate();
+        kept::Patch::round(matrix.transform_point3(eye), half, SIZE)
+    }
+
     /// What the air's shadow heights are made from. The tallest caster is not among it: the map
     /// it was read with stands with it, and it only ends a search early.
     fn heights_from(&self, to_sun: Vec3) -> kept::HeightsFrom {
@@ -412,11 +420,17 @@ impl FittedShadow {
                 ),
                 _ => return None,
             };
+            let matrix = Mat4::from_cols_array_2d(&view.light_view_proj);
             Some(kept::Raster {
-                matrix: Mat4::from_cols_array_2d(&view.light_view_proj),
+                matrix,
                 size: sheet_place(sheet)[1],
                 texel,
                 least_width: view.minimum_cast_width[0],
+                read: if sheet < HEIGHT_LAYER {
+                    self.read_part(matrix)
+                } else {
+                    kept::Patch::WHOLE
+                },
             })
         })
     }
@@ -767,10 +781,12 @@ impl ShadowPrepared {
     /// Choose what this recording draws into the maps and upload the fit, including retries after
     /// discarded encoders.
     /// Extreme contributed bounds can overflow the fit. Keep the base shadows in that case.
+    /// `receivers` holds what can shade something the main view sees.
     pub(super) fn record(
         &self,
         rows: &kept::Rows<'_>,
         contribution: Option<&dyn SceneContribution>,
+        receivers: &SunCasterVolume,
         cascades: bool,
     ) -> Recording {
         let inputs = self.inputs();
@@ -797,6 +813,7 @@ impl ShadowPrepared {
             redraws,
             heights,
             contributes,
+            receivers: *receivers,
         };
         let (count, outlines) = if cascades {
             (self.count(), self.outline_count())
@@ -954,11 +971,11 @@ impl ShadowPrepared {
         }
         match *contribution {
             Some(CasterContribution::Main(contribution, cascade)) => {
-                contribution.draw_main_shadow(cascade, pass);
+                contribution.draw_main_shadow(&cascade, pass);
                 contribution.main_shadow_drew()
             }
             Some(CasterContribution::Secondary(contribution, index, cascade)) => {
-                contribution.draw_secondary_shadow(index, cascade, pass);
+                contribution.draw_secondary_shadow(index, &cascade, pass);
                 false
             }
             None => false,
@@ -998,6 +1015,7 @@ pub(super) struct Recording {
     redraws: [kept::Redraw; kept::SHEETS],
     heights: bool,
     contributes: bool,
+    receivers: SunCasterVolume,
 }
 
 impl Recording {
@@ -1012,7 +1030,10 @@ impl Recording {
     }
 
     pub(super) fn whole(&self, sheet: usize) -> bool {
-        self.redraws[sheet] == kept::Redraw::Whole
+        matches!(
+            self.redraws[sheet],
+            kept::Redraw::Whole | kept::Redraw::Passing(_)
+        )
     }
 
     /// What a contribution draws of a layer's own sheet, or of the near view under water, if it
@@ -1022,8 +1043,12 @@ impl Recording {
         let volume = match sheet {
             kept::REFRACTED => self.fit.refracted_volume()?,
             _ => self.fit.caster_volume(layer),
-        };
-        Some(volume.within(patch.corners()))
+        }
+        .within(patch.corners());
+        Some(match self.redraws[sheet] {
+            kept::Redraw::Passing(_) => volume.seen_by(&self.receivers),
+            _ => volume,
+        })
     }
 }
 
