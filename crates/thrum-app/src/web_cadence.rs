@@ -1,4 +1,4 @@
-//! Estimate the display interval from browser animation callbacks.
+//! What a browser's animation callbacks say of the display and of the page's own work.
 
 use std::time::Duration;
 
@@ -15,12 +15,38 @@ const LONGEST_WAIT_MS: f64 = 250.0;
 
 /// How long the page worked on a callback, from the three times in milliseconds: the one it was
 /// given, and the page clock's when it began and ended. What kept it waiting on this thread counts.
-pub(crate) fn page_work(given: f64, began: f64, ended: f64) -> Duration {
+fn page_work(given: f64, began: f64, ended: f64) -> Duration {
     let waited = Some(began - given)
         .filter(|waited| (0.0..LONGEST_WAIT_MS).contains(waited))
         .unwrap_or_default();
     let worked = (ended - began + waited).max(0.0) / 1000.0;
     Duration::try_from_secs_f64(worked).unwrap_or_default()
+}
+
+/// Which callbacks draw, and how long the page has worked since the last of them began.
+#[derive(Default)]
+pub(crate) struct PageWork {
+    pub(crate) since_picture: Duration,
+    /// This callback showed no picture, because each stays for two refreshes.
+    held_back: bool,
+}
+
+impl PageWork {
+    /// Whether this callback leaves the last picture up.
+    pub(crate) fn holds_back(&mut self, refreshes: u8) -> bool {
+        self.held_back = refreshes > 1 && !self.held_back;
+        self.held_back
+    }
+
+    /// Note a callback that is over, from the three times that [`page_work`] takes.
+    pub(crate) fn note(&mut self, given: f64, began: f64, ended: f64) {
+        if self.held_back {
+            // What it waited for was the callback that drew, which has counted already.
+            self.since_picture += page_work(began, began, ended);
+        } else {
+            self.since_picture = page_work(given, began, ended);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -121,8 +147,7 @@ mod tests {
             assert_eq!(observe(&mut cadence, fast), Some(expected));
         }
     }
-    /// Pictures that come on every second refresh because the scene is heavy leave the display's
-    /// own rate as it was, however long that lasts.
+
     #[test]
     fn a_page_answers_for_its_own_work_and_not_for_another_clock() {
         let millis = Duration::from_millis;
@@ -133,6 +158,30 @@ mod tests {
         assert_eq!(page_work(f64::NAN, 24_000.0, 24_003.0), millis(3));
     }
 
+    /// While every second refresh is shown, a callback that draws nothing still updates the world.
+    /// It adds to the work of the one that drew and does not stand for it.
+    #[test]
+    fn a_callback_that_draws_nothing_adds_to_the_work_of_the_one_that_drew() {
+        let millis = Duration::from_millis;
+        let mut work = PageWork::default();
+        for start in [1_000.0, 1_016.0] {
+            assert!(work.holds_back(2));
+            // It began late, behind the callback that drew.
+            work.note(start, start + 6.0, start + 7.0);
+            assert!(!work.holds_back(2));
+            work.note(start + 8.0, start + 8.0, start + 20.0);
+            assert_eq!(work.since_picture, millis(12));
+        }
+        assert!(work.holds_back(2));
+        work.note(1_032.0, 1_036.0, 1_037.0);
+        assert_eq!(work.since_picture, millis(13));
+        assert!(!work.holds_back(1) && !work.holds_back(1));
+        work.note(1_040.0, 1_040.0, 1_042.0);
+        assert_eq!(work.since_picture, millis(2));
+    }
+
+    /// Pictures that come on every second refresh because the scene is heavy leave the display's
+    /// own rate as it was, however long that lasts.
     #[test]
     fn a_heavy_scene_does_not_pass_for_a_slower_display() {
         let mut cadence = FrameCadence::default();

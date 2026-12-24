@@ -30,7 +30,7 @@ use crate::{
     Game, GameError, Gpu, InlineWorld,
     game::apply_frame_edits,
     surface::{SurfaceAction, surface_action},
-    web_cadence::{FrameCadence, page_work},
+    web_cadence::{FrameCadence, PageWork},
     web_clock::PageClock,
 };
 
@@ -252,18 +252,7 @@ pub struct WebFrameCost {
 struct BrowserCadence {
     callbacks: FrameCadence,
     previous_present: Option<Duration>,
-    /// How long the page worked in the callback before this one.
-    worked: Duration,
-    /// This callback showed no picture, because each stays for two refreshes.
-    held_back: bool,
-}
-
-impl BrowserCadence {
-    /// Whether this callback leaves the last picture up.
-    fn holds_back(&mut self, refreshes: u8) -> bool {
-        self.held_back = refreshes > 1 && !self.held_back;
-        self.held_back
-    }
+    work: PageWork,
 }
 
 /// Create the canvas surface and first device, and let the game prepare its inline runtime.
@@ -605,7 +594,7 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         let result = self.present_frame(now, extent);
         if let (Some(cadence), Some(began), Some(ended)) = (&mut self.governor, began, page_time())
         {
-            cadence.worked = page_work(timestamp_ms, began, ended);
+            cadence.work.note(timestamp_ms, began, ended);
         }
         result
     }
@@ -666,7 +655,7 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                 resize || self.needs_reconfigure || self.recovery.is_pending(),
             );
         }
-        cadence.holds_back(self.host.governor_refreshes())
+        cadence.work.holds_back(self.host.governor_refreshes())
     }
 
     fn present_frame(&mut self, now: Duration, extent: [u32; 2]) -> Result<(), WebHostError> {
@@ -850,7 +839,7 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                 self.host.governor_animation_frame(
                     order,
                     now.saturating_sub(previous),
-                    cadence.worked,
+                    cadence.work.since_picture,
                     self.host.finished_in(),
                 );
             }
