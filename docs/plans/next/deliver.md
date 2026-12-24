@@ -117,8 +117,8 @@ let set = built_here(&fit)                          // ~/.thrum/0.2.0/built/<fit
     .unwrap_or_else(|| from_source_if_asked(&fit)); // or stop, and say what to run
 ```
 
-**The tool answers Cargo in the script's place.** It compiles the same `engine.rs` into itself and finds the set before it
-runs Cargo. The crate has `links = "thrum"`, so `--config target.<triple>.thrum.rustc-link-search=[...]` stands for the
+**The tool answers Cargo in the script's place.** It holds the same `engine.rs` and finds the set before it runs Cargo.
+The crate has `links = "thrum"`, so `--config target.<triple>.thrum.rustc-link-search=[...]` stands for the
 script's output, and Cargo then neither compiles nor runs the script. On a Mac that is one program fewer for macOS to
 scan in every new game. A plain `cargo build` runs the script and gets the same folders.
 
@@ -133,7 +133,7 @@ with `HOME` and `CARGO_HOME` empty, from a loopback registry and download folder
 | `cargo install`, then the first picture | 1.1 s, then 40 s at a load of 53, 28 s at 25, 138 s at 29 to 38 |
 | A second new game; the version line forward and back | 7 to 9 s, load 44 to 57; back with the server stopped |
 | The shared library, host and game library of a save | Linked from the parts in 1.4, 0.27 and 0.28 s, load 32 |
-| The game adds `serde`, `glam`, `rand`, `ring`, `image`, `wgpu` | Builds and draws. `ld` warns of one doubled class |
+| The game adds `serde`, `glam`, `rand`, `ring`, `image`, `wgpu` | Builds and draws. `ld` warned of one doubled class |
 | A tick of the top-down template, in a game being made | 19 to 25 µs, where today's takes 100, load 27 |
 | `cargo test`, `clippy`, doc tests | Pass. `cargo doc` needs the folders in `RUSTDOCFLAGS` |
 | Homebrew's Rust 1.99.1 | Compiles the engine once, 6 minutes at a load of 34 to 99, then 6.5 s a game |
@@ -182,8 +182,10 @@ repository. No crate is renamed, no game holds the patch table, and an upstream 
 `vendor/`, our patches on top, and `repo_check.py` proving the two agree. Renaming would mean publishing five of wgpu's
 crates again at each of its releases.
 
-A game that uses wgpu itself gets the released one. The two cannot share a device, and the SDK never offered one. Both
-bring the class `RawWindowMetalLayer`, which `ld` joins with a warning. Two windows were not tried.
+A game that uses wgpu itself gets the released one. The two cannot share a device, and the SDK never offered one. Two
+windows were not tried. A program's Objective-C classes share one set of names, and both brought `RawWindowMetalLayer`:
+`ld` joined the two with a warning, and `lto` failed on them. So the engine's copy of `raw-window-metal` gives its class
+another name, which is one more small patch in `vendor/`.
 
 **What works through a global has two copies too,** `log` first of all: a game's `env_logger` no longer hears wgpu's 282
 log calls. So the engine has a small logger of its own, behind the launch option `--thrum-log`, which `thrum run --log`

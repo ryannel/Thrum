@@ -923,6 +923,15 @@ sha256 = "14c018fce9b6270aa203c2fdd56f3cce996713534bd757e4ea58c8560b121f14"
 license = "MIT OR Apache-2.0"
 purpose = "Validate Metal pipeline cache headers through the public wgpu cache API"
 
+[registry_patches.raw-window-metal]
+version = "=1.1.0"
+manifest = "vendor/raw-window-metal-1.1.0/Cargo.toml"
+patches = "vendor/raw-window-metal-patches"
+release = "vendor/releases/raw-window-metal-1.1.0.crate"
+sha256 = "40d213455a5f1dc59214213c7330e074ddf8114c9a42411eb890c767357ce135"
+license = "MIT OR Apache-2.0"
+purpose = "Name its Objective-C class for the engine, so that a game can bring wgpu, and the released crate with it, beside it"
+
 [external_dependencies.proc-macro2]
 requirement = "=1.0.107"
 license = "MIT OR Apache-2.0"
