@@ -22,9 +22,9 @@ Three sizes matter, and most mistakes here confuse two of them.
 The main types:
 
 - `Look` and `Sampling` (`render/look.rs`) are what a game asks for: `Spatial`, `Taau`, `Recipe` or `Governed`. The last two
-  pick MetalFX on the Apple tile recipe and TAAU elsewhere. `Governed` also starts the governor, but only with MetalFX.
+  pick MetalFX on the Apple tile recipe and TAAU elsewhere. `Governed` also starts the governor, with either.
 - `Reconstruction` is the prepared result: `Off`, `Taau`, `MetalFx`, or `Reference`, a 32-sample average used by tests.
-- `RenderScale` is one of five steps: 100, 85, 75, 67 or 50 % (`render/synthetic/scale.rs`).
+- `RenderScale` is one of five steps: 100, 85, 75, 67 or 50 % (`render/synthetic/scale.rs`). The governor stops at 67 %.
 - `FrameHost` (`render/runtime.rs`) owns the frame slots, histories and governor.
 - `ExtentTransition` (`render/runtime/extent_transition.rs`) builds the next generation of targets away from the frame loop.
 - The render actor (`app/app/render_actor.rs`) is the Mac thread that runs the world, encodes, acquires and presents.
@@ -125,23 +125,44 @@ after up to two later frames may have read bad history. It takes the device-loss
 `render/governor.rs` is a pure policy with no clock and no GPU types. `render/runtime/governor.rs` feeds it and applies what
 it decides at a frame boundary.
 
-- **Where it runs.** `govern` in `app/device_picture.rs` starts it only when the look is `Governed` and reconstruction is
-  MetalFX. v1-game starts it itself, on the Mac and in Chrome.
-- **Budget.** 85 % of the display interval. On the Mac a frame costs the slower of GPU time and render-thread time, because
-  the two overlap. In Chrome it costs GPU time.
-- **Down.** Three frames in a row over budget, or three missed display ticks, take one step: render scale first, down to
-  50 %, then the quality tier, 0 to 2. Scale goes first because it is one uniform and keeps every effect.
+- **Where it runs.** `govern` in `app/device_picture.rs` starts it for a `Governed` look, whichever way the picture is
+  rebuilt. Every 3D game of the SDK has such a look unless it says otherwise, on the Mac, on an iPhone and in Chrome. Its
+  offscreen pictures are not governed: nobody plays them, and other work on the machine would change them. v1-game starts
+  the governor itself.
+- **What limits a frame comes first.** A frame's cost is told in three parts: the graphics chip's time, the longest any one
+  thread worked, and how much of that was the world's rules. The wait between encoding a scene and submitting it is the
+  display holding back a drawable, so it counts as nobody's work (`FrameSample::surface_wait`). `Limit` names the answer:
+  the graphics chip, making pictures, the rules, or something outside the game when pictures are late and both had time.
+  Only the first makes the picture plainer. A lower size did nothing for a slow thread but lose sharpness.
+- **Budget.** 85 % of the display interval. The graphics chip is late only for what it takes beyond the budget and beyond
+  the slowest thread, since the two overlap.
+- **Down.** Three frames in a row too long for the graphics chip take one step. Where nothing timed the chip, three missed
+  display ticks do, if the processor had time to spare.
+- **The order.** Parts give way one after another, each as far as it goes: size, air, lamp shadows, contact shading, an
+  effect's own settings, reflections (`governor::Order`). A game sets its own with `Look::gives_way`. The size goes first
+  because it is one uniform and keeps every effect, and it stops at two thirds of the display in each direction, counted
+  with the output scale. That is the owner's floor. Under it the picture looks soft whatever else is on.
+- **When all is given,** a display faster than 90 Hz shows every second refresh. An even 60 looks better than an uneven 80,
+  and the time saved gives quality back. The display link is asked for half its rate, and a page leaves out every second
+  callback. A frame limited by a thread goes there without losing quality on the way.
 - **Up.** One step at most each second, and only when 12 of the last 16 frames would still fit in 93 % of the budget. The
-  estimate enlarges only passes that grow with pixels. The native scaler's time is treated as fixed. Tiers return first.
-- **Heat.** A thermal state of fair holds tier 1 or lower quality, and serious holds tier 2. It does not touch the scale.
+  estimate enlarges only passes that grow with pixels. The native scaler's time is treated as fixed. A step that did not
+  hold is tried again after twice as long, up to 64 s, or quality would pump at the edge of the budget.
+- **Heat.** A thermal state of fair holds every part but the size one step down, and serious two.
 - **Stale samples.** Each change starts a revision. A sample from an older revision, from a frame during a target build, or
   from the first frame after one is ignored. Without this each resize lowered the quality.
-- **Chrome without GPU timestamps** uses the animation interval, over at 1.25× and fine at 1.10×. It cannot see spare time.
+- **A page learns the display's rate from its callbacks,** and a scene that is too heavy also comes on every second one. So a
+  slower rhythm is believed only after 40 callbacks in which nothing was late (`app/web_cadence.rs`). Without GPU timestamps
+  the interval between pictures stands for the chip, over at 1.25× and fine at 1.10×. It cannot see spare time.
+- **What an agent reads.** `status` of `thrum mcp` answers with `look.rate`: the order, what gave way, what limits the
+  pictures and why (`crates/thrum/src/game/play/hosted/picture.rs`).
 
-An effect joins by declaring a `QualityKnob` with `governor_steps`, one value for each tier (`render/contribution/quality.rs`).
+An effect joins by declaring a `QualityKnob` with `governor_steps`, a value for each of its three levels
+(`render/contribution/quality.rs`). Which part of the order a control belongs to follows from what declares it
+(`knobs_by_part` in `render/runtime/governor.rs`).
 A stepped knob may reset its own history, never the view's, or every step would flash. The first value applies as soon as the
 view is governed, so it can differ from the ungoverned default. The governor changes only the picture: no simulation
-value, collision or rule may read a tier.
+value, collision or rule may read it.
 
 ### A new size is built beside the running one
 
@@ -159,11 +180,13 @@ Entering full screen is held as one change. The mode comes from AppKit's will an
 which pairs the new scale with the old size for longer than any debounce (`app/app/window_mode.rs`). After 3 s without a
 notification the window's own style is believed.
 
-### Full screen runs at 60 Hz and full resolution by default
+### Full screen runs at the panel's own rate
 
-On a panel faster than 60 Hz, a full-screen view asks the display link for a steady 60 Hz and a window asks for the panel's
-rate (`app/app/display_link.rs`). An uneven 80 frames a second looks worse than an even 60. A fixed-rate view also refuses a
-target that has passed or an interval already served, so it never shows two frames in one interval and none in the next.
+A window and a full screen both ask the display link for the panel's rate and never for more (`app/app/display_link.rs`). A
+panel that does not say its rate is asked for 60. Full screen holds the rate fixed. When the governor finds that a fast
+panel cannot be kept up with, it asks for half, because an uneven 80 frames a second looks worse than an even 60. A
+fixed-rate view also refuses a target that has passed or an interval already served, so it never shows two frames in one
+interval and none in the next.
 
 The output scale exists to reach 120 Hz, since render scale cannot. MetalFX and the display pass work at the output size. On
 an M3 Max with its 3456×2234 panel (27 November 2026) a frame took about 4.3 ms, plus 0.39 ms for each million output pixels,
@@ -219,6 +242,9 @@ window allows three reports outstanding and refuses a fourth frame (`render/runt
 |---|---|
 | A render scale change creates no GPU object | `thrum-render/tests/dynamic_scale.rs` |
 | Governor: 85 % budget, 3 frames down, 12 of 16 up, 1 s apart | `render/governor.rs`, `tests/governor_policy.rs` |
+| What each limit costs, on recorded frame times: nothing for a thread, and no size under two thirds | `tests/governor_load.rs` |
+| A drawable's wait is not the processor's work | `tests/prepared_paths.rs` |
+| No display is asked for more than its own rate | `app/app/display_link.rs` |
 | No stepped knob resets the view's history | `QualitySettings::new` |
 | Two frames in flight | `IN_FLIGHT` in `render/runtime.rs` |
 | Single-layer history is reused only when depths agree within 1 % or 0.01 m, whichever is more | `taau.wgsl`, `render/synthetic/taau/tests.rs` |
@@ -244,16 +270,14 @@ rail at half scale and a slow pan over foliage. `node scripts/check_v1_browser.m
 
 ## Known limits
 
-- A 3D game made with the SDK asks for `Governed` but states no preference for the Apple tile recipe, so on a Mac it gets
-  TAAU and no governor unless `THRUM_RECIPE=apple-tile` is set. In Chrome it has no governor either.
 - `SdrToneMap::Reinhard` has no extended-range form. On such a surface it is drawn with the `NeutralHighlights` curve.
-- The governor answers slow render-thread time with a lower render scale too. A game limited by that thread loses sharpness
-  and gains nothing. The time includes the wait for a drawable, so a slow compositor can look like an expensive frame.
+- The governor cannot shorten the processor's work. A game limited by its rules or by making pictures ready keeps its
+  quality and shows every second refresh of a fast panel.
 - The refresh account records when present was called, not when the pixels reached the panel. A capture cannot prove smooth
   motion.
 - A 2D scene takes no reconstruction. The host refuses one (`FrameError::SpriteReconstruction`).
 - TAAU rebuilds edges and texture. It cannot make detail that no jitter sampled, so grids finer than a drawn pixel still
   shimmer at 50 %.
-- The iPhone shell sends the governor no refresh or thermal changes.
+- Nothing here has run on a real iPhone. Its shell now sends the governor the screen's refresh and the phone's heat.
 - Only v1-game passes a store of cooked pipelines (`Config::metal_preparation`). Games made with the SDK compile from WGSL.
 - Full screen at 120 Hz has not been reached. [The roadmap](../ROADMAP.md) says when it matters.

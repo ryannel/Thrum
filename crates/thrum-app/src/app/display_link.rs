@@ -22,7 +22,8 @@ use winit::{
 
 use super::UserEvent;
 
-const PREFERRED_REFRESH_HZ: f32 = 120.0;
+/// What a display that doesn't say its rate is asked for, since every one has it.
+const UNKNOWN_REFRESH_HZ: f32 = 60.0;
 
 #[derive(Clone, Copy)]
 pub(super) struct FrameRateRequest {
@@ -36,20 +37,22 @@ impl FrameRateRequest {
         self.fixed.then(|| 1.0 / f64::from(self.preferred))
     }
 
+    /// Ask for the display's own rate and never for more, in a window and full screen alike. A full
+    /// screen holds it fixed. When the governor finds that a fast display cannot be kept up with,
+    /// `refreshes` is two and the display shows each picture twice, evenly.
     fn resolve(
         panel_hz: f32,
         fullscreen: bool,
         override_rate: Option<crate::MacFrameRate>,
+        refreshes: u8,
     ) -> Self {
-        let preferred = match override_rate {
-            Some(crate::MacFrameRate::Sixty) => 60.0,
-            Some(crate::MacFrameRate::Full) => PREFERRED_REFRESH_HZ,
-            None if fullscreen && panel_hz > 60.0 => 60.0,
-            None => panel_hz,
+        let asked = match override_rate {
+            Some(crate::MacFrameRate::Sixty) => panel_hz.min(60.0),
+            Some(crate::MacFrameRate::Full) | None => panel_hz,
         };
         Self {
-            preferred,
-            fixed: override_rate.is_some() || fullscreen,
+            preferred: asked / f32::from(refreshes.max(1)),
+            fixed: override_rate.is_some() || fullscreen || refreshes > 1,
             forced: override_rate.is_some(),
         }
     }
@@ -219,7 +222,7 @@ impl FirstSubmission {
 
 impl<G: super::WindowGame + 'static> super::App<G> {
     pub(super) fn panel_hz(&self) -> f32 {
-        self.refresh_period.map_or(PREFERRED_REFRESH_HZ, |period| {
+        self.refresh_period.map_or(UNKNOWN_REFRESH_HZ, |period| {
             #[expect(
                 clippy::cast_possible_truncation,
                 reason = "AppKit's requested rate is f32"
@@ -229,7 +232,16 @@ impl<G: super::WindowGame + 'static> super::App<G> {
         })
     }
 
+    /// Show each picture for this many refreshes, as the governor of the last one asks.
+    pub(super) fn hold_pictures(&mut self, refreshes: u8) {
+        if self.picture_refreshes != refreshes {
+            self.picture_refreshes = refreshes;
+            self.ask_for_rate();
+        }
+    }
+
     pub(super) fn refresh_monitor_period(&mut self) {
+        let before = self.refresh_period;
         self.refresh_period = self
             .window
             .as_ref()
@@ -237,10 +249,19 @@ impl<G: super::WindowGame + 'static> super::App<G> {
             .and_then(|monitor| monitor.refresh_rate_millihertz())
             .filter(|&rate| rate > 0)
             .map(|rate| 1000.0 / f64::from(rate));
+        if self.refresh_period != before {
+            // What another display could not hold says nothing about this one.
+            self.picture_refreshes = 1;
+        }
+        self.ask_for_rate();
+    }
+
+    fn ask_for_rate(&mut self) {
         let rate = FrameRateRequest::resolve(
             self.panel_hz(),
             self.output_mode.fullscreen(),
             self.config.mac_frame_rate,
+            self.picture_refreshes,
         );
         if let Some(link) = &self.display_link {
             link.set_rate(rate);
@@ -394,7 +415,28 @@ pub(super) fn window_number(window: &Window) -> Result<isize, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Duration, FirstSubmission};
+    use super::{Duration, FirstSubmission, FrameRateRequest};
+    use crate::MacFrameRate::{Full, Sixty};
+
+    #[test]
+    fn a_display_is_asked_for_its_own_rate_and_no_more() {
+        let asked = |panel, fullscreen, rate, refreshes| {
+            let request = FrameRateRequest::resolve(panel, fullscreen, rate, refreshes);
+            (request.preferred, request.fixed)
+        };
+        assert_eq!(asked(120.0, true, None, 1), (120.0, true), "full screen");
+        assert_eq!(asked(120.0, false, None, 1), (120.0, false), "a window");
+        for rate in [None, Some(Full), Some(Sixty)] {
+            for fullscreen in [false, true] {
+                assert_eq!(asked(60.0, fullscreen, rate, 1).0, 60.0, "{rate:?}");
+                assert_eq!(asked(50.0, fullscreen, rate, 1).0, 50.0, "{rate:?}");
+            }
+        }
+        assert_eq!(asked(120.0, true, Some(Sixty), 1), (60.0, true));
+        // Every second refresh of a display that cannot be kept up with.
+        assert_eq!(asked(120.0, true, None, 2), (60.0, true));
+        assert_eq!(asked(120.0, false, None, 2), (60.0, true));
+    }
 
     #[test]
     fn a_leased_view_gets_one_check_after_it_stays_visible() {

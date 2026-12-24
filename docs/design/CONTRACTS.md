@@ -133,8 +133,9 @@ One tick, in the order it happens:
   range and the history it invalidates. An unknown name or a value out of range is refused, and changes land at a frame
   boundary.
 - **The governor spends only prepared choices.** `governor.rs` works to 85% of the display interval. Three consecutive
-  frames over it move one step down, in render scale first and then in effect tier. Going back up needs sustained
-  headroom, and heat sets a floor. It never touches the simulation.
+  frames that the graphics chip takes longer for move one step down, part by part in the look's order, and the drawn size
+  never goes under two thirds of the display's. A frame that a thread or the display holds up costs no quality. Going back
+  up needs sustained headroom, and heat sets a floor. It never touches the simulation.
 
 ## C05 Assets, streaming and retirement — F4 with W2, V1 and P7
 

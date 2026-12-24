@@ -3,6 +3,11 @@
 use std::time::Duration;
 
 const STARTUP_INTERVALS: u8 = 20;
+/// A faster rhythm is the display's own at once.
+const FASTER_INTERVALS: u8 = 3;
+/// A slower one is the display's only when nothing else explains it for this long. A heavy scene on
+/// a 120 Hz display also comes on every second refresh, and must not talk itself into a 60 Hz one.
+const SLOWER_INTERVALS: u8 = 40;
 
 #[derive(Default)]
 pub(crate) struct FrameCadence {
@@ -17,7 +22,9 @@ impl FrameCadence {
         self.interval.filter(|_| self.warmup >= STARTUP_INTERVALS)
     }
 
-    pub(crate) fn observe(&mut self, now: Duration) -> Option<Duration> {
+    /// Take one callback. `settled` says that the last pictures were made in time, so that a slower
+    /// rhythm can only be the display's.
+    pub(crate) fn observe(&mut self, now: Duration, settled: bool) -> Option<Duration> {
         let sample = self
             .previous
             .replace(now)
@@ -28,17 +35,18 @@ impl FrameCadence {
                 self.interval = Some(self.interval.map_or(sample, |old| old.min(sample)));
                 self.warmup += 1;
             } else if let Some(interval) = self.interval {
-                self.track_change(interval, sample);
+                self.track_change(interval, sample, settled);
             }
         }
         self.interval()
     }
 
-    fn track_change(&mut self, interval: Duration, sample: Duration) {
+    fn track_change(&mut self, interval: Duration, sample: Duration, settled: bool) {
         // Browser timestamps are quantized. Allow jitter within a cadence and
         // require consecutive evidence before changing the budget.
         if sample.abs_diff(interval) <= interval.mul_f64(0.12)
             || !(Duration::from_millis(4)..=Duration::from_millis(34)).contains(&sample)
+            || (sample > interval && !settled)
         {
             self.candidate = None;
             return;
@@ -47,9 +55,12 @@ impl FrameCadence {
             .candidate
             .filter(|(first, _)| sample.abs_diff(*first) <= first.mul_f64(0.06))
             .map_or((sample, 1), |(first, count)| (first.min(sample), count + 1));
-        // Adopt the new rhythm before the RAF fallback could accumulate
-        // three over-budget intervals at the old refresh rate.
-        if count == 3 {
+        let enough = if first < interval {
+            FASTER_INTERVALS
+        } else {
+            SLOWER_INTERVALS
+        };
+        if count >= enough {
             self.interval = Some(first);
             self.candidate = None;
         } else {
@@ -75,7 +86,7 @@ mod tests {
         let mut now = Duration::ZERO;
         let mut observe = |cadence: &mut FrameCadence, gap| {
             now += gap;
-            cadence.observe(now)
+            cadence.observe(now, true)
         };
         assert_eq!(observe(&mut cadence, Duration::ZERO), None);
         for _ in 0..19 {
@@ -85,14 +96,31 @@ mod tests {
         for gap in [slow, fast * 3, Duration::from_millis(90), fast] {
             assert_eq!(observe(&mut cadence, gap), Some(fast));
         }
-        for expected in [fast, fast, slow] {
-            assert_eq!(observe(&mut cadence, slow), Some(expected));
+        for _ in 1..SLOWER_INTERVALS {
+            assert_eq!(observe(&mut cadence, slow), Some(fast));
         }
+        assert_eq!(observe(&mut cadence, slow), Some(slow));
         assert_eq!(observe(&mut cadence, fast), Some(slow));
         cadence.suspend();
         assert_eq!(observe(&mut cadence, Duration::from_secs(10)), Some(slow));
         for expected in [slow, slow, fast] {
             assert_eq!(observe(&mut cadence, fast), Some(expected));
+        }
+    }
+    /// Pictures that come on every second refresh because the scene is heavy leave the display's
+    /// own rate as it was, however long that lasts.
+    #[test]
+    fn a_heavy_scene_does_not_pass_for_a_slower_display() {
+        let mut cadence = FrameCadence::default();
+        let fast = Duration::from_micros(8_333);
+        let mut now = Duration::ZERO;
+        for _ in 0..=STARTUP_INTERVALS {
+            now += fast;
+            cadence.observe(now, true);
+        }
+        for _ in 0..1_000 {
+            now += fast * 2;
+            assert_eq!(cadence.observe(now, false), Some(fast));
         }
     }
 }

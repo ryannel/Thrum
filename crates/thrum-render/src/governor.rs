@@ -1,12 +1,30 @@
-//! Frame-boundary quality policy. All time and lifecycle observations come from the host.
+//! What a picture gives up to hold the display's rate, and when. All time and lifecycle
+//! observations come from the host.
+//!
+//! The policy first asks what limits a frame ([`Limit`]). Only a frame that the graphics chip
+//! holds up is made cheaper: a smaller or plainer picture does nothing for a slow processor, and
+//! the wait for the display is nobody's work. Then the parts of the picture give way in an
+//! [`Order`] the maker sets, each as far as it goes before the next. The size stops at two thirds
+//! of the display's in each direction ([`LEAST_SHARE_PERCENT`]). When nothing is left to give, a
+//! fast display shows every second refresh, which is even, instead of missing some.
 
 use std::time::Duration;
 
 use crate::synthetic::RenderScale;
 
 const MINIMUM_PERIOD: Duration = Duration::from_secs(1);
+/// The longest wait before a step up is tried again after such steps have failed.
+const LONGEST_PERIOD: Duration = Duration::from_secs(64);
 const PANIC_FRAMES: u8 = 3;
 const RECOVERY_FRAMES: u32 = 12;
+/// Frames over budget before every second refresh is given up. Longer than a step of quality, so
+/// that one stall never changes the rate.
+const HALVE_FRAMES: u8 = 30;
+/// The least of a display that is worth halving: its half is still 45 pictures a second.
+const HALVED_FROM: Duration = Duration::from_micros(11_112);
+
+/// The least share of the display's size, in each direction, that a governed picture is drawn at.
+pub const LEAST_SHARE_PERCENT: u32 = 66;
 
 /// Platform thermal pressure, independent of application or simulation time.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -54,15 +72,143 @@ pub enum TimingSource {
     DisplayLink,
 }
 
-/// Resolved time and the part expected to grow with the drawn pixel area.
+/// What one frame cost, by who had to do it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FrameCost {
-    /// Total time measured for the observation.
+    /// The graphics chip's time for the frame, or the interval that `source` measured instead.
     pub elapsed: Duration,
-    /// Time spent in passes that can grow with the render subrectangle.
+    /// The part of `elapsed` that grows with the size the picture is drawn at.
     pub scale_dependent: Duration,
-    /// Measurement used for the observation.
+    /// The longest any one thread of the program worked on the frame, without its waits for the
+    /// display.
+    pub processor: Duration,
+    /// How much of `processor` was the world's rules.
+    pub world: Duration,
+    /// Measurement used for `elapsed`.
     pub source: TimingSource,
+}
+
+/// What keeps frames from the display's rate.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Limit {
+    /// Nothing does.
+    #[default]
+    Nothing,
+    /// The graphics chip. This is the one limit that a plainer picture helps.
+    Graphics,
+    /// The processor, making pictures ready to draw.
+    Pictures,
+    /// The processor, running the world's rules.
+    Rules,
+    /// Pictures come late although the graphics chip and the processor both have time to spare:
+    /// another program, or the system.
+    Elsewhere,
+}
+
+impl Limit {
+    /// The limit in a few words, for a person who reads a report.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Nothing => "nothing",
+            Self::Graphics => "the graphics chip",
+            Self::Pictures => "the processor, making pictures ready",
+            Self::Rules => "the processor, running the rules",
+            Self::Elsewhere => "something outside the game",
+        }
+    }
+}
+
+/// A part of the picture that can give way.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GivesWay {
+    /// The size the picture is drawn at, before it is rebuilt at the size it is shown.
+    Size,
+    /// How often the sky's light and the air are worked out again.
+    Air,
+    /// How many lamps have their shadows traced again for each picture.
+    LampShadows,
+    /// How finely contact shading and the light that bounces between near surfaces are gathered.
+    Contact,
+    /// Reflections of what the camera sees.
+    Reflections,
+    /// What the scene's own effects name, such as the waves of a sea.
+    Effects,
+}
+
+impl GivesWay {
+    /// Every part, as [`Order::STANDARD`] has them.
+    pub const ALL: [Self; 6] = [
+        Self::Size,
+        Self::Air,
+        Self::LampShadows,
+        Self::Contact,
+        Self::Effects,
+        Self::Reflections,
+    ];
+
+    /// The part in a few words, for a person who reads a report.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Size => "size",
+            Self::Air => "air",
+            Self::LampShadows => "lamp shadows",
+            Self::Contact => "contact shading",
+            Self::Reflections => "reflections",
+            Self::Effects => "effects",
+        }
+    }
+}
+
+/// Which parts of a picture give way, first to last. A part that is not named never does.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Order {
+    parts: [Option<GivesWay>; GivesWay::ALL.len()],
+}
+
+impl Default for Order {
+    fn default() -> Self {
+        Self::STANDARD
+    }
+}
+
+impl Order {
+    /// What a player notices least goes first.
+    pub const STANDARD: Self = Self::new(&GivesWay::ALL);
+
+    /// Name the parts, first to last. A part named again is left where it was first.
+    #[must_use]
+    pub const fn new(parts: &[GivesWay]) -> Self {
+        let mut order = Self {
+            parts: [None; GivesWay::ALL.len()],
+        };
+        let mut held = 0;
+        let mut at = 0;
+        while at < parts.len() {
+            let mut known = false;
+            let mut before = 0;
+            while before < at {
+                known |= parts[before] as u8 == parts[at] as u8;
+                before += 1;
+            }
+            if !known {
+                order.parts[held] = Some(parts[at]);
+                held += 1;
+            }
+            at += 1;
+        }
+        order
+    }
+
+    /// The parts, first to last.
+    pub fn parts(self) -> impl Iterator<Item = GivesWay> {
+        self.parts.into_iter().flatten()
+    }
+
+    fn holds(self, part: GivesWay) -> bool {
+        self.parts().any(|held| held == part)
+    }
 }
 
 /// Why committed quality last changed.
@@ -83,10 +229,33 @@ pub enum ChangeReason {
 pub struct QualityState {
     /// Prepared render scale.
     pub scale: RenderScale,
-    /// Effect tier, where zero is the recipe's highest tier.
+    /// The furthest any part but the size has given way, where zero is none and two is all it can.
     pub tier: u8,
+    /// Pictures are shown on every this many refreshes of the display: one, or two when nothing
+    /// is left to give.
+    pub refreshes: u8,
     /// Reason for the last value change.
     pub reason: ChangeReason,
+    /// What holds the frames up now.
+    pub limit: Limit,
+    /// How far each part has given way, in the order of [`GivesWay::ALL`].
+    levels: [u8; GivesWay::ALL.len()],
+}
+
+impl QualityState {
+    /// How far a part has given way. The size counts its steps down; every other part goes from
+    /// zero, for none, to two.
+    #[must_use]
+    pub const fn level(&self, part: GivesWay) -> u8 {
+        let mut at = 0;
+        while at < self.levels.len() {
+            if GivesWay::ALL[at] as u8 == part as u8 {
+                return self.levels[at];
+            }
+            at += 1;
+        }
+        0
+    }
 }
 
 /// A mark carried by a frame until its asynchronous sample resolves.
@@ -104,56 +273,222 @@ impl SampleMark {
     }
 }
 
+/// One step of quality that can be given.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Rung {
+    Size(RenderScale),
+    Part(GivesWay, u8),
+}
+
 /// Governor over timestamped observations and generation hold marks.
 pub struct Governor {
-    scale: usize,
-    tier: u8,
+    order: Order,
+    /// The parts of this scene that can give way at all.
+    offered: Vec<GivesWay>,
+    first: RenderScale,
+    least: RenderScale,
+    ladder: Vec<Rung>,
+    /// How many rungs of the ladder are given.
+    given: usize,
+    /// The level every part but the size is held at while the device is hot.
+    heat: u8,
+    refreshes: u8,
     reason: ChangeReason,
+    limit: Limit,
+    /// The limit of the last frames, and how many in a row had it.
+    lately: (Limit, u8),
     recovery_since: Duration,
+    /// How long headroom must last before the next step up.
+    period: Duration,
+    recovered: Option<Duration>,
     revision: u64,
     held: bool,
     last_order: Option<u64>,
     over: u8,
     headroom: u16,
+    /// While every second refresh is shown: which of the last frames would have fitted one, drawn
+    /// as small as the size may go.
+    quick: u16,
+    last: Option<FrameCost>,
     missed: u8,
     source: Option<TimingSource>,
     display: DisplayRecord,
 }
 
 impl Governor {
-    /// Start at one of the recipe's prepared render scales.
+    /// Start at one of the recipe's prepared render scales, with every part free to give way in
+    /// the standard order.
     #[must_use]
     pub fn new(initial: RenderScale, display: DisplayRecord) -> Self {
-        Self {
-            scale: initial as usize,
-            tier: 0,
+        let mut governor = Self {
+            order: Order::STANDARD,
+            offered: GivesWay::ALL.to_vec(),
+            first: initial,
+            least: least_scale(100),
+            ladder: Vec::new(),
+            given: 0,
+            heat: 0,
+            refreshes: 1,
             reason: ChangeReason::Initial,
+            limit: Limit::Nothing,
+            lately: (Limit::Nothing, 0),
             recovery_since: Duration::ZERO,
+            period: MINIMUM_PERIOD,
+            recovered: None,
             revision: 0,
             held: false,
             last_order: None,
             over: 0,
             headroom: 0,
+            quick: 0,
+            last: None,
             missed: 0,
             source: None,
             display,
+        };
+        governor.build();
+        governor.given = governor
+            .ladder
+            .iter()
+            .position(|rung| *rung == Rung::Size(initial))
+            .map_or(0, |at| at + 1);
+        governor
+    }
+
+    /// Give way in this order, among the parts this scene offers.
+    #[must_use]
+    pub fn with_order(mut self, order: Order, offered: &[GivesWay]) -> Self {
+        self.order = order;
+        self.offered = offered.to_vec();
+        self.rebuild();
+        self
+    }
+
+    /// The parts the prepared scene can now give. What has been given stays given.
+    pub(crate) fn offer(&mut self, offered: &[GivesWay]) {
+        if self.offered != offered {
+            self.offered = offered.to_vec();
+            self.rebuild();
         }
     }
 
-    /// Current display budget for measured work.
+    /// The picture is shown at this share of the display's size in each direction, so its size may
+    /// go down to what [`LEAST_SHARE_PERCENT`] leaves.
+    pub fn shown_at(&mut self, output_percent: u32) {
+        let least = least_scale(output_percent);
+        if self.least != least {
+            self.least = least;
+            self.rebuild();
+        }
+    }
+
+    fn rebuild(&mut self) {
+        let before = self.state();
+        self.build();
+        // Go as far down the new ladder as the old one had gone.
+        self.given = 0;
+        while self.given < self.ladder.len() {
+            let taken = match self.ladder[self.given] {
+                Rung::Size(scale) => scale.percent() >= before.scale.percent(),
+                Rung::Part(part, level) => level <= before.level(part),
+            };
+            if !taken {
+                break;
+            }
+            self.given += 1;
+        }
+    }
+
+    fn build(&mut self) {
+        let sizes = |scale: &RenderScale| {
+            *scale != RenderScale::Native
+                && scale.percent() >= self.least.percent().min(self.first.percent())
+        };
+        self.ladder = self
+            .order
+            .parts()
+            .filter(|part| self.offered.contains(part))
+            .flat_map(|part| match part {
+                GivesWay::Size => RenderScale::STEPS
+                    .into_iter()
+                    .filter(sizes)
+                    .map(Rung::Size)
+                    .collect::<Vec<_>>(),
+                part => vec![Rung::Part(part, 1), Rung::Part(part, 2)],
+            })
+            .collect();
+    }
+
+    /// The longest a frame may take and still be shown in time.
     #[must_use]
     pub fn budget(&self) -> Duration {
-        self.display.interval.mul_f64(0.85)
+        self.interval().mul_f64(0.85)
+    }
+
+    /// The time between two pictures that the policy works to.
+    fn interval(&self) -> Duration {
+        self.display.interval * u32::from(self.refreshes)
     }
 
     /// Committed choices.
     #[must_use]
     pub fn state(&self) -> QualityState {
+        let given = &self.ladder[..self.given];
+        let scale = given
+            .iter()
+            .rev()
+            .find_map(|rung| match rung {
+                Rung::Size(scale) => Some(*scale),
+                Rung::Part(..) => None,
+            })
+            .unwrap_or_else(|| {
+                // An order that keeps the size keeps the one it began with.
+                if self.order.holds(GivesWay::Size) && self.offered.contains(&GivesWay::Size) {
+                    RenderScale::Native
+                } else {
+                    self.first
+                }
+            });
+        let levels = GivesWay::ALL.map(|part| {
+            if part == GivesWay::Size {
+                return scale as u8;
+            }
+            let given = given
+                .iter()
+                .filter(|rung| matches!(rung, Rung::Part(of, _) if *of == part));
+            let given = u8::try_from(given.count()).unwrap_or(u8::MAX);
+            if self.order.holds(part) && self.offered.contains(&part) {
+                given.max(self.heat)
+            } else {
+                given
+            }
+        });
         QualityState {
-            scale: RenderScale::STEPS[self.scale],
-            tier: self.tier,
+            scale,
+            tier: GivesWay::ALL
+                .iter()
+                .zip(levels)
+                .filter(|(part, _)| **part != GivesWay::Size)
+                .map(|(_, level)| level)
+                .max()
+                .unwrap_or(0),
+            refreshes: self.refreshes,
             reason: self.reason,
+            limit: self.limit,
+            levels,
         }
+    }
+
+    /// The order in which parts give way.
+    #[must_use]
+    pub const fn order(&self) -> Order {
+        self.order
+    }
+
+    /// Whether every part that may give way has given all it can.
+    #[must_use]
+    pub fn spent(&self) -> bool {
+        self.given == self.ladder.len()
     }
 
     /// Last admitted measurement source.
@@ -184,6 +519,10 @@ impl Governor {
         // conclusions drawn against the previous budget.
         let refresh_changed = display.interval.abs_diff(interval) > interval.mul_f64(0.01);
         self.display = display;
+        if refresh_changed {
+            self.refreshes = 1;
+            self.period = MINIMUM_PERIOD;
+        }
         if self.held != held || refresh_changed {
             self.held = held;
             self.clear_window(now);
@@ -199,33 +538,91 @@ impl Governor {
         if self.last_order.is_some_and(|last| order != last + 1) {
             self.over = 0;
             self.headroom = 0;
+            self.quick = 0;
         }
         self.last_order = Some(order);
         self.source = Some(cost.source);
-        let interval = self.display.interval;
+        let interval = self.interval();
         let budget = self.budget();
-        // A normally paced RAF is one full display interval, including idle.
-        let (over, under) = if cost.source == TimingSource::AnimationFrame {
-            (
-                cost.elapsed > interval.mul_f64(1.25),
-                cost.elapsed <= interval.mul_f64(1.10),
-            )
-        } else {
-            let mut projected = cost.elapsed;
-            if self.tier <= self.display.thermal.minimum_tier() && self.scale > 0 {
-                // Only passes sized to the subrectangle can spend its additional pixels.
-                let current = f64::from(RenderScale::STEPS[self.scale].percent());
-                let next = f64::from(RenderScale::STEPS[self.scale - 1].percent());
-                projected += cost
-                    .scale_dependent
-                    .min(cost.elapsed)
-                    .mul_f64((next / current).powi(2) - 1.0);
-            }
-            (cost.elapsed > budget, projected <= budget.mul_f64(0.93))
+        // Nothing the graphics chip saves below the processor's own time is ever seen.
+        let allowed = budget.max(cost.processor);
+        let busy = cost.processor > budget;
+        let (over, under) = match cost.source {
+            // A normally paced RAF is one full display interval, including idle. A long one is the
+            // graphics chip's only when the page's own work would have fitted.
+            TimingSource::AnimationFrame => (
+                !busy && cost.elapsed > interval.mul_f64(1.25),
+                busy || cost.elapsed <= interval.mul_f64(1.10),
+            ),
+            // The graphics chip was not timed, so only missed refreshes can speak against it.
+            TimingSource::RenderCpu | TimingSource::DisplayLink => (false, true),
+            TimingSource::Gpu => (
+                cost.elapsed > allowed,
+                self.projected(&cost) <= allowed.mul_f64(0.93),
+            ),
         };
+        let limit = if over {
+            Limit::Graphics
+        } else if busy && cost.world * 2 > cost.processor {
+            Limit::Rules
+        } else if busy {
+            Limit::Pictures
+        } else {
+            Limit::Nothing
+        };
+        self.see(limit);
         self.over = if over { self.over.saturating_add(1) } else { 0 };
         self.headroom = (self.headroom << 1) | u16::from(under);
+        let one = self.display.interval.mul_f64(0.85 * 0.93);
+        let quick = cost.source == TimingSource::Gpu
+            && cost.processor <= one
+            && self.at_scale(&cost, self.smallest()) <= one;
+        self.quick = (self.quick << 1) | u16::from(quick);
+        self.last = Some(cost);
         true
+    }
+
+    /// The graphics chip's time for this frame, had it been drawn at another size.
+    fn at_scale(&self, cost: &FrameCost, scale: RenderScale) -> Duration {
+        // Only passes sized to the subrectangle spend its pixels.
+        let pixels = cost.scale_dependent.min(cost.elapsed);
+        let share = f64::from(scale.percent()) / f64::from(self.state().scale.percent());
+        cost.elapsed - pixels + pixels.mul_f64(share.powi(2))
+    }
+
+    /// The smallest the picture may be drawn.
+    fn smallest(&self) -> RenderScale {
+        self.ladder
+            .iter()
+            .filter_map(|rung| match rung {
+                Rung::Size(scale) => Some(*scale),
+                Rung::Part(..) => None,
+            })
+            .next_back()
+            .unwrap_or_else(|| self.state().scale)
+    }
+
+    /// What a frame would cost with the last step given back.
+    fn projected(&self, cost: &FrameCost) -> Duration {
+        match self.given.checked_sub(1).map(|last| self.ladder[last]) {
+            Some(Rung::Size(scale)) => {
+                let above = RenderScale::STEPS[(scale as usize).saturating_sub(1)];
+                self.at_scale(cost, above)
+            }
+            _ => cost.elapsed,
+        }
+    }
+
+    /// Believe a limit once three frames in a row have had it.
+    fn see(&mut self, limit: Limit) {
+        if self.lately.0 == limit {
+            self.lately.1 = self.lately.1.saturating_add(1);
+        } else {
+            self.lately = (limit, 1);
+        }
+        if self.lately.1 >= PANIC_FRAMES {
+            self.limit = limit;
+        }
     }
 
     /// Admit a count of consecutive display-link ticks without a present.
@@ -256,40 +653,120 @@ impl Governor {
         if self.held || self.display.interval.is_zero() {
             return false;
         }
-        let thermal = self.display.thermal.minimum_tier();
-        let pressure = self.over >= PANIC_FRAMES || self.missed >= PANIC_FRAMES;
-        let reason = if self.tier < thermal {
-            self.tier += 1;
+        let missing = self.missed >= PANIC_FRAMES;
+        // Missed refreshes point at the graphics chip only where nothing timed it and the
+        // processor had time to spare.
+        let untimed = !matches!(self.source, Some(TimingSource::Gpu));
+        let processor = matches!(self.limit, Limit::Pictures | Limit::Rules);
+        if missing && !untimed && self.lately.0 == Limit::Nothing && self.lately.1 >= PANIC_FRAMES {
+            self.limit = Limit::Elsewhere;
+        }
+        let inferred = missing && untimed && !processor;
+        if inferred {
+            self.limit = Limit::Graphics;
+            self.source = Some(TimingSource::DisplayLink);
+        }
+        let floor = self.display.thermal.minimum_tier();
+        let before = self.state();
+        let hot = self.heat < floor
+            && self
+                .ladder
+                .iter()
+                .any(|rung| matches!(rung, Rung::Part(..)));
+        let reason = if hot {
+            self.heat += 1;
             ChangeReason::Thermal
-        } else if pressure && self.scale + 1 < RenderScale::STEPS.len() {
-            self.scale += 1;
-            if self.over < PANIC_FRAMES {
-                self.source = Some(TimingSource::DisplayLink);
-            }
+        } else if (self.over >= PANIC_FRAMES || inferred) && !self.spent() {
+            self.give(before);
+            self.wait_longer(now);
             ChangeReason::OverBudget
-        } else if pressure && self.tier < 2 {
-            self.tier += 1;
-            if self.over < PANIC_FRAMES {
-                self.source = Some(TimingSource::DisplayLink);
-            }
+        } else if self.halves() {
+            self.refreshes = 2;
+            self.wait_longer(now);
             ChangeReason::OverBudget
+        } else if self.refreshes > 1
+            && self.quick.count_ones() >= RECOVERY_FRAMES
+            && self.missed == 0
+            && now.saturating_sub(self.recovery_since) >= self.period
+        {
+            self.refreshes = 1;
+            // The size that fits the shorter time at once, instead of three late frames a step.
+            let budget = self.budget();
+            while !self.spent()
+                && matches!(self.ladder[self.given], Rung::Size(_))
+                && self
+                    .last
+                    .is_some_and(|cost| self.at_scale(&cost, self.state().scale) > budget)
+            {
+                self.given += 1;
+            }
+            self.recovered = Some(now);
+            ChangeReason::Recovery
         } else if self.headroom.count_ones() >= RECOVERY_FRAMES
             && self.missed == 0
-            && now.saturating_sub(self.recovery_since) >= MINIMUM_PERIOD
+            && now.saturating_sub(self.recovery_since) >= self.period
         {
-            if self.tier > thermal {
-                self.tier -= 1;
-            } else if self.scale > 0 {
-                self.scale -= 1;
-            } else {
+            if !self.recover(floor, before) {
                 return false;
             }
+            self.recovered = Some(now);
             ChangeReason::Recovery
         } else {
             return false;
         };
         self.reason = reason;
         self.clear_window(now);
+        true
+    }
+
+    /// A step up that did not hold makes the next one wait longer.
+    fn wait_longer(&mut self, now: Duration) {
+        let failed = self
+            .recovered
+            .take()
+            .is_some_and(|at| now.saturating_sub(at) <= self.period * 4);
+        self.period = if failed {
+            (self.period * 2).min(LONGEST_PERIOD)
+        } else {
+            MINIMUM_PERIOD
+        };
+    }
+
+    /// Give the next steps until the picture changes: heat can have taken one already.
+    fn give(&mut self, before: QualityState) {
+        while !self.spent() {
+            self.given += 1;
+            if self.state().levels != before.levels {
+                break;
+            }
+        }
+    }
+
+    /// Whether a fast display should now show every second refresh: nothing is left that would
+    /// help, and frames have come late for a quarter of a second.
+    fn halves(&self) -> bool {
+        let stuck = match self.limit {
+            Limit::Graphics => self.spent() && self.over >= HALVE_FRAMES,
+            Limit::Pictures | Limit::Rules => self.lately.1 >= HALVE_FRAMES,
+            Limit::Nothing | Limit::Elsewhere => false,
+        };
+        stuck && self.refreshes == 1 && self.display.interval < HALVED_FROM
+    }
+
+    /// Take the last step back, and say whether there was one.
+    fn recover(&mut self, floor: u8, before: QualityState) -> bool {
+        if self.heat > floor {
+            self.heat -= 1;
+        } else if self.given > 0 {
+            while self.given > 0 {
+                self.given -= 1;
+                if self.state().levels != before.levels {
+                    break;
+                }
+            }
+        } else {
+            return false;
+        }
         true
     }
 
@@ -304,8 +781,20 @@ impl Governor {
         self.revision = self.revision.wrapping_add(1);
         self.over = 0;
         self.headroom = 0;
+        self.quick = 0;
+        self.last = None;
         self.last_order = None;
         self.missed = 0;
+        self.lately = (self.limit, 0);
         self.recovery_since = now;
     }
+}
+
+/// The smallest prepared size of a picture that is shown at `output_percent` of the display's.
+fn least_scale(output_percent: u32) -> RenderScale {
+    RenderScale::STEPS
+        .into_iter()
+        .rev()
+        .find(|step| step.percent() * output_percent >= LEAST_SHARE_PERCENT * 100)
+        .unwrap_or(RenderScale::Native)
 }

@@ -33,6 +33,7 @@ use crate::{
         Recipe, ReflectionsRequest, ReflectionsSelection, ShadowSelection,
     },
     error::RenderError,
+    governor::Order,
     synthetic::{Reconstruction, SdrToneMap, SyntheticScene, SyntheticView},
 };
 
@@ -47,7 +48,8 @@ pub enum Sampling {
     /// Jittered samples reconstructed by the best provider the device's recipe has: MetalFX on
     /// the Apple tile recipe and the portable resolve elsewhere.
     Recipe,
-    /// [`Self::Recipe`], with the render scale governed to hold the display's rate on Apple.
+    /// [`Self::Recipe`], with the picture governed to hold the display's rate: see
+    /// [`Look::gives_way`].
     Governed,
 }
 
@@ -74,6 +76,9 @@ impl Sampling {
 pub struct Look {
     /// How pixels are sampled and reconstructed.
     pub sampling: Sampling,
+    /// Which parts of a [governed](Sampling::Governed) picture give way when it cannot be drawn in
+    /// time, first to last.
+    pub gives_way: Order,
     /// Darkening where surfaces meet and light cannot reach.
     pub ambient_occlusion: AmbientOcclusionRequest,
     /// Light bounced from lit surfaces. Probes resolve to the screen-space bounce where the
@@ -114,7 +119,8 @@ const REACH_M: f32 = 2.0;
 /// Bloom mixed into the standard picture: a glow beside a highlight, not a haze.
 const BLOOM: f32 = 0.05;
 
-/// Rays light the probe volume and trace occlusion where the device has them.
+/// Rays light the probe volume and trace occlusion where the device has them. They also mark the
+/// Macs whose own recipe rebuilds a smooth picture best.
 const RAY_REQUEST: [HardwareRequest; 1] = [HardwareRequest {
     feature: HardwareFeature::RayQuery,
     required: false,
@@ -127,6 +133,7 @@ impl Look {
     pub const fn standard() -> Self {
         Self {
             sampling: Sampling::Recipe,
+            gives_way: Order::STANDARD,
             ambient_occlusion: AmbientOcclusionRequest::Radius {
                 metres: REACH_M,
                 preferred: AmbientOcclusionMethod::ScreenSpace,
@@ -152,6 +159,7 @@ impl Look {
     pub const fn reference() -> Self {
         Self {
             sampling: Sampling::Spatial,
+            gives_way: Order::STANDARD,
             ambient_occlusion: AmbientOcclusionRequest::Off,
             global_illumination: GlobalIlluminationRequest::Off,
             reflections: ReflectionsRequest::Off,
@@ -167,8 +175,9 @@ impl Look {
         }
     }
 
-    fn uses_rays(&self) -> bool {
-        self.lamp_shadows
+    fn wants_rays(&self) -> bool {
+        self.sampling == Sampling::Governed
+            || self.lamp_shadows
             || matches!(
                 self.ambient_occlusion,
                 AmbientOcclusionRequest::Radius {
@@ -186,13 +195,13 @@ impl Look {
     /// it draws the look by the named fallbacks.
     #[must_use]
     pub fn hardware_requests(&self) -> &'static [HardwareRequest] {
-        if self.uses_rays() { &RAY_REQUEST } else { &[] }
+        if self.wants_rays() { &RAY_REQUEST } else { &[] }
     }
 
     /// The hardware whose presence makes the Apple tile recipe the better host for this look.
     #[must_use]
     pub fn prefer_apple_tile_with(&self) -> &'static [HardwareFeature] {
-        if self.uses_rays() { &RAY_FEATURE } else { &[] }
+        if self.wants_rays() { &RAY_FEATURE } else { &[] }
     }
 
     /// Whether the picture builds up over submitted frames, so that one frame alone would not
@@ -347,9 +356,7 @@ impl ResolvedLook {
                     Reconstruction::MetalFx => "MetalFX",
                     Reconstruction::Reference => "reference samples",
                 },
-                why: (look.sampling == Sampling::Governed
-                    && self.reconstruction == Reconstruction::Taau)
-                    .then_some("only MetalFX changes size, so this device draws at full size"),
+                why: None,
             },
             LookPart {
                 part: "contact shading",

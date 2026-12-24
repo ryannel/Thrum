@@ -68,6 +68,15 @@ fn present(
     sample
 }
 
+/// Report pictures that stayed up this long, as a browser does that times no graphics chip.
+/// `order` counts them from the last, far above the submissions, whose own times then say nothing.
+fn stayed_up(host: &mut support::Host, order: &mut u64, pictures: u64, interval: Duration) {
+    for _ in 0..pictures {
+        *order += 1;
+        host.governor_animation_frame(1_000 + *order, interval, Duration::ZERO);
+    }
+}
+
 fn prove(
     cap: &DeviceCapabilities,
     device: &wgpu::Device,
@@ -131,14 +140,14 @@ fn prove(
     worker_started
         .recv_timeout(Duration::from_secs(4))
         .expect("resize started");
+    let mut reported = 0;
+    let slow = DISPLAY.interval * 3;
     host.governor_display(DISPLAY, transition.holds_governor());
-    for (at, tick) in [(50, 2), (70, 3), (90, 4)] {
-        host.governor_display_tick(Duration::from_millis(at), tick);
-    }
+    stayed_up(&mut host, &mut reported, 3, slow);
     let held = present(&mut host, &output, transition.holds_governor(), 110, 5);
     assert_eq!(
         held.render_extent, OLD,
-        "misses during the build leave quality alone"
+        "late pictures during the build leave quality alone"
     );
     let request = if cancelled { old } else { new };
     if cancelled {
@@ -160,12 +169,10 @@ fn prove(
     let hold = stuck_hold_control || transition.holds_governor();
     let resumed = present(&mut host, &output, hold, 130, 6);
     assert_eq!(resumed.render_extent, OLD);
-    // Deliver three consecutive render opportunities without a present.
-    for (at, tick) in [(180, 7), (230, 8), (280, 9)] {
-        host.governor_display_tick(Duration::from_millis(at), tick);
-    }
+    stayed_up(&mut host, &mut reported, 3, slow);
     let loaded = present(&mut host, &output, hold, 330, 10);
     let dropped = loaded.governor.expect("loaded frame").state.scale == RenderScale::Percent85;
+    stayed_up(&mut host, &mut reported, 14, DISPLAY.interval);
     let mut recovered = false;
     for frame in 1..=16 {
         transition

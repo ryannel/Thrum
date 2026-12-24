@@ -9,7 +9,7 @@ fn water_governor_steps_down_and_recovers_without_changing_queries() {
     use thrum_render::{
         capabilities::Recipe,
         contribution::QualityInvalidation,
-        governor::{ChangeReason, DisplayRecord, ThermalState},
+        governor::{ChangeReason, DisplayRecord, GivesWay, Order, ThermalState},
         runtime::FrameWorld,
         synthetic::{Reconstruction, RenderScale},
     };
@@ -69,9 +69,8 @@ fn water_governor_steps_down_and_recovers_without_changing_queries() {
         let display = DisplayRecord { interval, thermal: ThermalState::Nominal };
         if governed {
             assert!(rig.host.governor_frame().is_some(), "Apple launch enabled the governor");
-            // Start this small fixture at the bottom of the prepared scale ladder
-            // so that the controlled misses drive effect tiers directly.
-            assert!(rig.host.enable_governor(display));
+            // The water alone gives way, so that each step is its own.
+            assert!(rig.host.govern(display, Order::new(&[GivesWay::Effects])));
         }
         rig.frame_without_timings(0.0);
         let controls = rig.host.quality_knobs().into_iter()
@@ -96,23 +95,21 @@ fn water_governor_steps_down_and_recovers_without_changing_queries() {
         let dense = check_water_history(&rig, true);
         let mut opportunity = 0;
         for (frame, (time, tier, reason)) in [
-            (0.05, 1, ChangeReason::OverBudget),
-            (0.10, 2, ChangeReason::OverBudget),
+            (0.05, 1, ChangeReason::Thermal),
+            (0.10, 2, ChangeReason::Thermal),
             (1.20, 1, ChangeReason::Recovery),
             (2.30, 0, ChangeReason::Recovery),
         ].into_iter().enumerate() {
             if governed {
-                // Numbered misses and controlled headroom are observations, not draws.
-                // Submit only at each transition to keep the real-device test small.
-                for _ in 0..if frame < 2 { 4 } else { 14 } {
+                // Heat takes the steps and controlled headroom gives them back. Neither is a
+                // draw. Submit only at each transition to keep the real-device test small.
+                let thermal = [ThermalState::Nominal, ThermalState::Fair, ThermalState::Serious][tier];
+                rig.host.governor_display(DisplayRecord { thermal, ..display }, false);
+                for _ in 0..if frame < 2 { 0 } else { 14 } {
                     opportunity += 1;
-                    if frame >= 2 {
-                        rig.host.governor_present_called();
-                    }
+                    rig.host.governor_present_called();
                     rig.host.governor_display_tick(Duration::from_secs_f64(time), opportunity);
-                    if frame >= 2 {
-                        rig.host.governor_animation_frame(1_000 + opportunity, interval / 4);
-                    }
+                    rig.host.governor_animation_frame(1_000 + opportunity, interval / 4, Duration::ZERO);
                 }
             }
             let sample = rig.frame_without_timings(time);

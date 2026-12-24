@@ -2,7 +2,9 @@
 
 use std::time::Duration;
 use thrum_render::{
-    governor::{ChangeReason, DisplayRecord, FrameCost, Governor, ThermalState, TimingSource},
+    governor::{
+        ChangeReason, DisplayRecord, FrameCost, Governor, Limit, ThermalState, TimingSource,
+    },
     synthetic::RenderScale,
 };
 
@@ -21,6 +23,8 @@ fn cost(ms_work: u64, source: TimingSource) -> FrameCost {
     FrameCost {
         elapsed: ms(ms_work),
         scale_dependent: ms(ms_work),
+        processor: Duration::ZERO,
+        world: Duration::ZERO,
         source,
     }
 }
@@ -165,6 +169,19 @@ fn counted_display_link_misses_are_a_separate_pressure_source() {
     policy.observe_missed(policy.mark(), 1, false);
     assert!(policy.commit(ms(50)));
     assert_eq!(policy.source(), Some(TimingSource::DisplayLink));
+}
+
+/// A display that misses while the graphics chip was timed and had room is not the chip's fault.
+#[test]
+fn a_miss_that_the_graphics_chip_did_not_cause_costs_no_quality() {
+    let mut policy = Governor::new(RenderScale::Native, display(16));
+    for order in 1..40 {
+        observe(&mut policy, order, 5);
+        policy.observe_missed(policy.mark(), 4, false);
+        assert!(!policy.commit(ms(order * 16)));
+    }
+    assert_eq!(policy.state().limit, Limit::Elsewhere);
+    assert_eq!(policy.state().scale, RenderScale::Native);
 }
 
 #[test]

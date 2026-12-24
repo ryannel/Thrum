@@ -3,7 +3,10 @@
 use super::{FrameError, FrameHost, FrameSample, FrameWorld, SceneSource};
 use crate::{
     contribution::QualityKnob,
-    governor::{DisplayRecord, FrameCost, Governor, QualityState, SampleMark, TimingSource},
+    governor::{
+        DisplayRecord, FrameCost, GivesWay, Governor, Limit, Order, QualityState, SampleMark,
+        TimingSource,
+    },
     synthetic::{NativeOutcome, NativeSegment, PreparedSynthetic},
     timing::TimingCategory,
 };
@@ -27,6 +30,10 @@ pub struct GovernorFrame {
     pub state: QualityState,
     /// Committed values of the controls governed at this tier.
     pub knobs: Arc<[QualityKnob]>,
+    /// The order in which parts give way.
+    pub order: Order,
+    /// Whether every part that may give way has given all it can.
+    pub spent: bool,
     /// Most recently admitted measurement source.
     pub source: Option<TimingSource>,
     /// Budget calculated from the platform's display interval.
@@ -51,6 +58,8 @@ pub(super) struct GovernorHost {
     preparing: bool,
     frame_transition: (u64, u64),
     first_frame: bool,
+    /// The world's last update, which holds up every picture beside it when both share a thread.
+    world: Duration,
     knobs: GovernorKnobs,
 }
 
@@ -219,21 +228,41 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// List contribution quality controls with committed values and declared invalidations.
     #[must_use]
     pub fn quality_knobs(&self) -> Vec<QualityKnob> {
-        let mut knobs = self
+        self.knobs_by_part().map(|(_, knob)| knob).collect()
+    }
+
+    /// Every quality control beside the part of the picture it belongs to.
+    fn knobs_by_part(&self) -> impl Iterator<Item = (GivesWay, QualityKnob)> {
+        let own = self
             .contribution
             .as_ref()
             .map_or_else(Vec::new, |entry| entry.quality_knobs());
-        if let Some(scene) = self.prepared.three_d() {
-            knobs.extend_from_slice(scene.lamp_quality());
-            knobs.extend_from_slice(scene.sun_penumbra_quality());
-            knobs.extend_from_slice(scene.ambient_occlusion_quality());
-            knobs.extend_from_slice(scene.hit_radiance_quality());
-        }
-        if let Some(scene) = self.prepared.three_d() {
-            knobs.extend_from_slice(scene.atmosphere_quality());
-        }
-        knobs
+        let effects = own.into_iter().map(|knob| (GivesWay::Effects, knob));
+        effects.chain(self.prepared.three_d().into_iter().flat_map(|scene| {
+            [
+                (GivesWay::LampShadows, scene.lamp_quality()),
+                (GivesWay::Contact, scene.sun_penumbra_quality()),
+                (GivesWay::Contact, scene.ambient_occlusion_quality()),
+                (GivesWay::Reflections, scene.reflection_quality()),
+                (GivesWay::Reflections, scene.hit_radiance_quality()),
+                (GivesWay::Air, scene.atmosphere_quality()),
+            ]
+            .into_iter()
+            .flat_map(|(part, knobs)| knobs.iter().map(move |knob| (part, knob.clone())))
+        }))
     }
+
+    /// The parts of the prepared scene that have something to give.
+    fn offered(&self) -> Vec<GivesWay> {
+        let mut parts = vec![GivesWay::Size];
+        for (part, knob) in self.knobs_by_part() {
+            if knob.governor_steps.is_some() && !parts.contains(&part) {
+                parts.push(part);
+            }
+        }
+        parts
+    }
+
     /// Stage a quality value for the next frame boundary.
     /// # Errors
     /// Refuses an absent contribution, unknown name or out-of-range value.
@@ -259,6 +288,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 .set_lamp_quality(name, value)
                 .or_else(|| scene.set_sun_penumbra_quality(name, value))
                 .or_else(|| scene.set_ambient_quality(name, value))
+                .or_else(|| scene.set_reflection_quality(name, value))
                 .or_else(|| scene.set_hit_radiance_quality(name, value))
         {
             return result;
@@ -280,9 +310,14 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .ok_or(crate::contribution::QualityError::NoContribution)?
             .set_quality_knob(name, value)
     }
-    /// Enable dynamic quality on a prepared 3D scene with render-scale support.
-    /// Returns whether the scene admitted it.
+    /// Enable dynamic quality on a prepared 3D scene with render-scale support, giving way in the
+    /// standard order. Returns whether the scene admitted it.
     pub fn enable_governor(&mut self, display: DisplayRecord) -> bool {
+        self.govern(display, Order::STANDARD)
+    }
+
+    /// Enable dynamic quality as [`Self::enable_governor`] does, giving way in this order.
+    pub fn govern(&mut self, display: DisplayRecord, order: Order) -> bool {
         if !self
             .prepared
             .three_d()
@@ -291,11 +326,12 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             return false;
         }
         self.governor = Some(GovernorHost {
-            policy: Governor::new(self.render_scale, display),
+            policy: Governor::new(self.render_scale, display).with_order(order, &self.offered()),
             display,
             preparing: false,
             frame_transition: (self.generation, self.presenter_generation),
             first_frame: false,
+            world: Duration::ZERO,
             knobs: GovernorKnobs {
                 committed: Arc::from([]),
                 apply_tier: true,
@@ -311,6 +347,49 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             governor.display = display;
             governor.preparing = preparing;
         }
+    }
+
+    /// Say what share of the display's size in each direction the picture is shown at, which sets
+    /// how far its drawn size may give way.
+    pub fn governor_shown_at(&mut self, output_percent: u32) {
+        if let Some(governor) = &mut self.governor {
+            governor.policy.shown_at(output_percent);
+        }
+    }
+
+    /// Whether the picture gives way to hold the display's rate.
+    #[must_use]
+    pub const fn is_governed(&self) -> bool {
+        self.governor.is_some()
+    }
+
+    /// What the picture gives up now, or `None` when nothing governs it.
+    #[must_use]
+    pub fn governor_state(&self) -> Option<QualityState> {
+        Some(self.governor.as_ref()?.policy.state())
+    }
+
+    /// The refresh of the display that the governor works to.
+    #[must_use]
+    pub fn governor_interval(&self) -> Option<Duration> {
+        Some(self.governor.as_ref()?.display.interval)
+    }
+
+    /// What keeps frames from the display's rate, as far as the governor can tell.
+    #[must_use]
+    pub fn governor_limit(&self) -> Limit {
+        self.governor
+            .as_ref()
+            .map_or(Limit::Nothing, |governor| governor.policy.state().limit)
+    }
+
+    /// How many refreshes of the display each picture should stay for: one, or two when a fast
+    /// display cannot be held and nothing is left to give.
+    #[must_use]
+    pub fn governor_refreshes(&self) -> u8 {
+        self.governor
+            .as_ref()
+            .map_or(1, |governor| governor.policy.state().refreshes)
     }
 
     /// A new numbered display-link opportunity. Sequence gaps and opportunities with no
@@ -372,8 +451,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.governor.as_ref()?.policy.last_observed_order()
     }
 
-    /// Feed an elapsed RAF interval when the browser device cannot report GPU timestamps.
-    pub fn governor_animation_frame(&mut self, order: u64, interval: Duration) {
+    /// Feed an elapsed RAF interval when the browser device cannot report GPU timestamps, and how
+    /// long the page itself worked in it.
+    pub fn governor_animation_frame(&mut self, order: u64, interval: Duration, page: Duration) {
         if let Some(governor) = &mut self.governor {
             let mark = governor.policy.mark();
             governor.policy.observe(
@@ -382,6 +462,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 FrameCost {
                     elapsed: interval,
                     scale_dependent: Duration::ZERO,
+                    processor: page,
+                    world: governor.world.min(page),
                     source: TimingSource::AnimationFrame,
                 },
             );
@@ -406,30 +488,36 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     }
 
     pub(super) fn commit_governor(&mut self, now: Duration) -> Result<(), FrameError> {
+        let offered = match &self.governor {
+            None => return Ok(()),
+            Some(governor) => governor.knobs.apply_tier.then(|| self.offered()),
+        };
         let Some(governor) = &mut self.governor else {
             return Ok(());
         };
-        let before = governor.policy.state();
+        if let Some(offered) = offered {
+            governor.policy.offer(&offered);
+        }
         let changed = governor.policy.commit(now);
         let state = governor.policy.state();
         if let Some(tick) = &mut self.governor_display_tick {
             tick.mark = Some(governor.policy.mark());
         }
         self.render_scale = state.scale;
-        if governor.policy.mark().held()
-            || (!governor.knobs.apply_tier && (!changed || before.tier == state.tier))
-        {
+        if governor.policy.mark().held() || !(governor.knobs.apply_tier || changed) {
             return Ok(());
         }
-        for knob in self.quality_knobs() {
-            let Some(steps) = knob.governor_steps else {
-                continue;
-            };
-            let value = steps[usize::from(state.tier)];
-            if value != knob.value {
-                self.set_quality_knob(&knob.name, value)
-                    .map_err(|error| FrameError::Scene(error.to_string()))?;
-            }
+        let staged: Vec<_> = self
+            .knobs_by_part()
+            .filter_map(|(part, knob)| {
+                let steps = knob.governor_steps?;
+                let value = steps[usize::from(state.level(part)).min(steps.len() - 1)];
+                (value != knob.value).then_some((knob.name, value))
+            })
+            .collect();
+        for (name, value) in staged {
+            self.set_quality_knob(&name, value)
+                .map_err(|error| FrameError::Scene(error.to_string()))?;
         }
         if let Some(governor) = &mut self.governor {
             governor.knobs.apply_tier = false;
@@ -460,6 +548,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         Some(GovernorFrame {
             state: governor.policy.state(),
             knobs: Arc::clone(&governor.knobs.committed),
+            order: governor.policy.order(),
+            spent: governor.policy.spent(),
             source: governor.policy.source(),
             budget: governor.policy.budget(),
             display: governor.display,
@@ -506,10 +596,12 @@ impl GovernorHost {
             };
             let measured = timing.sum() + sample.gpu_present_ns.unwrap_or_default();
             // Passes can overlap. Use the timed output interval when available,
-            // with a floor from passes that can outlast the output consumer.
+            // with a floor from passes that can outlast the output consumer. It
+            // starts at the first pass and ends with the output, so it holds the
+            // native segment between the two.
             let span = timing
                 .timed_pass_span_nanoseconds()
-                .map_or(measured, |span| {
+                .map_or(measured + segment, |span| {
                     timing
                         .passes()
                         .iter()
@@ -525,24 +617,32 @@ impl GovernorHost {
                 scale_work
             };
             let ns = |value| Duration::try_from_secs_f64(value * 1e-9).ok();
-            let elapsed = ns(span + segment)?;
-            // The native owner can encode the next frame while the GPU
-            // executes the previous one. The slower stage sets its delivery
-            // rate. Missed display opportunities still account for stalls
-            // when that overlap cannot be achieved.
-            #[cfg(not(target_arch = "wasm32"))]
-            let elapsed = elapsed.max(sample.render_cpu);
-            let scale_dependent = ns(scale_work)?;
-            Some(FrameCost {
-                elapsed,
-                scale_dependent,
-                source: TimingSource::Gpu,
-            })
+            Some((ns(span)?, ns(scale_work)?))
+        });
+        // A picture made on the thread that runs the world waits for it. On a
+        // thread of its own the world holds no picture up.
+        if sample.completed_ticks > 0 {
+            self.world = sample.tick_cpu;
+        }
+        let world = if sample.world_threaded {
+            Duration::ZERO
+        } else {
+            self.world
+        };
+        let processor = sample.render_cpu + world;
+        let gpu = gpu.map(|(elapsed, scale_dependent)| FrameCost {
+            elapsed,
+            scale_dependent,
+            processor,
+            world,
+            source: TimingSource::Gpu,
         });
         #[cfg(not(target_arch = "wasm32"))]
         let gpu = gpu.or(Some(FrameCost {
-            elapsed: sample.render_cpu,
+            elapsed: processor,
             scale_dependent: Duration::ZERO,
+            processor,
+            world,
             source: TimingSource::RenderCpu,
         }));
         let cost = gpu?;

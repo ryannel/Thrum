@@ -129,6 +129,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             capture_slot,
             encoder,
             prepared,
+            surface_wait: std::time::Duration::ZERO,
             encode_cpu: start.elapsed(),
         })
     }

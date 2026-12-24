@@ -190,6 +190,29 @@ fn replaced_surface_lease_reuses_ready_scene_and_history() {
     unchanged_creations(&before, &after);
 }
 
+/// A shell encodes, waits for the display to hand over a drawable and then submits. That wait is as
+/// long as the display likes, and says nothing of how much the processor has to do.
+#[test]
+fn the_wait_for_a_drawable_is_not_the_processors_work() {
+    let Some(gpu) = open("drawable wait") else {
+        return;
+    };
+    let output = support::drawable(&gpu.device, FORMAT, EXTENT);
+    let mut host = ready(&gpu);
+    let waited = Duration::from_millis(40);
+    let advanced = host.advance(Duration::ZERO).expect("advance");
+    let encoded = advanced.encode_scene().expect("encode");
+    std::thread::sleep(waited);
+    let surface = SurfaceOutput {
+        view: &output,
+        extent: EXTENT,
+    };
+    assert!(encoded.submit(Some(&surface)).expect("submit").submitted);
+    let sample = completed_draw(&mut host);
+    assert!(sample.surface_wait >= waited, "{:?}", sample.surface_wait);
+    assert!(sample.wall >= sample.surface_wait + sample.render_cpu);
+}
+
 #[test]
 fn forced_refresh_changes_the_budget_and_keeps_render_quality() {
     let Some(gpu) = open("refresh change") else {

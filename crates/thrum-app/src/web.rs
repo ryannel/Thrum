@@ -17,7 +17,7 @@ use crate::inline_lifecycle::InlineLifecycle;
 use thrum_render::{
     capabilities::{DeviceWatch, HardwareLaunchError, SurfaceConfigError, configure_surface},
     contribution::SceneContribution,
-    governor::{DisplayRecord, ThermalState},
+    governor::{DisplayRecord, Limit, ThermalState},
     present::SurfaceProfile,
     runtime::{
         CallbackOutcome, FrameError, FrameHost, FrameSample, PendingCapture, SceneSource,
@@ -245,10 +245,24 @@ pub struct WebFrameCost {
     pub completion: Option<f64>,
 }
 
+/// What the page tells its picture's governor, which can only learn the display's rate from the
+/// callbacks themselves.
 #[derive(Default)]
 struct BrowserCadence {
     callbacks: crate::web_cadence::FrameCadence,
     previous_present: Option<Duration>,
+    /// How long the page worked in the callback before this one.
+    worked: Duration,
+    /// This callback showed no picture, because each stays for two refreshes.
+    held_back: bool,
+}
+
+impl BrowserCadence {
+    /// Whether this callback leaves the last picture up.
+    fn holds_back(&mut self, refreshes: u8) -> bool {
+        self.held_back = refreshes > 1 && !self.held_back;
+        self.held_back
+    }
 }
 
 /// Create the canvas surface and first device, and let the game prepare its inline runtime.
@@ -351,6 +365,7 @@ where
         device: gpu.device,
         graphics: gpu.fault,
         queue: gpu.queue,
+        governor: prepared.host.is_governed().then(BrowserCadence::default),
         host: prepared.host,
         clock: PageClock::new(),
         callbacks: 0,
@@ -371,7 +386,6 @@ where
         held_contribution: None,
         attach_error: None,
         profiles,
-        governor: None,
         frame_cost: None,
         profile_intake: None,
         #[cfg(feature = "interface")]
@@ -585,7 +599,15 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             }
         }
         apply(&mut self.host, replaced)?;
-        self.present_frame(now, extent)
+        let result = self.present_frame(now, extent);
+        if let Some(cadence) = &mut self.governor
+            && let Some(clock) = web_sys::window().and_then(|window| window.performance())
+        {
+            // From the callback's own time, so that whatever kept it waiting on this thread counts.
+            let worked = (clock.now() - timestamp_ms).max(0.0) / 1000.0;
+            cadence.worked = Duration::try_from_secs_f64(worked).unwrap_or_default();
+        }
+        result
     }
 
     /// Enable the detailed CPU observer on this canvas.
@@ -683,7 +705,8 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         }
         if let Some(cadence) = &mut self.governor {
             let before = cadence.callbacks.interval();
-            if let Some(interval) = cadence.callbacks.observe(now) {
+            let settled = self.host.governor_limit() == Limit::Nothing;
+            if let Some(interval) = cadence.callbacks.observe(now, settled) {
                 if Some(interval) != before {
                     cadence.previous_present = None;
                 }
@@ -694,6 +717,15 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                     },
                     resize || self.needs_reconfigure || self.recovery.is_pending(),
                 );
+            }
+            if cadence.holds_back(self.host.governor_refreshes()) {
+                self.host.trace_callback(CallbackOutcome::Declined);
+                let report = self
+                    .host
+                    .advance_without_rendering(now)
+                    .map_err(WebHostError::Frame)?;
+                self.observe_world(report, now)?;
+                return self.collect_completed().map_err(WebHostError::Frame);
             }
         }
         let advanced = self.host.advance(now).map_err(WebHostError::Frame)?;
@@ -808,8 +840,11 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             {
                 cadence.previous_present = None;
             } else if let Some(previous) = cadence.previous_present.replace(now) {
-                self.host
-                    .governor_animation_frame(order, now.saturating_sub(previous));
+                self.host.governor_animation_frame(
+                    order,
+                    now.saturating_sub(previous),
+                    cadence.worked,
+                );
             }
         }
         self.observe_world(report, now)?;

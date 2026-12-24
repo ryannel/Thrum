@@ -229,7 +229,7 @@ moving block. It names each feature itself on top of the reference look.
 - **Some contributions turn probes off for the whole scene**, the navigation overlay among them
   ([why](../RAY-TRACING/DESIGN.md#scene-preparation-and-fallback)). Read the resolved look when a scene suddenly looks
   flat.
-- **Probes and reflections have no quality setting** and the governor cannot lower them.
+- **Probes have no quality setting** and the governor cannot lower them.
 - **Indoors, with probes on and reflections off, contact occlusion is too weak.** The loss compares a dimmed sky
   reflection with one that was not dimmed (`raytrace/ambient_environment_result.wgsl`).
 - **A reflection shows only what is on screen**, and falls back to the sky. Rays give no surface its reflections.

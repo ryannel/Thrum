@@ -139,6 +139,9 @@ struct App<G: Game> {
     window: Option<Arc<Window>>,
     pointer_grab: CursorGrabMode,
     display_target: Option<f64>,
+    /// How many refreshes each picture is shown for. The governor asks for two on a fast display
+    /// that the game cannot keep up with.
+    picture_refreshes: u8,
     governor_display: thrum_render::governor::DisplayRecord,
     display_tick: u64,
     target_sequence: u64,
@@ -474,6 +477,7 @@ impl<G: WindowGame + 'static> App<G> {
             pointer_grab: CursorGrabMode::None,
             display_target: None,
             governor_display: thrum_render::governor::DisplayRecord {
+            picture_refreshes: 1,
                 interval: Duration::ZERO,
                 thermal: thrum_render::governor::ThermalState::Nominal,
             },
@@ -1124,6 +1128,9 @@ impl<G: WindowGame + 'static> App<G> {
 
     fn keep_sample(&mut self, sample: FrameSample) {
         self.game.observe_frame(&sample);
+        if let Some(governor) = &sample.governor {
+            self.hold_pictures(governor.state.refreshes);
+        }
         self.samples.push(sample);
     }
 
@@ -1814,9 +1821,13 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                     account.callback(target, period)
                 };
                 self.display_tick = number;
-                self.governor_display.interval =
-                    Duration::try_from_secs_f64(fixed_period.unwrap_or(observed_period))
-                        .unwrap_or_default();
+                // The governor works from the display's own refresh, which the link no longer
+                // follows while pictures stay for two.
+                if self.picture_refreshes == 1 {
+                    self.governor_display.interval =
+                        Duration::try_from_secs_f64(fixed_period.unwrap_or(observed_period))
+                            .unwrap_or_default();
+                }
                 self.profile.set_available(self.recovery.ready());
                 if let Ok(timestamp) = Duration::try_from_secs_f64(callback) {
                     self.profile.callback(timestamp);

@@ -3,13 +3,19 @@
 //! render owner prepares, encodes, acquires late and presents.
 
 use std::{
-    sync::{Arc, OnceLock, atomic::Ordering},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicU8, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
 
 use thrum_core::sim::{WorldLaneFault, WorldLifecycle, WorldLifecyclePolicy};
-use thrum_render::capabilities::FIRST_DEVICE_GENERATION;
+use thrum_render::{
+    capabilities::FIRST_DEVICE_GENERATION,
+    governor::{DisplayRecord, ThermalState},
+};
 use winit::{
     application::ApplicationHandler,
     event::{TouchPhase, WindowEvent},
@@ -54,7 +60,7 @@ const RECOVER_ATTEMPTS: u32 = 3;
 
 #[derive(Debug)]
 enum ShellEvent {
-    Target(f64, f32),
+    Target(DisplayTick),
     RenderDone,
     WorldAdvanced,
     /// Qualification only: the render owner is holding a stalled section.
@@ -67,6 +73,20 @@ enum ShellEvent {
     SceneConnected,
     SceneRequested(SceneRequest),
 }
+
+/// What the screen said as it asked for one picture.
+#[derive(Clone, Copy, Debug)]
+struct DisplayTick {
+    /// When the picture will be shown, in media time.
+    target: f64,
+    headroom: f32,
+    /// How long the picture is meant to stay up.
+    interval: Duration,
+    heat: ThermalState,
+}
+
+/// For how many refreshes each picture should stay up, as the last picture's governor asks.
+static PICTURE_REFRESHES: AtomicU8 = AtomicU8::new(1);
 
 /// Qualification commands admitted only by an app that enables the witness.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -103,13 +123,27 @@ enum Command {
     clippy::cast_possible_truncation,
     reason = "the display record uses bounded f32 headroom"
 )]
-extern "C" fn thrum_ios_display_target(target_media_seconds: f64, headroom: f64) {
+extern "C" fn thrum_ios_display_target(
+    target_media_seconds: f64,
+    headroom: f64,
+    interval: f64,
+    heat: i32,
+) -> i32 {
     if let Some(shell) = SHELL.get() {
-        drop(shell.send_event(ShellEvent::Target(
-            target_media_seconds,
-            headroom.clamp(1.0, 65_504.0) as f32,
-        )));
+        drop(shell.send_event(ShellEvent::Target(DisplayTick {
+            target: target_media_seconds,
+            headroom: headroom.clamp(1.0, 65_504.0) as f32,
+            interval: Duration::try_from_secs_f64(interval).unwrap_or_default(),
+            // ProcessInfo.ThermalState's own values.
+            heat: match heat {
+                0 => ThermalState::Nominal,
+                1 => ThermalState::Fair,
+                2 => ThermalState::Serious,
+                _ => ThermalState::Critical,
+            },
+        })));
     }
+    i32::from(PICTURE_REFRESHES.load(Ordering::Acquire))
 }
 
 #[expect(
@@ -286,6 +320,7 @@ struct Shell<G: MobileGame> {
     in_flight: bool,
     stall_in_flight: bool,
     pending_target: Option<f64>,
+    display: DisplayRecord,
     observed_extent: [u32; 2],
     hidden: bool,
     stall_next: Option<StallPoint>,
@@ -335,6 +370,10 @@ impl<G: MobileGame> Shell<G> {
             in_flight: false,
             stall_in_flight: false,
             pending_target: None,
+            display: DisplayRecord {
+                interval: Duration::ZERO,
+                thermal: ThermalState::Nominal,
+            },
             observed_extent: [0; 2],
             hidden: false,
             stall_next: None,
@@ -803,6 +842,8 @@ impl<G: MobileGame> Shell<G> {
             extent: self.observed_extent,
             platform: render::FrameAdmission {
                 present: !self.hidden && self.window.is_some(),
+                display: self.display,
+                display_tick: self.witness.display_link_callbacks,
                 stall,
                 #[cfg(feature = "interface")]
                 interface: self
@@ -1176,8 +1217,15 @@ impl<G: MobileGame> ApplicationHandler<ShellEvent> for Shell<G> {
             ShellEvent::SceneRequested(_) => "scene requested",
         };
         self.timed(event_loop, kind, |shell, event_loop| match event {
-            ShellEvent::Target(target, headroom) => {
+            ShellEvent::Target(tick) => {
+                let headroom = tick.headroom;
                 shell.witness.screen_headroom = headroom;
+                // The governor works from the screen's own refresh, which the link no longer
+                // follows while pictures stay up for two.
+                if PICTURE_REFRESHES.load(Ordering::Acquire) == 1 {
+                    shell.display.interval = tick.interval;
+                }
+                shell.display.thermal = tick.heat;
                 let effective = if shell.force_headroom {
                     2.0_f32
                 } else {
@@ -1187,7 +1235,7 @@ impl<G: MobileGame> ApplicationHandler<ShellEvent> for Shell<G> {
                     .signals
                     .headroom
                     .store(u64::from(effective.to_bits()), Ordering::Release);
-                shell.target(target);
+                shell.target(tick.target);
                 shell.dispatch()
             }
             ShellEvent::RenderDone => shell.render_done(event_loop),

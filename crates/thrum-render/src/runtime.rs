@@ -592,9 +592,15 @@ pub struct FrameSample {
     /// CPU wall time for this drive call, including nonblocking GPU polling.
     /// Separate completed-report draining is outside this value.
     pub wall: Duration,
-    /// CPU wall attributable to the render owner. Inline hosts exclude their
-    /// tick callback; threaded hosts keep the full render callback wall.
+    /// CPU wall attributable to the render owner, without `surface_wait`. Inline
+    /// hosts exclude their tick callback; threaded hosts keep the rest of the
+    /// render callback's wall.
     pub render_cpu: Duration,
+    /// Time within `wall` between encoding the scene and submitting it, which
+    /// the owner spends waiting for the display to hand over a drawable.
+    pub surface_wait: Duration,
+    /// The world's updates ran on a thread of their own, beside the picture.
+    pub world_threaded: bool,
     /// Actual GPU durations keyed by executed graph pass name. `None` means
     /// unsupported or unusable counters; optional absent passes have no entry.
     pub gpu_pass_ns: Option<crate::timing::SceneGpuTimings>,
@@ -805,6 +811,8 @@ struct RecordedScene {
     encoder: wgpu::CommandEncoder,
     prepared: PreparedSample,
     encode_cpu: Duration,
+    /// Time between encoding and submission, spent waiting for a drawable.
+    surface_wait: Duration,
 }
 
 /// One fixed-clock simulation and prepared GPU scene. The device and queue
@@ -2155,6 +2163,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.prepared.commit_lamp_quality();
         if let Some(scene) = self.prepared.three_d_mut() {
             scene.commit_hit_radiance_quality();
+            scene.commit_reflection_quality();
         }
         if let Some(scene) = self.prepared.three_d_mut() {
             scene.commit_atmosphere_quality();
@@ -2254,6 +2263,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 command_recording: None,
                 wall: Duration::ZERO,
                 render_cpu: Duration::ZERO,
+                surface_wait: Duration::ZERO,
+                world_threaded: false,
                 gpu_pass_ns: None,
                 gpu_present_ns: None,
                 gpu_contribution_ns: None,
@@ -2409,6 +2420,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             mut encoder,
             prepared,
             encode_cpu,
+            surface_wait,
         } = recorded;
         let PreparedSample {
             mut sample,
@@ -2579,10 +2591,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         );
         sample.encode_cpu = encode_cpu + finish_start.elapsed();
         sample.wall = wall_start.elapsed();
-        sample.render_cpu = if self.world.is_threaded() {
-            sample.wall
+        sample.surface_wait = surface_wait;
+        sample.world_threaded = self.world.is_threaded();
+        let worked = sample.wall.saturating_sub(surface_wait);
+        sample.render_cpu = if sample.world_threaded {
+            worked
         } else {
-            sample.wall.saturating_sub(sample.tick_cpu)
+            worked.saturating_sub(sample.tick_cpu)
         };
         sample.surface_presented = surface_presented;
         sample.surface_fault = report.surface_fault;

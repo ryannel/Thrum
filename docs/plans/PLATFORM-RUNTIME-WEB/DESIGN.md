@@ -51,8 +51,9 @@ since browsers do send them. Hidden time never reaches the world. Being hidden a
 separate, so showing the page again doesn't resume a paused game. Accepted ticks drain before a resume.
 
 **Governor.** Browsers don't report the display's rate or the machine's heat. `web_cadence.rs` measures the interval
-from the first 20 callbacks and changes it only after three in a row disagree. Heat always reads as nominal. A page gets
-no governor unless it asks with `enable_governor`.
+from the first 20 callbacks. It believes a faster rhythm after three in a row, and a slower one only after 40 in which no
+picture was late, because a heavy scene slows the callbacks too. Heat always reads as nominal. A page whose look is
+governed, as a 3D game's is, has a governor from the start; another asks with `enable_governor`.
 
 ## Losing the graphics device
 

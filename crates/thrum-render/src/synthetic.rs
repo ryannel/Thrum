@@ -1401,6 +1401,29 @@ impl PreparedSynthetic {
         }
     }
 
+    pub(crate) fn reflection_quality(&self) -> &[crate::contribution::QualityKnob] {
+        self.screen_reflection
+            .as_ref()
+            .map_or(&[], |reflection| reflection.settings.knobs())
+    }
+
+    pub(crate) fn set_reflection_quality(
+        &mut self,
+        name: &str,
+        value: u32,
+    ) -> Option<Result<(), crate::contribution::QualityError>> {
+        self.screen_reflection
+            .as_mut()
+            .filter(|_| name == screen_reflection::ScreenReflection::KNOB)
+            .map(|reflection| reflection.settings.set(name, value))
+    }
+
+    pub(crate) fn commit_reflection_quality(&mut self) {
+        if let Some(reflection) = self.screen_reflection.as_mut() {
+            let _ = reflection.settings.commit();
+        }
+    }
+
     pub(crate) fn hit_radiance_quality(&self) -> &[crate::contribution::QualityKnob] {
         self.hit_radiance
             .as_ref()
