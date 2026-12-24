@@ -16,11 +16,14 @@ const ARRIVES: f32 = 0.3;
 /// Layers a device surely has in one array.
 const LAYERS: usize = 256;
 /// Painted pages to hold. Each has two layers.
-const PAINTED: usize = 120;
+const PAINTED: usize = LAYERS / 2;
+/// Of the lens a picture is seen through, what pages are asked for by: so they come before they show.
+const AHEAD: f32 = 0.8;
+/// Nearer than this no lens brings far ground.
+const LONGEST: f32 = 0.25;
 
 /// One page on the device.
 struct Held {
-    heights: u32,
     /// The layer of its soils near by, or of its picture far off.
     picture: u32,
     /// Texels a cell its picture has, or zero before the first.
@@ -49,15 +52,15 @@ impl Held {
     }
 }
 
-/// Free layers of the device's three arrays.
+/// Free layers of soils near by, and of painted pages.
 struct Layers {
-    heights: Vec<u32>,
     near: Vec<u32>,
     painted: Vec<u32>,
 }
 
 /// A page's numbers to send to the device.
 pub(crate) struct Send {
+    /// Its place among the heights.
     pub(crate) heights: u32,
     pub(crate) near: Option<u32>,
     pub(crate) page: Page,
@@ -93,6 +96,10 @@ pub(crate) struct Pages {
     top: u8,
     held: HashMap<PageKey, Held>,
     free: Layers,
+    /// How many near and how many painted pages there is room for.
+    room: [usize; 2],
+    /// How near a long lens may bring far ground, from [`LONGEST`] to 1 for an ordinary one.
+    longest: f32,
     frame: u64,
     /// The pages this picture lacks, or has too coarse, the most wanted first.
     pub(crate) wants: Vec<Want>,
@@ -100,20 +107,51 @@ pub(crate) struct Pages {
     lose: Option<u32>,
 }
 
-/// Layers for a land: of heights, of near soils and of painted pages.
-pub(crate) fn sizes(land: &Land) -> [usize; 3] {
+/// Pages of a level that a land has.
+fn pages(land: &Land, level: u8) -> usize {
+    let side = PageKey { level, x: 0, z: 0 }.side();
+    let along = |cells: i32| usize::try_from((cells + side - 1) / side).unwrap_or(1);
     let [wide, deep] = land.cells();
-    let pages = |level: u8| {
-        let side = PageKey { level, x: 0, z: 0 }.side();
-        let along = |cells: i32| usize::try_from((cells + side - 1) / side).unwrap_or(1);
-        along(wide) * along(deep)
+    along(wide) * along(deep)
+}
+
+/// Pages of a land there is room for: near ones and painted ones. Each has heights besides.
+pub(crate) fn sizes(land: &Land) -> [usize; 2] {
+    let far: usize = (1..=land.top()).map(|level| pages(land, level)).sum();
+    [pages(land, 0).min(LAYERS), far.min(PAINTED)]
+}
+
+/// The most pages of one level nearer to an eye than so many of their sides, wherever it stands.
+fn most_within(sides: f32) -> usize {
+    // It stands in one of eight by eight parts of a page, half a part's diagonal from its middle at
+    // most. The parts of one quarter are those of the others, turned over.
+    const PART: f32 = 1.0 / 8.0;
+    /// Pages along a line to count, for the longest lens.
+    const FAR: i32 = 12;
+    let reach = sides + PART * std::f32::consts::FRAC_1_SQRT_2;
+    let within = |at: [f32; 2]| {
+        let away = |page: i32, at: f32| (whole(page) - at).max(at - whole(page + 1)).max(0.0);
+        let along = || -FAR..=FAR;
+        let pages =
+            along().flat_map(|z| along().map(move |x| away(x, at[0]).hypot(away(z, at[1]))));
+        pages.filter(|&away| away < reach).count()
     };
-    let far: usize = (1..=land.top()).map(pages).sum();
-    [
-        (pages(0) + far).min(LAYERS),
-        pages(0).min(LAYERS),
-        far.min(PAINTED),
-    ]
+    let parts = || (0..4).map(|part| (whole(part) + 0.5) * PART);
+    let all = parts().flat_map(|z| parts().map(move |x| within([x, z])));
+    all.max().unwrap_or(0)
+}
+
+/// The longest lens through which all the pages an eye wants have room, wherever it stands.
+fn longest(land: &Land) -> f32 {
+    let [near, painted] = sizes(land);
+    let fits = |lens: &f32| {
+        let most = most_within(RING / (whole(2 * PATCH) * AHEAD * lens));
+        let wanted = |level| pages(land, level).min(most);
+        wanted(0) <= near && (1..=land.top()).map(wanted).sum::<usize>() <= painted
+    };
+    let steps = (0..).map(|step| LONGEST + whole(step) / 64.0);
+    let mut lenses = steps.take_while(|lens| *lens < 1.0);
+    lenses.find(fits).unwrap_or(1.0)
 }
 
 fn number(value: usize) -> u32 {
@@ -129,20 +167,25 @@ fn whole(value: i32) -> f32 {
 impl Pages {
     pub(crate) fn new(land: Arc<Land>) -> Self {
         let free = |count: usize| (0..number(count)).rev().collect();
-        let [heights, near, painted] = sizes(&land).map(free);
+        let room = sizes(&land);
+        let [near, painted] = room.map(free);
         Self {
             top: land.top(),
+            longest: longest(&land),
             land,
             held: HashMap::new(),
-            free: Layers {
-                heights,
-                near,
-                painted,
-            },
+            free: Layers { near, painted },
+            room,
             frame: 1,
             wants: Vec::new(),
             lose: None,
         }
+    }
+
+    /// An eye that looks through a lens, or as long a one as there is room to hold the ground for.
+    pub(crate) fn eye(&self, at: [f32; 2], lens: f32) -> Eye {
+        let lens = lens.clamp(self.longest, 1.0);
+        Eye { at, lens }
     }
 
     pub(crate) fn lose(&mut self, every: Option<u32>) {
@@ -183,28 +226,21 @@ impl Pages {
             return None;
         }
         let near = key.level == 0;
-        if self.free.heights.is_empty() {
-            self.evict(|_| true)?;
-        }
-        if if near {
-            &self.free.near
-        } else {
-            &self.free.painted
-        }
-        .is_empty()
-        {
-            self.evict(|other| (other.level == 0) == near)?;
-        }
-        let heights = self.free.heights.pop()?;
-        let picture = if near {
-            self.free.near.pop()?
-        } else {
-            self.free.painted.pop()?
+        let free = |free: &mut Layers| {
+            if near {
+                &mut free.near
+            } else {
+                &mut free.painted
+            }
+            .pop()
         };
+        let picture = free(&mut self.free).or_else(|| {
+            self.evict(near)?;
+            free(&mut self.free)
+        })?;
         self.held.insert(
             key,
             Held {
-                heights,
                 picture,
                 density: if near { SHARP } else { 0 },
                 source: paint.map(|paint| (want.density, paint)),
@@ -220,36 +256,36 @@ impl Pages {
             },
         );
         Some(Send {
-            heights,
+            heights: self.heights(key, picture),
             near: near.then_some(picture),
             page,
         })
     }
 
-    /// Whether each of these is held as sharp as it was asked for.
-    pub(crate) fn holds(&self, wants: &[Want]) -> bool {
-        wants.iter().all(|want| {
-            self.held.get(&want.key).is_some_and(|held| {
-                let source = held.source.as_ref().map_or(0, |(density, _)| *density);
-                held.density.max(source) >= want.density
-            })
-        })
+    /// Where a page's heights are: those of near pages first, and then those of painted ones.
+    fn heights(&self, key: PageKey, picture: u32) -> u32 {
+        picture
+            + if key.level == 0 {
+                0
+            } else {
+                number(self.room[0])
+            }
     }
 
-    /// Give up the page that was wanted longest ago, unless it was wanted in the last picture.
-    fn evict(&mut self, kind: impl Fn(&PageKey) -> bool) -> Option<()> {
+    /// Give up the near or the painted page that was wanted longest ago, unless the last picture
+    /// wanted it. It wanted no more than there is room for, so what it lacks finds a layer.
+    fn evict(&mut self, near: bool) -> Option<()> {
         let old = self
             .held
             .iter()
-            .filter(|(key, held)| kind(key) && held.used + 2 < self.frame)
+            .filter(|(key, held)| (key.level == 0) == near && held.used < self.frame)
             .min_by_key(|(key, held)| (held.used, **key))
             .map(|(key, _)| *key)?;
-        let held = self.held.remove(&old)?;
-        self.free.heights.push(held.heights);
-        if old.level == 0 {
-            self.free.near.push(held.picture);
+        let picture = self.held.remove(&old)?.picture;
+        if near {
+            self.free.near.push(picture);
         } else {
-            self.free.painted.push(held.picture);
+            self.free.painted.push(picture);
         }
         Some(())
     }
@@ -429,7 +465,7 @@ impl Pages {
     /// Note the pages that the eye should have, and will have a little farther on.
     fn want(&mut self, eye: Eye, scratch: &mut Selection) {
         let ahead = Eye {
-            lens: eye.lens * 0.8,
+            lens: eye.lens * AHEAD,
             ..eye
         };
         select(self.land.cells(), self.top, ahead, &[], scratch);
@@ -450,29 +486,37 @@ impl Pages {
             let [x, z] = key.corner().map(|at| whole(at) + half);
             (x - eye.at[0]).hypot(z - eye.at[1]) / whole(key.stride())
         };
-        let mut wants = Vec::new();
-        for key in keys {
-            let held = self.held.get_mut(&key).map(|held| {
-                held.used = self.frame;
-                held.density
-                    .max(held.source.as_ref().map_or(0, |(density, _)| *density))
-            });
-            let density = match held {
-                None if self.lost(key) => continue,
-                None => 1,
-                Some(density) if density < SHARP => SHARP,
-                Some(_) => continue,
+        let mut keys: Vec<_> = keys.into_iter().map(|key| (away(key), key)).collect();
+        // The coarse before the fine, and what is near before what is far.
+        keys.sort_by(|(a, one), (b, other)| other.level.cmp(&one.level).then(a.total_cmp(b)));
+        let mut room = self.room;
+        let mut soft = Vec::new();
+        self.wants.clear();
+        for (away, key) in keys {
+            // No lens makes a land of up to 4,096 cells want more. Of a larger one the farthest pages
+            // are never asked for, because one that finds no room would be made again for ever.
+            let room = &mut room[usize::from(key.level > 0)];
+            if *room == 0 {
+                continue;
+            }
+            *room -= 1;
+            let Some(held) = self.held.get_mut(&key) else {
+                if !self.lost(key) {
+                    self.wants.push(Want { key, density: 1 });
+                }
+                continue;
             };
-            // First whatever has nothing, the coarse before the fine, then what is near.
-            let order = if density == 1 {
-                -f32::from(key.level)
-            } else {
-                away(key)
-            };
-            wants.push((density, order, Want { key, density }));
+            held.used = self.frame;
+            let source = held.source.as_ref().map_or(0, |(density, _)| *density);
+            if held.density.max(source) < SHARP {
+                soft.push((away, key));
+            }
         }
-        wants.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
-        self.wants = wants.into_iter().map(|(.., want)| want).collect();
+        // First whatever has nothing, and then what is near.
+        soft.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+        let density = SHARP;
+        self.wants
+            .extend(soft.into_iter().map(|(_, key)| Want { key, density }));
     }
 
     fn square(&self, patch: &Patch) -> Option<(Square, ShadowBounds)> {
@@ -512,7 +556,7 @@ impl Pages {
                 corners: [patch.corner[0], patch.corner[1], corner[0], corner[1]],
                 shape: [
                     u32::from(patch.level),
-                    held.heights,
+                    self.heights(key, held.picture),
                     patch.cones[0],
                     patch.cones[1],
                 ],
@@ -568,6 +612,89 @@ fn quarters(heights: &[f32]) -> [[f32; 2]; 4] {
 mod tests {
     use super::*;
     use thrum_land::{Heights, Number, Soil};
+
+    fn flat(cells: [i32; 2]) -> Arc<Land> {
+        let level = Box::new(|_: Number, _: Number| Number::ZERO);
+        let (one, soils) = (Number::ONE, vec![Soil::default()]);
+        let land = Land::new(cells, one, [Number::ZERO; 2], Heights::Rule(level), soils);
+        Arc::new(land.expect("land"))
+    }
+
+    /// A page as a maker hands it over, with nothing on it.
+    fn blank(want: Want) -> Page {
+        let side = usize::try_from(Page::SIDE).unwrap();
+        let paint = Paint {
+            side: Paint::side(want.density),
+            texels: Vec::new(),
+        };
+        Page {
+            key: want.key,
+            heights: vec![0.0; side * side],
+            range: [0.0; 2],
+            soils: Vec::new(),
+            paint: (want.key.level > 0).then_some(paint),
+        }
+    }
+
+    #[test]
+    fn a_still_camera_has_all_its_ground_through_any_lens() {
+        for cells in [64, 1_024, 1_088, 1_280, 1_536, 2_048, 4_096] {
+            let mut pages = Pages::new(flat([cells; 2]));
+            let mut drawn = Drawn::default();
+            // It goes from place to place with all it held before, some of them off the land.
+            for (place, lens) in (0..24).zip([1.0, 0.7, 0.4, 0.31, 0.25, 0.1].into_iter().cycle()) {
+                let [x, z] = [place * 547, place * 911 + 300].map(|at| whole(at % (cells + 90)));
+                let eye = pages.eye([x - 40.3, z - 40.8], lens);
+                let mut pictures = 0;
+                loop {
+                    pages.draw(eye, Some(1.0 / 60.0), &mut drawn);
+                    if pages.wants.is_empty() {
+                        break;
+                    }
+                    pictures += 1;
+                    let still = pages.wants.len();
+                    assert!(
+                        pictures < 40,
+                        "{cells} cells, {eye:?}: {still} pages wanted"
+                    );
+                    for want in pages.wants.clone().into_iter().take(20) {
+                        pages.accept(want, blank(want));
+                    }
+                    pages.paint(usize::MAX);
+                    pages.submitted();
+                }
+                pages.draw(eye, None, &mut drawn);
+                let late = drawn.selection.cones.len();
+                assert_eq!(late, 0, "{cells} cells, {eye:?}: some is late for ever");
+            }
+        }
+    }
+
+    #[test]
+    fn a_kilometre_is_held_whole_and_a_larger_land_as_far_as_there_is_room() {
+        let through = |cells| Pages::new(flat([cells; 2])).longest;
+        assert!((through(1_024) - LONGEST).abs() < f32::EPSILON);
+        println!("{} {}", through(1_536), through(2_048));
+        // Two kilometres are drawn as finely through a lens of 47 degrees as through a longer one.
+        assert!((0.7..0.8).contains(&through(2_048)));
+    }
+
+    #[test]
+    fn a_land_too_large_for_its_pages_asks_for_no_more_than_have_room() {
+        let mut pages = Pages::new(flat([16_384; 2]));
+        let mut drawn = Drawn::default();
+        let eye = pages.eye([8_000.0, 7_100.0], 0.25);
+        for _ in 0..3 {
+            pages.draw(eye, None, &mut drawn);
+            for want in pages.wants.clone() {
+                pages.accept(want, blank(want));
+            }
+            pages.paint(usize::MAX);
+            pages.submitted();
+        }
+        assert_eq!(pages.wants, []);
+        assert!(!drawn.squares.is_empty());
+    }
 
     #[test]
     fn a_wall_closes_every_edge_of_the_land_and_no_other_place() {

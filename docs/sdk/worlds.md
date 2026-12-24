@@ -144,6 +144,9 @@ Near by, each pixel mixes the soils that lie at its corners. Far off, whole page
 photograph. Ground that has just come into view may be coarse for a moment and then sharpens; nothing jumps, and there is
 never a hole. A [still picture](run.md#take-a-picture-of-the-game) waits for all of it.
 
+A long lens keeps the ground fine farther out: up to four times as far on 1,024 cells, and a third farther on 2,048, where
+there is room for no more. Beyond that a scope shows soft ground.
+
 Stand in a new valley at noon and again with the Sun low, `Sky::clear().sun(9.0, 230.0)`: a low Sun shows every bump and
 every place where a picture repeats. If one soil looks like a printed carpet, let its picture cover more with `.repeats(4)`,
 or lay a second soil over it with `.patchy(30, 0.4)`.

@@ -49,7 +49,9 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
   the camera saw. Walls go down from the land's edge, because ground that is open there lets a low Sun shine in under it.
 - **A page** is what 64 by 64 cells of one stride are drawn from: its heights and, near by, two soils and a share at each
   height. A coarser page has a picture, painted once from the same soils (`pages.rs`, `paint.wgsl`). Threads make pages and
-  a frame uploads a few (`maker.rs`).
+  a frame uploads a few (`maker.rs`). There is room for 256 near pages and 128 painted ones, and no picture asks for more:
+  a long lens brings far ground no nearer than what it then wants fits (`longest` in `pages.rs`). A page that found no room
+  would be made again in every frame.
 - **Soils** are two pictures each (`soils.wgsl`): Thrum makes six on the GPU (`made.wgsl`), and `thrum-cook` cooks a game's
   own from a folder under `soils/`.
 

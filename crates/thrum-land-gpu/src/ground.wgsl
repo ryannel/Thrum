@@ -25,7 +25,7 @@ struct GroundCone { low: vec2<f32>, high: vec2<f32>, reach: f32, a: f32, b: f32,
 struct GroundPatch {
     // Its first corner and its page's, in cells.
     @location(0) corners: vec4<i32>,
-    // Its level, the page's heights, and its first cone and their count.
+    // Its level, the page's place among the heights, and its first cone and their count.
     @location(1) shape: vec4<u32>,
     // The page's soils or picture, the coarser page's picture, how sharp both are, and the side of
     // the patch that a wall stands on: north, south, west or east.
@@ -52,16 +52,17 @@ fn ground_slid(at: vec2<f32>, level: u32, first: u32, count: u32) -> f32 {
     return saturate((away - ring * ground.start) / (ring * (1.0 - ground.start)));
 }
 
-fn ground_height(layer: u32, texel: vec2<i32>) -> f32 {
-    return textureLoad(ground_heights, texel, layer, 0).r;
+fn ground_height(page: u32, texel: vec2<i32>) -> f32 {
+    let along = i32(page % GROUND_ABREAST) * GROUND_SIDE;
+    return textureLoad(ground_heights, texel + vec2(along, 0), page / GROUND_ABREAST, 0).r;
 }
 
 // Metres risen over a metre along x and along z, over `reach` heights on either side.
-fn ground_rise(layer: u32, texel: vec2<i32>, reach: i32, metres: f32) -> vec2<f32> {
-    let east = ground_height(layer, texel + vec2(reach, 0));
-    let west = ground_height(layer, texel - vec2(reach, 0));
-    let south = ground_height(layer, texel + vec2(0, reach));
-    let north = ground_height(layer, texel - vec2(0, reach));
+fn ground_rise(page: u32, texel: vec2<i32>, reach: i32, metres: f32) -> vec2<f32> {
+    let east = ground_height(page, texel + vec2(reach, 0));
+    let west = ground_height(page, texel - vec2(reach, 0));
+    let south = ground_height(page, texel + vec2(0, reach));
+    let north = ground_height(page, texel - vec2(0, reach));
     return vec2(east - west, south - north) / (2.0 * metres);
 }
 
@@ -83,7 +84,7 @@ fn ground_grid(index: u32, side: u32) -> vec2<i32> {
 fn ground_point(index: u32, square: GroundPatch) -> GroundPoint {
     let grid = ground_grid(index, square.picture.w);
     let level = square.shape.x;
-    let layer = square.shape.y;
+    let page = square.shape.y;
     let stride = i32(1u << level);
     let place = square.corners.xy + grid * stride;
     let slid = ground_slid(vec2<f32>(place), level, square.shape.z, square.shape.w);
@@ -92,15 +93,15 @@ fn ground_point(index: u32, square: GroundPatch) -> GroundPoint {
     let texel = (place - square.corners.zw) / stride + vec2(2);
     let even = texel - odd;
     // At either end it is one of the two heights exactly, so a neighbour's vertex is the same one.
-    var height = ground_height(layer, texel);
+    var height = ground_height(page, texel);
     if slid > 0.0 && any(odd != vec2(0)) {
-        let onto = ground_height(layer, even);
+        let onto = ground_height(page, even);
         height = select(mix(height, onto, slid), onto, slid >= 1.0);
     }
     let at = min(vec2<f32>(place) - vec2<f32>(odd * stride) * slid, ground.size);
     let metres = f32(stride) * ground.cell;
-    var rise = ground_rise(layer, texel, 1, metres);
-    if slid > 0.0 { rise = mix(rise, ground_rise(layer, even, 2, 2.0 * metres), slid); }
+    var rise = ground_rise(page, texel, 1, metres);
+    if slid > 0.0 { rise = mix(rise, ground_rise(page, even, 2, 2.0 * metres), slid); }
     var point: GroundPoint;
     let across = ground.origin + at * ground.cell;
     point.world = vec3(across.x, height, across.y);

@@ -231,9 +231,16 @@ pub(crate) struct Painters {
     light: ComputePipeline,
 }
 
-/// Which group the ground's own entries are bound to, for the programs that share them.
+/// Pages whose heights lie side by side in one layer, so that all of a land's fit the layers there are.
+const ABREAST: u32 = 2;
+
+/// Which group the ground's own entries are bound to, for the programs that share them, and where a
+/// page's heights are.
 fn group(at: u32) -> String {
-    format!("const GROUND = {at}u;\n")
+    let side = Page::SIDE;
+    format!(
+        "const GROUND = {at}u;\nconst GROUND_ABREAST = {ABREAST}u;\nconst GROUND_SIDE = {side};\n"
+    )
 }
 
 /// The scene's own source with the ground's entries after it.
@@ -768,13 +775,13 @@ pub(crate) struct Store {
 
 impl Store {
     pub(crate) fn new(kit: &Kit, land: &thrum_land::Land, soils: &Soils) -> Self {
-        let [heights, near, painted] = sizes(land).map(|count| u32::try_from(count).unwrap_or(1));
+        let [near, painted] = sizes(land).map(|count| u32::try_from(count).unwrap_or(1));
         let device = &kit.device;
-        let texture = |label, side: i32, layers: u32, mips, format, usage| {
+        let texture = |label, [width, side]: [i32; 2], layers: u32, mips, format, usage| {
             device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
-                    width: side.cast_unsigned(),
+                    width: width.cast_unsigned(),
                     height: side.cast_unsigned(),
                     depth_or_array_layers: layers.max(1),
                 },
@@ -789,15 +796,15 @@ impl Store {
         let copied = wgpu::TextureUsages::COPY_DST;
         let heights = texture(
             "ground heights",
-            Page::SIDE,
-            heights,
+            [Page::SIDE * ABREAST.cast_signed(), Page::SIDE],
+            (near + painted).div_ceil(ABREAST),
             1,
             wgpu::TextureFormat::R32Float,
             copied,
         );
         let near = texture(
             "ground soils near by",
-            TILE_SIDE,
+            [TILE_SIDE; 2],
             near,
             1,
             wgpu::TextureFormat::R32Uint,
@@ -805,7 +812,7 @@ impl Store {
         );
         let painted = texture(
             "ground painted",
-            Paint::side(SHARP),
+            [Paint::side(SHARP); 2],
             2 * painted.max(1),
             PAINT_MIPS,
             PAIR,
@@ -856,14 +863,14 @@ impl Store {
     }
 
     pub(crate) fn write_page(&self, kit: &Kit, sent: &crate::pages::Send) {
-        let write = |texture: &wgpu::Texture, layer: u32, side: i32, bytes: &[u8]| {
+        let write = |texture: &wgpu::Texture, [x, layer]: [u32; 2], side: i32, bytes: &[u8]| {
             let side = side.cast_unsigned();
             kit.queue.write_texture(
                 wgpu::TexelCopyTextureInfo {
                     texture,
                     mip_level: 0,
                     origin: wgpu::Origin3d {
-                        x: 0,
+                        x: x * side,
                         y: 0,
                         z: layer,
                     },
@@ -885,14 +892,14 @@ impl Store {
         let page = &sent.page;
         write(
             &self.heights,
-            sent.heights,
+            [sent.heights % ABREAST, sent.heights / ABREAST],
             Page::SIDE,
             bytemuck::cast_slice(&page.heights),
         );
         if let Some(layer) = sent.near {
             write(
                 &self.near,
-                layer,
+                [0, layer],
                 TILE_SIDE,
                 bytemuck::cast_slice(&page.soils),
             );

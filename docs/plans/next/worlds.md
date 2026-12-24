@@ -252,8 +252,8 @@ collision trees, courses and ways are derived, in fixed caches. Pages, far shape
     so it already is the coarser patch when that takes over. This is
     [CDLOD](https://aggrobird.com/files/cdlod_latest.pdf) on our diagonal. **`ring × (2 × start − 1)` must be at least
     the diagonal of a patch twice as large,** here 128 × 0.72 against 90.5, or a patch slides beside one that has not
-    finished. Distance is measured through the lens, down to a quarter for a long one. The ring is a quality setting
-    that the governor never moves. 0.49 M triangles take 0.10 to 0.17 ms.
+    finished. Distance is measured through the lens, down to a quarter for a long one or as far as the pages have room.
+    The ring is a quality setting that the governor never moves. 0.49 M triangles take 0.10 to 0.17 ms.
 12. **A late page is a pretended distance.** Selection and sliding read one number: the greater of the distance to the
     eye and, for each late page, `ring × stride` less the distance to that page. It never changes faster than a metre a
     metre, which is all the rule above rests on, so no edge can open. When the page comes, its number sinks over 0.3 s.

@@ -180,12 +180,10 @@ fn eye(frame: &ContributionFrame, stands: Option<[f32; 2]>, live: &Live) -> Eye 
     let matrix = glam::Mat4::from_cols_array_2d(&frame.unjittered_view_proj);
     let tall = matrix.row(1).truncate().length();
     // A lens of 60 degrees counts as it is.
-    let lens = (3.0_f32.sqrt() / tall.max(1e-3)).clamp(0.25, 1.0);
+    let lens = 3.0_f32.sqrt() / tall.max(1e-3);
     let [x, z] = stands.unwrap_or([frame.camera[0], frame.camera[2]]);
-    Eye {
-        at: [(x - origin[0]) / cell, (z - origin[1]) / cell],
-        lens,
-    }
+    let at = [(x - origin[0]) / cell, (z - origin[1]) / cell];
+    live.pages.eye(at, lens)
 }
 
 impl Live {
@@ -203,25 +201,14 @@ impl Live {
         let first = self.pages.fresh();
         if first || patient {
             // Nothing stands in for ground that was never there. A still waits for all of it.
-            loop {
-                self.pages.draw(eye, None, &mut self.drawn);
-                let mut wants = self.pages.wants.clone();
-                if patient {
-                    for want in &mut wants {
-                        want.density = SHARP;
-                    }
-                } else {
-                    wants.retain(|want| want.density == 1);
-                }
-                if wants.is_empty() {
-                    break;
-                }
-                self.take(kit, make_all(&self.shown.land, &wants));
-                // Where there is no room for one, the picture does without it.
-                if !self.pages.holds(&wants) {
-                    break;
+            self.pages.draw(eye, None, &mut self.drawn);
+            let mut wants = self.pages.wants.clone();
+            if patient {
+                for want in &mut wants {
+                    want.density = SHARP;
                 }
             }
+            self.take(kit, make_all(&self.shown.land, &wants));
         }
         let budget = if patient { usize::MAX } else { PAINTED };
         let painting = self.pages.paint(budget);
