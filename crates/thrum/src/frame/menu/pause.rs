@@ -216,13 +216,6 @@ impl PauseMenu {
                     standing.close();
                 }
             }
-            for friend in LocalSeats::of(context).iter().skip(1) {
-                let player = friend.player();
-                let goes = format!("Player {} goes home", player.index() + 1);
-                if ui.button(goes).key(("home", player.index())).clicked() {
-                    friend.leave();
-                }
-            }
             if !self.pages(options).is_empty() && ui.button("Options").key("options").clicked() {
                 *standing = Standing {
                     open: Some(Level::Options),
@@ -230,6 +223,13 @@ impl PauseMenu {
                     focus: options.interface.borrow().focus,
                     ..Standing::default()
                 };
+            }
+            for friend in LocalSeats::of(context).iter().skip(1) {
+                let player = friend.player();
+                let goes = format!("Player {} goes home", player.index() + 1);
+                if ui.button(goes).key(("home", player.index())).clicked() {
+                    friend.leave();
+                }
             }
             if options.window.borrow().closes && ui.button("Quit").key("quit").clicked() {
                 options.window.borrow_mut().leaves = true;
