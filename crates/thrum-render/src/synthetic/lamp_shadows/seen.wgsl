@@ -30,7 +30,12 @@ fn lamp_seen(index: u32, point: vec3<f32>, normal: vec3<f32>, arrives: vec3<f32>
         // Toward the horizon of a surface its plane runs off to nothing, and anything behind the
         // point would shade it. What shades it is nearer than the point itself.
         let plane = max(vec4(nearness),lamp_map_slopes(x/LAMP_MAP_SIDE,y/LAMP_MAP_SIDE,lit_normal)/height);
-        let clear = select(vec4(0.0),vec4(1.0),far*plane >= vec4(0.995));
+        // A wall that meets the surface beside the point stands nearer the lamp the further its
+        // texel lies to the side, without standing in the way.
+        let aside_x = x+LAMP_MAP_GUTTER-texel.x;
+        let aside_y = y+LAMP_MAP_GUTTER-texel.y;
+        let aside = LAMP_MAP_STEP*sqrt(aside_x*aside_x+aside_y*aside_y);
+        let clear = select(vec4(0.0),vec4(1.0),far*plane >= 0.995-aside);
         let near_x = vec2(select(1.0,1.0-part.x,(block & 1u) == 0u),select(part.x,1.0,(block & 1u) == 0u));
         let near_y = vec2(select(1.0,1.0-part.y,block < 2u),select(part.y,1.0,block < 2u));
         seen += dot(clear,near_x.xyyx*near_y.yyxx);

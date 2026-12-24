@@ -20,6 +20,8 @@ struct DrawnLampMaps {
 const LAMP_MAP_SIDE: f32 = 252.0;
 const LAMP_MAP_GUTTER: f32 = 2.0;
 const LAMP_MAP_TEXELS: u32 = 256u;
+// How far apart two texels' directions are on average, in radians: sqrt(4 pi)/252.
+const LAMP_MAP_STEP: f32 = 0.014;
 
 // Coordinates past an edge fold back on to the square, as the directions beyond it do.
 fn lamp_map_direction(uv: vec2<f32>) -> vec3<f32> {
