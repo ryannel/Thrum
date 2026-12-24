@@ -116,6 +116,7 @@ impl CapturePlan {
             .enumerate()
             .map(|(nth, line)| line.act().map_err(|why| format!("script[{nth}]: {why}")))
             .collect::<Result<Vec<_>, _>>()?;
+        overlapping(&acts)?;
         let end = acts.iter().map(|act| act.to).fold(0.0, f64::max);
         let most = plan.rate * 60;
         #[expect(
@@ -140,6 +141,20 @@ impl CapturePlan {
                 plan.rate
             ));
         }
+        let skipped = plan.skipped_fixed_intervals.range(..frames - 1);
+        let before = frames - 1 + skipped.map(|(_, intervals)| intervals).sum::<u32>();
+        let last = f64::from(before) / f64::from(plan.rate);
+        if let Some((nth, act)) = acts
+            .iter()
+            .enumerate()
+            .find(|(_, act)| act.from > last + SAME)
+        {
+            return Err(format!(
+                "script[{nth}]: it starts at {} s, and the film's last picture is at {} s",
+                thousandth(act.from),
+                thousandth(last)
+            ));
+        }
         Ok(Self {
             interval: Duration::from_nanos(1_000_000_000_u64.div_ceil(plan.rate.into())),
             rate: plan.rate,
@@ -148,6 +163,11 @@ impl CapturePlan {
             skipped_fixed_intervals: plan.skipped_fixed_intervals,
             acts,
         })
+    }
+
+    /// Whether a player does anything in it.
+    pub(super) fn plays(&self) -> bool {
+        !self.acts.is_empty()
     }
 
     /// Whether the player has a hand on the mouse, and so lets a game hold its pointer.
@@ -206,6 +226,30 @@ impl CapturePlan {
         }
         now
     }
+}
+
+/// Refuse to press what an earlier line holds: the first to let go would let go for both.
+fn overlapping(acts: &[Act]) -> Result<(), String> {
+    for (nth, act) in acts.iter().enumerate() {
+        for (earlier, held) in acts[..nth].iter().enumerate() {
+            let name = match (&act.what, &held.what) {
+                (What::Key(name, key), What::Key(_, other)) if key == other => name,
+                (What::Button(name, button), What::Button(_, other)) if button == other => name,
+                _ => continue,
+            };
+            if act.from < held.to - SAME && held.from < act.to - SAME {
+                return Err(format!(
+                    "script[{nth}]: {name} is already down from script[{earlier}], until {} s. Say it in one line, or start when it is up",
+                    thousandth(held.to)
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn thousandth(seconds: f64) -> f64 {
+    (seconds * 1000.0).round() / 1000.0
 }
 
 impl Act {
@@ -366,10 +410,45 @@ mod tests {
             (r#"{"rate": 0}"#, "1 to 240 pictures a second"),
             (r#"{"rate": 30, "frames": 1801}"#, "which is a minute"),
             (r#"{"seconds": 2, "frames": 10}"#, "not both"),
+            (
+                r#"{"script": [{"at": 1, "key": "w"}]}"#,
+                "nearest name is \"W\"",
+            ),
+            (
+                r#"{"seconds": 1, "script": [{"at": 2, "button": "left"}]}"#,
+                "script[0]: it starts at 2 s, and the film's last picture is at 0.983 s",
+            ),
+            (
+                r#"{"script": [{"at": 0, "for": 1, "key": "W"}, {"at": 0.5, "for": 1, "key": "W"}]}"#,
+                "script[1]: W is already down from script[0], until 1 s",
+            ),
         ] {
             let refused = CapturePlan::read(plan.as_bytes()).err().expect(plan);
             assert!(refused.contains(says), "{plan}: {refused}");
         }
+    }
+
+    #[test]
+    fn a_key_let_go_and_pressed_at_one_moment_is_two_presses() {
+        let plan = br#"{"script": [
+            {"at": 0, "for": 0.5, "key": "W"},
+            {"at": 0.5, "key": "W"},
+            {"at": 0.2, "key": "A"}
+        ]}"#;
+        let mut plan = CapturePlan::read(plan).unwrap();
+        let said: Vec<_> = plan
+            .between(0.0, 0.1)
+            .into_iter()
+            .map(|row| row.1)
+            .collect();
+        assert_eq!(said, [serde_json::json!({"key": "W", "down": true})]);
+        let said: Vec<_> = plan
+            .between(0.5, 0.6)
+            .into_iter()
+            .map(|row| row.1)
+            .collect();
+        let keys = |key: &str, down: bool| serde_json::json!({"key": key, "down": down});
+        assert_eq!(said, [keys("W", false), keys("W", true), keys("A", true)]);
     }
 
     #[test]

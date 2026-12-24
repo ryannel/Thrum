@@ -638,24 +638,11 @@ impl Catalog {
     }
 }
 
-fn distance(a: &str, b: &str) -> usize {
-    let mut row: Vec<_> = (0..=b.chars().count()).collect();
-    for (y, a) in a.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = y + 1;
-        for (x, b) in b.chars().enumerate() {
-            let above = row[x + 1];
-            row[x + 1] = (diagonal + usize::from(a != b))
-                .min(above + 1)
-                .min(row[x] + 1);
-            diagonal = above;
-        }
-    }
-    row[row.len() - 1]
-}
-
 pub(crate) fn nearest<'a>(name: &str, choices: impl Iterator<Item = &'a str>) -> Option<&'a str> {
-    choices.min_by_key(|choice| (distance(name, choice), *choice))
+    // A name in the wrong case is the right name all but typed.
+    let asked = name.to_lowercase();
+    let apart = |choice: &str| crate::error::edit_distance(&asked, &choice.to_lowercase());
+    choices.min_by_key(|choice| (apart(choice), *choice))
 }
 
 pub(crate) fn missing(kind: &str, name: &str, nearest: Option<&str>) -> String {

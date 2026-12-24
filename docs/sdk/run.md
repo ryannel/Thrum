@@ -160,9 +160,12 @@ thrum shot throw --plan throw.json --size 1280x720
   most.
 
 The folder holds `0000.png` onward and `frames.json`, which says the tick of each picture and each press.
+Filming into it again takes the earlier film's pictures out first, so it always holds one film. A folder of
+numbered pictures with no `frames.json` is refused and left as it was.
 `ffmpeg -framerate 120 -i throw/%04d.png throw.mp4` makes one file of it. A plan with a name it doesn't
-know is refused with the line of the script. Leave `--replay` out:
-a recording brings its own input.
+know is refused with the line of the script, and so is a line that starts after the last picture or presses a
+key that an earlier line still holds. A recording brings its own input, so with `--replay` a plan has a `rate`
+and a length and no script.
 
 ## Keep saves in another folder
 

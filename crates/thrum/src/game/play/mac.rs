@@ -163,7 +163,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         start_match(game, true)?
     } else if live_local == Some(false) {
         game.test()?
-    } else if let Some(replay) = options.replay.take() {
+    } else if let Some(replay) = options.replay.clone() {
         #[cfg(feature = "dev")]
         use_trace_content(&mut game, options.trace_content.as_deref())?;
         game.open_recording(crate::Recording::read(replay)?)?
@@ -327,6 +327,7 @@ fn offscreen(
                     keep: capture::Keep::Film(&output),
                     realtime: options.realtime,
                     plan: options.capture_plan.as_deref(),
+                    replays: options.replay.is_some(),
                     extent: options.shot_size.unwrap_or([640, 360]),
                     density: options.shot_density,
                 },
@@ -342,6 +343,7 @@ fn offscreen(
                     keep: capture::Keep::Last(output),
                     realtime: false,
                     plan: Some(plan),
+                    replays: options.replay.is_some(),
                     extent: options.shot_size.unwrap_or([960, 540]),
                     density: options.shot_density,
                 },

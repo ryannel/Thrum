@@ -86,6 +86,8 @@ pub(super) struct Film<'a> {
     pub(super) keep: Keep<'a>,
     pub(super) realtime: bool,
     pub(super) plan: Option<&'a Path>,
+    /// Whether a recording plays the game.
+    pub(super) replays: bool,
     pub(super) extent: [u32; 2],
     /// Pixels to a point of the interface.
     pub(super) density: Option<f64>,
@@ -164,6 +166,45 @@ fn encode_png(extent: [u32; 2], pixels: &[u8]) -> Result<Vec<u8>, Failure> {
     Ok(png)
 }
 
+/// What a film's folder says of its pictures.
+const RECORD: &str = "frames.json";
+
+/// The file of a film's picture, counted from 0.
+fn picture(nth: usize) -> String {
+    format!("{nth:04}.png")
+}
+
+/// Make a folder ready for a film, so that it holds that film alone: a shorter one would otherwise
+/// end in the rest of the one before. Pictures that no film is known to have left are not touched.
+fn start_film(folder: &Path) -> Result<(), Failure> {
+    fs::create_dir_all(folder)?;
+    let record = folder.join(RECORD);
+    let filmed = fs::read(&record)
+        .ok()
+        .and_then(|text| serde_json::from_slice::<serde_json::Value>(&text).ok())
+        .is_some_and(|record| record["pictures"].is_array());
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let nth = name.strip_suffix(".png").and_then(|nth| nth.parse().ok());
+        if nth.is_none_or(|nth| picture(nth) != name) {
+            continue;
+        }
+        if !filmed {
+            return Err(format!(
+                "{} holds {name} and no {RECORD} of a film, so the pictures there are left alone. Film into another folder, or empty this one",
+                folder.display()
+            )
+            .into());
+        }
+        fs::remove_file(entry.path())?;
+    }
+    // A film that is stopped on the way is known by this for what it is.
+    fs::write(record, r#"{"pictures": []}"#)?;
+    Ok(())
+}
+
 pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
     let Film {
         realtime, extent, ..
@@ -177,8 +218,11 @@ pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
             CapturePlan::read(&text).map_err(refused)
         },
     )?;
+    if plan.plays() && film.replays {
+        return Err("a recording brings its own input, so its film's plan has no script. Leave out the script or --replay".into());
+    }
     if let Keep::Film(output) = film.keep {
-        fs::create_dir_all(output)?;
+        start_film(output)?;
     }
     let OpenedDevice {
         device,
@@ -297,10 +341,7 @@ pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
         "discards": discarded,
         "tap_omissions": omissions,
     });
-    fs::write(
-        output.join("frames.json"),
-        serde_json::to_vec_pretty(&record)?,
-    )?;
+    fs::write(output.join(RECORD), serde_json::to_vec_pretty(&record)?)?;
     Ok(())
 }
 
@@ -324,7 +365,7 @@ impl<'a> Pictures<'a> {
 
     fn drain(&mut self, offscreen: &mut Offscreen<Hosted>) -> Result<(), Failure> {
         while let Some(image) = offscreen.image()? {
-            let file = format!("{:04}.png", self.rows.len());
+            let file = picture(self.rows.len());
             let output = match self.keep {
                 Keep::Film(output) => output,
                 Keep::Last(_) => {
@@ -365,5 +406,43 @@ impl<'a> Pictures<'a> {
             super::write_picture(file, &encode_png(extent, &pixels)?)?;
         }
         Ok(self.rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::{RECORD, start_film};
+
+    #[test]
+    fn a_films_folder_holds_that_film_alone() {
+        let folder = std::env::temp_dir().join(format!("thrum-film-{}", std::process::id()));
+        let _left = fs::remove_dir_all(&folder);
+        let held = || {
+            let entries = fs::read_dir(&folder).unwrap();
+            let mut names: Vec<_> = entries
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        // Stopped before its end, a film leaves a folder that the next one takes over.
+        start_film(&folder).unwrap();
+        for name in ["0000.png", "0001.png", "14399.png", "1.png", "film.mp4"] {
+            fs::write(folder.join(name), name).unwrap();
+        }
+        start_film(&folder).unwrap();
+        assert_eq!(held(), ["1.png", "film.mp4", RECORD]);
+        // Pictures that came from elsewhere are somebody's.
+        fs::write(folder.join("0000.png"), "mine").unwrap();
+        fs::remove_file(folder.join(RECORD)).unwrap();
+        let refused = start_film(&folder).unwrap_err().to_string();
+        assert!(
+            refused.contains("holds 0000.png and no frames.json"),
+            "{refused}"
+        );
+        assert_eq!(held(), ["0000.png", "1.png", "film.mp4"]);
+        fs::remove_dir_all(&folder).unwrap();
     }
 }
