@@ -101,7 +101,7 @@ pub(crate) struct Definition {
     pub(crate) player_spawn: Option<(usize, Arc<SpawnCallback>)>,
     pub(crate) away: crate::Away,
     pub(crate) frames: Vec<crate::frame::FrameCallback>,
-    pub(crate) accepts: Vec<TypeId>,
+    pub(crate) accepts: std::collections::BTreeMap<TypeId, &'static str>,
     pub(crate) deals: Vec<crate::__derive::Deal>,
     pub(crate) shader: Option<ShaderAsset>,
     pub(crate) camera: Option<crate::Camera2d>,
@@ -213,6 +213,17 @@ pub(crate) struct PhaseDefinition {
     pub(crate) exit: Vec<Rule>,
     pub(crate) duration: Option<Duration>,
     pub(crate) expiry: Option<Expiry>,
+}
+
+impl PhaseDefinition {
+    /// Every rule the phase runs of its own: on entry, on exit and when its length is over.
+    fn rules(&self) -> impl Iterator<Item = &Rule> {
+        let expiry: &[Rule] = match &self.expiry {
+            Some(Expiry::Run(rules)) => rules,
+            _ => &[],
+        };
+        self.enter.iter().chain(&self.exit).chain(expiry)
+    }
 }
 
 #[doc = example!("Prepared phase duration.", "use thrum::__derive::Duration;", "let _ = Duration::Fixed(seconds(2));")]
@@ -363,13 +374,11 @@ impl<S: SceneType> Scene<S> {
     /// Scene::<()>::default().accepts::<Results>();
     /// ```
     pub fn accepts<T: SceneType>(&mut self) {
-        self.accepts_id(TypeId::of::<T>());
+        self.accepts_kind(TypeId::of::<T>(), type_name::<T>());
     }
 
-    pub(crate) fn accepts_id(&mut self, kind: TypeId) {
-        if !self.definition.accepts.contains(&kind) {
-            self.definition.accepts.push(kind);
-        }
+    pub(crate) fn accepts_kind(&mut self, kind: TypeId, name: &'static str) {
+        self.definition.accepts.insert(kind, name);
     }
 
     /// Register the named functions that deal this scene's offers.

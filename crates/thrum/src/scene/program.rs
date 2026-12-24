@@ -76,6 +76,10 @@ struct ScenePlan {
     accepts: Vec<TypeId>,
     deals: Arc<[(&'static str, TypeId)]>,
     paused_command_readers: Vec<(Option<usize>, TypeId)>,
+    /// Every kind of command that some rule of the scene reads.
+    commands: Vec<TypeId>,
+    /// Whether the scene names the 2D step and the 3D one.
+    steps: [bool; 2],
 }
 
 struct Slot {
@@ -237,6 +241,11 @@ impl Program {
                 providers.extend(scenes[scene].resources.iter().map(|value| value.id()));
                 for (name, signature) in step.signatures() {
                     signature.validate(name, &providers, Some(&names.0[scene]))?;
+                    let readers = signature.1.iter().map(|reader| reader.kind);
+                    scenes[scene].commands.extend(readers);
+                    let steps = &mut scenes[scene].steps;
+                    steps[0] |= name == crate::physics::STEP_NAME;
+                    steps[1] |= name == crate::physics::STEP3D_NAME;
                     if signature.reads_space() {
                         scenes[scene].space_cell.get_or_insert_default();
                     }
@@ -524,9 +533,11 @@ impl Program {
                 resources: definition.resources,
                 first_phase: definition.first_phase,
                 signatures: Vec::new(),
+                commands: Vec::new(),
+                steps: [false; 2],
                 controls,
                 away: definition.away,
-                accepts: definition.accepts,
+                accepts: definition.accepts.into_keys().collect(),
                 deals: deal_names,
                 paused_command_readers,
             });
@@ -824,12 +835,7 @@ impl Program {
         )?;
         for (column, _) in signature.columns() {
             if !self.columns.iter().any(|known| known.key == column.key) {
-                return Err(Error::refused(
-                    "T0301",
-                    rule,
-                    format!("component {} is not registered", column.name),
-                    "Register it with Game::component::<T>() before starting the harness.",
-                ));
+                return Err(crate::rule::access::unregistered(rule, column.name));
             }
         }
         Ok(())
@@ -874,6 +880,16 @@ impl Program {
             .any(|&(reader_phase, reader_kind)| {
                 reader_kind == kind && (reader_phase.is_none() || reader_phase == phase)
             })
+    }
+
+    /// Whether a rule of the scene reads commands of this kind, in whatever phase.
+    pub(crate) fn reads_command(&self, scene: usize, kind: TypeId) -> bool {
+        self.scenes[scene].commands.contains(&kind)
+    }
+
+    /// Whether the scene moves its 2D bodies, and its 3D ones.
+    pub(crate) fn steps(&self, scene: usize) -> [bool; 2] {
+        self.scenes[scene].steps
     }
 
     pub(crate) fn scene_label(&self, scene: usize) -> &'static str {

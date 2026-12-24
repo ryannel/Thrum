@@ -166,7 +166,7 @@ impl<'t> Move2d<'t> {
                 time + duration * first_fraction
             };
             for mut hit in impacts {
-                hit.approach_speed = hit.approach_speed / duration;
+                hit.approach_speed /= duration;
                 hit.fraction = end_time;
                 if !hits.iter().any(|known| same_contact(*known, hit)) {
                     hits.push(hit);
@@ -284,7 +284,7 @@ impl Moved2d {
     /// Contacts in time order.
     ///
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn impact(moved: &thrum::Moved2d) -> Option<Hit> { moved.contacts().first().copied() }
     /// ```
     pub fn contacts(&self) -> &[Hit] {
@@ -294,7 +294,7 @@ impl Moved2d {
     /// The surface supporting the mover at its endpoint, if present.
     ///
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn support(moved: &thrum::Moved2d) -> Option<Hit> { moved.floor() }
     /// ```
     pub fn floor(&self) -> Option<Hit> {

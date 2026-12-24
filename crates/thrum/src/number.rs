@@ -460,6 +460,25 @@ impl Vec2 {
         y: Num::ZERO,
     };
 
+    /// One to the right.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Vec2::X * 3, thrum::vec2(3, 0));
+    /// ```
+    pub const X: Self = Self {
+        x: Num::ONE,
+        y: Num::ZERO,
+    };
+    /// One up.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Vec2::Y * 3, thrum::vec2(0, 3));
+    /// ```
+    pub const Y: Self = Self {
+        x: Num::ZERO,
+        y: Num::ONE,
+    };
+
     /// Make a vector of authored constants rounded to binary32.
     /// ```
     /// use thrum::prelude::*;

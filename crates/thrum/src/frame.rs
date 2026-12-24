@@ -505,10 +505,18 @@ pub struct Need {
 pub(crate) enum NeedKind {
     Phase,
     Resource,
+    /// The events a frame function reads, which some rule has to send.
+    Event,
+    /// The offers a frame function shows, which some rule has to open.
+    Offer,
+    /// A parameter that draws in a 2D game alone.
+    Flat,
+    /// A parameter that draws in a 3D game alone.
+    Deep,
 }
 
 impl Need {
-    fn of<T: 'static>(kind: NeedKind) -> Self {
+    pub(crate) fn of<T: ?Sized + 'static>(kind: NeedKind) -> Self {
         Self {
             kind,
             id: std::any::TypeId::of::<T>(),
@@ -837,6 +845,10 @@ impl<E: Event> FrameArgument for Events<'_, E> {
     type Item<'a> = Events<'a, E>;
     const READS_EVENTS: bool = true;
 
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<E>(NeedKind::Event));
+    }
+
     fn item<'a>(
         scratch: &'a mut FrameEvents<E>,
         context: &'a FrameContext<'_>,
@@ -1134,8 +1146,6 @@ pub(crate) struct ScreenState {
     pub(crate) heard3d: Option<camera3d::View>,
     /// The fraction between ticks the last picture was drawn at.
     pub(crate) drawn_alpha: Option<f32>,
-    /// Mistakes named once and not in every picture that repeats them.
-    pub(crate) said_once: std::collections::BTreeSet<&'static str>,
     /// Counts the cuts of the 3D view: a picture after a cut keeps nothing of the one before.
     pub(crate) view3d_cuts: u64,
     /// The window size a windowless test draws its pictures for.

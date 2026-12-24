@@ -1,0 +1,341 @@
+//! What the running world holds or a screen does that nothing shows and nothing reads.
+//!
+//! An entity is spawned while the game runs, so no check before it can see one that nothing draws.
+//! Its maker is told once, in the log of the game they are making; a shipped game looks for none.
+
+use thrum_core::{
+    Handle,
+    sim::{ComponentKey, GameRuntime, SnapshotId, WorldRead},
+};
+
+use super::TestGame;
+use crate::{
+    Body2d, Body3d, Collider2d, Collider3d, Component, Entity, Light2d, Light3d, Model, Shape2d,
+    Sound, Sprite, Transform2d, Transform3d,
+    data::Stored,
+    rule::access::{Bindings, Column},
+    runtime::Authority,
+    scene::{
+        Program,
+        check::{named, short},
+    },
+};
+
+/// What the maker was told, and the page the world was last looked at.
+#[derive(Default)]
+pub(super) struct Idle {
+    told: std::collections::BTreeSet<(&'static str, usize)>,
+    seen: Option<(SnapshotId, u64)>,
+}
+
+impl Idle {
+    /// The line, if this is the first time the scene gives a reason for it.
+    fn once(
+        &mut self,
+        what: &'static str,
+        scene: usize,
+        line: impl FnOnce() -> String,
+    ) -> Option<String> {
+        self.told.insert((what, scene)).then(line)
+    }
+}
+
+/// The world as it is held against the scene that runs.
+struct Watch<'a> {
+    world: WorldRead<'a>,
+    bindings: &'a Bindings,
+    columns: &'a [Column],
+    scene: usize,
+    label: &'static str,
+    deep: bool,
+    /// Whether the scene names the 2D step and the 3D one.
+    steps: [bool; 2],
+}
+
+impl<'a> Watch<'a> {
+    fn of(
+        program: &'a Program,
+        runtime: &'a GameRuntime<Authority>,
+        scene: usize,
+        deep: bool,
+    ) -> Self {
+        Self {
+            world: runtime.read(),
+            bindings: program.bindings(),
+            columns: &program.columns,
+            scene,
+            label: program.scene_label(scene),
+            deep,
+            steps: program.steps(scene),
+        }
+    }
+
+    fn has<T: Component>(&self, handle: Handle) -> bool {
+        self.world
+            .has_component(handle, ComponentKey::of::<Stored<T>>())
+    }
+
+    /// An entity as its maker knows it: by the components of their own that it has.
+    fn who(&self, handle: Handle) -> String {
+        let own: Vec<_> = self
+            .columns
+            .iter()
+            .filter(|column| {
+                !column.name.starts_with("thrum::") && self.world.has_component(handle, column.key)
+            })
+            .map(|column| short(column.name))
+            .take(3)
+            .collect();
+        if own.is_empty() {
+            "an entity".to_owned()
+        } else {
+            format!("an entity with {}", own.join(", "))
+        }
+    }
+
+    /// Say what one entity has that this scene never uses.
+    fn entity(&self, handle: Handle, idle: &mut Idle, lines: &mut Vec<String>) {
+        let shown = [
+            (self.has::<Sprite>(handle), "Sprite"),
+            (self.has::<Shape2d>(handle), "Shape2d"),
+            (self.has::<Light2d>(handle), "Light2d"),
+        ];
+        for (_, what) in shown.into_iter().filter(|(has, _)| *has) {
+            if self.deep {
+                let instead = if what == "Light2d" {
+                    "Light3d"
+                } else {
+                    "Model"
+                };
+                lines.extend(idle.once(what, self.scene, || {
+                    format!(
+                        "{what}: {} has one, and a 3D scene shows none. Give it a {instead}.",
+                        self.who(handle)
+                    )
+                }));
+            } else if !self.has::<Transform2d>(handle) {
+                self.placeless(what, "Transform2d::at(x, y)", handle, idle, lines);
+            }
+        }
+        if self.deep && !self.has::<Transform3d>(handle) {
+            for (has, what) in [
+                (self.has::<Model>(handle), "Model"),
+                (self.has::<Light3d>(handle), "Light3d"),
+            ] {
+                if has {
+                    self.placeless(what, "Transform3d::at(x, y, z)", handle, idle, lines);
+                }
+            }
+        }
+        if self.has::<Collider3d>(handle) && !self.has::<Transform3d>(handle) {
+            self.placeless(
+                "Collider3d",
+                "Transform3d::at(x, y, z)",
+                handle,
+                idle,
+                lines,
+            );
+        }
+        if self.has::<Collider2d>(handle)
+            && !self.has::<Transform2d>(handle)
+            && !self.has::<Transform3d>(handle)
+        {
+            self.placeless("Collider2d", "Transform2d::at(x, y)", handle, idle, lines);
+        }
+    }
+
+    fn placeless(
+        &self,
+        what: &'static str,
+        place: &str,
+        handle: Handle,
+        idle: &mut Idle,
+        lines: &mut Vec<String>,
+    ) {
+        let kind = place.split("::").next().unwrap_or(place);
+        lines.extend(idle.once(what, self.scene, || {
+            format!(
+                "{what}: {} has one and no {kind}, so it is nowhere. Spawn it with {place} too.",
+                self.who(handle)
+            )
+        }));
+    }
+
+    /// Whether an entity has a body that a step would move.
+    fn moves<T: Component>(&self, handle: Handle, moves: impl Fn(&T) -> bool) -> bool {
+        self.has::<T>(handle)
+            && self.bindings.try_read::<T>().is_some_and(|read| {
+                self.world
+                    .with(read, handle, |stored| moves(&stored.0))
+                    .unwrap_or(false)
+            })
+    }
+
+    /// Say that a body stands still because the scene never steps it.
+    fn body(&self, handle: Handle, idle: &mut Idle, lines: &mut Vec<String>) {
+        let [flat, deep] = self.steps;
+        for (still, what, module) in [
+            (
+                !flat
+                    && self.moves(handle, |body: &Body2d| {
+                        body.is_dynamic() || body.is_kinematic()
+                    }),
+                "Body2d",
+                "physics",
+            ),
+            (
+                !deep
+                    && self.moves(handle, |body: &Body3d| {
+                        body.is_dynamic() || body.is_kinematic()
+                    }),
+                "Body3d",
+                "physics3d",
+            ),
+        ] {
+            if still {
+                lines.extend(idle.once(what, self.scene, || {
+                    format!(
+                        "{what}: {} has one, and {} never moves bodies. Add {module}::step to scene.rules(..), after the rules that push.",
+                        self.who(handle),
+                        named(self.label)
+                    )
+                }));
+            }
+        }
+    }
+}
+
+impl TestGame {
+    /// Look at what was born since the last look, and say what nothing shows or moves.
+    pub(super) fn idle_entities(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        let Some(page) = self.runtime.latest() else {
+            return lines;
+        };
+        let endpoint = (page.id(), page.timeline());
+        let seen = self.idle.seen;
+        if seen == Some(endpoint) {
+            return lines;
+        }
+        let scene = self.authority.state.scene;
+        let watch = Watch::of(
+            &self.authority.program,
+            &self.runtime,
+            scene,
+            self.views.iter().any(|view| view.camera3d.is_some()),
+        );
+        let idle = &mut self.idle;
+        let mut look = |handle| {
+            watch.entity(handle, idle, &mut lines);
+            watch.body(handle, idle, &mut lines);
+        };
+        // A page says which entities came since the page before it.
+        if seen.is_some() && page.source_endpoint() == seen {
+            for &slot in page.dirty().structural() {
+                if let Some(handle) = page.handle(slot) {
+                    look(handle);
+                }
+            }
+        } else {
+            page.visit(|handle, _| look(handle));
+        }
+        self.idle.seen = Some(endpoint);
+        lines
+    }
+
+    /// Tell the maker once what this picture dressed, sent or holds that comes to nothing.
+    pub(super) fn tell_idle(&mut self) {
+        // A player's copy of the game has no maker to tell.
+        if self.hosted && !cfg!(feature = "dev") {
+            return;
+        }
+        let mut lines = self.idle_entities();
+        lines.extend(self.idle_dressings());
+        lines.extend(self.idle_commands());
+        for line in lines {
+            if self.hosted {
+                crate::notice::say(&line);
+            }
+            self.screen.diagnostics.push(line);
+        }
+    }
+
+    /// Say what a frame function dresses that shows nothing to dress.
+    fn idle_dressings(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        let state = &self.authority.state;
+        let program = &self.authority.program;
+        let watch = Watch::of(program, &self.runtime, state.scene, false);
+        let world = self.runtime.read();
+        let looks = self.screen.looks.borrow();
+        let speaker = self.screen.speaker.borrow();
+        let idle = &mut self.idle;
+        let mut tell = |what: &'static str,
+                        kind: &str,
+                        entity: Entity,
+                        serves: &dyn Fn(Handle) -> bool| {
+            if let Some(handle) = world.handle(entity.stable())
+                && !serves(handle)
+            {
+                lines.extend(idle.once(what, state.scene, || {
+                    format!(
+                        "{what}: {} has no {kind}, so dressing it shows nothing. Give it a {kind}, or dress the entity that has one.",
+                        watch.who(handle)
+                    )
+                }));
+            }
+        };
+        // What an entity carries is shown where its dressing puts it, and so are a lamp and a sound.
+        let carries =
+            |handle, entity| !state.tree.children(entity).is_empty() || watch.has::<Sound>(handle);
+        for (entity, dressing) in looks.dressing.iter() {
+            tell("Shown<Sprite>", "Sprite", entity, &|handle| {
+                watch.has::<Sprite>(handle)
+                    || dressing.carries()
+                        && (carries(handle, entity) || watch.has::<Light2d>(handle))
+            });
+        }
+        for (entity, dressing) in looks.models.iter() {
+            tell("Shown<Model>", "Model", entity, &|handle| {
+                watch.has::<Model>(handle)
+                    || (dressing.moves() || dressing.hides())
+                        && (carries(handle, entity) || watch.has::<Light3d>(handle))
+            });
+        }
+        for entity in looks.lights.dressed() {
+            tell("Shown<Light2d>", "Light2d", entity, &|handle| {
+                watch.has::<Light2d>(handle)
+            });
+        }
+        for entity in looks.lamps.dressed() {
+            tell("Shown<Light3d>", "Light3d", entity, &|handle| {
+                watch.has::<Light3d>(handle)
+            });
+        }
+        for entity in speaker.dressed() {
+            tell("Shown<Sound>", "Sound", entity, &|handle| {
+                watch.has::<Sound>(handle)
+            });
+        }
+        lines
+    }
+
+    /// Say which commands this screen sent that no rule of the scene ever reads.
+    fn idle_commands(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        let scene = self.authority.state.scene;
+        let program = &self.authority.program;
+        for command in self.screen.outbox.borrow().iter() {
+            if !program.reads_command(scene, command.kind()) {
+                lines.extend(self.idle.once(command.name(), scene, || {
+                    let name = short(command.name());
+                    format!(
+                        "{name}: a screen sent this command, and no rule of {} reads it. Read it in a rule with Commands<{name}>.",
+                        named(program.scene_label(scene))
+                    )
+                }));
+            }
+        }
+        lines
+    }
+}

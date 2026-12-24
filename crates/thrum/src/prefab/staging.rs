@@ -3,7 +3,7 @@ use std::{any::Any, collections::HashMap, sync::Mutex};
 use thrum_core::sim::{EntityWriter, RegisteredWorldError};
 
 use crate::{
-    Component, Data, Entity, Error, Result,
+    Component, Data, Entity, Result,
     data::Stored,
     physics::{Hooks, bodies},
     rule::access::Column,
@@ -156,14 +156,9 @@ impl Staging {
     }
 
     fn writable(&mut self, column: Column) -> Result<&mut dyn StagedColumn> {
-        let index = self.index(column).ok_or_else(|| {
-            Error::refused(
-                "T0301",
-                column.name,
-                "component is not registered",
-                "Declare it in a rule signature or register it with Game::component::<T>().",
-            )
-        })?;
+        let index = self
+            .index(column)
+            .ok_or_else(|| crate::rule::access::unregistered(column.name, column.name))?;
         if !self.used[index] {
             self.touched.push(index);
             self.used[index] = true;

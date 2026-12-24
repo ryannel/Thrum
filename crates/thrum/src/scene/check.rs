@@ -6,7 +6,11 @@ use std::any::{Any, TypeId};
 
 use crate::{Error, PhaseType, Result};
 
-use super::{Definition, Expiry, SceneNames};
+use super::{Definition, Duration, Expiry, PhaseDefinition, SceneNames};
+use crate::rule::access::Signature;
+
+pub(crate) mod kind;
+pub(crate) mod unread;
 
 /// What a phase name says that no scene can hear.
 const PHASE: &str = "T0219";
@@ -18,6 +22,43 @@ pub(crate) struct Phases {
     pub(crate) kind: Option<TypeId>,
     /// Every value of that type which takes no fields.
     pub(crate) plain: Vec<crate::runtime::ValueRef>,
+}
+
+/// Every rule and condition of a scene, with what each reads and writes.
+fn rules_and_signatures(scene: &Definition) -> Vec<(&'static str, &Signature)> {
+    let phases = scene.phases.iter();
+    let rules = scene
+        .main
+        .iter()
+        .map(|(_, rule)| rule)
+        .chain(&scene.enter)
+        .chain(&scene.exit)
+        .chain(phases.clone().flat_map(PhaseDefinition::rules));
+    let mut all = Vec::new();
+    for rule in rules {
+        all.push((rule.invoke.name, &rule.invoke.signature));
+        for condition in &rule.conditions {
+            all.push((condition.name, &condition.signature));
+        }
+    }
+    for phase in phases {
+        if let Some(Duration::Read(read)) = &phase.duration {
+            all.push((read.name, &read.signature));
+        }
+    }
+    if let Some((_, spawn)) = &scene.player_spawn {
+        all.push((spawn.name, &spawn.signature));
+    }
+    for deal in &scene.deals {
+        all.push((deal.0.name, &deal.0.signature));
+    }
+    all
+}
+
+fn signatures(scene: &Definition) -> impl Iterator<Item = &Signature> {
+    rules_and_signatures(scene)
+        .into_iter()
+        .map(|(_, signature)| signature)
 }
 
 /// The name a refusal gives a scene.
@@ -100,7 +141,7 @@ pub(super) fn phases(definition: &mut Definition) -> Result {
             .any(|known| known.equals(value.as_ref()))
         {
             definition.phase_values.push(value);
-            definition.phases.push(super::PhaseDefinition::default());
+            definition.phases.push(PhaseDefinition::default());
         }
     }
     let kind = definition.known_phases.kind;
@@ -172,6 +213,7 @@ pub(crate) fn frames(
     for frame in frames {
         for need in &frame.needs {
             match need.kind {
+                NeedKind::Event | NeedKind::Offer | NeedKind::Flat | NeedKind::Deep => {}
                 NeedKind::Phase => {
                     let first = running.phase_values.first();
                     if first.is_none_or(|first| first.id() != need.id) {
@@ -207,13 +249,7 @@ fn rules(definition: &Definition, scene: &str) -> Result {
         .iter()
         .map(|value| value.any())
         .collect();
-    let in_phases = definition.phases.iter().flat_map(|phase| {
-        let expiry: &[crate::__derive::Rule] = match &phase.expiry {
-            Some(Expiry::Run(rules)) => rules,
-            _ => &[],
-        };
-        phase.enter.iter().chain(&phase.exit).chain(expiry)
-    });
+    let in_phases = definition.phases.iter().flat_map(PhaseDefinition::rules);
     let all = definition
         .main
         .iter()

@@ -36,6 +36,7 @@ mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
+mod idle;
 mod input;
 mod models;
 #[cfg(feature = "multiplayer")]
@@ -108,7 +109,8 @@ struct Description {
     local_settings: Vec<crate::settings::Local>,
     shared_settings: Vec<crate::settings::Shared>,
     capacity: u32,
-    look: crate::Look,
+    /// How a 3D game says its scenes are drawn, if it does.
+    look: Option<crate::Look>,
     rate: u32,
     library_set: usize,
     rules_module: Option<RulesModule>,
@@ -251,7 +253,7 @@ impl Game {
             local_settings: Vec::new(),
             shared_settings: Vec::new(),
             capacity: Self::DEFAULT_MAX_ENTITIES,
-            look: crate::Look::standard(),
+            look: None,
             rate: 60,
             library_set: crate::library::current(),
             rules_module: None,
@@ -409,8 +411,8 @@ impl Game {
                 ));
             }
         }
-        check_dimensions(&scenes)?;
-        check_acoustics(&scenes)?;
+        crate::scene::check::kind::scenes(&scenes, look.is_some())?;
+        crate::scene::check::unread::accepted(&scenes)?;
         let prefabs = Catalog::compile(prefabs, library_set)?;
         let initial_values = std::iter::once(value.as_ref()).chain(
             resources
@@ -818,8 +820,9 @@ impl Game {
             history_ticks,
             frames,
             views,
-            look,
+            look: look.unwrap_or_default(),
             effects,
+            idle: idle::Idle::default(),
             shown_scene: None,
             input_scene: None,
             test_picture_discarded: false,
@@ -892,57 +895,6 @@ impl Game {
         }
         Ok(game)
     }
-}
-
-/// A screen value a scene must say it starts with, or a change to it would do nothing.
-fn check_acoustics<Names>(scenes: &[(Names, Definition)]) -> Result {
-    let kind = TypeId::of::<crate::Acoustics>();
-    let silent = scenes.iter().find(|(_, scene)| {
-        scene.acoustics.is_none() && scene.frames.iter().any(|frame| frame.takes_screen(kind))
-    });
-    let Some((_, scene)) = silent else {
-        return Ok(());
-    };
-    Err(Error::refused(
-        "T0218",
-        scene.label,
-        "a frame function takes Screen<Acoustics>, and the scene does not say its acoustics",
-        "Add scene.acoustics(Acoustics::open()) to the scene.",
-    ))
-}
-
-/// A window is prepared for sprites or for models, so every scene of a game shows one of them.
-fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
-    // A scene that no type names is the only one of its game.
-    let named = |scene: &Definition| match scene.label {
-        "()" => "the game's one scene",
-        label => label,
-    };
-    let mut all = scenes.iter().map(|(_, scene)| scene);
-    let flat = all.clone().find(|scene| scene.camera.is_some());
-    let deep = all.find(|scene| scene.is_3d());
-    let (Some(flat), Some(deep)) = (flat, deep) else {
-        return Ok(());
-    };
-    let what = if deep.camera3d.is_some() {
-        "Camera3d"
-    } else {
-        "sky, a ground or acoustics, which only a 3D scene has"
-    };
-    let problem = if std::ptr::eq(flat, deep) {
-        format!("the scene has a Camera2d and a {what}")
-    } else {
-        format!(
-            "the scene has a Camera2d and scene {} has a {what}; one game is 2D or 3D throughout",
-            named(deep)
-        )
-    };
-    Err(Error::refused(
-        "T0215",
-        named(flat),
-        problem,
-        "Give every scene that shows a world a Camera3d, or every one a Camera2d. A scene with only an interface, such as a menu, needs no camera.",
-    ))
 }
 
 /// What a 3D game's pictures read besides a 2D game's. A 2D game keeps none of them, so its saves
@@ -1092,9 +1044,9 @@ macro_rules! settings {
                 self
             }
 
-            #[doc = example!("Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game ignores it.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.look(Look::standard().reflections(false));")]
+            #[doc = example!("Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game that sets one is refused.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.look(Look::standard().reflections(false));")]
             pub fn look(mut self, look: crate::Look) -> Self {
-                self.$description.look = look;
+                self.$description.look = Some(look);
                 self
             }
 
@@ -1275,6 +1227,8 @@ pub struct TestGame {
     /// How a 3D game's pictures are drawn. A 2D game's are not.
     look: crate::Look,
     pub(super) effects: std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
+    /// What the maker was told that nothing shows.
+    idle: idle::Idle,
     shown_scene: Option<u64>,
     input_scene: Option<u64>,
     test_picture_discarded: bool,

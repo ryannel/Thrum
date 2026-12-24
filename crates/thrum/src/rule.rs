@@ -541,7 +541,7 @@ pub trait Rules<M>: Scheduling<M> {
 pub trait Scheduling<M>: Sized {
     /// Run this rule or group once at the end of each interval.
     /// ```
-    /// use thrum::{Rules, Tick, seconds};
+    /// use thrum::prelude::*;
     /// fn advance(_: Tick) {}
     /// let _ = advance.every(seconds(2));
     /// ```
@@ -579,7 +579,7 @@ pub trait Scheduling<M>: Sized {
 
     /// Run this rule or group in ticks where a read-only condition holds.
     /// ```
-    /// use thrum::{Rules, Tick};
+    /// use thrum::prelude::*;
     /// fn advance(_: Tick) {}
     /// fn active(_: Tick) -> bool { true }
     /// let _ = (advance, advance).when(active);
@@ -601,7 +601,7 @@ pub trait Scheduling<M>: Sized {
     /// Run these rules when a paused tick admits input.
     ///
     /// ```
-    /// use thrum::{Game, Rules, Scene};
+    /// use thrum::prelude::*;
     /// fn accept_join() {}
     /// let _game = Game::new("Room").scene(|scene: &mut Scene| {
     ///     scene.rules(accept_join.even_when_paused());
@@ -680,7 +680,7 @@ phase_selections!((A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3));
 
 /// An ordered rule or group with a cadence or condition.
 /// ```
-/// use thrum::{ConfiguredRules, Rules, Scene, seconds};
+/// use thrum::{ConfiguredRules, prelude::*};
 /// let updates: ConfiguredRules = (|| {}).every(seconds(2)).when(|| true);
 /// Scene::<()>::default().rules(updates);
 /// ```

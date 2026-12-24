@@ -403,7 +403,7 @@ impl Material {
 
     fn tinted(mut self, tint: Color) -> Self {
         for (channel, by) in self.color.0.iter_mut().zip(tint.0) {
-            *channel = *channel * by;
+            *channel *= by;
         }
         self
     }
@@ -578,6 +578,12 @@ impl Shown<'_, Model> {
 impl FrameArgument for Shown<'_, Model> {
     type Scratch = ();
     type Item<'a> = Shown<'a, Model>;
+
+    fn needs(needs: &mut Vec<crate::frame::Need>) {
+        needs.push(crate::frame::Need::of::<Shown<'static, Model>>(
+            crate::frame::NeedKind::Deep,
+        ));
+    }
 
     fn item<'a>(
         (): &'a mut (),

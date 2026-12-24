@@ -451,7 +451,7 @@ impl ScreenInput {
                 self.context,
                 &self.remap.borrow(),
             );
-            self.heading = self.heading + Angle::degrees(num_or_zero(delta_deg));
+            self.heading += Angle::degrees(num_or_zero(delta_deg));
             if delta_deg.is_finite() {
                 self.look_raw += f64::from(delta_deg);
             }
@@ -485,7 +485,7 @@ impl ScreenInput {
             self.aims
                 .turn_mouse([dx, dy], self.context, &self.remap.borrow());
             self.physical = true;
-            self.heading = self.heading + Angle::degrees(num_or_zero(dx * 0.15));
+            self.heading += Angle::degrees(num_or_zero(dx * 0.15));
             if dx.is_finite() {
                 self.look_raw += f64::from(dx * 0.15);
                 if dx != 0.0 || (dy != 0.0 && self.aim_holds_mouse()) {

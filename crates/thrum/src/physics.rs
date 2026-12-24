@@ -14,7 +14,7 @@
 //! }
 //! let _ = Game::new("yard").scene(yard);
 //! ```
-use std::{cell::RefCell, sync::Arc};
+use std::{any::TypeId, cell::RefCell, sync::Arc};
 
 use thrum_core::{
     StableId,
@@ -1504,12 +1504,23 @@ fn refusal(error: StepError, entries: &[BodyEntry]) -> crate::Error {
 }
 
 /// The names the rigid-body steps are registered by.
-const STEP_NAME: &str = "thrum::physics::step";
+pub(crate) const STEP_NAME: &str = "thrum::physics::step";
 pub(crate) const STEP3D_NAME: &str = "thrum::physics3d::step";
 
 /// Whether a rule is one of the SDK's rigid-body steps.
 pub(crate) fn is_step(rule: &str) -> bool {
     rule == STEP_NAME || rule == STEP3D_NAME
+}
+
+/// Whether a scene's rules name the step that reads these settings.
+pub(crate) fn steps(scene: &crate::scene::Definition, settings: TypeId) -> bool {
+    let step = if settings == TypeId::of::<crate::Physics3d>() {
+        STEP3D_NAME
+    } else {
+        STEP_NAME
+    };
+    let mut rules = scene.main.iter();
+    rules.any(|(_, rule)| rule.invoke.name == step)
 }
 
 /// Give a scene that names a step what the step steps with: the scene's settings, or the

@@ -274,7 +274,7 @@ fn run_and_jump(
         jump.jumped.send(Jumped { at: at.position });
     }
     if controls.jump.released && hero.velocity.y > 0 {
-        hero.velocity.y = hero.velocity.y * 0.5;
+        hero.velocity.y *= 0.5;
     }
 
     let moved = jump

@@ -1,0 +1,399 @@
+//! What a game writes that nothing in it uses: refused where that is never right, and told once
+//! where it can be.
+
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Tag;
+#[derive(Command)]
+struct Buy(u16);
+#[derive(Event)]
+struct Rang;
+#[derive(Event)]
+struct Knocked;
+#[derive(Resource, Default)]
+struct Score(u32);
+#[derive(Settings)]
+struct Feel {
+    #[toggle]
+    ready: bool,
+}
+#[derive(Settings)]
+struct Glare {
+    #[toggle]
+    bright: bool,
+}
+#[derive(Scene, Default)]
+struct Menu;
+#[derive(Scene)]
+struct Arena;
+#[derive(Scene)]
+struct Lost;
+#[derive(Actions)]
+struct Roll {
+    #[bind(Key::Space)]
+    push: Button,
+}
+
+fn flat() -> Camera2d {
+    Camera2d::fit_height(10.0)
+}
+
+fn deep() -> Camera3d {
+    Camera3d::looking_at([0.0, 5.0, 5.0], [0.0, 0.0, 0.0])
+}
+
+fn tagged(_: Query<'_, &Tag>) {}
+
+/// Start the game and hold what refuses it against the sentences it has to say.
+fn refused(code: &str, says: &[&str], scene: impl FnOnce(&mut Scene) + 'static) {
+    let error = Game::new("Room")
+        .scene(scene)
+        .test()
+        .err()
+        .unwrap_or_else(|| panic!("{says:?} was not refused"));
+    let text = error.to_string();
+    assert_eq!(error.code(), code, "{text}");
+    for part in says {
+        assert!(text.contains(part), "{part:?} is not in: {text}");
+    }
+}
+
+/// Everything a game's screen says in three pictures.
+fn said(scene: impl FnOnce(&mut Scene) + 'static) -> Vec<String> {
+    let mut game = Game::new("Room").scene(scene).test().expect("game");
+    for _ in 0..3 {
+        game.step_ticks(30).expect("step");
+        game.screen().picture(true).expect("picture");
+    }
+    game.screen().diagnostics().to_vec()
+}
+
+/// Assert that one sentence was said, once.
+fn told(parts: &[&str], scene: impl FnOnce(&mut Scene) + 'static) {
+    let lines = said(scene);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    for part in parts {
+        assert!(lines[0].contains(part), "{part:?} is not in: {}", lines[0]);
+    }
+}
+
+#[test]
+fn a_setting_of_the_other_kind_of_scene_is_refused_with_its_counterpart() {
+    refused(
+        "T0221",
+        &["scene.background(..)", "scene.sky(..)"],
+        |scene| {
+            scene.camera(deep());
+            scene.background(Color::NIGHT);
+        },
+    );
+    refused("T0221", &["scene.lighting(..)", "Light3d"], |scene| {
+        scene.camera(deep());
+        scene.lighting(Lighting2d::ambient(Color::NIGHT));
+    });
+    refused("T0221", &["scene.shader(..)"], |scene| {
+        scene.camera(deep());
+        scene.shader(ShaderAsset::new("tint"));
+    });
+    refused("T0221", &["scene.max_particles(..)"], |scene| {
+        scene.camera(deep());
+        scene.max_particles(10);
+    });
+    let game = Game::new("Room").scene(|scene: &mut Scene| scene.camera(flat()));
+    let error = game.look(Look::plain()).test().err().expect("refused");
+    assert!(
+        error.to_string().contains("no scene of the game is 3D"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_frame_function_that_draws_in_the_other_kind_of_game_is_refused() {
+    refused("T0221", &["Draw2d", "are 3D", "Model"], |scene| {
+        scene.camera(deep());
+        scene.each_frame(|_: Draw2d<'_>| {});
+    });
+    refused("T0221", &["Shown<Sprite>", "Shown<Model>"], |scene| {
+        scene.camera(deep());
+        scene.each_frame(|_: Shown<'_, Sprite>| {});
+    });
+    refused(
+        "T0221",
+        &["Shown<Model>", "are 2D", "Shown<Sprite>"],
+        |scene| {
+            scene.camera(flat());
+            scene.each_frame(|_: Shown<'_, Model>| {});
+        },
+    );
+    refused(
+        "T0218",
+        &["Screen<Camera3d>", "Screen<Camera2d>"],
+        |scene| {
+            scene.camera(flat());
+            scene.each_frame(|_: Screen<'_, Camera3d>| {});
+        },
+    );
+    refused(
+        "T0218",
+        &["Screen<Camera2d>", "Screen<Camera3d>"],
+        |scene| {
+            scene.camera(deep());
+            scene.each_frame(|_: Screen<'_, Camera2d>| {});
+        },
+    );
+    refused("T0218", &["Screen<Sky>", "scene.background(..)"], |scene| {
+        scene.camera(flat());
+        scene.each_frame(|_: Screen<'_, Sky>| {});
+    });
+}
+
+#[test]
+fn physics_settings_without_a_step_name_the_step() {
+    refused(
+        "T0221",
+        &["scene.physics3d(..)", "physics3d::step"],
+        |scene| {
+            scene.physics3d(Physics3d::gravity(vec3(0, -2, 0)));
+        },
+    );
+    refused(
+        "T0221",
+        &["scene.physics2d(..)", "physics::step"],
+        |scene| {
+            scene.physics2d(Physics2d::gravity(vec2(0, -2)));
+        },
+    );
+}
+
+#[test]
+fn a_camera_or_a_control_line_without_a_character_asks_for_one() {
+    refused(
+        "T0222",
+        &["the camera follows", "scene.players().spawn(..)"],
+        |scene| {
+            scene.camera(Camera3d::following_my_character());
+        },
+    );
+    refused("T0222", &["the camera follows"], |scene| {
+        scene.camera(flat().following_my_character());
+    });
+    refused("T0222", &["controls a player's character"], |scene| {
+        scene.players().control(|_: &Tag, _: &Roll| {});
+    });
+    // A rule that hands characters over is as good as a spawn line.
+    let given = Game::new("Room").scene(|scene: &mut Scene| {
+        scene.camera(flat().following_my_character());
+        scene.rules(|_: PlayersMut<'_>| {});
+    });
+    given.test().expect("a rule may hand over a character");
+}
+
+#[test]
+fn a_scene_that_accepts_one_nobody_described_names_it() {
+    let game = Game::new("Room").scene(|scene: &mut Scene<Menu>| scene.accepts::<Lost>());
+    let error = game.test().err().expect("refused").to_string();
+    assert!(
+        error.contains("Menu") && error.contains("accepts Lost"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_look_without_a_camera_to_show_it_asks_for_the_camera() {
+    refused("T0301", &["Model", "scene.camera(Camera3d::"], |scene| {
+        scene.camera(flat());
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((Transform3d::at(0, 0, 0), Model::sphere(1)));
+        });
+    });
+    refused("T0301", &["Shape2d", "scene.camera(Camera2d::"], |scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((Transform2d::at(0, 0), Shape2d::circle(1)));
+        });
+    });
+    refused("T0301", &["Body3d", "physics3d::step"], |scene| {
+        scene.camera(deep());
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn((Transform3d::at(0, 0, 0), Body3d::dynamic()));
+        });
+    });
+}
+
+#[test]
+fn an_entity_that_nothing_shows_is_told_of_once() {
+    told(
+        &["Shape2d: an entity with Tag has one", "Give it a Model"],
+        |scene| {
+            scene.camera(deep());
+            scene.rules(tagged);
+            scene.on_enter(|mut entities: Entities<'_>| {
+                for x in 0..3 {
+                    entities.spawn((Tag, Transform2d::at(x, 0), Shape2d::circle(1)));
+                }
+            });
+        },
+    );
+    told(
+        &["Model: an entity with Tag has one and no Transform3d"],
+        |scene| {
+            scene.camera(deep());
+            scene.rules(tagged);
+            scene.on_enter(|mut entities: Entities<'_>| {
+                entities.spawn((Tag, Model::sphere(1)));
+            });
+        },
+    );
+    // One that comes while the game runs is found as well.
+    told(
+        &["Shape2d: an entity with Tag has one and no Transform2d"],
+        |scene| {
+            scene.camera(flat());
+            scene.rules(tagged);
+            scene.rules(|mut entities: Entities<'_>, tick: Tick| {
+                if tick.every(seconds(1)) {
+                    entities.spawn((Tag, Shape2d::circle(1)));
+                }
+            });
+        },
+    );
+}
+
+#[test]
+fn a_body_in_a_scene_that_never_steps_is_told_of_once() {
+    let bodies = |scene: &mut Scene, body: Body3d| {
+        scene.camera(deep());
+        scene.rules((tagged, |_: Query<'_, &mut Body3d>, _: Space3d<'_>| {}));
+        scene.on_enter(move |mut entities: Entities<'_>| {
+            let place = Transform3d::at(0, 5, 0);
+            entities.spawn((Tag, place, Collider3d::sphere(1), body));
+        });
+    };
+    told(
+        &["Body3d: an entity with Tag", "physics3d::step"],
+        move |scene| bodies(scene, Body3d::dynamic()),
+    );
+    assert_eq!(said(move |scene| bodies(scene, Body3d::fixed())), [""; 0]);
+    let stepped = said(move |scene| {
+        bodies(scene, Body3d::dynamic());
+        scene.rules(physics3d::step);
+    });
+    assert_eq!(stepped, [""; 0]);
+}
+
+#[test]
+fn a_dressing_on_something_that_is_not_shown_is_told_of_once() {
+    fn room(scene: &mut Scene) {
+        scene.camera(deep());
+        scene.rules(tagged);
+        scene.each_frame(
+            |tags: Query<'_, Entity, With<Tag>>, mut shown: Shown<'_, Model>| {
+                for tag in &tags {
+                    shown.of(tag).turn_y(1.0);
+                }
+            },
+        );
+    }
+    told(
+        &["Shown<Model>: an entity with Tag has no Model"],
+        |scene| {
+            room(scene);
+            scene.on_enter(|mut entities: Entities<'_>| {
+                entities.spawn((Tag, Transform3d::at(0, 0, 0)));
+            });
+        },
+    );
+    // What the entity carries is shown where the dressing puts it.
+    let carried = said(|scene| {
+        room(scene);
+        scene.on_enter(|mut entities: Entities<'_>| {
+            let holder = entities.spawn((Tag, Transform3d::at(0, 0, 0)));
+            let hat = entities.spawn((Transform3d::at(0, 1, 0), Model::sphere(1)));
+            entities
+                .attach(hat)
+                .to(holder)
+                .keep_local(Transform3d::at(0, 1, 0));
+        });
+    });
+    assert_eq!(carried, [""; 0]);
+}
+
+#[test]
+fn a_command_that_no_rule_reads_is_told_of_once() {
+    fn sends(mut outbox: Outbox<'_>) {
+        assert_eq!(outbox.send(Buy(3)), Delivery::Queued);
+    }
+    told(&["Buy:", "Commands<Buy>"], |scene| scene.each_frame(sends));
+    let read = said(|scene| {
+        scene.each_frame(sends);
+        scene.rules(|mut commands: Commands<'_, Buy>| {
+            assert!(commands.read().all(|(_, buy)| buy.0 == 3));
+        });
+    });
+    assert_eq!(read, [""; 0]);
+}
+
+#[test]
+fn the_check_says_what_nothing_reads() {
+    let game = Game::new("Room")
+        .scene(|scene: &mut Scene<Menu>| {
+            scene.accepts::<Menu>();
+            scene.resource(Score(0));
+            scene.rules((
+                |mut rang: Emit<'_, Rang>| rang.send(Rang),
+                |knocks: Events<'_, Knocked>| assert_eq!(knocks.read().len(), 0),
+                |contacts: Events<'_, Contact3d>| assert_eq!(contacts.read().len(), 0),
+            ));
+            scene.each_frame(|_: Screen<'_, Lighting2d>| {});
+            scene.each_frame(|_: Screen<'_, ShaderInputs>| {});
+        })
+        .scene(|_: &mut Scene<Arena>| {})
+        .settings::<Feel>()
+        .local_settings::<Glare>();
+    let lines = game.__unread();
+    for part in [
+        "event Rang is sent, and no rule or frame function reads it",
+        "reads event Knocked, and no rule sends it. Send it with Emit<Knocked>",
+        "reads Contact3d, and it::used_by_nothing::Menu never moves bodies",
+        "resource Score is provided, and no rule or frame function reads it",
+        "setting Feel is registered, and no rule or frame function reads it",
+        "setting Glare is registered, and no frame function reads it",
+        "scene Arena is never entered",
+        "takes Screen<Lighting2d>, and no scene of the game is lit",
+        "takes Screen<ShaderInputs>, and no scene of the game has a shader",
+    ] {
+        assert!(
+            lines.iter().any(|line| line.contains(part)),
+            "{part:?} is not in {lines:#?}"
+        );
+    }
+    assert_eq!(lines.len(), 9, "{lines:#?}");
+}
+
+#[test]
+fn the_check_says_nothing_of_a_game_whose_every_part_is_read() {
+    let game = Game::new("Room")
+        .scene(|scene: &mut Scene<Menu>| {
+            scene.accepts::<Arena>();
+            scene.rules((
+                |mut rang: Emit<'_, Rang>, score: Res<'_, Score>| {
+                    assert!(
+                        score.0 == 0
+                            || !{
+                                rang.send(Rang);
+                                true
+                            }
+                    );
+                },
+                |rings: Events<'_, Rang>, feel: Res<'_, Feel>| {
+                    assert!(feel.ready || rings.read().len() < 2);
+                },
+            ));
+            scene.each_frame(|glare: Screen<'_, Glare>| assert!(!glare.bright));
+        })
+        .scene(|_: &mut Scene<Arena>| {})
+        .resource(Score(0))
+        .settings::<Feel>()
+        .local_settings::<Glare>();
+    assert_eq!(game.__unread(), [""; 0]);
+}

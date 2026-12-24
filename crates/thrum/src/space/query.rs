@@ -608,7 +608,7 @@ impl<'t> Motion<'t> {
 
     /// Sweep the entity's collider against the motion of other colliders.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
     /// ```
     pub fn sweep(&self) -> Swept<'t> {
@@ -627,61 +627,61 @@ impl<'t> Motion<'t> {
 /// A contact produced by a sweep.
 #[derive(Data, Copy)]
 /// ```
-/// use thrum::prelude::*;
+/// use thrum::{Hit, prelude::*};
 /// fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
 /// ```
 pub struct Hit {
     /// The collider hit.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn struck(hit: Hit) -> Option<Entity> { hit.entity }
     /// ```
     pub entity: Option<Entity>,
     /// The struck collider's layer.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn struck_layer(hit: Hit) -> Layer { hit.layer }
     /// ```
     pub layer: Layer,
     /// The point touched on the struck collider.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn decal_at(hit: Hit) -> Vec2 { hit.point }
     /// ```
     pub point: Vec2,
     /// The direction out of the struck collider.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn on_floor(hit: Hit) -> bool { hit.normal.y > 0.0 }
     /// ```
     pub normal: Vec2,
     /// Elapsed fraction of the full path at first contact.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn before_halfway(hit: Hit) -> bool { hit.fraction < 0.5 }
     /// ```
     pub fraction: Num,
     /// The mover's centre at first contact.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn centre_at_impact(hit: Hit) -> Vec2 { hit.mover_position }
     /// ```
     pub mover_position: Vec2,
     /// Displacement from first contact to the end of the mover's path.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn intended_end(hit: Hit) -> Vec2 { hit.mover_position + hit.remaining_motion }
     /// ```
     pub remaining_motion: Vec2,
     /// Starting penetration, or zero when the two shapes touch.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn pushed_out(hit: Hit) -> Vec2 { hit.mover_position + hit.normal * hit.depth }
     /// ```
     pub depth: Num,
     /// Relative speed along the normal, positive if closing.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn moving_in(hit: Hit) -> bool { hit.approach_speed > 0.0 }
     /// ```
     pub approach_speed: Num,
@@ -754,7 +754,7 @@ impl<'t> Swept<'t> {
 
     /// The earliest contact, with ties by spawn order.
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{Hit, prelude::*};
     /// fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
     /// ```
     pub fn first_hit(&self) -> Option<Hit> {

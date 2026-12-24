@@ -7,6 +7,10 @@
         reason = "a game's rules compile without the picture, which reads the rest"
     )
 )]
+#![expect(
+    clippy::implied_bounds_in_impls,
+    reason = "rustc names the parameter that is wrong when the looser bound stands first"
+)]
 
 extern crate self as thrum;
 

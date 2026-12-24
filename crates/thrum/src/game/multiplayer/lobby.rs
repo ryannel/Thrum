@@ -176,19 +176,19 @@ impl NewGame {
         let panel = lobby.panel;
         let mut game = self.scene(move |scene: &mut Scene<Lobby>| {
             if let Some(start) = scene_start {
-                scene.accepts_id(start.id());
+                scene.accepts_kind(start.id(), start.name());
             }
             if ready {
                 scene.resource(ReadyMarks::default());
             }
             if let Some(scene_id) = continued {
-                scene.accepts_id(scene_id);
+                scene.accepts_kind(scene_id, "the lobby's scene");
             }
             if has_checkpoint {
                 scene.resource(LobbyCheckpoint::default());
             }
             if let Some(scene_id) = selected {
-                scene.accepts_id(scene_id);
+                scene.accepts_kind(scene_id, "the lobby's scene");
             }
             scene.each_frame(picture);
             if let Some(panel) = panel {

@@ -955,6 +955,11 @@ pub(crate) struct Speaker {
 }
 
 impl Speaker {
+    /// The entities whose sound a frame function changed in this picture.
+    pub(crate) fn dressed(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.shown.keys().copied()
+    }
+
     fn next_fraction(&mut self) -> f32 {
         // A screen's own variation: SplitMix64, never the world's random.
         self.seed = self.seed.wrapping_add(0x9e37_79b9_7f4a_7c15);

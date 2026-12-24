@@ -256,6 +256,45 @@ impl Loans {
     }
 }
 
+/// Refuse a component that nothing in the game reads. One of the SDK's own is read by a camera or a
+/// step, so registering it would only hide that nothing comes of it.
+pub(crate) fn unregistered(rule: &str, component: &'static str) -> Error {
+    let short = crate::scene::check::short(component);
+    let (problem, remedy) = match component.strip_prefix("thrum::").map(|_| short) {
+        Some("Model" | "Light3d") => (
+            format!("no scene of the game shows a {short}"),
+            "Make the scene 3D with scene.camera(Camera3d::looking_at(..)) or another Camera3d.",
+        ),
+        Some("Sprite" | "Shape2d" | "Light2d") => (
+            format!("no scene of the game shows a {short}"),
+            "Give the scene a camera with scene.camera(Camera2d::fit_height(..)).",
+        ),
+        Some("Body2d") => (
+            "no scene of the game moves a Body2d".to_owned(),
+            "Add physics::step to scene.rules(..), after the rules that push.",
+        ),
+        Some("Body3d") => (
+            "no scene of the game moves a Body3d".to_owned(),
+            "Add physics3d::step to scene.rules(..), after the rules that push.",
+        ),
+        Some("Collider2d") => (
+            "no rule of the game reads a Collider2d".to_owned(),
+            "Take Space2d in the rule that asks what it touches, or add physics::step to scene.rules(..).",
+        ),
+        Some("Collider3d") => (
+            "no rule of the game reads a Collider3d".to_owned(),
+            "Take Space3d in the rule that asks what it touches, or add physics3d::step to scene.rules(..).",
+        ),
+        _ => (
+            format!(
+                "component {component} is not registered, as no rule or frame function reads it"
+            ),
+            "Read it in a rule or a frame function, or register it with Game::component::<T>().",
+        ),
+    };
+    Error::refused("T0301", rule, problem, remedy)
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct AccessColumn {
     pub(crate) column: Column,
@@ -308,7 +347,6 @@ pub(crate) enum Parameter {
     #[cfg(feature = "multiplayer")]
     ConfirmedOnly(&'static str),
     /// The events a rule reads, which a trace counts.
-    #[cfg(feature = "dev")]
     Events(String, TypeId, &'static str),
 }
 
@@ -330,7 +368,6 @@ impl Parameter {
             Self::Space3d => "Space3d",
             #[cfg(feature = "multiplayer")]
             Self::ConfirmedOnly(name) => name,
-            #[cfg(feature = "dev")]
             Self::Events(name, ..) => name,
         }
     }
@@ -581,7 +618,6 @@ impl Signature {
                 | Parameter::GlyphIdentity(_) => {}
                 #[cfg(feature = "multiplayer")]
                 Parameter::ConfirmedOnly(_) => {}
-                #[cfg(feature = "dev")]
                 Parameter::Events(..) => {}
             }
         }
@@ -641,9 +677,8 @@ impl Signature {
                 | Parameter::Character(..)
                 | Parameter::CharacterIdentity(_)
                 | Parameter::Phase(..)
+                | Parameter::Events(..)
                 | Parameter::Random(_) => continue,
-                #[cfg(feature = "dev")]
-                Parameter::Events(..) => continue,
             };
             return Err(Error::refused(
                 "T0241",

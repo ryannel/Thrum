@@ -622,18 +622,13 @@ unsafe impl<E: Event> Param for Events<'_, E> {
     type State = Vec<E>;
     type Item<'t> = Events<'t, E>;
     fn describe(name: &str, list: &mut ParameterList) {
-        #[cfg(not(any(feature = "multiplayer", feature = "dev")))]
-        let _ = list;
         #[cfg(feature = "multiplayer")]
         list.confirmed_only("Events");
-        #[cfg(feature = "dev")]
         list.0.0.push(Parameter::Events(
             name.to_owned(),
             TypeId::of::<E>(),
             type_name::<E>(),
         ));
-        #[cfg(not(feature = "dev"))]
-        let _ = name;
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         state.clear();

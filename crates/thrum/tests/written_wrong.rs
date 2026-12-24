@@ -83,7 +83,8 @@ fn a_games_own_hit_is_not_the_preludes() {
         "mod rules { use thrum::prelude::*; #[derive(Event)] pub struct Hit; }
 use thrum::prelude::*;
 use rules::*;
-fn main() { let _ = Hit; let _: Result = Ok(()); }",
+fn struck(_: Hit) {}
+fn main() { struck(Hit); let _: Result = Ok(()); }",
     );
     assert!(
         output.status.success(),

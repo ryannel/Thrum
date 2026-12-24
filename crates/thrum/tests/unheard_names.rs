@@ -142,6 +142,10 @@ fn a_phase_that_says_what_follows_says_how_long_it_lasts() {
 fn a_function_reading_a_phase_its_scene_lacks_is_refused() {
     fn rule(_: Phase<'_, Stage>) {}
     fn writer(_: PhaseMut<'_, Stage>) {}
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the SDK lends parameters by value"
+    )]
     fn condition(stage: Phase<'_, Stage>) -> bool {
         stage.is(Stage::Won)
     }
@@ -215,6 +219,10 @@ fn going_to_an_undeclared_phase_refuses_the_tick_by_name() -> Result {
 #[test]
 fn a_frame_function_reads_the_phase_and_its_clock() -> Result {
     static SEEN: AtomicU32 = AtomicU32::new(0);
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the SDK lends parameters by value"
+    )]
     fn picture(stage: Phase<'_, Stage>) {
         assert!(!stage.is(Stage::Won));
         if stage.get() == Stage::Rolling && stage.time() == seconds(1) {

@@ -250,6 +250,11 @@ pub(crate) struct LightScene3d<'a> {
 }
 
 impl ScreenLights3d {
+    /// The entities whose lamp a frame function dressed in this picture.
+    pub(crate) fn dressed(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.dressing.keys().copied()
+    }
+
     pub(crate) fn begin(&mut self) {
         self.dressing.clear();
     }
@@ -423,6 +428,12 @@ impl Shown<'_, Light3d> {
 impl FrameArgument for Shown<'_, Light3d> {
     type Scratch = ();
     type Item<'a> = Shown<'a, Light3d>;
+
+    fn needs(needs: &mut Vec<crate::frame::Need>) {
+        needs.push(crate::frame::Need::of::<Shown<'static, Light3d>>(
+            crate::frame::NeedKind::Deep,
+        ));
+    }
 
     fn item<'a>(
         (): &'a mut (),
