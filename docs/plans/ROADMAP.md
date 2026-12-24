@@ -163,8 +163,8 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
   Bend and the starter asks for comes first.
 - **Cloth and soft bodies** ([what exists](DEFORMABLES/DESIGN.md)): cloaks on people first, then flags, nets and things that squash.
-- **Split screen** ([thought through](ARCHITECTURE.md#thought-through-and-not-built)): two players on one screen, and two variants
-  of a game side by side for a person and an agent to compare.
+- **Split screen** ([design](next/views.md)): two players on one screen, and two variants of a game side by side for a person and
+  an agent to compare.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
 - **Layered terrain and streamed worlds** for places larger than one valley.
