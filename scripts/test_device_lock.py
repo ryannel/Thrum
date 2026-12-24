@@ -68,13 +68,26 @@ class DeviceLock(unittest.TestCase):
             first = device_lock.take("gpu", 0)
             waiting = subprocess.Popen(device_lock.wrap("quiet", ["true"], wait="8s"), stderr=subprocess.PIPE, text=True)
             self.assertIn("waiting up to 8 s for gpu", waiting.stderr.readline())
-            # For half its wait it lets others start. Then it is next.
-            self.give_back(device_lock.take("gpu", 0))
-            time.sleep(4.5)
             self.assertIsNone(device_lock.take("gpu", 0), "it would keep out the one that measures")
             self.give_back(first)
             self.assertEqual(waiting.wait(), 0)
             waiting.stderr.close()
+
+    def test_whoever_waits_to_draw_comes_before_one_that_measures_for_a_while(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            drawing = [device_lock.take("gpu", 0) for _ in range(device_lock.SIDE_BY_SIDE["gpu"])]
+            commands = []
+            for devices in ("gpu", "quiet"):
+                commands.append(subprocess.Popen(device_lock.wrap(devices, ["true"], wait="30s"),
+                                                 stderr=subprocess.PIPE, text=True))
+                self.assertIn("waiting", commands[-1].stderr.readline())
+            self.give_back(drawing.pop())
+            self.assertEqual(commands[0].wait(), 0)
+            for files in drawing:
+                self.give_back(files)
+            self.assertEqual(commands[1].wait(), 0)
+            for command in commands:
+                command.stderr.close()
 
     def test_those_that_draw_and_those_that_measure_take_turns(self):
         order = []
