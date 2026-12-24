@@ -103,7 +103,7 @@ impl fmt::Display for SoilAsset {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
             MadeOf::Pictures(name) => write!(f, "{name:?}"),
-            MadeOf::Plain(material) => write!(f, "{:?}", material.color),
+            MadeOf::Plain(material) => write!(f, "{:?}", material.color.0.map(Num::float)),
         }
     }
 }
@@ -192,8 +192,8 @@ impl fmt::Debug for Soil {
             ("below", self.below),
             ("patchy", self.patchy),
         ] {
-            if let Some([from, to]) = range {
-                write!(f, " {name}({from:?}, {to:?})")?;
+            if let Some([from, to]) = range.map(|range| range.map(Num::float)) {
+                write!(f, " {name}({from}, {to})")?;
             }
         }
         if let Some(painted) = &self.painted {
@@ -236,6 +236,14 @@ impl Soil {
     pub fn steep(mut self, from: impl Into<Num>, to: impl Into<Num>) -> Self {
         self.steep = Some(pair(from, to));
         self
+    }
+
+    /// The name of the pictures it is made of, or none for one material all over.
+    pub(super) const fn pictures(&self) -> Option<u128> {
+        match self.made_of.0 {
+            MadeOf::Pictures(name) => Some(name.id),
+            MadeOf::Plain(_) => None,
+        }
     }
 
     /// Whether it lies where the ground is steep.
@@ -319,12 +327,12 @@ impl Soil {
             return Some(format!("{self:?} has a number that is not finite"));
         }
         if !(self.covers.0.is_finite() && self.covers > 0) {
-            return Some(format!("{soil} repeats every {:?} m", self.covers));
+            return Some(format!("{soil} repeats every {} m", self.covers.float()));
         }
         if let Some([wide, _]) = self.patchy
             && wide <= 0
         {
-            return Some(format!("{soil} lies in patches of {wide:?} m"));
+            return Some(format!("{soil} lies in patches of {} m", wide.float()));
         }
         let map = self.painted.as_ref()?.map.as_ref();
         map.err().map(|error| format!("{soil}: {error}"))

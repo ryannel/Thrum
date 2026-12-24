@@ -65,7 +65,8 @@ A soil is what the ground is made of. Six come with Thrum: `SoilAsset::GRASS`, `
 
 Where a soil begins it lies in tongues and islands, not along a line. Where two meet they mix as they do outdoors, by how
 high each stands: stones stay clear of the mud that fills the gaps. Where more than two would meet, the two with most of
-it stay. A ground has at most 128 soils.
+it stay. A ground has at most 128 soils. At most 32 of them may have pictures of their own, which take 11 MB each of the
+device's memory.
 
 `.steep(SoilAsset::ROCK)` and `.shore(SoilAsset::SAND)` on the `Terrain` itself are short for the usual cliff and
 waterside: rock from 30 to 42 degrees, and sand from 1.5 m down to 0.5 m.

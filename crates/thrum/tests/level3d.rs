@@ -343,11 +343,31 @@ fn ground_of_no_size_is_refused_with_the_nearest_one() {
             .map_or_default(|error| error.to_string())
     };
     let odd = refused(1_000, num(1.0));
-    assert!(odd.contains("T0631") && odd.contains("1024"), "{odd}");
+    assert!(odd.contains("T0631"), "{odd}");
+    assert!(odd.contains("Make it 1024 m across"), "{odd}");
     let vast = refused(20_000, num(1.0));
     assert!(vast.contains("T0631") && vast.contains("2048"), "{vast}");
     assert!(refused(0, num(1.0)).contains("T0631"));
     assert_eq!(refused(2_048, num(2.0)), "");
+}
+
+#[test]
+fn ground_has_no_more_soils_with_pictures_than_a_device_holds() {
+    let laid = |count: usize| {
+        let soil = |index: usize| {
+            let name: &'static str = format!("soils/{index}").leak();
+            Soil::new(SoilAsset::new(name)).above(4, 5)
+        };
+        // One that lies twice has its pictures once, and a colour has none.
+        let soils = (0..count).chain(0..count).map(soil);
+        let plain = (0..60).map(|_| Soil::new(Color::GREEN).above(4, 5));
+        let land = soils.chain(plain).fold(valley(), Terrain::soil);
+        standing_on(land.on(GROUND)).err()
+    };
+    // The valley has three of its own.
+    assert!(laid(29).is_none());
+    let refused = laid(30).expect("one too many").to_string();
+    assert!(refused.contains("33 soils with pictures"), "{refused}");
 }
 
 #[test]
@@ -367,5 +387,6 @@ fn a_height_that_changes_is_named_at_the_next_tick() -> Result {
         fault.contains("T0632") && fault.contains("at x "),
         "{fault}"
     );
+    assert!(!fault.contains("Num"), "{fault}");
     Ok(())
 }

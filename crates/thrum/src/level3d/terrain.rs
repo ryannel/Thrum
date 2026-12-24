@@ -1,5 +1,6 @@
 use std::{
     borrow::Cow,
+    collections::HashSet,
     fmt,
     sync::{Arc, OnceLock},
 };
@@ -88,6 +89,10 @@ const HIGHEST: f32 = 4_000.0;
 const LARGEST: i32 = 2_048;
 /// How far a function's ground may reach from the middle of the world.
 const FARTHEST: i32 = 8_192;
+/// Soils a ground may have.
+const SOILS: usize = 128;
+/// Soils with pictures of their own a ground may have. Each takes 11 MB of the device.
+const PICTURED: usize = 32;
 
 impl Terrain {
     /// Make a terrain from rows of heights in metres, `cell` metres apart, centred on the origin.
@@ -135,7 +140,7 @@ impl Terrain {
             ));
         }
         if fault.is_none() && !(cell.0.is_finite() && cell > 0) {
-            fault = Some(format!("cell: {cell:?} is not a distance"));
+            fault = Some(format!("cell: {} is not a distance", cell.float()));
         }
         let heights = heights.into_iter().map(|height| height.0).collect();
         Self::new(cell, width, depth, heights, fault.map(Fault::Field))
@@ -172,15 +177,14 @@ impl Terrain {
             let squares = (across / cell).min(largest) / Num::from(TILE_CELLS);
             let nearest = squares.round().max(Num::ONE) * Num::from(TILE_CELLS);
             let fault = (nearest * cell != across).then(|| {
-                let size = format!(
-                    "{across:?} m of {cell:?} m cells is {:?} cells a side",
-                    across / cell
-                );
+                let [across, cell, side] = [across, cell, across / cell].map(Num::float);
+                let size = format!("{across} m of {cell} m cells is {side} cells a side");
                 Fault::Size(size, nearest * cell)
             });
             (nearest.0.to_i32(), fault)
         } else {
-            let size = format!("{across:?} m of {cell:?} m cells is no ground");
+            let [across, cell] = [across, cell].map(Num::float);
+            let size = format!("{across} m of {cell} m cells is no ground");
             (TILE_CELLS, Some(Fault::Size(size, Num::from(1_024))))
         };
         let side = usize::try_from(cells).unwrap_or(0) + 1;
@@ -363,13 +367,24 @@ impl Terrain {
                         "{size}, where a side has 64 to {LARGEST} in a multiple of 64 and reaches \
                          {FARTHEST} m from the middle"
                     ),
-                    format!("Make it {nearest:?} m across, or change the size of its cells."),
+                    format!(
+                        "Make it {} m across, or change the size of its cells.",
+                        nearest.float()
+                    ),
                 ));
             }
             None => {}
         }
-        if self.soils.len() > 128 {
-            let soils = format!("{} soils, where 128 fit", self.soils.len());
+        if self.soils.len() > SOILS {
+            let soils = format!("{} soils, where {SOILS} fit", self.soils.len());
+            return Err(super::refused("terrain", soils));
+        }
+        let pictured: HashSet<_> = self.soils.iter().filter_map(Soil::pictures).collect();
+        if pictured.len() > PICTURED {
+            let soils = format!(
+                "{} soils with pictures of their own, where a device holds {PICTURED}",
+                pictured.len()
+            );
             return Err(super::refused("terrain", soils));
         }
         match self.soils.iter().find_map(Soil::fault) {
@@ -380,15 +395,16 @@ impl Terrain {
 
     /// What was found wrong with a function of heights since it was first asked.
     pub(crate) fn found(&self) -> Option<Error> {
-        let point = |at: [Number; 2]| format!("x {:?}, z {:?}", Num(at[0]), Num(at[1]));
+        let plain = |number: Number| Num(number).float();
+        let point = |at: [Number; 2]| format!("x {}, z {}", plain(at[0]), plain(at[1]));
         Some(match self.land.get()?.fault()? {
             thrum_land::Fault::TwoAnswers { at, heights } => Error::refused(
                 "T0632",
                 "Terrain::shaped",
                 format!(
-                    "the height function gave {:?} and then {:?} at {}",
-                    Num(heights[0]),
-                    Num(heights[1]),
+                    "the height function gave {} and then {} at {}",
+                    plain(heights[0]),
+                    plain(heights[1]),
                     point(at)
                 ),
                 "Use the function's arguments and constants alone: no counter, clock or other \
@@ -397,8 +413,8 @@ impl Terrain {
             thrum_land::Fault::Height { at, height } => super::refused(
                 "terrain",
                 format!(
-                    "the height function gave {:?} at {}",
-                    Num(height),
+                    "the height function gave {} at {}",
+                    plain(height),
                     point(at)
                 ),
             ),
