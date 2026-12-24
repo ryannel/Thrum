@@ -224,7 +224,7 @@ impl ProbeVolume {
         let staged_irr_size =
             u64::from(PROBES_PER_FRAME) * u64::from(IRRADIANCE_INTERIOR * IRRADIANCE_INTERIOR) * 16;
         let staged_dist_size =
-            u64::from(PROBES_PER_FRAME) * u64::from(DISTANCE_INTERIOR * DISTANCE_INTERIOR) * 8;
+            u64::from(PROBES_PER_FRAME) * u64::from(DISTANCE_INTERIOR * DISTANCE_INTERIOR) * 4;
 
         let config_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("probe volume config"),
@@ -476,7 +476,7 @@ impl ProbeVolume {
                         wgpu::TextureViewDimension::D2Array,
                     ),
                     binding::storage(6, compute_vis, false, 16),
-                    binding::storage(7, compute_vis, false, 8),
+                    binding::storage(7, compute_vis, false, 4),
                 ],
             })
             .into_raw();
@@ -540,7 +540,7 @@ impl ProbeVolume {
                 entries: &[
                     step_config_layout(),
                     binding::storage(1, compute_vis, true, 16),
-                    binding::storage(2, compute_vis, true, 8),
+                    binding::storage(2, compute_vis, true, 4),
                     binding::storage_texture(
                         3,
                         compute_vis,
@@ -709,7 +709,7 @@ impl ProbeVolume {
             ResourceDescriptor::Buffer {
                 bytes: u64::from(PROBES_PER_FRAME)
                     * u64::from(DISTANCE_INTERIOR * DISTANCE_INTERIOR)
-                    * 8,
+                    * 4,
                 usage: wgpu::BufferUsages::STORAGE,
             },
             ResourceScope::Transient,

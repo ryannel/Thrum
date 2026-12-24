@@ -457,8 +457,8 @@ pub(super) fn verify_volume() {
         "WP2.2 closed box vs open ground: open {open_rgb:?} (lum {open_lum:.4}), closed {closed_rgb:?} (lum {closed_lum:.4})"
     );
     assert!(
-        closed_lum < open_lum / 20.0,
-        "closed box centre lum {closed_lum:.4} must be under 1/20 of open ground {open_lum:.4}"
+        closed_lum < open_lum / 200.0,
+        "closed box centre lum {closed_lum:.4} must be under 1/200 of open ground {open_lum:.4}"
     );
 
     // 1b. Smooth metal wall inside the closed room vs under open sky (with ScreenSpace occlusion):

@@ -532,8 +532,7 @@ mod tests {
     #[derive(Clone, Copy, Debug)]
     struct CornerProbe {
         position: Vec3,
-        mean_distance: f32,
-        mean_distance_sq: f32,
+        sees: f32,
         active: bool,
     }
 
@@ -568,13 +567,11 @@ mod tests {
             let w_facing = facing * facing;
 
             let dist = (biased_position - corner.position).length();
-            let w_vis = if dist <= corner.mean_distance {
+            let w_vis = if dist <= corner.sees {
                 1.0
             } else {
-                let variance = (corner.mean_distance_sq
-                    - corner.mean_distance * corner.mean_distance)
-                    .max(1e-4);
-                let diff = dist - corner.mean_distance;
+                let variance = 0.015;
+                let diff = dist - corner.sees;
                 let chebyshev = variance / (variance + diff * diff);
                 chebyshev * chebyshev * chebyshev
             };
@@ -667,8 +664,7 @@ mod tests {
                 );
             CornerProbe {
                 position: pos,
-                mean_distance: 10.0,
-                mean_distance_sq: 100.0,
+                sees: 10.0,
                 active: true,
             }
         });
@@ -691,8 +687,7 @@ mod tests {
 
         // Now mark corner 7 (1, 1, 1) as seeing a wall at distance 0.25 (closer than the point).
         let mut corners_occluded = corners_all_open;
-        corners_occluded[7].mean_distance = 0.25;
-        corners_occluded[7].mean_distance_sq = 0.25 * 0.25 + 0.001;
+        corners_occluded[7].sees = 0.25;
         let weights_occ = eight_probe_weights(point, biased, normal, point, &corners_occluded);
         let total_occ: f32 = weights_occ.iter().sum();
         assert!(

@@ -7,7 +7,7 @@ const DIST_TILE: u32 = 12u;
 
 @group(0) @binding(0) var<uniform> probe_config: ProbeVolumeConfig;
 @group(0) @binding(1) var<storage, read> staged_irr: array<vec4<f32>>;
-@group(0) @binding(2) var<storage, read> staged_dist: array<vec2<f32>>;
+@group(0) @binding(2) var<storage, read> staged_dist: array<f32>;
 @group(0) @binding(3) var probe_irradiance_out: texture_storage_2d_array<rgba16float, write>;
 @group(0) @binding(4) var probe_distance_out: texture_storage_2d_array<rgba16float, write>;
 
@@ -83,6 +83,6 @@ fn main(
         let dsrc = oct_border_source(dx, dy, DIST_INTERIOR);
         let dist_val = staged_dist[dist_base + dsrc.y * DIST_INTERIOR + dsrc.x];
         let dist_coord = vec2<i32>(i32(sx * DIST_TILE + dx), i32(tile_row * DIST_TILE + dy));
-        textureStore(probe_distance_out, dist_coord, i32(cascade_idx), vec4<f32>(dist_val, 0.0, 0.0));
+        textureStore(probe_distance_out, dist_coord, i32(cascade_idx), vec4<f32>(dist_val, 0.0, 0.0, 0.0));
     }
 }

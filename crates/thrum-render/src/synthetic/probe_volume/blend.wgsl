@@ -1,12 +1,12 @@
 // LIGHTING WP2: Probe volume blend and relocation pass.
 //
 // Integrates traced RayBatchResult records into the updated probes' irradiance and
-// distance moments, relocates probes out of geometry (Majercik 2021), and writes
+// distances, relocates probes out of geometry (Majercik 2021), and writes
 // the blended interior texels to a compact staging buffer so the write pass can
 // commit interior + octahedral wrap borders cleanly into the atlases.
 
 // Per-updated-probe staging record:
-//   probe_idx (u32), 36 irradiance vec4s (6x6), 100 distance vec2s (10x10).
+//   probe_idx (u32), 36 irradiance vec4s (6x6), 100 distances (10x10).
 // Stored in two flat arrays for compact alignment.
 const PROBE_STATE_NEW: u32 = 0u;
 const PROBE_STATE_ACTIVE: u32 = 1u;
@@ -17,13 +17,13 @@ const RESTARTING_MOVES: u32 = 4u;
 // How the light a probe's rays see tells that something changed. Each sample is measured in the
 // probe's own noise, never taken for less than NOISE_FLOOR of what it sees, and what keeps to one
 // side past SLACK adds up. A lasting shift of two deviations is found in a few updates, and one as
-// large as an opened door in two.
+// large as an opened door in the first.
 const NOISE_FLOOR: f32 = 0.025;
 const SLACK: f32 = 0.75;
 const CHANGED: f32 = 6.0;
-// Updates for which a probe follows a change, and the most it then keeps of its mean at each.
+// Updates for which a probe follows a change. It drops most of its old mean at the first and less
+// at each after it.
 const FOLLOWING_UPDATES: u32 = 8u;
-const FOLLOWING_HYSTERESIS: f32 = 0.6;
 const IRR_INTERIOR: u32 = 6u;
 const IRR_TILE: u32 = 8u;
 const DIST_INTERIOR: u32 = 10u;
@@ -37,7 +37,7 @@ const PI: f32 = 3.14159265359;
 @group(0) @binding(4) var probe_irradiance_in: texture_2d_array<f32>;
 @group(0) @binding(5) var probe_distance_in: texture_2d_array<f32>;
 @group(0) @binding(6) var<storage, read_write> staged_irr: array<vec4<f32>>;
-@group(0) @binding(7) var<storage, read_write> staged_dist: array<vec2<f32>>;
+@group(0) @binding(7) var<storage, read_write> staged_dist: array<f32>;
 
 var<workgroup> shared_dir: array<vec3<f32>, 64>;
 var<workgroup> shared_rad: array<vec3<f32>, 64>;
@@ -79,7 +79,7 @@ fn keep(slot: u32, tid: u32, probe_idx: u32) {
     for (var t = tid; t < DIST_INTERIOR * DIST_INTERIOR; t = t + 64u) {
         let corner = tile_corner(probe_idx, DIST_TILE);
         let texel = corner.xy + vec2<i32>(i32(1u + t % DIST_INTERIOR), i32(1u + t / DIST_INTERIOR));
-        staged_dist[slot * (DIST_INTERIOR * DIST_INTERIOR) + t] = textureLoad(probe_distance_in, texel, corner.z, 0).rg;
+        staged_dist[slot * (DIST_INTERIOR * DIST_INTERIOR) + t] = textureLoad(probe_distance_in, texel, corner.z, 0).r;
     }
 }
 
@@ -216,7 +216,7 @@ fn main(
             } else {
                 let away = sample - st.seen.x;
                 let noise = sqrt(st.seen.y) + NOISE_FLOOR * max(st.seen.x, sample) + 1e-5;
-                let deviations = clamp(away / noise, -4.0, 4.0);
+                let deviations = clamp(away / noise, -8.0, 8.0);
                 let rise = max(st.seen.z + deviations - SLACK, 0.0);
                 let fall = max(st.seen.w - deviations - SLACK, 0.0);
                 if max(rise, fall) > CHANGED {
@@ -230,7 +230,8 @@ fn main(
             }
         }
         if following > 0u {
-            keeps = min(keeps, FOLLOWING_HYSTERESIS);
+            let since = f32(FOLLOWING_UPDATES - following);
+            keeps = min(keeps, (since + 0.5) / (since + 2.0));
             following -= 1u;
         }
         shared_hysteresis = select(keeps, 1.0, inside);
@@ -282,7 +283,9 @@ fn main(
         staged_irr[slot * (IRR_INTERIOR * IRR_INTERIOR) + tid] = vec4<f32>(blended, 1.0);
     }
 
-    // Threads 0..63 looping over 10x10 = 100 interior distance texels.
+    // Threads 0..63 looping over 10x10 = 100 interior distance texels. The mean is of nearness, so a
+    // direction that skims the edge of a roof counts as blocked and the sky past the edge does not
+    // light the room below.
     let max_dist = spacing * 1.15;
     for (var t = tid; t < DIST_INTERIOR * DIST_INTERIOR; t = t + 64u) {
         let lx = t % DIST_INTERIOR;
@@ -290,28 +293,21 @@ fn main(
         let oct = ((vec2<f32>(f32(lx), f32(ly)) + vec2<f32>(0.5)) / f32(DIST_INTERIOR)) * 2.0 - vec2<f32>(1.0);
         let texel_dir = oct_decode(oct);
 
-        var sum_d = 0.0;
-        var sum_d2 = 0.0;
+        var sum_near = 0.0;
         var sum_w = 0.0;
         for (var r = 0u; r < rays_per_probe; r = r + 1u) {
-            let d = select(min(shared_dist[r], max_dist), 0.0, shared_kind[r] == 2u);
+            let d = min(shared_dist[r], max_dist) * select(1.0, 0.2, shared_kind[r] == 2u);
             let cos_w = max(dot(texel_dir, shared_dir[r]), 0.0);
             let w = pow(cos_w, 64.0);
-            sum_d += d * w;
-            sum_d2 += (d * d) * w;
+            sum_near += w / max(d, 1e-3);
             sum_w += w;
         }
-        let new_moments = select(
-            vec2<f32>(max_dist, max_dist * max_dist),
-            vec2<f32>(sum_d / sum_w, sum_d2 / sum_w),
-            sum_w > 1e-6,
-        );
+        let distance = select(max_dist, sum_w / sum_near, sum_w > 1e-6);
         let tile_origin = vec2<i32>(
             i32(sx * DIST_TILE + 1u + lx),
             i32((sy * dims.z + sz) * DIST_TILE + 1u + ly),
         );
-        let old_moments = textureLoad(probe_distance_in, tile_origin, i32(cascade_idx), 0).rg;
-        let blended = mix(new_moments, old_moments, base_hysteresis);
-        staged_dist[slot * (DIST_INTERIOR * DIST_INTERIOR) + t] = blended;
+        let old = textureLoad(probe_distance_in, tile_origin, i32(cascade_idx), 0).r;
+        staged_dist[slot * (DIST_INTERIOR * DIST_INTERIOR) + t] = mix(distance, old, base_hysteresis);
     }
 }
