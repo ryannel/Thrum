@@ -371,6 +371,23 @@ fn sun_cascade_layout_cast_width_reaches_a_triangle_far_from_the_middle_of_its_r
     assert!((width - 2.0).abs() < 1e-5, "cast width {width}");
 }
 
+/// Two boxes that each lack the face towards -x. The larger one's mouth stands in the middle of both, so the search
+/// samples points in the very plane of the opening.
+#[test]
+fn sun_cascade_layout_cast_width_counts_a_box_whose_mouth_holds_a_sample() {
+    let mut boxes = Geometry::default();
+    for (centre, size) in [
+        (Vec3::ZERO, Vec3::splat(2.0)),
+        (Vec3::new(0.5, 2.0, 0.0), Vec3::new(1.0, 3.0, 3.0)),
+    ] {
+        let start = boxes.indices.len();
+        boxes.box_at(centre, size);
+        boxes.indices.drain(start..start + 6);
+    }
+    let width = boxes.width();
+    assert!((width - 3.0).abs() < 1e-5, "cast width {width}");
+}
+
 #[test]
 fn sun_cascade_layout_cast_width_uses_triangles_and_covers_texel_centres() {
     let mut box_mesh = Geometry::default();

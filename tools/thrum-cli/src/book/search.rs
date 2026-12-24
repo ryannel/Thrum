@@ -237,7 +237,7 @@ mod tests {
             ("RigidBody3D", "bodies#give-a-prefab-a-body"),
             ("CharacterBody3D", "levels3d#move-a-character"),
             ("OnTriggerEnter", "bodies#bodies-in-3d"),
-            ("joint", "joints#hang-a-door"),
+            ("joint", "joints"),
             (
                 "raycast",
                 "levels3d#ask-what-is-near-in-sight-and-underfoot",

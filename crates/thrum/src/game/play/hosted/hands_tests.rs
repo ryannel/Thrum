@@ -37,10 +37,6 @@ enum Page {
     Settings,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "rules take their parameters by value"
-)]
 fn push(_: Inputs<'_, Drive>) {}
 
 #[expect(
@@ -123,7 +119,7 @@ impl Shown {
         game.work_hands(&mut Reach { display, now }, now);
         game.keep_tool_hold().expect("the hold");
         assert!(game.publish_screen_page());
-        let extent = EXTENT.map(|side| f32::from(u16::try_from(side).unwrap()));
+        let extent = EXTENT.map(|side| f32::from(u16::try_from(side).expect("a small side")));
         game.draw_sample(0.0, Some(1.0), Some(extent))
             .expect("a picture");
         self.display
