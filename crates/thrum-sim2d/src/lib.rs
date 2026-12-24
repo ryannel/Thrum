@@ -6,6 +6,8 @@ use thrum_core::profile::{Number, StateEncode, Vector};
 pub mod bodies;
 mod fixed;
 pub use fixed::FixedCollision;
+mod moving;
+pub use moving::MovingCircles;
 mod shape;
 mod sweep;
 pub use shape::Shape;
@@ -121,6 +123,12 @@ impl CircleIndex {
                 return Err(QueryError::Body(circle.slot));
             }
         }
+        self.fill(circles);
+        Ok(())
+    }
+
+    /// Replace the grid from valid circles, which each cell keeps in the order given.
+    fn fill(&mut self, circles: &[Circle]) {
         self.cells.resize(
             (circles.len() * 2).max(1).next_power_of_two(),
             Cell::default(),
@@ -188,7 +196,16 @@ impl CircleIndex {
             }
             std::mem::swap(&mut self.ordered_cells, &mut self.ordering_scratch);
         }
-        Ok(())
+    }
+
+    /// Visit every circle that is not oversize.
+    fn each(&self, mut visit: impl FnMut(&Circle)) {
+        for &(_, bucket) in &self.ordered_cells {
+            let cell = &self.cells[bucket];
+            self.sorted[cell.start..cell.start + cell.count]
+                .iter()
+                .for_each(&mut visit);
+        }
     }
 
     /// Visit every touching circle in oversize then cell row, column, slot order.
