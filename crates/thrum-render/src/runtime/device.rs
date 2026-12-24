@@ -10,6 +10,7 @@ use crate::{
     capabilities::DeviceCapabilities,
     contribution::ContributionPasses,
     present::{SurfacePresenter, SurfaceProfile},
+    solid::Solid,
     sprite::{InterfaceConfig, interface::PreparedInterface},
     synthetic::{FrameLighting, SyntheticScene},
 };
@@ -29,7 +30,7 @@ pub struct DevicePrepareInputs {
 }
 
 enum RetainedScene {
-    ThreeD(Box<RetainedThreeD>),
+    ThreeD(Solid<RetainedThreeD>),
     TwoD(crate::sprite::SpriteScene),
 }
 
@@ -244,7 +245,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 )?;
                 let mut scene = self.scene.clone();
                 scene.view = frame.view;
-                RetainedScene::ThreeD(Box::new(RetainedThreeD {
+                RetainedScene::ThreeD(Solid::new(RetainedThreeD {
                     scene,
                     lighting: frame.lighting,
                     exposure: prepared.fallback_exposure(),

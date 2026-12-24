@@ -11,6 +11,7 @@ use crate::{
     capabilities::{DeviceCapabilities, RayStructureSelection},
     contribution::ContributionPasses,
     present::{SurfacePresenter, SurfaceProfile},
+    solid::Solid,
     sprite::{PreparedSprites, SpriteTarget, interface::SpriteInputs},
     synthetic::{
         CaptureSource, ForwardObservationRequest, ForwardObservationSelection, FrameLighting,
@@ -109,7 +110,7 @@ pub(super) fn rebuild_3d_contribution(
 }
 
 pub(super) enum PreparedRenderer {
-    ThreeD(Box<PreparedSynthetic>),
+    ThreeD(Solid<PreparedSynthetic>),
     TwoD(Box<PreparedSprites>),
 }
 
@@ -122,7 +123,7 @@ impl PreparedRenderer {
 }
 
 pub(super) enum TargetInputs {
-    ThreeD(Box<SyntheticTargetInputs>),
+    ThreeD(Solid<SyntheticTargetInputs>),
     TwoD(Box<PreparedSprites>),
 }
 
@@ -173,7 +174,7 @@ impl TargetPreparation {
     pub(super) fn new(prepared: &PreparedRenderer) -> Self {
         let (inputs, timing) = match prepared {
             PreparedRenderer::ThreeD(scene) => (
-                TargetInputs::ThreeD(Box::new(scene.target_inputs())),
+                TargetInputs::ThreeD(Solid::new(scene.target_inputs())),
                 Some(SceneTimingLayout::from(&**scene)),
             ),
             PreparedRenderer::TwoD(scene) => {
@@ -261,7 +262,7 @@ impl PreparedRenderer {
 }
 
 pub(super) enum FrameTarget {
-    ThreeD(Box<OffscreenTarget>),
+    ThreeD(Solid<OffscreenTarget>),
     TwoD(Box<SpriteTarget>),
 }
 
@@ -723,6 +724,31 @@ pub(super) fn bind_presenter(
     Ok(())
 }
 
+/// What a program built for 2D scenes answers when it is asked for a 3D one.
+#[cfg(thrum_flat)]
+pub(super) const FLAT: &str = "this program was built for 2D scenes and was asked for a 3D one";
+
+#[cfg(thrum_flat)]
+#[expect(clippy::unused_async, reason = "it stands for the one that waits")]
+pub(super) async fn prepare_scene(
+    _: &DeviceCapabilities,
+    _: &wgpu::Queue,
+    _: &SyntheticScene,
+    _: FrameLighting,
+    _: f32,
+    _: [u32; 2],
+    _: bool,
+    _: ContributionPasses,
+    _: crate::timing::ContributionOwners,
+    _: crate::contribution::EffectGraph,
+    _: Option<RetainedRayMeshes>,
+    _: RayStructureSelection,
+    _: Option<SpriteInputs>,
+) -> Result<PreparedScene, FrameError> {
+    Err(FrameError::InvalidState(FLAT))
+}
+
+#[cfg(not(thrum_flat))]
 pub(super) async fn prepare_scene(
     capabilities: &DeviceCapabilities,
     queue: &wgpu::Queue,
@@ -753,7 +779,7 @@ pub(super) async fn prepare_scene(
     prepared.set_contribution_passes(contribution_passes);
     prepared.set_contribution_owners(contribution_owners);
     prepared.set_effect_graph(effect_graph);
-    let prepared = PreparedRenderer::ThreeD(Box::new(prepared));
+    let prepared = PreparedRenderer::ThreeD(Solid::new(prepared));
     let slots = prepare_capture_slots(&prepared, queue, extent, surface, None, CaptureSource::Sdr)?;
     Ok(PreparedScene { prepared, slots })
 }
@@ -767,6 +793,7 @@ pub(super) async fn prepare_sprites(
     interface: Option<SpriteInputs>,
 ) -> Result<PreparedScene, FrameError> {
     let pipelines = super::CompileTogether::begin();
+    let _only_2d = crate::shaders::For2d::begin();
     let mut scene = PreparedSprites::prepare(capabilities, queue, scene)
         .await
         .map_err(|error| FrameError::gpu("sprite scene prepare", error))?;
@@ -864,7 +891,11 @@ impl TargetPreparation {
                             FrameError::Render(crate::error::RenderError::EffectPassCount)
                         })?;
                     let passes = target.timed_pass_count().saturating_add(tick_passes);
-                    (FrameTarget::ThreeD(Box::new(target)), timing_layout, passes)
+                    (
+                        FrameTarget::ThreeD(Solid::new(target)),
+                        timing_layout,
+                        passes,
+                    )
                 }
                 TargetInputs::TwoD(prepared) => {
                     if let Some(limits) = capture_limits {

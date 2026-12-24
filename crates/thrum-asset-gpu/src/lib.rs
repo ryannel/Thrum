@@ -26,6 +26,8 @@
 
 // WebGPU handles are not Send on wasm32, where these Arcs never cross a thread: the browser
 // prepares on its one thread. The same code shares them with the native loader thread.
+// What only 3D scenes reach is left out of a 2D game's export, and is no fault here.
+#![cfg_attr(thrum_flat, allow(dead_code, unused_imports, unused_variables))]
 #![cfg_attr(
     target_arch = "wasm32",
     allow(
@@ -82,6 +84,7 @@ use thrum_render::contribution::{
     ContributionFrame, ContributionPasses, QualityError, QualityInvalidation, QualityKnob,
     QualitySettings, SceneContribution, SceneSurface, SecondaryShadowCascade, ShadowBounds,
 };
+use thrum_render::solid::Solid;
 
 /// Name of the quality knob that scales every foliage detail range, in percent of the reference
 /// view height ([`CookedConfig::set_foliage_detail_scale`]).
@@ -1015,7 +1018,7 @@ struct Live {
     /// Newest staged set not yet taken by the render thread.
     mailbox: Arc<load::Mailbox>,
     resident_tx: Sender<Arc<load::ResidentSet>>,
-    pipelines: Option<draw::Pipelines>,
+    pipelines: Option<Solid<draw::Pipelines>>,
     secondary_views: Vec<thrum_render::contribution::SecondaryViewFrame>,
     animation: AnimationStats,
     skin_compute_dispatches: std::cell::Cell<usize>,
@@ -1028,7 +1031,7 @@ struct Live {
     skin_secondary_shadow_draws: std::cell::Cell<usize>,
     secondary_count: usize,
     pending: Option<Pending>,
-    current: Option<(Arc<load::ResidentSet>, Option<draw::Bound>)>,
+    current: Option<(Arc<load::ResidentSet>, Option<Solid<draw::Bound>>)>,
     readback: Option<Readback>,
     /// What this frame's encoder recorded, committed only by `submitted`.
     tentative: Option<Tentative>,
@@ -1047,7 +1050,7 @@ struct Pending {
     first_copy: Option<Instant>,
     frames: u32,
     /// Bindings for the frame that records its last copies (kept if that frame is discarded).
-    bound: Option<draw::Bound>,
+    bound: Option<Solid<draw::Bound>>,
 }
 
 impl Pending {
@@ -1187,11 +1190,11 @@ impl Live {
         if self.tentative.is_some_and(|tentative| tentative.swap) {
             self.pending
                 .as_ref()
-                .and_then(|pending| pending.bound.as_ref())
+                .and_then(|pending| pending.bound.as_deref())
         } else {
             self.current
                 .as_ref()
-                .and_then(|(_, bound)| bound.as_ref())
+                .and_then(|(_, bound)| bound.as_deref())
         }
     }
 
@@ -1282,9 +1285,9 @@ mod sampled_bytes;
 
 struct PreparedCooked {
     target: material::Target,
-    pipelines: draw::Pipelines,
+    pipelines: Solid<draw::Pipelines>,
     readback: Option<Readback>,
-    current: Option<(Arc<load::ResidentSet>, draw::Bound)>,
+    current: Option<(Arc<load::ResidentSet>, Solid<draw::Bound>)>,
     loader: Option<load::Loader>,
     reuse_live: bool,
     retiring_rays: bool,
@@ -1784,7 +1787,7 @@ impl CookedAssets {
                     Arc::clone(set)
                 };
                 let bound = pipelines.bind(&set, &self.config);
-                (set, bound)
+                (set, Solid::new(bound))
             });
         let readback =
             (indexed_path == CookedDrawPath::Indirect).then(|| Readback::new(surface.device));
@@ -1792,7 +1795,7 @@ impl CookedAssets {
         let loader = (!reuse_live).then(|| self.prepare_loader(surface, &pipelines));
         PreparedCooked {
             target,
-            pipelines,
+            pipelines: Solid::new(pipelines),
             readback,
             current,
             loader,
@@ -1808,6 +1811,17 @@ impl CookedAssets {
         }
     }
 
+    #[cfg(thrum_flat)]
+    fn rebuild_inner(
+        &mut self,
+        _: &SceneSurface<'_>,
+    ) -> Result<(), thrum_render::runtime::FrameError> {
+        Err(thrum_render::runtime::FrameError::InvalidState(
+            "this program was built for 2D scenes",
+        ))
+    }
+
+    #[cfg(not(thrum_flat))]
     fn rebuild_inner(
         &mut self,
         surface: &SceneSurface<'_>,
@@ -2440,7 +2454,7 @@ impl SceneContribution for CookedAssets {
                 && pending.bound.is_none()
                 && let Some(pipelines) = &live.pipelines
             {
-                pending.bound = Some(pipelines.bind(&pending.set.set, &self.config));
+                pending.bound = Some(Solid::new(pipelines.bind(&pending.set.set, &self.config)));
             }
         }
         live.tentative = Some(tentative);

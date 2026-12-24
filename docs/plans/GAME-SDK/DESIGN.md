@@ -413,6 +413,10 @@ Its game starts paused and moves only when stepped, so an agent's pictures do no
 `export.rs` builds in release from the locked graph, with content and the rules pass compiled in, into a staging folder
 that replaces the old export only when it is complete. The Mac gives an app, Chrome a folder with relative addresses,
 the iPhone an app, and the server a Linux host built without default features. Paths of this machine are removed.
+A player fetches Chrome's program each time, so a game whose scenes are all 2D is compiled for it with
+`--cfg thrum_flat`: `thrum_render::solid::Solid`, which boxes each part that draws 3D, then has no value, and the
+linker leaves out what only those parts reach. A 2D game's program falls from 9.7 to 6.2 MB, and from 3.6 to 2.4 MB
+with gzip. A shader that 2D scenes come to need is named in `Shader::draws_2d`, and a debug build refuses one that is not.
 
 ## Decisions
 

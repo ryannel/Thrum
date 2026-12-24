@@ -788,6 +788,12 @@ license = "MIT OR Apache-2.0"
 purpose = "Decode submitted PNG attachments from the existing developer protocol for input trace comparisons"
 target_cost = "CLI only, one decode per requested picture and no game dependency"
 
+[external_dependencies.flate2]
+requirement = "=1.1.11"
+license = "MIT OR Apache-2.0"
+purpose = "Tell a maker what gzip makes of an exported web game's program"
+target_cost = "CLI only, already in its locked closure through png; one pass over the program for each web export"
+
 [external_dependencies.bytemuck]
 requirement = "=1.25.2"
 license = "Zlib OR Apache-2.0 OR MIT"

@@ -1,6 +1,7 @@
 use thrum_asset_gpu::{CookedAssets, CookedConfig, CookedSource};
-use thrum_render::sprite::{
-    CookedSpriteSheet, SpriteFrameSelection, SpritePose, SpriteRow, SpriteScene,
+use thrum_render::{
+    solid::Solid,
+    sprite::{CookedSpriteSheet, SpriteFrameSelection, SpritePose, SpriteRow, SpriteScene},
 };
 
 use super::super::assets::{Assets, Frame};
@@ -12,7 +13,7 @@ pub(super) struct AssetReader {
     /// What the pictures wait for, in a game with a cooked store.
     pub(super) loading: Option<SceneState<Loading>>,
     /// The catalog's models in a 3D game.
-    pub(super) props: Option<Props>,
+    pub(super) props: Option<Solid<Props>>,
     sheets: Vec<CookedSpriteSheet>,
     pub(super) shader_names: Vec<String>,
     #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
@@ -32,10 +33,13 @@ impl AssetReader {
         } else {
             &[]
         };
-        let props = source.as_ref().and_then(|_| Props::new(models));
+        let props = source
+            .as_ref()
+            .and_then(|_| Props::new(models))
+            .map(Solid::new);
         let assets = if let Some(source) = source {
             let mut config = CookedConfig::new(source, Vec::new());
-            config.instances = props.as_ref().map(Props::list);
+            config.instances = props.as_deref().map(Props::list);
             for name in &catalog.sheets {
                 config.lease_sheet(name);
                 sheets.push(
@@ -56,7 +60,7 @@ impl AssetReader {
             let loading = Loading::new(
                 game,
                 models,
-                props.as_ref().map(Props::list),
+                props.as_deref().map(Props::list),
                 assets.stats(),
                 opening,
             );

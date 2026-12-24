@@ -47,8 +47,14 @@ pub use thrum_render::capabilities::{
 };
 pub use thrum_render::look::{Look, ResolvedLook, Sampling};
 pub use thrum_render::synthetic::SyntheticPointLight as PointLight;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "scene-page"))]
 mod browser;
+#[cfg(all(target_arch = "wasm32", not(feature = "scene-page")))]
+mod browser {
+    pub(super) fn feed() -> Result<thrum_asset_gpu::RemoteFeed, String> {
+        Err("a scene's page reads its store with thrum-app's `scene-page` feature".into())
+    }
+}
 #[cfg(any(test, target_os = "macos"))]
 mod capture;
 #[cfg(all(feature = "dev-link", target_os = "macos"))]
@@ -904,7 +910,11 @@ pub struct SkyGame {
     /// The files `reload` reads, watched by the window and a live capture.
     #[cfg(target_os = "macos")]
     reload_files: Vec<PathBuf>,
-    #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+    #[cfg(all(
+        target_arch = "wasm32",
+        feature = "browser-capture",
+        feature = "scene-page"
+    ))]
     cooked_stats: Option<Arc<Mutex<CookedStats>>>,
     ambient_observer: AmbientOcclusionObserver,
     global_illumination_observer: GlobalIlluminationObserver,
@@ -1277,7 +1287,11 @@ impl SkyGame {
             outcomes: linked::Outcomes::default(),
             #[cfg(target_os = "macos")]
             reload_files: Vec::new(),
-            #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+            #[cfg(all(
+                target_arch = "wasm32",
+                feature = "browser-capture",
+                feature = "scene-page"
+            ))]
             cooked_stats: None,
             ambient_observer: AmbientOcclusionObserver::default(),
             global_illumination_observer: GlobalIlluminationObserver::default(),
@@ -1728,7 +1742,11 @@ impl SkyGame {
         }
         let kept = Arc::clone(&stats);
         let observation = Arc::clone(&stats);
-        #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+        #[cfg(all(
+            target_arch = "wasm32",
+            feature = "browser-capture",
+            feature = "scene-page"
+        ))]
         let capture_stats = Arc::clone(&stats);
         let mut shown = 0;
         let mut game =
@@ -1756,7 +1774,11 @@ impl SkyGame {
                     status
                 }
             });
-        #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+        #[cfg(all(
+            target_arch = "wasm32",
+            feature = "browser-capture",
+            feature = "scene-page"
+        ))]
         {
             game.cooked_stats = Some(capture_stats);
         }
@@ -1985,7 +2007,10 @@ impl SkyGame {
         clippy::print_stderr,
         reason = "a refused asset edit is explained to the person editing assets"
     )]
-    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    #[cfg(any(
+        target_os = "macos",
+        all(target_arch = "wasm32", feature = "scene-page")
+    ))]
     fn poll_kept(&mut self) -> Vec<(u64, String)> {
         let Some(kept) = self.kept.as_mut() else {
             return Vec::new();
@@ -2430,9 +2455,13 @@ impl Launch {
 #[cfg(test)]
 mod tests;
 
-#[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+#[cfg(all(
+    target_arch = "wasm32",
+    feature = "browser-capture",
+    feature = "scene-page"
+))]
 pub use browser::stage_capture_replacement;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "scene-page"))]
 pub use browser::{BrowserScene, create_scene, open_scene, run, use_store};
 
 /// Report the available runners on native platforms without a sky window shell.

@@ -5,7 +5,10 @@ use std::{cell::RefCell, num::NonZeroU32, time::Duration};
 
 use thrum_app::GameError;
 use thrum_core::{ClockConfig, TickClock};
-use thrum_render::runtime::{FrameError, FrameHost};
+use thrum_render::{
+    runtime::{FrameError, FrameHost},
+    solid::Solid,
+};
 
 use super::{
     super::super::assets::Assets, super::hosted_assets::AssetReader, Source, World, content,
@@ -190,7 +193,7 @@ pub(super) fn install_program(
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);
     let solids = host.source().solids.as_ref();
-    let solids = solids.map(|solids| solids.reloaded(&new_test_game, new_capacity));
+    let solids = solids.map(|solids| Solid::new(solids.reloaded(&new_test_game, new_capacity)));
     if let Some(solids) = &solids {
         let scene = solids.scene().map_err(FrameError::Render)?;
         pollster::block_on(host.replace_scene(scene, new_interface_config))

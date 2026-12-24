@@ -68,7 +68,7 @@ impl SceneView {
 impl TestGame {
     /// Whether this game's scenes show a 3D world.
     pub(super) fn is_3d(&self) -> bool {
-        self.views.iter().any(|view| view.camera3d.is_some())
+        !cfg!(thrum_flat) && self.views.iter().any(|view| view.camera3d.is_some())
     }
 
     /// The 3D camera the last picture was drawn through, in a scene that has one.

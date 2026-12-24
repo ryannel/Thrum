@@ -296,6 +296,7 @@ impl Loading {
     }
 
     /// Whether a picture taken now would lack something that it should show.
+    #[cfg(any(test, feature = "dev", target_os = "macos"))]
     pub(super) fn waits(&self) -> bool {
         self.since.is_some()
     }

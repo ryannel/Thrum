@@ -295,13 +295,17 @@ pub fn entry_with_table(
             .and_then(|(mut record, folder)| {
                 record["success"] = true.into();
                 record["folder"] = json!(folder);
-                let text = format!(
+                let mut text = format!(
                     "Exported {} for {} to {} ({} bytes)",
                     record["game"].as_str().unwrap_or_default(),
                     export.target.name(),
                     folder.display(),
                     record["bytes"]
                 );
+                if let Some(advice) = record["advice"].as_str() {
+                    text += "\n";
+                    text += advice;
+                }
                 answer(stdout, &record, &text, json)
             }),
         Action::Module { name, args } => {

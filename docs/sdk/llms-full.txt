@@ -1748,7 +1748,8 @@ fn hint(mut ui: Ui<'_>) {
 Notice:
 
 - The prompt shows `E` until the player touches the pad, then the pad's face glyph, `X` for
-  `Pad::WEST`. After a remap it shows the new binding.
+  `Pad::WEST`. After a remap it shows the new binding. On a touch screen it names the touch control from the
+  first picture on, so give an action with a prompt a `Touch::` binding too: one without shows its key.
 - `Pad::WEST.glyph()` reads a pad control's glyph yourself. A test reads every prompt on screen, with
   the `Device` it was drawn for, from `game.screen().prompts()`.
 
@@ -3577,6 +3578,47 @@ An entity that is [attached](prefabs.md#attach-and-detach-things) to another is 
 it: it turns, moves and hides as its parent does, between ticks and after a frame function has dressed
 the parent. A lamp or a sound on it is there too, and a camera can follow it.
 
+## Read where a thing is drawn
+
+A frame function sees where things are drawn as `Pose3d`: the place between the last two ticks that the
+picture shows, on its parent if it has one, in plain `f32`. Ask for `&Pose3d` in a frame function's query where
+a rule would ask for `&Transform3d`, which a frame function's query refuses. Here a sign shines while the
+camera is near and in front of it:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Sign;
+
+fn shine(
+    signs: Query<(Entity, &Pose3d), With<Sign>>,
+    camera: Screen<Camera3d>,
+    mut shown: Shown<Model>,
+) {
+    let [x, y, z] = camera.eye();
+    let eye = vec3(x, y, z);
+    for (sign, pose) in &signs {
+        let [x, y, z] = pose.position;
+        let away = eye - vec3(x, y, z);
+        let in_front = pose.rotation.forward().dot(away) > 0;
+        if in_front && away.length() < 4 {
+            shown.of(sign).material(Material::glowing(Color::GOLD));
+        }
+    }
+}
+```
+
+| Of a `Pose3d` | What it is |
+| --- | --- |
+| `position` | Three numbers in metres, in the world. |
+| `rotation` | A `Rot3`, as a transform has: `forward()` is ahead, and `rotate(v)` takes a direction of the thing's own into the world. |
+| `scale` | How large it is drawn. |
+| `cut` | True in the first picture after a jump, such as a teleport, which nothing should be drawn across. |
+
+A rule never sees a pose, which differs from one screen to the next. A lamp, a sound or a camera that only has
+to be on the thing needs none: give each the entity.
+
 ## Cameras
 
 | Camera | What it does |
@@ -3622,7 +3664,8 @@ fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
 
 An orbiting camera never goes under the ground or into a piece of the [level](levels3d.md) that is both drawn
 and solid. While something is behind it, it stands closer; under a low roof it looks at the middle of the
-character's `Collider3d` instead of at its `.height(m)`; and it goes gently back once the way is clear.
+character's `Collider3d` instead of at its `.height(m)`; and it goes gently back once the way is clear. Where a
+ledge or a crate hides the character's legs for longer than a moment, it comes up to half as near to show them.
 Entities do not stop it, and neither does a piece from `level.place`, which is only drawn, or from
 `level.add_box`, which is only solid.
 
@@ -3657,6 +3700,29 @@ fn click(camera: Screen<Camera3d>, pick: MyInput<Pick>, pointer: Pointer, mut ou
         let _ = outbox.send(GoTo(place));
     }
 }
+```
+
+A function that sets up scenes of both kinds takes `impl Into<SceneCamera>`, which a `Camera2d` and a
+`Camera3d` both are, and hands it to `scene.camera` as it came:
+
+```rust
+use thrum::prelude::*;
+use thrum::SceneCamera;
+
+fn stage(scene: &mut Scene, camera: impl Into<SceneCamera>) {
+    scene.camera(camera);
+    scene.rules(keep_score);
+}
+
+fn table(scene: &mut Scene) {
+    stage(scene, Camera2d::fit_height(14.0));
+}
+
+fn valley(scene: &mut Scene) {
+    stage(scene, Camera3d::looking_at([0.0, 6.0, 12.0], [0.0, 1.0, 0.0]));
+}
+
+fn keep_score() {}
 ```
 
 ## Light
@@ -3697,14 +3763,33 @@ error[E0425]: cannot find value `CRAET` in module `art::props`
 
 ## Place and size
 
-A model stands on its entity's `Transform3d` by the origin of its own file, and faces `-z` if its
-author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can do:
+A model stands on its entity's `Transform3d` by the origin of its own file. Ahead is `-z`, for an entity and
+for the file of its model, so `Transform3d::facing`, a child's place and a held gun all agree on where the
+front is. The tool never turns a file, and many face the other way: glTF gives a model's front as `+z`, which
+is what Blender's exporter writes for a model that faces you in the front view. Such a model shows its back.
+Turn it where you name it, and rules need never know:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn duck() -> Model {
+    Model::new(art::DUCK).turned_y(Angle::degrees(180))
+}
+```
+
+A [`Figure`](figures.md) needs no turn: it finds the front of its file by the way the feet go. The turn is the
+model's alone, so its `.collider()` and its solid in a level turn with it and the entity's own axes do not.
+
+Everything a [shape](scenes3d.md) can do, a model can do:
 
 | Call | What it does |
 | --- | --- |
 | `.standing()` | Puts the entity at the middle of the model's foot, wherever its file's origin is. |
 | `.height(1.8)` | Grows or shrinks the whole model until it is that many metres tall. |
-| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth. |
+| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth, along its file's own axes. |
+| `.turned_y(angle)` | Turns it on its entity, for a file that faces another way than `-z`. |
 | `.material(..)` | Paints the whole model in one material. Its relief and its cut-outs stay. |
 | `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
 | `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
@@ -3876,8 +3961,40 @@ that runs already keeps the last model that could be read. A name with no file, 
 [T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
 the tool's output, and the model stands at rest.
 
-Every model under `assets/` is loaded when the game starts, whether a scene shows it or not. A game with
-no models in `assets/` carries none of the code that draws them.
+## When a model is loaded
+
+A scene holds the models it shows, and gives their memory back when the game goes on to a scene that does
+not show them. The engine finds most of them itself:
+
+- what stands in the scene as it begins, as an entity or a piece of the level;
+- what a prefab shows. A rule may spawn one at any time, so every scene holds it, until a scene names its
+  model as below and has it to itself;
+- what the scene has shown before, when the game comes back to it.
+
+Name any other model that a rule shows later:
+
+```rust,no_run
+use thrum::prelude::*;
+# mod art { pub mod props { use thrum::ModelAsset; pub const BOSS: ModelAsset = ModelAsset::new("props/boss", [-1.0, 0.0, -1.0], [1.0, 2.0, 1.0]); } }
+
+fn cave(scene: &mut Scene) {
+    scene.models([art::props::BOSS]);
+}
+```
+
+A model that nobody named still loads when it is first shown. It is missing until it has, and the tool's
+output names it once.
+
+The game waits for its scene's models before the first tick. A wait too long to miss is covered with the
+game's name and a bar in the colours of its [theme](interface.md). Once the scene runs, the models of the
+scenes that may follow are fetched behind it: the scene described next in `Game::scene` order, those its
+screen `accepts`, and any that the game has gone to from it before. Name what those scenes show, and going
+there needs no wait. A match goes on under the cover, since its other players do not wait.
+
+A page fetches every model's file while it loads, and holds on the graphics device only what its scene
+needs.
+
+A game with no models in `assets/` carries none of the code that draws them.
 
 # Levels and character moves in 3D
 
@@ -7181,7 +7298,8 @@ where many stand together give each a short reach.
 A lamp's light stops at a wall only on a device that can trace rays, as a Mac with Apple silicon can. In
 Chrome and on the iPhone simulator a lamp lights everything within its reach, the next room too. For
 those devices keep a lamp's reach inside its room, or aim a cone. The Sun and the Moon cast shadows
-everywhere.
+everywhere. A device that can trace rays and fails to make them ready draws the same way, and the game's
+output then says that it goes on without rays and why.
 
 ## The look
 
@@ -8224,7 +8342,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
@@ -10005,6 +10123,14 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 and open `http://localhost:8000/`. A game with sound starts it at the player's first key or tap, as browsers
 require.
+
+While the page fetches the game it shows the game's name, from `Game::new`, and a bar, in the panel, ink
+and accent colours of its [theme](interface.md). When it cannot go on it says why in the same place: the
+browser has no WebGPU, the address is not HTTPS, or a file of the folder is missing.
+
+Serve the folder compressed. The program, `game_bg.wasm`, is several megabytes, six for a 2D game and ten for
+a 3D one, and gzip or brotli make it less than half of that. Many hosts do so by themselves, and the export's last line says what to ask of one
+that does not and how to see whether it works.
 
 ## The Xcode project
 
@@ -19688,13 +19814,29 @@ use thrum::prelude::*;
 let _tree = (Transform3d::ORIGIN, Model::cone(1, 3).standing());
 ```
 
+### `Model::turned_y`
+
+```rust
+pub const fn turned_y(self, angle: Angle) -> Self
+```
+
+Turn the model about its own upright axis on its entity, to the left for a positive angle.
+An entity's ahead is `-z`, and so is its model's: this turns a file made to face another
+way. A [`Figure`](crate::Figure) finds the front of its file by itself and leaves this out.
+
+```rust
+use thrum::prelude::*;
+// Its file faces +z, as many do.
+let _duck = Model::new(DUCK).turned_y(Angle::degrees(180));
+```
+
 ### `Model::size`
 
 ```rust
 pub fn size(self, width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>) -> Self
 ```
 
-Stretch the model to a width, height and depth.
+Stretch the model to a width, height and depth, on its own axes before any turn.
 
 ```rust
 use thrum::prelude::*;
@@ -24072,7 +24214,8 @@ fn hint(mut ui: Ui) { let view: thrum::PromptView<'_> = ui.prompt(Walk::JUMP); v
 pub fn caption(self, text: impl Into<String>)
 ```
 
-Name what the prompt does beside its glyph.
+Name what the prompt does beside its glyph. A button on a touch screen that says as much
+itself is shown once.
 
 ```rust
 use thrum::prelude::*;
@@ -25421,6 +25564,22 @@ Allow this scene's local screen to request entry to `T`.
 use thrum::Scene;
 #[derive(Scene)] struct Results;
 Scene::<()>::default().accepts::<Results>();
+```
+
+### `Scene::models`
+
+```rust
+pub fn models(&mut self, models: impl IntoIterator<Item = ModelAsset>)
+```
+
+Name models that this scene shows after it has begun, such as what a rule spawns. The models
+that stand in a scene as it begins need no naming, and neither do those of a prefab. The
+scene waits for the models it names, and they are fetched while the scene before it runs.
+
+```rust
+use thrum::prelude::*;
+const CRATE: ModelAsset = ModelAsset::new("props/crate", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+Scene::<()>::default().models([CRATE]);
 ```
 
 ### `Scene::deals`
@@ -30923,6 +31082,21 @@ The prompts in the current picture, each with the device whose glyph it shows.
 use thrum::{Game, Scene};
 let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 assert!(game.screen().prompts().is_empty());
+```
+
+### `TestScreen::touch_screen`
+
+```rust
+pub fn touch_screen(&mut self)
+```
+
+Make this screen one to touch, as a phone's is: it shows the touch controls, and its prompts
+say how to touch until the player uses something else.
+
+```rust
+use thrum::{Game, Scene};
+let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+game.screen().touch_screen();
 ```
 
 ### `TestScreen::touch_viewport`

@@ -181,7 +181,20 @@ pub(crate) fn check_web() -> TaskResult {
         args.extend(["--", "-D", "warnings"]);
         cargo(&args)?;
     }
-    Ok(())
+    // An exported 2D game leaves out what draws 3D scenes (crates/thrum-render/src/solid.rs).
+    cargo(&[
+        "check",
+        "--locked",
+        "--offline",
+        "--config",
+        r#"target.wasm32-unknown-unknown.rustflags=["--cfg", "thrum_flat"]"#,
+        "--target",
+        "wasm32-unknown-unknown",
+        "--package",
+        "thrum-engine",
+        "--features",
+        "thrum-engine/play,thrum-engine/ui,thrum-engine/sound,thrum-engine/multiplayer",
+    ])
 }
 
 fn scene_package(folder: &str) -> Result<(String, String), Box<dyn Error>> {

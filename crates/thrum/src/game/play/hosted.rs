@@ -16,6 +16,7 @@ use thrum_render::{
     abi::MaterialRecord,
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource, SpriteSceneRequests},
+    solid::Solid,
     sprite::{
         SpriteAppearanceChange, SpriteFrame, SpriteLight, SpritePicture, SpritePose, SpriteRow,
         SpriteSink, SpriteView,
@@ -548,7 +549,7 @@ impl Hosted {
         let solids = {
             let game = game.borrow_mut();
             game.is_3d()
-                .then(|| solids::Solids::new(&game, capacity, gpu.capabilities))
+                .then(|| Solid::new(solids::Solids::new(&game, capacity, gpu.capabilities)))
         };
         let source = Source {
             game,
@@ -594,9 +595,12 @@ impl Hosted {
         }
         #[cfg(target_os = "macos")]
         let governed = !self.offscreen;
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", thrum_flat)))]
         let governed = true;
         let mut host = if source.solids.is_some() {
+            #[cfg(thrum_flat)]
+            return Err(FrameError::InvalidState("this program holds 2D scenes only").into());
+            #[cfg(not(thrum_flat))]
             Box::pin(picture::prepare3d(gpu, world, source, governed, map_source)).await?
         } else {
             FrameHost::new_2d_preparing(
@@ -1275,6 +1279,7 @@ pub(super) struct World {
 
 impl World {
     /// Whether a picture taken now would lack something that it should show.
+    #[cfg(target_os = "macos")]
     pub(super) fn waits(&self) -> bool {
         let waits = |loading: &SceneState<loading::Loading>| loading.borrow_mut().waits();
         self.held || self.loading.as_ref().is_some_and(waits)
@@ -1967,7 +1972,7 @@ impl InlineWorld for World {
 
 pub(super) struct Source {
     game: SceneState<RunningGame>,
-    solids: Option<solids::Solids>,
+    solids: Option<Solid<solids::Solids>>,
     /// The screen's clock at the last picture.
     clock: Cell<Duration>,
     /// This host frame has drawn a picture.

@@ -233,6 +233,29 @@ impl Game {
         self.description.rules_module.map(RulesModule::path)
     }
 
+    /// The game's name, the colours of its interface as a page writes them, and whether it has a 3D
+    /// scene, in JSON.
+    ///
+    /// ```
+    /// use thrum::{Color, Game, Scene, Theme};
+    /// let game = Game::new("Sketch").theme(Theme::new().accent(Color::hex(0x12ab9f)));
+    /// let face = game.scene(|_: &mut Scene| {}).__face();
+    /// assert!(face.contains("\"Sketch\"") && face.contains("\"#12ab9f\""));
+    /// assert!(face.contains("\"is_3d\":false"));
+    /// ```
+    #[doc(hidden)]
+    pub fn __face(&self) -> String {
+        let theme = &self.description.theme;
+        serde_json::json!({
+            "name": self.description.name,
+            "panel": theme.panel.css(),
+            "ink": theme.ink.css(),
+            "accent": theme.accent.css(),
+            "is_3d": self.description.scenes.iter().flatten().any(|(_, scene)| scene.is_3d()),
+        })
+        .to_string()
+    }
+
     /// Return the portable rules digest captured when the game compiled.
     ///
     /// ```
