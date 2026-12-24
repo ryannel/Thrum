@@ -243,27 +243,30 @@ fn support(
         FLOOR
     };
     let down = num(down);
-    let stands = if let Some(shape) = shape.filter(|shape| shape.parts().len() == 1) {
-        let step = vec3(0, -down, 0);
-        let sweep = level.move_shape(at, shape, step);
-        let sweep = sweep
-            .max_slope(Angle::degrees(STEEPEST))
-            .step_up(0)
-            .snap_down(0);
-        match on {
-            Some(layers) => sweep.on(layers.clone()),
-            None => sweep.on_all(),
-        }
-        .on_floor()
-    } else {
-        let above = vec3(0, num(0.5), 0);
-        let ray = level.ray(at + above, at - vec3(0, down, 0));
-        let ray = match on {
-            Some(layers) => ray.on(layers.clone()),
-            None => ray,
-        };
-        ray.first_hit().is_some_and(|hit| hit.normal.y > num(0.5))
+    let above = vec3(0, num(0.25), 0);
+    let ray = level.ray(at + above, at - vec3(0, down, 0));
+    let ray = match on {
+        Some(layers) => ray.on(layers.clone()),
+        None => ray,
     };
+    let under = ray.first_hit().is_some_and(|hit| hit.normal.y > num(0.5));
+    // A sweep costs as much as all the rays under the feet, and is only needed where nothing is
+    // under the middle of the collider: at an edge and on a slope.
+    let stands = under
+        || shape
+            .filter(|shape| shape.parts().len() == 1)
+            .is_some_and(|shape| {
+                let sweep = level.move_shape(at, shape, vec3(0, -down, 0));
+                let sweep = sweep
+                    .max_slope(Angle::degrees(STEEPEST))
+                    .step_up(0)
+                    .snap_down(0);
+                match on {
+                    Some(layers) => sweep.on(layers.clone()),
+                    None => sweep.on_all(),
+                }
+                .on_floor()
+            });
     if stands {
         Support::Ground
     } else {
@@ -820,7 +823,14 @@ impl Person {
     }
 }
 
+/// A browser's test has no disk to read gaits from.
+#[cfg(target_arch = "wasm32")]
+fn open(_: &Path, _: &str) -> Result<Locomotion, String> {
+    Err("a browser has no store on disk".to_owned())
+}
+
 /// Read a model's gaits and the skeleton they are for from a cooked store.
+#[cfg(not(target_arch = "wasm32"))]
 fn open(store: &Path, name: &str) -> Result<Locomotion, String> {
     use thrum_asset::{
         AssetStore, Profile,
