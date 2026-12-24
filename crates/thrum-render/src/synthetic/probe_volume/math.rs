@@ -5,7 +5,7 @@
 //! and the WGSL shaders mirror the exact same equations.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat3, Vec3};
+use glam::{Mat3, Vec2, Vec3};
 
 /// Number of nested camera-centred probe grids.
 pub(crate) const CASCADE_COUNT: usize = 4;
@@ -139,6 +139,12 @@ pub(crate) const ATLAS_HEIGHT: u32 =
 pub(crate) const REACH: f32 = 250.0;
 /// How far off its surface a point is read, to a cascade's spacing.
 pub(crate) const NORMAL_BIAS: f32 = 0.08;
+/// A change of what the sky overlay draws that the light follows, how much of its light a probe then
+/// keeps, and for how many of its updates. It keeps what one that found a change by itself does in
+/// the end, so that the two agree.
+const OVERLAY_CHANGE: f32 = 0.0015;
+const OVERLAY_HYSTERESIS: f32 = 0.7;
+const OVERLAY_UPDATES: u32 = 4;
 
 /// GPU-shared cascade descriptor (32 bytes, 16-byte aligned).
 #[repr(C)]
@@ -272,6 +278,7 @@ pub(crate) struct VolumeSchedule {
     initialized: bool,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
+    last_overlay: Vec2,
     sun_adapt_frames: u32,
     sun_adapt_hysteresis: f32,
     pending: Option<PendingStep>,
@@ -285,6 +292,7 @@ struct PendingStep {
     fill: Option<u32>,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
+    last_overlay: Vec2,
     sun_adapt_frames: u32,
     sun_adapt_hysteresis: f32,
 }
@@ -308,6 +316,7 @@ impl VolumeSchedule {
             initialized: false,
             last_sun_dir: Vec3::Y,
             last_sun_irradiance: Vec3::ZERO,
+            last_overlay: Vec2::ZERO,
             sun_adapt_frames: 0,
             sun_adapt_hysteresis: 0.97,
             pending: None,
@@ -325,13 +334,13 @@ impl VolumeSchedule {
     /// Prepare the next picture's steps without committing them until `submitted()`. A picture takes
     /// one, and more only where its light has to be right soon: in a new volume, after a cut and
     /// after a jump. The first picture there takes the most and is lit by them, and a few after it
-    /// take the rest. `cut` says that what the probes hold may be another place's, and `updates` how
-    /// many probes a picture may update in its one step.
+    /// take the rest. `cut` says that what the probes hold may be another place's, `overlay` which
+    /// sky the overlay draws, and `updates` how many probes a picture may update in its one step.
     pub(crate) fn prepare(
         &mut self,
         camera: Vec3,
         cut: bool,
-        (sun_dir, sun_irradiance): (Vec3, Vec3),
+        (sun_dir, sun_irradiance, overlay): (Vec3, Vec3, Vec2),
         updates: u32,
     ) -> Vec<ProbeVolumeConfig> {
         let share = Share::of(updates);
@@ -370,6 +379,11 @@ impl VolumeSchedule {
         } else {
             self.last_sun_irradiance
         };
+        let mut next_overlay = if reset_all {
+            overlay
+        } else {
+            self.last_overlay
+        };
         if !reset_all && self.initialized {
             let dir_delta = (sun_dir - self.last_sun_dir).length();
             let irr_scale = self
@@ -394,6 +408,17 @@ impl VolumeSchedule {
                     };
                     next_adapt_frames = next_adapt_frames.max(share.stride);
                 }
+            }
+            // A turning sky darkens every place at one pace. A probe left to find that by itself
+            // finds it sooner or later than the one beside it, and the ground is mottled meanwhile.
+            if (overlay - self.last_overlay).abs().max_element() >= OVERLAY_CHANGE {
+                next_overlay = overlay;
+                next_adapt_h = if next_adapt_frames > 0 {
+                    next_adapt_h.min(OVERLAY_HYSTERESIS)
+                } else {
+                    OVERLAY_HYSTERESIS
+                };
+                next_adapt_frames = next_adapt_frames.max(OVERLAY_UPDATES * share.stride);
             }
         }
         let hysteresis = if next_adapt_frames > 0 {
@@ -452,6 +477,7 @@ impl VolumeSchedule {
                 .filter(|&taken| taken < FILL_STEPS),
             last_sun_dir: next_sun_dir,
             last_sun_irradiance: next_sun_irr,
+            last_overlay: next_overlay,
             sun_adapt_frames: next_adapt_frames,
             sun_adapt_hysteresis: next_adapt_h,
         });
@@ -467,6 +493,7 @@ impl VolumeSchedule {
             self.fill = step.fill;
             self.last_sun_dir = step.last_sun_dir;
             self.last_sun_irradiance = step.last_sun_irradiance;
+            self.last_overlay = step.last_overlay;
             self.sun_adapt_frames = step.sun_adapt_frames;
             self.sun_adapt_hysteresis = step.sun_adapt_hysteresis;
             self.initialized = true;
@@ -894,7 +921,8 @@ mod tests {
         sun: Vec3,
         updates: u32,
     ) -> Vec<ProbeVolumeConfig> {
-        let steps = volume.prepare(camera, cut, (sun, Vec3::splat(100.0)), updates);
+        let sky = (sun, Vec3::splat(100.0), Vec2::ZERO);
+        let steps = volume.prepare(camera, cut, sky, updates);
         volume.submitted();
         steps
     }
@@ -998,6 +1026,30 @@ mod tests {
     }
 
     #[test]
+    fn a_turning_sky_brings_every_probe_along() {
+        for updates in UPDATES {
+            let mut volume = VolumeSchedule::new();
+            let mut keeps = |cover: f32| {
+                let sky = (Vec3::Y, Vec3::ONE, Vec2::new(cover, 0.5));
+                let steps = volume.prepare(Vec3::ZERO, false, sky, updates);
+                volume.submitted();
+                steps[0].hysteresis
+            };
+            let steady: f32 = keeps(0.2);
+            assert!(steady > 0.9 && keeps(0.2) > 0.9, "a still sky");
+            // The sky moves on in steps of 1/512, 14 pictures apart, and the light keeps up with it.
+            for picture in 0_u8..56 {
+                let share = keeps(0.2 + f32::from(1 + picture / 14) / 512.0);
+                assert!(share < 0.75, "picture {picture} keeps {share}");
+            }
+            // Every probe has taken its share of the last of them after so many pictures more.
+            let pictures = OVERLAY_UPDATES * Share::of(updates).stride;
+            let after: Vec<f32> = (0..pictures).map(|_| keeps(0.2 + 4.0 / 512.0)).collect();
+            assert!(after.last().is_some_and(|share| *share > 0.9), "{after:?}");
+        }
+    }
+
+    #[test]
     fn a_camera_that_keeps_travelling_fast_pays_for_one_fill() {
         // Cells crossed in successive pictures: at one speed, with uneven picture times, with every
         // other picture shown twice, and at more than the whole grid in a picture.
@@ -1043,7 +1095,8 @@ mod tests {
     fn a_fill_whose_picture_was_never_submitted_is_asked_for_again() {
         let mut volume = VolumeSchedule::new();
         for _ in 0..2 {
-            let steps = volume.prepare(Vec3::ZERO, false, (Vec3::Y, Vec3::ONE), UPDATES[0]);
+            let sky = (Vec3::Y, Vec3::ONE, Vec2::ZERO);
+            let steps = volume.prepare(Vec3::ZERO, false, sky, UPDATES[0]);
             assert!(begins(&steps));
         }
         volume.submitted();

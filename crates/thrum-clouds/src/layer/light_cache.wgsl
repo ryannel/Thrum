@@ -52,7 +52,7 @@ fn cloud_light_cache_none() -> CloudLightCacheSample {
 }
 
 fn cloud_light_cache_selected() -> bool {
-    return light_cache.head.x != 1u;
+    return !RUNTIME_CHOICES || light_cache.head.x != 1u;
 }
 
 // Each visible lattice node has a single mailbox in this frame. Several

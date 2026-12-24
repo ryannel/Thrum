@@ -4,6 +4,20 @@ use thrum_render::{
     graph::{AccessKind as A, ResourceDescriptor as D, ResourceScope as S, TextureKind as K},
 };
 
+/// A buffer whose contents one frame leaves to the next.
+fn kept(buffer: &wgpu::Buffer, owner: u64, epoch: u64) -> (D, S) {
+    let resource = D::Buffer {
+        bytes: buffer.size(),
+        usage: buffer.usage(),
+    };
+    let scope = S::Persistent {
+        owner,
+        epoch,
+        initialized: true,
+    };
+    (resource, scope)
+}
+
 pub(super) fn declaration(
     gpu: &Prepared,
     epoch: u64,
@@ -106,17 +120,7 @@ pub(super) fn declaration(
     }
     for (i, cache) in gpu.weather.column_cache().iter().enumerate() {
         let resource = resources.len();
-        resources.push((
-            D::Buffer {
-                bytes: cache.size(),
-                usage: cache.usage(),
-            },
-            S::Persistent {
-                owner: 115 + i as u64,
-                epoch,
-                initialized: true,
-            },
-        ));
+        resources.push(kept(cache, 115 + i as u64, epoch));
         weather.push(access(resource, 0..cache.size(), A::StorageReadWrite));
     }
     let mut passes = vec![EffectPass {
@@ -127,17 +131,7 @@ pub(super) fn declaration(
     }];
     for (i, clear) in gpu.sun.clear_columns().iter().enumerate() {
         let cache = resources.len();
-        resources.push((
-            D::Buffer {
-                bytes: clear.size(),
-                usage: clear.usage(),
-            },
-            S::Persistent {
-                owner: 111 + i as u64,
-                epoch,
-                initialized: true,
-            },
-        ));
+        resources.push(kept(clear, 111 + i as u64, epoch));
         passes.push(EffectPass {
             name: crate::sun_path::PATH_PASSES[i].into(),
             cadence: EffectCadence::TimeSliced,
@@ -167,6 +161,9 @@ pub(super) fn declaration(
         .collect();
     ground.push(access(6, 0..1, A::StorageWrite));
     ground.push(access(15, 0..gpu.sun.uniforms()[3].size(), A::UniformRead));
+    let held = gpu.sun.held_light();
+    ground.push(access(resources.len(), 0..held.size(), A::StorageReadWrite));
+    resources.push(kept(held, 114, epoch));
     passes.push(EffectPass {
         name: crate::sun_path::GROUND_PASS.into(),
         cadence: EffectCadence::Skippable,

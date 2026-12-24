@@ -241,6 +241,10 @@ impl PreparedSynthetic {
                 (
                     Vec3::from_slice(&light_data.direction_to_light[..3]),
                     Vec3::from_slice(&light_data.irradiance[..3]),
+                    self.atmosphere
+                        .as_ref()
+                        .map_or([0.0; 2], AtmospherePrepared::overlay_state)
+                        .into(),
                 ),
             );
         }

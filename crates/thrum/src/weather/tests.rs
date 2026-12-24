@@ -43,18 +43,47 @@ fn path(from: Weather, to: Weather) -> Vec<Conditions> {
 }
 
 #[test]
-fn heaps_never_grow_in_a_deck_that_is_still_there() {
-    for deck in [Weather::overcast(), Weather::rainy(), Weather::storm()] {
-        for heaps in [Weather::fair(), Weather::cloudy()] {
-            let steps = path(deck, heaps);
-            assert_eq!((steps[0], steps[100]), (deck.to, heaps.to));
-            let hidden = |step: &&Conditions| step.kind > deck.to.kind && step.kind < heaps.to.kind;
-            assert!(steps.iter().filter(hidden).all(|step| step.cover < 0.001));
-            let gathered = path(heaps, deck);
-            assert_eq!((gathered[0], gathered[100]), (heaps.to, deck.to));
-            assert_eq!(gathered[80].cover, deck.to.cover);
+fn a_sky_closes_and_opens_at_an_even_pace() {
+    let skies = [
+        Weather::fair(),
+        Weather::cloudy(),
+        Weather::overcast(),
+        Weather::rainy(),
+        Weather::storm(),
+    ];
+    for (at, open) in skies.iter().enumerate() {
+        for shut in &skies[at + 1..] {
+            let closing = path(*open, *shut);
+            assert_eq!((closing[0], closing[100]), (open.to, shut.to));
+            assert!(
+                closing
+                    .windows(2)
+                    .all(|pair| { pair[1].kind <= pair[0].kind && pair[1].cover >= pair[0].cover })
+            );
+            // A deck needs nearly all the cover to be one.
+            assert!(
+                closing
+                    .iter()
+                    .all(|step| step.kind > 0.47 || step.cover > 0.85)
+            );
+            let opening = path(*shut, *open);
+            for (at, step) in opening.iter().enumerate() {
+                let same = closing[100 - at];
+                assert!(
+                    (step.kind - same.kind).abs() < 0.001,
+                    "{at}: {step:?} {same:?}"
+                );
+                assert!(
+                    (step.cover - same.cover).abs() < 0.001,
+                    "{at}: {step:?} {same:?}"
+                );
+            }
         }
     }
+    // From the first bank to the last gap the sky needs a good part of the turn.
+    let storm = path(Weather::fair(), Weather::storm());
+    let broken = |step: &&Conditions| step.kind < 0.47 && step.kind > 0.38;
+    assert!(storm.iter().filter(broken).count() > 20);
 }
 
 #[test]

@@ -56,7 +56,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 |---|---|---|
 | Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Waving, holding and looking ([design](next/people.md)), beside the walking, jumping, riding and climbing that are there | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there. Things under a closed deck of cloud as bright as that sky lights them, and cloud shaders that compile in seconds, where the first start in Chrome takes a minute | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 

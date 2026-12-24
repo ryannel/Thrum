@@ -228,6 +228,7 @@ impl Shade {
                     placed_map.map(|map| &map.texture),
                     profile,
                     self.sky_follows_extent,
+                    self.deck_light,
                     shapes,
                     accepted,
                     ground,
@@ -428,6 +429,10 @@ impl Prepared {
                 .iter()
                 .map(wgpu::Buffer::size)
                 .sum(),
+        ));
+        resources.push((
+            "cloud ground light held".into(),
+            self.sun.held_light().size(),
         ));
         if !self.weather.column_cache().is_empty() {
             resources.push((

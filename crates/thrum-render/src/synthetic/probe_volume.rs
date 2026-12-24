@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::mem::offset_of;
 
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use crate::atmosphere::EnvironmentProducts;
 use crate::binding;
@@ -501,16 +501,17 @@ impl ProbeVolume {
         math::updates(self.settings.knobs()[0].value) * RAYS_PER_PROBE
     }
 
-    /// Prepare the pending picture's steps without committing state until `submitted()`.
+    /// Prepare the pending picture's steps without committing state until `submitted()`. `sky` is the
+    /// way to the Sun, the light it gives and which sky the overlay draws.
     pub(in crate::synthetic) fn update(
         &mut self,
         queue: &wgpu::Queue,
         camera: Vec3,
         cut: bool,
-        sun: (Vec3, Vec3),
+        sky: (Vec3, Vec3, Vec2),
     ) {
         let updates = self.settings.knobs()[0].value;
-        let configs = self.schedule.prepare(camera, cut, sun, updates);
+        let configs = self.schedule.prepare(camera, cut, sky, updates);
         let mut slots = vec![[0_u8; CONFIG_STRIDE]; configs.len()];
         for (slot, config) in slots.iter_mut().zip(&configs) {
             slot[..size_of::<ProbeVolumeConfig>()].copy_from_slice(bytemuck::bytes_of(config));
