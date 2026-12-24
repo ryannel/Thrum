@@ -1,0 +1,27 @@
+[package]
+name = "gunsmoke"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A gun in a dim room, and a rocket over a bumpy track: every burst, stream, light, tracer, trail and decal of the Thrum SDK in motion"
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "gunsmoke"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

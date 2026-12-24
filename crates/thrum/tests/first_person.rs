@@ -168,7 +168,7 @@ fn what_i_hold_stands_before_my_eye_with_all_that_is_on_it() -> Result {
     let lights = screen.lights3d();
     let light = lights
         .iter()
-        .find(|light| light.entity == mine)
+        .find(|light| light.entity == Some(mine))
         .expect("its lamp");
     let [across, up, back] = from_the_eye(light.at);
     assert!(across > 0.0 && up < 0.0 && back < 0.0, "{light:?}");

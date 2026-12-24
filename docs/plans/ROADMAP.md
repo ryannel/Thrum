@@ -18,6 +18,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that turns with the mouse, a stick or a
   finger, levels, [hills with soils](../sdk/worlds.md), characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
+  Bursts, streams, flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art.
   It is drawn with the standard look, with lamps that stop at walls on every device and a sky that can be hazy, dusk or
   night ([light a 3D scene](../sdk/light3d.md)). It holds an even rate by itself, and says which part of the picture gave way.
 - **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
@@ -161,8 +162,9 @@ second on this Mac and never below 30. It is published only when [the owner has 
 
 In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
-- **More game feel in 3D** ([design](next/feel.md)): effects, decals, a lens, a hit stop and echo in sound. River Gun wrote
-  these by hand. Kicks and things held in first person are built ([the book](../sdk/feel.md)).
+- **More game feel in 3D** ([design](next/feel.md)): a lens, a hit stop, empty cases that fly and echo in sound. River Gun
+  wrote these by hand. Kicks, things held in first person, smoke, flashes, tracers, trails and bullet holes are built
+  ([the book](../sdk/feel.md)).
 - **Vehicles, ropes and falls** ([design](next/joints.md)): ropes, ragdolls, a car and a hover craft that are good to
   drive, as steady in a replay as the bodies are. Doors, chains, cranes and bridges
   [are built](../sdk/joints.md).

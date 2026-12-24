@@ -1,0 +1,7 @@
+// What burns at the muzzle for a moment, and stays on it.
+Effect3d(
+    look: Flame, count: 5, from: Sphere(0.02), life: (0.03, 0.07), speed: (1.0, 5.0), cone: 25.0,
+    spin: (-9.0, 9.0), size: [(0.0, 0.12), (1.0, 0.3)],
+    color: [(0.0, (1.0, 0.62, 0.25, 1.0)), (1.0, (1.0, 0.35, 0.08, 0.4))],
+    follows: true,
+)
