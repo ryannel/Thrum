@@ -1,6 +1,6 @@
 // Hardware Chrome inspection of the lighting courtyard through the kit page and the T2
-// submitted-image tap: the stills and walk of src/inspection.rs, written in its run layout
-// so package_inspection.py packages either. Fixed stills step a synthetic 60 Hz clock;
+// submitted-image tap: stills and a walk, written in the
+// run layout package_inspection.py reads. Fixed stills step a synthetic 60 Hz clock;
 // the walk takes real page time at 30 Hz opportunities.
 //
 //   node examples/lighting/chrome.mjs <new run folder under tmp/>
@@ -13,7 +13,7 @@ import { Cdp, hardware, waitFor, cleanup } from '../../scripts/check_v1_browser.
 
 const EXTENT = [1920, 1080];
 const SETTLE = 40;
-// VIEWS and HOURS of src/inspection.rs.
+// Each view: name, eye, yaw right of north, pitch down. Each hour: name, Sun elevation, azimuth.
 const VIEWS = [
   ['courtyard', [0.0, 1.7, 15.0], 0.0, 6.0],
   ['red', [-1.0, 1.7, -4.5], 90.0, 24.0],
@@ -292,7 +292,7 @@ try {
         }
         await Promise.all(pending);
         if (!walk) return out;
-        // The walk of src/inspection.rs, at the low Sun, on real page time.
+        // The walk, at the low Sun, on real page time.
         const [, elevation, azimuth] = hours[1];
         const smooth = s => { const u = Math.max(0, Math.min(1, s)); return u * u * (3 - 2 * u); };
         const at = wp4

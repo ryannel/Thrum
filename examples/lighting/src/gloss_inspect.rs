@@ -1,9 +1,9 @@
 //! Mac inspection of the gloss row: each view with the original reflection filter beside
 //! the filtered chain, then the Sun moving at the game clock's rate and by a fast scrub
 //! with the governor's chart refresh spread over four submissions.
-use super::inspection::{Scene, frame, ledger, save, submitted, wait};
 use std::{
-    fs,
+    fs::{self, File},
+    io::{BufWriter, Write},
     path::Path,
     time::{Duration, Instant},
 };
@@ -13,11 +13,16 @@ use thrum_app::{
         Offscreen,
         clock::{OpportunityClock, Timebase},
     },
+    sky::SkyGame,
 };
-use thrum_render::{governor::DisplayRecord, runtime::CaptureLimits};
+use thrum_render::{
+    governor::DisplayRecord,
+    runtime::{CaptureLimits, SubmittedImage},
+};
 
 const EXTENT: [u32; 2] = [1920, 1080];
 const SETTLE: usize = 24;
+const WAIT: Duration = Duration::from_secs(15);
 const FILTER: &str = "atmosphere.reflection filter";
 const ARMS: [(&str, u32); 2] = [("full", 1), ("chain", 0)];
 /// Sun elevation and azimuth. The camera looks north, so 180 puts the Sun behind it.
@@ -27,6 +32,7 @@ const HOURS: [(&str, f32, f32); 4] = [
     ("twilight", -3.0, 180.0),
     ("twilight-side", -3.0, 270.0),
 ];
+type Scene = Offscreen<SkyGame>;
 type Failure = Box<dyn std::error::Error>;
 
 /// `only` limits the run to one sky, `clear` or `cloud`.
@@ -169,4 +175,76 @@ fn motion(
         return Err(format!("the Sun take submitted only {count} frames").into());
     }
     Ok(())
+}
+
+fn wait(device: &wgpu::Device) -> Result<(), String> {
+    device
+        .poll(wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: Some(WAIT),
+        })
+        .map_err(|error| format!("wait for Metal: {error}"))?;
+    Ok(())
+}
+
+fn frame(scene: &mut Scene, device: &wgpu::Device) -> Result<SubmittedImage, String> {
+    wait(device)?;
+    let deadline = Instant::now() + WAIT;
+    loop {
+        while scene.completed()?.is_some() {}
+        if let Some(image) = scene.image()? {
+            return Ok(image);
+        }
+        if Instant::now() >= deadline {
+            return Err("submitted capture timed out".into());
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+fn submitted(
+    time: &mut Duration,
+    scene: &mut Scene,
+    device: &wgpu::Device,
+) -> Result<SubmittedImage, Box<dyn std::error::Error>> {
+    let deadline = Instant::now() + WAIT;
+    while !scene.step_at(*time)?.submitted {
+        if Instant::now() >= deadline {
+            return Err("fixed frame was not submitted".into());
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    *time += Duration::from_secs_f64(1.0 / 60.0);
+    Ok(frame(scene, device)?)
+}
+
+fn ledger(output: &Path) -> std::io::Result<BufWriter<File>> {
+    let mut out = BufWriter::new(File::create(output.join("frames.csv"))?);
+    writeln!(
+        out,
+        "file,opportunity,scenario_ns,skipped,submission,tick,phase,submitted_elapsed_ns,copy_gpu_ns"
+    )?;
+    Ok(out)
+}
+
+fn save(
+    image: &SubmittedImage,
+    output: &Path,
+    name: &str,
+    ledger: &mut BufWriter<File>,
+    index: u32,
+    time: u128,
+    skipped: u32,
+) -> std::io::Result<()> {
+    let file = format!("{name}.rgba");
+    fs::write(output.join(&file), &image.rgba)?;
+    writeln!(
+        ledger,
+        "{file},{index},{time},{skipped},{},{},{},{},{}",
+        image.sample.submission_order,
+        image.sample.tick,
+        image.sample.display_phase,
+        image.submitted_elapsed.as_nanos(),
+        image.copy_gpu_ns.unwrap_or_default()
+    )
 }

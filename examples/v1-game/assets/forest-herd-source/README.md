@@ -65,14 +65,13 @@ mkdir -p tmp/wp3 && git archive ead990baa | tar -x -C tmp/wp3
 
 ## See it in the lit scene
 
+On the Mac, `thrum mcp` opens it off-screen: `start` with `folder` `examples/clearing` and `options`
+`{"THRUM_FAUNA": "1", "THRUM_ASSET_STORE": "tmp/forest-herd-mac-metal/store"}`, set `clearing.shot` and
+`clearing.sample`, and take a picture. In hardware Chrome:
+
 ```sh
-export THRUM_FAUNA=1
-# Mac Metal
-THRUM_ASSET_STORE="$PWD/tmp/forest-herd-mac-metal/store" \
-THRUM_CLEARING_INSPECT="$PWD/tmp/herd-metal" target/release/fauna-clearing
-# Hardware Chrome
-THRUM_SCENE_ASSETS="$PWD/tmp/forest-herd-chrome-webgpu/delivery/source" \
+THRUM_FAUNA=1 THRUM_SCENE_ASSETS="$PWD/tmp/forest-herd-chrome-webgpu/delivery/source" \
 THRUM_MIRROR_OUTPUT="$PWD/tmp/herd-chrome" node scripts/check_mirror_browser.mjs --case clearing
 ```
 
-`THRUM_CLEARING_TAKES` picks takes by name. `examples/clearing/package_inspection.py` packages either output.
+`THRUM_CLEARING_TAKES` picks takes by name. `examples/clearing/package_inspection.py` packages the output.

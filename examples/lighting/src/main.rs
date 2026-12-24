@@ -4,8 +4,6 @@
 mod bloom_inspect;
 #[cfg(target_os = "macos")]
 mod gloss_inspect;
-#[cfg(target_os = "macos")]
-mod inspection;
 
 #[cfg_attr(
     target_os = "macos",
@@ -36,50 +34,10 @@ fn main() {
         return;
     }
     #[cfg(target_os = "macos")]
-    if let Some(path) = std::env::var_os("THRUM_LIGHTING_INSPECT") {
-        if let Err(error) = inspection::run(std::path::Path::new(&path)) {
-            eprintln!("lighting inspection: {error}");
-            std::process::exit(1);
-        }
-        return;
-    }
-    #[cfg(target_os = "macos")]
     if let Some(path) = std::env::var_os("THRUM_GLOSS_INSPECT") {
         let sky = std::env::var("THRUM_GLOSS_SKY").ok();
         if let Err(error) = gloss_inspect::run(std::path::Path::new(&path), sky.as_deref()) {
             eprintln!("gloss inspection: {error}");
-            std::process::exit(1);
-        }
-        return;
-    }
-    #[cfg(target_os = "macos")]
-    if let Some(path) = std::env::var_os("THRUM_LIGHTING_INSPECT_WP3") {
-        if let Err(error) = inspection::run_wp3(std::path::Path::new(&path)) {
-            eprintln!("lighting WP3 inspection: {error}");
-            std::process::exit(1);
-        }
-        return;
-    }
-    #[cfg(target_os = "macos")]
-    if let Some(path) = std::env::var_os("THRUM_LIGHTING_COST_WP3") {
-        if let Err(error) = inspection::run_wp3_cost(std::path::Path::new(&path)) {
-            eprintln!("lighting WP3 cost: {error}");
-            std::process::exit(1);
-        }
-        return;
-    }
-    #[cfg(target_os = "macos")]
-    if let Some(path) = std::env::var_os("THRUM_LIGHTING_INSPECT_WP4") {
-        if let Err(error) = inspection::run_wp4(std::path::Path::new(&path)) {
-            eprintln!("lighting WP4 inspection: {error}");
-            std::process::exit(1);
-        }
-        return;
-    }
-    #[cfg(target_os = "macos")]
-    if let Some(path) = std::env::var_os("THRUM_LIGHTING_COST_WP4") {
-        if let Err(error) = inspection::run_wp4_cost(std::path::Path::new(&path)) {
-            eprintln!("lighting WP4 cost: {error}");
             std::process::exit(1);
         }
         return;
@@ -143,7 +101,6 @@ fn main() {
             lighting_scene::SceneOptions {
                 indirect: mode,
                 transmission,
-                stand: false,
                 reflections,
             },
             bloom,

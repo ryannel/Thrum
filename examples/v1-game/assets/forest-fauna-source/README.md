@@ -38,8 +38,10 @@ and skeleton/clip binding checks), and verifies every product hash and generatio
 
 ## Reproduce the T2 lit animation audition
 
+The patch belongs to the tree that recorded the audition, so check that tree out.
+
 ```sh
-git worktree add --detach tmp/forest-fauna-audition HEAD
+git worktree add --detach tmp/forest-fauna-audition 5e77a22a3
 git -C tmp/forest-fauna-audition apply --index examples/v1-game/assets/forest-fauna-source/audition.patch
 (cd tmp/forest-fauna-audition && cargo build --locked --offline --release -p fauna-clearing)
 

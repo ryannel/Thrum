@@ -1,6 +1,5 @@
 """Package T2 source frames and elapsed submission sequences for review."""
 import argparse
-import csv
 import gzip
 import hashlib
 import itertools
@@ -12,16 +11,6 @@ import subprocess
 from collections import defaultdict
 
 EXTENT = (1280, 720)
-
-
-def metal(source):
-    for directory in sorted(source.glob("*-*")):
-        if not directory.is_dir():
-            continue
-        with (directory / "frames.csv").open() as ledger:
-            for row in csv.DictReader(ledger):
-                raw = directory / row["file"]
-                yield directory.name, int(row["submitted_elapsed_ns"]) / 1e6, raw.read_bytes(), row
 
 
 def chrome(source):
@@ -39,20 +28,20 @@ def chrome(source):
         yield name, elapsed, raw, row
 
 
-def frames(kind, sources):
+def frames(sources):
     """Every source's frames; a take comes whole from one source, so a capture too large for one
     run (Chrome's output allowance) is split across runs by THRUM_CLEARING_TAKES."""
     owner = {}
     for source in sources:
-        for name, elapsed, raw, row in (metal if kind == "metal" else chrome)(source):
+        for name, elapsed, raw, row in chrome(source):
             assert owner.setdefault(name, source) == source, f"{name} is in more than one source"
             yield name, elapsed, raw, row
 
 
-def packet(kind, sources, output):
+def packet(sources, output):
     output.mkdir(parents=True)
     records = defaultdict(list)
-    for name, elapsed, raw, row in frames(kind, sources):
+    for name, elapsed, raw, row in frames(sources):
         assert len(raw) == EXTENT[0] * EXTENT[1] * 4
         folder = output / name
         folder.mkdir(exist_ok=True)
@@ -60,7 +49,7 @@ def packet(kind, sources, output):
         path.write_bytes(gzip.compress(raw, 4, mtime=0))
         records[name].append({**row, "payload": path.name, "elapsed_ms": elapsed,
                               "sha256": hashlib.sha256(raw).hexdigest()})
-    # The takes of `TAKES` in src/inspection.rs and of scripts/check_mirror_browser.mjs.
+    # The takes of scripts/check_mirror_browser.mjs.
     # A packet holds any of the pace takes, the ground takes and the activity takes, chosen by
     # THRUM_CLEARING_TAKES.
     pace = {f"{shot}-fixed" for shot in ("side", "silhouette", "above", "stop", "turn", "mirror")}
@@ -76,14 +65,6 @@ def packet(kind, sources, output):
     # The fauna takes may come one at a time: a full-length run of each is large.
     fauna = {f"{shot}-{mode}" for shot in ("paces-side", "paces-front", "paces-backlit", "paces-feet", "fawn-side", "fawn-feet", "drink-side", "drink-backlit", "drink-feet", "bed-side", "bed-fawn", "bed-backlit", "hawk-perch", "hawk-flight", "hawk-land")
              for mode in ("fixed", "realtime")}
-    if kind == "metal" and herd.intersection(records):
-        for name, rows in records.items():
-            if name in herd:
-                assert all(int(r["far_poses"]) == int(r["far_palette_bytes"]) == 0 for r in rows)
-            if name.startswith("wide-"):
-                assert all(int(r["main"]) == 2000 and int(r["far"]) > 0 for r in rows)
-            if name.startswith("pool-"):
-                assert all(int(r["secondary"]) > 0 for r in rows)
     groups = (pace, ground, activity, herd)
     assert set(records) and (set(records) <= fauna or any(set(records) == set().union(*(g for g, on in zip(groups, chosen) if on))
                                 for chosen in itertools.product((False, True), repeat=len(groups)))), sorted(records)
@@ -98,10 +79,7 @@ def packet(kind, sources, output):
                 convert(gzip.decompress((folder / rows[i]["payload"]).read_bytes()), folder / f"{i:03}.png")
     for i, source in enumerate(sources):
         suffix = "" if i == 0 else f"-{i + 1}"
-        if kind == "metal":
-            (output / f"adapter{suffix}.txt").write_text((source / "adapter.txt").read_text())
-        else:
-            (output / f"browser{suffix}.json").write_text((source / "browser.json").read_text())
+        (output / f"browser{suffix}.json").write_text((source / "browser.json").read_text())
 
 
 def convert(raw, out):
@@ -149,8 +127,7 @@ def encode(folder, rows, extent=EXTENT):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("target", choices=["metal", "chrome"])
     cli.add_argument("sources", type=Path, nargs="+", help="capture runs, then the output folder")
     args = cli.parse_args()
     assert len(args.sources) >= 2, "give at least one source and the output folder"
-    packet(args.target, args.sources[:-1], args.sources[-1])
+    packet(args.sources[:-1], args.sources[-1])

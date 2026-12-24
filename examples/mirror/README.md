@@ -15,21 +15,11 @@ The water is 250 m above sea level. The far bank rises from the waterline so its
 the light around the lamp and the shadows of nearby objects, is visible in both views.
 The [scene material hook](material.wgsl) paints the tower and lamp.
 
-## Submitted Metal inspection
+## Look at it without a window
 
-From the repository root, build the scene and cooker. Use a new output folder under `tmp/`.
+`thrum mcp` opens the scene off-screen, moves its controls, steps the beacon's clock and takes pictures
+([engine scenes](../../docs/ENGINE-SCENES.md#ask-a-running-scene)). `frame_costs` gives the time of the pool's
+surface under `pool`, and `pixel` says what lights a point. The scene has no launch options.
 
-```sh
-cargo build --locked --offline -p mirror-scene -p thrum-cook
-mkdir -p tmp/scene-views-m2
-target/debug/thrum-cook cook examples/mirror/assets tmp/scene-views-m2/store
-python3 scripts/device_lock.py gpu -- env \
-  THRUM_ASSET_STORE=tmp/scene-views-m2/store THRUM_MATERIAL=examples/mirror/material.wgsl \
-  THRUM_MIRROR_INSPECT=tmp/scene-views-m2/run target/debug/mirror-scene
-python3 examples/mirror/package_inspection.py tmp/scene-views-m2/run tmp/scene-views-m2/review
-```
-
-The driver reads 2560×1440 ordinary T2 submissions. Its fixed checkpoints set named poses, and the
-motion arms evaluate the controls at monotonic elapsed time. It waits for each submitted image and records
-the opportunity, skipped opportunities, submission, world tick and capture time. The packet contains
-lossless PNGs, lossless RGB movies with submitted frame spacing, and their source ledger and hashes.
+`scripts/check_mirror_browser.mjs` records the same poses in hardware Chrome, and `package_browser_inspection.py` turns
+a run into lossless stills and movies.
