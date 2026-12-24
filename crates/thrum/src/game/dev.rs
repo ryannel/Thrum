@@ -1,5 +1,8 @@
 mod catalog;
 pub(crate) mod hands;
+#[cfg(test)]
+#[cfg(feature = "play")]
+mod held_tests;
 
 use super::recording::DevEdit;
 use std::collections::{BTreeMap, HashMap};

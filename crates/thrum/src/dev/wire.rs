@@ -271,7 +271,9 @@ pub(crate) struct Connection {
     /// Solo sessions without a display sample the screen on each game tick.
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) offscreen_extent: Option<[u32; 2]>,
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    /// Screen time of the last tick that was stepped with no display, or by the tool in a pause,
+    /// and that no picture has shown yet.
+    #[cfg(feature = "play")]
     pub(crate) pending_screen_dt: f32,
     /// Ticks an off-screen 3D game has run since its last picture.
     #[cfg(all(feature = "play", target_os = "macos"))]
@@ -279,6 +281,9 @@ pub(crate) struct Connection {
     /// Pictures still to draw before one that builds up over frames is whole again.
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) settling: u32,
+    /// The size of the last picture, in points of the output.
+    #[cfg(feature = "play")]
+    pub(crate) viewport: Option<[f32; 2]>,
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) pixel: Option<PixelAsk>,
     /// Frame costs of pictured submissions, while an agent asks for them.
@@ -309,6 +314,19 @@ pub(crate) struct Connection {
 }
 
 impl Connection {
+    /// Whether the screen's time comes from ticks alone, because no display gives it any.
+    #[cfg(feature = "play")]
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(clippy::unused_self, reason = "a page always has a display")
+    )]
+    pub(crate) fn has_no_display(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.offscreen_extent.is_some();
+        #[cfg(not(target_os = "macos"))]
+        false
+    }
+
     pub(crate) fn open(address: Address) -> std::io::Result<Self> {
         Ok(Self::new(Link::open(address.0)?))
     }
@@ -325,8 +343,10 @@ impl Connection {
             picture_steps: 0,
             #[cfg(all(feature = "play", target_os = "macos"))]
             offscreen_extent: None,
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(feature = "play")]
             pending_screen_dt: 0.0,
+            #[cfg(feature = "play")]
+            viewport: None,
             #[cfg(all(feature = "play", target_os = "macos"))]
             unseen_ticks: 0,
             #[cfg(all(feature = "play", target_os = "macos"))]

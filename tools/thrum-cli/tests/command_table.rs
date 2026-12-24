@@ -24,7 +24,7 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-p
        thrum run --ios --join <invite link|code|ticket>
        thrum check [--cook] [--message-format text|json]
        thrum export --mac|--web|--ios|--server [--out <folder>]
-       thrum shot <file> [--size <width>x<height>] [--density <times>] [--scene <name>|--replay <file>]
+       thrum shot <file.png|folder> [--plan <file.json>] [--size <width>x<height>] [--density <times>] [--scene <name>|--replay <file>]
        thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--costs] [--web] [--width <pixels> --height <pixels>] [--message-format=json]
        thrum tools
        thrum mcp

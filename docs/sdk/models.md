@@ -222,7 +222,8 @@ props/fox: vertex colours are ignored; bake them into the base colour texture
 A file that cannot be read is refused with [T0619](errors.md), which names it and says what to do. A game
 that runs already keeps the last model that could be read. A name with no file, or a clip of another model, is
 [T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
-the tool's output, and the model stands at rest.
+the tool's output, and the model stands at rest. So is a clip on a plain shape such as `Model::cuboid`, which
+has none. A test game says both in its screen's `diagnostics`.
 
 ## When a model is loaded
 

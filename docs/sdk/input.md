@@ -369,6 +369,9 @@ Notice:
 - `scene.input_context` chooses the context at the scene's first picture.
 - While the shop is open, Space drives `Shop::buy` and the `Play` map reads idle, so the world keeps
   ticking but the character does not jump. A key held across the switch does not carry over.
+- A map whose context nothing enters is a note of `thrum check`, and so is a context whose name is
+  nearly that of a map's. A context with no map at all is a way to take the controls away, so
+  nothing is said of it.
 - An open modal from `ui.modal` takes the keys for itself in the same way. Local maps with no context
   still work, which is how Escape closes it.
 

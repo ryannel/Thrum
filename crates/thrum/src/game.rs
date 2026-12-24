@@ -1529,10 +1529,12 @@ impl TestGame {
     /// # Errors
     /// A rule or transition refused the tick.
     pub fn step(&mut self) -> Result {
-        #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-        self.finish_offscreen_tick()?;
+        #[cfg(all(feature = "dev", feature = "play"))]
+        self.finish_unseen_tick()?;
         self.candidate
             .discard_levels_before(self.history.oldest_tick());
+        #[cfg(all(feature = "dev", feature = "play"))]
+        let tool_stepped = self.inputs.time_step;
         #[cfg(feature = "dev")]
         let samples_dev_actions =
             self.inputs.time_step || !self.authority.state.paused_after(&self.inputs.pause);
@@ -1615,9 +1617,9 @@ impl TestGame {
         #[cfg(feature = "dev")]
         if samples_dev_actions {
             self.count_dev_action_tick();
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(feature = "play")]
             if let Some(link) = &mut self.dev_link
-                && link.offscreen_extent.is_some()
+                && (link.has_no_display() || self.screen.tool_hold.is_some() && tool_stepped)
             {
                 link.pending_screen_dt =
                     crate::Num::ratio(1, u64::from(self.authority.program.rate())).float();

@@ -202,10 +202,17 @@ pub(super) fn launch(game: Game) -> Result {
                     } else if !live {
                         game.retain_inputs().map_err(js)?;
                     }
-                    if paused && !game.replay_finished && !game.authority.state.paused() {
-                        game.screen.tool_hold = Some(false);
-                        game.pause();
-                        game.step().map_err(js)?;
+                    if paused && !game.replay_finished {
+                        let brought = game.authority.state.paused();
+                        // The page before was held, and its pause came along, unless it is the
+                        // player's own.
+                        if !brought || !game.authority.state.holds_pause(crate::Player::FIRST) {
+                            game.screen.tool_hold = Some(false);
+                        }
+                        if !brought {
+                            game.pause();
+                            game.step().map_err(js)?;
+                        }
                     }
                     if let Some(outcome) = &reload_outcome {
                         let summary =

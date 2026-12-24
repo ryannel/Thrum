@@ -4,7 +4,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use thrum_app::offscreen::{Offscreen, open_device};
+use thrum_app::{
+    arguments::{self, Given},
+    offscreen::{Offscreen, open_device},
+};
 use thrum_render::capabilities::OpenedDevice;
 
 use super::{Game, hosted::Hosted};
@@ -15,8 +18,10 @@ mod costs;
 mod dev_session;
 #[cfg(feature = "dev")]
 pub(super) mod host_dylib;
+mod launch_arguments;
 mod pad;
 use crate::{Error, Result};
+use launch_arguments::{ARGUMENTS, TOOL, left_out};
 
 pub(super) fn measure(
     game: Game,
@@ -77,8 +82,11 @@ pub(super) fn measure(
     })
 }
 
+/// Play a checked game, once what its program was started with is something it takes.
 pub(super) fn launch(game: Game) -> Result {
-    launch_with_options(game, LaunchOptions::read()?)
+    let options = LaunchOptions::read()?;
+    game.__require_rules_pass()?;
+    launch_with_options(game, options)
 }
 
 #[cfg(feature = "dev")]
@@ -160,7 +168,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         start_match(game, true)?
     } else if live_local == Some(false) {
         game.test()?
-    } else if let Some(replay) = options.replay.take() {
+    } else if let Some(replay) = options.replay.clone() {
         #[cfg(feature = "dev")]
         use_trace_content(&mut game, options.trace_content.as_deref())?;
         game.open_recording(crate::Recording::read(replay)?)?
@@ -273,7 +281,10 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         hosted.script_window(script);
     }
     let title = Box::leak(name.into_boxed_str());
-    let config = thrum_app::Config::new("thrum", title);
+    let config = thrum_app::Config {
+        arguments: Some(ARGUMENTS),
+        ..thrum_app::Config::new("thrum", title)
+    };
     #[cfg(feature = "dev")]
     if options.dev_paused {
         hosted.request_window_focus();
@@ -324,10 +335,30 @@ fn offscreen(
         return ControlFlow::Break(
             capture::record(
                 hosted,
-                &output,
-                options.realtime,
-                options.capture_plan.as_deref(),
-                options.shot_size.unwrap_or([640, 360]),
+                capture::Film {
+                    keep: capture::Keep::Film(&output),
+                    realtime: options.realtime,
+                    plan: options.capture_plan.as_deref(),
+                    replays: options.replay.is_some(),
+                    extent: options.shot_size.unwrap_or([640, 360]),
+                    density: options.shot_density,
+                },
+            )
+            .map_err(|error| error.to_string()),
+        );
+    }
+    if let (Some(output), Some(plan)) = (&options.shot, &options.capture_plan) {
+        return ControlFlow::Break(
+            capture::record(
+                hosted,
+                capture::Film {
+                    keep: capture::Keep::Last(output),
+                    realtime: false,
+                    plan: Some(plan),
+                    replays: options.replay.is_some(),
+                    extent: options.shot_size.unwrap_or([960, 540]),
+                    density: options.shot_density,
+                },
             )
             .map_err(|error| error.to_string()),
         );
@@ -431,18 +462,22 @@ impl LaunchOptions {
         self.costs.is_some() || self.capture.is_some() || self.shot.is_some()
     }
 
+    /// Read what the program was started with, before it opens anything. One that was asked what it
+    /// takes, or given what it doesn't, says so and ends here.
     fn read() -> Result<Self> {
+        let program = std::env::current_exe().ok();
+        let program = program.as_deref().and_then(Path::file_name);
+        let program = program.map_or("this game".into(), |name| name.to_string_lossy());
+        let given = std::env::args_os().skip(1);
+        let given = arguments::read(&program, ARGUMENTS, &[TOOL], given)
+            .unwrap_or_else(|stop| arguments::end(&program, &left_out(stop)));
+        Self::of(given)
+    }
+
+    fn of(given: Vec<Given>) -> Result<Self> {
         let mut options = Self::default();
-        let mut args = std::env::args_os().skip(1);
-        while let Some(option) = args.next() {
-            let flag = option.to_string_lossy();
-            if !flag.starts_with("--thrum-") {
-                continue;
-            }
-            let value = args
-                .next()
-                .ok_or_else(|| Error::invalid(flag.as_ref(), "expected an argument value"))?;
-            match flag.as_ref() {
+        for (flag, value) in given {
+            match flag {
                 #[cfg(feature = "multiplayer")]
                 "--thrum-host" => {
                     let address = value.to_string_lossy().parse().map_err(
@@ -564,7 +599,7 @@ impl LaunchOptions {
                             .map_err(|_| Error::invalid("scene", "expected UTF-8 RON"))?,
                     );
                 }
-                _ => return Err(Error::invalid(flag.as_ref(), "unknown game launch option")),
+                _ => return Err(Error::invalid(flag, "this build has no such launch option")),
             }
         }
         Ok(options)
@@ -714,4 +749,59 @@ pub(super) fn wait_frames<G: thrum_app::Game>(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use thrum_app::arguments::{self, Stop};
+
+    use super::{ARGUMENTS, LaunchOptions, left_out};
+
+    #[test]
+    fn a_game_reads_every_argument_that_its_help_lists() {
+        for argument in ARGUMENTS {
+            let value = match argument.name {
+                "--thrum-shot-size" => "64x36",
+                "--thrum-shot-density" | "--thrum-replay-start" | "--thrum-sound-tap-seconds" => {
+                    "2"
+                }
+                "--thrum-host" | "--thrum-dev-link" => "127.0.0.1:0",
+                "--thrum-check-candidate" => "{}",
+                // A ticket is read whole, so this one is refused as a ticket.
+                "--thrum-join" => "not-a-ticket",
+                _ => "somewhere",
+            };
+            let read = LaunchOptions::of(vec![(argument.name, value.into())]);
+            let refused = read.err().map(|error| error.to_string());
+            if argument.name == "--thrum-join" {
+                assert!(!refused.expect("a wrong ticket").contains("--thrum-join"));
+            } else {
+                assert_eq!(refused, None, "{}", argument.name);
+            }
+        }
+    }
+
+    #[test]
+    fn an_argument_that_this_build_left_out_names_the_feature_it_needs() {
+        let refused = |name: &str| {
+            let read = arguments::read("yard", ARGUMENTS, &[], [name.into(), "x".into()]);
+            read.err().map(|stop| left_out(stop).to_string())
+        };
+        assert!(!refused("--thrum-hots").unwrap().contains("feature"));
+        for (name, feature, has) in [
+            ("--thrum-host", "multiplayer", cfg!(feature = "multiplayer")),
+            ("--thrum-sound-tap", "sound", cfg!(feature = "sound")),
+        ] {
+            let said = refused(name);
+            assert_eq!(said.is_none(), has, "{said:?}");
+            if let Some(said) = said {
+                assert!(
+                    said.contains(&format!("without its {feature} feature")),
+                    "{said}"
+                );
+            }
+        }
+        let help = Stop::Help("text".into());
+        assert_eq!(left_out(help), Stop::Help("text".into()));
+    }
 }

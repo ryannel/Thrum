@@ -210,8 +210,8 @@ impl Source {
             game.screen.session.ticket_copy_result = Some(written);
         }
         if !game.frozen_trace() {
-            #[cfg(all(feature = "dev", target_os = "macos"))]
-            let dt = game.picture_dt(dt);
+            #[cfg(feature = "dev")]
+            let dt = game.picture_dt(dt, extent);
             self.lend_gaits(&mut game);
             game.draw_sample(dt, Some(alpha), Some(extent))
                 .map_err(|error| error.to_string())?;

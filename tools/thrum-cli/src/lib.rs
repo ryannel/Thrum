@@ -492,10 +492,20 @@ fn dispatch(
                 if let Some(file) = &command.shot
                     && command.json
                 {
-                    let (width, height) = image::image_dimensions(file)?;
-                    let shot = json!({
-                        "success": true, "file": file, "width": width, "height": height,
-                    });
+                    let shot = if file.is_dir() {
+                        let record = std::fs::read(file.join("frames.json"))?;
+                        let record: Value = serde_json::from_slice(&record)?;
+                        json!({
+                            "success": true, "folder": file, "rate": record["rate"],
+                            "pictures": record["pictures"].as_array().map(Vec::len),
+                            "width": record["extent"][0], "height": record["extent"][1],
+                        })
+                    } else {
+                        let (width, height) = image::image_dimensions(file)?;
+                        json!({
+                            "success": true, "file": file, "width": width, "height": height,
+                        })
+                    };
                     writeln!(stdout, "{shot}")?;
                 }
                 Ok(())

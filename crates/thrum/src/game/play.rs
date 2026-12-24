@@ -92,9 +92,11 @@ impl Game {
         if web::checking() {
             return web::validate(self);
         }
-        self.__require_rules_pass()?;
+        // A Mac program reads what it was started with first, and then asks for the pass.
         #[cfg(target_os = "macos")]
         return mac::launch(self);
+        #[cfg(not(target_os = "macos"))]
+        self.__require_rules_pass()?;
         #[cfg(target_os = "ios")]
         return ios::launch(self);
         #[cfg(target_arch = "wasm32")]

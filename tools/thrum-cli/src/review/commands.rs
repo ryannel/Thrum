@@ -68,6 +68,11 @@ const FLAGS: &[Flag] = &[
         "With --record realtime, how long",
     ),
     Flag::taking(
+        "--rate",
+        "<1-240>",
+        "With --record realtime, frames a second (default 60)",
+    ),
+    Flag::taking(
         "--set",
         "<key>=<value>",
         "With --record, a setting to use. Repeatable",
@@ -131,6 +136,7 @@ fn schema() -> Value {
             "ticks": whole("With fixed, how many ticks.", 1, Some(motion::MOST_TICKS)),
             "frames": whole("With realtime, how many frames.", 1, Some(motion::MOST_FRAMES.into())),
             "duration_ms": whole("With realtime, how long.", 1, Some(motion::MOST_MS.into())),
+            "rate": whole("With realtime and target offscreen, frames a second. Default 60.", 1, Some(motion::MOST_RATE.into())),
             "settings": {"type": "object", "additionalProperties": true,
                 "description": "With record, setting keys from `catalog` and the values to use."},
             "actions": actions("With record, input to play."),
@@ -177,7 +183,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
             &[
                 "thrum takes [--label <name>|--open <id|label>|--replay <id|label>] [--target offscreen|chrome-webgpu] [--message-format text|json]",
                 "thrum takes --mark <id|label> [--frame <index>] [--point <x>,<y>] | --resolve <marker>",
-                "thrum takes --record fixed --ticks <1-120> | --record realtime [--frames <1-600>] [--duration-ms <1-10000>]",
+                "thrum takes --record fixed --ticks <1-120> | --record realtime [--frames <1-600>] [--duration-ms <1-10000>] [--rate <1-240>]",
                 "    [--set <key>=<value>]... [--action <json>]... [--read <json>]... [--label <name>] [--pin] [--target offscreen|chrome-webgpu|attach]",
                 "thrum takes --compare <id|label> --with <id|label> --offset <ticks> [--fraction <0-1>]",
                 "thrum takes --restore <marker|id|label> [--frame <index>] [--read <json>]... [--target offscreen|chrome-webgpu]",

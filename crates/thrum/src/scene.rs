@@ -46,6 +46,7 @@ pub(crate) struct SceneNames {
     pub(crate) id: TypeId,
     pub(crate) phase_values: Vec<ValueRef>,
     pub(crate) authored: fn(&str) -> Result<ValueRef>,
+    pub(crate) fields: fn() -> Vec<authored::AuthoredField>,
     pub(crate) schema: u128,
     #[cfg(feature = "dev")]
     pub(crate) shape: fn() -> crate::dev::FieldValue,
@@ -703,6 +704,7 @@ impl<S: SceneType> Scene<S> {
             image: crate::runtime::image::read_value::<S>,
             phase_values: std::mem::take(&mut self.definition.phase_values),
             authored: |text| S::__authored(text).map(|value| -> ValueRef { Arc::new(value) }),
+            fields: S::__fields,
         };
         Ok((names, self.definition))
     }

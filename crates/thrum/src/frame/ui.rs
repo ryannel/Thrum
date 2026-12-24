@@ -222,6 +222,8 @@ pub(crate) struct Interface {
     pub(crate) activation: Option<u64>,
     pub(crate) test_activation: Option<TestActivation>,
     pub(crate) focus: Option<u64>,
+    /// The action maps whose keys this screen has shown to the player.
+    pub(crate) prompted: Vec<(std::any::TypeId, &'static str)>,
 }
 
 impl Interface {
@@ -575,6 +577,10 @@ impl<'a> Ui<'a> {
         };
         let index = self.index();
         let mut state = self.state.borrow_mut();
+        let map = (std::any::TypeId::of::<A>(), std::any::type_name::<A>());
+        if !state.prompted.contains(&map) {
+            state.prompted.push(map);
+        }
         let group = &mut state.draft[index];
         group.elements.push(Element::Prompt(Prompt {
             label,

@@ -62,6 +62,11 @@ macro_rules! keys {
             pub(crate) const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
             const ALL: [Self; Self::COUNT] = [$(Self::$name),+];
 
+            #[cfg(all(feature = "play", target_os = "macos"))]
+            pub(crate) fn names() -> impl Iterator<Item = &'static str> {
+                [$(stringify!($name)),+].into_iter()
+            }
+
             pub(crate) fn from_index(index: usize) -> Option<Self> {
                 Self::ALL.get(index).copied()
             }
@@ -1329,6 +1334,10 @@ impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
 
     fn aims(aims: &mut Vec<AimMap>) {
         aims.extend(AimMap::of::<A>());
+    }
+
+    fn needs(needs: &mut Vec<super::Need>) {
+        needs.push(super::Need::of::<A>(super::NeedKind::Actions(A::CONTEXT)));
     }
 
     fn item<'a>(

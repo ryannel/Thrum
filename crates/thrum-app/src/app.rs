@@ -2417,6 +2417,7 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
     display_options: Option<WindowDisplayOptions>,
     game: impl FnOnce() -> Result<G, E>,
 ) {
+    crate::arguments::admit(&config, &[]);
     #[cfg(live_shaders)]
     crate::engine_shaders::read();
     // This is the native shell process boundary. Read settings once before

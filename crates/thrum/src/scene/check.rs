@@ -213,7 +213,12 @@ pub(crate) fn frames(
     for frame in frames {
         for need in &frame.needs {
             match need.kind {
-                NeedKind::Event | NeedKind::Offer | NeedKind::Flat | NeedKind::Deep => {}
+                NeedKind::Event
+                | NeedKind::Offer
+                | NeedKind::Flat
+                | NeedKind::Deep
+                | NeedKind::Content
+                | NeedKind::Actions(_) => {}
                 NeedKind::Phase => {
                     let first = running.phase_values.first();
                     if first.is_none_or(|first| first.id() != need.id) {
