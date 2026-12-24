@@ -131,11 +131,11 @@ fn config() -> ShadeConfig {
 }
 
 /// Where the host posts the weather that a picture shows.
-pub(in super::super) struct Clouds(WeatherPublisher);
+pub(super) struct Clouds(WeatherPublisher);
 
 /// Make the clouds of a game whose scenes have weather, and let its 3D scene be shaded by them.
 /// A scene of the same game that has none posts nothing, and its sky stays clear.
-pub(in super::super) fn prepare(
+pub(super) fn prepare(
     game: &TestGame,
     scene: &mut SyntheticScene,
 ) -> Result<Option<(Clouds, Shade)>, GameError> {
@@ -168,7 +168,7 @@ pub(in super::super) fn prepare(
 
 impl Clouds {
     /// Post the weather of the tick that a picture shows, if its scene has any.
-    pub(in super::super) fn show(&self, game: &TestGame, tick: u64) -> Result<(), FrameError> {
+    pub(super) fn show(&self, game: &TestGame, tick: u64) -> Result<(), FrameError> {
         let state = &game.authority.state;
         let Some(weather) = state.resources.get::<Weather>() else {
             return Ok(());

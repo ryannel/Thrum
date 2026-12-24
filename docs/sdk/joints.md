@@ -205,7 +205,25 @@ has it is despawned.
 
 ## See what holds what
 
-`thrum mcp` reads a running game's joints. Its `resource` tool on `PhysicsContacts3d` lists them under `joints`: how many
+**Joints and wheels** on the [tools page](tools.md#draw-over-the-game) draws them over the game, in its own window. Things
+in front of a mark make it fainter and do not hide it.
+
+- **A dot** stands where each joint holds, with a line to each body. Both go from white over yellow to red as the joint
+  nears what breaks it. A broken one is grey. A red line joins two points that should be one and are pulled apart.
+- **Blue** is how a joint may move: the pin and the arc between the stops of a hinge, the way of a slide, the cone a
+  ball leans in. **The needle** shows where it is now, and is red while its motor gives all it has.
+- **A tether** is grey while it is slack.
+- **A green arrow** stands at each contact, along the push. It is 12 cm longer for ten times the newtons. A body that
+  sleeps shows none.
+- **A ring** is a [car's](cars.md) wheel: white as it rolls, yellow where its tyre grips best, red as it slides and grey
+  in the air. The arrow in it is its load.
+
+An agent gets the same from `thrum mcp`'s [`picture`](agent.md) with `show` of `["physics"]`. The reply lists the joints in
+sight, the most loaded first: whose each is, its load, `of_what_breaks_it`, `motor_gives`, and the `pixel` it is drawn at. So a
+hinge in the wrong place is a dot away from the edge of its door, a weak motor is a `motor_gives` of 1 on a hinge that has
+not got there, and an overloaded chain is red before it parts.
+
+`thrum mcp` also reads every joint of a running game in words. Its `resource` tool on `PhysicsContacts3d` lists them under `joints`: how many
 hold, and up to 32 of them, the most loaded first, each with its kind, its entity, whom it holds, its load and torque, and
 where it breaks. Its `entity` tool reads one joint's angle or place, its
 speed, its stops, and what its motor gives of the most it has.
@@ -226,7 +244,6 @@ the wrong way round, and a strength or a friction below zero in the same way.
 
 ## What is not built
 
-Ropes, ragdolls, cars and craft are not built, and the picture has no overlay that draws joints. In 2D there are no
-joints.
+Ropes, ragdolls and craft that fly are not built. [Cars](cars.md) are. In 2D there are no joints.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)

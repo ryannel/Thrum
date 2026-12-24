@@ -108,6 +108,16 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "the named-command and dev-link message tests read the SDK guides",
     },
     Edge {
+        path: "tests/fixtures/people/",
+        package: "thrum-cli",
+        reader: "the figure tests walk those people",
+    },
+    Edge {
+        path: "tests/fixtures/people/",
+        package: "thrum-cook",
+        reader: "the figure recipe's tests cook those people",
+    },
+    Edge {
         path: "tests/fixtures/game-ui/font-source/",
         package: "thrum-cook",
         reader: "the font test support reads the original V1 font sources",

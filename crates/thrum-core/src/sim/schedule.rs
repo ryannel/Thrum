@@ -292,6 +292,11 @@ impl ComponentRegistry {
         Ok(())
     }
 
+    /// Whether this component type is registered.
+    pub fn holds(&self, key: ComponentKey) -> bool {
+        self.entries.iter().any(|entry| entry.key == key)
+    }
+
     /// Select an engine-owned publication column for a registered game type.
     /// `temporal` reserves a previous-value column for adjacent-tick sampling.
     /// Equality compares complete typed values; snapshot copying reuses the

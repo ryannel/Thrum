@@ -525,3 +525,45 @@ fn a_new_key_for_one_of_two_on_a_keyboard_leaves_the_others() -> Result {
     }
     Ok(())
 }
+
+#[derive(Actions)]
+struct Drive {
+    #[bind(Key::W, Pad::RIGHT_TRIGGER)]
+    gas: Pull,
+}
+
+#[derive(Resource, Default)]
+struct Gas(Num);
+
+#[expect(clippy::needless_pass_by_value, reason = "the engine supplies them")]
+fn pull(input: Inputs<'_, Drive>, mut gas: ResMut<'_, Gas>) {
+    gas.0 = *input.of(Player::FIRST).gas;
+}
+
+#[test]
+fn a_pedal_takes_a_new_key_and_a_new_trigger() -> Result {
+    let mut game = Game::new("Drive")
+        .resource(Gas::default())
+        .scene(|scene: &mut Scene| {
+            scene.rules(pull);
+            scene.pause_menu(PauseMenu::new());
+        })
+        .test()?;
+    game.step()?;
+    tap(&mut game, Key::Escape);
+    click_on(&mut game, "Options");
+    click_on(&mut game, "Gas");
+    assert!(game.screen().has_text("Press a key or a button"));
+    tap(&mut game, Key::I);
+    click_on(&mut game, "Gas");
+    press(&mut game, Pad::LEFT_TRIGGER);
+    let shown = game.screen().shown("Gas");
+    assert_eq!(shown.as_deref(), Some("I, LT"));
+    tap(&mut game, Key::Escape);
+    tap(&mut game, Key::Escape);
+    game.screen().pad_axis(Pad::LEFT_TRIGGER, 0.5);
+    game.step()?;
+    let gas = game.resource::<Gas>()?.0;
+    assert!((gas.f32() - 0.5).abs() < 0.01, "{gas:?}");
+    Ok(())
+}
