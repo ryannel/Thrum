@@ -2682,9 +2682,42 @@ Notice:
   any.
 - `.up(direction)` changes which way counts as up, for a level whose floor is a wall.
 
-To collide with entities as well as the level, such as moving platforms or other characters, move
-through `Space2d` instead, and skip the character's own collider: `space.move_shape(at.position, body,
-step).except(me).on(TERRAIN)`.
+To collide with entities as well as the level, such as other characters, move through `Space2d` instead, and
+skip the character's own collider. A platform that is an entity carries whoever stands on it when the rule
+adds the platform's own motion:
+
+```rust
+use thrum::prelude::*;
+
+const TERRAIN: Layer = Layer::new("terrain");
+
+#[derive(Component, Default)]
+struct Rider {
+    fall: Num,
+    platform: Option<Entity>,
+}
+
+fn ride(
+    space: Space2d,
+    mut riders: Query<(Entity, &mut Transform2d, &mut Rider, &Collider2d)>,
+    tick: Tick,
+) {
+    // Runs after the rule that moves the platforms.
+    for (me, at, rider, body) in &mut riders {
+        rider.fall -= tick.dt() * 20;
+        let carried = rider.platform.map_or(Vec2::ZERO, |on| space.motion_of(on).delta());
+        let step = vec2(0, rider.fall * tick.dt()) + carried;
+        let moved = space.move_shape(at.position, body, step).except(me).on(TERRAIN);
+        rider.platform = moved.floor().and_then(|floor| floor.entity);
+        rider.fall = moved.slide(vec2(0, rider.fall)).y;
+        at.follow(&moved);
+    }
+}
+```
+
+A platform that rises into a character's foot, by no more than half the character's height, lifts it onto its
+top, even where the rule forgets to add the motion or runs before the platform's. Two characters in each other's
+way rise together, and only the level holds one down.
 
 ## Find things near a point
 
@@ -3140,8 +3173,9 @@ A child can have a body of its own. The step moves it in the world, among the ot
   by its own body carries it nowhere: the step moves each by itself. Nothing joins the two, so detach the child to
   throw it.
 
-The step takes a body's place and turn and not its scale. Size a body with its collider, and keep the
-`scale` of a body and of what it is attached to at 1, so that `Space2d` and the picture agree with it.
+A body's shape takes the scale of its own `Transform2d` and of its parents, so it is as large to the step as
+it looks, and `Space2d` agrees. One scaled to nothing leaves the world, so what stood on it falls, and it is
+back, at rest, as it grows again.
 
 ## Sleep
 
@@ -3262,8 +3296,8 @@ What differs in 3D:
   come from where its parts are. `Collider3d` has no polygon.
 - **Parts.** A child's body is stepped in the world and its `Transform3d` stays relative to its parent, as
   [in 2D](#bodies-and-parts). Its shape takes its parents' scale as well as its own, so a part of a grown
-  machine is as large to the step as it looks. A part whose parent shrinks to nothing leaves the world, so what
-  stood on it falls, and it is back as the parent grows. Its own scale may never be 0.
+  machine is as large to the step as it looks. A part whose parent shrinks to nothing leaves the world until the
+  parent grows. Its own scale may never be 0.
 - **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
   turns a top half a turn a second.
 - **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is
@@ -4089,7 +4123,8 @@ fn ride(
 
 Move the decks first, as in `scene.rules((sail, ride))`: `motion_of` tells how far a deck has gone this
 tick, and that is nothing until its own rule has run. A rider that runs first is still lifted by a rising
-deck, a tick behind it, and is left behind by one that slides.
+deck, a tick behind it, and is left behind by one that slides. Riders in each other's way, or on
+each other's shoulders, rise together, and only the level holds one down.
 
 `Collider3d` has `sphere`, `capsule`, `cuboid` and `compound`, which joins up to eight of them into one
 answer. `offset` and `turned` place a shape about its entity and act in the order they are written.
@@ -20118,6 +20153,10 @@ pub fn on(self, layers: impl Into<Layers>) -> Moved2d
 ```
 
 Advance against these layers, sliding along contacts.
+
+A platform that has risen into the character's foot, by no more than half its height, lifts
+it: the move ends on top of that platform. Nothing else pushes a character out of what it
+begins inside.
 
 ```rust
 use thrum::prelude::*;
