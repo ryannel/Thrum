@@ -6,7 +6,7 @@ use std::{
 };
 
 use thrum_core::profile::Number;
-use thrum_nav::{NavSolid, Spot};
+use thrum_nav::{NavSolid, PolyRef, Spot};
 use thrum_npc::{Crowd, EASE, Held, Moved, Obstacle, Share, Stance, Walker};
 use thrum_sim3d::Vector3;
 
@@ -43,7 +43,7 @@ const HELD: u8 = 90;
 /// How many ticks apart those far from every player steer.
 const APART: u32 = 4;
 /// How many ticks apart those on their way look for ground that is still to be made.
-const LOOKS: u64 = 16;
+const LOOKS: u64 = 60;
 /// The acceleration of whoever is in the air.
 const FALLS: Num = num(-9.81);
 
@@ -353,9 +353,10 @@ impl Scratch {
                 });
             }
         }
-        ground.advance(level, &wanted, workers.0);
-        for (index, want) in who.into_iter().zip(&wanted) {
-            self.rows[index].lacks = ground.lacks(want);
+        if ground.advance(level, &wanted, workers.0) {
+            for (index, want) in who.into_iter().zip(&wanted) {
+                self.rows[index].lacks = ground.lacks(want);
+            }
         }
     }
 
@@ -422,7 +423,11 @@ impl Scratch {
         level: &Level3d<'_>,
         tick: Tick,
     ) {
-        let mut goals: BTreeMap<(usize, u32, [u32; 3]), (Spot, bool)> = BTreeMap::new();
+        // Where each goal leads those of one sort and island, whether that is near enough to it, and
+        // which of the trees goes there once somebody asks for the way.
+        let mut goals: BTreeMap<(usize, u32, [u32; 3]), (Spot, bool, Option<usize>)> =
+            BTreeMap::new();
+        let mut trees: Vec<(usize, PolyRef)> = Vec::new();
         let mut asks: Vec<(u64, usize, Ask)> = Vec::new();
         for (index, ((entity, walker, _, _, _), row)) in
             walkers.iter_mut().zip(&mut self.rows).enumerate()
@@ -465,10 +470,10 @@ impl Scratch {
                     [mine, any].map(|spot| from_point(spot.at).distance(goal));
                 let joined = place.island(any.poly) == Some(island);
                 let reaches = (joined || mine_off <= any_off + num(0.5)) && any_off <= 2;
-                goals.insert(key, (mine, reaches));
-                Some((mine, reaches))
+                goals.insert(key, (mine, reaches, None));
+                Some((mine, reaches, None))
             });
-            let Some((place, reaches)) = found else {
+            let Some((place, reaches, tree)) = found else {
                 continue;
             };
             if !reaches && (row.lacks || ground.awaited(sort, level, None)) {
@@ -486,28 +491,36 @@ impl Scratch {
             if walker.stands() {
                 continue;
             }
+            let tree = tree.unwrap_or_else(|| {
+                let leads = (sort, place.poly);
+                let known = trees.iter().position(|&known| known == leads);
+                let tree = known.unwrap_or(trees.len());
+                if known.is_none() {
+                    trees.push(leads);
+                }
+                goals.insert(key, (place, reaches, Some(tree)));
+                tree
+            });
             asks.push((
                 walker.since,
                 index,
                 Ask {
-                    sort,
                     from: spot.poly,
-                    goal: place.poly,
+                    goal: tree,
                 },
             ));
         }
         asks.sort_by_key(|&(since, index, _)| (since, index));
         let indices: Vec<usize> = asks.iter().map(|&(_, index, _)| index).collect();
         let asks: Vec<Ask> = asks.into_iter().map(|(_, _, ask)| ask).collect();
-        let known = ground.find(&asks);
+        let (found, known) = ground.find(&trees, &asks);
         for ((index, ask), known) in indices.into_iter().zip(&asks).zip(known) {
             let row = &mut self.rows[index];
             if known
                 && row.ticks > 0
                 && let (Some(spot), Some((goal, _))) = (row.spot, row.goal)
-                && let Some(tree) = ground.way(ask.sort, ask.goal)
             {
-                row.lead = tree.lead(ground.ground(ask.sort), spot, goal.at);
+                row.lead = found[ask.goal].lead(ground.ground(row.sort), spot, goal.at);
             }
         }
     }

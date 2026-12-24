@@ -796,8 +796,13 @@ impl WalkersGround3d {
     }
 
     /// Mend what has changed and make more ground, nearest those who want it, for the work a tick
-    /// may spend.
-    pub(super) fn advance(&mut self, level: &Level3d<'_>, wanted: &[Wanted], executor: Executor) {
+    /// may spend. Returns whether some was wanted that was not made yet.
+    pub(super) fn advance(
+        &mut self,
+        level: &Level3d<'_>,
+        wanted: &[Wanted],
+        executor: Executor,
+    ) -> bool {
         self.ready(level, Some(executor));
         let solids = self.solids();
         self.mend(level, &solids, executor);
@@ -817,7 +822,7 @@ impl WalkersGround3d {
         }
         if open.is_empty() {
             self.memory.saved[0] = 0;
-            return;
+            return false;
         }
         if !entering {
             self.memory.saved[0] += MAKES;
@@ -827,6 +832,7 @@ impl WalkersGround3d {
         if entering {
             self.memory.saved[0] = 0;
         }
+        true
     }
 
     /// Tiles of a sort still to be made, the nearest first.
@@ -1014,67 +1020,51 @@ impl WalkersGround3d {
             .or_insert_with(|| Arc::new(regrown(ground, goal, settled.as_ref())))
     }
 
-    /// Find ways for whoever wants one, those first who have waited longest. Each asks from a
-    /// polygon to a goal's, and gets whether his way is known. Goals nobody asks for are forgotten.
-    pub(super) fn find(&mut self, asks: &[Ask]) -> Vec<bool> {
+    /// Find ways for whoever wants one, those first who have waited longest. Gives the tree of each goal
+    /// and whether each one's way is known. Goals nobody asks for are forgotten.
+    pub(super) fn find(
+        &mut self,
+        goals: &[(usize, PolyRef)],
+        asks: &[Ask],
+    ) -> (Vec<Arc<Tree>>, Vec<bool>) {
+        let mut trees: Vec<Arc<Tree>> = goals
+            .iter()
+            .map(|&(sort, goal)| Arc::clone(self.tree(sort, goal)))
+            .collect();
+        for (sort, derived) in self.memory.sorts.iter_mut().zip(&mut self.derived) {
+            sort.ways.clear();
+            if let Some(derived) = derived {
+                derived.trees.clear();
+            }
+        }
         let mut left = SETTLES;
         let mut grown = BTreeMap::new();
-        let known: Vec<bool> = asks
+        let known = asks
             .iter()
             .map(|ask| {
-                let tree = self.tree(ask.sort, ask.goal);
-                if tree.has(ask.from) {
-                    let settled = tree.settled();
-                    self.memory.sorts[ask.sort].ways.insert(ask.goal, settled);
-                    return true;
+                let tree = &mut trees[ask.goal];
+                if tree.has(ask.from) || left == 0 {
+                    return tree.has(ask.from);
                 }
-                if left == 0 {
-                    return false;
-                }
-                let derived = self.derived[ask.sort]
-                    .as_mut()
-                    .expect("the ground is ready");
-                let tree = derived
-                    .trees
-                    .get_mut(&ask.goal)
-                    .expect("the tree was asked for");
                 let tree = Arc::make_mut(tree);
-                let before = grown.entry((ask.sort, ask.goal));
-                before.or_insert_with(|| tree.settled());
-                let found = tree.grow_to(&derived.ground, ask.from, &mut left);
-                let settled = tree.settled();
-                self.memory.sorts[ask.sort].ways.insert(ask.goal, settled);
-                found
+                grown.entry(ask.goal).or_insert_with(|| tree.settled());
+                tree.grow_to(self.ground(goals[ask.goal].0), ask.from, &mut left)
             })
             .collect();
         // A tree that somebody finds too small is made twice as large, as growing it copies it when a
         // rewind holds it too.
-        for ((sort, goal), before) in grown {
-            let derived = self.derived[sort].as_mut().expect("the ground is ready");
-            let tree = derived.trees.get_mut(&goal).expect("the tree has grown");
-            let tree = Arc::make_mut(tree);
-            while left > 0 && tree.settled() < before * 2 && tree.grow(&derived.ground) {
+        for (goal, before) in grown {
+            let tree = Arc::make_mut(&mut trees[goal]);
+            let ground = self.ground(goals[goal].0);
+            while left > 0 && tree.settled() < before * 2 && tree.grow(ground) {
                 left -= 1;
             }
+        }
+        for (&(sort, goal), tree) in goals.iter().zip(&trees) {
             self.memory.sorts[sort].ways.insert(goal, tree.settled());
+            self.derived_mut(sort).trees.insert(goal, Arc::clone(tree));
         }
-        for (index, sort) in self.memory.sorts.iter_mut().enumerate() {
-            let asked: BTreeSet<PolyRef> = asks
-                .iter()
-                .filter(|ask| ask.sort == index)
-                .map(|ask| ask.goal)
-                .collect();
-            sort.ways.retain(|goal, _| asked.contains(goal));
-            if let Some(derived) = &mut self.derived[index] {
-                derived.trees.retain(|goal, _| asked.contains(goal));
-            }
-        }
-        known
-    }
-
-    /// A tree that was just asked for.
-    pub(super) fn way(&self, sort: usize, goal: PolyRef) -> Option<&Tree> {
-        self.derived(sort).trees.get(&goal).map(|tree| &**tree)
+        (trees, known)
     }
 
     /// How fast each player's character has gone since the last step, as its place is noted.
@@ -1098,9 +1088,9 @@ impl WalkersGround3d {
 
 /// Somebody who wants to know his way.
 pub(super) struct Ask {
-    pub(super) sort: usize,
     pub(super) from: PolyRef,
-    pub(super) goal: PolyRef,
+    /// Which of the goals he has.
+    pub(super) goal: usize,
 }
 
 /// The tree of a goal with as many ways settled as it had, if it had any.
