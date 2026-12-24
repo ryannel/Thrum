@@ -98,6 +98,7 @@ pub(super) fn record(hosted: Hosted, output: &Path, extent: [u32; 2]) -> Result<
     } = pollster::block_on(open_device(&hosted))?;
     let rate = u64::from(hosted.rate());
     let mut offscreen = Offscreen::new(hosted.offscreen(), &device, &capabilities, &queue, extent)?;
+    super::settle(&mut offscreen, Duration::ZERO)?;
     offscreen.set_timing_requested(true);
     for index in 1..=2 * WARM {
         picture(&mut offscreen, index, rate, |_| ())?;

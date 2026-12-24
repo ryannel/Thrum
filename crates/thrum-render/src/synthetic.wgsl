@@ -614,4 +614,11 @@ fn shade_material(input: VertexOutput, receiver: ShadowReceiver, front_facing: b
     if scene_alpha_cutoff > 0.0 && base.a < scene_alpha_cutoff { discard; }
     let orm=textureSampleBias(orm_textures,material_sampler,input.uv,i32(material.texture_layers.z),view.mip_bias);
     let emissive=textureSampleBias(emissive_textures,material_sampler,input.uv,i32(material.texture_layers.w),view.mip_bias);
+    return shade_texels(input, receiver, front_facing, shadowed, material, shading_normal, base, orm, emissive);
+}
+
+// Light a surface whose pictures were read already, here or by a contribution with its own.
+fn shade_texels(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shadowed: bool,
+                material: MaterialRecord, shading_normal: vec3<f32>,
+                base: vec4<f32>, orm: vec4<f32>, emissive: vec4<f32>) -> vec4<f32> {
     // Keep implicit-derivative texture operations before the divergent Sun searches.

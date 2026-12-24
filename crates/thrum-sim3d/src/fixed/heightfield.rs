@@ -1,4 +1,4 @@
-use std::ops::Range;
+use std::{fmt, ops::Range, sync::Arc};
 
 use thrum_core::profile::{Number, StateDecode, StateEncode};
 
@@ -12,6 +12,34 @@ use super::source::{
     SourceError, WORD, check_size, read_vector, reader, write_vector, write_version, write_word,
 };
 
+/// Cells along a side of one of [`HeightTiles`]' squares.
+pub const TILE_CELLS: i32 = 64;
+
+/// Heights made a square at a time, when somebody asks. The same square always holds the same.
+pub trait HeightTiles: Send + Sync {
+    /// The heights of the square `x` and `z` squares from the first, with both its edges: 65 a side
+    /// with x varying fastest.
+    fn heights(&self, x: i32, z: i32) -> &[Number];
+
+    /// The lowest and the highest height in a square.
+    fn range(&self, x: i32, z: i32) -> [Number; 2];
+}
+
+#[derive(Clone)]
+enum Samples {
+    Whole(Vec<Number>),
+    Tiles(Arc<dyn HeightTiles>),
+}
+
+impl fmt::Debug for Samples {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Whole(heights) => write!(f, "{} heights", heights.len()),
+            Self::Tiles(_) => f.write_str("tiles"),
+        }
+    }
+}
+
 /// A regular grid in the x and z directions. Heights are offsets from the origin's y.
 #[derive(Debug, Clone)]
 pub struct Heightfield {
@@ -19,7 +47,7 @@ pub struct Heightfield {
     depth: i32,
     cell_size: Number,
     origin: Vector3,
-    heights: Vec<Number>,
+    heights: Samples,
     bounds: Bounds,
 }
 
@@ -39,6 +67,48 @@ impl Heightfield {
         if usize::try_from(samples).ok() != Some(heights.len()) {
             return Err(SourceError::Layout);
         }
+        let mut low = heights[0];
+        let mut high = low;
+        for &height in &heights {
+            if !height.is_finite() {
+                return Err(QueryError::NonFinite.into());
+            }
+            low = low.min(height);
+            high = high.max(height);
+        }
+        Self::of(
+            [width, depth],
+            cell_size,
+            origin,
+            Samples::Whole(heights),
+            [low, high],
+        )
+    }
+
+    /// Validate a grid whose heights are made a square at a time, all of them within `range`.
+    ///
+    /// # Errors
+    /// Reports an invalid dimension, spacing or grid corner.
+    pub fn tiled(
+        width: i32,
+        depth: i32,
+        cell_size: Number,
+        origin: Vector3,
+        heights: Arc<dyn HeightTiles>,
+        range: [Number; 2],
+    ) -> Result<Self, SourceError> {
+        sample_count(width, depth)?;
+        let samples = Samples::Tiles(heights);
+        Self::of([width, depth], cell_size, origin, samples, range)
+    }
+
+    fn of(
+        [width, depth]: [i32; 2],
+        cell_size: Number,
+        origin: Vector3,
+        heights: Samples,
+        [low, high]: [Number; 2],
+    ) -> Result<Self, SourceError> {
         validate_point(origin)?;
         if !cell_size.is_finite() {
             return Err(QueryError::NonFinite.into());
@@ -54,15 +124,6 @@ impl Heightfield {
             let high = n(last >> 16) * n(1 << 16);
             let low = n(last & 0xffff);
             validate_affine_coordinate(start, [(cell_size, high), (cell_size, low)], far)?;
-        }
-        let mut low = heights[0];
-        let mut high = low;
-        for &height in &heights {
-            if !height.is_finite() {
-                return Err(QueryError::NonFinite.into());
-            }
-            low = low.min(height);
-            high = high.max(height);
         }
         let near_y = origin.y + low;
         let far_y = origin.y + high;
@@ -91,8 +152,10 @@ impl Heightfield {
         bytes.extend_from_slice(&self.depth.to_le_bytes());
         write_word(&mut bytes, self.cell_size.to_bits());
         write_vector(&mut bytes, self.origin);
-        for height in &self.heights {
-            write_word(&mut bytes, height.to_bits());
+        for z in 0..self.depth {
+            for x in 0..self.width {
+                write_word(&mut bytes, self.height(x, z).to_bits());
+            }
         }
         bytes
     }
@@ -134,16 +197,57 @@ impl Heightfield {
         let query = bounds.padded();
         let x_cells = self.cells(self.width, self.origin.x, query.min.x, query.max.x);
         let z_cells = self.cells(self.depth, self.origin.z, query.min.z, query.max.z);
-        for z in z_cells {
-            for x in x_cells.clone() {
-                let first = 2 * (index(z) * index(self.width - 1) + index(x));
-                for (offset, corners) in self.cell(x, z).into_iter().enumerate() {
-                    // The cells were chosen by x and z, so the height is still to be asked.
-                    let heights = corners.map(|corner| corner.y);
-                    if heights.iter().any(|&height| height >= query.min.y)
-                        && heights.iter().any(|&height| height <= query.max.y)
-                    {
-                        visit(first + offset, Shape::Triangle { corners });
+        self.each_cell(x_cells, z_cells, query, |x, z| {
+            let first = 2 * (index(z) * index(self.width - 1) + index(x));
+            for (offset, corners) in self.cell(x, z).into_iter().enumerate() {
+                // The cells were chosen by x and z, so the height is still to be asked.
+                let heights = corners.map(|corner| corner.y);
+                if heights.iter().any(|&height| height >= query.min.y)
+                    && heights.iter().any(|&height| height <= query.max.y)
+                {
+                    visit(first + offset, Shape::Triangle { corners });
+                }
+            }
+        });
+    }
+
+    /// Give each cell of the ranges, but for the squares of tiles that lie wholly over or under the
+    /// query. Tiles are gone through one by one, and a grid that is held whole row by row.
+    fn each_cell(
+        &self,
+        x_cells: Range<i32>,
+        z_cells: Range<i32>,
+        query: Bounds,
+        mut visit: impl FnMut(i32, i32),
+    ) {
+        let Samples::Tiles(tiles) = &self.heights else {
+            for z in z_cells {
+                for x in x_cells.clone() {
+                    visit(x, z);
+                }
+            }
+            return;
+        };
+        let squares = |cells: &Range<i32>| {
+            cells.start / TILE_CELLS..(cells.end + TILE_CELLS - 1).max(0) / TILE_CELLS
+        };
+        let within = |cells: &Range<i32>, square: i32| {
+            let first = square * TILE_CELLS;
+            first.max(cells.start)..(first + TILE_CELLS).min(cells.end)
+        };
+        for square_z in squares(&z_cells) {
+            for square_x in squares(&x_cells) {
+                let (columns, rows) = (within(&x_cells, square_x), within(&z_cells, square_z));
+                if columns.is_empty() || rows.is_empty() {
+                    continue;
+                }
+                let [low, high] = tiles.range(square_x, square_z);
+                if self.origin.y + low > query.max.y || self.origin.y + high < query.min.y {
+                    continue;
+                }
+                for z in rows {
+                    for x in columns.clone() {
+                        visit(x, z);
                     }
                 }
             }
@@ -156,24 +260,22 @@ impl Heightfield {
         let padded = query.padded();
         let x_cells = self.cells(self.width, self.origin.x, padded.min.x, padded.max.x);
         let z_cells = self.cells(self.depth, self.origin.z, padded.min.z, padded.max.z);
-        for z in z_cells {
-            for x in x_cells.clone() {
-                let corners = [
-                    self.corner(x, z),
-                    self.corner(x, z + 1),
-                    self.corner(x + 1, z + 1),
-                    self.corner(x + 1, z),
-                ];
-                let bounds = corners[1..]
-                    .iter()
-                    .fold(Bounds::point(corners[0]), |bounds, &corner| {
-                        bounds.union(Bounds::point(corner))
-                    });
-                if bounds.reaches(query) {
-                    visit(2 * (index(z) * index(self.width - 1) + index(x)), corners);
-                }
+        self.each_cell(x_cells, z_cells, padded, |x, z| {
+            let corners = [
+                self.corner(x, z),
+                self.corner(x, z + 1),
+                self.corner(x + 1, z + 1),
+                self.corner(x + 1, z),
+            ];
+            let bounds = corners[1..]
+                .iter()
+                .fold(Bounds::point(corners[0]), |bounds, &corner| {
+                    bounds.union(Bounds::point(corner))
+                });
+            if bounds.reaches(query) {
+                visit(2 * (index(z) * index(self.width - 1) + index(x)), corners);
             }
-        }
+        });
     }
 
     fn cell(&self, x: i32, z: i32) -> [[Vector3; 3]; 2] {
@@ -184,8 +286,21 @@ impl Heightfield {
         [[a, b, c], [a, c, d]]
     }
 
+    fn height(&self, x: i32, z: i32) -> Number {
+        match &self.heights {
+            Samples::Whole(heights) => heights[index(z) * index(self.width) + index(x)],
+            Samples::Tiles(tiles) => {
+                // The last row and column are the far edge of the tile before them.
+                let tile = |at: i32, last: i32| (at / TILE_CELLS).min((last - 1) / TILE_CELLS);
+                let (tile_x, tile_z) = (tile(x, self.width - 1), tile(z, self.depth - 1));
+                let (x, z) = (x - tile_x * TILE_CELLS, z - tile_z * TILE_CELLS);
+                tiles.heights(tile_x, tile_z)[index(z) * index(TILE_CELLS + 1) + index(x)]
+            }
+        }
+    }
+
     fn corner(&self, x: i32, z: i32) -> Vector3 {
-        let height = self.heights[index(z) * index(self.width) + index(x)];
+        let height = self.height(x, z);
         Vector3::new(
             self.coordinate(self.origin.x, x),
             self.origin.y + height,

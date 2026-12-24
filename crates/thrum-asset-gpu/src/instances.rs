@@ -29,6 +29,8 @@ pub struct InstancedModel {
     pub clips: Vec<String>,
     /// Whether it was cooked with gaits, which [`ModelInstances::gaits`] then gives.
     pub walks: bool,
+    /// The names of its cloths, which [`ModelInstances::garments`] then gives.
+    pub cloths: Vec<String>,
 }
 
 /// One copy of a model in the next picture.
@@ -91,6 +93,15 @@ pub enum InstancePose {
     /// Whoever wrote the list posed it: the place of its first joint among the joints given with
     /// the list. They are in the skeleton's order, in the model's space.
     Joints(usize),
+    /// The same of a body whose cloths swing. After its joints come its cloths' points, those of
+    /// each full net in order, as what takes the skin round a point from where it was bound to its
+    /// place in the model's space.
+    Worn {
+        /// The place of its first joint.
+        first: usize,
+        /// How far the furthest point is from the model's origin.
+        reach: f32,
+    },
 }
 
 /// A clip, and the clip it blends out of.
@@ -129,8 +140,21 @@ struct Picture {
 pub(crate) struct Shared {
     list: Mutex<Arc<Picture>>,
     stats: Mutex<InstanceStats>,
-    /// The gaits of each model in the resident set, admitted for its skeleton.
-    gaits: Mutex<Vec<Option<Arc<thrum_animation::Locomotion>>>>,
+    /// The models to hold, by index, in order.
+    kept: Mutex<Arc<[usize]>>,
+    /// The models a submitted frame holds, or `None` before the first.
+    resident: Mutex<Option<Arc<[usize]>>>,
+    /// The models whose last preparation failed.
+    refused: Mutex<Option<Arc<[usize]>>>,
+    /// What each model in the resident set was cooked with, for whoever poses its copies.
+    lent: Mutex<Vec<Lent>>,
+}
+
+/// The gaits and the cloths of one model, admitted for its skeleton and its skin.
+#[derive(Clone, Default)]
+struct Lent {
+    gaits: Option<Arc<thrum_animation::Locomotion>>,
+    garments: Vec<Arc<thrum_animation::cloth::Garment>>,
 }
 
 type Open = fn(&SceneSurface<'_>, &crate::material::Target) -> Box<dyn Stage>;
@@ -162,6 +186,7 @@ impl ModelInstances {
     ///     name: "props/crate".into(),
     ///     clips: Vec::new(),
     ///     walks: false,
+    ///     cloths: Vec::new(),
     /// }]);
     /// let mut config = CookedConfig::new(std::path::PathBuf::from("store"), Vec::new());
     /// config.instances = Some(props.clone());
@@ -169,12 +194,16 @@ impl ModelInstances {
     /// ```
     #[must_use]
     pub fn new(models: Vec<InstancedModel>) -> Self {
+        let all = (0..models.len()).collect();
         Self {
             models: models.into(),
             shared: Arc::new(Shared {
                 list: Mutex::default(),
                 stats: Mutex::default(),
-                gaits: Mutex::default(),
+                kept: Mutex::new(all),
+                resident: Mutex::default(),
+                refused: Mutex::default(),
+                lent: Mutex::default(),
             }),
             open: draw::open,
         }
@@ -184,6 +213,61 @@ impl ModelInstances {
     #[must_use]
     pub fn models(&self) -> &[InstancedModel] {
         &self.models
+    }
+
+    /// Hold these models, by index, and give back the memory of the others. A new list holds all
+    /// of its models. The models that are wanted and not here load behind the running scene, and
+    /// the ones that are here stay while they do.
+    pub fn keep(&self, models: impl IntoIterator<Item = usize>) {
+        let kept: std::collections::BTreeSet<_> = models
+            .into_iter()
+            .filter(|model| *model < self.models.len())
+            .collect();
+        *self
+            .shared
+            .kept
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = kept.into_iter().collect();
+    }
+
+    pub(crate) fn kept(&self) -> Arc<[usize]> {
+        let kept = self.shared.kept.lock();
+        Arc::clone(&kept.unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// The models held by the frames submitted now, by index, in order. `None` until the first
+    /// publication is drawn on this device.
+    #[must_use]
+    pub fn resident(&self) -> Option<Arc<[usize]>> {
+        let resident = self.shared.resident.lock();
+        resident.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Whether the store refused the models that are wanted now. [`crate::CookedStats::errors`]
+    /// says why, and a newer publication may mend it.
+    #[must_use]
+    pub fn stuck(&self) -> bool {
+        let refused = self.shared.refused.lock();
+        let refused = refused.unwrap_or_else(PoisonError::into_inner);
+        refused
+            .as_ref()
+            .is_some_and(|models| *models == self.kept())
+    }
+
+    pub(crate) fn refuse(&self, models: Option<Arc<[usize]>>) {
+        *self
+            .shared
+            .refused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = models;
+    }
+
+    pub(crate) fn landed(&self, models: Option<Arc<[usize]>>) {
+        *self
+            .shared
+            .resident
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = models;
     }
 
     /// Show exactly these copies from the next frame on. The list that was shown is returned
@@ -218,9 +302,19 @@ impl ModelInstances {
     /// ones, for the skeleton that is then drawn.
     #[must_use]
     pub fn gaits(&self, model: usize) -> Option<Arc<thrum_animation::Locomotion>> {
-        let gaits = self.shared.gaits.lock();
-        let gaits = gaits.unwrap_or_else(PoisonError::into_inner);
-        gaits.get(model).cloned().flatten()
+        self.lent(model)?.gaits
+    }
+
+    /// The cloths `model` was cooked with, as [`Self::gaits`] gives its gaits.
+    #[must_use]
+    pub fn garments(&self, model: usize) -> Vec<Arc<thrum_animation::cloth::Garment>> {
+        self.lent(model).map_or_default(|lent| lent.garments)
+    }
+
+    fn lent(&self, model: usize) -> Option<Lent> {
+        let lent = self.shared.lent.lock();
+        let lent = lent.unwrap_or_else(PoisonError::into_inner);
+        lent.get(model).cloned()
     }
 
     /// What the last submitted frame drew.
@@ -252,13 +346,17 @@ impl ModelInstances {
             )
             .with_clips(clips);
             skin.gaits = model.walks.then(|| format!("{name}#figure"));
+            let cloths = model.cloths.iter();
+            skin.cloths = cloths
+                .map(|cloth| format!("{name}#cloth.{cloth}"))
+                .collect();
             skin
         });
         (meshes.collect(), skins.collect())
     }
 
     /// The models with clips, in the order of their skins.
-    fn moving(&self) -> impl Iterator<Item = (usize, &InstancedModel)> {
+    pub(crate) fn moving(&self) -> impl Iterator<Item = (usize, &InstancedModel)> {
         self.models
             .iter()
             .enumerate()

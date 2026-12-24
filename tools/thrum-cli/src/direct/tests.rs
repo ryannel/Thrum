@@ -1,5 +1,4 @@
 use std::{
-    ffi::OsStr,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -8,7 +7,9 @@ use std::{
 
 use serde_json::json;
 
-use super::{Cargo, Inputs, Kept, Memory, WRAPPER, engine, needs_cargo, recall, remember, run};
+use super::{
+    Cargo, Inputs, Kept, Memory, Set, WRAPPER, engine, needs_cargo, recall, remember, run,
+};
 
 struct Folder(PathBuf);
 
@@ -95,10 +96,6 @@ fn the_wrapper_keeps_the_games_own_command_and_no_secrets() {
             .contains(&("CARGO_PKG_DESCRIPTION".into(), about.into()))
     );
     assert!(!format!("{kept:?}").contains("secret"));
-    assert_eq!(
-        kept.dependency("thrum"),
-        Some(OsStr::new("thrum=/engine/libthrum.rmeta"))
-    );
 
     let again = kept.command(Path::new("/new"), &["-Cdebuginfo=0".as_ref()]);
     assert_eq!(again.get_program(), "/bin/echo");
@@ -149,74 +146,6 @@ fn the_wrapper_calls_the_persons_own_wrapper_first() {
 
 #[test]
 #[cfg(unix)]
-fn only_the_live_build_makes_the_engine_a_shared_library() {
-    let root = Folder::new("engine");
-    let rmeta = root.0.join("libpng-1.rmeta");
-    fs::write(&rmeta, "").unwrap();
-    // Cargo starts the engine once the dependency's metadata is there, before its code is.
-    let code = root.0.join("libpng-1.rlib");
-    let late = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(150));
-        fs::write(code, "").unwrap();
-    });
-    let png = format!("png={}", rmeta.display());
-    let arguments = [
-        "--crate-name",
-        "thrum",
-        "--crate-type",
-        "lib",
-        "-C",
-        "extra-filename=-7f",
-        "--extern",
-        &png,
-    ];
-    let live = wrap(&root.0, &[("THRUM_ENGINE_LIBRARY", "1")], &arguments);
-    late.join().unwrap();
-    assert!(live.contains("libpng-1.rlib --crate-type dylib"), "{live}");
-    // Every game links this file from a folder of its own.
-    assert!(
-        live.ends_with("-install_name,@rpath/libthrum-7f.dylib"),
-        "{live}"
-    );
-    assert_eq!(wrap(&root.0, &[], &arguments), arguments.join(" "));
-
-    // What a dependency depends on is linked too, and Cargo names only its folder.
-    let deeper = root.0.join("deeper");
-    fs::create_dir(&deeper).unwrap();
-    fs::write(deeper.join("libzip-2.rmeta"), "").unwrap();
-    let code = deeper.join("libzip-2.rlib");
-    let late = std::thread::spawn({
-        let code = code.clone();
-        move || {
-            std::thread::sleep(std::time::Duration::from_millis(150));
-            fs::write(code, "").unwrap();
-        }
-    });
-    let folder = format!("dependency={}", deeper.display());
-    let arguments = [
-        "--crate-name",
-        "thrum",
-        "--crate-type",
-        "lib",
-        "-L",
-        &folder,
-    ];
-    let live = [("THRUM_ENGINE_LIBRARY", "1")];
-    wrap(&root.0, &live, &arguments);
-    assert!(
-        code.is_file(),
-        "the engine was linked before the code it needs was written"
-    );
-    late.join().unwrap();
-    // A folder that every crate shares also holds metadata that never gets code.
-    for name in ["libchecked-3.rmeta", "libchecked-4.rmeta"] {
-        fs::write(deeper.join(name), "").unwrap();
-    }
-    wrap(&root.0, &live, &arguments);
-}
-
-#[test]
-#[cfg(unix)]
 fn a_compilers_messages_are_told_apart_from_its_failures() {
     let mut written = Vec::new();
     let mut answer = |script: &str| {
@@ -247,19 +176,19 @@ fn a_compilers_messages_are_told_apart_from_its_failures() {
     assert_eq!(written, [Path::new("/out/libberth.rmeta")]);
 }
 
-/// Run `check` for a game in `root/game` whose engine is a checkout in `root/engine`, compiled by
+/// Run `check` for a game in `root/game` that uses another package in `root/tides`, compiled by
 /// `compiler` as `path` finds it.
 fn with_game(root: &Path, compiler: &Path, path: &Path, check: impl FnOnce(&Cargo<'_>)) {
-    let (game, engine) = (root.join("game"), root.join("engine"));
+    let (game, tides) = (root.join("game"), root.join("tides"));
     fs::create_dir_all(game.join("src")).unwrap();
-    fs::create_dir_all(engine.join("src")).unwrap();
-    fs::write(engine.join("src/lib.rs"), "").unwrap();
+    fs::create_dir_all(tides.join("src")).unwrap();
+    fs::write(tides.join("src/lib.rs"), "").unwrap();
     let package = |id: &str, folder: &Path| {
         json!({"id": id, "source": null, "manifest_path": folder.join("Cargo.toml"),
             "targets": [{"kind": ["lib"]}]})
     };
     let metadata = json!({
-        "packages": [package("game", &game), package("engine", &engine)],
+        "packages": [package("game", &game), package("tides", &tides)],
         "resolve": {"nodes": [{"id": "game", "deps": []}]},
     });
     let assets =
@@ -282,13 +211,18 @@ fn with_game(root: &Path, compiler: &Path, path: &Path, check: impl FnOnce(&Carg
 }
 
 #[test]
-fn a_kept_command_is_for_the_same_compiler_and_the_same_engine_sources() {
+fn a_kept_command_is_for_the_same_compiler_engine_and_other_packages() {
     let root = Folder::new("inputs");
-    let (game, engine) = (root.0.join("game"), root.0.join("engine"));
+    let (game, tides) = (root.0.join("game"), root.0.join("tides"));
     let rustc = root.0.join("rustc");
     fs::write(&rustc, "").unwrap();
     with_game(&root.0, &rustc, &root.0, |cargo| {
-        let inputs = || Inputs::read(cargo, &game, &[b"manifest"]).unwrap();
+        let engine = |mark: &str| Set {
+            folder: PathBuf::from("/engine").join(mark),
+            mark: mark.to_owned(),
+        };
+        let one = engine("1");
+        let inputs = || Inputs::read(cargo, &game, Some(&one), &[b"manifest"]).unwrap();
         let kept = Memory::new();
         kept.keep(&game, inputs(), Some(7));
         let recall = |inputs: &Inputs| kept.recall(&game, inputs);
@@ -296,13 +230,15 @@ fn a_kept_command_is_for_the_same_compiler_and_the_same_engine_sources() {
         // The game's own source is what a save changes.
         fs::write(game.join("src/lib.rs"), "pub fn game() {}").unwrap();
         assert_eq!(recall(&inputs()), Some(7));
-        assert_eq!(kept.recall(&engine, &inputs()), None);
-        let changed = Inputs::read(cargo, &game, &[b"changed"]).unwrap();
+        assert_eq!(kept.recall(&tides, &inputs()), None);
+        let changed = Inputs::read(cargo, &game, Some(&one), &[b"changed"]).unwrap();
         assert_eq!(recall(&changed), None);
+        let other = Inputs::read(cargo, &game, Some(&engine("2")), &[b"manifest"]).unwrap();
+        assert_eq!(recall(&other), None);
         fs::write(&rustc, "another").unwrap();
         assert_eq!(recall(&inputs()), None);
         kept.keep(&game, inputs(), Some(8));
-        fs::write(engine.join("src/lib.rs"), "pub fn draw() {}").unwrap();
+        fs::write(tides.join("src/lib.rs"), "pub fn ebb() {}").unwrap();
         assert_eq!(recall(&inputs()), None);
         kept.keep(&game, inputs(), Some(9));
         fs::create_dir_all(game.join(".cargo")).unwrap();
@@ -332,7 +268,7 @@ fn a_new_toolchain_behind_the_same_name_is_noticed() {
     symlink(root.0.join("1/rustc"), &rustc).unwrap();
     let path = std::env::join_paths([&root.0.join("empty"), &bin]).unwrap();
     with_game(&root.0, Path::new("rustc"), Path::new(&path), |cargo| {
-        let inputs = || Inputs::read(cargo, &root.0, &[]).unwrap();
+        let inputs = || Inputs::read(cargo, &root.0, None, &[]).unwrap();
         let first = inputs();
         assert!(first == inputs());
         // As `brew upgrade rust` does.
@@ -351,9 +287,9 @@ fn a_new_toolchain_behind_the_same_name_is_noticed() {
     };
     answers("1.99.1");
     with_game(&root.0, &manager, &bin, |cargo| {
-        let first = Inputs::read(cargo, &root.0, &[]).unwrap();
+        let first = Inputs::read(cargo, &root.0, None, &[]).unwrap();
         answers("1.99.2");
-        assert!(first != Inputs::read(cargo, &root.0, &[]).unwrap());
+        assert!(first != Inputs::read(cargo, &root.0, None, &[]).unwrap());
     });
 }
 

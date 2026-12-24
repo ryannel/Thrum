@@ -1,15 +1,15 @@
 //! How far a skin moves between two poses, from the joints alone.
 
 use glam::{Mat4, Vec3};
-use thrum_asset::animation::Skin;
+use thrum_asset::animation::SkinVertex;
 
 /// For each joint, a ball round the vertices it moves, in the space the skin was bound in.
 pub(crate) struct Limbs(Vec<(Vec3, f32)>);
 
 impl Limbs {
-    pub(crate) fn of(skin: &Skin, joints: usize) -> Self {
-        let mut boxes = vec![(Vec3::INFINITY, Vec3::NEG_INFINITY); joints];
-        for vertex in skin.vertices() {
+    pub(crate) fn of(vertices: &[SkinVertex]) -> Self {
+        let mut boxes = Vec::new();
+        for vertex in vertices {
             let at = Vec3::from(vertex.position);
             for (joint, _) in vertex
                 .joints
@@ -17,10 +17,13 @@ impl Limbs {
                 .zip(vertex.weights)
                 .filter(|&(_, weight)| weight > 0.0)
             {
-                if let Some((low, high)) = boxes.get_mut(joint as usize) {
-                    *low = low.min(at);
-                    *high = high.max(at);
+                let joint = joint as usize;
+                if boxes.len() <= joint {
+                    boxes.resize(joint + 1, (Vec3::INFINITY, Vec3::NEG_INFINITY));
                 }
+                let (low, high) = &mut boxes[joint];
+                *low = low.min(at);
+                *high = high.max(at);
             }
         }
         Self(

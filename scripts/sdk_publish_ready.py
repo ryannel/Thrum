@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Prove the SDK's distributable package, registry games and reference on their targets."""
+"""Prove the SDK's distributable package, registry games and reference on their targets.
+
+It cannot pass today. It drives the features and patch tables that a game's manifest had before a game named one crate,
+and slice 7 of docs/plans/next/deliver.md puts `./dev release` in its place."""
 
 import argparse
 from contextlib import contextmanager

@@ -22,8 +22,10 @@ use crate::{
 
 mod image;
 mod shapes;
+mod soil;
 mod terrain;
 
+pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
 
 #[expect(
@@ -53,7 +55,7 @@ impl Solid {
             (Self::Model(a, at, _), Self::Model(b, there, _)) => {
                 a.solid == b.solid && a.size.same_encoding(&b.size) && at.same_encoding(there)
             }
-            (Self::Terrain(a, _), Self::Terrain(b, _)) => a.id() == b.id(),
+            (Self::Terrain(a, _), Self::Terrain(b, _)) => a.same_shape(b),
             (Self::Box(at, size, _), Self::Box(there, other, _)) => {
                 at.same_encoding(there) && size.same_encoding(other)
             }
@@ -64,14 +66,21 @@ impl Solid {
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
         match self {
             Self::Terrain(terrain, layer) => {
-                // A plain terrain is written as it was before a terrain had a material, so the
-                // worlds and saves that hold one keep their digests.
-                let material = terrain.shown();
-                let plain = material == Terrain::plain();
-                if plain { 0_u8 } else { 3 }.write(writer);
+                // A plain terrain is written as it was before a terrain had a material, and one of a
+                // material as before it had soils, so the worlds and saves that hold one keep their
+                // digests.
+                let material = terrain.whole();
+                let kind = match material {
+                    Some(material) if material == Terrain::plain() => 0_u8,
+                    Some(_) => 3,
+                    None => 4,
+                };
+                kind.write(writer);
                 terrain.id().write(writer);
-                if !plain {
-                    material.write(writer);
+                match (kind, material) {
+                    (3, Some(material)) => material.write(writer),
+                    (4, _) => terrain.soils_name().write(writer),
+                    _ => {}
                 }
                 layer.write(writer);
             }
@@ -108,16 +117,6 @@ pub(crate) struct Recipe {
 /// One thing a level shows.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Drawn<'t> {
-    #[cfg_attr(
-        not(any(
-            test,
-            all(
-                feature = "play",
-                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-            )
-        )),
-        expect(dead_code, reason = "the play host draws the level's pieces from here")
-    )]
     Terrain(&'t Terrain),
     Model(&'t Model, Transform3d),
 }
@@ -144,7 +143,8 @@ impl Recipe {
                 let value = match &piece.solid {
                     Solid::Terrain(terrain, layer) => {
                         serde_json::json!({
-                        "terrain": format!("{terrain:?}"), "material": terrain.shown().dev_read(),
+                        "terrain": format!("{terrain:?}"),
+                        "soils": terrain.soils().iter().map(|soil| format!("{soil:?}")).collect::<Vec<_>>(),
                         "layer": layer.dev_read(),
                     })
                     }
@@ -286,9 +286,35 @@ impl Recipe {
     }
 }
 
-/// The scene's own ground: solid to the horizon, with its top at height zero.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct Floor(pub(crate) Option<Layer>);
+/// The scene's own ground.
+#[derive(Clone, Default, PartialEq)]
+pub(crate) struct Floor {
+    /// Hills, or none where it is level to the horizon with its top at height zero.
+    land: Option<Terrain>,
+    /// The layer it is solid on.
+    layer: Option<Layer>,
+}
+
+impl Floor {
+    /// The ground a scene declares, if a level can stand on it.
+    pub(crate) fn of(ground: Option<&crate::Ground>) -> Result<Self> {
+        let land = ground.and_then(crate::Ground::land).cloned();
+        if let Some(land) = &land {
+            land.check()?;
+        }
+        let layer = ground.and_then(|ground| ground.layer);
+        Ok(Self { land, layer })
+    }
+
+    /// Its collision, and what that is made from.
+    fn solid(&self) -> Option<Solid> {
+        let layer = self.layer?;
+        Some(match &self.land {
+            Some(land) => Solid::Terrain(land.clone(), layer),
+            None => Solid::Box(vec3(0, -FLOOR_DEPTH, 0), vec3(0, 0, 0), layer),
+        })
+    }
+}
 
 /// What built a piece of collision, so that a changed level builds only what changed.
 struct Source {
@@ -314,26 +340,33 @@ pub(crate) struct Built {
 impl Built {
     /// Build a recipe's collision, taking what stands unchanged from an earlier build.
     pub(crate) fn compile(recipe: &Recipe, floor: Floor, earlier: &Self) -> Result<Self> {
+        let (layer, solid) = (floor.layer, floor.solid());
         let mut out = Self {
             floor,
             ..Self::default()
         };
         let mut bounds: Option<Bounds3d> = None;
         let mut next = 0;
-        if let Some(layer) = floor.0 {
-            let solid = Solid::Box(vec3(0, -FLOOR_DEPTH, 0), vec3(0, 0, 0), layer);
+        if let (Some(layer), Some(solid)) = (layer, solid) {
             let bit = out.bit(layer)?;
-            let half = Number::from_i32(thrum_sim3d::DOMAIN_BOUND);
-            let [x, y, z] = Vector3::AXES;
-            let edges = [x * half, y * Number::from_i32(FLOOR_DEPTH), z * half];
-            let fixed = earlier.kept(&solid, bit, &mut next).map_or_else(
-                || PieceBuilder::default().solid_box(bit, point(vec3(0, -FLOOR_DEPTH, 0)), edges),
-                Ok,
-            );
+            let fixed = match (earlier.kept(&solid, bit, &mut next), &solid) {
+                (Some(fixed), _) => Ok(fixed),
+                (None, Solid::Terrain(land, _)) => {
+                    let field = land.field(true);
+                    field.and_then(|field| PieceBuilder::default().heightfield(bit, field))
+                }
+                (None, _) => {
+                    let half = Number::from_i32(thrum_sim3d::DOMAIN_BOUND);
+                    let [x, y, z] = Vector3::AXES;
+                    let edges = [x * half, y * Number::from_i32(FLOOR_DEPTH), z * half];
+                    let middle = point(vec3(0, -FLOOR_DEPTH, 0));
+                    PieceBuilder::default().solid_box(bit, middle, edges)
+                }
+            };
             out.sources.push(Source {
                 solid,
                 bit,
-                fixed: fixed.expect("the scene's ground is inside the world"),
+                fixed: fixed.map_err(|error| refused("the scene's ground", error.to_string()))?,
                 entry: None,
                 inside: None,
             });
@@ -342,6 +375,12 @@ impl Built {
             let Some(layer) = piece.solid.layer() else {
                 continue;
             };
+            if matches!(piece.solid, Solid::Terrain(..)) && out.floor.land.is_some() {
+                return Err(refused(
+                    "terrain",
+                    "the scene's own ground is a Terrain already".to_owned(),
+                ));
+            }
             let bit = out.bit(layer)?;
             let inside = match &piece.solid {
                 Solid::Model(model, pose, _) => Some(shapes::Placed::new(model, *pose)),
@@ -446,10 +485,8 @@ fn build(solid: &Solid, bit: u8, inside: Option<&shapes::Placed>) -> Result<Fixe
         |object: &'static str| move |error: SourceError| refused(object, error.to_string());
     match solid {
         Solid::Terrain(terrain, _) => {
-            if let Some(fault) = terrain.fault() {
-                return Err(refused("terrain", fault.to_owned()));
-            }
-            let field = terrain.field().map_err(invalid("terrain"))?;
+            terrain.check()?;
+            let field = terrain.field(false).map_err(invalid("terrain"))?;
             PieceBuilder::default()
                 .heightfield(bit, field)
                 .map_err(invalid("terrain"))
@@ -553,7 +590,11 @@ impl Cache {
             return Ok(Arc::clone(built));
         }
         self.builds += 1;
-        Ok(Arc::new(Built::compile(recipe, earlier.floor, earlier)?))
+        Ok(Arc::new(Built::compile(
+            recipe,
+            earlier.floor.clone(),
+            earlier,
+        )?))
     }
 }
 
@@ -760,6 +801,25 @@ impl<'t> Level3d<'t> {
         first.map(|piece| self.layer_of(piece))
     }
 
+    /// What the ground is made of at a point, whatever its height: the soil there is most of. Nothing
+    /// off the [`Terrain`], or where the scene has none.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn grip(level: Level3d, wheel: Vec3) -> Num {
+    ///     if level.soil_at(wheel) == Some(SoilAsset::MUD) { num(0.5) } else { num(1.0) }
+    /// }
+    /// ```
+    pub fn soil_at(&self, point: Vec3) -> Option<SoilAsset> {
+        let loaded = self.recipe.pieces.iter().rev().find_map(|piece| {
+            let Solid::Terrain(terrain, _) = &piece.solid else {
+                return None;
+            };
+            terrain.soil_at(point)
+        });
+        loaded.or_else(|| self.built.floor.land.as_ref()?.soil_at(point))
+    }
+
     /// Height of the highest solid at these coordinates, on any layer. Nothing where there is no
     /// ground.
     ///
@@ -867,6 +927,54 @@ impl<'t> Level3d<'t> {
         (&self.built.index, self.built.mask(filter))
     }
 
+    /// Whether the scene's own ground is on these layers, and the bounds of every other solid
+    /// piece that is.
+    pub(crate) fn stands(
+        &self,
+        filter: &Filter,
+    ) -> (bool, impl Iterator<Item = [Vector3; 2]> + 't) {
+        let mask = self.built.mask(filter);
+        let on = move |source: &&Source| mask & (1 << source.bit) != 0;
+        let mut own = self
+            .built
+            .sources
+            .iter()
+            .filter(|source| source.entry.is_none());
+        let pieces = self.built.sources.iter().filter(on);
+        (
+            own.any(|source| on(&source)),
+            pieces
+                .filter(|source| source.entry.is_some())
+                .map(|source| {
+                    let (min, max) = source.fixed.world_bounds();
+                    [min, max]
+                }),
+        )
+    }
+
+    /// Every mark's place, whatever its name.
+    pub(crate) fn all_marks(&self) -> Vec<Vec3> {
+        self.recipe.marks.iter().map(|&(_, place)| place).collect()
+    }
+
+    /// The bounds of every solid piece that stands in only one of two levels.
+    pub(crate) fn changed_places(&self, after: &Level3d<'_>) -> Vec<[Vector3; 2]> {
+        if std::ptr::eq(self.built, after.built) {
+            return Vec::new();
+        }
+        let named = |level: &Level3d<'_>| -> BTreeMap<u64, [Vector3; 2]> {
+            let pieces = level.built.sources.iter().filter_map(|source| {
+                let (min, max) = source.fixed.world_bounds();
+                Some((level.recipe.pieces[source.entry?].id.0, [min, max]))
+            });
+            pieces.collect()
+        };
+        let [before, after] = [named(self), named(after)];
+        let gone = before.iter().filter(|(name, _)| !after.contains_key(name));
+        let new = after.iter().filter(|(name, _)| !before.contains_key(name));
+        gone.chain(new).map(|(_, &bounds)| bounds).collect()
+    }
+
     /// The level's collision, and the name of each of its pieces, zero for the scene's own
     /// ground. A piece that changes is another piece with another name.
     pub(crate) fn pieces(&self) -> (&'t FixedLevel, impl Iterator<Item = u64> + 't) {
@@ -949,13 +1057,13 @@ impl<'t> Level3d<'t> {
         };
         let mut way = Num::ONE;
         // A view from outside the world has nothing to meet.
-        let _ = self.built.index.each_sweep(
+        let _ = self.built.index.each_approach(
             crate::space3d::ball(from, radius),
             point(to - from),
             u64::MAX,
             |found| {
                 if shows(found.id.piece) {
-                    way = way.min(Contact::from(found.hit).fraction);
+                    way = way.min(Num(found.hit));
                 }
             },
         );
@@ -979,15 +1087,9 @@ impl<'t> Level3d<'t> {
                 continue;
             }
             let holds = match (&source.solid, &source.inside) {
-                (Solid::Terrain(..), _) => {
-                    let (min, max) = source.fixed.world_bounds();
-                    let at = point(centre);
-                    at.x >= min.x
-                        && at.x <= max.x
-                        && at.z >= min.z
-                        && at.z <= max.z
-                        && at.y <= max.y
-                        && self.under(piece, centre)
+                (Solid::Terrain(terrain, _), _) => {
+                    let over = terrain.surface(centre);
+                    over.is_some_and(|height| centre.y <= height)
                 }
                 (_, Some(placed)) => placed.holds(centre),
                 _ => false,
@@ -996,21 +1098,6 @@ impl<'t> Level3d<'t> {
                 found(piece);
             }
         }
-    }
-
-    /// Whether a terrain's surface is above a point.
-    fn under(&self, piece: usize, at: Vec3) -> bool {
-        let sky = Num(self.built.sources[piece].fixed.world_bounds().1.y) + 1;
-        let mut above = false;
-        let rise = vec3(0, sky - at.y, 0);
-        let mask = 1 << self.built.sources[piece].bit;
-        let cast = self
-            .built
-            .index
-            .each_ray(point(at), point(rise), mask, |found| {
-                above |= found.id.piece == piece;
-            });
-        cast.is_ok() && above
     }
 }
 
@@ -1163,7 +1250,7 @@ impl Held {
     /// Nothing but the scene's own ground, with names from the first.
     #[cfg(feature = "dev")]
     pub(crate) fn clear(&mut self) -> Result {
-        *self = Self::build(Recipe::default(), self.built.floor)?;
+        *self = Self::build(Recipe::default(), self.built.floor.clone())?;
         Ok(())
     }
 
@@ -1171,6 +1258,26 @@ impl Held {
     #[cfg(feature = "multiplayer")]
     pub(crate) fn same(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.recipe, &other.recipe) || self.recipe.same_recipe(&other.recipe)
+    }
+
+    /// The hills this level stands on or was given, for the picture: a loaded terrain with soils, or
+    /// else the scene's own.
+    pub(crate) fn land(&self) -> Option<&Terrain> {
+        let loaded = self.recipe.drawn().find_map(|(_, drawn)| match drawn {
+            Drawn::Terrain(terrain) if terrain.whole().is_none() => Some(terrain),
+            _ => None,
+        });
+        loaded.or(self.built.floor.land.as_ref())
+    }
+
+    /// What was found wrong with a function of heights since it was first asked.
+    pub(crate) fn fault(&self) -> Option<Error> {
+        let floor = self.built.floor.land.iter();
+        let loaded = self.recipe.drawn().filter_map(|(_, drawn)| match drawn {
+            Drawn::Terrain(terrain) => Some(terrain),
+            Drawn::Model(..) => None,
+        });
+        floor.chain(loaded).find_map(Terrain::found)
     }
 
     pub(crate) fn view<'t>(
@@ -1454,7 +1561,16 @@ unsafe impl Param for LevelMut3d<'_> {
             }
             cache.retain_tick(state.tick, &recipe, &built);
         }
-        candidate.state.level3d = Held { recipe, built };
+        let after = Held { recipe, built };
+        if !Arc::ptr_eq(&after.built, &prior) {
+            let before = Held {
+                recipe: held,
+                built: prior,
+            };
+            let [before, after] = [&before, &after].map(|held| held.view(None, Num::ZERO));
+            candidate.state.resources.level3d_changed(&before, &after);
+        }
+        candidate.state.level3d = after;
         Ok(())
     }
 }

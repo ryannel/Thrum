@@ -21,7 +21,10 @@ impl State {
             let was = before.and_then(|before| before.cast);
             match (before, was, now.cast) {
                 (Some(before), Some(was), Some(is))
-                    if !self.astray && before.life == now.life && before.model == now.model =>
+                    if !self.astray
+                        && before.life == now.life
+                        && before.model == now.model
+                        && before.shape == now.shape =>
                 {
                     changes.moved(was.union(is), self.moved(before, now, crowd));
                 }
@@ -45,7 +48,11 @@ impl State {
     fn moved(&self, before: &Was, now: &Was, crowd: bool) -> f32 {
         let model = |was: &Was| affine(&was.transform);
         let (then, at) = (model(before), model(now));
-        let Some([still, moving]) = self.shapes.get(now.model) else {
+        let shape = self
+            .shapes
+            .get(now.model)
+            .and_then(|shapes| shapes.get(now.shape)?.as_ref());
+        let Some(geometry) = shape.map(|shape| &shape.geometry) else {
             return f32::INFINITY;
         };
         match (before.stood, now.stood) {
@@ -53,8 +60,7 @@ impl State {
                 if before.transform == now.transform {
                     return 0.0;
                 }
-                let Some(Geometry::Still(mesh)) = still.as_ref().map(|shape| &shape.geometry)
-                else {
+                let Geometry::Still(mesh) = geometry else {
                     return f32::INFINITY;
                 };
                 mesh.caster_box.map_or(f32::INFINITY, |(low, high)| {
@@ -67,9 +73,10 @@ impl State {
                 })
             }
             (Stood::Posed(first), Stood::Posed(second)) => {
-                let Some(Geometry::Moving(skin)) = moving.as_ref().map(|shape| &shape.geometry)
-                else {
-                    return f32::INFINITY;
+                let (skin, limbs) = match geometry {
+                    Geometry::Still(_) => return f32::INFINITY,
+                    Geometry::Moving(skin) => (skin, skin.limbs()),
+                    Geometry::Worn(skin) => (skin, skin.worn_limbs()),
                 };
                 if crowd {
                     let by = at - then;
@@ -78,18 +85,19 @@ impl State {
                     let radius = skin.product.radius();
                     return by.w_axis.truncate().length() + (turned + limb) * radius;
                 }
-                let joints = |seen: &Seen, first: u32, model: Mat4| {
-                    let joints = seen.poses.get(first as usize..).unwrap_or(&[]);
-                    let joints = joints.as_chunks::<JOINT_ROWS>().0.to_vec();
-                    joints.into_iter().map(move |joint| model * affine(&joint))
-                };
-                skin.limbs.moved(
-                    joints(&self.before, first, then),
-                    joints(&self.now, second, at),
-                )
+                limbs.moved(self.before.joints(first, then), self.now.joints(second, at))
             }
             _ => f32::INFINITY,
         }
+    }
+}
+
+impl Seen {
+    /// A pose from its first row on, and whatever follows it, in the world.
+    fn joints(&self, first: u32, model: Mat4) -> impl Iterator<Item = Mat4> {
+        let rows = self.poses.get(first as usize..).unwrap_or(&[]);
+        let joints = rows.as_chunks::<JOINT_ROWS>().0.iter();
+        joints.map(move |joint| model * affine(joint))
     }
 }
 

@@ -1,13 +1,11 @@
 //! The lobby's typed setting. Rendering edits a copy and sends only a change.
 
-use std::{
-    any::{TypeId, type_name},
-    sync::Arc,
-};
+use std::{any::TypeId, sync::Arc};
 
 use super::{Lobby, Panel};
 use crate::{
     Content, ContentType, Error, Res, Resource, Result, Scene, SceneType, Screen, Ui,
+    names::type_name,
     runtime::{DecodeValue, Value, ValueRef},
 };
 

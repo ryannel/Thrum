@@ -316,6 +316,18 @@ pub(crate) fn rule_packages(text: &str) -> Vec<String> {
     found
 }
 
+/// The registered rule packages a change can reach. Their tests keep the timelines of whole worlds, so
+/// an engine that steps or describes a world differently is seen there first.
+pub(crate) fn rules_reached(dir: &Path, graph: &Graph, paths: &[String]) -> Vec<String> {
+    let text = std::fs::read_to_string(dir.join(".config/architecture.toml")).unwrap_or_default();
+    let mut found = rule_packages(&text);
+    found.retain(|package| {
+        graph.packages.iter().any(|known| known.name == *package)
+            && reached(graph, paths, package, true, &[]).is_some()
+    });
+    found
+}
+
 /// The first changed path in `package` or in a workspace package it depends on within the
 /// active Cargo features (normal and build dependencies only), or why the package cannot be
 /// followed.

@@ -62,6 +62,11 @@ macro_rules! keys {
             pub(crate) const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
             const ALL: [Self; Self::COUNT] = [$(Self::$name),+];
 
+            #[cfg(all(feature = "play", target_os = "macos"))]
+            pub(crate) fn names() -> impl Iterator<Item = &'static str> {
+                [$(stringify!($name)),+].into_iter()
+            }
+
             pub(crate) fn from_index(index: usize) -> Option<Self> {
                 Self::ALL.get(index).copied()
             }
@@ -245,7 +250,11 @@ impl Default for ScreenInput {
             keys: [KeyState::default(); Key::COUNT],
             pad_buttons: [KeyState::default(); super::pad::BUTTONS.len()],
             pad: super::pad::PadState::default(),
-            device: super::pad::Device::Keys,
+            device: if cfg!(target_os = "ios") {
+                super::pad::Device::Touch
+            } else {
+                super::pad::Device::Keys
+            },
             remap: std::cell::RefCell::default(),
             look_raw: 0.0,
             aims: Aims::default(),
@@ -484,6 +493,15 @@ impl ScreenInput {
         bindings: impl Iterator<Item = (Option<InputContext>, &'a [super::touch::TouchBinding])>,
     ) {
         self.touch.sync_bindings(self.context, bindings);
+    }
+
+    /// This screen is one to touch: show the controls on it, and say how to touch in every prompt
+    /// until the player uses something else.
+    pub(crate) fn show_touch(&mut self) {
+        if !self.touch.visible {
+            self.touch.visible = true;
+            self.device = super::pad::Device::Touch;
+        }
     }
 
     pub(crate) fn touch_down(&mut self, id: u64, pos: [f32; 2]) {
@@ -859,7 +877,7 @@ impl<'a> DeviceInput<'a> {
         bindings: &[&str],
         sample: impl FnOnce(&Field<'_>),
     ) {
-        let map = std::any::type_name::<A>();
+        let map = crate::names::type_name::<A>();
         let remap = self.screen.remap.borrow();
         if remap.is_plain() {
             drop(remap);
@@ -1294,7 +1312,7 @@ impl<A> Deref for MyInput<'_, A> {
             trace
                 .lock()
                 .expect("frame trace")
-                .push(serde_json::json!({"input_read":std::any::type_name::<A>()}));
+                .push(serde_json::json!({"input_read":crate::names::type_name::<A>()}));
         }
         self.0
     }
@@ -1316,6 +1334,10 @@ impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
 
     fn aims(aims: &mut Vec<AimMap>) {
         aims.extend(AimMap::of::<A>());
+    }
+
+    fn needs(needs: &mut Vec<super::Need>) {
+        needs.push(super::Need::of::<A>(super::NeedKind::Actions(A::CONTEXT)));
     }
 
     fn item<'a>(

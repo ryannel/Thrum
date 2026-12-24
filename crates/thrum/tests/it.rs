@@ -85,6 +85,7 @@ mod level_content;
 mod level_depth;
 mod level_identity;
 mod level_pieces;
+mod move2d;
 mod move3d;
 mod one_way_platform;
 mod placed_glyphs;
@@ -114,6 +115,7 @@ mod save_restore;
 mod touch_controls;
 mod unheard_names;
 mod used_by_nothing;
+mod walkers3d;
 
 mod demo_traps;
 #[cfg(all(feature = "dev", feature = "ui"))]

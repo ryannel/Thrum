@@ -37,7 +37,11 @@ impl ProductBytes {
 
     /// Allocate `len` aligned zeroed bytes and let `write` fill them, so a transport can copy a
     /// response body straight into its final storage.
-    pub(crate) fn fill(len: usize, write: impl FnOnce(&mut [u8])) -> Self {
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "a fresh allocation always has one owner"
+    )]
+    pub fn fill(len: usize, write: impl FnOnce(&mut [u8])) -> Self {
         // `repeat_n` has a trusted length, so the shared slice is allocated once in place.
         let mut blocks: Arc<[Align64]> =
             std::iter::repeat_n(Align64([0; 64]), len.div_ceil(64)).collect();

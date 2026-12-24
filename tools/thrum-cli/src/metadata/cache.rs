@@ -1,7 +1,7 @@
 //! A process runs one game. Keep only the most recent validated graph,
 //! shared with the cook thread. Recheck content, including absent files, so
 //! editors that replace a file or preserve its timestamp cannot fool it.
-use super::{Mode, Path, PathBuf, Refusal, Result, Value, fs};
+use super::{Path, PathBuf, Refusal, Result, Value, fs};
 use std::{
     collections::BTreeSet,
     io::ErrorKind,
@@ -15,7 +15,6 @@ struct Graph {
     legacy: Option<PathBuf>,
     inputs: Vec<(PathBuf, Option<Vec<u8>>)>,
     metadata: Arc<Value>,
-    backend: Option<&'static str>,
 }
 
 fn read(path: &Path) -> Result<Option<Vec<u8>>> {
@@ -56,7 +55,6 @@ impl Graph {
             legacy: legacy.map(Path::to_owned),
             inputs,
             metadata: Arc::new(document),
-            backend: None,
         })
     }
 
@@ -86,43 +84,17 @@ pub(crate) fn game_folder(directory: &Path) -> std::result::Result<(), Refusal> 
     .with("folder", directory.display().to_string()))
 }
 
-pub(crate) fn matched(
-    directory: &Path,
-    legacy: Option<&Path>,
-    mode: Mode,
-) -> Result<(Arc<Value>, &'static str)> {
+pub(crate) fn matched(directory: &Path, legacy: Option<&Path>) -> Result<Arc<Value>> {
     game_folder(directory)?;
-    let web = mode == Mode::Web;
     let mut slot = GRAPH.lock().expect("game graph");
-    if !slot
-        .as_ref()
-        .map(|g| g.fresh(directory, legacy))
-        .transpose()?
-        .unwrap_or(false)
+    if let Some(graph) = slot.as_ref()
+        && graph.fresh(directory, legacy)?
     {
-        let doc = super::resolve_match(directory, legacy, true).map_err(|error| {
-            let diagnostic = error.to_string();
-            crate::source::backend_resolution_help(&diagnostic, web)
-                .map_or(error, |help| format!("{diagnostic}\n\n{help}").into())
-        })?;
-        *slot = Some(Graph::new(directory, legacy, doc)?);
+        return Ok(Arc::clone(&graph.metadata));
     }
-    let entry = slot.as_mut().expect("validated graph");
-    let backend = if web {
-        "portable"
-    } else if let Some(name) = entry.backend {
-        name
-    } else {
-        let name = super::backend(
-            &entry.metadata,
-            super::package(&entry.metadata, directory)?,
-            directory,
-            legacy.is_some(),
-        )?;
-        entry.backend = Some(name);
-        name
-    };
-    Ok((Arc::clone(&entry.metadata), backend))
+    let document = super::resolve_match(directory, legacy, true)?;
+    let graph = slot.insert(Graph::new(directory, legacy, document)?);
+    Ok(Arc::clone(&graph.metadata))
 }
 
 pub(super) fn current(directory: &Path, legacy: Option<&Path>) -> Result<Option<Arc<Value>>> {

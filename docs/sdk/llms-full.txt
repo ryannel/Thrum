@@ -4,16 +4,14 @@
 
 # Install Thrum
 
-Install Rust with [rustup](https://rustup.rs). For a release available in your
-registry, install the same version your game uses.
+You need a Mac with Apple silicon, Xcode's command line tools
+(`xcode-select --install`), and [rustup](https://rustup.rs). You do not need a
+copy of the engine. A new game names the Rust it was tested with, and rustup
+fetches that.
 
-```sh
-cargo install thrum-cli --version 0.1.0
-```
-
-The registry release has not been published yet. To use the checkout workflow,
-choose a full commit ID from the Thrum repository in place of `REVISION`. If you
-already have a Git-based game, use the revision in its manifest.
+Thrum has no release in a registry yet, so you install the tool from its
+repository. Choose a full commit ID in place of `REVISION`. If you already have a
+game, use the revision its `Cargo.toml` names.
 
 ```sh
 cargo install --locked --git https://github.com/ryannel/Thrum.git --rev REVISION thrum-cli
@@ -21,7 +19,9 @@ thrum --version
 ```
 
 Cargo installs the command as `thrum`. Its version display identifies the engine
-revision the tool is built for. No Python or engine checkout is needed.
+revision the tool is built for. The first game you build compiles the engine,
+which takes a few minutes. Every game after it uses
+[that same engine](manifest.md#the-engine-is-compiled-once).
 
 ## Read this book from the tool
 
@@ -104,69 +104,106 @@ Each game has the same layout:
 
 # Pin the SDK in your game
 
-A game depends on one engine package. For a version available in your registry,
-this is enough to use the released GPU backend:
+One line in `Cargo.toml` names the engine. Every new game has it:
 
 ```toml
 [dependencies]
-thrum-engine = "0.1.0"
+thrum = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
 ```
 
-Rust code imports `thrum` with either source. A registry template turns on
-`pinned-metal` and adds the two patch lines below. Remove the feature and the
-patch table together to use the released backend on Mac and Chrome.
+That is all a game says about Thrum. There are no features to choose: sound,
+matches, the interface and 3D are always there, and a release build leaves out
+most of what the game does not use. Commit the game's `Cargo.lock`. It holds this one
+crate and the ones you add, and none of the crates the engine uses itself.
 
-For a Git-based SDK, use this dependency line and its patches. Replace each
-`REVISION` with the full ID printed by `thrum --version`. The Git tool's
-templates fill these lines in.
+To move to another version, change the revision and install the
+[tool](install.md) of that revision. The tool refuses a game that names another
+one, and prints the command that installs the right tool.
 
-```toml
-[dependencies]
-thrum = { package = "thrum-engine", git = "https://github.com/ryannel/Thrum.git", rev = "REVISION", features = ["pinned-metal"] }
+## The engine is compiled once
 
-[patch.crates-io]
-wgpu-core = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
-wgpu-hal = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
-```
+The first game you build on a Mac compiles the engine, which takes a few minutes.
+`thrum` shows how far it is. A plain `cargo build` says only `Compiling thrum`
+meanwhile. Every other game on this Mac that names the same revision uses that
+engine and compiles only its own code. While you make a game the engine is
+optimised and your code is not, so a build is quick and the game still runs well.
 
-Commit the game's `Cargo.lock` once Cargo resolves it. To update a Git-based
-game, move all three revision values together. To update a registry game,
-update the dependency version and, if enabled, the patches for that version.
-Install the matching [tool](install.md). `thrum check` reports the resolved
-backend and refuses an opt-in without its patches. When moving a game from the
-released backend to the pinned Mac backend, add the feature and both patches.
-If Cargo reports a wgpu version conflict, keep the game's lockfile and update
-only wgpu's core selection:
+The engine is compiled again for Chrome, for the iPhone, for a release build and
+for a game that [ends on a panic](#end-on-a-panic), each the first time you ask for
+it, and when Rust itself changes.
+
+It all lives in `~/.thrum`, or in the folder that `THRUM_HOME` names. You can
+delete it when nothing is building. Thrum itself removes engines that no game has
+used for two weeks, and the oldest ones once the others add up to more than
+10 GiB. If you use a compiler cache such as `sccache`, through `RUSTC_WRAPPER` or
+Cargo's configuration, the engine is compiled through it as well.
+
+## Use Cargo as you always do
+
+`cargo test`, `cargo clippy` and `cargo build` work in the game's folder and use
+the same compiled engine. Only `cargo doc` needs telling where it is: put the two
+`-L` options that `cargo build -v` shows for your game into `RUSTDOCFLAGS`.
+
+Add any crate you like. If it needs something the engine also uses, your game gets
+its own copy, and nothing in the engine is compiled again. The two copies never
+meet, because Thrum's functions take only Thrum's types and Rust's own. So a
+logger your game installs hears your own crates and not the engine. This prints
+what the engine logs:
 
 ```sh
-cargo update -p wgpu-core --precise 30.0.1
-thrum check
+thrum run --log warn
+thrum run --log wgpu=info,error
 ```
 
-The Chrome runner never needs the Metal patches, even if the feature is present.
+Name a level, or a part of the engine and its level: `error`, `warn`, `info`,
+`debug` or `trace`.
 
-## Choose the SDK's features
+There is one exception. A page has room for one copy of `wasm-bindgen`, which ties
+a program to its browser, and the engine brings it. `thrum run --web` refuses a
+game with a crate that brings another, such as `js-sys`, and names that crate.
 
-The SDK's Cargo features choose what a game build carries. A game's own rules
-and tests need none of them, so a headless test build stays small.
+An editor does not know Thrum's items yet, because it reads a crate's source and
+this crate holds none. `thrum docs Query` prints what an item is for, its
+signature and an example.
 
-| Feature | What it adds |
-|---|---|
-| `play` | The window, drawing, cooked assets and game pads: what `thrum run` needs. |
-| `ui` | Frame functions that draw an interface with `Ui`. Turns on `play`. |
-| `sound` | Sounds and music. |
-| `outdoors` | The clouds of a 3D scene's [weather](outdoors.md). Turns on `play`. |
-| `multiplayer` | Matches: hosting, joining, the lobby and match services. |
-| `dev` | The development link that `thrum run`, `thrum tools` and `thrum mcp` use. |
-| `pinned-metal` | The Mac's pinned Metal backend, which gets a scene's shaders ready several at a time. Turns on `play` and needs the patches above. |
+## End on a panic
 
-`default` is `play`, `ui` and `sound`. A template turns the SDK's defaults off,
-names `pinned-metal` (or `multiplayer`) on the dependency, and gathers `play`,
-`ui` and `sound` in a `play` feature of the game's own, which is on by default. The 3D templates
-add `outdoors` to it.
-Leave `dev` out of the game's manifest: `thrum run` turns it on for development,
-and `thrum export --mac` refuses a game that turns it on itself, because an export
-would then carry the development link.
+A game can end on a panic instead of unwinding:
+
+```toml
+[profile.release]
+panic = "abort"
+```
+
+`cargo build --release` and an export then use an engine compiled to match, which
+takes a few minutes the first time. `thrum run`, `check` and `playtest`
+always unwind, so that they can say why a game stopped.
+
+Cargo does not pass this setting on, so Thrum reads it in the game's `Cargo.toml`,
+in Cargo's configuration files and in `CARGO_PROFILE_RELEASE_PANIC`. A build that
+sets it anywhere else stops and says what to write.
+
+Cargo's tests unwind whatever a profile says. With the setting under
+`[profile.dev]`, Thrum compiles both engines and `cargo test` works as usual. For
+`cargo test --release` in a game with the setting above, tell Cargo to unwind:
+
+```sh
+CARGO_PROFILE_RELEASE_PANIC=unwind cargo test --release
+```
+
+## Try a change to the engine
+
+Point the game at a checkout of the engine's repository:
+
+```toml
+[dependencies]
+thrum = { path = "../thrum/crates/sdk" }
+```
+
+An edit there shows in the next build of every game that names it, by `thrum` or
+by Cargo. Use the tool of the same checkout, which `cargo install --locked --path
+../thrum/tools/thrum-cli` installs. The games it makes name the checkout by
+themselves.
 
 [Add your first sprite](sprites.md)
 
@@ -927,19 +964,36 @@ first picture after the tick that sent it, so a picture between ticks reads none
 ## See what nothing reads
 
 `thrum check` ends with a note for each thing the game describes and nothing in it uses: an event that is
-sent and never read, or read and never sent, a resource or a setting that no function takes, offers that no
-frame function shows, and a scene that nothing enters. A note stops nothing, because the rule that reads it
+sent and never read, or read and never sent, a resource or a setting that no function takes, records that no
+function reads or that the game never loads, offers that no frame function shows, an action map whose input
+context nothing enters, and a scene that nothing enters. A note stops nothing, because the rule that reads it
 may be the next one you write.
 
 ```text
 note: event Bump is sent, and no rule or frame function reads it. Read it with Events<Bump>, or take it out.
 ```
 
+A layer name is only text, so a misspelt one would let a thing fall through the floor in silence. The check
+also reads the names in your source and says which layer only one side uses:
+
+```text
+note: layer "coin" is asked for at rules/src/play.rs:31, and nothing in the game is put on it, so nothing is found there. "coins" is nearly the same name.
+```
+
+It reads a name written in `Layer::new` or kept in a constant. It says nothing of a layer it cannot follow, such
+as one handed to a function or named by a record, nor of one you keep for later in a constant. A name worked out
+while the game runs, as in `Layer::new(kind)`, may be any, so once a collider is put on such a layer the check
+no longer says that nothing is on one, and once a query asks for one, no longer that nothing asks. Give each
+layer a constant, and the compiler finds a misspelt name.
+
 What can never do anything is refused instead, such as a rule for a phase of another scene
 ([T0219](errors.md)) or a background colour in a 3D scene ([T0221](errors.md)). What only shows once the
 game runs is said once in its log and in a test screen's `diagnostics`: an entity or a 3D level that no picture shows, a
-body in a scene that never steps, a dressing on an entity without the look it dresses, or a command that no
-rule reads.
+body in a scene that never steps, a dressing on an entity without the look it dresses, a clip on a model that
+doesn't have it, a command that no rule reads, or a `ui.prompt` for an action map that nothing reads.
+
+Some things are left unsaid, because a finished game does them on purpose: a prefab that nothing spawns, one
+action of a map whose others are read, and an input context with no controls in it.
 
 ## Draw random numbers
 
@@ -1537,6 +1591,9 @@ Notice:
 - `scene.input_context` chooses the context at the scene's first picture.
 - While the shop is open, Space drives `Shop::buy` and the `Play` map reads idle, so the world keeps
   ticking but the character does not jump. A key held across the switch does not carry over.
+- A map whose context nothing enters is a note of `thrum check`, and so is a context whose name is
+  nearly that of a map's. A context with no map at all is a way to take the controls away, so
+  nothing is said of it.
 - An open modal from `ui.modal` takes the keys for itself in the same way. Local maps with no context
   still work, which is how Escape closes it.
 
@@ -1759,7 +1816,8 @@ fn hint(mut ui: Ui<'_>) {
 Notice:
 
 - The prompt shows `E` until the player touches the pad, then the pad's face glyph, `X` for
-  `Pad::WEST`. After a remap it shows the new binding.
+  `Pad::WEST`. After a remap it shows the new binding. On a touch screen it names the touch control from the
+  first picture on, so give an action with a prompt a `Touch::` binding too: one without shows its key.
 - `Pad::WEST.glyph()` reads a pad control's glyph yourself. A test reads every prompt on screen, with
   the `Device` it was drawn for, from `game.screen().prompts()`.
 
@@ -2041,7 +2099,7 @@ Notice:
 
 ## Spawn a thing without a prefab
 
-Anything that can be spawned implements `Spawn`: a tuple of up to six components, or a prefab spawn.
+Anything that can be spawned implements `Spawn`: a tuple of up to eight components, or a prefab spawn.
 A one-off thing needs no prefab.
 
 ```rust
@@ -2693,9 +2751,43 @@ Notice:
   any.
 - `.up(direction)` changes which way counts as up, for a level whose floor is a wall.
 
-To collide with entities as well as the level, such as moving platforms or other characters, move
-through `Space2d` instead, and skip the character's own collider: `space.move_shape(at.position, body,
-step).except(me).on(TERRAIN)`.
+To collide with entities as well as the level, such as other characters, move through `Space2d` instead, and
+skip the character's own collider. A platform that is an entity carries whoever stands on it when the rule
+adds the platform's own motion:
+
+```rust
+use thrum::prelude::*;
+
+const TERRAIN: Layer = Layer::new("terrain");
+
+#[derive(Component, Default)]
+struct Rider {
+    fall: Num,
+    platform: Option<Entity>,
+}
+
+fn ride(
+    space: Space2d,
+    mut riders: Query<(Entity, &mut Transform2d, &mut Rider, &Collider2d)>,
+    tick: Tick,
+) {
+    // Runs after the rule that moves the platforms.
+    for (me, at, rider, body) in &mut riders {
+        rider.fall -= tick.dt() * 20;
+        let carried = rider.platform.map_or(Vec2::ZERO, |on| space.motion_of(on).delta());
+        let step = vec2(0, rider.fall * tick.dt()) + carried;
+        let moved = space.move_shape(at.position, body, step).except(me).on(TERRAIN);
+        rider.platform = moved.floor().and_then(|floor| floor.entity);
+        rider.fall = moved.slide(vec2(0, rider.fall)).y;
+        at.follow(&moved);
+    }
+}
+```
+
+A platform that rises into a character's foot, by no more than half the character's height, lifts it onto its
+top, even where the rule forgets to add the motion or runs before the platform's. A low platform that slides into a
+foot from the side picks the character up in the same way. Two characters in each other's
+way rise together, and only the level holds one down.
 
 ## Find things near a point
 
@@ -3151,8 +3243,9 @@ A child can have a body of its own. The step moves it in the world, among the ot
   by its own body carries it nowhere: the step moves each by itself. Nothing joins the two, so detach the child to
   throw it.
 
-The step takes a body's place and turn and not its scale. Size a body with its collider, and keep the
-`scale` of a body and of what it is attached to at 1, so that `Space2d` and the picture agree with it.
+A body's shape takes the scale of its own `Transform2d` and of its parents, so it is as large to the step as
+it looks, and `Space2d` agrees. One scaled to nothing leaves the world, so what stood on it falls, and it is
+back, at rest, as it grows again.
 
 ## Sleep
 
@@ -3273,8 +3366,8 @@ What differs in 3D:
   come from where its parts are. `Collider3d` has no polygon.
 - **Parts.** A child's body is stepped in the world and its `Transform3d` stays relative to its parent, as
   [in 2D](#bodies-and-parts). Its shape takes its parents' scale as well as its own, so a part of a grown
-  machine is as large to the step as it looks. A part whose parent shrinks to nothing leaves the world, so what
-  stood on it falls, and it is back as the parent grows. Its own scale may never be 0.
+  machine is as large to the step as it looks. A part whose parent shrinks to nothing leaves the world until the
+  parent grows. Its own scale may never be 0.
 - **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
   turns a top half a turn a second.
 - **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is
@@ -3552,6 +3645,47 @@ An entity that is [attached](prefabs.md#attach-and-detach-things) to another is 
 it: it turns, moves and hides as its parent does, between ticks and after a frame function has dressed
 the parent. A lamp or a sound on it is there too, and a camera can follow it.
 
+## Read where a thing is drawn
+
+A frame function sees where things are drawn as `Pose3d`: the place between the last two ticks that the
+picture shows, on its parent if it has one, in plain `f32`. Ask for `&Pose3d` in a frame function's query where
+a rule would ask for `&Transform3d`, which a frame function's query refuses. Here a sign shines while the
+camera is near and in front of it:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Sign;
+
+fn shine(
+    signs: Query<(Entity, &Pose3d), With<Sign>>,
+    camera: Screen<Camera3d>,
+    mut shown: Shown<Model>,
+) {
+    let [x, y, z] = camera.eye();
+    let eye = vec3(x, y, z);
+    for (sign, pose) in &signs {
+        let [x, y, z] = pose.position;
+        let away = eye - vec3(x, y, z);
+        let in_front = pose.rotation.forward().dot(away) > 0;
+        if in_front && away.length() < 4 {
+            shown.of(sign).material(Material::glowing(Color::GOLD));
+        }
+    }
+}
+```
+
+| Of a `Pose3d` | What it is |
+| --- | --- |
+| `position` | Three numbers in metres, in the world. |
+| `rotation` | A `Rot3`, as a transform has: `forward()` is ahead, and `rotate(v)` takes a direction of the thing's own into the world. |
+| `scale` | How large it is drawn. |
+| `cut` | True in the first picture after a jump, such as a teleport, which nothing should be drawn across. |
+
+A rule never sees a pose, which differs from one screen to the next. A lamp, a sound or a camera that only has
+to be on the thing needs none: give each the entity.
+
 ## Cameras
 
 | Camera | What it does |
@@ -3597,7 +3731,8 @@ fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
 
 An orbiting camera never goes under the ground or into a piece of the [level](levels3d.md) that is both drawn
 and solid. While something is behind it, it stands closer; under a low roof it looks at the middle of the
-character's `Collider3d` instead of at its `.height(m)`; and it goes gently back once the way is clear.
+character's `Collider3d` instead of at its `.height(m)`; and it goes gently back once the way is clear. Where a
+ledge or a crate hides the character's legs for longer than a moment, it comes up to half as near to show them.
 Entities do not stop it, and neither does a piece from `level.place`, which is only drawn, or from
 `level.add_box`, which is only solid.
 
@@ -3632,6 +3767,29 @@ fn click(camera: Screen<Camera3d>, pick: MyInput<Pick>, pointer: Pointer, mut ou
         let _ = outbox.send(GoTo(place));
     }
 }
+```
+
+A function that sets up scenes of both kinds takes `impl Into<SceneCamera>`, which a `Camera2d` and a
+`Camera3d` both are, and hands it to `scene.camera` as it came:
+
+```rust
+use thrum::prelude::*;
+use thrum::SceneCamera;
+
+fn stage(scene: &mut Scene, camera: impl Into<SceneCamera>) {
+    scene.camera(camera);
+    scene.rules(keep_score);
+}
+
+fn table(scene: &mut Scene) {
+    stage(scene, Camera2d::fit_height(14.0));
+}
+
+fn valley(scene: &mut Scene) {
+    stage(scene, Camera3d::looking_at([0.0, 6.0, 12.0], [0.0, 1.0, 0.0]));
+}
+
+fn keep_score() {}
 ```
 
 ## Light
@@ -3672,14 +3830,33 @@ error[E0425]: cannot find value `CRAET` in module `art::props`
 
 ## Place and size
 
-A model stands on its entity's `Transform3d` by the origin of its own file, and faces `-z` if its
-author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can do:
+A model stands on its entity's `Transform3d` by the origin of its own file. Ahead is `-z`, for an entity and
+for the file of its model, so `Transform3d::facing`, a child's place and a held gun all agree on where the
+front is. The tool never turns a file, and many face the other way: glTF gives a model's front as `+z`, which
+is what Blender's exporter writes for a model that faces you in the front view. Such a model shows its back.
+Turn it where you name it, and rules need never know:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn duck() -> Model {
+    Model::new(art::DUCK).turned_y(Angle::degrees(180))
+}
+```
+
+A [`Figure`](figures.md) needs no turn: it finds the front of its file by the way the feet go. The turn is the
+model's alone, so its `.collider()` and its solid in a level turn with it and the entity's own axes do not.
+
+Everything a [shape](scenes3d.md) can do, a model can do:
 
 | Call | What it does |
 | --- | --- |
 | `.standing()` | Puts the entity at the middle of the model's foot, wherever its file's origin is. |
 | `.height(1.8)` | Grows or shrinks the whole model until it is that many metres tall. |
-| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth. |
+| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth, along its file's own axes. |
+| `.turned_y(angle)` | Turns it on its entity, for a file that faces another way than `-z`. |
 | `.material(..)` | Paints the whole model in one material. Its relief and its cut-outs stay. |
 | `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
 | `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
@@ -3849,10 +4026,43 @@ props/fox: vertex colours are ignored; bake them into the base colour texture
 A file that cannot be read is refused with [T0619](errors.md), which names it and says what to do. A game
 that runs already keeps the last model that could be read. A name with no file, or a clip of another model, is
 [T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
-the tool's output, and the model stands at rest.
+the tool's output, and the model stands at rest. So is a clip on a plain shape such as `Model::cuboid`, which
+has none. A test game says both in its screen's `diagnostics`.
 
-Every model under `assets/` is loaded when the game starts, whether a scene shows it or not. A game with
-no models in `assets/` carries none of the code that draws them.
+## When a model is loaded
+
+A scene holds the models it shows, and gives their memory back when the game goes on to a scene that does
+not show them. The engine finds most of them itself:
+
+- what stands in the scene as it begins, as an entity or a piece of the level;
+- what a prefab shows. A rule may spawn one at any time, so every scene holds it, until a scene names its
+  model as below and has it to itself;
+- what the scene has shown before, when the game comes back to it.
+
+Name any other model that a rule shows later:
+
+```rust,no_run
+use thrum::prelude::*;
+# mod art { pub mod props { use thrum::ModelAsset; pub const BOSS: ModelAsset = ModelAsset::new("props/boss", [-1.0, 0.0, -1.0], [1.0, 2.0, 1.0]); } }
+
+fn cave(scene: &mut Scene) {
+    scene.models([art::props::BOSS]);
+}
+```
+
+A model that nobody named still loads when it is first shown. It is missing until it has, and the tool's
+output names it once.
+
+The game waits for its scene's models before the first tick. A wait too long to miss is covered with the
+game's name and a bar in the colours of its [theme](interface.md). Once the scene runs, the models of the
+scenes that may follow are fetched behind it: the scene described next in `Game::scene` order, those its
+screen `accepts`, and any that the game has gone to from it before. Name what those scenes show, and going
+there needs no wait. A match goes on under the cover, since its other players do not wait.
+
+A page fetches every model's file while it loads, and holds on the graphics device only what its scene
+needs.
+
+A game with no models in `assets/` carries none of the code that draws them.
 
 # Levels and character moves in 3D
 
@@ -3934,6 +4144,9 @@ fn dunes(mut level: LevelMut3d) {
     level.load(&sand, GROUND);
 }
 ```
+
+For a whole valley, shape the scene's own ground with a function and lay grass, rock and snow on it: see
+[Hills with soils](worlds.md).
 
 A `Terrain` can also be a field of a content record, written as `(cell: 1.0, heights: [[0.0, 1.0], [1.0, 2.0]])`.
 
@@ -4098,7 +4311,8 @@ fn ride(
 
 Move the decks first, as in `scene.rules((sail, ride))`: `motion_of` tells how far a deck has gone this
 tick, and that is nothing until its own rule has run. A rider that runs first is still lifted by a rising
-deck, a tick behind it, and is left behind by one that slides.
+deck, a tick behind it, and is left behind by one that slides. Riders in each other's way, or on
+each other's shoulders, rise together, and only the level holds one down.
 
 `Collider3d` has `sphere`, `capsule`, `cuboid` and `compound`, which joins up to eight of them into one
 answer. `offset` and `turned` place a shape about its entity and act in the order they are written.
@@ -4180,6 +4394,167 @@ A character with a rigged model walks with its feet on this level when it has a
 A move or a question that makes no sense refuses the tick and names the argument at fault, such as
 `Space3d::move_shape, step`: [T0310](errors.md). A level with too many pieces is T0607, a mark that is
 missing or repeated is T0608, and a shape with no size or outside the world is T0609.
+
+# Hills with soils
+
+A 3D scene can stand on hills: a grassy valley between cliffs, with snow on the tops and a muddy track along its floor.
+You say how high the ground is at a point and where each soil lies. The ground is solid, a rule can ask what lies
+underfoot, and it is drawn from the grass at your feet to the far end. Lengths are metres, `y` is up and `-z` is ahead.
+
+## Shape the ground
+
+`scene.ground` takes a `Terrain` as well as `Ground::flat()`. This one is a kilometre across with a height for every
+metre:
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const LAND: Noise = Noise::new(44);
+
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 300) * 30 + LAND.ridges(x, z, 700) * 80
+}
+
+fn valley(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(55.0, 150.0));
+    let land = Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::ROCK).steep(31, 41).repeats(4))
+        .soil(Soil::new(SoilAsset::SNOW).above(80, 100));
+    scene.ground(land.on(GROUND));
+    scene.camera(Camera3d::looking_at([0.0, 90.0, 60.0], [0.0, 40.0, 0.0]));
+}
+```
+
+- `Terrain::shaped(1_024, 1, height)` is 1,024 m across, with a height every metre, and the middle of the world is its
+  middle. `height` is asked for each of those points, when the ground there is first needed.
+- `height` must give the same answer to the same question, so it may use its arguments and constants and nothing else.
+  Every player's machine makes the same ground from it.
+- `hills` are round and `ridges` have crests. Both give -1 to 1, as wide as you say, with smaller shapes upon them.
+  Another `Noise::new(seed)` is another country.
+- A side is a multiple of 64 cells, up to 2,048 of them, and a cell is any size: `Terrain::shaped(2_048, 2, height)` is
+  two kilometres at half the detail. Ground of another size is refused with [T0631](errors.md), which names the nearest
+  that fits.
+- The ground ends at its edge, and beyond it lies flat land in the first soil's colour. Raise hills along the edge if
+  nobody should see that.
+
+The ground goes on under everything [a level](levels3d.md) adds, and characters walk on it as on any other. To set
+something down on it, ask `level.ground_height(x, z)`.
+
+`level.load(&terrain, GROUND)` takes a shaped `Terrain` too, and one with soils from rows of heights. It is drawn the same
+way as the scene's own.
+
+## Say what it is made of
+
+A soil is what the ground is made of. Six come with Thrum: `SoilAsset::GRASS`, `ROCK`, `MUD`, `SNOW`, `SAND` and
+`GRAVEL`. A `Color` or a `Material` is a soil too, the same all over.
+
+`.material(..)` is the first soil and lies everywhere. A later soil lies over the earlier ones where all this is true:
+
+| Call | Where it lies |
+|---|---|
+| `.steep(24, 34)` | None on slopes under 24 degrees, more and more up to 34, and all above |
+| `.above(220, 260)`, `.below(4, 2)` | By height, in the same way |
+| `.painted(art::MUD_MAP)` | Where a grey picture laid over the whole ground is white |
+| `.patchy(40, 0.3)` | On three tenths of the ground, in patches some 40 m wide |
+| `.repeats(4)` | Changes no place: its picture covers 4 m, and 2.5 m unless you say |
+
+Where a soil begins it lies in tongues and islands, not along a line. Where two meet they mix as they do outdoors, by how
+high each stands: stones stay clear of the mud that fills the gaps. Where more than two would meet, the two with most of
+it stay. A ground has at most 128 soils. At most 32 of them may have pictures of their own, which take 11 MB each of the
+device's memory.
+
+`.steep(SoilAsset::ROCK)` and `.shore(SoilAsset::SAND)` on the `Terrain` itself are short for the usual cliff and
+waterside: rock from 30 to 42 degrees, and sand from 1.5 m down to 0.5 m.
+
+A rule asks for the soil there is most of at a point, for a footstep's sound or a tyre's grip:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component, Default)]
+struct Tyre {
+    grip: Num,
+}
+
+fn grip(at: &Transform3d, tyre: &mut Tyre, level: Level3d) {
+    tyre.grip = match level.soil_at(at.position) {
+        Some(soil) if soil == SoilAsset::MUD => num(0.4),
+        Some(_) => num(1.0),
+        None => Num::ZERO,
+    };
+}
+```
+
+## Bring your own soils
+
+Put a folder with a soil's pictures in a folder named `soils`, with the names the free libraries give them: a colour, and
+any of a normal, a roughness, an occlusion and a height or displacement. `assets/soils/rock/Rock030_Color.png` and the
+pictures beside it become `art::soils::ROCK`. PNG and JPEG files of any size do. Each soil is cooked to 1,024 pixels a side.
+
+| In the name | What it is |
+|---|---|
+| `color`, `albedo`, `diff`, `basecolor` | The colour, which a soil must have |
+| `normal`, `nor`, with `dx` for one whose green points down | How the surface leans |
+| `roughness`, `rough` | How rough it is |
+| `ao`, `ambientocclusion` | Where the sky does not reach |
+| `height`, `displacement`, `disp` | How high it stands where soils meet |
+| `arm`, `orm` | Occlusion, roughness and metal in one picture |
+
+A picture with none of these in its name is left out. Without a height, what is lighter stands higher.
+
+## Paint a map
+
+A grey PNG in `assets/` whose name ends in `.map.png` is a map: `assets/mud.map.png` becomes `art::MUD_MAP`, a
+`MapAsset`. It is laid over the whole ground with north, which is `-z`, at its top. White is all of the soil and black is
+none, and a few metres of grey between them make a soft edge. Its size is up to you: 512 pixels over a kilometre are one
+every two metres.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const LAND: Noise = Noise::new(44);
+
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 300) * 30
+}
+
+fn land() -> Terrain {
+    Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(art::soils::ROCK).steep(31, 41))
+        .soil(Soil::new(art::soils::PEAT).painted(art::MUD_MAP))
+}
+```
+
+A map is part of the rules, because `soil_at` reads it. It is compiled into the game, so keep it small.
+
+## See it change
+
+Save a soil's picture, the function, a soil's line or a map, and the running game shows it where you stand. A picture is
+only cooked, so it is there in well under a second. The others are part of the program and take as long as any
+[saved rule](run.md).
+
+Near by, each pixel mixes the soils that lie at its corners. Far off, whole pages of ground are painted once and drawn like a
+photograph. Ground that has just come into view may be coarse for a moment and then sharpens; nothing jumps, and there is
+never a hole. A [still picture](run.md#take-a-picture-of-the-game) waits for all of it.
+
+A long lens keeps the ground fine farther out: up to four times as far on 1,024 cells, and a third farther on 2,048, where
+there is room for no more. Beyond that a scope shows soft ground.
+
+Stand in a new valley at noon and again with the Sun low, `Sky::clear().sun(9.0, 230.0)`: a low Sun shows every bump and
+every place where a picture repeats. If one soil looks like a printed carpet, let its picture cover more with `.repeats(4)`,
+or lay a second soil over it with `.patchy(30, 0.4)`.
+
+## What it leaves out
+
+- It has one height at each point. A cave or an overhang is [a model](models.md) that you add to the level.
+- Light that comes back from the ground, and a reflection of ground outside the picture, have the first soil's colour all
+  over.
+- A `Terrain` in one plain material that a rule loads is drawn whole, as one mesh in that material.
 
 # Make a person walk
 
@@ -4273,6 +4648,8 @@ In the air the figure tucks its legs up, and its knees give as it lands. While a
 function [plays a clip](models.md#play-a-clip) on the model, that clip has the whole body; `model.rest()`
 gives the legs back.
 
+A mesh called Cloak in the figure's model [swings as it walks](cloth.md).
+
 ## Name the clips
 
 A clip that repeats a way of going, such as a walk or a trot, is called a gait. The tool finds what the
@@ -4353,6 +4730,123 @@ it came down and the `gap` between it and the ground, in metres.
 | It slides along with its legs still | A rule or a frame function plays a clip on its model. Call `model.rest()`. |
 | It goes backwards with its legs going forward | The rule does not face it the way it goes. Call `at.face(go)`. |
 | A distant one skates | Small in the picture, a figure plays its gait and does not place its feet. |
+
+# Give somebody a cloak
+
+Name a cloak in the model's file and it swings. It hangs from its top edge, lifts when the hero runs,
+wraps round when they turn and stays outside the legs and arms. There is nothing to write in the game:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn hero() -> impl Spawn {
+    (Transform3d::ORIGIN, Model::new(art::PERSON), Figure::new().on(GROUND))
+}
+```
+
+Here `person.glb` has a mesh called `Cloak` beside the body, and the model walks as a
+[`Figure`](figures.md). `thrum new island --template 3d` starts with one.
+
+A cloak is for the eye. It moves on each screen by itself: no rule can see it, it is never saved or
+sent, and the world is the same with it and without.
+
+## Name it in the file
+
+The tool reads the names of meshes a word at a time, whatever the capitals and numbers. `cape_01` and
+`LongCape` have the word Cape, and `Escape` does not.
+
+| In the file | It becomes |
+|---|---|
+| A mesh called Cloak or Cape | Cloth of wool, held where it is highest |
+| One of those that lies on the body all over, or hangs in hundreds of loose pieces | It follows the bones, and the tool says why |
+| Any other mesh | It follows the bones, as always |
+
+Make the cloak a mesh of its own, as detailed as you like and seen from both sides, with the skin under
+it left in. Make it one sheet and not a thick one: a cloak with an inside and an outside swings too, but
+the two pull at each other. Weight it to the bones as you would without cloth. Its top 5 cm follow those weights at all
+times, and the rest does from far away. Thrum moves a coarse net of points, and the drawn cloak follows that.
+`thrum cloth person` prints what was found:
+
+```text
+part   from  held by          points  far  fabric
+CLOAK  mesh  chest, top 5 cm  227     101  WOOL, by its name
+```
+
+`points` is how many move it, and `far` how many it starts with as it comes into view.
+
+- **Model it as it hangs on somebody who stands.** A point that the file has close to the body, or in it,
+  may stay that close. Everything else keeps 2 cm off the skin.
+- **The limbs are found from the body.** Each joint that carries skin is a limb, as thick as what it
+  carries, so there are no shapes to place by hand. Past 32 of them the smallest, such as fingers, count as
+  part of what they hang from.
+- **Leave it open in front,** or wide enough for a stride. Cloth passes through itself.
+
+The template's `assets/person.py` writes a cloak as a sheet of points. Change its hoops, run the script,
+and the running game shows the new cut.
+
+## Good to know
+
+- **The same picture twice.** Played again or captured at a tick, a cloak hangs in the same folds. On
+  another kind of device the body's pose is rounded another way, so after a few seconds the folds differ.
+- It stands still in a pause, and goes along when `at.teleport(point)` puts its wearer elsewhere.
+- **When the camera cuts** to somebody who runs, their cloak already streams.
+- It feels at most 0.6 g of a character's start, stop or turn. Characters in games turn faster than people
+  can, and a cloak that felt it all would fly over their shoulders.
+- **It follows the bones** while its wearer is small in the picture, and while a clip has the whole body.
+  It swings again after that from the shape it has in the wearer's gait.
+- A cloak costs about a fifth of a millisecond a tick on an M3 Max, on the Mac and in Chrome, for every
+  figure near the camera that wears one. Give it to a few heroes and not to a crowd.
+- A game whose models have no cloth carries none of its code.
+
+What it does not do yet: skirts, hair, straps and flags, other fabrics, wind, cloth on a model without
+legs, and cloth that a rule can touch.
+
+## Test that it stays outside the body
+
+`game.screen().cloth(entity, part)` reads how a cloth hung in the last picture, with no window. Each
+cloth is a constant in the module of its model. A cape beside a clip called Cape is `CAPE_CLOTH`, and
+`thrum cloth` prints the name:
+
+```rust
+use thrum::{ClothLook, TestGame, prelude::*};
+
+mod art;
+
+fn stays_out_of_the_legs(game: &mut TestGame, hero: Entity) -> Result {
+    for _ in 0..60 {
+        game.step()?;
+        game.screen().picture(true)?;
+        let cloak: ClothLook = game.screen().cloth(hero, art::person::CLOAK).expect("the hero wears it");
+        assert!(cloak.inside < 0.03 && cloak.stretch < 0.3, "{cloak:?}");
+    }
+    Ok(())
+}
+```
+
+Call it after each `game.steer(Walk::GO, vec2(0, 1))`, with a few hard turns and a stop among them. The
+constant is a `ClothPart`, and a `ClothLook` has:
+
+| Field | What it says | The template's cloak |
+|---|---|---|
+| `inside` | How far its deepest vertex is inside a limb, in metres, and `limb` which one. The edge that the bones hold does not count. At up to 2 cm next to none of the body shows | Under 0.5 cm in a run, up to 1.9 in quick turns and on steps |
+| `stretch` | How much longer its threads are than in the file, as a share. One in twenty is stretched further, mostly over a shoulder | 0.01 standing, 0.08 in a run, up to 0.22 when turned about three times a second |
+| `lowest` | Where its lowest vertex hangs, in the scene | 0.3 m over the floor |
+| `points` | How many move it | 227 |
+
+## When it looks wrong
+
+| What you see | Usual cause |
+|---|---|
+| It does not swing | `thrum cloth` says why. Its mesh is not named Cloak or Cape, it lies on the body all over, or the model does not walk as a `Figure`: that takes a clip called Idle and one such as Walk. |
+| It looks strained or lumpy | It has an inside and an outside. Leave one sheet, seen from both sides. |
+| It stands off the body at the shoulders | The file has it further out there. It is held as it is in the file for its top 5 cm. |
+| A knee shows through | The skin under it was taken out, so the limb was found too thin. Leave the skin in. |
+| It hangs like a board | It is narrow, or closed in front. Give it a wider hem. |
+| It snaps when a clip begins | A clip that has the whole body has the cloak too. |
 
 # Put a 3D game together
 
@@ -4784,6 +5278,223 @@ joints.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)
 
+# Characters who find their own way
+
+You say where a character goes. The engine finds the way over the level you built, keeps people off the walls and apart,
+and makes the far ones cheap. There is no map to make: every solid piece of the level is ground and wall to a walker.
+The words here are for 3D games.
+
+## A guard who goes where he is told
+
+Give an entity an upright capsule and a `Walker3d`, name `walkers3d::step` among the scene's rules, and tell him where
+to go in a rule before it.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const POST: Mark = Mark::new("post");
+
+#[derive(Component)]
+struct Guard;
+
+fn build(mut level: LevelMut3d, mut entities: Entities) {
+    let wall = Model::cuboid(1, 3, 8).standing().material(Color::hex(0xe0b088));
+    level.add(wall, Vec3::ZERO, GROUND);
+    level.set_mark(POST, vec3(-5, 0, 0));
+    level.set_mark(POST, vec3(5, 0, 0));
+    entities.spawn((
+        Transform3d::at(-5, 0, 0),
+        Collider3d::capsule(0.35, 1.8).standing(),
+        Model::capsule(0.25, 1.8).standing().material(Color::hex(0x6d5078)),
+        Walker3d::new().walks(1.4).runs(4),
+        Guard,
+    ));
+}
+
+/// When he has stood at a post for two seconds he walks to the one farther away.
+fn guard(mut guards: Query<(&mut Walker3d, &Transform3d), With<Guard>>, level: Level3d) {
+    for (walker, at) in &mut guards {
+        let away = |post: &Vec3| post.distance(at.position) > 5;
+        if walker.stood() > seconds(2) && let Some(post) = level.marks(POST).find(away) {
+            walker.walk_to(post);
+        }
+    }
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter(build);
+    scene.rules((guard, walkers3d::step));
+}
+```
+
+| Order | What it does |
+|---|---|
+| `walk_to(x)`, `run_to(x)` | Goes there and stands. `x` is a place, or somebody, and then he stops a metre short |
+| `stop()` | Stands where he is |
+| `face(place)` | Looks there whatever he does, also when only the place he is sent to changes. `stop()` and a new order end it |
+| `push(velocity)` | Throws him. He lands and goes on with his order. Without some lift, as in `away * 3 + vec3(0, 3, 0)`, his feet stop him at once |
+
+- **An order stands until you give another.** The same word again is the same order, and only its goal moves. So a rule
+  may give its orders every tick, and one who is sent to somebody follows him. `walker.running()` before an order makes
+  it one to run. A `Goal3d` holds a place or somebody, for a component that keeps where he is to go.
+- **He keeps his place.** Whoever is shouldered or moved more than a metre off where he stood walks back to it.
+- **`walker.going()` says how it goes,** as a `Going`: `Walking`, `Arrived`, `Waiting`, `NoWay` or `Falling`.
+  `walker.stood()` is how long he has been where he was sent.
+- **No way there?** He goes as near as he can and stands, and `going()` is `NoWay`. He sets off by himself when a way
+  opens. The terminal says once why: *Entity(3) finds no way to (12, 3, 4): a step of 0.5 m, and it climbs 0.3 m.*
+- **He walks up steps of 0.3 m and slopes of 45 degrees,** as `move_shape` does with its `step_up`. His size is his
+  collider's. He takes the way his body fits through, so somebody larger may have to go round.
+- **To choose what is ground and wall,** name the layers: `Walker3d::new().on((GROUND, GLASS))`. Without it every solid
+  piece counts, unseen boxes too.
+- **He falls through the ground?** `Ground::flat()` is only drawn until it has a layer: `Ground::flat().on(GROUND)`.
+- `walker.velocity()` with `going()` tells what draws him whether he stands, walks or runs.
+
+## A square with two hundred people
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const STALL: Mark = Mark::new("stall");
+
+#[derive(Component)]
+struct Shopper;
+
+fn square(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter((build, fill));
+    scene.rules((shop, walkers3d::step));
+}
+
+fn build(mut level: LevelMut3d) {
+    for i in 0..12 {
+        let out = Angle::turns(Num::from(i) / 12).direction_xz() * 14;
+        let stall = Model::cuboid(3, 2.4, 2).standing().material(Color::hex(0xb8604a));
+        level.add(stall, out, GROUND);
+        level.set_mark(STALL, out * num(0.8));
+    }
+}
+
+fn fill(walkable: Walkable3d, mut entities: Entities, mut random: Random) {
+    for _ in 0..200 {
+        entities.spawn((
+            Transform3d::from(walkable.somewhere(Vec3::ZERO, 20, &mut random)),
+            Collider3d::capsule(0.35, 1.8).standing(),
+            Model::capsule(0.25, 1.8).standing(),
+            Walker3d::new().walks(random.between(num(1.1), num(1.6))),
+            Shopper,
+        ));
+    }
+}
+
+fn shop(mut people: Query<(Entity, &mut Walker3d), With<Shopper>>, level: Level3d, random: Random) {
+    let stalls: Vec<Vec3> = level.marks(STALL).collect();
+    for (me, walker) in &mut people {
+        if walker.stood() > seconds(4)
+            && let Some(&stall) = random.for_entity(me).pick(&stalls)
+        {
+            walker.walk_to(stall);
+        }
+    }
+}
+
+fn main() -> Result {
+    let mut game = Game::new("Square").max_entities(1_000).scene(square).test()?;
+    game.step_ticks(60)
+}
+```
+
+- **They see one another coming** and give way in time, as people do. Whoever is stopped by those who already stand where
+  he was sent has arrived too.
+- **Draw people 0.7 as wide as their colliders,** as here. Shoulders give, so a crowd stands that near, and nearer in a
+  press. `.apart(0.5)` likes more room round it.
+- **At a narrow door they take turns,** one side for ten seconds and then the other.
+- **They go round a player and never push him.** If he fills a doorway, those who want to pass wait, `going()` is
+  `Waiting`, and they go on when he leaves. When he shoulders into one, that one steps aside.
+
+`Walkable3d` answers a rule's own questions about the ground: `somewhere(near, within, &mut random)`, `nearest(place)`
+and `way(from, to)`, the metres to walk or `None`. It means a body of 0.35 by 1.8 m. Ask for another with
+`walkable.sized(0.6, 1.1)`, and for layers with `.on(GROUND)`. A way costs a search, so do not ask for many in one tick.
+
+## When the level changes
+
+- **A rule edits the level** and the ground follows, usually in the same tick. Whoever was going that way turns.
+- **A crate or a cart** is a box or a compound with a `Body3d`. Once it has lain still for a second it is ground: people
+  go round it, or over it when it is no higher than a step. While it moves they make room.
+- **A thrown crate** flies through a walker without a body. Give him `Body3d::kinematic()` and name `physics3d::step`
+  after `walkers3d::step`: it bounces off him, light or heavy. To knock him over, `push` him in a rule that reads
+  `Contact3d`.
+
+## What it costs
+
+What a tick pays for `walkers3d::step`, by how many walk: 200 in the square, and more in a town of 200 by 200 m with
+eighty houses. These are medians on an M3 Max that built other programs meanwhile. The simulator runs on that Mac too,
+and no phone has been timed yet.
+
+| | 200 | 2,000 | 10,000 |
+|---|---|---|---|
+| Each tick on the Mac | 0.4 ms | 3 ms | 15 ms |
+| Each tick in Chrome | 0.5 ms | 4 ms | 20 ms |
+| Each tick in the iPhone simulator | 0.4 ms | 4 ms | 18 ms |
+| Entering the scene, on the Mac and in Chrome | 0.05 and 0.13 s | 0.05 and 0.4 s | 0.1 and 0.5 s |
+
+The engine makes the ground near the walkers and the marks before the first picture and the rest of a big level while
+the game runs. Entering a scene again takes a quarter of the time.
+
+- **Until the ground is made and the ways are found, a tick costs more,** however few walk: about 10 ms on the Mac for
+  the first 8 seconds in the town when 200 set off for 200 places. Those who go to one place share its cost.
+- **Keep a level to a few hundred metres.** Each tile costs more the more there are: 1 by 1 km still had ground to make
+  after 80 seconds, at 3 to 10 ms a tick. Whoever is sent there says `Waiting` until his is made.
+- **Beyond 5 km from the middle of the world** `Ground::flat()` gives no ground to walk on, and `going()` is `NoWay`.
+
+The 400 walkers nearest a player steer every tick, or as many as you say:
+`scene.walkers3d(Walkers3d::default().in_full(800))`. The rest steer 15 times a second and glide between.
+
+## See it, and test it
+
+Ask `thrum mcp`'s [`picture`](agent.md) with `minds: true`, and the game is drawn with the ground its walkers know and
+everybody's way over it. The tile of ground that is missing, or the way that ends at a wall, shows at once.
+
+A test steps the game until somebody has got there:
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+#[derive(Component)]
+struct Guard;
+
+fn post(mut entities: Entities) {
+    let body = Collider3d::capsule(0.35, 1.8).standing();
+    entities.spawn((Transform3d::ORIGIN, body, Walker3d::new(), Guard));
+}
+
+fn send(mut guards: Query<&mut Walker3d, With<Guard>>) {
+    for walker in &mut guards {
+        walker.run_to(vec3(6, 0, 0));
+    }
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter(post);
+    scene.rules((send, walkers3d::step));
+}
+
+fn main() -> Result {
+    let mut game = Game::new("Guard").scene(yard).test()?;
+    game.step()?;
+    let guard = game.single::<With<Guard>>()?;
+    game.step_until(seconds(4), |game| Ok(game.get::<Walker3d>(guard)?.arrived()))?;
+    let at = game.get::<Transform3d>(guard)?.position;
+    assert!(at.distance(vec3(6, 0, 0)) < 0.2);
+    Ok(())
+}
+```
+
 # Run on the Mac, in Chrome and on the simulator
 
 `thrum run` builds the game, cooks its art and starts it. Run it from the game's folder. While the
@@ -4802,18 +5513,18 @@ thrum run --mac
 In the template's ship game use A/D or the left and right arrow keys. F1 opens the tools page, which
 [Tune a running game](tools.md) describes.
 
-The first game you build on a Mac compiles the engine, which takes a few minutes. Thrum keeps that
-build in `~/Library/Caches/thrum/engine`, and every other game on the same Thrum revision starts from
-it. The folder holds up to 10 GiB and drops builds nobody has used for two weeks. You can delete it at
-any time. Set these variables to change it:
+The first game you build on a Mac compiles the engine, which takes a few minutes. Every other game
+[uses that same engine](manifest.md#the-engine-is-compiled-once).
 
-| Variable | What it does |
-|---|---|
-| `THRUM_ENGINE_CACHE` | Keeps the builds in this folder instead. `off` makes each game build its own engine. |
-| `THRUM_ENGINE_CACHE_GIB` | Sets how large the folder may grow. |
+When something in the engine misbehaves, `thrum run --log warn` prints what it logs.
+[Its other forms](manifest.md#use-cargo-as-you-always-do) name a part of the engine and a level.
 
-If you use a compiler cache such as `sccache` through `RUSTC_WRAPPER` or Cargo's configuration, Thrum
-still calls it.
+### What a game's program takes
+
+`thrum run` starts the program it built. Started by hand, that program opens its window, so ask it
+first: `--help` lists every argument it takes and starts nothing. An argument it doesn't know is
+refused by name, before a window, a sound or a file is opened. What follows a lone `--` is left for the
+game's own code to read. The engine's examples answer the same way.
 
 ## Run in Chrome
 
@@ -4825,7 +5536,7 @@ installation command. Open the loopback address the tool prints.
 thrum run --web
 ```
 
-Two games can need different versions of `wasm-bindgen`. Thrum checks the one on `PATH` first. If it
+Two versions of Thrum can need different versions of `wasm-bindgen`. Thrum checks the one on `PATH` first. If it
 doesn't match the game, Thrum looks for the exact version under
 `$CARGO_HOME/thrum/web/<version>/bin`. Cargo home defaults to `$HOME/.cargo`. Run the printed
 `cargo install` command once for a missing version, then retry the same launch. You can keep the other
@@ -4858,7 +5569,14 @@ thrum run --scene Results
 thrum run --web --scene 'Results(points: 12)'
 ```
 
-A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has.
+A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has. A
+scene named without the values it needs is refused with its fields, their types and an example you can
+copy:
+
+```text
+T0601: scene Results: it is entered with values, and none were given: points: u32. Write it as 'Results(points: 3)', quoted for the shell.
+```
+
 `--scene` works on the Mac, in Chrome and on the simulator, and can't be combined with `--replay` or a
 match.
 
@@ -4901,6 +5619,44 @@ thrum shot frame.png
 thrum shot results.png --scene Results
 thrum shot phone.png --size 1170x2532 --density 3
 ```
+
+## Film what a player does
+
+`--plan <file.json>` plays the game first, with the keys and the mouse of a script. A path such as
+`thrown.png` is then the last picture, and a path with no extension is a folder that keeps every
+picture:
+
+```text
+{"rate": 120, "seconds": 3, "script": [
+  {"at": 0.2, "for": 0.8, "key": "W"},
+  {"at": 0.6, "for": 0.5, "move": [260, -60]},
+  {"at": 1.3, "button": "left"}
+]}
+```
+
+```sh
+thrum shot thrown.png --plan throw.json
+thrum shot throw --plan throw.json --size 1280x720
+```
+
+- `rate` is the pictures a second, 60 unless you say. The script counts in seconds, so it plays the same at
+  30 and at 120, and the two films show what a slow screen does to a throw. The world ticks at its own rate.
+- `key` is named as the game binds it, `button` is `left`, `right` or `middle`, and each is down for `for`
+  seconds, a tenth when it isn't said.
+- `move` pushes the mouse right and down by so many counts, spread over `for`. A game that binds
+  `Mouse::look()` has the pointer, as in a window the player has clicked; 100 counts turn it 15 degrees unless
+  the player's look settings say otherwise.
+- `point` puts the pointer at a pixel of the picture, for a button on the screen or an aim in 2D.
+- The film ends at `seconds` or after `frames` pictures, or half a second after the script does. A minute is the
+  most.
+
+The folder holds `0000.png` onward and `frames.json`, which says the tick of each picture and each press.
+Filming into it again takes the earlier film's pictures out first, so it always holds one film. A folder of
+numbered pictures with no `frames.json` is refused and left as it was.
+`ffmpeg -framerate 120 -i throw/%04d.png throw.mp4` makes one file of it. A plan with a name it doesn't
+know is refused with the line of the script, and so is a line that starts after the last picture or presses a
+key that an earlier line still holds. A recording brings its own input, so with `--replay` a plan has a `rate`
+and a length and no script.
 
 ## Keep saves in another folder
 
@@ -5615,8 +6371,8 @@ improved. [When something goes wrong](errors.md) lists every code.
 # Show a game's interface
 
 A rule changes the world. A frame function reads the latest world and describes what this player sees.
-Put the frame function on the scene with `scene.each_frame`. The default SDK features draw its `Ui`
-on the Mac and in Chrome. The same description runs without a window in tests.
+Put the frame function on the scene with `scene.each_frame`. Its `Ui` is drawn on the Mac, in Chrome
+and on the iPhone. The same description runs without a window in tests.
 
 Start with a crowd and status display, or add the following functions to a game you already have.
 
@@ -7156,6 +7912,9 @@ throws a shadow. A lamp past those 32 shines through walls, so in a large buildi
 inside its room. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
 where many stand together give each a short reach.
 
+A device that can trace rays and fails to make them ready draws as one that cannot, and the game's output
+then says that it goes on without rays and why.
+
 ## The look
 
 `Game::look` names how the game is drawn. `Look::standard()` is what a game has with nothing set. Turn
@@ -7258,11 +8017,6 @@ fn field(scene: &mut Scene) {
     scene.weather(Weather::fair());
 }
 ```
-
-Drawing the weather takes the SDK's `outdoors` [feature](manifest.md). The 3D templates turn it on. In a
-game made another way, the `play` line of `Cargo.toml` reads
-`play = ["thrum/play", "thrum/ui", "thrum/sound", "thrum/outdoors"]`, and the next run builds the engine
-once more. Rules and tests need no feature.
 
 ## Choose the weather
 
@@ -7420,7 +8174,6 @@ fn a_storm_takes_forty_seconds() -> Result {
 | What you see | Why, and what to do |
 |---|---|
 | `T0201` for `Weather` | A rule asks for the weather in a scene that has none. Add `scene.weather(Weather::fair())` to the scene. |
-| `T0623` when the game starts | The game is built without the part of the SDK that draws weather. Add `"thrum/outdoors"` to the `play` line of `Cargo.toml`. |
 | The first start in Chrome takes up to a minute | The computer is compiling the shaders that draw clouds. It keeps them, so the next start takes about a second. |
 | A new turn starts at every tick and never arrives | The rule asks for a different weather each tick, such as one with a new `.wind`. Ask for one weather, and use `set_wind` for the wind. |
 | The storm is over at once | Another rule still says `turn_to(Weather::fair(), ..)`. One rule should choose the weather. |
@@ -8431,7 +9184,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `minds` draws what the [walkers](minds.md) of a 3D game have in mind over it, their ground and their ways. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
@@ -8494,8 +9247,11 @@ In an offscreen solo session the screen's clock advances one tick at a time.
 Each tick runs the frame functions with one tick's `Frame::dt()`, whether
 you step with `time`, step with `picture`, or resume. A burst can finish
 between pictures. Waiting while paused takes no screen time, so another
-picture at the same tick has zero `dt`. A window keeps display time during
-a pause.
+picture at the same tick has zero `dt`. A Mac window and a browser tab do the
+same while you hold the game paused, so a kick or a flash is still there in
+the next picture and `step` moves it on tick by tick. They go back to the
+display's time when you resume. A pause of the player's own, such as an open
+menu, leaves the screen's clock running in a window or a tab.
 `thrum run --mac` watches the windowed game and `thrum run --web` watches
 the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 
@@ -8668,7 +9424,10 @@ stopped first. `target` is `offscreen` or
 `chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
 `thrum run` from where it is and then puts it back. A realtime capture stops at
 `frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to
-10000), whichever comes first.
+10000), whichever comes first. Off the screen, `rate` (`--rate`) asks for 30 or 120
+frames a second in place of 60. `actions` press what a map binds to a mouse button and steer an
+aim by the action's own name. To play the mouse itself, [film a script](run.md#film-what-a-player-does)
+with `thrum shot throw --plan throw.json`.
 Its world is read only at the start of the turn. To read another moment,
 restore a frame.
 
@@ -9015,7 +9774,7 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why` |
-| `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `picture` | `step?`, `minds?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -9082,8 +9841,8 @@ the code `invalid-request`. Only a line with no `id` gets an unaddressed `error`
 
 # Play the same game alone or together
 
-Start with a crowd whose rules already work for each player. The game declaration adds the
-`multiplayer` feature, a seat limit and the standard lobby. The arena uses the same registered rules in
+Start with a crowd whose rules already work for each player. The game declaration adds a
+seat limit and the standard lobby. The arena uses the same registered rules in
 solo play and in a match.
 
 ```sh
@@ -10190,8 +10949,6 @@ fn heard_once() -> Result {
 Notice that the sound is read after `advance`: a rule's event is heard only once a picture's frame
 function plays it.
 
-A game built without the `sound` feature keeps these types and plays nothing, and links no sound code.
-
 [Ship a game and host its matches](ship.md)
 
 # Ship a game and host its matches
@@ -10228,9 +10985,7 @@ An export never ships a game you could not run. Before it builds anything it ref
 
 - a game whose art or sound changed since the last `thrum run`. Run `thrum run` once, which cooks the
   change and rewrites `src/art.rs`, then export again;
-- a game whose rules fail their check. Run `thrum check` and fix what it names;
-- a game that turns on the SDK's `dev` feature itself in `Cargo.toml`. Remove `dev` from the SDK's
-  features: `thrum run` turns it on while you work, and an export leaves it off.
+- a game whose rules fail their check. Run `thrum check` and fix what it names.
 
 Nothing is written when an export is refused.
 
@@ -10254,6 +11009,14 @@ python3 -m http.server 8000 --bind 127.0.0.1
 and open `http://localhost:8000/`. A game with sound starts it at the player's first key or tap, as browsers
 require.
 
+While the page fetches the game it shows the game's name, from `Game::new`, and a bar, in the panel, ink
+and accent colours of its [theme](interface.md). When it cannot go on it says why in the same place: the
+browser has no WebGPU, the address is not HTTPS, or a file of the folder is missing.
+
+Serve the folder compressed. The program, `game_bg.wasm`, is several megabytes, six for a 2D game and ten for
+a 3D one, and gzip or brotli make it less than half of that. Many hosts do so by themselves, and the
+export's last line says what to ask of one that does not and how to see whether it works.
+
 ## The Xcode project
 
 The project builds and runs as exported, with no edit. To run it on the simulator from the terminal:
@@ -10269,9 +11032,8 @@ iPhone or send it to the App Store from there.
 ## Try a host with no window
 
 A match host does not need a window or a graphics device: it steps the rules and keeps the match. Run one
-on this Mac with `thrum serve`. It builds the game without its default features, so the renderer is left
-out, checks the rules, and prints the match's ticket once players can join. Players join with that ticket,
-and the first seated player presses **Start**.
+on this Mac with `thrum serve`. It builds the game, checks the rules, and prints the match's ticket once
+players can join. Players join with that ticket, and the first seated player presses **Start**.
 
 ```sh
 thrum serve
@@ -10712,7 +11474,6 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
 | Start a 3D game | `--template 3d`, seen from behind, `--template first-person`, or `--template 3d-empty` for a floor and one body | [Make a game from a template](new.md) |
-| Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
 | Run in Chrome or on the iPhone simulator | `thrum run --web` or `thrum run --ios` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Run without a window and still see pictures | `thrum run --offscreen`, or `thrum shot target/shot.png` for one picture | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Bring changed art and sound into the game with no window | `thrum check --cook` | [Add your first sprite](sprites.md) |
@@ -10736,8 +11497,12 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
 | Make a small whole 3D game | A level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
+| Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
+| Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
 | Walk the way the player looks | `Aim::walk` with the stick | [Make a 3D scene](scenes3d.md) |
 | Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |
+| Send a guard or a crowd somewhere, round walls and one another | `Walker3d` and `walkers3d::step` | [Characters who find their own way](minds.md) |
+| Ask where one can walk, and how far it is | `Walkable3d` | [Characters who find their own way](minds.md) |
 | Find what is near a point or hit by a shot | `Near`, `Found` and `Swept` | [Levels and character moves in 2D](levels.md) |
 | Use numbers that agree on every machine | `Num`, `Vec2` and `Angle` | [Numbers, time and space](numbers.md) |
 | Wait a number of seconds in a rule | `Timer`, `Cooldown` and `Seconds` | [Numbers, time and space](numbers.md) |
@@ -10768,6 +11533,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
+| Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
+| Give somebody a cloak that swings | A mesh called Cloak in the model's file | [Give somebody a cloak](cloth.md) |
 | Show a gun or a torch in first person | `Shown<Model>` and `hold_at` | [Make a 3D game feel good](feel.md) |
 | Move a number of the screen smoothly | A `Spring` in a `Screen` value | [Make a 3D game feel good](feel.md) |
 | Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
@@ -10984,7 +11751,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0608 | A level mark that must appear once appears more or less often. | Place exactly one. |
 | T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
-| T0611 | A sheet, sound or music file under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)). |
+| T0611 | A sheet, sound, music file, soil or map under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)), or do what it says of the picture ([soils](worlds.md)). |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum check --cook`, or give an agent's `check` tool `cook`. Neither opens a window. |
 | T0613 | The game has no cooked assets yet. | Run `thrum check --cook`, which opens no window, or `thrum run`. |
 | T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
@@ -10993,8 +11760,13 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Do what the message says: most often, export it again as a `.glb` with triangles, PNG or JPEG images and no mesh compression, or rename one ([models](models.md)). |
-| T0623 | A 3D scene has weather, and the game is built without the part of the SDK that draws it. | Add `"thrum/outdoors"` to the `play` line of `Cargo.toml` ([outdoors](outdoors.md)). |
+| T0623 | A 3D scene has weather, and the program compiles the engine's own crate without the part that draws it. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
+| T0627 | A scene has a `Walker3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters who find their way](minds.md)). |
+| T0628 | A `Walker3d` has no upright capsule to say how big it is, a body that only forces move, or more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
+| T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one, and a size asked of `Walkable3d` counts too. |
+| T0631 | A `Terrain::shaped` has a size it cannot have. | Make it the size the message names, or change the size of its cells ([worlds](worlds.md)). |
+| T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
 
 ### Matches: T08
 
@@ -11060,6 +11832,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `not-attached` | The game has not connected to its tools server, or has too many requests waiting. |
 | `no-answer` | The game did not answer in time, exited or closed its link. |
 | `missing-tool` | Install the program, target or device that the message names. |
+| `second-browser-binding` | A crate of the game brings its own copy of what ties a page to the browser. The message names it. |
 | `reload-unavailable` | Only a solo game that this server started can reload. |
 | `reload-refused` | The saved edit was refused, and the game keeps what it had. |
 | `experiment-refused` | The experiment stopped, and the game went back to where it began. |
@@ -11073,9 +11846,8 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `tool-fault` | An MCP tool failed on a fault in thrum itself. The session and its game go on. |
 | `internal-error` | The tool could not write its own reply. |
 
-Export refuses a game whose manifest turns on the SDK's `dev`
-feature ([ship](ship.md)), and `thrum check` refuses `pinned-metal` without its
-patches ([manifest](manifest.md)).
+`thrum check` refuses a game that names another revision of Thrum than the tool's own, and prints how to
+install the tool that fits ([manifest](manifest.md)).
 
 [Back to the contents](README.md)
 
@@ -13874,6 +14646,56 @@ Name a product of this kind in the asset catalog.
 const ITEM: thrum::ClipAsset = thrum::ClipAsset::new("hero/idle");
 ```
 
+## `thrum::ClothLook`
+
+```rust
+pub struct ClothLook {
+    pub points: usize,
+    pub stretch: f32,
+    pub inside: f32,
+    pub limb: String,
+    pub lowest: [f32; 3],
+}
+```
+
+How a [`ClothPart`] hung at the tick of the last picture, as
+[`TestScreen::cloth`](crate::TestScreen::cloth) reads it.
+
+```rust
+fn hangs_well(look: &thrum::ClothLook) -> bool { look.inside < 0.03 && look.stretch < 0.3 }
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+## `thrum::ClothPart`
+
+```rust
+pub struct ClothPart {
+    /* private fields */
+}
+```
+
+A mesh of a [`Model`](crate::Model) that swings, by its name in the file. The game's asset
+catalog writes one for each mesh called Cloak or Cape of a model that walks.
+
+```rust
+const CLOAK: thrum::ClothPart = thrum::ClothPart::new("person", "Cloak");
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `ClothPart::new`
+
+```rust
+pub const fn new(model: &'static str, name: &'static str) -> Self
+```
+
+Name a cloth of a model in the asset catalog. The catalog writes this.
+
+```rust
+const CAPE: thrum::ClothPart = thrum::ClothPart::new("queen", "Cape");
+```
+
 ## `thrum::Collider2d`
 
 ```rust
@@ -14907,6 +15729,33 @@ use thrum::{Data, Num};
 assert!(Num::provided().is_none());
 ```
 
+### `Data::level3d_changed`
+
+```rust
+fn level3d_changed(&mut self, _before: &Level3d<'_>, _after: &Level3d<'_>)
+```
+
+Take in an edit of the 3D level the moment it stands.
+
+```rust
+use thrum::{Data, Level3d, Num};
+fn edited(mut score: Num, before: &Level3d<'_>, after: &Level3d<'_>) { score.level3d_changed(before, after); }
+```
+
+### `Data::hand_over`
+
+```rust
+fn hand_over(&self, _level: &Level3d<'_>) -> Vec<Vec<u8>>
+```
+
+What a reload of the code hands over besides the world, so that the new code need not work it out
+again.
+
+```rust
+use thrum::{Data, Level3d, Num};
+fn carried(level: &Level3d<'_>) -> bool { !Num::ONE.hand_over(level).is_empty() }
+```
+
 ### `Data::rigid`
 
 ```rust
@@ -15715,7 +16564,7 @@ use thrum::Entity;
 fn remember(entity: Entity) -> Option<Entity> { Some(entity) }
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `QueryData`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `From<Entity>`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `QueryData`.
 
 ## `thrum::Error`
 
@@ -16911,6 +17760,43 @@ use thrum::GivesWay;
 assert_eq!(GivesWay::STANDARD.last(), Some(&GivesWay::Reflections));
 ```
 
+## `thrum::Goal3d`
+
+```rust
+pub enum Goal3d {
+    Place(Vec3),
+    Entity(Entity),
+}
+```
+
+Where an order sends a walker: a place, or an entity, whose place it follows.
+```rust
+use thrum::prelude::*;
+assert_eq!(Goal3d::from(vec3(1, 0, 2)), Goal3d::Place(vec3(1, 0, 2)));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Entity>`, `From<Vec3>`, `PartialEq`.
+
+## `thrum::Going`
+
+```rust
+pub enum Going {
+    Arrived,
+    Walking,
+    Waiting,
+    NoWay,
+    Falling,
+}
+```
+
+How a walker's order goes, from [`Walker3d::going`].
+```rust
+use thrum::prelude::*;
+fn stuck(walker: &Walker3d) -> bool { matches!(walker.going(), Going::Waiting | Going::NoWay) }
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Eq`, `PartialEq`.
+
 ## `thrum::Ground`
 
 ```rust
@@ -16919,7 +17805,7 @@ pub struct Ground {
 }
 ```
 
-The ground of a 3D scene.
+The ground of a 3D scene: level to the horizon, or a [`Terrain`].
 
 ```rust
 use thrum::prelude::*;
@@ -16928,7 +17814,7 @@ fn meadow(scene: &mut Scene) {
 }
 ```
 
-Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+Implements `Clone`, `Debug`, `From<Terrain>`, `PartialEq`, `StructuralPartialEq`.
 
 ### `Ground::flat`
 
@@ -16959,7 +17845,7 @@ let _ice = Ground::flat().material(Material::matte(Color::hex(0xcfe3ee)).roughne
 ### `Ground::on`
 
 ```rust
-pub const fn on(self, layer: Layer) -> Self
+pub fn on(self, layer: Layer) -> Self
 ```
 
 Make the ground solid on this layer. Without a layer it is only drawn.
@@ -18341,6 +19227,22 @@ use thrum::prelude::*;
 fn buried(level: Level3d, at: Vec3) -> bool { level.solid_at(at).is_some() }
 ```
 
+### `Level3d::soil_at`
+
+```rust
+pub fn soil_at(&self, point: Vec3) -> Option<SoilAsset>
+```
+
+What the ground is made of at a point, whatever its height: the soil there is most of. Nothing
+off the [`Terrain`], or where the scene has none.
+
+```rust
+use thrum::prelude::*;
+fn grip(level: Level3d, wheel: Vec3) -> Num {
+    if level.soil_at(wheel) == Some(SoilAsset::MUD) { num(0.5) } else { num(1.0) }
+}
+```
+
 ### `Level3d::ground_height`
 
 ```rust
@@ -19680,6 +20582,37 @@ either way. One stop up is twice the light.
 let _gloomy = thrum::Look::standard().exposure(-1.0);
 ```
 
+## `thrum::MapAsset`
+
+```rust
+pub struct MapAsset {
+    /* private fields */
+}
+```
+
+A grey picture that says where a [`Soil`] lies, such as `art::MUD_MAP`, from
+`assets/mud.map.png`. It covers the whole ground, with north at its top.
+
+```rust
+use thrum::{MapAsset, prelude::*};
+fn path(map: MapAsset) -> Soil { Soil::new(SoilAsset::MUD).painted(map) }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `TrivialClone`.
+
+### `MapAsset::new`
+
+```rust
+pub const fn new(name: &'static str, id: u128, file: &'static [u8]) -> Self
+```
+
+Name a map of the asset catalog, with the hash of its file and the file itself, a PNG. The
+catalog writes this.
+
+```rust
+const PATH: thrum::MapAsset = thrum::MapAsset::new("path", 0x1c5e, b"the bytes of path.map.png");
+```
+
 ## `thrum::Mark`
 
 ```rust
@@ -19755,7 +20688,7 @@ use thrum::prelude::*;
 let _wet_stone = Material::matte(Color::hex(0x55585c)).roughness(0.3);
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `PartialEq`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `From<Material>`, `PartialEq`.
 
 ### `Material::matte`
 
@@ -20048,13 +20981,29 @@ use thrum::prelude::*;
 let _tree = (Transform3d::ORIGIN, Model::cone(1, 3).standing());
 ```
 
+### `Model::turned_y`
+
+```rust
+pub const fn turned_y(self, angle: Angle) -> Self
+```
+
+Turn the model about its own upright axis on its entity, to the left for a positive angle.
+An entity's ahead is `-z`, and so is its model's: this turns a file made to face another
+way. A [`Figure`](crate::Figure) finds the front of its file by itself and leaves this out.
+
+```rust
+use thrum::prelude::*;
+// Its file faces +z, as many do.
+let _duck = Model::new(DUCK).turned_y(Angle::degrees(180));
+```
+
 ### `Model::size`
 
 ```rust
 pub fn size(self, width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>) -> Self
 ```
 
-Stretch the model to a width, height and depth.
+Stretch the model to a width, height and depth, on its own axes before any turn.
 
 ```rust
 use thrum::prelude::*;
@@ -20513,6 +21462,10 @@ pub fn on(self, layers: impl Into<Layers>) -> Moved2d
 ```
 
 Advance against these layers, sliding along contacts.
+
+A platform that has risen into the character's foot, by no more than half its height, lifts
+it: the move ends on top of that platform. So does a low one that slid in from the side. Nothing else pushes a character out of what it
+begins inside.
 
 ```rust
 use thrum::prelude::*;
@@ -21446,6 +22399,66 @@ Set the number of ticks per simulated second.
 let _builder = builder.tick_rate(30);
 ```
 
+## `thrum::Noise`
+
+```rust
+pub struct Noise(_);
+```
+
+Round hills and sharp ridges from a seed, for the height of a [`Terrain`](crate::Terrain). The
+same seed gives the same land on every machine.
+
+```rust
+use thrum::prelude::*;
+const LAND: Noise = Noise::new(44);
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 900) * 120 + LAND.ridges(x, z, 3_000) * 300
+}
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Noise::new`
+
+```rust
+pub const fn new(seed: u32) -> Self
+```
+
+The noise of a seed.
+
+```rust
+const LAND: thrum::Noise = thrum::Noise::new(44);
+```
+
+### `Noise::hills`
+
+```rust
+pub fn hills(self, x: impl Into<Num>, z: impl Into<Num>, wide: impl Into<Num>) -> Num
+```
+
+Round hills about `wide` metres apart, from -1 in the deepest hollow to 1 on the highest top,
+with smaller ones upon them.
+
+```rust
+use thrum::prelude::*;
+const LAND: Noise = Noise::new(7);
+fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 300) * 25 }
+```
+
+### `Noise::ridges`
+
+```rust
+pub fn ridges(self, x: impl Into<Num>, z: impl Into<Num>, wide: impl Into<Num>) -> Num
+```
+
+Ridges with crests about `wide` metres apart, from -1 in the valleys to 1 on the crests.
+
+```rust
+use thrum::prelude::*;
+const LAND: Noise = Noise::new(7);
+fn height(x: Num, z: Num) -> Num { LAND.ridges(x, z, 1_500) * 200 }
+```
+
 ## `thrum::Num`
 
 ```rust
@@ -21466,7 +22479,7 @@ let (column, row) = (num(2.5), num(1.0));
 assert_eq!(column * 0.5 - (4 - row) * 0.25, 0.5);
 ```
 
-Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
+Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Num>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
 
 ### `Num::ZERO`
 
@@ -24428,7 +25441,8 @@ fn hint(mut ui: Ui) { let view: thrum::PromptView<'_> = ui.prompt(Walk::JUMP); v
 pub fn caption(self, text: impl Into<String>)
 ```
 
-Name what the prompt does beside its glyph.
+Name what the prompt does beside its glyph. A button on a touch screen that says as much
+itself is shown once.
 
 ```rust
 use thrum::prelude::*;
@@ -25779,6 +26793,22 @@ use thrum::Scene;
 Scene::<()>::default().accepts::<Results>();
 ```
 
+### `Scene::models`
+
+```rust
+pub fn models(&mut self, models: impl IntoIterator<Item = ModelAsset>)
+```
+
+Name models that this scene shows after it has begun, such as what a rule spawns. The models
+that stand in a scene as it begins need no naming, and neither do those of a prefab. The
+scene waits for the models it names, and they are fetched while the scene before it runs.
+
+```rust
+use thrum::prelude::*;
+const CRATE: ModelAsset = ModelAsset::new("props/crate", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+Scene::<()>::default().models([CRATE]);
+```
+
 ### `Scene::deals`
 
 ```rust
@@ -25840,15 +26870,20 @@ scene.sky(thrum::Sky::clear().sun(22.0, 235.0));
 ### `Scene::ground`
 
 ```rust
-pub fn ground(&mut self, ground: Ground)
+pub fn ground(&mut self, ground: impl Into<Ground>)
 ```
 
-Lay the ground a 3D scene stands on.
+Lay the ground a 3D scene stands on: level to the horizon, or a [`Terrain`](crate::Terrain).
 
 ```rust
 use thrum::prelude::*;
-let mut scene = thrum::Scene::<()>::default();
-scene.ground(Ground::flat().material(Color::GREEN).on(Layer::new("ground")));
+const GROUND: Layer = Layer::new("ground");
+const LAND: Noise = Noise::new(3);
+fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 200) * 20 }
+let mut yard = thrum::Scene::<()>::default();
+yard.ground(Ground::flat().material(Color::GREEN).on(GROUND));
+let mut valley = thrum::Scene::<()>::default();
+valley.ground(Terrain::shaped(1_024, 1, height).material(SoilAsset::GRASS).on(GROUND));
 ```
 
 ### `Scene::acoustics`
@@ -26000,11 +27035,23 @@ pub fn weather(&mut self, weather: Weather)
 
 Give this scene weather: the clouds, the wind and the rain that it opens under.
 
-Rules read it as `Res<Weather>` and change it as `ResMut<Weather>`. Drawing it takes the
-SDK's `outdoors` feature; rules and tests need none.
+Rules read it as `Res<Weather>` and change it as `ResMut<Weather>`.
 ```rust
 use thrum::prelude::*;
 Scene::<()>::default().weather(Weather::fair().wind(vec3(0, 0, 8)));
+```
+
+### `Scene::walkers3d`
+
+```rust
+pub fn walkers3d(&mut self, walkers: Walkers3d)
+```
+
+Set how the scene's walkers are worked out: how many of them steer every tick. A scene that
+names `walkers3d::step` and sets nothing steers the 400 nearest a player every tick.
+```rust
+use thrum::prelude::*;
+Scene::<()>::default().walkers3d(Walkers3d::default().in_full(800));
 ```
 
 ### `Scene::tiles`
@@ -26227,6 +27274,20 @@ let _ = Play::__authored("Play").unwrap();
 #### Errors
 The value has fields that cannot be read or the input is malformed.
 
+### `SceneType::__fields`
+
+```rust
+fn __fields() -> Vec<AuthoredField>
+```
+
+The fields an authored value has.
+
+```rust
+use thrum::{Scene, SceneType};
+#[derive(Scene, Default)] struct Play;
+assert!(Play::__fields().is_empty());
+```
+
 ## `thrum::Scenes`
 
 ```rust
@@ -26362,7 +27423,7 @@ use thrum::seconds;
 assert_eq!(seconds(0.5) + seconds(0.5), seconds(1));
 ```
 
-Implements `Add`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div`, `Eq`, `From<f64>`, `From<i32>`, `Mul<Num>`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `Sub`, `TrivialClone`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div`, `Eq`, `From<f64>`, `From<i32>`, `Mul<Num>`, `MulAssign<Num>`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `Sub`, `SubAssign`, `TrivialClone`.
 
 ### `Seconds::ZERO`
 
@@ -28038,6 +29099,238 @@ Name a slot using one portable file-name segment.
 let _slot = thrum::Slot::new("progress");
 ```
 
+## `thrum::Soil`
+
+```rust
+pub struct Soil {
+    /* private fields */
+}
+```
+
+One soil of a [`Terrain`](crate::Terrain), and where it lies over the soils before it: wherever
+all that is asked of it is true.
+
+```rust
+use thrum::prelude::*;
+fn height(x: Num, z: Num) -> Num { x * z / 100 }
+fn hill() -> Terrain {
+    Terrain::shaped(256, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::MUD).patchy(40, 0.3))
+        .soil(Soil::new(SoilAsset::ROCK).steep(24, 34))
+        .soil(Soil::new(SoilAsset::SNOW).above(120, 150))
+}
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+### `Soil::new`
+
+```rust
+pub fn new(made_of: impl Into<SoilAsset>) -> Self
+```
+
+A soil that lies everywhere, until it is told where.
+
+```rust
+use thrum::prelude::*;
+let _snow = Soil::new(SoilAsset::SNOW).above(220, 260);
+```
+
+### `Soil::steep`
+
+```rust
+pub fn steep(self, from: impl Into<Num>, to: impl Into<Num>) -> Self
+```
+
+Lay it on slopes: none under `from` degrees, more and more up to `to`, and all above.
+
+```rust
+use thrum::prelude::*;
+let _rock = Soil::new(SoilAsset::ROCK).steep(24, 34);
+```
+
+### `Soil::above`
+
+```rust
+pub fn above(self, from: impl Into<Num>, to: impl Into<Num>) -> Self
+```
+
+Lay it on high ground: none under a height of `from` metres, more and more up to `to`, and
+all above.
+
+```rust
+use thrum::prelude::*;
+let _snow = Soil::new(SoilAsset::SNOW).above(220, 260);
+```
+
+### `Soil::below`
+
+```rust
+pub fn below(self, from: impl Into<Num>, to: impl Into<Num>) -> Self
+```
+
+Lay it on low ground: none over a height of `from` metres, more and more down to `to`, and
+all below.
+
+```rust
+use thrum::prelude::*;
+let _shingle = Soil::new(SoilAsset::GRAVEL).below(4, 2);
+```
+
+### `Soil::painted`
+
+```rust
+pub fn painted(self, map: MapAsset) -> Self
+```
+
+Lay it where a grey picture over the whole ground is white. North is at the picture's top.
+
+```rust
+use thrum::{MapAsset, prelude::*};
+fn path(map: MapAsset) -> Soil { Soil::new(SoilAsset::MUD).painted(map) }
+```
+
+### `Soil::patchy`
+
+```rust
+pub fn patchy(self, wide: impl Into<Num>, share: impl Into<Num>) -> Self
+```
+
+Lay it in patches some `wide` metres across, over a `share` of the ground from 0 to 1.
+
+```rust
+use thrum::prelude::*;
+let _bare = Soil::new(SoilAsset::MUD).patchy(40, 0.3);
+```
+
+### `Soil::repeats`
+
+```rust
+pub fn repeats(self, metres: impl Into<Num>) -> Self
+```
+
+Say how many metres of ground its picture covers. It is 2.5 m until then.
+
+```rust
+use thrum::prelude::*;
+let _coarse = Soil::new(SoilAsset::ROCK).repeats(4);
+```
+
+## `thrum::SoilAsset`
+
+```rust
+pub struct SoilAsset(_);
+```
+
+What ground is made of: a soil from the game's asset catalog, one that Thrum makes itself, a
+colour or a [`Material`].
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn height(x: Num, z: Num) -> Num { (x + z) / 8 }
+fn slope(scene: &mut Scene) {
+    scene.ground(Terrain::shaped(256, 1, height).material(SoilAsset::GRASS).on(GROUND));
+}
+fn footstep(level: Level3d, walker: Single<&Transform3d, With<Player>>) -> bool {
+    level.soil_at(walker.position) == Some(SoilAsset::GRASS)
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Display`, `From<Color>`, `From<Material>`, `PartialEq`.
+
+### `SoilAsset::GRASS`
+
+```rust
+pub const GRASS: Self
+```
+
+Meadow grass, short and a little dry.
+
+```rust
+use thrum::prelude::*;
+fn height(x: Num, _z: Num) -> Num { x / 8 }
+fn meadow() -> Terrain { Terrain::shaped(256, 1, height).material(SoilAsset::GRASS) }
+```
+
+### `SoilAsset::ROCK`
+
+```rust
+pub const ROCK: Self
+```
+
+Grey rock, split and weathered.
+
+```rust
+use thrum::prelude::*;
+let _cliffs = Soil::new(SoilAsset::ROCK).steep(24, 34);
+```
+
+### `SoilAsset::MUD`
+
+```rust
+pub const MUD: Self
+```
+
+Wet brown mud with stones in it.
+
+```rust
+use thrum::prelude::*;
+let _bare = Soil::new(SoilAsset::MUD).patchy(40, 0.3);
+```
+
+### `SoilAsset::SNOW`
+
+```rust
+pub const SNOW: Self
+```
+
+Wind-packed snow.
+
+```rust
+use thrum::prelude::*;
+let _tops = Soil::new(SoilAsset::SNOW).above(220, 260);
+```
+
+### `SoilAsset::SAND`
+
+```rust
+pub const SAND: Self
+```
+
+Rippled sand.
+
+```rust
+use thrum::prelude::*;
+let _beach = Soil::new(SoilAsset::SAND).below(3, 1);
+```
+
+### `SoilAsset::GRAVEL`
+
+```rust
+pub const GRAVEL: Self
+```
+
+Loose grey stones.
+
+```rust
+use thrum::prelude::*;
+let _shingle = Soil::new(SoilAsset::GRAVEL).below(4, 2);
+```
+
+### `SoilAsset::new`
+
+```rust
+pub const fn new(name: &'static str) -> Self
+```
+
+Name a soil of the asset catalog. The catalog writes this.
+
+```rust
+const MOSS: thrum::SoilAsset = thrum::SoilAsset::new("soils/moss");
+```
+
 ## `thrum::Sound`
 
 ```rust
@@ -29415,10 +30708,13 @@ pub struct Terrain {
 }
 ```
 
-The ground of a 3D level, as a grid of heights. What is drawn and what is stood on both come
-from it.
+The ground of a 3D scene: a grid of heights, and the soils that lie on it. What is drawn and
+what is stood on both come from it.
 
-A record holds one as `(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
+[`Self::shaped`] makes hills from a function, and [`Scene::ground`](crate::Scene::ground) takes
+them. [`Self::from_heights`] takes a small grid, which a rule may also put in a level with
+[`LevelMut3d::load`](crate::LevelMut3d::load). A record holds such a grid as
+`(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
 
 ```rust
 use thrum::prelude::*;
@@ -29430,7 +30726,7 @@ fn enter(valleys: Content<Valley>, mut level: LevelMut3d) {
 }
 ```
 
-Implements `Clone`, `Debug`, `PartialEq`.
+Implements `Clone`, `Debug`, `From<Terrain>`, `PartialEq`.
 
 ### `Terrain::from_heights`
 
@@ -29450,17 +30746,105 @@ use thrum::prelude::*;
 let _hill = Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 2);
 ```
 
+### `Terrain::shaped`
+
+```rust
+pub fn shaped(across: impl Into<Num>, cell: impl Into<Num>, height: fn(_: Num, _: Num) -> Num) -> Self
+```
+
+Ground `across` metres on each side with its middle at the origin, whose height at a point is
+what `height` gives for its x and z. It has a height every `cell` metres.
+
+`height` is asked only for ground that somebody is near or sees, and may be asked again. It
+must give the same answer to the same question, so it uses its arguments and constants and
+nothing else. There are up to 2,048 cells on a side, in a multiple of 64.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+const LAND: Noise = Noise::new(44);
+fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 300) * 25 }
+fn country(scene: &mut Scene) {
+    let land = Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::ROCK).steep(24, 34));
+    scene.ground(land.on(GROUND));
+}
+```
+
 ### `Terrain::material`
 
 ```rust
-pub fn material(self, material: impl Into<Material>) -> Self
+pub fn material(self, made_of: impl Into<SoilAsset>) -> Self
 ```
 
-Make the ground of a material, or of a colour for a matte one.
+Say what the ground is made of: a soil, a colour or a [`Material`]. It lies wherever no
+later soil does.
 
 ```rust
 use thrum::prelude::*;
 let _sand = Terrain::from_heights([[0, 0], [0, 1]], 4).material(Color::hex(0xd8c08a));
+let _meadow = Terrain::from_heights([[0, 0], [0, 1]], 4).material(SoilAsset::GRASS);
+```
+
+### `Terrain::soil`
+
+```rust
+pub fn soil(self, soil: Soil) -> Self
+```
+
+Lay a soil over the ones there are, wherever all that is asked of it is true.
+
+```rust
+use thrum::prelude::*;
+fn height(x: Num, z: Num) -> Num { x * z / 100 }
+let _hill = Terrain::shaped(256, 1, height)
+    .material(SoilAsset::GRASS)
+    .soil(Soil::new(SoilAsset::ROCK).steep(24, 34));
+```
+
+### `Terrain::steep`
+
+```rust
+pub fn steep(self, made_of: impl Into<SoilAsset>) -> Self
+```
+
+Lay a soil on every cliff: short for `.soil(Soil::new(made_of).steep(30, 42))`.
+
+```rust
+use thrum::prelude::*;
+let _crag = Terrain::from_heights([[0, 0], [0, 9]], 4).steep(SoilAsset::ROCK);
+```
+
+### `Terrain::shore`
+
+```rust
+pub fn shore(self, made_of: impl Into<SoilAsset>) -> Self
+```
+
+Lay a soil along water that stands at height zero, and under it: short for
+`.soil(Soil::new(made_of).below(1.5, 0.5))`.
+
+```rust
+use thrum::prelude::*;
+let _beach = Terrain::from_heights([[-2, 0], [0, 9]], 8).shore(SoilAsset::SAND);
+```
+
+### `Terrain::on`
+
+```rust
+pub fn on(self, layer: Layer) -> Ground
+```
+
+Make this a scene's ground, solid on a layer.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn height(x: Num, z: Num) -> Num { (x + z) / 10 }
+fn slope(scene: &mut Scene) {
+    scene.ground(Terrain::shaped(256, 1, height).on(GROUND));
+}
 ```
 
 ## `thrum::TestGame`
@@ -31093,6 +32477,30 @@ fn never_skates(game: &mut thrum::TestGame, hero: Entity) -> Result {
 }
 ```
 
+### `TestScreen::cloth`
+
+```rust
+pub fn cloth(&mut self, entity: Entity, part: ClothPart) -> Option<ClothLook>
+```
+
+Read how a cloth of an entity's [`Model`] hung in the last picture. `None`
+before a picture, and for one that follows the bones: far from the camera, or while a clip
+has the whole body.
+
+```rust
+use thrum::prelude::*;
+const CLOAK: thrum::ClothPart = thrum::ClothPart::new("person", "Cloak");
+fn stays_out_of_the_legs(game: &mut thrum::TestGame, hero: Entity) -> Result {
+    for _ in 0..240 {
+        game.step()?;
+        game.screen().picture(true)?;
+        let cloak = game.screen().cloth(hero, CLOAK).expect("the hero wears it");
+        assert!(cloak.inside < 0.01, "{cloak:?}");
+    }
+    Ok(())
+}
+```
+
 ### `TestScreen::model_look`
 
 ```rust
@@ -31294,6 +32702,21 @@ The prompts in the current picture, each with the device whose glyph it shows.
 use thrum::{Game, Scene};
 let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 assert!(game.screen().prompts().is_empty());
+```
+
+### `TestScreen::touch_screen`
+
+```rust
+pub fn touch_screen(&mut self)
+```
+
+Make this screen one to touch, as a phone's is: it shows the touch controls, and its prompts
+say how to touch until the player uses something else.
+
+```rust
+use thrum::{Game, Scene};
+let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+game.screen().touch_screen();
 ```
 
 ### `TestScreen::touch_viewport`
@@ -34268,6 +35691,387 @@ use thrum::prelude::*;
 assert_eq!(vec3(1.5, -2.5, 4.0).f32(), [1.5_f32, -2.5_f32, 4.0_f32]);
 ```
 
+## `thrum::Walkable3d`
+
+```rust
+pub struct Walkable3d<'t> {
+    /* private fields */
+}
+```
+
+The ground walkers can walk on, for a rule that chooses places. In an `on_enter` rule after the
+one that builds the level, it makes the ground it is asked about. In play it knows what is made
+so far, nearest the walkers first.
+
+It answers for the scene's first sort of walker, or for one of 0.35 by 1.8 m on every layer. Say
+another size with [`sized`](Self::sized) and other layers with [`on`](Self::on).
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn fill(walkable: Walkable3d, mut entities: Entities, mut random: Random) {
+    for _ in 0..20 {
+        let place = walkable.somewhere(Vec3::ZERO, 12, &mut random);
+        entities.spawn((
+            Transform3d::from(place),
+            Collider3d::capsule(0.35, 1.8).standing(),
+            Walker3d::new(),
+        ));
+    }
+}
+fn square(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter(fill);
+    scene.rules(walkers3d::step);
+}
+Game::new("Square").scene(square).test().unwrap().step().unwrap();
+```
+
+### `Walkable3d::sized`
+
+```rust
+pub fn sized(self, radius: impl Into<Num>, height: impl Into<Num>) -> Self
+```
+
+Ask for a body of this radius and height, as its collider has them.
+```rust
+use thrum::prelude::*;
+fn den(walkable: Walkable3d) -> Option<Vec3> { walkable.sized(0.6, 1.1).nearest(vec3(8, 0, 2)) }
+```
+
+### `Walkable3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Ask for one who walks on these layers.
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn post(walkable: Walkable3d) -> Option<Vec3> { walkable.on(GROUND).nearest(Vec3::ZERO) }
+```
+
+### `Walkable3d::nearest`
+
+```rust
+pub fn nearest(&self, place: Vec3) -> Option<Vec3>
+```
+
+The nearest place a walker can stand, if there is one within two metres.
+```rust
+use thrum::prelude::*;
+fn drop_off(walkable: Walkable3d, cart: &Transform3d) -> Vec3 {
+    walkable.nearest(cart.position).unwrap_or(cart.position)
+}
+```
+
+### `Walkable3d::somewhere`
+
+```rust
+pub fn somewhere(&self, near: Vec3, within: impl Into<Num>, random: &mut Random) -> Vec3
+```
+
+A place to walk to within a distance of another, any as likely as the next. It can be reached
+from there without leaving the circle, and is the place itself when there is no ground.
+```rust
+use thrum::prelude::*;
+fn stroll(walkable: Walkable3d, mut random: Random) -> Vec3 {
+    walkable.somewhere(vec3(4, 0, 0), 8, &mut random)
+}
+```
+
+### `Walkable3d::way`
+
+```rust
+pub fn way(&self, from: Vec3, to: Vec3) -> Option<Num>
+```
+
+How many metres it is to walk from one place to another, or nothing when no way leads there.
+This looks for the way each time, so ask it seldom.
+```rust
+use thrum::prelude::*;
+fn near(walkable: Walkable3d, from: Vec3, to: Vec3) -> bool {
+    walkable.way(from, to).is_some_and(|metres| metres < 30)
+}
+```
+
+## `thrum::Walker3d`
+
+```rust
+pub struct Walker3d {
+    /* private fields */
+}
+```
+
+Somebody who finds his own way: a guard, a shopper, a deer. He stands on the ground with an upright
+[`Collider3d::capsule`] and goes where a rule tells him once [`step`] is among the scene's rules.
+
+An order stands until another is given. The same word again is the same order, and only its goal
+moves, so a rule gives its orders every tick.
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+#[derive(Component)] struct Guard;
+fn post(mut entities: Entities) {
+    entities.spawn((
+        Transform3d::at(4, 0, 0),
+        Collider3d::capsule(0.35, 1.8).standing(),
+        Walker3d::new().walks(1.4).runs(4),
+        Guard,
+    ));
+}
+fn guard(mut guards: Query<&mut Walker3d, With<Guard>>) {
+    for walker in &mut guards {
+        walker.walk_to(vec3(-4, 0, 0));
+    }
+}
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter(post);
+    scene.rules((guard, walkers3d::step));
+}
+let mut game = Game::new("Guard").scene(yard).test()?;
+let guard = { game.step()?; game.single::<With<Guard>>()? };
+game.step_until(seconds(8), |game| Ok(game.get::<Walker3d>(guard)?.arrived()))
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
+
+### `Walker3d::new`
+
+```rust
+pub const fn new() -> Self
+```
+
+Somebody who walks at 1.4 m a second, runs at 4 and stands until he is told to go somewhere.
+```rust
+use thrum::prelude::*;
+assert_eq!(Walker3d::new().going(), Going::Arrived);
+```
+
+### `Walker3d::walks`
+
+```rust
+pub fn walks(self, speed: impl Into<Num>) -> Self
+```
+
+Set how fast it walks, in metres a second.
+```rust
+use thrum::prelude::*;
+let _stroller = Walker3d::new().walks(1.1);
+```
+
+### `Walker3d::runs`
+
+```rust
+pub fn runs(self, speed: impl Into<Num>) -> Self
+```
+
+Set how fast it runs, in metres a second.
+```rust
+use thrum::prelude::*;
+let _guard = Walker3d::new().walks(1.4).runs(4);
+```
+
+### `Walker3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Choose the layers whose solid pieces are ground and wall to it, up to four. Without this every
+solid piece of the level is.
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+const GLASS: Layer = Layer::new("glass");
+let _visitor = Walker3d::new().on((GROUND, GLASS));
+```
+
+### `Walker3d::apart`
+
+```rust
+pub fn apart(self, room: impl Into<Num>) -> Self
+```
+
+Set how much room it likes round it, in metres. It is 0.15 without this.
+```rust
+use thrum::prelude::*;
+let _shy = Walker3d::new().apart(0.5);
+```
+
+### `Walker3d::walk_to`
+
+```rust
+pub fn walk_to(&mut self, goal: impl Into<Goal3d>)
+```
+
+Walk to a place, or to within a metre of an entity, and stand there.
+```rust
+use thrum::prelude::*;
+fn come(mut walkers: Query<&mut Walker3d>) {
+    for walker in &mut walkers { walker.walk_to(vec3(0, 0, 5)); }
+}
+```
+
+### `Walker3d::run_to`
+
+```rust
+pub fn run_to(&mut self, goal: impl Into<Goal3d>)
+```
+
+Run to a place, or to within a metre of an entity, and stand there.
+```rust
+use thrum::prelude::*;
+fn chase(mut dogs: Query<&mut Walker3d>, thief: Entity) {
+    for dog in &mut dogs { dog.run_to(thief); }
+}
+```
+
+### `Walker3d::running`
+
+```rust
+pub fn running(&mut self) -> &mut Self
+```
+
+Have the order that follows be run and not walked.
+```rust
+use thrum::prelude::*;
+fn hurry(walker: &mut Walker3d, home: Vec3) { walker.running().walk_to(home); }
+```
+
+### `Walker3d::stop`
+
+```rust
+pub fn stop(&mut self)
+```
+
+Stand still, wherever it is.
+```rust
+use thrum::prelude::*;
+fn halt(mut walkers: Query<&mut Walker3d>) {
+    for walker in &mut walkers { walker.stop(); }
+}
+```
+
+### `Walker3d::face`
+
+```rust
+pub fn face(&mut self, place: Vec3)
+```
+
+Look toward a place whatever it does, also when only the place it is sent to changes, which is the
+same order. An order to somebody, or one given after [`Self::stop`], ends it.
+```rust
+use thrum::prelude::*;
+fn watch(walker: &mut Walker3d, door: Vec3) { walker.stop(); walker.face(door); }
+```
+
+### `Walker3d::push`
+
+```rust
+pub fn push(&mut self, velocity: Vec3)
+```
+
+Throw it, by a velocity in metres a second added to its own. It lands, and then goes on with
+its order. A push needs some lift, as here, or its feet stop it at once.
+```rust
+use thrum::prelude::*;
+fn kick(walker: &mut Walker3d, away: Vec3) { walker.push(away * 3 + vec3(0, 3, 0)); }
+```
+
+### `Walker3d::going`
+
+```rust
+pub const fn going(&self) -> Going
+```
+
+How its order goes.
+```rust
+use thrum::prelude::*;
+fn lost(walker: &Walker3d) -> bool { walker.going() == Going::NoWay }
+```
+
+### `Walker3d::arrived`
+
+```rust
+pub fn arrived(&self) -> bool
+```
+
+Whether it stands where it was sent. Whoever is stopped by those who have arrived has too. One who
+is then moved more than a metre farther off walks back.
+```rust
+use thrum::prelude::*;
+assert!(Walker3d::new().arrived());
+```
+
+### `Walker3d::stood`
+
+```rust
+pub const fn stood(&self) -> Seconds
+```
+
+How long it has stood where it was sent, or as near as any way leads. Zero while it goes.
+```rust
+use thrum::prelude::*;
+fn bored(walker: &Walker3d) -> bool { walker.stood() > seconds(4) }
+```
+
+### `Walker3d::velocity`
+
+```rust
+pub const fn velocity(&self) -> Vec3
+```
+
+How it moves, in metres a second: across the ground as it walks, and any way as it falls.
+What draws it reads this, with [`Self::going`], to choose between standing, walking and running.
+```rust
+use thrum::prelude::*;
+fn pace(walker: &Walker3d) -> Num { walker.velocity().length() }
+```
+
+### `Walker3d::is_running`
+
+```rust
+pub fn is_running(&self) -> bool
+```
+
+Whether its order is to be run.
+```rust
+use thrum::prelude::*;
+assert!(!Walker3d::new().is_running());
+```
+
+## `thrum::Walkers3d`
+
+```rust
+pub struct Walkers3d {
+    /* private fields */
+}
+```
+
+How a scene's walkers are worked out, set with [`Scene::walkers3d`](crate::Scene::walkers3d).
+```rust
+use thrum::prelude::*;
+let mut scene = Scene::<()>::default();
+scene.walkers3d(Walkers3d::default().in_full(800));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`, `Resource`.
+
+### `Walkers3d::in_full`
+
+```rust
+pub const fn in_full(self, walkers: u32) -> Self
+```
+
+Steer this many walkers every tick, those nearest a player. The rest steer 15 times a second
+and glide between. It is 400 without this.
+```rust
+use thrum::prelude::*;
+let _stadium = Walkers3d::default().in_full(2_000);
+```
+
 ## `thrum::Weather`
 
 ```rust
@@ -34292,7 +36096,7 @@ fn mood(mut weather: ResMut<Weather>, boss: Res<Boss>) {
     weather.turn_to(next, seconds(40));
 }
 let mut game = Game::new("Field").resource(Boss { angry: true }).scene(field).test().unwrap();
-game.advance(seconds(41)).unwrap();
+game.step_for(seconds(41)).unwrap();
 assert_eq!(game.resource::<Weather>().unwrap().rain_now(), 30);
 ```
 
@@ -34862,3 +36666,28 @@ Make a vector from three portable coordinates.
 use thrum::prelude::*;
 assert_eq!(vec3(0, 0, 0), Vec3::ZERO);
 ```
+
+## `thrum::walkers3d::step`
+
+```rust
+pub fn step(walkers: Query<'_, (Entity, &'_ mut Walker3d, &'_ mut Transform3d, &'_ Collider3d, Option<&'_ Body3d>)>, others: Query<'_, (Entity, &'_ Transform3d, &'_ Collider3d, Option<&'_ Body3d>), Without<Walker3d>>, places: Query<'_, &Transform3d, Without<Walker3d>>, footing: Footing<'_>, players: Players<'_>, tick: Tick) -> Result
+```
+
+The walkers' step, named once in a scene's rules after the rules that give orders and before
+`physics3d::step`. It takes in what has changed in the level, finds the ways asked for, steers
+everybody and moves them. A rule before it reads how orders went a tick ago, and a rule after it
+sees where people are now.
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn orders(mut walkers: Query<&mut Walker3d>) {
+    for walker in &mut walkers { walker.walk_to(vec3(3, 0, 0)); }
+}
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.rules((orders, walkers3d::step, physics3d::step));
+}
+Game::new("Yard").scene(yard).test().unwrap().step().unwrap();
+```
+#### Errors
+A walker has no standing capsule, or a scene has a fifth sort of walker.

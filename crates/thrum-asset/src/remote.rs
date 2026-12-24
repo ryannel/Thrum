@@ -304,6 +304,14 @@ fn accept_product(
     Ok(reply.body)
 }
 
+/// The bytes of the products that a [`DevClient`] with no preferences fetches of `manifest`, as an
+/// exported page does. The page tells how far they are.
+pub fn portable_download(manifest: &Manifest) -> u64 {
+    wanted_products(manifest, &HashMap::new(), &HashSet::new())
+        .values()
+        .sum()
+}
+
 /// The product each logical name resolves to under `preferences`, with its manifest length.
 fn wanted_products(
     manifest: &Manifest,

@@ -280,7 +280,7 @@ fn payload_for<T: SaveType>(value: &T, tick: crate::Tick) -> Result<Vec<u8>> {
     result?;
     encoded.into_bytes().ok_or_else(|| {
         Error::invalid(
-            std::any::type_name::<T>(),
+            crate::names::type_name::<T>(),
             format!("save exceeds its {}-byte limit", T::MAX_BYTES),
         )
     })
@@ -299,7 +299,7 @@ pub fn read_saved<T: SaveType>(
     reader: &mut DataReader<'_, '_>,
     read: impl FnOnce(&mut DataReader<'_, '_>) -> Result<T>,
 ) -> Result<T> {
-    let invalid = |why| Error::invalid(std::any::type_name::<T>(), why);
+    let invalid = |why| Error::invalid(crate::names::type_name::<T>(), why);
     if ![T::LAYOUT, T::FORMER_LAYOUT].contains(&header.schema) || bytes.len() > T::MAX_BYTES {
         return Err(invalid("save layout or limit does not match its version"));
     }

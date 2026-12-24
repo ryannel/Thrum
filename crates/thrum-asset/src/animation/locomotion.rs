@@ -331,7 +331,7 @@ struct Meta {
     idle: u32,
 }
 
-fn name(bytes: &[u8; NAME_BYTES]) -> &str {
+pub(super) fn name(bytes: &[u8; NAME_BYTES]) -> &str {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(NAME_BYTES);
     std::str::from_utf8(&bytes[..end]).unwrap_or("")
 }
@@ -690,6 +690,12 @@ impl LocomotionSet {
             return Err(AssetError::Malformed("locomotion set skeleton binding"));
         }
         Ok(())
+    }
+
+    /// The product itself.
+    #[must_use]
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
     }
 
     /// Skeleton binding.

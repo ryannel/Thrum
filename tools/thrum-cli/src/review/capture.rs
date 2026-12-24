@@ -59,12 +59,18 @@ impl Drop for Folder {
 pub(crate) struct Limits {
     pub(crate) frames: u32,
     pub(crate) duration_ms: u32,
+    /// Frames asked for a second.
+    pub(crate) rate: u32,
 }
 
 impl Limits {
-    /// How long the capture should run, at the 60 submissions a second both taps ask for.
+    /// The rate at which Chrome asks a page for frames, and a Mac capture's own unless one is given.
+    pub(crate) const RATE: u32 = 60;
+
+    /// How long the capture should run, at the submissions a second that it asks for.
     fn expected_ms(self) -> u32 {
-        self.duration_ms.min((self.frames * 1000).div_ceil(60))
+        self.duration_ms
+            .min((self.frames * 1000).div_ceil(self.rate))
     }
 
     /// Ticks to record so that the turn outlasts the capture, even on a machine that runs late.
@@ -126,22 +132,19 @@ impl Run<'_> {
     }
 
     fn launch(&self, command: &GameCommand) -> Result<launch::AgentGame> {
-        prepared_game(
-            self.game,
-            command,
-            None,
-            self.environment,
-            |cargo, path, _| launch::agent_game(cargo, command, path),
-        )
+        prepared_game(self.game, command, None, self.environment, |cargo, path| {
+            launch::agent_game(cargo, command, path)
+        })
     }
 
     /// Capture on the Mac's Metal device with no window.
     pub(crate) fn mac(&self) -> Result<Captured> {
         let output = self.folder.path().join("frames");
         let plan = self.folder.path().join("plan.json");
-        // The tap offers one submission each sixtieth of a second for this many.
-        let chances = (self.limits.expected_ms() * 60).div_ceil(1000);
-        fs::write(&plan, json!({"cues": {}, "frames": chances}).to_string())?;
+        // The tap offers this many submissions, evenly at the rate.
+        let rate = self.limits.rate;
+        let chances = (self.limits.expected_ms() * rate).div_ceil(1000);
+        fs::write(&plan, json!({"rate": rate, "frames": chances}).to_string())?;
         let mut command = self.command(Mode::Offscreen);
         let [width, height] = self.extent;
         for (flag, value) in [

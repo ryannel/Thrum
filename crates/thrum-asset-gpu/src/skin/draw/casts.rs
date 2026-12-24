@@ -60,7 +60,10 @@ impl Instance {
                 };
                 let then: Vec<_> = world(before.model, &before.palette);
                 let now: Vec<_> = world(poses.current_model, &poses.current.palette);
-                let moved = self.resident.limbs.moved(then.into_iter(), now.into_iter());
+                let moved = self
+                    .resident
+                    .limbs()
+                    .moved(then.into_iter(), now.into_iter());
                 changes.moved(bounds, moved);
             }
             (Some(then), Some(now)) => {

@@ -13,7 +13,10 @@ autotests = false
 [features]
 # Native qualification captures use compressed spools. The SDK's window
 # and fixed-picture capture don't need them.
-default = ["qualification-compression"]
+default = ["qualification-compression", "scene-page"]
+# The page of an engine scene, opened by `sky::run`. A game has a page of its own, and without this
+# feature its program does not carry a second one.
+scene-page = []
 # Keep SHA-2 tuning on the target dependency, not on this feature. Cargo
 # also resolves the feature alongside the non-Apple capture test dependencies.
 qualification-compression = ["dep:zstd"]

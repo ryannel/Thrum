@@ -1,6 +1,8 @@
 //! Checks that a prefab whose rigid body cannot be made is refused at startup by name, and that
 //! the book's tank is drawn with its turret on it.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 
 prefabs! {

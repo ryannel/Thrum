@@ -38,7 +38,7 @@ pub(super) fn export(
     let source = folder.join(LAUNCHER_SOURCE);
     fs::write(&source, LAUNCHER)?;
     let built = if cfg!(target_os = "linux") {
-        let mut build = plan.cargo_build(ExportTarget::Server, None);
+        let mut build = plan.cargo_build(ExportTarget::Server, None)?;
         build
             .args(["-p", package, "--bin", &binary])
             .env("THRUM_SDK_CONTENT_JSON", plan.content()?);
@@ -157,7 +157,7 @@ fn in_container(
     }
     // The build's environment, given to the container by name: the catalog, content and rules'
     // pass the game compiles in, and the path rewrites. Never this Mac's compiler or PATH.
-    let build = plan.cargo_build(ExportTarget::Server, None);
+    let build = plan.cargo_build(ExportTarget::Server, None)?;
     let mut docker = Command::new("docker");
     docker.args(["run", "--rm", "--platform", platform]);
     for mount in &mounts {
@@ -223,6 +223,9 @@ fn in_container(
             "RUSTUP_TOOLCHAIN",
             "--env",
             "CARGO_TARGET_DIR=/target",
+            // The engine compiled for Linux stays in the volume too.
+            "--env",
+            "THRUM_HOME=/target/thrum",
             "--env",
             "CARGO_TERM_COLOR=never",
             &image,

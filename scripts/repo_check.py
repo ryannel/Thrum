@@ -297,6 +297,25 @@ def check_unused_direct_dependencies(metadata, policy):
     return errors
 
 
+# The crate a game names. The game's own Cargo compiles it, so it is in no workspace but its own.
+APART = "crates/sdk/Cargo.toml"
+
+
+def check_crate_apart(root):
+    """It says which engine it brings, and brings no other crate into a game."""
+    path = root / APART
+    if not path.is_file():
+        return []
+    manifest = tomllib.loads(path.read_text())
+    engine = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+    errors = []
+    if manifest["package"]["version"] != engine:
+        errors.append(f"{APART}: version must be the engine's, {engine}")
+    if manifest.get("workspace") != {} or manifest.keys() & {"dependencies", "build-dependencies", "features"}:
+        errors.append(f"{APART}: a workspace of its own, no dependencies and no features")
+    return errors
+
+
 def check_manifest_inventory(root, metadata):
     """Every package manifest under owned crate/tool roots joins the workspace."""
     members = set(metadata["workspace_members"])
@@ -309,8 +328,8 @@ def check_manifest_inventory(root, metadata):
             names[:] = [n for n in names if n not in {"target", "tmp", ".git"}]
             if "Cargo.toml" in files:
                 discovered.add((Path(directory) / "Cargo.toml").resolve())
-    errors = []
-    for path in sorted(discovered - registered):
+    errors = check_crate_apart(root)
+    for path in sorted(discovered - registered - {(root / APART).resolve()}):
         display = path.relative_to(root.resolve()).as_posix() if path.is_relative_to(root.resolve()) else str(path)
         errors.append(f"unregistered package manifest: {display}")
     return errors
@@ -417,6 +436,19 @@ def rust_under(folder):
     for directory, names, files in os.walk(folder):
         names[:] = [n for n in names if n not in {"target", "tmp"}]
         yield from (Path(directory) / f for f in files if f.endswith(".rs"))
+
+
+COMPILERS_NAME = re.compile(r"\bany::(\{[^}]*\b)?type_name\b")
+
+
+def check_engine_names(root):
+    """A save, a recording and a digest hold the names of types, and the compiler gives the engine's
+    items another crate's name than a game does."""
+    source = root / "crates/thrum/src"
+    names = source / "names.rs"
+    return [f"{path.relative_to(root).as_posix()}: use crate::names::type_name, not the compiler's"
+            for path in sorted(rust_under(source))
+            if path != names and COMPILERS_NAME.search(path.read_text(encoding="utf-8"))]
 
 
 def rust_files(root):
@@ -973,6 +1005,7 @@ def main():
     errors += check_skills(ROOT)
     errors += rust_compiler.disagreements(ROOT, shape_rules.files_in(ROOT))
     errors += check_script_imports(ROOT, tracked_scripts())
+    errors += check_engine_names(ROOT)
     layout_errors, notes = check_rust_layout(ROOT, rust_files(ROOT))
     errors += layout_errors
     for note in notes:

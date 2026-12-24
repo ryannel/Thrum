@@ -1343,6 +1343,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         scene.view = initial_frame.view;
         let (gpu, presenter) = preparation::prepare_3d_transition(
             scene.ray_admission(capabilities),
+            |error| capabilities.rays_failed(error),
             async |selection| {
                 preparation::validate_attempt(capabilities, selection, async || {
                     let mut gpu = preparation::prepare_scene(

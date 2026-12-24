@@ -198,7 +198,7 @@ fn clearing(share: Num) -> Num {
 ///     weather.turn_to(next, seconds(40));
 /// }
 /// let mut game = Game::new("Field").resource(Boss { angry: true }).scene(field).test().unwrap();
-/// game.advance(seconds(41)).unwrap();
+/// game.step_for(seconds(41)).unwrap();
 /// assert_eq!(game.resource::<Weather>().unwrap().rain_now(), 30);
 /// ```
 #[derive(crate::Resource, Copy)]

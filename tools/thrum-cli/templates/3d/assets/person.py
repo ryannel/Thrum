@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write person.glb: a small traveller who stands, walks and runs.
+"""Write person.glb: a small traveller in a cloak who stands, walks and runs.
 
 Change a number and run `python3 assets/person.py`. A running game shows the new walk.
 It needs Python 3 and nothing else. The person faces +z, as glTF says, with +x to the left.
@@ -63,6 +63,7 @@ COLORS = {
     "skin": (0xD9, 0x9A, 0x72),
     "hair": (0x4A, 0x2C, 0x22),
     "eyes": (0x22, 0x1A, 0x1A),
+    "cloak": (0x2F, 0x63, 0x66),
 }
 
 
@@ -368,7 +369,7 @@ def person():
         (over("hips", dy=0.106), 0.146, 0.114, {"hips": 0.5, "spine": 0.5}),
         (over("hips", dy=0.110), 0.139, 0.107, {"hips": 0.5, "spine": 0.5}),
     ], around=24)
-    # A scarf, wound round and tied behind.
+    # A scarf, wound round, with its end down the front.
     neck = {"chest": 0.55, "neck": 0.45}
     body.tube("trim", [
         (over("neck", dy=-0.050, dz=0.004), 0.070, 0.068, neck),
@@ -379,10 +380,10 @@ def person():
         (over("neck", dy=0.030, dz=0.004), 0.050, 0.050, neck),
     ], around=20)
     body.tube("trim", [
-        (over("neck", dx=-0.035, dy=0.005, dz=-0.082), 0.030, 0.020, neck),
-        (over("neck", dx=-0.040, dy=-0.06, dz=-0.118), 0.036, 0.016, {"chest": 1}),
-        (over("neck", dx=-0.048, dy=-0.18, dz=-0.140), 0.042, 0.012, {"chest": 1}),
-        (over("neck", dx=-0.055, dy=-0.29, dz=-0.146), 0.048, 0.010, {"chest": 0.7, "spine": 0.3}),
+        (over("neck", dx=0.040, dy=0.000, dz=0.092), 0.028, 0.018, neck),
+        (over("neck", dx=0.046, dy=-0.055, dz=0.116), 0.034, 0.015, {"chest": 1}),
+        (over("neck", dx=0.052, dy=-0.13, dz=0.128), 0.038, 0.012, {"chest": 1}),
+        (over("neck", dx=0.056, dy=-0.20, dz=0.134), 0.042, 0.010, {"chest": 1}),
     ], around=10)
 
     # The head: a face, a nose, eyes and hair. It is a little large, which reads from afar.
@@ -490,8 +491,43 @@ def person():
     return body
 
 
+def cloak():
+    """A sheet round the shoulders, open in front. Its mesh is called Cloak, so in a game it is
+    cloth: it hangs from its top edge and stays outside the body. From far away it follows the bones
+    given here."""
+    # The height of each hoop, its half width and depth, and how far round from the back it goes.
+    hoops = [(1.475, 0.105, 0.105, 135), (1.445, 0.170, 0.125, 123), (1.395, 0.245, 0.150, 112),
+             (1.250, 0.275, 0.175, 106), (0.900, 0.300, 0.220, 103), (0.300, 0.370, 0.310, 100)]
+    across, down = 32, 40
+    ways = [0.0]
+    for (a, b) in zip(hoops, hoops[1:]):
+        out = (b[1] - a[1] + b[2] - a[2]) / 2
+        ways.append(ways[-1] + math.hypot(b[0] - a[0], out))
+    spots, bones, faces = [], [], []
+    for row in range(down + 1):
+        way = ways[-1] * row / down
+        part = next(i for i in range(len(hoops) - 1) if way <= ways[i + 1] + 1e-9)
+        share = (way - ways[part]) / (ways[part + 1] - ways[part])
+        pairs = zip(hoops[part], hoops[part + 1])
+        high, wide, deep, round_to = (a + (b - a) * share for a, b in pairs)
+        waist, leg = smooth((1.30 - high) / 0.35), smooth((0.95 - high) / 0.35)
+        for step in range(across + 1):
+            turned = math.radians(round_to) * (2 * step / across - 1)
+            spots.append((wide * math.sin(turned), high, -deep * math.cos(turned)))
+            left = smooth(0.5 + 1.1 * math.sin(turned))
+            bones.append({"chest": 1 - waist, "hips": waist * (1 - 0.6 * leg),
+                          "thigh_l": 0.6 * leg * left, "thigh_r": 0.6 * leg * (1 - left)})
+            if row and step:
+                b = len(spots) - 1
+                a, c, d = b - 1, b - across - 1, b - across - 2
+                faces += [(a, b, c), (a, c, d)]
+    body = Body()
+    body.add("cloak", spots, bones, faces)
+    return body
+
+
 # -------------------------------------------------------------------------------------------- file
-def write(path, body, clips):
+def write(path, meshes, clips):
     data = bytearray()
     views, accessors = [], []
 
@@ -512,15 +548,18 @@ def write(path, body, clips):
         accessors.append(accessor)
         return len(accessors) - 1
 
-    primitives, materials = [], []
-    for color, (vertices, corners) in body.parts.items():
+    primitives, materials = {name: [] for name in meshes}, []
+    parts = [(name, *part) for name, body in meshes.items() for part in body.parts.items()]
+    for name, color, (vertices, corners) in parts:
         carried = [sorted(bones.items(), key=lambda pair: -pair[1])[:4] for _, _, bones in vertices]
         carried = [pairs + [(NAMES[0], 0.0)] * (4 - len(pairs)) for pairs in carried]
         linear = [((c / 255 + 0.055) / 1.055) ** 2.4 for c in COLORS[color]]
         materials.append({"name": color, "pbrMetallicRoughness": {
             "baseColorFactor": [*linear, 1], "metallicFactor": 0,
-            "roughnessFactor": 0.25 if color == "eyes" else 0.55 if color == "boots" else 0.85}})
-        primitives.append({"material": len(materials) - 1, "attributes": {
+            "roughnessFactor": 0.25 if color == "eyes" else 0.55 if color == "boots" else 0.85},
+            # A sheet is seen from both sides.
+            "doubleSided": color == "cloak"})
+        primitives[name].append({"material": len(materials) - 1, "attributes": {
             "POSITION": store([spot for spot, _, _ in vertices], "VEC3", bounds=True),
             "NORMAL": store([normal for _, normal, _ in vertices], "VEC3"),
             "JOINTS_0": store([[NAMES.index(n) if w else 0 for n, w in p] for p in carried],
@@ -534,7 +573,7 @@ def write(path, body, clips):
         children = [NAMES.index(child) for child, (parent, _) in BONES.items() if parent == name]
         if children:
             nodes[-1]["children"] = children
-    nodes.append({"name": "body", "mesh": 0, "skin": 0})
+    nodes += [{"name": name, "mesh": mesh, "skin": 0} for mesh, name in enumerate(meshes)]
     unbound = [(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, *scale(at, -1), 1) for at in resting().values()]
     skin = {"joints": list(range(len(NAMES))), "inverseBindMatrices": store(unbound, "MAT4")}
 
@@ -556,8 +595,9 @@ def write(path, body, clips):
         data.append(0)
     document = {
         "asset": {"version": "2.0", "generator": "person.py"},
-        "scene": 0, "scenes": [{"nodes": [0, len(NAMES)]}], "nodes": nodes,
-        "meshes": [{"primitives": primitives}], "materials": materials, "skins": [skin],
+        "scene": 0, "scenes": [{"nodes": [0, *range(len(NAMES), len(nodes))]}], "nodes": nodes,
+        "meshes": [{"primitives": parts} for parts in primitives.values()],
+        "materials": materials, "skins": [skin],
         "animations": animations, "accessors": accessors, "bufferViews": views,
         "buffers": [{"byteLength": len(data)}],
     }
@@ -570,7 +610,7 @@ def write(path, body, clips):
 
 
 if __name__ == "__main__":
-    write(Path(__file__).with_name("person.glb"), person(), [
+    write(Path(__file__).with_name("person.glb"), {"body": person(), "Cloak": cloak()}, [
         ("Idle", IDLE_SECONDS, idling),
         ("Walk", WALK.seconds, lambda at: going(WALK, at)),
         ("Run", RUN.seconds, lambda at: going(RUN, at)),

@@ -1,0 +1,27 @@
+[package]
+name = "dale"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A dale a kilometre long from a function of heights, with grass, rock, snow and a muddy track, seen on foot, from behind a runner and from the air"
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "dale"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

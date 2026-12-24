@@ -21,25 +21,24 @@ use std::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::{Result, engine, rules::Cargo, source};
+use crate::{
+    Result,
+    engine::{self, Set},
+    rules::Cargo,
+    source,
+};
 
-/// Stands between Cargo and the compiler. See the script for its three jobs.
+/// Stands between Cargo and the compiler. See the script for its two jobs.
 const WRAPPER: &str = include_str!("../support/compiler-wrapper.sh");
 
 /// Give a Cargo command the wrapper, which keeps the game's compiler commands in `kept`.
-pub(crate) fn capture(
-    cargo: &Cargo<'_>,
-    build: &mut Command,
-    folder: &Path,
-    engine_library: bool,
-) -> Result<()> {
+pub(crate) fn capture(cargo: &Cargo<'_>, build: &mut Command, folder: &Path) -> Result<()> {
     if !cfg!(unix) {
         return Ok(());
     }
     // macOS scans a new script before it first runs, for seconds when the computer is busy. One
     // script serves every game.
-    let shared = engine::shared_folder(cargo).and_then(|folder| wrapper(&folder).ok());
-    let wrapper = shared.map_or_else(|| wrapper(folder), Ok)?;
+    let wrapper = wrapper(&cargo.engine.programs()?)?;
     build
         .env("RUSTC_WRAPPER", &wrapper)
         .env("THRUM_KEEP_COMMANDS", commands(folder)?);
@@ -47,30 +46,23 @@ pub(crate) fn capture(
         Some(own) => build.env("THRUM_NEXT_WRAPPER", own),
         None => build.env_remove("THRUM_NEXT_WRAPPER"),
     };
-    if engine_library {
-        build.env("THRUM_ENGINE_LIBRARY", "1");
-    } else {
-        build.env_remove("THRUM_ENGINE_LIBRARY");
-    }
     Ok(())
 }
 
-/// Write the script in `folder`, unless it is there.
-fn wrapper(folder: &Path) -> std::io::Result<PathBuf> {
-    fs::create_dir_all(folder)?;
+/// Write the script in `folder`, unless it is there. The rules check and the game's build ask for it
+/// at the same moment.
+fn wrapper(folder: &Path) -> Result<PathBuf> {
     let version = format!("{:x}", Sha256::digest(WRAPPER));
     let wrapper = folder.join(format!("compiler-wrapper-{}.sh", &version[..12]));
-    if fs::read_to_string(&wrapper).ok().as_deref() != Some(WRAPPER) {
-        // Two commands can start together. Neither may run half a script.
-        let staged = wrapper.with_extension(std::process::id().to_string());
-        fs::write(&staged, WRAPPER)?;
+    engine::once(&wrapper, |file| {
+        fs::write(file, WRAPPER)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
-            fs::set_permissions(&staged, fs::Permissions::from_mode(0o755))?;
+            fs::set_permissions(file, fs::Permissions::from_mode(0o755))?;
         }
-        fs::rename(staged, &wrapper)?;
-    }
+        Ok(())
+    })?;
     Ok(wrapper)
 }
 
@@ -157,15 +149,6 @@ impl Kept {
             environment,
             arguments,
         })
-    }
-
-    /// What the command calls `library`, as `name=path`.
-    pub(crate) fn dependency(&self, library: &str) -> Option<&OsStr> {
-        let given = self.arguments.windows(2);
-        given
-            .filter(|pair| pair[0] == "--extern")
-            .map(|pair| pair[1].as_os_str())
-            .find(|value| value.to_string_lossy().split('=').next() == Some(library))
     }
 
     /// The value of an option given as two arguments.
@@ -315,10 +298,15 @@ pub(crate) struct Inputs(String);
 
 impl Inputs {
     /// `fixed` is what the caller knows must not change. To it this adds this tool, the compiler,
-    /// the person's choices for a build in `directory`, and the sources of any package that is
-    /// neither the game's nor pinned by a version or a revision, such as an engine checkout, whose
-    /// edits nothing else reports.
-    pub(crate) fn read(cargo: &Cargo<'_>, directory: &Path, fixed: &[&[u8]]) -> Result<Self> {
+    /// the compiled engine, the person's choices for a build in `directory`, and the sources of any
+    /// package that is neither the game's nor pinned by a version or a revision, whose edits nothing
+    /// else reports.
+    pub(crate) fn read(
+        cargo: &Cargo<'_>,
+        directory: &Path,
+        engine: Option<&Set>,
+        fixed: &[&[u8]],
+    ) -> Result<Self> {
         let mut hash = Sha256::new();
         for part in fixed {
             hash.update(part.len().to_le_bytes());
@@ -327,10 +315,12 @@ impl Inputs {
         hash.update(source::REVISION);
         hash.update(WRAPPER);
         hash.update(engine::compiler_identity(cargo));
+        hash.update(engine.map_or("", |set| &set.mark));
         hash.update(cargo.engine.choices(directory));
         let rules = cargo.rules_package()?.map(|(_, package)| &package["id"]);
         for package in cargo.metadata["packages"].as_array().into_iter().flatten() {
             if !package["source"].is_null()
+                || engine.is_some() && package["name"] == source::GAME_CRATE
                 || package["id"] == cargo.game["id"]
                 || Some(&package["id"]) == rules
             {

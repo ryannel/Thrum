@@ -26,6 +26,8 @@
 
 // WebGPU handles are not Send on wasm32, where these Arcs never cross a thread: the browser
 // prepares on its one thread. The same code shares them with the native loader thread.
+// What only 3D scenes reach is left out of a 2D game's export, and is no fault here.
+#![cfg_attr(thrum_flat, allow(dead_code, unused_imports, unused_variables))]
 #![cfg_attr(
     target_arch = "wasm32",
     allow(
@@ -83,6 +85,7 @@ use thrum_render::contribution::{
     QualityKnob, QualitySettings, SceneContribution, SceneSurface, SecondaryShadowCascade,
     ShadowBounds,
 };
+use thrum_render::solid::Solid;
 
 /// Name of the quality knob that scales every foliage detail range, in percent of the reference
 /// view height ([`CookedConfig::set_foliage_detail_scale`]).
@@ -235,7 +238,7 @@ struct Remote {
     loader: load::Loader,
     feed: RemoteFeed,
     /// Feed serial and drawn generation last considered for preparation.
-    seen: Option<(u64, Option<thrum_asset::Head>, u32, u32)>,
+    seen: Option<(u64, Option<thrum_asset::Head>, load::Demand, load::Demand)>,
     /// Products of the drawn set, reused by later generations.
     confirmed: load::Confirmed,
     /// Staging of the newest prepared generation, filled as chunks free up.
@@ -276,7 +279,7 @@ impl Remote {
     }
 
     fn prepare_newest(&mut self, mailbox: &load::Mailbox, stop: &AtomicBool) {
-        let scale = self.loader.config.font_scale();
+        let demand = self.loader.config.demand();
         if let Some((_, attempt)) = &self.restore
             && (attempt.refused() || Some(attempt.head) == self.confirmed.head)
         {
@@ -306,24 +309,19 @@ impl Remote {
         });
         if let Some((serial, generation)) = selected
             && Some(generation.head()) != self.refused_restore
-            && Some((
+            && let considered = Some((
                 serial,
                 self.confirmed.head,
-                self.confirmed.font_scale,
-                scale,
-            )) != self.seen
+                self.confirmed.demand.clone(),
+                demand.clone(),
+            ))
+            && considered != self.seen
         {
-            self.seen = Some((
-                serial,
-                self.confirmed.head,
-                self.confirmed.font_scale,
-                scale,
-            ));
-            if Some(generation.head()) != self.confirmed.head || self.confirmed.font_scale != scale
-            {
+            self.seen = considered;
+            if Some(generation.head()) != self.confirmed.head || self.confirmed.demand != demand {
                 self.filler = self.loader.prepare_remote(
                     &generation,
-                    scale,
+                    &demand,
                     &self.confirmed,
                     mailbox,
                     stop,
@@ -646,6 +644,50 @@ impl CookedConfig {
             self.font_scale.get()
         }
     }
+
+    /// What the scene asks for now.
+    fn demand(&self) -> load::Demand {
+        load::Demand {
+            font_scale: self.font_scale(),
+            models: self
+                .instances
+                .as_ref()
+                .map_or_else(Default::default, ModelInstances::kept),
+        }
+    }
+
+    /// Tell the game's list which models the drawn set holds, or that no set is drawn.
+    fn landed(&self, drawn: Option<&load::Demand>) {
+        if let Some(list) = &self.instances {
+            list.landed(drawn.map(|demand| Arc::clone(&demand.models)));
+        }
+    }
+
+    /// The placements a set for these models of [`Self::instances`] holds, in its order: every
+    /// fixed one, then those of the models.
+    pub(crate) fn held(&self, models: &[usize]) -> (Vec<&MeshPlacement>, Vec<&SkinnedPlacement>) {
+        let Some(list) = &self.instances else {
+            return (self.meshes.iter().collect(), self.skinned.iter().collect());
+        };
+        let (meshes, still) = self
+            .meshes
+            .split_at(self.meshes.len() - list.models().len());
+        let (skinned, moving) = self
+            .skinned
+            .split_at(self.skinned.len() - list.moving().count());
+        let moving = list
+            .moving()
+            .zip(moving)
+            .filter(|((model, _), _)| models.contains(model))
+            .map(|(_, skin)| skin);
+        (
+            meshes
+                .iter()
+                .chain(models.iter().map(|model| &still[*model]))
+                .collect(),
+            skinned.iter().chain(moving).collect(),
+        )
+    }
 }
 
 /// One publication that became visible.
@@ -788,6 +830,8 @@ pub struct CookedStats {
     pub failures_before_first_draw: u64,
     /// Largest staged-copy bytes recorded in one frame.
     pub max_frame_copy_bytes: u64,
+    /// How much of the publication on its way has been copied, 0 to 1.
+    pub arriving: Option<f32>,
     /// Staged-copy bytes recorded in the most recent frame.
     pub last_frame_copy_bytes: u64,
     /// Staging bytes the current device generation holds (its chunks, filled or not).
@@ -975,7 +1019,7 @@ struct Live {
     /// Newest staged set not yet taken by the render thread.
     mailbox: Arc<load::Mailbox>,
     resident_tx: Sender<Arc<load::ResidentSet>>,
-    pipelines: Option<draw::Pipelines>,
+    pipelines: Option<Solid<draw::Pipelines>>,
     secondary_views: Vec<thrum_render::contribution::SecondaryViewFrame>,
     animation: AnimationStats,
     skin_compute_dispatches: std::cell::Cell<usize>,
@@ -988,7 +1032,7 @@ struct Live {
     skin_secondary_shadow_draws: std::cell::Cell<usize>,
     secondary_count: usize,
     pending: Option<Pending>,
-    current: Option<(Arc<load::ResidentSet>, Option<draw::Bound>)>,
+    current: Option<(Arc<load::ResidentSet>, Option<Solid<draw::Bound>>)>,
     readback: Option<Readback>,
     /// What this frame's encoder recorded, committed only by `submitted`.
     tentative: Option<Tentative>,
@@ -1007,7 +1051,7 @@ struct Pending {
     first_copy: Option<Instant>,
     frames: u32,
     /// Bindings for the frame that records its last copies (kept if that frame is discarded).
-    bound: Option<draw::Bound>,
+    bound: Option<Solid<draw::Bound>>,
 }
 
 impl Pending {
@@ -1147,9 +1191,11 @@ impl Live {
         if self.tentative.is_some_and(|tentative| tentative.swap) {
             self.pending
                 .as_ref()
-                .and_then(|pending| pending.bound.as_ref())
+                .and_then(|pending| pending.bound.as_deref())
         } else {
-            self.current.as_ref().and_then(|(_, bound)| bound.as_ref())
+            self.current
+                .as_ref()
+                .and_then(|(_, bound)| bound.as_deref())
         }
     }
 
@@ -1240,9 +1286,9 @@ mod sampled_bytes;
 
 struct PreparedCooked {
     target: material::Target,
-    pipelines: draw::Pipelines,
+    pipelines: Solid<draw::Pipelines>,
     readback: Option<Readback>,
-    current: Option<(Arc<load::ResidentSet>, draw::Bound)>,
+    current: Option<(Arc<load::ResidentSet>, Solid<draw::Bound>)>,
     loader: Option<load::Loader>,
     reuse_live: bool,
     retiring_rays: bool,
@@ -1742,7 +1788,7 @@ impl CookedAssets {
                     Arc::clone(set)
                 };
                 let bound = pipelines.bind(&set, &self.config);
-                (set, bound)
+                (set, Solid::new(bound))
             });
         let readback =
             (indexed_path == CookedDrawPath::Indirect).then(|| Readback::new(surface.device));
@@ -1750,7 +1796,7 @@ impl CookedAssets {
         let loader = (!reuse_live).then(|| self.prepare_loader(surface, &pipelines));
         PreparedCooked {
             target,
-            pipelines,
+            pipelines: Solid::new(pipelines),
             readback,
             current,
             loader,
@@ -1766,6 +1812,17 @@ impl CookedAssets {
         }
     }
 
+    #[cfg(thrum_flat)]
+    fn rebuild_inner(
+        &mut self,
+        _: &SceneSurface<'_>,
+    ) -> Result<(), thrum_render::runtime::FrameError> {
+        Err(thrum_render::runtime::FrameError::InvalidState(
+            "this program was built for 2D scenes",
+        ))
+    }
+
+    #[cfg(not(thrum_flat))]
     fn rebuild_inner(
         &mut self,
         surface: &SceneSurface<'_>,
@@ -1871,6 +1928,7 @@ impl CookedAssets {
             } else {
                 // An incompatible device or draw stream needs new residency.
                 self.lease.clear();
+                self.config.landed(None);
                 if let Some(rows) = &self.config.rows {
                     rows.updates.invalidate_device();
                 }
@@ -1911,7 +1969,7 @@ impl CookedAssets {
                 live.readback.as_ref().map(|readback| &readback.buffer),
             );
             if retiring_rays {
-                set.report_mesh_storage(&self.config.meshes, &mut stats);
+                set.report_mesh_storage(&self.config, &mut stats);
             }
         }
     }
@@ -1924,9 +1982,9 @@ impl CookedAssets {
 }
 
 fn font_stamp(set: &load::ResidentSet) -> Option<thrum_render::sprite::PaintStamp> {
-    (set.font_scale != 0).then_some(thrum_render::sprite::PaintStamp {
+    (set.demand.font_scale != 0).then_some(thrum_render::sprite::PaintStamp {
         head: set.head,
-        scale: set.font_scale,
+        scale: set.demand.font_scale,
     })
 }
 
@@ -2212,6 +2270,7 @@ impl SceneContribution for CookedAssets {
         let loader = self.texture_loader(device, generation);
         self.lease.clear();
         self.live = None;
+        self.config.landed(None);
         if let Ok(mut stats) = self.stats.lock() {
             (stats.drawn, stats.drawn_manifest_hash) = (None, None);
             stats.drawn_placements.clear();
@@ -2277,10 +2336,8 @@ impl SceneContribution for CookedAssets {
             live.pending = set
                 .ok()
                 .filter(|set| {
-                    set.base_head == live.current.as_ref().map(|(set, _)| set.head)
-                        && set.base_font_scale
-                            == live.current.as_ref().map_or(0, |(set, _)| set.font_scale)
-                        && set.set.font_scale == self.config.font_scale()
+                    set.extends(live.current.as_ref().map(|(drawn, _)| &**drawn))
+                        && set.set.demand.font_scale == self.config.font_scale()
                 })
                 .map(|set| Pending {
                     ready: false,
@@ -2345,7 +2402,7 @@ impl SceneContribution for CookedAssets {
             let stamp = font_stamp(&pending.set.set);
             let refusal = self.lease.font_refusal(stamp);
             if refusal.is_some()
-                || (!pending.ready && pending.set.set.font_scale != self.config.font_scale())
+                || (!pending.ready && pending.set.set.demand.font_scale != self.config.font_scale())
             {
                 if let Some(reason) = refusal {
                     if let Ok(mut stats) = self.stats.lock() {
@@ -2398,7 +2455,7 @@ impl SceneContribution for CookedAssets {
                 && pending.bound.is_none()
                 && let Some(pipelines) = &live.pipelines
             {
-                pending.bound = Some(pipelines.bind(&pending.set.set, &self.config));
+                pending.bound = Some(Solid::new(pipelines.bind(&pending.set.set, &self.config)));
             }
         }
         live.tentative = Some(tentative);
@@ -2599,7 +2656,8 @@ impl SceneContribution for CookedAssets {
         let Some(bound) = live.drawn() else { return };
         // A publication takes over in the picture that draws it for the first time.
         if live.tentative.is_some_and(|tentative| tentative.swap) {
-            let before = live.current.as_ref().and_then(|(_, bound)| bound.as_ref());
+            let before = live.current.as_ref();
+            let before = before.and_then(|(_, bound)| bound.as_deref());
             bound.published_casters(before, changes);
         } else {
             bound.caster_changes(changes);
@@ -2670,6 +2728,8 @@ impl SceneContribution for CookedAssets {
         }
         if let Ok(mut stats) = self.stats.lock() {
             stats.submitted_frames += 1;
+            let arriving = live.pending.as_ref();
+            stats.arriving = arriving.map(|pending| pending.set.upload.fraction());
             let mut animation = live.animation;
             animation.skin_compute_dispatches = live.skin_compute_dispatches.get();
             animation.main_draws = live.skin_main_draws.get();
@@ -2781,7 +2841,7 @@ impl SceneContribution for CookedAssets {
                     .filter(|(_, _, _, texture)| texture.font.is_some())
                     .map(|(_, _, _, texture)| texture.bytes)
                     .sum();
-                set.report_mesh_storage(&self.config.meshes, &mut stats);
+                set.report_mesh_storage(&self.config, &mut stats);
                 if !self.config.mesh_lods.is_empty()
                     && let Some(bound) = &pending.bound
                 {
@@ -2814,6 +2874,7 @@ impl SceneContribution for CookedAssets {
             if !set.row_base_colours.is_empty() || !set.skins.is_empty() {
                 self.drawn_restore = Some((set.head, set.remote_generation.clone()));
             }
+            self.config.landed(Some(&set.demand));
             live.current = Some((set, pending.bound));
         }
         // Whatever this frame drew is now in the scene's previous frame, unless the frame was a

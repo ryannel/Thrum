@@ -297,7 +297,7 @@ class Rules:
             path.parent.mkdir(exist_ok=True, parents=True)
             path.write_text(source)
         if art.is_file() and not self.dependency:
-            (workspace / "src" / "art.rs").write_bytes(art.read_bytes())
+            (workspace / "src" / "art.rs").write_text(placed_catalog(art))
             with (workspace / "src" / "lib.rs").open("a") as root:
                 root.write("\n#[doc(hidden)] pub mod art;\n")
         (workspace / "clippy.toml").write_bytes(profile)
@@ -329,6 +329,13 @@ class Rules:
             if span:
                 location = f"{span['filename']}:{span['begin'][0]}"
             raise ValueError(f"{location}: root item rules conflicts with the rules module. Give it another name.")
+
+
+def placed_catalog(art):
+    """The asset catalog as a crate in another folder can compile it: with each painted map where it is.
+    `placed` in tools/thrum-cli/src/catalog/ground.rs does the same for the installed tool."""
+    assets = json.dumps(str(art.resolve().parent.parent / "assets"), ensure_ascii=False)
+    return art.read_text().replace('include_bytes!("../assets/', f"include_bytes!({assets[:-1]}/")
 
 
 def rules_marked(package):

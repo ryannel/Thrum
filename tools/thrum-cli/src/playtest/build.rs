@@ -13,10 +13,8 @@ use thrum_playtest::{
 };
 
 use crate::{
-    Result, engine,
-    launch::profile,
+    Result,
     rules::{self, Cargo, probe, warm},
-    source,
 };
 
 const MAIN: &str = include_str!("../../support/playtest-entry.rs.in");
@@ -25,15 +23,21 @@ const MAIN: &str = include_str!("../../support/playtest-entry.rs.in");
 pub(super) fn worker(cargo: &Cargo<'_>, output: &Path) -> Result<PathBuf> {
     let work = output.join("playtest");
     std::fs::create_dir_all(&work)?;
-    let compile = |tuned| {
-        let mut options = vec!["--features".to_owned(), source::dev_feature(cargo.game)?];
-        if tuned {
-            options.extend(profile::for_trials(cargo)?);
-        }
+    // A trial runs the game's rules far more often than they are compiled. Debug assertions and
+    // overflow checks stay, so a play breaks where the running game would.
+    let rules = cargo.rules_package()?.map(|(_, package)| package);
+    let own = [Some(cargo.game), rules].into_iter().flatten();
+    let tuned = own
+        .filter_map(|package| package["id"].as_str())
+        .flat_map(|id| {
+            let option = format!("profile.dev.package.{id:?}.opt-level=2");
+            ["--config".to_owned(), option]
+        })
+        .collect();
+    let compile = |options| {
         let program = probe::Program {
             name: "playtest-entry",
             main: MAIN,
-            lane: engine::Lane::Playtest,
             options,
         };
         probe::build(cargo, rules::target(cargo.game)?, &work, None, &program)
@@ -41,9 +45,33 @@ pub(super) fn worker(cargo: &Cargo<'_>, output: &Path) -> Result<PathBuf> {
     warm::start(
         cargo,
         output,
-        || profile::build(compile),
+        || unless_the_game_says(tuned, compile),
         |worker, pass| ask(cargo, worker, "check", &pass.to_string()).map(drop),
     )
+}
+
+/// Compile with the tool's own options, or without them where the game's profile already says
+/// something of the same package. Cargo refuses the two together before it compiles anything.
+fn unless_the_game_says<T>(
+    tuned: Vec<String>,
+    mut compile: impl FnMut(Vec<String>) -> Result<T>,
+) -> Result<T> {
+    match compile(tuned) {
+        Err(why) if said_twice(&why.to_string()) => compile(Vec::new()),
+        result => result,
+    }
+}
+
+/// Whether Cargo refused two settings for one package. A game's own `compile_error!` can begin the
+/// same way, so the list of what Cargo found has to follow.
+fn said_twice(refusal: &str) -> bool {
+    // A warning of the manifest, or a wait for a lock, may come first.
+    let mut lines = refusal
+        .lines()
+        .skip_while(|line| !line.starts_with("error"));
+    let mut next = |words| lines.next().is_some_and(|line| line.starts_with(words));
+    next("error: multiple package overrides in profile `dev` match package ")
+        && next("found package specs: ")
 }
 
 /// Ask the game what it has to play, and what each of these settings comes to in it.
@@ -115,5 +143,39 @@ pub(super) fn written(value: &Value) -> String {
         #[expect(clippy::cast_possible_truncation, reason = "a setting is an f32")]
         Some(number) => format!("{}", number as f32),
         None => value.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unless_the_game_says;
+
+    #[test]
+    fn the_games_own_profile_wins_and_a_refused_game_is_compiled_once() {
+        let tuned = || vec!["--config".to_owned()];
+        let compile = |why: &'static str| {
+            let mut runs = Vec::new();
+            let built = unless_the_game_says(tuned(), |options| {
+                runs.push(options.len());
+                if options.is_empty() {
+                    return Ok(7);
+                }
+                Err(why.into())
+            });
+            (built.ok(), runs)
+        };
+        let twice = concat!(
+            "warning: Cargo.toml: unused manifest key: package.other\n",
+            "    Blocking waiting for file lock on package cache\n",
+            "error: multiple package overrides in profile `dev` match package `harbour v0.1.0`\n",
+            "found package specs: harbour, path+file:///harbour#0.1.0\n",
+        );
+        assert_eq!(compile(twice), (Some(7), vec![1, 0]));
+        for why in [
+            "error[E0425]: cannot find value",
+            "error: multiple package overrides in profile `dev` match package `foo`\n --> src/lib.rs:5:1",
+        ] {
+            assert_eq!(compile(why), (None, vec![1]));
+        }
     }
 }

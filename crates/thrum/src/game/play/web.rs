@@ -5,7 +5,9 @@ use thrum_app::{
     Game as _, PointerEvent,
     web::{ControlTiming, PageGame, PageRuntime},
 };
-use thrum_asset::{BrowserFetch, DevClient};
+use thrum_asset::{
+    AssetError, BrowserFetch, BrowserTransportError, DevClient, FetchReply, ProductBytes,
+};
 use thrum_asset_gpu::{CookedSource, RemoteFeed};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::HtmlCanvasElement;
@@ -53,6 +55,15 @@ pub(super) fn validate(game: Game) -> Result {
     Ok(())
 }
 
+/// A browser tells a panic as "unreachable". The page shows what this keeps instead.
+fn tell_panics() {
+    std::panic::set_hook(Box::new(|panic| {
+        if let Some(window) = web_sys::window() {
+            set(&window, "thrumPanic", &panic.to_string().into());
+        }
+    }));
+}
+
 pub(super) fn launch(game: Game) -> Result {
     let module = game.description.rules_module.expect("checked digest");
     let assets = super::super::assets::Assets::load(module)?;
@@ -63,6 +74,9 @@ pub(super) fn launch(game: Game) -> Result {
         .and_then(|document| document.get_element_by_id("game"))
         .and_then(|element| element.dyn_into::<HtmlCanvasElement>().ok())
         .ok_or_else(|| Error::invalid("game", "missing game canvas"))?;
+    if let Some(asked) = canvas.get_attribute("data-log") {
+        crate::logging::listen(&asked)?;
+    }
     let scene = canvas.get_attribute("data-scene");
     let entry = Reflect::get(&window, &"thrumReportEntry".into())
         .ok()
@@ -70,6 +84,7 @@ pub(super) fn launch(game: Game) -> Result {
     let replay = Reflect::get(&window, &"thrumReplay".into())
         .ok()
         .and_then(|value| value.dyn_into::<Uint8Array>().ok());
+    tell_panics();
     wasm_bindgen_futures::spawn_local(async move {
         // Starting the game takes hundreds of kilobytes of stack, and so does preparing its picture.
         // The first is a call of its own, so that they never lie on a page's small stack together.
@@ -128,19 +143,7 @@ pub(super) fn launch(game: Game) -> Result {
                 })
             {
                 let (game, outcome) = game.start_for_reload(handoff).map_err(js)?;
-                let mut lines = Vec::new();
-                if let Some(diagnostic) = &outcome.diagnostic {
-                    lines.push(format!("code reload: {diagnostic}"));
-                }
-                if let Some(warning) = &outcome.restart_warning {
-                    lines.push(warning.clone());
-                }
-                for clamp in &outcome.setting_clamps {
-                    lines.push(clamp.diagnostic());
-                }
-                if !lines.is_empty() {
-                    reload_warning = Some(lines.join("\n"));
-                }
+                reload_warning = warning(&outcome);
                 #[cfg(feature = "dev")]
                 {
                     reload_outcome = Some(outcome);
@@ -158,7 +161,7 @@ pub(super) fn launch(game: Game) -> Result {
                 game.test().map_err(js)?
             };
             if is_touch_viewport(&window) {
-                game.screen.input.touch.visible = true;
+                game.screen.input.show_touch();
             }
             #[cfg(feature = "multiplayer")]
             if !live {
@@ -175,41 +178,22 @@ pub(super) fn launch(game: Game) -> Result {
                     .map_err(js)?;
             }
             #[cfg(feature = "dev")]
-            let (game, tools_url) = {
-                let mut game = game;
-                let tools_url = Reflect::get(&window, &"thrumToolsUrl".into())
-                    .ok()
-                    .and_then(|value| value.as_string());
-                if tools_url.is_some() {
-                    let paused = canvas.has_attribute("data-dev-paused");
-                    if game.playback.is_some() || game.replay_finished {
-                        #[cfg(feature = "ui")]
-                        if paused {
-                            game.park_trace(
-                                super::super::assets::Assets::load(module).map_err(js)?,
-                            );
-                        }
-                    } else if !live {
-                        game.retain_inputs().map_err(js)?;
-                    }
-                    if paused && !game.replay_finished && !game.authority.state.paused() {
-                        game.screen.tool_hold = Some(false);
-                        game.pause();
-                        game.step().map_err(js)?;
-                    }
-                    if let Some(outcome) = &reload_outcome {
-                        let summary =
-                            super::hosted::content::report(outcome, game.committed_tick());
-                        Reflect::set(
-                            &window,
-                            &"thrumReloadOutcome".into(),
-                            &summary.to_string().into(),
-                        )?;
-                    }
-                    game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
+            let tools_url = Reflect::get(&window, &"thrumToolsUrl".into())
+                .ok()
+                .and_then(|value| value.as_string());
+            #[cfg(feature = "dev")]
+            if tools_url.is_some() {
+                let paused = canvas.has_attribute("data-dev-paused");
+                join_tools(&mut game, module, live, paused)?;
+                if let Some(outcome) = &reload_outcome {
+                    let summary = super::hosted::content::report(outcome, game.committed_tick());
+                    Reflect::set(
+                        &window,
+                        &"thrumReloadOutcome".into(),
+                        &summary.to_string().into(),
+                    )?;
                 }
-                (game, tools_url)
-            };
+            }
 
             let source = cooked_source(&window).await?;
             let mut warning = reload_warning.or_else(|| game.restart_warning.clone());
@@ -261,6 +245,51 @@ pub(super) fn launch(game: Game) -> Result {
     Ok(())
 }
 
+/// What a reload changed that its maker should know.
+fn warning(outcome: &super::super::reload::ReloadOutcome) -> Option<String> {
+    let diagnostic = outcome.diagnostic.iter();
+    let clamps = outcome.setting_clamps.iter();
+    let lines: Vec<_> = diagnostic
+        .map(|diagnostic| format!("code reload: {diagnostic}"))
+        .chain(outcome.restart_warning.clone())
+        .chain(clamps.map(super::super::reload::SettingClamp::diagnostic))
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// Let the tools that opened this page read and hold its game.
+#[cfg(feature = "dev")]
+fn join_tools(
+    game: &mut crate::TestGame,
+    module: crate::RulesModule,
+    live: bool,
+    paused: bool,
+) -> std::result::Result<(), JsValue> {
+    if game.playback.is_some() || game.replay_finished {
+        #[cfg(feature = "ui")]
+        if paused {
+            game.park_trace(super::super::assets::Assets::load(module).map_err(js)?);
+        }
+        #[cfg(not(feature = "ui"))]
+        let _ = module;
+    } else if !live {
+        game.retain_inputs().map_err(js)?;
+    }
+    if paused && !game.replay_finished {
+        let brought = game.authority.state.paused();
+        // The page before was held, and its pause came along, unless it is the player's own.
+        if !brought || !game.authority.state.holds_pause(crate::Player::FIRST) {
+            game.screen.tool_hold = Some(false);
+        }
+        if !brought {
+            game.pause();
+            game.step().map_err(js)?;
+        }
+    }
+    game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
+    Ok(())
+}
+
 /// The page's cooked store: the dev server's, watched for changes, an exported page's folder, or
 /// none.
 async fn cooked_source(
@@ -279,21 +308,23 @@ async fn cooked_source(
         poll_assets(window, client, feed.clone())?;
         return Ok(Some(CookedSource::Remote(feed)));
     }
-    match Reflect::get(window, &JsValue::from_str("thrumExportedStore"))?.as_string() {
-        Some(base) => Ok(Some(ExportedStore { base }.read().await?)),
-        None => Ok(None),
+    let exported = Reflect::get(window, &JsValue::from_str("thrumExportedStore"))?;
+    match exported.dyn_into::<js_sys::Function>() {
+        Ok(take) => Ok(Some(ExportedStore { take }.read().await?)),
+        Err(_) => Ok(None),
     }
 }
 
 /// The cooked store of an exported web game: `store/head` and `store/cas/<hash>`, static files in
-/// the folder beside the page, at whatever address the folder is served from.
+/// the folder beside the page. The page fetches them, because it shows how far they are and says
+/// which one is missing.
 struct ExportedStore {
-    /// The store folder's whole address, resolved by the page against its own.
-    base: String,
+    /// Gives the bytes of the file at a path in the store.
+    take: js_sys::Function,
 }
 
 impl ExportedStore {
-    /// The origin the store client is given; each request it makes is moved under `base`.
+    /// The origin the store client is given. The page knows where the folder is served.
     const ORIGIN: &str = "http://exported.store";
 
     /// An exported page's cooked store, a folder beside it that never changes, read once.
@@ -302,7 +333,11 @@ impl ExportedStore {
         let first = client
             .poll()
             .await
-            .map_err(js)?
+            .map_err(|error| match error {
+                // The page's own words for a file it could not have.
+                AssetError::BrowserTransport(BrowserTransportError::Rejected(why)) => why,
+                error => js(error),
+            })?
             .ok_or_else(|| js("the exported page's cooked store has no publication"))?;
         Ok(CookedSource::Remote(RemoteFeed::new(first)))
     }
@@ -312,10 +347,20 @@ impl thrum_asset::Fetch for ExportedStore {
     fn get(
         &self,
         url: &str,
-    ) -> impl Future<Output = std::result::Result<thrum_asset::FetchReply, thrum_asset::AssetError>>
-    + use<> {
+    ) -> impl Future<Output = std::result::Result<FetchReply, AssetError>> + use<> {
         let path = url.strip_prefix(Self::ORIGIN).unwrap_or(url);
-        BrowserFetch.get(&format!("{}{path}", self.base.trim_end_matches('/')))
+        // The page starts the request now; the future only waits for it.
+        let started = self.take.call1(&JsValue::UNDEFINED, &path.into());
+        async move {
+            let refused = |why| AssetError::BrowserTransport(BrowserTransportError::Rejected(why));
+            let started: js_sys::Promise = started.map_err(refused)?.unchecked_into();
+            let buffer = wasm_bindgen_futures::JsFuture::from(started)
+                .await
+                .map_err(refused)?;
+            let bytes = Uint8Array::new(&buffer);
+            let body = ProductBytes::fill(bytes.length() as usize, |body| bytes.copy_to(body));
+            Ok(FetchReply { status: 200, body })
+        }
     }
 }
 
@@ -423,6 +468,12 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         Ok(game.shell.presented() != before)
     });
     set(&api, "frame", &frame.into_js_value());
+    let state = Rc::clone(&page);
+    let opens = Closure::<dyn FnMut() -> bool>::new(move || {
+        // An exported page keeps its own cover until the scene can be shown.
+        state.borrow().shell.host().world().opens()
+    });
+    set(&api, "opens", &opens.into_js_value());
     let state = Rc::clone(&page);
     let key = Closure::<dyn FnMut(String, bool, f64) -> std::result::Result<bool, JsValue>>::new(
         move |code: String, pressed, now| {

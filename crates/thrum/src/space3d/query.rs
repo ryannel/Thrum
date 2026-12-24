@@ -657,7 +657,7 @@ pub(crate) enum Struck {
 pub(crate) struct Contact {
     pub(crate) fraction: Num,
     point: Vec3,
-    normal: Vec3,
+    pub(crate) normal: Vec3,
     depth: Num,
 }
 

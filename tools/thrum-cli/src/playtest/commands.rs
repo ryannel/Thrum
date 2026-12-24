@@ -93,7 +93,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
 
 fn tool() -> McpEntry {
     McpEntry::new(
-        "Play a scenario over many seeds with no window. Answers with each number's spread, which setting is better and how surely, every way a play broke, and recordings for `trace_input`.",
+        "Play a scenario over many seeds with no window. Gives each number's spread, which setting is better and how surely, every way a play broke, and recordings for `trace_input`.",
         schema(),
         run_mcp,
     )

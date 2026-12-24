@@ -13,11 +13,6 @@ fn field(scene: &mut Scene) {
 }
 ```
 
-Drawing the weather takes the SDK's `outdoors` [feature](manifest.md). The 3D templates turn it on. In a
-game made another way, the `play` line of `Cargo.toml` reads
-`play = ["thrum/play", "thrum/ui", "thrum/sound", "thrum/outdoors"]`, and the next run builds the engine
-once more. Rules and tests need no feature.
-
 ## Choose the weather
 
 | Weather | Cloud | Wind | Rain |
@@ -174,7 +169,6 @@ fn a_storm_takes_forty_seconds() -> Result {
 | What you see | Why, and what to do |
 |---|---|
 | `T0201` for `Weather` | A rule asks for the weather in a scene that has none. Add `scene.weather(Weather::fair())` to the scene. |
-| `T0623` when the game starts | The game is built without the part of the SDK that draws weather. Add `"thrum/outdoors"` to the `play` line of `Cargo.toml`. |
 | The first start in Chrome takes up to a minute | The computer is compiling the shaders that draw clouds. It keeps them, so the next start takes about a second. |
 | A new turn starts at every tick and never arrives | The rule asks for a different weather each tick, such as one with a new `.wind`. Ask for one weather, and use `set_wind` for the wind. |
 | The storm is over at once | Another rule still says `turn_to(Weather::fair(), ..)`. One rule should choose the weather. |

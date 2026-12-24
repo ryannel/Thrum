@@ -477,7 +477,43 @@ impl Scene<'_> {
         let fraction = self
             .cast(position, motion, None)
             .map_or(Number::ONE, |hit| hit.sweep.fraction);
-        self.safe_end(position, motion * fraction)
+        let end = self.safe_end(position, motion * fraction);
+        if end == position + motion {
+            return end;
+        }
+        self.among_colliders(position, motion).unwrap_or(end)
+    }
+
+    /// Where a floor lifts a mover to when nothing but colliders of the indexes is in the way. One
+    /// that stands on the mover's head is lifted in turn by its own move, as this one is, so it
+    /// holds nobody down until the two are a stair deep in each other.
+    fn among_colliders(&self, position: Vector3, motion: Vector3) -> Option<Vector3> {
+        let start = self.shape(position);
+        let end = position + motion;
+        let there = self.shape(end);
+        if there.validate().is_err() {
+            return None;
+        }
+        let rounding = SweepGap::Tolerance.units() / n(1 << 10);
+        let mut free = true;
+        let bounds = Bounds::shape(start).union(Bounds::shape(there));
+        self.visit(bounds, |target, shape| {
+            if !free {
+                return;
+            }
+            let deep = self
+                .test_near(there, shape, Number::ZERO)
+                .map_or(Number::ZERO, |pair| pair.depth);
+            free = match target {
+                MoveTarget::Indexed { .. } => deep <= self.step_limit(),
+                MoveTarget::Fixed(_) => {
+                    self.cast_pair(start, motion, shape).is_none()
+                        && (deep == Number::ZERO
+                            || deep <= self.test(start, shape).depth + rounding)
+                }
+            };
+        });
+        free.then_some(end)
     }
 }
 

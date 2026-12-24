@@ -37,7 +37,7 @@ def main():
         if result.returncode and event["reason"] == "compiler-message":
             print(event["message"]["rendered"] or event["message"]["message"], file=sys.stderr)
         if (event["reason"] == "compiler-artifact" and event["profile"]["test"]
-                and event["target"]["name"] == "thrum" and event["executable"]):
+                and event["target"]["name"] == "thrum_engine" and event["executable"]):
             executables.append(event["executable"])
     result.check_returncode()
     if len(executables) != 1:

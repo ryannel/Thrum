@@ -13,7 +13,9 @@ use crate::{
     check_schedule::{self, NOT_RUN, Step},
     check_web, check_windows,
     cpu_tests::{self, Depth},
-    device_tests, lane,
+    device_tests,
+    doc_tests::{self, Examples},
+    lane,
     load_verdict::{self, Verdict},
     long_tests::{FeatureTests, MainTierList},
     nextest::{self, PoolWidth, SLOW_TEST_SECONDS, TestTime},
@@ -354,7 +356,7 @@ fn run_step(
                 record, root, graph, names, depth,
             ))
         }
-        Step::DocTests => cpu_tests::doc_tests(root, graph, chosen.packages.as_ref()),
+        Step::DocTests => doc_tests::run(root, graph, chosen.packages.as_ref(), Examples::All),
     }
 }
 

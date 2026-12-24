@@ -16,6 +16,7 @@ use thrum_render::{
     abi::MaterialRecord,
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource, SpriteSceneRequests},
+    solid::Solid,
     sprite::{
         SpriteAppearanceChange, SpriteFrame, SpriteLight, SpritePicture, SpritePose, SpriteRow,
         SpriteSink, SpriteView,
@@ -32,17 +33,30 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+mod keys;
+mod lands;
 mod level_models;
+pub(super) mod loading;
 mod look;
 mod meshes;
+#[cfg(feature = "dev")]
+mod minds;
+// Only tools ask for it, and Cargo cannot tie a dependency to two features at once.
+#[cfg(not(feature = "dev"))]
+use thrum_nav_overlay as _;
 mod outdoors;
 mod picture;
 #[cfg(all(feature = "dev", target_os = "macos"))]
 mod pixel;
 pub(in crate::game) mod props;
-mod scene_state;
+pub(super) mod scene_state;
 mod shapes;
 mod solids;
+#[cfg(target_os = "macos")]
+mod watched;
+#[cfg(feature = "ui")]
+use keys::key_code;
+use keys::{key, mouse_key};
 use scene_state::SceneState;
 use shapes::{push_drawn_shapes, push_particles, shape_row, shape_sprite_scene};
 
@@ -113,6 +127,9 @@ pub(super) struct Hosted {
     /// Draw at the picture's own size whatever it costs, where nobody plays to feel the rate.
     #[cfg(target_os = "macos")]
     offscreen: bool,
+    /// Draw all of a picture before it is taken, with nothing that would come a moment later.
+    #[cfg(target_os = "macos")]
+    still: bool,
     prefer_apple_tile_with: &'static [thrum_render::capabilities::HardwareFeature],
     assets: Assets,
     cooked: Option<CookedSource>,
@@ -138,7 +155,7 @@ pub(super) struct Hosted {
     #[cfg(target_os = "macos")]
     proof_input: Option<std::path::PathBuf>,
     #[cfg(target_os = "macos")]
-    window_witness: Option<WindowWitness>,
+    window_witness: Option<watched::Watched>,
     #[cfg(all(feature = "ui", target_os = "macos"))]
     interface_script: Option<thrum_app::InterfaceScript>,
     #[cfg(all(feature = "ui", target_os = "macos"))]
@@ -169,18 +186,6 @@ type TicketClipboard = Arc<Mutex<ClipboardExchange>>;
 struct ClipboardExchange {
     copy: Option<String>,
     written: Option<bool>,
-}
-
-#[cfg(target_os = "macos")]
-struct WindowWitness {
-    file: std::fs::File,
-    taps_remaining: u8,
-}
-
-fn mouse_key(button: usize) -> Option<Key> {
-    [Key::MouseLeft, Key::MouseRight, Key::MouseMiddle]
-        .get(button)
-        .copied()
 }
 
 pub(super) type SharedInput = Arc<Mutex<Vec<DeviceEvent>>>;
@@ -218,6 +223,14 @@ impl Hosted {
     pub(super) fn offscreen(mut self) -> Self {
         self.offscreen = true;
         self
+    }
+
+    /// Draw for whoever looks at one picture at a time. Ground that would come up in the next
+    /// moments of play is there in this one.
+    #[cfg(target_os = "macos")]
+    pub(super) fn still(mut self) -> Self {
+        self.still = true;
+        self.offscreen()
     }
 
     pub(super) fn with_game(
@@ -268,8 +281,11 @@ impl Hosted {
             prefer_apple_tile_with: look.prefer_apple_tile_with(),
             #[cfg(target_os = "macos")]
             offscreen: false,
+            #[cfg(target_os = "macos")]
+            still: false,
             #[cfg(feature = "ui")]
-            has_interface: game.frames.iter().flatten().any(|frame| frame.uses_ui)
+            has_interface: assets.has_pictures()
+                || game.frames.iter().flatten().any(|frame| frame.uses_ui)
                 || game.has_touch_bindings(),
             #[cfg(feature = "dev")]
             tools_key: game
@@ -425,11 +441,7 @@ impl Hosted {
             .take()
             .ok_or_else(|| GameError::Rejected("game was already prepared".into()))?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap_or(u32::MAX);
-        let settings = ClockConfig {
-            tick_hz: NonZeroU32::new(game.authority.program.rate()).expect("validated tick rate"),
-            max_queued_ticks: NonZeroU32::new(32).expect("nonzero queue"),
-            max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
-        };
+        let clock = clock_of(&game)?;
         let game = SceneState::new(game);
         #[cfg(feature = "dev")]
         if let Some(link) = &mut game.borrow_mut().dev_link {
@@ -453,13 +465,6 @@ impl Hosted {
             .then(|| interface::Display::new(&game.borrow_mut().theme))
             .transpose()?
             .map(SceneState::new);
-        let clock = {
-            let mut clock = TickClock::new(settings, Duration::ZERO).map_err(rejected)?;
-            if game.borrow_mut().presentation_paused() {
-                clock.pause();
-            }
-            clock
-        };
         let mut world = World {
             #[cfg(feature = "ui")]
             interface: interface.clone(),
@@ -468,9 +473,9 @@ impl Hosted {
                 .interface_script
                 .as_ref()
                 .map(|_| Arc::clone(&self.window_interface)),
-            #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+            #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
             pointer_position: [0.0; 2],
-            #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+            #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
             pointer_buttons: [false; 3],
             scene_entry: self.scene_entry.take(),
             #[cfg(target_os = "macos")]
@@ -479,7 +484,7 @@ impl Hosted {
             window_record: self
                 .window_witness
                 .as_ref()
-                .map(|witness| witness.file.try_clone())
+                .map(watched::Watched::record)
                 .transpose()
                 .map_err(rejected)?,
 
@@ -491,8 +496,12 @@ impl Hosted {
             dev_frames: self.dev_frames.clone(),
             #[cfg(feature = "dev")]
             next_dev_frame: None,
+            #[cfg(feature = "dev")]
+            minds: None,
             overload: None,
             pad: self.pad.take(),
+            loading: None,
+            held: false,
         };
         if let Some(entry) = &mut world.scene_entry {
             entry.publish(&game.borrow_mut());
@@ -526,12 +535,14 @@ impl Hosted {
             .checked_add(sprite_capacity)
             .and_then(|total| total.checked_add(tile_capacity))
             .ok_or_else(|| rejected("too many world sprite slots"))?;
+        let cooked = self.cooked.clone();
         let (assets, contribution) = AssetReader::prepare(
             std::mem::take(&mut self.assets),
             self.cooked.take(),
             &mut scene,
-            game.borrow_mut().is_3d(),
+            (&game.borrow_mut(), true),
         )?;
+        world.loading.clone_from(&assets.loading);
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
         if let Some(link) = &mut game.borrow_mut().dev_link {
             link.cooked = contribution
@@ -543,10 +554,20 @@ impl Hosted {
                     .map(thrum_asset_gpu::CookedAssets::lease);
             }
         }
+        #[cfg(feature = "dev")]
+        let minds = minds::over(&game.borrow_mut(), &mut world);
+        #[cfg(not(feature = "dev"))]
+        let minds = None;
         let solids = {
             let game = game.borrow_mut();
-            game.is_3d()
-                .then(|| solids::Solids::new(&game, capacity, gpu.capabilities))
+            game.is_3d().then(|| {
+                Solid::new(solids::Solids::new(
+                    &game,
+                    capacity,
+                    gpu.capabilities,
+                    cooked,
+                ))
+            })
         };
         let source = Source {
             game,
@@ -574,28 +595,22 @@ impl Hosted {
             last_particles: std::rc::Rc::clone(&self.last_particles),
         };
         #[cfg(target_os = "macos")]
-        if let Some(mut file) = world.window_record.as_ref() {
-            use std::io::Write;
-            let capabilities = gpu.capabilities;
-            let admitted: Vec<_> = capabilities
-                .hardware()
-                .iter()
-                .filter(|selection| selection.declined.is_none())
-                .map(|selection| selection.request.feature.name())
-                .collect();
-            let record = serde_json::json!({
-                "generation": capabilities.generation(),
-                "adapter": capabilities.adapter().name,
-                "backend": format!("{:?}", capabilities.adapter().backend),
-                "admitted": admitted,
-            });
-            writeln!(file, "capabilities {record}").map_err(rejected)?;
+        if let Some(record) = &world.window_record {
+            record.device(gpu.capabilities).map_err(rejected)?;
         }
         #[cfg(target_os = "macos")]
         let governed = !self.offscreen;
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", thrum_flat)))]
         let governed = true;
+        #[cfg(target_os = "macos")]
+        let still = self.still;
+        #[cfg(not(target_os = "macos"))]
+        let still = false;
+        let hills = lands::ground(source.solids.as_deref(), still);
         let (mut host, sky) = if source.solids.is_some() {
+            #[cfg(thrum_flat)]
+            return Err(FrameError::InvalidState("this program holds 2D scenes only").into());
+            #[cfg(not(thrum_flat))]
             Box::pin(picture::prepare3d(gpu, world, source, governed, map_source)).await?
         } else {
             let host = FrameHost::new_2d_preparing(
@@ -610,7 +625,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, sky)?;
+        outdoors::attach(&mut host, contribution, hills, sky, minds)?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }
@@ -627,13 +642,7 @@ impl Hosted {
         path: &std::path::Path,
         prove_pointer: bool,
     ) -> std::io::Result<()> {
-        use std::io::Write;
-        let mut file = std::fs::File::create(path)?;
-        writeln!(file, "pid {}", std::process::id())?;
-        self.window_witness = Some(WindowWitness {
-            file,
-            taps_remaining: if prove_pointer { 2 } else { 0 },
-        });
+        self.window_witness = Some(watched::Watched::begin(path, prove_pointer)?);
         Ok(())
     }
 }
@@ -794,21 +803,12 @@ impl Game for Hosted {
         #[cfg(target_os = "macos")]
         if let PointerEvent::Captured(captured) = event
             && let Some(witness) = &mut self.window_witness
+            && witness.pointer(captured, self.capture)
         {
-            use std::io::Write;
-            drop(writeln!(witness.file, "pointer {captured}"));
-            // Advance from the window's acknowledgement of a requested grab or release.
-            // A release caused by loss of focus must not advance the proof.
-            if captured == self.capture
-                && matches!((witness.taps_remaining, captured), (2, true) | (1, false))
-            {
-                witness.taps_remaining -= 1;
-                input.extend([
-                    DeviceEvent::Key(Key::Tab, true),
-                    DeviceEvent::Key(Key::Tab, false),
-                ]);
-                drop(writeln!(witness.file, "input Tab"));
-            }
+            input.extend([
+                DeviceEvent::Key(Key::Tab, true),
+                DeviceEvent::Key(Key::Tab, false),
+            ]);
         }
     }
 
@@ -871,6 +871,9 @@ impl Game for Hosted {
     #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
     fn picture_request(&self) -> Option<u64> {
         let frames = self.dev_frames.as_ref()?;
+        if frames.pictures.lock().expect("dev pictures").too_early() {
+            return None;
+        }
         let request = frames.pictures.lock().expect("dev pictures").request;
         frames.costs.lock().expect("frame costs").armed_picture = request;
         request
@@ -1038,6 +1041,11 @@ impl Game for Hosted {
         reload::apply_pending(host)?;
         #[cfg(feature = "dev")]
         picture::report_look(host);
+        if let Some(why) = host.device_capabilities().take_ray_failure() {
+            crate::notice::say(&format!(
+                "thrum: this picture goes on without rays, because they could not be made ready: {why}"
+            ));
+        }
         let prior = host.last_submission();
         let source = host.continuous_source_mut();
         source.begin_frame(prior);
@@ -1108,9 +1116,8 @@ impl Game for Hosted {
         });
         drop(game);
         #[cfg(target_os = "macos")]
-        if submitted && let Some(mut file) = host.world().window_record.as_ref() {
-            use std::io::Write;
-            drop(writeln!(file, "picture {}", host.world().witness()));
+        if submitted && let Some(record) = &host.world().window_record {
+            record.picture(&host.world().witness());
         }
         #[cfg(all(feature = "ui", target_os = "macos"))]
         if submitted && let Some(record) = &host.world().window_interface {
@@ -1224,18 +1231,41 @@ fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Resul
     Ok(())
 }
 
+/// Follow the game's loading, and say whether its scene has yet to begin.
+fn opens(loading: Option<&SceneState<loading::Loading>>, game: &TestGame) -> bool {
+    loading.is_some_and(|loading| {
+        let mut loading = loading.borrow_mut();
+        loading.follow(game);
+        loading.opens()
+    })
+}
+
+/// The clock a game starts with, which stands still when the game does.
+fn clock_of(game: &RunningGame) -> Result<TickClock, GameError> {
+    let settings = ClockConfig {
+        tick_hz: NonZeroU32::new(game.authority.program.rate()).expect("validated tick rate"),
+        max_queued_ticks: NonZeroU32::new(32).expect("nonzero queue"),
+        max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
+    };
+    let mut clock = TickClock::new(settings, Duration::ZERO).map_err(rejected)?;
+    if game.presentation_paused() {
+        clock.pause();
+    }
+    Ok(clock)
+}
+
 pub(super) struct World {
     #[cfg(feature = "ui")]
     interface: Option<SceneState<interface::Display>>,
-    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
     pointer_position: [f64; 2],
-    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
     pointer_buttons: [bool; 3],
     scene_entry: Option<super::scene_entry::Report>,
     #[cfg(target_os = "macos")]
     proof_input: Option<std::path::PathBuf>,
     #[cfg(target_os = "macos")]
-    window_record: Option<std::fs::File>,
+    window_record: Option<watched::Record>,
     #[cfg(all(feature = "ui", target_os = "macos"))]
     window_interface: Option<WindowInterface>,
     game: SceneState<RunningGame>,
@@ -1246,11 +1276,31 @@ pub(super) struct World {
     dev_frames: Option<Arc<DevFrames>>,
     #[cfg(feature = "dev")]
     next_dev_frame: Option<Instant>,
+    /// Draws what walkers have in mind, in a game that has any.
+    #[cfg(feature = "dev")]
+    minds: Option<minds::Minds>,
     overload: Option<u64>,
     pad: Option<Box<dyn PadRoute>>,
+    /// What the pictures wait for, shared with the scene source.
+    loading: Option<SceneState<loading::Loading>>,
+    /// The clock stands still while the scene's models load.
+    held: bool,
 }
 
 impl World {
+    /// Whether the game stands still because its scene cannot be shown yet.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) const fn opens(&self) -> bool {
+        self.held
+    }
+
+    /// Whether a picture taken now would lack something that it should show.
+    #[cfg(target_os = "macos")]
+    pub(super) fn waits(&self) -> bool {
+        let waits = |loading: &SceneState<loading::Loading>| loading.borrow_mut().waits();
+        self.held || self.loading.as_ref().is_some_and(waits)
+    }
+
     /// The committed world's digest, as a test game's `digest` reads it.
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn digest(&self) -> u64 {
@@ -1354,7 +1404,7 @@ impl World {
         self.game.borrow_mut().in_match()
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn wants_pointer(&self) -> bool {
         self.game.borrow_mut().wants_pointer()
     }
@@ -1383,7 +1433,7 @@ impl World {
     #[cfg(target_arch = "wasm32")]
     pub(super) fn set_touch_visible(&self, visible: bool) {
         if visible {
-            self.game.borrow_mut().screen.input.touch.visible = true;
+            self.game.borrow_mut().screen.input.show_touch();
         }
     }
 
@@ -1592,7 +1642,7 @@ impl FrameWorld for World {
                     game.screen().pointer_captured(captured);
                 }
                 DeviceEvent::Pointer(PointerEvent::Position(at)) => {
-                    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+                    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
                     if let Some(interface) = &self.interface {
                         use thrum_ui::{Contact, Event};
                         let position = at.map(f64::from);
@@ -1623,7 +1673,7 @@ impl FrameWorld for World {
                     game.screen.input.movement(delta);
                 }
                 DeviceEvent::Pointer(PointerEvent::Button(button, pressed)) => {
-                    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+                    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
                     if let Some(interface) = &self.interface {
                         use thrum_ui::{Contact, Event};
                         let Some(held) = self.pointer_buttons.get_mut(button) else {
@@ -1656,7 +1706,7 @@ impl FrameWorld for World {
                 }
                 DeviceEvent::FocusLost => {
                     input.release_all();
-                    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+                    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
                     {
                         self.pointer_buttons.fill(false);
                     }
@@ -1728,13 +1778,27 @@ impl FrameWorld for World {
                 #[cfg(target_os = "macos")]
                 game.cut_after_unseen_ticks()
                     .map_err(|error| FrameError::World(error.to_string()))?;
-                pictures.request = game.dev_link.as_ref().and_then(|link| {
+                let link = game.dev_link.as_ref().filter(|link| link.picture.is_some());
+                let wanted = link.is_some_and(|link| link.picture_minds);
+                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+                if wanted {
+                    game.step_for_minds()
+                        .map_err(|error| FrameError::World(error.to_string()))?;
+                }
+                // The picture is taken of the first frame that draws them.
+                let minds = self.minds.as_ref();
+                let drawn = minds.is_none_or(|minds| minds.show(game, wanted));
+                let missing = self.loading.as_ref().map(SceneState::borrow_mut);
+                let missing = missing.filter(|loading| loading.waits());
+                let link = game.dev_link.as_ref().filter(|_| drawn);
+                let request = link.and_then(|link| {
                     #[cfg(target_os = "macos")]
                     if link.settling > 0 {
                         return None;
                     }
                     link.picture
                 });
+                pictures.ask(request, missing.map(|loading| loading.missing()));
                 if pictures.request.is_none() {
                     pictures.endpoints.clear();
                 }
@@ -1798,6 +1862,7 @@ impl FrameWorld for World {
             if let Some(entry) = &mut self.scene_entry {
                 entry.publish(&running);
             }
+            opens(self.loading.as_ref(), &running);
             let recovered_publication =
                 !running.runtime.has_current_publication() && running.publish_screen_page();
             #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
@@ -1824,9 +1889,16 @@ impl FrameWorld for World {
         }
         let game: &mut TestGame = &mut running;
         let paused = game.presentation_paused();
-        if game.playback.is_none() && !self.host_paused && paused != was_paused {
+        // A game played alone does not run before its scene can be shown.
+        let opens_now = opens(self.loading.as_ref(), game);
+        if opens_now {
+            self.clock.pause();
+        } else if !self.host_paused
+            && (self.held || game.playback.is_none() && paused != was_paused)
+        {
             sync_clock_pause(&mut self.clock, paused, now)?;
         }
+        self.held = opens_now;
         #[cfg(feature = "dev")]
         let tool_steps = game.hands_step();
         #[cfg(not(feature = "dev"))]
@@ -1834,7 +1906,9 @@ impl FrameWorld for World {
         let request = !game.inputs.pause.is_empty();
         let mut completed = 0;
         let mut queued = 0;
-        if game.playback.is_some() {
+        if opens_now {
+            // The next opportunity looks again.
+        } else if game.playback.is_some() {
             let report = self
                 .clock
                 .advance(now, u32::MAX, || game.replay_commit())
@@ -1873,6 +1947,7 @@ impl FrameWorld for World {
         if let Some(entry) = &mut self.scene_entry {
             entry.publish(game);
         }
+        opens(self.loading.as_ref(), game);
         let recovered_publication =
             !game.runtime.has_current_publication() && game.publish_screen_page();
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
@@ -1950,7 +2025,7 @@ impl InlineWorld for World {
     fn resume(&mut self, now: Duration) -> Result<(), GameError> {
         self.host_paused = false;
         self.overload = None;
-        if !self.game.borrow_mut().authority.state.paused() {
+        if !self.held && !self.game.borrow_mut().authority.state.paused() {
             self.clock.resume(now).map_err(rejected)?;
         }
         Ok(())
@@ -1959,7 +2034,7 @@ impl InlineWorld for World {
 
 pub(super) struct Source {
     game: SceneState<RunningGame>,
-    solids: Option<solids::Solids>,
+    solids: Option<Solid<solids::Solids>>,
     /// Where the weather of a 3D game's pictures is posted, when any of its scenes has some.
     clouds: Option<outdoors::Clouds>,
     /// The screen's clock at the last picture.
@@ -2097,7 +2172,11 @@ impl SceneSource<Arc<PublicationPage>> for Source {
             .set_viewport(viewport_pts, insets_pts);
         game.sync_touch_bindings();
         let draft = game.screen.interface.borrow();
-        let groups = &draft.draft;
+        let cover = self.assets.loading.as_ref();
+        let cover = cover.and_then(|loading| loading.borrow_mut().cover(&game.name));
+        let groups = cover
+            .as_ref()
+            .map_or(&draft.draft[..], std::slice::from_ref);
         let modal = groups.iter().any(|group| group.place.exclusive());
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
@@ -2504,113 +2583,6 @@ fn rectangle(centre: [f32; 2], size: [f32; 2], color: Color, layer: i32) -> Spri
             ],
         )
     }
-}
-
-fn key(code: thrum_app::KeyCode) -> Option<Key> {
-    use thrum_app::KeyCode as K;
-    Some(match code {
-        K::KeyA => Key::A,
-        K::KeyB => Key::B,
-        K::KeyC => Key::C,
-        K::KeyD => Key::D,
-        K::KeyE => Key::E,
-        K::KeyF => Key::F,
-        K::KeyG => Key::G,
-        K::KeyH => Key::H,
-        K::KeyI => Key::I,
-        K::KeyJ => Key::J,
-        K::KeyK => Key::K,
-        K::KeyL => Key::L,
-        K::KeyM => Key::M,
-        K::KeyN => Key::N,
-        K::KeyO => Key::O,
-        K::KeyP => Key::P,
-        K::KeyQ => Key::Q,
-        K::KeyR => Key::R,
-        K::KeyS => Key::S,
-        K::KeyT => Key::T,
-        K::KeyU => Key::U,
-        K::KeyV => Key::V,
-        K::KeyW => Key::W,
-        K::KeyX => Key::X,
-        K::KeyY => Key::Y,
-        K::KeyZ => Key::Z,
-        K::Space => Key::Space,
-        K::Enter => Key::Enter,
-        K::ArrowLeft => Key::Left,
-        K::ArrowRight => Key::Right,
-        K::ArrowUp => Key::Up,
-        K::ArrowDown => Key::Down,
-        K::Escape => Key::Escape,
-        K::Tab => Key::Tab,
-        K::F1 => Key::F1,
-        K::F2 => Key::F2,
-        K::F3 => Key::F3,
-        K::F4 => Key::F4,
-        K::F5 => Key::F5,
-        K::F6 => Key::F6,
-        K::F7 => Key::F7,
-        K::F8 => Key::F8,
-        K::F9 => Key::F9,
-        K::F10 => Key::F10,
-        K::F11 => Key::F11,
-        K::F12 => Key::F12,
-        _ => return None,
-    })
-}
-
-#[cfg(feature = "ui")]
-fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
-    use thrum_app::KeyCode as K;
-    Some(match key {
-        Key::A => K::KeyA,
-        Key::B => K::KeyB,
-        Key::C => K::KeyC,
-        Key::D => K::KeyD,
-        Key::E => K::KeyE,
-        Key::F => K::KeyF,
-        Key::G => K::KeyG,
-        Key::H => K::KeyH,
-        Key::I => K::KeyI,
-        Key::J => K::KeyJ,
-        Key::K => K::KeyK,
-        Key::L => K::KeyL,
-        Key::M => K::KeyM,
-        Key::N => K::KeyN,
-        Key::O => K::KeyO,
-        Key::P => K::KeyP,
-        Key::Q => K::KeyQ,
-        Key::R => K::KeyR,
-        Key::S => K::KeyS,
-        Key::T => K::KeyT,
-        Key::U => K::KeyU,
-        Key::V => K::KeyV,
-        Key::W => K::KeyW,
-        Key::X => K::KeyX,
-        Key::Y => K::KeyY,
-        Key::Z => K::KeyZ,
-        Key::Space => K::Space,
-        Key::Enter => K::Enter,
-        Key::Left => K::ArrowLeft,
-        Key::Right => K::ArrowRight,
-        Key::Up => K::ArrowUp,
-        Key::Down => K::ArrowDown,
-        Key::Escape => K::Escape,
-        Key::Tab => K::Tab,
-        Key::F1 => K::F1,
-        Key::F2 => K::F2,
-        Key::F3 => K::F3,
-        Key::F4 => K::F4,
-        Key::F5 => K::F5,
-        Key::F6 => K::F6,
-        Key::F7 => K::F7,
-        Key::F8 => K::F8,
-        Key::F9 => K::F9,
-        Key::F10 => K::F10,
-        Key::F11 => K::F11,
-        Key::F12 => K::F12,
-        _ => return None,
-    })
 }
 
 #[cfg(test)]

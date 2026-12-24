@@ -80,6 +80,13 @@ A renderable component on an entity: sprite, shape, model, or light.
 ### Placement
 A static 3D model placed directly in a scene without an entity (such as terrain or buildings).
 
+### Soil
+What ground is made of and where on a **terrain** it lies: grass, rock, a folder of pictures, one colour. A later soil lies
+over earlier ones.
+
+### Terrain
+Ground with one height at each point, from a function or rows of heights, and the soils that lie on it.
+
 ### Prefab
 A named, reusable Rust blueprint of components, defaults, children, and variants spawned by a game.
 

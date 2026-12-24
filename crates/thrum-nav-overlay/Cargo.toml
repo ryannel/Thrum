@@ -11,11 +11,11 @@ autotests = false
 workspace = true
 
 [dependencies]
-bytemuck = { version = "=1.25.2", features = ["derive"] }
-thrum-core = { path = "../thrum-core" }
-thrum-nav = { path = "../thrum-nav" }
-thrum-render = { path = "../thrum-render" }
-thrum-sim3d = { path = "../thrum-sim3d" }
+bytemuck = { version = "1.25.2", features = ["derive"] }
+thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+thrum-nav = { version = "=0.1.0", path = "../thrum-nav" }
+thrum-render = { version = "=0.1.0", path = "../thrum-render" }
+thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }
 
 [dev-dependencies]

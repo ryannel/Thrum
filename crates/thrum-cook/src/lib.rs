@@ -15,6 +15,7 @@ mod animation;
 mod audio;
 pub mod breakable;
 mod cas;
+mod cloth;
 mod cooker;
 pub mod demo;
 mod document;
@@ -34,6 +35,7 @@ mod release;
 mod rig;
 mod server;
 mod sheet;
+mod soil;
 mod stat_cache;
 mod texture;
 pub mod tripwire;
@@ -45,6 +47,7 @@ use std::fmt;
 pub use animation::AnimationCookReport;
 pub use audio::{AudioKind, cook_audio};
 pub use cas::{Cas, Durability};
+pub use cloth::ClothFound;
 pub use cooker::{
     CookConfig, CookReport, Cooker, CookerCapabilities, ProductSpec, SourceSpec,
     capabilities as cooker_capabilities, classify_source, supported_sources,
@@ -55,6 +58,25 @@ pub use server::{AllowedOrigins, DevServer, Publications};
 pub use stat_cache::{RACY_WINDOW_NS, ScanCounts, StatCache};
 pub use texture::{Quality, encode_volume};
 pub use watch::{DEBOUNCE, MAX_BATCH, WatchEvent, watch, watch_when};
+
+/// The soil a picture under `assets/` belongs to, as its folder: the one it is in, when that is in
+/// a folder named `soils`.
+#[must_use]
+pub fn soil_folder(picture: &std::path::Path) -> Option<&std::path::Path> {
+    soil::folder(picture)
+}
+
+/// Why the pictures of one folder are no soil, as their names have it.
+#[must_use]
+pub fn soil_fault<'a>(pictures: impl Iterator<Item = &'a std::path::Path>) -> Option<String> {
+    soil::sort(pictures).err()
+}
+
+/// What the two pictures cooked from one soil's folder are called in the store.
+#[must_use]
+pub fn soil_products(soil: &str) -> [String; 2] {
+    soil::Part::ALL.map(|part| format!("{soil}{}", part.suffix()))
+}
 
 /// Failure of the cooker itself. Per-asset failures are reported in [`CookReport::failed`].
 #[derive(Debug)]

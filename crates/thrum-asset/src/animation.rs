@@ -698,10 +698,16 @@ fn clip_frame_cursor(
 }
 
 mod bounds;
+mod cloth;
 mod face;
 mod locomotion;
 mod ragdoll;
 mod reach;
+
+pub use cloth::{
+    CLOTH_MAGIC, ClothHeld, ClothLength, ClothLevel, ClothLimb, ClothNet, ClothParts, ClothRig,
+    ClothShare, MAX_CLOTH_LIMBS, MAX_CLOTH_POINTS,
+};
 
 pub use face::{
     Channel, ChannelParts, ChannelTarget, ClipParts, FACE_MAGIC, FaceClip, FaceParts, FaceRig,

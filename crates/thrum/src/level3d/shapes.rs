@@ -25,6 +25,7 @@ pub(super) struct Placed {
 impl Placed {
     pub(super) fn new(model: &Model, mut pose: Transform3d) -> Self {
         pose.position += pose.rotation.rotate(model.centre() * pose.scale);
+        pose.rotation = pose.rotation * model.facing();
         Self {
             // An asset is as solid as the box around it.
             solid: match model.solid {

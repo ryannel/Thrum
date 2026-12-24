@@ -119,6 +119,14 @@ impl Stop {
         }
     }
 
+    /// A stop that a jump cut short: the weight comes back off the leg it was on.
+    pub(super) fn left(self, dt: f32) -> Self {
+        Self {
+            balance: self.balance.advance(Vec3::ZERO, dt),
+            ..Self::default()
+        }
+    }
+
     pub(super) fn shift(self, alpha: f32) -> Vec3 {
         self.balance.before.lerp(self.balance.now(), alpha)
     }

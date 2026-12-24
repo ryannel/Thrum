@@ -195,6 +195,7 @@ fn cook(scratch: &Scratch) -> std::path::PathBuf {
 pub(super) struct Models {
     host: FrameHost<World, Lit>,
     shot: Arc<Mutex<Shot>>,
+    pub(super) stats: Arc<Mutex<thrum_asset_gpu::CookedStats>>,
 }
 
 impl Models {
@@ -244,7 +245,7 @@ impl Models {
         host.set_scene_contribution(Box::new(assets))
             .expect("attach models");
         await_drawn(&mut host, &stats, Drawn::Any).expect("resident models");
-        Self { host, shot }
+        Self { host, shot, stats }
     }
 
     /// The picture from `distance` in front of the point `at`, behind it when negative.

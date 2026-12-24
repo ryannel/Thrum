@@ -40,7 +40,11 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-link", "thrum-network", "thrum-playtest", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-land", "thrum-land-gpu", "thrum-link", "thrum-named", "thrum-nav", "thrum-nav-overlay", "thrum-network", "thrum-npc", "thrum-playtest", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+
+[packages.thrum-named]
+manifest = "crates/thrum/named/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
@@ -57,6 +61,16 @@ manifest = "crates/thrum-sim3d/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-build-id", "thrum-core"]
 profile_base = true
 profile_exemptions = { build_script = "build.rs", environment_source = "src/lib.rs", environment_declaration = 'pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");', build_dependency = "thrum-build-id", reason = "The build script, env! declaration and build dependency fingerprint the crate for match identity." }
+
+[packages.thrum-land]
+manifest = "crates/thrum-land/Cargo.toml"
+# The ground as numbers: noise, heights and soils by tiles, and what a picture of them is painted from; no GPU.
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-core"]
+
+[packages.thrum-land-gpu]
+manifest = "crates/thrum-land-gpu/Cargo.toml"
+# The picture of thrum-land on the scene contribution seam; thrum-core and thrum-test-support only for tests.
+allowed_workspace_dependencies = ["thrum-asset", "thrum-core", "thrum-land", "thrum-render", "thrum-test-support"]
 
 [packages.thrum-deformables]
 manifest = "crates/thrum-deformables/Cargo.toml"
@@ -125,7 +139,8 @@ allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-test-suppo
 
 [packages.deformables-run]
 manifest = "examples/deformables-run/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-deformables"]
+# thrum-animation and thrum-asset only to time the pose of a body that wears a cloak.
+allowed_workspace_dependencies = ["thrum-animation", "thrum-asset", "thrum-core", "thrum-sim3d", "thrum-deformables"]
 
 [packages.dynamics3d-run]
 manifest = "examples/dynamics3d-run/Cargo.toml"
@@ -189,6 +204,10 @@ allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.lamplight]
 manifest = "examples/lamplight/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
+[packages.dale]
+manifest = "examples/dale/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.town]
@@ -264,6 +283,27 @@ traces = [
 manifest = "examples/bodies3d-sdk-run/Cargo.toml"
 allowed_workspace_dependencies = ["bodies3d-sdk"]
 implicit_dependencies = { wasm-bindgen = "the yard runner's wasm_bindgen export" }
+
+[packages.walkers3d-sdk]
+manifest = "examples/walkers3d-sdk/Cargo.toml"
+rule_package = true
+rules_module = true
+allowed_workspace_dependencies = ["thrum-engine"]
+
+[packages.walkers3d-sdk.conformance]
+runner = "walkers3d-sdk-run"
+# One visitor in the house for half an hour, 200 people in the square for ten minutes and 1,000 in the town.
+sizes = [[1, 108000], [200, 36000], [1000, 600]]
+wire = false
+witnesses = ["replays", "rewinds"]
+traces = [
+    { name = "walkers", retained = "examples/walkers3d-sdk/retained/walkers.txt", variant = false, witnesses = [] },
+]
+
+[packages.walkers3d-sdk-run]
+manifest = "examples/walkers3d-sdk-run/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine", "walkers3d-sdk"]
+implicit_dependencies = { wasm-bindgen = "the walkers runner's wasm_bindgen export" }
 
 [packages.course-3d]
 manifest = "examples/course-3d/Cargo.toml"
@@ -390,8 +430,9 @@ allowed_workspace_dependencies = ["thrum-audio-format"]
 [packages.thrum-animation]
 manifest = "crates/thrum-animation/Cargo.toml"
 # ANIMATION's pose from committed motion. Reads cooked skeletons and locomotion sets; no GPU.
+# thrum-deformables moves the clothes a body wears, in thrum-core's and thrum-sim3d's numbers.
 # thrum-cook only for dev-dependencies (tests cooking the clearing's native human rig).
-allowed_workspace_dependencies = ["thrum-asset", "thrum-cook"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-cook", "thrum-core", "thrum-deformables", "thrum-sim3d"]
 
 [packages.thrum-asset-gpu]
 manifest = "crates/thrum-asset-gpu/Cargo.toml"
@@ -410,7 +451,8 @@ manifest = "crates/thrum-cook/Cargo.toml"
 # The edit-to-visible test and bench host the shipping loader through engine APIs only.
 # thrum-nav for the nav cook (NAVIGATION mechanism 8); thrum-sim3d and thrum-nav-fixtures only for its tests.
 # thrum-audio only for its tests, which play a cooked track through AUDIO's buffer mix.
-allowed_workspace_dependencies = ["thrum-app-web", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
+# thrum-animation hangs a model's cloak on its idle and its gaits, as a game then does.
+allowed_workspace_dependencies = ["thrum-app-web", "thrum-animation", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
 
 [packages.thrum-lightbake]
 manifest = "crates/thrum-lightbake/Cargo.toml"
@@ -460,7 +502,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-cli]
 manifest = "tools/thrum-cli/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-land", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
 
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"
@@ -618,6 +660,12 @@ requirement = "=1.0.154"
 license = "MIT OR Apache-2.0"
 purpose = "Decode authored scene recipes and controls; write opt-in native profiler evidence and read temporal witnesses; the contributor tool reads cargo metadata; SDK tests read structured compiler diagnostics"
 target_cost = "Cold scene/control parsing; native profiler evidence serializes only when explicitly requested, four times a second off the render path; host-only in tools/xtask and thrum-derive, and test-only in thrum"
+
+[external_dependencies.log]
+requirement = "=0.4.34"
+license = "MIT OR Apache-2.0"
+purpose = "Print what the engine and wgpu log when a maker asks with --thrum-log"
+target_cost = "None; wgpu and naga already log through it on every target"
 
 [external_dependencies.profiling]
 requirement = "=1.0.18"
@@ -793,6 +841,12 @@ license = "MIT OR Apache-2.0"
 purpose = "Decode submitted PNG attachments from the existing developer protocol for input trace comparisons"
 target_cost = "CLI only, one decode per requested picture and no game dependency"
 
+[external_dependencies.flate2]
+requirement = "=1.1.11"
+license = "MIT OR Apache-2.0"
+purpose = "Tell a maker what gzip makes of an exported web game's program"
+target_cost = "CLI only, already in its locked closure through png; one pass over the program for each web export"
+
 [external_dependencies.bytemuck]
 requirement = "=1.25.2"
 license = "Zlib OR Apache-2.0 OR MIT"
@@ -923,6 +977,15 @@ release = "vendor/releases/wgpu-core-30.0.1.crate"
 sha256 = "14c018fce9b6270aa203c2fdd56f3cce996713534bd757e4ea58c8560b121f14"
 license = "MIT OR Apache-2.0"
 purpose = "Validate Metal pipeline cache headers through the public wgpu cache API"
+
+[registry_patches.raw-window-metal]
+version = "=1.1.0"
+manifest = "vendor/raw-window-metal-1.1.0/Cargo.toml"
+patches = "vendor/raw-window-metal-patches"
+release = "vendor/releases/raw-window-metal-1.1.0.crate"
+sha256 = "40d213455a5f1dc59214213c7330e074ddf8114c9a42411eb890c767357ce135"
+license = "MIT OR Apache-2.0"
+purpose = "Name its Objective-C class for the engine, so that a game can bring wgpu, and the released crate with it, beside it"
 
 [external_dependencies.proc-macro2]
 requirement = "=1.0.107"

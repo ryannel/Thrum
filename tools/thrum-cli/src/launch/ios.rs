@@ -13,6 +13,7 @@ use crate::{
     Result,
     args::GameCommand,
     catalog,
+    engine::{Set, Stage},
     refusal::Refusal,
     rules::{Cargo, has_kind, probe::messages, text},
     source, tools_page,
@@ -167,7 +168,13 @@ fn build_ios_rlib(
         ])
         .env("IPHONEOS_DEPLOYMENT_TARGET", MIN_IOS)
         .env("THRUM_CHECKED_RULES_DIGEST", digest);
-    if dev {
+    let stage = if variant.export.is_some() {
+        Stage::Shipping
+    } else {
+        Stage::Making
+    };
+    let set = cargo.use_engine(&mut build, Some(variant.target), stage)?;
+    if dev && set.is_none() {
         build.args(["--features", &source::dev_feature(cargo.game)?]);
     }
     let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
@@ -186,6 +193,7 @@ fn build_ios_rlib(
 
     let artifacts = messages(&mut build)?;
     let mut links = std::collections::BTreeSet::new();
+    links.extend(set.iter().flat_map(Set::searches));
     let mut rlib = None;
     for artifact in &artifacts {
         if artifact["reason"] == "build-script-executed" {
@@ -471,6 +479,9 @@ fn install_and_launch(
     }
     if let Some(join) = &command.join {
         launch.arg("--thrum-join").arg(join);
+    }
+    if let Some(log) = &command.log {
+        launch.arg("--thrum-log").arg(log);
     }
     if let Some(link) = link {
         launch
