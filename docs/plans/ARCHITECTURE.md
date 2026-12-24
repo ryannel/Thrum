@@ -108,19 +108,14 @@ Two rules decide when a reference may change:
 
 ## Thought through and not built
 
-[The roadmap](ROADMAP.md#next) says when each comes. Each has been worked out far enough that the next person should start here. The full designs are in Git: `git log --diff-filter=D -- docs/plans/PARTICLES`, and the same for `SPLIT-SCREEN`,
-`GAME-SDK-3D` and `ENVIRONMENT`.
+[The roadmap](ROADMAP.md#next) says when each comes. Each has been worked out far enough that the next person should start here. The full designs are in Git: `git log --diff-filter=D -- docs/plans/PARTICLES`, and the same for `GAME-SDK-3D`
+and `ENVIRONMENT`.
 
 **Particles in 3D.** Today water draws its own spray, and the SDK has particles for 2D scenes only. The design has no simulation
 to step. A particle's place is worked out from its birth and its age when it is drawn, as 2D particles already do. So a pause, a
 hitch, a capture and a replay need no special case, and only births are kept. Its colour comes from the light where it is. A
 lower quality draws fewer of the same births and never moves one. What this gives up is a particle that bounces. A simulated
 pool would add two copies, a blend and a rule for catching up, for something no game has asked for.
-
-**Split screen.** The world still steps once, and both cameras sample the same pair of ticks. Each camera then needs a full view of
-its own: culling, shadows near the camera, air, exposure and history. The mirror views that exist cannot serve, because they
-have no history and must stand on the main camera's vertical line. Two half-size views cost more than one full view with the
-same pixels. Give each player's device to one seat, and choose one camera as the listener.
 
 **Something held in the hands.** `Camera3d` has roll, field of view and near plane. What is missing is a model marked as held. It
 should be an ordinary model in the same scene, light and shadow, drawn with its own field of view and its depth pulled toward the

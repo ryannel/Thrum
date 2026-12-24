@@ -117,7 +117,9 @@ Known by: through `thrum mcp` alone, an agent names the pass that holds the most
 ### 7. Give back frame time that buys nothing
 
 *Ambition 4. Measured on 23 December 2026 with paired runs at 1280 by 720 on an M3 Max. A walk by the river costs 50 to
-60 ms of GPU time, looking up at its sky about 135 ms, and the forest walk about 29 ms.*
+60 ms of GPU time, looking up at its sky about 135 ms, and the forest walk about 29 ms. A new 3D game with everything on
+takes 19 ms outdoors by day and 28 to 30 ms among lamps on the Mac's own full screen, drawn at two thirds of its size,
+where 120 pictures a second leave 8.3.*
 
 | Change | What it gives back |
 |---|---|
@@ -166,8 +168,8 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
   Bend and the starter asks for comes first.
 - **Cloth and soft bodies** ([design](next/cloth.md)): cloaks on people first, then flags, nets and things that squash.
-- **Split screen** ([thought through](ARCHITECTURE.md#thought-through-and-not-built)): two players on one screen, and two variants
-  of a game side by side for a person and an agent to compare.
+- **Split screen** ([design](next/views.md)): two players on one screen, and two variants of a game side by side for a person and
+  an agent to compare.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
 - **Layered terrain and streamed worlds** ([design](next/worlds.md)) for places larger than one valley.
