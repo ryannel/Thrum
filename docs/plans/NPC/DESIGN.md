@@ -9,7 +9,9 @@ It does not find routes ([NAVIGATION](../NAVIGATION/DESIGN.md)), move bodies (th
 [SIM-3D](../SIM-3D/DESIGN.md)'s kinematic move) or pose them ([ANIMATION](../ANIMATION/DESIGN.md)). Paths below are
 inside `crates/thrum-npc/src/`, and `tests/` is beside it, unless they start with a top-level folder.
 
-**No game made with the SDK can use it yet.** `crates/thrum` does not depend on `thrum-npc`. Its users are the reference
+**A 3D game made with the SDK uses one part of it:** `Crowd` steers and moves everybody who has a `Walker3d`
+([the chapter](../../sdk/minds.md)), without the passes below. The rest still waits for an SDK game
+([what comes next](../next/minds.md)). Its users are the reference
 scenes in `examples/herd-3d` (run by `examples/npc-run`) and the proving ground's wildlife in
 `examples/v1-game/src/wildlife/`. Each is its own **host**: the code that calls the passes and connects them to the
 level. No host joins it all yet. The wildlife uses neighbours, steering, avoidance, senses, choice and spots over a real
@@ -74,6 +76,13 @@ rank (walk 1000, run 3000, up to eight, and speeds must rise with rank). A chara
 nearest slower one. The flock terms (`keep_apart` and others in `steering.rs`) are separate functions the game weighs,
 because weights are where a species' character lives. Give members slightly different weights with a keyed draw, or the
 flock reads as machinery. `Limits::apply` comes last and bounds speed, turning and acceleration.
+
+### The SDK's crowd: time to contact, then a push
+
+`crowd.rs` steers each walker by the time until he would touch somebody, as people do, and then pushes apart what still
+touches. It works from one flat list and never promises that no contact happens, so two streams get through one door,
+where the method below locks. In a place too narrow for two abreast the streams take turns of ten seconds.
+[The measurements](../next/minds.md#decisions) that chose it are decisions 7 and 14.
 
 ### Avoidance: ORCA, not forces
 

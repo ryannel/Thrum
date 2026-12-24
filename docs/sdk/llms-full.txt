@@ -1996,7 +1996,7 @@ Notice:
 
 ## Spawn a thing without a prefab
 
-Anything that can be spawned implements `Spawn`: a tuple of up to six components, or a prefab spawn.
+Anything that can be spawned implements `Spawn`: a tuple of up to eight components, or a prefab spawn.
 A one-off thing needs no prefab.
 
 ```rust
@@ -4282,6 +4282,214 @@ Nothing refuses these, because each can be what a game wants:
 | The view stays where it is while the character walks off | The scene has no camera of its own. Add `scene.camera(Camera3d::orbiting_my_character().look(Walk::LOOK))`. |
 | Everything is dark | The Sun is under the horizon or behind a wall. Raise it with `Sky::clear().sun(height, bearing)`. |
 | The jump works now and then | The rule asks `moved.on_floor()` in the tick of the press. Start a `Timer` of 0.1 s on the floor and ask `timer.running(tick)`, as the templates do. |
+
+# Characters who find their own way
+
+You say where a character goes. The engine finds the way over the level you built, keeps people off the walls and apart,
+and makes the far ones cheap. There is no map to make: every solid piece of the level is ground and wall to a walker.
+The words here are for 3D games.
+
+## A guard who goes where he is told
+
+Give an entity an upright capsule and a `Walker3d`, name `walkers3d::step` among the scene's rules, and tell him where
+to go in a rule before it.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const POST: Mark = Mark::new("post");
+
+#[derive(Component)]
+struct Guard;
+
+fn build(mut level: LevelMut3d, mut entities: Entities) {
+    let wall = Model::cuboid(1, 3, 8).standing().material(Color::hex(0xe0b088));
+    level.add(wall, Vec3::ZERO, GROUND);
+    level.set_mark(POST, vec3(-5, 0, 0));
+    level.set_mark(POST, vec3(5, 0, 0));
+    entities.spawn((
+        Transform3d::at(-5, 0, 0),
+        Collider3d::capsule(0.35, 1.8).standing(),
+        Model::capsule(0.25, 1.8).standing().material(Color::hex(0x6d5078)),
+        Walker3d::new().walks(1.4).runs(4),
+        Guard,
+    ));
+}
+
+/// When he has stood at a post for two seconds he walks to the one farther away.
+fn guard(mut guards: Query<(&mut Walker3d, &Transform3d), With<Guard>>, level: Level3d) {
+    for (walker, at) in &mut guards {
+        let away = |post: &Vec3| post.distance(at.position) > 5;
+        if walker.stood() > seconds(2) && let Some(post) = level.marks(POST).find(away) {
+            walker.walk_to(post);
+        }
+    }
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter(build);
+    scene.rules((guard, walkers3d::step));
+}
+```
+
+| Order | What it does |
+|---|---|
+| `walk_to(x)`, `run_to(x)` | Goes there and stands. `x` is a place, or somebody, and then he stops a metre short |
+| `stop()` | Stands where he is |
+| `face(place)` | Looks there whatever he does, until the next order |
+| `push(velocity)` | Throws him. He lands and goes on with his order |
+
+- **An order stands until you give another.** The same word again is the same order, and only its goal moves. So a rule
+  may give its orders every tick, and one who is sent to somebody follows him. `walker.running()` before an order makes
+  it one to run.
+- **`walker.going()` says how it goes:** `Walking`, `Arrived`, `Waiting`, `NoWay` or `Falling`. `walker.stood()` is how
+  long he has been where he was sent.
+- **No way there?** He goes as near as he can and stands, and `going()` is `NoWay`. He sets off by himself when a way
+  opens. The terminal says once why: *Entity(3) finds no way to (12, 3, 4): a step of 0.5 m, and it climbs 0.3 m.*
+- **He walks up steps of 0.3 m and slopes of 45 degrees,** as `move_shape` does with its `step_up`. His size is his
+  collider's. He takes the way his body fits through, so somebody larger may have to go round.
+- **To choose what is ground and wall,** name the layers: `Walker3d::new().on((GROUND, GLASS))`. Without it every solid
+  piece counts, unseen boxes too.
+- `walker.velocity()` with `going()` tells what draws him whether he stands, walks or runs.
+
+## A square with two hundred people
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const STALL: Mark = Mark::new("stall");
+
+#[derive(Component)]
+struct Shopper;
+
+fn square(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter((build, fill));
+    scene.rules((shop, walkers3d::step));
+}
+
+fn build(mut level: LevelMut3d) {
+    for i in 0..12 {
+        let out = Angle::turns(Num::from(i) / 12).direction_xz() * 14;
+        let stall = Model::cuboid(3, 2.4, 2).standing().material(Color::hex(0xb8604a));
+        level.add(stall, out, GROUND);
+        level.set_mark(STALL, out * num(0.8));
+    }
+}
+
+fn fill(walkable: Walkable3d, mut entities: Entities, mut random: Random) {
+    for _ in 0..200 {
+        entities.spawn((
+            Transform3d::from(walkable.somewhere(Vec3::ZERO, 20, &mut random)),
+            Collider3d::capsule(0.35, 1.8).standing(),
+            Model::capsule(0.25, 1.8).standing(),
+            Walker3d::new().walks(random.between(num(1.1), num(1.6))),
+            Shopper,
+        ));
+    }
+}
+
+fn shop(mut people: Query<(Entity, &mut Walker3d), With<Shopper>>, level: Level3d, random: Random) {
+    let stalls: Vec<Vec3> = level.marks(STALL).collect();
+    for (me, walker) in &mut people {
+        if walker.stood() > seconds(4)
+            && let Some(&stall) = random.for_entity(me).pick(&stalls)
+        {
+            walker.walk_to(stall);
+        }
+    }
+}
+
+fn main() -> Result {
+    let mut game = Game::new("Square").max_entities(1_000).scene(square).test()?;
+    game.step_ticks(60)
+}
+```
+
+- **They see one another coming** and give way in time, as people do. Whoever is stopped by those who already stand where
+  he was sent has arrived too.
+- **Draw people 0.7 as wide as their colliders,** as here. Shoulders give, so a crowd stands that near, and nearer in a
+  press. `.apart(0.5)` likes more room round it.
+- **At a narrow door they take turns,** one side for ten seconds and then the other.
+- **They go round a player and never push him.** If he fills a doorway, those who want to pass wait, `going()` is
+  `Waiting`, and they go on when he leaves. When he shoulders into one, that one steps aside.
+
+`Walkable3d` answers a rule's own questions about the ground: `somewhere(near, within, &mut random)`, `nearest(place)`
+and `way(from, to)`, the metres to walk or `None`. It means a body of 0.35 by 1.8 m. Ask for another with
+`walkable.sized(0.6, 1.1)`, and for layers with `.on(GROUND)`. A way costs a search, so do not ask for many in one tick.
+
+## When the level changes
+
+- **A rule edits the level** and the ground follows, usually in the same tick. Whoever was going that way turns.
+- **A crate or a cart** is a box or a compound with a `Body3d`. Once it has lain still for a second it is ground: people
+  go round it, or over it when it is no higher than a step. While it moves they make room.
+- **A thrown crate** flies through a walker without a body. Give him `Body3d::kinematic()` and name `physics3d::step`
+  after `walkers3d::step`: it bounces off him, light or heavy. To knock him over, `push` him in a rule that reads
+  `Contact3d`.
+
+## What it costs
+
+What a tick pays for `walkers3d::step`, by how many walk: 200 in the square, and more in a town of 200 by 200 m with
+eighty houses. These are medians on an M3 Max that built other programs meanwhile. The simulator runs on that Mac too,
+and no phone has been timed yet.
+
+| | 200 | 2,000 | 10,000 |
+|---|---|---|---|
+| Each tick on the Mac | 0.4 ms | 3 ms | 15 ms |
+| Each tick in Chrome | 0.5 ms | 4 ms | 20 ms |
+| Each tick in the iPhone simulator | 0.4 ms | 4 ms | 18 ms |
+| Entering the scene, on the Mac and in Chrome | 0.05 and 0.13 s | 0.05 and 0.4 s | 0.1 and 0.5 s |
+
+The engine makes the ground near the walkers and the marks before the first picture and the rest of a big level while
+the game runs. Until that is done, a tick in the town costs up to twice as much. Entering a scene again takes a quarter
+of the time.
+
+The 400 walkers nearest a player steer every tick, or as many as you say:
+`scene.walkers3d(Walkers3d::default().in_full(800))`. The rest steer 15 times a second and glide between.
+
+## See it, and test it
+
+Ask `thrum mcp`'s [`picture`](agent.md) with `minds: true`, and the game is drawn with the ground its walkers know and
+everybody's way over it. The tile of ground that is missing, or the way that ends at a wall, shows at once.
+
+A test steps the game until somebody has got there:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Guard;
+
+fn post(mut entities: Entities) {
+    let body = Collider3d::capsule(0.35, 1.8).standing();
+    entities.spawn((Transform3d::ORIGIN, body, Walker3d::new(), Guard));
+}
+
+fn send(mut guards: Query<&mut Walker3d, With<Guard>>) {
+    for walker in &mut guards {
+        walker.run_to(vec3(6, 0, 0));
+    }
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat());
+    scene.on_enter(post);
+    scene.rules((send, walkers3d::step));
+}
+
+fn main() -> Result {
+    let mut game = Game::new("Guard").scene(yard).test()?;
+    game.step()?;
+    let guard = game.single::<With<Guard>>()?;
+    game.step_until(seconds(4), |game| Ok(game.get::<Walker3d>(guard)?.arrived()))?;
+    let at = game.get::<Transform3d>(guard)?.position;
+    assert!(at.distance(vec3(6, 0, 0)) < 0.2);
+    Ok(())
+}
+```
 
 # Run on the Mac, in Chrome and on the simulator
 
@@ -7081,7 +7289,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures. `minds` draws what the [walkers](minds.md) of a 3D game have in mind over it, their ground and their ways. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `reload` | Apply saved game code, content, shaders and art in a started solo game. |
 | `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `costs` adds the replayed picture's cost report. |
@@ -7575,7 +7783,7 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, and `lamps`, with `shown`, `left_out` and `most` |
-| `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `picture` | `step?`, `minds?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
 | `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
@@ -9287,6 +9495,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Walk the way the player looks | `Aim::walk` with the stick | [Make a 3D scene](scenes3d.md) |
 | Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |
+| Send a guard or a crowd somewhere, round walls and one another | `Walker3d` and `walkers3d::step` | [Characters who find their own way](minds.md) |
+| Ask where one can walk, and how far it is | `Walkable3d` | [Characters who find their own way](minds.md) |
 | Find what is near a point or hit by a shot | `Near`, `Found` and `Swept` | [Levels and character moves in 2D](levels.md) |
 | Use numbers that agree on every machine | `Num`, `Vec2` and `Angle` | [Numbers, time and space](numbers.md) |
 | Wait a number of seconds in a rule | `Timer`, `Cooldown` and `Seconds` | [Numbers, time and space](numbers.md) |
@@ -9483,6 +9693,9 @@ command that built the game.
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Do what the message says: most often, export it again as a `.glb` with triangles, PNG or JPEG images and no mesh compression, or rename one ([models](models.md)). |
+| T0627 | A scene has a `Walker3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters who find their way](minds.md)). |
+| T0628 | A `Walker3d` has no upright capsule to say how big it is, a body that only forces move, or more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
+| T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one. |
 
 ### Matches: T08
 
@@ -13131,6 +13344,33 @@ use thrum::{Data, Num};
 assert!(Num::provided().is_none());
 ```
 
+### `Data::level3d_changed`
+
+```rust
+fn level3d_changed(&mut self, _before: &Level3d<'_>, _after: &Level3d<'_>)
+```
+
+Take in an edit of the 3D level the moment it stands.
+
+```rust
+use thrum::{Data, Level3d, Num};
+fn edited(mut score: Num, before: &Level3d<'_>, after: &Level3d<'_>) { score.level3d_changed(before, after); }
+```
+
+### `Data::hand_over`
+
+```rust
+fn hand_over(&self, _level: &Level3d<'_>) -> Vec<Vec<u8>>
+```
+
+What a reload of the code hands over besides the world, so that the new code need not work it out
+again.
+
+```rust
+use thrum::{Data, Level3d, Num};
+fn carried(level: &Level3d<'_>) -> bool { !Num::ONE.hand_over(level).is_empty() }
+```
+
 ### `Data::rigid`
 
 ```rust
@@ -13938,7 +14178,7 @@ use thrum::Entity;
 fn remember(entity: Entity) -> Option<Entity> { Some(entity) }
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `QueryData`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `From<Entity>`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `QueryData`.
 
 ## `thrum::Error`
 
@@ -14979,6 +15219,43 @@ Set the number of ticks per simulated second.
 ```rust
 let _builder = builder.tick_rate(30);
 ```
+
+## `thrum::Goal3d`
+
+```rust
+pub enum Goal3d {
+    Place(Vec3),
+    Entity(Entity),
+}
+```
+
+Where an order sends a walker: a place, or an entity, whose place it follows.
+```rust
+use thrum::prelude::*;
+assert_eq!(Goal3d::from(vec3(1, 0, 2)), Goal3d::Place(vec3(1, 0, 2)));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Entity>`, `From<Vec3>`, `PartialEq`.
+
+## `thrum::Going`
+
+```rust
+pub enum Going {
+    Arrived,
+    Walking,
+    Waiting,
+    NoWay,
+    Falling,
+}
+```
+
+How a walker's order goes, from [`Walker3d::going`].
+```rust
+use thrum::prelude::*;
+fn stuck(walker: &Walker3d) -> bool { matches!(walker.going(), Going::Waiting | Going::NoWay) }
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Eq`, `PartialEq`.
 
 ## `thrum::Ground`
 
@@ -23163,6 +23440,19 @@ use thrum::prelude::*;
 Scene::<()>::default().physics3d(Physics3d::gravity(vec3(0, -2, 0)).report_above(6));
 ```
 
+### `Scene::walkers3d`
+
+```rust
+pub fn walkers3d(&mut self, walkers: Walkers3d)
+```
+
+Set how the scene's walkers are worked out: how many of them steer every tick. A scene that
+names `walkers3d::step` and sets nothing steers the 400 nearest a player every tick.
+```rust
+use thrum::prelude::*;
+Scene::<()>::default().walkers3d(Walkers3d::default().in_full(800));
+```
+
 ### `Scene::tiles`
 
 ```rust
@@ -30447,6 +30737,383 @@ use thrum::prelude::*;
 assert_eq!(vec3(1.5, -2.5, 4.0).f32(), [1.5_f32, -2.5_f32, 4.0_f32]);
 ```
 
+## `thrum::Walkable3d`
+
+```rust
+pub struct Walkable3d<'t> {
+    /* private fields */
+}
+```
+
+The ground walkers can walk on, for a rule that chooses places. In an `on_enter` rule after the
+one that builds the level, it makes the ground it is asked about. In play it knows what is made
+so far, nearest the walkers first.
+
+It answers for the scene's first sort of walker, or for one of 0.35 by 1.8 m on every layer. Say
+another size with [`sized`](Self::sized) and other layers with [`on`](Self::on).
+```rust
+use thrum::prelude::*;
+fn fill(walkable: Walkable3d, mut entities: Entities, mut random: Random) {
+    for _ in 0..20 {
+        let place = walkable.somewhere(Vec3::ZERO, 12, &mut random);
+        entities.spawn((
+            Transform3d::from(place),
+            Collider3d::capsule(0.35, 1.8).standing(),
+            Walker3d::new(),
+        ));
+    }
+}
+fn square(scene: &mut Scene) {
+    scene.ground(Ground::flat());
+    scene.on_enter(fill);
+    scene.rules(walkers3d::step);
+}
+Game::new("Square").scene(square).test().unwrap().step().unwrap();
+```
+
+### `Walkable3d::sized`
+
+```rust
+pub fn sized(self, radius: impl Into<Num>, height: impl Into<Num>) -> Self
+```
+
+Ask for a body of this radius and height, as its collider has them.
+```rust
+use thrum::prelude::*;
+fn den(walkable: Walkable3d) -> Option<Vec3> { walkable.sized(0.6, 1.1).nearest(vec3(8, 0, 2)) }
+```
+
+### `Walkable3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Ask for one who walks on these layers.
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn post(walkable: Walkable3d) -> Option<Vec3> { walkable.on(GROUND).nearest(Vec3::ZERO) }
+```
+
+### `Walkable3d::nearest`
+
+```rust
+pub fn nearest(&self, place: Vec3) -> Option<Vec3>
+```
+
+The nearest place a walker can stand, if there is one within two metres.
+```rust
+use thrum::prelude::*;
+fn drop_off(walkable: Walkable3d, cart: &Transform3d) -> Vec3 {
+    walkable.nearest(cart.position).unwrap_or(cart.position)
+}
+```
+
+### `Walkable3d::somewhere`
+
+```rust
+pub fn somewhere(&self, near: Vec3, within: impl Into<Num>, random: &mut Random) -> Vec3
+```
+
+A place to walk to within a distance of another, any as likely as the next. It can be reached
+from there without leaving the circle, and is the place itself when there is no ground.
+```rust
+use thrum::prelude::*;
+fn stroll(walkable: Walkable3d, mut random: Random) -> Vec3 {
+    walkable.somewhere(vec3(4, 0, 0), 8, &mut random)
+}
+```
+
+### `Walkable3d::way`
+
+```rust
+pub fn way(&self, from: Vec3, to: Vec3) -> Option<Num>
+```
+
+How many metres it is to walk from one place to another, or nothing when no way leads there.
+This looks for the way each time, so ask it seldom.
+```rust
+use thrum::prelude::*;
+fn near(walkable: Walkable3d, from: Vec3, to: Vec3) -> bool {
+    walkable.way(from, to).is_some_and(|metres| metres < 30)
+}
+```
+
+## `thrum::Walker3d`
+
+```rust
+pub struct Walker3d {
+    /* private fields */
+}
+```
+
+Somebody who finds his own way: a guard, a shopper, a deer. He stands on the ground with an upright
+[`Collider3d::capsule`] and goes where a rule tells him once [`step`] is among the scene's rules.
+
+An order stands until another is given. The same word again is the same order, and only its goal
+moves, so a rule gives its orders every tick.
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Guard;
+fn post(mut entities: Entities) {
+    entities.spawn((
+        Transform3d::at(4, 0, 0),
+        Collider3d::capsule(0.35, 1.8).standing(),
+        Walker3d::new().walks(1.4).runs(4),
+        Guard,
+    ));
+}
+fn guard(mut guards: Query<&mut Walker3d, With<Guard>>) {
+    for walker in &mut guards {
+        walker.walk_to(vec3(-4, 0, 0));
+    }
+}
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat());
+    scene.on_enter(post);
+    scene.rules((guard, walkers3d::step));
+}
+let mut game = Game::new("Guard").scene(yard).test()?;
+let guard = { game.step()?; game.single::<With<Guard>>()? };
+game.step_until(seconds(8), |game| Ok(game.get::<Walker3d>(guard)?.arrived()))
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
+
+### `Walker3d::new`
+
+```rust
+pub const fn new() -> Self
+```
+
+Somebody who walks at 1.4 m a second, runs at 4 and stands until he is told to go somewhere.
+```rust
+use thrum::prelude::*;
+assert_eq!(Walker3d::new().going(), Going::Arrived);
+```
+
+### `Walker3d::walks`
+
+```rust
+pub fn walks(self, speed: impl Into<Num>) -> Self
+```
+
+Set how fast it walks, in metres a second.
+```rust
+use thrum::prelude::*;
+let _stroller = Walker3d::new().walks(1.1);
+```
+
+### `Walker3d::runs`
+
+```rust
+pub fn runs(self, speed: impl Into<Num>) -> Self
+```
+
+Set how fast it runs, in metres a second.
+```rust
+use thrum::prelude::*;
+let _guard = Walker3d::new().walks(1.4).runs(4);
+```
+
+### `Walker3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Choose the layers whose solid pieces are ground and wall to it, up to four. Without this every
+solid piece of the level is.
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+const GLASS: Layer = Layer::new("glass");
+let _visitor = Walker3d::new().on((GROUND, GLASS));
+```
+
+### `Walker3d::apart`
+
+```rust
+pub fn apart(self, room: impl Into<Num>) -> Self
+```
+
+Set how much room it likes round it, in metres. It is 0.15 without this.
+```rust
+use thrum::prelude::*;
+let _shy = Walker3d::new().apart(0.5);
+```
+
+### `Walker3d::walk_to`
+
+```rust
+pub fn walk_to(&mut self, goal: impl Into<Goal3d>)
+```
+
+Walk to a place, or to within a metre of an entity, and stand there.
+```rust
+use thrum::prelude::*;
+fn come(mut walkers: Query<&mut Walker3d>) {
+    for walker in &mut walkers { walker.walk_to(vec3(0, 0, 5)); }
+}
+```
+
+### `Walker3d::run_to`
+
+```rust
+pub fn run_to(&mut self, goal: impl Into<Goal3d>)
+```
+
+Run to a place, or to within a metre of an entity, and stand there.
+```rust
+use thrum::prelude::*;
+fn chase(mut dogs: Query<&mut Walker3d>, thief: Entity) {
+    for dog in &mut dogs { dog.run_to(thief); }
+}
+```
+
+### `Walker3d::running`
+
+```rust
+pub fn running(&mut self) -> &mut Self
+```
+
+Have the order that follows be run and not walked.
+```rust
+use thrum::prelude::*;
+fn hurry(walker: &mut Walker3d, home: Vec3) { walker.running().walk_to(home); }
+```
+
+### `Walker3d::stop`
+
+```rust
+pub fn stop(&mut self)
+```
+
+Stand still, wherever it is.
+```rust
+use thrum::prelude::*;
+fn halt(mut walkers: Query<&mut Walker3d>) {
+    for walker in &mut walkers { walker.stop(); }
+}
+```
+
+### `Walker3d::face`
+
+```rust
+pub fn face(&mut self, place: Vec3)
+```
+
+Look toward a place whatever it does, until the next order.
+```rust
+use thrum::prelude::*;
+fn watch(walker: &mut Walker3d, door: Vec3) { walker.stop(); walker.face(door); }
+```
+
+### `Walker3d::push`
+
+```rust
+pub fn push(&mut self, velocity: Vec3)
+```
+
+Throw it, by a velocity in metres a second added to its own. It lands, and then goes on with
+its order.
+```rust
+use thrum::prelude::*;
+fn kick(walker: &mut Walker3d, away: Vec3) { walker.push(away * 3 + vec3(0, 3, 0)); }
+```
+
+### `Walker3d::going`
+
+```rust
+pub const fn going(&self) -> Going
+```
+
+How its order goes.
+```rust
+use thrum::prelude::*;
+fn lost(walker: &Walker3d) -> bool { walker.going() == Going::NoWay }
+```
+
+### `Walker3d::arrived`
+
+```rust
+pub fn arrived(&self) -> bool
+```
+
+Whether it stands where it was sent. Whoever is stopped by those who have arrived has too.
+```rust
+use thrum::prelude::*;
+assert!(Walker3d::new().arrived());
+```
+
+### `Walker3d::stood`
+
+```rust
+pub const fn stood(&self) -> Seconds
+```
+
+How long it has stood where it was sent, or as near as any way leads. Zero while it goes.
+```rust
+use thrum::prelude::*;
+fn bored(walker: &Walker3d) -> bool { walker.stood() > seconds(4) }
+```
+
+### `Walker3d::velocity`
+
+```rust
+pub const fn velocity(&self) -> Vec3
+```
+
+How it moves, in metres a second: across the ground as it walks, and any way as it falls.
+What draws it reads this, with [`Self::going`], to choose between standing, walking and running.
+```rust
+use thrum::prelude::*;
+fn pace(walker: &Walker3d) -> Num { walker.velocity().length() }
+```
+
+### `Walker3d::is_running`
+
+```rust
+pub fn is_running(&self) -> bool
+```
+
+Whether its order is to be run.
+```rust
+use thrum::prelude::*;
+assert!(!Walker3d::new().is_running());
+```
+
+## `thrum::Walkers3d`
+
+```rust
+pub struct Walkers3d {
+    /* private fields */
+}
+```
+
+How a scene's walkers are worked out, set with [`Scene::walkers3d`](crate::Scene::walkers3d).
+```rust
+use thrum::prelude::*;
+let mut scene = Scene::<()>::default();
+scene.walkers3d(Walkers3d::default().in_full(800));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`, `Resource`.
+
+### `Walkers3d::in_full`
+
+```rust
+pub const fn in_full(self, walkers: u32) -> Self
+```
+
+Steer this many walkers every tick, those nearest a player. The rest steer 15 times a second
+and glide between. It is 400 without this.
+```rust
+use thrum::prelude::*;
+let _stadium = Walkers3d::default().in_full(2_000);
+```
+
 ## `thrum::With`
 
 ```rust
@@ -30666,3 +31333,27 @@ Make a vector from three portable coordinates.
 use thrum::prelude::*;
 assert_eq!(vec3(0, 0, 0), Vec3::ZERO);
 ```
+
+## `thrum::walkers3d::step`
+
+```rust
+pub fn step(walkers: Query<'_, (Entity, &'_ mut Walker3d, &'_ mut Transform3d, &'_ Collider3d, Option<&'_ Body3d>)>, others: Query<'_, (Entity, &'_ Transform3d, &'_ Collider3d, Option<&'_ Body3d>), Without<Walker3d>>, places: Query<'_, &Transform3d, Without<Walker3d>>, footing: Footing<'_>, players: Players<'_>, tick: Tick) -> Result
+```
+
+The walkers' step, named once in a scene's rules after the rules that give orders and before
+`physics3d::step`. It takes in what has changed in the level, finds the ways asked for, steers
+everybody and moves them. A rule before it reads how orders went a tick ago, and a rule after it
+sees where people are now.
+```rust
+use thrum::prelude::*;
+fn orders(mut walkers: Query<&mut Walker3d>) {
+    for walker in &mut walkers { walker.walk_to(vec3(3, 0, 0)); }
+}
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat());
+    scene.rules((orders, walkers3d::step, physics3d::step));
+}
+Game::new("Yard").scene(yard).test().unwrap().step().unwrap();
+```
+#### Errors
+A walker has no standing capsule, or a scene has a fifth sort of walker.

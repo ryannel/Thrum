@@ -25,7 +25,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | 3D rigid bodies | `thrum-dynamics3d` | [DYNAMICS-3D](DYNAMICS-3D/DESIGN.md) |
 | Ropes, cloth and soft bodies | `thrum-deformables` | [DEFORMABLES](DEFORMABLES/DESIGN.md) |
 | Finding a way | `thrum-nav`, `thrum-nav-overlay`, `thrum-nav-fixtures` | [NAVIGATION](NAVIGATION/DESIGN.md) |
-| Characters that notice, choose and act | `thrum-npc` | [NPC](NPC/DESIGN.md) |
+| Characters that notice, choose and act, and crowds that keep apart | `thrum-npc` | [NPC](NPC/DESIGN.md) |
 | Poses, gaits and planted feet, and drawing animated bodies | `thrum-animation`, `thrum-asset-gpu` | [ANIMATION](ANIMATION/DESIGN.md) |
 | Sessions, prediction, sockets and invite codes | `thrum-network`, `thrum-transport`, `thrum-matches` | [SESSION](SESSION/DESIGN.md), [TRANSPORT](TRANSPORT/DESIGN.md), [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md) |
 

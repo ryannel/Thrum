@@ -1,11 +1,11 @@
 # Characters with a mind of their own
 
-Part 1 is the book page `docs/sdk/minds.md` as it reads when the work is done. Part 2 is for the builder.
+Finding a way and walking in a crowd are built, and [their chapter](../../sdk/minds.md) is in the book. Part 1 is what the
+rest adds to that chapter, as it reads when the work is done. Part 2 is for the builder.
 
-# Part 1. The book page
+# Part 1. What the book page gains
 
-You say what a character wants and when. The engine finds the way over the level you built, keeps people off the walls
-and apart, and makes the far ones cheap. There is no map to make. Examples start with `use thrum::prelude::*;`.
+You say what a character wants and when. Examples start with `use thrum::prelude::*;`.
 
 ## A guard
 
@@ -63,7 +63,6 @@ A noise is what a rule makes: `noises.make(at.position, 12)`, with a `ResMut<Noi
 
 | Order | What it does | It chooses another place when |
 |---|---|---|
-| `walk_to(x)`, `run_to(x)` | Goes there and stands, a metre short of a person | `x` moves a step away |
 | `follow(who, 2.5)` | Stays that near, runs when left behind, steps aside | `who` is farther off |
 | `walk_round(MARK, rest)` | Goes from mark to mark, later from where it left off | It has rested and looked about |
 | `wander(place, 12)` | Strolls about near a place | It has rested, or its stroll ends too far off |
@@ -72,65 +71,18 @@ A noise is what a rule makes: `noises.make(at.position, 12)`, with a `ResMut<Noi
 | `take_place(MARK)` | Takes the nearest free one of these marks, or waits for one | Never, until another order |
 | `take_cover(from, 12)` | Goes where its eyes and middle can't be seen from there | They could be |
 | `peek(at)` | Steps out, or stands up, to where it sees that | It doesn't. It remembers its cover |
-| `stop()`, `face(place)`, `push(velocity)` | Stands; looks there whatever it does; is thrown and lands | |
 
-It walks unless you say `run_to`, `flee` or `walker.running()` before the order. After `walker.crouching()` it goes at
-half its pace with its collider at 0.6 of the height, and a wall of 1 m hides it. Lower a player's collider when he
-crouches and it hides him too. A walker turns the way it goes, a full turn a second at most. Its size is its collider's.
+These join `walk_to`, `run_to`, `stop`, `face` and `push`. It walks unless you say `flee` or `walker.running()` before
+the order. After `walker.crouching()` it goes at half its pace with its collider at 0.6 of the height, and a wall of 1 m
+hides it. Lower a player's collider when he crouches and it hides him too.
 
-`walker.going()` says how it goes: `Walking`, `Arrived`, `Waiting`, `NoWay`, `Door(entity)`, `Climbing`, `Jumping`,
-`Riding` or `Falling`. `walker.stood()` is how long it has been where it was sent. Whoever is stopped by those who have
-arrived has arrived too. What it can do goes in the spawn: `Walker3d::new().climbs().jumps().opens(DOORS)`.
-`.apart(0.5)` likes that much room round it, and `.keeps_with(DEER)` moves with others on that layer as a herd does.
+`walker.going()` can also be `Door(entity)`, `Climbing`, `Jumping` or `Riding`. What it can do goes in the spawn:
+`Walker3d::new().climbs().jumps().opens(DOORS)`. `.keeps_with(DEER)` moves with others on that layer as a herd does.
 
-- **What stops it, and what hides.** Every solid piece of the level is ground and wall to a walker, and every drawn one
-  hides what is behind it. An unseen box at a yard's edge stops a walk and no look. To choose, name the layers, of
-  unseen boxes too: `Walker3d::new().on((GROUND, GLASS))` as in a move, and
-  `Senses3d::of(PEOPLE).walls((GROUND, HEDGE))` as in `Acoustics`. Now glass stops only a walk, and a hedge only a look.
-- **Shoulders give.** Draw people 0.7 as wide as their colliders. A crowd stands that near, and nearer in a press.
-
-## A square with two hundred people
-
-```rust
-const GROUND: Layer = Layer::new("ground");
-const STALL: Mark = Mark::new("stall");
-#[derive(Component)] struct Shopper;
-
-fn square(scene: &mut Scene) {
-    scene.ground(Ground::flat().on(GROUND));
-    scene.on_enter((build, fill));
-    scene.rules((shop, walkers3d::step));
-}
-
-fn build(mut level: LevelMut3d) {
-    for i in 0..12 {
-        let out = Angle::turns(Num::from(i) / 12).direction_xz() * 14;
-        level.add(Model::cuboid(3, 2.4, 2).standing().material(Color::hex(0xb8604a)), out, GROUND);
-        level.set_mark(STALL, out * num(0.8));
-    }
-}
-
-fn fill(walkable: Walkable3d, mut entities: Entities, mut random: Random) {
-    for _ in 0..200 {
-        let at = Transform3d::from(walkable.somewhere(Vec3::ZERO, 20, &mut random));
-        let body = (Collider3d::capsule(0.35, 1.8).standing(), Model::capsule(0.25, 1.8).standing());
-        let walker = Walker3d::new().walks(random.between(num(1.1), num(1.6)));
-        entities.spawn((at, body.0, body.1, walker, Shopper));
-    }
-}
-
-fn shop(mut people: Query<(Entity, &mut Walker3d), With<Shopper>>, level: Level3d, random: Random) {
-    let stalls: Vec<Vec3> = level.marks(STALL).collect();
-    for (me, walker) in &mut people {
-        if walker.stood() > seconds(4) && let Some(&stall) = random.for_entity(me).pick(&stalls) {
-            walker.walk_to(stall);
-        }
-    }
-}
-```
-
-Its game needs `.max_entities(1_000)`. `Walkable3d` knows the ground: `somewhere(near, within, &mut random)`,
-`nearest(place)` and `way(from, to)`, the metres to walk or `None`. Ask that one [in turns](lane.md#think-in-turns).
+**What hides.** Every solid piece of the level is ground and wall to a walker, and every drawn one hides what is behind
+it. An unseen box at a yard's edge stops a walk and no look. To choose, name the layers, of unseen boxes too:
+`Senses3d::of(PEOPLE).walls((GROUND, HEDGE))` as in `Acoustics`. With `Walker3d::new().on((GROUND, GLASS))` glass then
+stops only a walk, and a hedge only a look.
 
 ## A herd that weighs what it wants
 
@@ -188,39 +140,23 @@ one was. A friend is one line, `walker.follow(*hero, 2.5)`, and with `.climbs().
 you. So is a swarm in 2D, `bug.run_to(hero.position)` on a `Walker2d`. There the words have `2d` for `3d`, the rule is
 `walkers::step`, solid tiles are walls and the ground is seen from above. A side-on platformer has none.
 
-## When the level changes
+## Lifts, doors and ladders
 
-- **A rule edits the level** and the ground follows, usually in the same tick. Whoever was going that way turns.
-- **A crate, a cart or a lift** is a box or a compound with a `Body3d`. Still for a second, it is ground: people go
-  round it, or over it when it is no higher than a step. While it moves they make room, and it carries whoever is on it.
-- **People are never ground,** however long they stand. Walkers go round a player and never push him, and a walker in
-  the way steps aside. If a player fills a doorway the others wait, and `going()` is `Waiting`.
-- **A thrown crate** flies through a walker without a body. Give him `Body3d::kinematic()` and name `physics3d::step`
-  after `walkers3d::step`: it bounces off him, light or heavy, he shoves what he walks into, and what falls on his head
-  lies there. To knock him over, `push` him in a rule that reads `Contact3d`.
+- **A lift** is a box with a `Body3d`, ground while it lies still as a crate is, and it carries whoever is on it.
 - **A ladder or a gap** is something you add: `level.ladder(foot, top, GROUND)`, `level.leap(from, to, GROUND)`.
 - **A door** is an entity on a layer a walker `opens`. The walker stops with `Going::Door(door)`, your rule opens it,
   and the walker goes on once it is out of the way. A shut door hides what is behind it, and so does a crate.
-- **No way there?** It goes as near as it can and stands, and `going()` is `NoWay`. It sets off by itself when a way
-  opens. The terminal says once why: *guard 3 finds no way to (12, 3, 4): a step of 0.5 m, and it climbs 0.3 m.*
 
 ## What happens in a tick
 
 Your rules run every tick for everyone. Then `walkers3d::step` takes in what changed in the level, finds the ways asked
 for, steers and moves everyone, and last looks and listens. A rule before it gives orders and reads what was noticed a
-tick ago. A rule after it sees where people are now, and a noise it makes is heard in the next tick. The 400 nearest a
-player steer every tick, or as many as you say: `scene.walkers3d(Walkers3d::default().in_full(800))`. The rest steer 15
-times a second and glide between. *Estimated, until slice 2 times it:* on a fast Mac the step takes 0.4 ms for 200
-people, 1.5 for 2,000 and 3.5 for 10,000, and 2 more while ground is being made; in Chrome a third to a half more.
-
-Up to 90 by 90 m the whole ground is made as the scene opens, behind your [loading screen](lane.md#enter-a-big-scene): a
-quarter of a second at most, a third in Chrome. In a larger level the rest follows in play, nearest the walkers first.
-At 200 by 200 m that takes 8 seconds, and whoever is sent farther is `Waiting` until then.
+tick ago. A rule after it sees where people are now, and a noise it makes is heard in the next tick.
 
 ## See what it thinks, and test it
 
-Press F1 and choose **Minds**, or ask `thrum mcp`'s `picture` with `minds: true`. The game shows the ground, each one's
-way, its cone of sight, what it remembers and its scores. The tool `minds` answers in words for one entity:
+Press F1 and choose **Minds**, or ask `thrum mcp`'s `picture` with `minds: true`. Beside the ground and each one's way the
+game shows its cone of sight, what it remembers and its scores. The tool `minds` answers in words for one entity:
 
 ```text
 guard 3   order  running search (4.0, 0, 9.5) within 8, for 3.2 s, last given at src/rules.rs:320
@@ -243,25 +179,26 @@ fn a_noise_brings_the_guard() -> Result {
 }
 ```
 
-T0627 says that no rule of a scene with walkers is the step, T0628 that a walker has no standing capsule, T0629 that a
-scene has a fifth sort of walker, by size or by `on`, and T0630 that an order names a mark not set.
+T0630 says that an order names a mark not set.
 
 # Part 2. Build notes
 
 Timings are from an M3 Max, one worker unless said, at a load average of 15 to 60: medians, or the best of four. "V8" is
-the same code as WebAssembly without SIMD in Node 24, and gave the same digests. **Nothing has run on an iPhone, and the
-real step is not built.** The page's code compiles and ran over a throwaway step: in the real template the guard climbs
-to the terrace, stands under a bell on the gate tower, goes back to his round and chases the hero into the gallery. Not
-tried: `crouching`, `on`, `walls`, doors, lifts, ladders, 2D.
+the same code as WebAssembly without SIMD in Node 24, and gave the same digests. **The first half of the step is built**
+([the chapter](../../sdk/minds.md)) and gives one digest on the Mac, in Chrome and on the iPhone simulator. No phone has
+run it. The rest of the page's code compiles and ran over a throwaway step: in the real template the guard climbs to the
+terrace, stands under a bell on the gate tower, goes back to his round and chases the hero into the gallery. Not tried:
+`crouching`, `walls`, doors, lifts, ladders, 2D.
 
 ## What exists, and what becomes of it
 
 `thrum-nav` (8,300 lines) makes tiles of ground from a `FixedLevel` and finds ways. `thrum-npc` (20,000) has the parts
-of a character and leaves nine passes, their order and all storage to its host. No SDK game reaches them.
+of a character and leaves nine passes, their order and all storage to its host. An SDK game reaches the first through
+`Walker3d`, and of the second only its `Crowd`.
 
 | Part | Becomes |
 |---|---|
-| Nav: tiles and their price, gates, links, overlay geometry | Kept. Add a flat graph, trees, sliding |
+| Nav: tiles and their price, gates, links, overlay geometry | Kept, with a flat graph (`Ground`), trees and sliding beside them |
 | Nav: a search for each character (`route.rs`), `coarse.rs`, the cooked file | Left to `trek-3d` and the valley walk |
 | NPC: steering and flock terms, senses, scoring, spots | Kept behind the page's words. Mend hearing: it never forgets |
 | NPC: ORCA, neighbour search, tiers, cadence, wake | Replaced: decisions 7 and 14 |
@@ -306,17 +243,20 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
 5. **Memory belongs to the senses, and an order says which memory it is for:** a `Noticed` turns into a goal that
    carries when it began. That memory's clock waits until the walker first stops for the order, not at each corner of a
    search. Somebody just lost is followed for half a second more, so a chase turns the corner.
-6. **One tree for each goal.** Grown from the goal over the flat graph, it gives all their next polygon, and a funnel
-   along it the next corner. Over a town of 5,300 polygons it takes 0.23 ms (V8 0.32) for any number of people; today's
-   search takes 1.7 ms (2.0) for one who goes 110 m. A tick settles 20,000 polygons at most, oldest order first.
+6. **One tree for each goal.** Grown from the goal over the flat graph, it gives everybody his next two corners. A way out
+   of a polygon remembers its next corner and how much of its gap is seen from there, so ways are straight over open
+   ground, and a walker reads his in 50 ns. One way for each polygon, measured from gap to gap, was tried first: it grew
+   six times faster and sent people 50 degrees off over a plain. Over a town of 5,300 polygons a tree takes 1.5 ms for any
+   number of people; a search takes 1.7 ms for one who goes 110 m. A tick settles 10,000 ways at most, oldest order first.
 7. **Steer by the time until contact, then push apart what still touches,** by half each. People do the
    [first](https://arxiv.org/abs/1412.1082). ORCA promises no contact, so it locks: two groups of 30 did not pass each
    other within 180 s in openings of 0.9, 1.2 and 1.5 m, and this took 163, 95 and 64. Bodies count as 0.7 of their
-   colliders' width: in a square of 200 no two middles came nearer than 0.499 m. **Who is stopped by those who have
-   arrived has arrived.** Of 2,000 sent to one spot 5 then end 15 cm or more inside a neighbour, and 871 without it.
+   colliders' width: in six squares of 200, ten minutes each with a player who shoulders through, no two middles came
+   nearer than 0.43 m. **Who is stopped by those who have arrived has arrived.** Of 2,000 sent to one spot 5 then end 15
+   cm or more inside a neighbour, and 871 without it.
 8. **Walkers ride the ground's surface,** whose edge already keeps a body's width from every wall. The kinematic move
-   takes 10 to 16 µs each, all of part 3 only 1.5. `move_shape` is for the air and lost ground. **Round the mesh's
-   `climb` up** (`thrum-nav/src/agent.rs:221`). Rounded down it shuts steps of exactly 0.3 m, such as the cloister's.
+   takes 10 to 16 µs each, all of part 3 only 1.5. `move_shape` is for the air and lost ground. The mesh's
+   `climb` is rounded up: rounded down it shuts steps of exactly 0.3 m, such as the cloister's.
 9. **Ground is made as the game runs, and paid for by `tile_price`,** known before a tile is built: 12,000 to 23,000 a
    ms on the Mac, 10,000 to 17,000 in V8, over floors, hills and 0.25 m terrain. Entering a scene spends 4 million,
    nearest the marks and walkers first, or where an `on_enter` rule asks. A tick spends 30,000, and 120,000 more on
@@ -344,8 +284,7 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
     else the farthest. In a yard of 40 m with one opening and a danger in chase, "the farthest place" passed within 2 m
     of it in 55 of 61 runs, and this in 5. Each choice takes 0.1 to 0.3 ms, paid from the polygons of decision 6.
 13. **Walkers move before `physics3d::step`,** which sweeps their kinematic bodies through the crates. Tried: a cube of
-    100 kg or 5 t thrown at 12 m/s stops at him. Spawn tuples end at six parts, which the guard fills: let `bundle!`
-    (`entity.rs`) go to eight.
+    100 kg or 5 t thrown at 12 m/s stops at him. Spawn tuples go to eight parts, as the guard fills six.
 14. **What gives way is counted in people, never in milliseconds:** first the steering of those beyond the 400 nearest a
     player, then looks (64 a tick, two rays of 4 to 13 µs each), new ways, new ground. Never your rules, nor the walls.
 
@@ -353,23 +292,19 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
     |---|---|---|---|
     | Part 3 with everyone in full, Mac; V8 | 0.33; 0.37 ms | 3.2; 3.8 ms | 17; 22 ms |
     | Part 3 with 400 in full, Mac; V8 | the same | 0.8; 0.97 ms | 1.8; 2.2 ms |
-    | Its columns through the SDK, Mac | 0.02 ms | 0.2 ms | 1.0 ms |
+    | The built step, parts 1 to 3 with 400 in full, Mac; Chrome | 0.40; 0.50 ms | 3.0; 4.2 ms | 15; 20 ms |
 
-    The page's figures add up parts 3 and 4, the columns and 30,000 of ground. New ways can add 1 ms, a changed wall 5.
+    Beside part 3 the built step looks up everybody's polygon and tree and writes him back, near or far. New ways can
+    add 1 ms, a changed wall 5. Part 4 is not in it.
     The price of 400: of 2,000 pressing on one spot 541 stood 5 cm or more into a neighbour, and 10 with all in full.
 15. **Four sorts of ground a scene,** by collider size and `on`; sizes within a tenth share one, and a crouch keeps its
     own. 2D lays its level flat and shares all but heights and eyes.
 
 ## Slices
 
-1. **Somebody finds the way.** Ground, trees, `walk_to`, `run_to`, `on`, `NoWay`, `Walkable3d`, the reload, ground and
-   way in the picture. *Proof:* one walker visits 200 random places in the cloister, terrace too, and enters no wall,
-   while a rule raises and drops one across its way. One digest on the Mac, in Chrome and on an iPhone, also after a
-   world image, a rewind and a replay taken while tiles and ways wait. Entry, the town and its reload timed on each.
-2. **A square of two hundred.** Decisions 7, 11, 13 and 14. *Proof:* the page's square for ten minutes with a player who
-   walks through, then stands in a doorway for a minute: no two middles nearer than 0.4 m, nobody stuck for 20 s but at
-   that door, and all through once he leaves. A thrown crate bounces. Somebody else judges it in motion. The page's
-   costs, timed on each device.
+Slices 1, "Somebody finds the way", and 2, "A square of two hundred", are built. `examples/walkers3d-sdk` is their proof:
+a house whose one visitor is barred again and again, the square, and the town that costs are measured on.
+
 3. **A guard who looks and listens.** Senses, noises, `walk_round`, `search`, `walls`, `minds`, the F1 view. *Proof:*
    somebody with only the page types it into a new cloister and is chased. The page's test, and one with a bell on the
    gate tower, after which he is on his round within 30 s. An agent with `thrum mcp` alone finds a planted fault.
@@ -391,7 +326,7 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
   day unseen, which only the scenes `herd-3d` and `npc-run` use. Slice 8 would delete them and both scenes. If a town
   that lives while you are away is wanted soon, they stay. No slice waits for this.
 - **Bare tiles.** A quarter of the flat town's tiles are only floor and take a fifth of its time. Give each one polygon.
-- **Another door** when a player fills this one: a price for the polygon he stands in (slice 2). **Hearing round
+- **Another door** when a player fills this one: a price for the polygon he stands in. **Hearing round
   corners:** noise goes through walls, the way there would be fairer (slice 3). **Cover** from several enemies, and how
   many places are worth a ray: slice 7 starts with 16.
 - **Water too deep to wade** should cut the ground once [lakes](world.md) land. **Fliers** have no ground: steer them
