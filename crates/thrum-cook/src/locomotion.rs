@@ -567,9 +567,11 @@ pub(crate) fn assemble(
     };
 
     let rule = front.map_or(Down::EXACT, |_| {
-        let bone =
-            |joint: u32| Vec3::from(skeleton.joints[joint as usize].rest.translation).length();
-        let length = |leg: &Leg| leg.chain()[1..].iter().map(|&joint| bone(joint)).sum();
+        // Measured in the model's space: a rig in centimetres has its scale above the legs.
+        let rest = at_rest(&skeleton.joints);
+        let place = |joint: u32| rest[joint as usize].w_axis.truncate();
+        let bone = |ends: &[u32]| place(ends[0]).distance(place(ends[1]));
+        let length = |leg: &Leg| leg.chain().windows(2).map(bone).sum();
         Down::within(legs.iter().map(length).fold(0.0, f32::max))
     });
     let find_contacts = |l: &Loop, track: &[Vec<Vec3>]| -> Result<Vec<Contact>, CookError> {
@@ -1035,6 +1037,11 @@ pub(crate) fn match_phase(from: &[Contact], to: &[Contact], phase: f32) -> f32 {
 fn forward(rotation: Quat) -> Vec3 {
     let f = rotation * Vec3::X;
     Vec3::new(f.x, 0.0, f.z).normalize_or_zero()
+}
+
+pub(crate) fn at_rest(joints: &[Joint]) -> Vec<Mat4> {
+    let rest: Vec<JointTransform> = joints.iter().map(|joint| joint.rest).collect();
+    globals(joints, &rest)
 }
 
 pub(crate) fn globals(joints: &[Joint], frame: &[JointTransform]) -> Vec<Mat4> {

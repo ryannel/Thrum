@@ -15,8 +15,8 @@ use std::path::Path;
 
 use glam::{Mat3, Mat4, Quat, Vec3};
 use thrum_asset::animation::{
-    CLIP_MAGIC, Clip, Joint, JointTransform, LocomotionParts, LoopRecord, LoopRole, MAX_JOINTS,
-    NAME_BYTES, ROOT_PARENT, SKIN_MAGIC, Skeleton, Skin, SkinVertex, SkinnedProduct,
+    CLIP_MAGIC, Clip, Joint, JointTransform, LocomotionParts, LoopRole, MAX_JOINTS, NAME_BYTES,
+    ROOT_PARENT, SKIN_MAGIC, Skeleton, Skin, SkinVertex, SkinnedProduct,
 };
 use thrum_asset::layout::{Submesh, mesh_tag};
 use thrum_asset::{ContentHash, ProductBytes};
@@ -300,7 +300,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
     let sampled = sampled(&document, &buffers, &layout, &model.clips);
     let figure = match figure(&document, &layout, &joints, &model.clips, &sampled) {
         None => None,
-        Some(Gaits { set, missing }) => {
+        Some(Gaits { set, missing, .. }) => {
             notes.extend(missing.map(|reason| format!("a Figure cannot walk it: {reason}")));
             Some(crate::figure::encode(&set)?)
         }
@@ -350,6 +350,8 @@ fn sampled(
 /// What a figure found in a model whose clips are named like one's.
 pub(crate) struct Gaits {
     pub(crate) set: LocomotionParts,
+    /// The speed of each clip that was chosen as a gait, in metres a second.
+    paces: BTreeMap<String, f32>,
     /// Why the set only stands, when it does.
     pub(crate) missing: Option<String>,
 }
@@ -357,10 +359,7 @@ pub(crate) struct Gaits {
 impl Gaits {
     /// The speed of the gait that the clip `name` is, in metres a second.
     pub(crate) fn pace(&self, name: &str) -> Option<f32> {
-        let gait = |record: &&LoopRecord| {
-            record.role() == LoopRole::Travel && name.starts_with(record.name())
-        };
-        self.set.loops.iter().find(gait).map(LoopRecord::own_speed)
+        self.paces.get(name).copied()
     }
 }
 
@@ -383,7 +382,7 @@ fn figure(
     clips: &[ClipName],
     sampled: &[(f32, Vec<JointTransform>)],
 ) -> Option<Gaits> {
-    use crate::figure::{Motion, chosen, find, standing};
+    use crate::figure::{Motion, Use, chosen, find, standing, title};
     let chosen = chosen(clips.iter().map(|clip| &*clip.name))?;
     let nodes: Vec<_> = document.nodes().collect();
     let mut names = vec!["origin".to_owned()];
@@ -410,10 +409,31 @@ fn figure(
         })
         .collect();
     match find(&skeleton, &motions, &chosen) {
-        Ok(set) => Some(Gaits { set, missing: None }),
+        Ok(set) => {
+            let pace = |&(clip, _): &(usize, Use)| {
+                let name = &clips[clip].name;
+                let own = title(name);
+                let mut gaits = set.loops.iter().filter(|l| l.role() == LoopRole::Travel);
+                let gait = gaits.find(|record| record.name() == own)?;
+                Some((name.clone(), gait.own_speed()))
+            };
+            Some(Gaits {
+                paces: chosen.iter().filter_map(pace).collect(),
+                set,
+                missing: None,
+            })
+        }
         Err(reason) => Some(Gaits {
             set: standing(&skeleton, &motions, &chosen).ok()?,
-            missing: Some(reason.to_string()),
+            paces: BTreeMap::new(),
+            missing: Some(match reason {
+                // Its maker reads this, and never named a locomotion set.
+                CookError::Source(why) => match why.strip_prefix("locomotion: ") {
+                    Some(why) => why.to_owned(),
+                    None => why,
+                },
+                other => other.to_string(),
+            }),
         }),
     }
 }

@@ -13,11 +13,12 @@ use thrum_asset::animation::{
 use crate::CookError;
 use crate::animation::AxisConversion;
 use crate::locomotion::{
-    Skeleton, Source, SourceBend, SourceClip, SourceFoot, SourceGait, Transform, assemble, globals,
+    Skeleton, Source, SourceBend, SourceClip, SourceFoot, SourceGait, Transform, assemble, at_rest,
+    globals,
 };
 
 /// Version of what this finds. It joins the product's key.
-pub(crate) const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 2;
 /// How far a turn at full rate bends the spine, in radians over its joints together.
 const SPINE_BEND: f32 = 0.35;
 /// How far one joint of the spine bends into a turn, in radians.
@@ -121,8 +122,7 @@ pub(crate) fn find(
     chosen: &[(usize, Use)],
 ) -> Result<LocomotionParts, CookError> {
     let count = skeleton.joints.len();
-    let rest: Vec<JointTransform> = skeleton.joints.iter().map(|joint| joint.rest).collect();
-    let rest = globals(&skeleton.joints, &rest);
+    let rest = at_rest(&skeleton.joints);
     let mut loops: Vec<(Use, &Motion<'_>, Vec<Vec<JointTransform>>)> = chosen
         .iter()
         .map(|&(index, kind)| (kind, &clips[index], frames(&clips[index], count)))
@@ -138,7 +138,7 @@ pub(crate) fn find(
     let mut front = Vec3::ZERO;
     for (kind, _, frames) in &mut loops {
         if *kind != Use::Idle {
-            front += stand(skeleton, &legs, frames);
+            front += stand(skeleton, &rest, &legs, frames);
         }
         front -= sweep(skeleton, &legs, frames);
     }
@@ -239,8 +239,11 @@ pub(crate) fn standing(
     assemble(&source, skeleton, AxisConversion::None, Some(Vec3::Z))
 }
 
-/// A clip's name, cut to what a set holds.
-fn title(name: &str) -> String {
+/// A clip's name as a set holds it: a long one without its exporter's prefix, or two clips under one
+/// long prefix would be cut to the same name.
+pub(crate) fn title(name: &str) -> String {
+    let own = name.rsplit('|').next().unwrap_or(name);
+    let name = if name.len() > NAME_BYTES { own } else { name };
     let mut end = name.len().min(NAME_BYTES);
     while !name.is_char_boundary(end) {
         end -= 1;
@@ -388,7 +391,12 @@ fn spine(skeleton: &Skeleton) -> Vec<usize> {
 
 /// Keep a gait's clip in its place: straight travel from its first frame to its last is taken out
 /// of the joint that carries it. Returns that travel.
-fn stand(skeleton: &Skeleton, legs: &[[usize; 3]], frames: &mut [Vec<JointTransform>]) -> Vec3 {
+fn stand(
+    skeleton: &Skeleton,
+    rest: &[Mat4],
+    legs: &[[usize; 3]],
+    frames: &mut [Vec<JointTransform>],
+) -> Vec3 {
     let count = frames.len();
     if count < 2 {
         return Vec3::ZERO;
@@ -401,9 +409,9 @@ fn stand(skeleton: &Skeleton, legs: &[[usize; 3]], frames: &mut [Vec<JointTransf
             .sum();
         sum / legs.len() as f32
     };
+    let place = |joint: usize| rest[joint].w_axis.truncate();
     let length = |leg: &[usize; 3]| {
-        Vec3::from(skeleton.joints[leg[1]].rest.translation).length()
-            + Vec3::from(skeleton.joints[leg[2]].rest.translation).length()
+        place(leg[0]).distance(place(leg[1])) + place(leg[1]).distance(place(leg[2]))
     };
     // The last frame leads to the first, so the whole way is one step longer.
     let steps = (count - 1) as f32;
@@ -417,7 +425,9 @@ fn stand(skeleton: &Skeleton, legs: &[[usize; 3]], frames: &mut [Vec<JointTransf
     let mut joint = Some(legs[0][0]);
     while let Some(up) = joint {
         let at = |frame: &[JointTransform]| Vec3::from(frame[up].translation);
-        if at(&frames[0]).distance(at(&frames[count - 1])) > 1e-3 {
+        let moved = at(&frames[count - 1]) - at(&frames[0]);
+        let parent = rest[skeleton.joints[up].parent as usize];
+        if parent.transform_vector3(moved).length() > leg * 1e-3 {
             carrier = up;
         }
         joint = above(skeleton, up);

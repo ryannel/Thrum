@@ -48,25 +48,36 @@ fn a_clip_is_known_by_its_name_however_a_tool_writes_it() {
 
 /// Two legs of straight bones under hips. The walk swings them from the hip, and bends the knee
 /// of the one in the air. The model's front
-/// is `front`, its feet are called `foot`, and `travel` of its walk's stride is in the hips.
-fn walker(front: Vec3, foot: &str, travel: f32) -> ModelWriter {
+/// is `front`, its feet are called `foot`, and `travel` of its walk's stride is in the hips. The rig
+/// has `unit` of its own lengths to a metre, under an armature that brings them back.
+fn walker(front: Vec3, foot: &str, travel: f32, unit: f32) -> ModelWriter {
     const TOP: f32 = 0.9;
     let mut model = ModelWriter::default();
-    let hips = model.node(Node::new("hips", None, [0.0, TOP, 0.0]));
-    model.part(Part::cuboid([0.0, 0.3, 0.0], [0.2, 0.3, 0.1]), None);
+    let armature = model.node(Node {
+        scale: [1.0 / unit; 3],
+        ..Node::new("armature", None, [0.0; 3])
+    });
+    let hips = model.node(Node::new("hips", Some(armature), [0.0, TOP * unit, 0.0]));
+    let trunk = Vec3::new(0.2, 0.3, 0.1) * unit;
+    model.part(Part::cuboid([0.0, 0.3 * unit, 0.0], trunk.to_array()), None);
     let side = Vec3::Y.cross(front);
     let mut thighs = Vec::new();
     for (end, sign) in [("l", 1.0), ("r", -1.0)] {
-        let at = side * 0.1 * sign;
+        let at = side * 0.1 * sign * unit;
         let thigh = model.node(Node::new(&format!("a_{end}"), Some(hips), at.to_array()));
         let shin = model.node(Node::new(
             &format!("b_{end}"),
             Some(thigh),
-            [0.0, -0.45, 0.0],
+            [0.0, -0.45 * unit, 0.0],
         ));
-        let foot = Node::new(&format!("{foot}_{end}"), Some(shin), [0.0, -0.45, 0.0]);
+        let foot = Node::new(
+            &format!("{foot}_{end}"),
+            Some(shin),
+            [0.0, -0.45 * unit, 0.0],
+        );
         let foot = model.node(foot);
-        model.part(Part::cuboid([0.0; 3], [0.05, 0.02, 0.05]), None);
+        let sole = Vec3::new(0.05, 0.02, 0.05) * unit;
+        model.part(Part::cuboid([0.0; 3], sole.to_array()), None);
         // A part is a bone once a clip moves it.
         let still = || Keys::Turn(vec![Quat::IDENTITY.to_array(); 2]);
         model.animate("Walk", foot, &[0.0, 1.0], still());
@@ -112,18 +123,26 @@ fn walker(front: Vec3, foot: &str, travel: f32) -> ModelWriter {
     let stride = 4.0 * reach;
     let carried = times.iter().map(|time| {
         let along = front * stride * travel * *time;
-        (Vec3::Y * TOP + along).to_array()
+        ((Vec3::Y * TOP + along) * unit).to_array()
     });
     model.animate("Walk", hips, &times, Keys::Move(carried.collect()));
     model
 }
 
 fn gaits(model: &ModelWriter) -> Option<Gaits> {
+    gaits_named(model, "")
+}
+
+/// The gaits of `model` from a tool that writes `prefix` before every clip's name.
+fn gaits_named(model: &ModelWriter, prefix: &str) -> Option<Gaits> {
     let root = Scratch::new("figure");
     let path = root.join("person.glb");
     model.write_glb(&path).expect("write");
     let bytes = std::fs::read(&path).expect("read");
-    let model = Model::read(Path::new(""), &path, &bytes).expect("glTF");
+    let mut model = Model::read(Path::new(""), &path, &bytes).expect("glTF");
+    for clip in &mut model.clips {
+        clip.name.insert_str(0, prefix);
+    }
     crate::rig::gaits(&path, &model.clips).expect("cooks")
 }
 
@@ -136,7 +155,7 @@ fn legs_stride_and_front_are_found_whatever_the_model_calls_them_and_faces() {
         // A walk that goes somewhere is played on the spot.
         (Vec3::Z, "c", 1.0),
     ] {
-        let found = gaits(&walker(front, foot, travel)).expect("an idle and a walk");
+        let found = gaits(&walker(front, foot, travel, 1.0)).expect("an idle and a walk");
         assert_eq!(found.missing, None, "{front} {foot} {travel}");
         let set = &found.set;
         assert_eq!(set.forward, Some(front.to_array()), "{foot} {travel}");
@@ -148,6 +167,42 @@ fn legs_stride_and_front_are_found_whatever_the_model_calls_them_and_faces() {
         let pace = found.pace("Walk").expect("the gait's pace");
         assert!((pace - 1.2).abs() < 0.05, "{pace}");
         assert_eq!(found.pace("Idle"), None);
+    }
+}
+
+#[test]
+fn a_rig_in_another_unit_has_the_gaits_it_has_in_metres() {
+    for travel in [0.0, 1.0] {
+        let found = |unit| gaits(&walker(Vec3::Z, "foot", travel, unit)).expect("a figure");
+        let metres = found(1.0);
+        // In centimetres under an armature of 0.01, as tools export it, and the other way about.
+        for unit in [100.0, 0.01] {
+            let other = found(unit);
+            assert_eq!(other.missing, None, "{travel} {unit}");
+            assert_eq!(other.set.contacts, metres.set.contacts, "{travel} {unit}");
+            let [here, there] = [&other, &metres].map(|gaits| gaits.pace("Walk").expect("a gait"));
+            assert!((here - there).abs() < 1e-3, "{travel} {unit}: {here}");
+        }
+    }
+}
+
+#[test]
+fn only_a_chosen_clip_has_a_gait_s_pace() {
+    let others = ["Walk_Formal", "Walk_Back", "Walkway", "Run_Stop"];
+    let mut model = walker(Vec3::Z, "foot", 0.0, 1.0);
+    for clip in others {
+        let still = Keys::Turn(vec![Quat::IDENTITY.to_array(); 2]);
+        model.animate(clip, 1, &[0.0, 1.0], still);
+    }
+    // The last prefix alone is longer than the name that a set holds.
+    for prefix in ["", "Armature|", "CharacterArmature|CharacterArmature|"] {
+        let found = gaits_named(&model, prefix).expect("an idle and a walk");
+        assert_eq!(found.missing, None, "{prefix}");
+        let pace = |clip: &str| found.pace(&format!("{prefix}{clip}"));
+        assert!(pace("Walk").is_some_and(|pace| pace > 1.0), "{prefix}");
+        for clip in others.into_iter().chain(["Idle"]) {
+            assert_eq!(pace(clip), None, "{prefix}{clip}");
+        }
     }
 }
 
@@ -164,7 +219,7 @@ fn a_model_without_legs_says_so_and_still_stands() {
         found
             .missing
             .expect("a reason")
-            .contains("no legs were found")
+            .starts_with("no legs were found")
     );
     assert!(found.set.legs.is_empty());
 }
