@@ -646,6 +646,29 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         self.queue.get_timestamp_period()
     }
 
+    /// Tell the governor what the callbacks say of the display, and whether this one leaves the last
+    /// picture up, because each stays for two refreshes.
+    fn holds_back(&mut self, now: Duration, resize: bool) -> bool {
+        let Some(cadence) = &mut self.governor else {
+            return false;
+        };
+        let before = cadence.callbacks.interval();
+        let settled = self.host.governor_limit() == Limit::Nothing;
+        if let Some(interval) = cadence.callbacks.observe(now, settled) {
+            if Some(interval) != before {
+                cadence.previous_present = None;
+            }
+            self.host.governor_display(
+                DisplayRecord {
+                    interval,
+                    thermal: ThermalState::Nominal,
+                },
+                resize || self.needs_reconfigure || self.recovery.is_pending(),
+            );
+        }
+        cadence.holds_back(self.host.governor_refreshes())
+    }
+
     fn present_frame(&mut self, now: Duration, extent: [u32; 2]) -> Result<(), WebHostError> {
         let clock = self.frame_cost.as_mut().and_then(|cost| {
             *cost = WebFrameCost::default();
@@ -703,30 +726,14 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             self.needs_reconfigure = false;
             resize = false;
         }
-        if let Some(cadence) = &mut self.governor {
-            let before = cadence.callbacks.interval();
-            let settled = self.host.governor_limit() == Limit::Nothing;
-            if let Some(interval) = cadence.callbacks.observe(now, settled) {
-                if Some(interval) != before {
-                    cadence.previous_present = None;
-                }
-                self.host.governor_display(
-                    DisplayRecord {
-                        interval,
-                        thermal: ThermalState::Nominal,
-                    },
-                    resize || self.needs_reconfigure || self.recovery.is_pending(),
-                );
-            }
-            if cadence.holds_back(self.host.governor_refreshes()) {
-                self.host.trace_callback(CallbackOutcome::Declined);
-                let report = self
-                    .host
-                    .advance_without_rendering(now)
-                    .map_err(WebHostError::Frame)?;
-                self.observe_world(report, now)?;
-                return self.collect_completed().map_err(WebHostError::Frame);
-            }
+        if self.holds_back(now, resize) {
+            self.host.trace_callback(CallbackOutcome::Declined);
+            let report = self
+                .host
+                .advance_without_rendering(now)
+                .map_err(WebHostError::Frame)?;
+            self.observe_world(report, now)?;
+            return self.collect_completed().map_err(WebHostError::Frame);
         }
         let advanced = self.host.advance(now).map_err(WebHostError::Frame)?;
         let drawable_ready = extent[0] > 0 && extent[1] > 0 && !resize && !self.needs_reconfigure;
