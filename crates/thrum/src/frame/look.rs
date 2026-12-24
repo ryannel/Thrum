@@ -691,6 +691,9 @@ pub(crate) struct Looks {
     pub(crate) dressing: Dressings,
     /// What frame functions change about 3D models in the current picture.
     pub(crate) models: super::model::ModelDressings,
+    /// How much further round its own up axis this screen shows each figure than the rules have
+    /// it, in radians, while its body follows a sharp turn.
+    pub(crate) turning: HashMap<Entity, f32>,
     pub(crate) bursts: Vec<Burst>,
     /// Sprites drawn with no entity, in the order they were drawn.
     pub(crate) sprites: Vec<Drawn>,

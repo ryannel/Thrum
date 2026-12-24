@@ -3889,6 +3889,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "smallvec",
+ "thrum-animation",
  "thrum-app",
  "thrum-asset",
  "thrum-asset-gpu",

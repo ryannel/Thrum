@@ -150,6 +150,7 @@ command that built the game.
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Do what the message says: most often, export it again as a `.glb` with triangles, PNG or JPEG images and no mesh compression, or rename one ([models](models.md)). |
+| T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
 
 ### Matches: T08
 

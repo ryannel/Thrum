@@ -1,0 +1,577 @@
+#!/usr/bin/env python3
+"""Write person.glb: a small traveller who stands, walks and runs.
+
+Change a number and run `python3 assets/person.py`. A running game shows the new walk.
+It needs Python 3 and nothing else. The person faces +z, as glTF says, with +x to the left.
+"""
+
+import json
+import math
+import struct
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass
+class Gait:
+    """A way of going. Angles are in degrees, lengths in metres."""
+
+    seconds: float  # for two steps
+    stride: float  # the way gone in that time
+    on_ground: float  # the share of it that each foot is on the ground
+    lift: float  # how high the ankle swings through
+    lean: float  # of the chest, forward
+    arm_swing: float
+    elbow: float = 14  # how far the elbow is bent
+    bounce: float = 0.022  # how far the hips rise and fall
+    toe_off: float = 48  # how far the heel tips up as the foot leaves
+    heel: float = 16  # how far the toes are up as it lands
+
+
+WALK = Gait(seconds=1.02, stride=1.45, on_ground=0.62, lift=0.10, lean=3, arm_swing=24, bounce=0.035)
+RUN = Gait(seconds=0.62, stride=3.1, on_ground=0.34, lift=0.30, lean=11, arm_swing=44,
+           elbow=82, bounce=0.045, toe_off=52, heel=6)
+IDLE_SECONDS = 4.0
+KEYS_A_SECOND = 30
+
+# The bones: what each hangs from, and where it is below that. They all rest unturned.
+THIGH, SHIN, ANKLE = 0.42, 0.41, 0.085
+BONES = {
+    "hips": (None, (0, 0.925, 0)),
+    "spine": ("hips", (0, 0.11, -0.005)),
+    "chest": ("spine", (0, 0.17, 0)),
+    "neck": ("chest", (0, 0.235, -0.005)),
+    "head": ("neck", (0, 0.085, 0.015)),
+}
+for side, sign in (("l", 1), ("r", -1)):
+    BONES[f"upperarm_{side}"] = ("chest", (sign * 0.175, 0.155, -0.005))
+    BONES[f"forearm_{side}"] = (f"upperarm_{side}", (0, -0.255, 0))
+    BONES[f"hand_{side}"] = (f"forearm_{side}", (0, -0.235, 0))
+    BONES[f"thigh_{side}"] = ("hips", (sign * 0.09, -0.01, 0))
+    BONES[f"shin_{side}"] = (f"thigh_{side}", (0, -THIGH, 0))
+    BONES[f"foot_{side}"] = (f"shin_{side}", (0, -SHIN, 0))
+    BONES[f"toe_{side}"] = (f"foot_{side}", (0, 0.03 - ANKLE, 0.125))
+NAMES = list(BONES)
+# From the ankle to the points a foot rolls over, back and forward, at the ground.
+HEEL, BALL = -0.055, 0.125
+
+COLORS = {
+    "coat": (0xF3, 0xE3, 0xC3),
+    "trim": (0xE2, 0x69, 0x4A),
+    "trousers": (0x3A, 0x4F, 0x5C),
+    "boots": (0x6B, 0x45, 0x33),
+    "skin": (0xD9, 0x9A, 0x72),
+    "hair": (0x4A, 0x2C, 0x22),
+    "eyes": (0x22, 0x1A, 0x1A),
+}
+
+
+# Vectors are tuples of three, and turns are quaternions of x, y, z and w.
+def add(a, b):
+    return tuple(x + y for x, y in zip(a, b))
+
+
+def sub(a, b):
+    return tuple(x - y for x, y in zip(a, b))
+
+
+def scale(a, by):
+    return tuple(x * by for x in a)
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def unit(a):
+    length = math.sqrt(sum(x * x for x in a)) or 1.0
+    return scale(a, 1 / length)
+
+
+def turn(axis, degrees):
+    half = math.radians(degrees) / 2
+    return (*scale(axis, math.sin(half)), math.cos(half))
+
+
+def times(a, b):
+    """The turn b, and then the turn a."""
+    v = add(add(scale(b[:3], a[3]), scale(a[:3], b[3])), cross(a[:3], b[:3]))
+    return (*v, a[3] * b[3] - sum(x * y for x, y in zip(a[:3], b[:3])))
+
+
+def back(q):
+    return (-q[0], -q[1], -q[2], q[3])
+
+
+def rotate(q, v):
+    twice = scale(cross(q[:3], v), 2)
+    return add(add(v, scale(twice, q[3])), cross(q[:3], twice))
+
+
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+STILL = (0.0, 0.0, 0.0, 1.0)
+
+
+def smooth(at):
+    at = min(max(at, 0.0), 1.0)
+    return at * at * (3 - 2 * at)
+
+
+def wave(at):
+    return math.sin(math.tau * at)
+
+
+# ------------------------------------------------------------------------------------------ poses
+def pose_of(turns, hips):
+    """Turns in the model's space become turns under each bone's parent."""
+    local = {}
+    for name, (parent, _) in BONES.items():
+        whole = turns.setdefault(name, turns[parent] if parent else STILL)
+        local[name] = times(back(turns[parent]), whole) if parent else whole
+    return hips, local
+
+
+def bend_leg(turns, hips, side, ankle, foot, toe, out):
+    """Bend a leg so that its ankle is at `ankle`, with its knee forward."""
+    top = add(hips, rotate(turns["hips"], BONES[f"thigh_{side}"][1]))
+    down = sub(ankle, top)
+    reach = min(math.sqrt(sum(x * x for x in down)), 0.998 * (THIGH + SHIN))
+    along = unit(down)
+    # The knee's hinge lies across the leg, turned out as far as the foot is.
+    hinge = unit(cross(along, rotate(turn(Y, out), Z)))
+    knee = math.acos((THIGH**2 + reach**2 - SHIN**2) / (2 * THIGH * reach))
+    middle = math.acos((SHIN**2 + reach**2 - THIGH**2) / (2 * SHIN * reach))
+    for bone, way in ((f"thigh_{side}", knee), (f"shin_{side}", -middle)):
+        bent = rotate(turn(hinge, math.degrees(way)), along)
+        turns[bone] = frame(hinge, bent)
+    turns[f"foot_{side}"] = times(turn(Y, out), turn(X, foot))
+    turns[f"toe_{side}"] = times(turn(Y, out), turn(X, toe))
+
+
+def frame(hinge, down):
+    """The turn that takes -y to `down` and x to `hinge`, turned the short way."""
+    x, y = scale(hinge, -1), scale(down, -1)
+    z = cross(x, y)
+    rows = list(zip(x, y, z))
+    w = math.sqrt(max(0.0, 1 + rows[0][0] + rows[1][1] + rows[2][2])) / 2
+    return ((rows[2][1] - rows[1][2]) / (4 * w), (rows[0][2] - rows[2][0]) / (4 * w),
+            (rows[1][0] - rows[0][1]) / (4 * w), w)
+
+
+def foot_at(gait, at):
+    """The ankle ahead of the hips and over the ground, and the pitch of the foot and the toes."""
+    went = gait.stride * at
+    on = gait.on_ground
+    # The foot stands on one spot, which the body passes over: the heel first, then the ball.
+    ball_first = gait.stride * on / 2 + 0.055
+    if at < on:
+        landed, leaves = smooth(at / (0.16 * on)), smooth((at / on - 0.55) / 0.45)
+        pitch = -gait.heel * (1 - landed) + gait.toe_off * leaves
+        pivot = BALL if pitch > 0 else HEEL
+        spot = ball_first - BALL + pivot - went
+        rolled = rotate(turn(X, pitch), (0, ANKLE, -pivot))
+        return spot + rolled[2], rolled[1], pitch, max(0.0, pitch) * 0.08
+    # Through the air, from how it left to how it lands.
+    swing = (at - on) / (1 - on)
+    z0, y0, pitch0, _ = foot_at(gait, on - 1e-6)
+    z1, y1, pitch1, _ = foot_at(gait, 0.0)
+    slope = -gait.stride * (1 - on)
+    t, t2, t3 = swing, swing**2, swing**3
+    z = ((2 * t3 - 3 * t2 + 1) * z0 + (t3 - 2 * t2 + t) * slope
+         + (3 * t2 - 2 * t3) * z1 + (t3 - t2) * slope)
+    early = math.sin(math.pi * swing**0.8)
+    y = y0 + (y1 - y0) * smooth(swing) + gait.lift * early**2 * (1 - 0.35 * swing)
+    pitch = pitch0 + (pitch1 - pitch0) * smooth(swing * 1.15)
+    return z, y, pitch, 0.0
+
+
+def going(gait, at):
+    """A gait's pose at a share of its cycle, which starts as the left foot lands."""
+    feet = {"l": foot_at(gait, at % 1), "r": foot_at(gait, (at + 0.5) % 1)}
+    sway = wave(at - gait.on_ground / 2 + 0.25)
+    # A walk is highest over the standing leg, and a run in the air.
+    runs = gait.on_ground < 0.5
+    middle = at - gait.on_ground / 2
+    rise = gait.bounce * math.cos(2 * math.tau * middle) * (-1 if runs else 1)
+    hips = [sway * (0.012 if runs else 0.022), hip_height(gait) + rise, 0.0]
+    yaw = wave(at + 0.25)  # The left hip is ahead as the left foot lands.
+    turns = {"hips": times(turn(Y, -7 * yaw), times(turn(X, gait.lean * 0.55), turn(Z, -3 * sway)))}
+    turns["spine"] = times(turn(Y, 1 * yaw), turn(X, gait.lean * 0.8))
+    turns["chest"] = times(turn(Y, 9 * yaw), times(turn(X, gait.lean), turn(Z, 1.5 * sway)))
+    turns["neck"] = times(turn(Y, 4 * yaw), turn(X, gait.lean * 0.5))
+    turns["head"] = turn(X, gait.lean * 0.15 + (1.5 if runs else 0) * wave(2 * middle))
+    for side, sign in (("l", 1), ("r", -1)):
+        z, y, pitch, toe = feet[side]
+        ankle = (sign * (0.055 if runs else 0.07) + hips[0] * 0.2, y, z)
+        bend_leg(turns, hips, side, ankle, pitch, toe, sign * 4)
+        # Each arm goes with the other leg.
+        swing = -sign * wave(at + 0.25)
+        lifted = -gait.arm_swing * swing + (8 if runs else -2)
+        upper = times(turn(Z, sign * (10 if runs else 7)), turn(X, lifted))
+        upper = times(turn(Y, 9 * yaw), upper)
+        turns[f"upperarm_{side}"] = upper
+        bend = gait.elbow * (1 + (0.22 if runs else 0.8) * swing)
+        inward = turn(Y, -sign * (26 if runs else 8))
+        turns[f"forearm_{side}"] = times(upper, times(inward, turn(X, -bend)))
+        turns[f"hand_{side}"] = times(turns[f"forearm_{side}"], turn(X, -8))
+    return pose_of(turns, tuple(hips))
+
+
+def hip_height(gait):
+    """As high as a standing person's, or as high as lets both legs reach the ground."""
+    most = BONES["hips"][1][1] - gait.bounce
+    runs = gait.on_ground < 0.5
+    for step in range(100):
+        at = step / 100
+        z, y, _, _ = foot_at(gait, at)
+        rise = gait.bounce * math.cos(2 * math.tau * (at - gait.on_ground / 2))
+        reach = 0.985 * (THIGH + SHIN)
+        if at < gait.on_ground and abs(z) < reach:
+            most = min(most, y + math.sqrt(reach**2 - z**2) + 0.01 - (-rise if runs else rise))
+    return most
+
+
+def idling(at):
+    """Breath, and the weight going from one leg to the other. The feet stay where they are."""
+    breath, shift = wave(2 * at), wave(at)
+    hips = (0.012 * shift, 0.9215 + 0.0015 * breath, -0.004)
+    turns = {
+        "hips": times(turn(Y, 2 * shift), turn(Z, -1.6 * shift)),
+        "spine": turn(Z, 0.4 * shift),
+        "chest": times(turn(Y, -1.5 * shift), turn(X, 2 - 1.2 * breath)),
+        "neck": turn(X, 3),
+        "head": times(turn(Y, 5 * wave(at - 0.1)), turn(X, 0.8 * breath)),
+    }
+    for side, sign in (("l", 1), ("r", -1)):
+        bend_leg(turns, hips, side, (sign * 0.095, ANKLE, 0.0), 0, 0, sign * 9)
+        upper = times(turn(Z, sign * (8 + 0.6 * breath)), turn(X, 3 + sign * 1.5 * shift))
+        turns[f"upperarm_{side}"] = upper
+        turns[f"forearm_{side}"] = times(upper, times(turn(Y, -sign * 18), turn(X, -17 - breath)))
+        turns[f"hand_{side}"] = times(turns[f"forearm_{side}"], turn(X, -6))
+    return pose_of(turns, hips)
+
+
+# ------------------------------------------------------------------------------------------- shape
+class Body:
+    """Closed shapes made of rings, each vertex following up to four bones."""
+
+    def __init__(self):
+        self.parts = {}
+
+    def tube(self, color, rings, around=16, closed=True):
+        """A skin over `rings`: middle, half width, half depth, and the bones that carry each,
+        which may depend on how far to the left a vertex is."""
+        spots, bones = [], []
+        for middle, wide, deep, carried in rings:
+            for step in range(around):
+                turned = math.tau * step / around
+                spots.append(add(middle, (wide * math.sin(turned), 0, deep * math.cos(turned))))
+                bones.append(carried(math.sin(turned)) if callable(carried) else carried)
+        faces = []
+        for ring in range(len(rings) - 1):
+            for step in range(around):
+                a = ring * around + step
+                b = ring * around + (step + 1) % around
+                faces += [(a, b, b + around), (a, b + around, a + around)]
+        if closed:
+            for ring, order in ((0, -1), (len(rings) - 1, 1)):
+                spots.append(rings[ring][0])
+                bones.append(bones[ring * around])
+                hub = len(spots) - 1
+                for step in range(around):
+                    a, b = ring * around + step, ring * around + (step + 1) % around
+                    faces.append((a, b, hub)[::order])
+        self.add(color, spots, bones, faces)
+
+    def ball(self, color, middle, size, carried, around=16, shown=lambda way: 1):
+        """An ellipsoid. Where `shown` is 0 it sinks, below what it covers."""
+        rows = around // 2
+        spots, faces = [], []
+        for row in range(rows + 1):
+            down = math.pi * (row / rows - 0.5)
+            for step in range(around):
+                turned = math.tau * step / around
+                way = (math.cos(down) * math.sin(turned), math.sin(down),
+                       math.cos(down) * math.cos(turned))
+                deep = 0.86 + 0.14 * shown(way)
+                spots.append(tuple(m + s * w * deep for m, s, w in zip(middle, size, way)))
+        for row in range(rows):
+            for step in range(around):
+                a, b = row * around + step, row * around + (step + 1) % around
+                faces += [(a, b, b + around), (a, b + around, a + around)]
+        self.add(color, spots, [carried] * len(spots), faces)
+
+    def add(self, color, spots, bones, faces):
+        faces = [f for f in faces if len({tuple(round(x, 6) for x in spots[c]) for c in f}) == 3]
+        # A shape whose rings go down is inside out, and holds less than nothing.
+        inside = spots[0]
+        holds = sum(
+            sum(x * y for x, y in zip(sub(spots[a], inside),
+                                      cross(sub(spots[b], inside), sub(spots[c], inside))))
+            for a, b, c in faces)
+        if holds < 0:
+            faces = [face[::-1] for face in faces]
+        # Vertices in one place share one normal.
+        normals = {}
+        key = [tuple(round(x, 5) for x in spot) for spot in spots]
+        for a, b, c in faces:
+            face = cross(sub(spots[b], spots[a]), sub(spots[c], spots[a]))
+            for corner in (a, b, c):
+                normals[key[corner]] = add(normals.get(key[corner], (0, 0, 0)), face)
+        part = self.parts.setdefault(color, ([], []))
+        first = len(part[0])
+        part[0].extend((spot, unit(normals.get(place, Y)), carried)
+                       for spot, place, carried in zip(spots, key, bones))
+        part[1].extend(corner + first for face in faces for corner in face)
+
+
+def resting():
+    """Where each bone is at rest."""
+    places = {}
+    for name, (parent, at) in BONES.items():
+        places[name] = add(places[parent], at) if parent else at
+    return places
+
+
+def person():
+    at = resting()
+    body = Body()
+
+    def over(name, dx=0.0, dy=0.0, dz=0.0):
+        return add(at[name], (dx, dy, dz))
+
+    # The coat. Each side of its skirt swings with the thigh below it.
+    def skirt(down):
+        def carried(left):
+            left = smooth(0.5 + 1.1 * left)
+            return {"hips": 1 - down, "thigh_l": down * left, "thigh_r": down * (1 - left)}
+        return carried
+
+    body.tube("coat", [
+        (over("hips", dy=-0.235, dz=-0.004), 0.168, 0.137, skirt(0.88)),
+        (over("hips", dy=-0.245, dz=-0.004), 0.186, 0.155, skirt(0.88)),
+        (over("hips", dy=-0.23, dz=-0.004), 0.190, 0.158, skirt(0.88)),
+        (over("hips", dy=-0.12, dz=-0.004), 0.172, 0.142, skirt(0.72)),
+        (over("hips", dy=-0.05), 0.160, 0.130, skirt(0.42)),
+        (over("hips", dy=0.01), 0.150, 0.118, skirt(0.12)),
+        (over("hips", dy=0.09), 0.137, 0.105, {"hips": 0.5, "spine": 0.5}),
+        (over("spine", dy=0.09), 0.145, 0.110, {"spine": 0.7, "chest": 0.3}),
+        (over("chest", dy=0.03), 0.164, 0.121, {"spine": 0.2, "chest": 0.8}),
+        (over("chest", dy=0.105), 0.176, 0.120, {"chest": 1}),
+        (over("chest", dy=0.165, dz=-0.004), 0.166, 0.106, {"chest": 1}),
+        (over("chest", dy=0.205, dz=-0.006), 0.125, 0.088, {"chest": 1}),
+        (over("chest", dy=0.232, dz=-0.004), 0.070, 0.066, {"chest": 0.8, "neck": 0.2}),
+    ], around=24)
+    body.tube("trim", [
+        (over("hips", dy=0.066), 0.142, 0.110, {"hips": 0.6, "spine": 0.4}),
+        (over("hips", dy=0.070), 0.149, 0.117, {"hips": 0.6, "spine": 0.4}),
+        (over("hips", dy=0.106), 0.146, 0.114, {"hips": 0.5, "spine": 0.5}),
+        (over("hips", dy=0.110), 0.139, 0.107, {"hips": 0.5, "spine": 0.5}),
+    ], around=24)
+    # A scarf, wound round and tied behind.
+    neck = {"chest": 0.55, "neck": 0.45}
+    body.tube("trim", [
+        (over("neck", dy=-0.050, dz=0.004), 0.070, 0.068, neck),
+        (over("neck", dy=-0.045, dz=0.006), 0.106, 0.098, neck),
+        (over("neck", dy=-0.012, dz=0.010), 0.117, 0.108, neck),
+        (over("neck", dy=0.022, dz=0.010), 0.106, 0.098, neck),
+        (over("neck", dy=0.040, dz=0.006), 0.078, 0.076, neck),
+        (over("neck", dy=0.030, dz=0.004), 0.050, 0.050, neck),
+    ], around=20)
+    body.tube("trim", [
+        (over("neck", dx=-0.035, dy=0.005, dz=-0.082), 0.030, 0.020, neck),
+        (over("neck", dx=-0.040, dy=-0.06, dz=-0.118), 0.036, 0.016, {"chest": 1}),
+        (over("neck", dx=-0.048, dy=-0.18, dz=-0.140), 0.042, 0.012, {"chest": 1}),
+        (over("neck", dx=-0.055, dy=-0.29, dz=-0.146), 0.048, 0.010, {"chest": 0.7, "spine": 0.3}),
+    ], around=10)
+
+    # The head: a face, a nose, eyes and hair. It is a little large, which reads from afar.
+    head = {"head": 1}
+    body.tube("skin", [
+        (over("neck", dy=-0.03), 0.046, 0.046, {"neck": 1}),
+        (over("head", dy=0.03, dz=-0.004), 0.046, 0.048, {"neck": 0.5, "head": 0.5}),
+    ])
+    face = over("head", dy=0.125, dz=0.012)
+
+    def ball(color, spot, size, **more):
+        body.ball(color, add(face, scale(spot, 1.12)), scale(size, 1.12), head, **more)
+
+    ball("skin", (0, 0, 0), (0.092, 0.118, 0.104), around=24)
+    ball("skin", (0, -0.018, 0.102), (0.014, 0.020, 0.018), around=8)
+    for sign in (1, -1):
+        ball("eyes", (sign * 0.035, 0.010, 0.092), (0.0105, 0.0155, 0.009), around=10)
+        ball("skin", (sign * 0.092, -0.008, -0.004), (0.012, 0.024, 0.017), around=8)
+
+    # The hair comes down to the brow, round the ears and to the nape.
+    def hairline(way):
+        side = smooth((way[2] + 0.35) / 0.5)
+        return smooth((way[1] - (0.42 * side - 0.62 * (1 - side))) / 0.14)
+
+    ball("hair", (0, 0.012, -0.010), (0.104, 0.124, 0.116), around=32, shown=hairline)
+    ball("hair", (0.028, 0.088, 0.062), (0.062, 0.032, 0.044), around=16)
+
+    for side, sign in (("l", 1), ("r", -1)):
+        upper, fore, hand = (f"{bone}_{side}" for bone in ("upperarm", "forearm", "hand"))
+        body.tube("coat", [
+            (over(upper, dx=-sign * 0.052, dy=0.050), 0.024, 0.030, {"chest": 0.8, upper: 0.2}),
+            (over(upper, dx=-sign * 0.030, dy=0.040), 0.046, 0.050, {"chest": 0.6, upper: 0.4}),
+            (over(upper, dx=-sign * 0.012, dy=0.018), 0.055, 0.058, {"chest": 0.35, upper: 0.65}),
+            (over(upper, dx=-sign * 0.003, dy=-0.022), 0.054, 0.057, {"chest": 0.1, upper: 0.9}),
+            (over(upper, dy=-0.10), 0.047, 0.051, {upper: 1}),
+            (over(upper, dy=-0.215), 0.042, 0.045, {upper: 0.8, fore: 0.2}),
+            (over(fore, dy=0.0), 0.041, 0.043, {upper: 0.5, fore: 0.5}),
+            (over(fore, dy=-0.04), 0.041, 0.043, {upper: 0.15, fore: 0.85}),
+            (over(fore, dy=-0.15), 0.040, 0.043, {fore: 1}),
+            (over(fore, dy=-0.205), 0.043, 0.046, {fore: 1}),
+            (over(fore, dy=-0.198), 0.030, 0.033, {fore: 1}),
+        ])
+        body.tube("skin", [
+            (over(fore, dy=-0.17), 0.024, 0.026, {fore: 1}),
+            (over(hand, dy=0.0), 0.021, 0.028, {fore: 0.4, hand: 0.6}),
+            (over(hand, dy=-0.035), 0.022, 0.040, {hand: 1}),
+            (over(hand, dy=-0.075), 0.021, 0.041, {hand: 1}),
+            (over(hand, dy=-0.115), 0.018, 0.035, {hand: 1}),
+            (over(hand, dy=-0.135), 0.010, 0.020, {hand: 1}),
+        ], around=12)
+        body.ball("skin", over(hand, dx=-sign * 0.004, dy=-0.052, dz=0.040), (0.012, 0.030, 0.014),
+                  {hand: 1}, around=8)
+
+        thigh, shin, foot, toe = (f"{bone}_{side}" for bone in ("thigh", "shin", "foot", "toe"))
+        body.tube("trousers", [
+            (over(thigh, dy=0.02), 0.040, 0.060, {"hips": 0.6, thigh: 0.4}),
+            (over(thigh, dy=-0.07), 0.046, 0.064, {"hips": 0.25, thigh: 0.75}),
+            (over(thigh, dy=-0.17), 0.060, 0.074, {thigh: 1}),
+            (over(thigh, dy=-0.24), 0.066, 0.074, {thigh: 1}),
+            (over(thigh, dy=-0.33), 0.058, 0.064, {thigh: 0.95, shin: 0.05}),
+            (over(shin, dy=0.03), 0.053, 0.059, {thigh: 0.65, shin: 0.35}),
+            (over(shin, dy=-0.03), 0.052, 0.058, {thigh: 0.35, shin: 0.65}),
+            (over(shin, dy=-0.10, dz=-0.006), 0.052, 0.058, {thigh: 0.05, shin: 0.95}),
+            (over(shin, dy=-0.24, dz=-0.006), 0.046, 0.050, {shin: 1}),
+        ])
+        body.tube("boots", [
+            (over(shin, dy=-0.180, dz=-0.007), 0.046, 0.050, {shin: 1}),
+            (over(shin, dy=-0.172, dz=-0.007), 0.060, 0.066, {shin: 1}),
+            (over(shin, dy=-0.195, dz=-0.007), 0.062, 0.068, {shin: 1}),
+            (over(shin, dy=-0.205, dz=-0.007), 0.055, 0.061, {shin: 1}),
+            (over(shin, dy=-0.30, dz=-0.004), 0.048, 0.054, {shin: 1}),
+            (over(foot, dy=0.045, dz=-0.002), 0.046, 0.053, {shin: 0.6, foot: 0.4}),
+            (over(foot, dy=0.005, dz=0.004), 0.046, 0.060, {shin: 0.15, foot: 0.85}),
+            (over(foot, dy=-0.030, dz=0.000), 0.046, 0.066, {foot: 1}),
+        ])
+        # The foot runs forward, so its rings stand on their edges.
+        self_rings = [
+            (-0.078, 0.022, 0.020, 0.036), (-0.070, 0.036, 0.034, 0.040),
+            (-0.030, 0.045, 0.046, 0.046), (0.030, 0.045, 0.047, 0.047),
+            (0.080, 0.049, 0.036, 0.036), (0.125, 0.052, 0.030, 0.030),
+            (0.165, 0.049, 0.026, 0.026), (0.198, 0.036, 0.020, 0.021), (0.212, 0.018, 0.010, 0.016),
+        ]
+        spots, bones, faces = [], [], []
+        around = 14
+        for z, wide, high, middle in self_rings:
+            by_toe = smooth((z - 0.095) / 0.06)
+            for step in range(around):
+                turned = math.tau * step / around
+                # Flat below, round above.
+                y = max(middle + high * math.sin(turned), 0.002) - ANKLE
+                spots.append(over(foot, dx=wide * math.cos(turned), dy=y, dz=z))
+                bones.append({foot: 1 - by_toe, toe: by_toe})
+        for ring in range(len(self_rings) - 1):
+            for step in range(around):
+                a, b = ring * around + step, ring * around + (step + 1) % around
+                faces += [(a, b, b + around), (a, b + around, a + around)]
+        for ring, flip in ((0, True), (len(self_rings) - 1, False)):
+            z, _, _, middle = self_rings[ring]
+            spots.append(over(foot, dy=middle - ANKLE, dz=z))
+            bones.append(bones[ring * around])
+            for step in range(around):
+                a, b = ring * around + step, ring * around + (step + 1) % around
+                faces.append((b, a, len(spots) - 1) if flip else (a, b, len(spots) - 1))
+        body.add("boots", spots, bones, faces)
+    return body
+
+
+# -------------------------------------------------------------------------------------------- file
+def write(path, body, clips):
+    data = bytearray()
+    views, accessors = [], []
+
+    def store(values, kind, form="f", bounds=False):
+        while len(data) % 4:
+            data.append(0)
+        width = {"SCALAR": 1, "VEC3": 3, "VEC4": 4, "MAT4": 16}[kind]
+        flat = [x for value in values for x in (value if width > 1 else (value,))]
+        views.append({"buffer": 0, "byteOffset": len(data),
+                      "byteLength": len(flat) * struct.calcsize(form)})
+        data.extend(struct.pack(f"<{len(flat)}{form}", *flat))
+        accessor = {"bufferView": len(views) - 1, "count": len(values), "type": kind,
+                    "componentType": {"f": 5126, "B": 5121, "I": 5125}[form]}
+        if bounds:
+            columns = [flat[axis::width] for axis in range(width)]
+            accessor["min"] = [min(column) for column in columns]
+            accessor["max"] = [max(column) for column in columns]
+        accessors.append(accessor)
+        return len(accessors) - 1
+
+    primitives, materials = [], []
+    for color, (vertices, corners) in body.parts.items():
+        carried = [sorted(bones.items(), key=lambda pair: -pair[1])[:4] for _, _, bones in vertices]
+        carried = [pairs + [(NAMES[0], 0.0)] * (4 - len(pairs)) for pairs in carried]
+        linear = [((c / 255 + 0.055) / 1.055) ** 2.4 for c in COLORS[color]]
+        materials.append({"name": color, "pbrMetallicRoughness": {
+            "baseColorFactor": [*linear, 1], "metallicFactor": 0,
+            "roughnessFactor": 0.25 if color == "eyes" else 0.55 if color == "boots" else 0.85}})
+        primitives.append({"material": len(materials) - 1, "attributes": {
+            "POSITION": store([spot for spot, _, _ in vertices], "VEC3", bounds=True),
+            "NORMAL": store([normal for _, normal, _ in vertices], "VEC3"),
+            "JOINTS_0": store([[NAMES.index(n) if w else 0 for n, w in p] for p in carried],
+                              "VEC4", "B"),
+            "WEIGHTS_0": store([[w for _, w in p] for p in carried], "VEC4"),
+        }, "indices": store(corners, "SCALAR", "I")})
+
+    nodes = []
+    for name, (_, place) in BONES.items():
+        nodes.append({"name": name, "translation": place})
+        children = [NAMES.index(child) for child, (parent, _) in BONES.items() if parent == name]
+        if children:
+            nodes[-1]["children"] = children
+    nodes.append({"name": "body", "mesh": 0, "skin": 0})
+    unbound = [(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, *scale(at, -1), 1) for at in resting().values()]
+    skin = {"joints": list(range(len(NAMES))), "inverseBindMatrices": store(unbound, "MAT4")}
+
+    animations = []
+    for name, seconds, pose in clips:
+        count = round(seconds * KEYS_A_SECOND)
+        poses = [pose(step / count) for step in range(count + 1)]
+        times_at = store([seconds * step / count for step in range(count + 1)], "SCALAR", bounds=True)
+        samplers = [{"input": times_at, "output": store([hips for hips, _ in poses], "VEC3")}]
+        channels = [{"sampler": 0, "target": {"node": 0, "path": "translation"}}]
+        for node, bone in enumerate(NAMES):
+            turns = [local[bone] for _, local in poses]
+            samplers.append({"input": times_at, "output": store(turns, "VEC4")})
+            channels.append({"sampler": len(samplers) - 1,
+                             "target": {"node": node, "path": "rotation"}})
+        animations.append({"name": name, "samplers": samplers, "channels": channels})
+
+    while len(data) % 4:
+        data.append(0)
+    document = {
+        "asset": {"version": "2.0", "generator": "person.py"},
+        "scene": 0, "scenes": [{"nodes": [0, len(NAMES)]}], "nodes": nodes,
+        "meshes": [{"primitives": primitives}], "materials": materials, "skins": [skin],
+        "animations": animations, "accessors": accessors, "bufferViews": views,
+        "buffers": [{"byteLength": len(data)}],
+    }
+    text = json.dumps(document, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    size = 12 + 8 + len(text) + 8 + len(data)
+    path.write_bytes(struct.pack("<4sII", b"glTF", 2, size)
+                     + struct.pack("<I4s", len(text), b"JSON") + text
+                     + struct.pack("<I4s", len(data), b"BIN\0") + bytes(data))
+
+
+if __name__ == "__main__":
+    write(Path(__file__).with_name("person.glb"), person(), [
+        ("Idle", IDLE_SECONDS, idling),
+        ("Walk", WALK.seconds, lambda at: going(WALK, at)),
+        ("Run", RUN.seconds, lambda at: going(RUN, at)),
+    ])

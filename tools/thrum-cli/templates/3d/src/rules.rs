@@ -2,6 +2,8 @@
 
 use thrum::prelude::*;
 
+use crate::art;
+
 /// What a player can do.
 #[derive(Actions)]
 pub struct Walk {
@@ -16,6 +18,8 @@ pub struct Walk {
 
 /// Metres a second.
 const SPEED: Num = num(5.0);
+/// How quickly the hero picks up speed, in metres a second, each second.
+const HASTE: Num = num(25.0);
 const JUMP: Num = num(8.0);
 /// Metres a second, each second.
 const GRAVITY: Num = num(22.0);
@@ -113,17 +117,11 @@ prefabs! {
     const HERO: Prefab<Hero> = "hero";
 }
 
-/// The hero, made of shapes. A child stands where its place says, from the hero's feet.
+/// The hero: a person that `assets/person.py` writes. The figure walks as the rules move it.
 pub fn prefabs(game: Game) -> Game {
-    let cloak = Model::cone(0.42, 1.25).standing().material(CREAM);
-    let hood = Model::sphere(0.24).material(CORAL);
-    let scarf = Model::cuboid(0.16, 0.5, 0.05).material(CORAL);
-    game.prefab(
-        HERO,
-        PrefabDef::new((cloak, Collider3d::capsule(0.32, 1.5).standing()))
-            .child((Transform3d::at(0, 1.2, 0), hood))
-            .child((Transform3d::at(0.08, 0.85, 0.3), scarf)),
-    )
+    let body = Collider3d::capsule(0.32, 1.7).standing();
+    let hero = (Model::new(art::PERSON), Figure::new().on(GROUND), body);
+    game.prefab(HERO, PrefabDef::new(hero))
 }
 
 /// The rules of the island.
@@ -218,9 +216,11 @@ fn walk(
 ) {
     let way = walk.look.walk(walk.go);
     if way != Vec3::ZERO {
-        at.rotation = at.rotation.interpolate(Rot3::facing(way), 0.2);
+        at.face(way);
     }
-    let run = hero.velocity.lerp(way * SPEED, 0.25);
+    // A body takes a moment to pick up speed and to lose it.
+    let run = vec3(hero.velocity.x, 0, hero.velocity.z);
+    let run = run + (way * SPEED - run).clamp_length(HASTE * tick.dt());
     hero.velocity = vec3(run.x, hero.velocity.y - GRAVITY * tick.dt(), run.z);
     if walk.jump.pressed && hero.footing.running(tick) {
         hero.velocity.y = JUMP;

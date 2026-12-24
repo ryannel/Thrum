@@ -1,6 +1,6 @@
 mod emissions;
 pub(crate) use emissions::{Range as EmissionRange, ScreenEmissions};
-mod presentation;
+pub(crate) mod presentation;
 pub(crate) use presentation::Presentation;
 
 use std::{any::TypeId, collections::VecDeque, sync::Arc};

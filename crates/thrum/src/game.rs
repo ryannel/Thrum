@@ -28,6 +28,7 @@ use crate::{
 const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive history");
 
 mod assets;
+pub(crate) mod figures;
 #[doc(hidden)]
 pub use assets::__verify_cooked_music;
 mod bindings;
@@ -151,6 +152,16 @@ pub fn link_models() {
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
     play::hosted::props::install();
+}
+
+/// Keep the walking of figures in this program. `__figures!` calls it at startup.
+///
+/// ```
+/// thrum::__derive::link_figures();
+/// ```
+pub fn link_figures() {
+    #[cfg(feature = "play")]
+    figures::host::install();
 }
 
 /// A rules-module declaration or function supplying part of a game description.
@@ -534,15 +545,16 @@ impl Game {
             .iter_mut()
             .map(|scene| std::mem::take(&mut scene.frames))
             .collect();
+        let assets = self
+            .description
+            .rules_module
+            .and_then(|module| assets::Assets::load(module).ok())
+            .unwrap_or_default();
         #[cfg_attr(
             target_arch = "wasm32",
             expect(unused_mut, reason = "native fallback loads from assets directory")
         )]
-        let mut effects = self
-            .description
-            .rules_module
-            .and_then(|module| assets::Assets::load(module).ok())
-            .map_or_default(|assets| assets.effects);
+        let mut effects = assets.effects.clone();
         #[cfg(not(target_arch = "wasm32"))]
         if effects.is_empty()
             && let Ok(root) = std::env::current_dir()
@@ -856,6 +868,7 @@ impl Game {
             #[cfg(feature = "dev")]
             dev_key,
         };
+        game.screen.figures.know(&assets);
         #[cfg(feature = "multiplayer")]
         {
             game.screen.session.enabled = game.multiplayer.is_some();
@@ -950,6 +963,7 @@ fn model_columns(deep: bool) -> impl Iterator<Item = Column> {
             Column::of::<crate::Transform3d>(),
             Column::of::<crate::Model>(),
             Column::of::<crate::Light3d>(),
+            Column::of::<crate::Figure>(),
         ]
     })
     .into_iter()
@@ -1812,6 +1826,7 @@ impl TestGame {
     fn collect_step_events(&mut self) {
         self.record_offer_notices();
         self.record_pose_cuts();
+        self.sample_figures();
         self.collect_frame_events();
         // The entry already published these. They return at the head of the
         // first running tick's events so the scene's rules can read them.

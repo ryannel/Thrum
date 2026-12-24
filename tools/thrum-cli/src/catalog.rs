@@ -610,6 +610,7 @@ fn rig_products(record: &Value) -> Vec<String> {
     }
     ["skeleton", "skin"]
         .into_iter()
+        .chain(walks(record).then_some("figure"))
         .map(str::to_owned)
         .chain(
             clips
@@ -618,6 +619,12 @@ fn rig_products(record: &Value) -> Vec<String> {
         )
         .map(|part| format!("{model}#{part}"))
         .collect()
+}
+
+/// Whether a model was cooked with gaits, which make it a figure.
+fn walks(record: &Value) -> bool {
+    let clips = record["clips"].as_array();
+    clips.is_some_and(|clips| clips.iter().any(|clip| clip.get("pace").is_some()))
 }
 
 /// Whether a file is a model the catalog lists.
@@ -970,6 +977,9 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
     if models.clone().any(|record| record.get("model").is_some()) {
         output.push_str("::thrum::__models!();\n\n");
     }
+    if models.clone().any(walks) {
+        output.push_str("::thrum::__figures!();\n\n");
+    }
     render(&root, "", &mut output)?;
     Ok(output)
 }
@@ -998,11 +1008,15 @@ fn insert_model<'a>(root: &mut Module<'a>, record: &'a Value, model: &'a str) ->
     for clip in clips {
         let name = clip["name"].as_str().ok_or("a clip has no name")?;
         let seconds = float(&clip["seconds"]).ok_or("a clip has no length")?;
+        let (kind, pace) = match float(&clip["pace"]) {
+            Some(pace) => ("ModelClip::gait", format!(", {pace}")),
+            None => ("ModelClip", String::new()),
+        };
         insert(
             &mut module.constants,
             name,
-            "ModelClip",
-            format!("{model:?}, {name:?}, {seconds}"),
+            kind,
+            format!("{model:?}, {name:?}, {seconds}{pace}"),
         )?;
     }
     Ok(())
@@ -1061,14 +1075,23 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         } else if *kind == "ModelClip" {
             let clip = arguments.split(", ").nth(1).unwrap_or_default();
             writeln!(output, "{indent}/// The clip {clip} of {asset}.")?;
+        } else if *kind == "ModelClip::gait" {
+            let clip = arguments.split(", ").nth(1).unwrap_or_default();
+            let pace = arguments.rsplit(", ").next().unwrap_or_default();
+            writeln!(
+                output,
+                "{indent}/// The gait {clip} of {asset}, at {pace} metres a second."
+            )?;
         } else {
             writeln!(output, "{indent}/// {asset}.")?;
         }
         // A shader field's constant names its type; its constructor takes it from the constant.
-        let constructor = if kind.starts_with("ShaderInput<") {
-            "__derive::shader_input".to_owned()
+        let (kind, constructor) = if kind.starts_with("ShaderInput<") {
+            (*kind, "__derive::shader_input".to_owned())
+        } else if let Some((name, _)) = kind.split_once("::") {
+            (name, (*kind).to_owned())
         } else {
-            format!("{kind}::new")
+            (*kind, format!("{kind}::new"))
         };
         writeln!(
             output,
@@ -1146,6 +1169,21 @@ pub mod r#props {
             ]
         );
         assert_eq!(rig_products(&inventory[1]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_model_that_walks_has_the_pace_of_its_gaits() {
+        let inventory = json!([{
+            "model": "deer", "low": [-0.5, 0.0, -1.0], "high": [0.5, 1.5, 1.0],
+            "clips": [{"name": "Idle", "seconds": 2.0}, {"name": "Trot", "seconds": 0.6, "pace": 3.5}],
+        }]);
+        let catalog = rust_catalog(&inventory).expect("a validated inventory");
+        assert!(catalog.contains("::thrum::__models!();\n\n::thrum::__figures!();\n"));
+        assert!(catalog.contains(
+            r#"    /// The gait "Trot" of deer, at 3.5 metres a second.
+    pub const TROT: ::thrum::ModelClip = ::thrum::ModelClip::gait("deer", "Trot", 0.6, 3.5);"#
+        ));
+        assert!(rig_products(&inventory[0]).contains(&"deer#figure".to_owned()));
     }
 
     #[test]

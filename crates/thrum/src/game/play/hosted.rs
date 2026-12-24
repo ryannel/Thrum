@@ -235,6 +235,7 @@ impl Hosted {
         }
         game.hosted = true;
         game.authority.events.clear();
+        game.screen.figures.know(&assets);
         if !assets.effects.is_empty() {
             game.install_effects(assets.effects.clone());
         }

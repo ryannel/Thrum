@@ -1,6 +1,7 @@
 pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
+pub(crate) mod figure;
 pub(crate) mod input;
 pub(crate) mod light;
 pub(crate) mod light3d;
@@ -1050,6 +1051,8 @@ pub(crate) struct ScreenState {
     pub(crate) said_once: std::collections::BTreeSet<&'static str>,
     /// Counts the cuts of the 3D view: a picture after a cut keeps nothing of the one before.
     pub(crate) view3d_cuts: u64,
+    /// The figures of a 3D scene, on this screen alone.
+    pub(crate) figures: crate::game::figures::Figures,
     /// The window size a windowless test draws its pictures for.
     pub(crate) test_window: Option<[f32; 2]>,
 }

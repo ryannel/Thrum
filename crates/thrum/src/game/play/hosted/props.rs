@@ -4,9 +4,10 @@
 //! catalog has models names the code that draws it: the catalog's own source installs it.
 use std::{cell::RefCell, collections::BTreeSet, sync::OnceLock};
 
-use glam::{Mat4, Vec3};
+use glam::{Mat3, Mat4, Vec3};
 use thrum_asset_gpu::{
-    InstanceClip, InstanceLook, InstancePose, InstancedModel, ModelInstance, ModelInstances,
+    InstanceClip, InstanceClips, InstanceLook, InstancePose, InstancedModel, ModelInstance,
+    ModelInstances,
 };
 use thrum_render::extract::SourceTick;
 
@@ -15,7 +16,7 @@ use crate::{
     Entity, Model, ModelClip, Num, Pose3d, TestGame,
     data::Stored,
     frame::model::{Material, PlayedPose, Solid},
-    game::assets::CatalogModel,
+    game::{assets::CatalogModel, figures::host::Drawn},
 };
 
 /// How much brighter than white a surface with a glow of one is.
@@ -32,7 +33,7 @@ pub(crate) fn install() {
 /// The models of a running 3D game.
 pub(in crate::game::play) struct Props {
     list: ModelInstances,
-    spare: RefCell<Vec<ModelInstance>>,
+    spare: RefCell<(Vec<ModelInstance>, Vec<[[f32; 4]; 4]>)>,
     /// The mistakes already told, by asset and clip.
     told: RefCell<BTreeSet<(u128, u128)>>,
 }
@@ -46,6 +47,7 @@ impl Props {
             .map(|model| InstancedModel {
                 name: model.name.clone(),
                 clips: model.clips.iter().map(|clip| clip.name.clone()).collect(),
+                walks: model.no_figure.is_none(),
             })
             .collect();
         Some(Self {
@@ -76,6 +78,8 @@ pub(super) struct Shown<'a> {
     /// The scale on each of the model's own axes, the pose's included.
     pub(super) scale: [f32; 3],
     pub(super) played: Option<PlayedPose>,
+    /// How its body has it, when it is a figure.
+    pub(super) figure: Option<Drawn<'a>>,
     pub(super) key: u64,
     pub(super) life: u64,
 }
@@ -84,6 +88,10 @@ pub(super) struct Shown<'a> {
 fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> Mat4 {
     let axis = |x, y, z| Vec3::from_array(shown.pose.rotation.rotate(crate::vec3(x, y, z)).f32());
     let axes = [axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1)];
+    // A figure is turned from the front of its own file to the way an entity faces.
+    let front = Mat3::from_rotation_y(shown.figure.map_or(0.0, |figure| figure.front));
+    let axes = Mat3::from_cols_array_2d(&axes.map(|axis| axis.to_array())) * front;
+    let axes = [axes.x_axis, axes.y_axis, axes.z_axis];
     let by = Vec3::from_array(shown.model.stretch(own).f32()) * Vec3::from_array(shown.scale);
     let mut origin = Vec3::from_array(shown.pose.position);
     if shown.model.standing {
@@ -118,7 +126,7 @@ impl Props {
     /// Add one copy to a picture's list, if the model is an asset.
     pub(super) fn add(
         &self,
-        into: &mut Vec<ModelInstance>,
+        (into, joints): (&mut Vec<ModelInstance>, &mut Vec<[[f32; 4]; 4]>),
         models: &[CatalogModel],
         shown: &Shown<'_>,
     ) {
@@ -152,11 +160,18 @@ impl Props {
             })
         };
         let pose = shown.played.and_then(|played| {
-            Some(InstancePose {
+            Some(InstancePose::Clips(InstanceClips {
                 to: clip(played.to)?,
                 from: played.from.and_then(clip),
                 blend: played.blend,
-            })
+            }))
+        });
+        // A clip that something plays has the whole body.
+        let walked = shown.figure.filter(|figure| !figure.joints.is_empty());
+        let pose = pose.or_else(|| {
+            let first = joints.len();
+            joints.extend_from_slice(walked?.joints);
+            Some(InstancePose::Joints(first))
         });
         into.push(ModelInstance {
             model: index,
@@ -187,7 +202,7 @@ impl Props {
         };
         let looks = game.screen.looks.borrow();
         let showing = game.standing(&page).showing(alpha, Some(&looks));
-        let mut list = self.spare.take();
+        let (mut list, mut joints) = self.spare.take();
         page.visit(|handle, _| {
             let (Some(id), Some(model)) = (
                 page.stable_id(handle.slot),
@@ -216,16 +231,30 @@ impl Props {
                 pose: shown.pose,
                 scale: shown.scale,
                 played: shown.played,
+                figure: game.screen.figures.drawn(entity),
                 key: u64::from(handle.slot),
                 life: solids.life(handle),
             };
-            self.add(&mut list, models, &shown);
+            self.add((&mut list, &mut joints), models, &shown);
         });
-        self.spare.replace(self.list.show(list));
+        self.spare.replace(self.list.show_posed(list, joints));
     }
 }
 
 impl Source {
+    /// Give the figures the gaits that the renderer holds.
+    pub(super) fn lend_gaits(&self, game: &mut TestGame) {
+        let Some(props) = &self.assets.props else {
+            return;
+        };
+        for (index, model) in self.assets.catalog.models.iter().enumerate() {
+            if model.no_figure.is_none() {
+                let gaits = props.list.gaits(index);
+                game.screen.figures.take_gaits(model.id, gaits);
+            }
+        }
+    }
+
     /// Show the picture's models.
     pub(super) fn show_props(&self, source: SourceTick, alpha: f32) {
         if let (Some(props), Some(solids)) = (&self.assets.props, &self.solids) {
@@ -254,6 +283,7 @@ mod tests {
             pose: Pose3d::sample(pose, None, 1.0, false, false),
             scale: [1.0; 3],
             played: None,
+            figure: None,
             key: 0,
             life: 1,
         };

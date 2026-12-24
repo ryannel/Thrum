@@ -307,6 +307,9 @@ to use while building a pose.
 Rays and moves meet exact shapes and are priced for characters, not for thousands of particles. A
 hundred walking characters are a few milliseconds of a tick on a Mac.
 
+A character with a rigged model walks with its feet on this level when it has a
+[`Figure`](figures.md).
+
 ## When something goes wrong
 
 A move or a question that makes no sense refuses the tick and names the argument at fault, such as

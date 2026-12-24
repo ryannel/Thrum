@@ -84,6 +84,8 @@ const THREE_D: &[TemplateFile] = &[
     file!("3d", "src/lib.rs", "src/lib.rs"),
     file!("3d", "src/rules.rs", "src/rules.rs"),
     file!("3d", "src/screen.rs", "src/screen.rs"),
+    file!("3d", "assets/person.glb", "assets/person.glb"),
+    file!("3d", "assets/person.py", "assets/person.py"),
     file!("3d", "assets/sounds/beacon.wav", "assets/sounds/beacon.wav"),
     file!("3d", "assets/sounds/ember.wav", "assets/sounds/ember.wav"),
     file!("3d", "assets/sounds/jump.wav", "assets/sounds/jump.wav"),
