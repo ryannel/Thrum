@@ -174,7 +174,7 @@ has the rulings on when a reference may change.
   Mac's picture, Chrome with wider limits because its shaders and its texture filter round in other places. A program whose
   picture is meant to differ has a reference of its own, `<picture>.portable.png`.
 - **The numbers come from planted faults.** Sums taken in another order, which change nothing but rounding, moved the worst
-  patch by 0.34 of a step. A lamp 3% brighter moved it by 1.7 to 2.2, contact shade left out by 2 to 34 where it shows, a
+  patch by 0.34 of a step. A lamp 3% brighter moved it by 1.7 to 2.2, contact shade left out by 0.8 to 34, a
   shadow read one texel over by 6 to 45, a deer's joint that stopped turning by 20, one whose motion went unrecorded by 6,
   and one far post left out by 29. Chrome's own difference from the Mac is 1.9.
 - **The pictures are the same to the bit from run to run,** because every program steps its clock by hand and draws
