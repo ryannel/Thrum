@@ -27,7 +27,19 @@ impl Cooker {
         files: &BTreeMap<PathBuf, ContentHash>,
         inputs: &mut Vec<(PathBuf, ContentHash)>,
     ) -> Result<Arc<Model>, CookError> {
-        let key = (path.to_path_buf(), hash);
+        // What the model borrows and is told is read with it.
+        let mut read = Vec::new();
+        read.extend_from_slice(hash.as_bytes());
+        let told = crate::figure::file::path(path);
+        if let Some(hash) = files.get(&told) {
+            read.extend_from_slice(hash.as_bytes());
+            let root = &self.config.source;
+            for motion in crate::figure::file::motions(root, std::iter::once(&*told)) {
+                let hash = files.get(&motion).map(ContentHash::as_bytes);
+                read.extend_from_slice(hash.unwrap_or(&[0; 32]));
+            }
+        }
+        let key = (path.to_path_buf(), ContentHash::of(&read));
         let model = if let Some(model) = self.models.get(&key) {
             Arc::clone(model)
         } else {
@@ -216,7 +228,7 @@ impl Cooker {
         if model.clips.is_empty() {
             return None;
         }
-        let walks = crate::figure::lacks(model.clips.iter().map(|clip| &*clip.name)).is_none();
+        let walks = crate::figure::lacks(&model.clip_names(), model.figure.as_ref()).is_none();
         let cloths = if walks { &model.cloths[..] } else { &[] };
         let parts = [
             (

@@ -24,7 +24,7 @@ const LIGHT_SECONDS: u32 = 16;
 
 /// A ray's step has doubled after this many samples. The few rays that pass many distant clouds
 /// set the time of all of them.
-const STEPS_TO_DOUBLE: u32 = 8;
+const STEPS_TO_DOUBLE: u32 = 12;
 
 /// The percentage of the usual sunlight that lit clouds return, so that a heap with the Sun behind
 /// the viewer is white beside sunlit ground.
@@ -50,7 +50,7 @@ fn kinds() -> Vec<Type> {
         kind(
             900.0,
             [2500.0, 3000.0],
-            0.000_35,
+            0.001_2,
             0.000_012,
             1.0,
             [0.65, 0.19],
@@ -159,6 +159,7 @@ pub(super) fn prepare(
         .and_then(|shade| shade.with_lengthening_steps(STEPS_TO_DOUBLE))
         .and_then(|shade| shade.with_sunlight(SUNLIGHT))
         .and_then(Shade::with_governed_refresh)
+        .map(Shade::with_shared_light)
         .map_err(refuse)?;
     scene.sky_overlay = true;
     scene.sun_optical_depth = Some(shade.provider().map_err(FrameError::Render)?);

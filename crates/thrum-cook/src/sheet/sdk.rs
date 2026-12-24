@@ -636,6 +636,7 @@ pub(crate) fn catalog_with_limit(
     let mut audio = Vec::new();
     let mut effects = Vec::new();
     let mut models = Vec::new();
+    let mut told = Vec::new();
     while let Some(folder) = directories.pop() {
         for entry in fs::read_dir(folder)? {
             let entry = entry?;
@@ -648,6 +649,8 @@ pub(crate) fn catalog_with_limit(
                 effects.push(path);
             } else if model::is_model(&path) {
                 models.push(path);
+            } else if crate::figure::file::is_figure(&path) {
+                told.push(path);
             } else if super::is_sdk_description(&path) {
                 let text = fs::read_to_string(&path)?;
                 let sheet = match load(&path, &text) {
@@ -717,6 +720,8 @@ pub(crate) fn catalog_with_limit(
         Ok(sounds) => sounds,
         Err(error) => return Ok((serde_json::to_string(&error)?, false)),
     };
+    let lent = crate::figure::file::motions(Path::new(""), told.iter().map(PathBuf::as_path));
+    models.retain(|path| !lent.contains(path));
     let models = match model::records(root, models)? {
         Ok(models) => models,
         Err(error) => return Ok((serde_json::to_string(&error)?, false)),

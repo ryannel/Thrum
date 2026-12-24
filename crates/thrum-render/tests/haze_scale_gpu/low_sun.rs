@@ -1,5 +1,5 @@
 //! The exposure of a picture under cloud while the Sun is low.
-use std::time::Duration;
+use std::{f32::consts::PI, time::Duration};
 
 use super::{support, world_light_fixture};
 use thrum_render::{
@@ -58,12 +58,30 @@ pub(super) async fn check(gpu: &thrum_test_support::Opened) {
             "a few clouds with the Sun at {sun} degrees: {open} EV became {scattered}"
         );
         // A deck of 50 candela a square metre puts 157 lux on the ground. Grey ground there is
-        // mid-grey at the meter's own EV, and the picture shows it a stop and a quarter darker.
+        // mid-grey at the meter's own EV. The picture shows it 1.6 stops darker for the daylight it
+        // lost, and a little more for how dim it is and for a Sun that is about to set.
         let storm = metered(gpu, sun, Some(deck)).await;
         let darker = storm - (157.0_f32 * 0.4).log2();
         assert!(
-            (1.1..1.4).contains(&darker),
+            (2.0..2.6).contains(&darker),
             "a storm with the Sun at {sun} degrees shows the ground {darker} stops dark"
         );
+    }
+    // Under a deck that lets part of the light through, no picture is brighter than the one before
+    // it as the Sun sets.
+    let dusk: [(f32, f32, Field); 4] = [
+        (4.0, 300.0, |_, _, _, _| [300.0, 300.0, 300.0, 0.0]),
+        (0.0, 50.0, |_, _, _, _| [50.0, 50.0, 50.0, 0.0]),
+        (-3.0, 5.0, |_, _, _, _| [5.0, 5.0, 5.0, 0.0]),
+        (-6.0, 0.3, |_, _, _, _| [0.3, 0.3, 0.3, 0.0]),
+    ];
+    let mut before = 0.0;
+    for (sun, level, deck) in dusk {
+        let darker = metered(gpu, sun, Some(deck)).await - (PI * level * 0.4).log2();
+        assert!(
+            darker > before,
+            "with the Sun at {sun} degrees a deck is shown {darker} stops dark, and {before} before"
+        );
+        before = darker;
     }
 }

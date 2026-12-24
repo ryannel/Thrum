@@ -19,10 +19,10 @@ fn field(scene: &mut Scene) {
 |---|---|---|---|
 | `Weather::clear()` | none | 2 | none |
 | `Weather::fair()` | scattered heaps | 4 | none |
-| `Weather::cloudy()` | broken banks | 6 | none |
+| `Weather::cloudy()` | broken banks with blue between them | 6 | none |
 | `Weather::overcast()` | a closed grey deck | 5 | none |
-| `Weather::rainy()` | a closed deck | 8 | 6 mm an hour |
-| `Weather::storm()` | a low dark deck | 16 | 30 mm an hour |
+| `Weather::rainy()` | a closed deck, darker and rougher | 8 | 6 mm an hour |
+| `Weather::storm()` | a low dark deck, torn into lobes | 16 | 30 mm an hour |
 
 Each is a value to start from. `.wind(vec3(8, 0, 0))` is the way the air moves and how fast.
 `.rain(mm_an_hour)` and `.cover(share)`, from 0 to 1, set the rest. The winds in the table blow toward
@@ -43,7 +43,8 @@ fn mood(mut weather: ResMut<Weather>, boss: Res<Boss>) {
 }
 ```
 
-Give a turn 20 seconds or more. In a quicker one the far clouds sparkle for a moment as the sky closes.
+Give a turn 20 seconds or more. In a quicker one the ground is too dark for a second as the sky closes, because the
+light that the deck gives follows a moment behind the deck.
 
 `*weather = Weather::storm()` changes it at once, so do that behind a [camera cut](levels.md), with
 `camera.cut()` or a change of scene. Without one the sky flares for a second, and a light band crosses it for
@@ -87,8 +88,10 @@ There is one wind, and it is the wind that moves the clouds. A gust is 0.6 to 1.
 air. Wetness rises in minutes of rain and takes longer to dry, which makes it a good number for how a tyre
 grips. The Sun, haze, dusk and stars stay with [`Sky`](light3d.md).
 
-A few clouds leave the picture as bright as a clear sky does. A deck darkens it, by one to
-two stops in a storm, at noon and at sunset alike, and what stands on the ground still shows.
+A few clouds leave the picture as bright as a clear sky does. A deck darkens it, by half a stop under an
+overcast sky and by nearly two in a storm, by day and at sunset alike, and dusk under one is dim and blue. Things
+under a deck get the light of the deck above them: a white card on the ground is about as bright as the sky, one that
+stands is half as bright, and a porch is dark on a Mac or a phone that traces rays.
 
 Weather belongs to a scene, so a cabin that is a scene of its own needs its own `scene.weather`. To carry a
 storm through the door, keep it in a resource of the game, `Game::resource(Outside(Weather::fair()))`. Give
@@ -327,7 +330,7 @@ points you gave.
 | What you see | Why, and what to do |
 |---|---|
 | `T0201` for `Weather` | A rule asks for the weather in a scene that has none. Add `scene.weather(Weather::fair())` to the scene. |
-| The first start in Chrome takes up to a minute | The computer is compiling the shaders that draw clouds. It keeps them, so the next start takes about a second. |
+| The first start takes some seconds longer than the next | The computer is compiling shaders, with clouds or without. It keeps them, so the next start takes a second or two. |
 | A new turn starts at every tick and never arrives | The rule asks for a different weather each tick, such as one with a new `.wind`. Ask for one weather, and use `set_wind` for the wind. |
 | [`T0620`](errors.md) | The lake has no hollow to fill, or would run over. The message gives the highest `.height` that holds. Use it, or `.dug`. |
 | [`T0621`](errors.md) | The river is under four cells wide, falls more than 1 m in 8, or would cut over 6 m into a hill. The message names the place: move that point, widen the river or use smaller cells. |

@@ -1,3 +1,11 @@
+fn cloud_air_part(part:CloudTransport,weighted:f32,mass:f32,camera:vec3<f32>,ray:vec3<f32>,uv:vec2<f32>)->CloudTransport {
+    if mass<=0.0 {return part;}
+    let aerial=cloud_air(camera+ray*(weighted/mass),uv);
+    var seen=part;
+    if SHARED_LIGHT { seen.scattering*=cloud_seen(part); }
+    return cloud_with_air(seen,aerial.transmission,aerial.scatter);
+}
+
 fn cloud_stop_distance(pixel: vec2<u32>, camera: vec3<f32>, depth: f32) -> f32 {
     if depth == 0.0 { return cloud.heights.w; }
     let uv = (vec2<f32>(pixel) + 0.5) / vec2<f32>(cloud.render_extent);

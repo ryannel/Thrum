@@ -27,6 +27,8 @@ mod rules;
 #[expect(unreachable_pub, reason = "a hosted proof game makes these public")]
 mod proof;
 
+#[cfg(all(target_os = "macos", feature = "outdoors"))]
+mod cards;
 #[cfg(target_os = "macos")]
 mod moving;
 #[cfg(target_os = "macos")]
@@ -836,4 +838,11 @@ fn draw_scenes_3d_on_metal() -> Outcome {
 fn a_storm_closes_the_sky_on_metal() -> Outcome {
     let (output, device, _) = opened("thrum-draw-weather")?;
     outdoors::check_weather(&device, &output)
+}
+
+#[cfg(all(target_os = "macos", feature = "outdoors"))]
+#[test]
+#[ignore = "device: measures cards under a deck in submitted Metal pixels"]
+fn cards_get_the_light_of_the_sky_above_them_on_metal() -> Outcome {
+    cards::check()
 }

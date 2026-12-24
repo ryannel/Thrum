@@ -5,7 +5,7 @@
 //! and the WGSL shaders mirror the exact same equations.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat3, Vec3};
+use glam::{Mat3, Vec2, Vec3};
 
 /// Number of nested camera-centred probe grids.
 pub(crate) const CASCADE_COUNT: usize = 4;
@@ -50,6 +50,12 @@ const INNER_PROBES_PER_FRAME: u32 = 2 * PROBES_PER_CASCADE / UPDATE_STRIDE;
 /// that in every picture has not: it would pay for a fill in each.
 const JUMP_CELLS: u32 = 5;
 const JUMP_PACE: u32 = 4;
+/// A change of what the sky overlay draws that the light follows, how much of its light a probe then
+/// keeps, and for how many pictures. It keeps what one that found a change by itself does in the end,
+/// so that the two agree.
+const OVERLAY_CHANGE: f32 = 0.0015;
+const OVERLAY_HYSTERESIS: f32 = 0.7;
+const OVERLAY_FRAMES: u32 = 4 * UPDATE_STRIDE;
 /// Irradiance atlas width per cascade layer.
 pub(crate) const IRRADIANCE_ATLAS_WIDTH: u32 = GRID_DIMS[0] * IRRADIANCE_TILE;
 /// Irradiance atlas height per cascade layer.
@@ -175,6 +181,7 @@ pub(crate) struct VolumeSchedule {
     initialized: bool,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
+    last_overlay: Vec2,
     sun_adapt_frames: u32,
     sun_adapt_hysteresis: f32,
     pending: Option<PendingStep>,
@@ -187,6 +194,7 @@ struct PendingStep {
     pace: u32,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
+    last_overlay: Vec2,
     sun_adapt_frames: u32,
     sun_adapt_hysteresis: f32,
 }
@@ -209,6 +217,7 @@ impl VolumeSchedule {
             initialized: false,
             last_sun_dir: Vec3::Y,
             last_sun_irradiance: Vec3::ZERO,
+            last_overlay: Vec2::ZERO,
             sun_adapt_frames: 0,
             sun_adapt_hysteresis: 0.97,
             pending: None,
@@ -226,13 +235,14 @@ impl VolumeSchedule {
     /// Prepare the next picture's steps without committing them until `submitted()`. The first is
     /// the one every picture takes. The rest follow only where the light has to be right at once:
     /// in a new volume, after a cut and after a jump. `cut` says that what the probes hold may be
-    /// another place's.
+    /// another place's. `overlay` says which sky the overlay draws.
     pub(crate) fn prepare(
         &mut self,
         camera: Vec3,
         cut: bool,
         sun_dir: Vec3,
         sun_irradiance: Vec3,
+        overlay: Vec2,
     ) -> Vec<ProbeVolumeConfig> {
         let mut next_cascades = self.cascades;
         let force_reset = !self.initialized || cut;
@@ -269,6 +279,11 @@ impl VolumeSchedule {
         } else {
             self.last_sun_irradiance
         };
+        let mut next_overlay = if reset_all {
+            overlay
+        } else {
+            self.last_overlay
+        };
         if !reset_all && self.initialized {
             let dir_delta = (sun_dir - self.last_sun_dir).length();
             let irr_scale = self
@@ -293,6 +308,17 @@ impl VolumeSchedule {
                     };
                     next_adapt_frames = next_adapt_frames.max(UPDATE_STRIDE);
                 }
+            }
+            // A turning sky darkens every place at one pace. A probe left to find that by itself
+            // finds it sooner or later than the one beside it, and the ground is mottled meanwhile.
+            if (overlay - self.last_overlay).abs().max_element() >= OVERLAY_CHANGE {
+                next_overlay = overlay;
+                next_adapt_h = if next_adapt_frames > 0 {
+                    next_adapt_h.min(OVERLAY_HYSTERESIS)
+                } else {
+                    OVERLAY_HYSTERESIS
+                };
+                next_adapt_frames = next_adapt_frames.max(OVERLAY_FRAMES);
             }
         }
         let hysteresis = if next_adapt_frames > 0 {
@@ -349,6 +375,7 @@ impl VolumeSchedule {
             pace: crossed.max(self.pace / 2),
             last_sun_dir: next_sun_dir,
             last_sun_irradiance: next_sun_irr,
+            last_overlay: next_overlay,
             sun_adapt_frames: next_adapt_frames,
             sun_adapt_hysteresis: next_adapt_h,
         });
@@ -363,6 +390,7 @@ impl VolumeSchedule {
             self.pace = step.pace;
             self.last_sun_dir = step.last_sun_dir;
             self.last_sun_irradiance = step.last_sun_irradiance;
+            self.last_overlay = step.last_overlay;
             self.sun_adapt_frames = step.sun_adapt_frames;
             self.sun_adapt_hysteresis = step.sun_adapt_hysteresis;
             self.initialized = true;
@@ -786,7 +814,7 @@ mod tests {
     fn the_volume_fills_in_one_picture_only_where_its_light_is_another_places() {
         let mut volume = VolumeSchedule::new();
         let mut steps = |camera: Vec3, cut: bool, sun: Vec3| {
-            let steps = volume.prepare(camera, cut, sun, Vec3::splat(100.0));
+            let steps = volume.prepare(camera, cut, sun, Vec3::splat(100.0), Vec2::ZERO);
             volume.submitted();
             steps
         };
@@ -819,6 +847,28 @@ mod tests {
     }
 
     #[test]
+    fn a_turning_sky_brings_every_probe_along() {
+        let mut volume = VolumeSchedule::new();
+        let mut keeps = |cover: f32| {
+            let overlay = Vec2::new(cover, 0.5);
+            let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE, overlay);
+            volume.submitted();
+            steps[0].params[3]
+        };
+        let steady: f32 = keeps(0.2);
+        assert!(steady > 0.9 && keeps(0.2) > 0.9, "a still sky");
+        // The sky moves on in steps of 1/512, 14 pictures apart, and every probe is reached meanwhile.
+        for picture in 0_u8..56 {
+            let share = keeps(0.2 + f32::from(1 + picture / 14) / 512.0);
+            assert!(share < 0.75, "picture {picture} keeps {share}");
+        }
+        let after: Vec<f32> = (0..OVERLAY_FRAMES)
+            .map(|_| keeps(0.2 + 4.0 / 512.0))
+            .collect();
+        assert!(after.last().is_some_and(|share| *share > 0.9), "{after:?}");
+    }
+
+    #[test]
     fn a_camera_that_keeps_travelling_fast_pays_for_one_fill() {
         // Cells crossed in successive pictures: at one speed, with uneven picture times, with every
         // other picture shown twice, and at more than the whole grid in a picture.
@@ -828,7 +878,7 @@ mod tests {
             let mut fills = 0;
             for &cells in pictures.iter().cycle().take(120) {
                 at += f32::from(cells);
-                let steps = volume.prepare(Vec3::X * at, false, Vec3::Y, Vec3::ONE);
+                let steps = volume.prepare(Vec3::X * at, false, Vec3::Y, Vec3::ONE, Vec2::ZERO);
                 volume.submitted();
                 fills += usize::from(steps.len() > 1);
             }
@@ -838,7 +888,7 @@ mod tests {
             );
             // A cut is one however fast the camera goes, and so is a jump soon after it stops.
             let mut fills_at = |x: f32, cut| {
-                let steps = volume.prepare(Vec3::X * x, cut, Vec3::Y, Vec3::ONE);
+                let steps = volume.prepare(Vec3::X * x, cut, Vec3::Y, Vec3::ONE, Vec2::ZERO);
                 volume.submitted();
                 steps.len() > 1
             };
@@ -863,12 +913,12 @@ mod tests {
     fn a_fill_whose_picture_was_never_submitted_is_asked_for_again() {
         let mut volume = VolumeSchedule::new();
         for _ in 0..2 {
-            let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE);
+            let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE, Vec2::ZERO);
             assert_eq!(steps.len(), MAX_STEPS as usize);
         }
         volume.submitted();
         volume.invalidate();
-        let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE);
+        let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE, Vec2::ZERO);
         assert_eq!(steps.len(), MAX_STEPS as usize, "after a live edit");
     }
 

@@ -59,7 +59,7 @@ impl Part {
     }
 
     /// Distance from the part's centre to its farthest point.
-    pub(super) fn reach(&self) -> Num {
+    pub(crate) fn reach(&self) -> Num {
         match self.solid {
             Solid::Sphere(radius) => radius,
             Solid::Capsule(radius, half) => radius + half,
@@ -340,7 +340,7 @@ impl Collider3d {
         &self.parts.held[..Parts::used(self.parts.count)]
     }
 
-    pub(super) const fn layer(&self) -> Layer {
+    pub(crate) const fn layer(&self) -> Layer {
         self.layer
     }
 
