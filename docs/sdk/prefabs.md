@@ -185,7 +185,7 @@ fn prefabs(game: Game) -> Game {
             ELDER_BAT,
             BAT.variant()
                 .with(Health(9))
-                .tweak(|speed: &mut Speed| speed.0 = speed.0 / 2),
+                .tweak(|speed: &mut Speed| speed.0 /= 2),
         )
 }
 ```

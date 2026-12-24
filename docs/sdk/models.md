@@ -38,8 +38,8 @@ author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can 
 | `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
 | `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
 
-`art::props::CRATE.size()` is the size the model has in its file. In a level, a model is as solid as
-the box around it.
+`art::props::CRATE.size()` is the size the model has in its file. In a [level](levels3d.md), a model from
+a file is drawn as it is anywhere, and is as solid as the box around it.
 
 ```rust
 use thrum::prelude::*;

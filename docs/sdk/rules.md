@@ -66,7 +66,7 @@ fn burn_fuel(mut tanks: Query<'_, &mut Fuel>, burn: Res<'_, Burn>, mut score: Re
 `Res` reads a resource and `ResMut` changes it. `scene.resource` provides a resource each time the scene
 is entered. `Game::resource` provides one that lasts across scenes. A rule returns nothing or a
 `Result`; an error refuses the tick and names the rule. A rule cannot keep its own state in a captured
-variable, because that state would not rewind. Rules take at most six parameters.
+variable, because that state would not rewind. Rules take at most eight parameters.
 
 ## Describe a game and its scenes
 
@@ -191,6 +191,7 @@ fn arena(scene: &mut Scene) {
         .rules(last_one_standing);
     scene.phase(Round::Over).on_enter(freeze_clock);
     scene.rules(show_clock);
+    scene.each_frame(announce);
 }
 
 fn last_one_standing(fighters: Query<'_, &Health>, mut round: PhaseMut<'_, Round>) {
@@ -207,18 +208,27 @@ fn show_clock(round: Phase<'_, Round>, mut shown: ResMut<'_, Shown>) {
 fn freeze_clock(mut shown: ResMut<'_, Shown>) {
     shown.left = None;
 }
+
+fn announce(round: Phase<'_, Round>, mut ui: Ui<'_>) {
+    if round.is(Round::Over) {
+        ui.top_center(|ui| ui.title("It is over"));
+    }
+}
 ```
 
 Notice:
 
-- `scene.phases(first)` names the phase the scene starts in. Call it once.
+- `scene.phases(first)` names the phase the scene starts in, and declares every phase of the enum that
+  has no fields. Call it once. A phase with fields, such as `Wave(3)`, or a phase that is a struct is
+  declared by its own `scene.phase(Wave(3))`, and a move to one that isn't declared is refused with
+  `T0219`.
 - `scene.phase(value)` gives a `PhaseBlock`. Its `rules`, `on_enter` and `on_exit` add rules to that
   phase, and its rules run at the block's place in the scene's written order.
 - `.lasts(seconds(90))` sets the phase's length, and `.then(next)` is the phase it moves to when time is
   up. `.lasts` also takes a read-only function that returns `Seconds`, so a length can come from a
   resource. `.then_run(rule)` runs a rule once at the deadline instead.
 - The `Phase` reader gives the phase with `get`, checks it with `is`, and gives the time in the phase
-  with `time`. Its `clock` is a `PhaseClock`, whose `left` is the time remaining, or `None` for a phase
+  with `time`. A frame function can take it too. Its `clock` is a `PhaseClock`, whose `left` is the time remaining, or `None` for a phase
   with no length.
 - `PhaseMut` reads the same and asks for a change with `go_to`, which lands at the end of the tick.
   From a scene-enter rule, `resume(phase, PhaseClock::at(seconds(4)))` starts in a phase with time
@@ -267,7 +277,6 @@ fn combat() -> ConfiguredRules {
 fn arena(scene: &mut Scene) {
     scene.resource(Spawner::default());
     scene.phases(Wave::Fight);
-    scene.phase(Wave::Rest);
     scene.rules((combat(), heal.during(Wave::Rest).when(anyone_wounded)));
 }
 ```
@@ -286,7 +295,7 @@ Notice:
 
 ## Bundle parameters a rule needs
 
-When a rule needs more than six parameters, or several rules need the same set, derive `Params` on a
+When a rule needs more than eight parameters, or several rules need the same set, derive `Params` on a
 struct of them. The struct is itself one parameter.
 
 ```rust
@@ -298,21 +307,27 @@ struct Gravity(Num);
 #[derive(Component)]
 struct Fall(Num);
 
+#[derive(Component)]
+struct Wind(Vec2);
+
 #[derive(Params)]
 struct World<'t> {
     gravity: Res<'t, Gravity>,
+    winds: Query<'t, &'t Wind>,
     tick: Tick,
 }
 
 fn fall(mut bodies: Query<'_, (&mut Fall, &mut Transform2d)>, world: World<'_>) {
+    let wind: Vec2 = world.winds.iter().map(|wind| wind.0).sum();
     for (fall, at) in &mut bodies {
         fall.0 -= world.gravity.0 * world.tick.dt();
-        at.position.y += fall.0 * world.tick.dt();
+        at.position += (wind + Vec2::Y * fall.0) * world.tick.dt();
     }
 }
 ```
 
-The struct takes one lifetime and its fields are ordinary rule parameters.
+The struct takes one lifetime and its fields are ordinary rule parameters. A borrow in a field takes the
+struct's lifetime too, as in `&'t Wind`.
 
 ## Tell later rules what happened
 
@@ -351,6 +366,23 @@ fn add_points(scored: Events<'_, Scored>, mut score: ResMut<'_, Score>) {
 A frame function can read the same events to show or play them. It reads each event once, in the
 first picture after the tick that sent it, so a picture between ticks reads none.
 
+## See what nothing reads
+
+`thrum check` ends with a note for each thing the game describes and nothing in it uses: an event that is
+sent and never read, or read and never sent, a resource or a setting that no function takes, offers that no
+frame function shows, and a scene that nothing enters. A note stops nothing, because the rule that reads it
+may be the next one you write.
+
+```text
+note: event Bump is sent, and no rule or frame function reads it. Read it with Events<Bump>, or take it out.
+```
+
+What can never do anything is refused instead, such as a rule for a phase of another scene
+([T0219](errors.md)) or a background colour in a 3D scene ([T0221](errors.md)). What only shows once the
+game runs is said once in its log and in a test screen's `diagnostics`: an entity that no picture shows, a
+body in a scene that never steps, a dressing on an entity without the look it dresses, or a command that no
+rule reads.
+
 ## Draw random numbers
 
 `Random` gives the same draws for the same game seed, rule and tick, on every device. A rule that
@@ -367,8 +399,8 @@ struct Rock {
 fn tumble(mut rocks: Query<'_, (Entity, &mut Rock)>, random: Random) {
     for (entity, rock) in &mut rocks {
         let mut draws = random.for_entity(entity);
-        if draws.chance(num(0.1)) {
-            rock.speed = draws.between(Num::from(4), Num::from(9));
+        if draws.chance(0.1) {
+            rock.speed = draws.between(4, 9);
         }
     }
 }

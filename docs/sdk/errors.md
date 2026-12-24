@@ -23,7 +23,8 @@ Look any code up from the tool: `thrum docs T0201` prints its meaning and remedy
 refused, `findings` has a row for each fault, with a `code`, a `message`, a
 `suggestion` when there is one, and a `span` naming the file and line. When a
 file under `assets/` is refused, the document has its `file`, `line`, `column`
-and `suggested_fix` instead. [Every refusal](#when-the-tool-refuses-a-command)
+and `suggested_fix` instead. When the check passes, `notes` lists what the game
+describes and [nothing in it reads](rules.md#see-what-nothing-reads). [Every refusal](#when-the-tool-refuses-a-command)
 has the same first fields.
 
 ## When `thrum check` refuses the rules
@@ -43,7 +44,11 @@ differ between machines. Each finding names the line and a remedy.
 | a `#[cfg]` or `#[allow]` on a rule | Use the same rule source on every target. |
 
 A Rust compile error in the game is printed as rustc prints it, under the
-command that built the game.
+command that built the game. One of them is worth knowing: `conflicting
+implementations of trait PartialEq` means that a Thrum derive brings the trait
+already. `Component`, `Resource`, `Event`, `Scene`, `Phase`, `Command`, `Save`
+and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
+`Copy` too.
 
 ## Codes
 
@@ -52,11 +57,11 @@ command that built the game.
 | Code | Meaning | Remedy |
 |---|---|---|
 | T0101 | A component, resource, event or setting holds a type the world cannot carry, such as `f32` or a union. | Use a fixed-width integer, `Num` or a type that derives `Data` ([numbers](numbers.md)). |
-| T0102 | A rule takes something that is not a rule parameter, or `Params` is derived on the wrong shape. | Take `Ui` and other screen parameters in a `scene.each_frame` function. Give a `Params` struct one lifetime. |
+| T0102 | A rule or a frame function takes something that is not a parameter of it, or `Params` is derived on the wrong shape. The message names the parameter. | Take `Ui` and other screen parameters in a `scene.each_frame` function. Give a `Params` struct one lifetime, and every borrow in it that lifetime ([rules](rules.md#bundle-parameters-a-rule-needs)). |
 | T0103 | The first scene has no default value. | Derive `Default` on it, or register a scene that has one first. |
 | T0110 | A prefab spawn lacks components the prefab requires. | Supply them with `Prefab::with` or `.with` before spawning ([prefabs](prefabs.md)). |
 | T0200 | The tick rate is zero or too high. | Use a positive rate of at most a billion ticks a second. |
-| T0201 | A rule reads a resource the world does not have. | Register it with `Game::resource` or `scene.resource` ([rules](rules.md)). |
+| T0201 | A rule or a frame function reads a resource the world does not have. | Register it with `Game::resource` or `scene.resource` ([rules](rules.md)). |
 | T0202 | A rule takes the same component twice and one access writes. | Drop the duplicate access. |
 | T0203 | Two parameters of one rule reach the same data and one writes. | Drop one, or use one parameter for both. |
 | T0204 | A closure takes `Random`. | Write a named function: only a named function has a portable identity. |
@@ -73,7 +78,11 @@ command that built the game.
 | T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground. | Give every scene that shows a world the same kind of camera, with `scene.camera`. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
 | T0216 | A code change turned the running game from 2D to 3D, or back. | Stop the game and start it again. |
 | T0217 | `Game::max_entities` and the scenes' `level_shapes` ask for more models than this device can hold at once. | Lower the one that is large. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
-| T0218 | A frame function takes `Screen<Acoustics>` in a scene that does not say its acoustics. | Add `scene.acoustics(Acoustics::open())` to the scene ([sound](sound.md)). |
+| T0218 | A frame function takes a screen value that nothing in the game shows or hears: `Screen<Acoustics>` in a scene that does not say its acoustics, or the camera or sky of the other kind of scene. | Add what the message names, such as `scene.acoustics(Acoustics::open())` ([sound](sound.md)), or take the value of this kind of scene. |
+| T0219 | A rule, a frame function or a move names a phase that its scene never declares, or the scene names a phase and no first one. | Name the first phase with `scene.phases(..)`, and declare a phase with fields with `scene.phase(..)` ([rules](rules.md#split-a-scene-into-phases)). |
+| T0220 | A phase says `.then(..)` or `.then_run(..)` and never how long it lasts. | Say its length first, with `.lasts(seconds(3))`, or leave the phase from a rule with `go_to`. |
+| T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader, particle limit or `Draw2d` in a 3D game, a `Look` or `Shown<Model>` in a 2D one, or physics settings with no step. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
+| T0222 | A camera follows my character, or a control line steers one, and the scene gives no player a character. | Add `scene.players().spawn(..)` ([input](input.md)), or hand an entity over from a rule with `PlayersMut`. |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
 | T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
 | T0232 | A rule writes a component only the SDK may write, such as `Player`. | Store the player's identity in a component of the game's own. |
@@ -83,7 +92,7 @@ command that built the game.
 | T0236 | Two parameters reach the same character component and one writes. | Drop one access. |
 | T0237 | A query reaches its own character's component and one access writes. | Change the query or the character parameter. |
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
-| T0239 | Two control lines can run in the same phase. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`. |
+| T0239 | Two control lines can run in the same phase, or `during` or `unpredicted` stands before the control line it is for. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`, after `control`. |
 | T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
 | T0241 | A control function reads something a match cannot predict, its character's `Body2d` or `Body3d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
@@ -97,7 +106,7 @@ command that built the game.
 
 | Code | Meaning | Remedy |
 |---|---|---|
-| T0301 | A rule uses a component the game never registered. | Name it in a rule signature or register it with `Game::component`. |
+| T0301 | An entity has a component that nothing in the game reads. | Read it in a rule or a frame function. For one of the SDK's own, add what the message names: the camera that shows it, or the step that moves it. |
 | T0302 | A spawn would exceed the world's entity capacity. | Raise `Game::max_entities` or despawn first. |
 | T0303 | Two queries of one rule reach the same component and one writes. | Make the queries match disjoint entities. |
 | T0304 | `Single` matched no entity or several. | Make exactly one match, or use `Query`. |

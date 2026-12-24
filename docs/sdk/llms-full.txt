@@ -613,7 +613,7 @@ fn burn_fuel(mut tanks: Query<'_, &mut Fuel>, burn: Res<'_, Burn>, mut score: Re
 `Res` reads a resource and `ResMut` changes it. `scene.resource` provides a resource each time the scene
 is entered. `Game::resource` provides one that lasts across scenes. A rule returns nothing or a
 `Result`; an error refuses the tick and names the rule. A rule cannot keep its own state in a captured
-variable, because that state would not rewind. Rules take at most six parameters.
+variable, because that state would not rewind. Rules take at most eight parameters.
 
 ## Describe a game and its scenes
 
@@ -738,6 +738,7 @@ fn arena(scene: &mut Scene) {
         .rules(last_one_standing);
     scene.phase(Round::Over).on_enter(freeze_clock);
     scene.rules(show_clock);
+    scene.each_frame(announce);
 }
 
 fn last_one_standing(fighters: Query<'_, &Health>, mut round: PhaseMut<'_, Round>) {
@@ -754,18 +755,27 @@ fn show_clock(round: Phase<'_, Round>, mut shown: ResMut<'_, Shown>) {
 fn freeze_clock(mut shown: ResMut<'_, Shown>) {
     shown.left = None;
 }
+
+fn announce(round: Phase<'_, Round>, mut ui: Ui<'_>) {
+    if round.is(Round::Over) {
+        ui.top_center(|ui| ui.title("It is over"));
+    }
+}
 ```
 
 Notice:
 
-- `scene.phases(first)` names the phase the scene starts in. Call it once.
+- `scene.phases(first)` names the phase the scene starts in, and declares every phase of the enum that
+  has no fields. Call it once. A phase with fields, such as `Wave(3)`, or a phase that is a struct is
+  declared by its own `scene.phase(Wave(3))`, and a move to one that isn't declared is refused with
+  `T0219`.
 - `scene.phase(value)` gives a `PhaseBlock`. Its `rules`, `on_enter` and `on_exit` add rules to that
   phase, and its rules run at the block's place in the scene's written order.
 - `.lasts(seconds(90))` sets the phase's length, and `.then(next)` is the phase it moves to when time is
   up. `.lasts` also takes a read-only function that returns `Seconds`, so a length can come from a
   resource. `.then_run(rule)` runs a rule once at the deadline instead.
 - The `Phase` reader gives the phase with `get`, checks it with `is`, and gives the time in the phase
-  with `time`. Its `clock` is a `PhaseClock`, whose `left` is the time remaining, or `None` for a phase
+  with `time`. A frame function can take it too. Its `clock` is a `PhaseClock`, whose `left` is the time remaining, or `None` for a phase
   with no length.
 - `PhaseMut` reads the same and asks for a change with `go_to`, which lands at the end of the tick.
   From a scene-enter rule, `resume(phase, PhaseClock::at(seconds(4)))` starts in a phase with time
@@ -814,7 +824,6 @@ fn combat() -> ConfiguredRules {
 fn arena(scene: &mut Scene) {
     scene.resource(Spawner::default());
     scene.phases(Wave::Fight);
-    scene.phase(Wave::Rest);
     scene.rules((combat(), heal.during(Wave::Rest).when(anyone_wounded)));
 }
 ```
@@ -833,7 +842,7 @@ Notice:
 
 ## Bundle parameters a rule needs
 
-When a rule needs more than six parameters, or several rules need the same set, derive `Params` on a
+When a rule needs more than eight parameters, or several rules need the same set, derive `Params` on a
 struct of them. The struct is itself one parameter.
 
 ```rust
@@ -845,21 +854,27 @@ struct Gravity(Num);
 #[derive(Component)]
 struct Fall(Num);
 
+#[derive(Component)]
+struct Wind(Vec2);
+
 #[derive(Params)]
 struct World<'t> {
     gravity: Res<'t, Gravity>,
+    winds: Query<'t, &'t Wind>,
     tick: Tick,
 }
 
 fn fall(mut bodies: Query<'_, (&mut Fall, &mut Transform2d)>, world: World<'_>) {
+    let wind: Vec2 = world.winds.iter().map(|wind| wind.0).sum();
     for (fall, at) in &mut bodies {
         fall.0 -= world.gravity.0 * world.tick.dt();
-        at.position.y += fall.0 * world.tick.dt();
+        at.position += (wind + Vec2::Y * fall.0) * world.tick.dt();
     }
 }
 ```
 
-The struct takes one lifetime and its fields are ordinary rule parameters.
+The struct takes one lifetime and its fields are ordinary rule parameters. A borrow in a field takes the
+struct's lifetime too, as in `&'t Wind`.
 
 ## Tell later rules what happened
 
@@ -898,6 +913,23 @@ fn add_points(scored: Events<'_, Scored>, mut score: ResMut<'_, Score>) {
 A frame function can read the same events to show or play them. It reads each event once, in the
 first picture after the tick that sent it, so a picture between ticks reads none.
 
+## See what nothing reads
+
+`thrum check` ends with a note for each thing the game describes and nothing in it uses: an event that is
+sent and never read, or read and never sent, a resource or a setting that no function takes, offers that no
+frame function shows, and a scene that nothing enters. A note stops nothing, because the rule that reads it
+may be the next one you write.
+
+```text
+note: event Bump is sent, and no rule or frame function reads it. Read it with Events<Bump>, or take it out.
+```
+
+What can never do anything is refused instead, such as a rule for a phase of another scene
+([T0219](errors.md)) or a background colour in a 3D scene ([T0221](errors.md)). What only shows once the
+game runs is said once in its log and in a test screen's `diagnostics`: an entity that no picture shows, a
+body in a scene that never steps, a dressing on an entity without the look it dresses, or a command that no
+rule reads.
+
 ## Draw random numbers
 
 `Random` gives the same draws for the same game seed, rule and tick, on every device. A rule that
@@ -914,8 +946,8 @@ struct Rock {
 fn tumble(mut rocks: Query<'_, (Entity, &mut Rock)>, random: Random) {
     for (entity, rock) in &mut rocks {
         let mut draws = random.for_entity(entity);
-        if draws.chance(num(0.1)) {
-            rock.speed = draws.between(Num::from(4), Num::from(9));
+        if draws.chance(0.1) {
+            rock.speed = draws.between(4, 9);
         }
     }
 }
@@ -2121,7 +2153,7 @@ fn prefabs(game: Game) -> Game {
             ELDER_BAT,
             BAT.variant()
                 .with(Health(9))
-                .tweak(|speed: &mut Speed| speed.0 = speed.0 / 2),
+                .tweak(|speed: &mut Speed| speed.0 /= 2),
         )
 }
 ```
@@ -2645,7 +2677,7 @@ Notice:
   tick, so a later rule can sweep along it. `at.teleport(point)` starts a new path instead.
 - `slide(velocity)` removes the part of the velocity a contact stopped.
 - `on_floor`, `on_ceiling` and `wall` tell what the character ends against; `wall` gives the `Side`,
-  `Left` or `Right`. `floor` and `contacts` give each contact as a `Hit`, and `blocked` whether there is
+  `Left` or `Right`. `floor` and `contacts` give each contact as a `thrum::Hit`, and `blocked` whether there is
   any.
 - `.up(direction)` changes which way counts as up, for a level whose floor is a wall.
 
@@ -3596,7 +3628,9 @@ fn click(camera: Screen<Camera3d>, pick: MyInput<Pick>, pointer: Pointer, mut ou
 [Light a 3D scene](light3d.md) teaches both, how a picture is exposed, and how to turn parts of the
 look off.
 
-`Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.
+Sprites, shapes, tile levels and 2D lights do not show in a 3D scene. A scene setting or a frame function
+that is only for them, such as `scene.background` or `Draw2d`, is refused in a 3D game with
+[T0221](errors.md), and an entity with a `Sprite` is named once in the game's log.
 
 # Show models from files
 
@@ -3638,8 +3672,8 @@ author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can 
 | `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
 | `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
 
-`art::props::CRATE.size()` is the size the model has in its file. In a level, a model is as solid as
-the box around it.
+`art::props::CRATE.size()` is the size the model has in its file. In a [level](levels3d.md), a model from
+a file is drawn as it is anywhere, and is as solid as the box around it.
 
 ```rust
 use thrum::prelude::*;
@@ -3847,7 +3881,12 @@ fn yard(scene: &mut Scene) {
 
 A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
-faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
+faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`. A [model from a file](models.md) is
+drawn as it is, and is solid as the box around it.
+
+Turn a piece about any axis with `Rot3::about(Vec3::X, Angle::degrees(90))`, which turns as a right hand
+curls when its thumb points along the axis, and give it to a place with `rotated`:
+`Transform3d::from(place).rotated(rotation)`.
 
 A piece from `add`, or a terrain, also keeps an [orbiting camera](scenes3d.md#cameras) out of it. One from
 `place` or `add_box` does not: a character and the camera go through what is only drawn, and nobody sees
@@ -4961,6 +5000,9 @@ fn status(mut ui: Ui<'_>, run: Res<'_, Run>, frame: Frame) {
     });
 }
 ```
+
+A frame function reads the world as the last tick left it: `Query` for components, `Res` for resources,
+`Phase` for [the scene's phase](rules.md#split-a-scene-into-phases) and `Events` for what rules sent.
 
 ## Style a line and fade it in
 
@@ -8931,10 +8973,12 @@ chapter teaches those types. `thrum check` refuses rules that reach for anything
 
 `Num` is the number a rule uses for anything with a fraction: positions, speeds, health that drains
 smoothly. It is a binary32 number whose every operation rounds the same way on every machine. Write an
-authored constant with `num`, which rounds it once, and make one from a whole number with `Num::from`.
+authored constant with `num`, which rounds it once. A whole number or a decimal beside a `Num` needs no
+`num` around it: `speed * 2`, `1 - speed` and `0.5 * speed` are all `Num`s.
 
 A rule never computes with `f32` or `f64`: `thrum check` refuses float arithmetic in a rule. Decimals
-are still welcome in a rule, written as a `Num` with `num(0.5)` or as a time with `seconds(1.5)`. Frame
+are still welcome in a rule, written beside a `Num`, as a `Num` with `num(0.5)` or as a time with
+`seconds(1.5)`, and so is a sum of nothing but written numbers, such as `num(5.0 / 7.0)`. Frame
 functions, which only show the world and never change it, compute with `f32`.
 
 ```rust
@@ -8964,8 +9008,9 @@ fn halfway(start: Num, end: Num) -> Num {
 
 Notice:
 
-- Arithmetic takes a `Num` or anything that becomes one: `fall.speed.max(-40)`,
-  `Num::from(3) * 2` and `body.position.y < 0` all work with whole numbers.
+- Arithmetic takes a `Num` or anything that becomes one, on either side: `fall.speed.max(-40)`,
+  `3 - fall.speed`, `fall.speed *= 0.5` and `body.position.y < 0`.
+- `speeds.sum::<Num>()` adds an iterator of `Num`s up, and `Vec2` and `Vec3` add up the same way.
 - `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `clamp`, `lerp`, `sign` and `powi` are the
   portable operations. There is no `sin` or `cos` on `Num`; turn an `Angle` instead (below).
 - `to_i32` drops the fraction when you need a count or an index.
@@ -9022,7 +9067,8 @@ fn spread(index: u32) -> Vec2 {
 
 Notice:
 
-- `+`, `-`, `+=` and `-=` work between vectors, and `*`, `/`, `*=` and `/=` scale by a number.
+- `+`, `-`, `+=` and `-=` work between vectors, and `*`, `/`, `*=` and `/=` scale by a number,
+  which may stand first: `2 * step`.
 - `length`, `length_squared`, `distance`, `dot`, `normalized_or_zero`, `clamp_length`, `lerp`
   and `clamp_to` (inside a `Rect`) cover most movement. `normalized_or_zero` returns zero for a zero
   vector, so a standing chaser never divides by zero.
@@ -9081,7 +9127,7 @@ fn crate_box() -> impl Spawn {
 }
 
 fn spin(at: &mut Transform2d, tick: Tick) {
-    at.turn = at.turn + Angle::turns(num(0.25)) * tick.dt();
+    at.turn += Angle::turns(num(0.25)) * tick.dt();
 }
 
 fn portal(at: &mut Transform2d) {
@@ -9391,7 +9437,8 @@ Look any code up from the tool: `thrum docs T0201` prints its meaning and remedy
 refused, `findings` has a row for each fault, with a `code`, a `message`, a
 `suggestion` when there is one, and a `span` naming the file and line. When a
 file under `assets/` is refused, the document has its `file`, `line`, `column`
-and `suggested_fix` instead. [Every refusal](#when-the-tool-refuses-a-command)
+and `suggested_fix` instead. When the check passes, `notes` lists what the game
+describes and [nothing in it reads](rules.md#see-what-nothing-reads). [Every refusal](#when-the-tool-refuses-a-command)
 has the same first fields.
 
 ## When `thrum check` refuses the rules
@@ -9411,7 +9458,11 @@ differ between machines. Each finding names the line and a remedy.
 | a `#[cfg]` or `#[allow]` on a rule | Use the same rule source on every target. |
 
 A Rust compile error in the game is printed as rustc prints it, under the
-command that built the game.
+command that built the game. One of them is worth knowing: `conflicting
+implementations of trait PartialEq` means that a Thrum derive brings the trait
+already. `Component`, `Resource`, `Event`, `Scene`, `Phase`, `Command`, `Save`
+and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
+`Copy` too.
 
 ## Codes
 
@@ -9420,11 +9471,11 @@ command that built the game.
 | Code | Meaning | Remedy |
 |---|---|---|
 | T0101 | A component, resource, event or setting holds a type the world cannot carry, such as `f32` or a union. | Use a fixed-width integer, `Num` or a type that derives `Data` ([numbers](numbers.md)). |
-| T0102 | A rule takes something that is not a rule parameter, or `Params` is derived on the wrong shape. | Take `Ui` and other screen parameters in a `scene.each_frame` function. Give a `Params` struct one lifetime. |
+| T0102 | A rule or a frame function takes something that is not a parameter of it, or `Params` is derived on the wrong shape. The message names the parameter. | Take `Ui` and other screen parameters in a `scene.each_frame` function. Give a `Params` struct one lifetime, and every borrow in it that lifetime ([rules](rules.md#bundle-parameters-a-rule-needs)). |
 | T0103 | The first scene has no default value. | Derive `Default` on it, or register a scene that has one first. |
 | T0110 | A prefab spawn lacks components the prefab requires. | Supply them with `Prefab::with` or `.with` before spawning ([prefabs](prefabs.md)). |
 | T0200 | The tick rate is zero or too high. | Use a positive rate of at most a billion ticks a second. |
-| T0201 | A rule reads a resource the world does not have. | Register it with `Game::resource` or `scene.resource` ([rules](rules.md)). |
+| T0201 | A rule or a frame function reads a resource the world does not have. | Register it with `Game::resource` or `scene.resource` ([rules](rules.md)). |
 | T0202 | A rule takes the same component twice and one access writes. | Drop the duplicate access. |
 | T0203 | Two parameters of one rule reach the same data and one writes. | Drop one, or use one parameter for both. |
 | T0204 | A closure takes `Random`. | Write a named function: only a named function has a portable identity. |
@@ -9441,7 +9492,11 @@ command that built the game.
 | T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground. | Give every scene that shows a world the same kind of camera, with `scene.camera`. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
 | T0216 | A code change turned the running game from 2D to 3D, or back. | Stop the game and start it again. |
 | T0217 | `Game::max_entities` and the scenes' `level_shapes` ask for more models than this device can hold at once. | Lower the one that is large. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
-| T0218 | A frame function takes `Screen<Acoustics>` in a scene that does not say its acoustics. | Add `scene.acoustics(Acoustics::open())` to the scene ([sound](sound.md)). |
+| T0218 | A frame function takes a screen value that nothing in the game shows or hears: `Screen<Acoustics>` in a scene that does not say its acoustics, or the camera or sky of the other kind of scene. | Add what the message names, such as `scene.acoustics(Acoustics::open())` ([sound](sound.md)), or take the value of this kind of scene. |
+| T0219 | A rule, a frame function or a move names a phase that its scene never declares, or the scene names a phase and no first one. | Name the first phase with `scene.phases(..)`, and declare a phase with fields with `scene.phase(..)` ([rules](rules.md#split-a-scene-into-phases)). |
+| T0220 | A phase says `.then(..)` or `.then_run(..)` and never how long it lasts. | Say its length first, with `.lasts(seconds(3))`, or leave the phase from a rule with `go_to`. |
+| T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader, particle limit or `Draw2d` in a 3D game, a `Look` or `Shown<Model>` in a 2D one, or physics settings with no step. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
+| T0222 | A camera follows my character, or a control line steers one, and the scene gives no player a character. | Add `scene.players().spawn(..)` ([input](input.md)), or hand an entity over from a rule with `PlayersMut`. |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
 | T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
 | T0232 | A rule writes a component only the SDK may write, such as `Player`. | Store the player's identity in a component of the game's own. |
@@ -9451,7 +9506,7 @@ command that built the game.
 | T0236 | Two parameters reach the same character component and one writes. | Drop one access. |
 | T0237 | A query reaches its own character's component and one access writes. | Change the query or the character parameter. |
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
-| T0239 | Two control lines can run in the same phase. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`. |
+| T0239 | Two control lines can run in the same phase, or `during` or `unpredicted` stands before the control line it is for. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`, after `control`. |
 | T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
 | T0241 | A control function reads something a match cannot predict, its character's `Body2d` or `Body3d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
@@ -9465,7 +9520,7 @@ command that built the game.
 
 | Code | Meaning | Remedy |
 |---|---|---|
-| T0301 | A rule uses a component the game never registered. | Name it in a rule signature or register it with `Game::component`. |
+| T0301 | An entity has a component that nothing in the game reads. | Read it in a rule or a frame function. For one of the SDK's own, add what the message names: the camera that shows it, or the step that moves it. |
 | T0302 | A spawn would exceed the world's entity capacity. | Raise `Game::max_entities` or despawn first. |
 | T0303 | Two queries of one rule reach the same component and one writes. | Make the queries match disjoint entities. |
 | T0304 | `Single` matched no entity or several. | Make exactly one match, or use `Query`. |
@@ -9958,7 +10013,7 @@ use thrum::prelude::*;
 assert_eq!(Angle::degrees(90), Angle::turns(Num::ONE / Num::from(4)));
 ```
 
-Implements `Add`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Mul<T>`, `PartialEq`, `Sub`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Mul<T>`, `Neg`, `PartialEq`, `Sub`, `SubAssign`.
 
 ### `Angle::ZERO`
 
@@ -12634,12 +12689,12 @@ pub struct ConfiguredRules(_);
 
 An ordered rule or group with a cadence or condition.
 ```rust
-use thrum::{ConfiguredRules, Rules, Scene, seconds};
+use thrum::{ConfiguredRules, prelude::*};
 let updates: ConfiguredRules = (|| {}).every(seconds(2)).when(|| true);
 Scene::<()>::default().rules(updates);
 ```
 
-Implements `Rules<()>`.
+Implements `Rules<()>`, `Scheduling<()>`.
 
 ## `thrum::Contact`
 
@@ -13816,7 +13871,7 @@ Only if the structural edit pool is poisoned.
 pub fn insert<T: WritableComponent>(&mut self, entity: Entity, value: T)
 ```
 
-Insert or replace a component.
+Insert or replace a component. An entity spawned earlier in the same rule is born with it.
 ```rust
 use thrum::{Component, Entities, Entity};
 #[derive(Component)] struct Health(u32);
@@ -13829,7 +13884,8 @@ fn heal(mut entities: Entities, entity: Entity) { entities.insert(entity, Health
 pub fn remove<T: WritableComponent>(&mut self, entity: Entity)
 ```
 
-Remove a component from an entity when the rule finishes.
+Remove a component from an entity when the rule finishes. An entity spawned earlier in the
+same rule is born without it.
 ```rust
 use thrum::{Component, Entities, Entity};
 #[derive(Component)] struct Wounded;
@@ -14997,7 +15053,7 @@ let _builder = builder.max_entities(64);
 pub fn look(self, look: Look) -> Self
 ```
 
-Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game ignores it.
+Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game that sets one is refused.
 
 ```rust
 let _builder = builder.look(Look::standard().reflections(false));
@@ -15171,7 +15227,7 @@ pub struct Hit {
 
 A contact produced by a sweep.
 ```rust
-use thrum::prelude::*;
+use thrum::{Hit, prelude::*};
 fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
 ```
 
@@ -17872,7 +17928,7 @@ pub fn sweep(&self) -> Swept<'t>
 
 Sweep the entity's collider against the motion of other colliders.
 ```rust
-use thrum::prelude::*;
+use thrum::{Hit, prelude::*};
 fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
 ```
 
@@ -18098,7 +18154,7 @@ pub fn contacts(&self) -> &[Hit]
 Contacts in time order.
 
 ```rust
-use thrum::prelude::*;
+use thrum::{Hit, prelude::*};
 fn impact(moved: &thrum::Moved2d) -> Option<Hit> { moved.contacts().first().copied() }
 ```
 
@@ -18111,7 +18167,7 @@ pub fn floor(&self) -> Option<Hit>
 The surface supporting the mover at its endpoint, if present.
 
 ```rust
-use thrum::prelude::*;
+use thrum::{Hit, prelude::*};
 fn support(moved: &thrum::Moved2d) -> Option<Hit> { moved.floor() }
 ```
 
@@ -18866,7 +18922,7 @@ let _builder = builder.max_entities(64);
 pub fn look(self, look: Look) -> Self
 ```
 
-Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game ignores it.
+Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game that sets one is refused.
 
 ```rust
 let _builder = builder.look(Look::standard().reflections(false));
@@ -18896,7 +18952,15 @@ use thrum::Num;
 assert_eq!(Num::from(2) + Num::ONE, Num::from(3));
 ```
 
-Implements `Add<Rhs>`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Rhs>`, `From<Axis>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Rhs>`, `SubAssign`, `TrivialClone`.
+Whole numbers and literals mix with it on either side.
+
+```rust
+use thrum::prelude::*;
+let (column, row) = (num(2.5), num(1.0));
+assert_eq!(column * 0.5 - (4 - row) * 0.25, 0.5);
+```
+
+Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
 
 ### `Num::ZERO`
 
@@ -19064,7 +19128,7 @@ assert_eq!(num(4.0).clamp(0.0, 1.0), num(1.0));
 ### `Num::lerp`
 
 ```rust
-pub fn lerp(self, other: Self, fraction: impl Into<Self>) -> Self
+pub fn lerp(self, other: impl Into<Self>, fraction: impl Into<Self>) -> Self
 ```
 
 Interpolate by a fraction of the distance from this value to another.
@@ -20023,7 +20087,7 @@ block.lasts(seconds(4)).then(Stage::Overtime);
 ### `PhaseBlock::on_enter`
 
 ```rust
-pub fn on_enter<M>(self, rules: impl Rules<M>) -> Self
+pub fn on_enter<M>(self, rules: impl Scheduling<M> + Rules<M>) -> Self
 ```
 
 Append rules that run as this phase is entered.
@@ -20035,7 +20099,7 @@ scene.phase(Stage::Play).on_enter(|tick: Tick| { let _ = tick.number(); });
 ### `PhaseBlock::on_exit`
 
 ```rust
-pub fn on_exit<M>(self, rules: impl Rules<M>) -> Self
+pub fn on_exit<M>(self, rules: impl Scheduling<M> + Rules<M>) -> Self
 ```
 
 Append rules that run as this phase is left.
@@ -20047,7 +20111,7 @@ scene.phase(Stage::Play).on_exit(|| {});
 ### `PhaseBlock::rules`
 
 ```rust
-pub fn rules<M>(self, rules: impl Rules<M>) -> Self
+pub fn rules<M>(self, rules: impl Scheduling<M> + Rules<M>) -> Self
 ```
 
 Append rules in the phase block's written position.
@@ -20084,7 +20148,7 @@ scene.phase(Stage::Play).lasts(seconds(4)).then(Stage::Overtime);
 ### `PhaseBlock::then_run`
 
 ```rust
-pub fn then_run<M>(self, rule: impl Rules<M>)
+pub fn then_run<M>(self, rule: impl Scheduling<M> + Rules<M>)
 ```
 
 Run a rule once after the deadline tick's other rules.
@@ -20178,6 +20242,9 @@ pub fn go_to(&mut self, phase: P) -> bool
 ```
 
 Request a phase change at the end of this tick.
+
+The first request of a tick stands, and a later one returns false. A phase the scene never
+declared refuses the tick.
 ```rust
 use thrum::{Phase, PhaseMut};
 #[derive(Phase)] enum Stage { Play }
@@ -20190,7 +20257,7 @@ fn again(mut phase: PhaseMut<Stage>) -> bool { phase.go_to(Stage::Play) }
 pub fn resume(&mut self, phase: P, clock: PhaseClock) -> bool
 ```
 
-Resume a phase and its clock from a scene-enter rule.
+Resume a phase and its clock from a scene-enter rule. Anywhere else, it refuses the tick.
 ```rust
 use thrum::{Phase, PhaseClock, PhaseMut, seconds};
 #[derive(Phase)] enum Stage { Play }
@@ -20206,9 +20273,24 @@ pub trait PhaseType: Data
 ```
 
 Data naming one phase of a scene.
+
 ```rust
 #[derive(thrum::Phase)]
 enum Stage { Play, Finished }
+```
+
+### `PhaseType::__plain`
+
+```rust
+fn __plain() -> Vec<Self>
+```
+
+Every value that needs no fields, which a scene of this type has from the start.
+
+```rust
+use thrum::{Phase, PhaseType};
+#[derive(Phase)] enum Stage { Rest, Wave(u32) }
+assert_eq!(Stage::__plain(), [Stage::Rest]);
 ```
 
 ## `thrum::Physics2d`
@@ -20827,7 +20909,7 @@ scene.players().spawn(|| (Transform2d::at(0, 0),));
 ### `PlayerLine::control`
 
 ```rust
-pub fn control<M, O: RuleOutput>(self, function: impl ScheduledFunction<M, O>) -> Self
+pub fn control<M, O: RuleOutput>(self, function: impl RuleShape<M, O> + ScheduledFunction<M, O>) -> Self
 ```
 
 Run this function once for each character in the current roster, in seat order.
@@ -21850,13 +21932,13 @@ fn roll(mut random: Random) -> Num { random.between(Num::ZERO, Num::ONE) }
 ### `Random::between`
 
 ```rust
-pub fn between(&mut self, low: Num, high: Num) -> Num
+pub fn between(&mut self, low: impl Into<Num>, high: impl Into<Num>) -> Num
 ```
 
-A draw between the supplied portable numbers.
+A draw between two numbers, whole or not.
 ```rust
 use thrum::{Num, Random};
-fn rock_speed(mut random: Random) -> Num { random.between(Num::from(4), Num::from(9)) }
+fn rock_speed(mut random: Random) -> Num { random.between(4, 9.5) }
 ```
 
 ### `Random::below`
@@ -21873,12 +21955,12 @@ fn die(mut random: thrum::Random) -> u32 { 1 + random.below(6) }
 ### `Random::chance`
 
 ```rust
-pub fn chance(&mut self, probability: Num) -> bool
+pub fn chance(&mut self, probability: impl Into<Num>) -> bool
 ```
 
 Draw whether an event happens at the supplied probability.
 ```rust
-fn coin(mut random: thrum::Random) -> bool { random.chance(thrum::Num::ONE / thrum::Num::from(2)) }
+fn coin(mut random: thrum::Random) -> bool { random.chance(0.5) }
 ```
 
 ### `Random::pick`
@@ -22434,6 +22516,23 @@ let rotation = Rot3::about_y(Angle::degrees(90));
 assert_eq!(rotation.forward(), vec3(-1, 0, 0));
 ```
 
+### `Rot3::about`
+
+```rust
+pub fn about(axis: Vec3, angle: Angle) -> Self
+```
+
+Turn by an angle about any axis, counter-clockwise as the axis points at the eye. Only the
+axis's direction counts, and a zero axis turns nothing.
+
+```rust
+use thrum::prelude::*;
+let tipped = Rot3::about(Vec3::X, Angle::degrees(90));
+assert!(tipped.rotate(-Vec3::Z).distance(Vec3::UP) < 0.00001);
+let angle = Angle::degrees(30);
+assert_eq!(Rot3::about(Vec3::UP, angle), Rot3::about_y(angle));
+```
+
 ### `Rot3::facing`
 
 ```rust
@@ -22505,7 +22604,7 @@ assert!(a.interpolate(b, 0.5).forward().distance(vec3(0, 0, -1)) < 0.00001);
 ## `thrum::Rules`
 
 ```rust
-pub trait Rules<M>
+pub trait Rules<M>: Scheduling<M>
 ```
 
 A plain function, configured rule, or nested tuple of rules.
@@ -22529,63 +22628,6 @@ use thrum::Rules;
 let mut rules = Vec::new();
 (|| {}, || {}).into_rules(&mut rules);
 assert_eq!(rules.len(), 2);
-```
-
-### `Rules::every`
-
-```rust
-fn every(self, interval: Seconds) -> ConfiguredRules where Self: Sized
-```
-
-Run this rule or group once at the end of each interval.
-```rust
-use thrum::{Rules, Tick, seconds};
-fn advance(_: Tick) {}
-let _ = advance.every(seconds(2));
-```
-
-### `Rules::during`
-
-```rust
-fn during(self, phases: impl PhaseSelection) -> ConfiguredRules where Self: Sized
-```
-
-Run this rule or group only during the given phase or tuple of phases.
-
-```rust
-use thrum::prelude::*;
-#[derive(Phase)] enum Stage { Play, Overtime }
-let _ = (|| {}, || {}).during((Stage::Play, Stage::Overtime));
-```
-
-### `Rules::when`
-
-```rust
-fn when<C, CM>(self, condition: C) -> ConfiguredRules where Self: Sized, C: ReadFunction<CM, bool>
-```
-
-Run this rule or group in ticks where a read-only condition holds.
-```rust
-use thrum::{Rules, Tick};
-fn advance(_: Tick) {}
-fn active(_: Tick) -> bool { true }
-let _ = (advance, advance).when(active);
-```
-
-### `Rules::even_when_paused`
-
-```rust
-fn even_when_paused(self) -> ConfiguredRules where Self: Sized
-```
-
-Run these rules when a paused tick admits input.
-
-```rust
-use thrum::{Game, Rules, Scene};
-fn accept_join() {}
-let _game = Game::new("Room").scene(|scene: &mut Scene| {
-    scene.rules(accept_join.even_when_paused());
-});
 ```
 
 ## `thrum::RulesModule`
@@ -22952,7 +22994,7 @@ Implements `Default`.
 ### `Scene::each_frame`
 
 ```rust
-pub fn each_frame<M>(&mut self, functions: impl FrameFunctions<M>)
+pub fn each_frame<M>(&mut self, functions: impl FrameShape<M> + FrameFunctions<M>)
 ```
 
 Run a function, or a tuple of them in the written order, once for each picture of this
@@ -23241,7 +23283,7 @@ scene.resource(Score(0));
 ### `Scene::on_enter`
 
 ```rust
-pub fn on_enter<M>(&mut self, rules: impl Rules<M>)
+pub fn on_enter<M>(&mut self, rules: impl Scheduling<M> + Rules<M>)
 ```
 
 Append rules that run as the scene is entered.
@@ -23253,7 +23295,7 @@ scene.on_enter(|tick: Tick| { let _ = tick.number(); });
 ### `Scene::on_exit`
 
 ```rust
-pub fn on_exit<M>(&mut self, rules: impl Rules<M>)
+pub fn on_exit<M>(&mut self, rules: impl Scheduling<M> + Rules<M>)
 ```
 
 Append rules that run before this scene is left.
@@ -23265,7 +23307,7 @@ scene.on_exit(|| {});
 ### `Scene::rules`
 
 ```rust
-pub fn rules<M>(&mut self, rules: impl Rules<M>)
+pub fn rules<M>(&mut self, rules: impl Scheduling<M> + Rules<M>)
 ```
 
 Append rules in written order.
@@ -23453,6 +23495,78 @@ pub fn restart(&mut self) -> bool
 Ask to leave and re-enter the current scene with the same value.
 ```rust
 fn repeat(mut scenes: thrum::Scenes) -> bool { scenes.restart() }
+```
+
+## `thrum::Scheduling`
+
+```rust
+pub trait Scheduling<M>: Sized
+```
+
+When a rule, or a tuple of rules, runs: how often, in which phases and on what condition.
+
+```rust
+use thrum::prelude::*;
+#[derive(Phase)] enum Stage { Play }
+fn drain() {}
+let _ = drain.every(seconds(1)).during(Stage::Play);
+```
+
+### `Scheduling::every`
+
+```rust
+fn every(self, interval: Seconds) -> ConfiguredRules where Self: Rules<M>
+```
+
+Run this rule or group once at the end of each interval.
+```rust
+use thrum::prelude::*;
+fn advance(_: Tick) {}
+let _ = advance.every(seconds(2));
+```
+
+### `Scheduling::during`
+
+```rust
+fn during(self, phases: impl PhaseSelection) -> ConfiguredRules where Self: Rules<M>
+```
+
+Run this rule or group only during the given phase or tuple of phases.
+
+```rust
+use thrum::prelude::*;
+#[derive(Phase)] enum Stage { Play, Overtime }
+let _ = (|| {}, || {}).during((Stage::Play, Stage::Overtime));
+```
+
+### `Scheduling::when`
+
+```rust
+fn when<C, CM>(self, condition: C) -> ConfiguredRules where Self: Rules<M>, C: RuleShape<CM, bool> + ReadFunction<CM, bool>
+```
+
+Run this rule or group in ticks where a read-only condition holds.
+```rust
+use thrum::prelude::*;
+fn advance(_: Tick) {}
+fn active(_: Tick) -> bool { true }
+let _ = (advance, advance).when(active);
+```
+
+### `Scheduling::even_when_paused`
+
+```rust
+fn even_when_paused(self) -> ConfiguredRules where Self: Rules<M>
+```
+
+Run these rules when a paused tick admits input.
+
+```rust
+use thrum::prelude::*;
+fn accept_join() {}
+let _game = Game::new("Room").scene(|scene: &mut Scene| {
+    scene.rules(accept_join.even_when_paused());
+});
 ```
 
 ## `thrum::Screen`
@@ -25987,7 +26101,7 @@ pub fn first_hit(&self) -> Option<Hit>
 
 The earliest contact, with ties by spawn order.
 ```rust
-use thrum::prelude::*;
+use thrum::{Hit, prelude::*};
 fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
 ```
 
@@ -27207,7 +27321,7 @@ assert!(game.events::<Point>().is_empty());
 ### `TestGame::run`
 
 ```rust
-pub fn run<M, O: Send + 'static>(&mut self, function: impl RuleFunction<M, O>) -> Result<O>
+pub fn run<M, O: Send + 'static>(&mut self, function: impl RuleShape<M, O> + RuleFunction<M, O>) -> Result<O>
 ```
 
 Run one rule or closure immediately at the current tick.
@@ -29760,6 +29874,22 @@ let angle = Angle::degrees(90);
 assert_eq!(Transform3d::ORIGIN.turned_y(angle).rotation, Rot3::about_y(angle));
 ```
 
+### `Transform3d::rotated`
+
+```rust
+pub fn rotated(self, rotation: Rot3) -> Self
+```
+
+Set the orientation while building a transform.
+
+```rust
+use thrum::prelude::*;
+let overturned = Rot3::about(Vec3::X, Angle::degrees(180));
+let place = vec3(1, 2, 3);
+let at = Transform3d::from(place).rotated(overturned);
+assert_eq!((at.position, at.rotation), (place, overturned));
+```
+
 ### `Transform3d::face`
 
 ```rust
@@ -30165,7 +30295,7 @@ use thrum::{Num, Vec2, vec2};
 assert_eq!(vec2(1, 2), Vec2 { x: Num::ONE, y: Num::from(2) });
 ```
 
-Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `DivAssign<T>`, `From<Stick>`, `From<Vec2>`, `Mul<T>`, `MulAssign<T>`, `Neg`, `PartialEq`, `PartialEq<Stick>`, `PartialEq<Vec2>`, `Sub`, `SubAssign`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `DivAssign<T>`, `From<Stick>`, `From<Vec2>`, `Mul<T>`, `Mul<Vec2>`, `MulAssign<T>`, `Neg`, `PartialEq`, `PartialEq<Stick>`, `PartialEq<Vec2>`, `Sub`, `SubAssign`, `Sum`.
 
 ### `Vec2::ZERO`
 
@@ -30176,6 +30306,30 @@ pub const ZERO: Self
 A vector with both coordinates at zero.
 ```rust
 assert_eq!(thrum::Vec2::ZERO, thrum::vec2(0, 0));
+```
+
+### `Vec2::X`
+
+```rust
+pub const X: Self
+```
+
+One to the right.
+
+```rust
+assert_eq!(thrum::Vec2::X * 3, thrum::vec2(3, 0));
+```
+
+### `Vec2::Y`
+
+```rust
+pub const Y: Self
+```
+
+One up.
+
+```rust
+assert_eq!(thrum::Vec2::Y * 3, thrum::vec2(0, 3));
 ```
 
 ### `Vec2::lit`
@@ -30319,7 +30473,7 @@ use thrum::prelude::*;
 assert_eq!(vec3(2, 3, 4), Vec3 { x: Num::from(2), y: Num::from(3), z: Num::from(4) });
 ```
 
-Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `DivAssign<T>`, `From<Vec3>`, `Mul<T>`, `MulAssign<T>`, `PartialEq`, `Sub`, `SubAssign`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `DivAssign<T>`, `From<Vec3>`, `Mul<T>`, `Mul<Vec3>`, `MulAssign<T>`, `Neg`, `PartialEq`, `Sub`, `SubAssign`, `Sum`.
 
 ### `Vec3::ZERO`
 
@@ -30343,6 +30497,42 @@ The unit vector straight up.
 ```rust
 use thrum::prelude::*;
 assert_eq!(Vec3::UP * 3, vec3(0, 3, 0));
+```
+
+### `Vec3::X`
+
+```rust
+pub const X: Self
+```
+
+The unit vector along x, to the right of someone facing forward.
+```rust
+use thrum::prelude::*;
+assert_eq!(Vec3::X * 3, vec3(3, 0, 0));
+```
+
+### `Vec3::Y`
+
+```rust
+pub const Y: Self
+```
+
+The unit vector along y, which is [`Vec3::UP`].
+```rust
+use thrum::prelude::*;
+assert_eq!(Vec3::Y, Vec3::UP);
+```
+
+### `Vec3::Z`
+
+```rust
+pub const Z: Self
+```
+
+The unit vector along z, which points backwards: forward is `-Vec3::Z`.
+```rust
+use thrum::prelude::*;
+assert_eq!(-Vec3::Z, Rot3::IDENTITY.forward());
 ```
 
 ### `Vec3::lit`

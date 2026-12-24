@@ -200,4 +200,6 @@ fn click(camera: Screen<Camera3d>, pick: MyInput<Pick>, pointer: Pointer, mut ou
 [Light a 3D scene](light3d.md) teaches both, how a picture is exposed, and how to turn parts of the
 look off.
 
-`Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.
+Sprites, shapes, tile levels and 2D lights do not show in a 3D scene. A scene setting or a frame function
+that is only for them, such as `scene.background` or `Draw2d`, is refused in a 3D game with
+[T0221](errors.md), and an entity with a `Sprite` is named once in the game's log.
