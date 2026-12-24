@@ -13,6 +13,17 @@ fn a_submitted_picture_keeps_its_pixels_including_transparent_rgb() {
 }
 
 #[test]
+fn an_opaque_picture_is_sent_without_its_alpha() {
+    let rgba: Vec<u8> = (0..64 * 48_u32)
+        .flat_map(|at| [(at % 251) as u8, (at / 7 % 256) as u8, 9, 255])
+        .collect();
+    let encoded = png(&rgba, [64, 48]).unwrap();
+    let image = image::load_from_memory(&encoded).unwrap();
+    assert_eq!(image.color(), image::ColorType::Rgb8);
+    assert_eq!(image.to_rgba8().into_raw(), rgba);
+}
+
+#[test]
 fn base64_keeps_the_standard_alphabet_and_padding() {
     for (bytes, encoded) in [
         (b"".as_slice(), ""),
