@@ -224,9 +224,10 @@ fn target_dir(root: &Path) -> PathBuf {
 }
 
 /// Builds `thrum-cook` during the build phase so fixture cooking is not penalized by compilation.
-pub(crate) fn build_sdk_cooker() -> Result<(), Box<dyn Error>> {
+pub(crate) fn build_sdk_cooker(profile: &str) -> Result<(), Box<dyn Error>> {
     let status = crate::cargo_command()
         .args(["build", "--locked", "--offline", "-p", "thrum-cook"])
+        .args(["--profile", profile])
         .status()?;
     if !status.success() {
         return Err(format!("cargo build -p thrum-cook failed with {status}").into());

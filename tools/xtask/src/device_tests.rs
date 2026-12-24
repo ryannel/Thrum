@@ -926,7 +926,7 @@ fn prepare(
         });
     }
     if !manifest.ignored_sdk_sprite.is_empty() {
-        short::build_sdk_cooker()?;
+        short::build_sdk_cooker("dev")?;
         let mut args = build_args(graph, &manifest.ignored_sdk_sprite, false)?;
         args.extend(["--run-ignored", "ignored-only"].map(Into::into));
         let output = short::prepare_sdk_sprite_fixture(root)?;
@@ -943,7 +943,12 @@ fn prepare(
         });
     }
     for (build, cases) in &manifest.other {
-        runs.push(build.run(root, graph, cases)?);
+        let run = build.run(root, graph, cases)?;
+        if cases.iter().any(|case| case.package() == "thrum-engine") {
+            // crates/thrum/tests/cook_sprite_looks.py builds it, and by then the run holds the GPU.
+            run.with(|_| short::build_sdk_cooker("test"))?;
+        }
+        runs.push(run);
     }
     for run in &runs {
         run.with(nextest::build)?;
