@@ -25,8 +25,11 @@ fn field(scene: &mut Scene) {
 | `Weather::storm()` | a low dark deck, torn into lobes | 16 | 30 mm an hour |
 
 Each is a value to start from. `.wind(vec3(8, 0, 0))` is the way the air moves and how fast.
-`.rain(mm_an_hour)` and `.cover(share)`, from 0 to 1, set the rest. The winds in the table blow toward
-`+x`. The picture does not show falling rain yet: `rain_now` and `wetness_now` are for your rules.
+`.rain(mm_an_hour)` and `.cover(share)`, from 0 to 1, set the rest. The share is how much of the sky the
+clouds cover: `Weather::cloudy()` covers 0.6 of it, and from there `.cover(share)` goes from a few banks to a closed
+sky. `Weather::overcast().cover(0.5)` is a deck that ends half way across the sky, and `Weather::storm().cover(0.5)` is a
+storm that is coming or going. Heaps stand apart, so `Weather::fair()` leaves most of the sky blue at any share. The
+winds in the table blow toward `+x`. The picture does not show falling rain yet: `rain_now` and `wetness_now` are for your rules.
 
 The weather is the resource `Weather`. `turn_to` changes it over a time. Say it every tick if that is
 simplest: asking for the same weather again changes nothing, and the turn keeps the time it was first given.

@@ -75,6 +75,14 @@ absolute time, which would throw the sky across the map when the wind changes. T
 change with coverage or type, or every cloud would jump. Fog banks may drift, but the shore mask, the ground's height
 and the datum are world factors and stay put (`model/tests/ground_place.rs`).
 
+### Coverage is not the share of the sky that is cloud
+
+What a coverage covers depends on the type. A deck is empty below 0.55 and closed at 0.9, banks at the SDK's `cloudy` show
+from 0.65 and cover six tenths at most, and heaps cover a fifth at 1. A game asks for a share, so the SDK keeps the share
+and works out the coverage when it draws (`thrum/src/weather/cover.rs`). Banks that are to cover more than they can take a
+type nearer to a deck. The tables were measured on the CPU field over the sky above 3°, and a test measures them again
+(`hosted/outdoors/clouds/tests.rs`), so change them with the field.
+
 ### Time: drift at the display's time, evolution on the tick
 
 Drift is evaluated at the display's phase and evolution at the committed tick. At 60× time-lapse in a 40 m/s wind, drift
