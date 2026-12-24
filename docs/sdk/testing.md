@@ -577,8 +577,8 @@ between two variants.
 
 `scene` starts a play in another scene, and `seed` tells a scenario which seed it is playing.
 `recording` plays the input of a run in place of a bot. Give it one you kept with
-`thrum run --record`: a playtest's own recording under changed settings starts from an image of the
-world, not from a scene, and is refused.
+`thrum run --record best.thrum-rec`: a playtest's own recording under changed settings starts from an
+image of the world, not from a scene, and is refused.
 
 ### Compare two values
 
