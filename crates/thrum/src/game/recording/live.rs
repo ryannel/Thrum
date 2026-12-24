@@ -439,15 +439,8 @@ mod clock_control {
         let mut replay = description().open_recording(recording)?;
         replay.authority.profile = Some(clock(&replay));
         let input = replay.playback.take().unwrap();
-        let prepared = Prepared::new(
-            &mut replay,
-            input,
-            super::super::trace::Screen::new([640, 480], Assets::default())?,
-            78,
-            None,
-            &mut |_| {},
-            None,
-        )?;
+        let screen = super::super::trace::Screen::new(&replay.theme, [640, 480], Assets::default());
+        let prepared = Prepared::new(&mut replay, input, screen?, 78, None, &mut |_| {}, None)?;
         assert_eq!(replay.committed_tick(), 77);
         assert_eq!(replay.authority.profile.as_ref().unwrap().work(), 0);
         let (observed, _) = prepared.finish(&mut replay)?;

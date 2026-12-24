@@ -4174,12 +4174,14 @@ version = "0.1.0"
 dependencies = [
  "half",
  "pollster",
+ "skrifa",
  "thrum-asset",
  "thrum-cook",
  "thrum-core",
  "thrum-render",
  "thrum-test-support",
  "wgpu",
+ "zeno",
 ]
 
 [[package]]

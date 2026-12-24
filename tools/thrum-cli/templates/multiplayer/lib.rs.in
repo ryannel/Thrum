@@ -17,8 +17,10 @@ pub fn game() -> Game {
 fn ended(scene: &mut Scene<rules::Ended>) {
     scene.background(Color::rgb(0.030, 0.044, 0.071));
     scene.each_frame(|mut ui: Ui<'_>| {
-        ui.title("Defeat");
-        ui.text("The last hero fell.");
+        ui.center(|ui| {
+            ui.banner("Defeat");
+            ui.text("The last hero fell.");
+        });
     });
 }
 

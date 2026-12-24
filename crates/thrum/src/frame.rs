@@ -25,7 +25,9 @@ pub use input::{InputContext, MyInput, Pointer, PointerCapture};
 pub use pad::{Binding, Bindings, Device, Pad, Rumble, RumblePulse};
 pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
-pub use ui::{Align, ButtonView, Modal, Panel, PromptView, ShownText, Size, Style, TextView, Ui};
+pub use ui::{
+    Align, ButtonView, Modal, Panel, PromptView, ShownText, Size, Style, TextView, Theme, Ui,
+};
 
 use std::{
     cell::{RefCell, RefMut},

@@ -1,5 +1,5 @@
 //! Replay adapter on the same display, key bindings and hit test as the hosted game.
-use super::{Contact, Display, Duration, Event, Place, TestGame, UiKey};
+use super::{Contact, Display, Duration, Event, TestGame, Theme, UiKey};
 use crate::{
     Error, Result,
     game::screen_events::{Contact as RawContact, Layout, ScreenEvent as Raw},
@@ -26,8 +26,8 @@ pub(in crate::game) struct Painted {
 }
 
 impl Display {
-    pub(in crate::game) fn replay() -> Result<Self> {
-        Self::new().map_err(|e| Error::invalid("trace layout", e.to_string()))
+    pub(in crate::game) fn replay(theme: &Theme) -> Result<Self> {
+        Self::new(theme).map_err(|e| Error::invalid("trace layout", e.to_string()))
     }
 
     pub(in crate::game) fn replay_layout(&mut self, extent: [u32; 2], layout: Option<Layout>) {
@@ -53,7 +53,7 @@ impl Display {
         } else {
             &interface.draft
         };
-        let modal = groups.iter().any(|g| g.place == Place::Modal);
+        let modal = groups.iter().any(|g| g.place.exclusive());
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
             .flatten();
@@ -93,17 +93,14 @@ impl Display {
         let modal = interface
             .submitted
             .iter()
-            .find(|g| g.place == Place::Modal)
+            .find(|g| g.place.exclusive())
             .and_then(|g| {
                 g.elements.iter().find_map(|e| match e {
                     super::Element::Text(title, ..) => Some(title),
                     _ => None,
                 })
             });
-        // The router works in points. The report and its probes use pixels.
-        let bounds = |b: thrum_ui::Box2| {
-            [b.origin[0], b.origin[1], b.size[0], b.size[1]].map(|v| v * f64::from(self.scale))
-        };
+        let bounds = |b: thrum_ui::Box2| [b.origin[0], b.origin[1], b.size[0], b.size[1]];
         self.routes.as_mut().expect("tracing").push(json!({
             "disposition":reason,"node":witness.node,"modal":modal,
             "control":control.map(|c|if c.detail.is_some(){"card"}else{"button"}),
@@ -134,9 +131,7 @@ impl Display {
             .find(|(_, key)| **key == id)
             .map(|(n, _)| *n);
         if let Some(p) = node.and_then(|n| self.router.bounds(n)) {
-            let position = Some(std::array::from_fn(|i| {
-                p.size[i].mul_add(0.5, p.origin[i]) * f64::from(self.scale)
-            }));
+            let position = Some(std::array::from_fn(|i| p.size[i].mul_add(0.5, p.origin[i])));
             self.route(
                 Event::Press {
                     contact: Contact::Pointer(0),

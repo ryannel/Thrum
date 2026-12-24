@@ -447,7 +447,7 @@ impl Hosted {
         #[cfg(feature = "ui")]
         let interface = self
             .has_interface
-            .then(interface::Display::new)
+            .then(|| interface::Display::new(&game.borrow_mut().theme))
             .transpose()?
             .map(SceneState::new);
         let clock = {
@@ -2015,7 +2015,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     fn interface_config(&self) -> Option<thrum_ui::InterfaceConfig> {
         self.interface
             .as_ref()
-            .map(|interface| interface.borrow_mut().config())
+            .map(|_| interface::Display::config())
     }
 
     #[cfg(feature = "ui")]
@@ -2046,9 +2046,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         game.sync_touch_bindings();
         let draft = game.screen.interface.borrow();
         let groups = &draft.draft;
-        let modal = groups
-            .iter()
-            .any(|group| group.place == crate::frame::ui::Place::Modal);
+        let modal = groups.iter().any(|group| group.place.exclusive());
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
             .flatten();

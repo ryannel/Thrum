@@ -190,6 +190,7 @@ fn snapped_paint_matches_nine_slice_fill_image_and_bar_at_each_scale() {
             sheets: vec![panel.clone()],
             cooked: None,
             row_capacity: 24,
+            glyphs: false,
         },
         background: [background],
     };
@@ -233,6 +234,7 @@ fn snapped_paint_matches_nine_slice_fill_image_and_bar_at_each_scale() {
                             stamp: None,
                             fonts: &[],
                             white: status::WHITE_TILE,
+                            glyphs: None,
                         },
                     )
                     .expect("primitive layout");

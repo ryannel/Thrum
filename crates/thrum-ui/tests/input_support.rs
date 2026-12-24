@@ -22,6 +22,7 @@ pub(crate) fn layout(tree: &mut Tree, viewport: Viewport) {
         PaintInputs {
             stamp: None,
             fonts: &[],
+            glyphs: None,
             white: Image {
                 sheet: 0,
                 frame: 0,

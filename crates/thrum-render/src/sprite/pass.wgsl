@@ -71,7 +71,7 @@ fn picture_signed_scale(row: SpriteRow) -> vec2<f32> {
     // Analytic box and disc shapes pad by 1.5 output pixels per axis in texels.
     let filter_margin = select(1.0, SPRITE_PIXEL_FILTER_RADIUS, frame.kind == SPRITE_PIXEL);
     let texel_margin = select(clamp(max(footprint.x, footprint.y), filter_margin, SPRITE_GUTTER), 0.0, frame.tile != 0u);
-    let analytic = frame.kind == SPRITE_BOX || frame.kind == SPRITE_DISC;
+    let analytic = frame.kind == SPRITE_BOX || frame.kind == SPRITE_DISC || frame.kind == SPRITE_PLATE;
     let margin = select(vec2(texel_margin), footprint * 1.5, analytic);
     let texel = corner * (size + 2.0 * margin) - margin;
     let local = (texel + row.trim_from_pivot) * scale * vec2(1.0, -1.0);

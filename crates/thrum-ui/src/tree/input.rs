@@ -29,6 +29,7 @@ impl Tree {
                     id,
                     bounds: entry.rect,
                     button,
+                    finger: 44.0,
                     scope: self.parent_scope(entry.parent),
                 }),
                 NodeKind::DropTarget(limit) => {

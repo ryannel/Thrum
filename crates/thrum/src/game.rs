@@ -114,6 +114,7 @@ struct Description {
     capacity: u32,
     /// How a 3D game says its scenes are drawn, if it does.
     look: Option<crate::Look>,
+    theme: crate::Theme,
     rate: u32,
     library_set: usize,
     rules_module: Option<RulesModule>,
@@ -269,6 +270,7 @@ impl Game {
             shared_settings: Vec::new(),
             capacity: Self::DEFAULT_MAX_ENTITIES,
             look: None,
+            theme: crate::Theme::new(),
             rate: 60,
             library_set: crate::library::current(),
             rules_module: None,
@@ -370,6 +372,7 @@ impl Game {
             resources,
             capacity,
             look,
+            theme,
             rate,
             library_set,
             prefabs,
@@ -861,6 +864,7 @@ impl Game {
             frames,
             views,
             look: look.unwrap_or_default(),
+            theme,
             effects,
             idle: idle::Idle::default(),
             shown_scene: None,
@@ -1092,6 +1096,12 @@ macro_rules! settings {
                 self
             }
 
+            #[doc = example!("Choose how the interface looks: every panel, button, prompt, bar and line of text. It has `Theme::new()` unless set.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.theme(Theme::new().corner(4.0));")]
+            pub fn theme(mut self, theme: crate::Theme) -> Self {
+                self.$description.theme = theme;
+                self
+            }
+
             #[doc = example!("Set the number of ticks per simulated second.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.tick_rate(30);")]
             pub fn tick_rate(mut self, hz: u32) -> Self {
                 self.$description.rate = hz;
@@ -1274,6 +1284,8 @@ pub struct TestGame {
     views: Vec<screen::SceneView>,
     /// How a 3D game's pictures are drawn. A 2D game's are not.
     look: crate::Look,
+    /// How the interface looks.
+    pub(crate) theme: crate::Theme,
     pub(super) effects: std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
     /// What the maker was told that nothing shows.
     idle: idle::Idle,

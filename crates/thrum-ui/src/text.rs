@@ -1,9 +1,9 @@
-//! Whole-pixel text layout using only the cooked font table and sheet frames.
+//! Whole-pixel text layout over a cooked font's strikes or an outline face at one size.
 
 use thrum_asset::layout::{FontGlyph, NO_OUTLINE};
 use thrum_asset::{FontProduct, FontStrike};
 
-use crate::SpriteRow;
+use crate::{SpriteRow, face::Face};
 
 /// Horizontal alignment within the text box.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -46,6 +46,24 @@ pub struct TextOptions {
     pub tabular_digits: bool,
     /// Draw outline frames beneath the fill frames.
     pub outlined: bool,
+}
+
+/// How a face sets a text, in output pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FaceText {
+    /// Height of the em.
+    pub pixels: u32,
+    /// Longest line. Text wraps at the last space that fits, and inside a word only when the
+    /// word alone is longer.
+    pub width: u32,
+    /// Horizontal alignment within `width`.
+    pub alignment: Alignment,
+    /// Reserve the widest digit's advance for every ASCII digit.
+    pub tabular_digits: bool,
+    /// Space added between lines, in ems.
+    pub leading: f32,
+    /// Space added after each letter, in ems. Large text reads better a little tighter.
+    pub tracking: f32,
 }
 
 /// A request that does not name a cooked text size.
@@ -121,6 +139,22 @@ impl TextRun {
         stable_digits: bool,
     ) -> Result<Self, TextError> {
         let (strike, magnification) = select(font, options)?;
+        Ok(Self::of_strike(
+            Strike::Cooked(strike),
+            magnification,
+            text,
+            options,
+            stable_digits,
+        ))
+    }
+
+    fn of_strike(
+        strike: Strike<'_>,
+        magnification: u32,
+        text: &str,
+        options: TextOptions,
+        stable_digits: bool,
+    ) -> Self {
         let mut layout = Layout {
             strike,
             options,
@@ -131,10 +165,7 @@ impl TextRun {
             elided: false,
             digit_bounds: None,
         };
-        if stable_digits
-            && options.tabular_digits
-            && ('0'..='9').all(|ch| strike.glyph(ch).is_some())
-        {
+        if stable_digits && options.tabular_digits && ('0'..='9').all(|ch| strike.has(ch)) {
             layout.digit_bounds = Some(('0'..='9').map(|ch| layout.glyph(ch).0.bounds).fold(
                 [0; 4],
                 |a, b| {
@@ -148,16 +179,32 @@ impl TextRun {
             ));
         }
         layout.shape(text);
-        Ok(Self {
+        Self {
             glyphs: layout.glyphs,
             missing: layout.missing,
             magnification,
-            sheet_scale: strike.metrics.scale,
+            sheet_scale: strike.sheet_scale(),
             size: layout
                 .size
                 .map(|side| u32::try_from(side).unwrap_or(u32::MAX)),
             elided: layout.elided,
-        })
+        }
+    }
+
+    /// Lay out text in an outline face. Every line is kept, so nothing is elided.
+    pub fn of_face(face: &Face, text: &str, set: FaceText) -> Self {
+        let strike = Strike::Face(face, set);
+        let options = TextOptions {
+            points: 0.0,
+            scale: 1,
+            extent: [set.width, u32::MAX],
+            alignment: set.alignment,
+            wrap: true,
+            elision: Elision::End,
+            tabular_digits: set.tabular_digits,
+            outlined: false,
+        };
+        Self::of_strike(strike, 1, text, options, true)
     }
 
     /// Pen positions and frame indices in reading order.
@@ -292,8 +339,126 @@ impl Line {
     }
 }
 
+/// Where a run's glyphs come from: a cooked size, or a face at a pixel size.
+#[derive(Clone, Copy)]
+enum Strike<'a> {
+    Cooked(FontStrike<'a>),
+    Face(&'a Face, FaceText),
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "a face's glyphs are placed on whole pixels of a small em"
+)]
+impl Strike<'_> {
+    fn has(&self, ch: char) -> bool {
+        match self {
+            Self::Cooked(strike) => strike.glyph(ch).is_some(),
+            Self::Face(face, _) => face.has(ch),
+        }
+    }
+
+    const fn sheet_scale(&self) -> u32 {
+        match self {
+            Self::Cooked(strike) => strike.metrics.scale,
+            Self::Face(..) => 1,
+        }
+    }
+
+    /// Ascent, descent and gap before magnification.
+    fn line(&self) -> [f32; 3] {
+        match self {
+            Self::Cooked(strike) => {
+                let metrics = strike.metrics;
+                [metrics.ascent, metrics.descent, metrics.gap]
+            }
+            Self::Face(face, set) => {
+                [face.ascent(), face.descent(), set.leading].map(|ems| ems * set.pixels as f32)
+            }
+        }
+    }
+
+    fn widest_digit(&self) -> i32 {
+        match self {
+            Self::Cooked(strike) => strike.metrics.widest_digit,
+            Self::Face(face, set) => {
+                ((face.widest_digit() + set.tracking) * set.pixels as f32).round() as i32
+            }
+        }
+    }
+
+    fn compose(&self, base: char, mark: char) -> Option<char> {
+        let scalar = match self {
+            Self::Cooked(strike) => {
+                let compositions = strike.compositions;
+                let i = compositions
+                    .binary_search_by_key(&[u32::from(base), u32::from(mark)], |entry| entry.pair)
+                    .ok()?;
+                char::from_u32(compositions[i].scalar)?
+            }
+            Self::Face(..) => crate::compose::composed(base, mark)?,
+        };
+        self.has(scalar).then_some(scalar)
+    }
+
+    /// The character's frame and advance, or the missing glyph's.
+    fn entry(&self, ch: char) -> (FontGlyph, bool) {
+        match self {
+            Self::Cooked(strike) => {
+                let entry = strike.glyph(ch).filter(|entry| entry.scalar != 0);
+                (entry.copied().unwrap_or(strike.glyphs[0]), entry.is_none())
+            }
+            Self::Face(face, set) => {
+                let entry = face.entry(ch);
+                let glyph = FontGlyph {
+                    scalar: u32::from(ch),
+                    frame: entry.frame,
+                    outline: NO_OUTLINE,
+                    advance: ((entry.advance + set.tracking) * set.pixels as f32).round() as i32,
+                };
+                (glyph, entry.missing)
+            }
+        }
+    }
+
+    /// A drawn frame's box from the pen before magnification.
+    fn frame(&self, index: u32, ch: char) -> Option<[f64; 4]> {
+        match self {
+            Self::Cooked(strike) => strike.frame(index).map(|frame| {
+                let start = std::array::from_fn::<_, 2, _>(|axis| {
+                    f64::from(frame.trim[axis]) - f64::from(frame.pivot[axis])
+                });
+                let end = |axis: usize| start[axis] + f64::from(frame.size[axis]);
+                [start[0], start[1], end(0), end(1)]
+            }),
+            Self::Face(face, set) => (index != NO_OUTLINE).then(|| {
+                face.entry(ch)
+                    .bounds
+                    .map(|ems| f64::from(ems * set.pixels as f32))
+            }),
+        }
+    }
+
+    fn kerning(&self, first: char, second: char) -> i32 {
+        match self {
+            Self::Cooked(strike) => {
+                let pair = [u32::from(first), u32::from(second)];
+                strike
+                    .kerning
+                    .binary_search_by_key(&pair, |entry| entry.pair)
+                    .map_or(0, |index| strike.kerning[index].pixels)
+            }
+            Self::Face(face, set) => {
+                let [first, second] = [first, second].map(|ch| face.entry(ch).frame);
+                (face.kerning(first, second) * set.pixels as f32).round() as i32
+            }
+        }
+    }
+}
+
 struct Layout<'a> {
-    strike: FontStrike<'a>,
+    strike: Strike<'a>,
     options: TextOptions,
     magnification: u32,
     glyphs: Vec<RunGlyph>,
@@ -312,9 +477,9 @@ impl Layout<'_> {
     fn shape(&mut self, text: &str) {
         let [width, height] = self.options.extent.map(i64::from);
         let scale = self.magnification as f32;
-        let metrics = self.strike.metrics;
-        let line_ascent = (metrics.ascent * scale).ceil() as i64;
-        let line_descent = (metrics.descent * scale).ceil() as i64;
+        let [ascent, descent, gap] = self.strike.line().map(|length| length * scale);
+        let line_ascent = ascent.ceil() as i64;
+        let line_descent = descent.ceil() as i64;
         let mut paragraphs: Vec<_> = text
             .split('\n')
             .map(|paragraph| self.characters(paragraph))
@@ -327,7 +492,7 @@ impl Layout<'_> {
             .fold((line_ascent, line_descent), |(ascent, descent), glyph| {
                 (ascent.max(-glyph.bounds[1]), descent.max(glyph.bounds[3]))
             });
-        let spacing = (ascent + descent + (metrics.gap * scale).round() as i64).max(1);
+        let spacing = (ascent + descent + gap.round() as i64).max(1);
         let mut baseline = ascent;
         let mut paragraphs = paragraphs.drain(..).peekable();
         while let Some(glyphs) = paragraphs.next() {
@@ -370,14 +535,9 @@ impl Layout<'_> {
         let mut characters = text.chars().peekable();
         let mut glyphs = Vec::new();
         while let Some(base) = characters.next() {
-            let composed = characters.peek().and_then(|&mark| {
-                let compositions = self.strike.compositions;
-                let i = compositions
-                    .binary_search_by_key(&[u32::from(base), u32::from(mark)], |entry| entry.pair)
-                    .ok()?;
-                let scalar = char::from_u32(compositions[i].scalar)?;
-                self.strike.glyph(scalar).map(|_| scalar)
-            });
+            let composed = characters
+                .peek()
+                .and_then(|&mark| self.strike.compose(base, mark));
             if composed.is_some() {
                 characters.next();
             }
@@ -389,31 +549,25 @@ impl Layout<'_> {
     }
 
     fn glyph(&self, ch: char) -> (Glyph, bool) {
-        let entry = self.strike.glyph(ch).filter(|entry| entry.scalar != 0);
-        let missing = entry.is_none();
-        let mut entry = entry.copied().unwrap_or(self.strike.glyphs[0]);
+        let (mut entry, missing) = self.strike.entry(ch);
         if !self.options.outlined {
             entry.outline = NO_OUTLINE;
         }
         let digit = self.options.tabular_digits && ch.is_ascii_digit() && !missing;
         let advance = if digit {
-            self.strike.metrics.widest_digit
+            self.strike.widest_digit()
         } else {
             entry.advance
         };
         let mut bounds = [0; 4];
         for frame in [entry.frame, entry.outline]
             .into_iter()
-            .filter_map(|index| self.strike.frame(index))
+            .filter_map(|index| self.strike.frame(index, ch))
         {
-            let trim = std::array::from_fn::<_, 2, _>(|axis| {
-                f64::from(frame.trim[axis]) - f64::from(frame.pivot[axis])
-            });
             let scale = f64::from(self.magnification);
             for axis in 0..2 {
-                bounds[axis] = bounds[axis].min((trim[axis] * scale).floor() as i64);
-                bounds[axis + 2] = bounds[axis + 2]
-                    .max(((trim[axis] + f64::from(frame.size[axis])) * scale).ceil() as i64);
+                bounds[axis] = bounds[axis].min((frame[axis] * scale).floor() as i64);
+                bounds[axis + 2] = bounds[axis + 2].max((frame[axis + 2] * scale).ceil() as i64);
             }
         }
         (
@@ -436,13 +590,7 @@ impl Layout<'_> {
         if self.options.tabular_digits && (first.is_ascii_digit() || second.is_ascii_digit()) {
             return 0;
         }
-        let pair = [u32::from(first), u32::from(second)];
-        let table = self.strike.kerning;
-        table
-            .binary_search_by_key(&pair, |entry| entry.pair)
-            .map_or(0, |index| {
-                i64::from(table[index].pixels) * i64::from(self.magnification)
-            })
+        i64::from(self.strike.kerning(first, second)) * i64::from(self.magnification)
     }
 
     fn append(&self, mut line: Line, glyph: Glyph) -> (Line, i64) {
@@ -476,6 +624,9 @@ impl Layout<'_> {
                     && let Some(space) = space
                 {
                     (space, space + 1)
+                } else if self.options.wrap && matches!(self.strike, Strike::Face(..)) {
+                    // One word longer than the line goes on in the next.
+                    (index.max(1), index.max(1))
                 } else {
                     (index, 0)
                 };

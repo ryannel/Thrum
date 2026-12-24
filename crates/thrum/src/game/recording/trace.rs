@@ -148,7 +148,7 @@ impl Game {
             .unwrap_or_default();
         let mut game = self.open_recording(run)?;
         let replay = game.playback.take().ok_or_else(|| invalid_tick(tick))?;
-        let screen = Screen::new(viewport, assets)?;
+        let screen = Screen::new(&game.theme, viewport, assets)?;
         let prepared = Prepared::new(&mut game, replay, screen, tick, input, &mut |_| {}, None)?;
         Ok(prepared.finish(&mut game)?.0)
     }
@@ -281,13 +281,17 @@ impl Prepared {
 }
 
 impl Screen {
-    pub(in crate::game) fn new(extent: [u32; 2], assets: Assets) -> Result<Self> {
+    pub(in crate::game) fn new(
+        theme: &crate::Theme,
+        extent: [u32; 2],
+        assets: Assets,
+    ) -> Result<Self> {
         if !extent.iter().all(|n| (1..=16384).contains(n)) {
             return Err(probe::bad());
         }
         Ok(Self {
             assets,
-            display: Display::replay()?,
+            display: Display::replay(theme)?,
             extent,
             endpoint: None,
             drew: false,
@@ -675,7 +679,7 @@ impl TestGame {
             Some(Session::Waiting(waiting)) => {
                 let (replay, assets) = *waiting;
                 let replay = replay.ok_or_else(|| invalid_tick(tick))?;
-                (replay, Screen::new(viewport, assets)?)
+                (replay, Screen::new(&self.theme, viewport, assets)?)
             }
             Some(Session::Frozen(Some(stopped))) if stopped.rest.is_some() => {
                 let Stopped { mut screen, rest } = *stopped;

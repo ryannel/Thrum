@@ -437,6 +437,7 @@ impl FontCard {
                         sheet: 1,
                     }],
                     white: WHITE_TILE,
+                    glyphs: None,
                 },
             )
             .map_err(|error| error.to_string())?;

@@ -1524,6 +1524,58 @@ impl TestScreen<'_> {
             })
     }
 
+    /// The texts of the current interface that a player could not read in a picture of `size`
+    /// output pixels on a display with `density` pixels to a point: with a part outside the
+    /// picture or under something else. A line wraps, a group moves and a crowded screen is set
+    /// smaller first, so a text is only here when the screen says far too much at once. A game
+    /// with touch buttons is held to a screen that shows them. Hold every screen of a game to this
+    /// on the displays it is played on.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene, Ui};
+    /// fn hint(mut ui: Ui) {
+    ///     ui.bottom_center(|ui| { ui.text("Roll with WASD to the chequered flag"); });
+    /// }
+    /// let mut game = Game::new("Room")
+    ///     .scene(|scene: &mut Scene| { scene.each_frame(hint); })
+    ///     .test()?;
+    /// for (size, density) in [([960, 540], 1.0), ([3840, 2160], 2.0), ([1170, 2532], 3.0)] {
+    ///     assert!(game.screen().cut_text(size, density)?.is_empty());
+    /// }
+    /// # thrum::Result::Ok(())
+    /// ```
+    ///
+    /// # Errors
+    /// Reports a density that is not a positive number, a frame function that fails, or a theme
+    /// whose font cannot be read.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub fn cut_text(&mut self, size: [u32; 2], density: f64) -> Result<Vec<String>> {
+        use super::play::hosted::interface::{Display, whole_density};
+        if !(density.is_finite() && density > 0.0) {
+            return Err(crate::Error::invalid(
+                "density",
+                "expected a positive number",
+            ));
+        }
+        self.observe_interface()?;
+        self.0.sync_touch_bindings();
+        let interface = self.0.screen.interface.borrow();
+        let groups = &interface.submitted;
+        let modal = groups.iter().any(|group| group.place.exclusive());
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a picture's points fit the touch controls' f32"
+        )]
+        let points = size.map(|side| (f64::from(side) / f64::from(whole_density(density))) as f32);
+        let touch = (!modal)
+            .then(|| self.0.screen.input.touch.buttons_on(points))
+            .flatten();
+        Display::cut_text(&self.0.theme, (size, density), groups, touch.as_ref())
+    }
+
     /// Each text, title and control's label in the current picture, with the look it is drawn in,
     /// in the order they are painted: what is described later is painted over what is described
     /// earlier, and a modal over everything else. After an explicit discard, this reads the last
@@ -1533,30 +1585,34 @@ impl TestScreen<'_> {
     /// fn faded(screen: &mut thrum::TestScreen) -> bool { screen.texts().iter().any(|text| text.alpha < 1.0) }
     /// ```
     pub fn texts(&mut self) -> Vec<crate::ShownText> {
-        use crate::frame::ui::{Element, Look, Place};
+        use crate::frame::ui::{Element, Look};
         if self.observe_interface().is_err() {
             return Vec::new();
         }
+        let theme = &self.0.theme;
         let interface = self.0.screen.interface.borrow();
         let groups = interface.submitted.iter();
         let painted = groups
             .clone()
-            .filter(|group| group.place != Place::Modal)
-            .chain(groups.filter(|group| group.place == Place::Modal));
+            .filter(|group| !group.place.exclusive())
+            .chain(groups.filter(|group| group.place.exclusive()));
         painted
-            .flat_map(|group| &group.elements)
-            .filter_map(|element| match element {
-                Element::Text(text, title, style) => Some(crate::ShownText::new(
+            .flat_map(|group| {
+                let setting = group.setting(theme);
+                group.elements.iter().map(move |element| (element, setting))
+            })
+            .filter_map(|(element, setting)| match element {
+                Element::Text(text, rank, style) => Some(crate::ShownText::new(
                     text,
-                    *title,
+                    rank.heading(),
                     false,
-                    &Look::of(style.as_ref(), *title),
+                    &Look::of(style.as_ref(), *rank, setting),
                 )),
                 Element::Control(control) => Some(crate::ShownText::new(
                     &control.label,
                     false,
                     true,
-                    &Look::of(None, false),
+                    &Look::label(theme),
                 )),
                 Element::Bar(_) | Element::Prompt(_) => None,
             })
@@ -1581,8 +1637,8 @@ impl TestScreen<'_> {
             .iter()
             .flat_map(|group| {
                 group.elements.iter().map(move |element| match element {
-                    Element::Text(text, title, _) => {
-                        format!("{:?} text {text:?} {title}", group.place)
+                    Element::Text(text, rank, _) => {
+                        format!("{:?} text {text:?} {rank:?}", group.place)
                     }
                     other => format!("{:?} {other:?}", group.place),
                 })

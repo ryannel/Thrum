@@ -99,7 +99,10 @@ is refused with "store is locked by another cooker".
 `thrum shot frame.png` starts the game off the screen, plays three quarters of a second and saves that
 picture as `frame.png`. The path is read from the folder the command runs in, and the folders it
 names are made, so `thrum shot target/shots/title.png` works in a new game. A path it can't write
-fails with the whole path and the system's reason. It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene,
+fails with the whole path and the system's reason.
+`--size 1170x2532 --density 3` takes the picture a phone would show, so a menu can be looked at on every
+screen the game is played on; without them it is 960 by 540 pixels on a display of one pixel to a point.
+It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene,
 or a recording three quarters of a second in. A recording a test saved replays the same way as one
 `--record` made, so a test that walks the player somewhere and saves its run sets up the picture:
 `thrum shot frame.png --replay target/walk.run`. Like `thrum run`, it cooks new or changed art first. To picture a later tick of a recording, such as one a
@@ -109,6 +112,7 @@ test saved, use `thrum trace target/survival.run --tick 150 --pictures target/tr
 ```sh
 thrum shot frame.png
 thrum shot results.png --scene Results
+thrum shot phone.png --size 1170x2532 --density 3
 ```
 
 ## Keep saves in another folder

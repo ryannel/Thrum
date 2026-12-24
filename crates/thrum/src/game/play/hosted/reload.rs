@@ -151,13 +151,15 @@ pub(super) fn install_program(
     }
 
     #[cfg(feature = "ui")]
-    let new_interface_display =
-        interface::Display::for_reload(new_has_interface, host.source().interface_output)?
-            .map(SceneState::new);
+    let new_interface_display = interface::Display::for_reload(
+        new_has_interface.then_some(&new_test_game.theme),
+        host.source().interface_output,
+    )?
+    .map(SceneState::new);
     #[cfg(feature = "ui")]
     let new_interface_config = new_interface_display
         .as_ref()
-        .map(|display| display.borrow_mut().config());
+        .map(|_| interface::Display::config());
     #[cfg(not(feature = "ui"))]
     let new_interface_config = None;
     let cooked = new_assets.store.clone().map(Into::into);
