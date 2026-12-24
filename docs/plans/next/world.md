@@ -235,11 +235,12 @@ An M3 Max, and none of it quiet. [The clouds' cost](#weather) is above.
 | The clouds' memory at V1's settings | About 77 MiB of coarse volume and 102 MiB of light cache (CLOUDS log before `c719b002b`) |
 | Water, river walk, Mac, 720p | Surface 5.7 ms and shore film 5.3 of a 50 to 60 ms frame (same) |
 | Water map | 16 bytes a cell a layer: about 8 MiB for a lake and a river at 257², 128 MiB at 1,025² (calculated) |
-WATER_COST
+| The valley's lake and river, Mac, 960 × 540 | They add 20 to 37 ms to a picture's GPU time: 27 to 64 on the shore, 25 to 58 on the river, 18 to 38 from above. The quietest tenth of the pictures: 13 to 37, 14 to 35 and 15 to 32. Surface 12 to 20, shore film 5 to 12, telling the bed from what is above water up to 7 (the example with and without water, in turns, beside other work: load 42 to 118) |
+| The same in Chrome, 643 × 371 | They add about 4 ms: 12.7 to 16.7 on the shore, 16.6 to 20.5 on the river, 14.9 to 18.9 from above. The quietest tenth: 6 to 8 ms (the same turns, load 63 to 75) |
 | Trees, forest walk, Mac, 720p | Plant shadows 12.5 ms of a 28 to 30 ms frame, all surfaces 10.8 (same audit) |
 | Pouring a lake and a river into 256 m of ground | 6 to 10 ms at 257², 37 to 147 ms at 513², 0.5 to 0.7 s at 1,025². Taking the river out again is a tenth of that (Mac, load 39) |
 
-**Target.** The page's valley at 1280 × 720: 60 frames a second on this Mac and never under 30, in Chrome too, as the roadmap asks of River Bend. The parts above do not add up to that yet. Keeping cloud shapes between frames, a cheaper cloud trace and shrinking the shore film land before slice 3. Each device starts at fixed settings, and this is the order in which they go down: cloud refresh, the water preset (`Medium` on the Mac, `Low` in Chrome), plant shadows past 60 m, the distance plants are drawn to. The governor then lowers resolution, never below 67 %. A water box over 64 MiB is drawn at twice the cell, and the host says so. Time each slice in three views: along the shore, into the wood, and up at the sky.
+**Target.** The page's valley at 1280 × 720: 60 frames a second on this Mac and never under 30, in Chrome too, as the roadmap asks of River Bend. The parts above do not add up to that yet. Keeping cloud shapes between frames, a cheaper cloud trace and a smaller shore film come before the trees: the water alone takes more than a frame of 16.7 ms on this Mac while other work shares it. Each device starts at fixed settings, and this is the order in which they go down: cloud refresh, the water preset (`Medium` on the Mac, `Low` in Chrome), plant shadows past 60 m, the distance plants are drawn to. The governor then lowers resolution, never below 67 %. A water box over 64 MiB is drawn at twice the cell, and the host says so. Time each slice in three views: along the shore, into the wood, and up at the sky.
 
 ## Slices
 
