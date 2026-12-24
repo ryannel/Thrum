@@ -7,6 +7,7 @@
 //! On a Mac the set also gets the library and the program that a running game reloads into. Both are
 //! linked from its crates, once.
 
+mod objects;
 mod set;
 
 use std::{
@@ -20,6 +21,7 @@ use std::{
 
 use crate::{Result, refusal::Refusal, rules::Cargo, source, stages};
 
+pub(crate) use objects::remove_old as remove_old_objects;
 pub use set::compile_one;
 pub(crate) use set::{Checkout, Fit, Set, Stage};
 

@@ -6,7 +6,8 @@ compiler for `./dev` (or `./dev.ps1` on PowerShell), every script and every new 
 compiler if this computer has it under another name, and else downloads it.
 
 **Run Cargo as `./dev cargo <command>`**, for example `./dev cargo test -p thrum-render`. It has the compiler the checks
-use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout.
+use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout
+and removes what older builds left.
 
 **Once, on a clean clone:**
 ```sh

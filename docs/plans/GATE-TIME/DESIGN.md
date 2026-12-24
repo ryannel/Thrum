@@ -91,6 +91,8 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
 - **`check` does not compile incrementally; `quick` and `./dev cargo` do.** The compiler can crash on incremental
   state after a checkout changes revision. `scripts/build_folder.py` holds that state under 8 GiB a checkout, and keeps
   the build folder out of Spotlight's sight, which otherwise takes three of an M3 Max's cores while a checkout builds.
+  It also removes the object files that rustc leaves on a Mac at each incremental build, which had grown to 25 GB in
+  twelve checkouts. The `thrum` tool does the same after each build of a game.
 - **Tests run one Rayon thread each in `quick` and `check`.** The runner already fills the processors. A test that
   proves work crosses threads asks for its own width.
 

@@ -4,9 +4,11 @@ On a Mac `target` is a link to `target.noindex`, a name Spotlight passes over. I
 otherwise, and while one checkout built that kept about three of an M3 Max's fourteen cores busy.
 
 rustc's incremental state is bounded: the crates built last are kept, up to 8 GiB (`THRUM_INCREMENTAL_CAP`
-in bytes). That looks once an hour and never touches a folder Cargo is building in.
+in bytes). Object files that only earlier builds used are removed. Both look once an hour and never touch a
+folder Cargo is building in.
 """
 
+import collections
 import ctypes
 import os
 from pathlib import Path
@@ -104,15 +106,60 @@ def size(path):
     return total
 
 
-def bound_incremental(target, cap, now=None):
+def bound_incremental(target, cap):
     """Remove the incremental state of the crates built longest ago until the rest fits in `cap`.
 
     rustc tidies only the crates it is building, so without this a checkout keeps the state of every
-    feature set and profile it ever built. Adding up the sizes takes a moment, so it is done once an hour,
-    and never while Cargo is building there. Returns the bytes removed.
+    feature set and profile it ever built. Returns the bytes removed.
     """
+    folders = [*target.glob("*/incremental"), *target.glob("*/*/incremental")]
+    crates = sorted((crate for folder in folders for crate in folder.iterdir() if crate.is_dir()),
+                    key=lambda crate: crate.stat().st_mtime, reverse=True)
+    kept = removed = 0
+    for crate in crates:
+        crate_size = size(crate)
+        if kept + crate_size <= cap:
+            kept += crate_size
+        else:
+            remove(crate)
+            removed += crate_size
+    return removed
+
+
+def old_objects(folder):
+    """The object files in one of Cargo's output folders that only earlier builds of a crate used.
+
+    On a Mac the debug information stays in a crate's object files, so rustc keeps them. An incremental build writes
+    `<crate>-<hash>.<part>.<build>.rcgu.o`, with a new name for each build, and nothing removes the last one's. A
+    test of the SDK left 5 GB in a day. A part that did not change is one file with two names, so two builds of the
+    same age are the same files.
+    """
+    builds = collections.defaultdict(lambda: collections.defaultdict(list))
+    for entry in os.scandir(folder):
+        if entry.name.endswith(".rcgu.o"):
+            crate, _, part = entry.name.removesuffix(".rcgu.o").partition(".")
+            build = "whole" if "-cgu." in part else part.rpartition(".")[2]
+            builds[crate][build].append((entry.path, entry.stat()))
+    for crate in builds.values():
+        ages = {build: max(info.st_mtime_ns for _, info in objects) for build, objects in crate.items()}
+        yield from (file for build, objects in crate.items() if ages[build] < max(ages.values()) for file in objects)
+
+
+def drop_old_objects(target):
+    """Remove every old object file under `target`. Returns the bytes removed."""
+    removed = 0
+    for profile in output_folders(target):
+        for folder in (profile / "deps", *profile.glob("build/*/*/out")):
+            for path, info in list(old_objects(folder)) if folder.is_dir() else []:
+                os.unlink(path)
+                removed += info.st_blocks * 512 // info.st_nlink
+    return removed
+
+
+def tidy(target, cap, now=None):
+    """Remove what no build will read again, once an hour and never while Cargo builds there. Returns the bytes."""
     now = time.time() if now is None else now
-    stamp = target / ".incremental-bound"
+    stamp = target / ".tidied"
     if not target.is_dir() or (stamp.exists() and now - stamp.stat().st_mtime < EVERY):
         return 0
     held = hold_cargo_locks(target)
@@ -121,18 +168,7 @@ def bound_incremental(target, cap, now=None):
     try:
         stamp.touch()
         os.utime(stamp, (now, now))
-        folders = [*target.glob("*/incremental"), *target.glob("*/*/incremental")]
-        crates = sorted((crate for folder in folders for crate in folder.iterdir() if crate.is_dir()),
-                        key=lambda crate: crate.stat().st_mtime, reverse=True)
-        kept = removed = 0
-        for crate in crates:
-            crate_size = size(crate)
-            if kept + crate_size <= cap:
-                kept += crate_size
-            else:
-                remove(crate)
-                removed += crate_size
-        return removed
+        return bound_incremental(target, cap) + drop_old_objects(target)
     finally:
         release_locks(held)
 
@@ -144,9 +180,9 @@ def main():
     if sys.platform == "darwin":
         hide_from_spotlight(target)
     cap = int(os.environ.get("THRUM_INCREMENTAL_CAP") or DEFAULT_CAP)
-    removed = bound_incremental(target, cap)
-    if removed:
-        print(f"removed {removed / GIB:.1f} GiB of old incremental state", file=sys.stderr)
+    removed = tidy(target, cap)
+    if removed > GIB / 10:
+        print(f"removed {removed / GIB:.1f} GiB of old build files", file=sys.stderr)
 
 
 if __name__ == "__main__":
