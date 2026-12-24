@@ -13,8 +13,8 @@ const LAND: Noise = Noise::new(44);
 pub struct Dale {
     /// From behind a runner.
     pub behind: bool,
-    /// From sixty metres up.
-    pub above: bool,
+    /// From so many metres up.
+    pub above: i32,
     /// Whether the Sun is about to set.
     pub low_sun: bool,
     /// Hold the runner, and so the camera, still.
@@ -45,14 +45,16 @@ fn height(x: Num, z: Num) -> Num {
         + LAND.hills(z, x, 11) * 0.22
 }
 
-/// The ground: grass, rock where it is steep, snow where it is high, and mud along the track,
-/// whose map `assets/track.py` paints.
+/// The ground: grass, rock where it is steep, snow where it is high but not on its cliffs, and mud
+/// along the track, whose map `assets/track.py` paints.
 pub fn land() -> Terrain {
+    let rock = || Soil::new(SoilAsset::ROCK).repeats(4);
     Terrain::shaped(1_024, 1, height)
         .material(SoilAsset::GRASS)
         .soil(Soil::new(SoilAsset::MUD).painted(art::TRACK_MAP))
-        .soil(Soil::new(SoilAsset::ROCK).steep(31, 41).repeats(4))
-        .soil(Soil::new(SoilAsset::SNOW).above(128, 152))
+        .soil(rock().steep(31, 41))
+        .soil(Soil::new(SoilAsset::SNOW).above(96, 136))
+        .soil(rock().steep(41, 52))
 }
 
 /// Set the runner at the head of the dale.
@@ -64,7 +66,7 @@ pub fn set_out(level: Level3d<'_>, place: Res<'_, Dale>, mut entities: Entities<
     let start = num(270.0);
     let at = vec3(middle(start), 0, start);
     let at = Transform3d::from(on_ground(level, at));
-    // Nobody sees himself through his own eyes, and from sixty metres up he is a speck.
+    // Nobody sees himself through his own eyes, and from high up he is a speck.
     let body = Model::capsule(0.35, 1.8).standing();
     if place.behind {
         entities.spawn((Runner, at, body.material(Color::hex(0xc8_50_28))));
@@ -88,9 +90,9 @@ pub fn run(
         return;
     }
     let pace = match (place.behind, place.above) {
-        (false, false) => num(1.8),
         (true, _) => num(6.0),
-        (_, true) => num(14.0),
+        (_, 0) => num(1.8),
+        _ => num(14.0),
     };
     let z = runner.position.z - pace * tick.dt();
     runner.position = on_ground(level, vec3(middle(z), 0, z));

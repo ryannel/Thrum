@@ -61,21 +61,21 @@ pub(super) fn records(root: &Path, json_mode: bool) -> crate::Result<Vec<Value>>
     Ok(records)
 }
 
-/// What the constant of a map is made with.
+/// What the constant of a map is made with, set as rustfmt sets it.
 pub(super) fn arguments(record: &Value, map: &str) -> crate::Result<String> {
     let id = record["id"].as_str().ok_or("a map has no hash")?;
     let groups: Vec<&str> = (0..id.len()).step_by(4).map(|at| &id[at..at + 4]).collect();
     let file = record["file"].as_str().ok_or("a map has no file")?;
     let file = format!("../assets/{file}");
     Ok(format!(
-        "{map:?}, 0x{}, include_bytes!({file:?})",
+        "\n    {map:?},\n    0x{},\n    include_bytes!({file:?}),\n",
         groups.join("_")
     ))
 }
 
 /// The catalog as another folder's crate can compile it: with each map where it is.
 pub(crate) fn placed(catalog: &str, game: &Path) -> String {
-    let assets = format!("{:?}", game.join("assets/x"));
+    let assets = format!("{:?}", game.join("assets/x").to_string_lossy());
     let assets = assets.trim_end_matches("x\"");
     catalog.replace(
         "include_bytes!(\"../assets/",

@@ -6,8 +6,8 @@
 //! ```sh
 //! cd examples/dale
 //! cargo play
-//! cargo play --scene 'Dale(behind: true, above: false, low_sun: true, still: false)'
-//! cargo play --scene 'Dale(behind: false, above: true, low_sun: false, still: false)'
+//! cargo play --scene 'Dale(behind: true, above: 0, low_sun: true, still: false)'
+//! cargo play --scene 'Dale(behind: false, above: 60, low_sun: false, still: false)'
 //! ```
 //!
 //! `still` holds the camera at the start of its way.
@@ -61,9 +61,9 @@ fn film(
 ) {
     let at = runner.into_inner().position;
     let (back, up, ahead, down) = match (place.behind, place.above) {
-        (false, false) => (0.0, 1.7, 12.0, 0.9),
         (true, _) => (9.0, 4.2, 14.0, 1.0),
-        (_, true) => (0.0, 60.0, 90.0, 20.0),
+        (_, 0) => (0.0, 1.7, 12.0, 0.9),
+        (_, up) => (0.0, up as f32, 90.0, 20.0),
     };
     let way = |z: f32| {
         let turn = |wide: f32| (z / wide * std::f32::consts::TAU).sin();

@@ -21,11 +21,19 @@ fn the_runner_keeps_to_the_mud_and_the_sides_are_steep_and_white_on_top() -> Res
     assert!(muddy > 540, "{muddy} of 600 ticks on the track");
 
     let mut lies = [0; 4];
-    let soils = [SoilAsset::GRASS, SoilAsset::MUD, SoilAsset::ROCK, SoilAsset::SNOW];
+    let soils = [
+        SoilAsset::GRASS,
+        SoilAsset::MUD,
+        SoilAsset::ROCK,
+        SoilAsset::SNOW,
+    ];
     for z in (-500..500).step_by(20) {
         for x in (-500..500).step_by(20) {
             let soil = game.level3d().soil_at(vec3(x, 0, z)).expect("ground");
-            lies[soils.iter().position(|known| *known == soil).expect("one of four")] += 1;
+            lies[soils
+                .iter()
+                .position(|known| *known == soil)
+                .expect("one of four")] += 1;
         }
     }
     println!("{lies:?} of 2500");
