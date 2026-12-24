@@ -18,6 +18,10 @@ mod rules {
     }
 
     /// The ground, each of whose faults waits at the seventh tick.
+    #[expect(
+        clippy::struct_excessive_bools,
+        reason = "each toggle plants one fault"
+    )]
     #[derive(Settings)]
     pub(super) struct Ground {
         #[slider(0.5..=2.0, default = 1.0)]
@@ -166,7 +170,7 @@ fn game() -> Game {
             None,
             (None, None, "it", None),
         ))
-        .settings::<rules::Ground>()
+        .settings::<Ground>()
         .scene(rules::path)
         .playtest(walk_home)
         .playtest(walk_again)
