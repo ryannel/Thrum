@@ -35,8 +35,10 @@ mod line;
 pub(crate) mod roof;
 mod trail;
 
+#[cfg(feature = "play")]
+pub(crate) use decal::MOST as MOST_DECALS;
+pub(crate) use decal::Shown as ShownDecal;
 pub use decal::{DecalDraw, DrawnDecal};
-pub(crate) use decal::{MOST as MOST_DECALS, Shown as ShownDecal};
 pub use line::{DrawnLine3d, DrawnLineKind3d, LineDraw3d, TracerDraw};
 pub(crate) use line::{Joint, Ribbon};
 pub use trail::TrailDraw;
