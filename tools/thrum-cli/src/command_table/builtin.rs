@@ -26,6 +26,8 @@ pub(super) fn commands() -> Vec<(&'static str, CliEntry)> {
     commands.extend(make_commands());
     commands.extend(ask_commands());
     commands.push(crate::cloth::command());
+    commands.push(crate::get::command());
+    commands.push(crate::editor::command());
     commands
 }
 

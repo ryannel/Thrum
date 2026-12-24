@@ -1,6 +1,12 @@
 #!/bin/sh
 [ "$THRUM_WARM_LAUNCH" = 1 ] && exit 0
 case " $* " in
+    ' tree '*' --package thrum-engine '*)
+        # The engine's own crates, one of which another person's crate uses as well.
+        printf '0|thrum_engine|dev,play|\n1|glam|std|\n2|thrum_core||\n1|thrum_core|| (*)\n'
+        exit 0 ;;
+esac
+case " $* " in
     *' --package thrum-engine '*|*' --package thrum-audio '*)
         # The engine's own build, which every game shares.
         while [ $# -gt 0 ]; do
@@ -24,7 +30,9 @@ case " $* " in
             /bin/cat crates/thrum/src/lib.rs >"$folder/libthrum_engine-00aa.rmeta"
         fi
         printf '{"reason":"compiler-artifact","package_id":"path+file:///engine#0.1.0",'
-        printf '"manifest_path":"%s/crates/thrum/Cargo.toml","filenames":['"$made"']}\n' "$(pwd -P)" "$folder" "$folder"
+        printf '"manifest_path":"%s/crates/thrum/Cargo.toml",' "$(pwd -P)"
+        printf '"target":{"kind":["lib"],"name":"thrum_engine","src_path":"%s/crates/thrum/src/lib.rs","edition":"2024"},' "$(pwd -P)"
+        printf '"filenames":['"$made"']}\n' "$folder" "$folder"
         exit 0 ;;
 esac
 if [ "$THRUM_COUNT_CARGO" = 1 ]; then
