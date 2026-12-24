@@ -64,7 +64,6 @@ thrum = {{ package = "{package}", path = {sdk}, default-features = false }}
         fs::write(
             game.0.join("src/lib.rs"),
             r#"mod rules;
-use thrum::Rules;
 pub fn game() -> thrum::Game {
     thrum::Game::new("Checked").add(thrum::rules_module!(crate::rules))
         .scene(|scene: &mut thrum::Scene| scene.rules(rules::score))
@@ -100,14 +99,9 @@ pub fn game() -> thrum::Game {
         cmd
     }
 
-    fn check(&self, addition: &str, expected: Option<(&str, &str)>) {
-        fs::write(
-            self.0.join("src/rules.rs"),
-            format!("pub fn score() {{}}\n{addition}\n"),
-        )
-        .expect("write rules case");
-        let output = self
-            .command(self.checker())
+    fn checked(&self, rules: String) -> std::process::Output {
+        fs::write(self.0.join("src/rules.rs"), rules).expect("write rules case");
+        self.command(self.checker())
             .args([
                 "--ignored",
                 "--exact",
@@ -116,7 +110,11 @@ pub fn game() -> thrum::Game {
             ])
             .env("THRUM_TEST_CHECK_GAME", "1")
             .output()
-            .expect("run checkout checker");
+            .expect("run checkout checker")
+    }
+
+    fn check(&self, addition: &str, expected: Option<(&str, &str)>) {
+        let output = self.checked(format!("pub fn score() {{}}\n{addition}\n"));
         let error = String::from_utf8_lossy(&output.stderr);
         if let Some((name, advice)) = expected {
             assert!(
@@ -173,6 +171,17 @@ fn checked_game() -> ExitCode {
              thrum::num(5.0 / 7.0) * 2.0 - (4 - x) * (1.0 / 3.0) + 0.5 * x
          }",
         None,
+    );
+    // What nothing in the game uses is told, and stops nothing.
+    let told = game.checked(
+        "#[derive(thrum::Event)] pub struct Rang;
+         pub fn score(mut rang: thrum::Emit<Rang>) { rang.send(Rang); }"
+            .to_owned(),
+    );
+    let notes = String::from_utf8_lossy(&told.stderr);
+    assert!(
+        told.status.success() && notes.contains("note: event Rang is sent, and no rule"),
+        "{notes}"
     );
     for &(source, name, advice) in CASES {
         game.check(source, Some((name, advice)));

@@ -700,11 +700,12 @@ impl<'a> Session<'a> {
             None,
             self.environment,
             |cargo, output, _| {
-                let digest = crate::rules::check(cargo, output)?;
+                let checked = crate::rules::check_saved_identities(cargo, output, None)?;
                 Ok(json!({
                     "success": true,
-                    "digest": digest,
+                    "digest": checked.digest,
                     "findings": [],
+                    "notes": checked.notes,
                     "sheet_slots": cargo.assets.sheet_slots_json(),
                 }))
             },

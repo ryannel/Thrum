@@ -79,7 +79,10 @@ fn search(tokens: TokenStream, found: &mut Vec<Range<usize>>) {
     while at < tokens.len() {
         // `pair.0.5` names a field of a field, and not a number.
         let field = at > 0 && punct(&tokens[at - 1]) == Some('.');
-        if !field && let Some(end) = sum(&tokens, at) {
+        if !field
+            && !(at > 0 && called(&tokens[at - 1], &tokens[at]))
+            && let Some(end) = sum(&tokens, at)
+        {
             let last = tokens[end - 1].span().byte_range();
             found.push(tokens[at].span().byte_range().start..last.end);
             at = end;
@@ -90,6 +93,22 @@ fn search(tokens: TokenStream, found: &mut Vec<Range<usize>>) {
         }
         at += 1;
     }
+}
+
+/// Whether a parenthesis holds the arguments of what stands before it, as in `num(0.5) * 2.0`.
+fn called(before: &TokenTree, token: &TokenTree) -> bool {
+    let holds =
+        matches!(token, TokenTree::Group(group) if group.delimiter() == Delimiter::Parenthesis);
+    holds
+        && match before {
+            TokenTree::Ident(word) => !matches!(
+                word.to_string().as_str(),
+                "return" | "in" | "if" | "while" | "match" | "else" | "break"
+            ),
+            TokenTree::Punct(mark) => matches!(mark.as_char(), '>' | '!' | '?'),
+            TokenTree::Group(group) => group.delimiter() != Delimiter::Brace,
+            TokenTree::Literal(_) => false,
+        }
 }
 
 fn punct(token: &TokenTree) -> Option<char> {
@@ -148,6 +167,10 @@ mod tests {
             ("num(5.0 / 7.0)", "num(1.0      )"),
             ("num(-(5.0 / 7.0) * x)", "num(-(1.0      ) * x)"),
             ("a(2.0*(1.0 - 0.5), y)", "a(1.0            , y)"),
+            (
+                "num(5.0 / 7.0) * 2.0 - a::<b>(0.5) * 0.5",
+                "num(1.0      ) * 2.0 - a::<b>(0.5) * 0.5",
+            ),
             ("vec![num(1.0 / -3.0_f32)]", "vec![num(1.0           )]"),
         ] {
             let of = |body: &str| format!("fn f() {{ {body}; }}");

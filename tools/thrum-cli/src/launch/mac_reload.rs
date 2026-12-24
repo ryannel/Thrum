@@ -652,6 +652,7 @@ pub(super) fn preflight(cargo: &Cargo<'_>, parts: &MacParts, pass: &Value) -> Re
         .arg(pass.to_string())
         .output()?;
     if output.status.success() {
+        crate::rules::tell(&crate::rules::probe::notes(&output.stderr));
         Ok(())
     } else {
         Err(format!(

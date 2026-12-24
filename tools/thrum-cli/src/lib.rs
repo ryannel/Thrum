@@ -452,16 +452,19 @@ fn dispatch(
         environment,
         |cargo, output, backend| {
             if command.mode == Mode::Check {
-                let digest = rules::check(cargo, output)?;
+                let rules::Checked { digest, notes, .. } =
+                    rules::check_saved_identities(cargo, output, None)?;
                 if command.json {
                     let response = json!({
                         "digest": digest,
+                        "notes": notes,
                         "success": true,
                         "backend": backend,
                         "sheet_slots": cargo.assets.sheet_slots_json(),
                     });
                     writeln!(stdout, "{response}")?;
                 } else {
+                    rules::tell(&notes);
                     writeln!(
                         stdout,
                         "Checked rules {digest} ({backend} backend)\n{}",

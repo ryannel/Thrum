@@ -7,6 +7,7 @@ pub(crate) mod warm;
 use std::{
     collections::BTreeMap,
     fs,
+    io::Write,
     path::{Path, PathBuf},
     process::Command,
     time::SystemTime,
@@ -131,6 +132,24 @@ impl Cargo<'_> {
     }
 }
 
+/// What a passing check says of the rules it read.
+pub(crate) struct Checked {
+    pub(crate) digest: String,
+    /// The source identity that a game compiled from these rules records in its runs.
+    pub(crate) source: String,
+    /// What the game describes that nothing in it uses, a sentence each.
+    pub(crate) notes: Vec<String>,
+}
+
+/// Write a check's notes where the maker reads them.
+pub(crate) fn tell(notes: &[String]) {
+    let mut stderr = std::io::stderr().lock();
+    for note in notes {
+        // A closed terminal has nobody to tell.
+        drop(writeln!(stderr, "note: {note}"));
+    }
+}
+
 pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
     check_saved(cargo, output, None)
 }
@@ -140,25 +159,30 @@ pub(crate) fn check_saved(
     output: &Path,
     inputs: Option<&package::Inputs>,
 ) -> Result<String> {
-    check_saved_identities(cargo, output, inputs).map(|(digest, _)| digest)
+    let checked = check_saved_identities(cargo, output, inputs)?;
+    tell(&checked.notes);
+    Ok(checked.digest)
 }
 
-/// Check the saved rules and return their checked digest and the source identity that a game
-/// compiled from them records in its runs.
+/// Check the saved rules, and leave it to the caller to tell the notes.
 pub(crate) fn check_saved_identities(
     cargo: &Cargo<'_>,
     output: &Path,
     inputs: Option<&package::Inputs>,
-) -> Result<(String, String)> {
+) -> Result<Checked> {
     let selection = check::Selection::read(cargo, output)?;
     let digest = selection.digest.clone();
     let source = selection.source.clone();
     let expected = selection.expected.clone();
     selection.isolate(cargo, output)?;
     let probe = build_probe(cargo, output, inputs)?;
-    validate_probe(cargo, &probe, &expected, &digest)?;
+    let notes = validate_probe(cargo, &probe, &expected, &digest)?;
     check::publish(cargo, &digest)?;
-    Ok((digest, source))
+    Ok(Checked {
+        digest,
+        source,
+        notes,
+    })
 }
 
 fn build_probe(
@@ -172,9 +196,14 @@ fn build_probe(
     probe::build(cargo, target, &probe_dir, inputs)
 }
 
-fn validate_probe(cargo: &Cargo<'_>, probe: &Path, expected: &str, digest: &str) -> Result<()> {
+fn validate_probe(
+    cargo: &Cargo<'_>,
+    probe: &Path,
+    expected: &str,
+    digest: &str,
+) -> Result<Vec<String>> {
     let root = Path::new(text(target(cargo.game)?, "src_path")?);
-    let result = probe::run(cargo, probe, false)?;
+    let (result, _) = probe::run(cargo, probe, false)?;
     let (declared, compiled) = result.trim_end().split_once('\n').unwrap_or((&result, ""));
     if declared != expected {
         return Err(format!("{}: checked rules need a matching rules module declaration. Add .add(rules_module!({expected})).", root.display()).into());
@@ -184,8 +213,7 @@ fn validate_probe(cargo: &Cargo<'_>, probe: &Path, expected: &str, digest: &str)
             "checked rules do not match the compiled digest. Run thrum check again.".into(),
         );
     }
-    probe::run(cargo, probe, true)?;
-    Ok(())
+    probe::run(cargo, probe, true).map(|(_, notes)| notes)
 }
 
 fn validate_package(package: &Value) -> Result<()> {
