@@ -16,7 +16,7 @@ import tempfile
 
 from run_v1_showcase import read_png
 from sdk_outside_game import ROOT, run
-from sdk_session import pin_bindgen, serve, started, tool_for
+from sdk_session import serve, started, tool_for
 
 FIXTURE = ROOT / "tests/fixtures/game-sdk/scene3d"
 # Ticks before the rules plant the post.
@@ -142,7 +142,6 @@ def main():
         for stem in ("lib", "rules"):
             shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")
         run(log, ["cargo", "generate-lockfile", "--offline"], game, env)
-        pin_bindgen(game / "Cargo.lock")
         serve(tool, game, env, output, arguments.target,
               lambda mcp: drive(mcp, output, arguments.target))
     print(f"3D scene on {arguments.target}: looks, camera, input and edits read back from {output}")

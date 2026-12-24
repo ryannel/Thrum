@@ -22,29 +22,16 @@ EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP5"
 NATIVE_START_TIMEOUT = 720
 
 
-def new_game(tool, log, work, env, *, fresh_resolution=False):
+def new_game(tool, log, work, env):
     game = work / "swarm"
     run(log, [tool, "new", game, "--template", "multiplayer"], work, env)
-    if not fresh_resolution:
-        shutil.copyfile(ROOT / "Cargo.lock", game / "Cargo.lock")
     run(log, [tool, "check"], game, env)
     return game
-
-
-def portable_tree(log, game, env):
-    tree = run(log, ["cargo", "tree", "--locked", "--no-default-features", "-e", "normal"], game, env)
-    for needed in ("thrum-transport", "thrum-network"):
-        assert needed in tree, tree
-    for forbidden in ("thrum-render", "thrum-app", "thrum-asset-gpu", "wgpu", "winit"):
-        assert forbidden not in tree, tree
-    return tree
 
 
 def template(tool, log, game, env, output):
     run(log, ["cargo", "build", "--locked"], game, env)
     run(log, ["cargo", "test", "--locked"], game, env)
-    run(log, ["cargo", "build", "--locked", "--no-default-features"], game, env)
-    (output / "renderer-free-runtime.txt").write_text(portable_tree(log, game, env))
 
 
 def announced(child, log, prefix, timeout=NATIVE_START_TIMEOUT):
@@ -342,7 +329,6 @@ def newer_save(data):
 
 def serve(tool, game, work, env, output, url):
     log = output / "serve-build.log"
-    (output / "renderer-free-runtime.txt").write_text(portable_tree(log, game, env))
     save = work / "source.save"
     run(log, ["cargo", "test", "--locked", "--lib", "save_fixture_when_requested"], game,
         dict(env, THRUM_MATCH_TEST_SAVE=str(save)))
@@ -388,9 +374,8 @@ def serve(tool, game, work, env, output, url):
             wait_for_rows(peer_folder, proof, peer, "the Mac to join as seat one",
                           lambda row: row["match"]["local_seat"] == 1, timeout=NATIVE_START_TIMEOUT)
             if name == "saved":
-                # Preserve the admitted windowed binary before the subsequent
-                # `thrum serve` builds replace the same Cargo bin with the
-                # renderer-free build. Every case gets a new Mac process.
+                # Every case gets a new Mac process of the binary that was admitted, whatever a
+                # later `thrum serve` builds.
                 shutil.copy2(Path(env["CARGO_TARGET_DIR"]) / "debug" / game.name, guest_binary)
                 with guest_binary.open("rb") as binary:
                     digest = hashlib.file_digest(binary, "sha256").hexdigest()
@@ -446,7 +431,7 @@ def main():
         if binding:
             add = Path(env["PATH"]) / "wasm-bindgen"
             add.symlink_to(binding)
-        game = new_game(tool, log, work, env, fresh_resolution=mode == "template")
+        game = new_game(tool, log, work, env)
         if "template" in cases:
             template(tool, log, game, env, EVIDENCE / "template")
             passed(revision, "template")

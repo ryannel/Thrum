@@ -22,7 +22,6 @@ ENGINE_PAGES = ("rain.md", "water.md")
 BOOK_FILES = ("README.md", "llms.txt", "llms-full.txt", "reference-only.toml")
 # The features whose public names the book teaches. `pinned-metal` and `default` add none.
 FEATURES = ("play", "ui", "sound", "multiplayer", "dev")
-SDK_MANIFEST = ROOT / "crates" / "thrum" / "Cargo.toml"
 TITLE = "Thrum"
 SUMMARY = (
     "Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is "
@@ -106,10 +105,6 @@ def public_items(document):
 def public_names(document):
     """The names a chapter must teach: each public item's last path segment."""
     return {path.rsplit("::", 1)[-1] for path, _, _ in public_items(document)}
-
-
-def sdk_features():
-    return sorted(tomllib.loads(SDK_MANIFEST.read_text())["features"])
 
 
 # ---------------------------------------------------------------------------

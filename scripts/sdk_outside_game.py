@@ -16,7 +16,6 @@ import tempfile
 import time
 import tomllib
 
-from sdk_release_name import sdk_package_name
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / ".orchestrate" / "evidence" / "GAME-SDK" / "WP23"
@@ -166,6 +165,8 @@ def installed(folder, log):
     builds = folder / "game-builds"
     env["CARGO_TARGET_DIR"] = str(builds / log.stem)
     env["CARGO_BUILD_BUILD_DIR"] = str(builds / "intermediates")
+    # The engine these games compile is this run's own.
+    env["THRUM_HOME"] = str(folder / "thrum")
     wasm_bindgen = shutil.which("wasm-bindgen")
     return tool, revision, env, wasm_bindgen
 
@@ -185,7 +186,7 @@ def separate_ship_rules(game):
         '[package]\nname = "ship-rules"\nversion = "0.0.0"\nedition = "2024"\n'
         '[package.metadata.thrum]\nrules = true\n[dependencies.thrum]\n'
         + ''.join(f'{key} = {json.dumps(value)}\n' for key, value in dependency.items()
-                  if key in ("git", "rev", "version", "package")) + 'default-features = false\n')
+                  if key in ("git", "rev", "path", "version")))
     source = game / "src/rules.rs"
     detached = member / "src/lib.rs"
     detached.write_text(source.read_text().replace("use crate::art;\n", "")
@@ -259,16 +260,10 @@ def prove_new(folder, log):
         metadata = run(log, ["cargo", "metadata", "--locked", "--format-version", "1"],
                        game, env)
         data = json.loads(next(line for line in metadata.splitlines() if line.startswith('{"packages":')))
-        upstream = {
-            package["name"]: package["source"]
-            for package in data["packages"]
-            if package["name"] != name and
-            (package["name"].startswith("thrum") or package["name"].startswith("wgpu-")
-             and package["name"] in ("wgpu-core", "wgpu-hal"))
-        }
-        assert sdk_package_name() in upstream and len(upstream) > 5
-        assert all(source and source.startswith("git+") and source.endswith("#" + revision)
-                   for source in upstream.values()), upstream
+        upstream = {package["name"]: package["source"] for package in data["packages"] if package["name"] != name}
+        # A game's Cargo sees one crate, and nothing beneath it.
+        assert list(upstream) == ["thrum"], upstream
+        assert upstream["thrum"].startswith("git+") and upstream["thrum"].endswith("#" + revision), upstream
         (EVIDENCE / f"{name}-sources.json").write_text(json.dumps(upstream, indent=2) + "\n")
     before = snapshot(folder / "first")
     run(log, [tool, "new", "first"], folder, env, expect=1)
@@ -313,7 +308,7 @@ def repin_fixture(folder, log, game, env, revision, rules):
     repair = f"cargo install --locked --git {env['THRUM_SOURCE_URL']} --rev {old_revision} thrum-cli"
     metadata = run(log, ["cargo", "metadata", "--locked", "--format-version=1"], alternate, env)
     resolved = json.loads(next(line for line in metadata.splitlines() if line.startswith('{"packages":')))
-    sdk = [p for p in resolved["packages"] if p["name"] == sdk_package_name()]
+    sdk = [p for p in resolved["packages"] if p["name"] == "thrum"]
     assert len(sdk) == 1 and sdk[0]["source"].endswith("#" + old_revision)
     target = Path(env["CARGO_TARGET_DIR"])
     output = target / "sdk" / game.name
