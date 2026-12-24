@@ -75,7 +75,6 @@ pub(in crate::game) enum RunningGame {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(in crate::game) struct Listen {
     session: Host<MatchWorld, Wire>,
-    carrier: thrum_transport::native::Host,
     #[cfg(feature = "dev")]
     conditioned: Vec<(u64, thrum_transport::conditioner::ConditionedLink)>,
     started: bool,
@@ -85,6 +84,8 @@ pub(in crate::game) struct Listen {
     report: Option<String>,
     /// Links handed to the session, until it lets each go.
     links: Vec<u64>,
+    // Dropped last: a session that goes closes its links with the reason, which this carries.
+    carrier: thrum_transport::native::Host,
 }
 
 /// What a match needs from its machine before it takes the game over.
@@ -100,13 +101,19 @@ impl Opening {
     /// The game's settings do not fit a match, or the machine cannot start one. A socket that does not open is
     /// known only later, in the carrier.
     fn new(game: &TestGame, address: std::net::SocketAddr) -> Result<Self> {
-        if let Some(options) = &game.multiplayer {
-            options.settings(game.authority.program.rate())?;
-        }
+        let settings = match &game.multiplayer {
+            Some(options) => options.settings(game.authority.program.rate())?,
+            None => Settings::default(),
+        };
+        // The session answers everybody it has room to answer, so nobody hears less from the carrier.
+        let profile = Profile {
+            links: usize::from(settings.link_cap),
+            ..Profile::default()
+        };
         let mut id = [0; 16];
         getrandom::fill(&mut id).map_err(drive::link_error)?;
-        let carrier = thrum_transport::native::Host::start(address, Profile::default())
-            .map_err(drive::link_error)?;
+        let carrier =
+            thrum_transport::native::Host::start(address, profile).map_err(drive::link_error)?;
         Ok(Self { carrier, id })
     }
 }
@@ -120,7 +127,13 @@ pub(in crate::game) struct Guest {
     ordered: VecDeque<Sample>,
     returning: Option<thrum_network::session::PlayerToken>,
     retry_at: u64,
+    /// When to stop asking for the seat of a lost link.
+    give_up_at: Option<u64>,
 }
+
+/// How long a lost player goes on asking after the match has given its seat up: a new one may be free.
+#[cfg(feature = "play")]
+const ASK_ON_US: u64 = 30_000_000;
 
 impl Deref for RunningGame {
     type Target = TestGame;
@@ -178,7 +191,6 @@ impl RunningGame {
         identity: RuleSetIdentity,
         windowed: bool,
     ) -> Result<Self> {
-        let settings = Settings::default();
         let role = if windowed {
             Role::Listen
         } else {
@@ -187,13 +199,13 @@ impl RunningGame {
         let world = MatchWorld::new(
             game,
             mode_identity(identity, windowed),
-            settings.image_limit as usize,
+            Settings::default().image_limit as usize,
             role,
         );
+        let settings = world.settings()?;
         let session = world.host(settings, id, 0)?;
         Ok(Self::Listen(Box::new(Listen {
             session,
-            carrier,
             #[cfg(feature = "dev")]
             conditioned: Vec::new(),
             started: false,
@@ -201,6 +213,7 @@ impl RunningGame {
             windowed,
             report: None,
             links: Vec::new(),
+            carrier,
         })))
     }
 
@@ -278,16 +291,15 @@ impl RunningGame {
             #[cfg(any(target_os = "macos", target_os = "linux"))]
             Self::Listen(host) => {
                 if host.carrier.failed() {
-                    let error = Error::invalid(
-                        "match link",
-                        "the match socket could not open, or it closed",
-                    );
                     #[cfg(all(feature = "play", target_os = "macos"))]
                     if host.windowed {
-                        self.carrier_failed(now, &error)?;
+                        self.carrier_failed()?;
                         return Ok(None);
                     }
-                    return Err(error);
+                    return Err(Error::invalid(
+                        "match link",
+                        "the match socket could not open, or it closed",
+                    ));
                 }
                 host.advance(now)?;
             }
@@ -299,6 +311,12 @@ impl RunningGame {
         Ok(Some(
             u32::try_from(self.committed_tick().saturating_sub(before)).unwrap_or(u32::MAX),
         ))
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    fn has_ended(&self) -> bool {
+        matches!(self, Self::Listen(host)
+            if matches!(host.session.state(), thrum_network::session::HostState::Ended(_)))
     }
 
     #[cfg(feature = "play")]
@@ -338,6 +356,7 @@ impl Guest {
             ordered: VecDeque::new(),
             returning: None,
             retry_at: 0,
+            give_up_at: None,
         }
     }
 
@@ -359,6 +378,7 @@ impl Guest {
             ordered: VecDeque::new(),
             returning: None,
             retry_at: 0,
+            give_up_at: None,
         }
     }
 
@@ -380,24 +400,43 @@ impl Guest {
         self.advance_with_link(now, guest_link)
     }
 
+    /// The token of a seat this machine lost its link to, while the match may still give it back.
+    fn seat_to_ask_for(&mut self, now: u64) -> Option<thrum_network::session::PlayerToken> {
+        use thrum_network::session::{ClientState, Close, Refusal};
+        use thrum_transport::CloseReason;
+
+        let lost = match self.session().state() {
+            ClientState::Closed(CloseReason::TimedOut | CloseReason::Transport) => true,
+            ClientState::Closed(CloseReason::Peer(code)) => matches!(
+                Close::from_code(*code),
+                Some(Close::Absent | Close::Synchronization | Close::Silent)
+            ),
+            // The host may still count the link this machine has lost, until it times out there too.
+            ClientState::Closed(CloseReason::Refused) | ClientState::Refused(Refusal::Full) => {
+                self.returning.is_some()
+            }
+            _ => false,
+        };
+        let token = self.session().token().or(self.returning)?;
+        if !lost {
+            return None;
+        }
+        let settings = self.session().settings();
+        let give_up_at = *self.give_up_at.get_or_insert_with(|| {
+            let seat = settings.map_or(0, |settings| {
+                u64::from(settings.grace) * u64::from(settings.tick_us)
+            });
+            now.saturating_add(seat).saturating_add(ASK_ON_US)
+        });
+        (now < give_up_at).then_some(token)
+    }
+
     pub(super) fn advance_with_link(
         &mut self,
         now: u64,
         connect: impl FnOnce(&Ticket) -> Result<thrum_transport::Link>,
     ) -> Result {
-        use thrum_network::session::{ClientState, Close};
-        use thrum_transport::CloseReason;
-
-        let transport_lost = matches!(
-            self.session().state(),
-            ClientState::Closed(CloseReason::TimedOut | CloseReason::Transport)
-        ) || matches!(
-            self.session().state(),
-            ClientState::Closed(CloseReason::Peer(code))
-                if *code == Close::Absent as u32 || *code == Close::Synchronization as u32
-        );
-        if transport_lost
-            && let Some(token) = self.session().token().or(self.returning)
+        if let Some(token) = self.seat_to_ask_for(now)
             && now >= self.retry_at
         {
             self.retry_at = now.saturating_add(500_000);
@@ -441,11 +480,12 @@ impl Guest {
                 driver.pump(millis);
             }
         }
+        let budget = self.session().settings().unwrap_or_default().catch_up;
         drive::advance_replica(
             self.session.as_mut().expect("guest session"),
             &mut self.ordered,
             now,
-            Settings::default().catch_up,
+            budget,
             |_| {},
         )?;
         #[cfg(feature = "dev")]
@@ -478,8 +518,19 @@ impl Guest {
                 net.loss_rate = loss_rate;
             }
         }
-        if self.session().token().is_some() {
+        let asking = self.seat_to_ask_for(now).is_some();
+        if self.session().token().is_some() && !asking {
             self.returning = None;
+            self.give_up_at = None;
+        }
+        let returning = self.returning.is_some();
+        let state = &mut self.session_mut().world_mut().game.screen.session.state;
+        if asking
+            || (returning && matches!(state, super::SessionState::Joining { .. }))
+        {
+            *state = super::SessionState::Joining {
+                progress: super::closing::RETURNING,
+            };
         }
         Ok(())
     }
@@ -487,6 +538,18 @@ impl Guest {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 impl Listen {
+    /// Seats kept for players who have not finished joining.
+    #[cfg(test)]
+    pub(super) fn reserved(&self) -> usize {
+        self.session.joining()
+    }
+
+    /// Links and handshakes the socket still serves.
+    #[cfg(test)]
+    pub(super) fn served(&self) -> u64 {
+        self.carrier.counters().active
+    }
+
     fn advance(&mut self, now: u64) -> Result {
         if !self.ticket_announced
             && let Some(ticket) = self.carrier.ticket()
@@ -524,18 +587,17 @@ impl Listen {
                 thrum_transport::conditioner::ConditionedLink::wrap(link, cond)
                     .expect("validated conditioner")
             };
-            if self.session.connect(link.clone(), now).is_err() {
-                link.close(0);
-            } else {
-                // Under the launch contract, a stop waits until the session lets each link go.
-                self.links.extend(self.report.is_some().then(|| link.id()));
-                #[cfg(feature = "dev")]
-                self.conditioned.push((link.id(), driver));
+            let id = link.id();
+            // The session tells a link it does not take why, and its driver carries that too.
+            if self.session.connect(link, now).is_ok() {
+                self.links.push(id);
             }
+            #[cfg(feature = "dev")]
+            self.conditioned.push((id, driver));
         }
         #[cfg(feature = "dev")]
         self.pump_conditioned(now / 1_000);
-        for _ in 0..Settings::default().catch_up {
+        for _ in 0..self.session.settings().catch_up {
             if self.session.next_tick_at().is_none_or(|due| now < due) {
                 break;
             }
@@ -549,6 +611,8 @@ impl Listen {
             }
         }
         self.session.advance(now, self.session.world().tick());
+        self.links
+            .retain(|link| self.session.stream(*link).is_some());
         #[cfg(feature = "dev")]
         self.pump_conditioned(now / 1_000);
         let players = self.session.world().game.players().count();
@@ -558,6 +622,15 @@ impl Listen {
             *count = players;
         }
         Ok(())
+    }
+
+    /// How long a windowless loop may sleep: to just before the next tick, for the sleep may last longer.
+    fn rest(&self, now: u64) -> Duration {
+        let millisecond = Duration::from_millis(1);
+        let due = self.session.next_tick_at().unwrap_or(now);
+        Duration::from_micros(due.saturating_sub(now))
+            .saturating_sub(millisecond)
+            .max(millisecond)
     }
 
     #[cfg(feature = "dev")]
@@ -679,6 +752,8 @@ impl Game {
     /// launch options, it keeps the launch contract instead: it binds that address,
     /// reports its ticket and rule-set identity as its first line of JSON, keeps its saves in
     /// memory, and ends itself when its input closes, after the empty time and at the longest time.
+    ///
+    /// Ctrl-C and a request to end the process stop either kind of match, once its players have been told.
     pub(in crate::game) fn serve(mut self) -> Result {
         self.__require_rules_pass()?;
         self.require_multiplayer()?;
@@ -700,10 +775,10 @@ impl Game {
             .map_or(options.address, |contract| contract.bind);
         // Nor is its lobby handed a save, and so it prints no line about one before its report.
         let game = self.start_live_match(false, contract.is_none())?;
-        let mut watch = contract.map(contract::Watch::start);
+        let mut watch = contract::Watch::start(contract);
         let identity = game.match_identity()?;
         let mut running = RunningGame::listen(game, identity, address, false)?;
-        if watch.is_some()
+        if watch.serves_a_contract()
             && let RunningGame::Listen(host) = &mut running
         {
             host.report = Some(super::service::rule_set_hex(mode_identity(identity, false)));
@@ -714,10 +789,18 @@ impl Game {
             .transpose()
             .map_err(drive::link_error)?;
         let started = std::time::Instant::now();
+        let mut failed = None;
         loop {
-            if running
-                .advance_match(started.elapsed())?
-                .is_some_and(|count| count > 0)
+            let advanced = match running.advance_match(started.elapsed()) {
+                Ok(advanced) => advanced,
+                // The rules refused a tick: the match has ended, and its players hear that before the process goes.
+                Err(error) if failed.is_none() && running.has_ended() => {
+                    failed = Some(error);
+                    None
+                }
+                Err(error) => return Err(error),
+            };
+            if advanced.is_some_and(|count| count > 0)
                 && let Some(trace) = &mut trace
                 && let Some(row) = running.match_witness()
             {
@@ -739,13 +822,13 @@ impl Game {
                     writeln!(trace, "{row}").map_err(drive::link_error)?;
                 }
             }
-            if let Some(watch) = &mut watch
-                && let RunningGame::Listen(host) = &mut running
-                && watch.exit(host, started.elapsed())
-            {
-                return Ok(());
+            let RunningGame::Listen(host) = &mut running else {
+                unreachable!("a windowless match hosts until it ends")
+            };
+            if watch.exit(host, started.elapsed()) {
+                return failed.map_or(Ok(()), Err);
             }
-            std::thread::sleep(Duration::from_millis(1));
+            std::thread::sleep(host.rest(micros(started.elapsed())));
         }
     }
 }

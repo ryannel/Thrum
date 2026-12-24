@@ -108,6 +108,7 @@ impl ControllerRules {
         if result.is_ok() {
             snapshot.emissions.record(
                 snapshot.tick,
+                crate::game::multiplayer::prediction_ticks(self.rate),
                 candidate.events,
                 candidate.control_emissions.expect("predicted emissions"),
             );

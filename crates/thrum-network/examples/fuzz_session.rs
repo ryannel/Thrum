@@ -115,12 +115,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Kind::MatchEnded,
         Kind::Divergence,
         Kind::BaselineBegin,
-        Kind::Close,
     ];
     let kind = kinds[usize::from(mode / 2) % kinds.len()];
     let host_kind = matches!(
         kind,
-        Kind::Hello | Kind::InputBatch | Kind::Command | Kind::Divergence | Kind::Close
+        Kind::Hello | Kind::InputBatch | Kind::Command | Kind::Divergence
     );
     let to_authority = host_kind ^ (selector & 8 != 0);
     let raw = selector & 4 != 0;

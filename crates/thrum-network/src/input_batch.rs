@@ -13,8 +13,6 @@ pub const MAX_RECORDS: usize = 8;
 pub const MAX_ACTIONS: usize = 8;
 /// Largest game-declared action payload.
 pub const MAX_ACTION_BYTES: usize = 256;
-/// First V1 application datagram budget, including its separate envelope.
-pub const DATAGRAM_BYTES: usize = 1_000;
 const ENVELOPE_BYTES: usize = 64;
 const MAX_PAYLOAD_BYTES: usize = 64 * 1024 - ENVELOPE_BYTES;
 
