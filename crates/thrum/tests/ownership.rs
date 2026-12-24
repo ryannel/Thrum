@@ -197,7 +197,8 @@ fn an_engine_component_that_no_entity_has_changes_no_digest() -> Result {
             })
             .test()
     }
-    let [mut without, mut with] = [game(false)?, game(true)?];
+    let mut without = game(false)?;
+    let mut with = game(true)?;
     for _ in 0..3 {
         assert_eq!(without.digest(), with.digest());
         without.step()?;
