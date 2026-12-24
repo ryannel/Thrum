@@ -241,7 +241,7 @@ pub(crate) fn prepare_sdk_sprite_fixture(root: &Path) -> Result<PathBuf, Box<dyn
     let target = target_dir(root);
     let cooker = target.join("debug").join("thrum-cook");
     if !cooker.is_file() {
-        build_sdk_cooker()?;
+        build_sdk_cooker("dev")?;
     }
     let fixture = root.join("crates/thrum/tests/fixtures/sprite_appearance");
     let package_dir = target.join("sdk/sprite-appearance-proof");
