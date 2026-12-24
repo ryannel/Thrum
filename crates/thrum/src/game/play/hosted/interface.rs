@@ -638,7 +638,7 @@ impl Display {
                     let point = position.map(|v| v as f32);
                     game.screen.input.pointer(point, 0.0);
                 }
-                forward_pointer(&event, game);
+                forward_pointer(&event, f64::from(self.scale), game);
             }
             _ => {}
         }
@@ -679,7 +679,9 @@ fn whole(id: NodeId, kind: NodeKind) -> Node {
     clippy::cast_possible_truncation,
     reason = "interface touch coordinates fit f32"
 )]
-fn forward_pointer(event: &Event<UiKey>, game: &mut TestGame) {
+fn forward_pointer(event: &Event<UiKey>, density: f64, game: &mut TestGame) {
+    // Touch controls work in points of the display, where a thumb has one size.
+    let point = |at: &[f64; 2]| at.map(|pixels| (pixels / density) as f32);
     match event {
         Event::Press {
             contact: Contact::Pointer(button),
@@ -701,14 +703,10 @@ fn forward_pointer(event: &Event<UiKey>, game: &mut TestGame) {
             ..
         } => {
             game.sync_touch_bindings();
-            game.screen
-                .input
-                .touch_down(*id, [pos[0] as f32, pos[1] as f32]);
+            game.screen.input.touch_down(*id, point(pos));
         }
         Event::Move(Contact::Touch(id), pos) => {
-            game.screen
-                .input
-                .touch_move(*id, [pos[0] as f32, pos[1] as f32]);
+            game.screen.input.touch_move(*id, point(pos));
         }
         Event::Release(Contact::Touch(id), _) => {
             game.screen.input.touch_up(*id);

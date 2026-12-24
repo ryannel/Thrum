@@ -351,3 +351,81 @@ fn reload_keeps_window_points_and_insets_even_after_a_ui_free_game() {
         .expect("with UI");
     assert_eq!(offscreen.touch_metrics(extent), ([1600.0, 900.0], [0.0; 4]));
 }
+
+mod touch {
+    use super::super::{Contact, Display, Event};
+    use super::OutputMetrics;
+    use crate::{self as thrum, TestGame};
+    use std::time::Duration;
+    use thrum::prelude::*;
+
+    #[derive(Actions)]
+    struct Walk {
+        #[bind(Key::Space, Touch::button("Jump"))]
+        jump: Button,
+        #[bind(Keys::WASD, Touch::stick())]
+        step: Stick,
+    }
+
+    fn read(inputs: Inputs<'_, Walk>) {
+        let _ = inputs.of(Player::FIRST).jump.pressed;
+    }
+
+    fn play(scene: &mut Scene) {
+        scene.rules(read);
+    }
+
+    #[test]
+    fn a_finger_works_what_is_drawn_under_it_at_every_density() {
+        for density in [1.0, 2.0, 3.0] {
+            let mut game = Game::new("Touch").scene(play).test().expect("game");
+            let extent = if density < 1.5 {
+                [844, 390]
+            } else if density < 2.5 {
+                [1688, 780]
+            } else {
+                [2532, 1170]
+            };
+            let mut display = Display::new(&Theme::new()).expect("interface");
+            display.output(OutputMetrics {
+                extent,
+                density,
+                insets: [0.0; 4],
+            });
+            let (viewport, insets) = display.touch_metrics(extent);
+            game.screen().touch_viewport(viewport, insets);
+            game.screen.input.touch.visible = true;
+            let paint = |display: &mut Display, game: &TestGame| {
+                let overlay = game.screen.input.touch.overlay();
+                display.paint(extent, &[], overlay, |_| {}).expect("paint");
+                display.submitted(Duration::ZERO);
+            };
+            paint(&mut display, &game);
+            let middle = |display: &Display, item: usize| {
+                let [x, y, wide, tall] = display.placed.items[item].rect;
+                [x + wide / 2.0, y + tall / 2.0]
+            };
+            let press = |finger, at| Event::Press {
+                contact: Contact::Touch(finger),
+                position: Some(at),
+                intent: None,
+            };
+            let jump = middle(&display, 0);
+            display.route(press(1, jump), Duration::ZERO, &mut game);
+            let thumb = [200.0 * density, 200.0 * density];
+            display.route(press(2, thumb), Duration::ZERO, &mut game);
+            paint(&mut display, &game);
+            let stick = middle(&display, 0);
+            assert!(
+                (0..2).all(|axis| (stick[axis] - thumb[axis]).abs() <= 1.0),
+                "density {density}: the stick is at {stick:?}, not {thumb:?}"
+            );
+            let pushed = [thumb[0] + 20.0 * density, thumb[1]];
+            let push = Event::Move(Contact::Touch(2), pushed);
+            display.route(push, Duration::ZERO, &mut game);
+            let touch = game.screen.input.touch.overlay().expect("controls");
+            assert!(touch.buttons[0].pressed, "density {density}: the button");
+            assert_eq!(touch.stick.expect("the stick").knob, [20.0, 0.0]);
+        }
+    }
+}
