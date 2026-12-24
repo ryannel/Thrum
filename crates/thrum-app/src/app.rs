@@ -142,6 +142,7 @@ struct App<G: Game> {
     /// How many refreshes each picture is shown for. The governor asks for two on a fast display
     /// that the game cannot keep up with.
     picture_refreshes: u8,
+    fitted_output: output_scale::FittedOutput,
     window: Option<Arc<Window>>,
     pointer_grab: CursorGrabMode,
     display_target: Option<f64>,
@@ -316,6 +317,7 @@ impl<G: WindowGame + 'static> App<G> {
                 }))?;
             }
             if matches!(event, ModeEvent::Complete(_)) {
+                self.fitted_output.reset();
                 self.refresh_monitor_period();
             }
         }
@@ -339,7 +341,10 @@ impl<G: WindowGame + 'static> App<G> {
             .transition_proof
             .as_ref()
             .and_then(|proof| proof.fullscreen_output_scale);
-        let registry = proof.unwrap_or_else(DeviceCapabilities::mac_fullscreen_output_scale);
+        let registry = proof.unwrap_or_else(|| {
+            self.fitted_output
+                .step(DeviceCapabilities::mac_fullscreen_output_scale())
+        });
         if let Some(request) = self.output_mode.observe(backing, |fullscreen| {
             output_scale::resolve(kind, fullscreen, hz, registry, forced)
         }) && self.output_log.is_some()
@@ -478,6 +483,7 @@ impl<G: WindowGame + 'static> App<G> {
             frame_rate: None,
             refresh_period: None,
             picture_refreshes: 1,
+            fitted_output: output_scale::FittedOutput::default(),
             window: None,
             pointer_grab: CursorGrabMode::None,
             display_target: None,
@@ -1142,6 +1148,16 @@ impl<G: WindowGame + 'static> App<G> {
         self.game.observe_frame(&sample);
         if let Some(governor) = &sample.governor {
             self.hold_pictures(governor.state.refreshes);
+            // Only a whole panel has something to give, and only the output policy of a fast one asks.
+            if self.output_mode.fullscreen()
+                && !self.output_mode.held()
+                && self.panel_hz() > 60.0
+                && self.config.mac_output_scale.is_none()
+                && self.fitted_output.note(&governor.state)
+                && let Err(error) = self.sample_output()
+            {
+                self.error.get_or_insert(error);
+            }
         }
         if let Some(check) = &mut self.rate_check {
             check.keep(&sample);

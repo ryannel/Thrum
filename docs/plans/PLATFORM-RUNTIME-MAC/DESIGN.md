@@ -95,8 +95,9 @@ policy](../APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-the-panels-own-rate)
 `Config::mac_frame_rate` forces a fixed 60, or the panel's full rate. At any fixed rate, which includes all of full screen, the owner
 refuses a target that has passed or an interval already served, so one refresh never gets two pictures.
 
-A 3D game at full screen on such a panel takes its output scale from `DeviceCapabilities::mac_fullscreen_output_scale`,
-which is native today. 2D is always native, because a sprite scene has one output pixel for each backing pixel.
+A 3D game at full screen on a panel faster than 60 Hz takes its output scale from
+`DeviceCapabilities::mac_fullscreen_output_scale`, which is native, until [the governor finds the graphics chip too
+slow](../APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-the-panels-own-rate). 2D is always native, because a sprite scene has one output pixel for each backing pixel.
 `Config::mac_output_scale` forces a scale.
 
 Extended brightness is on only when `Game::supports_edr` says so, which no SDK game does. `display.rs` samples

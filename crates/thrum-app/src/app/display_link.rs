@@ -252,6 +252,7 @@ impl<G: super::WindowGame + 'static> super::App<G> {
         if self.refresh_period != before {
             // What another display could not hold says nothing about this one.
             self.picture_refreshes = 1;
+            self.fitted_output.reset();
         }
         self.ask_for_rate();
     }

@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 use thrum_render::{
+    governor::{Limit, QualityState},
     runtime::{ExtentRequest, SceneKind},
     synthetic::RenderScale,
 };
@@ -25,6 +26,49 @@ pub(super) fn resolve(
         (SceneKind::TwoD, _) | (SceneKind::ThreeD, None) => (RenderScale::Native, false),
     };
     OutputScale { step, forced }
+}
+
+/// How much of the panel a full screen's picture is rebuilt for before the layer stretches it.
+///
+/// The scaler and everything after it work at that size, whatever the picture is drawn at. So when
+/// the governor has drawn it as small as it may and the graphics chip is still too slow, the output
+/// comes down to the drawn size, which costs sharpness and no drawn pixel. It stays there until the
+/// full screen or its display is left: new targets take a moment to build, and going back would
+/// bring back the load that they were built for.
+#[derive(Default)]
+pub(super) struct FittedOutput {
+    wanting: u32,
+    given: bool,
+}
+
+impl FittedOutput {
+    /// Pictures in a row that want for time. A burst is over before new targets are built.
+    const WANTING: u32 = 30;
+    const LEAST: RenderScale = RenderScale::Percent67;
+
+    /// Note the quality of one governed picture in a full screen that shows the whole panel. True
+    /// when the output has just come down.
+    pub(super) fn note(&mut self, state: &QualityState) -> bool {
+        if self.given {
+            return false;
+        }
+        let least = state.scale.percent() <= Self::LEAST.percent();
+        self.wanting = if least && state.limit == Limit::Graphics {
+            self.wanting + 1
+        } else {
+            0
+        };
+        self.given = self.wanting >= Self::WANTING;
+        self.given
+    }
+
+    pub(super) fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    pub(super) fn step(&self, registry: RenderScale) -> RenderScale {
+        if self.given { Self::LEAST } else { registry }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

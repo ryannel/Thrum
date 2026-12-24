@@ -188,13 +188,17 @@ panel cannot be kept up with, it asks for half, because an uneven 80 frames a se
 fixed-rate view also refuses a target that has passed or an interval already served, so it never shows two frames in one
 interval and none in the next.
 
-The output scale exists to reach 120 Hz, since render scale cannot. MetalFX and the display pass work at the output size. On
-an M3 Max with its 3456×2234 panel (27 November 2026) a frame took about 4.3 ms, plus 0.39 ms for each million output pixels,
-plus 1.0 ms for each million drawn. No render scale brings that under 8.33 ms at panel size. The owner's floor for output scale
-is 67 %. The default is 100 % (`mac_fullscreen_output_scale` in `render/capabilities.rs`), so today the machinery runs only
-when it is forced. Try both with v1-game's `THRUM_MAC_OUTPUT_SCALE` and `THRUM_MAC_FRAME_RATE`. A 2D view always uses 100 %.
-Below 100 % the interface is drawn at the output size too, and pointer positions, which are in backing pixels, must go
-through `map_picture_point` (`app/app/interface.rs`).
+The output scale is the size the picture is rebuilt for before the layer stretches it over the panel. MetalFX, bloom and the
+display pass all work at that size, whatever the picture is drawn at, so no render scale lowers what they cost. A full
+screen on a panel faster than 60 Hz starts with the whole panel. When the governor has drawn the picture at two thirds and
+the graphics chip is still too slow for half a second, the output comes down to two thirds as well
+(`FittedOutput` in `app/app/output_scale.rs`). The picture keeps every drawn pixel and loses only the scaler's sharpening.
+On an M3 Max with its 3456×2234 panel, drawn at 2304×1490 both times (24 December 2026), that took a yard from 19.0 to
+14.9 ms, a town of 5,000 solids from 20.2 to 15.9 ms and a street of 12 lamps from 22.7 to 19.4 ms. It stays down until the
+full screen or the display is left, because new targets take a moment to build and going back would bring the load back. The
+owner's floor for the output scale is 67 %. v1-game's `THRUM_MAC_OUTPUT_SCALE` and `THRUM_MAC_FRAME_RATE` force either. A 2D
+view always uses 100 %. Below 100 % the interface is drawn at the output size too, and pointer positions, which are in
+backing pixels, must go through `map_picture_point` (`app/app/interface.rs`).
 
 ### Extended range
 
