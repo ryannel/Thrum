@@ -258,10 +258,11 @@ impl PauseMenu {
                 let names = pages.iter().map(|(name, _)| name.clone()).collect();
                 let to = ui.tabs(names, by_pad);
                 if to != standing.page {
-                    // The shoulders turn the page from wherever the focus is, and it goes to the
-                    // first row there. On the names themselves it stays.
-                    if to == by_pad {
-                        options.interface.borrow_mut().focus = None;
+                    // A page turned from one of its rows, or by a pad's shoulders, begins at its
+                    // first row. On the names themselves the focus stays.
+                    let mut interface = options.interface.borrow_mut();
+                    if to == by_pad || !interface.on_tabs() {
+                        interface.focus = None;
                     }
                     standing.page = to;
                     standing.catch = None;

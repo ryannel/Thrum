@@ -38,6 +38,8 @@ const BETWEEN: f64 = 8.0;
 const BAR: f64 = 168.0;
 /// Width of the buttons on a page.
 const PAGE_BUTTON: f64 = 280.0;
+/// How wide the rows and how tall the whole of a menu with pages is, where there is room.
+const FRAME: [f64; 2] = [480.0, 560.0];
 /// How far a column too tall for the picture may be reduced, step by step.
 const REDUCED: [f64; 7] = [1.0, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52];
 /// How many of them a menu may take before it scrolls: it is there to be read and pressed.
@@ -352,6 +354,8 @@ struct Block {
     band: Option<Band>,
     /// Where what scrolls of it begins and ends, if it has to.
     scrolls: Option<[f64; 2]>,
+    /// How tall it is whatever is in it, for a menu whose pages change under one title.
+    frame: Option<f64>,
 }
 
 impl Block {
@@ -398,6 +402,7 @@ impl Block {
             let first = self.scrolls.map_or(start + y, |[first, _]| first);
             self.scrolls = Some([first, end + y]);
         }
+        self.frame = other.frame.map(|tall| tall + y).or(self.frame);
     }
 }
 
@@ -447,6 +452,10 @@ struct Column<'a> {
     place: Place,
     /// Whether its texts are over the scene, and so need a shadow.
     bare: bool,
+    /// The buttons of a pad that turn its pages, while its player holds one.
+    turns: Option<&'a [Prompt; 2]>,
+    /// How tall a menu with pages can be. All its pages are then of one size.
+    framed: Option<f64>,
 }
 
 #[expect(
@@ -750,6 +759,8 @@ impl Column<'_> {
         self.px(match (before, after) {
             (Row::Control(..), Row::Control(..)) => 8.0,
             (_, Row::Control(..)) | (Row::Control(..), _) if page => 30.0,
+            // A small line is the heading of what follows it.
+            (Row::Text(_, _, look), Row::Control(..)) if look.size == Size::Small => 6.0,
             (_, Row::Control(..)) | (Row::Control(..), _) => 16.0,
             (Row::Text(_, _, look), Row::Text(..)) if look.size.display() => 6.0,
             (Row::Text(_, _, look), Row::Text(..)) if look.size == Size::Title => 6.0,
@@ -885,41 +896,53 @@ impl Column<'_> {
             [0.0; 2]
         };
         let most = (most - 2.0 * padding[0]).max(1.0);
-        let width = section
-            .rows
-            .iter()
-            .map(|row| self.natural(kind, row, most))
-            .fold(0.0, f64::max)
-            .ceil();
+        let width = if self.framed.is_some() {
+            most.min(self.px(FRAME[0])).floor()
+        } else {
+            let rows = section.rows.iter();
+            rows.map(|row| self.natural(kind, row, most))
+                .fold(0.0, f64::max)
+                .ceil()
+        };
         let mut inside = Block::default();
         let mut y = 0.0;
         // A title and the names of a menu's pages stay where they are over what scrolls.
         let head = (self.place.exclusive() && index == 0).then(|| section.head());
-        let mut scrolls = [0.0; 2];
-        for (at, row) in section.rows.iter().enumerate() {
+        let (rows, foot) = section
+            .rows
+            .split_at(section.foot.unwrap_or(section.rows.len()));
+        let mut start = 0.0;
+        for (at, row) in rows.iter().enumerate() {
             if at > 0 {
-                let apart = self.gap(&section.rows[at - 1], row);
-                y += if section.foot == Some(at) {
-                    apart.max(self.px(16.0))
-                } else {
-                    apart
-                };
+                y += self.gap(&rows[at - 1], row);
             }
             if head == Some(at) {
-                scrolls[0] = y;
-            }
-            if section.foot.is_none_or(|foot| at < foot) {
-                scrolls[1] = y;
+                start = y;
             }
             let block = self.row(kind, row, width);
             let tall = block.size[1];
             inside.absorb(block, [0.0, y]);
             y += tall;
-            if section.foot.is_none_or(|foot| at < foot) {
-                scrolls[1] = y;
-            }
         }
-        inside.scrolls = Some(scrolls);
+        inside.scrolls = Some([start, y]);
+        if let Some(first) = foot.first() {
+            let foot = self.foot(kind, foot, width);
+            let apart = rows.last().map_or(0.0, |last| self.gap(last, first));
+            let apart = apart.max(self.px(16.0));
+            if let Some(room) = self.framed {
+                // Whole rows stand in it, so that none is cut where it begins or ends.
+                let still = start + apart + foot.size[1] + 2.0 * padding[1];
+                let (between, row) = (self.px(8.0), self.px(44.0) + self.px(8.0));
+                let count = ((room - still + between) / row).floor().max(1.0);
+                let page = count * row - between;
+                inside.frame = Some(still + page - 2.0 * padding[1]);
+                y = y.max(start + page);
+            }
+            y += apart;
+            let tall = foot.size[1];
+            inside.absorb(foot, [0.0, y]);
+            y += tall;
+        }
         let size = [width + 2.0 * padding[0], y + 2.0 * padding[1]];
         let mut whole = Block::default();
         if let Some(mut fill) = section.panel
@@ -927,7 +950,7 @@ impl Column<'_> {
         {
             if modal {
                 // Whoever reads a menu has stopped looking at the scene.
-                fill[3] = 1.0 - 0.3 * (1.0 - fill[3]);
+                fill[3] = 1.0 - 0.1 * (1.0 - fill[3]);
             }
             let edge = linear(self.theme.border);
             // A panel that fades takes its border and shadow with it.
@@ -953,7 +976,38 @@ impl Column<'_> {
             );
         }
         whole.absorb(inside, padding);
+        whole.frame = whole.frame.map(|tall| tall + padding[1]);
         whole.size = size;
+        whole
+    }
+
+    /// What stays at the bottom of a menu: its buttons side by side where their words fit.
+    fn foot(&self, kind: &mut Type, rows: &[Row<'_>], width: f64) -> Block {
+        let between = self.px(8.0);
+        let each = ((width + between) / rows.len() as f64 - between).floor();
+        let beside = rows.iter().all(|row| {
+            matches!(row, Row::Control(control, _) if control.works == Works::Press && {
+                let label = kind.set(&control.label, self.strong(16.0), 1e6, Align::Left, true);
+                label.size()[0] + 2.0 * self.px(12.0) <= each
+            })
+        });
+        let mut whole = Block::default();
+        let [mut x, mut y, mut tall] = [0.0; 3];
+        for (at, row) in rows.iter().enumerate() {
+            if at > 0 && !beside {
+                y += self.gap(&rows[at - 1], row);
+            }
+            let block = self.row(kind, row, if beside { each } else { width });
+            let high = block.size[1];
+            whole.absorb(block, [x, y]);
+            tall = f64::max(tall, y + high);
+            if beside {
+                x += each + between;
+            } else {
+                y += high;
+            }
+        }
+        whole.size = [width, tall];
         whole
     }
 }
@@ -1052,23 +1106,28 @@ fn stack(
         return None;
     }
     let mut whole = Block::default();
-    for reduced in sizes {
-        whole = column(kind, scene, &groups, scene.canvas.unit * reduced, most);
-        if whole.size[1] <= tall {
+    // Every page of a menu keeps one size, of its frame and of its words.
+    let pages = groups.iter().any(|(_, group)| has_pages(group));
+    for reduced in &sizes[..if pages { 1 } else { sizes.len() }] {
+        let unit = scene.canvas.unit * reduced;
+        whole = column(kind, scene, &groups, unit, [most, tall]);
+        if whole.size[1] <= whole.frame.unwrap_or(tall) {
             return Some(whole);
         }
     }
     if place.exclusive() {
         let unit = scene.canvas.unit;
-        whole = scrolled(
-            scene,
-            column(kind, scene, &groups, unit, most),
-            &groups,
-            unit,
-            tall,
-        );
+        let natural = column(kind, scene, &groups, unit, [most, tall]);
+        let tall = natural.frame.unwrap_or(tall);
+        whole = scrolled(scene, natural, &groups, unit, tall);
     }
     Some(whole)
+}
+
+/// Whether it is the game's menu with pages to turn.
+fn has_pages(group: &Group) -> bool {
+    let tabs = |element: &Element| matches!(element, Element::Control(control) if matches!(control.works, Works::Tabs(..)));
+    group.menu && group.elements.iter().any(tabs)
 }
 
 /// Hold a column of these groups to `tall`, scrolled as far as its player has it.
@@ -1090,7 +1149,7 @@ fn column(
     scene: &Scene<'_>,
     groups: &[(usize, &Group)],
     unit: f64,
-    most: f64,
+    [most, tall]: [f64; 2],
 ) -> Block {
     let mut blocks = Vec::new();
     for &(index, group) in groups {
@@ -1100,6 +1159,8 @@ fn column(
             group: index,
             place: group.place,
             bare: group.setting(scene.theme).bare,
+            turns: group.turns.as_ref(),
+            framed: has_pages(group).then(|| tall.min((FRAME[1] * unit).round())),
         };
         for (at, section) in sections(group, scene.theme, held(scene, index))
             .iter()

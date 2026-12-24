@@ -1472,6 +1472,7 @@ impl ScreenState {
             callback.cursor.last_tick = Some(tick);
             callback.cursor.baseline = None;
         }
+        self.interface.get_mut().settle();
         let value = self.values[&kind].borrow();
         let context = *value.downcast_ref::<InputContext>().expect("typed context");
         self.input.context(if self.interface.get_mut().modal() {

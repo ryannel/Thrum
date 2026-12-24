@@ -148,8 +148,10 @@ pub(crate) struct Group {
     pub(crate) elements: Vec<Element>,
     /// The element from which on the group stays in sight, however long what is before it.
     pub(crate) foot: Option<usize>,
-    /// Whether it is the game's menu, which stands in place of every other modal and page.
+    /// Whether it is the game's menu, which stands in place of everything else.
     pub(crate) menu: bool,
+    /// The buttons of a pad that turn its pages, while its player holds one.
+    pub(crate) turns: Option<[Prompt; 2]>,
 }
 
 impl Group {
@@ -159,6 +161,7 @@ impl Group {
             elements: Vec::new(),
             foot: None,
             menu: false,
+            turns: None,
         }
     }
 
@@ -284,12 +287,15 @@ impl Interface {
         self.draft_pause = false;
     }
 
+    /// The game's menu stands alone. What the scene says beside it waits until it is closed.
+    pub(crate) fn settle(&mut self) {
+        if self.draft.iter().any(|group| group.menu) {
+            self.draft.retain(|group| group.menu);
+        }
+    }
+
     pub(crate) fn submit(&mut self) {
         std::mem::swap(&mut self.submitted, &mut self.draft);
-        if self.submitted.iter().any(|group| group.menu) {
-            self.submitted
-                .retain(|group| group.menu || !group.place.exclusive());
-        }
         let enabled = || self.controls().filter(|control| control.enabled);
         // A menu's pages come before what is on them, and the focus begins on the page.
         let first = enabled()
@@ -310,6 +316,13 @@ impl Interface {
         let focus = self.focus.filter(there);
         let focus = focus.or_else(|| after.find(there)).or(first);
         self.focus = focus.filter(|_| self.modal());
+    }
+
+    /// Whether the focus is on the names of a menu's pages.
+    pub(crate) fn on_tabs(&self) -> bool {
+        self.controls().any(|control| {
+            Some(control.id) == self.focus && matches!(control.works, Works::Tabs(..))
+        })
     }
 
     /// Whether something other than the game's menu asks for the player's whole attention.

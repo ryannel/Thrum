@@ -14,7 +14,7 @@ use super::{
     actions::{self, Catch, Caught},
     input::ScreenInput,
     pad::{Device, LookSetting, Pad, source_device, source_label},
-    ui::{Glyph, Interface, Prompt, Size, Style, Ui},
+    ui::{Align, Glyph, Interface, Prompt, Size, Style, Ui},
     window::Window,
 };
 use crate::{
@@ -592,12 +592,12 @@ fn caps(sources: &[String]) -> Vec<Prompt> {
 
 /// A line that says what the rows below it are.
 fn caption(ui: &mut Ui<'_>, text: &str) {
-    ui.text(text)
-        .style(Style::new().size(Size::Small).alpha(0.72));
+    let small = Style::new().size(Size::Small).align(Align::Left);
+    ui.text(text).style(small.alpha(0.72));
 }
 
 fn defaults_button(ui: &mut Ui<'_>, chosen: bool) -> bool {
-    ui.button("Back to defaults")
+    ui.button("Reset to defaults")
         .key("defaults")
         .enabled(chosen)
         .clicked()

@@ -1,10 +1,10 @@
 use super::{
-    Canvas, Display, Draw, Element, Group, OutputMetrics, Placed, State, Type,
+    Canvas, Display, Draw, Element, Group, Identity, OutputMetrics, Placed, State, Type,
     layout::{Scene, place},
 };
 use crate::{
-    Color, Panel, Size, Style, Theme,
-    frame::ui::{Control, Place, Rank, Works},
+    Color, Device, Panel, Size, Style, Theme,
+    frame::ui::{Control, Glyph, Place, Prompt, Rank, Works},
 };
 
 /// Every picture a game is likely played at, with the density of its display.
@@ -45,6 +45,7 @@ fn group(place: Place, elements: Vec<Element>) -> Group {
         elements,
         foot: None,
         menu: false,
+        turns: None,
     }
 }
 
@@ -464,6 +465,78 @@ fn a_menu_too_long_for_a_phone_keeps_its_size_and_its_title() {
     assert_eq!(size(&short, "Settings"), size(&long, "Settings"));
     let title = &long.lines[0];
     assert!(title.rect[1] > 0.0 && title.rect[1] + title.rect[3] <= long.bands[0].view[1]);
+}
+
+/// A page of the options with this many actions, each with every cap an action can have.
+fn page(actions: u64) -> Group {
+    let cap = |label: &str, device| Prompt {
+        label: label.into(),
+        device,
+        glyph: Glyph::Pad,
+        caption: None,
+    };
+    let control = |id, label: &str, works| {
+        let Element::Control(control) = button(id, label, None) else {
+            unreachable!("a button is a control")
+        };
+        Element::Control(Control { works, ..control })
+    };
+    let names = ["Sound", "Controls", "Accessibility"].map(str::to_owned);
+    let mut elements = vec![
+        Element::Text("Options".into(), Rank::Title, None),
+        control(1, "", Works::Tabs(names.to_vec(), 1)),
+    ];
+    let caps = ["WASD", "\u{2190}\u{2191}\u{2193}\u{2192}"].map(|keys| cap(keys, Device::Keys));
+    let caps = [caps.to_vec(), vec![cap("Left stick", Device::Pad)]].concat();
+    elements.extend((0..actions).map(|at| {
+        let works = Works::Binding(caps.clone(), None);
+        control(10 + at, "Walk around", works)
+    }));
+    let foot = elements.len();
+    elements.extend([
+        button(2, "Reset to defaults", None),
+        button(3, "Back", None),
+    ]);
+    Group {
+        foot: Some(foot),
+        menu: true,
+        turns: Some(["LB", "RB"].map(|label| cap(label, Device::Pad))),
+        ..group(Place::Modal, elements)
+    }
+}
+
+#[test]
+fn every_page_of_a_menu_stands_in_one_frame_with_its_caps_in_their_rows() {
+    for picture in PICTURES {
+        let rect = |placed: &Placed, of: Identity| {
+            let mut items = placed.over.iter();
+            let item = items.find(|item| item.key == of);
+            item.unwrap_or_else(|| panic!("{of:?} in {picture:?}")).rect
+        };
+        let [short, long] = [1, 9].map(|rows| placed(&[page(rows)], picture, &Theme::new()));
+        for part in [
+            Identity::Panel(0, 0),
+            Identity::Control(1, 0),
+            Identity::Control(3, 0),
+        ] {
+            assert_eq!(
+                rect(&short, part),
+                rect(&long, part),
+                "{part:?} in {picture:?}"
+            );
+        }
+        let [left, top, wide, high] = rect(&short, Identity::Control(10, 0));
+        for item in &short.over {
+            if matches!(item.key, Identity::Control(10, _)) {
+                let [x, y, w, h] = item.rect;
+                assert!(
+                    x >= left && y >= top && x + w <= left + wide && y + h <= top + high,
+                    "{:?} of {picture:?} leaves its row",
+                    item.rect
+                );
+            }
+        }
+    }
 }
 
 #[test]

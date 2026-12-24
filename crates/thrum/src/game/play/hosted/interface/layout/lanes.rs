@@ -46,7 +46,7 @@ pub(super) fn share(kind: &mut Type, scene: &Scene<'_>, buttons: &[[f64; 4]]) ->
         let room = (bottom - top).max(1.0);
         let set: Vec<_> = lane
             .iter()
-            .map(|(_, groups)| column(kind, scene, groups, unit, wide))
+            .map(|(_, groups)| column(kind, scene, groups, unit, [wide, room]))
             .collect();
         let shares = shares(&set, room - between * (set.len() - 1) as f64);
         let mut above = top;

@@ -170,7 +170,7 @@ fn what_a_player_chooses_is_there_when_the_game_starts_again() {
     assert_eq!(again.screen().shown("Jump").as_deref(), Some("E, A"));
 
     // And all of it goes back to the game's own.
-    click_on(&mut again, "Back to defaults");
+    click_on(&mut again, "Reset to defaults");
     assert_eq!(again.screen().shown("Jump").as_deref(), Some("Space, A"));
     assert_eq!(again.screen().shown("Sensitivity").as_deref(), Some("100%"));
 }

@@ -138,8 +138,9 @@ impl Column<'_> {
     /// The width a row that holds a value asks for.
     pub(super) fn value_natural(&self, kind: &mut Type, control: &Control) -> f64 {
         if let Works::Tabs(names, _) = &control.works {
+            let turns = 2.0 * self.turning(kind).0;
             let names = names.iter();
-            return names.map(|name| self.tab(kind, name).1).sum();
+            return turns + names.map(|name| self.tab(kind, name).1).sum::<f64>();
         }
         let label = kind.set(&control.label, self.strong(16.0), 1e6, Align::Left, true);
         let value = self.value_width(kind, &control.works);
@@ -187,7 +188,15 @@ impl Column<'_> {
         };
         let line = self.px(27.0).max(label.size()[1]);
         let pad = self.px(8.0);
-        let below = if beside { 0.0 } else { self.px(30.0) };
+        let lines = match &control.works {
+            Works::Binding(caps, _) if !beside => self.cap_lines(kind, caps, inside).len().max(1),
+            _ => 1,
+        };
+        let below = if beside {
+            0.0
+        } else {
+            lines as f64 * self.px(30.0)
+        };
         let noted = note.as_ref().map_or(0.0, |(set, _)| set.size()[1]);
         let height = (line + below + noted + 2.0 * pad).max(self.px(44.0));
         let key = |part: u8| Identity::Control(control.id, part);
@@ -323,13 +332,8 @@ impl Column<'_> {
             Works::Choice(options, at) => {
                 let arrow = self.px(28.0);
                 let option = options.get(*at).map_or("", String::as_str);
-                let set = kind.set(
-                    option,
-                    self.plain(16.0),
-                    (width - 2.0 * arrow).max(1.0),
-                    Align::Center,
-                    true,
-                );
+                let room = (width - 2.0 * arrow).max(1.0);
+                let set = kind.set(option, self.plain(16.0), room, Align::Left, true);
                 let voice = self.strong(20.0);
                 let ends = [("‹", 4_u8, 0.0), ("›", 5, width - arrow)];
                 for (sign, part, x) in ends {
@@ -365,22 +369,20 @@ impl Column<'_> {
             }
             Works::Binding(caps, _) => {
                 let between = self.px(10.0);
-                let blocks: Vec<_> = caps.iter().map(|cap| self.caps_alone(kind, cap)).collect();
-                let wide = blocks
-                    .iter()
-                    .map(|block| block.size[0] + between)
-                    .sum::<f64>()
-                    - between;
-                let mut x = left + (width - wide).max(0.0);
+                let lines = self.cap_lines(kind, caps, width);
+                let each = height / lines.len() as f64;
                 let mut part = 8;
-                for cap in blocks {
-                    let y = middle(cap.size[1]);
-                    for item in cap.items {
-                        let [ix, iy, w, h] = item.rect;
-                        block.push(key(part), [x + ix, y + iy, w, h], item.draw);
-                        part = part.saturating_add(1);
+                for (line, (wide, caps)) in lines.into_iter().enumerate() {
+                    let mut x = left + (width - wide).max(0.0);
+                    for cap in caps {
+                        let y = top + (each * (line as f64 + 0.5) - cap.size[1] / 2.0).round();
+                        for item in cap.items {
+                            let [ix, iy, w, h] = item.rect;
+                            block.push(key(part), [x + ix, y + iy, w, h], item.draw);
+                            part = part.saturating_add(1);
+                        }
+                        x += cap.size[0] + between;
                     }
-                    x += cap.size[0] + between;
                 }
             }
             Works::Press | Works::Tabs(..) => {}
@@ -417,6 +419,37 @@ impl Column<'_> {
         self.prompt(kind, (0, &cap), 0.0, 1e6)
     }
 
+    /// Caps side by side, wrapped into lines no wider than this.
+    fn cap_lines(&self, kind: &mut Type, caps: &[Prompt], most: f64) -> Vec<(f64, Vec<Block>)> {
+        let between = self.px(10.0);
+        let mut lines: Vec<(f64, Vec<Block>)> = Vec::new();
+        for cap in caps {
+            let cap = self.caps_alone(kind, cap);
+            let wide = cap.size[0];
+            match lines.last_mut() {
+                Some(line) if line.0 + between + wide <= most => {
+                    line.0 += between + wide;
+                    line.1.push(cap);
+                }
+                _ => lines.push((wide, vec![cap])),
+            }
+        }
+        lines
+    }
+
+    /// The buttons of a pad that turn the pages, and the room they take at each side.
+    fn turning(&self, kind: &mut Type) -> (f64, Vec<Block>) {
+        let turns = self.turns.into_iter().flatten();
+        let caps: Vec<_> = turns.map(|cap| self.caps_alone(kind, cap)).collect();
+        let wide = caps.iter().map(|cap| cap.size[0]).fold(0.0, f64::max);
+        let room = if caps.is_empty() {
+            0.0
+        } else {
+            wide + self.px(6.0)
+        };
+        (room, caps)
+    }
+
     fn tab(&self, kind: &mut Type, name: &str) -> (Set, f64) {
         let set = kind.set(name, self.strong(15.0), 1e6, Align::Left, false);
         let wide = set.size()[0] + 2.0 * self.px(12.0);
@@ -435,6 +468,9 @@ impl Column<'_> {
         let mut block = Block::default();
         let tall = self.px(36.0);
         let gap = self.px(4.0);
+        let (aside, caps) = self.turning(kind);
+        let whole = width;
+        let width = (width - 2.0 * aside).max(1.0);
         let mut lines: Vec<(f64, Vec<Tab>)> = vec![(0.0, Vec::new())];
         for (at, name) in names.iter().enumerate() {
             let (set, wide) = self.tab(kind, name);
@@ -449,13 +485,23 @@ impl Column<'_> {
         let height = lines.len() as f64 * (tall + gap) - gap;
         block.push(
             Identity::Control(control.id, 0),
-            [0.0, 0.0, width, height],
+            [0.0, 0.0, whole, height],
             Draw::Button {
                 enabled: control.enabled,
                 near: [None; 2],
                 within: None,
             },
         );
+        for (cap, x) in caps.into_iter().zip([0.0, whole]) {
+            let left = if x > 0.0 { x - cap.size[0] } else { x };
+            let top = ((height - cap.size[1]) / 2.0).round();
+            for item in cap.items {
+                let [ix, iy, wide, high] = item.rect;
+                let part = 200 + u8::try_from(block.items.len()).unwrap_or(0) % 50;
+                let rect = [left + ix, top + iy, wide, high];
+                block.push(Identity::Control(control.id, part), rect, item.draw);
+            }
+        }
         let here = self.tones(true, State::Focused);
         let calm = self.tones(true, State::Idle);
         let mut pages = Vec::new();
@@ -463,7 +509,7 @@ impl Column<'_> {
             // The room a line leaves is shared, so the names reach from edge to edge.
             let spare = ((width - wide) / tabs.len() as f64).floor().max(0.0);
             let y = line as f64 * (tall + gap);
-            let mut x = 0.0;
+            let mut x = aside;
             for (at, set, wide) in tabs {
                 let wide = wide + spare;
                 let rect = [x, y, wide, tall];
@@ -516,7 +562,7 @@ impl Column<'_> {
             id: control.id,
             part: Part::Pages(pages),
         });
-        block.size = [width, height];
+        block.size = [whole, height];
         block
     }
 }

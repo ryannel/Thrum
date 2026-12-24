@@ -4,7 +4,8 @@ use std::{cell::RefCell, ops::RangeInclusive};
 
 use crate::Choice;
 
-use super::{Control, Element, Interface, Prompt, Ui, key_id};
+use super::{Control, Element, Glyph, Interface, Prompt, Ui, key_id};
+use crate::frame::pad::{Device, Pad};
 
 /// What a control does when it is worked.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -608,6 +609,16 @@ impl<'a> Ui<'a> {
     /// The names of a menu's pages side by side, and which is open now.
     pub(crate) fn tabs(&mut self, names: Vec<String>, at: usize) -> usize {
         let count = names.len();
+        if self.input.device == Device::Pad {
+            let turns = [Pad::LEFT_SHOULDER, Pad::RIGHT_SHOULDER].map(|button| Prompt {
+                label: button.glyph().to_owned(),
+                device: Device::Pad,
+                glyph: Glyph::Pad,
+                caption: None,
+            });
+            let index = self.index();
+            self.state.borrow_mut().draft[index].turns = Some(turns);
+        }
         let handle = self.holding(String::new(), Works::Tabs(names, at));
         let after = match handle.edits().as_slice() {
             // A press opens the page, which is open already.

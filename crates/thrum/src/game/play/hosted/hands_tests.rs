@@ -249,6 +249,8 @@ fn a_tool_works_the_options_menu_by_its_words() {
     assert_eq!(focused(&paused)["button"], "Options", "{paused}");
     shown.screen(json!({"pad": ["SOUTH"]}));
     let page = shown.screen(json!({"click": "Game"}));
+    // A page begins at its first row, not at the button that took the vanished row's place.
+    assert_eq!(focused(&page)["slider"], "Salt", "{page}");
     assert_eq!(row(&page, "toggle", "Subtitles")["value"], "On");
     let page = shown.screen(json!({"choose": "Salt=80%"}));
     assert_eq!(row(&page, "slider", "Salt")["value"], "80%");
@@ -257,7 +259,7 @@ fn a_tool_works_the_options_menu_by_its_words() {
     let refused = shown.ask(json!({"request": "screen", "choose": "Subtitles=Loud"}));
     assert!(refused["error"].is_string(), "{refused}");
     // By its place, as a finger does.
-    let page = shown.click_at("Back to defaults");
+    let page = shown.click_at("Reset to defaults");
     assert_eq!(row(&page, "slider", "Salt")["value"], "50%");
     let play = shown.screen(json!({"pad": ["START"]}));
     assert_eq!(play["modal"], Value::Null, "{play}");
