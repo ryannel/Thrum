@@ -56,18 +56,10 @@ def build(target, profile, *, costs=False):
 
 def runs(target, artifact, scratch, modes, scene="herd"):
     """Return one report for each mode of a scene, with the device's details."""
-    if target == "mac-metal":
-        return [(json.loads(command([artifact, scene, *([] if mode == "rewind" else [mode])])), {})
-                for mode in modes]
-    if target == "ios-sim":
-        reports = []
-        for mode in modes:
-            lifecycle = scratch / f"simulator-{mode}.jsonl"
-            output = simulator_lifecycle.run_case(
-                [artifact, scene, *([] if mode == "rewind" else [mode])], record=lifecycle)
-            events = [json.loads(line) for line in lifecycle.read_text().splitlines()]
-            reports.append((json.loads(output), {"lifecycle": events, "scope": "function"}))
-        return reports
+    if target in ("mac-metal", "ios-sim"):
+        run, details = ((command, {}) if target == "mac-metal" else
+                        (simulator_lifecycle.run_program, {"scope": "function"}))
+        return [(json.loads(run([artifact, scene, *([] if mode == "rewind" else [mode])])), details) for mode in modes]
     # The reused browser driver makes its profile directory under tmp/sim2d.
     (ROOT / "tmp/sim2d").mkdir(parents=True, exist_ok=True)
     binding = Path.home() / ".cargo/bin/wasm-bindgen"

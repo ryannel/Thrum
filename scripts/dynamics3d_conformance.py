@@ -66,14 +66,11 @@ def build(target, profile):
     return directory / ("dynamics3d_run.wasm" if target == "chrome-webgpu" else "dynamics3d-run")
 
 
-def execute_native_or_sim(target, artifact, scratch, cli_cmd):
+def execute_native_or_sim(target, artifact, cli_cmd):
     invocation = [artifact, cli_cmd]
     if target == "mac-metal":
         return command(invocation), {}
-    lifecycle = scratch / f"simulator-{cli_cmd}.jsonl"
-    rows = simulator_lifecycle.run_case(invocation, record=lifecycle, independent=False)
-    events = [json.loads(line) for line in lifecycle.read_text().splitlines()]
-    return rows, {"lifecycle": events, "scope": "function"}
+    return simulator_lifecycle.run_program(invocation), {"scope": "function"}
 
 
 def execute_chrome(artifact, scratch, methods):
@@ -196,8 +193,8 @@ def run_conformance(case, target):
             else:
                 actual_vectors, details_v = "", {}
                 if vec_path:
-                    actual_vectors, details_v = execute_native_or_sim(target, artifact, scratch, f"{case}-vectors")
-                actual_digests, details_d = execute_native_or_sim(target, artifact, scratch, f"{case}-digests")
+                    actual_vectors, details_v = execute_native_or_sim(target, artifact, f"{case}-vectors")
+                actual_digests, details_d = execute_native_or_sim(target, artifact, f"{case}-digests")
                 details = details_d or details_v
             if vec_path:
                 compare_lines(vec_kind, expected_vectors, actual_vectors)
@@ -362,7 +359,7 @@ def run_costs(case, target):
             results, details = execute_chrome(artifact, scratch, [f"{case}_costs"])
             rows = results[0]
         else:
-            output, details = execute_native_or_sim(target, artifact, scratch, f"{case}-costs")
+            output, details = execute_native_or_sim(target, artifact, f"{case}-costs")
             rows = json.loads(output)
         load_after = os.getloadavg()
     if case == "wp3":

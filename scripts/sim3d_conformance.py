@@ -76,10 +76,7 @@ def execute(target, artifact, scratch, method="vectors", *args):
     if target in {"mac-metal", "linux-host"}:
         return command(invocation), {}
     if target == "ios-sim":
-        lifecycle = scratch / "simulator.jsonl"
-        rows = simulator_lifecycle.run_case(invocation, record=lifecycle)
-        events = [json.loads(line) for line in lifecycle.read_text().splitlines()]
-        return rows, {"lifecycle": events, "scope": "function"}
+        return simulator_lifecycle.run_program(invocation), {"scope": "function"}
     # The reused browser driver makes its profile directory under tmp/sim2d.
     (ROOT / "tmp/sim2d").mkdir(parents=True, exist_ok=True)
     binding = Path.home() / ".cargo/bin/wasm-bindgen"

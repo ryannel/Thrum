@@ -1,4 +1,8 @@
-"""Own one simulator turn from admission through fresh shutdown verification."""
+"""Programs and apps in the iPhone simulator.
+
+`run_program` runs a command-line program without booting anything. An app, or whatever draws or opens a socket, needs
+a booted phone: `supervise` owns one turn of it, from admission through fresh shutdown verification.
+"""
 
 import argparse
 from contextlib import contextmanager
@@ -47,22 +51,24 @@ def exec_with_admission(argv, *, independent=False):
     os.execv(command[0], command)
 
 
-def run_case(argv, *, record=None, independent=True):
-    """Run a standalone device case and return its stdout after verified shutdown."""
-    holder, _ = admission()
-    if holder and independent:
-        raise RuntimeError("This command needs separate simulator turns; run without an outer lock")
-    command = [sys.executable, __file__, "run", "--", *map(str, argv)]
-    if not holder:
-        command = lock_command(command)
-    env = dict(os.environ)
-    if record:
-        env[RECORD_ENV] = str(record)
-    result = subprocess.check_output(command, cwd=ROOT, env=env, text=True)
-    if record and not holder:
-        with open(record, "a") as stream:
-            stream.write(json.dumps(dict(event="lock_released", utc_s=time.time())) + "\n")
-    return result
+def program_device():
+    """The simulator whose system libraries a program borrows: Thrum's own, else any of the same iOS."""
+    inventory = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "-j"], text=True))
+    device = Turn.owned(inventory) or next(iter(inventory["devices"].get(RUNTIME, [])), None)
+    if device is None:
+        raise RuntimeError(f"This Mac has no simulator of {RUNTIME}; make one in Xcode's Devices and Simulators")
+    return device["udid"]
+
+
+def run_program(argv):
+    """What a command-line program built for the simulator prints.
+
+    Nothing boots. Such a program needs that iOS's system libraries and no running phone, so it takes no turn, and any
+    number run beside each other and beside an app. Booting starts over a hundred processes, and four digests once
+    took longer to boot than to compute. A program that draws or opens a socket does need a phone: `supervise`.
+    """
+    return subprocess.check_output(["xcrun", "simctl", "spawn", "--standalone", program_device(), *map(str, argv)],
+                                   cwd=ROOT, text=True)
 
 
 class Cancelled(BaseException):
@@ -270,7 +276,7 @@ def worker_device(*, attributed=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["run", "spawn", "fresh", "worker-device"])
+    parser.add_argument("action", choices=["spawn", "fresh", "worker-device"])
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if args.action == "worker-device":
@@ -280,8 +286,6 @@ def main():
     if command[:1] == ["--"]:
         command = command[1:]
     with supervise(fresh=args.action == "fresh") as turn:
-        if args.action == "run":
-            command = ["xcrun", "simctl", "spawn", turn.udid, *command]
         result = turn.run(command, env=turn.worker_env(), check=False)
         if result.returncode:
             raise SystemExit(result.returncode if result.returncode > 0 else 128 - result.returncode)

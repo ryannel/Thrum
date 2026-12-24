@@ -52,10 +52,7 @@ def execute(target, artifact, scratch, method):
     if target == "mac-metal":
         return command(invocation), {}
     if target == "ios-sim":
-        lifecycle = scratch / "simulator.jsonl"
-        rows = simulator_lifecycle.run_case(invocation, record=lifecycle, independent=False)
-        events = [json.loads(line) for line in lifecycle.read_text().splitlines()]
-        return rows, {"lifecycle": events, "scope": "function"}
+        return simulator_lifecycle.run_program(invocation), {"scope": "function"}
     (ROOT / "tmp/sim2d").mkdir(parents=True, exist_ok=True)
     binding = Path.home() / ".cargo/bin/wasm-bindgen"
     subprocess.run(
