@@ -354,22 +354,27 @@ fn walk(hero: &mut Hero, ways: impl IntoIterator<Item = (Vec3, bool)>) -> Worst 
 
 /// As a game maker sees it: no leg, arm or back shows through, and it is no rubber, whatever the hero
 /// does.
+fn stays_outside(ticks: u16, way: fn(u16) -> Vec3, jumps: &[u16]) {
+    let ways = (0..ticks).map(|tick| (way(tick), jumps.contains(&tick)));
+    let worst = walk(&mut Hero::new(Vec3::ZERO), ways);
+    assert!(worst.inside.0 < 0.01, "{worst:?}");
+    assert!(worst.through.0 <= 2, "{worst:?}");
+    assert!(worst.stretch.0 < 0.15, "{worst:?}");
+}
+
 #[test]
 fn the_cloak_stays_outside_the_body() {
-    let along = |ticks, way: fn(u16) -> Vec3, jumps: &[u16]| -> Vec<_> {
-        let ways = (0..ticks).map(|tick| (way(tick), jumps.contains(&tick)));
-        ways.collect()
-    };
-    for (name, ways) in [
-        ("the course", along(660, course, &[])),
-        ("an eight", along(400, eight, &[])),
-        ("the yard", along(540, yard, &[380, 480])),
-    ] {
-        let worst = walk(&mut Hero::new(Vec3::ZERO), ways);
-        assert!(worst.inside.0 < 0.01, "{name}: {worst:?}");
-        assert!(worst.through.0 <= 2, "{name}: {worst:?}");
-        assert!(worst.stretch.0 < 0.15, "{name}: {worst:?}");
-    }
+    stays_outside(660, course, &[]);
+}
+
+#[test]
+fn the_cloak_stays_outside_a_body_that_circles() {
+    stays_outside(400, eight, &[]);
+}
+
+#[test]
+fn the_cloak_stays_outside_a_body_that_turns_and_jumps() {
+    stays_outside(540, yard, &[380, 480]);
 }
 
 /// The kernel was tuned on the routes above, and not on this one. Of 25 such routes it is the one
