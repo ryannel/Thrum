@@ -111,8 +111,9 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | collision, collision event, on collision enter, manifold | `Contact3d`, `Contact2d` | [Rigid bodies](bodies.md#read-a-contact) |
 | trigger, trigger zone, overlap event, area3d | `.sensor()` | [Rigid bodies](bodies.md#bodies-in-3d) |
 | raycast, ray cast, linecast, spherecast, shapecast, hitscan | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
-| character controller, move and slide, kinematic character | `move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
-| hinge, joint, constraint, ragdoll | Not built | [Rigid bodies](bodies.md#what-is-not-built) |
+| character controller, character body, move and slide, kinematic character | `move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
+| hinge, joint, constraint, slider joint, ball joint, fixed joint, distance joint | `Hinge3d`, `Slide3d`, `Ball3d`, `Weld3d`, `Tether3d` | [Doors, chains and cranes](joints.md#hang-a-door) |
+| ragdoll | Not built | [Doors, chains and cranes](joints.md#what-is-not-built) |
 | game object, gameobject, node, actor, instantiate | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
 | parent, child, scene graph | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |
 | system, script, monobehaviour, fixed update | A rule | [Write your first rule](rules.md) |
