@@ -30,7 +30,7 @@ use crate::{Error, TestGame};
 #[cfg(feature = "play")]
 use crate::input::frame::session::Sample;
 
-#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod contract;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod peer;
@@ -491,7 +491,6 @@ impl Listen {
         if !self.ticket_announced
             && let Some(ticket) = self.carrier.ticket()
         {
-            #[cfg(not(feature = "play"))]
             if let Some(rule_set) = &self.report {
                 contract::report(&ticket, rule_set);
             }
@@ -644,7 +643,7 @@ fn micros(now: Duration) -> u64 {
     u64::try_from(now.as_micros()).unwrap_or(u64::MAX)
 }
 
-#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn native_saves(package: &str, folder: Option<std::path::PathBuf>) -> crate::save::Backend {
     // The platform's place for an application's data: Application Support on the Mac, and on
     // Linux the XDG data folder.
@@ -657,16 +656,9 @@ fn native_saves(package: &str, folder: Option<std::path::PathBuf>) -> crate::sav
     folder.map_or(crate::save::Backend::Memory, crate::save::Backend::native)
 }
 
-#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 impl Game {
     /// Run this game's windowless match. A match ticket is printed once the carrier opens.
-    /// Enable the `multiplayer` feature and disable the game's renderer feature for this binary.
-    ///
-    /// Started by a match service with `THRUM_HOST_BIND`, `THRUM_HOST_EMPTY_SECONDS` and
-    /// `THRUM_HOST_LONGEST_SECONDS`, which `thrum serve` and an exported host's launcher pass on as
-    /// launch options, it keeps the launch contract instead: it binds that address,
-    /// reports its ticket and rule-set identity as its first line of JSON, keeps its saves in
-    /// memory, and ends itself when its input closes, after the empty time and at the longest time.
     ///
     /// # Errors
     /// The rules were not checked, the match could not open, or an authority tick was refused.
@@ -675,7 +667,19 @@ impl Game {
     /// let sketch = thrum::Game::new("Room").scene(|_: &mut thrum::Scene| {});
     /// assert!(sketch.run().is_err());
     /// ```
-    pub fn run(mut self) -> Result {
+    #[cfg(not(feature = "play"))]
+    pub fn run(self) -> Result {
+        self.serve()
+    }
+
+    /// Run a windowless match, which `--thrum-serve` asks a build that can also draw for.
+    ///
+    /// Started by a match service with `THRUM_HOST_BIND`, `THRUM_HOST_EMPTY_SECONDS` and
+    /// `THRUM_HOST_LONGEST_SECONDS`, which `thrum serve` and an exported host's launcher pass on as
+    /// launch options, it keeps the launch contract instead: it binds that address,
+    /// reports its ticket and rule-set identity as its first line of JSON, keeps its saves in
+    /// memory, and ends itself when its input closes, after the empty time and at the longest time.
+    pub(in crate::game) fn serve(mut self) -> Result {
         self.__require_rules_pass()?;
         self.require_multiplayer()?;
         let package = self
@@ -746,7 +750,7 @@ impl Game {
     }
 }
 
-#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 struct ServeOptions {
     address: std::net::SocketAddr,
     slots: Option<std::path::PathBuf>,
@@ -755,7 +759,7 @@ struct ServeOptions {
     contract: std::collections::HashMap<&'static str, std::ffi::OsString>,
 }
 
-#[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 impl ServeOptions {
     fn from_args(mut args: impl Iterator<Item = std::ffi::OsString>) -> Result<Self> {
         let mut options = Self {
@@ -775,6 +779,7 @@ impl ServeOptions {
                 }
                 "--thrum-slot-directory" => options.slots = Some(value.into()),
                 "--thrum-match-trace" => options.trace = Some(value.into()),
+                "--thrum-log" => crate::logging::listen(&value.to_string_lossy())?,
                 name @ (contract::BIND | contract::EMPTY | contract::LONGEST) => {
                     let name = [contract::BIND, contract::EMPTY, contract::LONGEST]
                         .into_iter()

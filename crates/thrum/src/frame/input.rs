@@ -877,7 +877,7 @@ impl<'a> DeviceInput<'a> {
         bindings: &[&str],
         sample: impl FnOnce(&Field<'_>),
     ) {
-        let map = std::any::type_name::<A>();
+        let map = crate::names::type_name::<A>();
         let remap = self.screen.remap.borrow();
         if remap.is_plain() {
             drop(remap);
@@ -1312,7 +1312,7 @@ impl<A> Deref for MyInput<'_, A> {
             trace
                 .lock()
                 .expect("frame trace")
-                .push(serde_json::json!({"input_read":std::any::type_name::<A>()}));
+                .push(serde_json::json!({"input_read":crate::names::type_name::<A>()}));
         }
         self.0
     }

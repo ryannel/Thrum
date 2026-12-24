@@ -1,67 +1,79 @@
 # Pin the SDK in your game
 
-A game depends on one engine package. For a version available in your registry,
-this is enough to use the released GPU backend:
+One line in `Cargo.toml` names the engine. Every new game has it:
 
 ```toml
 [dependencies]
-thrum-engine = "0.1.0"
+thrum = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
 ```
 
-Rust code imports `thrum` with either source. A registry template turns on
-`pinned-metal` and adds the two patch lines below. Remove the feature and the
-patch table together to use the released backend on Mac and Chrome.
+That is all a game says about Thrum. There are no features to choose: sound,
+matches, the interface and 3D are always there, and a release build leaves out
+most of what the game does not use. Commit the game's `Cargo.lock`. It holds this one
+crate and the ones you add, and none of the crates the engine uses itself.
 
-For a Git-based SDK, use this dependency line and its patches. Replace each
-`REVISION` with the full ID printed by `thrum --version`. The Git tool's
-templates fill these lines in.
+To move to another version, change the revision and install the
+[tool](install.md) of that revision. The tool refuses a game that names another
+one, and prints the command that installs the right tool.
 
-```toml
-[dependencies]
-thrum = { package = "thrum-engine", git = "https://github.com/ryannel/Thrum.git", rev = "REVISION", features = ["pinned-metal"] }
+## The engine is compiled once
 
-[patch.crates-io]
-wgpu-core = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
-wgpu-hal = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
-```
+The first game you build on a Mac compiles the engine, which takes a few minutes.
+`thrum` shows how far it is. A plain `cargo build` says only `Compiling thrum`
+meanwhile. Every other game on this Mac that names the same revision uses that
+engine and compiles only its own code. While you make a game the engine is
+optimised and your code is not, so a build is quick and the game still runs well.
 
-Commit the game's `Cargo.lock` once Cargo resolves it. To update a Git-based
-game, move all three revision values together. To update a registry game,
-update the dependency version and, if enabled, the patches for that version.
-Install the matching [tool](install.md). `thrum check` reports the resolved
-backend and refuses an opt-in without its patches. When moving a game from the
-released backend to the pinned Mac backend, add the feature and both patches.
-If Cargo reports a wgpu version conflict, keep the game's lockfile and update
-only wgpu's core selection:
+The engine is compiled again for Chrome, for the iPhone and for a release build,
+each the first time you ask for it, and when Rust itself changes. A game that sets
+`panic = "abort"` gets an engine that fits too.
+
+It all lives in `~/.thrum`, or in the folder that `THRUM_HOME` names. You can
+delete it when nothing is building. Thrum itself removes engines that no game has
+used for two weeks, and the oldest ones once the others add up to more than
+10 GiB. If you use a compiler cache such as `sccache`, through `RUSTC_WRAPPER` or
+Cargo's configuration, the engine is compiled through it as well.
+
+## Use Cargo as you always do
+
+`cargo test`, `cargo clippy` and `cargo build` work in the game's folder and use
+the same compiled engine. Only `cargo doc` needs telling where it is: put the two
+`-L` options that `cargo build -v` shows for your game into `RUSTDOCFLAGS`.
+
+Add any crate you like. If it needs something the engine also uses, your game gets
+its own copy, and nothing in the engine is compiled again. The two copies never
+meet, because Thrum's functions take only Thrum's types and Rust's own. So a
+logger your game installs hears your own crates and not the engine. This prints
+what the engine logs:
 
 ```sh
-cargo update -p wgpu-core --precise 30.0.1
-thrum check
+thrum run --log warn
+thrum run --log wgpu=info,error
 ```
 
-The Chrome runner never needs the Metal patches, even if the feature is present.
+Name a level, or a part of the engine and its level: `error`, `warn`, `info`,
+`debug` or `trace`.
 
-## Choose the SDK's features
+There is one exception. A page has room for one copy of `wasm-bindgen`, which ties
+a program to its browser, and the engine brings it. `thrum run --web` refuses a
+game with a crate that brings another, such as `js-sys`, and names that crate.
 
-The SDK's Cargo features choose what a game build carries. A game's own rules
-and tests need none of them, so a headless test build stays small.
+An editor does not know Thrum's items yet, because it reads a crate's source and
+this crate holds none. `thrum docs Query` prints what an item is for, its
+signature and an example.
 
-| Feature | What it adds |
-|---|---|
-| `play` | The window, drawing, cooked assets and game pads: what `thrum run` needs. |
-| `ui` | Frame functions that draw an interface with `Ui`. Turns on `play`. |
-| `sound` | Sounds and music. |
-| `outdoors` | The clouds of a 3D scene's [weather](outdoors.md). Turns on `play`. |
-| `multiplayer` | Matches: hosting, joining, the lobby and match services. |
-| `dev` | The development link that `thrum run`, `thrum tools` and `thrum mcp` use. |
-| `pinned-metal` | The Mac's pinned Metal backend, which gets a scene's shaders ready several at a time. Turns on `play` and needs the patches above. |
+## Try a change to the engine
 
-`default` is `play`, `ui` and `sound`. A template turns the SDK's defaults off,
-names `pinned-metal` (or `multiplayer`) on the dependency, and gathers `play`,
-`ui` and `sound` in a `play` feature of the game's own, which is on by default. The 3D templates
-add `outdoors` to it.
-Leave `dev` out of the game's manifest: `thrum run` turns it on for development,
-and `thrum export --mac` refuses a game that turns it on itself, because an export
-would then carry the development link.
+Point the game at a checkout of the engine's repository:
+
+```toml
+[dependencies]
+thrum = { path = "../thrum/crates/sdk" }
+```
+
+An edit there shows in the next build of every game that names it, by `thrum` or
+by Cargo. Use the tool of the same checkout, which `cargo install --locked --path
+../thrum/tools/thrum-cli` installs. The games it makes name the checkout by
+themselves.
 
 [Add your first sprite](sprites.md)

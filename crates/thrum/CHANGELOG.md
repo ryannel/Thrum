@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+- A game names one crate, `thrum`, by a Git revision or by a checkout's path. It has no features, no wgpu patches and no
+  `[[bin]] required-features`, and the engine is compiled once for every game on a Mac. In the game's `Cargo.toml`, keep
+  one line: `thrum = { git = "...", rev = "..." }`. See [the manifest chapter](../../docs/sdk/manifest.md).
+- `thrum run --log warn` prints what the engine and wgpu log.
 - A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
   outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
   reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).

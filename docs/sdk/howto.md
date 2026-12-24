@@ -14,7 +14,6 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
 | Start a 3D game | `--template 3d`, seen from behind, `--template first-person`, or `--template 3d-empty` for a floor and one body | [Make a game from a template](new.md) |
-| Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
 | Run in Chrome or on the iPhone simulator | `thrum run --web` or `thrum run --ios` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Run without a window and still see pictures | `thrum run --offscreen`, or `thrum shot target/shot.png` for one picture | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Bring changed art and sound into the game with no window | `thrum check --cook` | [Add your first sprite](sprites.md) |

@@ -21,8 +21,10 @@ use serde_json::{Value, json};
 
 use crate::{
     ProcessEnvironment, Result,
-    args::{ExportCommand, ExportTarget, Mode},
-    catalog, metadata,
+    args::{ExportCommand, ExportTarget},
+    catalog,
+    engine::Stage,
+    metadata,
     rules::{self, Cargo, has_kind, probe::messages, text},
     source,
 };
@@ -39,20 +41,14 @@ pub(crate) fn run(
     environment: &ProcessEnvironment,
 ) -> Result<(Value, PathBuf)> {
     let target = command.target;
-    let mode = match target {
-        ExportTarget::Mac => Mode::Mac,
-        ExportTarget::Web => Mode::Web,
-        ExportTarget::Ios => Mode::Ios,
-        ExportTarget::Server => Mode::Serve,
-    };
-    let (metadata, _) = metadata::matched(directory, legacy, mode)?;
+    let metadata = metadata::matched(directory, legacy)?;
     let game = metadata::package(&metadata, directory)?;
     let compiler = rules::compiler(environment.rustc.clone(), directory)?;
     let path = crate::prepared_path(&compiler, environment.path.as_ref());
     let web = if target == ExportTarget::Web {
         Some(crate::web_tool::Tool::check(
             &compiler,
-            source::wasm_bindgen_version(&metadata, game)?,
+            &source::wasm_bindgen_version(&metadata, game)?,
             environment.cargo_home.as_deref(),
         )?)
     } else {
@@ -103,7 +99,6 @@ pub(crate) fn run(
         path,
         engine: environment.engine.clone(),
     };
-    let closure = closure(&cargo, target)?;
     let digest = rules::check(&cargo, &output).map_err(|error| {
         format!(
             "thrum export refused: the game's rules check failed.\n{error}\nFix what it names and run `thrum check`, then export again."
@@ -130,6 +125,7 @@ pub(crate) fn run(
         remaps: remaps(&cargo, environment)?,
         catalog: output.join("catalog.json"),
     };
+    let closure = closure(&cargo, target, plan.stage())?;
     let mut record = match target {
         ExportTarget::Mac => mac(&plan, &staging.0)?,
         ExportTarget::Web => web::export(&plan, &staging.0, &face.expect("a page's face"))?,
@@ -164,6 +160,15 @@ pub(super) struct Plan<'a> {
 }
 
 impl Plan<'_> {
+    /// Which compiled engine the export's builds use.
+    pub(super) fn stage(&self) -> Stage {
+        if self.flat {
+            Stage::ShippingFlat
+        } else {
+            Stage::Shipping
+        }
+    }
+
     /// The game's binary target: its only one, or its `default-run`.
     pub(super) fn binary(&self) -> Result<&str> {
         let targets: Vec<_> = self.cargo.game["targets"]
@@ -188,7 +193,7 @@ impl Plan<'_> {
         &self,
         target: ExportTarget,
         triple: Option<&str>,
-    ) -> std::process::Command {
+    ) -> Result<std::process::Command> {
         let cargo = self.cargo;
         let mut build = cargo.command("build");
         cargo.assets.apply_export(&mut build);
@@ -196,20 +201,27 @@ impl Plan<'_> {
         if target == ExportTarget::Web {
             flags.extend(["-C".into(), crate::launch::WEB_STACK.into()]);
         }
-        if self.flat {
-            flags.extend(["--cfg".into(), "thrum_flat".into()]);
-        }
         build
             .args(["--locked", "--release", "--message-format=json"])
             .env("THRUM_CHECKED_RULES_DIGEST", self.digest)
-            .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"))
             .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo")
             .env_remove("THRUM_DEV_WEB_LIBRARY");
-        build.args(build_features(target));
+        // This repository's examples compile the engine with themselves.
+        // A container's own Cargo asks for the engine there.
+        let here = target != ExportTarget::Server || cfg!(target_os = "linux");
+        if cargo.engine_source()?.is_none() {
+            build.args(build_features(target));
+            if self.flat {
+                flags.extend(["--cfg".into(), "thrum_flat".into()]);
+            }
+        } else if here {
+            cargo.use_engine(&mut build, triple, self.stage())?;
+        }
+        build.env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
         if let Some(triple) = triple {
             build.args(["--target", triple]);
         }
-        build
+        Ok(build)
     }
 
     /// The game's content files, compiled into its build as `thrum run` compiles them.
@@ -287,7 +299,12 @@ fn triple(target: ExportTarget) -> &'static str {
 
 /// The SDK's features as the export resolves them for its target, refused when they would carry
 /// the dev link: the `dev` feature, or the transport's network conditioner that only it uses.
-fn closure(cargo: &Cargo<'_>, target: ExportTarget) -> Result<Vec<String>> {
+fn closure(cargo: &Cargo<'_>, target: ExportTarget, stage: Stage) -> Result<Vec<String>> {
+    if cargo.engine_source()?.is_some() {
+        // An engine compiled to be shipped never has the dev link.
+        let features = cargo.fit(Some(triple(target)), stage)?.features();
+        return Ok(features.split(',').map(str::to_owned).collect());
+    }
     let resolved = resolved_features(cargo, target, &[])?;
     let sdk = resolved
         .iter()
@@ -416,7 +433,7 @@ pub(super) fn content(directory: &Path) -> Result<String> {
 /// notarising need the maker's own Apple developer identity.
 fn mac(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
     let binary = plan.binary()?.to_owned();
-    let mut build = plan.cargo_build(ExportTarget::Mac, None);
+    let mut build = plan.cargo_build(ExportTarget::Mac, None)?;
     build
         .args(["-p", text(plan.cargo.game, "name")?, "--bin", &binary])
         .env("THRUM_SDK_CONTENT_JSON", plan.content()?);

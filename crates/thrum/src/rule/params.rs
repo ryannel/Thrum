@@ -1,9 +1,10 @@
-use std::any::{TypeId, type_name};
+use std::any::TypeId;
 
 use thrum_core::sim::{Executor, WorldRead, WorldTxn};
 
 use crate::{
     Data, Entity, Error, Event, Num, Result, Tick,
+    names::type_name,
     runtime::{Candidate, LiveDirectory},
 };
 

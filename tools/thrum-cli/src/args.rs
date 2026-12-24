@@ -222,6 +222,8 @@ pub(crate) struct GameCommand {
     pub(crate) bind: Option<String>,
     pub(crate) join: Option<String>,
     pub(crate) scene: Option<String>,
+    /// What the engine prints of what it logs, such as `wgpu=warn`.
+    pub(crate) log: Option<String>,
     pub(crate) record: Option<PathBuf>,
     pub(crate) replay: Option<PathBuf>,
     pub(crate) page: Page,
@@ -481,6 +483,12 @@ fn game_options(
                 game.game_args
                     .extend(["--thrum-scene".to_owned(), scene.clone()]);
                 game.scene = Some(scene);
+            }
+            "--log" if game.mode != Mode::Check && game.log.is_none() => {
+                let log = argument(&mut input, &option)?;
+                game.game_args
+                    .extend(["--thrum-log".to_owned(), log.clone()]);
+                game.log = Some(log);
             }
             "--record" if game.mode != Mode::Check && game.record.is_none() => {
                 let file = argument(&mut input, &option)?;

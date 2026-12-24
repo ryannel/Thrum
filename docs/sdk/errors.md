@@ -226,6 +226,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `not-attached` | The game has not connected to its tools server, or has too many requests waiting. |
 | `no-answer` | The game did not answer in time, exited or closed its link. |
 | `missing-tool` | Install the program, target or device that the message names. |
+| `second-browser-binding` | A crate of the game brings its own copy of what ties a page to the browser. The message names it. |
 | `reload-unavailable` | Only a solo game that this server started can reload. |
 | `reload-refused` | The saved edit was refused, and the game keeps what it had. |
 | `experiment-refused` | The experiment stopped, and the game went back to where it began. |
@@ -239,8 +240,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `tool-fault` | An MCP tool failed on a fault in thrum itself. The session and its game go on. |
 | `internal-error` | The tool could not write its own reply. |
 
-Export refuses a game whose manifest turns on the SDK's `dev`
-feature ([ship](ship.md)), and `thrum check` refuses `pinned-metal` without its
-patches ([manifest](manifest.md)).
+`thrum check` refuses a game that names another revision of Thrum than the tool's own, and prints how to
+install the tool that fits ([manifest](manifest.md)).
 
 [Back to the contents](README.md)

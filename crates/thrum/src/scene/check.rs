@@ -92,7 +92,7 @@ pub(crate) fn unknown_phase<P: PhaseType>(
     call: &str,
     scene: Option<&SceneNames>,
 ) -> Error {
-    let kind = std::any::type_name::<P>();
+    let kind = crate::names::type_name::<P>();
     let value = spelled(kind, &format!("{phase:?}"));
     let has_phases = scene.is_some_and(|scene| {
         scene

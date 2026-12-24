@@ -1,5 +1,7 @@
 //! Checks a conflicting query against authored prefab components.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 #[derive(Component)]
 struct Health(u32);

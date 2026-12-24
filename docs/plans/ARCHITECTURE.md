@@ -8,7 +8,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 
 | Job | Crates | Design |
 |---|---|---|
-| The public Game SDK: scenes, rules, input, levels, looks, sound, saves, online play | `thrum`, `thrum-derive` | [GAME-SDK](GAME-SDK/DESIGN.md), [the book](../sdk/README.md) |
+| The public Game SDK: scenes, rules, input, levels, looks, sound, saves, online play | `thrum`, `thrum-derive`; a game names `crates/sdk` | [GAME-SDK](GAME-SDK/DESIGN.md), [the book](../sdk/README.md) |
 | The `thrum` tool: new, run, check, shot, takes, export, `thrum mcp`, the review page | `tools/thrum-cli` | [GAME-SDK](GAME-SDK/DESIGN.md), [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) |
 | Opening a device, hosting a game, and the sky kit, controls and profiler the engine's own scenes use | `thrum-app`, `thrum-controls` | [HOST](HOST/DESIGN.md) |
 | The Mac window, the browser page and the iPhone shell | `thrum-app`, `crates/thrum-app/web` | [PLATFORM-RUNTIME-MAC](PLATFORM-RUNTIME-MAC/DESIGN.md), [-WEB](PLATFORM-RUNTIME-WEB/DESIGN.md), [-IOS](PLATFORM-RUNTIME-IOS/DESIGN.md) |

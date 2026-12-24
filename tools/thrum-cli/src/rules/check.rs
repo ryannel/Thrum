@@ -6,7 +6,7 @@ use super::{
     read_sources, rules_manifest, source_identity, source_path, target, text, validate_package,
     write_changed,
 };
-use crate::engine;
+use crate::engine::{self, Stage};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -50,6 +50,9 @@ fn proof(cargo: &Cargo<'_>, rules: &str, art: Option<&str>) -> Result<PathBuf> {
     ));
     hash.update(rules_manifest(cargo)?);
     hash.update(env!("THRUM_TOOL_REVISION"));
+    if let Some(set) = cargo.engine_set(None, Stage::Making)? {
+        hash.update(set.mark);
+    }
     hash.update(engine::compiler_identity(cargo));
     Ok(receipts(cargo)?
         .join("isolated")

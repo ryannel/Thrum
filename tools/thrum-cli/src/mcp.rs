@@ -891,7 +891,7 @@ impl<'a> Session<'a> {
             &command,
             None,
             self.environment,
-            |cargo, output, _| {
+            |cargo, output| {
                 let checked = crate::rules::check_saved_identities(cargo, output, None)?;
                 Ok(json!({
                     "success": true,
@@ -1051,7 +1051,7 @@ impl<'a> Session<'a> {
                 &command,
                 None,
                 self.environment,
-                |cargo, path, _| launch::agent_game(cargo, &command, path),
+                |cargo, path| launch::agent_game(cargo, &command, path),
             )
             .map_err(|error| self.or_a_scene(error))?;
             game.wait_for_link()?;

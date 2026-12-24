@@ -40,7 +40,11 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-link", "thrum-network", "thrum-playtest", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-link", "thrum-named", "thrum-network", "thrum-playtest", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+
+[packages.thrum-named]
+manifest = "crates/thrum/named/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
@@ -622,6 +626,12 @@ license = "MIT OR Apache-2.0"
 purpose = "Decode authored scene recipes and controls; write opt-in native profiler evidence and read temporal witnesses; the contributor tool reads cargo metadata; SDK tests read structured compiler diagnostics"
 target_cost = "Cold scene/control parsing; native profiler evidence serializes only when explicitly requested, four times a second off the render path; host-only in tools/xtask and thrum-derive, and test-only in thrum"
 
+[external_dependencies.log]
+requirement = "=0.4.34"
+license = "MIT OR Apache-2.0"
+purpose = "Print what the engine and wgpu log when a maker asks with --thrum-log"
+target_cost = "None; wgpu and naga already log through it on every target"
+
 [external_dependencies.profiling]
 requirement = "=1.0.18"
 license = "MIT OR Apache-2.0"
@@ -932,6 +942,15 @@ release = "vendor/releases/wgpu-core-30.0.1.crate"
 sha256 = "14c018fce9b6270aa203c2fdd56f3cce996713534bd757e4ea58c8560b121f14"
 license = "MIT OR Apache-2.0"
 purpose = "Validate Metal pipeline cache headers through the public wgpu cache API"
+
+[registry_patches.raw-window-metal]
+version = "=1.1.0"
+manifest = "vendor/raw-window-metal-1.1.0/Cargo.toml"
+patches = "vendor/raw-window-metal-patches"
+release = "vendor/releases/raw-window-metal-1.1.0.crate"
+sha256 = "40d213455a5f1dc59214213c7330e074ddf8114c9a42411eb890c767357ce135"
+license = "MIT OR Apache-2.0"
+purpose = "Name its Objective-C class for the engine, so that a game can bring wgpu, and the released crate with it, beside it"
 
 [external_dependencies.proc-macro2]
 requirement = "=1.0.107"

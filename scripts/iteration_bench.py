@@ -4,7 +4,7 @@
 It makes games with `thrum new`, drives them off-screen through `thrum mcp`, and times each wait
 from outside, as an agent has it: from `thrum new` to a new game's first picture, from a closed file
 to the picture that shows it, and both again for a game that was closed and is opened by another
-process. The engine cache is the run's own, so its first game meets an empty Mac and the next ones a
+process. The compiled engine is the run's own, so its first game meets an empty Mac and the next ones a
 Mac that has built the engine once.
 
     python3 scripts/iteration_bench.py
@@ -132,7 +132,7 @@ def measure(options: argparse.Namespace, scratch: Path) -> list[dict[str, Any]]:
         raise RuntimeError(f"no program {options.tool}; install the tool or pass --tool")
     tool = str(Path(tool).resolve())
     engine = options.engine or scratch / "engine"
-    environment = dict(os.environ, THRUM_ENGINE_CACHE=str(engine.absolute()))
+    environment = dict(os.environ, THRUM_HOME=str(engine.absolute()))
     empty = not engine.exists()
     rows: list[dict[str, Any]] = []
 
@@ -224,7 +224,7 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=5, help="edits of each kind")
     parser.add_argument("--reopened", type=int, default=2, help="times to reopen the last game")
     parser.add_argument("--busy", type=int, default=0, help="compilers to run beside them")
-    parser.add_argument("--engine", type=Path, help="an engine cache to keep between runs")
+    parser.add_argument("--engine", type=Path, help="a folder that keeps the compiled engine between runs")
     parser.add_argument("--json", type=Path, help="also write the rows here")
     options = parser.parse_args()
     if options.new < 1 or options.runs < 1:

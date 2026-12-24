@@ -6,9 +6,6 @@ KickParts = "the calls that add a part to a Kick; the prelude brings it, and the
 Scheduling = "the words .during, .every and .when on a rule, which the prelude brings; a file without the prelude imports it"
 SoundSpot = "a place in either kind of scene, as a sound's `at` takes it; a game passes a Vec2, a Vec3 or three numbers"
 
-[features]
-creation-counters = "counts the GPU objects the renderer creates, for an engine cost proof that shows none are made after the first pictures; the engine's proofs turn it on, not a game maker"
-
 [commands]
 "thrum inspect" = "3D content and cooker inspection: the book teaches no 3D content workflow until 3D games and WP75 device limits are built"
 

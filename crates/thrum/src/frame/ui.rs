@@ -577,7 +577,7 @@ impl<'a> Ui<'a> {
         };
         let index = self.index();
         let mut state = self.state.borrow_mut();
-        let map = (std::any::TypeId::of::<A>(), std::any::type_name::<A>());
+        let map = (std::any::TypeId::of::<A>(), crate::names::type_name::<A>());
         if !state.prompted.contains(&map) {
             state.prompted.push(map);
         }

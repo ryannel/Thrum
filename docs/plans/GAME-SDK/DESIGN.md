@@ -193,11 +193,13 @@ compiles from the library's metadata while its code is still being generated, an
 for the host to find. A changed manifest, lockfile, configuration, toolchain, asset catalog or path dependency takes the
 Cargo path, as does a game with a build script.
 
-**Games share one engine build** (`engine.rs`). The first game on an SDK revision, or on a checkout for a path
-dependency, copies the units it compiled that are not its own to `~/Library/Caches/thrum/engine`. Later builds with the
-same compiler, features and profile receive them before Cargo runs, and Cargo's fingerprints still decide whether each
-one fits. A second game that starts during a first build waits for it. `THRUM_ENGINE_CACHE` moves the cache or turns it
-off. A game in the engine's own workspace keeps the workspace's target folder.
+**Games share one compiled engine.** A game's Cargo sees one small crate, `crates/sdk`, whose build script tells the
+compiler where the engine's compiled crates are. The engine is compiled apart from every game, with its own copies of
+what it uses, into a set: a folder under `~/.thrum` for one compiler, one target and one kind of build. A set never
+changes, and an edit in a checkout makes another. The tool compiles the script's own code (`crates/sdk/engine.rs`) and
+finds the same set without running it, then tells Cargo the answer in the script's place. The shared library that a
+saved rule links against is made once in each set. [The delivery design](../next/deliver.md) holds the reasons. The
+examples in this repository name `thrum-engine` itself and compile it with themselves.
 
 **The world moves as an image.** `game/reload.rs` writes the committed world, and the new program compares its shape:
 capacity, prefabs, components, resources, then scenes, phases and whether a scene holds 3D space. If they match, the whole image is read, and entity

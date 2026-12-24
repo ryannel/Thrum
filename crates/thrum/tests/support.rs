@@ -90,7 +90,7 @@ fn sdk_library(directory: &Path, dependencies: &[PathBuf]) -> PathBuf {
         .flat_map(|path| children(path))
         .filter(|path| {
             path.file_name()
-                .is_some_and(|name| name.to_string_lossy().starts_with("libthrum-"))
+                .is_some_and(|name| name.to_string_lossy().starts_with("libthrum_engine-"))
                 && path.extension().is_some_and(|ext| ext == "rlib")
         })
         .max_by_key(|path| {

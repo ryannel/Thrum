@@ -350,9 +350,6 @@ class Coverage(unittest.TestCase):
     def test_sdk_names_are_taught(self):
         names = sdk_book.public_names(sdk_book.sdk_document())
         self.assertEqual(untaught(names, self.code, self.listed.get("names", {}), "names"), [])
-        features = sdk_book.sdk_features()
-        self.assertEqual(untaught(features, self.text, self.listed.get("features", {}), "features",
-                                 lambda text, name: re.search(rf"[`\"]{re.escape(name)}[`\"]", text)), [])
 
     def test_tool_is_taught(self):
         commands, flags, mcp = tool_terms(self.surface)

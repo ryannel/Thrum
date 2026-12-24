@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/thrum", "crates/thrum-bench", "crates/thrum-build-id", "crates/thrum-derive", "crates/thrum-test-support", "crates/thrum-fixtures", "crates/thrum-core", "crates/thrum-asset", "crates/thrum-animation", "crates/thrum-audio", "crates/thrum-audio-format", "crates/thrum-app", "crates/thrum-app/web", "crates/thrum-asset-gpu", "crates/thrum-controls", "crates/thrum-link", "crates/thrum-cook", "crates/thrum-lightbake", "crates/thrum-network", "crates/thrum-transport", "crates/thrum-matches", "crates/thrum-playtest", "crates/thrum-review", "crates/thrum-render", "crates/thrum-ui", "crates/thrum-sea-model", "crates/thrum-sea", "crates/thrum-water-model", "crates/thrum-river-model", "crates/thrum-rain-model", "crates/thrum-cloud-model", "crates/thrum-clouds", "examples/link-proof", "examples/starter", "examples/release-page", "examples/lighthouse", "examples/mirror", "examples/lighting", "examples/cooked-cliff", "examples/cooked-basin", "examples/contact-grove", "examples/cooked-scroll", "examples/clearing", "examples/stones", "examples/v1-game", "examples/v1-game-ios", "tools/xtask", "tools/thrum-cli", "tools/thrum-cli/templates", "crates/thrum-sim2d", "crates/thrum-sim3d", "crates/thrum-deformables", "crates/thrum-dynamics3d", "crates/thrum-nav", "crates/thrum-nav-fixtures", "crates/thrum-npc", "examples/herd-3d", "examples/npc-run", "examples/sim3d-run", "examples/deformables-run", "examples/dynamics3d-run", "examples/nav-run", "examples/walk-3d", "examples/crowd-2d", "examples/bodies-2d", "examples/bodies-2d-run", "examples/crowd-sdk", "examples/bodies-sdk", "examples/bodies-sdk-run", "examples/bodies3d-sdk", "examples/bodies3d-sdk-run", "examples/course-3d", "examples/course-3d-run", "examples/skylark", "examples/rockfall", "examples/horde-sweep", "examples/night-street", "examples/lamplight", "examples/town", "examples/helm-course", "examples/crowd-sdk-run", "examples/crowd-2d-run", "examples/crowd-2d-view", "examples/crowd-2d-status", "examples/crowd-2d-status-ios", "crates/thrum-water", "examples/water", "examples/match-proof", "examples/trek-3d", "examples/trek-routes", "examples/valley-walk-3d", "crates/thrum-nav-overlay"]
+members = ["crates/thrum", "crates/thrum/named", "crates/thrum-bench", "crates/thrum-build-id", "crates/thrum-derive", "crates/thrum-test-support", "crates/thrum-fixtures", "crates/thrum-core", "crates/thrum-asset", "crates/thrum-animation", "crates/thrum-audio", "crates/thrum-audio-format", "crates/thrum-app", "crates/thrum-app/web", "crates/thrum-asset-gpu", "crates/thrum-controls", "crates/thrum-link", "crates/thrum-cook", "crates/thrum-lightbake", "crates/thrum-network", "crates/thrum-transport", "crates/thrum-matches", "crates/thrum-playtest", "crates/thrum-review", "crates/thrum-render", "crates/thrum-ui", "crates/thrum-sea-model", "crates/thrum-sea", "crates/thrum-water-model", "crates/thrum-river-model", "crates/thrum-rain-model", "crates/thrum-cloud-model", "crates/thrum-clouds", "examples/link-proof", "examples/starter", "examples/release-page", "examples/lighthouse", "examples/mirror", "examples/lighting", "examples/cooked-cliff", "examples/cooked-basin", "examples/contact-grove", "examples/cooked-scroll", "examples/clearing", "examples/stones", "examples/v1-game", "examples/v1-game-ios", "tools/xtask", "tools/thrum-cli", "tools/thrum-cli/templates", "crates/thrum-sim2d", "crates/thrum-sim3d", "crates/thrum-deformables", "crates/thrum-dynamics3d", "crates/thrum-nav", "crates/thrum-nav-fixtures", "crates/thrum-npc", "examples/herd-3d", "examples/npc-run", "examples/sim3d-run", "examples/deformables-run", "examples/dynamics3d-run", "examples/nav-run", "examples/walk-3d", "examples/crowd-2d", "examples/bodies-2d", "examples/bodies-2d-run", "examples/crowd-sdk", "examples/bodies-sdk", "examples/bodies-sdk-run", "examples/bodies3d-sdk", "examples/bodies3d-sdk-run", "examples/course-3d", "examples/course-3d-run", "examples/skylark", "examples/rockfall", "examples/horde-sweep", "examples/night-street", "examples/lamplight", "examples/town", "examples/helm-course", "examples/crowd-sdk-run", "examples/crowd-2d-run", "examples/crowd-2d-view", "examples/crowd-2d-status", "examples/crowd-2d-status-ios", "crates/thrum-water", "examples/water", "examples/match-proof", "examples/trek-3d", "examples/trek-routes", "examples/valley-walk-3d", "crates/thrum-nav-overlay"]
 default-members = ["crates/thrum-core"]
 resolver = "3"
 
@@ -49,6 +49,43 @@ thrum-water-model.opt-level = 2
 [profile.long-tests]
 inherits = "release"
 overflow-checks = true
+
+# The engine as a game gets it, which `crates/sdk/build.rs` compiles once for every game on a computer. While a
+# game is being made it is optimised, so that only the game's own code runs slowly, and it still checks itself.
+# At level 2 a crate does not hand on the generic code it compiled. Then a new game compiles 8,000 functions at each
+# save where it compiles 3,400 with "s", which costs a saved rule 0.2 s (M3 Max, 24 December 2026).
+[profile.game-dev]
+inherits = "dev"
+opt-level = "s"
+
+[profile.game-dev.package."*"]
+opt-level = 3
+debug = false
+# A debug `objc2` compares the type signature of every Metal call, which is most of a 3D frame's time.
+debug-assertions = false
+overflow-checks = false
+strip = "none"
+
+# Every save of a page links the engine and binds it again, so there it is small.
+[profile.game-dev-web]
+inherits = "game-dev"
+opt-level = "s"
+debug = false
+
+[profile.game-dev-web.package."*"]
+opt-level = "s"
+debug = false
+debug-assertions = false
+overflow-checks = false
+strip = "none"
+
+# The engine in a game that is sent to players.
+[profile.game-ship]
+inherits = "release"
+
+# The engine's own macros, which the setting for other people's crates leaves out.
+[profile.game-ship.build-override]
+strip = "none"
 
 # The river solve marches millions of cell updates; its tests run it optimised.
 [profile.dev.package.thrum-river-model]
@@ -117,3 +154,4 @@ mod_module_files = "warn"
 [patch.crates-io]
 wgpu-hal = { path = "vendor/wgpu-hal-30.0.1" }
 wgpu-core = { path = "vendor/wgpu-core-30.0.1" }
+raw-window-metal = { path = "vendor/raw-window-metal-1.1.0" }

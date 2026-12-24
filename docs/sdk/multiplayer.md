@@ -1,7 +1,7 @@
 # Play the same game alone or together
 
-Start with a crowd whose rules already work for each player. The game declaration adds the
-`multiplayer` feature, a seat limit and the standard lobby. The arena uses the same registered rules in
+Start with a crowd whose rules already work for each player. The game declaration adds a
+seat limit and the standard lobby. The arena uses the same registered rules in
 solo play and in a match.
 
 ```sh

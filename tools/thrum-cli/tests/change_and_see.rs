@@ -27,6 +27,7 @@ impl Agent {
             .current_dir(&game.0)
             .env("THRUM_FIXTURE", &game.0)
             .env("THRUM_COUNT_CARGO", "1")
+            .env("THRUM_HOME", game.0.join("thrum-home"))
             .env("PATH", &bin)
             .env("RUSTC", bin.join("rustc"))
             .stdin(Stdio::piped())
@@ -103,7 +104,6 @@ fn graph_is_reused_across_game_saves_and_revalidated_on_cargo_inputs() {
         agent.call("check", &json!({}));
         assert_eq!(agent.count("metadata"), 1, "{file}");
     }
-    assert_eq!(agent.count("tree"), 1);
     fs::create_dir_all(agent.game.0.join(".cargo")).expect("Cargo config");
     for (index, file) in [
         "Cargo.toml",
@@ -741,8 +741,7 @@ pub(super) fn use_test_host(dir: &Path) {
     save("use-test-host", "");
     let metadata = fs::read(dir.join("metadata.json")).expect("read Cargo fixture");
     let mut graph: Value = serde_json::from_slice(&metadata).expect("decode Cargo fixture");
-    graph["packages"][0]["dependencies"] =
-        json!([{"name":env!("THRUM_SDK_PACKAGE"),"rename":"thrum","kind":null}]);
+    graph["packages"][0]["dependencies"] = json!([{"name":"thrum","kind":null}]);
     save("src/main.rs", "fn main() {}");
     graph["packages"][0]["targets"]
         .as_array_mut()

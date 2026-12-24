@@ -26,6 +26,7 @@ cargo install --locked cargo-nextest   # requires 0.9.150+
 | See what the engine draws, or walk the visual battery | [Seeing the engine](docs/CAPTURE.md) |
 | Open a real Mac window without disturbing its owner | [Unattended windows](docs/CAPTURE.md#unattended-appkit-windows) |
 | Show that a change is faster | [Paired timing](docs/PAIRED-TIMING.md) |
+| Try a changed engine or template in a game of its own | [A game on this checkout](#a-game-on-this-checkout) |
 | Keep a turn of a game, point at a moment in it, or run its rules thousands of times | [Takes, markers and trials](docs/plans/PLAY-REVIEW/DESIGN.md) |
 | See what a rendering change did to the picture, or accept it | [Reference pictures](#reference-pictures) |
 | Change the checks, a repository rule or the test kit | [How a change is checked](docs/plans/GATE-TIME/DESIGN.md) |
@@ -52,6 +53,28 @@ Run an unjudged tier again when the Mac is quieter.
   `scripts/model_props.py`), `python3 scripts/sdk_match_build_identity.py`,
   [sdk_recording.py](scripts/sdk_recording.py), and `python3 scripts/sdk_release_name.py` after renaming the package.
 - **Shadows against a finite Sun:** `python3 scripts/atmosphere_finite_disk.py`.
+
+## A game on this checkout
+
+A game outside the repository uses the engine as it is in your checkout, uncommitted edits too, with one line in its
+`Cargo.toml`:
+
+```toml
+[dependencies]
+thrum = { path = "/path/to/thrum/crates/sdk" }
+```
+
+The tool built here writes that line by itself, so this makes a new game from a changed template, on a changed engine:
+
+```sh
+./dev cargo build -p thrum-cli
+target/debug/thrum new /tmp/starboard --template 3d
+cd /tmp/starboard && /path/to/thrum/target/debug/thrum run --offscreen
+```
+
+An edit under `crates/` shows in the next build of every such game, and only the changed crates are compiled again. The
+engine compiled for games is not the one `./dev` compiles, so the first game takes a few minutes. It is kept in
+`~/.thrum`, or in the folder `THRUM_HOME` names. [Pin the SDK](docs/sdk/manifest.md) has the rest.
 
 ## Code
 

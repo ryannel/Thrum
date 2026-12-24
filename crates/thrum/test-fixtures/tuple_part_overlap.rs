@@ -1,5 +1,7 @@
 //! Checks a conflicting query against a tuple part's components.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 #[derive(Component)]
 struct Charge(u32);
