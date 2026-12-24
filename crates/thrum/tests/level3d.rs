@@ -271,7 +271,10 @@ fn a_scene_stands_on_ground_from_a_function() -> Result {
     let level = game.level3d();
     for (x, z) in [(0, 0), (-128, 128), (63, 64), (100, -90)] {
         let height = level.ground_height(x, z).expect("ground");
-        assert!((height - hills(x.into(), z.into())).abs() < 0.001, "{x} {z}");
+        assert!(
+            (height - hills(x.into(), z.into())).abs() < 0.001,
+            "{x} {z}"
+        );
     }
     assert_eq!(level.ground_height(129, 0), None);
     let wall = level.ray(vec3(0, 12, 5), vec3(60, 12, 5)).first_hit();
@@ -279,7 +282,10 @@ fn a_scene_stands_on_ground_from_a_function() -> Result {
     assert_eq!(level.solid_at(vec3(0, -20, 0)), Some(GROUND));
     assert_eq!(level.solid_at(vec3(0, 20, 0)), None);
     // It is the scene's own, so no rule added it.
-    assert_eq!((level.piece_count(), level.bounds()), (0, Bounds3d::default()));
+    assert_eq!(
+        (level.piece_count(), level.bounds()),
+        (0, Bounds3d::default())
+    );
 
     assert_eq!(level.soil_at(vec3(-20, 0, 7)), Some(SoilAsset::GRASS));
     assert_eq!(level.soil_at(vec3(40.5, 9, 7)), Some(SoilAsset::ROCK));
@@ -357,6 +363,9 @@ fn a_height_that_changes_is_named_at_the_next_tick() -> Result {
         let _found = game.level3d().ground_height(x, -60);
     }
     let fault = game.step().expect_err("two answers").to_string();
-    assert!(fault.contains("T0632") && fault.contains("at x "), "{fault}");
+    assert!(
+        fault.contains("T0632") && fault.contains("at x "),
+        "{fault}"
+    );
     Ok(())
 }

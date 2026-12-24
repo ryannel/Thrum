@@ -1309,11 +1309,7 @@ impl Cooker {
     }
 
     /// Two pictures for each folder of a soil.
-    fn plan_soils(
-        &self,
-        soils: BTreeMap<&Path, Vec<(PathBuf, ContentHash)>>,
-        jobs: &mut Vec<Job>,
-    ) {
+    fn plan_soils(&self, soils: BTreeMap<&Path, Vec<(PathBuf, ContentHash)>>, jobs: &mut Vec<Job>) {
         for (folder, inputs) in soils {
             let kind = ProductKind::Texture;
             let sources = action_key(kind, Profile::Portable, self.config.quality, true, &inputs);
@@ -1629,7 +1625,9 @@ impl Cooker {
             }
             PreparedSource::Soil(soil) => {
                 let part = job.soil.unwrap_or(soil::Part::Colour);
-                encoded = soil.picture(part).encode(job.profile, self.config.quality)?;
+                encoded = soil
+                    .picture(part)
+                    .encode(job.profile, self.config.quality)?;
                 &encoded
             }
             PreparedSource::Sheet(sheet) => {

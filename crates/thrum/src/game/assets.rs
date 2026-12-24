@@ -52,10 +52,15 @@ pub(super) struct Assets {
 /// One catalog record, told apart by its key: a serde untagged enum would lose a sheet's numbered cells.
 enum Record {
     Sheet(SheetDescription),
-    Sound { sound: String },
+    Sound {
+        sound: String,
+    },
     Shader(ShaderRecord),
     Effect(EffectRecord),
-    Music { music: String, layers: Vec<String> },
+    Music {
+        music: String,
+        layers: Vec<String>,
+    },
     Model(ModelRecord),
     /// The renderer finds a soil by its name, and a map is compiled into the game.
     Ground,

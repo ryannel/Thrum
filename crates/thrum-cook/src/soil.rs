@@ -107,7 +107,15 @@ fn role(path: &Path) -> Option<Role> {
         (Role::Height, &["height", "displacement", "disp"]),
         (
             Role::Colour,
-            &["color", "colour", "albedo", "diffuse", "diff", "basecolor", "col"],
+            &[
+                "color",
+                "colour",
+                "albedo",
+                "diffuse",
+                "diff",
+                "basecolor",
+                "col",
+            ],
         ),
     ]
     .into_iter()
@@ -126,7 +134,9 @@ pub(crate) fn sort<'a>(
         };
         if let Some(other) = found.insert(role, path) {
             let [other, this] = [other, path].map(|path| path.display());
-            return Err(format!("{other} and {this} are both its {role:?}: keep one"));
+            return Err(format!(
+                "{other} and {this} are both its {role:?}: keep one"
+            ));
         }
     }
     if !found.contains_key(&Role::Colour) {
@@ -283,7 +293,10 @@ mod tests {
             let [east, south, rough, open] = *first(Part::Shape) else {
                 panic!("four parts");
             };
-            assert!(east.abs_diff(128) <= 1 && south < 40, "{name} {east} {south}");
+            assert!(
+                east.abs_diff(128) <= 1 && south < 40,
+                "{name} {east} {south}"
+            );
             assert_eq!([rough, open], [230, 255]);
         }
     }

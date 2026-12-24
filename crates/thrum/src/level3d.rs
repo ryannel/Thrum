@@ -608,7 +608,11 @@ impl Cache {
             return Ok(Arc::clone(built));
         }
         self.builds += 1;
-        Ok(Arc::new(Built::compile(recipe, earlier.floor.clone(), earlier)?))
+        Ok(Arc::new(Built::compile(
+            recipe,
+            earlier.floor.clone(),
+            earlier,
+        )?))
     }
 }
 

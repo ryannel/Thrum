@@ -110,7 +110,8 @@ pub use level::{
     Tileset,
 };
 pub use level3d::{
-    Bounds3d, FoundPieces3d, Level3d, LevelMut3d, MapAsset, Noise, Soil, SoilAsset, Terrain, Touched3d,
+    Bounds3d, FoundPieces3d, Level3d, LevelMut3d, MapAsset, Noise, Soil, SoilAsset, Terrain,
+    Touched3d,
 };
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
