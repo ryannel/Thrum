@@ -17,9 +17,11 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   padding: var(--thrum-safe-top) var(--thrum-safe-right) var(--thrum-safe-bottom) var(--thrum-safe-left);
 }
 output { color: white; position: absolute; top: 1rem; left: 1rem; }
-#game-settings { position: absolute; right: .6rem; bottom: .6rem; padding: .3rem .6rem; background: #101417e8; color: #e9eee9; font: 13px system-ui; max-height: 65vh; overflow: auto; }
+#game-settings { position: absolute; right: calc(.6rem + var(--thrum-safe-right)); bottom: calc(.6rem + var(--thrum-safe-bottom)); padding: .3rem .6rem; background: #101417e8; color: #e9eee9; font: 13px system-ui; max-height: 65vh; overflow: auto; }
 #game-settings output { position: static; color: inherit; }
 #game-settings summary { cursor: pointer; }
+/* A game's touch buttons stand along the bottom. */
+@media (pointer: coarse) { #game-settings { top: calc(.6rem + var(--thrum-safe-top)); bottom: auto; } }
 </style>
 <div id="safe-area-probe" aria-hidden="true"></div>
 <canvas id="game" __THRUM_SCENE__ __THRUM_DEV_PAUSED__ aria-label="Game"></canvas><output id="error"></output>
