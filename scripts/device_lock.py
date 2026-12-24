@@ -158,13 +158,11 @@ class Waiting:
                 else:
                     fcntl.flock(self.quiet, fcntl.LOCK_SH)
                     asks = True
-            else:
-                idle = not taken(self.draw) and lock(self.device, fcntl.LOCK_EX)
-                if idle or now - others_since >= turn:
-                    fcntl.flock(self.quiet, fcntl.LOCK_SH)
-                    self.quiet.truncate(0)
-                    asks = True
-                return idle
+            elif not taken(self.draw) or now - others_since >= turn:
+                fcntl.flock(self.quiet, fcntl.LOCK_SH)
+                self.quiet.truncate(0)
+                asks = True
+                return ready()
             return False
 
         if not self.until(ready):
