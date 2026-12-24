@@ -203,8 +203,8 @@ deck. Before, each reader had its own light, and a card got a fifth of what the 
   (`cloud_deck_share`).
 - The deck comes down to the horizon, and under a closed one the haze has the deck's colour. The clear sky once showed
   below the last clouds as a bright band.
-- Past 10 km a broken deck closes, because one bank stands behind the gap in another (`cloud_far_banks`). The coarse
-  levels leave those gaps open, and a low Sun showed them as rows of bright dashes. The rays there are the longest of a
+- Past 10 km a broken deck closes, because one bank stands behind the gap in another (`cloud_far_banks`), and past 5 km
+  at sunset. The coarse levels leave those gaps open, and a low Sun showed them as rows of bright dashes. The rays there are the longest of a
   picture, and they now end at the banks that close them.
 - Land below the horizon is drawn in clear daylight, and the view gives it the share that this sky lets through.
 
