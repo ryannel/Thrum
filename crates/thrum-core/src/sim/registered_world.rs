@@ -11,7 +11,7 @@ use changes::{DigestParts, Looked, Trail};
 
 use std::{
     any::Any,
-    collections::{BTreeSet, hash_map::RandomState},
+    collections::hash_map::RandomState,
     hash::{BuildHasher, Hash, Hasher},
     marker::PhantomData,
     mem::size_of,
@@ -646,8 +646,8 @@ pub(super) struct RegisteredWorld {
     schema_order: Vec<usize>,
     digest_parts: DigestParts,
     looked: Looked,
-    /// The components a tick's kernels wrote, whose values nothing has checked yet.
-    unchecked: BTreeSet<usize>,
+    /// By component: whether a tick's kernel wrote it, so that nothing has checked its values yet.
+    unchecked: Vec<bool>,
     /// Per-component reusable chunk outputs for chunked in-place kernels.
     chunk_scratch: Vec<Option<Box<dyn Any + Send + Sync>>>,
 }
@@ -712,7 +712,10 @@ impl RegisteredWorld {
         &mut self,
         undo: &WorldUndo,
     ) -> Result<(), RegisteredWorldError> {
-        for component in std::mem::take(&mut self.unchecked) {
+        for component in 0..self.unchecked.len() {
+            if !std::mem::take(&mut self.unchecked[component]) {
+                continue;
+            }
             let entry = &self.registry.entries[component];
             let Some(profile) = &entry.profile else {
                 continue;
@@ -1104,7 +1107,7 @@ impl RegisteredWorld {
             schema_order,
             digest_parts: DigestParts::new(capacity, component_count),
             looked: Looked::default(),
-            unchecked: BTreeSet::new(),
+            unchecked: vec![false; component_count],
             chunk_scratch: (0..component_count).map(|_| None).collect(),
         })
     }
@@ -1900,7 +1903,7 @@ impl RegisteredWorld {
         }
         self.chunk_scratch[first] = Some(scratch);
         self.trails[first].forget();
-        self.unchecked.insert(first);
+        self.unchecked[first] = true;
         if let Err(payload) = dispatched {
             resume_unwind(payload);
         }
