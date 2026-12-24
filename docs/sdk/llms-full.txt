@@ -5608,7 +5608,8 @@ The 400 walkers nearest a player steer every tick, or as many as you say:
 `scene.walkers3d(Walkers3d::default().in_full(800))`. The rest steer 15 times a second and glide between.
 
 - **Looking gives way too, and never your rules.** A tick has 64 looks, one for each watcher and body, and those who have
-  waited longest come first. A look is two rays of about 5 to 15 µs each.
+  waited longest come first. Senses for everybody in a town of eighty houses add about 0.2 ms to a tick of 200 people
+  and 2 ms to one of 2,000. Those are the quickest of 600 ticks on the Mac, which was busy with other programs.
 
 ## See what they think, and test it
 
