@@ -109,7 +109,7 @@ fn keep(slot: u32, tid: u32, probe_idx: u32) {
     }
 }
 
-// One thread to a ray.
+// One thread for each ray that a probe may have.
 @compute @workgroup_size(PROBE_RAYS, 1, 1)
 fn main(
     @builtin(workgroup_id) wgid: vec3<u32>,
@@ -120,7 +120,8 @@ fn main(
         return;
     }
 
-    let base_ray = slot * PROBE_RAYS;
+    let rays = probe_config.rays;
+    let base_ray = slot * rays;
     let req0 = ray_requests[base_ray];
     let probe_idx = req0.flags;
 
@@ -133,12 +134,14 @@ fn main(
     let sy = yz / dims.z;
     let spacing = probe_config.cascades[cascade_idx].spacing;
 
-    let req = ray_requests[base_ray + tid];
-    let res = ray_results[base_ray + tid];
-    shared_dir[tid] = req.direction;
-    shared_rad[tid] = res.radiance;
-    shared_dist[tid] = res.distance;
-    shared_kind[tid] = res.hit_kind;
+    if tid < rays {
+        let req = ray_requests[base_ray + tid];
+        let res = ray_results[base_ray + tid];
+        shared_dir[tid] = req.direction;
+        shared_rad[tid] = res.radiance;
+        shared_dist[tid] = res.distance;
+        shared_kind[tid] = res.hit_kind;
+    }
     if tid == 0u { shared_skip = u32(req0.reach <= 0.0); }
     if workgroupUniformLoad(&shared_skip) != 0u {
         keep(slot, tid, probe_idx);
@@ -167,7 +170,7 @@ fn main(
         var light = vec3<f32>(0.0);
         var lit_rays = 0.0;
 
-        for (var r = 0u; r < PROBE_RAYS; r = r + 1u) {
+        for (var r = 0u; r < rays; r = r + 1u) {
             let kind = shared_kind[r];
             let d = shared_dist[r];
             let dir = shared_dir[r];
@@ -197,7 +200,7 @@ fn main(
         let max_offset = 0.45 * spacing;
         // Behind a sheet is outside only where the rays also leave the scene, as they do under the
         // ground. A ceiling of one plane closes the room that is behind it.
-        let quarter = PROBE_RAYS / 4u;
+        let quarter = rays / 4u;
         let inside = backfaces > quarter || (backfaces + sheets > quarter && escapes > quarter);
         var next_offset = st.offset;
 
@@ -226,7 +229,7 @@ fn main(
         // A new mean averages its first samples with equal weights, instead of keeping most of its
         // first noisy one. A fill step that only passes light on starts again each time. Rays from
         // inside geometry see black that lights nothing, so they never enter the mean.
-        let age = select(prev_age, 0u, came_out || probe_config.fill == 1u);
+        let age = select(prev_age, 0u, came_out || cascade_idx >= probe_config.anew_from);
         var keeps = min(f32(age) / f32(age + 1u), probe_config.hysteresis);
 
         // Follow a change: a door opened, a lamp lit, a crowd gone by. The light is averaged before it
@@ -278,7 +281,7 @@ fn main(
 
         var sum_rad = vec3<f32>(0.0);
         var sum_w = 0.0;
-        for (var r = 0u; r < PROBE_RAYS; r = r + 1u) {
+        for (var r = 0u; r < rays; r = r + 1u) {
             if shared_kind[r] == 2u {
                 continue;
             }
@@ -306,7 +309,7 @@ fn main(
 
         var sum_near = 0.0;
         var sum_w = 0.0;
-        for (var r = 0u; r < PROBE_RAYS; r = r + 1u) {
+        for (var r = 0u; r < rays; r = r + 1u) {
             let d = min(shared_dist[r], max_dist) * select(1.0, 0.2, shared_kind[r] == 2u);
             let cos_w = max(dot(texel_dir, shared_dir[r]), 0.0);
             let w = pow(cos_w, 64.0);

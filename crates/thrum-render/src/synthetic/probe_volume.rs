@@ -14,6 +14,7 @@ use glam::Vec3;
 
 use crate::atmosphere::EnvironmentProducts;
 use crate::binding;
+use crate::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
 use crate::graph::{
     Access, AccessKind, CompiledPass, FrameGraph, PassBody, PassScope, PipelineKey,
     ResourceDescriptor, ResourceId, ResourceScope,
@@ -226,9 +227,11 @@ fn reader_entries<'a>(
 
 /// GPU resources and compute pipelines for the cascaded probe volume.
 pub(in crate::synthetic) struct ProbeVolume {
+    /// How many probes a picture updates, which gives way when a frame is late.
+    pub(in crate::synthetic) settings: QualitySettings,
     schedule: VolumeSchedule,
-    /// Probes that each step of the pending picture updates.
-    steps: Vec<u32>,
+    /// The probes that each step of the pending picture updates, and the rays for each.
+    steps: Vec<[u32; 2]>,
     config_buffer: wgpu::Buffer,
     /// A [`ProbeVolumeRecord`].
     volume_buffer: wgpu::Buffer,
@@ -311,6 +314,15 @@ impl ProbeVolume {
         environment: EnvironmentProducts,
         hit_radiance: &HitRadianceProducts,
     ) -> Self {
+        let settings = QualitySettings::new(vec![QualityKnob {
+            name: "light probe updates".into(),
+            effect: "Probes of bounced light updated for each picture; with fewer it follows a change later",
+            value: math::UPDATES[0],
+            range: math::UPDATES[2]..=math::UPDATES[0],
+            invalidation: QualityInvalidation::None,
+            governor_steps: Some(math::UPDATES),
+        }])
+        .expect("valid light probe control");
         let vis = wgpu::ShaderStages::COMPUTE;
         let mut memory_bytes = 0;
         let mut buffer = |label, size, usage| {
@@ -462,6 +474,7 @@ impl ProbeVolume {
             ],
         );
         Self {
+            settings,
             schedule: VolumeSchedule::new(),
             steps: Vec::new(),
             config_buffer,
@@ -482,12 +495,9 @@ impl ProbeVolume {
         self.memory_bytes
     }
 
-    #[expect(
-        clippy::unused_self,
-        reason = "constant per-frame ray budget queried on an active probe volume"
-    )]
+    /// The rays of a picture that fills nothing.
     pub(in crate::synthetic) fn rays_per_frame(&self) -> u32 {
-        RAYS_PER_FRAME
+        math::updates(self.settings.knobs()[0].value) * RAYS_PER_PROBE
     }
 
     /// Prepare the pending picture's steps without committing state until `submitted()`.
@@ -496,10 +506,10 @@ impl ProbeVolume {
         queue: &wgpu::Queue,
         camera: Vec3,
         cut: bool,
-        sun_dir: Vec3,
-        sun_irradiance: Vec3,
+        sun: (Vec3, Vec3),
     ) {
-        let configs = self.schedule.prepare(camera, cut, sun_dir, sun_irradiance);
+        let updates = self.settings.knobs()[0].value;
+        let configs = self.schedule.prepare(camera, cut, sun, updates);
         let mut slots = vec![[0_u8; CONFIG_STRIDE]; configs.len()];
         for (slot, config) in slots.iter_mut().zip(&configs) {
             slot[..size_of::<ProbeVolumeConfig>()].copy_from_slice(bytemuck::bytes_of(config));
@@ -515,7 +525,7 @@ impl ProbeVolume {
         }
         self.steps.clear();
         self.steps
-            .extend(configs.iter().map(|config| config.schedule[2]));
+            .extend(configs.iter().map(|step| [step.schedule[2], step.rays]));
     }
 
     /// Commit the pending frame update after GPU submission succeeds.
@@ -667,7 +677,7 @@ impl ProbeVolume {
         let offsets = (0_u32..)
             .step_by(CONFIG_STRIDE)
             .skip(usize::from(stage == Stage::Fill));
-        for (offset, &probes) in offsets.zip(steps) {
+        for (offset, &[probes, rays]) in offsets.zip(steps) {
             for stage in stages {
                 match (stage, &scene) {
                     (Stage::Generate, _) => {
@@ -678,7 +688,7 @@ impl ProbeVolume {
                         scene,
                         &self.ray_batch_group,
                         &self.read_group,
-                        probes * RAYS_PER_PROBE,
+                        probes * rays,
                     ),
                     (Stage::Blend, _) => self.blend.dispatch(&mut pass, offset, probes),
                     (Stage::Write, _) => self.write.dispatch(&mut pass, offset, probes),

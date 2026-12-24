@@ -67,7 +67,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let slot = idx / stride;
     let origin = (vec3<f32>(wc) + vec3<f32>(0.5)) * c.spacing + st.offset;
     // A fill leaves the probes that already hold their light alone.
-    let settled = probe_config.fill != 0u
+    let settled = probe_config.filling != 0u
         && (st.state & 0xffu) != PROBE_STATE_NEW
         && ((st.state >> 8u) & 0xffu) >= SETTLED_AGE;
     let reach = select(PROBE_REACH, 0.0, settled);
@@ -77,9 +77,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         probe_config.ray_rot_z.xyz,
     );
 
-    let base_ray = slot * PROBE_RAYS;
-    for (var r = 0u; r < PROBE_RAYS; r = r + 1u) {
-        let dir = normalize(rot * fibonacci_direction(r, PROBE_RAYS));
-        ray_requests[base_ray + r] = RayBatchRequest(origin, reach, dir, idx);
+    let rays = probe_config.rays;
+    for (var r = 0u; r < rays; r = r + 1u) {
+        let dir = normalize(rot * fibonacci_direction(r, rays));
+        ray_requests[slot * rays + r] = RayBatchRequest(origin, reach, dir, idx);
     }
 }

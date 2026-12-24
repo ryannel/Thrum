@@ -230,8 +230,10 @@ impl PreparedSynthetic {
                 queue,
                 Vec3::from(view.camera_position()),
                 view.camera_cut(),
-                Vec3::from_slice(&light_data.direction_to_light[..3]),
-                Vec3::from_slice(&light_data.irradiance[..3]),
+                (
+                    Vec3::from_slice(&light_data.direction_to_light[..3]),
+                    Vec3::from_slice(&light_data.irradiance[..3]),
+                ),
             );
         }
     }

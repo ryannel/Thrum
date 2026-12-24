@@ -140,8 +140,6 @@ pub(in crate::synthetic) struct HitRadianceState {
 }
 
 impl HitRadianceState {
-    pub(in crate::synthetic) const KNOB: &str = "ray hit Sun shadow";
-
     pub(in crate::synthetic) fn new(
         device: &DeviceSite,
         queue: &wgpu::Queue,
@@ -149,7 +147,7 @@ impl HitRadianceState {
         sun_optical_depth: bool,
     ) -> Self {
         let settings = QualitySettings::new(vec![QualityKnob {
-            name: Self::KNOB.into(),
+            name: "ray hit Sun shadow".into(),
             effect: "Trace a Sun shadow ray at each reflected hit (1 = on, 0 = off)",
             value: 1,
             range: 0..=1,
@@ -210,10 +208,6 @@ impl HitRadianceState {
 
     pub(in crate::synthetic) fn trace_sun_shadow(&self) -> bool {
         self.settings.knobs()[0].value != 0
-    }
-
-    pub(in crate::synthetic) fn commit(&mut self) -> QualityInvalidation {
-        self.settings.commit()
     }
 
     pub(in crate::synthetic) fn products(&self) -> HitRadianceProducts {

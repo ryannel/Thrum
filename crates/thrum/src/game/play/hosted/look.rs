@@ -64,6 +64,7 @@ fn order(parts: impl Iterator<Item = GivesWay>) -> Order {
             GivesWay::Outdoors => Part::Effects,
             GivesWay::Air => Part::Air,
             GivesWay::LampShadows => Part::LampShadows,
+            GivesWay::BouncedLight => Part::BouncedLight,
             GivesWay::Contact => Part::Contact,
             GivesWay::Reflections => Part::Reflections,
         })
@@ -87,6 +88,7 @@ mod tests {
                     Part::Effects,
                     Part::Air,
                     Part::LampShadows,
+                    Part::BouncedLight,
                     Part::Contact,
                     Part::Reflections,
                 ]),

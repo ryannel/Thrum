@@ -20,11 +20,14 @@ struct ProbeVolumeConfig {
     cascades: array<ProbeCascade, 4>,
     // [frame index, one in how many probes updates, probes updated, 1 to start all of them anew]
     schedule: vec4<u32>,
-    // Zero in a picture's own step, 1 in a step of a fill whose means start again and 2 in one that
-    // adds to them.
-    fill: u32,
+    // 1 in a step of a fill.
+    filling: u32,
+    // The finest grid whose means start again with this step.
+    anew_from: u32,
+    // Rays for each probe, PROBE_RAYS at most.
+    rays: u32,
+    // The most of its old light that a settled probe keeps.
     hysteresis: f32,
-    padding: vec2<u32>,
     ray_rot_x: vec4<f32>,
     ray_rot_y: vec4<f32>,
     ray_rot_z: vec4<f32>,

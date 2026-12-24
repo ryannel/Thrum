@@ -177,6 +177,7 @@ and come back when there is room.
 | `Outdoors` | The edge of a cloud is a little softer while the camera turns. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
+| `BouncedLight` | A room takes longer to fill with light when its door opens. |
 | `Contact` | Shade in corners is coarser. |
 | `Reflections` | A dull floor loses its reflections, then a smooth one too. |
 

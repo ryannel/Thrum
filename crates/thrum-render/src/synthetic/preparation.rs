@@ -1378,7 +1378,7 @@ struct LightFeatures {
     lamp_shadows: Option<LampShadowMethod>,
     /// The bounce's bindings; `Some(true)` when its frame is bound apart.
     bounce: Option<bool>,
-    /// LIGHTING's probe volume read bindings (slots 35..=39).
+    /// LIGHTING's probe volume read bindings (slots 35..=37).
     probes: bool,
     /// LIGHTING's screen-space reflection bindings (slots 40..=43).
     reflections: bool,

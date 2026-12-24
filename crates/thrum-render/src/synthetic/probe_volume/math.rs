@@ -21,7 +21,8 @@ pub(crate) const TOTAL_PROBES: u32 = PROBES_PER_CASCADE * CASCADE_COUNT_U32;
 pub(crate) const CASCADE_SPACINGS: [f32; CASCADE_COUNT] = [1.0, 2.0, 4.0, 8.0];
 /// Rays traced per updated probe.
 pub(crate) const RAYS_PER_PROBE: u32 = 64;
-/// One in `UPDATE_STRIDE` probes updates each frame (`2000` probes, `128000` rays).
+/// One in `UPDATE_STRIDE` probes updates in a step of a fill, and in a picture's own step at full
+/// quality (`2000` probes, `128000` rays).
 pub(crate) const UPDATE_STRIDE: u32 = 8;
 /// Probes updated in one frame.
 pub(crate) const PROBES_PER_FRAME: u32 = TOTAL_PROBES / UPDATE_STRIDE;
@@ -35,16 +36,86 @@ pub(crate) const IRRADIANCE_TILE: u32 = IRRADIANCE_INTERIOR + 2;
 pub(crate) const DISTANCE_INTERIOR: u32 = 10;
 /// Tile size (including 1px wrap border) for distance moments.
 pub(crate) const DISTANCE_TILE: u32 = DISTANCE_INTERIOR + 2;
-/// Sweeps of the whole volume that fill it within one picture. Each sweep carries light one bounce
-/// further, and the first ones only pass it on: their means start again with the next.
-const PASSING_SWEEPS: u32 = 3;
-const FILL_SWEEPS: u32 = 5;
-/// Sweeps that cover the outer cascades too. A room is lit by the probes near the camera.
-const WIDE_SWEEPS: u32 = 2;
-/// The most steps one picture takes: its own, and the rest of a fill.
-pub(crate) const MAX_STEPS: u32 = FILL_SWEEPS * UPDATE_STRIDE;
-/// Probes of the two inner cascades updated in one step.
-const INNER_PROBES_PER_FRAME: u32 = 2 * PROBES_PER_CASCADE / UPDATE_STRIDE;
+/// One sweep of a fill, which takes [`UPDATE_STRIDE`] steps.
+struct Sweep {
+    /// The grids it covers, finest first.
+    grids: u32,
+    /// The finest grid whose means start again with it. Those of finer ones go on.
+    anew_from: u32,
+    /// Rays for each probe.
+    rays: u32,
+}
+
+/// What fills the volume where the light it holds is another place's. Each sweep carries light one
+/// bounce further. The first ones only pass it on, with half the rays, and their means start again
+/// with the next. A room is lit by the probes near the camera, so fewer sweeps cover the outer grids.
+const FILL: [Sweep; FILL_SWEEPS as usize] = {
+    const PASSING: u32 = RAYS_PER_PROBE / 2;
+    const fn sweep(grids: u32, anew_from: u32, rays: u32) -> Sweep {
+        Sweep {
+            grids,
+            anew_from,
+            rays,
+        }
+    }
+    [
+        sweep(4, 0, PASSING),
+        sweep(2, 0, PASSING),
+        sweep(2, 0, PASSING),
+        sweep(2, 0, RAYS_PER_PROBE),
+        sweep(4, 2, RAYS_PER_PROBE),
+        sweep(2, 4, RAYS_PER_PROBE),
+    ]
+};
+const FILL_SWEEPS: u32 = 6;
+const FILL_STEPS: u32 = FILL_SWEEPS * UPDATE_STRIDE;
+
+/// What a picture updates at one quality.
+struct Share {
+    /// One in this many probes, in a picture's own step.
+    stride: u32,
+    /// Steps of a fill in its first picture, which has to be lit, and in each after it.
+    fill: [u32; 2],
+}
+
+const SHARES: [Share; 3] = [
+    Share {
+        stride: UPDATE_STRIDE,
+        fill: [MAX_STEPS, 3],
+    },
+    Share {
+        stride: 16,
+        fill: [24, 2],
+    },
+    Share {
+        stride: 32,
+        fill: [16, 2],
+    },
+];
+/// The most steps one picture takes.
+pub(crate) const MAX_STEPS: u32 = 32;
+/// Probes that a picture updates at each quality the governor may choose, best first.
+pub(crate) const UPDATES: [u32; 3] = [
+    TOTAL_PROBES / SHARES[0].stride,
+    TOTAL_PROBES / SHARES[1].stride,
+    TOTAL_PROBES / SHARES[2].stride,
+];
+
+impl Share {
+    /// The least that updates as many probes as asked for.
+    fn of(updates: u32) -> &'static Self {
+        SHARES
+            .iter()
+            .rfind(|share| TOTAL_PROBES / share.stride >= updates)
+            .unwrap_or(&SHARES[0])
+    }
+}
+
+/// Probes that a picture updates when asked for as many as this.
+pub(crate) fn updates(asked: u32) -> u32 {
+    TOTAL_PROBES / Share::of(asked).stride
+}
+
 /// A camera has jumped if it crosses this many of the finest cells between two pictures, and more
 /// than this many times as many as in the pictures just before. One that drives or flies as fast as
 /// that in every picture has not: it would pay for a fill in each.
@@ -88,12 +159,14 @@ pub(crate) struct ProbeVolumeConfig {
     pub cascades: [CascadeGpu; CASCADE_COUNT],
     /// `[frame_index, update_stride, probes, reset_all]`.
     pub schedule: [u32; 4],
-    /// Zero for a picture's ordinary step, one for a fill step whose means start again and two for
-    /// one that adds to them.
-    pub fill: u32,
+    /// 1 in a step of a fill, which leaves probes alone that already hold their light.
+    pub filling: u32,
+    /// The finest grid whose means start again with this step.
+    pub anew_from: u32,
+    /// Rays for each probe, [`RAYS_PER_PROBE`] at most.
+    pub rays: u32,
     /// The most of its old light that a settled probe keeps.
     pub hysteresis: f32,
-    pub padding: [u32; 2],
     /// Deterministic 3×3 ray rotation columns (padded to vec4 for WGSL alignment).
     pub ray_rot_x: [f32; 4],
     pub ray_rot_y: [f32; 4],
@@ -194,6 +267,8 @@ pub(crate) struct VolumeSchedule {
     frame_index: u32,
     /// Cells of the finest grid the camera has lately crossed in a picture.
     pace: u32,
+    /// The next step of a fill that goes on.
+    fill: Option<u32>,
     initialized: bool,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
@@ -207,6 +282,7 @@ struct PendingStep {
     cascades: [CascadeState; CASCADE_COUNT],
     frame_index: u32,
     pace: u32,
+    fill: Option<u32>,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
     sun_adapt_frames: u32,
@@ -228,6 +304,7 @@ impl VolumeSchedule {
             cascades,
             frame_index: 0,
             pace: 0,
+            fill: None,
             initialized: false,
             last_sun_dir: Vec3::Y,
             last_sun_irradiance: Vec3::ZERO,
@@ -245,17 +322,19 @@ impl VolumeSchedule {
         self.pending = None;
     }
 
-    /// Prepare the next picture's steps without committing them until `submitted()`. The first is
-    /// the one every picture takes. The rest follow only where the light has to be right at once:
-    /// in a new volume, after a cut and after a jump. `cut` says that what the probes hold may be
-    /// another place's.
+    /// Prepare the next picture's steps without committing them until `submitted()`. A picture takes
+    /// one, and more only where its light has to be right soon: in a new volume, after a cut and
+    /// after a jump. The first picture there takes the most and is lit by them, and a few after it
+    /// take the rest. `cut` says that what the probes hold may be another place's, and `updates` how
+    /// many probes a picture may update in its one step.
     pub(crate) fn prepare(
         &mut self,
         camera: Vec3,
         cut: bool,
-        sun_dir: Vec3,
-        sun_irradiance: Vec3,
+        (sun_dir, sun_irradiance): (Vec3, Vec3),
+        updates: u32,
     ) -> Vec<ProbeVolumeConfig> {
+        let share = Share::of(updates);
         let mut next_cascades = self.cascades;
         let force_reset = !self.initialized || cut;
         for cascade in &mut next_cascades {
@@ -305,7 +384,7 @@ impl VolumeSchedule {
                 next_sun_irr = sun_irradiance;
                 if sun_change >= 0.12 {
                     next_adapt_h = 0.45;
-                    next_adapt_frames = UPDATE_STRIDE * 2;
+                    next_adapt_frames = share.stride * 2;
                 } else {
                     let target_h = (0.90 - sun_change * 3.0).clamp(0.65, 0.88);
                     next_adapt_h = if next_adapt_frames > 0 {
@@ -313,7 +392,7 @@ impl VolumeSchedule {
                     } else {
                         target_h
                     };
-                    next_adapt_frames = next_adapt_frames.max(UPDATE_STRIDE);
+                    next_adapt_frames = next_adapt_frames.max(share.stride);
                 }
             }
         }
@@ -323,9 +402,20 @@ impl VolumeSchedule {
             0.97
         };
 
-        let fill = reset_all || jumped;
+        let fill = if reset_all || jumped {
+            Some(0)
+        } else {
+            self.fill
+        };
+        let steps = match fill {
+            None => 1,
+            Some(0) => share.fill[0],
+            Some(taken) => share.fill[1].min(FILL_STEPS - taken),
+        };
         let step = |step: u32| {
-            let sweep = step / UPDATE_STRIDE;
+            let sweep = fill.map(|taken| &FILL[((taken + step) / UPDATE_STRIDE) as usize]);
+            let stride = sweep.map_or(share.stride, |_| UPDATE_STRIDE);
+            let grids = sweep.map_or(CASCADE_COUNT_U32, |sweep| sweep.grids);
             let frame = next_frame.wrapping_add(step);
             let rot = ray_rotation(frame);
             let mut cascades = next_cascades;
@@ -340,31 +430,26 @@ impl VolumeSchedule {
                 cascades: cascades.map(CascadeState::to_gpu),
                 schedule: [
                     frame,
-                    UPDATE_STRIDE,
-                    if fill && sweep >= WIDE_SWEEPS {
-                        INNER_PROBES_PER_FRAME
-                    } else {
-                        PROBES_PER_FRAME
-                    },
+                    stride,
+                    grids * PROBES_PER_CASCADE / stride,
                     u32::from(reset_all && step == 0),
                 ],
-                fill: match (fill, sweep < PASSING_SWEEPS) {
-                    (false, _) => 0,
-                    (true, true) => 1,
-                    (true, false) => 2,
-                },
+                filling: u32::from(sweep.is_some()),
+                anew_from: sweep.map_or(CASCADE_COUNT_U32, |sweep| sweep.anew_from),
+                rays: sweep.map_or(RAYS_PER_PROBE, |sweep| sweep.rays),
                 hysteresis,
-                padding: [0; 2],
                 ray_rot_x: rot.x_axis.extend(0.0).to_array(),
                 ray_rot_y: rot.y_axis.extend(0.0).to_array(),
                 ray_rot_z: rot.z_axis.extend(0.0).to_array(),
             }
         };
-        let steps = if fill { MAX_STEPS } else { 1 };
         self.pending = Some(PendingStep {
             cascades: next_cascades,
             frame_index: next_frame.wrapping_add(steps),
             pace: crossed.max(self.pace / 2),
+            fill: fill
+                .map(|taken| taken + steps)
+                .filter(|&taken| taken < FILL_STEPS),
             last_sun_dir: next_sun_dir,
             last_sun_irradiance: next_sun_irr,
             sun_adapt_frames: next_adapt_frames,
@@ -379,6 +464,7 @@ impl VolumeSchedule {
             self.cascades = step.cascades;
             self.frame_index = step.frame_index;
             self.pace = step.pace;
+            self.fill = step.fill;
             self.last_sun_dir = step.last_sun_dir;
             self.last_sun_irradiance = step.last_sun_irradiance;
             self.sun_adapt_frames = step.sun_adapt_frames;
@@ -800,40 +886,115 @@ mod tests {
         }
     }
 
+    /// The next picture's steps, at the quality that updates this many probes.
+    fn picture(
+        volume: &mut VolumeSchedule,
+        camera: Vec3,
+        cut: bool,
+        sun: Vec3,
+        updates: u32,
+    ) -> Vec<ProbeVolumeConfig> {
+        let steps = volume.prepare(camera, cut, (sun, Vec3::splat(100.0)), updates);
+        volume.submitted();
+        steps
+    }
+
+    /// The rest of a fill, a picture at a time.
+    fn fill_on(
+        volume: &mut VolumeSchedule,
+        camera: Vec3,
+        updates: u32,
+    ) -> Vec<Vec<ProbeVolumeConfig>> {
+        std::iter::from_fn(|| {
+            volume.fill?;
+            Some(picture(volume, camera, false, Vec3::Y, updates))
+        })
+        .collect()
+    }
+
+    /// Whether a picture begins a fill.
+    fn begins(steps: &[ProbeVolumeConfig]) -> bool {
+        steps[0].filling == 1 && steps.len() == MAX_STEPS as usize
+    }
+
     #[test]
-    fn the_volume_fills_in_one_picture_only_where_its_light_is_another_places() {
+    fn a_fill_reaches_every_probe_in_each_of_its_sweeps_over_a_few_pictures() {
+        for (updates, most_pictures) in UPDATES.into_iter().zip([7, 13, 17]) {
+            let mut volume = VolumeSchedule::new();
+            let mut pictures = vec![picture(&mut volume, Vec3::ZERO, false, Vec3::Y, updates)];
+            pictures.extend(fill_on(&mut volume, Vec3::ZERO, updates));
+            assert!(
+                pictures.len() <= most_pictures,
+                "{} pictures",
+                pictures.len()
+            );
+            let steps = pictures.concat();
+            assert_eq!(steps.len(), FILL_STEPS as usize);
+            for (sweep, steps) in FILL.iter().zip(steps.chunks(UPDATE_STRIDE as usize)) {
+                let mut reached = vec![0; TOTAL_PROBES as usize];
+                for step in steps {
+                    let [frame, stride, probes, _] = step.schedule;
+                    let due = (0..TOTAL_PROBES)
+                        .filter(|&probe| probe_updates_on_frame(probe, frame, stride));
+                    for probe in due.take(probes as usize) {
+                        reached[probe as usize] += 1;
+                    }
+                    assert_eq!((step.filling, step.anew_from), (1, sweep.anew_from));
+                    assert!(probes * step.rays <= RAYS_PER_FRAME);
+                }
+                let (near, far) = reached.split_at((sweep.grids * PROBES_PER_CASCADE) as usize);
+                assert!(
+                    near.iter().all(|&times| times == 1) && far.iter().all(|&times| times == 0)
+                );
+            }
+            // Cells enter once, in the first step.
+            assert!(steps[0].cascades.iter().all(|cascade| cascade.reset == 1));
+            assert!(steps[1..].iter().all(|step| step.schedule[3] == 0
+                && step.cascades.iter().all(|cascade| cascade.reset == 0)));
+            // From then on a picture takes its own step, which keeps every mean.
+            let after = picture(&mut volume, Vec3::ZERO, false, Vec3::Y, updates);
+            assert_eq!(after.len(), 1);
+            assert_eq!(after[0].schedule[2], updates);
+            assert_eq!(
+                (after[0].filling, after[0].anew_from),
+                (0, CASCADE_COUNT_U32)
+            );
+        }
+    }
+
+    #[test]
+    fn the_volume_fills_only_where_its_light_is_another_places() {
         let mut volume = VolumeSchedule::new();
-        let mut steps = |camera: Vec3, cut: bool, sun: Vec3| {
-            let steps = volume.prepare(camera, cut, sun, Vec3::splat(100.0));
-            volume.submitted();
-            steps
-        };
         let noon = Vec3::Y;
-        let first = steps(Vec3::ZERO, false, noon);
-        assert_eq!(first.len(), MAX_STEPS as usize, "a new volume");
-        // Every probe near the camera is reached in each sweep, and enters its cell once.
-        let frames: Vec<_> = first.iter().map(|step| step.schedule[0]).collect();
-        assert_eq!(frames, (0..MAX_STEPS).collect::<Vec<_>>());
-        assert!(first[0].cascades.iter().all(|cascade| cascade.reset == 1));
-        assert!(
-            first[1..].iter().all(|step| step.schedule[3] == 0
-                && step.cascades.iter().all(|cascade| cascade.reset == 0))
-        );
-        assert_eq!(steps(Vec3::ZERO, false, noon).len(), 1, "a still camera");
-        assert_eq!(steps(Vec3::X, false, noon).len(), 1, "a walk");
-        assert_eq!(
-            steps(Vec3::X, false, Vec3::X).len(),
-            1,
-            "a change of the Sun"
-        );
-        assert_eq!(
-            steps(Vec3::X, true, noon).len(),
-            MAX_STEPS as usize,
-            "a cut"
-        );
-        let jump = Vec3::X * 12.0;
-        assert_eq!(steps(jump, false, noon).len(), MAX_STEPS as usize, "a jump");
-        assert_eq!(steps(jump, false, noon).len(), 1);
+        let mut begins_at = |camera: Vec3, cut: bool, sun: Vec3| {
+            let begun = begins(&picture(&mut volume, camera, cut, sun, UPDATES[0]));
+            assert!(begun || volume.fill.is_none());
+            fill_on(&mut volume, camera, UPDATES[0]);
+            begun
+        };
+        assert!(begins_at(Vec3::ZERO, false, noon), "a new volume");
+        assert!(!begins_at(Vec3::ZERO, false, noon), "a still camera");
+        assert!(!begins_at(Vec3::X, false, noon), "a walk");
+        assert!(!begins_at(Vec3::X, false, Vec3::X), "a change of the Sun");
+        assert!(begins_at(Vec3::X, true, noon), "a cut");
+        assert!(begins_at(Vec3::X * 12.0, false, noon), "a jump");
+        assert!(!begins_at(Vec3::X * 12.0, false, noon));
+    }
+
+    #[test]
+    fn a_cut_during_a_fill_begins_another() {
+        let mut volume = VolumeSchedule::new();
+        for at in [0.0, 40.0, 0.0] {
+            let steps = picture(&mut volume, Vec3::X * at, true, Vec3::Y, UPDATES[0]);
+            assert!(begins(&steps) && steps[0].schedule[3] == 1);
+            assert!(!begins(&picture(
+                &mut volume,
+                Vec3::X * at,
+                false,
+                Vec3::Y,
+                UPDATES[0]
+            )));
+        }
     }
 
     #[test]
@@ -846,20 +1007,16 @@ mod tests {
             let mut fills = 0;
             for &cells in pictures.iter().cycle().take(120) {
                 at += f32::from(cells);
-                let steps = volume.prepare(Vec3::X * at, false, Vec3::Y, Vec3::ONE);
-                volume.submitted();
-                fills += usize::from(steps.len() > 1);
+                let steps = picture(&mut volume, Vec3::X * at, false, Vec3::Y, UPDATES[0]);
+                fills += usize::from(begins(&steps));
             }
             assert!(
                 fills <= 2,
                 "a new volume and the start: {fills} of {pictures:?}"
             );
             // A cut is one however fast the camera goes, and so is a jump soon after it stops.
-            let mut fills_at = |x: f32, cut| {
-                let steps = volume.prepare(Vec3::X * x, cut, Vec3::Y, Vec3::ONE);
-                volume.submitted();
-                steps.len() > 1
-            };
+            let mut fills_at =
+                |x: f32, cut| begins(&picture(&mut volume, Vec3::X * x, cut, Vec3::Y, UPDATES[0]));
             assert!(fills_at(at + 7.0, true));
             for _ in 0..6 {
                 assert!(!fills_at(at + 7.0, false));
@@ -872,11 +1029,13 @@ mod tests {
     fn a_step_updates_no_probe_with_the_four_beside_it() {
         // `evidence_beside` in blend.wgsl reads those while the step writes its own.
         let [x, _, z] = GRID_DIMS;
-        for beside in [1, x - 1, x, x * (z - 1)] {
-            assert_ne!(beside % UPDATE_STRIDE, 0);
+        for stride in SHARES.iter().map(|share| share.stride) {
+            for beside in [1, x - 1, x, x * (z - 1)] {
+                assert_ne!(beside % stride, 0);
+            }
+            // And all four that share a tile of distances, to the end of a grid.
+            assert_eq!(SHARED_EVERY % stride, 0);
         }
-        // And all four that share a tile of distances, in the cascade that a step ends with.
-        assert_eq!(SHARED_EVERY % UPDATE_STRIDE, 0);
         assert_eq!(PROBES_PER_CASCADE % SHARED_EVERY, 0);
     }
 
@@ -884,13 +1043,13 @@ mod tests {
     fn a_fill_whose_picture_was_never_submitted_is_asked_for_again() {
         let mut volume = VolumeSchedule::new();
         for _ in 0..2 {
-            let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE);
-            assert_eq!(steps.len(), MAX_STEPS as usize);
+            let steps = volume.prepare(Vec3::ZERO, false, (Vec3::Y, Vec3::ONE), UPDATES[0]);
+            assert!(begins(&steps));
         }
         volume.submitted();
         volume.invalidate();
-        let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE);
-        assert_eq!(steps.len(), MAX_STEPS as usize, "after a live edit");
+        let steps = picture(&mut volume, Vec3::ZERO, false, Vec3::Y, UPDATES[0]);
+        assert!(begins(&steps), "after a live edit");
     }
 
     #[test]

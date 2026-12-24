@@ -319,6 +319,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         effects.chain(self.prepared.three_d().into_iter().flat_map(|scene| {
             [
                 (GivesWay::LampShadows, scene.lamp_quality()),
+                (GivesWay::BouncedLight, scene.probe_quality()),
                 (GivesWay::Contact, scene.sun_penumbra_quality()),
                 (GivesWay::Contact, scene.ambient_occlusion_quality()),
                 (GivesWay::Reflections, scene.reflection_quality()),
@@ -363,11 +364,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     ) -> Result<(), crate::contribution::QualityError> {
         if let Some(scene) = self.prepared.three_d_mut()
             && let Some(result) = scene
-                .set_lamp_quality(name, value)
+                .set_part_quality(name, value)
                 .or_else(|| scene.set_sun_penumbra_quality(name, value))
                 .or_else(|| scene.set_ambient_quality(name, value))
-                .or_else(|| scene.set_reflection_quality(name, value))
-                .or_else(|| scene.set_hit_radiance_quality(name, value))
         {
             return result;
         }
