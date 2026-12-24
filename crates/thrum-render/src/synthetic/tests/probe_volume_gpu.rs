@@ -320,6 +320,106 @@ fn box_scene(doorway: bool, probes: bool) -> SyntheticScene {
     scene
 }
 
+/// The room with a doorway, its roof and its other three walls each a single plane that faces out.
+fn room_of_planes() -> SyntheticScene {
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    for (normal, across) in [
+        (Vec3::Y, Vec3::X),
+        (Vec3::X, Vec3::Z),
+        (Vec3::NEG_X, Vec3::NEG_Z),
+        (Vec3::NEG_Z, Vec3::X),
+    ] {
+        let first = u32::try_from(vertices.len()).expect("few corners");
+        for [u, v] in [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, 1.0]] {
+            let position = normal + across * u + normal.cross(across) * v;
+            vertices.push(SyntheticVertex {
+                position: position.to_array(),
+                normal: normal.to_array(),
+                uv: [0.0; 2],
+                tangent: across.extend(1.0).to_array(),
+            });
+        }
+        indices.extend([0, 1, 2, 2, 1, 3].map(|corner| first + corner));
+    }
+    let mut scene = box_scene(true, true);
+    // The first row is the floor, and the last three the wall with the doorway.
+    scene.instances.drain(1..5);
+    let walls = scene.instances.len();
+    for (slot, row) in (0..).zip(&mut scene.instances) {
+        row.ids[0] = slot;
+    }
+    let slot = u32::try_from(walls).expect("few rows");
+    scene
+        .instances
+        .push(cube(slot, 0, Vec3::new(0.0, 2.0, 0.0), Vec3::splat(2.0)));
+    let mut slots = vec![SyntheticMeshChoice::Cube; walls];
+    slots.push(SyntheticMeshChoice::Mesh(0));
+    scene.meshes = Some(Arc::new(SyntheticMeshes {
+        meshes: vec![SyntheticMesh { vertices, indices }],
+        slots,
+        updates: None,
+    }));
+    scene
+}
+
+/// Light a room bounces for itself: there in the first picture, followed within a second when a door
+/// opens, and the same whether its walls are solid or single planes.
+#[test]
+fn a_room_is_lit_at_once_follows_its_door_and_may_be_made_of_planes_gpu() {
+    let Some(base) = portable_device("a room, its door and its planes") else {
+        return;
+    };
+    let gpu = ray_device(&base.gpu, 10);
+    if gpu.capabilities.resolve_ray_structure(true) != RayStructureSelection::Enabled {
+        return;
+    }
+    let sun = sky_light(Vec3::new(0.15, 0.55, -0.82), 1.8);
+    let floor = |draw: &Draw<'_>, bytes: &[u8]| {
+        [1.2, -0.6].map(|z| linear_lum(rgb(&draw.scene.view, bytes, Vec3::new(0.0, 0.0, z))))
+    };
+    let mut open = Draw::new(&gpu, box_scene(true, true), sun);
+    let first = open.frame(true);
+    let first = floor(&open, &first);
+    let settled = open.settle(48);
+    let settled = floor(&open, &settled);
+
+    let mut door = box_scene(true, true);
+    let mut leaf = cube(8, 0, Vec3::new(0.0, 1.3, 2.2), Vec3::new(1.0, 1.3, 0.1));
+    door.instances.push(leaf);
+    let mut door = Draw::new(&gpu, door, sun);
+    let shut = door.settle(SETTLE_FRAMES);
+    let shut = floor(&door, &shut);
+    leaf.current[3][1] = -50.0;
+    leaf.previous = leaf.current;
+    door.scene.instances[8] = leaf;
+    door.prepared
+        .upload_instances(&gpu.queue, &door.scene.instances, &[8])
+        .expect("the open door");
+    let opened = door.settle(60);
+    let opened = floor(&door, &opened);
+
+    let mut planes = Draw::new(&gpu, room_of_planes(), sun);
+    let planes_bytes = planes.settle(SETTLE_FRAMES);
+    let planes = floor(&planes, &planes_bytes);
+    println!(
+        "floor by the door and at the back: first {first:.4?}, settled {settled:.4?}, shut {shut:.4?}, a second after opening {opened:.4?}, planes {planes:.4?}"
+    );
+    for at in 0..2 {
+        assert!(shut[at] < settled[at] * 0.2, "a shut room is dark");
+        // White walls pass light on many times, so this room is a slow one: its back is at a third in
+        // a second. Light that finds its way through a wall of no thickness may add to the last.
+        for (what, light, least, most) in [
+            ("first", first, 0.8, 1.25),
+            ("opened", opened, 0.3, 1.25),
+            ("planes", planes, 0.8, 1.7),
+        ] {
+            let share = light[at] / settled[at];
+            assert!((least..most).contains(&share), "{what} at {at}: {share:.2}");
+        }
+    }
+}
+
 /// Open ground with a white floor at y = 0 under open sky.
 fn open_ground_scene(probes: bool) -> SyntheticScene {
     let mut scene = base_scene([-1.3, 1.8, 1.2], [0.0, 0.0, -0.3], probes);

@@ -139,8 +139,9 @@ method is Majercik and others' dynamic diffuse probes, with the 2021 paper's pro
   from a sky it cannot see.
 - **Rest is steady, and a change hurries it.** A probe averages its first 32 updates and then keeps 97% of the old value.
   Each probe also keeps the mean and the spread of the light its rays see, and starts its average again when they stay to
-  one side of that mean. A door that opens or a lamp that goes out is followed in about a second. When the Sun's direction
-  or strength changes enough every probe keeps less for some frames.
+  one side of that mean. A room brightens with the door that opens it. One with white walls, which pass light on many
+  times, goes on filling for about two seconds. When the Sun's direction or strength changes enough every probe keeps
+  less for some frames.
 - **A new place is lit in its first picture.** A new volume, a cut, a live mesh or shader edit and a jump of five of the
   finest cells take the rest of a fill at once (`VolumeSchedule::prepare`): five sweeps of all the probes, each carrying
   light one bounce further. The first three only pass light on, and the last three keep to the two inner grids. A resize

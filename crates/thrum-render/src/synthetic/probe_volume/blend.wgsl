@@ -142,7 +142,7 @@ fn main(
         var closest_front_dir = vec3<f32>(0.0);
         var farthest_front_dist = 0.0;
         var farthest_front_dir = vec3<f32>(0.0);
-        var light = 0.0;
+        var light = vec3<f32>(0.0);
         var lit_rays = 0.0;
 
         for (var r = 0u; r < rays_per_probe; r = r + 1u) {
@@ -158,7 +158,7 @@ fn main(
             } else {
                 sheets += u32(kind == 3u);
                 escapes += u32(kind == 0u);
-                light += encoded_light(shared_rad[r]);
+                light += shared_rad[r];
                 lit_rays += 1.0;
                 if d < closest_front_dist {
                     closest_front_dist = d;
@@ -207,8 +207,9 @@ fn main(
         let age = select(prev_age, 0u, came_out || probe_config.params.x == 1.0);
         var keeps = min(f32(age) / f32(age + 1u), probe_config.params.w);
 
-        // Follow a change: a door opened, a lamp lit, a crowd gone by.
-        let sample = light / max(lit_rays, 1.0);
+        // Follow a change: a door opened, a lamp lit, a crowd gone by. The light is averaged before it
+        // is encoded, so the two rays that see out through a door count for what they bring.
+        let sample = encoded_light(light / max(lit_rays, 1.0));
         if !inside {
             if age == 0u {
                 st.seen = vec4<f32>(sample, 0.01 * sample * sample, 0.0, 0.0);
@@ -231,7 +232,7 @@ fn main(
         }
         if following > 0u {
             let since = f32(FOLLOWING_UPDATES - following);
-            keeps = min(keeps, (since + 0.5) / (since + 2.0));
+            keeps = min(keeps, (since + 0.5) / (since + 1.5));
             following -= 1u;
         }
         shared_hysteresis = select(keeps, 1.0, inside);
@@ -239,7 +240,7 @@ fn main(
         // The mean describes one place, so a probe that moves starts another. One that followed a
         // change goes on from the few samples its mean then holds.
         let restart = moved && prev_moves < RESTARTING_MOVES;
-        let held = select(age, 2u, following > 0u && age > 2u);
+        let held = select(age, 1u, following > 0u && age > 1u);
         let averaged = select(min(held + 1u, 32u), prev_age, inside);
         let next_age = select(averaged, 0u, restart);
         let next_moves = min(prev_moves + u32(moved), RESTARTING_MOVES);
