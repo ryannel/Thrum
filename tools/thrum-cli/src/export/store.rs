@@ -1,6 +1,7 @@
 //! The cooked store an export carries: the current publication only, with nothing older.
 
-use std::{fs, path::Path};
+use crate::fs;
+use std::path::Path;
 
 use thrum_asset::{AssetStore, ContentHash, portable_products};
 

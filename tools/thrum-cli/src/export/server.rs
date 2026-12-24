@@ -7,8 +7,8 @@
 //! game's folder, its engine and Cargo's sources at their own paths, so the build sees what a
 //! build on this Mac sees.
 
+use crate::fs::{self, Run as _};
 use std::{
-    fs,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -52,7 +52,7 @@ pub(super) fn export(
             .arg("-o")
             .arg(&launcher)
             .arg(&source);
-        let output = rustc.output()?;
+        let output = rustc.run_and_read()?;
         if output.status.success() {
             Ok(())
         } else {
@@ -124,11 +124,13 @@ fn in_container(
 ) -> Result<()> {
     let ready = Command::new("docker")
         .args(["info", "--format", "{{.OSType}}"])
-        .output();
+        .run_and_read();
     if !ready.is_ok_and(|output| output.status.success()) {
         return Err("thrum export --server builds the Linux host in a container on this Mac, and Docker is not running. Start Docker Desktop, then export again.".into());
     }
-    let release = Command::new(&plan.cargo.compiler).arg("-V").output()?;
+    let release = Command::new(&plan.cargo.compiler)
+        .arg("-V")
+        .run_and_read()?;
     let release = String::from_utf8(release.stdout)?;
     let release = release
         .split_whitespace()
@@ -139,7 +141,7 @@ fn in_container(
         .cargo_home
         .clone()
         .ok_or("thrum export --server needs Cargo's home folder")?;
-    let directory = plan.cargo.directory.canonicalize()?;
+    let directory = fs::canonicalize(plan.cargo.directory)?;
     let mut mounts: Vec<PathBuf> = vec![directory.clone()];
     let sdk = source::resolved_thrum(plan.cargo.metadata, plan.cargo.game)?;
     if sdk["source"].is_null()
@@ -161,7 +163,7 @@ fn in_container(
     let mut docker = Command::new("docker");
     docker.args(["run", "--rm", "--platform", platform]);
     for mount in &mounts {
-        let mount = mount.canonicalize().unwrap_or_else(|_| mount.clone());
+        let mount = fs::canonicalize(mount).unwrap_or_else(|_| mount.clone());
         let mount = mount.to_str().ok_or("a non-UTF-8 folder")?;
         docker.args(["--volume", &format!("{mount}:{mount}")]);
     }
@@ -171,7 +173,7 @@ fn in_container(
         let from = cargo_home.join(source);
         fs::create_dir_all(&from)?;
         // A shared registry may be a link to another Cargo home's.
-        let from = from.canonicalize()?;
+        let from = fs::canonicalize(&from)?;
         let from = from.to_str().ok_or("a non-UTF-8 Cargo home")?;
         docker.args([
             "--volume",
@@ -240,7 +242,7 @@ fn in_container(
         .args(build.get_args())
         .args(["-p", package, "--bin", binary]);
     docker.stderr(std::process::Stdio::inherit());
-    let output = docker.output()?;
+    let output = docker.run_and_read()?;
     if !output.status.success() {
         return Err(format!(
             "the Linux host did not build in the container {image}; see Cargo's messages above"

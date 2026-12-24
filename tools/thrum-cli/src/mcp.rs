@@ -1323,7 +1323,7 @@ mod tests {
         third.join().expect("the third page");
         drop(session);
         drop(tools);
-        std::fs::remove_dir_all(folder)?;
+        crate::fs::remove_dir_all(folder)?;
         Ok(())
     }
 

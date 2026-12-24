@@ -1,7 +1,5 @@
-use std::{
-    fs,
-    path::{Component, Path},
-};
+use crate::fs;
+use std::path::{Component, Path};
 
 use crate::source::{COMPILER, GAME_CRATE, PACKAGED, VERSION, dependency};
 
@@ -120,8 +118,7 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
     let test = format!(
         "#[test]\nfn game_starts() {{\n    assert!({crate_name}::game().test().is_ok());\n}}\n"
     );
-    fs::create_dir(folder)
-        .map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
+    fs::create_dir(folder).map_err(|error| error.to_string())?;
     let result = (|| {
         let template_files = match template {
             "platformer" => PLATFORMER,
@@ -164,7 +161,7 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
     })();
     if let Err(error) = result {
         let _cleanup = fs::remove_dir_all(folder);
-        return Err(format!("cannot write {}: {error}", folder.display()));
+        return Err(error.to_string());
     }
     Ok(())
 }

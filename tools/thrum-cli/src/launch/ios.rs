@@ -1,7 +1,7 @@
+use crate::fs::{self, Run as _};
 use std::{
     collections::BTreeMap,
     ffi::OsStr,
-    fs,
     io::{self, Write},
     path::{Path, PathBuf},
     process::Command,
@@ -40,7 +40,7 @@ pub(crate) fn prerequisites(compiler: &OsStr) -> Result<()> {
             "--target",
             "aarch64-apple-ios-sim",
         ])
-        .output()?;
+        .run_and_read()?;
     let library = String::from_utf8_lossy(&target.stdout);
     if !target.status.success() || !Path::new(library.trim()).is_dir() {
         return Err(Refusal::new(
@@ -51,7 +51,7 @@ pub(crate) fn prerequisites(compiler: &OsStr) -> Result<()> {
     }
     let sdk = Command::new("xcrun")
         .args(["--sdk", "iphonesimulator", "--show-sdk-path"])
-        .output()?;
+        .run_and_read()?;
     if !sdk.status.success() || String::from_utf8_lossy(&sdk.stdout).trim().is_empty() {
         return Err(Refusal::new(
             "missing-tool",
@@ -275,7 +275,7 @@ fn link_ios_staticlib(
         .arg(&staticlib)
         .arg(&shim_rs)
         .env("IPHONEOS_DEPLOYMENT_TARGET", MIN_IOS);
-    let output = rustc.output()?;
+    let output = rustc.run_and_read()?;
     if !output.status.success() {
         return Err(format!(
             "failed to link iOS simulator static library:\n{}",
@@ -289,7 +289,7 @@ fn link_ios_staticlib(
 fn package_ios_app(pkg_name: &str, staticlib: &Path, work: &Path) -> Result<(PathBuf, String)> {
     let sdk_out = Command::new("xcrun")
         .args(["--sdk", "iphonesimulator", "--show-sdk-path"])
-        .output()?;
+        .run_and_read()?;
     let sdk = String::from_utf8_lossy(&sdk_out.stdout).trim().to_owned();
     if !sdk_out.status.success() || sdk.is_empty() {
         return Err("could not locate iphonesimulator SDK".into());
@@ -389,7 +389,7 @@ fn package_ios_app(pkg_name: &str, staticlib: &Path, work: &Path) -> Result<(Pat
         .env("SDKROOT", &sdk)
         .env("CLANG_MODULE_CACHE_PATH", &cache)
         .env("SWIFT_MODULE_CACHE_PATH", &cache)
-        .output()?;
+        .run_and_read()?;
     if !swift_out.status.success() {
         return Err(format!(
             "swiftc failed to link iOS simulator app:\n{}",
@@ -409,7 +409,7 @@ fn simulator_device(preferred: Option<&str>) -> Result<String> {
     }
     let out = Command::new("xcrun")
         .args(["simctl", "list", "devices", "booted", "-j"])
-        .output()?;
+        .run_and_read()?;
     if !out.status.success() {
         return Err("failed to query booted iOS simulators via simctl".into());
     }
@@ -448,12 +448,12 @@ fn install_and_launch(
     drop(
         Command::new("xcrun")
             .args(["simctl", "terminate", udid, bundle_id])
-            .output(),
+            .run_and_read(),
     );
     let install = Command::new("xcrun")
         .args(["simctl", "install", udid])
         .arg(app)
-        .output()?;
+        .run_and_read()?;
     if !install.status.success() {
         return Err(format!(
             "simctl install failed: {}",
@@ -496,10 +496,10 @@ fn install_and_launch(
     }
     launch.args(&ios_env.sound_tap);
     let _ = cargo;
-    let status = launch.output()?;
+    let status = launch.run_and_read()?;
     if !status.status.success() {
         // Retry once on freshly booted simulator.
-        let retry = launch.output()?;
+        let retry = launch.run_and_read()?;
         if !retry.status.success() {
             return Err(format!(
                 "simctl launch failed: {}",

@@ -2,7 +2,8 @@
 //! any path: the page, the bound game, the sound mix's module when the game has sound, and the
 //! cooked store as static files.
 
-use std::{fs, io::Write as _, path::Path};
+use crate::fs::{self, Run as _};
+use std::{io::Write as _, path::Path};
 
 use serde_json::{Value, json};
 
@@ -36,7 +37,7 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Val
         ])
         .arg(folder)
         .arg(&wasm)
-        .status()?;
+        .run()?;
     if !status.success() {
         return Err("wasm-bindgen refused the game. See its error above".into());
     }

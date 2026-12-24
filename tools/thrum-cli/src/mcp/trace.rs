@@ -2,9 +2,9 @@
 //! A separate replay owns its display, world, save backend and submissions.
 mod pixels;
 use super::{Mode, ProcessEnvironment, Session, Value, json};
+use crate::fs;
 use crate::{Result, refusal::Refusal};
 use std::{
-    fs,
     io::{self, Write as _},
     path::{Path, PathBuf},
 };
@@ -31,10 +31,7 @@ impl Session<'_> {
             std::process::id(),
             self.serial
         ));
-        let mut file = fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&path)?;
+        let mut file = fs::open_as(&path, fs::File::options().create_new(true).write(true))?;
         let export = Export(path);
         let mut offset = 0;
         loop {
@@ -155,7 +152,7 @@ impl Session<'_> {
             export = self.export(tick)?;
             export.0.clone()
         };
-        if !path.is_file() || path.metadata()?.len() > 128 * 1024 * 1024 {
+        if !path.is_file() || fs::metadata(&path)?.len() > 128 * 1024 * 1024 {
             return Ok(refusal(
                 "T0902",
                 format!("{} is unavailable or exceeds 128 MiB", path.display()),

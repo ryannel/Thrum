@@ -4,9 +4,9 @@ mod broker;
 mod polls;
 pub(crate) use broker::MAX_REQUESTS;
 
+use crate::fs::{self, Run as _};
 use std::{
     ffi::OsString,
-    fs,
     io::{self, BufRead as _, BufReader, Read as _, Write as _},
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     path::{Path, PathBuf},
@@ -313,7 +313,7 @@ fn open(address: &str, browser: &Browser) -> Result<()> {
     } else {
         Command::new("xdg-open")
     };
-    let status = command.arg(address).stdin(Stdio::null()).status()?;
+    let status = command.arg(address).stdin(Stdio::null()).run()?;
     if status.success() {
         Ok(())
     } else {

@@ -7,13 +7,16 @@
 //! On a Mac the set also gets the library and the program that a running game reloads into. Both are
 //! linked from its crates, once.
 
+// Compiled into the SDK's build script too, with nothing but Rust's own library, and it names its files itself.
+#[expect(clippy::disallowed_methods, reason = "it has no `crate::fs`")]
 mod objects;
+#[expect(clippy::disallowed_methods, reason = "it has no `crate::fs`")]
 mod set;
 
+use crate::fs::{self, Run as _};
 use std::{
     collections::BTreeMap,
     ffi::OsString,
-    fs::{self, File},
     path::{Path, PathBuf},
     process::Command,
     sync::{Mutex, PoisonError},
@@ -196,7 +199,7 @@ impl Cargo<'_> {
         tree.args(["--target", PAGE, "--edges", "normal", "--invert", BROWSER]);
         let tree = tree
             .args(["--prefix", "depth", "--format", " {p}"])
-            .output()?;
+            .run_and_read()?;
         let tree = String::from_utf8_lossy(&tree.stdout);
         let game = self.game["name"].as_str().unwrap_or_default();
         let Some(brings) = brings(&tree, game) else {
@@ -299,7 +302,7 @@ pub(crate) fn once(file: &Path, make: impl FnOnce(&Path) -> Result<()>) -> Resul
     let folder = file.parent().ok_or("a shared file has no folder")?;
     fs::create_dir_all(folder)?;
     // Another game may be making the same one.
-    let lock = File::create(folder.join("lock"))?;
+    let lock = fs::create(folder.join("lock"))?;
     lock.lock()?;
     if !file.is_file() {
         let staged = file.with_extension("new");
@@ -328,7 +331,7 @@ pub(crate) fn compiler_identity(cargo: &Cargo<'_>) -> Vec<u8> {
             .find(|file| file.is_file())
             .unwrap_or_else(|| named.to_owned())
     };
-    let file = file.canonicalize().unwrap_or(file);
+    let file = fs::canonicalize(&file).unwrap_or(file);
     let mut identity = cargo.compiler.as_encoded_bytes().to_owned();
     identity.extend(file.as_os_str().as_encoded_bytes());
     if let Ok(data) = fs::metadata(&file) {
@@ -342,7 +345,7 @@ pub(crate) fn compiler_identity(cargo: &Cargo<'_>) -> Vec<u8> {
         && let Ok(version) = Command::new(&cargo.compiler)
             .arg("-vV")
             .current_dir(cargo.directory)
-            .output()
+            .run_and_read()
     {
         identity.extend(version.stdout);
     }

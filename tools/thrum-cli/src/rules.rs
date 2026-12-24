@@ -5,9 +5,9 @@ pub(crate) mod package;
 pub(crate) mod probe;
 pub(crate) mod warm;
 
+use crate::fs::{self, Run as _};
 use std::{
     collections::BTreeMap,
-    fs,
     io::Write,
     path::{Path, PathBuf},
     process::Command,
@@ -63,8 +63,7 @@ impl Cargo<'_> {
             use std::os::unix::fs::PermissionsExt;
             let cargo = bin.join("cargo");
             if cargo.is_absolute()
-                && cargo
-                    .metadata()
+                && fs::metadata(&cargo)
                     .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
             {
                 return Command::new(cargo);
@@ -107,7 +106,7 @@ pub(crate) fn compiler(
         .args(["which", "rustc"])
         .current_dir(directory)
         .stderr(std::process::Stdio::inherit())
-        .output()
+        .run_and_read()
     else {
         return Ok("rustc".into());
     };
@@ -923,11 +922,11 @@ impl CheckedBy {
 /// Run a Cargo build with what is already downloaded. Reading the game's metadata downloaded all it
 /// needs, but Cargo may still ask the network, holding a lock that every other Cargo waits for.
 pub(crate) fn without_network(command: &mut Command) -> std::io::Result<std::process::Output> {
-    let output = command.env("CARGO_NET_OFFLINE", "true").output()?;
+    let output = command.env("CARGO_NET_OFFLINE", "true").run_and_read()?;
     if output.status.success() || !String::from_utf8_lossy(&output.stderr).contains("offline") {
         return Ok(output);
     }
-    command.env_remove("CARGO_NET_OFFLINE").output()
+    command.env_remove("CARGO_NET_OFFLINE").run_and_read()
 }
 
 /// Check changed rules with the commands of the last Cargo run. None means Cargo should try
