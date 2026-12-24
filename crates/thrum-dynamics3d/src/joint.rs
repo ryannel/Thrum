@@ -371,7 +371,7 @@ fn encode_some<const COUNT: usize>(numbers: Option<[N; COUNT]>, digest: &mut Dig
     encode_all(numbers.as_ref().map_or(&[], |numbers| numbers), digest);
 }
 
-fn encode_all(numbers: &[N], digest: &mut Digest<'_>) {
+pub(crate) fn encode_all(numbers: &[N], digest: &mut Digest<'_>) {
     for number in numbers {
         number.encode(digest);
     }
@@ -385,7 +385,7 @@ fn decode_some<const COUNT: usize>(
         .transpose()
 }
 
-fn decode_all<const COUNT: usize>(
+pub(crate) fn decode_all<const COUNT: usize>(
     reader: &mut StateReader<'_>,
 ) -> Result<[N; COUNT], StateDecodeError> {
     let mut numbers = [N::ZERO; COUNT];

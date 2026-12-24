@@ -12,7 +12,7 @@ use thrum_render::contribution::{
 use thrum_render::runtime::FrameError;
 
 use crate::batch::{FillVertex, LineInstance, Payload, TileHeader};
-use crate::feed::{MESH, PARTS, PATH, Part, SOLIDS, Snapshot, TILES};
+use crate::feed::{MARKS, MESH, PARTS, PATH, Part, SOLIDS, Snapshot, TILES};
 use crate::solid::SolidVertex;
 use crate::{OverlayFeed, OverlayLayers, OverlayStyle};
 
@@ -87,7 +87,7 @@ struct FrameView {
     layers: OverlayLayers,
 }
 
-/// One part's two GPU buffers: the side drawn and the side being filled.
+/// One part's two GPU buffers: the side last drawn and the side being filled.
 struct Sides {
     buffers: [wgpu::Buffer; 2],
     capacity: [u64; 2],
@@ -126,6 +126,8 @@ struct Gpu {
     fill: thrum_render::runtime::RenderPipeline,
     line: thrum_render::runtime::RenderPipeline,
     marker: thrum_render::runtime::RenderPipeline,
+    /// The marks' lines, and their dots.
+    marks: [thrum_render::runtime::RenderPipeline; 2],
     solid: thrum_render::runtime::RenderPipeline,
     parts: [Sides; PARTS],
 }
@@ -221,8 +223,23 @@ impl Sides {
         }
     }
 
+    /// The side that this recording draws and what is in it: the new one from the recording that
+    /// copies the last of it, since the copies come before the passes.
+    fn shown(&self) -> (usize, &Payload) {
+        match &self.job {
+            Some(job) if !job.refused && job.tentative == job.length() => {
+                (1 - self.front, &job.part.payload)
+            }
+            _ => (self.front, &self.drawn.payload),
+        }
+    }
+
     fn payload(&self) -> &Payload {
-        &self.drawn.payload
+        self.shown().1
+    }
+
+    fn buffer(&self) -> &wgpu::Buffer {
+        &self.buffers[self.shown().0]
     }
 }
 
@@ -419,38 +436,42 @@ impl Gpu {
         if let Some(target) = colour_only[0].as_mut() {
             target.write_mask = wgpu::ColorWrites::COLOR;
         }
-        let pipeline = |entry: &str, buffers: &[Option<wgpu::VertexBufferLayout<'_>>]| {
-            surface.device.render(&wgpu::RenderPipelineDescriptor {
-                label: Some(PASS),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some(&format!("{entry}_vertex")),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    buffers,
-                },
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(&format!("{entry}_fragment")),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    targets: &colour_only,
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
-        let grid = pipeline("grid", &[]);
-        let fill = pipeline("fill", &[Some(fill_layout())]);
-        let line = pipeline("line", &[Some(line_layout())]);
-        let marker = pipeline("marker", &[Some(line_layout())]);
+        let pair =
+            |vertex: &str, fragment: &str, buffers: &[Option<wgpu::VertexBufferLayout<'_>>]| {
+                surface.device.render(&wgpu::RenderPipelineDescriptor {
+                    label: Some(PASS),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some(&format!("{vertex}_vertex")),
+                        compilation_options: wgpu::PipelineCompilationOptions::default(),
+                        buffers,
+                    },
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some(&format!("{fragment}_fragment")),
+                        compilation_options: wgpu::PipelineCompilationOptions::default(),
+                        targets: &colour_only,
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+        let grid = pair("grid", "grid", &[]);
+        let fill = pair("fill", "fill", &[Some(fill_layout())]);
+        let line = pair("line", "line", &[Some(line_layout())]);
+        let marker = pair("marker", "marker", &[Some(line_layout())]);
+        let marks = [("line", "mark_line"), ("marker", "mark_dot")]
+            .map(|(vertex, fragment)| pair(vertex, fragment, &[Some(line_layout())]));
         let solid = solid_pipeline(surface, &module, &statics_layout);
         let vertex = wgpu::BufferUsages::VERTEX;
         let parts = [
             Sides::new(device, vertex, None),
             Sides::new(device, wgpu::BufferUsages::STORAGE, Some(&tile_layout)),
+            Sides::new(device, vertex, None),
             Sides::new(device, vertex, None),
             Sides::new(device, vertex, None),
         ];
@@ -468,6 +489,7 @@ impl Gpu {
             fill,
             line,
             marker,
+            marks,
             solid,
             parts,
         }
@@ -645,7 +667,7 @@ impl SceneContribution for NavOverlay {
         // The newest part waits for the one in flight, so a part that changes every frame
         // still reaches the screen.
         let parts = snapshot.map(|snapshot| snapshot.parts);
-        for index in [MESH, TILES, PATH, SOLIDS] {
+        for index in 0..PARTS {
             let sides = &gpu.parts[index];
             let Some(part) = parts.as_ref().map(|parts| &parts[index]) else {
                 break;
@@ -687,7 +709,7 @@ impl SceneContribution for NavOverlay {
             let count = solids.payload().counts[0];
             if view.layers.solids && count > 0 {
                 pass.set_pipeline(&gpu.solid);
-                pass.set_vertex_buffer(0, solids.buffers[solids.front].slice(..));
+                pass.set_vertex_buffer(0, solids.buffer().slice(..));
                 pass.draw(0..count, 0..1);
             }
             return;
@@ -696,7 +718,7 @@ impl SceneContribution for NavOverlay {
         let Some(tile_groups) = tiles.groups.as_ref() else {
             return;
         };
-        pass.set_bind_group(3, &tile_groups[tiles.front], &[]);
+        pass.set_bind_group(3, &tile_groups[tiles.shown().0], &[]);
         if index == GRID_INDEX {
             if view.layers.tiles && tiles.payload().counts[0] > 0 {
                 pass.set_pipeline(&gpu.grid);
@@ -706,7 +728,7 @@ impl SceneContribution for NavOverlay {
         }
         let mesh = &gpu.parts[MESH];
         let payload = mesh.payload();
-        let buffer = &mesh.buffers[mesh.front];
+        let buffer = mesh.buffer();
         let [fills, outlines, tile_edges, portals] = payload.counts;
         if view.layers.mesh && fills > 0 {
             pass.set_pipeline(&gpu.fill);
@@ -733,8 +755,7 @@ impl SceneContribution for NavOverlay {
         let path = &gpu.parts[PATH];
         let [segments, markers, ..] = path.payload().counts;
         if view.layers.path && segments + markers > 0 {
-            let buffer = &path.buffers[path.front];
-            pass.set_vertex_buffer(0, buffer.slice(..));
+            pass.set_vertex_buffer(0, path.buffer().slice(..));
             if segments > 0 {
                 pass.set_pipeline(&gpu.line);
                 pass.draw(0..6, 0..segments);
@@ -742,6 +763,15 @@ impl SceneContribution for NavOverlay {
             if markers > 0 {
                 pass.set_pipeline(&gpu.marker);
                 pass.draw(0..6, segments..segments + markers);
+            }
+        }
+        let marks = &gpu.parts[MARKS];
+        let [lines, dots, ..] = marks.payload().counts;
+        if view.layers.marks && lines + dots > 0 {
+            pass.set_vertex_buffer(0, marks.buffer().slice(..));
+            for (pipeline, range) in gpu.marks.iter().zip([0..lines, lines..lines + dots]) {
+                pass.set_pipeline(pipeline);
+                pass.draw(0..6, range);
             }
         }
     }
@@ -775,7 +805,7 @@ impl SceneContribution for NavOverlay {
         if let Some(extent) = gpu.extent_tentative.take() {
             gpu.extent = extent;
         }
-        let drawn = [MESH, TILES, PATH, SOLIDS].map(|index| gpu.parts[index].drawn.revision);
+        let drawn = std::array::from_fn(|index| gpu.parts[index].drawn.revision);
         self.feed.record(|stats| {
             stats.drawn = drawn;
             stats.uploaded_bytes += uploaded;

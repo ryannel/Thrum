@@ -608,7 +608,8 @@ fn pause_holds_recordings_replay_at_every_committed_tick() -> Result {
 }
 
 /// (11) A solo game that paused once with a pausing modal and once with `Pause::on()`,
-/// recorded and saved by the revision before modal holds.
+/// saved by the revision before modal holds, and recorded again when digests began to leave out
+/// what no entity holds.
 mod kept {
     use super::{TICK, cards};
     use thrum::prelude::*;

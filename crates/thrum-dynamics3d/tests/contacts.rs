@@ -950,3 +950,54 @@ fn kinematic_cuboid_pushes_dynamic_cuboid_sphere_and_capsule() {
         );
     }
 }
+
+/// What a tool draws: a crate on the ground and a second on top of it, with the weight at each place.
+#[test]
+fn a_step_says_where_things_press_and_how_hard() {
+    let level = flat_box_level();
+    let crate_at = |id, y| BodyEntry {
+        id: StableId(id),
+        body: make_body_with_mass(
+            BodyShape::Cuboid {
+                half_extents: v(0.5, 0.5, 0.5),
+            },
+            n(100.0),
+            v(0.0, y, 0.0),
+            Turn::IDENTITY,
+        ),
+    };
+    let mut bodies = vec![crate_at(1, 0.5), crate_at(2, 1.5)];
+    let (mut contacts, mut step) = (Contacts::new(), BodyStep::new());
+    let settings = Settings::default();
+    let ground = LevelInput {
+        level: &level,
+        layers: 1,
+        friction: n(0.6),
+        restitution: N::ZERO,
+        piece_ids: None,
+    };
+    for tick in 0..30 {
+        let events = &mut Vec::new();
+        step.step_with_level(
+            tick,
+            &settings,
+            &mut bodies,
+            Some(ground),
+            &mut contacts,
+            events,
+        )
+        .expect("step");
+    }
+    let carried = |height: f32| {
+        let here = step
+            .presses(settings.tick)
+            .filter(|press| (press.point.y - n(height)).abs() < n(0.05));
+        here.fold(N::ZERO, |sum, press| {
+            assert!(press.normal.y.abs() > n(0.99), "{press:?}");
+            sum + press.load
+        })
+    };
+    let (ground, between) = (carried(0.0), carried(1.0));
+    assert!((ground - n(1962.0)).abs() < n(20.0), "{ground:?} N");
+    assert!((between - n(981.0)).abs() < n(10.0), "{between:?} N");
+}

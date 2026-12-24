@@ -281,13 +281,14 @@ impl Collider3d {
     /// assert_eq!(feet, Collider3d::cuboid(1, 2, 1).offset(0, 1, 0));
     /// ```
     pub fn standing(self) -> Self {
-        let lowest = self
-            .parts()
-            .iter()
-            .map(Part::lowest)
-            .reduce(Num::min)
-            .unwrap_or(Num::ZERO);
+        let lowest = self.lowest();
         self.each(|part| part.offset.y -= lowest)
+    }
+
+    /// The height of its lowest point.
+    pub(crate) fn lowest(&self) -> Num {
+        let parts = self.parts().iter().map(Part::lowest);
+        parts.reduce(Num::min).unwrap_or(Num::ZERO)
     }
 
     /// Shift the shape from where it now stands about its entity's origin.

@@ -1,4 +1,4 @@
-# Set the weather outdoors
+# Weather, lakes and rivers
 
 A 3D scene can stand under a sky with clouds that drift and a wind that blows. Rules set the weather
 and ask about it, so what a player sees is what the rules know. Speeds are metres a second.
@@ -139,6 +139,131 @@ fn go_on(save: Restored<Checkpoint>, mut weather: ResMut<Weather>) {
 }
 ```
 
+## Pour a lake
+
+Water goes into a level as a box or a model does, and it needs a [`Terrain`](worlds.md) to lie on: the scene's own
+ground, or one a rule loads. `Terrain::flat(128)` is level ground 128 m across.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn park(scene: &mut Scene) {
+    let ground = Terrain::flat(128).material(SoilAsset::GRASS).shore(SoilAsset::SAND);
+    scene.ground(ground.on(GROUND));
+    scene.weather(Weather::fair());
+    scene.on_enter(dig);
+}
+
+fn dig(mut level: LevelMut3d) {
+    level.pour(Water::lake((0, 0)).dug(20, 3));
+}
+```
+
+`Water::lake((x, z))` fills the hollow around a place, to 0.3 m short of where it would run over. `.height(y)` puts
+its surface at a height you choose. `.dug(radius, depth)` digs the hollow first, on ground that has none, with a beach
+that slopes gently in and a shore that wanders.
+
+`.shore(SoilAsset::SAND)` on the terrain is the soil under the water and along its edge. Where there is no water there
+is no shore, so a hollow without a lake keeps its grass.
+
+## Run a river
+
+A river is the line it follows, from its source to its end. You give the course and not the height.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn valley(x: Num, z: Num) -> Num {
+    let sides = x * x / 200;
+    let fall = (z - 60).abs() / 100;
+    let hollow = (Num::ONE - (x * x + (z - 60) * (z - 60)) / 2000).max(Num::ZERO) * 4;
+    sides + fall - hollow
+}
+
+fn dale(scene: &mut Scene) {
+    let ground = Terrain::shaped(256, 1, valley)
+        .material(SoilAsset::GRASS)
+        .steep(SoilAsset::ROCK)
+        .shore(SoilAsset::GRAVEL);
+    scene.ground(ground.on(GROUND));
+    scene.on_enter(fill);
+}
+
+fn fill(mut level: LevelMut3d) {
+    level.pour(Water::lake((0, 60)));
+    level.pour(Water::river([(6, -120), (-8, -70), (8, -20), (0, 20)]).width(6).depth(0.6));
+}
+```
+
+The river cuts its own bed. It finds its level from the ground under the line, falls all the way and meets the lake
+flush. It runs fast and white where the ground is steep and slow where it is flat, and the outside of a bend is deeper.
+`.width` is 6 m and `.depth` 0.6 m unless you say, and a deeper river runs faster. Cells of a quarter of the width or
+less are needed to cut it, and smaller ones give a rounder bank.
+
+A river ends in a lake, in a river poured before it, or at the edge of the ground. It may start in a lake. Pour what a
+river ends in before the river.
+
+`pour` returns a `LevelPiece`, and `level.remove(river)` takes the river out: its bed closes, because the ground you gave
+is kept as it was. Water is saved, rewound and sent to a player who joins late with the rest of the level. Pouring and
+removing work the whole ground out again. That takes 10 ms on ground of 256 cells a side and over half a second on 1,024,
+so do them as a scene opens or behind a cut.
+
+A [content record](rules.md) can hold a `Water`, as `Lake(at: (0, 60))` or
+`River(along: [(6, -120), (0, 20)], width: 6)`.
+
+## Wade, swim and float
+
+`level.water(place)` takes a point or an `(x, z)` and gives `None` on dry land, or a `WaterAt`:
+
+| Field | What it is |
+|---|---|
+| `height` | The height of the still surface |
+| `depth` | From the surface to the bed |
+| `flow` | The current, a `Vec3`. Zero in a lake |
+
+Water stops nothing and pushes nothing by itself. A character walks along the bed until a rule lifts them:
+
+```rust
+use thrum::prelude::*;
+
+/// What water makes of a walker's pace: it slows a wader, and the current pushes.
+fn wade(pace: Vec3, at: Vec3, water: WaterAt) -> Vec3 {
+    let drag = ((water.height - at.y) / 2).max(Num::ZERO).min(num(0.7));
+    pace * (Num::ONE - drag) + water.flow * drag
+}
+
+/// How fast a swimmer rises: up to 1.5 m a second, until 1.3 m of them are under water.
+fn lift(at: Vec3, water: WaterAt) -> Option<Num> {
+    let under = water.height - at.y;
+    (under > num(1.3)).then(|| ((under - num(1.3)) * 3).min(num(1.5)))
+}
+
+#[derive(Component)]
+struct Leaf;
+
+fn drift(level: Level3d, mut leaves: Query<&mut Transform3d, With<Leaf>>, tick: Tick) {
+    for at in &mut leaves {
+        if let Some(water) = level.water(at.position) {
+            at.position += water.flow * tick.dt();
+            at.position.y = water.height;
+        }
+    }
+}
+```
+
+Use `wade` on the pace of [the walker](levels3d.md#move-a-character), and set their fall to what `lift` gives. The current
+near a bank turns gently away from it, so what drifts on a river comes to its end.
+
+The surface a rule reads is still. The picture draws waves on it, higher as the weather's wind rises, up to 0.3 m in a
+storm. They are only seen, and a body from [`Body3d`](bodies.md) falls through water as through air. Water is drawn
+through an open hull.
+
+`examples/valley` in Thrum's repository is this valley with leaves on its river and somebody to wade in.
+
 ## Test it
 
 A test reads the weather as it reads any resource, with no window and no feature.
@@ -167,13 +292,50 @@ fn a_storm_takes_forty_seconds() -> Result {
 }
 ```
 
+Water is there in a test too.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn bowl(x: Num, z: Num) -> Num {
+    (x * x + z * z) / 100
+}
+
+fn fill(mut level: LevelMut3d) {
+    level.pour(Water::lake((0, 0)).height(2));
+}
+
+#[test]
+fn the_pond_is_two_metres_deep() -> Result {
+    let game = Game::new("Pond")
+        .scene(|scene: &mut Scene| {
+            scene.ground(Terrain::shaped(64, 1, bowl).on(GROUND));
+            scene.on_enter(fill);
+        })
+        .test()?;
+    let water = game.level3d().water((0, 0)).expect("the middle is wet");
+    assert_eq!((water.height, water.depth), (num(2.0), num(2.0)));
+    assert!(game.level3d().water((20, 0)).is_none());
+    Ok(())
+}
+```
+
 ## When something goes wrong
+
+`trace` in [`thrum mcp`](agent.md) lists each lake with its brim and each river with its level, slope and speed at the
+points you gave.
 
 | What you see | Why, and what to do |
 |---|---|
 | `T0201` for `Weather` | A rule asks for the weather in a scene that has none. Add `scene.weather(Weather::fair())` to the scene. |
 | The first start takes some seconds longer than the next | The computer is compiling shaders, with clouds or without. It keeps them, so the next start takes a second or two. |
 | A new turn starts at every tick and never arrives | The rule asks for a different weather each tick, such as one with a new `.wind`. Ask for one weather, and use `set_wind` for the wind. |
+| [`T0620`](errors.md) | The lake has no hollow to fill, or would run over. The message gives the highest `.height` that holds. Use it, or `.dug`. |
+| [`T0621`](errors.md) | The river is under four cells wide, falls more than 1 m in 8, or would cut over 6 m into a hill. The message names the place: move that point, widen the river or use smaller cells. |
+| [`T0622`](errors.md) | There is no `Terrain`, it has over 1,024 cells a side, or a rule pours and then loads. The message says which. |
+| Water was removed and the ground still shows it | Keep the `LevelPiece` that `pour` returned, and give that one to `remove`. |
 | The storm is over at once | Another rule still says `turn_to(Weather::fair(), ..)`. One rule should choose the weather. |
 
 [Save progress and replays](saves.md)

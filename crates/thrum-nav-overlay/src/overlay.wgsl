@@ -245,6 +245,26 @@ fn offset_pixels(clip: vec4<f32>, point: vec3<f32>, offset: vec3<f32>) -> f32 {
     return shade(vec4(colour, input.colour.a * coverage));
 }
 
+// ---- Marks: lines and dots, each of its own colour in a dark casing ----
+
+fn mark(input: LineOut, distance: f32) -> vec4<f32> {
+    let coverage = clamp(input.half_width + 0.5 - distance, 0.0, 1.0);
+    if coverage <= 0.0 { discard; }
+    let casing = clamp(distance - (input.half_width - 1.5), 0.0, 1.0);
+    let colour = mix(input.colour.rgb, vec3(0.012), casing);
+    // What is hidden shows through, fainter.
+    let seen = select(1.0, 0.4, hidden(input.position));
+    return shade(vec4(colour, input.colour.a * coverage * seen));
+}
+
+@fragment fn mark_line_fragment(input: LineOut) -> @location(0) vec4<f32> {
+    return mark(input, abs(input.offset.x));
+}
+
+@fragment fn mark_dot_fragment(input: LineOut) -> @location(0) vec4<f32> {
+    return mark(input, length(input.offset));
+}
+
 // ---- Solids: opaque, depth-tested and written in their own pass before the overlay ----
 
 struct SolidOut {

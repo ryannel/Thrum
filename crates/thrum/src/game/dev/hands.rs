@@ -37,6 +37,8 @@ pub(crate) struct Hand {
     with_pad: Option<u32>,
     left_stick: Option<[f32; 2]>,
     right_stick: Option<[f32; 2]>,
+    /// How far the left and the right one are pulled.
+    triggers: Option<[f32; 2]>,
     pointer: Option<[f64; 2]>,
     ticks: Option<u32>,
 }
@@ -201,7 +203,11 @@ impl Hand {
                 ups.push(Raw::Key(format!("{key:?}"), false));
             }
         }
-        if !self.pad.is_empty() || self.left_stick.is_some() || self.right_stick.is_some() {
+        let sticks = [(0, self.left_stick), (2, self.right_stick)];
+        if !self.pad.is_empty()
+            || sticks.iter().any(|(_, stick)| stick.is_some())
+            || self.triggers.is_some()
+        {
             let idle = PadReading {
                 connected: true,
                 ..PadReading::default()
@@ -214,11 +220,14 @@ impl Hand {
                 }
                 reading.set(button.button().expect("a listed button"), true);
             }
-            for (axis, stick) in [(0, self.left_stick), (2, self.right_stick)] {
+            for (axis, stick) in sticks {
                 if let Some([x, y]) = stick {
                     reading.axes[axis] = x.clamp(-1.0, 1.0);
                     reading.axes[axis + 1] = y.clamp(-1.0, 1.0);
                 }
+            }
+            if let Some(pulled) = self.triggers {
+                reading.axes[4..].copy_from_slice(&pulled.map(|pull| pull.clamp(0.0, 1.0)));
             }
             if !pad.connected {
                 downs.push(raw_pad(idle));
@@ -379,6 +388,7 @@ impl TestGame {
             && hand.pad.is_empty()
             && hand.left_stick.is_none()
             && hand.right_stick.is_none()
+            && hand.triggers.is_none()
             && hand.pointer.is_none();
         if ticks > MOST_TICKS {
             return Err(Error::invalid(

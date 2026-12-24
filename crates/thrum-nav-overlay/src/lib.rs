@@ -15,7 +15,9 @@
 //! 4. every polygon edge or portal along a tile boundary once as a **tile edge** in the usable tile colour,
 //!    at mesh height, so a usable tile's outline follows its mesh and never lands on what stands on it;
 //! 5. the **portals** inside tiles in a lighter colour over the outlines, so the mesh's boundary stays dark;
-//! 6. the **paths**, each a bright ribbon with a marker at each corner.
+//! 6. the **paths**, each a bright ribbon with a marker at each corner;
+//! 7. the **marks** ([`OverlayMark`]), lines and dots that the caller gives a colour each, such as the joints
+//!    between bodies. They show through what stands in front of them, but fainter.
 //!
 //! Lines keep a minimum width in pixels, so they stay visible at a distance, and a path ribbon also keeps a
 //! world width, so it reads at walking height.
@@ -27,11 +29,12 @@
 //!
 //! A game creates a [`NavOverlay`], keeps its [`OverlayFeed`] and adds the overlay to the scene, alone or in a
 //! [`SceneContributions`](thrum_render::contribution::SceneContributions) list. Each frame it hands the feed
-//! the newest geometry. The feed keeps four parts (mesh, tiles, path and solids) apart and rebuilds the
+//! the newest geometry. The feed keeps five parts (mesh, tiles, path, solids and marks) apart and rebuilds the
 //! vertex data of a part only when that part changed, on the caller's thread. The contribution copies a
 //! changed part to the GPU in bounded staged copies, at most [`OverlayStyle::upload_budget`] bytes a frame,
-//! into the side of a double buffer it is not drawing, and draws the new side only once every copy has been
-//! submitted. A discarded frame commits nothing.
+//! into the side of a double buffer it is not drawing, and draws the new side from the frame that copies the
+//! last of it. So what fits in one frame's copies is on the screen in the frame after the setter, and marks keep
+//! up with what moves. A discarded frame commits nothing.
 //!
 //! ```no_run
 //! use thrum_nav_overlay::{NavOverlay, OverlayLayers, OverlaySolid, OverlayStyle};
@@ -59,10 +62,12 @@
 mod batch;
 mod feed;
 mod gpu;
+mod mark;
 mod solid;
 mod style;
 
 pub use feed::{OverlayFeed, OverlayStats};
 pub use gpu::{GRID_PASS, NavOverlay, PASS, SOLIDS_PASS};
+pub use mark::OverlayMark;
 pub use solid::OverlaySolid;
 pub use style::{OverlayLayers, OverlayStyle};

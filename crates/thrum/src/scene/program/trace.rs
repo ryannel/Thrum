@@ -155,7 +155,7 @@ impl Observation {
             }
         }
         if let Some(before) = &self.level3d {
-            let after = c.state.level3d.recipe.trace_pieces();
+            let after = c.state.level3d.trace_pieces();
             if before != &after {
                 changes.push(json!({"kind":"level3d","before":before,"after":after}));
             }
@@ -255,7 +255,7 @@ impl RuleTrace {
             seats: Vec::new(),
             reads: BTreeSet::new(),
             level: crate::level::edits(sig).then(|| c.state.level.trace_pieces()),
-            level3d: crate::level3d::edits(sig).then(|| c.state.level3d.recipe.trace_pieces()),
+            level3d: crate::level3d::edits(sig).then(|| c.state.level3d.trace_pieces()),
             transition: transition(c),
             offers: c.state.offers.clone(),
             roster: c.state.roster.clone(),
