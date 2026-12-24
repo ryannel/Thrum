@@ -46,6 +46,18 @@ struct Used {
 }
 
 impl Used {
+    /// What one scene's rules, conditions, tiles and frame functions send and read.
+    fn scene(&mut self, scene: &Definition) {
+        for (rule, signature) in super::rules_and_signatures(scene) {
+            self.rule(rule, signature);
+        }
+        for glyph in scene.tiles.callbacks() {
+            let spawn = glyph.invoke.lock().expect("glyph callback");
+            self.rule(spawn.name, &spawn.signature);
+        }
+        self.frames(scene);
+    }
+
     fn rule(&mut self, rule: &'static str, signature: &Signature) {
         for parameter in &signature.0 {
             match parameter {
@@ -91,6 +103,13 @@ impl Used {
     }
 }
 
+/// Whether some rule or frame function of a scene takes a resource.
+pub(super) fn reads(scene: &Definition, resource: TypeId) -> bool {
+    let mut used = Used::default();
+    used.scene(scene);
+    used.read.contains(&resource)
+}
+
 /// Whether the SDK owns a type, which its own code sends and reads.
 fn own(name: &str) -> bool {
     name.starts_with("thrum::")
@@ -100,14 +119,7 @@ fn own(name: &str) -> bool {
 pub(crate) fn notes(scenes: &[&(SceneNames, Definition)], kept: &Kept) -> Vec<String> {
     let mut used = Used::default();
     for (_, scene) in scenes {
-        for (rule, signature) in super::rules_and_signatures(scene) {
-            used.rule(rule, signature);
-        }
-        for glyph in scene.tiles.callbacks() {
-            let spawn = glyph.invoke.lock().expect("glyph callback");
-            used.rule(spawn.name, &spawn.signature);
-        }
-        used.frames(scene);
+        used.scene(scene);
     }
     for signature in &kept.captures {
         used.rule("a save", signature);
@@ -194,10 +206,7 @@ fn events(scenes: &[&(SceneNames, Definition)], used: &Used, notes: &mut Vec<Str
     ] {
         for (_, scene) in scenes {
             let mut here = Used::default();
-            for (rule, signature) in super::rules_and_signatures(scene) {
-                here.rule(rule, signature);
-            }
-            here.frames(scene);
+            here.scene(scene);
             if let Some((name, reader)) = here.heard.get(&contact)
                 && !crate::physics::steps(scene, settings)
             {

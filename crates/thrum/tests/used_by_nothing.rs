@@ -167,6 +167,22 @@ fn physics_settings_without_a_step_name_the_step() {
 }
 
 #[test]
+fn physics_settings_that_a_rule_or_a_picture_reads_need_no_step() {
+    let start = |scene: fn(&mut Scene)| Game::new("Room").scene(scene).test().map(|_| ());
+    start(|scene| {
+        scene.camera(deep());
+        scene.physics3d(Physics3d::gravity(vec3(0, -3, 0)));
+        scene.rules(|physics: Res<'_, Physics3d>| assert_eq!(physics.gravity_now().y, -3));
+    })
+    .expect("a rule reads the gravity");
+    start(|scene| {
+        scene.physics2d(Physics2d::gravity(vec2(0, -3)));
+        scene.each_frame(|physics: Res<'_, Physics2d>| assert_eq!(physics.gravity_now().y, -3));
+    })
+    .expect("a frame function reads the gravity");
+}
+
+#[test]
 fn a_camera_or_a_control_line_without_a_character_asks_for_one() {
     refused(
         "T0222",
