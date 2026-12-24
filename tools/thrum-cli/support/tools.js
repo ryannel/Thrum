@@ -1064,19 +1064,25 @@ function showBeside() {
     if (!beside) return;
     const { working, picture, answer } = beside, sides = answer?.beside, pictures = answer?.result;
     const parted = sides?.first_difference, turn = sides?.a?.turn;
+    // The whole world can part while what the turn read stays the same, and then the pictures may show it.
+    const apart = !parted && turn?.parted_from_recording ? turn.parted_from_recording - turn.started : 0;
+    const after = ticks => `+${ticks} tick${ticks === 1 ? "" : "s"}`;
     for (const name of ["step", "steps", "again"]) $(`beside-${name}`).disabled = working || !picture;
-    $("beside").querySelector(".pairing").classList.toggle("unpaired", Boolean(answer?.error || parted));
+    $("beside").querySelector(".pairing").classList.toggle("unpaired", Boolean(answer?.error || parted || apart));
     $("beside-name").textContent = answer?.error ? "Refused" : !picture ? "Starting"
-        : !sides?.watch ? "Side by side" : parted ? `They part at +${parted.offset} tick${parted.offset === 1 ? "" : "s"}` : "The same so far";
-    const left = turn?.left_out?.length ? `Not taken over: ${turn.left_out.join("; ")}. ` : "";
+        : parted ? `They part at ${after(parted.offset)}` : apart ? `Their worlds part at ${after(apart)}` : "The same so far";
+    const left = (turn?.left_out?.length ? `Not taken over: ${turn.left_out.join("; ")}. ` : "")
+        + Object.entries(turn?.settings ?? {}).filter(([, { recorded, starts }]) => recorded !== starts)
+            .map(([key, { recorded, starts }]) => `${key} starts at ${shown(round(starts))}, and was ${shown(round(recorded))}. `).join("");
     $("beside-why").textContent = answer?.error ?? (!picture ? "Building the game of the turn, and the one of your files. The first time takes longest."
-        : left + (!sides?.watch ? "The turn kept no reading to compare them by." : parted ? "" : "Compared by what the turn read."));
-    $("beside-left").textContent = pictures ? `Now · ${pictures.left}` : "";
+        : left + (parted || !apart ? "" : !sides.watch ? "The turn kept no reading that says in what." : "What the turn read is still the same."));
+    $("beside-left").textContent = pictures ? pictures.left : "";
     $("beside-right").textContent = pictures ? pictures.right : "";
     $("beside-place").textContent = working ? "Working…" : sides ? `+${sides.a.ticks_played ?? 0} ticks${turn && turn.played >= turn.ticks ? " · the turn has ended" : ""}` : "";
     $("beside-facts").parentElement.hidden = !parted;
     $("beside-facts").replaceChildren(...(parted?.fields ?? []).map(({ at, a, b }) => {
-        const row = el("tr"), name = [short(parted.watch.resource ?? parted.watch.entity ?? "World"), at].filter(Boolean).join(".");
+        const row = el("tr"), { resource } = parted.watch;
+        const name = resource ? [short(resource), at].filter(Boolean).join(".") : at.replace(/^components\./, "");
         row.append(el("td", name), ...[a, b].map(value => el("td", shown(round(value)))));
         return row;
     }));

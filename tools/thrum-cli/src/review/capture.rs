@@ -131,7 +131,7 @@ impl Run<'_> {
             command,
             None,
             self.environment,
-            |cargo, path, _| launch::agent_game(cargo, command, path),
+            |cargo, path, _| launch::agent_game(cargo, command, path, &self.environment.browser),
         )
     }
 

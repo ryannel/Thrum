@@ -1081,7 +1081,9 @@ impl<'a> Session<'a> {
                 &command,
                 None,
                 self.environment,
-                |cargo, path, _| launch::agent_game(cargo, &command, path),
+                |cargo, path, _| {
+                    launch::agent_game(cargo, &command, path, &self.environment.browser)
+                },
             )
             .map_err(|error| self.or_a_scene(error))?;
             game.wait_for_link()?;

@@ -109,8 +109,16 @@ impl Side {
         std::fs::create_dir_all(game.join("target"))?;
         store.write_replay(&take, &recording)?;
         let files = store.read_source(&take)?;
+        // The page asks by the whole ID, which nobody reads.
+        let label = take.manifest.label.as_deref();
+        let called = label.unwrap_or_else(|| name.get(..8).unwrap_or(name));
+        let played = if files.is_empty() {
+            "its own pictures"
+        } else {
+            "by the rules it was made with"
+        };
         Ok(Self {
-            name: format!("take {name}, by the rules it was made with"),
+            name: format!("take {called}, {played}"),
             turn: Some(Turn { take, recording }),
             files: Source::Take(files),
             set: serde_json::Map::new(),
@@ -426,6 +434,14 @@ fn said(error: &Value) -> String {
         .map_or_else(|| error.to_string(), str::to_owned)
 }
 
+/// The first request that a side refused, and that side.
+fn refused_read(replies: &[Vec<Value>; 2]) -> Option<(&'static str, &Value)> {
+    SIDES.into_iter().zip(replies).find_map(|(side, replies)| {
+        let error = replies.iter().find_map(|reply| reply.get("error"))?;
+        Some((side, error))
+    })
+}
+
 /// The refusal in either answer, with the side it came from.
 fn refusal_in(replies: &[Value; 2]) -> Option<Value> {
     let nth = replies
@@ -552,7 +568,11 @@ impl Beside<'_> {
 
     /// Both sides are paused now. Count their ticks from here.
     fn begin(&mut self, first: &mut Session<'_>) -> Result<()> {
-        let [left, right] = self.send(first, &[json!({"request": "status"})])?;
+        let replies = self.send(first, &[json!({"request": "status"})])?;
+        if let Some((side, error)) = refused_read(&replies) {
+            return Err(format!("side {side}: {}", said(error)).into());
+        }
+        let [left, right] = replies;
         let tick = |replies: &[Value]| replies.first().and_then(|reply| reply["tick"].as_u64());
         let left = tick(&left).ok_or("status has no tick")?;
         self.now = [left, tick(&right).unwrap_or(left)];
@@ -570,11 +590,9 @@ impl Beside<'_> {
             return Ok(());
         }
         let replies = self.send(first, &self.watch.clone())?;
-        for (side, replies) in replies.iter().enumerate() {
-            if let Some(error) = replies.iter().find_map(|reply| reply.get("error")) {
-                let told = format!("cannot watch that on side {}: {}", SIDES[side], said(error));
-                return Err(refused("watch", told));
-            }
+        if let Some((side, error)) = refused_read(&replies) {
+            let told = format!("cannot watch that on side {side}: {}", said(error));
+            return Err(refused("watch", told));
         }
         self.compare(&replies[0], &replies[1]);
         Ok(())

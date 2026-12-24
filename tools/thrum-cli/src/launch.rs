@@ -67,7 +67,14 @@ pub(crate) fn run(
     if command.mode == Mode::Web {
         let wasm = build(cargo, digest, Mode::Web, dev)?;
         let watch = cargo.assets.watch(cargo.directory, cargo.legacy, true)?;
-        return web::serve(cargo, command, output, &wasm, &watch, dev);
+        return web::serve(
+            cargo,
+            command,
+            output,
+            &wasm,
+            &watch,
+            dev.then_some(browser),
+        );
     }
     if command.mode == Mode::Ios {
         return ios::run(cargo, command, output, digest, dev, browser, ios_env);
@@ -223,15 +230,13 @@ pub(super) fn agent_game(
     cargo: &Cargo<'_>,
     command: &GameCommand,
     output: &Path,
+    browser: &tools_page::Browser,
 ) -> Result<AgentGame> {
     launch_game(
         cargo,
         command,
         output,
-        &tools_page::Browser {
-            unattended: true,
-            ..tools_page::Browser::default()
-        },
+        &browser.for_agent(),
         editor(cargo, command),
     )
 }
@@ -317,7 +322,8 @@ fn launch_game(
         if let Some(live) = &live {
             live.verify_start()?;
         }
-        let (tools, server) = web::development(cargo, command, &session, &executable, &watch)?;
+        let (tools, server) =
+            web::development(cargo, command, &session, &executable, &watch, browser)?;
         let child = (command.mcp && command.page == Page::Launcher)
             .then(|| chrome(&session, &server.address))
             .transpose()?;

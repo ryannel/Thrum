@@ -46,6 +46,18 @@ pub(super) struct Browser {
     pub(super) vars: Arc<[(OsString, OsString)]>,
 }
 
+impl Browser {
+    /// For a game that an agent started: nothing opens by itself, and the games that its page
+    /// starts are built as this one was.
+    pub(super) fn for_agent(&self) -> Self {
+        Self {
+            program: None,
+            unattended: true,
+            vars: Arc::clone(&self.vars),
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub(super) struct Bridge(Arc<Mutex<Broker>>, Arc<Condvar>);
 
@@ -555,6 +567,18 @@ fn reply_bytes(socket: &mut TcpStream, status: &str, mime: &str, body: &[u8]) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_of_an_agents_game_builds_with_what_the_tool_was_started_with() {
+        let owner = Browser {
+            program: Some("a browser".into()),
+            unattended: false,
+            vars: [("PATH".into(), "/usr/bin".into())].into(),
+        };
+        let agent = owner.for_agent();
+        assert_eq!(agent.vars, owner.vars);
+        assert!(agent.unattended && agent.program.is_none());
+    }
 
     #[test]
     fn native_requests_do_not_wait_for_an_unfinished_reply() -> io::Result<()> {

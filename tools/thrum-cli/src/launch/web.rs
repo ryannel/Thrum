@@ -49,10 +49,10 @@ pub(super) fn serve(
     output: &Path,
     wasm: &Path,
     watch: &AssetWatch,
-    dev: bool,
+    tools: Option<&tools_page::Browser>,
 ) -> Result<()> {
     let session = Session::new(output)?;
-    let (tools, server, page) = initial(cargo, options, &session, wasm, watch, dev, false)?;
+    let (tools, server, page) = initial(cargo, options, &session, wasm, watch, tools, false)?;
     let mut edits = Edits::new(cargo)?;
     let mut generation = 1;
     loop {
@@ -67,7 +67,12 @@ pub(super) fn serve(
             let next = generation + 1;
             let root = session.0.join(next.to_string());
             let rebuilt = rebuilt.and_then(|(wasm, assets)| {
-                bind(cargo, &wasm, &root, dev && !options.web_debug_names)?;
+                bind(
+                    cargo,
+                    &wasm,
+                    &root,
+                    tools.is_some() && !options.web_debug_names,
+                )?;
                 page.render(next, assets.has_sheets())
             });
             match rebuilt {
@@ -164,12 +169,13 @@ fn initial(
     session: &Session,
     wasm: &Path,
     watch: &AssetWatch,
-    dev: bool,
+    tools: Option<&tools_page::Browser>,
     paused: bool,
 ) -> Result<(Option<tools_page::Server>, Server, GamePage)> {
     let origin = watch.origin();
-    let tools = dev
-        .then(|| {
+    let dev = tools.is_some();
+    let tools = tools
+        .map(|browser| {
             tools_page::Server::start(
                 if options.trace_size.is_some() {
                     &session.0
@@ -177,7 +183,7 @@ fn initial(
                     cargo.directory
                 },
                 true,
-                &tools_page::Browser::default(),
+                browser,
             )
         })
         .transpose()?;
@@ -247,6 +253,7 @@ pub(super) fn development(
     session: &Session,
     wasm: &Path,
     watch: &AssetWatch,
+    browser: &tools_page::Browser,
 ) -> Result<(tools_page::Server, Server)> {
     let (tools, mut server, page) = initial(
         cargo,
@@ -254,7 +261,7 @@ pub(super) fn development(
         session,
         wasm,
         watch,
-        true,
+        Some(browser),
         command.mcp && command.page == Page::Launcher,
     )?;
     server.dev_page = Some(page);

@@ -2,6 +2,7 @@ use std::{
     io::{BufRead as _, BufReader, Write as _},
     net::TcpStream,
     sync::{Arc, Mutex},
+    time::{Duration, Instant},
 };
 
 use thrum_test_support::Scratch;
@@ -73,6 +74,11 @@ fn game(folder: &Path, side: &'static str, start: u64, speed: u64, heard: &Heard
             }
         }
     });
+    let asked = Instant::now();
+    while !server.bridge.ready() {
+        assert!(asked.elapsed() < Duration::from_secs(9), "the link");
+        std::thread::sleep(Duration::from_millis(1));
+    }
     server
 }
 
