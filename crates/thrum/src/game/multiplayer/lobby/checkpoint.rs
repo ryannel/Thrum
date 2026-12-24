@@ -100,7 +100,7 @@ impl Continue {
     {
         let mut result = Self::of::<T>(slot);
         result.selector = Some(Selector {
-            name: std::any::type_name::<F>(),
+            name: crate::names::type_name::<F>(),
             scene: std::any::TypeId::of::<S>(),
             named: crate::rule::RuleIdentity::of::<F>().id().is_some(),
             choose: Box::new(move |save| {

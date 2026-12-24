@@ -118,7 +118,7 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     #[cfg(feature = "dev")]
     #[doc(hidden)]
     fn dev_shape() -> crate::dev::FieldValue {
-        crate::dev::short_type(std::any::type_name::<Self>()).into()
+        crate::dev::short_type(crate::names::type_name::<Self>()).into()
     }
 
     /// Synchronize seat-indexed resource fields with the current roster.
@@ -186,7 +186,8 @@ const SCHEMA_SEED: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
 /// assert_ne!(schema_id("Score", &[u32::SCHEMA_ID]), schema_id("Score", &[u64::SCHEMA_ID]));
 /// ```
 pub const fn schema_id(declaration: &str, fields: &[u128]) -> u128 {
-    let mut hash = schema_hash(SCHEMA_SEED, declaration.as_bytes());
+    let (engine, declaration) = crate::names::reached(declaration);
+    let mut hash = schema_hash(schema_hash(SCHEMA_SEED, engine), declaration);
     let mut index = 0;
     while index < fields.len() {
         hash = schema_hash(hash, &fields[index].to_le_bytes());

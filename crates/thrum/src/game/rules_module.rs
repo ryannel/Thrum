@@ -175,6 +175,7 @@ impl RulesModule {
         } else {
             path.trim_start_matches("::").to_owned()
         };
+        let module = crate::names::as_reached(module);
         let object = format!("{route} {name}, declared rules module {path}");
         if !named {
             return Err(Error::refused(

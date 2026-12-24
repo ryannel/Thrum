@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
 };
@@ -7,6 +7,7 @@ use std::{
 use super::{Game, NewGame, TestGame, TestSetup};
 use crate::{
     Data, Error, Loaded, PerPlayer, Player, Players, Resource, Result, SaveStatus, SaveType, Slot,
+    names::type_name,
     runtime::{State, Value, ValueRef},
     save::{Backend, SlotBytes},
 };
@@ -1072,8 +1073,15 @@ impl TestGame {
     /// Say what became of the player's files, on standard error or the page's console of a game that runs, and
     /// on a test's screen.
     pub(super) fn report_notices(&mut self) {
+        #[cfg(feature = "multiplayer")]
+        let serves = matches!(
+            self.screen.match_saves.role,
+            crate::save::params::ScreenSaveRole::WindowlessMatch
+        );
+        #[cfg(not(feature = "multiplayer"))]
+        let serves = false;
         for notice in self.storage.notices.drain(..) {
-            if self.hosted || cfg!(not(feature = "play")) {
+            if self.hosted || serves || cfg!(not(feature = "play")) {
                 crate::notice::say(&notice);
             }
             self.screen.diagnostics.push(notice);

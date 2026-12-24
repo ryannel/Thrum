@@ -510,6 +510,7 @@ impl LaunchOptions {
                             .map_err(|_| Error::invalid("scene", "expected UTF-8 RON"))?,
                     );
                 }
+                "--thrum-log" => crate::logging::listen(&value.to_string_lossy())?,
                 _ => return Err(Error::invalid(flag.as_ref(), "unknown game launch option")),
             }
         }

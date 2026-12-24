@@ -1,11 +1,11 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
     sync::{Arc, Mutex},
 };
 
-use crate::{Error, Result, Seconds};
+use crate::{Error, Result, Seconds, names::type_name};
 
 pub(crate) mod access;
 pub(crate) mod params;

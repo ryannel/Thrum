@@ -1,7 +1,7 @@
 use crate::frame::input::{DeviceInput, InputContext, ScreenInput};
 
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     fmt,
 };
 
@@ -10,6 +10,7 @@ use thrum_core::profile::{Digest, StateBytes, StateReader};
 use super::Actions;
 use crate::{
     Data, Error, Player, Players, Result,
+    names::type_name,
     player::{Roster, SEAT_COUNT},
 };
 

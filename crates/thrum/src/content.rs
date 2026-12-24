@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     collections::BTreeMap,
     marker::PhantomData,
     path::{Path, PathBuf},
@@ -9,6 +9,7 @@ use std::{
 use crate::{
     Data, Error, Result,
     data::{DataReader, DataWriter, InvalidData, schema_id},
+    names::type_name,
     rule::params::{Param, ParameterList, ReadContext, ReadOnly},
 };
 

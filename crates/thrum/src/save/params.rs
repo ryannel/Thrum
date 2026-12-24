@@ -1,11 +1,12 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     sync::Arc,
 };
 
 use crate::{
     Loaded, Result, SaveStatus, SaveType, Slot,
     frame::{EventCursor, FrameArgument, FrameContext},
+    names::type_name,
     rule::params::{Context, Param, ParameterList, ReadContext, ReadOnly},
     scene::Landing,
 };

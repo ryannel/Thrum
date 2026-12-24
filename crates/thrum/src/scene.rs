@@ -1,11 +1,8 @@
-use std::{
-    any::{TypeId, type_name},
-    marker::PhantomData,
-    sync::Arc,
-};
+use std::{any::TypeId, marker::PhantomData, sync::Arc};
 
 use crate::{
     Error, PhaseType, Resource, Result, SceneType, Seconds,
+    names::type_name,
     rule::{Invocation, ReadFunction, Rule, Rules},
     runtime::ValueRef,
 };

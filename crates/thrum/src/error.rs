@@ -1,3 +1,4 @@
+use crate::names::as_reached;
 use std::fmt;
 
 /// The reason a game description, rule or test operation was refused.
@@ -80,8 +81,8 @@ impl Error {
     /// ```
     pub fn invalid(object: impl Into<String>, cause: impl Into<String>) -> Self {
         Self::Invalid {
-            object: object.into(),
-            cause: cause.into(),
+            object: as_reached(object.into()),
+            cause: as_reached(cause.into()),
         }
     }
 
@@ -111,8 +112,8 @@ impl Error {
     ) -> Self {
         Self::Refused(Diagnostic {
             code,
-            object: object.into(),
-            cause: cause.into(),
+            object: as_reached(object.into()),
+            cause: as_reached(cause.into()),
             remedy,
         })
     }

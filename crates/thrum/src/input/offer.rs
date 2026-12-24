@@ -1,15 +1,11 @@
-use std::{
-    any::{TypeId, type_name},
-    cell::RefCell,
-    marker::PhantomData,
-    sync::Arc,
-};
+use std::{any::TypeId, cell::RefCell, marker::PhantomData, sync::Arc};
 
 use thrum_core::profile::{Digest, StateEncode};
 
 use crate::{
     Data, Error, Player, Players, Result, TickNumber,
     frame::{EventCursor, FrameArgument, FrameContext},
+    names::type_name,
     rule::{
         Invocation, ReadFunction, RuleIdentity,
         params::{Context, Param, ParameterList, ReadContext, ReadOnly},

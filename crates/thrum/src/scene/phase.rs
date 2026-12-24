@@ -49,7 +49,7 @@ impl Scenes<'_> {
         } else {
             requests.error = Some(Error::refused(
                 "T0305",
-                std::any::type_name::<S>(),
+                crate::names::type_name::<S>(),
                 "the requested scene was never registered",
                 "Add its description with Game::scene(..).",
             ));

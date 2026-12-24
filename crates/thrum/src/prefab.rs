@@ -953,7 +953,10 @@ impl<N: Fields, I: Fields, A: SpawnEdits, P: 'static> SpawnValue for PrefabSpawn
             return Err(Error::refused(
                 "T0110",
                 self.spec.declaration.name,
-                format!("missing required components {}", std::any::type_name::<N>()),
+                format!(
+                    "missing required components {}",
+                    crate::names::type_name::<N>()
+                ),
                 "Call Prefab::with or .with on the placed spawn with the required components before spawning.",
             ));
         }

@@ -92,6 +92,10 @@ impl Game {
         if web::checking() {
             return web::validate(self);
         }
+        #[cfg(all(feature = "multiplayer", target_os = "macos"))]
+        if std::env::args_os().any(|argument| argument == "--thrum-serve") {
+            return self.serve();
+        }
         self.__require_rules_pass()?;
         #[cfg(target_os = "macos")]
         return mac::launch(self);

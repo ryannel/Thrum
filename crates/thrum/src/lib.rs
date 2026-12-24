@@ -23,6 +23,8 @@ mod level;
 mod level3d;
 mod library;
 mod list;
+mod logging;
+mod names;
 mod notice;
 mod number;
 pub mod physics;

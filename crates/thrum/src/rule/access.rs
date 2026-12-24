@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     collections::HashMap,
 };
 
@@ -8,7 +8,9 @@ use thrum_core::sim::{
     ReadPermit, RuleColumn, RuleRows, RuleStorage, SystemId, TickGame, WorldTxn, WritePermit,
 };
 
-use crate::{Component, Data, Error, Result, Transform2d, Transform3d, data::Stored};
+use crate::{
+    Component, Data, Error, Result, Transform2d, Transform3d, data::Stored, names::type_name,
+};
 
 type ErasedPermit = Box<dyn Any + Send + Sync>;
 

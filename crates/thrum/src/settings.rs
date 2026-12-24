@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     sync::Arc,
 };
 
@@ -9,6 +9,7 @@ use thrum_controls::{ControlError, Controls, Kind, Value};
 use crate::{
     Error, Num, Resource, Result,
     frame::ScreenState,
+    names::type_name,
     runtime::{Resources, ValueRef},
     save::file::KeptFile,
 };

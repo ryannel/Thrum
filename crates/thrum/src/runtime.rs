@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     collections::HashMap,
     sync::{Arc, Mutex},
 };
@@ -10,7 +10,10 @@ use thrum_core::{
     sim::{Edit, EditWriter, SystemId, TickGame, WorldRead},
 };
 
-use crate::{Data, Entity, Event, PhaseClock, Result, Tick, data::DataWriter, time::PhaseTicks};
+use crate::{
+    Data, Entity, Event, PhaseClock, Result, Tick, data::DataWriter, names::type_name,
+    time::PhaseTicks,
+};
 
 pub(crate) mod image;
 

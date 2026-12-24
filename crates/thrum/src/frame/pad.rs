@@ -593,7 +593,7 @@ impl Remap {
 
 /// The key naming one field of an action map in the remap table.
 pub(crate) fn field_key<A: 'static>(field: &str) -> String {
-    format!("{}.{field}", std::any::type_name::<A>())
+    format!("{}.{field}", crate::names::type_name::<A>())
 }
 
 /// One bound field of an action map, as the derive declares it.
