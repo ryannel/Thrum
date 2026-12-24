@@ -29,8 +29,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **A game names one crate, and the engine is compiled once for every game on a Mac.** One line in `Cargo.toml` names a
   revision, or a checkout whose edits then show in every game that names it. There are no features to choose and nothing to
   patch, a game may add any crate beside the engine, and a page is refused only a second `wasm-bindgen`
-  ([the manifest](../sdk/manifest.md)).
+  ([the manifest](../sdk/manifest.md)). rust-analyzer explains the engine's items, opens their source and checks a save.
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
+- **The Sun's shadows cost what moves.** Their maps are kept from picture to picture, in a third of the memory. A new 3D
+  scene holds 780 MB of graphics memory where it held 1,236, and is drawn in a millisecond less.
 - **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
   name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
@@ -53,8 +55,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 |---|---|---|
 | Light | Bounced light on devices without rays. In Chrome a person in front of a lamp is nearly black, and a sealed room still takes the sky's light | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
 | Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
-| Characters | Feet that hold on anyone's clips, jump clips, waving, holding and looking ([design](next/people.md)) | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there. Things under a closed deck of cloud as bright as that sky lights them, and cloud shaders that compile in seconds, where the first start in Chrome takes a minute | `examples/starter` and the river valley are ported and lose their engine code |
+| Characters | Waving, holding and looking ([design](next/people.md)), beside the walking, jumping, riding and climbing that are there | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
+| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -88,10 +90,12 @@ Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step t
 812 MB of history, and the first game on an engine revision compiles the engine for 3 to 4 minutes.
 [Design](next/deliver.md).*
 
-- **A game names a version.** A registry holds the one crate that a game names today by a revision, and the small command
-  that fetches the rest.
-- **The engine arrives compiled,** as Rust's own library does, with its source beside it for editors and other compilers.
-- **It is built and tried here first,** from a registry and a download server on this Mac. Nothing goes out before
+A release can be made and installed on this Mac today ([how](../../CONTRIBUTING.md#a-release-on-this-mac)): a small command
+from a registry fetches the engine compiled, with its source beside it. What is left:
+
+- **Versions.** Two side by side, and forward and back by the one line in a game's manifest.
+- **Chrome and the iPhone.** Their engines arrive compiled too.
+- **One command makes a release** and stops at what must not go out. Nothing goes out before
   [its name, licence, home and keys are agreed](#waiting-for-the-owner).
 
 Known by: in an account with an empty Cargo folder and no copy of Thrum, one command installs it, and a new game shows its first
@@ -130,7 +134,6 @@ where 120 pictures a second leave 8.3.*
 
 | Change | What it gives back |
 |---|---|
-| The Sun's shadow maps are drawn again only where something moved. All ten, three of them four times over, are drawn in every picture | Most of a scene's draws, and most of the 640 MB that is 60 to 75% of every 3D scene's graphics memory |
 | Opaque Metal surfaces stop writing a sample mask, which switches off hidden-surface removal | 3.8 ms on the river |
 | The shore film is drawn only where there can be a shore | Up to 5 ms on the river |
 | The cloud trace keeps its refresh stride when there is ground mist | About 70 ms when the river looks up |

@@ -307,7 +307,8 @@ impl DeviceRecipe<'_> {
         ),
         HardwareLaunchError,
     > {
-        let mut features = offered & DeviceCapabilities::TIMING_FEATURES;
+        let mut features =
+            offered & (DeviceCapabilities::TIMING_FEATURES | DeviceCapabilities::SUN_MAP_FEATURES);
         match self.profile {
             DeviceProfile::Native => features |= offered & DeviceCapabilities::CONTENT_FEATURES,
             DeviceProfile::Portable if self.compressed_textures => {

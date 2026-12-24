@@ -555,6 +555,10 @@ impl AtmospherePrepared {
         self.has_overlay() && (self.uses_haze_scale() || self.frame.overlay_exposure_adaptation)
     }
 
+    pub(crate) fn overlay_state(&self) -> [f32; 2] {
+        self.frame.overlay_state
+    }
+
     pub(crate) fn overlay_target(&self) -> Option<wgpu::Texture> {
         self.overlay.as_ref().map(|overlay| overlay.texture.clone())
     }

@@ -18,6 +18,18 @@ pub struct EnvironmentEpoch {
     nightglow: bool,
 }
 
+impl EnvironmentEpoch {
+    /// Whether light kept from `before` may blend into this frame's. The glow of the night air comes
+    /// and goes with a Sun that sets, too faint to see then, so it is no reason to begin again.
+    #[must_use]
+    pub fn follows(self, before: Self) -> bool {
+        Self {
+            nightglow: before.nightglow,
+            ..self
+        } == before
+    }
+}
+
 /// Geometric source facts with an empty applied-attenuation set.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrueSun {

@@ -370,10 +370,6 @@ impl CasterVolume for NoVolume {
     fn lateral_width_m(&self) -> f32 {
         0.0
     }
-
-    fn main_camera_cascade(&self) -> bool {
-        false
-    }
 }
 
 #[test]
@@ -499,10 +495,6 @@ impl CasterVolume for Layer {
             .map(|p| 2.0 / p.truncate().length())
             .into_iter()
             .fold(f32::INFINITY, f32::min)
-    }
-
-    fn main_camera_cascade(&self) -> bool {
-        false
     }
 }
 

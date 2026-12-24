@@ -57,7 +57,7 @@ pub(crate) fn aerial_source(grid: DepthGrid) -> String {
         wgsl!("records/observer.wgsl"),
         wgsl!(@bytes "synthetic_aerial.wgsl"),
         wgsl!(@bytes "atmosphere/volume_sample.wgsl"),
-        wgsl!(@bytes "synthetic_aerial_decode.wgsl"),
+        wgsl!(@bytes "atmosphere/volume_aerial_decode.wgsl"),
         grid.source(NEAR_INTERVALS),
     )
 }

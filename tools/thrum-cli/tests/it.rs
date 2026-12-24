@@ -1,5 +1,6 @@
 //! Game authoring command integration tests.
 
+mod arrival;
 mod book;
 mod change_and_see;
 mod cloth;

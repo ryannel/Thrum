@@ -169,7 +169,7 @@ pub(crate) fn measure(path: &Path, model: &Model) -> Result<Measure, CookError> 
     Ok(Measure {
         low: low.to_array(),
         high: high.to_array(),
-        seconds: crate::rig::seconds(&document, &buffers, &model.clips),
+        seconds: crate::rig::seconds(&document, &buffers, model)?,
     })
 }
 

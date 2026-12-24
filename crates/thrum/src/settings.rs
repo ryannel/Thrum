@@ -27,7 +27,7 @@ use crate::{
 /// ```
 #[diagnostic::on_unimplemented(
     message = "T0101: `{Self}` cannot be a shared setting",
-    note = "Use deterministic world fields such as Num for Game::settings; f32 belongs in Game::local_settings."
+    note = "Use deterministic world fields such as Num for what the rules read. An f32 belongs to one screen: Game::local_options for what a player chooses, Game::local_settings for what you tune."
 )]
 pub trait Settings: Resource + SettingFields {
     /// Refuse a value outside its authored slider range.

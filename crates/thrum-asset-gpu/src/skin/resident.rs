@@ -4,6 +4,7 @@ use std::sync::Arc;
 use thrum_animation::cloth::Garment;
 use thrum_asset::animation::{ClothLevel, ClothRig, SkinVertex, SkinnedProduct};
 
+use super::limbs::Limbs;
 use crate::staging::{Bytes, Records, StagingPlan};
 
 pub(crate) struct Resident {
@@ -26,6 +27,8 @@ struct Vertexes {
     /// With the texture coordinates of the model's own materials, when those are not the vertices'
     /// own.
     material: Option<wgpu::Buffer>,
+    /// What each joint moves, and each point of a cloth that swings.
+    limbs: Limbs,
 }
 
 impl Vertexes {
@@ -121,6 +124,7 @@ impl Resident {
             Ok::<_, &'static str>(Vertexes {
                 plain: buffer(plan, plain, "cooked skin vertices", vertex_usage)?,
                 material: material.transpose()?,
+                limbs: Limbs::of(records),
             })
         };
         let own = vertices(plain, skin.vertices())?;
@@ -153,6 +157,16 @@ impl Resident {
     /// The same of a body whose cloths swing.
     pub(crate) fn worn_vertices_for(&self, own: bool) -> &wgpu::Buffer {
         self.worn.as_ref().unwrap_or(&self.vertices).wearing(own)
+    }
+
+    /// What each joint moves.
+    pub(crate) fn limbs(&self) -> &Limbs {
+        &self.vertices.limbs
+    }
+
+    /// The same of a body whose cloths swing, and then what each point of a cloth moves.
+    pub(crate) fn worn_limbs(&self) -> &Limbs {
+        &self.worn.as_ref().unwrap_or(&self.vertices).limbs
     }
 
     /// The points of its cloths' full nets, or none when nothing of it swings.

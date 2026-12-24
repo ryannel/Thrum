@@ -1,14 +1,13 @@
-use std::path::Path;
+use std::{path::Path, sync::LazyLock};
 
 use serde_json::Value;
 
-use crate::refusal::Refusal;
+use crate::{engine::release::Release, refusal::Refusal};
 
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const REVISION: &str = env!("THRUM_TOOL_REVISION");
 /// The Rust this engine is built and tested with, which every new game names too.
 pub(crate) const COMPILER: &str = env!("THRUM_COMPILER");
-pub(crate) const PACKAGED: &str = env!("THRUM_TOOL_PACKAGED");
 pub(crate) const URL: &str = env!("THRUM_TOOL_SOURCE");
 
 /// The one crate a game names. It holds no engine code and says where the compiled engine is.
@@ -20,8 +19,26 @@ pub(super) fn is_sdk(name: &Value) -> bool {
     name == GAME_CRATE || name == SDK
 }
 
+/// What this computer has of the release this tool came with. A tool from a checkout has none.
+pub(crate) fn released() -> Option<&'static Release> {
+    static RELEASE: LazyLock<Option<Release>> = LazyLock::new(|| {
+        // It runs from `~/.thrum/<version>/tool`.
+        let tool = std::env::current_exe().ok()?;
+        Release::at(tool.ancestors().nth(2)?)
+    });
+    RELEASE.as_ref()
+}
+
 /// What a game writes to name this tool's engine, and the source Cargo then writes in its lock file.
 pub(super) fn dependency() -> (String, String) {
+    if let Some(release) = released() {
+        let from = |word: &str| release.from(word).unwrap_or_default();
+        let (source, checksum) = (from("source"), from("checksum"));
+        return (
+            format!("{GAME_CRATE} = \"={VERSION}\""),
+            format!("source = {source:?}\nchecksum = {checksum:?}\n"),
+        );
+    }
     let checkout = Path::new(env!("THRUM_TOOL_CHECKOUT"));
     if checkout.is_dir() {
         return (in_checkout(checkout), String::new());
@@ -149,12 +166,12 @@ pub(crate) fn require_match(
             dependency().0
         )));
     }
-    if PACKAGED == "yes" && one_crate {
+    if released().is_some() && one_crate {
         return if version == VERSION {
             Ok(())
         } else {
             Err(mismatch(format!(
-                "tool thrum {VERSION} does not match game thrum {version}. Install the matching tool with: cargo install thrum-cli --version {version}"
+                "this game's Cargo.toml names thrum {version}, and its Cargo.lock still has {VERSION}. Run cargo update -p thrum, and then the same command again"
             )))
         };
     }

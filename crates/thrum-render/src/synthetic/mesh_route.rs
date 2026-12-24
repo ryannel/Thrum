@@ -247,6 +247,19 @@ impl BucketRoute {
         self.slot_meshes[slot as usize]
     }
 
+    /// The slots whose mesh has other geometry in `arena` than the draws laid out here.
+    pub(super) fn reshaped_slots(&self, arena: &MeshArena) -> Result<Vec<u32>, RenderError> {
+        let now = draw_ranges(arena)?;
+        Ok((0..)
+            .zip(&self.slot_meshes)
+            .filter(|(_, mesh)| {
+                let row = mesh.row() as usize;
+                now.get(row) != self.ranges.get(row)
+            })
+            .map(|(slot, _)| slot)
+            .collect())
+    }
+
     pub(super) fn refresh_rows(
         &mut self,
         arena: &MeshArena,

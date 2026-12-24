@@ -43,7 +43,8 @@ fn cloud_sky_tap(field: texture_2d_array<f32>, metadata: texture_2d_array<f32>,
     let at = clamp(texel, vec2(0), vec2<i32>(cloud.active_extent) - 1);
     for (var slot = 0; slot < 4; slot++) {
         let front = textureLoad(metadata, at, slot, 0);
-        if front.w <= 0.0 {
+        // A block behind which no cloud was looked for has a negative front and an old transport.
+        if front.w <= 0.0 && front.x >= 0.0 {
             let transport = textureLoad(field, at, slot, 0);
             let coverage = weight * (1.0 - transport.a);
             *total_weight += weight;
