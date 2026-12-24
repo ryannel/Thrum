@@ -58,6 +58,32 @@ fn describe(scene: &mut Scene) {
     }
 }
 
+/// A picture is drawn between ticks, where a transform still stands at the last one.
+#[test]
+fn a_frame_function_that_reads_a_transform_is_pointed_to_the_pose() {
+    let errors = errors(
+        "
+#[derive(Component)] struct Ball;
+fn drawn(_: Query<(&Transform3d, &Ball)>) {}
+fn maybe(_: Query<(Entity, Option<&Transform3d>)>) {}
+fn flat(_: Single<&Transform2d, With<Ball>>) {}
+fn fine(_: Query<(&Pose3d, &Ball), With<Transform3d>>) {}
+fn describe(scene: &mut Scene) {
+    scene.each_frame(drawn);
+    scene.each_frame(maybe);
+    scene.each_frame(flat);
+    scene.each_frame(fine);
+}",
+    );
+    let kinds = ["Transform3d", "Transform3d", "Transform2d"];
+    assert_eq!(errors.len(), kinds.len(), "{}", errors.join("\n"));
+    for (error, kind) in errors.iter().zip(kinds) {
+        let named = format!("T0102: a frame function's query cannot ask for `&thrum::{kind}`");
+        assert!(error.contains(&named), "{error}");
+        assert!(error.contains("ask for `&Pose2d` or `&Pose3d`"), "{error}");
+    }
+}
+
 #[test]
 fn params_with_a_static_query_says_which_lifetime_to_write() {
     let errors = errors(

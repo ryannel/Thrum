@@ -537,8 +537,11 @@ pub struct Transform2d {
 impl Component for Transform2d {}
 impl crate::data::WritableComponent for Transform2d {}
 
+impl Component for Transform3d {}
+impl crate::data::WritableComponent for Transform3d {}
+
 /// The local position, rotation and uniform scale of a 3D entity.
-#[derive(Component)]
+#[derive(Data, Copy)]
 /// ```
 /// use thrum::prelude::*;
 /// let at = Transform3d::at(1, 2, 3).scaled(2);

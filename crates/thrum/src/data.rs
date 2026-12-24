@@ -235,6 +235,11 @@ pub trait Component: Data + Copy {}
 /// published::<Health>();
 /// ```
 #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "T0102: a frame function's query cannot ask for `&{Self}`",
+    note = "For a transform, ask for `&Pose2d` or `&Pose3d`, which is where this picture shows the entity. A transform changes only with a tick, so what is drawn from it judders.",
+    note = "A type of the game's own needs `#[derive(Component)]`."
+)]
 pub trait FrameComponent: Component {}
 
 /// An ordinary component a game can write.
