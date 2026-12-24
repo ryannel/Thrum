@@ -90,6 +90,8 @@ fn sun_rim_lit(origin: vec3<f32>, inside: vec3<f32>, normal: vec3<f32>,
     return lit;
 }
 
+// It reads how the normal turns from pixel to pixel, and returns by itself where the surface faces away.
+const SUN_SEARCH_HAS_SLOPES: bool = true;
 fn sun_visibility(input: VertexOutput, receiver: ShadowReceiver) -> f32 {
     if soft_frame.enabled == 0u { return hard_sun_visibility(input, receiver); }
     let direction = light.direction_to_light.xyz;
