@@ -47,7 +47,7 @@ fn diffuse_main(@builtin(local_invocation_index) index: u32) {
         }
         workgroupBarrier();
     }
-    let solar=atmosphere.sun_lux.w*atmosphere.colour_pre_exposure.rgb;
+    let solar=atmosphere.sun_lux.w*atmosphere.colour_brightness.rgb;
     var coefficients: array<vec4<f32>,9>;
     for(var i=0u;i<9u;i++) { coefficients[i]=vec4(decode_sky_light(moments[0][i],solar),0.0); }
     // Diagnostic only: count negative raw RGB on 64 fixed sphere normals, not

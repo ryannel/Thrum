@@ -90,12 +90,15 @@ impl EyePipelines {
         }
     }
 
-    /// Say how long ago the last picture was, and whether this one follows it at all.
-    pub(crate) fn update(&self, queue: &wgpu::Queue, seconds: f32, cut: bool) {
+    /// Say how long ago the last picture was, whether this one follows it at all, and how many
+    /// times as bright as it is this one draws its sky.
+    pub(crate) fn update(&self, queue: &wgpu::Queue, seconds: f32, cut: bool, sky: f32) {
         let step = EyeStep {
             seconds: seconds.clamp(0.0, LONGEST_STEP),
             snap: f32::from(u8::from(cut)),
-            padding: [0.0; 2],
+            // A bright part of the sky is lifted less, so a reading holds about half of it.
+            lifted: 0.5 * sky.log2(),
+            padding: 0.0,
         };
         queue.write_buffer(&self.step, 0, bytemuck::bytes_of(&step));
     }

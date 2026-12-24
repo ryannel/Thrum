@@ -240,7 +240,7 @@ macro_rules! wgsl {
         )
     };
     ("synthetic_environment.wgsl") => {
-        $crate::shaders::wgsl!(@environment_surface "    let environment=decode_sky_light(encoded,aerial_frame.sun_lux.w*aerial_frame.colour_pre_exposure.rgb);\n")
+        $crate::shaders::wgsl!(@environment_surface "    let environment=decode_sky_light(encoded,aerial_frame.sun_lux.w*aerial_frame.colour_brightness.rgb*seen_brightness(aerial_frame,encoded.rgb/SKY_LUT_GAIN));\n")
     };
     (@environment_surface $decode:literal) => {
         concat!(
@@ -255,7 +255,7 @@ macro_rules! wgsl {
     };
     (@unoccluded_environment) => { "diffuse+ao*environment*ess" };
     (@ambient_environment) => {
-        $crate::shaders::wgsl!(@ambient_environment_terms "    let environment=decode_sky_light(encoded,aerial_frame.sun_lux.w*aerial_frame.colour_pre_exposure.rgb);\n")
+        $crate::shaders::wgsl!(@ambient_environment_terms "    let environment=decode_sky_light(encoded,aerial_frame.sun_lux.w*aerial_frame.colour_brightness.rgb*seen_brightness(aerial_frame,encoded.rgb/SKY_LUT_GAIN));\n")
     };
     (@ambient_environment_terms $decode:literal) => {
         concat!(

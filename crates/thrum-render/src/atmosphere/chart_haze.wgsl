@@ -20,7 +20,7 @@ fn reduce_haze(index: u32, cloudy: bool) {
         if index == 0u { overlay_chart.haze = 1.0; }
         return;
     }
-    let solar = live_atmosphere.sun_lux.w * live_atmosphere.colour_pre_exposure.rgb;
+    let solar = live_atmosphere.sun_lux.w * live_atmosphere.colour_brightness.rgb;
     var shaded = vec3(0.0);
     var open = 0.0;
     for (var sample = 0u; sample < 4u; sample++) {

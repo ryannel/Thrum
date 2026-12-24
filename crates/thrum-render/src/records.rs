@@ -217,7 +217,7 @@ records! {
         inverse_view_projection: Matrix,
         camera_altitude: [f32; 4],
         sun_lux: [f32; 4],
-        colour_pre_exposure: [f32; 4],
+        colour_brightness: [f32; 4],
         sky_mapping: [f32; 4],
         ground: [f32; 4],
     }
@@ -252,7 +252,7 @@ records! {
     }
     ExposureSample { values: [f32; 4], metadata: [u32; 4] }
     // Seconds since the last picture, then whether the eye takes its reading at once.
-    EyeStep { seconds: f32, snap: f32, padding: [f32; 2] }
+    EyeStep { seconds: f32, snap: f32, lifted: f32, padding: f32 }
     ReconstructionParams { inverse: Matrix, previous_view: Matrix, view: Matrix, state: [f32; 4], jitter: [f32; 4], previous_extent: [f32; 4] }
     // One lane for each local light: where its map was traced from, and the map, or -1 for none.
     LampMaps { lamps: [[f32; 4]; 256] }

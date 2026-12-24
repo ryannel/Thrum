@@ -39,7 +39,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         // Miss: the sky, or the land below its horizon, in the ray's own direction. The caller's
         // cosine integration then recovers environment_diffuse. A slightly blurred sky keeps a
         // few rays quiet.
-        let sky_rad = environment_reflection(dir, RAY_MISS_ROUGHNESS, 1.0).radiance;
+        let sky_rad = environment_reflection(dir, RAY_MISS_ROUGHNESS, 1.0).light;
         ray_batch_results[idx] = RayBatchResult(sky_rad, req.reach, 0u, 0u, 0u, 0u);
         return;
     }

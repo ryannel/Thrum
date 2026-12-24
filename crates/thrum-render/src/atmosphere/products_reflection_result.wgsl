@@ -1,2 +1,2 @@
-    return EnvironmentReflection(radiance,pair);
+    return EnvironmentReflection(radiance,pair,light);
 }

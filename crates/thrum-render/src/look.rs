@@ -98,6 +98,9 @@ pub struct Look {
     /// Linear colour of the land the sky sees below the horizon, which lights the scene from
     /// below. `None` keeps the planet's 10% grey.
     pub ground: Option<[f32; 3]>,
+    /// How many times as bright as it is the daylit sky is drawn, from 1 to 4. It lights the scene
+    /// as it is.
+    pub sky_brightness: f32,
 }
 
 impl Default for Look {
@@ -113,6 +116,9 @@ pub const EARTH: [f32; 3] = [0.16, 0.15, 0.11];
 const REACH_M: f32 = 2.0;
 /// Bloom mixed into the standard picture: a glow beside a highlight, not a haze.
 const BLOOM: f32 = 0.05;
+/// Sunlit grass and a clear sky as a photograph shows them: materials are named about this many
+/// times as bright as the real ones.
+const SKY_BRIGHTNESS: f32 = 2.0;
 
 /// Rays light the probe volume and trace occlusion where the device has them.
 const RAY_REQUEST: [HardwareRequest; 1] = [HardwareRequest {
@@ -142,6 +148,7 @@ impl Look {
             meters_sun_facing: true,
             air: Some(Aerosol::ORDINARY),
             ground: Some(EARTH),
+            sky_brightness: SKY_BRIGHTNESS,
         }
     }
 
@@ -164,6 +171,7 @@ impl Look {
             meters_sun_facing: false,
             air: None,
             ground: None,
+            sky_brightness: 1.0,
         }
     }
 
@@ -251,12 +259,13 @@ impl Look {
         })
     }
 
-    /// Give a frame's atmosphere this look's air and the land below its horizon. A frame that
-    /// already names its air or its land keeps it.
+    /// Give a frame's atmosphere this look's air, the land below its horizon and the brightness of
+    /// its sky. A frame that already names its air or its land keeps it.
     ///
     /// # Errors
-    /// Refuses a ground colour outside 0–1.
+    /// Refuses a ground colour outside 0–1 and a sky brightness outside 1–4.
     pub fn light(&self, frame: AtmosphereFrame) -> Result<AtmosphereFrame, RenderError> {
+        let frame = frame.with_sky_brightness(self.sky_brightness)?;
         let frame = match self.air {
             Some(air) if !frame.variable_aerosol() => frame.with_aerosol(air),
             _ => frame,

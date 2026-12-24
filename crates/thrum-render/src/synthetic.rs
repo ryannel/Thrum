@@ -1753,7 +1753,11 @@ impl PreparedSynthetic {
             self.secondary_sources.clone_from(&scene.local_lights);
         }
         if let Some(eye) = &self.eye {
-            eye.update(queue, view.picture_seconds(), view.history_reset());
+            let sky = match lighting {
+                FrameLighting::Atmosphere(frame) => frame.seen_sky_brightness(),
+                _ => 1.0,
+            };
+            eye.update(queue, view.picture_seconds(), view.history_reset(), sky);
         }
         if let Some(bloom) = &target.bloom {
             bloom.update(queue, view.camera_effects().bloom_intensity);
