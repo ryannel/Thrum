@@ -89,34 +89,34 @@ fn a_cloth_with_a_hole_in_it_is_refused() {
     type Spoil = fn(&mut ClothParts);
     let spoils: [(&str, Spoil); 16] = [
         ("a point that no net has", |parts| {
-            parts.nets[1].threads[0].points[1] = 4
+            parts.nets[1].threads[0].points[1] = 4;
         }),
         ("a leash of no length", |parts| {
-            parts.nets[0].leashes[0].rest = 0.0
+            parts.nets[0].leashes[0].rest = 0.0;
         }),
         ("a face of a missing point", |parts| {
-            parts.nets[0].faces[0][2] = 9
+            parts.nets[0].faces[0][2] = 9;
         }),
         ("a share of a missing point", |parts| {
-            parts.nets[1].shares[0].points[3] = 4
+            parts.nets[1].shares[0].points[3] = 4;
         }),
         ("shares under one", |parts| {
-            parts.nets[1].shares[0].weights[0] = 9
+            parts.nets[1].shares[0].weights[0] = 9;
         }),
         ("fewer shares in one net", |parts| {
-            parts.nets[0].shares.truncate(3)
+            parts.nets[0].shares.truncate(3);
         }),
         ("a coarse net with more points", |parts| {
-            parts.nets[1].points = 3
+            parts.nets[1].points = 3;
         }),
         ("nothing held", |parts| parts.held.clear()),
         ("held points out of order", |parts| parts.held.reverse()),
         ("a held point carried twice over", |parts| {
-            parts.held[0].weights[1] = 1.0
+            parts.held[0].weights[1] = 1.0;
         }),
         ("a limb of no joint", |parts| parts.limbs[0].joint = 4_096),
         ("a limb of no thickness", |parts| {
-            parts.limbs[0].radii[0] = f32::NAN
+            parts.limbs[0].radii[0] = f32::NAN;
         }),
         ("no room for a point", |parts| parts.room.truncate(3)),
         ("a point nowhere", |parts| parts.rest[0][0] = f32::INFINITY),

@@ -3,7 +3,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 use thrum_asset::ProductBytes;
-use thrum_asset::animation::{ClothLevel, ClothRig};
+use thrum_asset::animation::{ClothLevel, ClothLimb, ClothRig};
 
 use super::{ClothFound, fabric};
 use crate::material::Model;
@@ -78,7 +78,7 @@ fn the_template_s_cloak_is_two_nets_held_by_the_chest() {
         sides.retain(|ends, _| !ends.iter().all(|end| held.contains(end)));
         assert_eq!(sides.len(), cloth.threads(level).len(), "{level:?}");
     }
-    let limbs: Vec<_> = cloth.limbs().iter().map(|limb| limb.name()).collect();
+    let limbs: Vec<_> = cloth.limbs().iter().map(ClothLimb::name).collect();
     for limb in [
         "chest",
         "head",
