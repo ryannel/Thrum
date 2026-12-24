@@ -287,7 +287,7 @@ Built in `thrum/src/weather.rs`. What the later slices need to know, and where t
 - That is inside the 10 ms this page allowed, and there is little room beside it for water and woods in Chrome. A few rays that pass many distant clouds set the trace's time: a picture with a quarter of the pixels took 60 % of it, and tracing a quarter as many of those saved nothing more. So the settings lengthen a long ray's step, and the first thing to give way is the refresh, from one texel in 4 to one in 16. It is the one cloud control the governor may move (`Shade::with_governed_refresh`).
 - While the weather turns, one picture in 20 takes 20 ms, and Chrome shows about 48 a second instead of 60.
 - Processor time in Chrome is 2.4 ms a picture under heaps and 1.0 under a deck. Much of it is walking the table of cloud bricks several times a picture, whether or not it changed.
-- **The first start in Chrome took 60 s**, twice, while the browser compiled the cloud shaders. Later starts took a second. No page in the book should ask a player for that: find which shader it is before a game with weather is put on the web.
+- **The first start in Chrome took 60 s**, twice, while the browser compiled the cloud shaders. Later starts took a second. A new program on the Mac waits as long: 50 to 60 s beside other builds, then 5 s. No page in the book should ask a player for that: find which shader it is before a game with weather is put on the web.
 - A trace in `Front`'s style (filtered 3D reads, one light model) stays the way to make room for a river. `Front`'s own storm added 2 to 6 ms in the same view.
 
 ## Water

@@ -832,7 +832,7 @@ fn draw_scenes_3d_on_metal() -> Outcome {
 
 #[cfg(all(target_os = "macos", feature = "outdoors"))]
 #[test]
-#[ignore = "device: reads submitted Metal pixels of a sky with weather"]
+#[ignore = "device: a new test program compiles the cloud shaders for up to a minute; then it takes 5 s"]
 fn a_storm_closes_the_sky_on_metal() -> Outcome {
     let (output, device, _) = opened("thrum-draw-weather")?;
     outdoors::check_weather(&device, &output)
