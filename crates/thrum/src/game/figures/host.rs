@@ -581,8 +581,6 @@ impl Host for People {
             .iter()
             .filter(|(_, entity, _)| !state.tree.is_disabled(*entity))
             .collect();
-        self.bodies
-            .retain(|entity, _| found.iter().any(|(_, found, _)| found == entity));
         for &&(handle, entity, figure) in &found {
             let Some(model) = standing.read::<Model>(handle) else {
                 continue;
@@ -627,6 +625,9 @@ impl Host for People {
                 plays: model.played.is_some(),
             });
         }
+        // One that is gone, or whose model is no longer a rigged one, leaves no body behind.
+        let noted = |person: &Person| person.samples.back().is_some_and(|last| last.tick == tick);
+        self.bodies.retain(|_, person| noted(person));
     }
 
     fn advance(&mut self, picture: Picture<'_>, turning: &mut HashMap<Entity, f32>) {

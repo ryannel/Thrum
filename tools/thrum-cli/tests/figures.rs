@@ -381,3 +381,27 @@ fn a_model_that_cannot_walk_is_said_once() -> Result {
     assert_eq!(told.len(), 1, "{told:?}");
     Ok(())
 }
+
+/// A shape turns with the rules at once, whichever way the person went before.
+#[test]
+fn a_person_who_becomes_a_box_leaves_no_body_behind() -> Result {
+    let mut game = game().test()?;
+    let hero = game.single::<With<Walker>>()?;
+    walk(&mut game, 60, |_| vec2(0, 1))?;
+    game.set(hero, Model::cuboid(1, 1, 2))?;
+    for tick in 0..40 {
+        let ways = [vec2(1, 0), Vec2::ZERO];
+        game.steer(Walk::GO, ways[usize::from(tick > 3)]);
+        game.step()?;
+        game.screen().picture(true)?;
+        assert!(game.screen().figure(hero).is_none());
+        let shown = game.screen().model_pose(hero).expect("a box").rotation;
+        let [x, ..] = shown.forward().f32();
+        // The first picture is still of the tick before the turn.
+        assert!(tick == 0 || x > 0.999, "it faces {:?}", shown.forward());
+    }
+    game.set(hero, Model::new(rules::PERSON))?;
+    let (seen, _) = walk(&mut game, 60, |_| vec2(1, 0))?;
+    assert!(seen.clips.contains("Run"), "{:?}", seen.clips);
+    Ok(())
+}

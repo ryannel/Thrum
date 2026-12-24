@@ -3,8 +3,9 @@
 //! A [`Figure`](crate::Figure) is world state, and its body belongs to the screen that draws it. At
 //! each commit [`TestGame::sample_figures`] notes where every figure went and what is under it. At
 //! each picture the host walks each body through the ticks up to the picture's own, so a body
-//! depends on the ticks and never on how many pictures were drawn, and poses it between the last
-//! two. The rows of the picture and a test's readings then share that one pose.
+//! depends on the ticks and not on how many pictures were drawn, and poses it between the last
+//! two. A body that goes undrawn for more ticks than the host keeps, 16, starts again where it is.
+//! The rows of the picture and a test's readings then share that one pose.
 //!
 //! The host is code that a game without figures does not carry: the generated asset catalog names
 //! [`host::install`] when it has a model with gaits, and everything else goes through the `Host` trait.
