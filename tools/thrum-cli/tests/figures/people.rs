@@ -94,3 +94,23 @@ fn a_person_who_aims_backs_away_and_sidesteps() -> Result {
     }
     Ok(())
 }
+
+/// Wherever in its stride a run stops, both feet come to stand, and then it turns right round and
+/// walks back the way it came.
+#[test]
+fn a_person_who_stops_and_turns_right_round_walks_on() -> Result {
+    for person in [super::rules::PERSON, BRAWLER, MANNEQUIN] {
+        for running in [68, 72, 76] {
+            let mut game = game().test()?;
+            let hero = game.single::<With<Walker>>()?;
+            game.set(hero, Model::new(person))?;
+            walk(&mut game, running, |_| vec2(1, 0))?;
+            let (_, last) = walk(&mut game, 210, |_| Vec2::ZERO)?;
+            assert_eq!(last.planted().count(), 2, "after {running}: {last:?}");
+            let (seen, last) = walk(&mut game, 70, |_| vec2(num(-0.26), 0))?;
+            assert!(seen.steps > 1, "after {running}: {} steps", seen.steps);
+            assert!(last.facing[0] < -0.9, "after {running}: {last:?}");
+        }
+    }
+    Ok(())
+}

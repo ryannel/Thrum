@@ -181,6 +181,8 @@ fn dot(a: [f32; 2], b: [f32; 2]) -> f32 {
 impl Seen {
     /// Check one picture of a figure whose body is at `body`.
     fn check(&mut self, look: &FigureLook, body: [f32; 2], when: &str) {
+        let mut places = look.feet.iter().flat_map(|foot| foot.place);
+        assert!(places.all(f32::is_finite), "{when}: it is lost: {look:?}");
         for foot in look.planted() {
             assert!(foot.slide < 0.01, "{when}: a foot slid: {look:?}");
             assert!(foot.gap.abs() < 0.02, "{when}: a foot is off: {look:?}");

@@ -103,7 +103,8 @@ impl Stride {
         };
         next.hips = self.hips.step(hips, dt, EASE);
         next.aim = self.aim.step(aim, dt, EASE);
-        let haste = way.haste.map_or(1.0, f32::sqrt);
+        // The pace swings a little under nothing at the end of a stop.
+        let haste = way.haste.map_or(1.0, |haste| haste.max(0.0).sqrt());
         next.length = self.length.step(haste.clamp(SHORTEST, LONGEST), dt, EASE);
         next
     }
