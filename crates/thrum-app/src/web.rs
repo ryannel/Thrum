@@ -30,6 +30,7 @@ use crate::{
     Game, GameError, Gpu, InlineWorld,
     game::apply_frame_edits,
     surface::{SurfaceAction, surface_action},
+    web_cadence::{FrameCadence, page_work},
     web_clock::PageClock,
 };
 
@@ -249,7 +250,7 @@ pub struct WebFrameCost {
 /// callbacks themselves.
 #[derive(Default)]
 struct BrowserCadence {
-    callbacks: crate::web_cadence::FrameCadence,
+    callbacks: FrameCadence,
     previous_present: Option<Duration>,
     /// How long the page worked in the callback before this one.
     worked: Duration,
@@ -557,6 +558,8 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         timestamp_ms: f64,
         apply: impl FnOnce(&mut FrameHost<W, V>, bool) -> Result<(), WebHostError>,
     ) -> Result<(), WebHostError> {
+        let page_time = || Some(web_sys::window()?.performance()?.now());
+        let began = page_time();
         let now = self
             .clock
             .now(timestamp_ms)
@@ -600,12 +603,9 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         }
         apply(&mut self.host, replaced)?;
         let result = self.present_frame(now, extent);
-        if let Some(cadence) = &mut self.governor
-            && let Some(clock) = web_sys::window().and_then(|window| window.performance())
+        if let (Some(cadence), Some(began), Some(ended)) = (&mut self.governor, began, page_time())
         {
-            // From the callback's own time, so that whatever kept it waiting on this thread counts.
-            let worked = (clock.now() - timestamp_ms).max(0.0) / 1000.0;
-            cadence.worked = Duration::try_from_secs_f64(worked).unwrap_or_default();
+            cadence.worked = page_work(timestamp_ms, began, ended);
         }
         result
     }

@@ -9,6 +9,20 @@ const FASTER_INTERVALS: u8 = 3;
 /// a 120 Hz display also comes on every second refresh, and must not talk itself into a 60 Hz one.
 const SLOWER_INTERVALS: u8 = 40;
 
+/// The longest a callback can have waited on this thread, in milliseconds. A page that steps the
+/// game itself hands over a time of its own, which may be any distance away.
+const LONGEST_WAIT_MS: f64 = 250.0;
+
+/// How long the page worked on a callback, from the three times in milliseconds: the one it was
+/// given, and the page clock's when it began and ended. What kept it waiting on this thread counts.
+pub(crate) fn page_work(given: f64, began: f64, ended: f64) -> Duration {
+    let waited = Some(began - given)
+        .filter(|waited| (0.0..LONGEST_WAIT_MS).contains(waited))
+        .unwrap_or_default();
+    let worked = (ended - began + waited).max(0.0) / 1000.0;
+    Duration::try_from_secs_f64(worked).unwrap_or_default()
+}
+
 #[derive(Default)]
 pub(crate) struct FrameCadence {
     previous: Option<Duration>,
@@ -109,6 +123,16 @@ mod tests {
     }
     /// Pictures that come on every second refresh because the scene is heavy leave the display's
     /// own rate as it was, however long that lasts.
+    #[test]
+    fn a_page_answers_for_its_own_work_and_not_for_another_clock() {
+        let millis = Duration::from_millis;
+        assert_eq!(page_work(1_000.0, 1_002.0, 1_005.0), millis(5));
+        // A page that steps the game with a clock of its own, behind or ahead of the browser's.
+        assert_eq!(page_work(8.0, 24_000.0, 24_003.0), millis(3));
+        assert_eq!(page_work(90_000.0, 24_000.0, 24_003.0), millis(3));
+        assert_eq!(page_work(f64::NAN, 24_000.0, 24_003.0), millis(3));
+    }
+
     #[test]
     fn a_heavy_scene_does_not_pass_for_a_slower_display() {
         let mut cadence = FrameCadence::default();
