@@ -77,6 +77,8 @@ static STARS: LazyLock<Vec<[f32; 4]>> = LazyLock::new(|| {
 pub(super) struct Solids {
     capacity: u32,
     asked: crate::Look,
+    /// Places for the lights that frame functions draw, which take none from the scene's lamps.
+    drawn_lamps: usize,
     look: Look,
     reconstruction: Reconstruction,
     retained: RefCell<Retained>,
@@ -410,6 +412,11 @@ impl Solids {
         Self {
             capacity,
             asked: game.look,
+            drawn_lamps: if super::drawn3d::used(game) {
+                crate::frame::draw3d::MOST_LIGHTS
+            } else {
+                0
+            },
             look: game.look.drawn(),
             reconstruction,
             #[cfg(feature = "dev")]
@@ -477,7 +484,8 @@ impl Solids {
         let entities = self.capacity * POOLS + 1;
         let rows = entities + retained.level.rows() + retained.wheels.rows();
         let mut scene = SyntheticScene::grid(1)?;
-        scene.local_lights = vec![SyntheticPointLight::DARK; self.asked.lamps as usize];
+        let lamps = self.asked.lamps as usize + self.drawn_lamps;
+        scene.local_lights = vec![SyntheticPointLight::DARK; lamps];
         scene.star_catalogue = Some(&STARS);
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
@@ -654,7 +662,10 @@ impl Solids {
         }
         // A model that is one thing with its lamp is as bright as the light it gives.
         for look in looks.lamps.lights.iter().filter(|look| look.glow) {
-            let Some(handle) = game.runtime.handle(look.entity.stable()) else {
+            let Some(entity) = look.entity else {
+                continue;
+            };
+            let Some(handle) = game.runtime.handle(entity.stable()) else {
                 continue;
             };
             let Some(own) = retained.materials.get(handle.slot as usize).copied() else {
@@ -662,7 +673,7 @@ impl Solids {
             };
             let shown = looks
                 .models
-                .get(look.entity)
+                .get(entity)
                 .map_or(own, |dressing| dressing.material(own));
             if let Some(row) = table.get_mut(handle.slot as usize + 1) {
                 *row = lamp_record(shown, look, light);
@@ -1267,7 +1278,7 @@ mod tests {
     #[test]
     fn a_lamp_gives_its_lumens_and_its_model_shines_as_bright() {
         let bulb = LightLook3d {
-            entity: Entity(1),
+            entity: Some(Entity(1)),
             at: [0.0; 3],
             color: crate::Color::WHITE,
             lumens: 800.0,

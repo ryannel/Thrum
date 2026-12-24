@@ -33,6 +33,7 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+pub(in crate::game) mod drawn3d;
 mod keys;
 mod lands;
 mod level_models;
@@ -579,6 +580,7 @@ impl Hosted {
                     .map(thrum_asset_gpu::CookedAssets::lease);
             }
         }
+        let (drawn, drawer) = drawn3d::prepare(&game.borrow_mut(), contribution.as_ref()).unzip();
         #[cfg(feature = "dev")]
         let over = overlay::over(&game.borrow_mut(), &mut world);
         #[cfg(not(feature = "dev"))]
@@ -597,6 +599,7 @@ impl Hosted {
         let source = Source {
             game,
             solids,
+            drawn3d: drawn,
             clouds: None,
             #[cfg(feature = "dev")]
             overlay: world.overlay.clone(),
@@ -652,7 +655,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, hills, sky, over)?;
+        outdoors::attach(&mut host, contribution, hills, sky, drawer, over)?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }
@@ -2092,6 +2095,8 @@ impl InlineWorld for World {
 pub(super) struct Source {
     game: SceneState<RunningGame>,
     solids: Option<Solid<solids::Solids>>,
+    /// Hands what `Draw3d` drew to the contribution that shows it, in a game that takes it.
+    drawn3d: Option<Box<dyn drawn3d::Write>>,
     /// Where the weather of a 3D game's pictures is posted, when any of its scenes has some.
     clouds: Option<outdoors::Clouds>,
     #[cfg(feature = "dev")]

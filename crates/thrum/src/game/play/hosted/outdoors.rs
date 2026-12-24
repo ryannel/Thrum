@@ -21,12 +21,14 @@ pub(super) use thrum_clouds::Shade as Sky;
 pub(super) use missing::{Clouds, Sky, prepare};
 
 /// Attach what is drawn beside the rows of a scene: the game's model files, the hills it stands on, its
-/// clouds and, over them all, what the tools show.
+/// clouds, what `Draw3d` drew, which hangs before all of them, and over the whole picture what the
+/// tools show.
 pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     host: &mut FrameHost<W, V>,
     models: Option<thrum_asset_gpu::CookedAssets>,
     hills: Option<thrum_land_gpu::Ground>,
     sky: Option<Sky>,
+    drawn: Option<Box<dyn SceneContribution>>,
     over: Option<Box<dyn SceneContribution>>,
 ) -> Result<(), GameError> {
     let beside = models.map(member).into_iter().chain(hills.map(member));
@@ -34,7 +36,7 @@ pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     let sky = sky.map(member);
     #[cfg(not(feature = "outdoors"))]
     let sky = sky.map(|none| match none {});
-    let mut members: Vec<_> = beside.chain(sky).chain(over).collect();
+    let mut members: Vec<_> = beside.chain(sky).chain(drawn).chain(over).collect();
     match members.len() {
         0 => {}
         1 => host.set_scene_contribution(members.remove(0))?,

@@ -62,6 +62,7 @@ impl SceneView {
         screen.speaker.get_mut().drop_travelling();
         let looks = screen.looks.get_mut();
         looks.particles = None;
+        looks.drawn3d = None;
         looks.models.still();
         // A shader's values are this screen's, and a scene entered again starts at zero.
         if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {
@@ -707,10 +708,11 @@ impl TestGame {
             super::camera3d::finish_after_frame(settled3d, &mut self.screen, picture);
         }
         let max_particles = self.views[frame_scene].max_particles;
+        self.settle_drawn3d(&page, [alpha, dt], effective_viewport, max_particles);
         settle_drawing(
             &mut self.screen,
             effective_viewport,
-            max_particles,
+            (!space).then_some(max_particles),
             &self.effects,
         );
         report_sprite_limit(&mut self.screen, self.hosted);
@@ -723,13 +725,12 @@ impl TestGame {
             state,
             &self.runtime,
             &page,
+            self.frames_events.as_ref(),
             [alpha, dt],
             self.hosted,
         );
         self.gather_lights(&page, alpha);
-        if space {
-            self.gather_lamps(&page, alpha);
-        }
+        self.gather_lamps(&page, alpha);
         if !self.hosted {
             self.gather_sprite_poses(&page, alpha);
         }
@@ -1089,7 +1090,8 @@ impl TestScreen<'_> {
     }
 
     /// Read the sounds this screen's pictures played that were not heard since the last read, and
-    /// why. A test without a mix knows which were out of range or past a limit of zero.
+    /// why. A test without a mix knows which were out of range, past a limit of zero or on
+    /// an entity with no place.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1346,6 +1348,86 @@ impl TestScreen<'_> {
             .map_or_else(Vec::new, |p| p.settled.clone())
     }
 
+    /// Read the live particles of the last 3D picture, all of them, whether the camera sees them or
+    /// not.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const DUST: EffectAsset = EffectAsset::new("effects/dust");
+    /// let mut game = Game::new("Yard").scene(|scene: &mut Scene| {
+    ///     scene.camera(Camera3d::default());
+    ///     scene.each_frame(|mut draw: Draw3d| { draw.burst(DUST, vec3(0, 1, 0)); });
+    /// }).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().particles3d()[0].at, [0.0, 1.0, 0.0]);
+    /// ```
+    pub fn particles3d(&self) -> Vec<crate::DrawnParticle3d> {
+        let looks = self.0.screen.looks.borrow();
+        let settled = looks.particles.iter().flat_map(|all| &all.settled3d);
+        settled.map(|settled| settled.drawn.clone()).collect()
+    }
+
+    /// Read the bursts of the last 3D picture that still have a particle alive.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const DUST: EffectAsset = EffectAsset::new("effects/dust");
+    /// let mut game = Game::new("Yard").scene(|scene: &mut Scene| {
+    ///     scene.camera(Camera3d::default());
+    ///     scene.each_frame(|mut draw: Draw3d| { draw.burst(DUST, vec3(0, 1, 0)); });
+    /// }).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().bursts3d()[0].effect, DUST);
+    /// ```
+    pub fn bursts3d(&self) -> Vec<crate::DrawnBurst3d> {
+        let looks = self.0.screen.looks.borrow();
+        let groups = looks.particles.iter().flat_map(|all| &all.groups);
+        groups
+            .filter(|group| group.burst)
+            .map(|group| crate::DrawnBurst3d {
+                effect: group.effect,
+                at: group.place.at,
+            })
+            .collect()
+    }
+
+    /// Read the tracers, trails and lines of the last 3D picture.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Lab").scene(|scene: &mut Scene| {
+    ///     scene.camera(Camera3d::default());
+    ///     scene.each_frame(|mut draw: Draw3d| { draw.line([0.0; 3], [0.0, 2.0, 0.0]); });
+    /// }).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().lines3d()[0].points, [[0.0; 3], [0.0, 2.0, 0.0]]);
+    /// ```
+    pub fn lines3d(&self) -> Vec<crate::DrawnLine3d> {
+        let looks = self.0.screen.looks.borrow();
+        let drawn = looks.drawn3d.iter();
+        drawn
+            .flat_map(|drawn| drawn.ribbons.iter().map(|line| line.read(&drawn.joints)))
+            .collect()
+    }
+
+    /// Read the decals of the last 3D picture, the oldest first.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const HOLE: SpriteAsset = SpriteAsset::new("marks/hole");
+    /// let mut game = Game::new("Range").scene(|scene: &mut Scene| {
+    ///     scene.camera(Camera3d::default());
+    ///     scene.each_frame(|mut draw: Draw3d| { draw.decal(HOLE, [0.0; 3], Vec3::UP); });
+    /// }).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().decals()[0].normal, [0.0, 1.0, 0.0]);
+    /// ```
+    pub fn decals(&self) -> Vec<crate::DrawnDecal> {
+        let looks = self.0.screen.looks.borrow();
+        let shown = looks.drawn3d.iter().flat_map(|drawn| &drawn.shown_decals);
+        shown.map(|decal| decal.drawn).collect()
+    }
+
     /// Count of particle births skipped because the scene's `max_particles` limit was full.
     ///
     /// ```
@@ -1479,7 +1561,8 @@ impl TestScreen<'_> {
 
     /// Read every lamp the last 3D picture shows, where it shows it: each entity's
     /// [`Light3d`](crate::Light3d) at its pose between ticks, as a frame function dressed it, up to
-    /// the count of the game's [`Look`](crate::Look).
+    /// the count of the game's [`Look`](crate::Look), and the lights that
+    /// [`Draw3d::light`](crate::Draw3d::light) drew.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1492,7 +1575,7 @@ impl TestScreen<'_> {
     ///     .unwrap();
     /// game.screen().picture(true).unwrap();
     /// let lamps = game.screen().lights3d();
-    /// assert_eq!((lamps[0].entity, lamps[0].at), (lamp, [2.0, 4.0, 0.0]));
+    /// assert_eq!((lamps[0].entity, lamps[0].at), (Some(lamp), [2.0, 4.0, 0.0]));
     /// ```
     pub fn lights3d(&self) -> Vec<crate::LightLook3d> {
         self.0.screen.looks.borrow().lamps.lights.clone()
@@ -1974,6 +2057,62 @@ impl TestGame {
         }
     }
 
+    /// Settle what `Draw3d` drew, now that the view and every pose are final.
+    fn settle_drawn3d(
+        &mut self,
+        page: &thrum_core::sim::PublicationPage,
+        [alpha, dt]: [f32; 2],
+        viewport: Option<[f32; 2]>,
+        most_particles: usize,
+    ) {
+        use crate::frame::{draw3d, particle::Particles};
+        let screen = &mut self.screen;
+        let looks = screen.looks.get_mut();
+        let Some(mut drawn) = looks.drawn3d.take() else {
+            return;
+        };
+        let mut particles = looks.particles.take().unwrap_or_default();
+        let uses = screen.with_value::<draw3d::UsesDraw3d, _>(|uses| {
+            uses.map(|uses| (uses.settle, uses.thrown.get(), uses.shapes.borrow().clone()))
+        });
+        if let (Some((settle, thrown, shapes)), Some(view)) = (uses, screen.view3d) {
+            let looks = screen.looks.borrow();
+            let standing =
+                screen.standing(&self.authority.state, &self.runtime, Source::Page(page));
+            let level = self.authority.state.level3d.view(None, crate::Num::ZERO);
+            settle(
+                &mut drawn,
+                &mut particles,
+                &draw3d::Settling {
+                    now: screen.seconds_f64,
+                    dt,
+                    eye: view.eye,
+                    showing: standing.showing(alpha, Some(&looks)),
+                    events: self.frames_events.as_ref(),
+                    most_particles,
+                    amount: thrown * screen.with_value::<Particles, _>(Particles::share),
+                    effects: &self.effects,
+                    // A test reads all that there is, and a host draws what the picture shows.
+                    sight: viewport
+                        .filter(|_| self.hosted)
+                        .map(|extent| draw3d::Settling::sight(view, extent)),
+                    shapes: &shapes,
+                    level,
+                    roofs: self.hosted.then(|| draw3d::roof::Roofs::new(level)),
+                },
+            );
+        }
+        let looks = screen.looks.get_mut();
+        for line in drawn.take_notices() {
+            if self.hosted {
+                crate::notice::say(&line);
+            }
+            screen.diagnostics.push(line);
+        }
+        looks.particles = Some(particles);
+        looks.drawn3d = Some(drawn);
+    }
+
     /// Gather a 3D picture's lamps, as [`Self::gather_lights`] does a 2D one's.
     #[expect(
         clippy::print_stderr,
@@ -1981,6 +2120,9 @@ impl TestGame {
     )]
     fn gather_lamps(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
         let state = &self.authority.state;
+        if self.views[state.scene].camera3d.is_none() {
+            return;
+        }
         let screen = &mut self.screen;
         let mut lamps = std::mem::take(&mut screen.looks.get_mut().lamps);
         let looks = screen.looks.borrow();
@@ -1990,14 +2132,18 @@ impl TestGame {
             (!state.tree.is_disabled(entity))
                 .then(|| showing.shown::<crate::Transform3d>(handle, entity))?
         };
-        let diagnostic = lamps.gather(&crate::frame::light3d::LightScene3d {
-            label: self.views[state.scene].label,
-            page,
-            eye: screen.view3d.map_or([0.0; 3], |view| view.eye),
-            limit: self.look.lamps as usize,
-            models: &looks.models,
-            place: &place,
-        });
+        let drawn = looks.drawn3d.as_ref();
+        let diagnostic = lamps.gather(
+            &crate::frame::light3d::LightScene3d {
+                label: self.views[state.scene].label,
+                page,
+                eye: screen.view3d.map_or([0.0; 3], |view| view.eye),
+                limit: self.look.lamps as usize,
+                models: &looks.models,
+                place: &place,
+            },
+            drawn.map_or(&[], |drawn| &drawn.shown_lights),
+        );
         drop(looks);
         screen.looks.get_mut().lamps = lamps;
         if let Some(message) = diagnostic {
@@ -2049,22 +2195,23 @@ impl TestGame {
             .standing(&self.authority.state, &self.runtime, source)
     }
 }
-/// Settle the shapes and particles a picture's frame functions drew.
+/// Settle the shapes a picture's frame functions drew, and a 2D picture's particles.
 fn settle_drawing(
     screen: &mut crate::frame::ScreenState,
     viewport: Option<[f32; 2]>,
-    max_particles: usize,
+    max_particles: Option<usize>,
     effects: &std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
 ) {
     let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
     let view = crate::frame::shape::ShapeView::from_camera(camera, viewport);
-    let amount =
-        screen.with_value::<crate::frame::particle::Particles, _>(|p| p.map_or(1.0, |p| p.amount));
+    let amount = screen.with_value(crate::frame::particle::Particles::share);
     let now = screen.seconds_f64;
     let looks = screen.looks.get_mut();
     let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
     looks.shapes.settle(view, remaining);
-    looks.settle_particles(now, max_particles, amount, effects);
+    if let Some(max_particles) = max_particles {
+        looks.settle_particles(now, max_particles, amount, effects);
+    }
 }
 
 /// Give the speaker what this picture's world and frame functions sound like.
@@ -2073,6 +2220,7 @@ fn finish_sound(
     state: &crate::runtime::State,
     runtime: &thrum_core::sim::GameRuntime<crate::runtime::Authority>,
     page: &thrum_core::sim::PublicationPage,
+    events: Option<&EventRing>,
     [alpha, dt]: [f32; 2],
     hosted: bool,
 ) {
@@ -2124,6 +2272,10 @@ fn finish_sound(
         let carried = showing.standing.carried_by(held.iter().copied());
         speaker.in_hand(held.into_iter().chain(carried));
     }
+    speaker.find_spots(&|spot| {
+        let spotted = showing.spot(spot, events)?;
+        Some((spotted.at, spotted.held.is_some()))
+    });
     speaker.finish(state, page, &stands, &music, around);
     for line in speaker.take_notices() {
         if hosted {
@@ -2140,6 +2292,8 @@ fn finish_sound(
 fn report_sprite_limit(screen: &mut crate::frame::ScreenState, hosted: bool) {
     let looks = screen.looks.get_mut();
     let limit = looks.sprite_limit;
+    let unfit = looks.particles.as_mut();
+    let unfit = unfit.map_or_else(Vec::new, |particles| particles.unfit_notices());
     for message in [
         looks.limit_diagnostic(),
         looks.shapes.limit_diagnostic(limit),
@@ -2151,6 +2305,7 @@ fn report_sprite_limit(screen: &mut crate::frame::ScreenState, hosted: bool) {
     ]
     .into_iter()
     .flatten()
+    .chain(unfit)
     {
         if hosted {
             eprintln!("{message}");

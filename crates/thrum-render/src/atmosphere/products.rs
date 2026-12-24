@@ -50,6 +50,13 @@ pub struct EnvironmentProducts {
 }
 
 impl EnvironmentProducts {
+    /// The library for a pipeline that binds [`Self::layout`] as another group than 0.
+    #[must_use]
+    pub fn shader_source_in(&self, group: u32) -> String {
+        self.shader_source
+            .replace("@group(0)", &format!("@group({group})"))
+    }
+
     /// Resolved exposure uniforms, in the same side order as the environment groups.
     /// A pre-tone diagnostic can bind the first four floats to encode a fixed display
     /// colour in the scene's storage units without bringing in the environment textures.
@@ -337,11 +344,13 @@ fn library_with_volume(
     );
     // Reuse the receiver Sun and cumulative aerial arithmetic verbatim. Only
     // the resource declarations and active-frame name differ in this group.
-    let sun = wgsl!("synthetic_sun.wgsl")
-        .split_once("\n\n")
-        .expect("Sun declarations followed by function")
-        .1
-        .replace("aerial_frame", "atmosphere");
+    let renamed = |text: &str| text.replace("aerial_frame", "atmosphere");
+    let sun = renamed(
+        wgsl!("synthetic_sun.wgsl")
+            .split_once("\n\n")
+            .expect("Sun declarations followed by function")
+            .1,
+    );
     let aerial = if grid.is_some() {
         concat!(
             wgsl!(@bytes "synthetic_aerial.wgsl"),
@@ -372,7 +381,7 @@ fn library_with_volume(
         products,
         sun,
         sample,
-        decode.replace("aerial_frame", "atmosphere"),
+        renamed(decode),
         grid
     );
     let sky = if surface_sky && lighting != super::overlay::Lighting::Clear {

@@ -1425,7 +1425,7 @@ fn light_layout_entries(
     let mut light_entries = vec![
         binding::uniform(
             slots::LIGHT,
-            wgpu::ShaderStages::FRAGMENT,
+            wgpu::ShaderStages::VERTEX_FRAGMENT,
             DIRECTIONAL_BYTES,
         ),
         binding::storage(
@@ -1448,7 +1448,7 @@ fn light_layout_entries(
         ),
         binding::uniform(
             slots::ENVIRONMENT_LIGHT,
-            wgpu::ShaderStages::FRAGMENT,
+            wgpu::ShaderStages::VERTEX_FRAGMENT,
             ENVIRONMENT_BYTES,
         ),
     ];

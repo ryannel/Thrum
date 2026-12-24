@@ -58,9 +58,21 @@ There is one exception. A page has room for one copy of `wasm-bindgen`, which ti
 a program to its browser, and the engine brings it. `thrum run --web` refuses a
 game with a crate that brings another, such as `js-sys`, and names that crate.
 
-An editor does not know Thrum's items yet, because it reads a crate's source and
-this crate holds none. `thrum docs Query` prints what an item is for, its
-signature and an example.
+## Your editor knows the engine
+
+Open the game's folder in an editor with [rust-analyzer](https://rust-analyzer.github.io).
+It completes, explains and opens Thrum's items as it does those of any crate, and
+shows the compiler's findings at each save. A button beside a test runs it.
+
+rust-analyzer reads the engine from `rust-project.json`, which `thrum` writes in
+the game's folder. Every `thrum check` and `thrum run`, and every save in the
+editor, keeps the file right, also after `cargo add`. A game you have just cloned
+has none: run `thrum get` there once. The file names folders on your Mac, so keep
+it out of Git. A new game's `.gitignore` lists it.
+
+A game made before this needs two things: `/rust-project.json` in its
+`.gitignore`, and `"rust-src"` among the `components` of its
+`rust-toolchain.toml`, which gives the editor the source of Rust's own library.
 
 ## End on a panic
 
