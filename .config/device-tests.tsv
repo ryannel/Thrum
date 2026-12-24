@@ -391,6 +391,7 @@ thrum-render::it	ray_hit_radiance_gpu::radiance_at_a_hit_matches_scene_geometry_
 thrum-render::it	ray_hit_radiance_selection_gpu::hit_radiance_selection_fallback_and_device_replacement	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_instances_seam::metal::a_contribution_offers_scene_membership_after_upload_without_any_draw	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_lamp_shadow_gpu::metal::direct_lamps_obey_distance_overlap_and_quality	feature:thrum-render:creation-counters, workspace
+thrum-render::it	ray_light_timing_gpu::frames_that_fill_the_light_and_frames_that_do_not_are_both_timed	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_quality_knobs_gpu::ray_quality_knobs_declare_and_respect_invalidation_without_allocating	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_request_gpu::metal::mac_launch_admits_rays_and_keeps_the_original_recipe_on_fallback	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_shadow_band_gpu::terminator::terminator_excuses_only_the_first_crossing	feature:thrum-render:creation-counters, workspace

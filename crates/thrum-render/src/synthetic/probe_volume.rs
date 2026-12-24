@@ -835,9 +835,6 @@ impl ProbeVolume {
             _ => (&[stage][..], self.steps.get(..1).unwrap_or_default()),
         };
         if stage == Stage::Fill && steps.is_empty() {
-            if let Some(timings) = frame.timings.as_deref_mut() {
-                timings.record_cleared_pass(frame.generation, &compiled.name, compiled.timing)?;
-            }
             return Ok(());
         }
         let scene = if stages.contains(&Stage::Trace) {

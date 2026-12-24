@@ -629,13 +629,10 @@ impl super::super::SceneContext<'_> {
             .filter(|refresh| refresh.count[0] > 0)
             .filter(|_| contribution.is_some() || !recorded.casters.is_empty());
         // Tile-based GPUs write no trustworthy time for a pass that draws nothing.
-        let timings = match self.timings.as_deref_mut() {
-            Some(timings) if refresh.is_none() => {
-                timings.record_cleared_pass(self.generation, &pass.name, pass.timing)?;
-                None
-            }
-            timings => timings,
-        };
+        let timings = self
+            .timings
+            .as_deref_mut()
+            .filter(|_| refresh.is_some());
         let mut render = pass
             .begin_render(
                 self.encoder,
