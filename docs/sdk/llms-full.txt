@@ -4824,6 +4824,208 @@ A recording replays to its digests only under the rules that made it. After a ru
 a trace of it is refused, naming both rule sets. Record the run again, or replay its inputs under
 the new rules with `play_recording` in a test, which shows what the new rules do with them.
 
+## Play it a thousand times
+
+A test says whether a rule does what you meant. It cannot say whether a higher jump makes the game
+easier, or how often anyone reaches the end. `thrum playtest` plays the game over and over with no
+window, each time from another seed, and says what happened.
+
+What it plays is a **scenario**: a function in your game that takes a `Playtest` and says who plays,
+when the play is over and which numbers are worth reading. Register it with `.playtest(..)`. It is
+known by its function's name. This is a whole game, the scenario first and then its rules:
+
+```rust
+// src/lib.rs
+use thrum::{Playtest, TestGame, prelude::*};
+
+mod rules;
+
+use rules::{Helm, Pilot, Rock, Trip};
+
+/// Someone who sees a rock when it is close, and steps out of its way.
+fn dodge(test: &mut Playtest) {
+    test.lasts(seconds(30));
+    test.bot(|game, random| {
+        let ship = place(game, game.character(Player::FIRST)?)?;
+        let sees = random.between(num(2.0), num(4.0));
+        let mut steer = -(ship.x / 3).clamp(num(-1.0), num(1.0));
+        for rock in game.find::<With<Rock>>() {
+            let away = ship - place(game, rock)?;
+            if away.length() < sees {
+                steer = if away.x < 0 { num(-1.0) } else { num(1.0) };
+            }
+        }
+        game.steer(Pilot::STEER, steer);
+        Ok(())
+    });
+    test.number("hits", |game| Ok(game.resource::<Trip>()?.hits)).less_is_better();
+}
+
+fn place(game: &TestGame, entity: Entity) -> Result<Vec2> {
+    Ok(game.get::<Transform2d>(entity)?.position)
+}
+
+pub fn game() -> Game {
+    Game::new("Rocks")
+        .add(rules_module!(crate::rules))
+        .settings::<Helm>()
+        .resource(Trip::default())
+        .scene(rules::river)
+        .playtest(dodge)
+}
+
+#[test]
+fn rocks_fall_on_a_ship_that_stays() -> Result {
+    let mut game = game().test_setup().seed(1).start()?;
+    game.step_for(seconds(30))?;
+    assert!(game.resource::<Trip>()?.hits > 0);
+    Ok(())
+}
+```
+
+```rust
+// src/rules.rs
+use thrum::prelude::*;
+
+#[derive(Actions)]
+pub struct Pilot {
+    #[bind(Keys::A_D)]
+    pub steer: Axis,
+}
+
+#[derive(Settings)]
+pub struct Helm {
+    #[slider(2.0..=12.0, default = 6.0)]
+    pub speed: Num,
+}
+
+#[derive(Component)]
+pub struct Rock;
+
+#[derive(Resource, Default)]
+pub struct Trip {
+    pub hits: u32,
+}
+
+pub fn river(scene: &mut Scene) {
+    scene.players().spawn(ship).control(fly);
+    scene.rules((drop_rocks, fall));
+}
+
+fn ship() -> impl Spawn {
+    (Transform2d::at(0, 0),)
+}
+
+fn fly(at: &mut Transform2d, pilot: &Pilot, helm: Res<'_, Helm>, tick: Tick) {
+    at.position.x += pilot.steer * helm.speed * tick.dt();
+}
+
+fn drop_rocks(mut random: Random, tick: Tick, mut entities: Entities<'_>) {
+    if tick.every(seconds(0.5)) {
+        entities.spawn((Transform2d::at(random.between(num(-3.0), num(3.0)), 8), Rock));
+    }
+}
+
+fn fall(
+    mut rocks: Query<'_, (Entity, &mut Transform2d), With<Rock>>,
+    ships: Query<'_, &Transform2d, Without<Rock>>,
+    mut trip: ResMut<'_, Trip>,
+    mut entities: Entities<'_>,
+    tick: Tick,
+) {
+    for (rock, at) in &mut rocks {
+        at.position.y -= Num::from(5) * tick.dt();
+        let hit = ships.iter().any(|ship| ship.position.distance(at.position) < 1);
+        trip.hits += u32::from(hit);
+        if hit || at.position.y < -2 {
+            entities.despawn(rock);
+        }
+    }
+}
+```
+
+Run `thrum playtest --compare helm.speed=3,6` in it, and a slow ship turns out to be hit six times as
+often.
+
+Notice that the bot is a player and no more. It is called before every tick, reads the game as a test
+does, and works the controls with `press`, `hold`, `release` and `steer`. A bot that changes the world
+itself is refused, because nobody could play that turn again. It draws its hesitations from the
+`Random` it is given, which follows the play's seed and leaves the world's own chances alone.
+
+A play is over when its `goal` is reached, when something you name with `ends_when` holds, when the time
+in `lasts` is up, or when a rule refuses or panics. Read what matters with these:
+
+| Reading | What it says of a play |
+| --- | --- |
+| `goal(name, check)` | Whether it got there. The report shows the share of plays that did. |
+| `number(name, read)` | A number when the play is over. |
+| `count::<E>(name)` | How many events of one type the rules sent. |
+| `times(name, check)` | How many times something became true. |
+
+Every play has `seconds` as well. The last three return a `PlaytestNumber`: call `more_is_better` or
+`less_is_better` on those that should choose between two variants. `scene` starts a play in another scene, `seed` tells a scenario which seed
+it is playing, and `recording` plays the input of a run you recorded in place of a bot.
+
+### Compare two values
+
+The [platformer template](new.md) has a scenario in `src/playtests.rs`: someone runs for the end and
+leaps the spikes, now a little early and now a little late. Its jump speed is a
+[setting](tools.md), so nothing has to be edited to ask whether 14 would do:
+
+```sh
+thrum playtest --compare feel.jump_speed=14,16
+```
+
+```text
+rooftops  1000 seeds x 2 variants, 293049 ticks in 1.3 s, rules 4020518c0681
+
+                           cleared      reached         coins   jumps       seconds
+feel.jump_speed=14   38.1% (35-41)   21.9 ±7.23   1.38 ±0.486    1 ±0   2.27 ±0.803
+feel.jump_speed=16   59.5% (56-63)   25.1 ±7.28   1.59 ±0.491    1 ±0   2.62 ±0.809
+
+feel.jump_speed=16 is better than feel.jump_speed=14: cleared +21.4 points (95%: +18.9 to +23.9), over 1000 seeds
+```
+
+Each seed is played once under each value, with the same chances, and the two are compared seed by seed.
+So the change is known far more closely than either share is. The interval holds the true change 95
+times in 100. When it includes no change at all, the report names no winner. Play more seeds then, with
+`--seeds 5000`, or take it that the setting does not matter.
+
+`--set key=value` holds a setting for every play. `--compare` with one value compares it with the
+game's own, and given twice it plays every combination. `--seeds 1000..1999` plays those seeds, and
+`--jobs 4` leaves the other cores free. An agent asks the same of MCP `playtest`, with
+`{"compare":{"feel.jump_speed":[14,16]}}`, or with more said:
+
+```json
+{"scenario":"rooftops","first_seed":1000,"seeds":1000,"settings":{"feel.gravity":40},"compare":{"feel.jump_speed":[14,16]},"jobs":4,"stuck_after":30}
+```
+
+### Open the play that went wrong
+
+Under the table come the seeds worth opening: where the two variants part, a goal that was missed, the
+worst of each number and every way a play broke. Each is kept as an ordinary recording, which ends at the
+tick and the digest the play did:
+
+```sh
+thrum trace "target/playtest/rooftops/feel.jump_speed-14-seed-1.thrum-rec" --tick 106
+```
+
+To see it, and the same seed under the other value beside it, keep both as [takes](agent.md):
+
+```sh
+thrum playtest --compare feel.jump_speed=14,16 --watch 1
+```
+
+This pictures four seconds of the seed under each variant, around the end of the shorter play. `--from`
+names another tick to start at. An agent calls `playtest` with `{"watch":1,"watch_from":60}`. The tools page's **Review** tab plays the two side by side.
+
+A rule that panics ends its own play and no other. The report gives its words, its line, the tick and
+every seed it happened on. A tick that takes ten seconds is taken to hang, and its play is stopped and
+named; `--stuck-after` changes the ten. Plays that broke are counted apart and never as a missed goal,
+so a bug doesn't look like a hard game.
+
+A shipped game contains none of this. `.playtest(..)` does nothing in an exported build.
+
 ## Read a refusal
 
 Every refusal is an `Error`. `Error::Invalid` names a value a rule refused with `Error::invalid`;
@@ -7244,8 +7446,7 @@ stopped first. `target` is `offscreen` or
 Its world is read only at the start of the turn. To read another moment,
 restore a frame.
 
-Playback runs at the tick rate it finds written in the game's `src/`, or 60.
-Pass `tick_hz` (`--tick-hz`) if the game works its rate out some other way.
+Playback runs at the tick rate the game itself reports.
 
 Compare two takes at the same offset of their turns:
 
@@ -7256,7 +7457,8 @@ thrum takes --compare baseline --with lighter --offset 12 --message-format json
 or `takes` `{"operation":"compare","take":"baseline","with":"lighter","offset":12}`.
 Add `fraction` (`--fraction`) for a frame between two ticks. Without it the
 fraction is 1. `paired` is true only when both have that offset and fraction, with the same
-camera, view and picture size. Otherwise `reason` says what differs. Don't
+camera, view and picture size. A 3D camera is the same when it stands in the same place, looks the
+same way and has the same field of view. Otherwise `reason` says what differs. Don't
 present an unpaired answer as a before and after: record the second turn again
 through the first one's camera.
 
@@ -7276,8 +7478,17 @@ the take. If the rules have changed since, restore refuses before it steps and
 names both rule sets. Check out the source the take was made from to restore it.
 
 The designer sees all of this on the tools page's **Review** tab. It plays,
-pauses and scrubs a turn, puts two paired turns side by side, copies markers
+pauses and scrubs a turn, puts two turns side by side and says whether they are paired, copies markers
 and downloads a turn as a `.zip` of its pictures with a `sequence.json`.
+
+### Find the turn worth looking at
+
+One turn shows one play. To find out what a rule or a number does to most of them, ask `playtest`
+`{"compare":{"feel.jump_speed":[14,16]}}` (`thrum playtest`). It plays a scenario from the game's own
+code over a thousand seeds with no window, and answers with `verdict`, each number's spread, every way a
+play broke and `look_at`: recordings to open with `trace_input`, each with the tick it ends at. The same
+call of `playtest` with `{"watch":1}` keeps seed 1 as one take for each value of `compare`.
+[Play it a thousand times](testing.md#play-it-a-thousand-times) shows how to write a scenario.
 
 ### Watch without a comparison
 
@@ -9274,6 +9485,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Save progress | `#[derive(Save)]` and a `Slot` | [Save progress and replays](saves.md) |
 | Record a run and play it back | `thrum run --record run.thrum-rec`, then `thrum run --replay run.thrum-rec` | [Save progress and replays](saves.md) |
 | Step a game in a test and press its keys | `game().test()`, `TestGame` and `TestPlayer` | [Test a game with no window](testing.md) |
+| Find out whether a setting makes the game easier, or how often a play breaks | `.playtest(..)`, `Playtest` and `thrum playtest` | [Play it a thousand times](testing.md#play-it-a-thousand-times) |
 | Change a value while the game runs | `thrum tools` | [Tune a running game](tools.md) |
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
@@ -13917,7 +14129,7 @@ let error = thrum::Error::invalid("health", "must be positive");
 assert!(error.to_string().contains("health"));
 ```
 
-Implements `Debug`, `Display`, `Error`.
+Implements `Debug`, `Display`, `Error`, `From<Error>`.
 
 ### `Error::invalid`
 
@@ -14597,6 +14809,21 @@ Register the options used when playing in a match.
 use thrum::{Game, Multiplayer, Scene};
 let _ = Game::new("Arena").scene(|_: &mut Scene| {})
     .multiplayer(Multiplayer::players(1..=2));
+```
+
+### `Game::playtest`
+
+```rust
+pub fn playtest<F>(self, scenario: F) -> Self where F: Fn(&mut Playtest) + Send + Sync + 'static
+```
+
+Register a scenario for `thrum playtest`, which plays it over many seeds and says what
+happened. It is known by its function's name. A shipped game contains none of it.
+
+```rust
+use thrum::{Playtest, prelude::*};
+fn rooftops(test: &mut Playtest) { test.lasts(seconds(30)); }
+let _game = Game::new("Skylark").scene(|_: &mut Scene| {}).playtest(rooftops);
 ```
 
 ### `Game::trace_input`
@@ -21046,6 +21273,252 @@ fn silent(music: &thrum::PlayingMusic) -> bool { music.track == thrum::MusicAsse
 ```
 
 Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+## `thrum::Playtest`
+
+```rust
+pub struct Playtest {
+    /* private fields */
+}
+```
+
+One play of a scenario: where it starts, who plays, when it ends and what is worth reading.
+
+A scenario is an ordinary function that a game registers with [`Game::playtest`]. The tool's
+`thrum playtest` calls it afresh for every seed. A shipped game never plays one.
+
+```rust
+use thrum::{Playtest, prelude::*};
+fn rooftops(test: &mut Playtest) {
+    test.lasts(seconds(30));
+    // A bot sees the game and its own chances before each tick.
+    test.bot(|game, random| {
+        if random.chance(num(0.05)) {
+            game.press(Controls::JUMP);
+        }
+        Ok(())
+    });
+    test.goal("cleared", |game| Ok(game.resource::<Run>()?.cleared));
+    test.number("coins", |game| Ok(game.resource::<Run>()?.coins)).more_is_better();
+    test.count::<Landed>("landings");
+}
+
+let _game = Game::new("Skylark")
+    .resource(Run::default())
+    .scene(|scene: &mut Scene| scene.rules(rules))
+    .playtest(rooftops);
+```
+
+### `Playtest::seed`
+
+```rust
+pub const fn seed(&self) -> u64
+```
+
+The seed of this play, for a scene value that depends on it.
+
+```rust
+use thrum::{Playtest, prelude::*};
+#[derive(Scene)] struct Cave { layout: u32 }
+fn caves(test: &mut Playtest) {
+    let layout = u32::try_from(test.seed() % 12).unwrap_or(0);
+    test.scene(Cave { layout });
+}
+```
+
+### `Playtest::scene`
+
+```rust
+pub fn scene(&mut self, value: impl SceneType)
+```
+
+Start in this scene. The game's first scene and its default value are used otherwise.
+
+```rust
+use thrum::{Playtest, prelude::*};
+#[derive(Scene)] struct Wave(u32);
+fn tenth_wave(test: &mut Playtest) { test.scene(Wave(10)); }
+```
+
+### `Playtest::lasts`
+
+```rust
+pub fn lasts(&mut self, time: impl Into<Seconds>)
+```
+
+The longest a play may last, in the game's time. Sixty seconds unless this says otherwise.
+
+```rust
+use thrum::{Playtest, seconds};
+fn sprint(test: &mut Playtest) { test.lasts(seconds(20)); }
+```
+
+### `Playtest::bot`
+
+```rust
+pub fn bot(&mut self, play: impl FnMut(&mut TestGame, &mut Random) -> Result + 'static)
+```
+
+Let this bot play. It runs before every tick, reads the game and works its controls.
+
+The bot plays as a person does, through [`TestGame::press`], [`TestGame::hold`],
+[`TestGame::steer`] and the like. One that changes the world itself is refused, because its
+play could not be opened again. Draw its hesitations from the [`Random`] it is given: that
+follows the play's seed and leaves the world's own chances alone.
+
+```rust
+use thrum::{Playtest, prelude::*};
+fn weave(test: &mut Playtest) {
+    let mut left = 0;
+    test.bot(move |game, random| {
+        if left == 0 {
+            left = 10 + random.below(20);
+            game.steer(Pilot::STEER, random.between(num(-1.0), num(1.0)));
+        }
+        left -= 1;
+        Ok(())
+    });
+}
+```
+
+### `Playtest::recording`
+
+```rust
+pub fn recording(&mut self, file: impl Into<PathBuf>)
+```
+
+Play the input of a run recorded with `thrum run --record best.thrum-rec`, from the scene it
+started in.
+
+The path starts at the game's folder. The world follows this play's seed and settings, so the
+same hands meet different worlds. The play ends with the recording's last tick.
+
+```rust
+fn my_best_run(test: &mut thrum::Playtest) { test.recording("runs/best.thrum-rec"); }
+```
+
+### `Playtest::ends_when`
+
+```rust
+pub fn ends_when(&mut self, over: impl Fn(&TestGame) -> Result<bool> + 'static)
+```
+
+End the play once this holds after a tick.
+
+```rust
+use thrum::{Playtest, prelude::*};
+fn survival(test: &mut Playtest) {
+    test.ends_when(|game| Ok(game.resource::<Lives>()?.0 == 0));
+}
+```
+
+### `Playtest::goal`
+
+```rust
+pub fn goal(&mut self, name: impl Into<String>, met: impl Fn(&TestGame) -> Result<bool> + 'static)
+```
+
+Count how often plays reach a goal. Reaching it ends the play.
+
+```rust
+use thrum::{Playtest, prelude::*};
+fn rooftops(test: &mut Playtest) {
+    test.goal("cleared", |game| Ok(game.phase::<Stage>()? == Stage::Cleared));
+}
+```
+
+### `Playtest::number`
+
+```rust
+pub fn number<T: Measured>(&mut self, name: impl Into<String>, read: impl Fn(&TestGame) -> Result<T> + 'static) -> &mut PlaytestNumber
+```
+
+Read a number when the play is over: a `Num`, a time, any plain number, or an `Option` of one
+for a play that may have none.
+
+```rust
+use thrum::{Playtest, prelude::*};
+fn haul(test: &mut Playtest) {
+    test.number("gold", |game| Ok(game.resource::<Score>()?.gold)).more_is_better();
+    test.number("time", |game| Ok(game.resource::<Score>()?.best_time)).less_is_better();
+}
+```
+
+### `Playtest::count`
+
+```rust
+pub fn count<E: Event>(&mut self, name: impl Into<String>) -> &mut PlaytestNumber
+```
+
+Count the events of one type that the rules send.
+
+```rust
+use thrum::{Playtest, prelude::*};
+#[derive(Event)] struct Jumped;
+fn rooftops(test: &mut Playtest) { test.count::<Jumped>("jumps"); }
+```
+
+### `Playtest::times`
+
+```rust
+pub fn times(&mut self, name: impl Into<String>, met: impl Fn(&TestGame) -> Result<bool> + 'static) -> &mut PlaytestNumber
+```
+
+Count how many times this becomes true.
+
+```rust
+use thrum::{Playtest, prelude::*};
+fn rooftops(test: &mut Playtest) {
+    test.times("falls", |game| {
+        Ok(game.get::<Hero>(game.character(Player::FIRST)?)?.down)
+    })
+    .less_is_better();
+}
+```
+
+## `thrum::PlaytestNumber`
+
+```rust
+pub struct PlaytestNumber {
+    /* private fields */
+}
+```
+
+A number a scenario reads from each play, as [`Playtest::number`] returns it.
+
+```rust
+fn sail(test: &mut thrum::Playtest) {
+    test.number("tick", |game| Ok(game.committed_tick())).less_is_better();
+}
+```
+
+### `PlaytestNumber::more_is_better`
+
+```rust
+pub const fn more_is_better(&mut self)
+```
+
+Judge a variant better when this number is larger.
+
+```rust
+fn rooftops(test: &mut thrum::Playtest) {
+    test.number("tick", |game| Ok(game.committed_tick())).more_is_better();
+}
+```
+
+### `PlaytestNumber::less_is_better`
+
+```rust
+pub const fn less_is_better(&mut self)
+```
+
+Judge a variant better when this number is smaller.
+
+```rust
+fn rooftops(test: &mut thrum::Playtest) {
+    test.number("tick", |game| Ok(game.committed_tick())).less_is_better();
+}
+```
 
 ## `thrum::Pointer`
 

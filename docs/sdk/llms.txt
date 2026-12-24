@@ -18,7 +18,7 @@
 - [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
 - [Put a 3D game together](first3d.md): A small whole 3D game: a level, a walk, a camera, light and a test.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
-- [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.
+- [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world, and play it over a thousand seeds to compare two settings.
 - [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
 - [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
 - [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.

@@ -59,7 +59,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Job | Crates | Design |
 |---|---|---|
 | Takes, markers and comparison | `thrum-review` | [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) |
-| Thousands of headless runs | `thrum-playtest` | [headless trials](PLAY-REVIEW/DESIGN.md#headless-trials) |
+| Thousands of plays with no window | `thrum`, `thrum-cli`, `thrum-playtest` | [headless trials](PLAY-REVIEW/DESIGN.md#headless-trials) |
 | Pictures and motion with nobody at the screen | `thrum-render`, `thrum-app` | [CAPTURE](../CAPTURE.md) |
 | Costs and paired timing | `thrum-bench`, `scripts/paired_timing.py` | [PAIRED-TIMING](../PAIRED-TIMING.md) |
 | Writing a test, and running the checks | `thrum-test-support`, `thrum-fixtures`, `tools/xtask` | [CONTRIBUTING](../../CONTRIBUTING.md), [GATE-TIME](GATE-TIME/DESIGN.md) |

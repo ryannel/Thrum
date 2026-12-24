@@ -216,7 +216,13 @@ A short plain-text reference to a specific moment (and optional screen point) in
 and resolved directly by `thrum`.
 
 ### Variant
-A named set of source edits paired with the takes recorded under it for side-by-side comparison and rollback.
+A named set of source edits, or of settings, paired with the takes or plays recorded under it for side-by-side comparison.
+
+### Scenario
+A function in a game that says who plays, when a play is over and which numbers to read, for `thrum playtest`.
+
+### Trial
+One play of a scenario with no window, settled by the rules, a seed and the settings.
 
 ### Sampled still
 A paused committed-tick frame (`older_tick == newer_tick`) retained from a take for exact visual comparison.

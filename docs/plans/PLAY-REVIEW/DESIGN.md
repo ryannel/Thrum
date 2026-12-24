@@ -17,8 +17,7 @@ behind them.
 | `crates/thrum-review/src/sequence.rs`, `compare.rs` | What each kind of recording may claim, and how two takes line up |
 | `tools/thrum-cli/src/mcp/experiment/` | Recording: steps a turn, reads the world and keeps the take |
 | `tools/thrum-cli/src/review/` | `thrum takes`, replay, restore, capture on the clock, and the local review page |
-| `crates/thrum-playtest/` | Trials of a game's rules across processes, and the comparison of settings |
-| `examples/helm-course` | The small game the trials are tested on: a ship with drift, wind from a seed, and a mark to stop at |
+| `crates/thrum-playtest/`, `tools/thrum-cli/src/playtest/` | [Headless trials](#headless-trials) |
 
 `thrum-review` draws nothing and starts no game. It keeps and checks what the tool hands it.
 
@@ -29,7 +28,8 @@ Each part and picture is a file named by its hash. The **take's identity is the 
 are one take and nothing in it can change unnoticed.
 
 **A take becomes play again.** Replay checks the rule set, starts the game from the start state, sends the recorded
-inputs and compares the world's digest at each captured tick. Restore stops at one marked frame.
+inputs and compares the world's digest at each captured tick. One game plays the whole take and stops on each captured
+tick for its picture. Restore stops at one marked frame.
 
 **Changing what a take holds** changes its manifest, and so its format number (`MANIFEST_FORMAT` in `store.rs`). The
 store still reads the format before. Keep that up, or every pinned take and pasted marker is lost.
@@ -59,8 +59,9 @@ store still reads the format before. Keep that up, or every pinned take and past
   fresh game while the engine's submitted frames are captured. Both start from the first unpaused world.
 - **A comparison is matched or says why not.** Takes line up by ticks from each one's own start, and by the fraction
   between ticks. A different picture size, view or camera leaves them unpaired with the reason. A difference in framing
-  would otherwise read as a difference in the game.
-- **Space is bounded and pins are safe.** The store holds 64 MiB. Past that the oldest unpinned takes go. If the pinned
+  would otherwise read as a difference in the game. A 2D camera is its centre and scale. A 3D one is where it stands, how
+  it looks and leans, and its field of view. The review page still shows two unpaired moments side by side, and says so.
+- **Space is bounded and pins are safe.** The store holds 256 MiB. Past that the oldest unpinned takes go. If the pinned
   ones alone leave no room, the new take is refused.
 - **The recording is limited** to 120 ticks for `fixed`, and to 600 frames or ten seconds for `realtime`
   (`mcp/experiment/motion.rs`). A take is for a moment, and a long capture belongs to [engine
@@ -68,23 +69,41 @@ store still reads the format before. Keep that up, or every pinned take and past
 
 ## Headless trials
 
-A **scenario** is everything that decides a run: the rule set, a seed, a start, the inputs, the settings and when to
-stop. A **trial** is one run of it. `Runner` starts the game's own headless program several times and sends each a
-scenario as a line of JSON. A sweep (`sweep.rs`) runs the same seeds under each value of one setting.
+`thrum playtest` answers a question about most plays. [The testing chapter](../../sdk/testing.md#play-it-a-thousand-times)
+teaches it, and this is what is behind it.
 
-- **Workers are processes,** so a rule that panics loses one trial and not the batch. The runner starts another worker
+A **scenario** is a function in the game (`Game::playtest`): a scene, who plays, when the play is over and which numbers
+to read. A **trial** is one play of it, settled by the rule set, a seed and the settings. A **variant** is one set of
+settings, and every variant plays the same seeds.
+
+| Where | What it does |
+|---|---|
+| `crates/thrum/src/game/playtest.rs`, `playtest/worker.rs` | What a scenario may say, and the loop that plays one inside the game's own program |
+| `tools/thrum-cli/src/playtest/` | Builds the game's rules into a windowless **worker**, reads the command, and records and pictures the seeds chosen |
+| `crates/thrum-playtest/` | The lines the two exchange, the processes, and the report with its statistics. It knows no game type |
+
+- **The worker is the program `thrum check` builds,** with another `main`: rules, SDK and content, and no picture, sound or
+  socket. The crates a tick spends its time in are optimized, which makes a play about eight times faster than an ordinary
+  development build.
+- **Workers are processes,** so a play that ends its program loses one trial and not the batch. The runner starts another
   and goes on. Results come back in the order asked, so the number of workers changes nothing.
-- **A miss and a crash are kept apart.** A ship that never reaches the mark is an **outcome**. A worker that died or ran
-  out of time is an **infrastructure failure**, with no score. Counting a crash as a loss would make a broken build look
-  like a hard game.
-- **Settings are compared seed by seed.** The report averages the differences between runs of the same seed and gives a
-  95% interval, because the spread between seeds is much wider than the effect. It needs two pairs. When the interval
-  includes no difference, it names no winner.
-- **A run is kept small.** Each trial keeps its score and digest. Full traces are kept for the median run, the worst
-  miss and the farthest outlier, and any other can be run again from its scenario.
-- **A worker links no renderer or sound.** Keep it so: a trial must run on a machine with neither.
-
-`python3 scripts/playtest_tree.py` checks that last rule for the course. Nothing runs it for you.
+- **A worker says which rules it holds,** and the runner refuses one whose rules are not those it was asked to play. So
+  numbers from two sets of rules are never put in one report.
+- **A miss and a failure are kept apart.** A hero who never reaches the end is an outcome. A rule that panicked, refused or
+  hung is a failure, with its words, its line and its tick, and it counts in no average. Counting a crash as a loss would
+  make a broken build look like a hard game.
+- **A hang is a tick that takes too long,** not a play that does. The worker tells the runner the tick it is on, and one
+  that stays there is stopped. After five of them the runner starts no more plays.
+- **A bot only works the controls.** One that sets, spawns or steps is refused, because a recording holds inputs alone. Its
+  chances are drawn apart from the world's, so a bot that hesitates once more leaves the world as it was.
+- **Variants are compared seed by seed.** The report averages the differences between plays of one seed and gives a 95%
+  interval (Student's t), because the spread between seeds is much wider than the effect. It needs eight pairs. When the
+  interval includes no difference, it names no winner.
+- **A play is kept by playing it again.** The first pass records nothing. The seeds chosen are played once more with a
+  recording, and the tool checks that each came to the same tick and digest. A play with settings of its own starts its
+  recording from an image of the world, because that holds the settings.
+- **To watch a seed is to make takes.** Each variant's recording of the same ticks is replayed with a picture of every tick
+  and kept as a `fixed` take, so everything here that works on a take works on it.
 
 ## The wait for a change
 
@@ -95,16 +114,13 @@ with the load printed next to it. It is a record and never a gate.
 
 ## Known limits
 
-- **Any 3D game is always unpaired.** `CameraDescriptor` describes a 2D view only, so `compare` reports that no camera
-  was recorded. A person can still judge the two pictures.
 - **A marker's point names a place, not a thing.** The `object` it could name is always empty.
 - **A frame between two ticks cannot be restored exactly.** The game pauses on the newer tick and says so. The picture
   in the take is still the one that was marked.
-- **Replay starts the game again for every captured frame,** from the start of the turn. A take of 120 ticks is slow.
-- **The tick rate is read from the game's source** (`review/tick_rate.rs`), because the running game does not report it.
-  A rate that is not a plain number needs `tick_hz`.
+- **Two pictures of one 3D world can differ slightly.** They pair by camera, but what the renderer keeps from picture to
+  picture depends on how many were drawn before, so `pixels_changed` alone does not show that a 3D world changed.
 - **Takes stay on the machine that made them.** A marker sent to another clone names a take that clone does not have.
-- **Trials have no command.** A game's own tests or a small program use the crate. A failing trial cannot be opened in
-  the playable game, and no player in the engine presses buttons at random or finds its own way.
-- **A hung trial waits for ever** unless the caller sets `RunnerConfig::with_timeout`, and a worker's error output is
-  thrown away.
+- **A take of a 3D game is large,** about a third of a megabyte for each picture at 640 × 360. A watched moment is
+  therefore four seconds.
+- **A scenario has one player.** Nothing in the engine finds its own way through a level or presses buttons at random: the
+  game's bot does what it is written to do.
