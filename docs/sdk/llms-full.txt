@@ -4411,8 +4411,8 @@ and the running game shows the new cut.
   people can.
 - **It follows the bones** while its wearer is small in the picture, and while a clip has the whole body.
   It swings again after that from the shape it has in the wearer's gait.
-- A cloak costs about a quarter of a millisecond a tick, on every figure near the camera that wears one.
-  Give it to a few heroes and not to a crowd.
+- A cloak costs about a fifth of a millisecond a tick on an M3 Max, on the Mac and in Chrome, for every
+  figure near the camera that wears one. Give it to a few heroes and not to a crowd.
 - A game whose models have no cloth carries none of its code.
 
 What it does not do yet: skirts, hair, straps and flags, other fabrics, wind, cloth on a model without
@@ -30850,7 +30850,7 @@ fn never_skates(game: &mut thrum::TestGame, hero: Entity) -> Result {
 pub fn cloth(&mut self, entity: Entity, part: ClothPart) -> Option<ClothLook>
 ```
 
-Read how a cloth of an entity's [`Model`](crate::Model) hung in the last picture. `None`
+Read how a cloth of an entity's [`Model`] hung in the last picture. `None`
 before a picture, and for one that follows the bones: far from the camera, or while a clip
 has the whole body.
 
