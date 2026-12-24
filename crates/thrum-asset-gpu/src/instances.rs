@@ -44,7 +44,11 @@ pub struct ModelInstance {
     pub look: InstanceLook,
     /// The pose of a model with clips, or `None` as it rests.
     pub pose: Option<InstancePose>,
-    /// Whether it casts the Sun's shadow.
+    /// The basis its surfaces are lit as if they had, in place of the transform's own: for a copy
+    /// squeezed towards the eye, whose faces keep the way they look.
+    pub normals: Option<[[f32; 3]; 3]>,
+    /// Whether it casts shadows and other surfaces' rays meet it. One drawn in front of the eye
+    /// does not: it is not where it seems to be.
     pub casts_shadows: bool,
 }
 

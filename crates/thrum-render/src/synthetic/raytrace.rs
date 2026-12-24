@@ -428,7 +428,8 @@ impl SceneStructure {
                 super::caster_box(scene.caster_boxes.as_deref(), slot as usize).axis_reach();
             let since_record = recorded.step(slot, row.ids[3], &placed, reach);
             let moved = motion_classes(row, since_record, reach);
-            let mask = if arena.row(mesh).is_some_and(|row| row.index_count != 0) {
+            let drawn = arena.row(mesh).is_some_and(|row| row.index_count != 0);
+            let mask = if drawn && row.casts_shadow() {
                 entity_mask | moved
             } else {
                 0

@@ -1,7 +1,8 @@
 // One copy of a model, read from the frame's rows. LIVE_GROUP precedes this text.
 //
 // A copy is seven rows: three of its object-to-world transform, three of the transform it had in
-// the last submitted frame, and its options. A pose is three rows for each joint.
+// the last submitted frame, and its options. A pose is three rows for each joint, and a copy whose
+// surfaces face another way than its transform turns them has three rows for that.
 @group(LIVE_GROUP) @binding(4) var<storage, read> live_rows: array<vec4<f32>>;
 
 struct LiveMatrix {
@@ -14,7 +15,8 @@ fn live_matrix(row: u32) -> LiveMatrix {
     return LiveMatrix(live_rows[row], live_rows[row + 1u], live_rows[row + 2u]);
 }
 
-// x: material row, y: has motion, z: first row of the pose, w: first row of the pose before it.
+// x: material row, y: has motion in its lowest bit and above it the first row its normals turn by, or
+// zero for the transform's, z: first row of the pose, w: first row of the pose before it.
 fn live_options(row: u32) -> vec4<u32> {
     return bitcast<vec4<u32>>(live_rows[row + 6u]);
 }
