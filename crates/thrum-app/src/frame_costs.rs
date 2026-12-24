@@ -88,7 +88,8 @@ fn culling<W: FrameWorld, V: SceneSource<W::Page>>(host: &FrameHost<W, V>) -> Ch
         chosen: words(selection.resolved).into(),
         why: match selection.reason {
             CullingReason::NoCameraCulling => Some("the scene has no camera culling stage"),
-            CullingReason::RequestedDirect | CullingReason::Supported => None,
+            CullingReason::RequestedDirect => Some("the scene asks for no culling"),
+            CullingReason::Supported => None,
             CullingReason::UnknownCapabilities => Some("the device did not say what it supports"),
             CullingReason::MissingIndirectExecution => Some("this device has no indirect draws"),
             CullingReason::MissingCompute => Some("this device has no compute shaders"),
