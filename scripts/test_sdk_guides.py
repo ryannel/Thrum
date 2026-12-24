@@ -328,8 +328,10 @@ def engine_crates():
 
 
 def crate_errors(name, text, crates):
+    """An example can be called by a plain word, such as "town", which names it only as code."""
+    code = code_text(text)
     return [f"docs/sdk/{name} names the engine crate {crate}: a chapter names only the SDK and the tool"
-            for crate in crates if taught(text, crate)]
+            for crate in crates if taught(code if crate.isalnum() else text, crate)]
 
 
 class Coverage(unittest.TestCase):
@@ -421,6 +423,8 @@ class Coverage(unittest.TestCase):
                          ['docs/sdk/planted.md: `{"target":"offscreen","planted":1}`: start has unknown argument planted'])
         # An engine crate named in a chapter.
         self.assertTrue(crate_errors("planted.md", "use thrum_sim2d::Body;", engine_crates()))
+        self.assertTrue(crate_errors("planted.md", "Read `town` first.", ["town"]))
+        self.assertFalse(crate_errors("planted.md", "They walk through a town.", ["town"]))
 
 
 # ---------------------------------------------------------------------------
