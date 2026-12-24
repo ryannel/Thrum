@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -46,10 +47,10 @@ class DeviceLock(unittest.TestCase):
             self.assertTrue(all(drawing))
             self.assertIsNone(device_lock.take("gpu", 0), "every place is taken")
             self.give_back(drawing.pop())
-            self.assertIsNone(device_lock.take("gpu", 0, alone=True), "others still draw")
+            self.assertIsNone(device_lock.take("gpu", 0, alone=True, turn=60), "others still draw")
             for files in drawing:
                 self.give_back(files)
-            measuring = device_lock.take("gpu", 0, alone=True)
+            measuring = device_lock.take("gpu", 0, alone=True, turn=60)
             self.assertIsNone(device_lock.take("gpu", 0), "somebody measures")
             self.give_back(measuring)
             screen = device_lock.take("simulator", 0)
@@ -75,9 +76,31 @@ class DeviceLock(unittest.TestCase):
             self.assertEqual(waiting.wait(), 0)
             waiting.stderr.close()
 
+    def test_those_that_draw_and_those_that_measure_take_turns(self):
+        order = []
+
+        def wait_for(name, **how):
+            files = device_lock.take("gpu", 20, **how)
+            order.append(name)
+            self.give_back(files)
+
+        with mock.patch.dict(os.environ, self.env, clear=True), mock.patch("sys.stderr"):
+            first = device_lock.take("gpu", 0, alone=True, turn=1)
+            waiting = [threading.Thread(target=wait_for, args=("measures",), kwargs={"alone": True, "turn": 1}),
+                       threading.Thread(target=wait_for, args=("draws",)),
+                       threading.Thread(target=wait_for, args=("draws",))]
+            for thread in waiting:
+                thread.start()
+            time.sleep(1.5)
+            self.assertEqual(order, [])
+            self.give_back(first)
+            for thread in waiting:
+                thread.join()
+        self.assertEqual(order, ["draws", "draws", "measures"], "the turn to measure was over")
+
     def test_those_that_measure_go_one_after_another(self):
         with mock.patch.dict(os.environ, self.env, clear=True):
-            first = device_lock.take("gpu", 0, alone=True)
+            first = device_lock.take("gpu", 0, alone=True, turn=60)
             drawing = subprocess.Popen(device_lock.wrap("gpu", ["true"], wait="30s"), stderr=subprocess.PIPE, text=True)
             self.assertIn("waiting", drawing.stderr.readline())
             second = subprocess.Popen(device_lock.wrap("quiet", ["sleep", "1"], wait="30s"), stderr=subprocess.PIPE,
