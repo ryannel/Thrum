@@ -86,6 +86,14 @@ pub(crate) struct Tour {
     turns: u32,
 }
 
+/// An upright body, broader across the shoulders than it is deep, so that it shows where it faces.
+fn person(coat: Color) -> Model {
+    Model::cylinder(0.25, 1.8)
+        .size(num(0.5), num(1.8), num(0.28))
+        .standing()
+        .material(coat)
+}
+
 #[derive(Component)]
 pub(crate) struct Visitor;
 
@@ -124,7 +132,7 @@ fn come_in(mut entities: Entities<'_>) {
         Transform3d::from(DOOR),
         Collider3d::capsule(0.35, 1.8).standing(),
         Body3d::kinematic(),
-        Model::capsule(0.25, 1.8).standing().material(PLUM),
+        person(PLUM),
         Walker3d::new().walks(1.4).runs(4),
         Visitor,
     ));
@@ -269,9 +277,7 @@ fn fill(
             Transform3d::from(place).facing(Angle::turns(toward).direction_xz()),
             Collider3d::capsule(0.35, 1.8).standing().on(PEOPLE),
             Body3d::kinematic(),
-            Model::capsule(0.25, 1.8)
-                .standing()
-                .material(Color::hex(coat)),
+            person(Color::hex(coat)),
             Walker3d::new().walks(random.between(num(1.1), num(1.6))),
             Shopper::default(),
         ));
@@ -303,9 +309,7 @@ fn hero(_: Joined) -> impl Spawn {
         Transform3d::at(0, 0, 18),
         Collider3d::capsule(0.35, 1.8).standing(),
         Body3d::kinematic(),
-        Model::capsule(0.25, 1.8)
-            .standing()
-            .material(Color::hex(0xff_9a_2e)),
+        person(Color::hex(0xff_9a_2e)),
         Hero,
     )
 }
@@ -381,7 +385,7 @@ fn settle(people: Res<'_, People>, mut entities: Entities<'_>, mut random: Rando
         entities.spawn((
             Transform3d::at(along(), 0, along()),
             Collider3d::capsule(0.35, 1.8).standing().on(PEOPLE),
-            Model::capsule(0.25, 1.8).standing().material(PLUM),
+            person(PLUM),
             Walker3d::new(),
             Shopper::default(),
         ));
