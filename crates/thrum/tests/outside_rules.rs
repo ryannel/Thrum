@@ -30,9 +30,12 @@ fn refused(scene: fn(&mut Scene)) -> Error {
     started.err().expect("a function from outside is refused")
 }
 
+/// What was registered, the function's name, and a scene that registers it.
+type Way = (&'static str, &'static str, fn(&mut Scene));
+
 #[test]
 fn every_way_to_register_a_function_refuses_one_from_outside_the_rules_module() {
-    let ways: [(&str, &str, fn(&mut Scene)); 6] = [
+    let ways: [Way; 6] = [
         ("rule", "outside", |scene| scene.rules(outside)),
         ("control", "outside", |scene| {
             scene.players().control(outside);
