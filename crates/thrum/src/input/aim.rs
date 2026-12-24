@@ -117,7 +117,7 @@ impl Aim {
     /// ```
     /// use thrum::prelude::*;
     /// let aim = Aim::of(Angle::ZERO, Angle::degrees(20)).lifted(Angle::degrees(5));
-    /// assert!((aim.pitch.signed_turns() * 360 - 25).abs() < 0.001);
+    /// assert!((aim.pitch.sin() - Angle::degrees(25).sin()).abs() < 0.001);
     /// assert_eq!(aim.lifted(Angle::degrees(170)).pitch, Angle::degrees(89));
     /// ```
     #[must_use]

@@ -153,7 +153,8 @@ prefabs! {
     const LIGHTER: Prefab<Lighter> = "lighter";
 }
 
-/// A lantern: dark glass, with a metal cap and foot. A lighter: a brass pipe with an ember in it.
+/// A lantern: dark glass, with a metal cap and foot. A lighter: a brass pipe with an ember
+/// at its mouth.
 pub fn prefabs(game: Game) -> Game {
     let brass = Material::metal(Color::hex(0x8a6a3a));
     let glass = Model::sphere(0.24).material(Material::matte(Color::hex(0x2c3448)).roughness(0.2));
@@ -174,22 +175,24 @@ pub fn prefabs(game: Game) -> Game {
         LIGHTER,
         // The origin is where the hand is, and the pipe points ahead, along -z.
         PrefabDef::new((
-            Model::cuboid(0.035, 0.13, 0.05).material(Color::hex(0x5a3423)),
+            Model::cuboid(0.028, 0.11, 0.036).material(Color::hex(0x5a3423)),
             Light3d::point(FIRE, 3).lumens(30),
         ))
+        .child((lying(-0.1), Model::cylinder(0.014, 0.3).material(brass)))
+        .child((lying(0.03), Model::cylinder(0.02, 0.05).material(brass)))
+        .child((lying(-0.24), Model::cylinder(0.022, 0.03).material(brass)))
         .child((
-            Transform3d::at(0, 0.075, -0.12),
-            Model::cuboid(0.04, 0.045, 0.34).material(brass),
-        ))
-        .child((
-            Transform3d::at(0, 0.075, -0.31),
-            Model::cuboid(0.056, 0.06, 0.05).material(brass),
-        ))
-        .child((
-            Transform3d::at(0, 0.075, -0.325),
-            Model::sphere(0.022).material(Material::glowing(FIRE).glow(0.5)),
+            lying(-0.25),
+            Model::sphere(0.018).material(Material::glowing(FIRE).glow(0.5)),
         )),
     )
+}
+
+/// A part of the lighter's pipe, whose shape stands up and is laid along the pipe.
+fn lying(along: f32) -> Transform3d {
+    let mut place = Transform3d::at(0, 0.065, along);
+    place.rotation = Rot3::facing(Vec3::UP);
+    place
 }
 
 /// The rules of the cloister.

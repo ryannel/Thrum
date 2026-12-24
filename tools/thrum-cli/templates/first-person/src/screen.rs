@@ -40,7 +40,7 @@ fn hold(
     {
         shown
             .of(entity)
-            .hold_at([0.17, -0.2, -0.4])
+            .hold_at([0.17, -0.2, -0.45])
             .turn([3.0, 4.0, 0.0]);
     }
     for heard in heard.read() {

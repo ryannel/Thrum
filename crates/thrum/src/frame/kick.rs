@@ -402,7 +402,8 @@ pub struct Spring {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// let _loose = Spring { bounce: 0.2, ..Spring::at(1.0) };
+    /// let mut loose = Spring::at(1.0);
+    /// loose.bounce = 0.2;
     /// ```
     pub bounce: f32,
     at: f32,

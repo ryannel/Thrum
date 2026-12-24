@@ -121,10 +121,10 @@ its own: culling, shadows near the camera, air, exposure and history. The mirror
 have no history and must stand on the main camera's vertical line. Two half-size views cost more than one full view with the
 same pixels. Give each player's device to one seat, and choose one camera as the listener.
 
-**Something held in the hands.** `Camera3d` has roll, field of view and near plane. What is missing is a model marked as held. It
-should be an ordinary model in the same scene, light and shadow, drawn with its own field of view and its depth pulled toward the
-eye, so a wall cannot cut it. A second camera for it would need its own light, shadow and motion. The engine must also say where a
-point on it is in the world, so that a shot leaves from the muzzle the player sees.
+**Something held in the hands.** It is an ordinary model in the same scene and light, drawn with its own field of view and pulled
+toward the eye, so a wall cannot cut it ([`frame/held.rs`](../../crates/thrum/src/frame/held.rs)). A second camera for it would
+need its own light, shadow and motion. A `Spot3d` says where a point on it is seen in the world, so that a shot leaves from the
+muzzle the player sees.
 
 **Cheaper Sun shadows.** Reading the shadow maps was the dearest part of drawing opaque surfaces: 2.2 ms in the valley scene
 and about 4 ms in the exit scene, drawn at 1158 × 749 on an M3 Max in November 2026. Commit `474f1d82a` skips many of those
