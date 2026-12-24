@@ -1,13 +1,15 @@
 //! The game's half of who sits here: each person's seat in the world, and their devices on the screen.
+use smallvec::SmallVec;
+
 use super::{KeyTo, Room, Told, Tolds};
 use crate::{
-    Key, Pad, Player, RumblePulse, TestGame,
+    Key, Pad, Player, PlayerStatus, RumblePulse, TestGame,
     frame::{
         input::Friend,
         pad::{PadId, PadIntent, PadReading, take_rumble},
         seats::Wish,
     },
-    player::{RosterChange, SEAT_COUNT},
+    player::{Roster, RosterChange, SEAT_COUNT},
 };
 
 /// Works the interface with a pad's menu control.
@@ -46,10 +48,11 @@ impl TestGame {
 
     fn room(&self) -> Room {
         let alone = self.in_a_match();
+        let seat = || self.free_seat().is_some() || self.nobodys(&self.input_roster()).is_some();
         Room {
             alone,
             menus: !self.views[self.authority.state.scene].players,
-            seat: !alone && self.free_seat().is_some(),
+            seat: !alone && seat(),
             own: self.screen.seats.own.get(),
             modal: self.screen.interface.borrow().modal(),
         }
@@ -63,17 +66,33 @@ impl TestGame {
             .filter(|seat| *seat < limit)
     }
 
-    /// Give one more person a seat, with this pad or the right half of the keyboard.
+    /// A person in the world whom nobody here plays, as after a rewind to before they went home.
+    fn nobodys(&self, roster: &Roster) -> Option<Player> {
+        let people = self.screen.seats.seating.people();
+        roster
+            .iter()
+            .filter(|one| one.status != PlayerStatus::Bot)
+            .map(|one| one.player)
+            .find(|player| !people.iter().any(|one| one.player == *player))
+    }
+
+    /// Give one more person somebody to play, with this pad or the right half of the keyboard:
+    /// whoever stands in the world with nobody to play them, or else somebody new.
     fn sit_down(&mut self, pad: PadId) {
         if self.in_a_match() || !self.screen.seats.seating.could_seat(pad) {
             return;
         }
-        let Some(seat) = self.free_seat() else {
-            return;
+        let mut roster = self.input_roster();
+        let player = if let Some(player) = self.nobodys(&roster) {
+            player
+        } else {
+            let Some(seat) = self.free_seat() else {
+                return;
+            };
+            let join = RosterChange::Join { seat, bot: false };
+            self.inputs.roster.push(join);
+            roster.enter(seat, false)
         };
-        let player = self.input_roster().enter(seat, false);
-        let join = RosterChange::Join { seat, bot: false };
-        self.inputs.roster.push(join);
         let input = self.screen.input.for_a_friend();
         self.screen.input.friends.push(Friend { player, input });
         self.screen.seats.seating.seat(player, pad);
@@ -107,26 +126,31 @@ impl TestGame {
         }
     }
 
-    /// Hold the seats against the world's players, which a rule, a rewind or a match can change.
+    /// Hold the seats against the world's players, which a rule, a rewind, a saved edit or a match
+    /// can change. Whoever is the last here stays, and plays somebody who is in the world.
     pub(in crate::game) fn settle_seats(&mut self) {
-        if self.screen.input.friends.is_empty() {
-            return;
-        }
         if self.in_a_match() {
-            self.screen.input.friends.clear();
-            let seating = &mut self.screen.seats.seating;
-            seating.only_the_first(Player::FIRST);
+            if !self.screen.input.friends.is_empty() {
+                self.screen.input.friends.clear();
+                let seating = &mut self.screen.seats.seating;
+                seating.only_the_first(Player::FIRST);
+            }
             return;
         }
         let roster = self.input_roster();
         let people = self.screen.seats.seating.people();
-        let gone: Vec<_> = people
+        let gone: SmallVec<[_; SEAT_COUNT]> = people
             .iter()
             .map(|one| one.player)
             .filter(|player| roster.get(*player).is_none())
             .collect();
         for player in gone {
-            self.stand_up(player);
+            if !self.stand_up(player)
+                && let Some(player) = self.nobodys(&roster)
+            {
+                self.screen.seats.seating.first_plays(player);
+                self.screen.player = Some(player);
+            }
         }
     }
 
@@ -215,7 +239,7 @@ impl TestGame {
     ))]
     pub(in crate::game) fn carry_seats(&mut self, from: &mut Self) {
         self.pretended = std::mem::take(&mut from.pretended);
-        if self.in_a_match() || from.screen.input.friends.is_empty() {
+        if self.in_a_match() || from.in_a_match() {
             return;
         }
         let friends = std::mem::take(&mut from.screen.input.friends);

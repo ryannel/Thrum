@@ -2,7 +2,7 @@
 use thrum_test_support::Scratch;
 
 use super::{RunningGame, content};
-use crate::{TestGame, game::assets::Assets, prelude::*, save::Backend};
+use crate::{TestGame, frame::seats::Wish, game::assets::Assets, prelude::*, save::Backend};
 
 const RECORDS: Slot = Slot::new("records");
 
@@ -66,10 +66,10 @@ fn closes(game: &mut TestGame, key: Key) -> bool {
 }
 
 /// Go on in the next build, as a saved change does.
-fn change(game: &mut RunningGame, more: bool) {
+fn change(game: &mut RunningGame, next: Game, keeps_the_world: bool) {
     let handoff = game.take_reload_handoff().expect("a world to hand over");
-    let (next, outcome) = content::start(game, build(more), handoff).expect("the next build");
-    assert_eq!(outcome.kept_world, !more);
+    let (next, outcome) = content::start(game, next, handoff).expect("the next build");
+    assert_eq!(outcome.kept_world, keeps_the_world);
     content::replace(game, next, &Assets::default());
 }
 
@@ -108,7 +108,8 @@ fn a_saved_change_keeps_what_the_player_keeps() {
 
         // Twice, since the second build has to hand on what it was handed.
         for ticks in [15, 25] {
-            change(&mut game, more && ticks == 15);
+            let more = more && ticks == 15;
+            change(&mut game, build(more), !more);
             assert!(closes(&mut game, Key::Q), "the player's own control");
             assert!(!closes(&mut game, Key::Escape));
             let panel = game.screen().settings_panel().expect("a panel");
@@ -135,4 +136,96 @@ fn a_saved_change_keeps_what_the_player_keeps() {
             assert!(kept("bindings.json").unwrap().contains("Key::Q"));
         }
     }
+}
+
+#[derive(Actions)]
+struct Run {
+    #[bind(Keys::A_D, Pad::LEFT_STICK_X)]
+    go: Axis,
+}
+
+#[derive(Component)]
+struct Runner(Num);
+
+fn runner() -> impl Spawn {
+    (Runner(Num::ZERO),)
+}
+
+fn run(runner: &mut Runner, run: &Run) {
+    runner.0 += *run.go;
+}
+
+/// A yard for two, or with `more` one whose changed world cannot take the running one over.
+fn yard(more: bool) -> Game {
+    let game = Game::new("Yard").local_players(LocalPlayers::up_to(2));
+    let game = game.scene(|scene: &mut Scene| {
+        scene.players().spawn(runner).control(run);
+    });
+    if more { game.resource(More) } else { game }
+}
+
+/// Two people in it, the first at the keys and the second with this pad, who have both let go.
+fn two_in_a_yard() -> (RunningGame, PadId, Player) {
+    let mut game = yard(false).test().expect("a game");
+    let mut game = {
+        game.screen().key(Key::D, true);
+        game.step().expect("a tick");
+        game.screen().key(Key::D, false);
+        running(game)
+    };
+    let pad = game.plug_in_pad();
+    for button in [Pad::START, Pad::SOUTH] {
+        game.pad(pad).press(button);
+        game.step().expect("a tick");
+    }
+    let second = game.players().iter().nth(1).expect("a second player");
+    (game, pad, second)
+}
+
+/// How far each player goes in a tick, by seat.
+fn moved(game: &mut TestGame) -> Vec<(Player, Num)> {
+    let places = |game: &TestGame| -> Vec<_> {
+        let players = game.players().iter();
+        let at = |player| {
+            let character = game.character(player).expect("their character");
+            game.get::<Runner>(character).expect("a runner").0
+        };
+        players.map(|player| (player, at(player))).collect()
+    };
+    let before = places(game);
+    game.step().expect("a tick");
+    let after = places(game).into_iter().zip(before);
+    after
+        .map(|((player, now), (_, before))| (player, now - before))
+        .collect()
+}
+
+#[test]
+fn whoever_touches_a_device_first_after_a_saved_change_has_their_own() {
+    let (mut game, pad, second) = two_in_a_yard();
+    change(&mut game, yard(false), true);
+    game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0);
+    assert_eq!(moved(&mut game), [(Player::FIRST, num(0.0)), (second, num(1.0))]);
+    game.screen().key(Key::A, true);
+    assert_eq!(moved(&mut game), [(Player::FIRST, num(-1.0)), (second, num(1.0))]);
+}
+
+#[test]
+fn somebody_who_plays_on_alone_is_the_same_player_after_a_saved_change() {
+    let (mut game, pad, second) = two_in_a_yard();
+    game.screen.seats.wishes.get_mut().push(Wish::Leave(Player::FIRST));
+    game.grant_seat_wishes();
+    game.step().expect("a tick");
+    change(&mut game, yard(false), true);
+    game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0);
+    assert_eq!(moved(&mut game), [(second, num(1.0))]);
+    game.pad(pad).stick(Pad::LEFT_STICK, 0.0, 0.0);
+    game.screen().key(Key::A, true);
+    assert_eq!(moved(&mut game), [(second, num(-1.0))]);
+    game.screen().key(Key::A, false);
+
+    // A world that had to begin again has only the first player, whom they play now.
+    change(&mut game, yard(true), false);
+    game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0);
+    assert_eq!(moved(&mut game), [(Player::FIRST, num(1.0))]);
 }

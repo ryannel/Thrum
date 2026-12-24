@@ -1562,10 +1562,10 @@ impl TestGame {
         #[cfg(feature = "dev")]
         let samples_dev_actions =
             self.inputs.time_step || !self.authority.state.paused_after(&self.inputs.pause);
-        let poll =
-            self.screen.input.physical && !self.authority.state.paused_after(&self.inputs.pause);
+        let played = self.screen.input.anybody_played();
+        let poll = played && !self.authority.state.paused_after(&self.inputs.pause);
         #[cfg(feature = "dev")]
-        let poll = !carried && (poll || (self.screen.input.physical && self.inputs.time_step));
+        let poll = !carried && (poll || (played && self.inputs.time_step));
         #[cfg(not(feature = "dev"))]
         if poll {
             self.poll_devices();

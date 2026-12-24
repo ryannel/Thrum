@@ -276,6 +276,12 @@ impl ScreenInput {
         friend.map(|friend| &friend.input)
     }
 
+    /// Whether anybody who plays in this picture has touched a device. Nobody has yet in a build
+    /// that a saved edit has just made.
+    pub(crate) fn anybody_played(&self) -> bool {
+        self.physical || self.friends.iter().any(|friend| friend.input.physical)
+    }
+
     pub(crate) fn key(&mut self, key: Key, pressed: bool) -> bool {
         self.physical = true;
         if pressed {

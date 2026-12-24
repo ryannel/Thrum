@@ -517,12 +517,7 @@ impl Maps {
         if maps.next().is_some() {
             return Err(Error::invalid(&action.map, "action map name is ambiguous"));
         }
-        let edit = values.dev_control(
-            seat,
-            &action.field,
-            edit,
-            sampled.and_then(|screen| screen.hands_of(Player::FIRST, player)),
-        )?;
+        let edit = values.dev_control(seat, &action.field, edit, sampled)?;
         Ok((map.name, map.capture.0, edit))
     }
 

@@ -513,12 +513,16 @@ impl TestGame {
         if self.authority.state.paused_after(&self.inputs.pause) && !self.inputs.time_step {
             return Ok(());
         }
-        let sampled = poll.then_some(screen);
+        let sampled = |player| {
+            let hands = screen.hands_of(first, player);
+            hands.filter(|hands| poll && hands.physical)
+        };
         for index in (0..link.actions.len()).rev() {
             if link.actions[index].action.ticks == Some(0) {
                 let hold = link.actions.swap_remove(index);
                 if hold.eligible(screen) || hold.action.edit.holds_still() {
-                    self.sampler.neutralize_dev_control(&hold, sampled)?;
+                    self.sampler
+                        .neutralize_dev_control(&hold, sampled(hold.player))?;
                 }
             }
         }
@@ -544,11 +548,13 @@ impl TestGame {
                 if let Some(index) = previous {
                     let hold = link.actions.swap_remove(index);
                     if hold.eligible(screen) || hold.action.edit.holds_still() {
-                        self.sampler.neutralize_dev_control(&hold, sampled)?;
+                        self.sampler
+                            .neutralize_dev_control(&hold, sampled(hold.player))?;
                     }
                 } else if eligible {
                     // A release can follow a one-sample press in the same
                     // batch without a persistent hold. Keep its edge, not its down.
+                    let sampled = sampled(pending.player);
                     self.sampler
                         .dev_control(pending.player, &pending.action, sampled)?;
                 }
@@ -608,7 +614,8 @@ impl TestGame {
                             continue;
                         }
                         if !eligible {
-                            self.sampler.neutralize_dev_control(hold, sampled)?;
+                            self.sampler
+                                .neutralize_dev_control(hold, sampled(hold.player))?;
                         }
                         link.actions.swap_remove(index);
                     }

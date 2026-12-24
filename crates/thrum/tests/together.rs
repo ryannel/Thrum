@@ -272,6 +272,75 @@ fn when_the_first_goes_home_the_next_has_the_window() -> Result {
     Ok(())
 }
 
+/// Send the first of two home from the menu, and play on.
+fn first_goes_home(game: &mut TestGame) -> Result {
+    let escape = |game: &mut TestGame| {
+        game.screen().key(Key::Escape, true);
+        game.screen().key(Key::Escape, false);
+    };
+    escape(game);
+    tick(game)?;
+    game.screen().click("Player 1 goes home")?;
+    game.screen().advance(seconds(0.016))?;
+    escape(game);
+    for _ in 0..3 {
+        tick(game)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_rewind_leaves_whoever_is_here_somebody_to_play() -> Result {
+    let mut game = seats(LocalPlayers::up_to(2))?;
+    game.screen().key(Key::D, true);
+    tick(&mut game)?;
+    game.screen().key(Key::D, false);
+    tick(&mut game)?;
+    let (pad, second) = join(&mut game)?;
+    first_goes_home(&mut game)?;
+    assert_eq!(game.players().iter().collect::<Vec<_>>(), [second]);
+
+    // Before the second joined, only the first is in the world, and the pad is theirs.
+    while game.character(second).is_ok() || game.players().count() > 1 {
+        game.rewind(1)?;
+    }
+    assert_eq!(game.players().iter().collect::<Vec<_>>(), [Player::FIRST]);
+    let before = at(&game, Player::FIRST)?;
+    game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0);
+    tick(&mut game)?;
+    assert_eq!(at(&game, Player::FIRST)?, before + num(1.0));
+    game.pad(pad).stick(Pad::LEFT_STICK, 0.0, 0.0);
+    game.screen().key(Key::A, true);
+    tick(&mut game)?;
+    assert_eq!(at(&game, Player::FIRST)?, before);
+    Ok(())
+}
+
+#[test]
+fn a_new_pad_takes_up_somebody_whom_a_rewind_brought_back() -> Result {
+    let mut game = seats(LocalPlayers::up_to(2))?;
+    game.screen().key(Key::D, true);
+    tick(&mut game)?;
+    game.screen().key(Key::D, false);
+    let (_, second) = join(&mut game)?;
+    first_goes_home(&mut game)?;
+    while game.players().count() < 2 {
+        game.rewind(1)?;
+    }
+    let (first, seat) = (at(&game, Player::FIRST)?, at(&game, second)?);
+    let pad = game.plug_in_pad();
+    for button in [Pad::START, Pad::SOUTH] {
+        game.pad(pad).press(button);
+        tick(&mut game)?;
+    }
+    assert_eq!(game.players().count(), 2, "nobody new came");
+    game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0);
+    tick(&mut game)?;
+    assert_eq!(at(&game, Player::FIRST)?, first + num(1.0));
+    assert_eq!(at(&game, second)?, seat);
+    Ok(())
+}
+
 #[test]
 fn a_pad_that_goes_pauses_the_game_until_its_player_has_another() -> Result {
     let mut game = seats(LocalPlayers::up_to(2))?;

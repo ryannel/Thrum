@@ -615,14 +615,19 @@ impl Seating {
             }
         }
         self.people.truncate(1);
-        let first = &mut self.people[0];
+        self.first_plays(player);
+        self.people[0].keys = Keys::Whole;
+        self.ask = None;
+    }
+
+    /// The first person here plays this player from now on, with the devices they have.
+    pub(crate) fn first_plays(&mut self, player: Player) {
+        let before = std::mem::replace(&mut self.people[0].player, player);
         for pad in &mut self.pads {
-            if pad.owner == Some(first.player) {
+            if pad.owner == Some(before) {
                 pad.owner = Some(player);
             }
         }
-        (first.player, first.keys) = (player, Keys::Whole);
-        self.ask = None;
     }
 
     /// Take over the people and pads of another build of the game, and as many as it allows.
