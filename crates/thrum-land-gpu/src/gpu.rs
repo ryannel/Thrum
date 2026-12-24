@@ -229,40 +229,36 @@ pub(crate) struct Painters {
     light: ComputePipeline,
 }
 
-fn grouped(source: &str, group: &str) -> String {
-    source.replace("@group(GROUND)", group)
+/// Which group the ground's own entries are bound to, for the programs that share them.
+fn group(at: u32) -> String {
+    format!("const GROUND = {at}u;\n")
 }
 
 /// The scene's own source with the ground's entries after it.
 pub(crate) fn forward_source(scene: &str) -> String {
-    let mut forward = include_str!("forward.wgsl").to_owned();
-    if scene.contains("fn shadow_tangent_surface(") {
-        let still = "mat4x4<f32>(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)";
-        forward = forward
-            .replace("//SHADOW_FIELD", "@location(12) shadow_surface: vec4<f32>,")
-            .replace(
-                "//SHADOW_WRITE",
-                &format!(
-                    "output.shadow_surface = shadow_tangent_surface({still}, vec3(point.world.x - ground.origin.x, point.world.y, point.world.z - ground.origin.y), point.normal);"
-                ),
-            )
-            .replace("//SHADOW_READ", "output.shadow_surface = input.shadow_surface;");
-    }
+    // A scene whose Sun is traced by rays takes the triangle that each pixel lies on as well.
+    let traced = scene.contains("fn shadow_tangent_surface(");
     [
         scene,
-        &grouped(include_str!("ground.wgsl"), "@group(2)"),
-        &grouped(include_str!("soils.wgsl"), "@group(2)"),
-        &forward,
+        &group(2),
+        include_str!("ground.wgsl"),
+        include_str!("soils.wgsl"),
+        if traced {
+            include_str!("traced.wgsl")
+        } else {
+            include_str!("mapped.wgsl")
+        },
+        include_str!("forward.wgsl"),
     ]
     .join("\n")
 }
 
 fn caster_source() -> String {
-    grouped(include_str!("ground.wgsl"), "@group(1)") + include_str!("caster.wgsl")
+    group(1) + include_str!("ground.wgsl") + include_str!("caster.wgsl")
 }
 
 fn paint_source() -> String {
-    grouped(include_str!("soils.wgsl"), "@group(1)") + include_str!("paint.wgsl")
+    group(1) + include_str!("soils.wgsl") + include_str!("paint.wgsl")
 }
 
 const SQUARES: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
@@ -1068,7 +1064,7 @@ mod tests {
             .unwrap_or_else(|error| panic!("{name}: {}", error.emit_to_string(source)));
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::empty(),
+            naga::valid::Capabilities::all(),
         )
         .validate(&module)
         .unwrap_or_else(|error| panic!("{name}: {}", error.emit_to_string(source)));
@@ -1077,9 +1073,19 @@ mod tests {
     #[test]
     fn every_program_compiles_with_the_scenes_own_source() {
         let sources = thrum_render::composed_sources();
-        let scene = sources.iter().find(|(name, _)| *name == "Scene");
-        let scene = &scene.expect("the scene's source").1;
-        compiles("forward", &forward_source(scene));
+        let scenes: Vec<_> = sources
+            .iter()
+            .filter(|(name, _)| name.starts_with("Scene"))
+            .collect();
+        let traced = |source: &str| source.contains("fn shadow_tangent_surface(");
+        assert!(scenes.iter().any(|(_, scene)| traced(scene)));
+        assert!(scenes.iter().any(|(_, scene)| !traced(scene)));
+        // The longest of each kind has all that the others do.
+        for wanted in [false, true] {
+            let of_kind = scenes.iter().filter(|(_, scene)| traced(scene) == wanted);
+            let (name, scene) = of_kind.max_by_key(|(_, scene)| scene.len()).expect("one");
+            compiles(name, &forward_source(scene));
+        }
         compiles("caster", &caster_source());
         compiles("paint", &paint_source());
         compiles("mips", include_str!("mips.wgsl"));

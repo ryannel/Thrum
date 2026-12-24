@@ -13,7 +13,8 @@ struct GroundOutput {
     @location(10) @interpolate(flat) corner: vec2<i32>,
     // The page's level, its soils or picture, the coarser page's picture, how sharp both are.
     @location(11) @interpolate(flat) picture: vec4<u32>,
-    //SHADOW_FIELD
+    // The plane a vertex lies on, for a Sun that is traced by rays.
+    @location(12) surface: vec4<f32>,
 }
 
 @group(2) @binding(6) var ground_near: texture_2d_array<u32>;
@@ -36,7 +37,9 @@ struct GroundOutput {
     output.slid = point.slid;
     output.corner = square.corners.zw;
     output.picture = vec4(square.shape.x, square.picture.xyz);
-    //SHADOW_WRITE
+    // From the land's own corner, so that small triangles far from the middle keep their gap.
+    let from_corner = vec3(point.local.x, point.world.y, point.local.y) * vec3(ground.cell, 1.0, ground.cell);
+    output.surface = vec4(from_corner, dot(from_corner, point.normal));
     return output;
 }
 
@@ -51,8 +54,7 @@ fn ground_plain(input: GroundOutput) -> VertexOutput {
     output.history_valid = input.history_valid;
     output.current_clip = input.current_clip;
     output.plant_cover = input.plant_cover;
-    //SHADOW_READ
-    return output;
+    return ground_receives(output, input.surface);
 }
 
 struct GroundSurface {

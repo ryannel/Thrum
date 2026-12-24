@@ -14,7 +14,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-png = "=0.18.1"
+png = "0.18.1"
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 
 [build-dependencies]

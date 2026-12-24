@@ -26,10 +26,10 @@ pollster = "1.0.1"
 wgpu = { version = "=30.0.1", default-features = false, features = ["metal"] }
 
 [dependencies]
-bytemuck = { version = "=1.25.2", features = ["derive"] }
-glam = { version = "=0.33.12", default-features = false, features = ["std", "u32", "f64"] }
+bytemuck = { version = "1.25.2", features = ["derive"] }
+glam = { version = "0.33.12", default-features = false, features = ["std", "u32", "f64"] }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
 thrum-land = { version = "=0.1.0", path = "../thrum-land" }
 thrum-render = { version = "=0.1.0", path = "../thrum-render" }
-web-time = "=1.1.0"
+web-time = "1.1.0"
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }

@@ -380,7 +380,7 @@ impl SceneContribution for Ground {
 
     fn encode_upload(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         let now = Instant::now();
-        let passed = self.clock.replace(now).map_or(0.0, |before| {
+        let passed = std::mem::replace(&mut self.clock, Some(now)).map_or(0.0, |before| {
             now.duration_since(before).as_secs_f32().min(0.1)
         });
         let Some((patient, stands)) = self.follow() else {
