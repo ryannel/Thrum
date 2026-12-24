@@ -72,8 +72,7 @@ impl Shown {
             self.display
                 .paint(self.extent, &interface.submitted, None, |_| {})
                 .expect("paint");
-            drop(interface);
-            self.display.submitted(self.now);
+            self.display.submitted(interface.focus, self.now);
         }
     }
 

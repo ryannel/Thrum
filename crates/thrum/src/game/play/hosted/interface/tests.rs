@@ -567,7 +567,7 @@ mod touch {
             let paint = |display: &mut Display, game: &TestGame| {
                 let overlay = game.screen.input.touch.overlay();
                 display.paint(extent, &[], overlay, |_| {}).expect("paint");
-                display.submitted(Duration::ZERO);
+                display.submitted(None, Duration::ZERO);
             };
             paint(&mut display, &game);
             let middle = |display: &Display, item: usize| {

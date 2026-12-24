@@ -65,8 +65,8 @@ impl Display {
         Ok(Painted { list, highlight })
     }
 
-    pub(in crate::game) fn submit_layout(&mut self, now: Duration) {
-        self.submitted(now);
+    pub(in crate::game) fn submit_layout(&mut self, game: &TestGame, now: Duration) {
+        self.submitted(game.screen.interface.borrow().focus, now);
     }
 
     pub(in crate::game) fn focus_node(&self) -> Option<u32> {

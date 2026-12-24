@@ -112,6 +112,8 @@ pub(in crate::game) struct Display {
     scale: u32,
     open: bool,
     activation: Option<NodeId>,
+    /// The control that the game knows to have the focus. Where it names another, a menu moved it.
+    focus: Option<u64>,
     reaching: reach::Reaching,
     /// The start of each text already said to be cut and where it stood, so each is said once.
     said: HashSet<(Identity, String)>,
@@ -148,6 +150,7 @@ impl Display {
             scale: 1,
             open: false,
             activation: None,
+            focus: None,
             reaching: reach::Reaching::default(),
             said: HashSet::new(),
             error: None,
@@ -479,7 +482,8 @@ impl Display {
         Ok(cut.into_iter().map(|line| line.text).collect())
     }
 
-    pub(super) fn submitted(&mut self, now: Duration) {
+    /// The picture that was painted is on the screen, and its game has the focus on this control.
+    pub(super) fn submitted(&mut self, focus: Option<u64>, now: Duration) {
         let Some(draft) = self.draft.take() else {
             return;
         };
@@ -496,6 +500,14 @@ impl Display {
         }
         self.open = draft.has_modal;
         self.submitted_keys = draft.keys;
+        if focus != self.focus {
+            self.focus = focus;
+            let node = focus.and_then(|id| self.identities.get(&Identity::Control(id, 0)));
+            if let Some(&node) = node {
+                self.router.focus_on(node);
+                self.reaching.follow = true;
+            }
+        }
         self.scale = draft.scale;
     }
 
@@ -723,6 +735,10 @@ impl Display {
                 forward_pointer(&event, f64::from(self.scale), game);
             }
             _ => {}
+        }
+        if self.open && self.focus != self.focused() {
+            self.focus = self.focused();
+            game.screen.interface.get_mut().focus = self.focus;
         }
     }
 }

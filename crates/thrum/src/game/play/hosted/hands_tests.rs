@@ -133,7 +133,7 @@ impl Shown {
         if let Some(hands) = game.dev_link.as_mut().and_then(|link| link.hands.as_mut()) {
             hands.picture_shown();
         }
-        self.display.submit_layout(now);
+        self.display.submit_layout(game, now);
         self.now += Duration::from_millis(16);
     }
 
@@ -233,9 +233,21 @@ fn a_tool_works_the_options_menu_by_its_words() {
             .unwrap_or_else(|| panic!("no {kind} {name} in {screen}"))
             .clone()
     };
+    let focused = |screen: &Value| {
+        let mut rows = screen["rows"].as_array().expect("rows").iter();
+        rows.find(|row| row["focused"] == true)
+            .expect("a focus")
+            .clone()
+    };
     shown.screen(json!({"pad": ["START"]}));
-    let options = shown.screen(json!({"click": "Options"}));
+    shown.screen(json!({"pad": ["DPAD_DOWN"]}));
+    let options = shown.screen(json!({"pad": ["SOUTH"]}));
     assert_eq!(options["modal"], "Options");
+    // The focus is on the page and not on its name, and goes back to where it was.
+    assert!(focused(&options)["pages"].is_null(), "{options}");
+    let paused = shown.screen(json!({"pad": ["EAST"]}));
+    assert_eq!(focused(&paused)["button"], "Options", "{paused}");
+    shown.screen(json!({"pad": ["SOUTH"]}));
     let page = shown.screen(json!({"click": "Game"}));
     assert_eq!(row(&page, "toggle", "Subtitles")["value"], "On");
     let page = shown.screen(json!({"choose": "Salt=80%"}));

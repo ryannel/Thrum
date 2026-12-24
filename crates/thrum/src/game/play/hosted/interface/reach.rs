@@ -161,7 +161,7 @@ impl Display {
         }
     }
 
-    fn focused(&self) -> Option<u64> {
+    pub(super) fn focused(&self) -> Option<u64> {
         let node = self.router.focus()?;
         self.submitted_keys.get(&node).copied()
     }

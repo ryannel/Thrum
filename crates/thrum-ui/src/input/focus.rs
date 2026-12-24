@@ -26,6 +26,12 @@ impl<K: Copy + Ord> Router<K> {
         }
     }
 
+    /// Give a control of the open scope the focus, as a menu does that goes back to where it was.
+    /// One that is not there or not enabled leaves the focus where it is.
+    pub fn focus_on(&mut self, id: NodeId) {
+        self.set_focus(Some(id));
+    }
+
     pub(super) fn set_focus(&mut self, id: Option<NodeId>) {
         let Some(id) = id else { return };
         if self.top_id().is_some()

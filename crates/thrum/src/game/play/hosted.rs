@@ -2097,7 +2097,10 @@ impl Source {
             }
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
-                interface.borrow_mut().submitted(game.screen.observed);
+                let focus = game.screen.interface.borrow().focus;
+                interface
+                    .borrow_mut()
+                    .submitted(focus, game.screen.observed);
             }
         }
         submitted

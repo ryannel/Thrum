@@ -296,10 +296,20 @@ impl Interface {
             .find(|control| !matches!(control.works, Works::Tabs(..)))
             .or_else(|| enabled().next())
             .map(|control| control.id);
-        let focus = self
-            .focus
-            .filter(|id| enabled().any(|control| control.id == *id));
-        self.focus = focus.or(first).filter(|_| self.modal());
+        let there = |id: &u64| enabled().any(|control| control.id == *id);
+        // The one after a control that is gone has its focus, as when a player buys the last of a
+        // thing.
+        let before = self.draft.iter().flat_map(|group| &group.elements);
+        let mut after = before
+            .filter_map(|element| match element {
+                Element::Control(control) => Some(control.id),
+                _ => None,
+            })
+            .skip_while(|id| Some(*id) != self.focus)
+            .skip(1);
+        let focus = self.focus.filter(there);
+        let focus = focus.or_else(|| after.find(there)).or(first);
+        self.focus = focus.filter(|_| self.modal());
     }
 
     /// Whether something other than the game's menu asks for the player's whole attention.
