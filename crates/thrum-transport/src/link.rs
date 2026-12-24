@@ -5,7 +5,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
-    task::{Poll, Waker},
+    task::Waker,
 };
 
 /// Largest reliable message in bytes.
@@ -396,13 +396,13 @@ impl Link {
         std::future::poll_fn(move |context| {
             let mut state = self.state.lock().expect("link state poisoned");
             if let Some(answer) = ask(&mut state) {
-                return Poll::Ready(answer);
+                return std::task::Poll::Ready(answer);
             }
             let waiting = &mut state.waiting[change as usize];
             if !waiting.iter().any(|w| w.will_wake(context.waker())) {
                 waiting.push(context.waker().clone());
             }
-            Poll::Pending
+            std::task::Poll::Pending
         })
     }
     /// Wait until the link closes, and say why.
