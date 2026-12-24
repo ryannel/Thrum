@@ -22,8 +22,9 @@ behind them.
 `thrum-review` draws nothing and starts no game. It keeps and checks what the tool hands it.
 
 **A turn becomes a take.** The tool starts a game of its own with an empty save folder, or marks the designer's paused
-game and puts it back afterwards. It notes the world, sends the actions, steps the turn, and keeps ten parts: the build,
-the rule set, content, settings, start state, seed, the SDK's recording of the inputs, events, readings and captures.
+game and puts it back afterwards. It notes the world, sends the actions, steps the turn, and keeps eleven parts: the build,
+the rule set, content, settings, start state, seed, the SDK's recording of the inputs, events, readings, captures, and the
+game's own files if they are still the ones it was built from.
 Each part and picture is a file named by its hash. The **take's identity is the hash of its manifest**, so equal turns
 are one take and nothing in it can change unnoticed.
 
@@ -31,8 +32,13 @@ are one take and nothing in it can change unnoticed.
 inputs and compares the world's digest at each captured tick. One game plays the whole take and stops on each captured
 tick for its picture. Restore stops at one marked frame.
 
+**A take plays beside the game as it is now.** `tools/thrum-cli/src/edition.rs` makes a game of the files the take kept,
+and they must give the take's rule set. `mcp/beside.rs` starts that game, starts the current files in the take's world
+with the take's inputs, and steps the two together. The second of those is a new turn: it is never called a replay, and
+its status says which inputs these rules cannot take. The Review tab's *Play beside* asks for the same thing.
+
 **Changing what a take holds** changes its manifest, and so its format number (`MANIFEST_FORMAT` in `store.rs`). The
-store still reads the format before. Keep that up, or every pinned take and pasted marker is lost.
+store still reads the two formats before. Keep that up, or every pinned take and pasted marker is lost.
 
 | State | Owner |
 |---|---|

@@ -16,6 +16,7 @@ pub mod command_table;
 mod describe;
 pub mod dev_link;
 mod direct;
+mod edition;
 mod engine;
 mod export;
 mod inspect;
@@ -138,6 +139,7 @@ impl ProcessEnvironment {
             };
         }
         selected.browser.unattended = background.unwrap_or(automation);
+        selected.browser.vars = vars.into();
         if let Some(tap) = tap {
             selected.sound_tap = vec!["--thrum-sound-tap".into(), tap];
             if let Some(seconds) = tap_seconds {
@@ -536,6 +538,9 @@ fn prepared_game<T>(
         output.join("mcp-trace")
     } else if command.mcp && command.mode == Mode::Check && command.cook != Cook::All {
         output.join("mcp-check")
+    } else if let Some(folder) = command.apart {
+        // Two versions of one game run at once, each with a cooked store and saves of its own.
+        output.join(folder)
     } else {
         output
     };

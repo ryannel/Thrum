@@ -22,10 +22,12 @@ use crate::{
 };
 
 pub(crate) mod arguments;
+mod beside;
 mod experiment;
 pub(crate) use experiment::{motion, retain};
 pub(crate) mod schemas;
 pub(super) mod trace;
+pub(crate) use beside::Stage;
 
 const PROTOCOL: &str = "2025-11-25";
 const POLL: Duration = Duration::from_millis(12);
@@ -201,6 +203,23 @@ struct Session<'a> {
     /// Where a Mac game this session starts keeps its saves and local settings, when that is not
     /// the player's own folder.
     slots: Option<std::path::PathBuf>,
+    /// The files this session's game was built from, when they are not the ones in the folder.
+    copy: Option<crate::edition::Copy>,
+    /// Another version of the game, which goes wherever this one goes.
+    beside: Option<Box<beside::Beside<'a>>>,
+    /// The folder of its own that this session's game keeps its files in, unless it is the only one
+    /// that runs.
+    apart: Option<&'static str>,
+}
+
+/// What a game is started for, beyond what a call can ask.
+#[derive(Default)]
+struct Purpose<'b> {
+    /// A recording to trace, and the running game whose build it may use.
+    replay: Option<&'b Path>,
+    owner: Option<&'b AgentGame>,
+    /// A recorded turn to go on from.
+    turn: Option<&'b Path>,
 }
 
 impl<'a> Session<'a> {
@@ -220,6 +239,9 @@ impl<'a> Session<'a> {
             auto_reload: false,
             experiments: experiment::History::default(),
             slots: None,
+            copy: None,
+            beside: None,
+            apart: None,
         }
     }
     fn dispatch(&mut self, message: &Value) -> Option<Value> {
@@ -310,7 +332,7 @@ impl<'a> Session<'a> {
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
         match tool.run {
-            McpRun::Builtin => self.call(name, arguments),
+            McpRun::Builtin => self.call_sides(name, arguments),
             McpRun::Module(handler) => {
                 let context = McpContext {
                     directory: self.game,
@@ -433,7 +455,7 @@ impl<'a> Session<'a> {
                 return self.picture(&input);
             }
             "screen" => return self.screen(input),
-            "start" => return self.start(&input),
+            "start" => return self.start(input),
             "experiment" => return Ok(self.experiment(&input)),
             "trace_input" => return Ok(self.query_trace(&input)),
             "stop" => {
@@ -511,7 +533,8 @@ impl<'a> Session<'a> {
     fn set_setting(&mut self, input: Value) -> Result<Value> {
         let key = input["key"].clone();
         let mut reply = self.wire("set_setting", input)?;
-        if reply.get("error").is_none() {
+        // One that waits for a recorded turn's next tick is not in the world to be read yet.
+        if reply.get("error").is_none() && reply["result"].is_null() {
             let settings = self.wire("settings", json!({}))?;
             let mut rows = settings["result"]["controls"]
                 .as_array()
@@ -898,16 +921,29 @@ impl<'a> Session<'a> {
         }
     }
 
-    fn start(&mut self, input: &Value) -> Result<Value> {
-        self.start_game(input, None, None)
+    /// What a game on this machine is told about its session, its saves and its sound.
+    fn native_arguments(&self, command: &mut GameCommand, target: &str, input: &Value) {
+        command
+            .game_args
+            .extend(["--thrum-dev-session".into(), target.into()]);
+        command
+            .game_args
+            .extend(self.environment.sound_tap.iter().cloned());
+        let asked = input["slots"].as_str().map(|folder| self.game.join(folder));
+        if let Some(slots) = asked.as_ref().or(self.slots.as_ref()) {
+            command
+                .game_args
+                .extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
+        }
+        if let Some(sound) = input["sound"].as_bool() {
+            let sound = if sound { "on" } else { "off" };
+            command
+                .game_args
+                .extend(["--thrum-sound".into(), sound.into()]);
+        }
     }
 
-    fn start_game(
-        &mut self,
-        input: &Value,
-        replay: Option<&Path>,
-        owner: Option<&AgentGame>,
-    ) -> Result<Value> {
+    fn start_game(&mut self, input: &Value, purpose: &Purpose<'_>) -> Result<Value> {
         if self.running.is_some() {
             return Err(Refusal::new(
                 "already-running",
@@ -916,7 +952,8 @@ impl<'a> Session<'a> {
             .into());
         }
         self.experiments = experiment::History::default();
-        if replay.is_none()
+        if purpose.replay.is_none()
+            && self.copy.is_none()
             && let Some(scene) = crate::scene::chosen(self.game, input["folder"].as_str())?
         {
             return self.start_scene(&scene, input);
@@ -1003,26 +1040,15 @@ impl<'a> Session<'a> {
                 .extend(["--thrum-record".into(), file.into()]);
         }
         if command.mode != Mode::Web {
-            command
-                .game_args
-                .extend(["--thrum-dev-session".into(), target.into()]);
-            command
-                .game_args
-                .extend(self.environment.sound_tap.iter().cloned());
-            let asked = input["slots"].as_str().map(|folder| self.game.join(folder));
-            if let Some(slots) = asked.as_ref().or(self.slots.as_ref()) {
-                command
-                    .game_args
-                    .extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
-            }
-            if let Some(sound) = input["sound"].as_bool() {
-                let sound = if sound { "on" } else { "off" };
-                command
-                    .game_args
-                    .extend(["--thrum-sound".into(), sound.into()]);
-            }
+            self.native_arguments(&mut command, target, input);
         }
-        if let Some(path) = replay {
+        if let Some(turn) = purpose.turn {
+            command
+                .game_args
+                .extend(["--thrum-turn".into(), turn.display().to_string()]);
+        }
+        command.apart = self.apart;
+        if let Some(path) = purpose.replay {
             let dimension = |axis: &str| {
                 input[axis]
                     .as_u64()
@@ -1041,15 +1067,17 @@ impl<'a> Session<'a> {
         }
         self.target = mode;
         crate::stages::taken();
-        let retained = owner
+        let retained = purpose
+            .owner
             .map(|live| live.replay_accepted(&command))
             .transpose()?
             .flatten();
         let game = if let Some(retained) = retained {
             retained
         } else {
+            let folder = self.copy.as_ref().map_or(self.game, |copy| copy.game());
             let mut game = prepared_game(
-                self.game,
+                folder,
                 &command,
                 None,
                 self.environment,
@@ -1145,14 +1173,18 @@ impl<'a> Session<'a> {
 
     fn close_running(&mut self) -> bool {
         self.experiments = experiment::History::default();
-        match self.running.take() {
+        self.beside = None;
+        let closed = match self.running.take() {
             None => false,
             Some(Connection::Owned(_) | Connection::Scene(_)) => true,
             Some(Connection::Attached { socket, client }) => {
                 drop(poll_attached(socket, &client, &[], true, false));
                 true
             }
-        }
+        };
+        // Its files go after the game that was built from them.
+        self.copy = None;
+        closed
     }
 
     fn remember(&mut self, message: Value) {

@@ -516,6 +516,18 @@ pub(super) fn resolve_take_id(
     Err("specify a take identity (`take`) or `label`".into())
 }
 
+/// Open the take a caller names by its identity or its label. Of several with one label it is the
+/// last.
+pub(crate) fn named_take(project_dir: &std::path::Path, name: &str) -> Result<(TakeStore, Take)> {
+    let store = TakeStore::open_project(project_dir)?;
+    let (id, label) = match TakeId::from_hex(name) {
+        Some(_) => (Some(name), None),
+        None => (None, Some(name)),
+    };
+    let take = store.open_take(resolve_take_id(&store, id, label)?)?;
+    Ok((store, take))
+}
+
 fn list_takes(project_dir: &std::path::Path, label: Option<&str>) -> Result<Value> {
     let store = TakeStore::open_project(project_dir)?;
     let takes = match label {

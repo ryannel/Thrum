@@ -62,7 +62,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 | Tool | What to ask it for |
 |---|---|
-| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`; [what an off-screen run leaves alone](#leave-no-trace-on-the-player) is the player's), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
+| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`; [what an off-screen run leaves alone](#leave-no-trace-on-the-player) is the player's), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. `beside` [runs a second version](#play-two-versions-side-by-side) with it. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. `cook` first cooks new and changed assets and writes their names into `src/art.rs`. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device, and what [gave way](light3d.md#when-a-device-cannot-keep-up) to hold the screen's rate. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix (`output` is `muted` in a run without a window), what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
@@ -101,6 +101,7 @@ Give it something to do and it answers with the screen that came of it:
 | Pick a card by the `key` it lists | `{"choose":"high"}` |
 | Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
 | Press a pad's button, or push its stick | `{"pad":["START"]}`, `{"left_stick":[0,1],"ticks":30}` |
+| Play a second person's pad, where the game [seats several](together.md) | `{"with_pad":2,"pad":["START"]}`, then `{"with_pad":2,"pad":["SOUTH"]}` |
 | Click a place in the picture | `{"pointer":[480,270],"key":["MouseLeft"]}` |
 | See it as well | add `"picture":true` |
 
@@ -109,6 +110,9 @@ The press goes the way a player's own does: through the menu that is open, the b
 one that is not there is refused with the reason. `pressed` says what each press did: `sampled` with the `actions` it
 worked, `activated` for a control, `passed_to_game` for one that no rule's action takes, such as a menu key that the
 screen reads itself, or why it did nothing, such as `paused_screen_ignores_new_press`.
+
+Where several people may play at one screen, `here` lists who does and with what. A press of a pad says in `did` what it
+did at the seats: `asked_to_join`, `joined`, `came_back`, or `passed_to_game` with the `player` it belongs to.
 
 `ticks` pass as they do for a player. The clock stands before and after, and a game that has paused itself stays
 paused, so `ticks` in the reply is how many the game's clock moved. The hold that `time` and `start` put on the clock
@@ -345,7 +349,8 @@ the recording, your readings, and a new picture's path. A paused game always dra
 fraction 1, so a frame caught between two ticks comes back with
 `exact_fraction: false` beside what it recorded. Its own picture is still in
 the take. If the rules have changed since, restore refuses before it steps and
-names both rule sets. Check out the source the take was made from to restore it.
+names both rule sets. To see that turn under the rules it was made with, [play it beside your
+game](#play-two-versions-side-by-side).
 
 The designer sees all of this on the tools page's **Review** tab. It plays,
 pauses and scrubs a turn, puts two turns side by side and says whether they are paired, copies markers
@@ -409,6 +414,74 @@ stack frames and the project's normal compiler settings.
   and live persistent storage cannot run a rewind trial. The trial's
   speculative ticks leave the live trace when it rewinds. Use an ordinary
   step to keep a tick for `trace_input`.
+
+## Play two versions side by side
+
+`start` with `beside` runs your game twice, and every tool then moves both. Look at one picture of the two, and ask
+at which tick they parted:
+
+```json
+{"beside":{"set":{"feel.jump_speed":16}},"watch":[{"resource":"Climb"}]}
+```
+
+| `beside` of `start` | What the second side is |
+|---|---|
+| `{"set":{"feel.jump_speed":16}}` | The same game with other settings |
+| `{"source":"HEAD"}` | The game as it was at that commit, beside the files as they are now |
+| `{"take":"baseline"}` | [A turn you recorded](#record-a-turn-as-motion), played again by the rules it was made with |
+
+`set` also goes with `source`. The first side is `a`, your files as they are now, and the second is `b`.
+
+- **`time` steps both,** and neither side starts a tick before the other has finished the last. `resume` is refused,
+  because nothing would hold them together. `mark` and `rewind` take both.
+- **`picture` is one image,** `a` on the left and `b` on the right, with their names in `left` and `right`.
+- **`input` and `screen` go to both.**
+- **`watch` names what matters,** up to 4 things: a `resource`, a `component` on everything that has it, or one `entity`
+  by its ID with the `components` to read. It is read on both sides after every tick. `first_difference` in the answer of `time`, `picture` and
+  `status` has the `tick`, how many ticks that is after the start as `offset`, and each field that differs with its
+  value in `a` and `b`. It keeps the first one it finds.
+- **`side` picks one,** as `"side":"b"`. `status`, `entities`, `entity`, `resource`, `settings`, `edit`, `picture`,
+  `pixel` and `log` take it. Without it, all but `status` and `picture` mean `a`.
+- **`reload` brings a saved edit to every side that runs your files.** A commit and a take stay as they were.
+
+Both run off-screen, each with its own copy of your saves. `stop` ends both and removes the files of a commit or a take.
+
+**To see what an edit did to a turn you recorded,** first record it with `takes`:
+
+```json
+{"operation":"record","mode":"fixed","ticks":60,"label":"baseline","read":[{"resource":"Climb"}],
+ "actions":[{"map":"Steer","field":"jump","edit":{"kind":"press"},"at":10}]}
+```
+
+Then change the rule and `start` with the take beside:
+
+```json
+{"beside":{"take":"baseline"},"watch":[{"resource":"Climb"}]}
+```
+
+Now `time` `{"operation":"step","ticks":60}` says where the two part. The first side
+begins in the take's world and is given the take's inputs by their names, under the rules as you have them now.
+`beside.a.turn` says how that went:
+
+| Field of `turn` | Meaning |
+|---|---|
+| `same_rules` | Whether these are the rules it was recorded under. It is `true` for `b` |
+| `world` | `kept`, or why the scene was entered again: your edit changed what a component or a resource holds |
+| `left_out` | What your rules could not take over, with the first tick it came up at, such as an action that has gone |
+| `settings` | Each setting that did not begin the turn where your rules start it: its value `recorded`, that of the `rules`, and the one it `starts` with now |
+| `played`, `ticks` | How far into the turn it is, and how long the turn is |
+| `parted_from_recording` | The tick at which this side's world first was not the recorded one. This is every value, watched or not |
+
+A setting whose starting value you edited starts with the new one. One that was moved before the turn stays where the
+turn has it. Your own `input` goes to `a` alone, on top of the turn's, and a value you set or edit comes in with the
+turn's next tick. Save another edit and `reload`, and both play from the turn's start again.
+
+A take keeps the files of the game it was made from, up to 64 MB, if the game was built from them as they stood.
+`take.files` in the reply of `takes` says so, or why not. An older take has its pictures and readings instead, and `b` shows
+those. To see two takes, `start` with `{"take":"lighter","beside":{"take":"baseline"}}`.
+
+On the tools page's **Review** tab, *Play beside* does the same with the turn that is open, and compares what the turn
+read.
 
 ## Read the controls for a turn
 
@@ -657,7 +730,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](#play-two-versions-side-by-side) |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
@@ -685,7 +758,7 @@ list of nested field names.
 | `settings` | — | Control declarations and values with `owner` on each control |
 | `set_setting` | `key`, `value` | Acknowledgement at the admitting tick for shared values, immediate for local values |
 | `input` | `seat`, `map`, `field`, `edit`, `ticks?` | Acknowledgement that the input was queued |
-| `screen` | `click?`, `choose?`, `key?`, `pad?`, `left_stick?`, `right_stick?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
+| `screen` | `click?`, `choose?`, `key?`, `pad?`, `with_pad?`, `left_stick?`, `right_stick?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
 | `pause` | — | Acknowledgement of pause |
 | `resume` | — | Acknowledgement that resume was queued |
 | `step` | `ticks` | Acknowledgement after stepping |

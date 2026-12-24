@@ -186,6 +186,13 @@ impl AgentGame {
             .map_or(Ok(None), |child| child.0.try_wait())
     }
 
+    /// The folder this game keeps its saves in, and one for another version of it to start with a
+    /// copy of them.
+    pub(crate) fn saves_beside(&self) -> (PathBuf, PathBuf) {
+        let output = self.session.0.parent().unwrap_or(&self.session.0);
+        (output.join("slots"), output.join("mcp-beside/slots"))
+    }
+
     /// Where a Web game's page is served.
     pub(super) fn page(&self) -> Option<&str> {
         self.web.as_ref().map(|server| server.address.as_str())
@@ -316,7 +323,7 @@ fn launch_game(
             .transpose()?;
         (tools, Some(server), child)
     } else {
-        let marker = if command.trace_size.is_some() {
+        let marker = if command.trace_size.is_some() || command.apart.is_some() {
             &session.0
         } else {
             cargo.directory

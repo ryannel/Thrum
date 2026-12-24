@@ -64,6 +64,22 @@
       <label>Turn <select id="take"></select></label>
       <label>Compare with <select id="take-with"></select></label>
       <a id="download" class="button" download hidden>Download sequence</a>
+      <button id="play-beside" type="button" title="Go on from this turn's start under the rules as they are now, beside the turn itself">Play beside</button>
+    </div>
+    <div id="beside" hidden>
+      <div class="pairing" role="status"><strong id="beside-name"></strong><span id="beside-why"></span></div>
+      <figure>
+        <figcaption class="caption"><strong id="beside-left"></strong><strong id="beside-right"></strong></figcaption>
+        <div class="stage"><div class="shot"><img id="beside-shot" alt="" draggable="false" hidden></div></div>
+      </figure>
+      <div class="toolbar">
+        <button id="beside-step" type="button">Step</button>
+        <button id="beside-steps" type="button">Step 10</button>
+        <button id="beside-again" type="button" title="Bring saved edits in and play the turn from its start">Start again with my edits</button>
+        <button id="beside-stop" type="button">Close</button>
+        <output id="beside-place"></output>
+      </div>
+      <table class="facts"><thead><tr><th>Differs</th><th>Now</th><th>The turn</th></tr></thead><tbody id="beside-facts"></tbody></table>
     </div>
     <div id="take-empty" class="empty" hidden>
       <strong>No turn is kept yet</strong>

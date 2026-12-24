@@ -714,7 +714,7 @@ async function readTakes() {
         const held = $("take").value || wanted.get("take"), heldWith = $("take-with").value || wanted.get("with");
         $("take").replaceChildren(...listed.map(optionOf));
         $("take-empty").hidden = listed.length > 0;
-        $("take-tools").hidden = !listed.length;
+        $("take-tools").hidden = !listed.length || Boolean(beside);
         // A new turn must not move the designer off the one they are looking at.
         const still = listed.some(take => take.id === held);
         if (still) $("take").value = held;
@@ -825,7 +825,7 @@ function show(at, place = turn.timeline.at[at]) {
     const pair = other && pairs[at];
     index = at;
     moment = turn.captures[at];
-    $("moment").hidden = !moment;
+    $("moment").hidden = !moment || Boolean(beside);
     if (!moment) return;
     const paired = Boolean(pair?.paired);
     // A turn that ended sooner stays on its last picture. Two turns through different cameras still
@@ -1032,7 +1032,7 @@ $("play").onclick = toggle;
 $("back").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 addEventListener("keydown", event => {
-    if (view !== "review" || !turn || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (view !== "review" || !turn || beside || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.target !== $("scrubber") && event.target.closest("input, select, button, a")) return;
     const act = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), Home: () => step(-Infinity), End: () => step(Infinity), " ": () => $("play").disabled || toggle() }[event.key];
     if (!act) return;
@@ -1051,6 +1051,92 @@ $("copy-marker").onclick = async () => {
         $("marker-status").textContent = "Press ⌘C or Ctrl+C to copy";
     }
 };
+// Play beside. The tool runs both games and compares them, and this shows what it says.
+let beside, besideRead = 0;
+async function askBeside(what) {
+    const response = await fetch("/review/beside", { method: "POST", body: JSON.stringify(what) });
+    if (!response.ok) throw new Error("The tool did not take that");
+}
+function showBeside() {
+    $("beside").hidden = !beside;
+    $("take-tools").hidden = !listed.length || Boolean(beside);
+    $("moment").hidden = !moment || Boolean(beside);
+    if (!beside) return;
+    const { working, picture, answer } = beside, sides = answer?.beside, pictures = answer?.result;
+    const parted = sides?.first_difference, turn = sides?.a?.turn;
+    for (const name of ["step", "steps", "again"]) $(`beside-${name}`).disabled = working || !picture;
+    $("beside").querySelector(".pairing").classList.toggle("unpaired", Boolean(answer?.error || parted));
+    $("beside-name").textContent = answer?.error ? "Refused" : !picture ? "Starting"
+        : !sides?.watch ? "Side by side" : parted ? `They part at +${parted.offset} tick${parted.offset === 1 ? "" : "s"}` : "The same so far";
+    const left = turn?.left_out?.length ? `Not taken over: ${turn.left_out.join("; ")}. ` : "";
+    $("beside-why").textContent = answer?.error ?? (!picture ? "Building the game of the turn, and the one of your files. The first time takes longest."
+        : left + (!sides?.watch ? "The turn kept no reading to compare them by." : parted ? "" : "Compared by what the turn read."));
+    $("beside-left").textContent = pictures ? `Now · ${pictures.left}` : "";
+    $("beside-right").textContent = pictures ? pictures.right : "";
+    $("beside-place").textContent = working ? "Working…" : sides ? `+${sides.a.ticks_played ?? 0} ticks${turn && turn.played >= turn.ticks ? " · the turn has ended" : ""}` : "";
+    $("beside-facts").parentElement.hidden = !parted;
+    $("beside-facts").replaceChildren(...(parted?.fields ?? []).map(({ at, a, b }) => {
+        const row = el("tr"), name = [short(parted.watch.resource ?? parted.watch.entity ?? "World"), at].filter(Boolean).join(".");
+        row.append(el("td", name), ...[a, b].map(value => el("td", shown(round(value)))));
+        return row;
+    }));
+    const shot = $("beside-shot");
+    shot.hidden = !picture;
+    if (picture && shot.dataset.picture !== `${picture}`) {
+        const [wide, tall] = pictures.extent;
+        shot.dataset.picture = picture;
+        shot.style.setProperty("--wide", wide);
+        shot.style.setProperty("--ratio", wide / tall);
+        shot.alt = `Both games ${sides.a.ticks_played} ticks into the turn`;
+        shot.src = `/review/beside/picture/${picture}`;
+    }
+}
+async function readBeside() {
+    clearTimeout(besideRead);
+    if (!beside) return;
+    try {
+        const response = await fetch("/review/beside");
+        if (!response.ok) throw new Error("The tool has gone");
+        const state = await response.json();
+        if (!beside) return;
+        beside = state;
+        showBeside();
+        if (state.working) besideRead = setTimeout(readBeside, 150);
+    } catch (failure) {
+        error(failure.message);
+    }
+}
+async function doBeside(what) {
+    pause();
+    try {
+        await askBeside(what);
+        beside = { ...beside, working: true };
+        showBeside();
+        await readBeside();
+    } catch (failure) {
+        error(failure.message);
+    }
+}
+$("play-beside").onclick = () => {
+    if (!turn) return;
+    beside = {};
+    doBeside({ take: turn.id });
+};
+$("beside-step").onclick = () => doBeside({ step: 1 });
+$("beside-steps").onclick = () => doBeside({ step: 10 });
+$("beside-again").onclick = () => doBeside({ again: true });
+$("beside-stop").onclick = () => {
+    beside = undefined;
+    askBeside({ stop: true }).catch(failure => error(failure.message));
+    showBeside();
+};
+// Two games go on through a refresh.
+fetch("/review/beside").then(response => response.json()).then(state => {
+    if (!state.working && !state.picture) return;
+    beside = state;
+    showBeside();
+    readBeside();
+}).catch(() => {});
 if (new URLSearchParams(location.hash.slice(1)).get("tab") === "review") switchView("review");
 setInterval(() => { if (view === "review") readTakes(); }, 1500);
 pump();

@@ -319,6 +319,25 @@ fn read_local(
     Ok(expanded_root)
 }
 
+/// The identity that a game compiled from these saved rules records in its runs, read from the files
+/// alone. `library` is the root of the crate that holds them, and `package` says that it is a
+/// package of rules.
+pub(crate) fn saved_identity(library: &Path, package: bool) -> Result<String> {
+    let mut selected = BTreeMap::new();
+    if package {
+        let folder = library.parent().ok_or("rules target has no folder")?;
+        read_sources(folder, folder, &mut selected)?;
+    } else {
+        read_local(
+            library,
+            &fs::read_to_string(library)?,
+            &mut BTreeMap::new(),
+            &mut selected,
+        )?;
+    }
+    Ok(source_identity(&selected))
+}
+
 // Trust built-ins and the SDK's inert derives. An arbitrary derive or
 // attribute can introduce root items, just like a macro invocation.
 fn passive(attr: &Attribute) -> bool {
