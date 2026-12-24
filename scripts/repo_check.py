@@ -438,6 +438,19 @@ def rust_under(folder):
         yield from (Path(directory) / f for f in files if f.endswith(".rs"))
 
 
+COMPILERS_NAME = re.compile(r"\bany::(\{[^}]*\b)?type_name\b")
+
+
+def check_engine_names(root):
+    """A save, a recording and a digest hold the names of types, and the compiler gives the engine's
+    items another crate's name than a game does."""
+    source = root / "crates/thrum/src"
+    names = source / "names.rs"
+    return [f"{path.relative_to(root).as_posix()}: use crate::names::type_name, not the compiler's"
+            for path in sorted(rust_under(source))
+            if path != names and COMPILERS_NAME.search(path.read_text(encoding="utf-8"))]
+
+
 def rust_files(root):
     return sorted(path for base in RUST_ROOTS for path in rust_under(root / base))
 
@@ -979,6 +992,7 @@ def main():
     errors += shape_rules.check(ROOT)
     errors += check_skills(ROOT)
     errors += check_script_imports(ROOT, tracked_scripts())
+    errors += check_engine_names(ROOT)
     layout_errors, notes = check_rust_layout(ROOT, rust_files(ROOT))
     errors += layout_errors
     for note in notes:
