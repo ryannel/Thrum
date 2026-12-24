@@ -114,7 +114,7 @@ const MAP: &str = "An action map from `catalog`.";
 const ACTION: &str = "An action of that map.";
 const PATH: &str = "The field's path, such as [\"position\", \"x\"].";
 const ENTITY: &str = "An entity's ID from `entities`.";
-const SIDE: &str = "One of two versions.";
+const SIDE: &str = "Which version.";
 const GPU: &str = "Time the GPU passes too. Default true.";
 
 fn tool(
@@ -157,7 +157,7 @@ const ONE_SIDED: [&str; 9] = [
 
 fn beside() -> Value {
     object(
-        "Run a second version of the game, which steps with this one.",
+        "A second version of the game, to step with this one.",
         &json!({
             "set": {"type": "object", "additionalProperties": true, "description": "Other settings, by key."},
             "source": text("The game at a commit, such as HEAD."),
