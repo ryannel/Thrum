@@ -339,7 +339,7 @@ impl Screen {
             // TestScreen::advance publishes controls without starting burst lifetimes.
             game.submit_screen_interface();
         }
-        self.display.submit_layout(self.now);
+        self.display.submit_layout(game, self.now);
         if let Some(paint) = self.draft.take() {
             self.submitted = Some(paint);
         }
@@ -452,7 +452,7 @@ impl Screen {
         {
             self.draft = None;
             self.submitted = Some(self.display.draw_layout(game, self.extent, true)?);
-            self.display.submit_layout(self.now);
+            self.display.submit_layout(game, self.now);
         }
         Ok(split)
     }

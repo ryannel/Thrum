@@ -111,10 +111,48 @@ else follows it. Touch controls stay in the display's own points, because a thum
 
 `layout::place` sets each group in the width it needs, up to a measure of about sixty letters. What does not fit gives
 way in turn: a line wraps, a banner is set smaller, a group moves up or down past one that has its place (the corners
-settle first and the middle last), and a column too tall and groups that would still cover each other are set smaller
-step by step. Only then does a text pass the safe area or stand under another group, and `Placed::cut` names it: on the
-console, in the interface's witness and in `TestScreen::cut_text`, which a game's tests hold at every size and density
-they name. It also names a text past the last row an interface may draw.
+settle first and the middle last), and groups that would still cover each other are set smaller step by step. Only
+then does a text pass the safe area or stand under another group, and `Placed::cut` names it: on the console, in the
+interface's witness and in `TestScreen::cut_text`, which a game's tests hold at every size and density they name. It
+also names a text past the last row an interface may draw.
+
+### What is there to be pressed scrolls, and is not shrunk
+
+A menu or a page may be set a little smaller to fit, to 84 per cent. A taller one keeps its size and its title, and its
+rows scroll in a **band** (`hosted/interface/layout/scroll.rs`). Lists of buttons over play that would cover each other
+have a part of the picture each and scroll there (`layout/lanes.rs`). A sideways phone is 420 points tall and a finger
+needs 44 of them, so a menu at half size was one that could be read and not pressed.
+
+The display owns how far each band is scrolled (`hosted/interface/reach.rs`), as it owns the focus: neither belongs in
+the game's values. A wheel, a drag and a fling move the band, and a focus that moves takes the band with it. There is no
+clipping, so a row fades out within the space between two rows as it leaves its band.
+
+### A value is worked where it stands
+
+A slider, a toggle and a choice are controls like a button (`thrum/src/frame/ui/value.rs`): one row, the label on the
+left and the value on the right, at least 44 points tall. Up and down move the focus and left and right change the value,
+on keys and pad alike, so nothing has to be opened first. The value belongs to whoever described it, and the control
+hands back the new one. A test and `thrum mcp` set one by its words, as a player would read them.
+
+### The options menu is a description like any other
+
+`PauseMenu` and `Options` (`thrum/src/frame/menu.rs`) describe their rows to a `Ui` and know nothing of where a screen
+or a view stands. They ask the game for what can be offered: the options types it registered, every action map its
+rules and frame functions take (`frame/actions.rs`), and what the window said it can do (`frame/window.rs`). A page
+with nothing to change is not shown, because a control that does nothing is worse than none.
+
+- **An option is the player's and a setting the maker's.** Both derive `Settings`. `Game::options` and
+  `Game::local_options` say that a type is kept and offered, `Game::settings` and `Game::local_settings` that it is tuned
+  and never leaves the tools. One word for both had put the maker's sliders on an exported page.
+- **Its pages share one frame.** The panel, the names of the pages and the two buttons at the foot stand in the same
+  place on every page, at one size of words, and the rows scroll between them. A panel that grew and shrank with its
+  page moved the next thing to press from under the player's finger. Everything else of the interface waits until the
+  menu is closed.
+- **What a player needs is carried out by the engine,** so that no game has to think of it: the interface is laid out
+  larger, a shake and a flash are scaled as they are drawn, and a button marked `#[hold]` is latched before the rules see
+  it.
+- **A window is asked, not told.** The menu keeps what the player wants. The host does it when it can, and says how the
+  window stands; that answer is what the menu shows. A browser that refuses full screen leaves the toggle off.
 
 ### One small layout
 
@@ -205,12 +243,12 @@ focus lands on whatever takes that place.
 
 - **The SDK reaches a small part of this.** An SDK game cannot put an image in its interface, choose a column's width, or
   place text in the world.
-- **A crowded menu does not scroll.** It is set at about half size at most, and what is still too much is reported.
 - **A modal can be answered at once.** The router can hold a new scope closed for a moment, but the SDK opens its modals
   with no delay (`Display::submitted`), so a player hammering a button may choose a card before seeing it.
 - **Two copies of the menu keys.** `TestScreen` moves focus with its own short rule (`Interface::key`,
-  `thrum/src/frame/ui.rs`), not the router. The two agree only while SDK menus are single columns.
+  `thrum/src/frame/ui.rs`), not the router. The two agree while SDK menus are single columns.
 - **Letters stand one after another, from left to right.** There is no right-to-left text and there are no joined
   scripts. The SDK's font has Latin, Greek and Cyrillic; another script needs a font that has it. There is no support for
   translated strings.
-- **Not built:** scrolling, clipping, animation, text entry, and links to screen readers.
+- **Not built:** clipping, animation, text entry, and links to screen readers. The words of the SDK's own menu are
+  English.

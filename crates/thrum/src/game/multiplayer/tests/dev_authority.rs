@@ -73,7 +73,7 @@ fn match_game() -> Game {
         .multiplayer(Multiplayer::players(1..=4))
         .component::<Hero>()
         .settings::<Feel>()
-        .local_settings::<Look>()
+        .local_options::<Look>()
         .resource(Score(0))
         .scene(arena)
 }

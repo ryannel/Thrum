@@ -18,6 +18,8 @@ fn screen(scene: &mut Scene) {
     scene.sky(Sky::clear().sun(35.0, 130.0));
     scene.ground(Ground::flat().on(GROUND).material(Color::hex(0x8a9a5b)));
     scene.camera(Camera3d::looking_at([0.0, 4.0, 9.0], [0.0, 1.0, 0.0]));
+    // Escape, a pad's menu button or the button on a phone pauses, with the player's options.
+    scene.pause_menu(PauseMenu::new());
 }
 
 #[cfg(test)]
