@@ -78,7 +78,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
-| `scenes` | List the engine's own example scenes that `start` can open with `folder`. Only in a checkout of the engine. |
+| `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
 | `reload` | Apply saved game code, content, shaders and art in a started solo game. |
 | `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `costs` adds the replayed picture's cost report. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
@@ -590,7 +590,7 @@ left. `says` answers in a sentence. Beside it are the numbers:
 - `identity`: that the frame does not keep which object drew the pixel. Compare
   `world` with your entities' positions to find it.
 
-Every part is drawn until it settles, which takes seconds. Pass
+Every part is drawn until it settles, which can take half a minute. Pass
 `"parts": false` for the rest at once.
 
 ## Dev link messages

@@ -52,8 +52,8 @@ a `reason`, never zero. Give your own contribution `pass_owners` and `memory`, o
 **Why a pixel looks as it does** comes back as `says`, one sentence, and the numbers behind it: the `displayed` colour, the
 `light` in cd/m² before exposure, the `exposure`, and the `surface` with its depth, distance and `world` position. `parts`
 then has the same pixel with the Sun's shadows, contact shading, bounced light, reflections, lamp shadows and bloom each left
-out in turn, and what that did to the light. It redraws the scene for each part, which takes seconds; `"parts": false` skips
-that. Three limits:
+out in turn, and what that did to the light. It draws the scene again for each part until it settles, up to half a minute with the whole look;
+`"parts": false` skips that. Three limits:
 
 - Depth is the nearest opaque surface. Water, cloud and glass in front of it are not in it, and sky has none.
 - It names no object, because no scene draws one into its frame yet. `identity` says so.

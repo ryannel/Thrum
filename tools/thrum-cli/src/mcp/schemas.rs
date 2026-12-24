@@ -627,7 +627,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "pixel",
-            "Why one pixel of a 3D picture looks as it does: its colour, the light behind it, exposure, depth and world position, and what it becomes without shadows, bounced light, reflections and each other part. The clock is held, and the parts take several seconds.",
+            "Why one pixel of a 3D picture looks as it does: its colour, the light behind it, exposure, depth and world position, and what it becomes without shadows, bounced light, reflections and each other part. The clock is held, and the parts can take half a minute.",
             vec![
                 ("x", whole("Pixels from the left of the picture.", 0, Some(16_383)), true),
                 ("y", whole("Pixels from its top.", 0, Some(16_383)), true),
