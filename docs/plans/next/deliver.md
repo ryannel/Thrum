@@ -148,6 +148,9 @@ Then a small engine of the same shape, to find what breaks. Each of these did, a
   folders. `cfg(thrum_set)` tells it.
 - **The engine only in `front`** fails with `E0463`: to the game it is an indirect dependency. It goes in `deps` too.
 - **`lto = true`** fails with `failed to get bitcode from object file`. So release sets carry bitcode.
+- **`panic = "abort"` in the game's profile** fails with twelve lines like `the crate dispatch2 requires panic strategy
+  unwind`. Cargo tells a build script `CARGO_CFG_PANIC=unwind` all the same, since that is only what the compiler does by
+  itself. [The script reads the profile](#3-compiled-sets-and-what-fits-what) instead.
 - **Guessing where Cargo puts its libraries.** Cargo 1.100 makes no `deps` folder, and names the engine's own `.rlib`
   without the hash its `.rmeta` has. Read both from `--message-format=json`, and give both the name with the hash.
 
@@ -161,6 +164,11 @@ it on:
   `thrum-core` after 11 to 14 s, and either in the next game after 1 s.
 - **A tick** in a game being made takes 23 µs in the top-down template, where it took 87, 42 in the platformer (145),
   49 in the 3D one (219) and 116 in the multiplayer one (230).
+- **What got dearer.** The compile of a saved rule runs 5.6 billion instructions in the top-down template, where it ran
+  4.8, and the check of the rules beside it takes about 0.14 s, where it took 0.06. The two run side by side, so the
+  save still shows in 0.45 s. A playtest runs 12% more instructions in the platformer and 14% more in the 3D template
+  than with the engine at level 2, which trials had before. For the next change here, count instructions with
+  `/usr/bin/time -l`: a busy Mac changes the seconds and not the count.
 
 ## Decisions
 
@@ -214,8 +222,15 @@ macOS's `tar` reads `xz` and not `zstd`. So `thrum-cli` fetches the tool, as `xz
 and the tool fetches the rest. Of the 781 MB, 118 are line tables for other people's crates and can go. The Chrome
 download also holds `wasm-bindgen` and the sound mix, a module of its own: 0.43 MB and three scripts.
 
-- **A set is found by** engine version, target, `dev` or `ship` by Cargo's profile, `CARGO_CFG_PANIC`, and the whole
-  text of `rustc -vV`. The number is not enough: Homebrew's 1.99.1 refuses what rustup's 1.99.1 made.
+- **A set is found by** engine version, target, `dev` or `ship` by Cargo's profile, how that profile ends a panic, and
+  the whole text of `rustc -vV`. The number is not enough: Homebrew's 1.99.1 refuses what rustup's 1.99.1 made.
+- **How a profile ends a panic** no script is told. Ours finds the game above its own `OUT_DIR`, or above the folder a
+  shell started Cargo in, and reads the manifest and Cargo's configuration as the tool does. The compiler knows for
+  certain, so `lib.rs` compares, and stops the build with what to write where the script missed it. Cargo's tests always
+  unwind. A game that aborts in development therefore gets both sets, and the ending one a second name, since `lib.rs`
+  chooses between them by `cfg(panic)`. In release it gets the one, because the other is minutes more for
+  `cargo test --release` alone. What the tool compiles in development always unwinds: it loads the game into programs of
+  its own.
 - **The wrapper.** The build script names itself as `RUSTC_WRAPPER` for the engine's own build and adds
   `-C metadata=thrum-<version>` to every call that has `--crate-name`. If the maker has a wrapper, such as sccache, it
   runs inside ours. The release compiles its sets with the same program.

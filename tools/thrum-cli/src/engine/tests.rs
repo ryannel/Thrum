@@ -1,10 +1,10 @@
 use std::{
-    fs,
+    fs::{self, File},
     path::{Path, PathBuf},
-    time::SystemTime,
+    time::{Duration, SystemTime},
 };
 
-use super::{Checkout, Fit, Set, Settings, Stage, brings, setting};
+use super::{Checkout, Fit, Set, Settings, Stage, brings, set::setting};
 
 struct Folder(PathBuf);
 
@@ -52,13 +52,17 @@ impl Engine {
     }
 
     fn set(&self, target: &str, stage: Stage) -> Set {
+        self.set_by("1.0.0", target, stage)
+    }
+
+    fn set_by(&self, compiler: &str, target: &str, stage: Stage) -> Set {
         let cargo = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin/cargo");
         let fit = Fit {
             target: target.to_owned(),
             stage,
             abort: false,
             compiler: "rustc".into(),
-            identity: "rustc 1.0.0\nrelease: 1.0.0\n".to_owned(),
+            identity: format!("rustc {compiler}\nrelease: {compiler}\n"),
             cargo: cargo.into(),
             wrapper: None,
             home: self.0.0.join("home"),
@@ -141,6 +145,26 @@ fn the_engine_of_a_checkout_that_is_gone_is_deleted() {
 }
 
 #[test]
+#[cfg(unix)]
+fn the_engine_of_a_compiler_that_nobody_uses_is_deleted() {
+    let engine = Engine::new("compilers");
+    let mac = |compiler| {
+        engine
+            .set_by(compiler, "aarch64-apple-darwin", Stage::Making)
+            .folder
+    };
+    let (first, second) = (mac("1.0.0"), mac("1.1.0"));
+    assert!(first.is_dir() && second.is_dir());
+    // It says of itself when a game last asked for it.
+    let used = first.ancestors().nth(2).unwrap().join("source");
+    let used = File::options().append(true).open(used).unwrap();
+    let month = Duration::from_hours(30 * 24);
+    used.set_modified(SystemTime::now() - month).unwrap();
+    let third = mac("1.2.0");
+    assert!(!first.exists() && second.is_dir() && third.is_dir());
+}
+
+#[test]
 fn the_persons_wrapper_is_found_as_cargo_finds_it() {
     let root = Folder::new("wrapper");
     root.write(
@@ -176,10 +200,14 @@ fn the_games_own_crate_that_reaches_for_the_browser_is_named() {
 #[test]
 fn a_game_that_ends_on_a_panic_gets_an_engine_that_does() {
     let root = Folder::new("panic");
-    root.write("game/Cargo.toml", "[profile.release]\npanic = \"abort\"\n");
+    root.write(
+        "game/Cargo.toml",
+        "[profile.release] # for players\npanic = \"abort\"\n[profile.dist]\ninherits = \"release\"\n[profile]\ntrial.inherits = \"dist\"\ntrial.panic = \"unwind\"\nlast = { lto = true, inherits = \"dist\" }\n",
+    );
     let game = root.0.join("game");
     let aborts = |vars, profile| root.settings(vars).aborts(&game, profile);
     assert!(aborts(&[], "release") && !aborts(&[], "dev"));
+    assert!(aborts(&[], "dist") && !aborts(&[], "trial") && aborts(&[], "last"));
     assert!(aborts(&[("CARGO_PROFILE_DEV_PANIC", "abort")], "dev"));
     // Cargo puts a person's configuration before the manifest.
     root.write(

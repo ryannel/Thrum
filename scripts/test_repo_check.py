@@ -304,6 +304,19 @@ class RepositoryChecks(unittest.TestCase):
             self.assertTrue(any("lib.rs:6" in e and "test module" in e for e in errors))
             self.assertTrue(any("lib.rs:12" in e and "needs a reason" in e for e in errors))
 
+    def test_the_engine_names_types_as_a_game_does(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "crates/thrum/src/save"
+            source.mkdir(parents=True)
+            compilers = "let name = std::any::type_name::<T>();"
+            (source.parent / "names.rs").write_text(compilers)
+            (source / "kept.rs").write_text("let name = crate::names::type_name::<T>();")
+            self.assertEqual(repo_check.check_engine_names(root), [])
+            for text in (compilers, "use std::any::{Any, type_name};"):
+                (source / "kept.rs").write_text(text)
+                self.assertEqual(len(repo_check.check_engine_names(root)), 1)
+
     def test_file_size_counts_code_only_and_separates_note_from_limit(self):
         note_at, limit = repo_check.FILE_LINES["production"]
         body = "fn f() {}\n"

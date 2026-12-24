@@ -29,7 +29,7 @@ const OPTIONS: &str = "THRUM_ENGINE_OPTIONS";
 /// The person's own compiler wrapper, for a program that stands in its place.
 pub(crate) const NEXT_WRAPPER: &str = "THRUM_NEXT_WRAPPER";
 
-/// What the sets of other checkouts may add up to. The ones used longest ago go first.
+/// What the sets of other checkouts and compilers may add up to. The ones used longest ago go first.
 const LIMIT: u64 = 10 << 30;
 const UNUSED: Duration = Duration::from_hours(14 * 24);
 
@@ -106,11 +106,11 @@ pub(crate) struct Fit {
 }
 
 impl Fit {
-    /// The compiler's release and a mark of the rest, for a folder's name.
-    fn compiler_name(&self) -> String {
+    /// The release of the compiler.
+    fn release(&self) -> &str {
         let mut lines = self.identity.lines();
         let release = lines.find_map(|line| line.strip_prefix("release: "));
-        format!("{}-{}", release.unwrap_or("rust"), mark(&self.identity))
+        release.unwrap_or("rust")
     }
 
     fn name(&self) -> String {
@@ -124,16 +124,16 @@ impl Fit {
     }
 
     /// Compiled to be sent to players, rather than for a game that is being made.
-    fn ships(&self) -> bool {
+    pub(crate) fn ships(&self) -> bool {
         self.stage != Stage::Making
     }
 
     /// Whether the engine has to be told. A page ends on every panic.
-    fn aborts(&self) -> bool {
+    pub(crate) fn aborts(&self) -> bool {
         self.abort && !self.for_a_page()
     }
 
-    fn for_a_page(&self) -> bool {
+    pub(crate) fn for_a_page(&self) -> bool {
         self.target.starts_with("wasm32")
     }
 
@@ -198,6 +198,90 @@ pub(crate) fn home(variable: impl Fn(&str) -> Option<OsString>) -> Result<PathBu
     }
 }
 
+/// The person's Cargo folder.
+pub(crate) fn cargo_home() -> Option<PathBuf> {
+    let named = env::var_os("CARGO_HOME").map(PathBuf::from);
+    named.or_else(|| Some(env::home_dir()?.join(".cargo")))
+}
+
+/// Cargo's configuration files that apply in `directory`, nearest first, each with its text.
+pub(crate) fn configurations(
+    directory: &Path,
+    cargo_home: Option<&Path>,
+) -> impl Iterator<Item = (PathBuf, String)> {
+    let folders = directory.ancestors().map(|folder| folder.join(".cargo"));
+    let folders: Vec<_> = folders.chain(cargo_home.map(Path::to_owned)).collect();
+    folders.into_iter().filter_map(|folder| {
+        ["config", "config.toml"].into_iter().find_map(|name| {
+            let file = folder.join(name);
+            Some((file.clone(), fs::read_to_string(file).ok()?))
+        })
+    })
+}
+
+/// A string setting in a TOML file: `key` of `table`, each on a line of its own as people write
+/// them, or in a table on one line. Anything unusual reads as absent.
+pub(crate) fn setting(text: &str, table: &str, key: &str) -> Option<String> {
+    fn read(line: &str, table: &str, wanted: &str) -> Option<String> {
+        let (name, value) = line.split_once('=')?;
+        let (name, value) = (format!("{table}{}", name.trim()), value.trim());
+        if let Some(inside) = value.strip_prefix('{') {
+            let mut parts = inside.trim_end_matches('}').split(',');
+            return parts.find_map(|part| read(part, &format!("{name}."), wanted));
+        }
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        let value = value[1..].split(quote).next().unwrap_or_default();
+        (name == wanted).then(|| value.to_owned())
+    }
+    let (wanted, mut table) = (format!("{table}.{key}"), String::new());
+    text.lines().map(str::trim).find_map(|line| {
+        let Some(name) = line.strip_prefix('[') else {
+            return read(line, &table, &wanted);
+        };
+        let name = name.split(']').next().unwrap_or_default();
+        table = format!("{}.", name.trim());
+        None
+    })
+}
+
+/// The files that say how a game in `workspace` is built, the ones Cargo heeds first.
+pub(crate) fn settings(workspace: &Path, cargo_home: Option<&Path>) -> Vec<(PathBuf, String)> {
+    let manifest = workspace.join("Cargo.toml");
+    let said = fs::read_to_string(&manifest).ok();
+    let said = said.map(|text| (manifest, text));
+    configurations(workspace, cargo_home).chain(said).collect()
+}
+
+/// Whether a panic ends a game instead of unwinding, as Cargo reads its `profile`.
+pub(crate) fn aborts(
+    settings: &[(PathBuf, String)],
+    profile: &str,
+    variable: impl Fn(&str) -> Option<OsString>,
+) -> bool {
+    let mut profile = profile.to_owned();
+    loop {
+        let named = variable(&panic_variable(&profile)).and_then(|value| value.into_string().ok());
+        let table = format!("profile.{profile}");
+        let mut texts = settings.iter().map(|(_, text)| text);
+        if let Some(said) = named.or_else(|| texts.find_map(|text| setting(text, &table, "panic")))
+        {
+            return said == "abort";
+        }
+        // A profile of the maker's own names the one it takes the rest from.
+        let mut texts = settings.iter().map(|(_, text)| text);
+        match texts.find_map(|text| setting(text, &table, "inherits")) {
+            Some(parent) if parent != profile => profile = parent,
+            _ => return false,
+        }
+    }
+}
+
+/// The variable that tells Cargo how a profile ends a panic.
+pub(crate) fn panic_variable(profile: &str) -> String {
+    let profile = profile.to_uppercase().replace('-', "_");
+    format!("CARGO_PROFILE_{profile}_PANIC")
+}
+
 /// The engine's source, in a checkout of its repository.
 pub(crate) struct Checkout {
     root: PathBuf,
@@ -223,14 +307,15 @@ impl Checkout {
         let failed = |why: io::Error| format!("could not keep the compiled engine: {why}");
         let checkouts = fit.home.join("checkouts");
         let name = self.root.file_name().unwrap_or_default().display();
-        let own = checkouts.join(format!("{name}-{}", mark(&self.root)));
-        let work = own.join(fit.compiler_name());
-        let sets = work.join(fit.name());
+        // A checkout has a folder for each compiler, and one that is no longer used goes by itself.
+        let both = mark(&(&self.root, &fit.identity));
+        let own = checkouts.join(format!("{name}-{}-{both}", fit.release()));
+        let sets = own.join(fit.name());
         if let Some(set) = Set::latest(&sets).filter(Set::holds) {
             used(&own.join(SOURCE));
             return Ok(set);
         }
-        fs::create_dir_all(&work).map_err(failed)?;
+        fs::create_dir_all(&own).map_err(failed)?;
         fs::write(own.join(SOURCE), self.root.as_os_str().as_encoded_bytes()).map_err(failed)?;
         // A second game that asks meanwhile waits, and finds the set made.
         let lock = File::create(own.join("lock")).map_err(failed)?;
@@ -240,7 +325,7 @@ impl Checkout {
         }
         // What is saved from here on may not be in it.
         let started = SystemTime::now();
-        let folder = work.join("cargo");
+        let folder = own.join("cargo");
         if fit.shows {
             say(format_args!(
                 "thrum: compiling the engine, once for every game on this computer"
@@ -399,13 +484,10 @@ impl Checkout {
 
     /// The folders a shipped game must not name, as `folder=name`. The last that fits counts.
     fn folders(&self) -> Vec<String> {
-        let home = env::home_dir();
-        let cargo = env::var_os("CARGO_HOME").map(PathBuf::from);
-        let cargo = cargo.or_else(|| Some(home.as_ref()?.join(".cargo")));
         let mut folders = Vec::new();
         for (folder, name) in [
-            (home, "home"),
-            (cargo, "cargo"),
+            (env::home_dir(), "home"),
+            (cargo_home(), "cargo"),
             (Some(self.root.clone()), "thrum"),
         ] {
             let Some(folder) = folder else { continue };
@@ -736,8 +818,9 @@ fn link(from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Delete what nobody will ask for: old sets of the engine that was just compiled, and everything
-/// kept for checkouts that are gone, or unused for two weeks, or more than the limit.
+/// Delete what nobody will ask for: old sets of the engine that was just compiled, and all that is
+/// kept for another checkout or compiler and is unused for two weeks or more than the limit, or whose
+/// checkout is gone.
 fn tidy(checkouts: &Path, own: &Path, sets: &Path, set: &Set) {
     let mut old = by_age(sets);
     old.retain(|folder| *folder != set.folder);

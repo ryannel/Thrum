@@ -9,7 +9,9 @@ use std::{
     time::SystemTime,
 };
 
-/// The source of the engine's macros, in the test's folder.
+/// The engine's source, in the test's folder.
+const LIBRARY: &str = "engine/crates/thrum/src/lib.rs";
+/// That of its macros.
 const MARKS: &str = "engine/crates/marks/src/lib.rs";
 
 struct Scratch(PathBuf);
@@ -27,20 +29,28 @@ impl Scratch {
         fs::write(path, text).expect("write a file");
     }
 
-    fn cargo(&self, folder: &str, arguments: &[&str]) -> String {
-        let output = Command::new("cargo")
+    fn command(&self, folder: &str, arguments: &[&str]) -> Command {
+        let folder = self.0.join(folder);
+        let mut cargo = Command::new("cargo");
+        cargo
             .args(arguments)
             .arg("--offline")
-            .current_dir(self.0.join(folder))
+            .current_dir(&folder)
+            // As a shell does, and the programs of rustup that are scripts.
+            .env("PWD", folder)
             .env("THRUM_HOME", self.0.join("home"))
             .env("CARGO_TARGET_DIR", self.0.join("target"))
+            // Every other Cargo on this computer takes turns with the person's own.
+            .env("CARGO_HOME", self.0.join("cargo"))
             .env("RUSTC_WRAPPER", "")
-            .env_remove("CARGO_MAKEFLAGS")
-            .output()
-            .expect("run Cargo");
-        let said = String::from_utf8_lossy(&output.stderr);
-        assert!(output.status.success(), "{folder}: {said}");
-        format!("{}{said}", String::from_utf8_lossy(&output.stdout))
+            .env_remove("CARGO_MAKEFLAGS");
+        cargo
+    }
+
+    fn cargo(&self, folder: &str, arguments: &[&str]) -> String {
+        let (done, said) = run(&mut self.command(folder, arguments));
+        assert!(done, "{folder}: {said}");
+        said
     }
 
     /// The compiled engines, each with all it holds and when it was made.
@@ -80,13 +90,76 @@ fn checkout() -> PathBuf {
     root.canonicalize().expect("this repository")
 }
 
-/// The version of a small crate that both the engine and a game use.
-fn itoa() -> String {
-    let lock = fs::read_to_string(checkout().join("Cargo.lock")).expect("the lock file");
-    let itoa = lock.split_once("name = \"itoa\"\nversion = \"");
-    let (_, rest) = itoa.expect("the engine uses itoa");
-    let (version, _) = rest.split_once('"').expect("a version");
-    version.to_owned()
+impl Scratch {
+    /// A folder with an engine of a few lines, which nothing has compiled yet.
+    fn with_an_engine(test: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("thrum-{test}-{}", std::process::id()));
+        fs::create_dir_all(&root).expect("make the test's folder");
+        let root = Self(root.canonicalize().expect("the test's folder"));
+        // Something small that both the engine and a game use.
+        root.write(
+            "knots/Cargo.toml",
+            "[package]\nname = \"knots\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        );
+        root.write(
+            "knots/src/lib.rs",
+            "pub fn count(number: u8) -> String {\n    number.to_string()\n}\n",
+        );
+        root.write(
+            "engine/Cargo.toml",
+            "[workspace]\nmembers = [\"crates/thrum\", \"crates/marks\"]\nresolver = \"3\"\n[profile.game-dev]\ninherits = \"dev\"\n[profile.game-ship]\ninherits = \"release\"\nstrip = \"none\"\n",
+        );
+        root.write(
+            "engine/crates/thrum/Cargo.toml",
+            "[package]\nname = \"thrum-engine\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nname = \"thrum_engine\"\n[features]\nmultiplayer = []\nplay = []\nui = []\nsound = []\noutdoors = []\npinned-metal = []\ndev = []\n[dependencies]\nmarks = { path = \"../marks\" }\nknots = { path = \"../../../knots\" }\n",
+        );
+        let library = "pub use marks::Mark;\npub trait Marked {\n    const NAME: &str;\n}\npub fn tide(metres: u8) -> String {\n    format!(\"high water at {}\", knots::count(metres))\n}\n// As in the engine's calls to a Mac, a panic may cross this one.\npub fn sound(horn: extern \"C-unwind\" fn()) {\n    horn();\n}\n";
+        root.write(LIBRARY, library);
+        root.write(
+            "engine/crates/marks/Cargo.toml",
+            "[package]\nname = \"marks\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nproc-macro = true\n",
+        );
+        root.write(
+            MARKS,
+            "use proc_macro::TokenStream;\n#[proc_macro_derive(Mark)]\npub fn mark(item: TokenStream) -> TokenStream {\n    let name = item.into_iter().nth(1).unwrap();\n    format!(\"impl ::thrum::Marked for {name} {{ const NAME: &str = \\\"Small {name}\\\"; }}\").parse().unwrap()\n}\n",
+        );
+        for file in [
+            "Cargo.toml",
+            "README.md",
+            "build.rs",
+            "engine.rs",
+            "src/lib.rs",
+        ] {
+            let ours = checkout().join("crates/sdk");
+            let text = fs::read_to_string(ours.join(file)).expect("a file of the thrum crate");
+            root.write(&format!("engine/crates/sdk/{file}"), &text);
+        }
+        root.cargo("engine", &["generate-lockfile"]);
+        root
+    }
+
+    /// A game beside it, with more for its manifest.
+    fn game(&self, name: &str, metres: u8, profile: &str) {
+        self.write(
+            &format!("{name}/Cargo.toml"),
+            &format!(
+                "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n[dependencies]\nthrum = {{ path = \"../engine/crates/sdk\" }}\nknots = {{ path = \"../knots\" }}\n{profile}"
+            ),
+        );
+        self.write(
+            &format!("{name}/src/main.rs"),
+            &format!(
+                "#[derive(thrum::Mark)]\nstruct Buoy;\nfn main() {{\n    println!(\"{{}} {{}} {{}}\", <Buoy as thrum::Marked>::NAME, thrum::tide({metres}), knots::count({metres}));\n}}\n"
+            ),
+        );
+    }
+}
+
+/// Whether a command worked, and all it said.
+fn run(command: &mut Command) -> (bool, String) {
+    let output = command.output().expect("run Cargo");
+    let [out, err] = [&output.stdout, &output.stderr].map(|said| String::from_utf8_lossy(said));
+    (output.status.success(), format!("{out}{err}"))
 }
 
 #[test]
@@ -94,57 +167,8 @@ fn two_games_use_one_compiled_engine_and_both_see_an_edit_in_it() {
     if cfg!(windows) {
         return;
     }
-    let root = std::env::temp_dir().join(format!("thrum-one-engine-{}", std::process::id()));
-    fs::create_dir_all(&root).expect("make the test's folder");
-    let root = Scratch(root.canonicalize().expect("the test's folder"));
-    let itoa = itoa();
-    root.write(
-        "engine/Cargo.toml",
-        "[workspace]\nmembers = [\"crates/thrum\", \"crates/marks\"]\nresolver = \"3\"\n[profile.game-ship]\ninherits = \"release\"\nstrip = \"none\"\n",
-    );
-    root.write(
-        "engine/crates/thrum/Cargo.toml",
-        &format!(
-            "[package]\nname = \"thrum-engine\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nname = \"thrum_engine\"\n[features]\nmultiplayer = []\nplay = []\nui = []\nsound = []\noutdoors = []\npinned-metal = []\ndev = []\n[dependencies]\nmarks = {{ path = \"../marks\" }}\nitoa = \"={itoa}\"\n"
-        ),
-    );
-    let library = "pub use marks::Mark;\npub trait Marked {\n    const NAME: &str;\n}\npub fn tide(metres: u8) -> String {\n    format!(\"high water at {}\", itoa::Buffer::new().format(metres))\n}\n";
-    root.write("engine/crates/thrum/src/lib.rs", library);
-    root.write(
-        "engine/crates/marks/Cargo.toml",
-        "[package]\nname = \"marks\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nproc-macro = true\n",
-    );
-    root.write(
-        MARKS,
-        "use proc_macro::TokenStream;\n#[proc_macro_derive(Mark)]\npub fn mark(item: TokenStream) -> TokenStream {\n    let name = item.into_iter().nth(1).unwrap();\n    format!(\"impl ::thrum::Marked for {name} {{ const NAME: &str = \\\"Small {name}\\\"; }}\").parse().unwrap()\n}\n",
-    );
-    for file in [
-        "Cargo.toml",
-        "README.md",
-        "build.rs",
-        "engine.rs",
-        "src/lib.rs",
-    ] {
-        let ours = checkout().join("crates/sdk");
-        let text = fs::read_to_string(ours.join(file)).expect("a file of the thrum crate");
-        root.write(&format!("engine/crates/sdk/{file}"), &text);
-    }
-    root.cargo("engine", &["generate-lockfile"]);
-
-    let game = |name: &str, metres: u8| {
-        root.write(
-            &format!("{name}/Cargo.toml"),
-            &format!(
-                "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n[dependencies]\nthrum = {{ path = \"../engine/crates/sdk\" }}\nitoa = \"={itoa}\"\n[profile.release]\nstrip = \"none\"\n"
-            ),
-        );
-        root.write(
-            &format!("{name}/src/main.rs"),
-            &format!(
-                "#[derive(thrum::Mark)]\nstruct Buoy;\nfn main() {{\n    let mut own = itoa::Buffer::new();\n    println!(\"{{}} {{}} {{}}\", <Buoy as thrum::Marked>::NAME, thrum::tide({metres}), own.format({metres}));\n}}\n"
-            ),
-        );
-    };
+    let root = Scratch::with_an_engine("one-engine");
+    let game = |name, metres| root.game(name, metres, "[profile.release]\nstrip = \"none\"\n");
     // Built for a named target, as for a page or an iPhone, and with the settings the engine has, a
     // game's own copy of what the engine uses collides with the engine's but for the mark that the
     // engine's build puts on each.
@@ -171,8 +195,8 @@ fn two_games_use_one_compiled_engine_and_both_see_an_edit_in_it() {
     says("two", ["Small Buoy", "high water at "]);
     assert!(root.engines() == first, "a second game compiled the engine");
 
-    let library = library.replace("high water", "spring tide");
-    root.write("engine/crates/thrum/src/lib.rs", &library);
+    let library = fs::read_to_string(root.0.join(LIBRARY)).expect("the engine");
+    root.write(LIBRARY, &library.replace("high water", "spring tide"));
     let marks = fs::read_to_string(root.0.join(MARKS)).expect("the macros");
     root.write(MARKS, &marks.replace("Small", "Large"));
     says("two", ["Large Buoy", "spring tide at "]);
@@ -187,4 +211,35 @@ fn two_games_use_one_compiled_engine_and_both_see_an_edit_in_it() {
     // With nothing saved, Cargo does nothing.
     let said = root.cargo("one", &build);
     assert!(!said.contains("Compiling"), "{said}");
+}
+
+#[test]
+fn a_game_that_ends_on_a_panic_links_with_plain_cargo() {
+    if cfg!(windows) {
+        return;
+    }
+    let root = Scratch::with_an_engine("panic");
+    root.game("ends", 3, "[profile.dev]\npanic = \"abort\"\n");
+    root.write(
+        "ends/tests/tide.rs",
+        "#[test]\nfn it_is_high() {\n    assert!(thrum::tide(3).starts_with(\"high\"));\n}\n",
+    );
+    // Started in another folder, Cargo shows the build script only where the game's files go.
+    let from_elsewhere = |arguments: &[&str]| {
+        let mut cargo = root.command("", arguments);
+        cargo.args(["--manifest-path", "ends/Cargo.toml"]);
+        cargo
+    };
+    // One build makes a program that a panic ends and tests that unwind.
+    let (done, said) = run(from_elsewhere(&["test", "--no-run"]).env_remove("CARGO_TARGET_DIR"));
+    assert!(done, "{said}");
+    assert_eq!(root.engines().len(), 2);
+
+    // With those elsewhere too the build stops, and names what does work.
+    let (done, said) = run(&mut from_elsewhere(&["build"]));
+    let sentence =
+        "Start Cargo in the game's folder, or put CARGO_PROFILE_DEV_PANIC=abort in front";
+    assert!(!done && said.contains(sentence), "{said}");
+    assert!(!said.contains("requires panic strategy"), "{said}");
+    root.cargo("ends", &["build"]);
 }

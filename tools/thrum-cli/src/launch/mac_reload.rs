@@ -515,7 +515,11 @@ impl Linker {
         rustc.arg(format!("--extern={SHARED}={}", shared.display()));
         // The host and a library it opens must find the same file, or two engines would load.
         for folder in [&self.live, &self.sysroot_libdir] {
-            rustc.arg(format!("-Clink-arg=-Wl,-rpath,{}", folder.display()));
+            // `-Wl` would split the folder's name at a comma.
+            let folder = folder.display().to_string();
+            for argument in ["-Xlinker", "-rpath", "-Xlinker", &folder] {
+                rustc.arg(format!("-Clink-arg={argument}"));
+            }
         }
         rustc
     }
