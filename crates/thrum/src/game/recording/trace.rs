@@ -10,6 +10,7 @@ use crate::{
         play::hosted::interface::{Display, trace::Painted},
         screen_events::{Observation, ScreenEvent as Raw},
     },
+    runtime::{PauseAsk, PauseRequest},
     scene::RuleTrace,
 };
 pub(super) use picture::changes;
@@ -160,6 +161,7 @@ pub(in crate::game) struct Prepared {
     screen: Screen,
     input: TickInputs,
     expected: u64,
+    tool_hold: Option<bool>,
     events: Vec<Observation>,
     split: usize,
     probe: Option<Vec<Raw>>,
@@ -201,7 +203,7 @@ impl Prepared {
         let report = self.screen.target(
             game,
             &mut self.input,
-            self.expected,
+            (self.expected, self.tool_hold),
             &self.events[self.split..],
             self.probe.as_deref(),
             &self.before,
@@ -262,6 +264,7 @@ impl Prepared {
                     screen,
                     input: admitted,
                     expected: entry.digest,
+                    tool_hold: entry.tool_hold,
                     events,
                     split,
                     probe,
@@ -270,6 +273,7 @@ impl Prepared {
             }
             screen.events(game, &entry.screen_events, false, None)?;
             game.step_admitted(&admitted)?;
+            game.screen.tool_hold = entry.tool_hold;
             verify(game, true, entry.tick, entry.digest)?;
             if let Some(digests) = &mut digests {
                 digests.push(reached(game));
@@ -381,13 +385,16 @@ impl Screen {
                     game.screen()
                         .touch_viewport(self.extent.map(|v| v as f32), *insets);
                 }
-                raw => self.routes.extend(self.display.route_recorded(
-                    game,
-                    raw,
-                    self.now,
-                    observe && selected.is_none_or(|first| probe::same_contact(first, raw)),
-                    selected.and_then(probe::pad_mask),
-                )?),
+                raw => {
+                    let observe =
+                        observe && selected.is_none_or(|first| probe::same_contact(first, raw));
+                    let mask = selected.and_then(probe::pad_mask);
+                    let routes = game.pressed_by_player(|game| {
+                        self.display
+                            .route_recorded(game, raw, self.now, observe, mask)
+                    });
+                    self.routes.extend(routes?);
+                }
             }
         }
         if !observe && !events.is_empty() {
@@ -453,12 +460,13 @@ impl Screen {
         &mut self,
         game: &mut TestGame,
         input: &mut TickInputs,
-        expected: u64,
+        (expected, tool_hold): (u64, Option<bool>),
         recorded: &[Observation],
         probe: Option<&[Raw]>,
         before: &Value,
     ) -> Result<Value> {
         game.screen.trace = Some(Box::default());
+        let own = game.screen.tool_hold;
         let selected =
             probe.and_then(|p| probe::select(p, recorded, game.screen.input.pad.reading.buttons));
         let injected = probe.is_some() && selected.is_none();
@@ -482,13 +490,13 @@ impl Screen {
             };
             for event in events {
                 let combined = probe::with_held(event, game.screen.input.pad.raw);
-                self.routes.extend(self.display.route_recorded(
-                    game,
-                    combined.as_ref().unwrap_or(event),
-                    self.now,
-                    true,
-                    probe::pad_mask(event),
-                )?);
+                let press = combined.as_ref().unwrap_or(event);
+                let mask = probe::pad_mask(event);
+                let routes = game.pressed_by_player(|game| {
+                    self.display
+                        .route_recorded(game, press, self.now, true, mask)
+                });
+                self.routes.extend(routes?);
             }
             self.picture(game)?;
             Self::inject(game, input, prior_replies);
@@ -515,12 +523,30 @@ impl Screen {
             json!({"seat":r.player.seat(),"offer":r.key().1.dev_read(),"choice":r.choice().read_fields(),
                 "choice_key":self.routes.iter().rev().find(|row| row["disposition"]=="activated").map(|row|&row["choice_key"])})
         }).collect::<Vec<_>>();
+        // While a tool holds the clock, the switch that the tick admits is the tool's, and what the
+        // screen asked for moved only the game's own.
+        let now = game.screen.tool_hold;
+        let tools = own.or(tool_hold).is_some();
+        let asked =
+            |request: &&PauseRequest| !(tools && matches!(request.ask, PauseAsk::Switch(_)));
+        let moved = own.zip(now).filter(|(own, now)| own != now);
+        let pause: Vec<_> = moved
+            .map(|(_, on)| PauseRequest {
+                player: crate::Player::FIRST,
+                ask: PauseAsk::Switch(on),
+            })
+            .into_iter()
+            .chain(input.pause.iter().filter(asked).copied())
+            .map(PauseRequest::describe)
+            .collect();
         let previous = game.authority.state.input.trace_fields();
         let mut trace = Box::<RuleTrace>::default();
         trace.previous = previous;
         game.candidate.trace = Some(trace);
         let tick = game.committed_tick() + 1;
         game.step_admitted(input)?;
+        // A probe's own press stands instead of the one recorded.
+        game.screen.tool_hold = tool_hold.map(|on| now.filter(|_| injected).unwrap_or(on));
         if !injected {
             verify(game, true, tick, expected)?;
         }
@@ -543,7 +569,7 @@ impl Screen {
             "profile_work":game.authority.profile.as_ref().map_or(0,crate::dev::Profile::work),
             "tick":tick,"digest":format!("{:016x}",game.digest()),"recorded_digest":format!("{expected:016x}"),
             "routing":{"source":source,"events":self.routes,"handlers":handlers,"commands":commands,"replies":replies,
-                "pause":(!input.pause.is_empty()).then(|| input.pause.iter().map(|request| request.describe()).collect::<Vec<_>>()),"scene":input.scene.as_ref().map(|s|s.name()),"actions":actions},
+                "pause":(!pause.is_empty()).then_some(pause),"scene":input.scene.as_ref().map(|s|s.name()),"actions":actions},
             "rules":trace.rows,"screen":{"fraction":1.0,"extent":self.extent,"changes":changes(before,&after)}
         }))
     }

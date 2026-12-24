@@ -254,7 +254,7 @@ fn a_press_that_cannot_land_says_why() {
     screen(&mut link, json!({"key": ["Escape"]}));
     assert!(why(&mut link, json!({"click": "Load"})).contains("disabled"));
     assert!(why(&mut link, json!({"click": "Give up"})).contains("blocked by the modal"));
-    assert!(why(&mut link, json!({"key": ["Return"]})).contains("no key by that name"));
+    assert!(why(&mut link, json!({"key": ["Copy"]})).contains("no key by that name"));
     assert!(why(&mut link, json!({"pad": ["A"]})).contains("SOUTH"));
     assert!(why(&mut link, json!({"key": ["W"], "ticks": 121})).contains("120"));
 }

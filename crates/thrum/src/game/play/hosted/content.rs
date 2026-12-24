@@ -22,6 +22,8 @@ pub(super) fn ready(
     assets: &crate::game::assets::Assets,
 ) -> crate::Result<()> {
     assets.verify(game)?;
+    // First, so that the recording that begins here knows of it.
+    game.screen.tool_hold = prior.screen.tool_hold;
     game.retain_inputs()?;
     // A structural fallback starts a new scene. Preserve the agent's pause
     // using the same recorded pause commit as an initial MCP start.

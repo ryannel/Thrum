@@ -106,9 +106,10 @@ Give it something to do and it answers with the screen that came of it:
 
 The press goes the way a player's own does: through the menu that is open, the bindings and the
 [input context](input.md#switch-what-the-keys-do-with-an-input-context), so a button under a menu, a disabled one or
-one that is not there is refused with the reason. `pressed` says what each press did: `sampled` with the `actions` it
-worked, `activated` for a control, `passed_to_game` for one that no rule's action takes, such as a menu key that the
-screen reads itself, or why it did nothing, such as `paused_screen_ignores_new_press`.
+one that is not there is refused with the reason. Of two buttons with one name, click the one you mean by its place.
+`pressed` says what each press did: `sampled` with the `actions` it worked, `activated` for a control, also one clicked
+by its place, `passed_to_game` for one that the screen may read itself, such as a menu key, or why it did nothing:
+`paused_screen_ignores_new_press` is for a press that only play reads.
 
 `ticks` pass as they do for a player. The clock stands before and after, and a game that has paused itself stays
 paused, so `ticks` in the reply is how many the game's clock moved. The hold that `time` and `start` put on the clock
@@ -501,7 +502,8 @@ digest can differ from `recorded_digest`. A value of `admitted_recording` means
 only admitted actions and commands were available. For example, with a paused
 MCP session, send a timed press (`"ticks": 1`), step once and trace the returned
 tick without an `input` argument. A physical key probe instead tests how that
-screen handles the key, including any pause gate.
+screen handles the key, including any pause gate. The trace draws the screen that the
+session drew: the hold of `time` and `start` is not shown to the game's `Pause` there either.
 
 Read `routing` for the hit control, suppression reason, frame handlers and
 action transitions. Then follow `rules` in scene order to see which rules ran,

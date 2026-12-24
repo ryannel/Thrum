@@ -1009,18 +1009,7 @@ impl<'a> Session<'a> {
             command
                 .game_args
                 .extend(self.environment.sound_tap.iter().cloned());
-            let asked = input["slots"].as_str().map(|folder| self.game.join(folder));
-            if let Some(slots) = asked.as_ref().or(self.slots.as_ref()) {
-                command
-                    .game_args
-                    .extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
-            }
-            if let Some(sound) = input["sound"].as_bool() {
-                let sound = if sound { "on" } else { "off" };
-                command
-                    .game_args
-                    .extend(["--thrum-sound".into(), sound.into()]);
-            }
+            command.game_args.extend(self.players_things(input));
         }
         if let Some(path) = replay {
             let dimension = |axis: &str| {
@@ -1110,6 +1099,20 @@ impl<'a> Session<'a> {
     }
 
     /// Watch the game a `thrum run` already holds.
+    /// Where a Mac run keeps its slots and whether it is heard, when `start` or the session says.
+    fn players_things(&self, input: &Value) -> Vec<String> {
+        let mut arguments = Vec::new();
+        let asked = input["slots"].as_str().map(|folder| self.game.join(folder));
+        if let Some(slots) = asked.as_ref().or(self.slots.as_ref()) {
+            arguments.extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
+        }
+        if let Some(sound) = input["sound"].as_bool() {
+            let sound = if sound { "on" } else { "off" };
+            arguments.extend(["--thrum-sound".into(), sound.into()]);
+        }
+        arguments
+    }
+
     fn attach(&mut self, input: &Value) -> Result<Value> {
         let (address, timeout) = attachment(self.game, input)?;
         let socket: std::net::SocketAddr = address
@@ -1245,8 +1248,7 @@ fn poll_attached(
 
 #[cfg(test)]
 mod tests {
-    use super::tool_result;
-    use serde_json::json;
+    use super::{CommandTable, Path, ProcessEnvironment, Session, json, tool_result};
 
     #[test]
     fn only_a_picture_moves_png_bytes_to_image_content() {
@@ -1261,5 +1263,21 @@ mod tests {
         );
         assert_eq!(picture["content"][1]["type"], "image");
         assert_eq!(picture["content"][1]["data"], "value");
+    }
+
+    #[test]
+    fn a_run_keeps_its_slots_and_is_heard_as_start_says() {
+        let table = CommandTable::default_table().unwrap();
+        let environment = ProcessEnvironment::default();
+        let mut session = Session::new(&table, Path::new("/games/marble"), &environment);
+        assert_eq!(session.players_things(&json!({})), [""; 0]);
+        let asked = session.players_things(&json!({"slots": "fresh", "sound": true}));
+        let folder = ["--thrum-slot-directory", "/games/marble/fresh"];
+        assert_eq!(asked, [folder[0], folder[1], "--thrum-sound", "on"]);
+        // A session with a folder of its own uses it until `start` names another.
+        session.slots = Some("/session".into());
+        let kept = session.players_things(&json!({"sound": false}));
+        assert_eq!(kept, [folder[0], "/session", "--thrum-sound", "off"]);
+        assert_eq!(session.players_things(&json!({"slots": "fresh"})), folder);
     }
 }

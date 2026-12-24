@@ -304,8 +304,9 @@ them inside.
 
 **Art** goes through [the cooker](../CONTENT-LOOP/DESIGN.md). The tool writes `src/art.rs`, a constant for every sheet,
 clip, sound, track and shader (`tools/thrum-cli/src/catalog.rs`), so a misspelt asset is a compile error. A stale
-catalogue is refused by `check` and `export` (`T0612`) and rewritten by `run` and by `check --cook`. Sheets of one kind and density are packed
-together. A game has seven slots, because the renderer has eight and the SDK's own shapes take one.
+catalogue is refused by `check` and `export` (`T0612`) and rewritten by `run` and by `check --cook`. Sheets of one kind
+and density are packed together. A game has seven slots, because the renderer has eight and the SDK's own shapes take
+one.
 
 **A level is a recipe**, a list of maps, rectangles and segments with stable piece ids (`level.rs`). The recipe is in
 the digest, and the solid shapes and drawn tiles are built from it. A scene holds 256 pieces unless it asks for more.
@@ -402,7 +403,7 @@ and a code from one list (`refusal.rs`), whether a command or an MCP tool gives 
 `thrum mcp` starts a game with no window, in a Mac window or in Chrome, or attaches to one already running (`mcp.rs`).
 Its game starts paused and moves only when stepped, so an agent's pictures do not depend on how fast it thinks. The
 hold is the game's own pause switch, but the screen is not shown it (`ScreenState::tool_hold`), so the game's `Pause`
-means the same as for a player.
+means the same as for a player. A recording keeps `tool_hold` beside each commit, so a trace draws the same screen.
 
 - **An answer is about what was submitted.** `reload` returns after the game has drawn the new generation, so the next
   picture shows the change. A picture is the submitted frame, never a second rendering.
