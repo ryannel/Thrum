@@ -19276,7 +19276,7 @@ Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `
 ### `GivesWay::STANDARD`
 
 ```rust
-pub const STANDARD: [Self; 7]
+pub const STANDARD: [Self; 8]
 ```
 
 The order of a look that names none. What a player notices least goes first.
