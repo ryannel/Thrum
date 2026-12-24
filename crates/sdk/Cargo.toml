@@ -15,5 +15,13 @@ links = "thrum"
 test = false
 doctest = false
 
+# The build script and the tool set these.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = [
+    "cfg(thrum_set, values(any()))",
+    "cfg(thrum_both)",
+    "cfg(thrum_lacks, values(\"abort\", \"unwind\"))",
+] }
+
 # A maker's own package names this one, so it is in nobody else's workspace.
 [workspace]

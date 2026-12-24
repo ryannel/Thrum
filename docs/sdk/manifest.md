@@ -24,9 +24,9 @@ meanwhile. Every other game on this Mac that names the same revision uses that
 engine and compiles only its own code. While you make a game the engine is
 optimised and your code is not, so a build is quick and the game still runs well.
 
-The engine is compiled again for Chrome, for the iPhone and for a release build,
-each the first time you ask for it, and when Rust itself changes. A game that sets
-`panic = "abort"` gets an engine that fits too.
+The engine is compiled again for Chrome, for the iPhone, for a release build and
+for a game that [ends on a panic](#end-on-a-panic), each the first time you ask for
+it, and when Rust itself changes.
 
 It all lives in `~/.thrum`, or in the folder that `THRUM_HOME` names. You can
 delete it when nothing is building. Thrum itself removes engines that no game has
@@ -61,6 +61,31 @@ game with a crate that brings another, such as `js-sys`, and names that crate.
 An editor does not know Thrum's items yet, because it reads a crate's source and
 this crate holds none. `thrum docs Query` prints what an item is for, its
 signature and an example.
+
+## End on a panic
+
+A game can end on a panic instead of unwinding:
+
+```toml
+[profile.release]
+panic = "abort"
+```
+
+`cargo build --release` and `thrum export` then use an engine compiled to match,
+which takes a few minutes the first time. `thrum run`, `check` and `playtest`
+always unwind, so that they can say why a game stopped.
+
+Cargo does not pass this setting on, so Thrum reads it in the game's `Cargo.toml`,
+in Cargo's configuration files and in `CARGO_PROFILE_RELEASE_PANIC`. A build that
+sets it anywhere else stops and says what to write.
+
+Cargo's tests unwind whatever a profile says. With the setting under
+`[profile.dev]`, Thrum compiles both engines and `cargo test` works as usual. For
+`cargo test --release` in a game with the setting above, tell Cargo to unwind:
+
+```sh
+CARGO_PROFILE_RELEASE_PANIC=unwind cargo test --release
+```
 
 ## Try a change to the engine
 

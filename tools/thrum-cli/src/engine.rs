@@ -105,10 +105,11 @@ impl Settings {
     /// reads them, the nearest configuration file that names one.
     pub(crate) fn wrapper(&self, directory: &Path) -> Option<OsString> {
         self.wrapper.clone().or_else(|| {
-            self.configurations(directory).find_map(|(base, text)| {
-                let name = setting(&text, "build", "rustc-wrapper")?;
+            self.configurations(directory).find_map(|(file, text)| {
+                let name = set::setting(&text, "build", "rustc-wrapper")?;
                 Some(if name.contains('/') && Path::new(&name).is_relative() {
-                    base.join(name).into()
+                    // It starts from the folder that holds `.cargo`.
+                    file.ancestors().nth(2)?.join(name).into()
                 } else {
                     name.into()
                 })
@@ -116,57 +117,19 @@ impl Settings {
         })
     }
 
-    /// Cargo's configuration files that apply in `directory`, nearest first, each with the folder
-    /// its relative paths start from.
     fn configurations(&self, directory: &Path) -> impl Iterator<Item = (PathBuf, String)> {
-        let folders: Vec<_> = directory
-            .ancestors()
-            .map(|folder| folder.join(".cargo"))
-            .chain(self.cargo_home.clone())
-            .collect();
-        folders.into_iter().filter_map(|folder| {
-            ["config", "config.toml"].into_iter().find_map(|name| {
-                let text = fs::read_to_string(folder.join(name)).ok()?;
-                Some((folder.parent()?.to_owned(), text))
-            })
+        set::configurations(directory, self.cargo_home.as_deref())
+    }
+
+    /// Whether a panic ends a game in `workspace` instead of unwinding.
+    fn aborts(&self, workspace: &Path, profile: &str) -> bool {
+        let settings = set::settings(workspace, self.cargo_home.as_deref());
+        set::aborts(&settings, profile, |name| {
+            let mut flags = self.flags.iter();
+            let (_, value) = flags.find(|(flag, _)| flag == name)?;
+            Some(value.clone())
         })
     }
-
-    /// Whether a panic ends a game in `workspace` instead of unwinding, as Cargo reads its `profile`.
-    fn aborts(&self, workspace: &Path, profile: &str) -> bool {
-        let variable = format!("CARGO_PROFILE_{}_PANIC", profile.to_uppercase());
-        let mut flags = self.flags.iter();
-        let table = format!("profile.{profile}");
-        let manifest = fs::read_to_string(workspace.join("Cargo.toml")).unwrap_or_default();
-        let said = flags
-            .find(|(name, _)| *name == *variable)
-            .and_then(|(_, value)| value.to_str().map(str::to_owned))
-            .or_else(|| {
-                let mut files = self.configurations(workspace);
-                files.find_map(|(_, text)| setting(&text, &table, "panic"))
-            })
-            .or_else(|| setting(&manifest, &table, "panic"));
-        said.is_some_and(|said| said == "abort")
-    }
-}
-
-/// A string setting in a small, conventional TOML file: `key = "value"` under `[table]`, or
-/// `table.key = "value"` above any table. Anything unusual reads as absent.
-fn setting(text: &str, table: &str, key: &str) -> Option<String> {
-    let (mut current, dotted) = (String::new(), format!("{table}.{key}"));
-    for line in text.lines().map(str::trim) {
-        if let Some(name) = line.strip_prefix('[') {
-            name.trim_end_matches(']').trim().clone_into(&mut current);
-        } else if let Some((name, value)) = line.split_once('=')
-            && (current == table && name.trim() == key
-                || current.is_empty() && name.trim() == dotted)
-        {
-            let value = value.trim();
-            let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
-            return value[1..].split(quote).next().map(str::to_owned);
-        }
-    }
-    None
 }
 
 /// The crate that ties a page's program to the browser.
@@ -221,6 +184,10 @@ impl Cargo<'_> {
             command.arg("--config");
             command.arg(format!("target.{target}.thrum.{key}={values:?}"));
         }
+        if stage == Stage::Making {
+            // The tool loads a game into programs of its own, and says why one stopped.
+            command.args(["--config", "profile.dev.panic=\"unwind\""]);
+        }
         Ok(Some(set))
     }
 
@@ -263,13 +230,12 @@ impl Cargo<'_> {
     /// What the engine has to agree with a build of this game about.
     pub(crate) fn fit(&self, target: Option<&str>, stage: Stage) -> Result<Fit> {
         let shipping = stage == Stage::Shipping;
-        let profile = if shipping { "release" } else { "dev" };
         let workspace = self.metadata["workspace_root"].as_str().unwrap_or("/");
         let beside = Path::new(&self.compiler).with_file_name("cargo");
         Ok(Fit {
             target: target.map_or_else(|| self.host(), |target| Ok(target.to_owned()))?,
             ship: shipping,
-            abort: self.engine.aborts(Path::new(workspace), profile),
+            abort: shipping && self.engine.aborts(Path::new(workspace), "release"),
             compiler: self.compiler.clone(),
             identity: self.compiler_says()?,
             cargo: if beside.is_file() {
