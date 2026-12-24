@@ -76,7 +76,7 @@ pub use frame::rendering::{Contact, Edges, Look};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
 pub use frame::sky::{Ground, Sky};
-pub use frame::{Align, Panel, ShownText, Size, Style};
+pub use frame::{Align, Panel, ShownText, Size, Style, Theme};
 pub use frame::{
     Binding, Bindings, ButtonView, Device, Frame, InputContext, Modal, MyInput, Pad, Pause,
     Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse, Screen,
@@ -290,7 +290,7 @@ pub mod prelude {
         Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene, Scenes, Screen,
         Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single,
         Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset, Stick, Style, Tally,
-        Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d,
+        Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d,
         Transform3d, Ui, Unheard, Vec2, Vec3, With, WithDisabled, Without, ids, num, physics,
         prefabs, rules_module, seconds, test_id, vec2, vec3,
     };

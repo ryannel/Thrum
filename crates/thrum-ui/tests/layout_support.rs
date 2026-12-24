@@ -23,6 +23,7 @@ pub(crate) fn inputs<'a>(fonts: &'a [Font<'a>]) -> PaintInputs<'a> {
     PaintInputs {
         stamp: None,
         fonts,
+        glyphs: None,
         white: Image {
             sheet: 0,
             frame: 0,

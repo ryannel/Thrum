@@ -185,6 +185,7 @@ pub(crate) fn interface(capacity: u32) -> InterfaceConfig {
         cooked: None,
         sheets: vec![sheet],
         row_capacity: capacity,
+        glyphs: false,
     }
 }
 

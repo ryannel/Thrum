@@ -10,7 +10,7 @@ use thrum::{ShownText, TestGame};
 const GOLD: Color = Color::rgb(1.0, 0.7, 0.2);
 const VEIL: Color = Color::rgba(0.0, 0.0, 0.0, 0.5);
 const INK: Color = Color::rgb(0.94, 0.97, 1.0);
-const SURFACE: Color = Color::rgba(0.012, 0.024, 0.045, 0.96);
+const SURFACE: Color = Color::rgba(0.008, 0.015, 0.030, 0.90);
 
 /// Whether the world's tick is even: the pictures this game styles.
 fn even(tick: Tick) -> bool {
@@ -306,10 +306,15 @@ fn a_text_with_no_style_and_the_controls_report_what_they_did() -> Result {
             .iter()
             .any(|element| element.starts_with("Modal") && element.contains("\"Resume\""))
     );
-    // In the game with no styles, every text reports the look it had before styles existed.
+    // In the game with no styles, every text reports its place's look: centred in the middle
+    // column and in a modal, at the left elsewhere.
     for shown in &unstyled_texts {
         if !shown.label {
-            assert_eq!(*shown, unstyled(&shown.text, shown.title), "{}", shown.text);
+            let mut plain = unstyled(&shown.text, shown.title);
+            if ["Paused", "A story line"].contains(&shown.text.as_str()) {
+                plain.align = Align::Center;
+            }
+            assert_eq!(*shown, plain, "{}", shown.text);
         }
     }
     Ok(())

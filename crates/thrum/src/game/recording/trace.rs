@@ -210,7 +210,7 @@ impl Prepared {
             return Err(outside_recording(tick, replay.first, replay.last));
         }
         let probe = input.map(|s| probe::parse(s, viewport)).transpose()?;
-        let mut screen = Screen::new(viewport, assets)?;
+        let mut screen = Screen::new(&game.theme, viewport, assets)?;
         game.screen()
             .touch_viewport(viewport.map(|n| n as f32), [0.0; 4]);
         // However long the replay takes, the tool hears the tick it has reached at this interval,
@@ -273,13 +273,13 @@ impl Prepared {
 }
 
 impl Screen {
-    fn new(extent: [u32; 2], assets: Assets) -> Result<Self> {
+    fn new(theme: &crate::Theme, extent: [u32; 2], assets: Assets) -> Result<Self> {
         if !extent.iter().all(|n| (1..=16384).contains(n)) {
             return Err(probe::bad());
         }
         Ok(Self {
             assets,
-            display: Display::replay()?,
+            display: Display::replay(theme)?,
             extent,
             endpoint: None,
             drew: false,
@@ -674,7 +674,7 @@ impl TestGame {
                     self.rules_digest.unwrap_or("unchecked"),
                 ));
             }
-            let mut screen = Screen::new(viewport, assets)?;
+            let mut screen = Screen::new(&self.theme, viewport, assets)?;
             screen.endpoint = Some(viewport);
             screen.set_touch_metrics(self);
             screen.before(self, &[])?;

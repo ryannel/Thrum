@@ -36,7 +36,7 @@ fn display(mut ui: Ui, evening: Res<Evening>, frame: Frame) {
     let plain = Style::new().align(Align::Center).panel(Panel::None);
     if let Some(done) = evening.done {
         ui.top_center(|ui| {
-            ui.title("All alight");
+            ui.banner("All alight");
             ui.time(done.num().f32());
         });
         if frame.in_scene() > (done + REST).num().f32() {

@@ -67,6 +67,7 @@ impl MenuLayout {
                     sheet: 1,
                 }],
                 white: crate::interface_status::WHITE_TILE,
+                glyphs: None,
             },
         )?;
         #[cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))]

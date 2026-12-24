@@ -4,11 +4,14 @@ mod input;
 mod layout;
 mod paint;
 
-use std::{collections::BTreeMap, fmt};
+use std::{collections::BTreeMap, fmt, sync::Arc};
 
 use thrum_asset::FontProduct;
 
-use crate::{Button, PaintList, PaintStamp, Scope, SpriteRow, TextError, TextOptions};
+use crate::{
+    Button, GlyphSheet, Mark, PaintList, PaintStamp, Plate, Scope, SpriteRow, TextError,
+    TextOptions,
+};
 
 /// Stable identity supplied by the game.
 pub type NodeId = u32;
@@ -155,6 +158,28 @@ pub struct Text {
     pub outline: [f32; 4],
 }
 
+/// Text already laid out by [`crate::Atlas`], drawn from the node's top left.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Marks {
+    /// The letters.
+    pub glyphs: Arc<[Mark]>,
+    /// Linear colour.
+    pub tint: [f32; 4],
+    /// The letters' soft shadow, drawn under them, and how far down it falls in output pixels.
+    pub shade: Option<(Arc<[Mark]>, [f32; 4], f64)>,
+}
+
+/// The soft shadow under a plate.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shadow {
+    /// How far it fades each way, in output pixels.
+    pub blur: f32,
+    /// How far below the plate it falls, in output pixels.
+    pub drop: f32,
+    /// Linear RGBA.
+    pub tint: [f32; 4],
+}
+
 /// A node's contents and child placement rule.
 #[derive(Clone, Debug)]
 pub enum NodeKind {
@@ -181,6 +206,10 @@ pub enum NodeKind {
     Image(Image),
     /// A tint applied to the white tile.
     Fill([f32; 4]),
+    /// A plate drawn over the fitted box, with a shadow if it has one.
+    Plate(Plate, Option<Shadow>),
+    /// Text laid out before the tree, placed at the box's top left.
+    Marks(Marks),
     /// A panel using nine frames in row-major order. Children use overlay placement.
     Panel([Image; 9]),
     /// A coloured track and fill.
@@ -277,6 +306,8 @@ pub struct PaintInputs<'a> {
     pub fonts: &'a [Font<'a>],
     /// A white one-texel tile for fills and bars.
     pub white: Image,
+    /// The glyph page that plates and marks draw from, and its slot in the paint list.
+    pub glyphs: Option<(&'a Arc<GlyphSheet>, u32)>,
 }
 
 /// A declaration or font input refused by the tree.
@@ -503,6 +534,25 @@ impl Tree {
         };
         if value.map(f32::to_bits) != tint.map(f32::to_bits) {
             *value = tint;
+            entry.paint_dirty = true;
+            self.paint_dirty |= entry.visible;
+        }
+    }
+
+    /// Change what a leaf draws without changing its box. A node that holds children, or whose
+    /// size comes from its contents, keeps what it has.
+    pub fn set_kind(&mut self, id: NodeId, kind: NodeKind) {
+        let Some(&index) = self.ids.get(&id) else {
+            return;
+        };
+        let entry = &mut self.nodes[index];
+        let fixed = entry
+            .node
+            .size
+            .iter()
+            .all(|size| !matches!(size.rule, SizeRule::Fit));
+        if fixed && entry.children.is_empty() {
+            entry.node.kind = kind;
             entry.paint_dirty = true;
             self.paint_dirty |= entry.visible;
         }

@@ -72,6 +72,7 @@ fn the_2d_graphs_match_their_record_and_only_the_control_allocates_interface_obj
                 cooked: None,
                 sheets: vec![NamedSheet::pixel("interface control", sheet())],
                 row_capacity: 1,
+                glyphs: false,
             },
         );
         let host = pollster::block_on(FrameHost::new_2d(

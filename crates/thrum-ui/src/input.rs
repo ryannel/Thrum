@@ -167,6 +167,8 @@ pub(crate) struct Control {
     pub bounds: Box2,
     pub button: Button,
     pub scope: Option<NodeId>,
+    /// The side of the square a press is given on a smaller control.
+    pub(crate) finger: f64,
 }
 
 /// The input geometry corresponding to an immutable paint list.
@@ -177,6 +179,14 @@ pub struct InputLayout {
 }
 
 impl InputLayout {
+    /// Take a press on a control smaller than this as if it were this large, in the layout's own
+    /// units. It is 44 unless set, a fingertip in points.
+    pub fn set_finger(&mut self, side: f64) {
+        for control in &mut self.controls {
+            control.finger = side;
+        }
+    }
+
     /// The unrounded drawn box of a visible control.
     pub fn bounds(&self, id: NodeId) -> Option<Box2> {
         self.controls

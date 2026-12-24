@@ -560,7 +560,15 @@ fn shot(
         offscreen.step_at(now)?;
         wait_frames(&mut offscreen)?;
     }
-    offscreen.enable_capture(1)?;
+    // One picture, whose size is whatever was asked for.
+    offscreen.enable_capture_with_limits(
+        1,
+        thrum_render::runtime::CaptureLimits {
+            staging_slots: 1,
+            cpu_buffers: 1,
+            ..thrum_render::runtime::CaptureLimits::default()
+        },
+    )?;
     if snap == 45 {
         offscreen.host().world().snap_camera();
     }

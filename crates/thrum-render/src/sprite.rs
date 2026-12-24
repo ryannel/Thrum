@@ -13,7 +13,10 @@ mod values;
 mod world;
 pub use cooked::{CookedSpriteSheet, SpriteSheetPage, SpriteSheetPublication, SpriteSheetSource};
 pub(crate) use graph::{PreparedSprites, SpriteTarget};
-pub use interface::{InterfaceConfig, InterfaceFrameStats, InterfaceSheets, PaintList, PaintStamp};
+pub use interface::{
+    GlyphSheet, GlyphTile, InterfaceConfig, InterfaceFrameStats, InterfaceSheets, PaintList,
+    PaintStamp, Plate,
+};
 pub use light::{
     CONE_FULL_FRACTION, DEFAULT_LIGHT_CAPACITY, SpriteCone, SpriteLight, SpriteLighting,
     SpritePictureLighting,
@@ -27,6 +30,8 @@ pub(crate) use thrum_asset::layout::{SHEET_GUTTER, SHEET_MAX_MIP};
 pub(crate) const PIXEL_FILTER_RADIUS: f32 = 1.25;
 pub(crate) const SPRITE_DISC_KIND: u32 = 2;
 pub(crate) const SPRITE_BOX_KIND: u32 = 3;
+pub(crate) const SPRITE_PLATE_KIND: u32 = 4;
+pub(crate) const SPRITE_GLYPH_KIND: u32 = 5;
 
 /// One frame's 2D camera. The host supplies the drawable's physical extent.
 #[derive(Clone, Copy, Debug)]
@@ -96,6 +101,8 @@ pub struct SpriteScene {
     shaders: Vec<SpriteShader>,
     cooked: Vec<CookedSpriteSheet>,
     lease: Option<Arc<dyn SpriteSheetSource>>,
+    /// The interface's glyph page, in the slot after its embedded sheets.
+    glyphs: bool,
 }
 
 impl SpriteScene {
@@ -120,6 +127,7 @@ impl SpriteScene {
             row_capacity,
             order_band: 0.0,
             lighting: None,
+            glyphs: false,
         }
     }
 

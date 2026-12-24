@@ -56,6 +56,7 @@ impl Card {
             cooked: None,
             sheets: vec![sheet],
             row_capacity: self.load_rows.unwrap_or(32).max(1),
+            glyphs: false,
         }
     }
 

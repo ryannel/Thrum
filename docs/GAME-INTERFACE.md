@@ -37,6 +37,10 @@ you get basic Latin, accented Latin and common punctuation. For a pixel font, co
 [this one](../tests/fixtures/game-ui/font-source/pixel/font.json): a grid image, a cell size, a baseline and an advance for
 each character.
 
+A game that would rather not name its sizes draws an outline font's letters as it needs them, as the SDK does: make an
+`Atlas` of its `Face`s, lay text out with `TextRun::of_face`, put `Atlas::marks` on the tree as `NodeKind::Marks`, and
+ask for `glyphs: true` in the `InterfaceConfig`.
+
 ## Draw
 
 1. **Lease the font.** Before the host is prepared, make a `CookedConfig`, name the font with `lease_font`, choose a scale

@@ -12,7 +12,7 @@ use super::{
 };
 
 mod style;
-pub(crate) use style::Look;
+mod theme;
 #[cfg(all(
     test,
     feature = "dev",
@@ -21,11 +21,13 @@ pub(crate) use style::Look;
 ))]
 pub(crate) use style::drawn;
 pub use style::{Align, Panel, ShownText, Size, Style};
+pub(crate) use style::{Look, Setting};
+pub use theme::Theme;
 #[cfg(all(
     feature = "ui",
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 ))]
-pub(crate) use style::{INK, SURFACE};
+pub(crate) use theme::linear;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum Place {
@@ -39,12 +41,53 @@ pub(crate) enum Place {
     BottomCenter,
     BottomRight,
     Modal,
+    /// A modal that takes the whole screen, with no panel.
+    Page,
+}
+
+impl Place {
+    /// Whether an interface here takes the controls from play.
+    pub(crate) const fn exclusive(self) -> bool {
+        matches!(self, Self::Modal | Self::Page)
+    }
+
+    /// Whether what stands here is centred across.
+    const fn centred(self) -> bool {
+        matches!(
+            self,
+            Self::TopCenter | Self::Center | Self::BottomCenter | Self::Modal | Self::Page
+        )
+    }
+}
+
+/// What a text was described as, which gives its size unless a style does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Rank {
+    Text,
+    Title,
+    Banner,
+    Poster,
+}
+
+impl Rank {
+    const fn size(self) -> Size {
+        match self {
+            Self::Text => Size::Text,
+            Self::Title => Size::Title,
+            Self::Banner => Size::Banner,
+            Self::Poster => Size::Poster,
+        }
+    }
+
+    pub(crate) fn heading(self) -> bool {
+        self != Self::Text
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Element {
-    /// A text or, when the flag is set, a title, with the style it was given.
-    Text(String, bool, Option<Style>),
+    /// A text or a heading, with the style it was given.
+    Text(String, Rank, Option<Style>),
     Bar(f32),
     Control(Control),
     Prompt(Prompt),
@@ -87,6 +130,27 @@ pub(crate) struct Group {
     pub(crate) elements: Vec<Element>,
 }
 
+impl Group {
+    /// What this group says about the look of its texts.
+    pub(crate) fn setting<'a>(&self, theme: &'a Theme) -> Setting<'a> {
+        // A page, and a group round a banner, stand on the scene.
+        let bare = self.place == Place::Page
+            || self.place != Place::Modal
+                && self.elements.iter().any(|element| match element {
+                    Element::Text(_, rank, style) => style
+                        .and_then(|style| style.size)
+                        .unwrap_or_else(|| rank.size())
+                        .display(),
+                    _ => false,
+                });
+        Setting {
+            theme,
+            centred: self.place.centred(),
+            bare,
+        }
+    }
+}
+
 pub(crate) enum TestTarget<S = String> {
     Label(S),
     Key(S, u64),
@@ -113,7 +177,7 @@ impl<S: AsRef<str>> TestTarget<S> {
             // match never participates in selection or ambiguity.
             let blocked = interface.modal()
                 && interface
-                    .controls_where(|place| place != Place::Modal)
+                    .controls_where(|place| !place.exclusive())
                     .any(|control| self.matches(control));
             let cause = if blocked {
                 "the control is blocked by the modal"
@@ -175,14 +239,12 @@ impl Interface {
     }
 
     pub(crate) fn modal(&self) -> bool {
-        self.submitted
-            .iter()
-            .any(|group| group.place == Place::Modal)
+        self.submitted.iter().any(|group| group.place.exclusive())
     }
 
     pub(crate) fn controls(&self) -> impl Iterator<Item = &Control> {
         let modal = self.modal();
-        self.controls_where(move |place| !modal || place == Place::Modal)
+        self.controls_where(move |place| !modal || place.exclusive())
     }
 
     fn controls_where(
@@ -321,10 +383,41 @@ impl<'a> Ui<'a> {
         title: impl Into<String>,
         content: impl FnOnce(&mut Ui<'a>) -> R,
     ) -> Modal<'_> {
-        // A modal's title keeps its look inside a styled block, as a control's label does.
+        self.exclusive(Place::Modal, Rank::Title, title.into(), content)
+    }
+
+    /// Describe a whole screen over play: a title page, a result page, an ending. The title is a
+    /// poster and what follows stands under it with no panel, over the scene a little darkened.
+    /// It holds the controls as a modal does.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn title(mut ui: Ui) {
+    ///     ui.page("Rollaway", |ui| {
+    ///         ui.text("Roll to the chequered flag");
+    ///         if ui.button("Play").clicked() { /* ask for the first level */ }
+    ///     });
+    /// }
+    /// ```
+    pub fn page<R>(
+        &mut self,
+        title: impl Into<String>,
+        content: impl FnOnce(&mut Ui<'a>) -> R,
+    ) -> Modal<'_> {
+        self.exclusive(Place::Page, Rank::Poster, title.into(), content)
+    }
+
+    fn exclusive<R>(
+        &mut self,
+        place: Place,
+        rank: Rank,
+        title: String,
+        content: impl FnOnce(&mut Ui<'a>) -> R,
+    ) -> Modal<'_> {
+        // Its title keeps its look inside a styled block, as a control's label does.
         let style = self.style.take();
-        self.group(Place::Modal, |ui| {
-            ui.title(title);
+        self.group(place, |ui| {
+            ui.push_text(title, rank, None);
             ui.style = style;
             content(ui);
         });
@@ -361,7 +454,7 @@ impl<'a> Ui<'a> {
     /// fn show(mut ui: thrum::Ui) { ui.text("Ready"); }
     /// ```
     pub fn text(&mut self, text: impl Into<String>) -> TextView<'a> {
-        self.push_text(text.into(), false, self.style)
+        self.push_text(text.into(), Rank::Text, self.style)
     }
 
     /// Place a heading in the current group.
@@ -370,14 +463,29 @@ impl<'a> Ui<'a> {
     /// fn show(mut ui: thrum::Ui) { ui.title("Results"); }
     /// ```
     pub fn title(&mut self, text: impl Into<String>) -> TextView<'a> {
-        self.push_text(text.into(), true, self.style)
+        self.push_text(text.into(), Rank::Title, self.style)
     }
 
-    fn push_text(&mut self, text: String, title: bool, style: Option<Style>) -> TextView<'a> {
+    /// Place words to read from across the room in the current group: a level's name, a win. A
+    /// group with a banner stands on the scene with no panel, its other texts too.
+    ///
+    /// ```
+    /// fn show(mut ui: thrum::Ui) {
+    ///     ui.top_center(|ui| {
+    ///         ui.banner("Beacon lit");
+    ///         ui.text("Every ember found");
+    ///     });
+    /// }
+    /// ```
+    pub fn banner(&mut self, text: impl Into<String>) -> TextView<'a> {
+        self.push_text(text.into(), Rank::Banner, self.style)
+    }
+
+    fn push_text(&mut self, text: String, rank: Rank, style: Option<Style>) -> TextView<'a> {
         let group = self.index();
         let mut state = self.state.borrow_mut();
         let elements = &mut state.draft[group].elements;
-        elements.push(Element::Text(text, title, style));
+        elements.push(Element::Text(text, rank, style));
         TextView {
             state: self.state,
             group,
@@ -421,7 +529,7 @@ impl<'a> Ui<'a> {
                 (elapsed / 60.0).floor(),
                 (elapsed % 60.0).floor()
             ),
-            false,
+            Rank::Text,
             Some(self.style.unwrap_or_default().tabular()),
         )
     }
@@ -580,7 +688,7 @@ impl PromptView<'_> {
     }
 }
 
-/// Options for a modal declared by a frame function.
+/// Options for a modal or a page declared by a frame function.
 ///
 /// ```
 /// fn show(mut ui: thrum::Ui) { ui.modal("Choice", |_| {}).pausing(); }
@@ -689,7 +797,7 @@ impl ButtonView<'_> {
         if !control.enabled {
             return false;
         }
-        let in_modal = group.place == Place::Modal;
+        let in_modal = group.place.exclusive();
         if state.modal() && !in_modal {
             return false;
         }

@@ -182,7 +182,7 @@ pub(super) fn contains(layout: &InputLayout, id: NodeId, point: [f64; 2]) -> boo
 }
 
 pub(super) fn hit_edges(control: &Control, axis: usize) -> [f64; 2] {
-    let padding = (44.0 - control.bounds.size[axis]).max(0.0) * 0.5;
+    let padding = (control.finger - control.bounds.size[axis]).max(0.0) * 0.5;
     let start = control.bounds.origin[axis] - padding;
     let end = control.bounds.origin[axis] + control.bounds.size[axis] + padding;
     [start, end]

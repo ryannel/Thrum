@@ -501,6 +501,12 @@ fn game_options(
                 game.game_args
                     .extend(["--thrum-replay-start".to_owned(), tick]);
             }
+            "--size" | "--density" if game.mode == Mode::Shot => {
+                game.game_args.extend([
+                    format!("--thrum-shot-{}", &flag[2..]),
+                    argument(&mut input, &option)?,
+                ]);
+            }
             "--proof-window"
             | "--capture-fixed"
             | "--capture-realtime"

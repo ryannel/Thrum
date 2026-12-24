@@ -1,0 +1,1276 @@
+//! Where everything in the interface stands, in whole output pixels.
+//!
+//! A frame function says what is on the screen and in which of nine places. This decides the rest:
+//! how large a point is on this picture, how wide a column has to be, where a line breaks, what
+//! stands on a panel and what on the scene, and what moves aside when two places meet. A line takes
+//! the width it needs up to [`MEASURE`], and nothing is ever shortened: a column that is too tall
+//! is set smaller, and what still does not fit is named in [`Placed::cut`].
+
+use std::{collections::HashMap, sync::Arc};
+
+use thrum_ui::{Alignment, Atlas, Face, FaceError, FaceText, Marks, Plate, Shadow, TextRun};
+
+use crate::{
+    Size, Theme,
+    frame::{
+        touch::TouchOverlay,
+        ui::{Align, Control, Element, Glyph, Group, Look, Place, Prompt, linear},
+    },
+};
+
+use super::Identity;
+
+/// The longest line of text, about sixty letters.
+const MEASURE: f64 = 480.0;
+/// Space between the edge of the picture's safe area and the interface.
+const EDGE: f64 = 18.0;
+/// Space between two groups that stand together.
+const BETWEEN: f64 = 8.0;
+/// A bar's length, unless its column is wider.
+const BAR: f64 = 168.0;
+/// Width of the buttons on a page.
+const PAGE_BUTTON: f64 = 280.0;
+/// How far a column too tall for the picture may be reduced, step by step.
+const REDUCED: [f64; 7] = [1.0, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52];
+
+const BODY: usize = 0;
+const HEADING: usize = 1;
+const OWN_BODY: usize = 2;
+const OWN_HEADING: usize = 3;
+
+/// The picture and what of it the interface may use, in output pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Canvas {
+    pub(super) extent: [f64; 2],
+    /// Left, top, right and bottom insets.
+    pub(super) insets: [f64; 4],
+    /// Output pixels to a point.
+    pub(super) unit: f64,
+    /// Output pixels to a point of the touch controls, which keep a thumb's size.
+    pub(super) touch: f64,
+}
+
+impl Canvas {
+    pub(super) fn new(extent: [u32; 2], insets: [f64; 4], density: f64, scale: f32) -> Self {
+        let extent = extent.map(f64::from);
+        let [width, height] = extent;
+        // Text keeps its share of the picture: 16 points of the 720 a wide one has from top to
+        // bottom, or of the 420 a tall one has across.
+        let share = if width >= height {
+            (width / 1280.0).min(height / 720.0)
+        } else {
+            (width / 420.0).min(height / 720.0)
+        };
+        // It is never smaller than that many points of the display itself, which is what an eye
+        // at that display's distance reads. A small window gives up a quarter of it.
+        let room = (width.min(height) / (420.0 * density)).clamp(0.75, 1.0);
+        let unit = share.max(density * room) * f64::from(scale);
+        Self {
+            extent,
+            insets,
+            // Ordinary text is a whole number of pixels, and everything else follows it.
+            unit: (16.0 * unit).round().max(9.0) / 16.0,
+            touch: density,
+        }
+    }
+
+    /// Left, top, right and bottom of what may hold the interface.
+    fn safe(&self) -> [f64; 4] {
+        let edge = (EDGE * self.unit).round();
+        [
+            self.insets[0] + edge,
+            self.insets[1] + edge,
+            self.extent[0] - self.insets[2] - edge,
+            self.extent[1] - self.insets[3] - edge,
+        ]
+    }
+}
+
+/// What one node draws.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Draw {
+    Plate(Plate, Option<Shadow>),
+    Marks(Marks),
+    Button { enabled: bool },
+}
+
+/// One node: its box in output pixels, left, top, width and height.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Item {
+    pub(super) key: Identity,
+    pub(super) rect: [f64; 4],
+    pub(super) draw: Draw,
+}
+
+/// One text as it was placed, for a report.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Line {
+    pub(super) text: String,
+    pub(super) place: Place,
+    pub(super) pixels: u32,
+    pub(super) rect: [f64; 4],
+}
+
+/// A whole interface, placed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Placed {
+    /// What stands over play.
+    pub(super) items: Vec<Item>,
+    /// The scrim and what stands on it, while a modal or a page is open.
+    pub(super) over: Vec<Item>,
+    pub(super) lines: Vec<Line>,
+    /// The texts with a part outside the picture, however small they were set.
+    pub(super) cut: Vec<String>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct RunKey {
+    text: String,
+    face: usize,
+    pixels: u32,
+    width: u32,
+    alignment: u8,
+    tabular: bool,
+}
+
+/// The faces of a theme, the page their glyphs share and the runs lately laid out in them.
+pub(super) struct Type {
+    pub(super) atlas: Atlas,
+    own: [bool; 2],
+    runs: HashMap<RunKey, (bool, Arc<TextRun>)>,
+}
+
+/// How large and in which face a text is set.
+#[derive(Clone, Copy)]
+struct Voice {
+    heading: bool,
+    pixels: u32,
+}
+
+struct Set {
+    face: usize,
+    pixels: u32,
+    run: Arc<TextRun>,
+}
+
+impl Set {
+    fn size(&self) -> [f64; 2] {
+        self.run.size().map(f64::from)
+    }
+}
+
+impl Type {
+    pub(super) fn new(theme: &Theme) -> Result<Self, (&'static str, FaceError)> {
+        const ROBOTO: &[u8] =
+            include_bytes!("../../../../../assets/interface/Roboto-Regular.ttf.zlib");
+        let roboto = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(ROBOTO, 1 << 20)
+            .map_err(|_| ("the SDK's font", FaceError))?;
+        let default = |bytes: Vec<u8>| Face::new(bytes).map_err(|error| ("the SDK's font", error));
+        // Weight added to a face that has no heading of its own.
+        let mut faces = vec![default(roboto.clone())?, default(roboto)?.heavier(0.02)];
+        let read = |bytes: &'static [u8], name| Face::new(bytes).map_err(|error| (name, error));
+        let own = [theme.font.is_some(), theme.font.or(theme.heading).is_some()];
+        if let Some(font) = theme.font.or(theme.heading) {
+            faces.push(read(font.0, "Theme::font")?);
+            faces.push(match theme.heading {
+                Some(heading) => read(heading.0, "Theme::heading_font")?,
+                None => read(font.0, "Theme::font")?.heavier(0.02),
+            });
+        }
+        Ok(Self {
+            atlas: Atlas::new(faces),
+            own,
+            runs: HashMap::new(),
+        })
+    }
+
+    /// The face that has every character of a text, the game's own first.
+    fn face(&self, text: &str, heading: bool) -> usize {
+        let (own, default) = if heading {
+            (OWN_HEADING, HEADING)
+        } else {
+            (OWN_BODY, BODY)
+        };
+        let whole = |face: usize| {
+            let face = self.atlas.face(face);
+            text.chars().all(|ch| ch == '\n' || face.has(ch))
+        };
+        if self.own[usize::from(heading)] && whole(own) {
+            own
+        } else {
+            default
+        }
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a column's width is a small positive number of pixels"
+    )]
+    fn set(&mut self, text: &str, voice: Voice, width: f64, align: Align, tabular: bool) -> Set {
+        let face = self.face(text, voice.heading);
+        let pixels = voice.pixels;
+        let key = RunKey {
+            text: text.to_owned(),
+            face,
+            pixels,
+            width: width.max(1.0) as u32,
+            alignment: align as u8,
+            tabular,
+        };
+        let options = FaceText {
+            pixels,
+            width: key.width,
+            alignment: match align {
+                Align::Left => Alignment::Left,
+                Align::Center => Alignment::Centre,
+                Align::Right => Alignment::Right,
+            },
+            tabular_digits: tabular,
+            leading: if voice.heading { 0.0 } else { 0.16 },
+            tracking: if voice.heading && pixels > 40 {
+                -0.012
+            } else {
+                0.0
+            },
+        };
+        let face_of = self.atlas.face(face);
+        let entry = self
+            .runs
+            .entry(key)
+            .or_insert_with(|| (true, Arc::new(TextRun::of_face(face_of, text, options))));
+        entry.0 = true;
+        Set {
+            face,
+            pixels,
+            run: Arc::clone(&entry.1),
+        }
+    }
+
+    /// Set text no wider than `width`, its lines of one length where they are centred: a last word
+    /// alone on its line is what makes a title look unset.
+    fn balanced(
+        &mut self,
+        text: &str,
+        voice: Voice,
+        width: f64,
+        align: Align,
+        tabular: bool,
+    ) -> Set {
+        let set = self.set(text, voice, width, Align::Left, tabular);
+        let [mut widest, height] = set.size();
+        if align == Align::Center && height > 1.6 * f64::from(voice.pixels) {
+            let mut narrowest = widest / 2.0;
+            while widest - narrowest > f64::from(voice.pixels) / 4.0 {
+                let middle = f64::midpoint(narrowest, widest).round();
+                let tried = self.set(text, voice, middle, Align::Left, tabular).size();
+                if tried[1] > height || tried[0] > middle {
+                    narrowest = middle;
+                } else {
+                    widest = middle;
+                }
+            }
+        }
+        self.set(text, voice, widest.ceil(), align, tabular)
+    }
+
+    fn marks(&mut self, set: &Set, tint: [f32; 4], shade: bool) -> Marks {
+        let light = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2] > 0.2;
+        Marks {
+            glyphs: self.atlas.marks(set.face, set.pixels, &set.run, false),
+            tint,
+            // Dark letters are for a bright scene, which a dark shadow would only muddy.
+            shade: (shade && light).then(|| {
+                (
+                    self.atlas.marks(set.face, set.pixels, &set.run, true),
+                    [0.0, 0.004, 0.012, 0.72 * tint[3]],
+                    (f64::from(set.pixels) / 24.0).round(),
+                )
+            }),
+        }
+    }
+
+    /// Drop the runs the last layout did not use.
+    fn forget_unused(&mut self) {
+        self.runs.retain(|_, (used, _)| std::mem::take(used));
+    }
+}
+
+/// A finished column or part of one, placed from its own top left.
+#[derive(Default)]
+struct Block {
+    size: [f64; 2],
+    items: Vec<Item>,
+    lines: Vec<Line>,
+}
+
+impl Block {
+    fn push(&mut self, key: Identity, rect: [f64; 4], draw: Draw) {
+        self.items.push(Item { key, rect, draw });
+    }
+
+    fn absorb(&mut self, other: Self, [x, y]: [f64; 2]) {
+        let shift = |[left, top, width, height]: [f64; 4]| [left + x, top + y, width, height];
+        self.items.extend(other.items.into_iter().map(|item| Item {
+            rect: shift(item.rect),
+            ..item
+        }));
+        self.lines.extend(other.lines.into_iter().map(|line| Line {
+            rect: shift(line.rect),
+            ..line
+        }));
+    }
+}
+
+/// What stands on one line of a column.
+enum Row<'a> {
+    Text(usize, &'a str, Look),
+    Bar(usize, f32),
+    Prompts(Vec<(usize, &'a Prompt)>),
+    Control(&'a Control, State),
+}
+
+/// Rows that share a panel, or stand together on the scene.
+struct Section<'a> {
+    panel: Option<[f32; 4]>,
+    rows: Vec<Row<'a>>,
+}
+
+/// Everything a layout reads.
+#[derive(Clone, Copy)]
+pub(super) struct Scene<'a> {
+    pub(super) canvas: Canvas,
+    pub(super) theme: &'a Theme,
+    pub(super) groups: &'a [Group],
+    pub(super) touch: Option<&'a TouchOverlay>,
+    /// How each control is held, in the order described.
+    pub(super) held: &'a [State],
+}
+
+/// How a button looks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum State {
+    Idle,
+    Focused,
+    Pressed,
+}
+
+/// One group's column being set: its unit after any reduction, and its place among the groups.
+#[derive(Clone, Copy)]
+struct Column<'a> {
+    theme: &'a Theme,
+    unit: f64,
+    group: usize,
+    place: Place,
+    /// Whether its texts are over the scene, and so need a shadow.
+    bare: bool,
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "interface lengths are small positive pixels"
+)]
+impl Column<'_> {
+    fn px(&self, points: f64) -> f64 {
+        (points * self.unit).round()
+    }
+
+    fn voice(&self, size: Size) -> Voice {
+        Voice {
+            heading: size.points() >= Size::Title.points(),
+            pixels: self.px(size.points()).max(8.0) as u32,
+        }
+    }
+
+    fn strong(&self, points: f64) -> Voice {
+        Voice {
+            heading: true,
+            pixels: self.px(points).max(8.0) as u32,
+        }
+    }
+
+    fn plain(&self, points: f64) -> Voice {
+        Voice {
+            heading: false,
+            pixels: self.px(points).max(8.0) as u32,
+        }
+    }
+
+    fn centred(&self) -> bool {
+        matches!(
+            self.place,
+            Place::TopCenter | Place::Center | Place::BottomCenter | Place::Modal | Place::Page
+        )
+    }
+
+    fn border(&self) -> f32 {
+        if self.theme.border_width > 0.0 {
+            (f64::from(self.theme.border_width) * self.unit).max(1.0) as f32
+        } else {
+            0.0
+        }
+    }
+
+    fn corner(&self) -> f32 {
+        (f64::from(self.theme.corner) * self.unit) as f32
+    }
+
+    fn shadow(&self, points: f64, alpha: f32) -> Shadow {
+        Shadow {
+            blur: (points * self.unit) as f32,
+            drop: (points * 0.3 * self.unit) as f32,
+            tint: [0.0, 0.002, 0.008, alpha],
+        }
+    }
+
+    /// A text at its size. A banner or a poster gives way to the picture's width first, down to a
+    /// title's size.
+    fn text(&self, kind: &mut Type, text: &str, look: &Look, width: f64) -> Set {
+        let mut voice = self.voice(look.size);
+        if look.size.display() {
+            let natural = kind.set(text, voice, 1e6, Align::Left, look.tabular).size()[0];
+            if natural > width {
+                let fitted = (f64::from(voice.pixels) * width / natural).floor() as u32;
+                voice.pixels = fitted.max(self.voice(Size::Title).pixels);
+            }
+        }
+        kind.balanced(text, voice, width, look.align, look.tabular)
+    }
+
+    /// The caps a prompt's label is drawn on: four for WASD, one for most.
+    fn caps(prompt: &Prompt) -> Vec<&str> {
+        match prompt.label.as_str() {
+            "WASD" => vec!["W", "A", "S", "D"],
+            "Arrows" => vec!["←", "↑", "↓", "→"],
+            "" => Vec::new(),
+            label if prompt.glyph == Glyph::Key && label.len() > 1 => {
+                label.split('/').filter(|part| !part.is_empty()).collect()
+            }
+            label => vec![label],
+        }
+    }
+
+    /// One prompt: its caps and its caption beside them.
+    fn prompt(&self, kind: &mut Type, element: usize, prompt: &Prompt, width: f64) -> Block {
+        let mut block = Block::default();
+        let height = self.px(27.0);
+        let lip = self.px(2.0).max(1.0);
+        let label = self.strong(14.0);
+        let key = |part: usize| Identity::Element(self.group, element, part);
+        let mut x = 0.0;
+        let mut part = 0;
+        for cap in Self::caps(prompt) {
+            let set = kind.set(cap, label, 1e6, Align::Left, false);
+            let [wide, tall] = set.size();
+            let across = height.max(wide + 2.0 * self.px(8.0));
+            let radius = (6.0 * self.unit) as f32;
+            let (face, ink) = match prompt.glyph {
+                Glyph::Key => ([0.80, 0.85, 0.92, 1.0], [0.015, 0.024, 0.045, 1.0]),
+                Glyph::Face(face) => (
+                    [
+                        [0.10, 0.42, 0.12, 1.0],
+                        [0.62, 0.07, 0.06, 1.0],
+                        [0.06, 0.22, 0.68, 1.0],
+                        [0.62, 0.36, 0.02, 1.0],
+                    ][usize::from(face) % 4],
+                    [1.0; 4],
+                ),
+                Glyph::Pad => ([0.055, 0.07, 0.10, 1.0], [0.94, 0.97, 1.0, 1.0]),
+            };
+            let round = matches!(prompt.glyph, Glyph::Face(_));
+            let radius = if round { height as f32 / 2.0 } else { radius };
+            // The side of the cap shows under its face, so it reads as something to press.
+            block.push(
+                key(part),
+                [x, lip, across, height],
+                Draw::Plate(
+                    Plate {
+                        radius,
+                        fill: [face[0] * 0.33, face[1] * 0.35, face[2] * 0.40, 1.0],
+                        ..Plate::default()
+                    },
+                    self.bare.then(|| self.shadow(6.0, 0.4)),
+                ),
+            );
+            block.push(
+                key(part + 1),
+                [x, 0.0, across, height],
+                Draw::Plate(
+                    Plate {
+                        radius,
+                        fill: face,
+                        border: self.unit.max(1.0) as f32,
+                        edge: [1.0, 1.0, 1.0, 0.35],
+                        blur: 0.0,
+                    },
+                    None,
+                ),
+            );
+            block.push(
+                key(part + 2),
+                [
+                    x + ((across - wide) / 2.0).round(),
+                    ((height - tall) / 2.0).round(),
+                    wide,
+                    tall,
+                ],
+                Draw::Marks(kind.marks(&set, ink, false)),
+            );
+            part += 3;
+            x += across + self.px(3.0);
+        }
+        let caps = height + lip;
+        block.size = [(x - self.px(3.0)).max(0.0), caps];
+        if let Some(caption) = &prompt.caption {
+            let start = block.size[0] + self.px(9.0);
+            let room = (width - start).max(self.px(96.0));
+            let set = kind.set(caption, self.plain(16.0), room, Align::Left, true);
+            let [wide, tall] = set.size();
+            let over = ((tall - caps) / 2.0).max(0.0).round();
+            for item in &mut block.items {
+                item.rect[1] += over;
+            }
+            let top = ((caps - tall) / 2.0).max(0.0).round();
+            let rect = [start, top, wide, tall];
+            let ink = linear(self.theme.ink);
+            block.push(
+                key(part),
+                rect,
+                Draw::Marks(kind.marks(&set, ink, self.bare)),
+            );
+            block.lines.push(Line {
+                text: caption.clone(),
+                place: self.place,
+                pixels: set.pixels,
+                rect,
+            });
+            block.size = [start + wide, caps.max(tall)];
+        }
+        block
+    }
+
+    /// Prompts side by side where they are centred, wrapped into lines, and one under another at
+    /// the sides, their captions in line.
+    fn prompts(&self, kind: &mut Type, prompts: &[(usize, &Prompt)], width: f64) -> Block {
+        let mut lines: Vec<(f64, f64, Vec<Block>)> = Vec::new();
+        let apart = self.px(24.0);
+        for &(element, prompt) in prompts {
+            let block = self.prompt(kind, element, prompt, width);
+            let [wide, tall] = block.size;
+            match lines.last_mut() {
+                Some(line) if self.centred() && line.0 + apart + wide <= width => {
+                    line.0 += apart + wide;
+                    line.1 = line.1.max(tall);
+                    line.2.push(block);
+                }
+                _ => lines.push((wide, tall, vec![block])),
+            }
+        }
+        let across = lines.iter().map(|line| line.0).fold(0.0, f64::max);
+        let mut whole = Block::default();
+        let mut y = 0.0;
+        for (wide, tall, blocks) in lines {
+            if y > 0.0 {
+                y += self.px(8.0);
+            }
+            let mut x = if self.centred() {
+                ((across - wide) / 2.0).round()
+            } else {
+                0.0
+            };
+            for block in blocks {
+                let step = block.size[0] + apart;
+                let down = ((tall - block.size[1]) / 2.0).round();
+                whole.absorb(block, [x, y + down]);
+                x += step;
+            }
+            y += tall;
+        }
+        whole.size = [across, y];
+        whole
+    }
+
+    fn control(&self, kind: &mut Type, control: &Control, state: State, width: f64) -> Block {
+        let mut block = Block::default();
+        let theme = self.theme;
+        let ink = linear(theme.ink);
+        let accent = linear(theme.accent);
+        let light = 0.2126 * accent[0] + 0.7152 * accent[1] + 0.0722 * accent[2];
+        let on_accent = if light > 0.18 {
+            [0.008, 0.014, 0.026, 1.0]
+        } else {
+            [1.0; 4]
+        };
+        let edge = linear(theme.border);
+        let tinted = |[r, g, b, _]: [f32; 4], a: f32| [r, g, b, a];
+        let (fill, rim, text) = match state {
+            _ if !control.enabled => {
+                let fill = if self.bare {
+                    tinted(linear(theme.panel), 0.6)
+                } else {
+                    tinted(ink, 0.025)
+                };
+                (fill, tinted(edge, edge[3] * 0.6), tinted(ink, 0.42))
+            }
+            State::Pressed => (
+                [accent[0] * 0.6, accent[1] * 0.6, accent[2] * 0.6, 1.0],
+                [1.0, 1.0, 1.0, 0.25],
+                on_accent,
+            ),
+            State::Focused => (tinted(accent, 1.0), [1.0, 1.0, 1.0, 0.45], on_accent),
+            State::Idle if self.bare => (linear(theme.panel), edge, ink),
+            State::Idle => {
+                let mixed = |at: usize| f32::midpoint(ink[at], accent[at]);
+                ([mixed(0), mixed(1), mixed(2), 0.075], edge, ink)
+            }
+        };
+        let side = self.px(14.0);
+        let room = (width - 2.0 * side).max(1.0);
+        let card = control.detail.is_some();
+        let align = if card { Align::Left } else { Align::Center };
+        let label = kind.balanced(&control.label, self.strong(16.0), room, align, true);
+        let detail = control
+            .detail
+            .as_ref()
+            .map(|detail| kind.set(detail, self.plain(15.0), room, Align::Left, true));
+        let mut rows = vec![(label, control.label.as_str(), text)];
+        if let (Some(set), Some(detail)) = (detail, &control.detail) {
+            rows.push((set, detail, tinted(text, text[3] * 0.72)));
+        }
+        let gap = self.px(2.0);
+        let tall =
+            rows.iter().map(|row| row.0.size()[1]).sum::<f64>() + if card { gap } else { 0.0 };
+        let height = (tall + 2.0 * self.px(if card { 11.0 } else { 8.0 })).max(self.px(44.0));
+        let key = |part: u8| Identity::Control(control.id, part);
+        block.push(
+            key(0),
+            [0.0, 0.0, width, height],
+            Draw::Button {
+                enabled: control.enabled,
+            },
+        );
+        block.push(
+            key(1),
+            [0.0, 0.0, width, height],
+            Draw::Plate(
+                Plate {
+                    radius: self.corner().min(height as f32 / 2.0),
+                    fill,
+                    border: self.border(),
+                    edge: rim,
+                    blur: 0.0,
+                },
+                self.bare.then(|| self.shadow(12.0, 0.35)),
+            ),
+        );
+        let mut y = ((height - tall) / 2.0).round();
+        for (part, (set, value, tint)) in rows.into_iter().enumerate() {
+            let [wide, high] = set.size();
+            let x = if card {
+                side
+            } else {
+                ((width - wide) / 2.0).round()
+            };
+            let rect = [x, y, wide, high];
+            block.push(
+                key(2 + u8::try_from(part).unwrap_or(0)),
+                rect,
+                Draw::Marks(kind.marks(&set, tint, false)),
+            );
+            block.lines.push(Line {
+                text: value.to_owned(),
+                place: self.place,
+                pixels: set.pixels,
+                rect,
+            });
+            y += high + gap;
+        }
+        block.size = [width, height];
+        block
+    }
+
+    /// Space between two rows, more where one kind of thing ends and another begins.
+    fn gap(&self, before: &Row<'_>, after: &Row<'_>) -> f64 {
+        let page = self.place == Place::Page;
+        self.px(match (before, after) {
+            (Row::Control(..), Row::Control(..)) => 8.0,
+            (_, Row::Control(..)) | (Row::Control(..), _) if page => 30.0,
+            (_, Row::Control(..)) | (Row::Control(..), _) => 16.0,
+            (Row::Text(_, _, look), Row::Text(..)) if look.size.display() => 6.0,
+            (Row::Text(_, _, look), Row::Text(..)) if look.size == Size::Title => 6.0,
+            (Row::Text(..), Row::Text(..)) => 3.0,
+            _ => 9.0,
+        })
+    }
+
+    fn row(&self, kind: &mut Type, row: &Row<'_>, width: f64) -> Block {
+        let mut block = Block::default();
+        match row {
+            Row::Text(element, text, look) => {
+                let set = self.text(kind, text, look, width);
+                let [wide, tall] = set.size();
+                let x = match look.align {
+                    Align::Left => 0.0,
+                    Align::Center => ((width - wide) / 2.0).round(),
+                    Align::Right => width - wide,
+                };
+                let rect = [x, 0.0, wide, tall];
+                if look.paints(text) {
+                    let marks = kind.marks(&set, look.tint(), self.bare || look.panel.is_none());
+                    let key = Identity::Element(self.group, *element, 0);
+                    block.push(key, rect, Draw::Marks(marks));
+                    block.lines.push(Line {
+                        text: (*text).to_owned(),
+                        place: self.place,
+                        pixels: set.pixels,
+                        rect,
+                    });
+                }
+                block.size = [width, tall];
+            }
+            Row::Bar(element, fraction) => {
+                let height = self.px(9.0).max(3.0);
+                let radius = (height / 2.0) as f32;
+                let ink = linear(self.theme.ink);
+                let bar = |fill| Plate {
+                    radius,
+                    fill,
+                    ..Plate::default()
+                };
+                let track = if self.bare {
+                    [0.0, 0.004, 0.012, 0.6]
+                } else {
+                    [ink[0], ink[1], ink[2], 0.13]
+                };
+                let key = |part| Identity::Element(self.group, *element, part);
+                block.push(
+                    key(0),
+                    [0.0, 0.0, width, height],
+                    Draw::Plate(bar(track), None),
+                );
+                if *fraction > 0.0 {
+                    // Even a last sliver of health is a whole dot.
+                    let wide = (width * f64::from(*fraction)).round().max(height);
+                    let fill = linear(self.theme.accent);
+                    block.push(
+                        key(1),
+                        [0.0, 0.0, wide, height],
+                        Draw::Plate(bar(fill), None),
+                    );
+                }
+                block.size = [width, height];
+            }
+            Row::Prompts(prompts) => {
+                let set = self.prompts(kind, prompts, width);
+                let [wide, tall] = set.size;
+                let x = match self.place {
+                    _ if self.centred() => ((width - wide) / 2.0).round(),
+                    Place::TopRight | Place::Right | Place::BottomRight => width - wide,
+                    _ => 0.0,
+                };
+                block.absorb(set, [x, 0.0]);
+                block.size = [width, tall];
+            }
+            Row::Control(control, state) => {
+                let wide = if self.place == Place::Page {
+                    self.px(PAGE_BUTTON).min(width)
+                } else {
+                    width
+                };
+                let set = self.control(kind, control, *state, wide);
+                let tall = set.size[1];
+                block.absorb(set, [((width - wide) / 2.0).round(), 0.0]);
+                block.size = [width, tall];
+            }
+        }
+        block
+    }
+
+    /// The width a row asks for, given the most it may have.
+    fn natural(&self, kind: &mut Type, row: &Row<'_>, most: f64) -> f64 {
+        match row {
+            Row::Text(_, text, look) => {
+                // A display line may be as wide as the picture, other text keeps to the measure.
+                let limit = if look.size.display() {
+                    most
+                } else {
+                    most.min(self.px(MEASURE))
+                };
+                self.text(kind, text, look, limit).size()[0]
+            }
+            Row::Bar(..) => self.px(BAR),
+            Row::Prompts(prompts) => self.prompts(kind, prompts, most).size[0],
+            Row::Control(..) if self.place == Place::Page => self.px(PAGE_BUTTON),
+            Row::Control(control, _) => {
+                let label = kind.set(&control.label, self.strong(16.0), 1e6, Align::Left, true);
+                let detail = control.detail.as_ref().map_or(0.0, |detail| {
+                    kind.set(detail, self.plain(15.0), 1e6, Align::Left, true)
+                        .size()[0]
+                });
+                // A menu's buttons are as wide as a menu; one among a status display is not.
+                let least = self.px(match self.place {
+                    Place::Modal => 292.0,
+                    Place::Center => 232.0,
+                    _ => 112.0,
+                });
+                (label.size()[0].max(detail) + 2.0 * self.px(14.0))
+                    .clamp(least, self.px(400.0).max(least))
+            }
+        }
+        .min(most)
+    }
+
+    fn section(&self, kind: &mut Type, index: usize, section: &Section<'_>, most: f64) -> Block {
+        let modal = self.place == Place::Modal;
+        let padding = if section.panel.is_some() {
+            let points = f64::from(self.theme.padding) * if modal { 1.7 } else { 1.0 };
+            [
+                self.px(points),
+                self.px(points * if modal { 0.95 } else { 0.7 }),
+            ]
+        } else {
+            [0.0; 2]
+        };
+        let most = (most - 2.0 * padding[0]).max(1.0);
+        let width = section
+            .rows
+            .iter()
+            .map(|row| self.natural(kind, row, most))
+            .fold(0.0, f64::max)
+            .ceil();
+        let mut inside = Block::default();
+        let mut y = 0.0;
+        for (at, row) in section.rows.iter().enumerate() {
+            if at > 0 {
+                y += self.gap(&section.rows[at - 1], row);
+            }
+            let block = self.row(kind, row, width);
+            let tall = block.size[1];
+            inside.absorb(block, [0.0, y]);
+            y += tall;
+        }
+        let size = [width + 2.0 * padding[0], y + 2.0 * padding[1]];
+        let mut whole = Block::default();
+        if let Some(mut fill) = section.panel
+            && fill[3] > 0.0
+        {
+            if modal {
+                // Whoever reads a menu has stopped looking at the scene.
+                fill[3] = 1.0 - 0.3 * (1.0 - fill[3]);
+            }
+            let edge = linear(self.theme.border);
+            // A panel that fades takes its border and shadow with it.
+            let strength = (fill[3] / linear(self.theme.panel)[3].max(0.01)).min(1.0);
+            whole.push(
+                Identity::Panel(self.group, index),
+                [0.0, 0.0, size[0], size[1]],
+                Draw::Plate(
+                    Plate {
+                        radius: if modal {
+                            1.6 * self.corner()
+                        } else {
+                            self.corner()
+                        }
+                        .min(size[1] as f32 / 2.0),
+                        fill,
+                        border: self.border(),
+                        edge: [edge[0], edge[1], edge[2], edge[3] * strength],
+                        blur: 0.0,
+                    },
+                    Some(self.shadow(if modal { 36.0 } else { 14.0 }, 0.34 * strength)),
+                ),
+            );
+        }
+        whole.absorb(inside, padding);
+        whole.size = size;
+        whole
+    }
+}
+
+/// How the controls of one group and those after it are held.
+fn held<'a>(scene: &Scene<'a>, index: usize) -> &'a [State] {
+    let before = scene.groups[..index]
+        .iter()
+        .flat_map(|group| &group.elements)
+        .filter(|element| matches!(element, Element::Control(_)))
+        .count();
+    &scene.held[before..]
+}
+
+/// Split a group into runs of rows on the same panel.
+fn sections<'a>(group: &'a Group, theme: &Theme, held: &[State]) -> Vec<Section<'a>> {
+    let mut held = held.iter().copied();
+    let setting = group.setting(theme);
+    let shared = (!setting.bare).then(|| linear(theme.panel));
+    let mut sections: Vec<Section<'a>> = Vec::new();
+    for (index, element) in group.elements.iter().enumerate() {
+        let (panel, row) = match element {
+            Element::Text(text, rank, style) => {
+                let look = Look::of(style.as_ref(), *rank, setting);
+                // A modal is one panel, whatever its texts say.
+                let panel = if group.place == Place::Modal {
+                    shared
+                } else {
+                    look.panel_tint()
+                };
+                (panel, Row::Text(index, text, look))
+            }
+            Element::Bar(fraction) => (shared, Row::Bar(index, *fraction)),
+            Element::Prompt(prompt) => (shared, Row::Prompts(vec![(index, prompt)])),
+            Element::Control(control) => (
+                shared,
+                Row::Control(control, held.next().unwrap_or(State::Idle)),
+            ),
+        };
+        let bits = |panel: Option<[f32; 4]>| panel.map(|tint| tint.map(f32::to_bits));
+        match sections.last_mut() {
+            Some(last) if bits(last.panel) == bits(panel) => match (last.rows.last_mut(), row) {
+                (Some(Row::Prompts(before)), Row::Prompts(more)) => before.extend(more),
+                (_, row) => last.rows.push(row),
+            },
+            _ => sections.push(Section {
+                panel,
+                rows: vec![row],
+            }),
+        }
+    }
+    sections
+}
+
+/// Whether anything of a group is drawn: a line faded to nothing keeps no room.
+fn seen(group: &Group, theme: &Theme) -> bool {
+    let setting = group.setting(theme);
+    group.elements.iter().any(|element| match element {
+        Element::Text(text, rank, style) => Look::of(style.as_ref(), *rank, setting).paints(text),
+        _ => true,
+    })
+}
+
+/// The groups of one place, one under another in the order they were described.
+fn stack(
+    kind: &mut Type,
+    scene: &Scene<'_>,
+    place: Place,
+    [most, tall]: [f64; 2],
+) -> Option<Block> {
+    let groups: Vec<_> = scene
+        .groups
+        .iter()
+        .enumerate()
+        .filter(|(_, group)| group.place == place && seen(group, scene.theme))
+        .collect();
+    if groups.is_empty() {
+        return None;
+    }
+    let mut whole = Block::default();
+    for reduced in REDUCED {
+        let unit = scene.canvas.unit * reduced;
+        let blocks: Vec<_> = groups
+            .iter()
+            .flat_map(|&(index, group)| {
+                let column = Column {
+                    theme: scene.theme,
+                    unit,
+                    group: index,
+                    place,
+                    bare: group.setting(scene.theme).bare,
+                };
+                sections(group, scene.theme, held(scene, index))
+                    .iter()
+                    .enumerate()
+                    .map(|(at, section)| column.section(kind, at, section, most.floor()))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let width = blocks.iter().map(|block| block.size[0]).fold(0.0, f64::max);
+        whole = Block::default();
+        let mut y = 0.0;
+        for (at, block) in blocks.into_iter().enumerate() {
+            if at > 0 {
+                y += (BETWEEN * unit).round();
+            }
+            let [wide, high] = block.size;
+            let x = match across(place) {
+                Across::Left => 0.0,
+                Across::Centre => ((width - wide) / 2.0).round(),
+                Across::Right => width - wide,
+            };
+            whole.absorb(block, [x, y]);
+            y += high;
+        }
+        whole.size = [width, y];
+        if y <= tall {
+            break;
+        }
+    }
+    Some(whole)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Across {
+    Left,
+    Centre,
+    Right,
+}
+
+const fn across(place: Place) -> Across {
+    match place {
+        Place::TopLeft | Place::Left | Place::BottomLeft => Across::Left,
+        Place::TopRight | Place::Right | Place::BottomRight => Across::Right,
+        _ => Across::Centre,
+    }
+}
+
+/// Place a whole interface.
+pub(super) fn place(kind: &mut Type, scene: &Scene<'_>) -> Placed {
+    let mut canvas = scene.canvas;
+    loop {
+        let placed = place_on(kind, scene, canvas);
+        if !kind.atlas.full() {
+            kind.forget_unused();
+            return placed;
+        }
+        // The page holds letters no longer on the screen. Start it again with only these.
+        kind.atlas.restart();
+        let placed = place_on(kind, scene, canvas);
+        if !kind.atlas.full() || canvas.unit < 1.0 {
+            kind.forget_unused();
+            return placed;
+        }
+        // More different letters than a page holds this large. Smaller ones beat missing ones.
+        canvas.unit = (canvas.unit * 12.0).round() / 16.0;
+        kind.atlas.restart();
+    }
+}
+
+fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
+    let mut placed = Placed::default();
+    let scene = &Scene { canvas, ..*scene };
+    let [left, top, right, bottom] = canvas.safe();
+    let room = [(right - left).max(1.0), (bottom - top).max(1.0)];
+    let between = (BETWEEN * canvas.unit).round();
+    let buttons = touch(kind, scene, &mut placed);
+    let rows = [
+        [Place::TopLeft, Place::TopCenter, Place::TopRight],
+        [Place::Left, Place::Center, Place::Right],
+        [Place::BottomLeft, Place::BottomCenter, Place::BottomRight],
+    ];
+    for (row, places) in rows.into_iter().enumerate() {
+        // Two groups in one row share its width between them.
+        let wanted = |place: Place| scene.groups.iter().any(|group| group.place == place);
+        let shared = wanted(places[0]) && wanted(places[2]);
+        let most = [
+            if shared {
+                (room[0] - between) / 2.0
+            } else {
+                room[0]
+            },
+            room[0],
+        ];
+        let mut blocks = places.map(|place| {
+            let middle = across(place) == Across::Centre;
+            stack(kind, scene, place, [most[usize::from(middle)], room[1]])
+        });
+        let sides = [&blocks[0], &blocks[2]].map(|side| side.as_ref().map(|block| block.size));
+        // A middle group that would touch one at the side moves past it, toward the centre.
+        let aside = blocks[1].as_ref().map_or(0.0, |middle| {
+            let start = left + (room[0] - middle.size[0]) / 2.0;
+            let mut clear: f64 = 0.0;
+            if row != 1 {
+                if let Some([wide, tall]) = sides[0]
+                    && left + wide + between > start
+                {
+                    clear = clear.max(tall + between);
+                }
+                if let Some([wide, tall]) = sides[1]
+                    && right - wide - between < start + middle.size[0]
+                {
+                    clear = clear.max(tall + between);
+                }
+            }
+            clear
+        });
+        for (column, block) in blocks.iter_mut().enumerate() {
+            let Some(block) = block.take() else { continue };
+            let [wide, tall] = block.size;
+            let x = match column {
+                0 => left,
+                1 => left + ((room[0] - wide) / 2.0).round(),
+                _ => right - wide,
+            };
+            let aside = if column == 1 { aside } else { 0.0 };
+            let mut y = match row {
+                0 => top + aside,
+                1 => top + ((room[1] - tall) / 2.0).round(),
+                _ => bottom - tall - aside,
+            };
+            if row == 2 {
+                // A thumb's buttons stay free.
+                for [from, over, to, under] in &buttons {
+                    if x < *to && x + wide > *from && y < *under && y + tall > *over {
+                        y = (over - between - tall).round();
+                    }
+                }
+            }
+            let mut set = Block::default();
+            set.absorb(block, [x.round(), y.round()]);
+            placed.items.extend(set.items);
+            placed.lines.extend(set.lines);
+        }
+    }
+    let page = scene.groups.iter().any(|group| group.place == Place::Page);
+    if page || scene.groups.iter().any(|group| group.place == Place::Modal) {
+        placed.over.push(Item {
+            key: Identity::Scrim,
+            rect: [0.0, 0.0, canvas.extent[0], canvas.extent[1]],
+            draw: Draw::Plate(
+                Plate {
+                    fill: [0.004, 0.008, 0.018, if page { 0.46 } else { 0.6 }],
+                    ..Plate::default()
+                },
+                None,
+            ),
+        });
+        for place in [Place::Page, Place::Modal] {
+            let Some(block) = stack(kind, scene, place, room) else {
+                continue;
+            };
+            let [wide, tall] = block.size;
+            let mut set = Block::default();
+            set.absorb(
+                block,
+                [
+                    left + ((room[0] - wide) / 2.0).round(),
+                    top + ((room[1] - tall) / 2.0).round(),
+                ],
+            );
+            placed.over.extend(set.items);
+            placed.lines.extend(set.lines);
+        }
+    }
+    placed.cut = placed
+        .lines
+        .iter()
+        .filter(|line| {
+            let [x, y, wide, tall] = line.rect;
+            x < 0.0 || y < 0.0 || x + wide > canvas.extent[0] || y + tall > canvas.extent[1]
+        })
+        .map(|line| line.text.clone())
+        .collect();
+    placed
+}
+
+/// The virtual stick and buttons, and the boxes the buttons keep, left, top, right and bottom.
+fn touch(kind: &mut Type, scene: &Scene<'_>, placed: &mut Placed) -> Vec<[f64; 4]> {
+    let Some(overlay) = scene.touch else {
+        return Vec::new();
+    };
+    let point = scene.canvas.touch;
+    let mut disc = |key, center: [f32; 2], radius: f64, fill, edge, border: f64| {
+        let [x, y] = center.map(|at| f64::from(at) * point);
+        let radius = radius * point;
+        placed.items.push(Item {
+            key,
+            rect: [x - radius, y - radius, 2.0 * radius, 2.0 * radius].map(f64::round),
+            draw: Draw::Plate(
+                Plate {
+                    radius: length(radius),
+                    fill,
+                    border: length(border * point),
+                    edge,
+                    blur: 0.0,
+                },
+                None,
+            ),
+        });
+    };
+    if let Some(stick) = overlay.stick {
+        let radius = f64::from(stick.radius);
+        disc(
+            Identity::TouchStick(0),
+            stick.center,
+            radius,
+            [0.003, 0.010, 0.025, 0.45],
+            [0.70, 0.87, 1.0, 0.75],
+            2.0,
+        );
+        disc(
+            Identity::TouchStick(1),
+            [0, 1].map(|axis| stick.center[axis] + stick.knob[axis]),
+            radius * 0.44,
+            [0.90, 0.95, 1.0, 0.9],
+            [1.0, 1.0, 1.0, 1.0],
+            1.0,
+        );
+    }
+    let mut boxes = Vec::new();
+    for (index, button) in overlay.buttons.iter().enumerate() {
+        let radius = f64::from(button.radius);
+        let (fill, edge) = if button.pressed {
+            ([0.70, 0.85, 1.0, 0.85], [1.0; 4])
+        } else {
+            ([0.003, 0.010, 0.025, 0.62], [0.70, 0.87, 1.0, 0.75])
+        };
+        disc(
+            Identity::TouchButton(index, 0),
+            button.center,
+            radius,
+            fill,
+            edge,
+            2.0,
+        );
+        let [x, y] = button.center.map(|at| f64::from(at) * point);
+        let reach = radius * point;
+        boxes.push([x - reach, y - reach, x + reach, y + reach]);
+    }
+    for (index, button) in overlay.buttons.iter().enumerate() {
+        let [x, y] = button.center.map(|at| f64::from(at) * point);
+        let inside = (2.0 * f64::from(button.radius) - 8.0) * point;
+        let mut voice = Voice {
+            heading: true,
+            pixels: pixels(14.0 * point),
+        };
+        let wide = kind
+            .set(button.label, voice, 1e6, Align::Left, false)
+            .size()[0];
+        if wide > inside {
+            voice.pixels = pixels(14.0 * point * inside / wide);
+        }
+        let set = kind.set(button.label, voice, 1e6, Align::Left, false);
+        let [wide, tall] = set.size();
+        let ink = if button.pressed {
+            [0.01, 0.02, 0.04, 1.0]
+        } else {
+            [0.94, 0.97, 1.0, 1.0]
+        };
+        placed.items.push(Item {
+            key: Identity::TouchButton(index, 1),
+            rect: [
+                (x - wide / 2.0).round(),
+                (y - tall / 2.0).round(),
+                wide,
+                tall,
+            ],
+            draw: Draw::Marks(kind.marks(&set, ink, false)),
+        });
+    }
+    boxes
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a control's radius in output pixels fits f32"
+)]
+fn length(pixels: f64) -> f32 {
+    pixels as f32
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a label's size is a small positive number of pixels"
+)]
+fn pixels(size: f64) -> u32 {
+    size.round().max(8.0) as u32
+}

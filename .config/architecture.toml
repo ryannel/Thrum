@@ -875,13 +875,13 @@ target_cost = "Authoring-only during font cooking"
 requirement = "=0.50.0"
 license = "MIT OR Apache-2.0"
 purpose = "Read outline metrics and draw light-hinted glyph paths"
-target_cost = "Authoring-only during font cooking"
+target_cost = "Font cooking, and the interface on every target: each letter is drawn once at each size, on the CPU"
 
 [external_dependencies.zeno]
 requirement = "=0.3.3"
 license = "Apache-2.0 OR MIT"
 purpose = "Rasterise glyph paths and their strokes to coverage masks"
-target_cost = "Authoring-only during font cooking"
+target_cost = "Font cooking, and the interface on every target: each letter is drawn once at each size, on the CPU"
 
 [external_dependencies.unicode-normalization]
 requirement = "=0.1.26"
@@ -952,5 +952,5 @@ target_cost = "Authoring-only audio cooker, with FFT support disabled"
 [external_dependencies.miniz_oxide]
 requirement = "=0.9.1"
 license = "MIT OR Zlib OR Apache-2.0"
-purpose = "Decode the bounded bundled SDK font product once when a game declares an interface"
+purpose = "Inflate the SDK's font file once when a game declares an interface"
 target_cost = "Mac and Web SDK ui feature only; one startup inflate, no per-picture decode"
