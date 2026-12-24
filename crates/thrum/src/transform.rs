@@ -703,6 +703,8 @@ pub(crate) trait Transform: Component + Copy {
     fn residual(self, expected: Self, parent: Self) -> (Num, Num);
     /// Whether both turn and size what is attached to them alike.
     fn keeps_frame(self, other: Self) -> bool;
+    /// Whether both stand in one place, turned alike, whatever their scales.
+    fn same_place(self, other: Self) -> bool;
 }
 
 impl Transform for Transform2d {
@@ -710,6 +712,10 @@ impl Transform for Transform2d {
 
     fn keeps_frame(self, other: Self) -> bool {
         self.turn == other.turn && self.scale == other.scale
+    }
+
+    fn same_place(self, other: Self) -> bool {
+        self.position == other.position && self.turn == other.turn
     }
 
     fn compose(self, local: Self) -> Self {
@@ -754,6 +760,10 @@ impl Transform for Transform3d {
 
     fn keeps_frame(self, other: Self) -> bool {
         self.rotation == other.rotation && self.scale == other.scale
+    }
+
+    fn same_place(self, other: Self) -> bool {
+        self.position == other.position && self.rotation == other.rotation
     }
 
     fn compose(self, local: Self) -> Self {

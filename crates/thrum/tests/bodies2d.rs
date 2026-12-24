@@ -1778,7 +1778,80 @@ fn a_body_on_a_moving_body_is_carried_once() {
         "{rides:?} {falls:?}"
     );
     steps(&mut game, 240);
-    assert!(body(&game, above).asleep());
     let rests = stands(&mut game, above);
     assert!(near(rests.position.y, num(0.5), 0.02), "{rests:?}");
+    // It stays asleep, even once what it is on drives away by its own velocity.
+    for tick in 0..120 {
+        assert!(body(&game, above).asleep(), "awake at {tick}");
+        if tick == 60 {
+            game.run(move |mut bodies: Query<'_, &mut Body2d>| {
+                let below = bodies.get_mut(below).expect("the carrier");
+                below.set_velocity(vec2(-3, 0));
+            })
+            .expect("a push");
+        }
+        steps(&mut game, 1);
+    }
+    let left = stands(&mut game, above);
+    assert!(near(left.position.x, rests.position.x, 0.001), "{left:?}");
+    assert!(at(&game, below).position.x < num(-0.5));
+}
+
+/// Sails and turns from the second tick.
+fn sail(mut arms: Query<'_, &mut Transform2d, With<Arm>>, tick: Tick) {
+    let sails = tick.number() > tick_no(1);
+    for at in arms.iter_mut().filter(|_| sails) {
+        at.position.x += num(0.05);
+        at.turn = at.turn + Angle::degrees(3);
+    }
+}
+
+// (13) A kinematic body on something that moves goes by its own velocity and spin as well, at the
+// rate it does on something still: while a rule carries it and while the step does. A rule's write
+// to it is where it ends the tick, and it goes on from there.
+#[test]
+fn a_kinematic_child_goes_by_its_own_velocity_on_what_carries_it() {
+    let mut game = start(|scene| {
+        scene.physics2d(Physics2d::gravity(Vec2::ZERO));
+        scene.rules((sail, physics::step));
+    });
+    let flying = |y: i32, body: Body2d| {
+        let body = body.moving(vec2(3, 1)).spinning(0.5);
+        (Transform2d::at(0, y), body, Collider2d::circle(0.5))
+    };
+    let mounted = Transform2d::at(2, 1);
+    let ships = [
+        game.spawn((Transform2d::ORIGIN,)),
+        game.spawn((Transform2d::at(0, 40), Arm)),
+        game.spawn(flying(80, Body2d::kinematic())),
+        game.spawn(flying(120, Body2d::dynamic())),
+    ];
+    let lifts = ships.map(|ship| {
+        let lift = Body2d::kinematic().moving(vec2(0.5, 1)).spinning(1);
+        let lift = game.spawn((mounted, lift, Collider2d::rect(1, 0.2)));
+        let lift = lift.expect("a lift");
+        attached(&mut game, lift, ship.expect("a ship"), mounted);
+        lift
+    });
+    steps(&mut game, 40);
+    let still = at(&game, lifts[0]);
+    let gone = still.position - mounted.position;
+    let expected = vec2(num(0.5), 1) * num(40.0 / 60.0);
+    assert!(gone.distance(expected) < num(0.001), "{gone:?}");
+    assert!(near(still.turn.direction().x, num(-0.5), 0.001));
+    for lift in lifts {
+        let on = at(&game, lift);
+        let apart = on.position.distance(still.position);
+        assert!(apart < num(0.0005), "{on:?} {still:?}");
+        let turned = on.turn.direction().distance(still.turn.direction());
+        assert!(turned < num(0.0005), "{on:?} {still:?}");
+    }
+
+    let put = Transform2d::at(-1, 2);
+    game.set(lifts[1], put).expect("a write");
+    steps(&mut game, 1);
+    assert_eq!(at(&game, lifts[1]), put);
+    steps(&mut game, 1);
+    let gone = at(&game, lifts[1]).position - put.position;
+    assert!(near(gone.length(), num(1.118 / 60.0), 0.001), "{gone:?}");
 }

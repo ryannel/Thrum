@@ -58,6 +58,53 @@ pub(crate) trait Rigid: Component {
     fn mark_support_changed(&mut self);
 }
 
+/// How a body whose entity is attached to another stands on it: the two transforms that its place
+/// in the world was last worked out from. It tells the step a rule's write to the entity from the
+/// parent's own motion, whatever the world's place rounds to.
+#[derive(Data, Copy)]
+pub(crate) struct Seat<T: Transform> {
+    /// What the entity is attached to.
+    pub(crate) parent: Entity,
+    /// Where that stands in the world.
+    pub(crate) onto: T,
+    /// The entity's own transform, relative to it.
+    pub(crate) own: T,
+}
+
+/// What moved a body since its last step.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Moved {
+    /// A rule wrote the entity's own transform.
+    Itself,
+    /// What the entity is attached to moved, turned or grew, and the entity went with it.
+    WithParent,
+    /// The entity was attached or let go, and is in its new place without going there.
+    Rehung,
+}
+
+impl<T: Transform> Seat<T> {
+    /// The entity's place in the world.
+    pub(crate) fn place(self) -> T {
+        self.onto.compose(self.own)
+    }
+
+    /// What moved a body since it stood as `was`. The caller knows whether one that is attached to
+    /// nothing has left its place.
+    pub(crate) fn moved(was: Option<Self>, now: Option<Self>, left: bool) -> Option<Moved> {
+        match (was, now) {
+            (None, None) => left.then_some(Moved::Itself),
+            (Some(was), Some(now)) if was.parent == now.parent => {
+                if was.own.same_place(now.own) {
+                    (was.onto != now.onto).then_some(Moved::WithParent)
+                } else {
+                    Some(Moved::Itself)
+                }
+            }
+            _ => Some(Moved::Rehung),
+        }
+    }
+}
+
 /// Bodies whose colliders a rule changed, to be written once the colliders are.
 pub(crate) type Reshaped = Box<dyn FnOnce(&mut Context<'_, '_>) -> Result>;
 /// Rows a rule wrote, each the entity's handle and the component's new value.

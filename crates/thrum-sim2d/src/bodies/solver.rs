@@ -8,7 +8,7 @@
 use super::collide::{Manifold, collide};
 use super::contacts::{ContactEvent, ContactEventKind, Contacts, KeptPoint, Pair};
 use super::math::{add, cross, dot, half, length, scale, spin, sub, vector};
-use super::{BodyEntry, BodyKind, Rotation, Settings};
+use super::{Body, BodyEntry, BodyKind, Rotation, Settings};
 use crate::{Circle, CircleIndex};
 use thrum_core::{
     StableId,
@@ -80,6 +80,34 @@ struct Motion {
     turned: Rotation,
     inverse_mass: N,
     inverse_inertia: N,
+}
+
+impl Motion {
+    /// Go on for a sub-step at the velocities it has.
+    fn advance(&mut self, h: N) {
+        self.moved = add(self.moved, scale(self.linear, h));
+        self.turned = self.turned.advance(h * self.angular);
+    }
+}
+
+impl Body {
+    /// Where a tick takes a body that nothing pushes, at the velocities it has. A kinematic body
+    /// ends a step here to the bit.
+    pub fn coasted(&self, settings: &Settings) -> (Vector, Rotation) {
+        let mut motion = Motion {
+            linear: self.linear,
+            angular: self.angular,
+            ..Motion::default()
+        };
+        let h = settings.substep();
+        for _ in 0..settings.substeps {
+            motion.advance(h);
+        }
+        (
+            add(self.position, motion.moved),
+            self.rotation.then(motion.turned),
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -584,7 +612,7 @@ impl BodyStep {
 
     fn prepare(&mut self, settings: &Settings, bodies: &[BodyEntry], contacts: &Contacts) {
         let substeps = N::from_i32(i32::try_from(settings.substeps).expect("bounded substeps"));
-        let h = settings.tick / substeps;
+        let h = settings.substep();
         let hertz = CONTACT_HERTZ.min(substeps / settings.tick / N::from_i32(4));
         let moving_soft = Soft::new(hertz, DAMPING_RATIO, h);
         let fixed_soft = Soft::new(hertz * N::from_i32(2), DAMPING_RATIO, h);
@@ -722,7 +750,7 @@ impl BodyStep {
 
     fn solve(&mut self, settings: &Settings, bodies: &[BodyEntry]) {
         let substeps = N::from_i32(i32::try_from(settings.substeps).expect("bounded substeps"));
-        let h = settings.tick / substeps;
+        let h = settings.substep();
         let inverse_h = substeps / settings.tick;
         let gravity = settings.gravity;
         self.stats.solved = self
@@ -766,9 +794,7 @@ impl BodyStep {
                 if !self.active[rank] {
                     continue;
                 }
-                let motion = &mut self.motions[rank];
-                motion.moved = add(motion.moved, scale(motion.linear, h));
-                motion.turned = motion.turned.advance(h * motion.angular);
+                self.motions[rank].advance(h);
             }
             self.solve_contacts(inverse_h, false, substep % 2 == 1);
             for c in &mut self.constraints {

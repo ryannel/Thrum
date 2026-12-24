@@ -828,3 +828,207 @@ fn a_body_on_a_moving_body_is_carried_once_and_sleeps() -> Result {
     assert!(close(stands(&mut game, rider).position.y, 0.5, 0.02));
     Ok(())
 }
+
+/// A crate on the ground is put to sleep by the step once, however what it is attached to is
+/// placed, and so is a pile whose top crate is attached. What it is attached to may even drive
+/// away by its own velocity.
+#[test]
+fn an_attached_body_at_rest_falls_asleep_once_and_stays_asleep() -> Result {
+    let mut game = yard();
+    let still = Transform3d::at(3, 2, 1);
+    let turned = still.turned_y(Angle::degrees(33));
+    let parents = [
+        still,
+        turned,
+        still.facing(vec3(1, 1, 0)),
+        turned.scaled(1.7),
+        turned.scaled(0.3),
+    ];
+    let mut resting = Vec::new();
+    for (row, place) in (1..).zip(parents) {
+        let parent = game.spawn((Transform3d {
+            position: place.position + vec3(0, 0, 10 * row),
+            ..place
+        },))?;
+        let hung = game.spawn(crate_at(0, 0, 0))?;
+        hang(&mut game, hung, parent, Transform3d::at(1, 0, 0));
+        resting.push(hung);
+    }
+    let cart = game.spawn((
+        Transform3d::at(0, 5, -10),
+        Body3d::kinematic().moving(vec3(1, 0, 0)),
+        Collider3d::cuboid(1, 1, 1),
+    ))?;
+    let trailer = game.spawn(crate_at(0, 0, 0))?;
+    hang(&mut game, trailer, cart, Transform3d::at(0, num(-4.5), 0));
+    resting.push(trailer);
+    for level in 0..5 {
+        resting.push(game.spawn(crate_at(20, Num::from(level) + num(0.5), 0))?);
+    }
+    let pole = game.spawn((turned,))?;
+    let top = *resting.last().expect("a pile");
+    game.run(move |mut entities: Entities<'_>| {
+        entities.attach(top).to(pole).keep_world();
+    })?;
+
+    // The step puts to sleep what has been still for half a second.
+    game.step_ticks(150)?;
+    let places: Vec<_> = resting.iter().map(|&crate_| at(&game, crate_)).collect();
+    for _ in 0..150 {
+        game.step()?;
+        for (index, &crate_) in resting.iter().enumerate() {
+            assert!(body(&game, crate_).asleep(), "crate {index} is awake");
+        }
+    }
+    for (&crate_, place) in resting.iter().zip(places) {
+        assert!(crate_ == trailer || at(&game, crate_) == place);
+    }
+    let left = stands(&mut game, trailer).position;
+    assert!(
+        close(left.x, 0, 0.01) && close(left.z, -10, 0.01),
+        "{left:?}"
+    );
+    Ok(())
+}
+
+#[derive(Component)]
+struct Ship;
+
+/// Sails, yaws and rolls from the second tick.
+fn sail(mut ships: Query<'_, &mut Transform3d, With<Ship>>, tick: Tick) {
+    let sails = tick.number() > Tick::test(1).number();
+    for at in ships.iter_mut().filter(|_| sails) {
+        at.position.x += num(0.05);
+        at.turn_y(Angle::degrees(3));
+        at.rotation = at.rotation * Rot3::facing(vec3(0, 0.02, -1));
+    }
+}
+
+/// A lift climbs a ship's mast and a rotor turns on it at the rate it does on a still ship:
+/// while a rule moves and turns the ship, and while the step does. A rule's write to the lift
+/// itself is where it ends the tick, and it goes on from there.
+#[test]
+fn a_kinematic_child_goes_by_its_own_velocity_on_what_carries_it() -> Result {
+    let mut game = started(|scene| {
+        scene.physics3d(Physics3d::gravity(Vec3::ZERO));
+        scene.rules((sail, physics3d::step));
+    });
+    let flying = |z: i32, body: Body3d| {
+        let body = body.moving(vec3(3, 1, 0)).spinning(vec3(0, 0.5, 0.1));
+        (Transform3d::at(0, 0, z), body, Collider3d::sphere(0.5))
+    };
+    let ships = [
+        game.spawn((Transform3d::ORIGIN,))?,
+        game.spawn((Transform3d::at(0, 0, 40), Ship))?,
+        game.spawn(flying(80, Body3d::kinematic()))?,
+        game.spawn(flying(120, Body3d::dynamic()))?,
+    ];
+    let mounted = Transform3d::at(2, 1, 0);
+    let lifts = ships.map(|ship| {
+        let lift = Body3d::kinematic()
+            .moving(vec3(0.5, 1, 0))
+            .spinning(vec3(0, 1, 0));
+        let lift = game.spawn((mounted, lift, Collider3d::cuboid(1, 0.2, 0.2)));
+        let lift = lift.expect("a lift");
+        hang(&mut game, lift, ship, mounted);
+        lift
+    });
+    game.step_ticks(40)?;
+    let still = at(&game, lifts[0]);
+    let gone = still.position - mounted.position;
+    let expected = vec3(num(0.5), 1, 0) * num(40.0 / 60.0);
+    assert!(gone.distance(expected) < num(0.001), "{gone:?}");
+    let blade = vec3(1, 0, 0);
+    for lift in lifts {
+        let on = at(&game, lift);
+        let apart = on.position.distance(still.position);
+        assert!(apart < num(0.0005), "{on:?} {still:?}");
+        let turned = on
+            .rotation
+            .rotate(blade)
+            .distance(still.rotation.rotate(blade));
+        assert!(turned < num(0.0005), "{on:?} {still:?}");
+    }
+
+    let put = Transform3d::at(-1, 2, 0);
+    game.set(lifts[1], put)?;
+    game.step()?;
+    assert_eq!(at(&game, lifts[1]), put);
+    game.step()?;
+    let gone = at(&game, lifts[1]).position - put.position;
+    let expected = vec3(num(0.5), 1, 0) / 60;
+    assert!(gone.distance(expected) < num(0.001), "{gone:?}");
+    Ok(())
+}
+
+/// A hatch, which shrinks by a step a tick to an exact zero or by a share of what is left.
+#[derive(Component)]
+struct Hatch {
+    exact: bool,
+}
+
+fn open_and_close(mut hatches: Query<'_, (&mut Transform3d, &Hatch)>, tick: Tick) {
+    let step = num(1.0 / 30.0);
+    for (at, hatch) in &mut hatches {
+        at.scale = if tick.number() > Tick::test(150).number() {
+            (at.scale + step).min(1)
+        } else if hatch.exact {
+            (at.scale - step).max(0)
+        } else {
+            at.scale * num(0.7)
+        };
+    }
+}
+
+/// Pushes the blocks hard upward for as long as they are gone.
+fn heave(mut blocks: Query<'_, &mut Body3d, With<Hero>>, tick: Tick) {
+    let now = tick.number();
+    if now > Tick::test(60).number() && now < Tick::test(140).number() {
+        blocks
+            .iter_mut()
+            .for_each(|body| body.push(vec3(0, 5000, 0)));
+    }
+}
+
+/// A body whose parent shrinks to nothing leaves the world: what stood on it falls, and no push
+/// is saved up for it. It is back as its parent grows, and lifts what lies there.
+#[test]
+fn a_body_goes_and_comes_back_with_the_size_of_its_parent() -> Result {
+    let mut game = started(|scene| {
+        scene.ground(Ground::flat().on(STONE));
+        scene.rules((open_and_close, heave, physics3d::step));
+    });
+    let mount = Transform3d::at(0, 0.5, 0);
+    let mut columns = Vec::new();
+    for (column, kind) in (0..).zip([
+        Body3d::kinematic(),
+        Body3d::fixed(),
+        Body3d::dynamic(),
+        Body3d::dynamic().upright(),
+    ]) {
+        for exact in [false, true] {
+            let x = 8 * column + 4 * i32::from(exact);
+            let hatch = game.spawn((Transform3d::at(x, 0, 0), Hatch { exact }))?;
+            let block = game.spawn((mount, kind, Collider3d::cuboid(1, 1, 1), Hero))?;
+            hang(&mut game, block, hatch, mount);
+            columns.push((block, game.spawn(crate_at(x, 1.5, 0))?));
+        }
+    }
+    game.step_ticks(145)?;
+    for &(_, above) in &columns {
+        let fell = at(&game, above).position.y;
+        assert!(close(fell, 0.5, 0.02), "{fell:?}");
+    }
+    game.step_ticks(120)?;
+    for (block, above) in columns {
+        let (stood, lifted) = (stands(&mut game, block), at(&game, above));
+        assert_eq!(stood.scale, Num::ONE);
+        // Two crates that are pushed apart may end side by side, but neither was flung.
+        assert!(stood.position.y < num(1.6), "{stood:?}");
+        assert!(stood.position.distance(lifted.position) > num(0.9));
+        if !body(&game, block).is_dynamic() {
+            assert!(close(lifted.position.y, 1.5, 0.15), "{lifted:?}");
+        }
+    }
+    Ok(())
+}

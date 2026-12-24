@@ -579,7 +579,8 @@ impl BodyState {
         (self.force, self.torque)
     }
 
-    pub(crate) fn clear_applied(&mut self) {
+    /// Forget the forces and torques that were to push the body in the next step.
+    pub fn clear_applied(&mut self) {
         self.force = Vector3::ZERO;
         self.torque = Vector3::ZERO;
     }

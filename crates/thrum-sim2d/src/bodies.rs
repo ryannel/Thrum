@@ -400,6 +400,11 @@ impl Settings {
             cell: N::from_i32(2),
         }
     }
+
+    /// Seconds in a sub-step.
+    fn substep(&self) -> N {
+        self.tick / N::from_i32(i32::try_from(self.substeps).expect("bounded substeps"))
+    }
 }
 
 fn kind_code(kind: BodyKind) -> u8 {

@@ -262,9 +262,15 @@ A collider on a child goes where its parent takes it, turned and scaled, and `Sp
 adds nothing to the parent's body: a body has the one shape on its own entity.
 
 A child can have a body of its own. The step moves it in the world, among the other bodies, and writes its
-`Transform2d` back relative to its parent. A kinematic body on a character's arm is a shield that shoves what
-the arm swings it into. A dynamic body on a moving parent is carried with it and falls and collides as it
-goes; nothing joins the two, so detach it to throw it.
+`Transform2d` back relative to its parent:
+
+- A kinematic child goes where its parent takes it, and shoves what is in the way: a shield on a character's arm.
+  Its own velocity and spin come on top. A lift with a velocity climbs the mast of a ship that sails, and a rotor
+  with a spin turns on a helicopter that flies, at the rate they have on one that stands. You give the velocity in
+  the world, as for any body, and it goes round with the parent as that turns. A rule that writes the child's own
+  `Transform2d` moves it there in that tick instead.
+- A dynamic child is carried by a parent that a rule moves, and falls and collides as it goes. On a parent that has
+  a body, the step moves each by itself. Nothing joins the two, so detach the child to throw it.
 
 The step takes a body's place and turn and not its scale. Size a body with its collider, and keep the
 `scale` of a body and of what it is attached to at 1, so that `Space2d` and the picture agree with it.
@@ -387,7 +393,8 @@ What differs in 3D:
   come from where its parts are. `Collider3d` has no polygon.
 - **Parts.** A child's body is stepped in the world and its `Transform3d` stays relative to its parent, as
   [in 2D](#bodies-and-parts). Its shape takes its parents' scale as well as its own, so a part of a grown
-  machine is as large to the step as it looks.
+  machine is as large to the step as it looks. A part whose parent shrinks to nothing leaves the world, so what
+  stood on it falls, and it is back as the parent grows. Its own scale may never be 0.
 - **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
   turns a top half a turn a second.
 - **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is

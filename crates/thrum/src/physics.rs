@@ -31,7 +31,7 @@ use thrum_sim2d::{
 use crate::{
     Angle, Collider2d, Data, Emit, Entity, Family, Level2d, Num, Query, Res, ResMut, Tick,
     Transform2d, Vec2,
-    data::{DataReader, DataWriter, InvalidData},
+    data::{DataReader, DataWriter, InvalidData, Stored},
     entity::family::Climb,
     space::{Geometry, from_planar, planar},
     transform::Transform as _,
@@ -42,7 +42,9 @@ mod rigid;
 
 #[doc(hidden)]
 pub use rigid::Hooks;
-pub(crate) use rigid::{MOVED, Rigid, SETTINGS, bodies, check_edited, refused, settle_written};
+pub(crate) use rigid::{
+    MOVED, Moved, Rigid, SETTINGS, Seat, bodies, check_edited, refused, settle_written,
+};
 
 /// Stable identities at and above this are the level's pieces, so a body always comes
 /// first in a pair it makes with the level.
@@ -104,12 +106,12 @@ pub struct Body2d {
     upright: bool,
     /// An acceleration a rule asked for, used and cleared by the next step.
     acceleration: Vec2,
-    /// The place and turn the step last gave the entity's `Transform2d`, so the step sees
-    /// a rule's write as a place that differs from it.
+    /// The place and turn in the world that the step last gave the entity through its
+    /// `Transform2d`, so the step sees a rule's write as a place that differs from it.
     placed: Vec2,
     turned: Angle,
-    /// What the entity was attached to when the step last placed the body in the world.
-    on: Option<Entity>,
+    /// How the entity stood on what it is attached to when the step last placed the body.
+    on: Option<Seat<Transform2d>>,
 }
 
 impl Body2d {
@@ -1053,13 +1055,65 @@ struct Attached {
     parent: Entity,
     /// Where its parent stood when the step began.
     onto: Transform2d,
-    /// Where the solver was given it.
+    /// Where its own transform had it when the step began.
     position: Vector,
     rotation: Rotation,
 }
 
-/// A kinematic body a rule moved by writing its transform: the step carries it across
-/// the tick and it ends exactly where the rule put it.
+impl Attached {
+    /// Its own transform as the step leaves it, and what that is relative to, with its parent now
+    /// at `onto`.
+    ///
+    /// The solver says where a dynamic body is, whatever its parent did in the step. A kinematic
+    /// or a fixed one goes on with its parent, and a kinematic one by its own velocity as well.
+    fn settle(
+        &self,
+        body: &mut Body,
+        mut own: Transform2d,
+        onto: Transform2d,
+        geometry: Geometry,
+    ) -> Seat<Transform2d> {
+        let dynamic = body.kind() == BodyKind::Dynamic;
+        let onto = if dynamic { onto } else { self.onto };
+        let carried = onto != self.onto;
+        let went = body.position != self.position;
+        let spun = body.rotation != self.rotation;
+        if went || spun || carried {
+            let mut local = onto.local(Transform2d {
+                position: from_planar(body.position),
+                turn: angle_of(body.rotation, geometry),
+                ..onto.compose(own)
+            });
+            if !dynamic {
+                // By the way it went, so that what the world's numbers round off far from the
+                // origin does not add up on a parent that travels for an hour.
+                let way = from_planar(body.position) - from_planar(self.position);
+                let way = (Angle::ZERO - onto.turn).rotate(way);
+                local.position = own.position + vec2(way.x / onto.scale, way.y / onto.scale);
+            }
+            // Under a parent scaled to nothing a body has no place to write.
+            if Stored(local).is_finite() {
+                if went || carried {
+                    own.position = local.position;
+                }
+                if (spun || carried) && !body.is_upright() {
+                    own.turn = local.turn;
+                }
+            }
+        }
+        if carried && body.is_upright() {
+            body.rotation = rotation_of(onto.compose(own).turn, geometry);
+        }
+        Seat {
+            parent: self.parent,
+            onto,
+            own,
+        }
+    }
+}
+
+/// A kinematic body that a rule moved by writing its transform, or that went with its parent: the
+/// step carries it across the tick and it ends exactly there.
 #[derive(Clone, Copy)]
 struct Carried {
     rank: usize,
@@ -1186,6 +1240,10 @@ fn run(
     tick: Tick,
 ) -> crate::Result {
     let dt = tick.dt().0;
+    let mut settings = Settings::new(dt);
+    settings.substeps = u32::from(physics.substeps);
+    settings.gravity = planar(physics.gravity);
+    settings.report_threshold = physics.report_above.map_or(N::literal(f32::MAX), |n| n.0);
     scratch.entries.clear();
     scratch.carried.clear();
     scratch.events.clear();
@@ -1208,46 +1266,42 @@ fn run(
         }
     }
 
-    let mut next_attached = 0;
-    for (rank, (entity, body2d, at, collider)) in bodies.iter_mut().enumerate() {
+    let mut attached = scratch.attached.iter_mut().peekable();
+    for (rank, (entity, body2d, own, collider)) in bodies.iter().enumerate() {
         let geometry = collider.geometry();
         let mut body = body2d.body;
-        let attached = scratch
-            .attached
-            .get_mut(next_attached)
-            .filter(|attached| attached.rank == rank);
-        let on = attached.as_ref().map(|attached| attached.parent);
-        let at = attached
-            .as_ref()
-            .map_or(*at, |attached| attached.onto.compose(*at));
-        // A body attached or let go since its last step is put in its place, not moved there.
-        let hung = body2d.on != on;
-        body2d.on = on;
-        let wrote =
+        let hung = attached.next_if(|hung| hung.rank == rank);
+        let seat = hung.as_ref().map(|hung| Seat {
+            parent: hung.parent,
+            onto: hung.onto,
+            own: *own,
+        });
+        let at = seat.map_or(*own, Seat::place);
+        if let (Some(was), Some(now)) = (body2d.on, seat)
+            && body2d.kind == Kind::Kinematic
+            && was.parent == now.parent
+            && was.onto.turn != now.onto.turn
+        {
+            // Its own velocity goes round with what it is attached to.
+            let round = now.onto.turn - was.onto.turn;
+            body.linear = planar(round.rotate(from_planar(body.linear)));
+        }
+        let mut stood = body;
+        let left =
             !(at.position.same_encoding(&body2d.placed) && at.turn.same_encoding(&body2d.turned));
-        if wrote {
-            let position = planar(at.position);
-            let rotation = rotation_of(at.turn, geometry);
+        if let Some(moved) = Seat::moved(body2d.on, seat, left).filter(|_| left) {
+            stood.position = planar(at.position);
+            // The solver's own turn is nearer than one that has been through the transform.
+            if body2d.kind != Kind::Dynamic || !at.turn.same_encoding(&body2d.turned) {
+                stood.rotation = rotation_of(at.turn, geometry);
+            }
             match body2d.kind {
-                Kind::Dynamic => {
-                    body.position = position;
-                    if !at.turn.same_encoding(&body2d.turned) {
-                        body.rotation = rotation;
-                    }
-                    body.wake();
-                }
-                Kind::Kinematic if hung => {
-                    body.position = position;
-                    body.rotation = rotation;
-                }
-                Kind::Kinematic => {
-                    let travel = Vector {
-                        x: (position.x - body.position.x) / dt,
-                        y: (position.y - body.position.y) / dt,
-                    };
-                    let mut turn = (at.turn - angle_of(body.rotation, geometry)).turns_now().0;
-                    if turn > N::literal(0.5) {
-                        turn = turn - N::ONE;
+                Kind::Kinematic if moved != Moved::Rehung => {
+                    let (mut position, mut rotation) = (stood.position, stood.rotation);
+                    let mut heading = at.turn;
+                    if moved == Moved::WithParent {
+                        (position, rotation) = stood.coasted(&settings);
+                        heading = angle_of(rotation, geometry);
                     }
                     scratch.carried.push(Carried {
                         rank,
@@ -1256,22 +1310,28 @@ fn run(
                         linear: body.linear,
                         angular: body.angular,
                     });
-                    body.linear = travel;
-                    body.angular = turns_to_radians(turn) / dt;
+                    body.linear = Vector {
+                        x: (position.x - body.position.x) / dt,
+                        y: (position.y - body.position.y) / dt,
+                    };
+                    let turn = (heading - angle_of(body.rotation, geometry)).signed_turns();
+                    body.angular = turns_to_radians(turn.0) / dt;
+                }
+                Kind::Kinematic => body = stood,
+                Kind::Dynamic => {
+                    stood.wake();
+                    body = stood;
                 }
                 Kind::Fixed => {
-                    body.position = position;
-                    body.rotation = rotation;
+                    body = stood;
                     contacts.contacts.moved_support(entity.stable());
                 }
             }
         } else if body2d.support_changed() {
             contacts.contacts.moved_support(entity.stable());
         }
-        if let Some(attached) = attached {
-            attached.position = body.position;
-            attached.rotation = body.rotation;
-            next_attached += 1;
+        if let Some(hung) = hung {
+            (hung.position, hung.rotation) = (stood.position, stood.rotation);
         }
         let mut entry = BodyEntry::new(entity.stable(), body);
         entry.acceleration = planar(body2d.acceleration);
@@ -1279,10 +1339,6 @@ fn run(
     }
     let count = scratch.entries.len();
     level_bodies(level, &mut scratch.entries);
-    let mut settings = Settings::new(dt);
-    settings.substeps = u32::from(physics.substeps);
-    settings.gravity = planar(physics.gravity);
-    settings.report_threshold = physics.report_above.map_or(N::literal(f32::MAX), |n| n.0);
     let stepped = scratch.step.step(
         &settings,
         &mut scratch.entries,
@@ -1306,11 +1362,12 @@ fn run(
     for (rank, (_, body2d, at, collider)) in bodies.iter_mut().enumerate().take(count) {
         let body = scratch.entries[rank].body;
         let was_carried = carried.next_if_eq(&rank).is_some();
-        body2d.body = body;
         body2d.acceleration = Vec2::ZERO;
         if attached.next_if_eq(&rank).is_some() {
             continue;
         }
+        body2d.body = body;
+        body2d.on = None;
         if was_carried || body2d.kind == Kind::Fixed {
             body2d.placed = at.position;
             body2d.turned = at.turn;
@@ -1330,7 +1387,7 @@ fn run(
         body2d.placed = position;
         body2d.turned = turn;
     }
-    place_attached(scratch, bodies, family);
+    write_attached(scratch, bodies, family);
     for event in &scratch.events {
         let Some(a) = entity_of(event.a) else {
             continue;
@@ -1352,24 +1409,17 @@ fn run(
     Ok(())
 }
 
-/// Write each attached body's place to its transform, which is relative to its parent as the step
-/// left that. A body attached to another body so stands where the solver put it, and the other's
-/// own motion in the step does not carry it a second time.
-fn place_attached(
+/// Give each attached body its place as a transform relative to its parent, parents before what is
+/// on them, since a body may be on a body.
+fn write_attached(
     scratch: &mut Scratch,
     bodies: &mut Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>,
     family: &Family<'_>,
 ) {
-    let Scratch {
-        entries,
-        carried,
-        attached: bodies_on,
-        places,
-        ..
-    } = scratch;
-    places.clear();
+    let (attached, entries) = (&scratch.attached, &scratch.entries);
+    scratch.places.clear();
     let mut place = |entity: Entity, onto: Option<Transform2d>| {
-        let hung = bodies_on.binary_search_by_key(&entity, |attached| attached.entity);
+        let hung = attached.binary_search_by_key(&entity, |attached| attached.entity);
         let (Some(onto), Ok(hung)) = (onto, hung) else {
             // Nothing of the step's, or a body it has given its place already.
             let own = bodies.get(entity).map(|(_, _, at, _)| *at);
@@ -1377,38 +1427,23 @@ fn place_attached(
             let own = own.unwrap_or(Transform2d::ORIGIN);
             return onto.map_or(own, |onto| onto.compose(own));
         };
-        let attached = &bodies_on[hung];
-        let body = entries[attached.rank].body;
+        let hung = &attached[hung];
         let (_, body2d, at, collider) = bodies.get_mut(entity).expect("a body the step was given");
-        // A body at rest, or one a rule placed, keeps the transform it has to the bit.
-        let stayed = body.position == attached.position && body.rotation == attached.rotation;
-        let carried = carried.binary_search_by_key(&attached.rank, |carried| carried.rank);
-        if stayed || carried.is_ok() || body2d.kind == Kind::Fixed {
-            let world = attached.onto.compose(*at);
-            body2d.placed = world.position;
-            body2d.turned = world.turn;
-            return onto.compose(*at);
+        body2d.body = entries[hung.rank].body;
+        let seat = hung.settle(&mut body2d.body, *at, onto, collider.geometry());
+        if seat.own != *at {
+            *at = seat.own;
         }
-        let world = onto.compose(*at);
-        let local = onto.local(Transform2d {
-            position: from_planar(body.position),
-            turn: angle_of(body.rotation, collider.geometry()),
-            ..world
-        });
-        // Under a parent scaled to nothing a body has no place to write.
-        if crate::data::Stored(local).is_finite() {
-            at.position = local.position;
-            if !body.is_upright() {
-                at.turn = local.turn;
-            }
-        }
-        let world = onto.compose(*at);
-        body2d.placed = world.position;
-        body2d.turned = world.turn;
-        world
+        let stands = seat.place();
+        body2d.placed = stands.position;
+        body2d.turned = stands.turn;
+        body2d.on = Some(seat);
+        onto.compose(seat.own)
     };
-    for attached in &*bodies_on {
-        places.answer(family.tree(), attached.entity, &mut place);
+    for hung in attached {
+        scratch
+            .places
+            .answer(family.tree(), hung.entity, &mut place);
     }
 }
 
