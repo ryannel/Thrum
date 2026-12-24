@@ -43,22 +43,22 @@ output { color: white; position: absolute; top: 1rem; left: 1rem; }
 <p id="loading-note" role="status"></p>
 </main>
 <script type="module">
-// The files the game is made of and their sizes once unpacked: a server that compresses them tells
-// only the packed size.
+// What the game fetches before it starts, and the sizes once unpacked: a server that compresses a
+// file tells only the packed size. "store" is what it fetches of its art and sound.
 const files = __THRUM_FILES__;
 const loading = document.querySelector("#loading");
-let expected = Object.values(files).reduce((sum, bytes) => sum + bytes, 0), arrived = 0, share = 0;
+const expected = Object.values(files).reduce((sum, bytes) => sum + bytes, 0);
+let arrived = 0;
 const megabytes = (bytes) => (bytes / 1e6).toFixed(1);
 function showLoading() {
-    // The game learns what its art weighs once it runs, and a bar never goes back.
-    share = Math.max(share, Math.min(1, arrived / Math.max(1, expected)));
+    // Files that still come do not write over what went wrong with one.
+    if (loading.classList.contains("failed")) return;
+    const share = Math.min(1, arrived / expected);
     const bar = document.querySelector("#loading-bar");
     bar.setAttribute("aria-valuenow", Math.round(share * 100));
     bar.firstElementChild.style.width = `${share * 100}%`;
     document.querySelector("#loading-note").textContent = `${megabytes(arrived)} of ${megabytes(expected)} MB`;
 }
-window.thrumExpect = (bytes) => { expected += bytes; showLoading(); };
-window.thrumArrived = (bytes) => { arrived += bytes; showLoading(); };
 showLoading();
 const missing = (path, why) =>
     new Error(`${path} is missing: ${why}. Serve the whole folder that the export wrote, with this page in it.`);
@@ -69,7 +69,11 @@ async function take(path) {
     if (!reply.ok) throw missing(path, `the server answered ${reply.status}`);
     // Some hosts answer with a page of their own for a file they do not have.
     if (reply.headers.get("content-type")?.startsWith("text/html")) throw missing(path, "the server sent a page in its place");
-    const count = new TransformStream({transform(chunk, out) { window.thrumArrived(chunk.byteLength); out.enqueue(chunk); }});
+    const count = new TransformStream({transform(chunk, out) {
+        arrived += chunk.byteLength;
+        showLoading();
+        out.enqueue(chunk);
+    }});
     return new Response(reply.body.pipeThrough(count), {headers: {"content-type": "application/wasm"}});
 }
 // Why this browser cannot show the game, found before anything large is fetched.
@@ -80,8 +84,9 @@ async function refusal() {
     if (!await navigator.gpu.requestAdapter().catch(() => null)) return "This browser's WebGPU found no graphics device. Its hardware acceleration may be turned off.";
 }
 window.thrumStore = null;
-// The cooked store is the static folder beside this page, wherever the folder is served.
-if (__THRUM_EXPORTED_STORE__) window.thrumExportedStore = new URL("./store", document.baseURI).href;
+// The cooked store is the static folder beside this page, wherever the folder is served. A file is
+// read as it comes, so that the bar moves while the game waits for another.
+if (__THRUM_EXPORTED_STORE__) window.thrumExportedStore = async (path) => (await take(`store${path}`)).arrayBuffer();
 window.thrumToolsUrl = null;
 window.thrumRestartRecord = null;
 window.thrumReloadHandoff = null;

@@ -2748,7 +2748,8 @@ fn ride(
 ```
 
 A platform that rises into a character's foot, by no more than half the character's height, lifts it onto its
-top, even where the rule forgets to add the motion or runs before the platform's. Two characters in each other's
+top, even where the rule forgets to add the motion or runs before the platform's. A low platform that slides into a
+foot from the side picks the character up in the same way. Two characters in each other's
 way rise together, and only the level holds one down.
 
 ## Find things near a point
@@ -20934,7 +20935,7 @@ pub fn on(self, layers: impl Into<Layers>) -> Moved2d
 Advance against these layers, sliding along contacts.
 
 A platform that has risen into the character's foot, by no more than half its height, lifts
-it: the move ends on top of that platform. Nothing else pushes a character out of what it
+it: the move ends on top of that platform. So does a low one that slid in from the side. Nothing else pushes a character out of what it
 begins inside.
 
 ```rust

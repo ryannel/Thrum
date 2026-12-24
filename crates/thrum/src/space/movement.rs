@@ -93,7 +93,7 @@ impl<'t> Move2d<'t> {
     /// Advance against these layers, sliding along contacts.
     ///
     /// A platform that has risen into the character's foot, by no more than half its height, lifts
-    /// it: the move ends on top of that platform. Nothing else pushes a character out of what it
+    /// it: the move ends on top of that platform. So does a low one that slid in from the side. Nothing else pushes a character out of what it
     /// begins inside.
     ///
     /// ```

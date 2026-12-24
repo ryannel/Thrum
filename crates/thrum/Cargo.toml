@@ -62,10 +62,10 @@ thrum-clouds = { version = "=0.1.0", path = "../thrum-clouds", optional = true }
 thrum-ui = { version = "=0.1.0", path = "../thrum-ui", optional = true }
 miniz_oxide = { version = "0.9.1", optional = true }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std"], optional = true }
-image = { version = "0.25.10", default-features = false, features = ["png"], optional = true }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 pollster = { version = "1.0.1", optional = true }
+image = { version = "0.25.10", default-features = false, features = ["png"], optional = true }
 
 # The native carrier: the Mac and iPhone shells, and the windowless match host on the Mac and Linux.
 [target.'cfg(any(target_os = "macos", target_os = "ios", target_os = "linux"))'.dependencies]
