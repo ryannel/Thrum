@@ -1968,6 +1968,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     }
 
     fn record_world_advance(&mut self, advanced: &WorldAdvance) -> DriveReport {
+        if let Some(governor) = &mut self.governor {
+            governor.updated(advanced.completed_ticks, advanced.tick_cpu);
+        }
         let report = DriveReport {
             tick: advanced.tick,
             overload: advanced.overload,

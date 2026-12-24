@@ -5,21 +5,26 @@
 //! holds up is made cheaper: a smaller or plainer picture does nothing for a slow processor, and
 //! the wait for the display is nobody's work. Then the parts of the picture give way in an
 //! [`Order`] the maker sets, each as far as it goes before the next. The size stops at two thirds
-//! of the display's in each direction ([`LEAST_SHARE_PERCENT`]). When nothing is left to give, a
-//! fast display shows every second refresh, which is even, instead of missing some.
+//! of the display's in each direction ([`LEAST_SHARE_PERCENT`]). When nothing is left to give and
+//! pictures still miss refreshes, a fast display shows every second one, which is even.
+//!
+//! Quality gives way early, at the [`budget`](Governor::budget), so that a picture keeps a margin.
+//! The rate does not: a game that uses its margin up and is still in time keeps the fast rate.
 
 use std::time::Duration;
 
 use crate::synthetic::RenderScale;
 
-const MINIMUM_PERIOD: Duration = Duration::from_secs(1);
-/// The longest wait before a step up is tried again after such steps have failed.
-const LONGEST_PERIOD: Duration = Duration::from_secs(64);
+/// The wait before a step up.
+const SHORTEST_WAIT: Duration = Duration::from_secs(1);
+/// The longest one, after such steps have failed.
+const LONGEST_WAIT: Duration = Duration::from_secs(64);
 const PANIC_FRAMES: u8 = 3;
 const RECOVERY_FRAMES: u32 = 12;
-/// Frames over budget before every second refresh is given up. Longer than a step of quality, so
-/// that one stall never changes the rate.
-const HALVE_FRAMES: u8 = 30;
+/// How many of the last 128 pictures miss a refresh before every second refresh is given up. That
+/// takes a quarter of a second when all of them do, and a second when every fourth does. Longer than
+/// a step of quality, so that one stall never changes the rate.
+const HALVE_FRAMES: u32 = 30;
 /// The least of a display that is worth halving: its half is still 45 pictures a second.
 const HALVED_FROM: Duration = Duration::from_micros(11_112);
 
@@ -84,11 +89,13 @@ pub struct FrameCost {
     pub processor: Duration,
     /// How much of `processor` was the world's rules.
     pub world: Duration,
+    /// How many updates of the world `world` holds.
+    pub updates: u32,
     /// Measurement used for `elapsed`.
     pub source: TimingSource,
 }
 
-/// What keeps frames from the display's rate.
+/// What keeps frames from the display's rate, or leaves them no margin to it.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Limit {
     /// Nothing does.
@@ -273,6 +280,32 @@ impl SampleMark {
     }
 }
 
+/// How long to wait before a step up, which grows each time the last one did not hold.
+struct Patience {
+    wait: Duration,
+    /// When the last step up was taken.
+    up: Option<Duration>,
+}
+
+impl Patience {
+    const fn new() -> Self {
+        Self {
+            wait: SHORTEST_WAIT,
+            up: None,
+        }
+    }
+
+    /// A step down. The step up before it failed if it held for no longer than `trial`.
+    fn down(&mut self, now: Duration, trial: Duration) {
+        let up = self.up.take();
+        self.wait = if up.is_some_and(|up| now.saturating_sub(up) <= trial) {
+            (self.wait * 2).min(LONGEST_WAIT)
+        } else {
+            SHORTEST_WAIT
+        };
+    }
+}
+
 /// One step of quality that can be given.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Rung {
@@ -298,19 +331,25 @@ pub struct Governor {
     /// The limit of the last frames, and how many in a row had it.
     lately: (Limit, u8),
     recovery_since: Duration,
-    /// How long headroom must last before the next step up.
-    period: Duration,
-    recovered: Option<Duration>,
+    /// For the next step of quality up, and for the fast rate.
+    quality: Patience,
+    rate: Patience,
+    /// When every second refresh was given up.
+    halved: Duration,
     revision: u64,
     held: bool,
     last_order: Option<u64>,
     over: u8,
     headroom: u16,
+    /// Which of the last pictures missed a refresh while something of the game held them up.
+    late: u128,
     /// While every second refresh is shown: which of the last frames would have fitted one, drawn
     /// as small as the size may go.
     quick: u16,
     last: Option<FrameCost>,
     missed: u8,
+    /// Whether a refresh has gone by without a picture since the last frame was observed.
+    skipped: bool,
     source: Option<TimingSource>,
     display: DisplayRecord,
 }
@@ -333,16 +372,19 @@ impl Governor {
             limit: Limit::Nothing,
             lately: (Limit::Nothing, 0),
             recovery_since: Duration::ZERO,
-            period: MINIMUM_PERIOD,
-            recovered: None,
+            quality: Patience::new(),
+            rate: Patience::new(),
+            halved: Duration::ZERO,
             revision: 0,
             held: false,
             last_order: None,
             over: 0,
             headroom: 0,
+            late: 0,
             quick: 0,
             last: None,
             missed: 0,
+            skipped: false,
             source: None,
             display,
         };
@@ -419,7 +461,7 @@ impl Governor {
             .collect();
     }
 
-    /// The longest a frame may take and still be shown in time.
+    /// The longest a frame may take and keep a margin to the refresh it is meant for.
     #[must_use]
     pub fn budget(&self) -> Duration {
         self.interval().mul_f64(0.85)
@@ -427,8 +469,9 @@ impl Governor {
 
     /// What a picture on a page that cannot time the graphics chip cost, from how long it stayed up,
     /// how long the page worked in that time and, when it is known, how long after its submission
-    /// the chip had finished it. A picture finished well within the refresh was not held up by the
-    /// chip, however long it stayed: the display turned slower, or something outside the page did.
+    /// the chip had finished it. A picture finished well within the refresh by a page with time to
+    /// spare was held up by neither, however long it stayed: the display turned slower, or something
+    /// outside the page did. It then counts for as many refreshes as it needed.
     #[must_use]
     pub fn animation_frame(
         &self,
@@ -436,16 +479,18 @@ impl Governor {
         page: Duration,
         finished: Option<Duration>,
     ) -> FrameCost {
-        let quick = finished.is_some_and(|finished| finished <= self.budget());
+        let one = self.display.interval;
+        let elapsed = match finished.filter(|&chip| chip.max(page) <= self.budget()) {
+            Some(chip) if chip <= one => stayed.min(one),
+            Some(_) => stayed.min(self.interval()),
+            None => stayed,
+        };
         FrameCost {
-            elapsed: if quick {
-                stayed.min(self.interval())
-            } else {
-                stayed
-            },
+            elapsed,
             scale_dependent: Duration::ZERO,
             processor: page,
             world: Duration::ZERO,
+            updates: 0,
             source: TimingSource::AnimationFrame,
         }
     }
@@ -546,7 +591,9 @@ impl Governor {
         self.display = display;
         if refresh_changed {
             self.refreshes = 1;
-            self.period = MINIMUM_PERIOD;
+            self.quality = Patience::new();
+            // What the fast rate has taught stays. A display link passes through the slow rate on
+            // its way back to the fast one, and that would count as another display each time.
         }
         if self.held != held || refresh_changed {
             self.held = held;
@@ -598,13 +645,40 @@ impl Governor {
         self.see(limit);
         self.over = if over { self.over.saturating_add(1) } else { 0 };
         self.headroom = (self.headroom << 1) | u16::from(under);
-        let one = self.display.interval.mul_f64(0.85 * 0.93);
-        let quick = cost.source == TimingSource::Gpu
-            && cost.processor <= one
-            && self.at_scale(&cost, self.smallest()) <= one;
-        self.quick = (self.quick << 1) | u16::from(quick);
+        // A picture that something else held up is not the game's to make even.
+        let late = limit != Limit::Nothing && (self.skipped || self.misses(&cost));
+        self.late = (self.late << 1) | u128::from(late);
+        self.skipped = false;
+        self.quick = (self.quick << 1) | u16::from(self.fits_one(&cost));
         self.last = Some(cost);
         true
+    }
+
+    /// Whether the frame alone took longer than one refresh.
+    fn misses(&self, cost: &FrameCost) -> bool {
+        let one = self.display.interval;
+        let elapsed = match cost.source {
+            TimingSource::AnimationFrame => one.mul_f64(1.25),
+            _ => one,
+        };
+        cost.processor > one || cost.elapsed > elapsed
+    }
+
+    /// Whether a frame that stays for two refreshes would have been ready for each of them, drawn as
+    /// small as the size may go.
+    fn fits_one(&self, cost: &FrameCost) -> bool {
+        // Two refreshes can hold more updates of the world than one would.
+        let updates = cost.updates.max(1);
+        let borne = cost.world * updates.div_ceil(u32::from(self.refreshes)) / updates;
+        let processor = cost.processor.saturating_sub(cost.world) + borne;
+        let graphics = match cost.source {
+            // The chip was not timed, so only trying tells.
+            TimingSource::RenderCpu | TimingSource::DisplayLink => Duration::ZERO,
+            TimingSource::Gpu | TimingSource::AnimationFrame => {
+                self.at_scale(cost, self.smallest())
+            }
+        };
+        processor.max(graphics) <= self.display.interval
     }
 
     /// The graphics chip's time for this frame, had it been drawn at another size.
@@ -662,6 +736,7 @@ impl Governor {
                 .saturating_add(u8::try_from(count).unwrap_or(u8::MAX));
             if count != 0 {
                 self.headroom <<= 1;
+                self.skipped = true;
             }
         }
     }
@@ -670,6 +745,7 @@ impl Governor {
         if self.admits(mark) {
             self.missed = 0;
             self.headroom = 0;
+            self.skipped = true;
         }
     }
 
@@ -703,38 +779,32 @@ impl Governor {
             ChangeReason::Thermal
         } else if (self.over >= PANIC_FRAMES || inferred) && !self.spent() {
             self.give(before);
-            self.wait_longer(now);
+            self.quality.down(now, self.quality.wait * 4);
             ChangeReason::OverBudget
         } else if self.halves() {
             self.refreshes = 2;
-            self.wait_longer(now);
+            self.halved = now;
+            // At the edge of the refresh it can take a while to fail.
+            self.rate.down(now, LONGEST_WAIT);
+            self.quality = Patience::new();
             ChangeReason::OverBudget
         } else if self.refreshes > 1
             && self.quick.count_ones() >= RECOVERY_FRAMES
             && self.missed == 0
-            && now.saturating_sub(self.recovery_since) >= self.period
+            && now.saturating_sub(self.halved) >= self.rate.wait
         {
             self.refreshes = 1;
-            // The size that fits the shorter time at once, instead of three late frames a step.
-            let budget = self.budget();
-            while !self.spent()
-                && matches!(self.ladder[self.given], Rung::Size(_))
-                && self
-                    .last
-                    .is_some_and(|cost| self.at_scale(&cost, self.state().scale) > budget)
-            {
-                self.given += 1;
-            }
-            self.recovered = Some(now);
+            self.fit_size();
+            self.rate.up = Some(now);
             ChangeReason::Recovery
         } else if self.headroom.count_ones() >= RECOVERY_FRAMES
             && self.missed == 0
-            && now.saturating_sub(self.recovery_since) >= self.period
+            && now.saturating_sub(self.recovery_since) >= self.quality.wait
         {
             if !self.recover(floor, before) {
                 return false;
             }
-            self.recovered = Some(now);
+            self.quality.up = Some(now);
             ChangeReason::Recovery
         } else {
             return false;
@@ -744,17 +814,19 @@ impl Governor {
         true
     }
 
-    /// A step up that did not hold makes the next one wait longer.
-    fn wait_longer(&mut self, now: Duration) {
-        let failed = self
-            .recovered
-            .take()
-            .is_some_and(|at| now.saturating_sub(at) <= self.period * 4);
-        self.period = if failed {
-            (self.period * 2).min(LONGEST_PERIOD)
-        } else {
-            MINIMUM_PERIOD
+    /// Give the size that fits a refresh at once, instead of after three late frames a step.
+    fn fit_size(&mut self) {
+        // Only a timed chip says what a size would save.
+        let Some(cost) = self.last.filter(|cost| cost.source == TimingSource::Gpu) else {
+            return;
         };
+        let budget = self.budget();
+        while !self.spent()
+            && matches!(self.ladder[self.given], Rung::Size(_))
+            && self.at_scale(&cost, self.state().scale) > budget
+        {
+            self.given += 1;
+        }
     }
 
     /// Give the next steps until the picture changes: heat can have taken one already.
@@ -768,14 +840,17 @@ impl Governor {
     }
 
     /// Whether a fast display should now show every second refresh: nothing is left that would
-    /// help, and frames have come late for a quarter of a second.
+    /// help, and pictures miss their refreshes.
     fn halves(&self) -> bool {
         let stuck = match self.limit {
-            Limit::Graphics => self.spent() && self.over >= HALVE_FRAMES,
-            Limit::Pictures | Limit::Rules => self.lately.1 >= HALVE_FRAMES,
+            Limit::Graphics => self.spent(),
+            Limit::Pictures | Limit::Rules => true,
             Limit::Nothing | Limit::Elsewhere => false,
         };
-        stuck && self.refreshes == 1 && self.display.interval < HALVED_FROM
+        stuck
+            && self.late.count_ones() >= HALVE_FRAMES
+            && self.refreshes == 1
+            && self.display.interval < HALVED_FROM
     }
 
     /// Take the last step back, and say whether there was one.
@@ -806,10 +881,12 @@ impl Governor {
         self.revision = self.revision.wrapping_add(1);
         self.over = 0;
         self.headroom = 0;
+        self.late = 0;
         self.quick = 0;
         self.last = None;
         self.last_order = None;
         self.missed = 0;
+        self.skipped = false;
         self.lately = (self.limit, 0);
         self.recovery_since = now;
     }

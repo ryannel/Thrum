@@ -198,8 +198,8 @@ fn game() -> Game {
 ```
 
 A slow rule or a slow frame function costs no quality, because a plainer picture would not make it
-quicker. When a screen of more than 90 Hz cannot be kept up with at all, the game shows every second
-refresh, evenly. That is what an M3 Max does today on its own screen with `Look::standard()`. A yard, a
+quicker. When nothing is left to give and pictures still miss refreshes of a screen of more than 90 Hz,
+the game shows every second refresh, evenly, until its pictures would fit again. That is what an M3 Max does today on its own screen with `Look::standard()`. A yard, a
 street and a town take it 13 to 20 milliseconds at 67 parts of that screen's size, and 120 pictures a second leave
 8.3 for each. Most of the time goes to `bounce` and then `reflections`: without both, a yard takes about 11.
 

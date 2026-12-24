@@ -134,17 +134,23 @@ it decides at a frame boundary.
   display holding back a drawable, so it counts as nobody's work (`FrameSample::surface_wait`). `Limit` names the answer:
   the graphics chip, making pictures, the rules, or something outside the game when pictures are late and both had time.
   Only the first makes the picture plainer. A lower size did nothing for a slow thread but lose sharpness.
-- **Budget.** 85 % of the display interval. The graphics chip is late only for what it takes beyond the budget and beyond
-  the slowest thread, since the two overlap.
+- **Budget.** 85 % of the display interval, so that quality gives way while a picture still has a margin. The graphics chip
+  is over it only for what it takes beyond the budget and beyond the slowest thread, since the two overlap.
 - **Down.** Three frames in a row too long for the graphics chip take one step. Where nothing timed the chip, three missed
   display ticks do, if the processor had time to spare.
 - **The order.** Parts give way one after another, each as far as it goes: size, air, lamp shadows, contact shading, an
   effect's own settings, reflections (`governor::Order`). A game sets its own with `Look::gives_way`. The size goes first
   because it is one uniform and keeps every effect, and it stops at two thirds of the display in each direction, counted
   with the output scale. That is the owner's floor. Under it the picture looks soft whatever else is on.
-- **When all is given,** a display faster than 90 Hz shows every second refresh. An even 60 looks better than an uneven 80,
-  and the time saved gives quality back. The display link is asked for half its rate, and a page leaves out every second
-  callback. A frame limited by a thread goes there without losing quality on the way.
+- **When all is given and pictures still come late,** a display faster than 90 Hz shows every second refresh. An even 60
+  looks better than an uneven 80, and the time saved gives quality back. The display link is asked for half its rate, and a
+  page leaves out every second callback. A frame limited by a thread goes there without losing quality on the way. A picture
+  is late when it took longer than a whole refresh, or when a display tick went without one while the game had no margin; 30
+  of the last 128 decide. Using the margin up is not enough: a game that takes 7.2 of 8.3 ms shows every picture in time.
+- **The fast rate comes back** a second later, when 12 of the last 16 frames would have fitted one refresh at the smallest
+  size. A rate that is lost again within 64 s waits twice as long, up to 64 s. Two refreshes can hold more updates of the
+  world than one does, and a page makes some of them in the callback that draws nothing, so each cost says how many updates
+  it holds (`FrameCost::updates`).
 - **Up.** One step at most each second, and only when 12 of the last 16 frames would still fit in 93 % of the budget. The
   estimate enlarges only passes that grow with pixels. The native scaler's time is treated as fixed. A step that did not
   hold is tried again after twice as long, up to 64 s, or quality would pump at the edge of the budget.
@@ -153,7 +159,8 @@ it decides at a frame boundary.
   from the first frame after one is ignored. Without this each resize lowered the quality.
 - **A page learns the display's rate from its callbacks,** and a scene that is too heavy also comes on every second one. So a
   slower rhythm is believed only after 40 callbacks in which nothing was late (`app/web_cadence.rs`). Without GPU timestamps
-  the interval between pictures stands for the chip, over at 1.25× and fine at 1.10×. It cannot see spare time.
+  the interval between pictures stands for the chip, over at 1.25× and fine at 1.10×. It cannot see spare time. So how soon
+  the browser says that a picture was finished tells whether one refresh would do.
 - **What an agent reads.** `status` of `thrum mcp` answers with `look.rate`: the order, what gave way, what limits the
   pictures and why (`crates/thrum/src/game/play/hosted/picture.rs`).
 
@@ -247,6 +254,7 @@ window allows three reports outstanding and refuses a fourth frame (`render/runt
 | A render scale change creates no GPU object | `thrum-render/tests/dynamic_scale.rs` |
 | Governor: 85 % budget, 3 frames down, 12 of 16 up, 1 s apart | `render/governor.rs`, `tests/governor_policy.rs` |
 | What each limit costs, on recorded frame times: nothing for a thread, and no size under two thirds | `tests/governor_load.rs` |
+| The rate is halved only for missed refreshes, and comes back however the chip is timed | `tests/governor_load.rs` |
 | A drawable's wait is not the processor's work | `tests/prepared_paths.rs` |
 | No display is asked for more than its own rate | `app/app/display_link.rs` |
 | No stepped knob resets the view's history | `QualitySettings::new` |
@@ -275,8 +283,8 @@ rail at half scale and a slow pan over foliage. `node scripts/check_v1_browser.m
 ## Known limits
 
 - `SdrToneMap::Reinhard` has no extended-range form. On such a surface it is drawn with the `NeutralHighlights` curve.
-- The governor cannot shorten the processor's work. A game limited by its rules or by making pictures ready keeps its
-  quality and shows every second refresh of a fast panel.
+- The governor cannot shorten the processor's work. A game that misses refreshes for its rules or for making pictures ready
+  keeps its quality and shows every second refresh of a fast panel.
 - The refresh account records when present was called, not when the pixels reached the panel. A capture cannot prove smooth
   motion.
 - A 2D scene takes no reconstruction. The host refuses one (`FrameError::SpriteReconstruction`).

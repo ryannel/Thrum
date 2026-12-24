@@ -64,10 +64,55 @@ pub(super) struct GovernorHost {
     preparing: bool,
     frame_transition: (u64, u64),
     first_frame: bool,
-    /// The world's last update, which holds up every picture beside it when both share a thread.
-    world: Duration,
+    world: WorldCost,
     finished: Finished,
     knobs: GovernorKnobs,
+}
+
+/// Updates of the world, and how long they took together.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct Updates {
+    count: u32,
+    took: Duration,
+}
+
+/// What the world's updates cost the thread that draws, when both share it.
+#[derive(Default)]
+struct WorldCost {
+    /// The updates that the last picture with any waited for. They hold up every picture beside them.
+    last: Updates,
+    /// The updates since the last picture was submitted.
+    since: Updates,
+}
+
+impl WorldCost {
+    /// The world made its due updates. A page that shows every second refresh makes some of them
+    /// with no picture, and those hold up the next one all the same.
+    fn updated(&mut self, count: u32, took: Duration) {
+        self.since.count = self.since.count.saturating_add(count);
+        self.since.took = self.since.took.saturating_add(took);
+    }
+
+    fn submitted(&mut self) {
+        if self.since.count > 0 {
+            self.last = std::mem::take(&mut self.since);
+        }
+    }
+
+    /// The updates that held this picture up.
+    fn beside(&self, sample: &FrameSample) -> Updates {
+        if sample.world_threaded {
+            // A world on a thread of its own holds no picture up.
+            Updates::default()
+        } else if sample.completed_ticks > 0 {
+            Updates {
+                count: sample.completed_ticks,
+                took: sample.tick_cpu,
+            }
+        } else {
+            self.last
+        }
+    }
 }
 
 /// How long after its submission the graphics chip had finished each of the last pictures, in
@@ -361,7 +406,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             preparing: false,
             frame_transition: (self.generation, self.presenter_generation),
             first_frame: false,
-            world: Duration::ZERO,
+            world: WorldCost::default(),
             finished: Finished::default(),
             knobs: GovernorKnobs {
                 committed: Arc::from([]),
@@ -495,7 +540,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         if let Some(governor) = &mut self.governor {
             let mark = governor.policy.mark();
             let cost = FrameCost {
-                world: governor.world.min(page),
+                world: governor.world.last.took.min(page),
+                updates: governor.world.last.count,
                 ..governor.policy.animation_frame(interval, page, finished)
             };
             governor.policy.observe(order, mark, cost);
@@ -624,6 +670,12 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
 impl GovernorHost {
     pub(super) fn submitted(&mut self) {
         self.first_frame = false;
+        self.world.submitted();
+    }
+
+    /// The world made this many updates in this time, with or without a picture to follow.
+    pub(super) fn updated(&mut self, count: u32, took: Duration) {
+        self.world.updated(count, took);
     }
 
     pub(super) fn refresh(&mut self) {
@@ -666,22 +718,17 @@ impl GovernorHost {
             let ns = |value| Duration::try_from_secs_f64(value * 1e-9).ok();
             Some((ns(span)?, ns(scale_work)?))
         });
-        // A picture made on the thread that runs the world waits for it. On a
-        // thread of its own the world holds no picture up.
-        if sample.completed_ticks > 0 {
-            self.world = sample.tick_cpu;
-        }
-        let world = if sample.world_threaded {
-            Duration::ZERO
-        } else {
-            self.world
-        };
+        let Updates {
+            count: updates,
+            took: world,
+        } = self.world.beside(sample);
         let processor = sample.render_cpu + world;
         let gpu = gpu.map(|(elapsed, scale_dependent)| FrameCost {
             elapsed,
             scale_dependent,
             processor,
             world,
+            updates,
             source: TimingSource::Gpu,
         });
         #[cfg(not(target_arch = "wasm32"))]
@@ -690,6 +737,7 @@ impl GovernorHost {
             scale_dependent: Duration::ZERO,
             processor,
             world,
+            updates,
             source: TimingSource::RenderCpu,
         }));
         let cost = gpu?;
@@ -702,7 +750,38 @@ impl GovernorHost {
 
 #[cfg(test)]
 mod tests {
-    use super::{Duration, Finished};
+    use super::{Duration, Finished, Updates, WorldCost};
+    use crate::runtime::tests::sample;
+
+    /// On a page that shows every second refresh, all the updates can fall between two pictures.
+    /// What a slow one took must not count after that.
+    #[test]
+    fn an_update_that_no_picture_was_made_of_holds_up_the_next() {
+        let ms = Duration::from_millis;
+        let mut world = WorldCost::default();
+        let mut picture = sample(1);
+        picture.tick_cpu = ms(12);
+        world.updated(1, ms(12));
+        world.submitted();
+        assert_eq!(world.beside(&picture).took, ms(12));
+        picture.completed_ticks = 0;
+        assert_eq!(world.beside(&picture).took, ms(12));
+        for _ in 0..2 {
+            world.updated(1, ms(2));
+            world.updated(0, ms(0));
+            world.submitted();
+        }
+        let light = Updates {
+            count: 1,
+            took: ms(2),
+        };
+        assert_eq!(world.beside(&picture), light);
+        // Nothing was due before this one, which stands beside those that waited.
+        world.submitted();
+        assert_eq!(world.beside(&picture), light);
+        picture.world_threaded = true;
+        assert_eq!(world.beside(&picture), Updates::default());
+    }
 
     #[test]
     fn late_news_of_a_quick_picture_does_not_speak_against_the_chip() {

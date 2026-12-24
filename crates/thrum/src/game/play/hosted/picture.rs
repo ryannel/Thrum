@@ -301,6 +301,7 @@ mod tests {
                     scale_dependent: graphics,
                     processor: Duration::from_millis(processor_ms),
                     world: Duration::ZERO,
+                    updates: 0,
                     source: TimingSource::Gpu,
                 },
             );

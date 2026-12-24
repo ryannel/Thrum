@@ -25,6 +25,7 @@ fn cost(ms_work: u64, source: TimingSource) -> FrameCost {
         scale_dependent: ms(ms_work),
         processor: Duration::ZERO,
         world: Duration::ZERO,
+        updates: 0,
         source,
     }
 }
@@ -182,6 +183,27 @@ fn a_miss_that_the_graphics_chip_did_not_cause_costs_no_quality() {
     }
     assert_eq!(policy.state().limit, Limit::Elsewhere);
     assert_eq!(policy.state().scale, RenderScale::Native);
+}
+
+/// A game with no margin left and a display that misses refreshes shows every second one, although
+/// each picture alone would have fitted. With a margin the misses are somebody else's.
+#[test]
+fn missed_refreshes_cost_the_rate_only_where_the_game_has_no_margin() {
+    let refreshes_after = |processor| {
+        let mut policy = Governor::new(RenderScale::Native, display(8));
+        for order in 1..=120 {
+            let cost = FrameCost {
+                processor: Duration::from_micros(processor),
+                ..cost(2, TimingSource::Gpu)
+            };
+            policy.observe(order, policy.mark(), cost);
+            policy.observe_missed(policy.mark(), u64::from(order % 3 == 0), order % 3 != 0);
+            policy.commit(ms(order * 8));
+        }
+        policy.state().refreshes
+    };
+    assert_eq!(refreshes_after(7_500), 2);
+    assert_eq!(refreshes_after(3_000), 1);
 }
 
 #[test]

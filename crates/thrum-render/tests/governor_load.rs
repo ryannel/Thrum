@@ -85,6 +85,12 @@ struct Machine {
     frame: usize,
     /// Refreshes at which no new picture was ready.
     late: u64,
+    /// Who measures the graphics chip.
+    source: TimingSource,
+    /// Whether the frames are as uneven as the recorded ones.
+    uneven: bool,
+    /// Whether the rules run at every refresh, and not once a picture.
+    quick_rules: bool,
 }
 
 impl Machine {
@@ -100,6 +106,9 @@ impl Machine {
             now: Duration::ZERO,
             frame: 0,
             late: 0,
+            source: TimingSource::Gpu,
+            uneven: true,
+            quick_rules: false,
         }
     }
 
@@ -110,7 +119,13 @@ impl Machine {
         };
         let state = self.policy.state();
         let row = STREET[self.frame % STREET.len()];
-        let [chip, thread] = [0, 1].map(|at| f64::from(row[at]) / mean(at));
+        let [chip, thread] = [0, 1].map(|at| {
+            if self.uneven {
+                f64::from(row[at]) / mean(at)
+            } else {
+                1.0
+            }
+        });
         let ms = |time: f64| Duration::from_secs_f64(time / 1e3);
         let share = (f64::from(state.scale.percent()) / 100.0).powi(2);
         // Each step of another part saves a twentieth of what the pixels cost.
@@ -121,20 +136,9 @@ impl Machine {
             .sum();
         let pixels = ms(load.pixels * share * 0.95_f64.powi(steps) * chip);
         let elapsed = ms(load.fixed * chip) + pixels;
-        let processor = ms((load.pictures + load.rules) * thread);
-        self.frame += 1;
-        let mark = self.policy.mark();
-        self.policy.observe(
-            self.frame as u64,
-            mark,
-            FrameCost {
-                elapsed,
-                scale_dependent: pixels,
-                processor,
-                world: ms(load.rules * thread),
-                source: TimingSource::Gpu,
-            },
-        );
+        let updates = if self.quick_rules { state.refreshes } else { 1 };
+        let world = ms(load.rules * f64::from(updates) * thread);
+        let processor = ms(load.pictures * thread) + world;
         // The slower of the two says on which refresh the picture is ready.
         let every = u64::from(state.refreshes);
         let ready = elapsed.max(processor).as_secs_f64() / self.refresh.as_secs_f64();
@@ -142,12 +146,60 @@ impl Machine {
         while (taken as f64) < ready {
             taken += every;
         }
+        let stayed = self.refresh * u32::try_from(taken).expect("few refreshes");
+        let cost = match self.source {
+            TimingSource::AnimationFrame => {
+                self.policy
+                    .animation_frame(stayed, processor, Some(elapsed))
+            }
+            source => FrameCost {
+                elapsed: if source == TimingSource::Gpu {
+                    elapsed
+                } else {
+                    processor
+                },
+                scale_dependent: if source == TimingSource::Gpu {
+                    pixels
+                } else {
+                    Duration::ZERO
+                },
+                processor,
+                world,
+                updates: u32::from(updates),
+                source,
+            },
+        };
+        self.frame += 1;
+        let mark = self.policy.mark();
+        self.policy.observe(
+            self.frame as u64,
+            mark,
+            FrameCost {
+                world,
+                updates: u32::from(updates),
+                ..cost
+            },
+        );
         self.late += (taken - every) / every;
-        self.policy
-            .observe_missed(mark, (taken - every) / every, true);
-        self.now += self.refresh * u32::try_from(taken).expect("few refreshes");
+        // A page has no display ticks to count.
+        if self.source != TimingSource::AnimationFrame {
+            self.policy
+                .observe_missed(mark, (taken - every) / every, true);
+        }
+        self.now += stayed;
         self.policy.commit(self.now);
-        self.policy.state()
+        let next = self.policy.state();
+        // A display link calls at the slow rate once more on its way back to the fast one.
+        if next.refreshes < state.refreshes && self.source != TimingSource::AnimationFrame {
+            for interval in [self.refresh * 2, self.refresh] {
+                let display = DisplayRecord {
+                    interval,
+                    thermal: ThermalState::Nominal,
+                };
+                self.policy.boundary(self.now, display, false);
+            }
+        }
+        next
     }
 
     /// Run for some seconds, and give the last quality and how often it changed.
@@ -360,6 +412,132 @@ fn a_fast_display_that_cannot_be_held_shows_every_second_refresh_evenly() {
         (1, Vec::new()),
         "{state:?}"
     );
+}
+
+/// Rules and pictures that share a thread, with 7.2 of a refresh's 8.33 ms between them.
+const NARROW: Load = Load {
+    pictures: 2.2,
+    rules: 5.0,
+    ..LIGHT
+};
+
+/// A game may use up the margin that quality keeps. Only a missed refresh costs it the rate.
+#[test]
+fn a_picture_that_is_in_time_without_a_margin_keeps_the_fast_rate() {
+    let chip = Load {
+        fixed: 7.5,
+        pixels: 0.0,
+        ..LIGHT
+    };
+    let thread = Load {
+        pictures: 7.7,
+        ..LIGHT
+    };
+    for (load, limit) in [
+        (NARROW, Limit::Rules),
+        (thread, Limit::Pictures),
+        (chip, Limit::Graphics),
+    ] {
+        // The maker gives nothing, so nothing but the rate is left.
+        let mut machine = Machine::new(120, Order::new(&[]));
+        machine.uneven = false;
+        let (state, changes) = machine.run(60, load);
+        assert_eq!((state.refreshes, changes, machine.late), (1, 0, 0));
+        assert_eq!(state.limit, limit, "it has no margin: {state:?}");
+    }
+    // One picture in forty is late with the recorded unevenness, which is no reason either.
+    let mut machine = Machine::new(120, Order::STANDARD);
+    let (state, changes) = machine.run(60, NARROW);
+    assert_eq!((state.refreshes, changes), (1, 0), "{state:?}");
+    assert!(machine.late < 60 * 120 / 30, "{} late", machine.late);
+}
+
+/// Whoever measures the chip, a game that fits its refresh has the fast rate back a second after
+/// whatever took it, and keeps it.
+#[test]
+fn the_fast_rate_comes_back_after_a_hitch_and_after_a_heavy_place() {
+    let hitch = Load {
+        pictures: 12.0,
+        ..LIGHT
+    };
+    let heavy = Load {
+        fixed: 7.0,
+        pixels: 6.0,
+        ..LIGHT
+    };
+    for source in [
+        TimingSource::Gpu,
+        TimingSource::AnimationFrame,
+        TimingSource::RenderCpu,
+    ] {
+        for load in [LIGHT, NARROW] {
+            let mut machine = Machine::new(120, Order::STANDARD);
+            machine.source = source;
+            machine.uneven = false;
+            machine.run(2, load);
+            let (state, _) = machine.run(1, hitch);
+            assert_eq!(state.refreshes, 2, "{source:?}: {state:?}");
+            let (state, _) = machine.run(2, load);
+            assert_eq!(state.refreshes, 1, "{source:?}: {state:?}");
+            let (state, changes) = machine.run(60, load);
+            assert_eq!((state.refreshes, changes, machine.late), (1, 0, 0));
+        }
+        // Nothing sees a chip that is slow where neither it nor the display's ticks are counted.
+        if source != TimingSource::RenderCpu {
+            let mut machine = Machine::new(120, Order::STANDARD);
+            machine.source = source;
+            let (state, _) = machine.run(20, heavy);
+            assert_eq!(state.refreshes, 2, "{source:?}: {state:?}");
+            let (state, _) = machine.run(20, LIGHT);
+            assert_eq!((state.refreshes, given(&state)), (1, Vec::new()));
+            machine.run(60, LIGHT);
+            assert_eq!(machine.late, 0, "{source:?}");
+        }
+    }
+}
+
+/// Rules that run at every refresh run twice for a picture that stays for two. That is not what they
+/// would cost one that stays for one.
+#[test]
+fn rules_at_every_refresh_do_not_keep_the_slow_rate() {
+    for source in [TimingSource::Gpu, TimingSource::AnimationFrame] {
+        let mut machine = Machine::new(120, Order::STANDARD);
+        machine.source = source;
+        machine.quick_rules = true;
+        let game = Load {
+            pictures: 2.0,
+            rules: 4.0,
+            ..LIGHT
+        };
+        let (state, _) = machine.run(1, Load { rules: 9.0, ..game });
+        assert_eq!(state.refreshes, 2, "{source:?}: {state:?}");
+        let (state, _) = machine.run(3, game);
+        assert_eq!(state.refreshes, 1, "{source:?}: {state:?}");
+        let (_, changes) = machine.run(60, game);
+        assert_eq!((changes, machine.late), (0, 0), "{source:?}");
+    }
+}
+
+/// At the very edge of the refresh the fast rate is tried less and less often.
+#[test]
+fn the_rate_does_not_pump_at_the_edge_of_the_refresh() {
+    for source in [TimingSource::Gpu, TimingSource::AnimationFrame] {
+        for fixed in [8.2, 8.3, 8.4] {
+            let mut machine = Machine::new(120, Order::new(&[]));
+            machine.source = source;
+            let edge = Load {
+                fixed,
+                pixels: 0.0,
+                ..LIGHT
+            };
+            machine.run(60, edge);
+            let (state, changes) = machine.run(240, edge);
+            assert!(
+                changes <= 10,
+                "{source:?}, {fixed} ms: {changes} changes in four minutes, {state:?}"
+            );
+        }
+    }
 }
 
 /// A step that fits only when it is given is tried again less and less often.
