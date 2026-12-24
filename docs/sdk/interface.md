@@ -48,9 +48,11 @@ A frame function describes groups in nine places: `ui.top_left`, `ui.top_center`
 
 - A line takes the width it needs. Past about sixty letters it wraps, balanced where it is centred.
 - Groups make room for each other. Two in one place stand one under the other, one that would cover
-  another moves up or down past it, and a screen too full for that is set smaller, to about half
-  size. Text that is still cut or covered then is named on the console and
+  another moves up or down past it, and status that is too much for the screen is set smaller, to about
+  half size. Text that is still cut or covered then is named on the console and
   [in your tests](#style-a-line-and-fade-it-in).
+- A menu, a page or a list of buttons too tall for the picture keeps its size and scrolls: by a wheel, a
+  finger, the keys and a pad. Its title stays, and the control with the focus is always in sight.
 - Text keeps its share of the picture: 16 points of a wide picture's 720 from top to bottom, or of a
   tall one's 420 across. It never falls below what reads on the display in hand.
 - Letters are drawn at the size they are shown, so a banner on a 4K screen is as sharp as a caption.
@@ -103,10 +105,11 @@ fn status(mut ui: Ui<'_>) {
 }
 ```
 
-`.padding(points)` sets the space inside a panel and `.scale(1.25)` draws the whole interface larger,
-which is worth offering as a setting. `.font(include_bytes!("../assets/Nunito.ttf"))` sets every text
-in your own TrueType or OpenType file, and `.heading_font(..)` gives titles, buttons and keys another.
-A picture drawn while you edit the theme takes it at the next reload.
+`.padding(points)` sets the space inside a panel and `.scale(1.25)` draws the whole interface larger.
+A player who needs larger words has [their own option](#give-the-game-its-options-menu) for it.
+`.font(include_bytes!("../assets/Nunito.ttf"))` sets every text in your own TrueType or OpenType file,
+and `.heading_font(..)` gives titles, buttons and keys another. A picture drawn while you edit the
+theme takes it at the next reload.
 
 ## Style a line and fade it in
 
@@ -195,7 +198,178 @@ fn nothing_is_cut_on_any_screen() {
 }
 ```
 
-## Pause and resume
+## Give the game its options menu
+
+A player expects Escape, the menu button of a pad and a button on a phone to stop the game and offer its
+options. One line on the scene gives them all of it:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Pad::LEFT_STICK, Touch::stick())]
+    go: Stick,
+    #[bind(Key::Space, Pad::SOUTH, Touch::button("Jump"))]
+    jump: Button,
+    #[bind(Key::R, Pad::LEFT_TRIGGER)]
+    #[label("Run")]
+    #[hold]
+    sprint: Button,
+}
+
+fn island(scene: &mut Scene) {
+    scene.pause_menu(PauseMenu::new());
+}
+```
+
+The pause has **Resume**, **Options** and, in a window of its own, **Quit**. The options have a page for each
+part that this game and this device can really offer:
+
+| Page | What is on it |
+|---|---|
+| Sound | The three volumes of [`Mix`](sound.md#let-the-player-set-the-volume), in a game with sound |
+| Controls | How fast each look turns and which way, then every action with its key and its button. The player chooses one and presses the new one; a clash names the other action |
+| Picture | Full screen, brightness in a lit scene, how many particles, and on a Mac with a fast display 60 pictures a second to save power |
+| Accessibility | The size of the words, how much shakes and flashes, and pressing once instead of holding |
+| Game | [The game's own options](#offer-the-games-own-options) |
+
+Every page ends with **Reset to defaults**. What the player chooses is kept on their machine. A page with nothing
+to change is left out, so a phone has no key to choose.
+
+- An action is named by its field, `jump` as "Jump", unless `#[label("..")]` gives other words. `#[hold]` marks
+  a button that is held for as long as it works, such as a sprint or an aim. A player who can't hold a button
+  presses it once to start and again to end, and the rules see no difference.
+- The camera's `shake` and a look's `flash` are scaled by the player's choice before they are drawn. A shake or a
+  flash of your own making, such as one in a shader, reads `Screen<Accessibility>`: its `shake` and `flashes` run
+  from none to all, `text_size` is a `TextSize` and `hold` a `Holding`.
+- `.without(OptionsPart::Picture)` leaves a part out. `.page("Credits", credits)` adds a page of your own after
+  the others, and `.button("Give up", give_up)` a button to the pause. Both take an ordinary frame function.
+
+On a title page there is nothing to pause. Put the same line on its scene and open the options from a button:
+
+```rust
+use thrum::prelude::*;
+
+fn title(scene: &mut Scene) {
+    scene.each_frame(front);
+    scene.pause_menu(PauseMenu::new().page("Credits", credits));
+}
+
+fn front(mut ui: Ui<'_>, mut options: Options<'_>) {
+    ui.page("Skylark", |ui| {
+        if ui.button("Options").clicked() {
+            options.open();
+        }
+    });
+}
+
+fn credits(mut ui: Ui<'_>) {
+    ui.text("Made by two people and a dog");
+}
+```
+
+The menu stands alone: while it is open, no page, status or prompt of yours is drawn. `options.is_open()` says so to a
+frame function that draws something else over the scene, such as a crosshair of its own.
+
+For a menu of your own, `Options` draws each part where you want it: `options.sound(ui)`, `controls`, `picture`,
+`accessibility`, `game`, and `options.show::<Rules>(ui)` for one type.
+
+## Offer the game's own options
+
+An option is a value the player chooses, such as subtitles or the difficulty. Declare the values together as
+`#[derive(Settings)]` and register the type: `.local_options` for what changes this screen, `.options` for what
+changes the world.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Data, Default, Copy)]
+enum Difficulty {
+    Gentle,
+    #[default]
+    Fair,
+    #[label("Without mercy")]
+    Hard,
+}
+
+#[derive(Settings)]
+struct Rules {
+    #[choice]
+    difficulty: Difficulty,
+    #[slider(1..=9, step = 1, default = 3)]
+    lives: Num,
+}
+
+#[derive(Settings)]
+#[label("Words")]
+struct Subtitles {
+    #[toggle(default = true, label = "Show subtitles")]
+    shown: bool,
+    #[slider(0.0..=1.0, step = 0.1, default = 0.6)]
+    backdrop: f32,
+}
+
+fn game() -> Game {
+    Game::new("Skylark")
+        .options::<Rules>()
+        .local_options::<Subtitles>()
+        .scene(play)
+}
+
+fn play(scene: &mut Scene) {
+    scene.pause_menu(PauseMenu::new());
+    scene.each_frame(speech);
+}
+
+fn speech(mut ui: Ui<'_>, subtitles: Screen<'_, Subtitles>) {
+    if subtitles.shown {
+        ui.bottom_center(|ui| ui.text("Mind the third stone").style(
+            Style::new().panel(Panel::Color(Color::rgb(0.0, 0.0, 0.0).alpha(subtitles.backdrop))),
+        ));
+    }
+}
+```
+
+- A rule reads the world's options as `Res<Rules>`, and a frame function reads the screen's as
+  `Screen<Subtitles>`. In a match everybody plays by the host's `Rules`, and only the host can change them.
+- They are read back before the first tick, so a game starts as its player left it. A stored value outside today's
+  range moves to the nearest one in it.
+- `.settings` and `.local_settings` are for you: [values you tune](tools.md#tune-the-controls-already-in-your-game)
+  while the game runs. A player never sees them, they are not kept, and an exported game has no panel for them.
+
+`Ui` has the three controls themselves. Each takes the value it changes:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Data, Default, Copy, PartialEq)]
+enum Ship { #[default] Kestrel, Heron }
+
+struct Hangar { ship: Ship, fuel: f32, lights: bool }
+
+impl Default for Hangar {
+    fn default() -> Self { Self { ship: Ship::Kestrel, fuel: 60.0, lights: true } }
+}
+
+fn hangar(mut ui: Ui<'_>, mut hangar: Screen<'_, Hangar>) {
+    ui.modal("Hangar", |ui| {
+        ui.choice("Ship", &mut hangar.ship);
+        ui.slider("Fuel", &mut hangar.fuel, 0.0..=100.0).step(5.0).unit("%");
+        ui.toggle("Lights", &mut hangar.lights);
+    });
+}
+```
+
+A pointer or a finger drags a slider and presses the rest. With keys or a pad, up and down move the focus, left and
+right change the value, and `Pad::SOUTH` turns a toggle or takes the next choice. `ui.slider`, `ui.toggle` and
+`ui.choice` return a `SliderView`, a `ToggleView` and a `ChoiceView`. Each has `.enabled(false)`, a `.key(..)` of its
+own as a button has, and `.changed()`.
+
+An enum without fields that derives `Data` is a `Choice`. A player reads its variants as words, `VeryFast` as "Very
+fast", unless `#[label("..")]` gives others. With `use thrum::Choice`, `Ship::LABELS` has them all.
+
+## Make a menu of your own
 
 Use a context-free local action so Escape works both in play and in the menu. A modal keeps direction
 and activation with the menu. Add `.pausing()` when play should stand still as well.

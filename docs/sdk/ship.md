@@ -23,6 +23,10 @@ out of Git.
 | `thrum export --ios` | An Xcode project with the game built for iPhones and for the simulator | Open it in Xcode, or build it with `xcodebuild` |
 | `thrum export --server` | A `host/` folder with the game's windowless match host for Linux, `host/game`, and the `host/host` a match service starts | Put the `host/` folder in a match service's package |
 
+A player never sees the panel of values you tune, the profiler or the tools page: an export has no way to open
+them. What a player can change is in [the game's options menu](interface.md#give-the-game-its-options-menu).
+Put it on your scenes before you ship.
+
 The folder also holds `.thrum-export.json`: what was built, by which tool, with which of the SDK's
 features, and the size of each part.
 

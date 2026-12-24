@@ -217,20 +217,20 @@ Say `music.track = MusicAsset::SILENCE` to fade the music out.
 
 ## Let the player set the volume
 
-The volumes are a local setting, `Mix`, kept on this machine across a restart and never part of the world.
-It has `master`, `music` and `effects`, from 0 to 1, and starts at 1, 0.8 and 1. It is on the tools page's
-settings panel. An options menu sets it through `Screen<Mix>`, and the change is heard in the same picture.
+The volumes are an option of the player's, `Mix`, kept on this machine across a restart and never part of the
+world. It has `master`, `music` and `effects`, from 0 to 1, and starts at 1, 0.8 and 1.
+[The options menu](interface.md#give-the-game-its-options-menu) has a page for it, and it is on the tools page.
+A menu of your own draws the page with `options.sound(ui)` or sets a volume through `Screen<Mix>`. A change is
+heard in the same picture.
 
 ```rust
 use thrum::prelude::*;
 
-fn options(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
-    ui.modal("Options", |ui| {
-        if ui.button("Quieter music").clicked() {
-            mix.music = (mix.music - 0.1).max(0.0);
-        }
-        if ui.button("Louder music").clicked() {
-            mix.music = (mix.music + 0.1).min(1.0);
+fn quiet(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
+    ui.modal("Radio", |ui| {
+        ui.slider("Music", &mut mix.music, 0.0..=1.0).step(0.1);
+        if ui.button("Silence").clicked() {
+            mix.master = 0.0;
         }
     });
 }

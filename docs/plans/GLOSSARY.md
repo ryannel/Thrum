@@ -71,8 +71,12 @@ A per-screen name selecting which action maps currently receive input (e.g., pla
 A one-shot ordered player message (such as a menu choice) delivered at most once in order to rules.
 
 ### Setting
-A named control shown on the tuning panel (slider, toggle, text, readout). Shared settings are world state changed via
-commands; local settings belong to one screen.
+A named value the maker tunes on the panel (slider, toggle, choice, text, readout). Shared settings are world state
+changed via commands; local settings belong to one screen. A finished game carries no panel for them.
+
+### Option
+A named value the player chooses, declared as a setting is and registered with `Game::options` or
+`Game::local_options`. It is kept on the player's machine and offered in the options menu.
 
 ### Look
 A renderable component on an entity: sprite, shape, model, or light.

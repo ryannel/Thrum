@@ -499,8 +499,35 @@ Notice:
 
 ## Let the player remap controls
 
-A controls screen lets the player choose their own keys and buttons. `Bindings` is a frame-function
-argument for that. Each field of a map has a typed name: the field's name in capitals, such as
+[The options menu](interface.md#give-the-game-its-options-menu) has a page for this. One line on the scene lists
+every look and action of the game with its key and button, takes the new one the player presses, and names a clash:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Key::Space, Pad::SOUTH)]
+    jump: Button,
+    #[bind(Key::R, Pad::LEFT_TRIGGER)]
+    #[label("Run")]
+    #[hold]
+    sprint: Button,
+}
+
+fn arena(scene: &mut Scene) {
+    scene.pause_menu(PauseMenu::new());
+}
+```
+
+- `#[label("Run")]` names the action in the menu. Without it the field's own name does.
+- `#[hold]` marks a button that works for as long as it is held. A player who chose "Press once" presses it to
+  start and again to end, and `held` reads the same in your rules.
+- A stick takes four keys, one after the other, or a stick of the pad pushed any way. Escape leaves things as they
+  were.
+
+For a controls screen of your own, `Bindings` is a frame-function argument. Each field of a map has a typed name: the
+field's name in capitals, such as
 `Walk::JUMP`, an `Action` naming that field of that map. Pass it to `Bindings` to say which action you
 mean.
 
@@ -532,8 +559,9 @@ fn remap(mut ui: Ui<'_>, mut bindings: Bindings<'_>, mut listening: Screen<'_, b
             *listening = false;
         }
         let inverted = bindings.inverted_x(Walk::LOOK);
-        if ui.button(if inverted { "Look: inverted" } else { "Look: normal" }).clicked() {
-            bindings.invert_x(Walk::LOOK, !inverted);
+        let mut other_way = inverted;
+        if ui.toggle("Look the other way", &mut other_way).changed() {
+            bindings.invert_x(Walk::LOOK, other_way);
         }
         if ui.button("Faster look").clicked() {
             let scale = bindings.sensitivity_of(Walk::LOOK);

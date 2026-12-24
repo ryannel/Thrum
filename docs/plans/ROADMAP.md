@@ -99,7 +99,7 @@ the engine's source. What got in its way comes next:
 - **An agent can press what a player presses:** keys, a pad and the buttons of a menu, off-screen, without sound and without
   touching the player's own saves.
 - **The interface is fit for a finished game:** text that takes the room it needs, sizes for a title, and an options menu
-  from one line. Today an exported web page or Mac app still shows its players the maker's own sliders.
+  from one line. An exported web page or Mac app shows its players that menu and none of the maker's own sliders.
 
 Known by: a second newcomer makes another game and meets none of the faults that the first wrote down.
 
