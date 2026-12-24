@@ -3,6 +3,6 @@
 /// track.
 pub const TRACK_MAP: ::thrum::MapAsset = ::thrum::MapAsset::new(
     "track",
-    0xb16d_bdb1_0c28_ed7f_4733_6f4f_3800_63e5,
+    0x80a3_90e8_d52a_e3dd_7a1a_5539_46b8_d0c9,
     include_bytes!("../assets/track.map.png"),
 );

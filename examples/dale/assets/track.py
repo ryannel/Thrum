@@ -22,7 +22,7 @@ def grey(column: int, row: int) -> int:
     x, z = ((at + 0.5) / SIDE * ACROSS - ACROSS / 2 for at in (column, row))
     slant = (middle(z + 1) - middle(z - 1)) / 2
     away = abs(x - middle(z)) / math.hypot(1, slant)
-    wide = 3.4 + 1.6 * noise(x, z) + 1.2 * math.sin(z / 37)
+    wide = 3.6 + 0.8 * noise(x, z) + 0.9 * math.sin(z / 37)
     return round(255 * min(1, max(0, (wide + 1.6 - away) / 3.2)))
 
 
