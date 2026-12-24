@@ -209,7 +209,10 @@ fn attempt(game: &Path, environment: &ProcessEnvironment, request: &Request) -> 
     let mut session = Session::new(&table, game, environment);
     // The player's own saves and local settings must neither change the take nor be changed by it.
     session.slots = Some(folder.slots());
-    let started = session.start_game(&json!({"target": request.target}), None, None)?;
+    let started = session.start_game(
+        &json!({"target": request.target}),
+        &super::super::Purpose::default(),
+    )?;
     if !session.inspect_live {
         return Err(
             "this game keeps no recording to replay, because status has no recording.inspect"

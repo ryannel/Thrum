@@ -10,6 +10,9 @@ is in `thrum-render/src`.
 
 Up to four people play on one Mac or page by the rules of [a match](../../sdk/multiplayer.md), each with a camera.
 
+[Play together](../../sdk/together.md) is what is built: they share one picture, whatever the scene says. The parts of the
+window below are not.
+
 ```rust
 use thrum::prelude::*;
 
@@ -150,25 +153,11 @@ fn guard_room(mut entities: Entities) {
 
 ## Play two versions side by side
 
-*A section of [the agent chapter](../../sdk/agent.md).* `start` takes a second side:
-
-| `beside` | What the second side is |
-| --- | --- |
-| `{"set":{"feel.jump_speed":16}}` | The same game with other settings |
-| `{"source":"HEAD"}` | The game as it was at that commit, beside the files as they are now |
-| `{"take":"baseline"}` | A recorded turn, played again by the rules it was made with |
-
-From then on `time`, `reload`, `input` and `picture` go to both, and neither side starts a tick before the other has
-finished the last. `picture` answers with one image of the two and their names. Tools that read take `"side":"a"` or
-`"b"`. Name what matters with `"watch":{"resource":"Climb"}`, and `status` says at which tick the two first differed.
-
-**To see what an edit did to a turn you recorded,** change the rule and `start` with the take beside. The first side
-begins in the take's world and is given the take's inputs, under the new rules. The answer names what they cannot take
-over, such as an action that has gone. Your own `input` then goes to the first side alone. For two takes:
-`{"take":"lighter","beside":{"take":"baseline"}}`.
+An agent has this now: `start` with `beside`, in [the agent chapter](../../sdk/agent.md#play-two-versions-side-by-side),
+and *Play beside* on the tools page's **Review** tab. A person at a window has this to come:
 
 `thrum run --beside 'feel.jump_speed=16'` gives a person one window with both games, and every key works both. **Tab**
-gives the controls to one side and back. On the tools page's **Review** tab, *Play beside* does it with an open take.
+gives the controls to one side and back.
 
 # Part 2. The build
 
@@ -177,7 +166,7 @@ gives the controls to one side and back. On the tools page's **Review** tab, *Pl
 | Fact | Where |
 | --- | --- |
 | The rules have four seats. A `ScreenState` is one person's | `thrum/src/game.rs:1640`, `thrum/src/frame.rs:991` |
-| Only the first pad is read | `thrum-app/src/gamepad.rs:91`, `thrum/src/game/play/web.rs:667` |
+| Every pad is read, and each person has their own. All of them share one `ScreenState` | `thrum/src/game/seating.rs`, `thrum/src/game/seating/hands.rs` |
 | A link is a seat, and a machine predicts one stay | `thrum-network/src/session/client.rs:349` |
 | `PreparedSynthetic` mixes scene and camera. Every texture but the Sun's maps exists twice, for two frames | `synthetic.rs:523`, `:2224` |
 | Ten Sun layers round the camera, radius 4 m to 2,048 m, the first three drawn four times. They are kept from picture to picture, and only what changed in them is drawn | `synthetic/shadow.rs`, `synthetic/shadow/kept.rs` |
@@ -339,8 +328,9 @@ through, scaled between the two exposures.
 ### Beside
 
 - **Two programs, and one driver.** `tools/thrum-cli/src/mcp/beside.rs` holds two dev links and sends each call to both.
-  It compares what is watched, as a setting makes digests differ from the first tick. `source` is a temporary worktree
-  of the game, built against the shared engine build and removed at `stop`.
+  It compares what is watched, as a setting makes digests differ from the first tick. `source` is a copy of the
+  game's files at that commit (`edition.rs`), built against the shared engine build and removed at `stop`. A worktree
+  would check out the whole repository around the game, and leave a record in it.
 - **A take keeps the source it was made with,** `src/` and `assets/` as parts named by their hash, so equal files are
   kept once. Replay rightly takes no other rules (`docs/sdk/agent.md:307`), so the take's side is built from that and
   must give the take's rule set. An older take shows its kept pictures. The first side is a new turn and never called a
@@ -359,7 +349,7 @@ on one machine, and a number of seats in `Hello`, which can seat nobody later.
 
 ## Slices
 
-Each is useful alone and brings its part of the book. 1 and 2 give the most for the least and touch different files.
+Each is useful alone and brings its part of the book. 1 and 2 are built.
 
 1. **Two people, one picture.** `Pads`, `Seating`, the card, `LocalSeats`, the lobby's seats, `Split::shared`,
    `keeping_us_in_view`, halves of the keyboard, `plug_in_pad`, `Rumble::of(player)`. Every scene is shared until slice

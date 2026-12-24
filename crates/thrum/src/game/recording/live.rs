@@ -210,6 +210,7 @@ impl TestGame {
         }
         // Keep the just-completed segment queryable, including the boundary
         // tick. A failed image must never turn a successful game tick into an error.
+        let moved = self.moved_settings().ok();
         let next = self.take_reload_handoff().ok().map(|handoff| {
             Recording(RecordedRun {
                 format: FORMAT,
@@ -217,6 +218,9 @@ impl TestGame {
                 start: None,
                 image: Some(handoff.image),
                 ended_at_reload: false,
+                actions: self.authority.program.input.frame_layout(),
+                restart: None,
+                moved,
                 initial_digest: self.digest(),
                 tool_hold: self.screen.tool_hold,
                 ticks: Vec::new(),

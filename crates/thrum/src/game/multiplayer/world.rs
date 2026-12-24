@@ -33,7 +33,14 @@ impl Baseline<'_> {
                 if tick != self.expected {
                     return Err(StateDecodeError::Invalid);
                 }
-                State::read_image(reader, &authority.program, &authority.state, tick, capacity)
+                State::read_image(
+                    reader,
+                    &authority.program,
+                    &authority.state,
+                    tick,
+                    capacity,
+                    None,
+                )
             })
             .map_err(|why| Error::invalid("match baseline", why.to_string()))?;
         let world = runtime.read();

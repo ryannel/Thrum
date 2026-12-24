@@ -59,6 +59,41 @@ impl TestGame {
         Ok(())
     }
 
+    /// The shared settings that stand elsewhere than these rules start them: each key with its value
+    /// now and the one it would start with.
+    pub(super) fn settings_moved(&self) -> Result<Vec<(String, [serde_json::Value; 2])>> {
+        let values = |resources: &crate::runtime::Resources| -> Result<Vec<serde_json::Value>> {
+            let mut panel = Panel::collecting_clamps();
+            for setting in &self.shared_settings {
+                panel.register(Owner::Shared(*setting), |panel| {
+                    setting.declare(resources, panel)
+                })?;
+            }
+            let mut list =
+                serde_json::from_str::<serde_json::Value>(&panel.controls.describe_json())
+                    .map_err(|why| crate::Error::invalid("settings panel", why.to_string()))?;
+            let rows = list["controls"].as_array_mut();
+            Ok(rows.map_or_default(std::mem::take))
+        };
+        let now = values(&self.authority.state.resources)?;
+        let started = values(&self.global_resources)?;
+        let moved = now
+            .into_iter()
+            .zip(started)
+            .filter_map(|(mut now, mut started)| {
+                let pair = [now["value"].take(), started["value"].take()];
+                let key = now["key"].as_str()?.to_owned();
+                (pair[0] != pair[1]).then_some((key, pair))
+            });
+        Ok(moved.collect())
+    }
+
+    /// The keys of [`settings_moved`](Self::settings_moved), for a recording to keep.
+    pub(super) fn moved_settings(&self) -> Result<Vec<String>> {
+        let moved = self.settings_moved()?;
+        Ok(moved.into_iter().map(|(key, _)| key).collect())
+    }
+
     pub(super) fn queue_clamped_shared_setting(&mut self, key: &str, value: f32) -> Result {
         let (_, field) = settings::split(key)?;
         let (panel, _) = self.settings_panel_clamping(true)?;
