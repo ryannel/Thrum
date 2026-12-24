@@ -285,7 +285,7 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
         )
         .prefab(CRATE, ())
         .local_settings::<Sun>()
-        .local_settings::<display::Options>()
+        .local_options::<display::Options>()
         .settings::<difficulty::Options>()
         .settings::<Feel>()
         .resource(Pack {
