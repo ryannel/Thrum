@@ -23,6 +23,7 @@ use thrum_asset::{ContentHash, ProductBytes};
 
 use crate::CookError;
 use crate::animation::{AnimationCookReport, influences};
+use crate::cloth::{Cloth, ClothFound, only_a_figure};
 use crate::material::Model;
 use crate::write::ContainerWriter;
 
@@ -44,8 +45,8 @@ pub(crate) struct Rig {
     pub(crate) clips: Vec<Vec<u8>>,
     /// The gaits a figure walks by, of a model whose clips are named for them.
     pub(crate) figure: Option<Vec<u8>>,
-    /// One product for each of [`Model::cloths`].
-    pub(crate) cloths: Vec<Vec<u8>>,
+    /// What was made of each of [`Model::cloths`], of a model whose clips are named for gaits.
+    pub(crate) cloths: Vec<Cloth>,
     /// The joints' names.
     pub(crate) names: Vec<String>,
     /// What the file asks for that is drawn another way, one sentence each.
@@ -296,13 +297,9 @@ fn cloth_name<'n>(node: &gltf::Node<'n>) -> Option<&'n str> {
     names.into_iter().flatten().map(str::trim).find(named)
 }
 
-/// The names of the meshes of `document` that are cloth, of a model whose clips are named for
-/// walking: it hangs on the idle and streams at each gait.
+/// The names of the meshes of `document` that are cloth.
 pub(crate) fn cloths(document: &gltf::Gltf, clips: &[ClipName]) -> Vec<String> {
     let mut found = Vec::<String>::new();
-    if crate::figure::chosen(clips.iter().map(|clip| &*clip.name)).is_none() {
-        return found;
-    }
     for (node, ..) in Layout::read(document, clips).meshes {
         if let Some(name) = document
             .nodes()
@@ -318,18 +315,24 @@ pub(crate) fn cloths(document: &gltf::Gltf, clips: &[ClipName]) -> Vec<String> {
     found
 }
 
-/// What the cook makes of each cloth of the model at `path`.
-pub(crate) fn found_cloths(
-    path: &Path,
-    model: &Model,
-) -> Result<Vec<crate::ClothFound>, CookError> {
+/// What the cook makes of each cloth of the model at `path`. It hangs on an idle and streams at a
+/// gait, so a model without those has none.
+pub(crate) fn found_cloths(path: &Path, model: &Model) -> Result<Vec<ClothFound>, CookError> {
     if model.cloths.is_empty() {
         return Ok(Vec::new());
     }
+    if let Some(why) = crate::figure::lacks(model.clips.iter().map(|clip| &*clip.name)) {
+        let left = |name: &String| ClothFound::left(name, only_a_figure(why));
+        return Ok(model.cloths.iter().map(left).collect());
+    }
     let rig = cook(path, model)?;
+    if rig.cloths.is_empty() {
+        let left = |name: &String| ClothFound::left(name, only_a_figure("its clips hold no pose"));
+        return Ok(model.cloths.iter().map(left).collect());
+    }
     rig.cloths
         .iter()
-        .map(|cloth| crate::ClothFound::new(cloth, &rig.names))
+        .map(|cloth| ClothFound::new(cloth, &rig.names))
         .collect()
 }
 
@@ -386,23 +389,29 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
             model.cloths.iter().position(|cloth| *cloth == name)
         })
         .collect();
-    let cloths = gaits.iter().flat_map(|gaits| {
+    let mut cloths = Vec::new();
+    if let Some(gaits) = &gaits {
         let wearer = crate::cloth::Wearer {
             skeleton: moving.skeleton(),
             skin: moving.skin(),
             names: &names,
             parts: &parts,
             gaits: &gaits.set,
+            cannot: gaits.missing.as_deref(),
         };
-        let cloths = model.cloths.iter().enumerate();
-        cloths.map(move |(part, name)| wearer.cook(part, name))
-    });
+        for (part, name) in model.cloths.iter().enumerate() {
+            let cloth = wearer.cook(part, name)?;
+            let left = cloth.left.iter();
+            notes.extend(left.map(|why| format!("its cloth '{name}' follows the bones. {why}")));
+            cloths.push(cloth);
+        }
+    }
     Ok(Rig {
-        cloths: cloths.collect::<Result<_, _>>()?,
         skeleton,
         skin,
         clips,
         figure,
+        cloths,
         names,
         notes,
     })

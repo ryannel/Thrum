@@ -1,7 +1,8 @@
 //! What a 3D game draws of its weather, beside its solids.
 //!
-//! Drawing takes the `outdoors` feature, because every 2D game would otherwise compile the cloud
-//! crates. Without it a 3D game whose scene has weather is refused with the line to write.
+//! Drawing takes the `outdoors` feature. A game's engine has it, but for the page of a game with 2D
+//! scenes alone. A program that compiles the engine with itself, such as one of this repository's
+//! examples, turns it on, or is refused with the line to write when a 3D scene has weather.
 
 use thrum_app::GameError;
 use thrum_render::{
@@ -19,20 +20,23 @@ pub(super) use thrum_clouds::Shade as Sky;
 #[cfg(not(feature = "outdoors"))]
 pub(super) use missing::{Clouds, Sky, prepare};
 
-/// Attach what is drawn beside the rows of a scene: the game's model files, its clouds, and last what
-/// `Draw3d` drew, which hangs before both.
+/// Attach what is drawn beside the rows of a scene: the game's model files, the hills it stands on, its
+/// clouds, what `Draw3d` drew, which hangs before all of them, and over the whole picture what its
+/// walkers have in mind.
 pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     host: &mut FrameHost<W, V>,
     models: Option<thrum_asset_gpu::CookedAssets>,
+    hills: Option<thrum_land_gpu::Ground>,
     sky: Option<Sky>,
     drawn: Option<Box<dyn SceneContribution>>,
+    minds: Option<Box<dyn SceneContribution>>,
 ) -> Result<(), GameError> {
-    let models = models.map(member);
+    let beside = models.map(member).into_iter().chain(hills.map(member));
     #[cfg(feature = "outdoors")]
     let sky = sky.map(member);
     #[cfg(not(feature = "outdoors"))]
     let sky = sky.map(|none| match none {});
-    let mut members: Vec<_> = models.into_iter().chain(sky).chain(drawn).collect();
+    let mut members: Vec<_> = beside.chain(sky).chain(drawn).chain(minds).collect();
     match members.len() {
         0 => {}
         1 => host.set_scene_contribution(members.remove(0))?,
@@ -65,8 +69,8 @@ mod missing {
         let refused = crate::Error::refused(
             "T0623",
             "scene.weather",
-            "a 3D scene has weather, and this game is built without the part of the SDK that draws it",
-            "Add \"thrum/outdoors\" to the play line of [features] in Cargo.toml.",
+            "a 3D scene has weather, and this program's engine has no part that draws it",
+            "Depend on the one crate thrum, or turn on the outdoors feature of thrum-engine.",
         );
         Err(GameError::Rejected(refused.to_string()))
     }
@@ -94,7 +98,7 @@ mod tests {
         let refused = super::prepare(&game, &mut empty).err().expect("a refusal");
         let words = refused.to_string();
         assert!(
-            words.contains("T0623") && words.contains("thrum/outdoors"),
+            words.contains("T0623") && words.contains("outdoors feature"),
             "{words}"
         );
     }

@@ -19,6 +19,7 @@ use crate::{
     Result,
     args::{GameCommand, Page},
     catalog::AssetWatch,
+    engine::Stage,
     rules::Cargo,
     tools_page,
 };
@@ -185,26 +186,26 @@ fn initial(
         serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
     let root = session.0.join("1");
     bind(cargo, wasm, &root, dev && !options.web_debug_names)?;
-    let mut scene = options.scene.as_ref().map_or_else(String::new, |scene| {
-        let scene = scene
-            .replace('&', "&amp;")
-            .replace('"', "&quot;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;");
-        format!("data-scene=\"{scene}\"")
-    });
+    let mut scene = String::new();
+    let asked = [
+        ("scene", &options.scene),
+        ("join", &options.join),
+        ("log", &options.log),
+    ];
+    for (name, value) in asked {
+        if let Some(value) = value {
+            let value = value
+                .replace('&', "&amp;")
+                .replace('"', "&quot;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            write!(scene, " data-{name}=\"{value}\"")?;
+        }
+    }
     if let Some([width, height]) = options.trace_size {
         write!(scene, r#" style="width:{width}px;height:{height}px""#)?;
     }
-    if let Some(ticket) = &options.join {
-        let ticket = ticket
-            .replace('&', "&amp;")
-            .replace('"', "&quot;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;");
-        write!(scene, " data-join=\"{ticket}\"")?;
-    }
-    let sound = super::sound_module(cargo)?.map(Arc::new);
+    let sound = super::sound_module(cargo, Stage::Making)?.map(Arc::new);
     let page = GamePage {
         origin,
         sound: sound.is_some(),
@@ -268,7 +269,7 @@ fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool) -> Result<()
         .web
         .as_ref()
         .expect("checked Web tool")
-        .command(version)?;
+        .command(&version)?;
     // The validation document and the live tab both load this module.
     // In a debug build the symbol names alone can exceed the code size.
     if compact {

@@ -1,5 +1,32 @@
 #!/bin/sh
 [ "$THRUM_WARM_LAUNCH" = 1 ] && exit 0
+case " $* " in
+    *' --package thrum-engine '*|*' --package thrum-audio '*)
+        # The engine's own build, which every game shares.
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --package) package=$2 ;;
+                --target) target=$2 ;;
+                --target-dir) folder=$2/$target ;;
+            esac
+            shift
+        done
+        /bin/mkdir -p "$folder"
+        case "$package" in
+            thrum-audio) made='"%s/mix.wasm"' ;;
+            *) made='"%s/libthrum_engine.rlib","%s/libthrum_engine-00aa.rmeta"' ;;
+        esac
+        : >"$folder/mix.wasm"
+        : >"$folder/libthrum_engine.rlib"
+        # A library's description changes with its source.
+        : >"$folder/libthrum_engine-00aa.rmeta"
+        if [ -f crates/thrum/src/lib.rs ]; then
+            /bin/cat crates/thrum/src/lib.rs >"$folder/libthrum_engine-00aa.rmeta"
+        fi
+        printf '{"reason":"compiler-artifact","package_id":"path+file:///engine#0.1.0",'
+        printf '"manifest_path":"%s/crates/thrum/Cargo.toml","filenames":['"$made"']}\n' "$(pwd -P)" "$folder" "$folder"
+        exit 0 ;;
+esac
 if [ "$THRUM_COUNT_CARGO" = 1 ]; then
     printf '%s\n' "$*" >> "$THRUM_FIXTURE/commands"
     case "$1" in
@@ -54,7 +81,7 @@ if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
                 printf '{"reason":"compiler-artifact","fresh":false,"package_id":"game","target":{"name":"game","kind":["cdylib"]},"filenames":["%s/target/game.wasm"]}\n' "$THRUM_FIXTURE"
                 exit 0
             fi
-            if [ "$1" = rustc ] && [ "$THRUM_WEB_RULES_PROBE" = 1 ]; then
+            if [ "$1" = rustc ]; then
                 printf '%s\n' "$THRUM_DEV_GAME_CODE" >"$THRUM_FIXTURE/compiled-probe"
                 printf '%s\n' "$THRUM_DEV_GAME_ENTRY" >"$THRUM_FIXTURE/probe-entry"
             fi

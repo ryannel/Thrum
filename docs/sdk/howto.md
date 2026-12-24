@@ -14,7 +14,6 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
 | Start a 3D game | `--template 3d`, seen from behind, `--template first-person`, or `--template 3d-empty` for a floor and one body | [Make a game from a template](new.md) |
-| Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
 | Run in Chrome or on the iPhone simulator | `thrum run --web` or `thrum run --ios` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Run without a window and still see pictures | `thrum run --offscreen`, or `thrum shot target/shot.png` for one picture | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Bring changed art and sound into the game with no window | `thrum check --cook` | [Add your first sprite](sprites.md) |
@@ -38,8 +37,12 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
 | Make a small whole 3D game | A level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
+| Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
+| Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
 | Walk the way the player looks | `Aim::walk` with the stick | [Make a 3D scene](scenes3d.md) |
 | Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |
+| Send a guard or a crowd somewhere, round walls and one another | `Walker3d` and `walkers3d::step` | [Characters who find their own way](minds.md) |
+| Ask where one can walk, and how far it is | `Walkable3d` | [Characters who find their own way](minds.md) |
 | Find what is near a point or hit by a shot | `Near`, `Found` and `Swept` | [Levels and character moves in 2D](levels.md) |
 | Use numbers that agree on every machine | `Num`, `Vec2` and `Angle` | [Numbers, time and space](numbers.md) |
 | Wait a number of seconds in a rule | `Timer`, `Cooldown` and `Seconds` | [Numbers, time and space](numbers.md) |

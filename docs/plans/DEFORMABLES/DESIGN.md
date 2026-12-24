@@ -34,8 +34,10 @@ the points' frames as more joints of the wearer's own skin.
   60 or 120 pictures a second show the same folds.
 - **Places are from where the wearer stands, along the world's axes.** A cloak a kilometre away hangs as still as one at the
   origin, and a wearer put elsewhere takes it along by doing nothing.
-- **What a wearer does beyond 12 m/s² and one turn a second is not felt.** Characters in games start and turn harder than
-  people can, and the cloak would fly over their shoulders.
+- **What a wearer does beyond 6 m/s² and one turn a second is not felt.** Characters in games start and turn harder than
+  people can. With twice that, a runner's cloak still flew over the shoulders inside out for half a second.
+- **What the cook cannot make a net of follows the bones.** A name never costs a game its model, and `thrum cloth` and the
+  cook's notes say why.
 - **Faces keep out of limbs as well as points.** Points alone let a knee through between them.
 - **A point that the file has close to a limb may stay that close to it.** Else fat limbs push a cloak off the shoulders.
 - **The held part lies on the body as in the file.** Its points' frames are the bones' own, so free cloth beside it cannot

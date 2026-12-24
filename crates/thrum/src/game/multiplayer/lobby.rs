@@ -237,7 +237,7 @@ pub(in crate::game) fn decode_ready(
     bytes: &[u8],
     content: &crate::content::Catalog,
 ) -> Option<std::result::Result<ValueRef, String>> {
-    (name == std::any::type_name::<ReadyMarks>())
+    (name == crate::names::type_name::<ReadyMarks>())
         .then(|| crate::game::restart::decode::<ReadyMarks>(bytes, content))
 }
 

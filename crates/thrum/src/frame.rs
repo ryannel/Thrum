@@ -229,7 +229,7 @@ impl<T> DerefMut for Screen<'_, T> {
             trace
                 .lock()
                 .expect("frame trace")
-                .push(serde_json::json!({"screen_write":std::any::type_name::<T>()}));
+                .push(serde_json::json!({"screen_write":crate::names::type_name::<T>()}));
         }
         &mut self.0
     }
@@ -516,7 +516,7 @@ impl Need {
         Self {
             kind,
             id: std::any::TypeId::of::<T>(),
-            name: std::any::type_name::<T>(),
+            name: crate::names::type_name::<T>(),
         }
     }
 
@@ -757,7 +757,7 @@ impl<T: Data> FrameArgument for Res<'_, T> {
     ) -> Result<Res<'a, T>> {
         context.world.resource::<T>().map(Res::new).ok_or_else(|| {
             Error::invalid(
-                std::any::type_name::<T>(),
+                crate::names::type_name::<T>(),
                 "the published world has no such resource",
             )
         })
@@ -846,7 +846,7 @@ impl<T: Default + Send + 'static> FrameArgument for Screen<'_, T> {
         context: &'a FrameContext<'_>,
         _: &EventCursor,
     ) -> Result<Screen<'a, T>> {
-        let name = std::any::type_name::<T>();
+        let name = crate::names::type_name::<T>();
         let value = context.screens[&std::any::TypeId::of::<T>()]
             .try_borrow_mut()
             .map_err(|_| {
@@ -960,7 +960,7 @@ impl FrameCallback {
 impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
     fn compile(mut self) -> FrameCallback {
         FrameCallback {
-            name: std::any::type_name::<F>(),
+            name: crate::names::type_name::<F>(),
             call: Box::new(move |_, _| {
                 self();
                 Ok(())
@@ -1001,7 +1001,7 @@ macro_rules! functions {
                 let mut needs = Vec::new();
                 $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::aims(&mut aims); $p::needs(&mut needs);)+
                 FrameCallback {
-                    name: std::any::type_name::<F>(),
+                    name: crate::names::type_name::<F>(),
                     call: Box::new(move |context, cursor| {
                         $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
                         self($($v),+);

@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     num::NonZeroUsize,
     sync::{Arc, Mutex},
 };
@@ -12,6 +12,7 @@ use thrum_core::{
 use crate::{
     Component, Data, Entities, Entity, Error, Event, Filter, PhaseType, ResMut, Resource, Result,
     Scene, SceneType, Seconds, Spawn,
+    names::type_name,
     player::{Roster, RosterChange, SEAT_COUNT, TickInputs},
     prefab::{Authored, Catalog, Fields},
     rule::{
@@ -569,7 +570,7 @@ impl Game {
                         .iter()
                         .any(|frame| frame.takes_screen(TypeId::of::<crate::Camera3d>())),
                 sky: scene.sky.unwrap_or_default(),
-                ground: scene.ground,
+                ground: scene.ground.clone(),
                 acoustics: scene.acoustics.clone().unwrap_or_default(),
                 music: scene.music,
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
@@ -1547,6 +1548,10 @@ impl TestGame {
     /// # Errors
     /// A rule or transition refused the tick.
     pub fn step(&mut self) -> Result {
+        // The picture may have asked too, since the last tick.
+        if let Some(fault) = self.authority.state.level3d.fault() {
+            return Err(fault);
+        }
         #[cfg(all(feature = "dev", feature = "play"))]
         self.finish_unseen_tick()?;
         self.candidate

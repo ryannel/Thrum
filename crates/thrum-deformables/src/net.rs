@@ -13,8 +13,8 @@ pub struct Length {
     pub points: [u32; 2],
     /// How far apart they are in the file.
     pub rest: Number,
-    /// It goes across two faces, and gives as the fabric bends. The others are threads, which do
-    /// not stretch.
+    /// It goes across two faces, and gives as the fabric bends. The others are threads, which are
+    /// pulled back to their length once in a sub-step: a hard turn still stretches a few of them.
     pub bends: bool,
 }
 

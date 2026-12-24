@@ -6,7 +6,8 @@ compiler for `./dev` (or `./dev.ps1` on PowerShell), every script and every new 
 compiler if this computer has it under another name, and else downloads it.
 
 **Run Cargo as `./dev cargo <command>`**, for example `./dev cargo test -p thrum-render`. It has the compiler the checks
-use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout.
+use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout
+and removes what older builds left.
 
 **Once, on a clean clone:**
 ```sh
@@ -26,6 +27,7 @@ cargo install --locked cargo-nextest   # requires 0.9.150+
 | See what the engine draws, or walk the visual battery | [Seeing the engine](docs/CAPTURE.md) |
 | Open a real Mac window without disturbing its owner | [Unattended windows](docs/CAPTURE.md#unattended-appkit-windows) |
 | Show that a change is faster | [Paired timing](docs/PAIRED-TIMING.md) |
+| Try a changed engine or template in a game of its own | [A game on this checkout](#a-game-on-this-checkout) |
 | Keep a turn of a game, point at a moment in it, or run its rules thousands of times | [Takes, markers and trials](docs/plans/PLAY-REVIEW/DESIGN.md) |
 | See what a rendering change did to the picture, or accept it | [Reference pictures](#reference-pictures) |
 | Change the checks, a repository rule or the test kit | [How a change is checked](docs/plans/GATE-TIME/DESIGN.md) |
@@ -35,7 +37,7 @@ cargo install --locked cargo-nextest   # requires 0.9.150+
 | When | Command | What it does |
 | --- | --- | --- |
 | While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, lints them again with the features that hide some of their code, runs their doc tests when the change rewrites documentation or a public item, runs the guards that read the changed files, and says in one line what it left out |
-| Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, the CPU tests and doc tests of the packages the branch changed, and the script suites that read a changed file. The tests of packages that depend on them wait for `./dev slow check-all` |
+| Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, the CPU tests and doc tests of the packages the branch changed, and the script suites that read a changed file. A change to the SDK or a crate beneath it also steps the example worlds whose timelines are kept. The tests of other packages that depend on what changed wait for `./dev slow check-all` |
 | When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the reference pictures, the cross-target builds, the browser's sound mix against the Mac's and a game's page listened to in Chrome, in one table. Name tiers to run only those; `--continue` runs whatever the table shows as not passed |
 
 Run `./dev slow gpu-tests` after changing a shader or GPU code, or `./dev gpu-tests --changed` for the changed packages
@@ -46,12 +48,34 @@ Run an unjudged tier again when the Mac is quieter.
 
 **Other checks:**
 - **In Chrome:** `sh examples/v1-game/web/build.sh`, then `node scripts/check_v1_browser.mjs --case all --output tmp/browser-check`.
-- **A game's rules crate:** `python3 scripts/game_rules.py /path/to/game`.
+- **A game's rules:** `thrum check` in the game's folder.
 - **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, the same for a 3D scene with
   [sdk_scene3d.py](scripts/sdk_scene3d.py) and [sdk_models.py](scripts/sdk_models.py) (whose props are
   `scripts/model_props.py`), `python3 scripts/sdk_match_build_identity.py`,
   [sdk_recording.py](scripts/sdk_recording.py), and `python3 scripts/sdk_release_name.py` after renaming the package.
 - **Shadows against a finite Sun:** `python3 scripts/atmosphere_finite_disk.py`.
+
+## A game on this checkout
+
+A game outside the repository uses the engine as it is in your checkout, uncommitted edits too, with one line in its
+`Cargo.toml`:
+
+```toml
+[dependencies]
+thrum = { path = "/path/to/thrum/crates/sdk" }
+```
+
+The tool built here writes that line by itself, so this makes a new game from a changed template, on a changed engine:
+
+```sh
+./dev cargo build -p thrum-cli
+target/debug/thrum new /tmp/starboard --template 3d
+cd /tmp/starboard && /path/to/thrum/target/debug/thrum run --offscreen
+```
+
+An edit under `crates/` shows in the next build of every such game, and only the changed crates are compiled again. The
+engine compiled for games is not the one `./dev` compiles, so the first game takes a few minutes. It is kept in
+`~/.thrum`, or in the folder `THRUM_HOME` names. [Pin the SDK](docs/sdk/manifest.md) has the rest.
 
 ## Code
 

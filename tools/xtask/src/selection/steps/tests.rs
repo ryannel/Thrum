@@ -13,8 +13,6 @@ use crate::{
     selection::{Change, CheckSelection, Graph, SHARED_INPUTS, package_inputs, suites},
 };
 
-const GAME_RULES: &str = "test_game_rules.py";
-
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -94,13 +92,9 @@ fn step_selection_of_a_plans_file_runs_the_guards_and_docs_checks_and_compiles_n
     for suite in ["test_repo_check.py", "test_shape_rules.py"] {
         assert!(!selection.suites.includes(suite));
     }
-    // The external rules suite waits for ./dev check-all; the doc tests run in both.
-    assert!(!Selection::All(String::new()).runs_step_for(Step::GameRulesSuite, false));
     for run_controls in [false, true] {
         assert!(Selection::All(String::new()).runs_step_for(Step::DocTests, run_controls));
     }
-    assert!(Selection::All(String::new()).runs_step_for(Step::GameRulesSuite, true));
-    assert!(!selection.suites.includes(GAME_RULES));
 }
 
 #[test]
@@ -158,7 +152,6 @@ fn step_selection_of_the_sdk_surface_script_runs_its_check_and_controls() {
     assert!(!selection.steps.runs(Part::Compile));
     let wrapper = chosen(&["tools/thrum-cli/support/rules-rustdoc.rs"]);
     assert!(wrapper.steps.runs(Part::SdkSurfaceCheck));
-    assert!(wrapper.steps.runs(Part::Profile2dCheck));
     // And the SDK guides guard for a guide.
     let selection = chosen(&["docs/sdk/rules.md"]);
     assert!(selection.steps.runs(Part::SdkGuidesCheck));
@@ -199,6 +192,20 @@ fn step_selection_reads_the_registered_rule_packages() {
 }
 
 #[test]
+fn a_check_of_the_engine_steps_the_worlds_whose_timelines_are_kept() {
+    let tested = |path: &str| {
+        let selection = chosen(&[path]);
+        selection.packages.expect("a change with an owner")
+    };
+    let world = tested("crates/thrum/src/scene.rs");
+    for game in ["bodies3d-sdk", "course-3d", "crowd-sdk", "walkers3d-sdk"] {
+        assert!(world.contains(game), "{game} is not in {world:?}");
+    }
+    assert!(tested("crates/thrum-dynamics3d/src/lib.rs").contains("bodies3d-sdk"));
+    assert!(!tested("crates/thrum-cook/src/lib.rs").contains("bodies3d-sdk"));
+}
+
+#[test]
 fn a_guard_follows_only_the_features_it_builds_with() {
     for path in [
         "crates/thrum-render/src/lib.rs",
@@ -213,11 +220,6 @@ fn a_guard_follows_only_the_features_it_builds_with() {
             !sel.steps.runs(Part::Profile2dCheck),
             "{path} must not select 2D profile guard check: {:?}",
             sel.steps
-        );
-        assert!(
-            !sel.suites.includes(GAME_RULES),
-            "{path} must not select {GAME_RULES}: {:?}",
-            sel.suites
         );
         // The book compiles against the SDK with `play` and `ui` and reads the tool's surface,
         // so the drawing, asset and cooking crates beneath them reach its guard.
@@ -244,11 +246,6 @@ fn a_guard_follows_only_the_features_it_builds_with() {
             "{path} must not select 2D profile guard check: {:?}",
             sel.steps
         );
-        assert!(
-            !sel.suites.includes(GAME_RULES),
-            "{path} must not select {GAME_RULES}: {:?}",
-            sel.suites
-        );
     }
 
     for path in [
@@ -263,11 +260,6 @@ fn a_guard_follows_only_the_features_it_builds_with() {
             sel.steps.runs(Part::Profile2dCheck),
             "{path} must select 2D profile guard check: {:?}",
             sel.steps
-        );
-        assert!(
-            sel.suites.includes(GAME_RULES),
-            "{path} must select {GAME_RULES}: {:?}",
-            sel.suites
         );
     }
 
@@ -337,7 +329,7 @@ fn check_docs_compiles_the_book_only_for_a_change_to_what_its_examples_read() {
         "docs/sdk/effects.md",
         "crates/thrum/src/lib.rs",
         "crates/thrum-derive/src/lib.rs",
-        "tools/thrum-cli/templates/platformer/rules.rs.in",
+        "tools/thrum-cli/templates/platformer/src/rules.rs",
         "scripts/test_sdk_guides.py",
     ] {
         let why = book_changed(&differs(path)).expect(path);

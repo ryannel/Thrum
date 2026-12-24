@@ -8,7 +8,7 @@ use std::{
 use serde_json::Value;
 
 use super::{Cargo, Result, has_kind, package, text, warm};
-use crate::engine;
+use crate::engine::{self, Set, Stage};
 
 const WRAPPER: &str = include_str!("../../support/rules-rustc.rs");
 const RUSTDOC: &str = include_str!("../../support/rules-rustdoc.rs");
@@ -23,9 +23,7 @@ pub(crate) struct Program<'a> {
     pub(crate) name: &'a str,
     /// Its source, which reaches the game as `checked_game`.
     pub(crate) main: &'a str,
-    /// Which shared engine build its library starts from.
-    pub(crate) lane: engine::Lane,
-    /// Cargo options of the library's build, such as features.
+    /// Cargo options of the library's build.
     pub(crate) options: Vec<String>,
 }
 
@@ -34,16 +32,13 @@ impl Program<'_> {
         Self {
             name: "rules-entry",
             main: PROBE,
-            lane: engine::Lane::Game,
             options: Vec::new(),
         }
     }
 }
 
-/// The target folder the probe's own Cargo steps use.
-///
-/// A web game's host-side probe sets `THRUM_WEB_RULES_PROBE`, which the SDK's build scripts watch,
-/// so it works in a folder of its own: the game's shared build never sees that variable change.
+/// The target folder the probe's own Cargo steps use. A web game's probe is compiled for this
+/// computer while the page is, so it works in a folder of its own.
 fn probe_target(cargo: &Cargo<'_>) -> Result<PathBuf> {
     let target = Path::new(text(cargo.metadata, "target_directory")?);
     Ok(if cargo.web.is_some() {
@@ -53,19 +48,18 @@ fn probe_target(cargo: &Cargo<'_>) -> Result<PathBuf> {
     })
 }
 
-fn host_command(cargo: &Cargo<'_>, subcommand: &str) -> Result<Command> {
+/// Compile the actual game's rules and validate them on the host.
+fn host_command(cargo: &Cargo<'_>, subcommand: &str) -> Result<(Command, Option<Set>)> {
     let mut command = cargo.command(subcommand);
-    // Compile the actual game's rules and validate them on the host. A web
-    // game's Metal feature must not require patched crates for this helper.
     if cargo.web.is_some() {
         let folder = probe_target(cargo)?;
         command
-            .env("THRUM_WEB_RULES_PROBE", "1")
             .env("CARGO_BUILD_BUILD_DIR", &folder)
             .arg("--target-dir")
             .arg(folder);
     }
-    Ok(command)
+    let set = cargo.use_engine(&mut command, None, Stage::Making)?;
+    Ok((command, set))
 }
 
 /// Inspect the compiler's root items, including private items emitted by macros.
@@ -88,7 +82,7 @@ pub(super) fn check_root_name(
     } else {
         "rustdoc".into()
     };
-    let mut command = host_command(cargo, "rustdoc")?;
+    let (mut command, set) = host_command(cargo, "rustdoc")?;
     cargo.assets.apply(&mut command);
     command
         .env("RUSTDOC", rustdoc)
@@ -110,7 +104,11 @@ pub(super) fn check_root_name(
         "--document-private-items",
         "--document-hidden-items",
     ]);
-    shared(cargo, engine::Lane::Game, &mut command)?;
+    // Cargo tells the compiler where the engine is, and not rustdoc.
+    for search in set.iter().flat_map(Set::searches) {
+        command.args(["-L", &search]);
+    }
+    messages(&mut command)?;
     let crate_name = name.replace('-', "_");
     let folder = probe_target(cargo)?.join("doc");
     let document = folder.join(format!("{crate_name}.json"));
@@ -189,7 +187,7 @@ pub(crate) fn build(
         .map(|key| package::refresh(cargo, &probe_target(cargo)?, key, false))
         .transpose()?;
     let command = |marker: Option<&str>| -> Result<Command> {
-        let mut command = host_command(cargo, "rustc")?;
+        let (mut command, _) = host_command(cargo, "rustc")?;
         cargo.assets.apply(&mut command);
         if let Some(inputs) = inputs {
             command.env_remove("THRUM_DEV_WEB_LIBRARY");
@@ -213,10 +211,12 @@ pub(crate) fn build(
     };
     let (artifacts, extra) = if has_kind(target, "bin") {
         // The same program serves every game, so macOS scans it once.
-        let name = format!("rules-rustc-{}", &super::sha256(WRAPPER)[..12]);
-        let wrapper = work.join(&name);
-        engine::program(cargo, program.lane, &wrapper, || {
-            compile(&cargo.compiler, work, &name, WRAPPER, |_| {}).map(drop)
+        let program_name = format!("rules-rustc-{}", &super::sha256(WRAPPER)[..12]);
+        let wrapper = cargo.engine.programs()?.join(&program_name);
+        engine::once(&wrapper, |file| {
+            let made = compile(&cargo.compiler, work, &program_name, WRAPPER, |_| {})?;
+            std::fs::copy(made, file)?;
+            Ok(())
         })?;
         // The library sits by the game's Cargo output, not the command's, so every command that
         // probes this game reads the one its last compile of the binary wrote.
@@ -236,7 +236,7 @@ pub(crate) fn build(
                 .env("RUSTC_WRAPPER", &wrapper)
                 .env("THRUM_NEXT_WRAPPER", &own)
                 .env("THRUM_RULES_PROBE_LIBRARY", &library);
-            shared(cargo, program.lane, &mut command)
+            messages(&mut command)
         };
         let mut artifacts = probe(MARKER)?;
         if !current(&library) {
@@ -249,9 +249,12 @@ pub(crate) fn build(
         }
         (artifacts, Some(library))
     } else {
-        (shared(cargo, program.lane, &mut command(None)?)?, None)
+        (messages(&mut command(None)?)?, None)
     };
     let mut links = BTreeSet::new();
+    if let Some(set) = cargo.engine_set(None, Stage::Making)? {
+        links.extend(set.searches());
+    }
     let mut library = extra;
     for artifact in &artifacts {
         if artifact["reason"] == "build-script-executed" {
@@ -301,15 +304,6 @@ pub(crate) fn build(
             }
         },
     )
-}
-
-/// Run one of the probe's builds from the shared engine build. A web game's host-side probe selects
-/// other engine code by a variable that Cargo's names for units do not include, so it stays apart.
-fn shared(cargo: &Cargo<'_>, lane: engine::Lane, command: &mut Command) -> Result<Vec<Value>> {
-    if cargo.web.is_some() {
-        return messages(command);
-    }
-    engine::build(cargo, lane, &probe_target(cargo)?, || messages(command))
 }
 
 /// Whether the probe library was written by the last compile of the game binary it records.
@@ -433,5 +427,22 @@ pub(crate) fn messages_or(
         }
         return Err(refuse(&messages, message));
     }
+    remove_old_objects(&messages);
     Ok(messages)
+}
+
+/// Remove the object files that a build left behind when it made the same crates again.
+fn remove_old_objects(messages: &[Value]) {
+    let made = messages.iter().filter(|message| message["fresh"] == false);
+    let files = made.filter_map(|message| message["filenames"][0].as_str());
+    // Only incremental builds leave any, and Cargo keeps what those need in the same folder.
+    let profiles: BTreeSet<_> = files
+        .filter_map(|file| {
+            let mut folders = Path::new(file).ancestors();
+            folders.find(|folder| folder.join("incremental").is_dir())
+        })
+        .collect();
+    for profile in profiles {
+        engine::remove_old_objects(profile);
+    }
 }

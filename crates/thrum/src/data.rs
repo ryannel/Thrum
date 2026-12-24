@@ -127,7 +127,7 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     #[cfg(feature = "dev")]
     #[doc(hidden)]
     fn dev_shape() -> crate::dev::FieldValue {
-        crate::dev::short_type(std::any::type_name::<Self>()).into()
+        crate::dev::short_type(crate::names::type_name::<Self>()).into()
     }
 
     /// Synchronize seat-indexed resource fields with the current roster.
@@ -148,6 +148,27 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     /// ```
     fn provided() -> Option<Self> {
         None
+    }
+
+    /// Take in an edit of the 3D level the moment it stands.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Data, Level3d, Num};
+    /// fn edited(mut score: Num, before: &Level3d<'_>, after: &Level3d<'_>) { score.level3d_changed(before, after); }
+    /// ```
+    fn level3d_changed(&mut self, _before: &crate::Level3d<'_>, _after: &crate::Level3d<'_>) {}
+
+    /// What a reload of the code hands over besides the world, so that the new code need not work it out
+    /// again.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Data, Level3d, Num};
+    /// fn carried(level: &Level3d<'_>) -> bool { !Num::ONE.hand_over(level).is_empty() }
+    /// ```
+    fn hand_over(&self, _level: &crate::Level3d<'_>) -> Vec<Vec<u8>> {
+        Vec::new()
     }
 
     /// How a rigid body meets the collider and transform beside it. None for other values.
@@ -195,7 +216,8 @@ const SCHEMA_SEED: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
 /// assert_ne!(schema_id("Score", &[u32::SCHEMA_ID]), schema_id("Score", &[u64::SCHEMA_ID]));
 /// ```
 pub const fn schema_id(declaration: &str, fields: &[u128]) -> u128 {
-    let mut hash = schema_hash(SCHEMA_SEED, declaration.as_bytes());
+    let (engine, declaration) = crate::names::reached(declaration);
+    let mut hash = schema_hash(schema_hash(SCHEMA_SEED, engine), declaration);
     let mut index = 0;
     while index < fields.len() {
         hash = schema_hash(hash, &fields[index].to_le_bytes());

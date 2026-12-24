@@ -4,7 +4,7 @@
 use thrum_core::{StableId, profile::Number};
 use thrum_sim3d::Vector3;
 
-use crate::{NavLevel, NavMesh, NavPath, Next, PolyRef, TileStatus, mesh::corners, n};
+use crate::{Ground, NavLevel, NavMesh, NavPath, Next, PolyRef, TileStatus, mesh::corners, n};
 
 /// One polygon of the mesh.
 #[derive(Debug, Clone, PartialEq)]
@@ -131,6 +131,35 @@ pub struct OverlayGeometry {
     pub links: Vec<OverlayLink>,
     /// The routes of the characters asked for, in the order asked.
     pub routes: Vec<OverlayRoute>,
+}
+
+impl Ground {
+    /// The overlay geometry of these tiles: their polygons, and the edges that two of them share.
+    pub fn overlay(&self, tiles: impl IntoIterator<Item = [i32; 2]>) -> OverlayGeometry {
+        let mut out = OverlayGeometry::default();
+        for tile in tiles {
+            let Some(part) = self.part(tile) else {
+                continue;
+            };
+            for (index, polygon) in part.loaded.tile.polygons.iter().enumerate() {
+                let poly = PolyRef {
+                    tile,
+                    poly: u16::try_from(index).unwrap_or(u16::MAX),
+                };
+                out.polygons.push(OverlayPolygon {
+                    poly,
+                    corners: corners(&part.loaded, polygon).collect(),
+                    area: polygon.area,
+                    gate: polygon.gate,
+                });
+                let shared = part.edges(index).iter();
+                let shared = shared
+                    .filter(|edge| Self::past(tile, edge.to).is_some_and(|beyond| beyond > poly));
+                out.portals.extend(shared.map(|edge| [edge.a, edge.b]));
+            }
+        }
+        out
+    }
 }
 
 impl NavMesh {

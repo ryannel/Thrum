@@ -132,13 +132,9 @@ impl Run<'_> {
     }
 
     fn launch(&self, command: &GameCommand) -> Result<launch::AgentGame> {
-        prepared_game(
-            self.game,
-            command,
-            None,
-            self.environment,
-            |cargo, path, _| launch::agent_game(cargo, command, path),
-        )
+        prepared_game(self.game, command, None, self.environment, |cargo, path| {
+            launch::agent_game(cargo, command, path)
+        })
     }
 
     /// Capture on the Mac's Metal device with no window.

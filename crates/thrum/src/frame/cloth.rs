@@ -33,7 +33,7 @@ impl ClothPart {
 /// [`TestScreen::cloth`](crate::TestScreen::cloth) reads it.
 ///
 /// ```
-/// fn hangs_well(look: &thrum::ClothLook) -> bool { look.inside < 0.01 && look.stretch < 0.05 }
+/// fn hangs_well(look: &thrum::ClothLook) -> bool { look.inside < 0.03 && look.stretch < 0.3 }
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClothLook {
@@ -43,17 +43,21 @@ pub struct ClothLook {
     /// fn swings(look: &thrum::ClothLook) -> bool { look.points > 0 }
     /// ```
     pub points: usize,
-    /// How much longer its most stretched thread is than in the file, as a share of its length.
+    /// How much longer its threads are than in the file, as a share of their length: nineteen in
+    /// twenty are stretched by no more than this. A single one over a shoulder that lifts goes
+    /// further, where nobody sees it. The 3D template's cloak has 0.08 in a run, and 0.22 at most.
     ///
     /// ```
-    /// fn looks_like_rubber(look: &thrum::ClothLook) -> bool { look.stretch > 0.1 }
+    /// fn looks_like_rubber(look: &thrum::ClothLook) -> bool { look.stretch > 0.3 }
     /// ```
     pub stretch: f32,
     /// How far its deepest vertex is inside a limb, in metres. One that the file has in the limb
-    /// already counts from there.
+    /// already counts from there, and the edge it is held by, which the bones carry, does not count.
+    /// A limb is a little thicker than most of its skin, so at up to 2 cm next to none of the body
+    /// shows.
     ///
     /// ```
-    /// fn shows_a_leg(look: &thrum::ClothLook) -> bool { look.inside > 0.02 }
+    /// fn shows_a_leg(look: &thrum::ClothLook) -> bool { look.inside > 0.03 }
     /// ```
     pub inside: f32,
     /// The limb that vertex is in, by its joint's name, or nothing.

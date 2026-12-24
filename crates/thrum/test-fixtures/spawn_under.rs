@@ -1,5 +1,7 @@
 //! Checks when a child spawned under a prefab parent becomes visible.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 prefabs! { const CHILD: Prefab = "child"; }
 #[derive(Resource, Default)]

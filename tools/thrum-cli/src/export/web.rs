@@ -7,14 +7,14 @@ use std::{fs, io::Write as _, path::Path};
 use serde_json::{Value, json};
 
 use super::{Plan, store};
-use crate::{Result, args::ExportTarget, launch, rules::text, source};
+use crate::{Result, args::ExportTarget, engine::PAGE as TARGET, launch, rules::text, source};
 
 const PAGE: &str = include_str!("../../support/export.html");
 
 pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Value> {
     let cargo = plan.cargo;
     let binary = plan.binary()?.to_owned();
-    let mut build = plan.cargo_build(ExportTarget::Web, Some("wasm32-unknown-unknown"));
+    let mut build = plan.cargo_build(ExportTarget::Web, Some(TARGET))?;
     build
         .args(["-p", text(cargo.game, "name")?, "--bin", &binary])
         .env("THRUM_SDK_CONTENT_JSON", plan.content()?);
@@ -24,7 +24,7 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Val
         .web
         .as_ref()
         .ok_or("the web export needs wasm-bindgen")?
-        .command(version)?
+        .command(&version)?
         .args([
             "--target",
             "web",
@@ -40,7 +40,7 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Val
     if !status.success() {
         return Err("wasm-bindgen refused the game. See its error above".into());
     }
-    let sound = launch::sound_mix(cargo, Some(&plan.remaps))?;
+    let sound = launch::sound_module(cargo, plan.stage())?;
     if let Some(sound) = &sound {
         let target = folder.join("sound");
         fs::create_dir_all(&target)?;

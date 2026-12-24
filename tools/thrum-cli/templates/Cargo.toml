@@ -4,13 +4,13 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-description = "The 3D templates, built where they lie so that their own tests run"
+description = "The templates, built where they lie so that their own tests run"
 autotests = false
 
 [dev-dependencies]
 gunsmoke = { path = "../../../examples/gunsmoke" }
 lamplight = { path = "../../../examples/lamplight" }
-thrum = { package = "thrum-engine", path = "../../../crates/thrum", features = ["play", "ui", "sound", "outdoors"] }
+thrum = { package = "thrum-engine", path = "../../../crates/thrum", features = ["multiplayer", "play", "ui", "sound", "outdoors"] }
 
 # Apart: each is a whole game, whose `rules_module!(crate::rules)` names the root of its own program.
 [[test]]
@@ -26,6 +26,27 @@ path = "empty.rs"
 [[test]]
 name = "first-person"
 path = "first_person.rs"
+
+# Apart: a whole game too, with its own `crate::rules`.
+[[test]]
+name = "flat"
+path = "flat.rs"
+
+# Apart: a whole game too, with its own `crate::rules`. It reads its levels from `assets` in the folder
+# it runs in, which is this one here.
+[[test]]
+name = "platformer"
+path = "platformer.rs"
+
+# Apart: a whole game too, with its own `crate::rules`.
+[[test]]
+name = "top-down"
+path = "top_down.rs"
+
+# Apart: a whole game too, with its own `crate::rules`.
+[[test]]
+name = "multiplayer"
+path = "multiplayer.rs"
 
 # What `./dev pictures` draws: Lamplight, Gunsmoke and two of the games as programs that Cargo alone can build.
 [[example]]

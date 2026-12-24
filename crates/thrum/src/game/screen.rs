@@ -39,6 +39,11 @@ pub(super) struct SceneView {
 const MOST_UNSEEN: u32 = 4;
 
 impl SceneView {
+    /// How high level ground lies, or none where there are hills or nothing.
+    fn floor(&self) -> Option<f32> {
+        self.ground.as_ref()?.level().map(|_| 0.0)
+    }
+
     /// Give the screen what this scene starts with.
     fn start(&self, screen: &mut crate::frame::ScreenState, viewport: Option<[f32; 2]>) {
         let mut camera = self.camera;
@@ -582,7 +587,7 @@ impl TestGame {
             alpha,
             dt,
             viewport: effective_viewport,
-            ground: view.ground.map(|_| 0.0),
+            ground: view.floor(),
             entering,
             snap: screen.snap_camera || entering || (dt <= 0.0 && !screen.keep_camera),
         });

@@ -61,7 +61,7 @@ Notice:
 
 ## Spawn a thing without a prefab
 
-Anything that can be spawned implements `Spawn`: a tuple of up to six components, or a prefab spawn.
+Anything that can be spawned implements `Spawn`: a tuple of up to eight components, or a prefab spawn.
 A one-off thing needs no prefab.
 
 ```rust

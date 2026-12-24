@@ -195,6 +195,7 @@ impl Cooker {
                         model: Arc::clone(model),
                         part: ModelPart::Map(index),
                     }),
+                    soil: None,
                 });
             }
         }
@@ -215,6 +216,8 @@ impl Cooker {
         if model.clips.is_empty() {
             return None;
         }
+        let walks = crate::figure::lacks(model.clips.iter().map(|clip| &*clip.name)).is_none();
+        let cloths = if walks { &model.cloths[..] } else { &[] };
         let parts = [
             (
                 "#skeleton".to_owned(),
@@ -231,16 +234,14 @@ impl Cooker {
                 ModelPart::Clip(index),
             )
         }))
-        .chain(
-            crate::figure::chosen(model.clips.iter().map(|clip| &*clip.name)).map(|_| {
-                (
-                    "#figure".to_owned(),
-                    ProductKind::LocomotionSet,
-                    ModelPart::Rig,
-                )
-            }),
-        )
-        .chain(model.cloths.iter().enumerate().map(|(index, cloth)| {
+        .chain(walks.then(|| {
+            (
+                "#figure".to_owned(),
+                ProductKind::LocomotionSet,
+                ModelPart::Rig,
+            )
+        }))
+        .chain(cloths.iter().enumerate().map(|(index, cloth)| {
             (
                 format!("#cloth.{cloth}"),
                 ProductKind::ClothRig,
@@ -277,6 +278,7 @@ impl Cooker {
                     model: Arc::clone(model),
                     part,
                 }),
+                soil: None,
             });
         }
         Some(family)

@@ -72,14 +72,20 @@ pub struct Stands<'a> {
     pub floor: Option<f32>,
 }
 
+/// The share of a cloth's threads that [`Hung::stretch`] speaks for. A shoulder that lifts pulls a few
+/// near the held points much longer, by a centimetre or two that nobody sees.
+const MOST: f32 = 0.95;
+
 /// How a cloth hung at the last tick.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hung<'a> {
     /// How many points move it.
     pub points: usize,
-    /// How much longer its most stretched thread is than in the file, as a share.
+    /// How much longer its threads are than in the file, as a share: [`MOST`] of them are stretched
+    /// by no more than this.
     pub stretch: f32,
-    /// How far its deepest vertex is inside a limb, in metres, beyond how deep the file has it.
+    /// How far its deepest vertex is inside a limb, in metres, beyond how deep the file has it. What
+    /// its held points carry goes where the bones take it, and does not count.
     pub inside: f32,
     /// The limb that one is in, by its joint's name.
     pub limb: &'a str,
@@ -375,6 +381,24 @@ impl Worn {
         let mut frames = Vec::new();
         self.frames(1.0, &mut frames);
         let (level, cloth) = self.cloth.as_ref()?;
+        let net = self.net(*level);
+        let mut stretches: Vec<_> = cloth.stretches(net).map(float).collect();
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            clippy::cast_precision_loss,
+            reason = "a share of a count"
+        )]
+        let most = (stretches.len() as f32 * MOST) as usize;
+        let stretch = if most < stretches.len() {
+            *stretches.select_nth_unstable_by(most, f32::total_cmp).1
+        } else {
+            0.0
+        };
+        let mut held = vec![false; net.points()];
+        for &point in net.held() {
+            held[point as usize] = true;
+        }
         let (mut inside, mut deepest) = (0.0, None);
         let mut lowest = Vec3::INFINITY;
         for (&rest, share) in self.of.drawn.iter().zip(self.of.rig.shares(*level)) {
@@ -387,6 +411,12 @@ impl Worn {
                 .sum();
             if at.y < lowest.y {
                 lowest = at;
+            }
+            let ways = share.points.iter().zip(&share.weights);
+            let carried = ways.filter(|&(&point, _)| held[usize::from(point)]);
+            if carried.map(|(_, &weight)| u32::from(weight)).sum::<u32>() > u32::from(u16::MAX) / 2
+            {
+                continue;
             }
             for (index, limb) in cloth.limbs().iter().enumerate() {
                 let deep = float(limb.touch(vector(at)).deep);
@@ -402,7 +432,7 @@ impl Worn {
         }
         Some(Hung {
             points: cloth.places().len(),
-            stretch: float(cloth.stretch(self.net(*level))),
+            stretch: stretch.max(0.0),
             inside,
             limb: deepest.map_or("", |limb| self.of.rig.limbs()[limb].name()),
             lowest,

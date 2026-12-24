@@ -1,5 +1,7 @@
 //! Checks required fields, defaults, variants, and authored prefab children.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 
 mod save_kept;

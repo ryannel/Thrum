@@ -11,6 +11,13 @@
   lines and bullet holes in a 3D scene, from a place or a point of a model. A 3D sound takes the same places. See
   [make a 3D game feel good](../../docs/sdk/feel.md#show-a-burst-a-stream-and-a-flash-of-light).
   `LightLook3d::entity` is now an `Option`, and is `None` for a flash. `Look::gives_way` has a `Particles` part.
+- A game names one crate, `thrum`, by a Git revision or by a checkout's path. It has no features, no wgpu patches and no
+  `[[bin]] required-features`, and the engine is compiled once for every game on a Mac. In the game's `Cargo.toml`, keep
+  one line: `thrum = { git = "...", rev = "..." }`. See [the manifest chapter](../../docs/sdk/manifest.md).
+- `thrum run --log warn` prints what the engine and wgpu log.
+- `scene.ground` takes a `Terrain`, and `Terrain::shaped` makes one from a function: hills up to 2,048 cells a side. `Soil`s
+  lie on it by slope, height, patches or a painted map, six come with Thrum, and a game's own come from folders of
+  pictures. `Level3d::soil_at` says what lies at a point. See [hills with soils](../../docs/sdk/worlds.md).
 - A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
   outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
   reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).
@@ -52,9 +59,14 @@
   start of that is a cut, and not every picture of it.
 - `scene.weather(Weather::fair())` gives a 3D scene clouds that drift and a wind that rules read with
   `wind_at`. `turn_to` changes the weather over a time. It is part of the world, so a rewind and a late
-  joiner see the same clouds, and a save that holds the `Weather` brings them back. Drawing
-  it takes the new `outdoors` feature, which the 3D templates turn on. See
+  joiner see the same clouds, and a save that holds the `Weather` brings them back. See
   [the outdoors chapter](../../docs/sdk/outdoors.md).
+- `Walker3d` finds its own way in 3D. `walk_to` and `run_to` send it to a place or after somebody, `walkers3d::step`
+  among the scene's rules moves it round walls and other walkers, and `Walkable3d` tells a rule where one can walk. The
+  ground is made from the level's solid pieces and follows every edit. See
+  [the chapter](../../docs/sdk/minds.md).
+- `thrum mcp`'s `picture` with `minds` draws the walkers' ground and ways over the game.
+- A tuple of up to eight components can be spawned.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,

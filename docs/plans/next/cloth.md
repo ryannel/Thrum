@@ -169,8 +169,8 @@ by one](#the-rules-sheet) never come to rest. For a cloak, which carries nothing
 `thrum-deformables` holds it, in the rules' arithmetic (`+ - * / sqrt` on `Number`). That costs nothing, and the Mac, V8
 and the simulator end a recorded run on one digest (`scripts/deformables_conformance.py`). `stiff` and the wind wait for
 their slices. Each tick, in order:
-1. **Carry.** What the wearer did beyond 12 m/s² and one turn a second is not felt: move all free points along by it, or
-   a hard turn throws the cloak over the shoulders.
+1. **Carry.** What the wearer did beyond 6 m/s² and one turn a second is not felt: move all free points along by it, or
+   a hard start or turn throws the cloak over the shoulders. At 12 a wool one still lay flat in the air for half a second.
 2. **Gather** the pairs of a point and a limb that can meet in this tick, by both their speeds: 6% of all pairs.
 3. **Sub-steps** of 1/480 s, 8 in a tick of 1/60. In each: gravity; damping 0.4 a second; air; `stiff`; held points
    between their places at the two ticks; each length once, in cooked order; leashes; limbs, moved to this sub-step;
@@ -186,7 +186,10 @@ their slices. Each tick, in order:
 - **Lengths** are the net's edges, rigid when stretched and soft when shortened (3,000 N/m, or the bend if that is
   more), as real cloth buckles where it is squeezed, and one across each pair of faces for the bend. A sheet's are the
   same. A bend between every second point of an even grid is no substitute: it crawls by 12 mm a second for ever.
-- **A leash** holds each point within 1.02 of its way along the cloth to the nearest held one, so none stretches.
+- **A leash** holds each point within 1.02 of its way along the cloth to the nearest held one, so the whole never grows
+  longer. Single threads do stretch, as one pass leaves a little: of the template's 604, nineteen in twenty by under 2%
+  standing, 8% running and 16% steered at random, and at most 22% when turned about three times a second. That is the
+  `stretch` a test reads. The worst single one, by the held edge over a shoulder, is half as long again in such turns.
 - **A limb** is a cone with round ends. A point at `t` along it and `r` out is nearest to the ball at `t - r tan(a)`,
   where `sin(a)` is the difference of radii over the length: no search. Push out, then rub, at 0.3.
 - **The middle of each face near a limb meets it too,** pushing its three points. This is what ends the cutting:
@@ -256,7 +259,11 @@ place only when it is a fifth larger, and keeps a place for half a second at lea
   its vertices. [Ragdolls](joints.md) want the same limbs: find them once, and let either file correct them for both.
 - **A point that stands closer to a limb in the file than `reach`,** or inside it, keeps that distance to that limb, and
   the middle of a face the least of its three. Without this, fat limbs push the cloak off the shoulders in spikes.
-  `inside` counts from the same distance.
+  `inside` counts from the same distance, and leaves out what the held points carry: a hard landing folds the chest
+  onto the thighs, collar and all.
+- **At most 32 limbs.** A rig with fingers and a face has twice as many joints with skin. The smallest, by the box round
+  what it carries, goes with the nearest limb above it until so few are left. 32 cost a tenth more a tick than the
+  template's 19, and 59 a quarter.
 - **Two nets,** from any mesh. Weld it. Pick vertices, the rim first, each the farthest along the surface from those
   picked, until none is 10 cm away, and go on to 6 cm for the full net. Give each drawn vertex to its nearest point.
   Three points whose shares meet in a drawn triangle are a face. The uneven cloak took 0.2 s for 116 points and 303.
@@ -264,7 +271,7 @@ place only when it is a fifth larger, and keeps a place for half a second at lea
   piece is what hangs together once gaps under 1 cm are closed, so cards of hair become one.
 - **`_hold`** arrives as `_HOLD`: Blender's exporter writes such names in capitals. Take any capitals, a number or the
   red of a colour, and over a half as held. An attribute that begins so and cannot be read is a warning.
-- **Names** are split at capitals, digits and punctuation, and a word must match whole. A mesh with no vertex over 3 cm
+- **Names** are split at capitals, digits and punctuation, and a word must match whole. A mesh with no vertex over 6 cm
   from every limb, as a cap of hair or a strap across the chest, is not freed by its name: it would fall off.
 - **Joints that swing** are a net too: points at the joints, lengths down each chain and across to its neighbours, held
   at the first. Each joint then turns from its own point to the next. Read glTF's `VRMC_springBone`, which lists such

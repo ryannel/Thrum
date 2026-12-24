@@ -592,7 +592,7 @@ impl<'a> Session<'a> {
             let gpu = input["gpu"].as_bool().unwrap_or(true);
             pending.push(json!({"request":"frame_costs","operation":"start","gpu":gpu}));
         }
-        pending.push(json!({"request":"picture","step":step}));
+        pending.push(json!({"request":"picture","step":step,"minds":input["minds"] == true}));
         let mut replies = self.batch(pending)?;
         let mut picture = replies.pop().expect("a picture reply");
         if let Some(started) = replies.pop()
@@ -891,7 +891,7 @@ impl<'a> Session<'a> {
             &command,
             None,
             self.environment,
-            |cargo, output, _| {
+            |cargo, output| {
                 let checked = crate::rules::check_saved_identities(cargo, output, None)?;
                 Ok(json!({
                     "success": true,
@@ -1051,7 +1051,7 @@ impl<'a> Session<'a> {
                 &command,
                 None,
                 self.environment,
-                |cargo, path, _| launch::agent_game(cargo, &command, path),
+                |cargo, path| launch::agent_game(cargo, &command, path),
             )
             .map_err(|error| self.or_a_scene(error))?;
             game.wait_for_link()?;

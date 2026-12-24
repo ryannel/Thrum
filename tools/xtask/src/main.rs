@@ -330,6 +330,11 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
     reason = "the contributor CLI reports failures to stderr before exiting with a status code"
 )]
 fn main() -> std::process::ExitCode {
+    // A page's sound mix is compiled with this program in place of the compiler.
+    #[cfg(feature = "play")]
+    if let Some(done) = thrum_cli::compile_one() {
+        return done;
+    }
     let ran = doc_tests::stand_in().map_or_else(dispatch, |rustdoc| {
         let code = rustdoc?.code().and_then(|code| u8::try_from(code).ok());
         Ok(code.unwrap_or(1))

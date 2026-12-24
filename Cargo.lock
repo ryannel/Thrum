@@ -797,6 +797,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
+name = "dale"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
 name = "data-encoding"
 version = "2.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2894,8 +2901,6 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 [[package]]
 name = "raw-window-metal"
 version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40d213455a5f1dc59214213c7330e074ddf8114c9a42411eb890c767357ce135"
 dependencies = [
  "objc2 0.6.5",
  "objc2-core-foundation",
@@ -3765,6 +3770,7 @@ dependencies = [
  "thrum-build-id",
  "thrum-cook",
  "thrum-engine",
+ "thrum-land",
  "thrum-playtest",
  "thrum-render",
  "thrum-review",
@@ -3896,6 +3902,7 @@ dependencies = [
  "glam",
  "image",
  "js-sys",
+ "log",
  "miniz_oxide 0.9.1",
  "pollster",
  "rcgen",
@@ -3918,8 +3925,14 @@ dependencies = [
  "thrum-core",
  "thrum-derive",
  "thrum-dynamics3d",
+ "thrum-land",
+ "thrum-land-gpu",
  "thrum-link",
+ "thrum-named",
+ "thrum-nav",
+ "thrum-nav-overlay",
  "thrum-network",
+ "thrum-npc",
  "thrum-playtest",
  "thrum-render",
  "thrum-sim2d",
@@ -3937,6 +3950,31 @@ dependencies = [
 [[package]]
 name = "thrum-fixtures"
 version = "0.1.0"
+
+[[package]]
+name = "thrum-land"
+version = "0.1.0"
+dependencies = [
+ "png",
+ "thrum-build-id",
+ "thrum-core",
+]
+
+[[package]]
+name = "thrum-land-gpu"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "pollster",
+ "thrum-asset",
+ "thrum-core",
+ "thrum-land",
+ "thrum-render",
+ "thrum-test-support",
+ "web-time",
+ "wgpu",
+]
 
 [[package]]
 name = "thrum-lightbake"
@@ -3979,6 +4017,13 @@ dependencies = [
  "serde",
  "serde_json",
  "thrum-transport",
+]
+
+[[package]]
+name = "thrum-named"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
 ]
 
 [[package]]
@@ -4598,6 +4643,24 @@ checksum = "29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "walkers3d-sdk"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
+name = "walkers3d-sdk-run"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "thrum-engine",
+ "walkers3d-sdk",
+ "wasm-bindgen",
+ "web-time",
 ]
 
 [[package]]

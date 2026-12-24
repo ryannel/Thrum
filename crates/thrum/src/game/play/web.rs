@@ -74,6 +74,9 @@ pub(super) fn launch(game: Game) -> Result {
         .and_then(|document| document.get_element_by_id("game"))
         .and_then(|element| element.dyn_into::<HtmlCanvasElement>().ok())
         .ok_or_else(|| Error::invalid("game", "missing game canvas"))?;
+    if let Some(asked) = canvas.get_attribute("data-log") {
+        crate::logging::listen(&asked)?;
+    }
     let scene = canvas.get_attribute("data-scene");
     let entry = Reflect::get(&window, &"thrumReportEntry".into())
         .ok()

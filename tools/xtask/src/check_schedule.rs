@@ -21,7 +21,6 @@ pub(crate) enum Step {
     RepoGuards,
     UndeclaredReads,
     ScriptSuites,
-    GameRulesSuite,
     Format,
     ClippyWorkspace,
     ClippyWasm,
@@ -41,7 +40,6 @@ impl Step {
             Self::RepoGuards => "repository guards",
             Self::UndeclaredReads => "undeclared-read guard",
             Self::ScriptSuites => "script suites",
-            Self::GameRulesSuite => "external game rules suite",
             Self::Format => "rustfmt",
             Self::ClippyWorkspace => "Clippy, workspace",
             Self::ClippyWasm => "Clippy, wasm",
@@ -87,9 +85,8 @@ const LANES: &[Lane] = &[
     // The two share one build. The one that finds the folder locked waits, then runs beside the other.
     lane(&[Step::WorkspaceTests]),
     lane(&[Step::DocTests]),
-    // The suites use isolated fixtures, and the rules suite builds under target/game-rules-tests.
+    // The suites use isolated fixtures.
     lane(&[Step::ScriptSuites]),
-    lane(&[Step::GameRulesSuite]),
 ];
 
 /// These build nothing. When one fails, no lane starts another step.

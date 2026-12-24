@@ -41,7 +41,7 @@ struct Shared {
     polygons: Vec<OverlayPolygon>,
     portals: Vec<[Vector3; 2]>,
     tiles: Vec<OverlayTile>,
-    path: Vec<Vector3>,
+    paths: Vec<Vec<Vector3>>,
     links: Vec<OverlayLink>,
     solids: Vec<OverlaySolid>,
     parts: [Part; PARTS],
@@ -79,13 +79,13 @@ impl OverlayFeed {
             polygons: Vec::new(),
             portals: Vec::new(),
             tiles: Vec::new(),
-            path: Vec::new(),
+            paths: Vec::new(),
             links: Vec::new(),
             solids: Vec::new(),
             parts: [
                 empty(batch::mesh(&[], &[], &[], &style)),
                 empty(batch::tiles(&[])),
-                empty(batch::path(&[], &[], &style)),
+                empty(batch::paths(&[], &[], &style)),
                 empty(solid::solids(&[])),
             ],
         }));
@@ -110,7 +110,7 @@ impl OverlayFeed {
                 Some(&geometry.tiles),
             )
         };
-        let path = self.set_path_and_links(&geometry.path, &geometry.links);
+        let path = self.show_paths(Some(&[geometry.path.as_slice()]), Some(&geometry.links));
         shown || path
     }
 
@@ -159,37 +159,39 @@ impl OverlayFeed {
 
     /// Show a path through these corners, or none for an empty list. Returns whether it differs.
     pub fn set_path(&self, corners: &[Vector3]) -> bool {
-        let mut shared = self.lock();
-        if shared.path == corners {
-            return false;
-        }
-        let payload = batch::path(corners, &shared.links, &shared.style);
-        shared.path = corners.to_vec();
-        Self::replace(&mut shared.parts[PATH], payload);
-        true
+        self.show_paths(Some(&[corners]), None)
+    }
+
+    /// Show several paths, each through its corners. Returns whether they differ.
+    pub fn set_paths(&self, paths: &[Vec<Vector3>]) -> bool {
+        let paths: Vec<&[Vector3]> = paths.iter().map(Vec::as_slice).collect();
+        self.show_paths(Some(&paths), None)
     }
 
     /// Show these nav links, or none for an empty list. Returns whether they differ.
     pub fn set_links(&self, links: &[OverlayLink]) -> bool {
-        let mut shared = self.lock();
-        if shared.links == links {
-            return false;
-        }
-        let payload = batch::path(&shared.path, links, &shared.style);
-        shared.links = links.to_vec();
-        Self::replace(&mut shared.parts[PATH], payload);
-        true
+        self.show_paths(None, Some(links))
     }
 
-    /// Replace path and links together, rebuilding the path part at most once.
-    fn set_path_and_links(&self, corners: &[Vector3], links: &[OverlayLink]) -> bool {
-        let mut shared = self.lock();
-        if shared.path == corners && shared.links == links {
+    /// Replace the paths, the links or both, rebuilding the path part at most once.
+    fn show_paths(&self, paths: Option<&[&[Vector3]]>, links: Option<&[OverlayLink]>) -> bool {
+        let shared = &mut *self.lock();
+        let paths = paths.map(|paths| {
+            let paths = paths.iter().filter(|path| !path.is_empty());
+            paths.map(|path| path.to_vec()).collect::<Vec<_>>()
+        });
+        let paths = paths.filter(|paths| shared.paths != *paths);
+        let links = links.filter(|links| shared.links != *links);
+        if paths.is_none() && links.is_none() {
             return false;
         }
-        let payload = batch::path(corners, links, &shared.style);
-        shared.path = corners.to_vec();
-        shared.links = links.to_vec();
+        if let Some(paths) = paths {
+            shared.paths = paths;
+        }
+        if let Some(links) = links {
+            shared.links = links.to_vec();
+        }
+        let payload = batch::paths(&shared.paths, &shared.links, &shared.style);
         Self::replace(&mut shared.parts[PATH], payload);
         true
     }

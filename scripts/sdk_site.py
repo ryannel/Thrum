@@ -285,7 +285,7 @@ def with_game(body, name):
 
 
 def sdk_crate():
-    """The SDK's library name, which names its reference folder: `thrum-engine` imports as `thrum`."""
+    """The name a game gives the SDK, which names its reference folder."""
     return "thrum"
 
 
@@ -329,8 +329,10 @@ def reference(out, log):
     if docs.exists():
         shutil.rmtree(docs)
     env = dict(os.environ, CARGO_TARGET_DIR=str(target), RUSTDOCFLAGS="")
-    command = ["cargo", "doc", "--locked", "--offline", "--no-deps", "-p", sdk_package_name(),
-               "--features", ",".join(sdk_book.FEATURES)]
+    # The package that gives the engine a game's name for it: its pages hold every item under `thrum`.
+    engine = sdk_package_name()
+    command = ["cargo", "doc", "--locked", "--offline", "--no-deps", "-p", "thrum-named",
+               "--features", ",".join(f"{engine}/{feature}" for feature in sdk_book.FEATURES)]
     print("$", " ".join(command), file=log, flush=True)
     subprocess.run(command, cwd=ROOT, env=env, check=True, stdout=log, stderr=subprocess.STDOUT)
     shutil.copytree(docs, out / REFERENCE, ignore=shutil.ignore_patterns(".lock", "*.json"))

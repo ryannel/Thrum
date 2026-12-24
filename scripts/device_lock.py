@@ -7,8 +7,9 @@
 waits for each named device, runs COMMAND while holding it and exits as COMMAND does, or exits 75
 when a device stayed busy for the whole wait. Name the devices for a command that draws, such as a
 capture, a film or a check in a page: a few of those run side by side. `quiet` is for a command that
-measures. It holds every device, and nothing else draws until it ends. The simulator has one screen
-and takes one command at a time.
+measures. It holds every device, and nothing else draws until it ends. Those that draw and those that
+measure take turns of about ten minutes while both wait, because every change of turn waits for the last
+command to end. The simulator has one screen and takes one command at a time.
 
 A device is a lock file of this user's, shared by every checkout, with `./dev gpu-tests` and
 `./dev long-tests` (tools/xtask/src/gpu_slot.rs), which draw; the lock ends with this process.
@@ -23,10 +24,17 @@ import subprocess
 import sys
 import time
 
+try:
+    import fcntl
+except ImportError:
+    fcntl = None  # Windows runs no command that draws.
+
 DEVICES = ("gpu", "chrome", "simulator")
 QUIET = "quiet"
 # How many commands may draw on a device at the same time.
-SIDE_BY_SIDE = {"gpu": 4, "chrome": 4, "simulator": 1}
+SIDE_BY_SIDE = {"gpu": 6, "chrome": 4, "simulator": 1}
+# How long, in seconds, those that draw have the GPU while others wait to measure, and the other way round.
+TURN = 10 * 60
 UNJUDGED = 75
 HELD = "THRUM_LOCKS_HELD"
 SINCE = "THRUM_LOCKS_SINCE"
@@ -60,51 +68,131 @@ def seconds(text):
     return float(text[:-1]) * scale if scale else float(text)
 
 
-def take(name, wait, alone=False):
-    """The lock files that hold one device, or None when it stayed busy. Closing them gives it back."""
-    import fcntl
+def lock(file, how):
+    """Lock this file, unless somebody has it."""
+    try:
+        fcntl.flock(file, how | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        return False
 
-    path = directory() / f"{name}.lock"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    deadline, told = time.monotonic() + wait, False
 
-    def lock(files, how):
-        """The first of these files to be free, locked, or None when the wait ran out."""
-        nonlocal told
-        while True:
-            for file in files:
-                try:
-                    fcntl.flock(file, how | fcntl.LOCK_NB)
-                    return file
-                except BlockingIOError:
-                    pass
-            if time.monotonic() >= deadline:
+def taken(file):
+    if lock(file, fcntl.LOCK_EX):
+        fcntl.flock(file, fcntl.LOCK_UN)
+        return False
+    return True
+
+
+class Waiting:
+    """A wait for one device. `alone` and `share` return the files that hold it, or None when the time is up."""
+
+    def __init__(self, name, wait):
+        self.name, self.wait = name, wait
+        self.began, self.told, self.files = time.monotonic(), False, []
+        self.path = directory() / f"{name}.lock"
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.device = self.file(".lock")
+        # Whoever is next holds this while it waits, so a run that asks again at once comes after it.
+        self.next = self.file(".next")
+        # Those that wait to draw share this.
+        self.draw = self.file(".draw")
+        # Those that measure share this from when they ask for their turn until they end. It holds the time at which
+        # their turn began.
+        self.quiet = self.file(".quiet")
+
+    def file(self, suffix):
+        self.files.append(self.path.with_suffix(suffix).open("a+"))
+        return self.files[-1]
+
+    def until(self, ready):
+        while not (found := ready()):
+            if time.monotonic() - self.began >= self.wait:
                 return None
-            if not told:
-                told = True
-                print(f"waiting up to {wait:.0f} s for {name}: {path.read_text().strip()}", file=sys.stderr, flush=True)
-            time.sleep(min(0.25, wait))
+            if not self.told:
+                self.told = True
+                holder = self.path.read_text().strip()
+                print(f"waiting up to {self.wait:.0f} s for {self.name}: {holder}", file=sys.stderr, flush=True)
+            time.sleep(min(0.25, self.wait))
+        return found
 
-    alone = alone or SIDE_BY_SIDE[name] == 1
-    device = path.open("a+")
-    # A command that draws takes one of a few places, and shares the device with who has the others.
-    places = [device] if alone else [path.with_suffix(f".{place}").open("a+") for place in range(SIDE_BY_SIDE[name])]
-    # Whoever is next holds a lock of its own while it waits, so a run that asks again at once comes after it, and
-    # those that draw cannot keep out for ever one that measures.
-    with path.with_suffix(".next").open("a+") as following:
-        place = lock([following], fcntl.LOCK_EX) and lock(places, fcntl.LOCK_EX)
-        granted = place and lock([device], fcntl.LOCK_EX if alone else fcntl.LOCK_SH)
-    for file in places:
-        if not granted or file is not place:
+    def alone(self):
+        got = self.until(lambda: lock(self.next, fcntl.LOCK_EX)) and self.until(lambda: lock(self.device, fcntl.LOCK_EX))
+        return got and [self.device]
+
+    def share(self, places):
+        """Take one of a few places, and share the device with who has the others."""
+        fcntl.flock(self.draw, fcntl.LOCK_SH)
+        files = [self.file(f".{place}") for place in range(places)]
+
+        def ready():
+            if taken(self.quiet):
+                fcntl.flock(self.next, fcntl.LOCK_UN)
+                return None
+            return lock(self.next, fcntl.LOCK_EX) and next((file for file in files if lock(file, fcntl.LOCK_EX)), None)
+
+        place = self.until(ready)
+        return place and self.until(lambda: lock(self.device, fcntl.LOCK_SH)) and [self.device, place]
+
+    def turn_is_over(self, turn):
+        """Whether those that measure have had their time, and somebody waits to draw."""
+        since = self.path.with_suffix(".quiet").read_text()
+        return bool(since) and time.time() - float(since) >= turn and taken(self.draw)
+
+    def measure(self, turn):
+        """Have the device alone. Everybody else who measures has the same turn."""
+        others_since, asks = time.monotonic(), False
+
+        def ready():
+            nonlocal others_since, asks
+            over, now = self.turn_is_over(turn), time.monotonic()
+            if asks and not over:
+                return lock(self.next, fcntl.LOCK_EX) and lock(self.device, fcntl.LOCK_EX)
+            if asks:
+                fcntl.flock(self.next, fcntl.LOCK_UN)
+                fcntl.flock(self.quiet, fcntl.LOCK_UN)
+                others_since, asks = now, False
+            elif taken(self.quiet):
+                if over:  # Those that draw are next, once this one ends.
+                    others_since = now
+                else:
+                    fcntl.flock(self.quiet, fcntl.LOCK_SH)
+                    asks = True
+            else:
+                idle = not taken(self.draw) and lock(self.device, fcntl.LOCK_EX)
+                if idle or now - others_since >= turn:
+                    fcntl.flock(self.quiet, fcntl.LOCK_SH)
+                    self.quiet.truncate(0)
+                    asks = True
+                return idle
+            return False
+
+        if not self.until(ready):
+            return None
+        if not self.path.with_suffix(".quiet").read_text():
+            self.quiet.write(str(time.time()))
+            self.quiet.flush()
+        return [self.device, self.quiet]
+
+
+def take(name, wait, alone=False, turn=None):
+    """The lock files that hold one device, or None when it stayed busy. Closing them gives it back."""
+    waiting = Waiting(name, wait)
+    if alone and turn is not None:
+        files = waiting.measure(turn)
+    elif alone or SIDE_BY_SIDE[name] == 1:
+        files = waiting.alone()
+    else:
+        files = waiting.share(SIDE_BY_SIDE[name])
+    for file in waiting.files:
+        if file not in (files or []):
             file.close()
-    if not granted:
-        device.close()
-        return None
-    # Whoever waits next reads who holds it.
-    device.truncate(0)
-    device.write(f"held by process {os.getpid()} in {os.getcwd()}{'' if alone else ', beside others that draw'}\n")
-    device.flush()
-    return [device, place]
+    if files:
+        # Whoever waits next reads who holds it.
+        files[0].truncate(0)
+        files[0].write(f"held by process {os.getpid()} in {os.getcwd()}{'' if alone else ', beside others that draw'}\n")
+        files[0].flush()
+    return files
 
 
 def run(devices, argv, wait):
@@ -119,11 +207,12 @@ def run(devices, argv, wait):
     # In one order everywhere, so two runs that each want two devices cannot hold one apiece.
     for name in DEVICES:
         if name in wanted - already:
-            taken = take(name, wait, alone)
-            if taken is None:
+            # The rest is soon free once nobody draws on the first.
+            files = take(name, wait, alone, None if handles else min(TURN, wait / 2))
+            if files is None:
                 print(f"unjudged: {name} was busy for {wait:.0f} s", file=sys.stderr)
                 return UNJUDGED
-            handles += taken
+            handles += files
     env = dict(os.environ, **{HELD: ",".join(sorted(already | wanted)),
                               SINCE: os.environ.get(SINCE) or str(time.time())})
     child = subprocess.Popen(argv, env=env)

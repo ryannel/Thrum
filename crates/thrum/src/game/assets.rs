@@ -52,11 +52,18 @@ pub(super) struct Assets {
 /// One catalog record, told apart by its key: a serde untagged enum would lose a sheet's numbered cells.
 enum Record {
     Sheet(SheetDescription),
-    Sound { sound: String },
+    Sound {
+        sound: String,
+    },
     Shader(ShaderRecord),
     Effect(EffectRecord),
-    Music { music: String, layers: Vec<String> },
+    Music {
+        music: String,
+        layers: Vec<String>,
+    },
     Model(ModelRecord),
+    /// The renderer finds a soil by its name, and a map is compiled into the game.
+    Ground,
 }
 
 #[derive(Deserialize)]
@@ -75,6 +82,9 @@ struct ModelRecord {
 #[derive(Deserialize)]
 struct ClothRecord {
     name: String,
+    /// Why it follows the bones, when it does.
+    #[serde(default)]
+    left: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -94,7 +104,7 @@ pub(super) struct CatalogModel {
     pub(super) clips: Vec<CatalogClip>,
     /// Why a [`Figure`](crate::Figure) cannot walk it, or `None` for one cooked with gaits.
     pub(super) no_figure: Option<String>,
-    /// The names of its meshes that are cloth.
+    /// The names of its meshes that swing.
     pub(super) cloths: Vec<String>,
 }
 
@@ -164,6 +174,8 @@ impl Record {
         } else if value.get("music").is_some() {
             let MusicRecord { music, layers } = serde_json::from_value(value)?;
             Ok(Self::Music { music, layers })
+        } else if value.get("soil").is_some() || value.get("map").is_some() {
+            Ok(Self::Ground)
         } else if value.get("model").is_some() {
             serde_json::from_value(value).map(Self::Model)
         } else {
@@ -315,6 +327,7 @@ impl Assets {
                     assets.effects.insert(schema_id(&effect, &[]), spec);
                     continue;
                 }
+                Record::Ground => continue,
                 Record::Sound { sound } => {
                     assets.sounds.push(sound);
                     continue;
@@ -330,8 +343,11 @@ impl Assets {
                     if walks || model.no_figure.is_some() {
                         read.no_figure = model.no_figure;
                     }
-                    let cloths = model.cloths.into_iter();
-                    read.cloths = cloths.map(|cloth| cloth.name).collect();
+                    let swing = model
+                        .cloths
+                        .into_iter()
+                        .filter(|cloth| cloth.left.is_none());
+                    read.cloths = swing.map(|cloth| cloth.name).collect();
                     assets.models.push(read);
                     continue;
                 }

@@ -25,6 +25,7 @@ struct IosLaunchOptions {
     witness_path: Option<PathBuf>,
     script_path: Option<PathBuf>,
     warning_out: Option<PathBuf>,
+    log: Option<String>,
     /// An invite link, invite code or match ticket the app opens at launch.
     #[cfg(feature = "multiplayer")]
     join: Option<String>,
@@ -74,6 +75,9 @@ impl IosLaunchOptions {
                 #[cfg(feature = "multiplayer")]
                 Some("--thrum-join") => {
                     options.join = args.next().and_then(|v| v.into_string().ok());
+                }
+                Some("--thrum-log") => {
+                    options.log = args.next().and_then(|v| v.into_string().ok());
                 }
                 Some("--thrum-ios-touch-script") => {
                     options.script_path = args.next().map(PathBuf::from);
@@ -326,6 +330,9 @@ fn request_orientation(mode: i32) {
 
 pub(super) fn launch(mut game: Game) -> Result {
     let options = IosLaunchOptions::from_args();
+    if let Some(asked) = &options.log {
+        crate::logging::listen(asked)?;
+    }
     let module = game.description.rules_module.expect("checked digest");
     #[cfg_attr(
         not(feature = "sound"),

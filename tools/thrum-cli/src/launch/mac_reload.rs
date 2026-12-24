@@ -1,15 +1,15 @@
 //! Two-part macOS development build for live code reload inside a persistent AppKit process.
 //!
-//! Part 1 is the shared engine library (`libthrum-*.dylib`) and a cached host executable
-//! (`host-<fingerprint>`) that opens the AppKit window and device once.
+//! Part 1 is the engine as one shared library and a host program that opens the AppKit window and
+//! device once. Both are linked from the [compiled engine](crate::engine), once for every game.
 //! Part 2 is a small game dynamic library (`game-gen<N>.dylib`) linked against that shared
 //! engine library on each save and loaded into the running host process.
 //!
-//! Every game with the same engine [shares part 1](crate::engine). A save that changes only the
-//! game's own Rust [runs the compiler directly](crate::direct), and anything else runs Cargo.
+//! A save that changes only the game's own Rust [runs the compiler directly](crate::direct), and
+//! anything else runs Cargo.
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -18,7 +18,8 @@ use std::{
 };
 
 use crate::{
-    Result, direct, engine,
+    Result, direct,
+    engine::{self, Set, Stage},
     rules::{
         Cargo, compiler_findings, has_kind,
         probe::{messages, messages_or},
@@ -56,10 +57,10 @@ static ENGINE: direct::Memory<Engine> = direct::Memory::new();
 #[derive(Clone)]
 struct Linker {
     compiler: std::ffi::OsString,
-    thrum_dylib: PathBuf,
-    /// The folder of the same library in the shared engine build. Every game loads that one.
-    shared: Option<PathBuf>,
+    /// The folder of the engine's shared library and the host.
+    live: PathBuf,
     sysroot_libdir: PathBuf,
+    /// Where the engine's crates and the game's other ones are.
     links: BTreeSet<String>,
     /// The system linker, when the game links nothing but the engine.
     program: Option<PathBuf>,
@@ -85,73 +86,20 @@ pub(super) fn supported(cargo: &Cargo<'_>) -> bool {
             .any(|target| has_kind(target, "lib") || has_kind(target, "rlib"))
 }
 
-fn nodes<'a>(cargo: &'a Cargo<'_>) -> BTreeMap<&'a str, &'a Value> {
-    cargo.metadata["resolve"]["nodes"]
+/// Whether the engine's shared library holds everything the game library links.
+fn only_the_engine(cargo: &Cargo<'_>) -> bool {
+    let nodes = cargo.metadata["resolve"]["nodes"].as_array();
+    let mut nodes = nodes.into_iter().flatten();
+    let Some(game) = nodes.find(|node| node["id"] == cargo.game["id"]) else {
+        return false;
+    };
+    let uses: Vec<_> = game["dependencies"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|node| Some((node["id"].as_str()?, node)))
-        .collect()
-}
-
-/// A package and everything it depends on.
-fn closure<'a>(nodes: &BTreeMap<&'a str, &'a Value>, package: &'a str) -> BTreeSet<&'a str> {
-    let mut visited = BTreeSet::new();
-    let mut queue = vec![package];
-    while let Some(id) = queue.pop() {
-        if visited.insert(id)
-            && let Some(node) = nodes.get(id)
-        {
-            let dependencies = node["dependencies"].as_array().into_iter().flatten();
-            queue.extend(dependencies.filter_map(Value::as_str));
-        }
-    }
-    visited
-}
-
-/// Whether the engine's shared library holds everything the game library links.
-fn only_the_engine(cargo: &Cargo<'_>) -> bool {
-    let nodes = nodes(cargo);
-    let ids = |package: Option<&'_ Value>| Some(closure(&nodes, package?["id"].as_str()?).len());
-    let sdk = source::resolved_thrum(cargo.metadata, cargo.game).ok();
-    // The game itself is the one package more.
-    ids(Some(cargo.game)) == ids(sdk).map(|engine| engine + 1)
-}
-
-/// The host is bound to the engine library Cargo actually selected, the
-/// resolved graph, features and compiler. A change requires a new process.
-/// `library` is relative to the host's folder, so games share a host.
-fn engine_fingerprint(cargo: &Cargo<'_>, compiler: &[u8], library: &Path) -> Result<String> {
-    let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
-    let sdk_id = text(sdk, "id")?;
-    let nodes = nodes(cargo);
-    let mut summary = String::new();
-    summary.push_str(&String::from_utf8_lossy(compiler));
-    summary.push('\n');
-    summary.push_str(&library.to_string_lossy());
-    summary.push('\n');
-    for id in closure(&nodes, sdk_id) {
-        summary.push_str(id);
-        summary.push(':');
-        if let Some(node) = nodes.get(id) {
-            let mut features: Vec<&str> = node["features"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .collect();
-            features.sort_unstable();
-            summary.push_str(&features.join(","));
-        }
-        summary.push('\n');
-    }
-    // Simple 128-bit FNV-1a hash for compact deterministic fingerprint.
-    let mut hash: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
-    for byte in summary.as_bytes() {
-        hash ^= u128::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0000_0100_0000_0000_0000_0000_013b);
-    }
-    Ok(format!("{hash:032x}"))
+        .collect();
+    let engine = source::resolved_thrum(cargo.metadata, cargo.game);
+    engine.is_ok_and(|engine| uses == [&engine["id"]])
 }
 
 pub(super) fn build_parts(
@@ -160,22 +108,35 @@ pub(super) fn build_parts(
     generation: u64,
     edition: &Edition,
 ) -> Result<MacParts> {
-    super::profile::build(|tuned| compile(cargo, session, generation, edition, tuned))
+    let set = cargo.engine_set(None, Stage::Making)?;
+    let set = set.ok_or("a game reloads with the compiled engine")?;
+    let inputs = direct::Inputs::read(
+        cargo,
+        cargo.directory,
+        Some(&set),
+        &[&edition.fixed, cargo.assets.inventory()],
+    )?;
+    let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join(WORK);
+    if let Some(engine) = ENGINE.recall(&target_dir, &inputs)
+        && let Some(parts) = engine.save(cargo, session, generation, edition)?
+    {
+        return Ok(parts);
+    }
+    compile(cargo, session, generation, edition, (&set, inputs))
 }
 
+/// The game's folder for this build.
+const WORK: &str = "thrum-mac-reload";
+
 pub(super) fn prebuild(cargo: &Cargo<'_>, edition: &Edition) -> Result<()> {
-    super::profile::build(|tuned| {
-        let mut build = library_build(cargo, edition, tuned)?;
-        // Acknowledge the offer only on our own game build. The helper
-        // still checks every first build inside the subsequent lease.
-        build
-            .command
-            .env("THRUM_LEASE_BUILD_JOIN", std::process::id().to_string());
-        engine::build(cargo, engine::Lane::Live, &build.target_dir, || {
-            messages(&mut build.command)
-        })?;
-        Ok(())
-    })
+    let mut build = library_build(cargo, edition)?;
+    // Acknowledge the offer only on our own game build. The helper
+    // still checks every first build inside the subsequent lease.
+    build
+        .command
+        .env("THRUM_LEASE_BUILD_JOIN", std::process::id().to_string());
+    messages(&mut build.command)?;
+    Ok(())
 }
 
 struct LibraryBuild {
@@ -187,8 +148,8 @@ struct LibraryBuild {
     package: Option<fs::File>,
 }
 
-fn library_build(cargo: &Cargo<'_>, edition: &Edition, tuned: bool) -> Result<LibraryBuild> {
-    let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-mac-reload");
+fn library_build(cargo: &Cargo<'_>, edition: &Edition) -> Result<LibraryBuild> {
+    let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join(WORK);
     fs::create_dir_all(&target_dir)?;
 
     let lib_target = cargo.game["targets"]
@@ -201,20 +162,10 @@ fn library_build(cargo: &Cargo<'_>, edition: &Edition, tuned: bool) -> Result<Li
     let pkg_name = text(cargo.game, "name")?;
 
     let mut build = cargo.command("build");
-    if tuned {
-        super::profile::configure(cargo, &mut build, false);
-    }
     cargo.assets.apply(&mut build);
-    build.args([
-        "--locked",
-        "-p",
-        pkg_name,
-        "--lib",
-        "--features",
-        &source::dev_feature(cargo.game)?,
-        "--message-format=json",
-    ]);
-    direct::capture(cargo, &mut build, &target_dir, true)?;
+    build.args(["--locked", "-p", pkg_name, "--lib", "--message-format=json"]);
+    cargo.use_engine(&mut build, None, Stage::Making)?;
+    direct::capture(cargo, &mut build, &target_dir)?;
     let package =
         super::package::Output::Mac.configure(cargo, Some(&edition.inputs), &mut build)?;
     crate::rules::warm::dev_inputs(cargo, &mut build, Some(&edition.inputs.game));
@@ -231,66 +182,33 @@ fn compile(
     session: &Session,
     generation: u64,
     edition: &Edition,
-    tuned: bool,
+    (set, inputs): (&Set, direct::Inputs),
 ) -> Result<MacParts> {
-    let inputs = direct::Inputs::read(
-        cargo,
-        cargo.directory,
-        &[&edition.fixed, cargo.assets.inventory()],
-    )?;
-    let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-mac-reload");
-    if let Some(engine) = ENGINE.recall(&target_dir, &inputs)
-        && let Some(parts) = engine.save(cargo, session, generation, edition)?
-    {
-        return Ok(parts);
-    }
     let LibraryBuild {
         command: mut build,
         target_dir,
         lib_name,
         package: _package,
-    } = library_build(cargo, edition, tuned)?;
-    // Both toolchain queries are independent of game compilation. Refresh
-    // them on every save, outside the serial path to a loaded library.
-    let (artifacts, compiler, sysroot_libdir, program) =
-        std::thread::scope(|scope| -> Result<_> {
-            let query = scope.spawn(|| {
-                let version = Command::new(&cargo.compiler).arg("-vV").output()?;
-                if !version.status.success() {
-                    return Err(std::io::Error::other("could not query rustc version"));
-                }
-                Ok((version.stdout, target_libdir(&cargo.compiler)?))
-            });
-            let linker = scope.spawn(|| only_the_engine(cargo).then(system_linker).flatten());
-            let artifacts = engine::build(cargo, engine::Lane::Live, &target_dir, || {
-                messages_or(&mut build, |messages, text| refusal(cargo, messages, text))
-            });
-            let (version, sysroot) = query
-                .join()
-                .map_err(|_| "compiler query did not finish")??;
-            let program = linker.join().ok().flatten();
-            Ok((artifacts?, version, sysroot, program))
-        })?;
+    } = library_build(cargo, edition)?;
+    // The toolchain query is independent of game compilation. Refresh it on
+    // every save, outside the serial path to a loaded library.
+    let (artifacts, linker) = std::thread::scope(|scope| -> Result<_> {
+        let linker = scope.spawn(|| Linker::of(cargo, set).map_err(|why| why.to_string()));
+        let artifacts = messages_or(&mut build, |messages, text| refusal(cargo, messages, text));
+        let linker = linker
+            .join()
+            .map_err(|_| "the linker query did not finish")?;
+        Ok((artifacts?, linker?))
+    })?;
+    let mut linker = linker;
     let units = crate::rules::warm::units(&artifacts);
-    let sdk_pkg = source::resolved_thrum(cargo.metadata, cargo.game)?;
-    let sdk_id = text(sdk_pkg, "id")?;
-
-    let mut links = BTreeSet::new();
     let mut game_rlib: Option<PathBuf> = None;
     let mut game_command = None;
-    let mut thrum_dylib: Option<PathBuf> = None;
-    let mut thrum_rlib: Option<PathBuf> = None;
-
     for artifact in &artifacts {
         if artifact["reason"] == "build-script-executed" {
-            for linked in artifact["linked_paths"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-            {
-                links.insert(linked.to_owned());
-            }
+            let linked = artifact["linked_paths"].as_array().into_iter().flatten();
+            let linked = linked.filter_map(Value::as_str).map(str::to_owned);
+            linker.links.extend(linked);
             continue;
         }
         if artifact["reason"] != "compiler-artifact" {
@@ -304,14 +222,9 @@ fn compile(
         {
             let path = Path::new(file);
             if let Some(parent) = path.parent() {
-                links.insert(format!("dependency={}", parent.display()));
-            }
-            if artifact["package_id"] == sdk_id {
-                if path.extension().is_some_and(|ext| ext == "dylib") {
-                    thrum_dylib = Some(path.to_owned());
-                } else if path.extension().is_some_and(|ext| ext == "rlib") {
-                    thrum_rlib = Some(path.to_owned());
-                }
+                linker
+                    .links
+                    .insert(format!("dependency={}", parent.display()));
             }
             if game_rlib.is_none()
                 && artifact["package_id"] == cargo.game["id"]
@@ -323,37 +236,8 @@ fn compile(
             }
         }
     }
-
-    let thrum_dylib = thrum_dylib
-        .or_else(|| {
-            thrum_rlib
-                .as_ref()
-                .map(|rlib| rlib.with_extension("dylib"))
-                .filter(|candidate| candidate.is_file())
-        })
-        .ok_or("Cargo did not emit libthrum.dylib for Mac two-part reload")?;
     let game_rlib = game_rlib.ok_or("Cargo did not emit an .rlib for the game library")?;
-
-    // A person's Cargo configuration can put units in a build folder elsewhere.
-    let place = thrum_dylib
-        .strip_prefix(&target_dir)
-        .unwrap_or(&thrum_dylib);
-    let host = target_dir.join(format!(
-        "host-{}",
-        engine_fingerprint(cargo, &compiler, place)?
-    ));
-    let shared = engine::kept(cargo, engine::Lane::Live, place);
-    let linker = Linker {
-        compiler: cargo.compiler.clone(),
-        shared: shared.and_then(|library| Some(library.parent()?.to_owned())),
-        thrum_dylib,
-        sysroot_libdir,
-        links,
-        program,
-    };
-    engine::program(cargo, engine::Lane::Live, &host, || {
-        linker.host(&target_dir, &host)
-    })?;
+    let host = linker.host(&target_dir, &set.mark)?;
     let game_dylib = if let Some(game) = game_command {
         let engine = Engine {
             host: host.clone(),
@@ -474,16 +358,13 @@ impl Engine {
     /// Compile the function the host calls, which hands it the game that `metadata` describes.
     fn entry(&self, metadata: &Path, output: &Path) -> std::io::Result<Child> {
         let source = output.with_extension("rs");
-        fs::write(&source, entry_source(&self.library))?;
+        fs::write(&source, entry_source(&self.library, "thrum_engine"))?;
         let mut rustc = Command::new(&self.linker.compiler);
         rustc
             .args(["--crate-name", "thrum_reload_entry", "--crate-type", "lib"])
             .args(["--edition=2024", "-Cdebuginfo=0", "-Ccodegen-units=1"])
             .arg(format!("--emit=obj={}", output.display()))
             .arg(format!("--extern={}={}", self.library, metadata.display()));
-        if let Some(engine) = self.game.dependency("thrum") {
-            rustc.arg("--extern").arg(engine);
-        }
         for link in &self.linker.links {
             rustc.args(["-L", link]);
         }
@@ -496,9 +377,10 @@ impl Engine {
     }
 }
 
-fn entry_source(library: &str) -> String {
+/// The function the host calls. `engine` is the crate that reaches the engine, or its shared library.
+fn entry_source(library: &str, engine: &str) -> String {
     format!(
-        "#[unsafe(no_mangle)]\npub extern \"C\" fn __thrum_dev_build_game() {{\n    thrum::__dev_deliver_game({library}::game());\n}}\n"
+        "extern crate {engine};\n#[unsafe(no_mangle)]\npub extern \"C\" fn __thrum_dev_build_game() {{\n    {engine}::__dev_deliver_game({library}::game());\n}}\n"
     )
 }
 
@@ -555,7 +437,58 @@ fn target_libdir(compiler: &std::ffi::OsStr) -> std::io::Result<PathBuf> {
     ))
 }
 
+/// The engine's shared library, as a crate and as a file.
+const SHARED: &str = "thrum_live";
+const SHARED_FILE: &str = "libthrum_live.dylib";
+
 impl Linker {
+    /// Read the toolchain, and link the engine's shared library and the host if they are not there.
+    fn of(cargo: &Cargo<'_>, set: &Set) -> Result<Self> {
+        let linker = Self {
+            compiler: cargo.compiler.clone(),
+            live: set.folder.join("live"),
+            sysroot_libdir: target_libdir(&cargo.compiler)?,
+            links: set.searches().into(),
+            program: only_the_engine(cargo).then(system_linker).flatten(),
+        };
+        engine::once(&linker.live.join(SHARED_FILE), |file| {
+            // Its own name for itself is no path, so a set can move.
+            let named = format!("-Clink-arg=-Wl,-install_name,@rpath/{SHARED_FILE}");
+            let mut rustc = linker.command(SHARED, "dylib");
+            rustc.args(["-Cprefer-dynamic", &named]);
+            let source = "extern crate thrum_engine;\npub use thrum_engine::*;\n";
+            Self::run(rustc, file, source, "the engine's shared library")
+        })?;
+        engine::once(&linker.live.join("host"), |file| {
+            let source = format!(
+                "extern crate {SHARED};\nfn main() -> {SHARED}::Result {{\n    let path = std::env::var_os(\"THRUM_DEV_GAME_DYLIB\").ok_or_else(|| {SHARED}::Error::invalid(\"mac dev host\", \"THRUM_DEV_GAME_DYLIB is not set\"))?;\n    {SHARED}::__dev_run_mac_host(std::path::Path::new(&path))\n}}\n"
+            );
+            Self::run(
+                linker.beside("thrum_mac_reload_host", "bin"),
+                file,
+                &source,
+                "Mac reload host",
+            )
+        })?;
+        Ok(linker)
+    }
+
+    /// The host in the game's own folder, where a running program looks for the rules that passed
+    /// their check. It is the same file for every game, so macOS scans it once.
+    fn host(&self, folder: &Path, mark: &str) -> Result<PathBuf> {
+        let host = folder.join(format!("host-{mark}"));
+        if !host.is_file() {
+            for old in fs::read_dir(folder)?.flatten() {
+                if old.file_name().as_encoded_bytes().starts_with(b"host-") {
+                    fs::remove_file(old.path())?;
+                }
+            }
+            let shared = self.live.join("host");
+            fs::hard_link(&shared, &host).or_else(|_| fs::copy(&shared, &host).map(drop))?;
+        }
+        Ok(host)
+    }
+
     /// The system linker, while it can link this game without the compiler's help.
     fn alone(&self) -> Option<&Path> {
         self.program
@@ -563,32 +496,38 @@ impl Linker {
             .filter(|_| !LINK_WITH_COMPILER.load(Ordering::Relaxed))
     }
 
-    /// `beside` is the folder a program that several games share runs from.
-    fn command(&self, name: &str, kind: &str, beside: Option<&Path>) -> Result<Command> {
-        let engine = self
-            .thrum_dylib
-            .parent()
-            .ok_or("libthrum.dylib has no parent directory")?;
+    fn command(&self, name: &str, kind: &str) -> Command {
         let mut rustc = Command::new(&self.compiler);
         rustc
             .args(["--crate-name", name, "--crate-type", kind])
-            .args(["--edition", "2024", "-C", "prefer-dynamic", "--extern"])
-            .arg(format!("thrum={}", self.thrum_dylib.display()));
-        let own = beside.and_then(|folder| engine.strip_prefix(folder).ok());
-        let own = own.map(|place| Path::new("@executable_path").join(place));
-        // The host and a library it opens must find the same file, or two engines would load.
-        let folders = [own.as_deref().unwrap_or(engine), &self.sysroot_libdir];
-        for folder in self.shared.iter().map(PathBuf::as_path).chain(folders) {
-            rustc.arg(format!("-Clink-arg=-Wl,-rpath,{}", folder.display()));
-        }
+            .args(["--edition", "2024"]);
         for link in &self.links {
             rustc.args(["-L", link]);
         }
-        Ok(rustc)
+        rustc
     }
 
-    fn run(mut rustc: Command, output: &Path, source: &Path, what: &str) -> Result<()> {
-        let out = rustc.arg("-o").arg(output).arg(source).output()?;
+    /// Link beside the engine's shared library rather than the engine's crates.
+    fn beside(&self, name: &str, kind: &str) -> Command {
+        let mut rustc = self.command(name, kind);
+        let shared = self.live.join(SHARED_FILE);
+        rustc.arg("-Cprefer-dynamic");
+        rustc.arg(format!("--extern={SHARED}={}", shared.display()));
+        // The host and a library it opens must find the same file, or two engines would load.
+        for folder in [&self.live, &self.sysroot_libdir] {
+            // `-Wl` would split the folder's name at a comma.
+            let folder = folder.display().to_string();
+            for argument in ["-Xlinker", "-rpath", "-Xlinker", &folder] {
+                rustc.arg(format!("-Clink-arg={argument}"));
+            }
+        }
+        rustc
+    }
+
+    fn run(mut rustc: Command, output: &Path, source: &str, what: &str) -> Result<()> {
+        let file = output.with_extension("rs");
+        fs::write(&file, source)?;
+        let out = rustc.arg("-o").arg(output).arg(file).output()?;
         if !out.status.success() {
             drop(fs::remove_file(output));
             return Err(format!(
@@ -600,34 +539,23 @@ impl Linker {
         Ok(())
     }
 
-    fn host(&self, work: &Path, output: &Path) -> Result<()> {
-        let src = work.join("mac_host_main.rs");
-        let source = "fn main() -> thrum::Result {\n    let path = std::env::var_os(\"THRUM_DEV_GAME_DYLIB\").ok_or_else(|| thrum::Error::invalid(\"mac dev host\", \"THRUM_DEV_GAME_DYLIB is not set\"))?;\n    thrum::__dev_run_mac_host(std::path::Path::new(&path))\n}\n";
-        if fs::read_to_string(&src).ok().as_deref() != Some(source) {
-            fs::write(&src, source)?;
-        }
-        // Every game with this engine has it in the same place beside the host.
-        let rustc = self.command("thrum_mac_reload_host", "bin", output.parent())?;
-        // Another command in this game may be linking the same program.
-        let staged = output.with_extension(format!("tmp-{}", std::process::id()));
-        Self::run(rustc, &staged, &src, "Mac reload host")?;
-        Ok(fs::rename(&staged, output)?)
-    }
-
     fn game(&self, work: &Path, generation: u64, library: &str, rlib: &Path) -> Result<PathBuf> {
         let output = work.join(format!("game-gen{generation}.dylib"));
-        let src = work.join(format!("game_shim_{generation}.rs"));
-        fs::write(&src, entry_source(library))?;
         // The host looks up one C entry point. Nothing links against
         // this generation as a Rust crate. Keep the engine dynamic but
         // leave Rust metadata and private exports out of the game image.
-        let mut rustc = self.command(&format!("thrum_reload_game_{generation}"), "cdylib", None)?;
+        let mut rustc = self.beside(&format!("thrum_reload_game_{generation}"), "cdylib");
         rustc
             .arg("--extern")
             .arg(format!("{library}={}", rlib.display()))
             // The host places this format in memory itself.
             .arg("-Clink-arg=-Wl,-no_fixup_chains");
-        Self::run(rustc, &output, &src, "rebuilt game dylib")?;
+        Self::run(
+            rustc,
+            &output,
+            &entry_source(library, SHARED),
+            "rebuilt game dylib",
+        )?;
         Ok(output)
     }
 }
