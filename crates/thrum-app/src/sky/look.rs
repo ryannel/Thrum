@@ -12,7 +12,10 @@ impl LookObserver {
     /// What the prepared scene's rendering requests became.
     #[must_use]
     pub fn resolved(&self) -> Option<ResolvedLook> {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]

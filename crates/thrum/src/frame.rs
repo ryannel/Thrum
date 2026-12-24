@@ -2,6 +2,7 @@ pub(crate) mod actions;
 pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
+pub(crate) mod cloth;
 pub(crate) mod figure;
 pub(crate) mod held;
 pub(crate) mod input;
@@ -231,7 +232,7 @@ impl<T> DerefMut for Screen<'_, T> {
             trace
                 .lock()
                 .expect("frame trace")
-                .push(serde_json::json!({"screen_write":std::any::type_name::<T>()}));
+                .push(serde_json::json!({"screen_write":crate::names::type_name::<T>()}));
         }
         &mut self.0
     }
@@ -502,6 +503,10 @@ pub struct Need {
 pub(crate) enum NeedKind {
     Phase,
     Resource,
+    /// The records a frame function reads.
+    Content,
+    /// The action map a frame function reads, and the input context it works in.
+    Actions(Option<InputContext>),
     /// The events a frame function reads, which some rule has to send.
     Event,
     /// The offers a frame function shows, which some rule has to open.
@@ -517,7 +522,7 @@ impl Need {
         Self {
             kind,
             id: std::any::TypeId::of::<T>(),
-            name: std::any::type_name::<T>(),
+            name: crate::names::type_name::<T>(),
         }
     }
 }
@@ -754,7 +759,7 @@ impl<T: Data> FrameArgument for Res<'_, T> {
     ) -> Result<Res<'a, T>> {
         context.world.resource::<T>().map(Res::new).ok_or_else(|| {
             Error::invalid(
-                std::any::type_name::<T>(),
+                crate::names::type_name::<T>(),
                 "the published world has no such resource",
             )
         })
@@ -781,6 +786,10 @@ impl<P: crate::PhaseType> FrameArgument for crate::Phase<'_, P> {
 impl<T: crate::ContentType> FrameArgument for crate::Content<'_, T> {
     type Scratch = ();
     type Item<'a> = crate::Content<'a, T>;
+
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<T>(NeedKind::Content));
+    }
 
     fn item<'a>(
         (): &'a mut (),
@@ -839,7 +848,7 @@ impl<T: Default + Send + 'static> FrameArgument for Screen<'_, T> {
         context: &'a FrameContext<'_>,
         _: &EventCursor,
     ) -> Result<Screen<'a, T>> {
-        let name = std::any::type_name::<T>();
+        let name = crate::names::type_name::<T>();
         let value = context.screens[&std::any::TypeId::of::<T>()]
             .try_borrow_mut()
             .map_err(|_| {
@@ -980,7 +989,7 @@ impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
                 self();
                 Ok(())
             }),
-            ..FrameCallback::named(std::any::type_name::<F>())
+            ..FrameCallback::named(crate::names::type_name::<F>())
         }
     }
 }
@@ -1004,7 +1013,7 @@ macro_rules! functions {
                 let mut needs = Vec::new();
                 $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::actions(&mut actions); $p::needs(&mut needs);)+
                 FrameCallback {
-                    name: std::any::type_name::<F>(),
+                    name: crate::names::type_name::<F>(),
                     call: Box::new(move |context, cursor| {
                         $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
                         self($($v),+);

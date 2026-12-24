@@ -7,6 +7,7 @@
 
 mod avoidance;
 mod choice;
+mod crowd;
 mod edges;
 mod error;
 mod holds;
@@ -28,6 +29,7 @@ pub use choice::{
     Reason, Scored, Scoring, Shape, ThinkCounter, ThinkView, Wake, Why, compensate, think,
     think_tiered,
 };
+pub use crowd::{Crowd, EASE, Held, Moved, Obstacle, Share, Stance, Walker};
 pub use edges::{Edge, EdgeKind, EdgeList, EdgeSource, edge_distance};
 pub use error::NpcError;
 pub use holds::{

@@ -54,6 +54,11 @@ pub(crate) struct Edge {
 // on main. Keep the edges for dependency reach and the undeclared-read guard.
 const SDK_FIXTURE_EDGES: &[Edge] = &[
     Edge {
+        path: "crates/sdk/",
+        package: "thrum-cli",
+        reader: "the tool compiles that crate's engine.rs, and the one_engine test builds games with it",
+    },
+    Edge {
         path: "crates/thrum/",
         package: "thrum-cli",
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",
@@ -139,6 +144,21 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         path: "examples/clearing/",
         package: "thrum-animation",
         reader: "the native-rig tests cook and pose the clearing example's human rig",
+    },
+    Edge {
+        path: "tools/thrum-cli/templates/3d/assets/person.glb",
+        package: "thrum-animation",
+        reader: "the cloak tests cook the 3D template's person and walk it",
+    },
+    Edge {
+        path: "tools/thrum-cli/templates/3d/assets/person.glb",
+        package: "thrum-asset-gpu",
+        reader: "the cloak's GPU test cooks and draws the 3D template's person",
+    },
+    Edge {
+        path: "tools/thrum-cli/templates/3d/assets/person.glb",
+        package: "thrum-cook",
+        reader: "the cloth tests cook the cloak of the 3D template's person",
     },
     Edge {
         path: "examples/starter/assets/meshes/",
@@ -871,7 +891,7 @@ pub(crate) struct CheckSelection {
     pub(crate) lines: Vec<String>,
 }
 
-const LATER: &str = "left for ./dev check-all: the tests of packages that depend on these, SDK \
+const LATER: &str = "left for ./dev check-all: the tests of other packages that depend on these, SDK \
      fixture cases, guard controls, the external game rules and the display-host drills";
 
 impl CheckSelection {
@@ -927,6 +947,7 @@ impl CheckSelection {
     ) -> Self {
         let packages = crate::cpu_tests::packages(graph, paths).map(|mut packages| {
             packages.extend(unlisted);
+            packages.extend(steps::rules_reached(dir, graph, paths));
             packages
         });
         let whole = paths.iter().find_map(|path| match rule(graph, path) {

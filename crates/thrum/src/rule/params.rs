@@ -1,9 +1,10 @@
-use std::any::{TypeId, type_name};
+use std::any::TypeId;
 
 use thrum_core::sim::{Executor, WorldRead, WorldTxn};
 
 use crate::{
     Data, Entity, Error, Event, Num, Result, Tick,
+    names::type_name,
     runtime::{Candidate, LiveDirectory},
 };
 
@@ -59,6 +60,10 @@ impl ParameterList {
                 },
             },
         ));
+    }
+
+    pub(crate) fn content<T: 'static>(&mut self) {
+        self.0.0.push(Parameter::Content(TypeId::of::<T>()));
     }
 
     pub(crate) fn family(&mut self) {
@@ -491,13 +496,22 @@ impl<T: crate::Resource> std::ops::DerefMut for ResMut<'_, T> {
     }
 }
 
+/// How to give a scene the resource that a rule names.
+pub(crate) fn provide_hint(kind: TypeId) -> &'static str {
+    if kind == TypeId::of::<crate::Weather>() {
+        "Give the scene weather: scene.weather(Weather::fair())."
+    } else {
+        "Register it with scene.resource(..) or Game::resource(..)."
+    }
+}
+
 fn get_resource<T: Data>(value: Option<&T>, name: &str) -> Result<T> {
     value.cloned().ok_or_else(|| {
         Error::refused(
             "T0201",
             name,
             format!("resource {} has no value in this scene", type_name::<T>()),
-            "Register it with scene.resource(..) or Game::resource(..).",
+            provide_hint(TypeId::of::<T>()),
         )
     })
 }
@@ -559,6 +573,10 @@ unsafe impl<T: crate::Resource> Param for ResMut<'_, T> {
             && let Some(current) = resources.get::<crate::Physics3d>()
         {
             physics.keep_substeps(current.substeps_now());
+        } else if let Some(weather) = any.downcast_mut::<crate::Weather>()
+            && let Some(current) = resources.get::<crate::Weather>()
+        {
+            weather.join(current.air());
         }
         context.candidate.state.resources.replace(value);
         Ok(())

@@ -36,9 +36,7 @@ An export never ships a game you could not run. Before it builds anything it ref
 
 - a game whose art or sound changed since the last `thrum run`. Run `thrum run` once, which cooks the
   change and rewrites `src/art.rs`, then export again;
-- a game whose rules fail their check. Run `thrum check` and fix what it names;
-- a game that turns on the SDK's `dev` feature itself in `Cargo.toml`. Remove `dev` from the SDK's
-  features: `thrum run` turns it on while you work, and an export leaves it off.
+- a game whose rules fail their check. Run `thrum check` and fix what it names.
 
 Nothing is written when an export is refused.
 
@@ -62,6 +60,14 @@ python3 -m http.server 8000 --bind 127.0.0.1
 and open `http://localhost:8000/`. A game with sound starts it at the player's first key or tap, as browsers
 require.
 
+While the page fetches the game it shows the game's name, from `Game::new`, and a bar, in the panel, ink
+and accent colours of its [theme](interface.md). When it cannot go on it says why in the same place: the
+browser has no WebGPU, the address is not HTTPS, or a file of the folder is missing.
+
+Serve the folder compressed. The program, `game_bg.wasm`, is several megabytes, six for a 2D game and ten for
+a 3D one, and gzip or brotli make it less than half of that. Many hosts do so by themselves, and the
+export's last line says what to ask of one that does not and how to see whether it works.
+
 ## The Xcode project
 
 The project builds and runs as exported, with no edit. To run it on the simulator from the terminal:
@@ -77,9 +83,8 @@ iPhone or send it to the App Store from there.
 ## Try a host with no window
 
 A match host does not need a window or a graphics device: it steps the rules and keeps the match. Run one
-on this Mac with `thrum serve`. It builds the game without its default features, so the renderer is left
-out, checks the rules, and prints the match's ticket once players can join. Players join with that ticket,
-and the first seated player presses **Start**.
+on this Mac with `thrum serve`. It builds the game, checks the rules, and prints the match's ticket once
+players can join. Players join with that ticket, and the first seated player presses **Start**.
 
 ```sh
 thrum serve

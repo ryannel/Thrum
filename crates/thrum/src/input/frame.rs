@@ -1,7 +1,7 @@
 use crate::frame::input::{DeviceInput, InputContext, ScreenInput};
 
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     fmt,
 };
 
@@ -10,6 +10,7 @@ use thrum_core::profile::{Digest, StateBytes, StateReader};
 use super::Actions;
 use crate::{
     Data, Error, Player, Players, Result,
+    names::type_name,
     player::{Roster, SEAT_COUNT},
 };
 
@@ -232,6 +233,16 @@ pub(crate) struct Map {
 }
 
 impl Map {
+    /// The type of the action map.
+    pub(crate) fn kind(&self) -> TypeId {
+        self.id
+    }
+
+    /// The one input context the map works in, if it has one.
+    pub(crate) fn context(&self) -> Option<InputContext> {
+        self.capture.0
+    }
+
     pub(crate) fn of<A: Actions>() -> Self {
         Self {
             id: TypeId::of::<A>(),
@@ -356,6 +367,11 @@ impl Maps {
         self.maps
             .iter()
             .map(|(map, _)| (map.name, map.schema, map.bits, map.bytes))
+    }
+
+    /// The action maps that rules read.
+    pub(crate) fn read_by_rules(&self) -> impl Iterator<Item = &Map> {
+        self.maps.iter().map(|(map, _)| map)
     }
 
     pub(crate) fn capture_bindings(&self) -> impl Iterator<Item = (Option<InputContext>, bool)> {

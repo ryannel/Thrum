@@ -135,6 +135,32 @@ pub(crate) fn sweep_validated(
     search.find()
 }
 
+/// The fraction at which the mover comes within the gap, where a sweep of the same motion hits.
+pub(crate) fn approach(
+    mover: Shape,
+    motion: Vector3,
+    struck: Shape,
+    gap: SweepGap,
+) -> Option<Number> {
+    let hit = sweep_validated(mover, motion, struck, Vector3::ZERO, gap)?;
+    let mut fraction = hit.fraction;
+    if fraction == Number::ZERO {
+        return Some(fraction);
+    }
+    // The gap closes ever more slowly on the way to a convex shape, so each step after the first
+    // comes nearer from the clear side and none passes the place.
+    for _ in 0..4 {
+        let contact = pair(mover.translated(motion * fraction), struck);
+        let closing = -contact.normal.dot(motion);
+        if closing <= Number::ZERO {
+            break;
+        }
+        fraction =
+            (fraction + (contact.gap - gap.units()) / closing).clamp(Number::ZERO, hit.fraction);
+    }
+    Some(fraction)
+}
+
 fn exceeds_half_gap_limit(first: Vector3, second: Vector3) -> bool {
     let limit = n(MAX_HALF_GAP_MOTION);
     let length = (first - second).length();

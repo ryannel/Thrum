@@ -17,7 +17,7 @@ use thrum_render::{
     },
     present::SurfaceProfile,
     runtime::{FrameConfig, FrameError, FrameHost, SurfaceOutput},
-    synthetic::{ShadowSelection, SunShadowMethod, SyntheticScene},
+    synthetic::{LampShadowMethod, ShadowSelection, SunShadowMethod, SyntheticScene},
 };
 use thrum_test_support::{Profile, Restriction, wait};
 
@@ -153,6 +153,8 @@ impl SceneContribution for PipelineFault {
             Box::new(fault),
         ])))
         .expect("initial attachment falls back");
+        let told = host.device_capabilities().take_ray_failure();
+        assert_eq!(told.is_some(), requested, "{told:?}");
         await_drawn(&mut host, &stats, Drawn::Any).expect("resident receiver");
         let (drawn, upload) = {
             let stats = stats.lock().expect("test record");
@@ -170,6 +172,8 @@ impl SceneContribution for PipelineFault {
             pollster::block_on(host.visual_prepare_inputs().prepare(LIGHT, 1.0, revision))
                 .expect("visual resources");
         assert!(host.publish_visual(&mut visual).expect("visual fallback"));
+        let again = host.device_capabilities().take_ray_failure();
+        assert_eq!(again, None, "the same fault is told once");
         host.enable_submitted_capture(1).expect("submitted capture");
         assert!(
             host.drive(Duration::from_millis(17), Some(&output))
@@ -190,6 +194,7 @@ impl SceneContribution for PipelineFault {
                     SunShadowMethod::Maps
                 },
                 requested_lamps: requested,
+                lamps: requested.then_some(LampShadowMethod::Drawn),
                 fallback: requested.then_some(RayStructureSelection::PreparationFailed),
                 ..ShadowSelection::default()
             }

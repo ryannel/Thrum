@@ -304,6 +304,19 @@ class RepositoryChecks(unittest.TestCase):
             self.assertTrue(any("lib.rs:6" in e and "test module" in e for e in errors))
             self.assertTrue(any("lib.rs:12" in e and "needs a reason" in e for e in errors))
 
+    def test_the_engine_names_types_as_a_game_does(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "crates/thrum/src/save"
+            source.mkdir(parents=True)
+            compilers = "let name = std::any::type_name::<T>();"
+            (source.parent / "names.rs").write_text(compilers)
+            (source / "kept.rs").write_text("let name = crate::names::type_name::<T>();")
+            self.assertEqual(repo_check.check_engine_names(root), [])
+            for text in (compilers, "use std::any::{Any, type_name};"):
+                (source / "kept.rs").write_text(text)
+                self.assertEqual(len(repo_check.check_engine_names(root)), 1)
+
     def test_file_size_counts_code_only_and_separates_note_from_limit(self):
         note_at, limit = repo_check.FILE_LINES["production"]
         body = "fn f() {}\n"
@@ -382,6 +395,20 @@ class RepositoryChecks(unittest.TestCase):
             extra.write_text("[package]\nname='new_module'\n")
             self.assertEqual(repo_check.check_manifest_inventory(root, metadata),
                              ["unregistered package manifest: crates/new_module/Cargo.toml"])
+
+    def test_the_crate_a_game_names_is_apart_and_at_the_engines_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "Cargo.toml").write_text("[workspace.package]\nversion = '0.2.0'\n")
+            apart = root / repo_check.APART
+            apart.parent.mkdir(parents=True)
+            metadata = {"workspace_members": [], "packages": []}
+            apart.write_text("[package]\nname = 'thrum'\nversion = '0.2.0'\n[workspace]\n")
+            self.assertEqual(repo_check.check_manifest_inventory(root, metadata), [])
+            apart.write_text("[package]\nname = 'thrum'\nversion = '0.1.0'\n[dependencies]\nlog = '1'\n")
+            errors = repo_check.check_manifest_inventory(root, metadata)
+            self.assertEqual(len(errors), 2)
+            self.assertIn("version must be the engine's, 0.2.0", errors[0])
 
     def test_long_test_must_sit_in_a_listed_binary_that_holds_only_long_tests(self):
         with tempfile.TemporaryDirectory() as directory:

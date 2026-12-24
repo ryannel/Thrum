@@ -81,6 +81,7 @@ fn product_spec(kind: ProductKind) -> ProductSpec {
         ProductKind::LocomotionSet => "locomotion_set",
         ProductKind::RagdollRig => "ragdoll_rig",
         ProductKind::FaceRig => "face_rig",
+        ProductKind::ClothRig => "cloth_rig",
         ProductKind::NavTile => "nav_tile",
     };
     ProductSpec {
@@ -336,6 +337,8 @@ enum ModelPart {
     Rig,
     /// The clip at this index of [`Model::clips`].
     Clip(usize),
+    /// The cloth at this index of [`Model::cloths`].
+    Cloth(usize),
     /// The map at this index of [`Model::maps`].
     Map(usize),
 }
@@ -346,7 +349,7 @@ impl Job {
         let part = self.model.as_ref().map(|model| model.part);
         let group = match part {
             None | Some(ModelPart::Geometry) => 0,
-            Some(ModelPart::Rig | ModelPart::Clip(_)) => 1,
+            Some(ModelPart::Rig | ModelPart::Clip(_) | ModelPart::Cloth(_)) => 1,
             Some(ModelPart::Map(map)) => 2 + map,
         };
         (&self.source, group)
@@ -1431,7 +1434,7 @@ impl Cooker {
                     map.prepare(&self.config.source, path)
                         .map(PreparedSource::Texture)
                 }),
-                ModelPart::Rig | ModelPart::Clip(_) => {
+                ModelPart::Rig | ModelPart::Clip(_) | ModelPart::Cloth(_) => {
                     import(&|path| crate::rig::cook(path, model).map(PreparedSource::Rig))
                 }
                 ModelPart::Geometry if crate::face::is_source(&job.source) => {
@@ -1467,9 +1470,11 @@ impl Cooker {
                 }
                 crate::ragdoll::cook(&source, &rig).map(PreparedSource::Mesh)
             }
-            ProductKind::FaceRig | ProductKind::Mesh => Err(CookError::Source(
-                "a mesh and a face rig are cooked from a glTF model".into(),
-            )),
+            ProductKind::FaceRig | ProductKind::ClothRig | ProductKind::Mesh => {
+                Err(CookError::Source(
+                    "a mesh, a face rig and a cloth are cooked from a glTF model".into(),
+                ))
+            }
             ProductKind::Texture => {
                 let linear = classify(&job.source).is_some_and(|(_, _, linear)| linear);
                 texture::prepare_texture(&read_verified()?, linear, is_cutout(&job.source))
@@ -1558,6 +1563,17 @@ impl Cooker {
                     }),
                     _,
                 ) => &rig.clips[*clip],
+                (
+                    Some(ModelJob {
+                        part: ModelPart::Cloth(cloth),
+                        ..
+                    }),
+                    _,
+                ) => rig
+                    .cloths
+                    .get(*cloth)
+                    .map(|cloth| &cloth.product)
+                    .ok_or_else(|| CookError::Source("its cloth has no gaits to hang on".into()))?,
                 (_, ProductKind::Skeleton) => &rig.skeleton,
                 (_, ProductKind::LocomotionSet) => rig
                     .figure
@@ -1731,6 +1747,9 @@ fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {
         }
         ProductKind::FaceRig => {
             thrum_asset::animation::FaceRig::open(owned())?;
+        }
+        ProductKind::ClothRig => {
+            thrum_asset::animation::ClothRig::open(owned())?;
         }
         ProductKind::Mesh => {
             let mesh = thrum_asset::MeshProduct::open(owned())?;

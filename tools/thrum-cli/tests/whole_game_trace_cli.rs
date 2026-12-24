@@ -92,6 +92,7 @@ mod stand_in {
             .current_dir(game)
             .env("THRUM_FIXTURE", game)
             .env("THRUM_COUNT_CARGO", "1")
+            .env("THRUM_HOME", game.join("thrum-home"))
             .env("PATH", &bin)
             .env("RUSTC", bin.join("rustc"));
         if let Some(silence) = silence {

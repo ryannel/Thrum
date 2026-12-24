@@ -68,6 +68,16 @@ struct ModelRecord {
     /// Why a [`Figure`](crate::Figure) cannot walk it, when its clips say that it should.
     #[serde(default)]
     no_figure: Option<String>,
+    #[serde(default)]
+    cloths: Vec<ClothRecord>,
+}
+
+#[derive(Deserialize)]
+struct ClothRecord {
+    name: String,
+    /// Why it follows the bones, when it does.
+    #[serde(default)]
+    left: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -87,6 +97,8 @@ pub(super) struct CatalogModel {
     pub(super) clips: Vec<CatalogClip>,
     /// Why a [`Figure`](crate::Figure) cannot walk it, or `None` for one cooked with gaits.
     pub(super) no_figure: Option<String>,
+    /// The names of its meshes that swing.
+    pub(super) cloths: Vec<String>,
 }
 
 pub(super) struct CatalogClip {
@@ -115,6 +127,7 @@ impl CatalogModel {
                 )
             }),
             clips: clips.into_iter().map(clip).collect(),
+            cloths: Vec::new(),
         }
     }
 }
@@ -251,7 +264,9 @@ impl Assets {
             && self.models.len() == next.models.len()
             && self.models.iter().zip(&next.models).all(|(old, new)| {
                 let ids = |clip: &CatalogClip| clip.id;
-                old.id == new.id && old.clips.iter().map(ids).eq(new.clips.iter().map(ids))
+                old.id == new.id
+                    && old.cloths == new.cloths
+                    && old.clips.iter().map(ids).eq(new.clips.iter().map(ids))
             })
             && self.frames.is_empty() == next.frames.is_empty()
             && has_tiles(self) == has_tiles(next)
@@ -318,6 +333,11 @@ impl Assets {
                     if walks || model.no_figure.is_some() {
                         read.no_figure = model.no_figure;
                     }
+                    let swing = model
+                        .cloths
+                        .into_iter()
+                        .filter(|cloth| cloth.left.is_none());
+                    read.cloths = swing.map(|cloth| cloth.name).collect();
                     assets.models.push(read);
                     continue;
                 }
@@ -407,6 +427,12 @@ impl Assets {
         Ok(assets)
     }
 
+    /// Whether pictures wait for the store: it has sheets or models, and not only sounds.
+    #[cfg(feature = "play")]
+    pub(super) fn has_pictures(&self) -> bool {
+        !(self.sheets.is_empty() && self.models.is_empty())
+    }
+
     pub(super) fn verify_shaders(&self, game: &TestGame) -> Result {
         for view in &game.views {
             if let Some(shader) = view.shader
@@ -425,6 +451,11 @@ impl Assets {
 
     pub(super) fn verify(&self, game: &TestGame) -> Result {
         self.verify_shaders(game)?;
+        for view in &game.views {
+            for model in &view.models {
+                self.model(&Model::new(*model), &format!("scene {}", view.label))?;
+            }
+        }
         for prefab in game.authority.program.prefabs.entries() {
             self.prefab(prefab)?;
         }

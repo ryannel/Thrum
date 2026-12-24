@@ -115,7 +115,7 @@ class Book(unittest.TestCase):
         # The effects chapter tells a reader to copy landing_dust into a platformer game.
         chapter = (BOOK / "effects.md").read_text()
         copied = chapter[chapter.index("fn landing_dust("):].split("\n}\n", 1)[0]
-        rules = (ROOT / "tools/thrum-cli/templates/platformer/rules.rs.in").read_text()
+        rules = (ROOT / "tools/thrum-cli/templates/platformer/src/rules.rs").read_text()
         landed = re.search(r"pub struct Landed \{\n(.*?)^\}", rules, re.M | re.S)[1]
         read = set(re.findall(r"\bevent\.(\w+)", copied))
         self.assertTrue(read)
@@ -350,9 +350,6 @@ class Coverage(unittest.TestCase):
     def test_sdk_names_are_taught(self):
         names = sdk_book.public_names(sdk_book.sdk_document())
         self.assertEqual(untaught(names, self.code, self.listed.get("names", {}), "names"), [])
-        features = sdk_book.sdk_features()
-        self.assertEqual(untaught(features, self.text, self.listed.get("features", {}), "features",
-                                 lambda text, name: re.search(rf"[`\"]{re.escape(name)}[`\"]", text)), [])
 
     def test_tool_is_taught(self):
         commands, flags, mcp = tool_terms(self.surface)

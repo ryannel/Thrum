@@ -2,6 +2,8 @@
 
 ::thrum::__models!();
 
+/// duck.
+pub const DUCK: ::thrum::ModelAsset = ::thrum::ModelAsset::new("duck", [-0.2, 0.0, -0.3], [0.2, 0.4, 0.3]);
 /// mill.
 pub const MILL: ::thrum::ModelAsset = ::thrum::ModelAsset::new("mill", [-2.0, 0.0, -2.0], [2.0, 5.0, 2.0]);
 /// oak.

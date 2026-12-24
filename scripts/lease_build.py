@@ -62,7 +62,9 @@ def _real_rustc(env):
     named = env.get(REAL_RUSTC) or env.get("RUSTC")
     if named and Path(named).parent != SHIMS:
         return named
-    return subprocess.check_output(["rustup", "which", "--toolchain", "stable", "rustc"], text=True,
+    # Not at the top: the copy beside the shims runs where the checkout cannot be read, and is always told its compiler.
+    from rust_compiler import CHANNEL
+    return subprocess.check_output(["rustup", "which", "--toolchain", CHANNEL, "rustc"], text=True,
                                    env={key: value for key, value in env.items() if key != "RUSTC"}).strip()
 
 

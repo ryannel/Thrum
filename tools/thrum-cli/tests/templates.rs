@@ -15,8 +15,20 @@ impl Drop for Scratch {
     }
 }
 
+fn engine(file: &str) -> String {
+    let path = format!("{}/../../{file}", env!("CARGO_MANIFEST_DIR"));
+    fs::read_to_string(path).expect("the engine's own file")
+}
+
+fn channel(toolchain: &str) -> String {
+    let named = toolchain
+        .lines()
+        .find(|line| line.starts_with("channel = "));
+    named.expect("a named compiler").to_owned()
+}
+
 #[test]
-fn each_template_writes_a_game_and_pins_the_tool_revision() {
+fn each_template_writes_a_game_that_names_the_engine_in_one_line() {
     let path = std::env::temp_dir().join(format!(
         "thrum-templates-{}-{}",
         std::process::id(),
@@ -44,7 +56,15 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
         );
         let game = scratch.0.join("marble-run");
         let text = |file: &str| fs::read_to_string(game.join(file)).expect("template file");
-        assert!(text("Cargo.toml").contains(env!("THRUM_TOOL_REVISION")));
+        assert!(engine("rust-toolchain.toml").contains(&channel(&text("rust-toolchain.toml"))));
+        // This tool was built in a checkout, whose engine its games use.
+        let root = fs::canonicalize(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+        let named = format!("thrum = {{ path = {:?} }}\n", root.join("crates/sdk"));
+        let manifest = text("Cargo.toml");
+        assert!(
+            manifest.ends_with(&format!("\n[dependencies]\n{named}")),
+            "{manifest}"
+        );
         assert!(text("src/lib.rs").contains("pub fn game() -> Game"));
         assert!(
             text("src/lib.rs").contains("Game::new(\"Marble Run\")"),
@@ -63,7 +83,11 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
             assert!(text("src/lib.rs").contains("ui.bar"));
             assert!(text("src/rules.rs").contains("Follower"));
         }
-        if name == "3d" || name == "first-person" {
+        if game
+            .join("assets")
+            .read_dir()
+            .is_ok_and(|mut files| files.next().is_some())
+        {
             // The repository builds the template with a catalog of its own; a game gets this one.
             let kept = format!("{}/templates/{name}/src/art.rs", env!("CARGO_MANIFEST_DIR"));
             let kept = fs::read_to_string(kept).expect("the template's catalog");

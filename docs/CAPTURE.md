@@ -64,8 +64,8 @@ in it.
 Build first, then hold the GPU only for the capture. Compilers and cookers beside a capture slow its disk.
 
 ```sh
-rustup run stable cargo build --locked --offline --release -p v1-game
-rustup run stable cargo build --locked --offline -p thrum-cook
+./dev cargo build --locked --offline --release -p v1-game
+./dev cargo build --locked --offline -p thrum-cook
 target/debug/thrum-cook cook examples/v1-game/assets/showcase tmp/my-look/valley
 python3 scripts/device_lock.py gpu -- \
   python3 scripts/capture_v1_runtime.py --binary target/release/v1-game \
@@ -98,7 +98,7 @@ on this one: `scripts/capture_cloud_library.py` for placed clouds, and `scripts/
 
 ```sh
 sh examples/v1-game/web/build.sh
-rustup run stable cargo build --locked --offline -p thrum-cook
+./dev cargo build --locked --offline -p thrum-cook
 python3 scripts/device_lock.py gpu -- \
   node scripts/capture_v1_browser.mjs --mode realtime --output tmp/my-look/chrome
 python3 scripts/package_v1_browser.py --output tmp/my-look/chrome

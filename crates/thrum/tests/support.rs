@@ -69,7 +69,7 @@ fn compiler_dependencies() -> (PathBuf, Vec<PathBuf>) {
             .map(|unit| unit.join("out"))
             .filter(|out| out.is_dir())
             .collect();
-        (build.join(env!("CARGO_PKG_NAME")), dependencies)
+        (build.join("thrum-named"), dependencies)
     } else {
         // A package-only Cargo test may keep every linked unit in deps/.
         (directory.to_path_buf(), vec![directory.to_path_buf()])
@@ -83,6 +83,7 @@ fn children(directory: &Path) -> impl Iterator<Item = PathBuf> + use<> {
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
 }
 
+/// The engine under the name a game gives it, which the compiler then uses in what it says.
 fn sdk_library(directory: &Path, dependencies: &[PathBuf]) -> PathBuf {
     dependencies
         .iter()

@@ -17,6 +17,7 @@
 // platform-only tests: they drive the winit and AppKit shell, which exists only on macOS.
 #[cfg(target_os = "macos")]
 mod app;
+pub mod arguments;
 /// Bounded submitted-image sink shared by native platform adapters.
 #[cfg(any(
     target_os = "macos",

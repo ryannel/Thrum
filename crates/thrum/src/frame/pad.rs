@@ -767,7 +767,7 @@ impl Bindings<'_> {
         {
             return;
         }
-        let key = field_key(std::any::type_name::<A>(), field.name);
+        let key = field_key(crate::names::type_name::<A>(), field.name);
         let mut remap = self.input.remap.borrow_mut();
         remap.bind(key, field, input.device(), input.source());
     }
@@ -875,7 +875,7 @@ impl Bindings<'_> {
         self.input
             .remap
             .borrow()
-            .look(&field_key(std::any::type_name::<A>(), field.name))
+            .look(&field_key(crate::names::type_name::<A>(), field.name))
             .cloned()
     }
 
@@ -885,7 +885,7 @@ impl Bindings<'_> {
         edit: impl FnOnce(&mut LookSetting),
     ) {
         if let Some(field) = field_of(action) {
-            let key = field_key(std::any::type_name::<A>(), field.name);
+            let key = field_key(crate::names::type_name::<A>(), field.name);
             self.input.set_look(&key, field.bindings, edit);
         }
     }

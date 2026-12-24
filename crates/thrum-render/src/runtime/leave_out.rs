@@ -89,7 +89,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         next.put(&mut self.scene);
         // Bloom alone changes no request, and neither does putting it back.
         if current != next
-            && let Err(error) = self.prepare_scene_again()
+            && let Err(error) = self.prepare_without_part()
         {
             current.put(&mut self.scene);
             return Err(error);
@@ -101,15 +101,17 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         Ok(())
     }
 
-    fn prepare_scene_again(&mut self) -> Result<(), FrameError> {
+    fn prepare_without_part(&mut self) -> Result<(), FrameError> {
         let _region = self
             .creations
             .region(super::CreationPhase::Transition, "leave-out");
+        let admission = super::preparation::contribution_admission(
+            self.scene.ray_admission(self.prepared.capabilities()),
+            self.refuses_rays(),
+        );
         let mut contribution = self.contribution.take();
-        let staged = self.stage_scene_again(contribution.as_deref_mut());
+        let prepared = self.prepare_scene_again(admission, contribution.as_deref_mut());
         self.contribution = contribution;
-        let staged = staged?;
-        self.commit_scene_again(staged);
-        Ok(())
+        prepared
     }
 }

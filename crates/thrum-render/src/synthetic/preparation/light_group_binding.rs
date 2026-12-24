@@ -1,5 +1,6 @@
 //! Inspect raw claims before a keyed collection or validation can hide a collision.
 use crate::{
+    capabilities::LampShadowMethod,
     light_group::tests::CLAIMS,
     shaders::{self, Shader},
 };
@@ -65,7 +66,7 @@ fn layout_and_shaders_match_table() {
             trace_lights: true,
             ambient_enabled: true,
             soft_sun: true,
-            lamp_shadows: true,
+            lamp_shadows: Some(LampShadowMethod::Traced),
             bounce: Some(true),
             probes: true,
             reflections: true,
@@ -106,7 +107,7 @@ fn layout_and_shaders_match_table() {
     }
     let mut full = shaders::light_variants()[4];
     full.sun = crate::capabilities::SunShadowMethod::Traced;
-    full.traced_lamps = true;
+    full.lamps = Some(LampShadowMethod::Traced);
     full.soft_sun = true;
     full.occlusion = Some(crate::capabilities::AmbientOcclusionMethod::Traced);
     full.bounce = true;
@@ -138,14 +139,15 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
             trace_lights: false,
             ambient_enabled: false,
             soft_sun: false,
-            lamp_shadows: false,
+            lamp_shadows: Some(LampShadowMethod::Drawn),
             bounce: None,
             probes: false,
             reflections: false,
         },
         crate::atmosphere::overlay::ChartBindings::Storage,
     );
-    assert_eq!(layout.len(), mapped);
+    // The drawn lamp maps are the main view's own, in a buffer.
+    assert_eq!(layout.len(), mapped + 1);
 
     let mut variant = shaders::light_variants()[4];
     variant.lighting = Lighting::OverlayAndHaze;
@@ -155,7 +157,7 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
     variant.shadows = SunShadows::Enabled;
     variant.mapped_sun = MappedSunFilter::WideScalar;
     variant.sun = SunShadowMethod::Maps;
-    variant.traced_lamps = false;
+    variant.lamps = Some(LampShadowMethod::Drawn);
     variant.soft_sun = false;
     variant.occlusion = None;
     let source = Shader::Scene(variant).source();
@@ -177,7 +179,7 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
         })
         .collect();
     check(&group1_raw);
-    assert_eq!(group1_raw.len(), mapped);
+    assert_eq!(group1_raw.len(), layout.len());
 
     let entry = module
         .entry_points
@@ -223,6 +225,39 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
         )
         .is_ok()
     );
+}
+
+/// A lake under clouds asks for more images than a portable device's light step reads.
+#[test]
+fn the_look_gives_way_where_a_device_reads_no_more_images() {
+    use crate::shaders::CloudVariant;
+    let portable = wgpu::Limits {
+        max_sampled_textures_per_shader_stage: 16,
+        ..wgpu::Limits::default()
+    };
+    let fitted = |cloud, wetness, sun_path| {
+        let mut features = super::LightFeatures {
+            atmosphere: true,
+            overlay: true,
+            cloud,
+            sun_path,
+            wetness,
+            trace_lights: false,
+            ambient_enabled: true,
+            soft_sun: false,
+            lamp_shadows: Some(LampShadowMethod::Drawn),
+            bounce: Some(false),
+            probes: false,
+            reflections: true,
+        };
+        super::fit_lights(&portable, true, true, &mut features).expect("a layout that fits");
+        (features.bounce.is_some(), features.reflections)
+    };
+    let (clouds, clear) = (CloudVariant::GpuGround, CloudVariant::Absent);
+    assert_eq!(fitted(clear, false, true), (true, true));
+    assert_eq!(fitted(clouds, true, false), (true, true));
+    assert_eq!(fitted(clouds, false, true), (false, true));
+    assert_eq!(fitted(clouds, true, true), (false, false));
 }
 
 #[test]
@@ -273,7 +308,7 @@ fn connected_front_fits_the_same_layout_on_wet_dry_and_mirror_draws() {
             trace_lights: false,
             ambient_enabled: true,
             soft_sun: false,
-            lamp_shadows: false,
+            lamp_shadows: Some(LampShadowMethod::Drawn),
             bounce: None,
             probes: false,
             reflections: false,

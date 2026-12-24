@@ -1,6 +1,9 @@
 fn main() {
     let game = checked_game::game();
-    if std::env::args_os().nth(1).is_some() {
+    let asked = std::env::args_os().nth(1);
+    if asked.as_deref() == Some("face".as_ref()) {
+        println!("{}", game.__face());
+    } else if asked.is_some() {
         if let Err(error) = game.__check_play() {
             eprintln!("{error}");
             std::process::exit(1);

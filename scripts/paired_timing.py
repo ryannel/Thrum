@@ -47,6 +47,7 @@ import time
 import tomllib
 
 import device_lock
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / '.orchestrate/evidence/BENCHMARKS/WP9'
@@ -91,7 +92,7 @@ def cargo(checkout, *args, target=None, variables=None):
         # A builder's checkout links to a build cache that cleaning may have removed.
         Path(os.path.realpath(link)).mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, RUSTC_WRAPPER=os.environ.get('THRUM_RUSTC_WRAPPER', ''), **(variables or {}))
-    command = ['rustup', 'run', 'stable', 'cargo', 'build', '--locked', '--offline', '--release',
+    command = ['rustup', 'run', CHANNEL, 'cargo', 'build', '--locked', '--offline', '--release',
                '--message-format=json-render-diagnostics', *args]
     if target:
         command += ['--target-dir', str(target)]

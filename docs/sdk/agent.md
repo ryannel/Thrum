@@ -76,7 +76,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `minds` draws what the [walkers](minds.md) of a 3D game have in mind over it, their ground and their ways. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
@@ -142,8 +142,11 @@ In an offscreen solo session the screen's clock advances one tick at a time.
 Each tick runs the frame functions with one tick's `Frame::dt()`, whether
 you step with `time`, step with `picture`, or resume. A burst can finish
 between pictures. Waiting while paused takes no screen time, so another
-picture at the same tick has zero `dt`. A window keeps display time during
-a pause.
+picture at the same tick has zero `dt`. A Mac window and a browser tab do the
+same while you hold the game paused, so a kick or a flash is still there in
+the next picture and `step` moves it on tick by tick. They go back to the
+display's time when you resume. A pause of the player's own, such as an open
+menu, leaves the screen's clock running in a window or a tab.
 `thrum run --mac` watches the windowed game and `thrum run --web` watches
 the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 
@@ -316,7 +319,10 @@ stopped first. `target` is `offscreen` or
 `chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
 `thrum run` from where it is and then puts it back. A realtime capture stops at
 `frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to
-10000), whichever comes first.
+10000), whichever comes first. Off the screen, `rate` (`--rate`) asks for 30 or 120
+frames a second in place of 60. `actions` press what a map binds to a mouse button and steer an
+aim by the action's own name. To play the mouse itself, [film a script](run.md#film-what-a-player-does)
+with `thrum shot throw --plan throw.json`.
 Its world is read only at the start of the turn. To read another moment,
 restore a frame.
 
@@ -663,7 +669,7 @@ list of nested field names.
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why` |
-| `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `picture` | `step?`, `minds?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |

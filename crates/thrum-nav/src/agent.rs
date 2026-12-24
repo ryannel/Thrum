@@ -218,7 +218,7 @@ impl Grid {
             border,
             width: TILE_CELLS + 2 * border,
             height: (agent.height / ch).ceil().to_i32(),
-            climb: (agent.step_height / ch).floor().to_i32(),
+            climb: (agent.step_height / ch).ceil().to_i32(),
             lift: (agent.step_height / ch).ceil().to_i32(),
             slope: agent.slope_limit,
             step: agent.step_height,

@@ -128,17 +128,36 @@ method is Majercik and others' dynamic diffuse probes, with the 2021 paper's pro
 - **A probe must not shine through a wall.** The reader weights each of eight probes by whether the point lies within
   the distance the probe sees in that direction. Low weights are pushed lower, and the read point is moved off the
   surface first. A wall much thinner than the spacing can still leak.
-- **A probe inside a wall moves or switches off.** It knows because over a quarter of its rays meet back faces. A
-  one-sided ceiling or wall seen from behind looks the same to it, so give rooms closed, solid meshes.
+- **A point out of every probe's sight looks for them again half a metre further out**, in the finest grid only. The
+  wall over a stack of crates is lit by the air before it that way. If none sees it there either, it takes the light of
+  the probe that comes nearest to seeing it, and of those as near the dimmest (`probe_unseen`). In a tight corner the
+  nearest probe may be past the wall, and daylight ran along the joints of closed rooms. Further out than that, or in a
+  coarser grid, the second look finds daylight past the wall too.
+- **A probe inside a wall moves or switches off.** It knows because over a quarter of its rays meet the back of a closed
+  mesh. The back of a mesh that closes no volume, a wall or ceiling of one plane, counts only when a quarter of the rays
+  leave the scene too, as they do under the ground. So a room of single planes keeps its light.
 - **Bounces after the first cost nothing extra.** A ray's hit is lit from the volume as it was, so light travels one
   bounce further each update. Probe rays get no sky fallback, so a closed room converges to dark and never lights itself
   from a sky it cannot see.
-- **Rest is steady, and only the Sun hurries it.** A probe averages its first 32 updates and then keeps 97% of the old
-  value. When the Sun's direction or strength changes enough it keeps less for some frames, or a room would lag a fast
-  day. Nothing else does this: after a door opens or a wall moves, the new light takes a few hundred frames.
-- **Whatever voids the view's history starts it again**: a cut, a resize, a live mesh or shader edit, a jump of more
-  than the finest grid. It blends from the sky's light over 8 frames, never from black, so a dark room flashes bright
-  after a cut.
+- **Rest is steady, and a change hurries it.** A probe averages its first 32 updates and then keeps 97% of the old
+  value. Each probe also keeps the mean and the spread of the light its rays see. When it and the four beside it have
+  together stayed far enough to one side of their means, it takes most of each new sample for some updates. One stray
+  sample is never enough: a ray that chances on a small bright spot looks like a change to its own probe. A room
+  brightens with the door that opens it. One with white walls, which pass light on many times, goes on filling for about
+  two seconds. When the Sun's direction or strength changes enough every probe keeps less for some frames.
+- **A probe's ray stands for the patch its share of the sphere covers.** A lamp 10 cm from a wall lights a spot on it
+  that one ray in hundreds meets, so the light in a still room jumped whenever one did. The lamp's light on a hit is
+  spread over the patch, as if the lamp were further from the wall, and all the rays together bring nearly what they
+  did.
+- **A new place is lit in its first picture.** A new volume, a cut, a live mesh or shader edit and a jump take the rest
+  of a fill at once (`VolumeSchedule::prepare`): five sweeps of all the probes, each carrying light one bounce further.
+  The first three only pass light on, and the last three keep to the two inner grids. A resize keeps the light it has.
+  The sweeps take 40 steps where an ordinary picture takes one, so a cut costs one long picture: 21 to 25 ms of an M3
+  Max's GPU, against 0.7 ms.
+- **A jump is a break in how the camera moves**: five of the finest cells in a picture, and over four times what it
+  crossed in those just before. A camera that drives or flies that fast in every picture pays for no more than one fill.
+  The cells it enters have no light for up to eight pictures, and take it from the next grid out until then. The SDK
+  tells a replaced camera's cut from its travel by the same rule (`Camera3d::settle`).
 - **It repeats exactly.** Ray directions and the choice of probes follow the frame count, never the clock, and a
   discarded frame changes nothing.
 
@@ -169,8 +188,8 @@ lamp costs nothing beyond it. There are no area lamps.
 The view is cut into 32 × 18 × 16 cells, and a fragment reads only the lamps of its own cell, 32 at most. When more
 reach a cell the strongest stay and the rest are counted as dropped. Up to 4 lamps are sorted on the GPU, more on the
 CPU, with a limit of 4,096 (`synthetic/cluster.rs`). `local_radiance` in `synthetic.wgsl` shades them, and the traced
-and translucent variants edit its text. Lamps cast shadows only [by ray](../RAY-TRACING/DESIGN.md#lamps-a-small-map-each),
-which the standard look asks for, so in Chrome and on a device with no rays they shine through walls. A probe's ray is lit
+and translucent variants edit its text. The 32 that matter most cast shadows from
+[a small map each](../RAY-TRACING/DESIGN.md#lamps-a-small-map-each), which the standard look asks for. A probe's ray is lit
 by sixteen lamps at most. The screen bounce leaves out a lamp's own glowing body, whose light the lamp already gives.
 
 ### The thin translucent closure
@@ -202,12 +221,12 @@ shown. [C08](../../design/CONTRACTS.md#c08-light-materials-and-transport--v3-wit
 
 - **Mind the shader's exact text.** Features are added by finding and replacing lines of the composed shader
   (`synthetic/scene_source.rs`, `screen_reflection.rs`, `translucent.rs`), and each looks for what the one before it
-  wrote. Most panic at preparation when the line is missing. Traced lamps and cloud shade (`traced`, `apply_providers`)
-  use a plain replace, and their shadows vanish with no error. Change a line and its searches together.
+  wrote. Most panic at preparation when the line is missing. The traced Sun (`traced`) uses a plain replace for some of its
+  lines, which vanish with no error. Change a line and its searches together.
 - **Take a slot in `light_group.rs`.** One table lists every binding of the light group with its owner.
-- **Count sampled textures.** Chrome allows 16. Clouds, wet ground, water's Sun path and occlusion together reach it, so
-  adding the bounce or reflections to that scene is refused at preparation and not reduced (`forward_layout` in
-  `synthetic/preparation.rs`).
+- **Count sampled textures.** Chrome allows 16, and the standard look takes 14. Clouds and wet ground take one each and
+  water's Sun path two, so a lake under clouds asks for too many. The mist's ground band gives way first, then the bounce,
+  then the reflections (`fit_lights` in `synthetic/preparation.rs`), and the look says so.
 - **Off means absent.** An unselected feature adds no text, pass or resource, and draws the same bytes.
 - **Refuse history honestly.** A cut, a reset or a depth mismatch falls back to this frame's answer.
 - **Report it.** Add the request, the selection and its reason to `ResolvedLook`.

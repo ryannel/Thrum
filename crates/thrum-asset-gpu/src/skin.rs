@@ -187,6 +187,8 @@ pub struct SkinnedPlacement {
     pub(crate) locomoted: Option<Locomoted>,
     /// A cooked locomotion set admitted with the skeleton, for whoever poses the copies.
     pub(crate) gaits: Option<String>,
+    /// The cooked cloths that are part of the skin, in the order whoever poses the copies has them.
+    pub(crate) cloths: Vec<String>,
     /// Beyond this distance, hold the sampled clip pose between 12 Hz updates.
     /// The world transform still follows the presentation sample every frame.
     pub far_distance: f32,
@@ -222,6 +224,7 @@ impl SkinnedPlacement {
             driver: None,
             locomoted: None,
             gaits: None,
+            cloths: Vec::new(),
             far_distance: 32.0,
             tiers: false,
         }

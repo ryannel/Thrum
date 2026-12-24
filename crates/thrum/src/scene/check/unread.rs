@@ -9,6 +9,7 @@ use std::{
 };
 
 use crate::{
+    InputContext,
     frame::NeedKind,
     rule::access::{Kind, Parameter, Signature},
 };
@@ -31,6 +32,10 @@ pub(crate) struct Kept {
     pub(crate) captures: Vec<Signature>,
     /// Kinds of value that a save slot keeps, which the slot itself reads.
     pub(crate) saved: Vec<TypeId>,
+    /// The records the game loads: their type, its name and their folder.
+    pub(crate) content: Vec<(TypeId, &'static str, std::path::PathBuf)>,
+    /// Folders of records that the game never loads, with how many each holds.
+    pub(crate) unlisted: Vec<(std::path::PathBuf, usize)>,
     /// Whether a lobby takes its players between scenes.
     pub(crate) lobby: bool,
 }
@@ -43,6 +48,8 @@ struct Used {
     offered: BTreeMap<TypeId, &'static str>,
     shown: BTreeSet<TypeId>,
     read: BTreeSet<TypeId>,
+    /// The action maps that work in one input context alone, with who reads each.
+    held: BTreeMap<TypeId, (&'static str, InputContext, &'static str)>,
 }
 
 impl Used {
@@ -73,6 +80,15 @@ impl Used {
                 Parameter::Events(_, id, name) => {
                     self.heard.entry(*id).or_insert((name, rule));
                 }
+                Parameter::Content(id) => {
+                    self.read.insert(*id);
+                }
+                Parameter::Input(_, map, _) => {
+                    if let Some(context) = map.context() {
+                        let held = (map.name, context, rule);
+                        self.held.entry(map.kind()).or_insert(held);
+                    }
+                }
                 _ => {}
             }
         }
@@ -93,10 +109,15 @@ impl Used {
                     NeedKind::Offer => {
                         self.shown.insert(need.id);
                     }
-                    NeedKind::Resource => {
+                    NeedKind::Resource | NeedKind::Content => {
                         self.read.insert(need.id);
                     }
-                    NeedKind::Phase | NeedKind::Flat | NeedKind::Deep => {}
+                    NeedKind::Actions(Some(context)) => {
+                        let held = (need.name, context, frame.name);
+                        self.held.entry(need.id).or_insert(held);
+                    }
+                    NeedKind::Actions(None) | NeedKind::Phase | NeedKind::Flat | NeedKind::Deep => {
+                    }
                 }
             }
         }
@@ -168,11 +189,74 @@ pub(crate) fn notes(scenes: &[&(SceneNames, Definition)], kept: &Kept) -> Vec<St
             ));
         }
     }
+    records(kept, &used, &mut notes);
+    contexts(scenes, &used, &mut notes);
     pictures(scenes, &mut notes);
     if !kept.lobby {
         unreached(scenes, &mut notes);
     }
     notes
+}
+
+/// Say which records of the game no rule or picture reads, and which the game never loads.
+fn records(kept: &Kept, used: &Used, notes: &mut Vec<String>) {
+    let mut told = BTreeSet::new();
+    for (id, name, folder) in &kept.content {
+        if !used.read.contains(id) && told.insert(id) {
+            let (name, folder) = (short(name), folder.display());
+            notes.push(format!(
+                "content {name} is loaded from {folder}, and no rule or frame function reads it. Read it with Content<{name}>, or take it out."
+            ));
+        }
+    }
+    for (folder, records) in &kept.unlisted {
+        let written = folder.strip_prefix("assets/content").unwrap_or(folder);
+        let some = if *records == 1 { "a record" } else { "records" };
+        notes.push(format!(
+            "folder {} holds {some}, and the game never loads them. Add .content::<T>({:?}) to the game with their type, or take the folder out.",
+            folder.display(),
+            written.display().to_string()
+        ));
+    }
+}
+
+/// Whether two names of a context are so near that one of them is misspelt.
+pub(crate) fn near(a: InputContext, b: InputContext) -> bool {
+    a != b
+        && (a.0.eq_ignore_ascii_case(b.0)
+            || a.0.len().min(b.0.len()) > 3 && crate::error::edit_distance(a.0, b.0) <= 2)
+}
+
+/// Say which action maps wait for an input context that nothing enters. A context that no map has
+/// is told of only when its name is nearly that of one: a scene may well want no controls.
+fn contexts(scenes: &[&(SceneNames, Definition)], used: &Used, notes: &mut Vec<String>) {
+    let entered = |scene: &Definition| scene.context.unwrap_or_default();
+    for (_, scene) in scenes {
+        let context = entered(scene);
+        let mut maps = used.held.values().map(|(_, wanted, _)| *wanted);
+        if let Some(meant) = maps.clone().find(|wanted| near(context, *wanted))
+            && !maps.any(|wanted| wanted == context)
+        {
+            notes.push(format!(
+                "{} enters the input context {:?}, and no action map works in it. {:?} is nearly the same name.",
+                named(scene.label),
+                context.0,
+                meant.0
+            ));
+        }
+    }
+    let mut frames = scenes.iter().flat_map(|(_, scene)| &scene.frames);
+    if frames.any(|frame| frame.takes_screen(TypeId::of::<InputContext>())) {
+        return;
+    }
+    for (name, context, reader) in used.held.values() {
+        if !scenes.iter().any(|(_, scene)| entered(scene) == *context) {
+            let (name, context) = (short(name), context.0);
+            notes.push(format!(
+                "{reader} reads {name}, which works in the input context {context:?}, and nothing enters that context, so {name} never reads a key. Enter it with scene.input_context(..), or from a frame function that takes Screen<InputContext>."
+            ));
+        }
+    }
 }
 
 fn events(scenes: &[&(SceneNames, Definition)], used: &Used, notes: &mut Vec<String>) {

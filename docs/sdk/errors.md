@@ -159,7 +159,11 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Do what the message says: most often, export it again as a `.glb` with triangles, PNG or JPEG images and no mesh compression, or rename one ([models](models.md)). |
+| T0623 | A 3D scene has weather, and the program compiles the engine's own crate without the part that draws it. | Depend on the one crate `thrum`, which has every part ([the manifest](manifest.md)), or turn on the `outdoors` feature of `thrum-engine`. |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
+| T0627 | A scene has a `Walker3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters who find their way](minds.md)). |
+| T0628 | A `Walker3d` has no upright capsule to say how big it is, a body that only forces move, or more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
+| T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one, and a size asked of `Walkable3d` counts too. |
 
 ### Matches: T08
 
@@ -225,6 +229,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `not-attached` | The game has not connected to its tools server, or has too many requests waiting. |
 | `no-answer` | The game did not answer in time, exited or closed its link. |
 | `missing-tool` | Install the program, target or device that the message names. |
+| `second-browser-binding` | A crate of the game brings its own copy of what ties a page to the browser. The message names it. |
 | `reload-unavailable` | Only a solo game that this server started can reload. |
 | `reload-refused` | The saved edit was refused, and the game keeps what it had. |
 | `experiment-refused` | The experiment stopped, and the game went back to where it began. |
@@ -238,8 +243,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `tool-fault` | An MCP tool failed on a fault in thrum itself. The session and its game go on. |
 | `internal-error` | The tool could not write its own reply. |
 
-Export refuses a game whose manifest turns on the SDK's `dev`
-feature ([ship](ship.md)), and `thrum check` refuses `pinned-metal` without its
-patches ([manifest](manifest.md)).
+`thrum check` refuses a game that names another revision of Thrum than the tool's own, and prints how to
+install the tool that fits ([manifest](manifest.md)).
 
 [Back to the contents](README.md)

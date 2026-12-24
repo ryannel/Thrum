@@ -420,6 +420,44 @@ impl Body2d {
         }
     }
 
+    /// The body with the shape its entity has in this tick, where it stood.
+    fn shaped_as(&self, shape: BodyShape) -> Body {
+        let old = self.body;
+        let Ok(made) = Body::try_new(self.kind.engine(), shape, self.density_as(shape)) else {
+            return old;
+        };
+        let mut body = made
+            .at(old.position)
+            .turned(old.rotation)
+            .bounce(old.restitution)
+            .with_friction(old.friction)
+            .moving(old.linear);
+        body.angular = old.angular;
+        body.force = old.force;
+        body.torque = if self.upright { N::ZERO } else { old.torque };
+        body.linear_damping = old.linear_damping;
+        body.angular_damping = old.angular_damping;
+        body.gravity_scale = old.gravity_scale;
+        if self.upright { body.upright() } else { body }
+    }
+
+    /// Take a body of no size out of the world, at the place its entity has. Nothing that was asked
+    /// of it is saved up for when it is back.
+    fn leave(&mut self, at: Transform2d, geometry: Geometry) {
+        self.body.position = planar(at.position);
+        self.body.rotation = rotation_of(at.turn, geometry);
+        self.body.force = Vector::default();
+        self.body.torque = N::ZERO;
+        if self.kind == Kind::Dynamic {
+            self.body.linear = Vector::default();
+            self.body.angular = N::ZERO;
+        }
+        self.acceleration = Vec2::ZERO;
+        self.placed = at.position;
+        self.turned = at.turn;
+        self.on = None;
+    }
+
     /// Whether a fixed body's collider changed since the last step.
     pub(crate) fn support_changed(&self) -> bool {
         self.kind == Kind::Fixed && self.acceleration != Vec2::ZERO
@@ -441,29 +479,16 @@ impl Rigid for Body2d {
     }
 
     fn shaped_by(mut self, collider: Collider2d, at: Transform2d) -> Self {
-        let Ok(shape) = body_shape(collider.geometry()) else {
+        // One of no size stays as it is until the step meets it with one.
+        let Some(shape) = shape_at(collider.geometry(), at.scale) else {
             return self;
         };
-        let density = self.density_as(shape);
-        let Ok(made) = Body::try_new(self.kind.engine(), shape, density) else {
+        if Body::try_new(self.kind.engine(), shape, self.density_as(shape)).is_err() {
             return self;
-        };
-        let old = self.body;
-        let mut body = made
-            .at(planar(at.position))
-            .turned(rotation_of(at.turn, collider.geometry()))
-            .bounce(old.restitution)
-            .with_friction(old.friction)
-            .moving(old.linear);
-        body.angular = old.angular;
-        body.force = old.force;
-        body.torque = if self.upright { N::ZERO } else { old.torque };
-        body.linear_damping = old.linear_damping;
-        body.angular_damping = old.angular_damping;
-        body.gravity_scale = old.gravity_scale;
-        if self.upright {
-            body = body.upright();
         }
+        let mut body = self.shaped_as(shape);
+        body.position = planar(at.position);
+        body.rotation = rotation_of(at.turn, collider.geometry());
         self.body = body;
         self.shaped = true;
         self.placed = at.position;
@@ -478,36 +503,20 @@ impl Rigid for Body2d {
         mut self,
         old_collider: Option<Collider2d>,
         collider: Collider2d,
-        _: Transform2d,
+        at: Transform2d,
     ) -> Self {
-        let Ok(shape) = body_shape(collider.geometry()) else {
+        let Some(shape) = shape_at(collider.geometry(), at.scale) else {
             return self;
         };
-        let density = self.density_as(shape);
-        let Ok(made) = Body::try_new(self.kind.engine(), shape, density) else {
+        if Body::try_new(self.kind.engine(), shape, self.density_as(shape)).is_err() {
             return self;
-        };
-        let old = self.body;
-        let rotation = match old_collider {
-            Some(prev) if quarter(prev.geometry()) != quarter(collider.geometry()) => {
-                rotation_of(angle_of(old.rotation, prev.geometry()), collider.geometry())
-            }
-            _ => old.rotation,
-        };
-        let mut body = made
-            .at(old.position)
-            .turned(rotation)
-            .bounce(old.restitution)
-            .with_friction(old.friction)
-            .moving(old.linear);
-        body.angular = old.angular;
-        body.force = old.force;
-        body.torque = if self.upright { N::ZERO } else { old.torque };
-        body.linear_damping = old.linear_damping;
-        body.angular_damping = old.angular_damping;
-        body.gravity_scale = old.gravity_scale;
-        if self.upright {
-            body = body.upright();
+        }
+        let mut body = self.shaped_as(shape);
+        if let Some(prev) = old_collider
+            && quarter(prev.geometry()) != quarter(collider.geometry())
+        {
+            let turn = angle_of(body.rotation, prev.geometry());
+            body.rotation = rotation_of(turn, collider.geometry());
         }
         self.body = body;
         self.shaped = true;
@@ -533,8 +542,8 @@ impl Rigid for Body2d {
             || !self.turned.same_encoding(&old.turned)
     }
 
-    fn matches_collider(&self, collider: Collider2d, _: Transform2d) -> bool {
-        body_shape(collider.geometry()).is_ok_and(|shape| self.body.shape() == shape)
+    fn matches_collider(&self, collider: Collider2d, at: Transform2d) -> bool {
+        shape_at(collider.geometry(), at.scale).is_none_or(|shape| self.body.shape() == shape)
     }
 }
 
@@ -1043,6 +1052,10 @@ struct Scratch {
     carried: Vec<Carried>,
     /// The bodies whose entities are attached to others, in entity order.
     attached: Vec<Attached>,
+    /// Each body's shape by its place among the bodies, with the geometry and scale it came from.
+    shapes: Vec<(Geometry, Num, Option<BodyShape>)>,
+    /// The places among the bodies of those that have no size in this tick.
+    gone: Vec<usize>,
     places: Climb<Transform2d>,
 }
 
@@ -1050,7 +1063,10 @@ struct Scratch {
 /// body, and its transform is relative to its parent.
 #[derive(Clone, Copy)]
 struct Attached {
-    rank: usize,
+    /// Its place among the bodies.
+    row: usize,
+    /// Its place among those in the step, or `None` for one of no size.
+    rank: Option<usize>,
     entity: Entity,
     parent: Entity,
     /// Where its parent stood when the step began.
@@ -1107,16 +1123,20 @@ impl Attached {
         }
     }
 
-    /// Give the entity what the step made of its body, with its parent at `onto`. Returns its own
-    /// transform.
+    /// Give the entity what the step made of its body, if it was in the step, with its parent at
+    /// `onto`. Returns its own transform.
     fn write(
         &self,
-        stepped: Body,
+        stepped: Option<Body>,
         bodies: &mut Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>,
         onto: Transform2d,
     ) -> Transform2d {
         let row = bodies.get_mut(self.entity);
         let (_, body2d, at, collider) = row.expect("a body the step was given");
+        let Some(stepped) = stepped else {
+            body2d.leave(onto.compose(*at), collider.geometry());
+            return *at;
+        };
         body2d.body = stepped;
         let seat = self.settle(&mut body2d.body, *at, onto, collider.geometry());
         if seat.own != *at {
@@ -1266,14 +1286,16 @@ fn run(
     scratch.carried.clear();
     scratch.events.clear();
     scratch.attached.clear();
+    scratch.gone.clear();
     let tree = family.tree();
     if tree.attached() {
         scratch.places.clear();
-        for (rank, (entity, ..)) in bodies.iter().enumerate() {
+        for (row, (entity, ..)) in bodies.iter().enumerate() {
             if let Some(parent) = tree.parent(entity) {
                 let own = |entity| family.own2d(entity);
                 scratch.attached.push(Attached {
-                    rank,
+                    row,
+                    rank: None,
                     entity,
                     parent,
                     onto: scratch.places.world(tree, parent, own),
@@ -1285,16 +1307,29 @@ fn run(
     }
 
     let mut attached = scratch.attached.iter_mut().peekable();
-    for (rank, (entity, body2d, own, collider)) in bodies.iter().enumerate() {
+    for (row, (entity, body2d, own, collider)) in bodies.iter().enumerate() {
         let geometry = collider.geometry();
-        let mut body = body2d.body;
-        let hung = attached.next_if(|hung| hung.rank == rank);
+        let hung = attached.next_if(|hung| hung.row == row);
         let seat = hung.as_ref().map(|hung| Seat {
             parent: hung.parent,
             onto: hung.onto,
             own: *own,
         });
         let at = seat.map_or(*own, Seat::place);
+        let shape = known_shape(&mut scratch.shapes, row, geometry, at.scale);
+        let resized = shape.is_none_or(|shape| body2d.body.shape() != shape);
+        let shaped = shape.map(|shape| {
+            if resized {
+                body2d.shaped_as(shape)
+            } else {
+                body2d.body
+            }
+        });
+        let Some(mut body) = shaped else {
+            scratch.gone.push(row);
+            continue;
+        };
+        let rank = scratch.entries.len();
         if let (Some(was), Some(now)) = (body2d.on, seat)
             && body2d.kind == Kind::Kinematic
             && was.parent == now.parent
@@ -1345,10 +1380,11 @@ fn run(
                     contacts.contacts.moved_support(entity.stable());
                 }
             }
-        } else if body2d.support_changed() {
+        } else if body2d.support_changed() || resized && body2d.kind == Kind::Fixed {
             contacts.contacts.moved_support(entity.stable());
         }
         if let Some(hung) = hung {
+            hung.rank = Some(rank);
             (hung.position, hung.rotation) = (stood.position, stood.rotation);
         }
         let mut entry = BodyEntry::new(entity.stable(), body);
@@ -1376,12 +1412,22 @@ fn run(
         body.angular = carried.angular;
     }
     let mut carried = scratch.carried.iter().map(|c| c.rank).peekable();
-    let mut attached = scratch.attached.iter().map(|a| a.rank).peekable();
-    for (rank, (_, body2d, at, collider)) in bodies.iter_mut().enumerate().take(count) {
+    let mut attached = scratch.attached.iter().map(|a| a.row).peekable();
+    let mut gone = scratch.gone.iter().peekable();
+    let mut ranks = 0..count;
+    for (row, (_, body2d, at, collider)) in bodies.iter_mut().enumerate() {
+        let hung = attached.next_if_eq(&row).is_some();
+        if gone.next_if_eq(&&row).is_some() {
+            if !hung {
+                body2d.leave(*at, collider.geometry());
+            }
+            continue;
+        }
+        let rank = ranks.next().expect("a body the step was given");
         let body = scratch.entries[rank].body;
         let was_carried = carried.next_if_eq(&rank).is_some();
         body2d.acceleration = Vec2::ZERO;
-        if attached.next_if_eq(&rank).is_some() {
+        if hung {
             continue;
         }
         body2d.body = body;
@@ -1427,6 +1473,40 @@ fn run(
     Ok(())
 }
 
+/// A body that its entity's scale leaves no larger than this, in units about its centre, has none.
+/// It is less than the solver lets two bodies overlap, and the weight of a smaller one soon has no
+/// inverse that a number holds.
+const LEAST: Num = crate::num(0.004);
+
+/// A collider's geometry as a body's shape at its entity's scale, or `None` when that is nothing.
+fn shape_at(geometry: Geometry, scale: Num) -> Option<BodyShape> {
+    let scaled = geometry.scaled(scale);
+    if scale != Num::ONE && scaled.reach() <= LEAST {
+        return None;
+    }
+    let shape = body_shape(scaled).ok()?;
+    let made = Body::try_new(BodyKind::Dynamic, shape, N::ONE);
+    made.is_ok().then_some(shape)
+}
+
+/// [`shape_at`] of the body in this row, worked out again when either changes.
+fn known_shape(
+    shapes: &mut Vec<(Geometry, Num, Option<BodyShape>)>,
+    row: usize,
+    geometry: Geometry,
+    scale: Num,
+) -> Option<BodyShape> {
+    if let Some((known, at, shape)) = shapes.get(row)
+        && (*known, *at) == (geometry, scale)
+    {
+        return *shape;
+    }
+    let shape = shape_at(geometry, scale);
+    shapes.truncate(row);
+    shapes.push((geometry, scale, shape));
+    shape
+}
+
 /// Give each attached body its place as a transform relative to its parent.
 fn write_attached(
     scratch: &mut Scratch,
@@ -1439,8 +1519,9 @@ fn write_attached(
         places,
         ..
     } = scratch;
-    let stepped = |hung: &Attached| entries[hung.rank].body;
-    let dynamic = |hung: &Attached| stepped(hung).kind() == BodyKind::Dynamic;
+    let stepped = |hung: &Attached| hung.rank.map(|rank| entries[rank].body);
+    let dynamic =
+        |hung: &Attached| stepped(hung).is_some_and(|body| body.kind() == BodyKind::Dynamic);
     // A kinematic or a fixed body goes on with its parent, wherever the step has taken that, and a
     // kinematic one by its own velocity as well.
     for hung in attached.iter().filter(|hung| !dynamic(hung)) {
@@ -1506,6 +1587,8 @@ fn refusal(error: StepError, entries: &[BodyEntry]) -> crate::Error {
 /// The names the rigid-body steps are registered by.
 pub(crate) const STEP_NAME: &str = "thrum::physics::step";
 pub(crate) const STEP3D_NAME: &str = "thrum::physics3d::step";
+/// The name the walkers' step is registered by.
+const WALKERS3D_NAME: &str = "thrum::walkers3d::step";
 
 /// Whether a rule is one of the SDK's rigid-body steps.
 pub(crate) fn is_step(rule: &str) -> bool {
@@ -1523,14 +1606,28 @@ pub(crate) fn steps(scene: &crate::scene::Definition, settings: TypeId) -> bool 
     rules.any(|(_, rule)| rule.invoke.name == step)
 }
 
+/// Whether a rule is one of the SDK's own that a scene names.
+pub(crate) fn is_own(rule: &str) -> bool {
+    is_step(rule) || rule == WALKERS3D_NAME
+}
+
+/// Where a rigid-body step goes among a scene's rules.
+const PLACE: &str =
+    "Name the step once, between the rules that apply forces and the rules that read contacts.";
+
 /// Give a scene that names a step what the step steps with: the scene's settings, or the
 /// defaults, and the resource that holds every pair's contact. A scene names a step once.
 pub(crate) fn complete_scene(definition: &mut crate::scene::Definition) -> crate::Result {
-    let steps: [(&str, crate::runtime::ValueRef); 2] = [
-        (STEP_NAME, Arc::new(Physics2d::default())),
-        (STEP3D_NAME, Arc::new(crate::Physics3d::default())),
+    let steps: [(&str, crate::runtime::ValueRef, &str); 3] = [
+        (STEP_NAME, Arc::new(Physics2d::default()), PLACE),
+        (STEP3D_NAME, Arc::new(crate::Physics3d::default()), PLACE),
+        (
+            WALKERS3D_NAME,
+            Arc::new(crate::walkers3d::Walkers3d::default()),
+            "Name the step once, after the rules that give orders and before physics3d::step.",
+        ),
     ];
-    for (name, settings) in steps {
+    for (name, settings, place) in steps {
         let mut named = definition
             .main
             .iter()
@@ -1544,7 +1641,7 @@ pub(crate) fn complete_scene(definition: &mut crate::scene::Definition) -> crate
                 "T0250",
                 definition.label,
                 format!("{short} is named more than once in the scene's rules"),
-                "Name the step once, between the rules that apply forces and the rules that read contacts.",
+                place,
             ));
         }
         // Only the step's own signature leads to its contacts, so that a game without it does

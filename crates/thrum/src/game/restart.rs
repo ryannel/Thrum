@@ -80,7 +80,7 @@ pub(super) enum Entry {
     },
     Fresh,
     Resume(Restart),
-    Reload(super::reload::ReloadHandoff),
+    Reload(Box<super::reload::ReloadHandoff>),
     Replay {
         start: Restart,
         restore_counts: bool,

@@ -1,5 +1,7 @@
 //! Retained inputs for allocating another target ring on the same device.
 
+use crate::capabilities::LampShadowMethod;
+
 use super::{
     AirShadowPrepared, Arc, AtmospherePrepared, BucketRoute, CasterCulling, CloudPrepared,
     ContributionPasses, CullMode, DeviceCapabilities, DirectionalLight, OffscreenTarget,
@@ -34,7 +36,7 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) traced_view: bool,
     pub(super) traced_reflection_view: bool,
     pub(super) uses_shadow_rays: bool,
-    pub(super) lamp_maps: bool,
+    pub(super) lamp_maps: Option<LampShadowMethod>,
     pub(super) screen_occlusion: Option<super::screen_occlusion::Pipelines>,
     pub(super) bloom: Option<super::camera_bloom::BloomPipelines>,
     pub(super) eye: Option<super::camera_eye::EyePipelines>,
@@ -100,7 +102,7 @@ impl PreparedSynthetic {
             traced_view: self.traced_view.is_some(),
             traced_reflection_view: self.traced_reflection_view.is_some(),
             uses_shadow_rays: self.uses_shadow_rays(),
-            lamp_maps: self.lamp_shadows.is_some(),
+            lamp_maps: self.shadow_selection.lamps,
             screen_occlusion: self
                 .screen_occlusion
                 .as_ref()
@@ -225,7 +227,7 @@ impl PreparedSynthetic {
             probes.update(
                 queue,
                 Vec3::from(view.camera_position()),
-                !history_valid,
+                view.camera_cut(),
                 Vec3::from_slice(&light_data.direction_to_light[..3]),
                 Vec3::from_slice(&light_data.irradiance[..3]),
             );

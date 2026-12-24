@@ -21,7 +21,7 @@ import time
 import model_props
 from run_v1_showcase import read_png
 from sdk_outside_game import ROOT, run
-from sdk_session import pin_bindgen, serve, started, tool_for
+from sdk_session import serve, started, tool_for
 
 FIXTURE = ROOT / "tests/fixtures/game-sdk/models3d"
 EYE, TARGET, FOV = (0.0, 11.5, 9.5), (0.0, 0.3, 0.0), math.radians(45.0)
@@ -225,7 +225,6 @@ def main():
             shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")
         model_props.write(game / "assets/props")
         run(log, ["cargo", "generate-lockfile", "--offline"], game, env)
-        pin_bindgen(game / "Cargo.lock")
         name = arguments.target
         record = serve(tool, game, env, output, name,
                        lambda mcp: drive(mcp, game, output, name, output / f"{name}-stderr.log"))

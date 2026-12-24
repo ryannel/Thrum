@@ -17,7 +17,7 @@ fn diffuse_main(@builtin(local_invocation_index) index: u32) {
     // Preserve the existing horizontal incident meter, including sample order
     // and reduction. It is not reconstructed from the truncated SH expansion.
     let cloudy = overlay_chart.cloudy != 0u;
-    let solar=atmosphere.sun_lux.w*atmosphere.colour_pre_exposure.rgb;
+    let solar=atmosphere.sun_lux.w*atmosphere.colour_brightness.rgb;
     var sum=vec4(0.0);
     var clear_lux = 0.0;
     var upper_mean = 0.0;

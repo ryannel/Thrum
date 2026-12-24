@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 
 from sdk_outside_game import ROOT, process, wait_for
+from rust_compiler import CHANNEL
 
 SWEEP = "crates/thrum-sim2d/src/sweep.rs"
 BEFORE_SEGMENT_FIX = "66e4b487ca52cb8cf2a156313f817c31f0b5dfb1^"
@@ -19,7 +20,7 @@ def build(tree, target, binary):
                CARGO_PROFILE_TEST_DEBUG="0", CARGO_PROFILE_DEV_DEBUG="0", CARGO_INCREMENTAL="0",
                RUSTC_WRAPPER="")
     output = subprocess.check_output(
-        ["rustup", "run", "stable", "cargo", "test", "--locked", "--offline",
+        ["rustup", "run", CHANNEL, "cargo", "test", "--locked", "--offline",
          "-p", "thrum-engine", "--lib", "--no-default-features", "--features",
          "multiplayer,dev", "--no-run", "--message-format=json"], cwd=tree, env=env, text=True)
     (executable,) = [row["executable"] for row in map(json.loads, output.splitlines())

@@ -9,7 +9,9 @@ It does not move bodies ([SIM-3D](../SIM-3D/DESIGN.md)'s kinematic move does), a
 `crates/thrum-nav/src/`, and `tests/` is beside it, unless they start with a top-level folder. The method is Recast's
 and Detour's, and [the provenance record](../../provenance/NAVIGATION.md) says what was ported.
 
-**No game made with the SDK can use it yet.** `crates/thrum` does not depend on `thrum-nav`. Its users are the treks in
+**A 3D game made with the SDK uses it through `Walker3d`** ([the chapter](../../sdk/minds.md)). `crates/thrum`'s walkers
+stand on `Ground` and share a `Tree` for each goal, both below, and use none of the state, routes, gates or links. Those
+still wait for an SDK game ([what comes next](../next/minds.md)). Their users are the treks in
 `examples/trek-3d` and `examples/trek-routes`, `examples/valley-walk-3d`, and the proving ground's navigation and
 wildlife (`examples/v1-game/src/navigation/`, `src/wildlife/`).
 
@@ -27,6 +29,12 @@ wildlife (`examples/v1-game/src/navigation/`, `src/wildlife/`).
   gates** and **nav links**.
 - **`NavMesh`** holds the square **nav tiles** built so far, answers queries over them and follows routes.
 - **`NavFilter`** is who may go where, and at what cost, over one mesh.
+- **`Ground`** is the polygons of made tiles joined flat, for whoever keeps only a place: `nearest` finds the polygon
+  under him, `slide` takes a step that never leaves it, and `straight` says how far it goes on.
+- **`Tree`** grows from one goal over a `Ground` and gives everybody bound for it the next two corners. A way out of a
+  polygon is for the part of a gap that is seen from the way's next corner, so ways over open ground are straight whatever
+  tiles they cross. Its length is always one that can be walked, so what is left falls with every step and nobody turns
+  back at a seam. It settles ways against a count, so that a tick pays the same on every machine.
 - **`RouteRequest`** is a standing wish to be somewhere, held under a character's id. `Next` is what it answers.
 
 ### A tick

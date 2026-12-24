@@ -101,6 +101,11 @@ fn verify_sky_knobs() {
             QualityInvalidation::EffectHistory,
         ),
         ("cloud trace sample cap", QualityInvalidation::EffectHistory),
+        (
+            "cloud trace step doubling",
+            QualityInvalidation::EffectHistory,
+        ),
+        ("cloud sunlight", QualityInvalidation::EffectHistory),
         ("cloud placed range", QualityInvalidation::EffectHistory),
     ];
     let all_knobs = host.quality_knobs();

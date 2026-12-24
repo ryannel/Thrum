@@ -68,6 +68,11 @@ macro_rules! keys {
                 match self { $(Self::$name => stringify!($name),)+ }
             }
 
+            #[cfg(all(feature = "play", target_os = "macos"))]
+            pub(crate) fn names() -> impl Iterator<Item = &'static str> {
+                [$(stringify!($name)),+].into_iter()
+            }
+
             pub(crate) fn from_index(index: usize) -> Option<Self> {
                 Self::ALL.get(index).copied()
             }
@@ -264,7 +269,11 @@ impl Default for ScreenInput {
             keys: [KeyState::default(); Key::COUNT],
             pad_buttons: [KeyState::default(); super::pad::BUTTONS.len()],
             pad: super::pad::PadState::default(),
-            device: super::pad::Device::Keys,
+            device: if cfg!(target_os = "ios") {
+                super::pad::Device::Touch
+            } else {
+                super::pad::Device::Keys
+            },
             remap: std::cell::RefCell::default(),
             look_raw: 0.0,
             aims: Aims::default(),
@@ -412,7 +421,7 @@ impl ScreenInput {
         let Some(field) = super::pad::field_of(action) else {
             return (String::new(), device, None);
         };
-        let key = super::pad::field_key(std::any::type_name::<A>(), field.name);
+        let key = super::pad::field_key(crate::names::type_name::<A>(), field.name);
         let remap = self.remap.borrow();
         let owned: Vec<&str>;
         let sources: &[&str] = if let Some(sources) = remap.binding(&key) {
@@ -522,6 +531,15 @@ impl ScreenInput {
         bindings: impl Iterator<Item = (Option<InputContext>, &'a [super::touch::TouchBinding])>,
     ) {
         self.touch.sync_bindings(self.context, bindings);
+    }
+
+    /// This screen is one to touch: show the controls on it, and say how to touch in every prompt
+    /// until the player uses something else.
+    pub(crate) fn show_touch(&mut self) {
+        if !self.touch.visible {
+            self.touch.visible = true;
+            self.device = super::pad::Device::Touch;
+        }
     }
 
     pub(crate) fn touch_down(&mut self, id: u64, pos: [f32; 2]) {
@@ -902,7 +920,7 @@ impl<'a> DeviceInput<'a> {
         bindings: &[&str],
         sample: impl FnOnce(&Field<'_>),
     ) {
-        let map = std::any::type_name::<A>();
+        let map = crate::names::type_name::<A>();
         let once = self.screen.press_once
             && A::FIELDS
                 .iter()
@@ -1370,7 +1388,7 @@ impl<A> Deref for MyInput<'_, A> {
             trace
                 .lock()
                 .expect("frame trace")
-                .push(serde_json::json!({"input_read":std::any::type_name::<A>()}));
+                .push(serde_json::json!({"input_read":crate::names::type_name::<A>()}));
         }
         self.0
     }
@@ -1392,6 +1410,10 @@ impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
 
     fn actions(maps: &mut Vec<ActionMap>) {
         maps.push(ActionMap::of::<A>());
+    }
+
+    fn needs(needs: &mut Vec<super::Need>) {
+        needs.push(super::Need::of::<A>(super::NeedKind::Actions(A::CONTEXT)));
     }
 
     fn item<'a>(

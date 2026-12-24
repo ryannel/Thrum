@@ -1,4 +1,4 @@
-//! Metal direct-light probes, including a wall outside the camera and Sun passes.
+//! Lamps behind walls, on a device that traces rays and on one that draws what stands round a lamp.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
 use crate::ray_shadow_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
@@ -13,7 +13,7 @@ mod metal {
     #[cfg(target_os = "macos")]
     use thrum_render::{
         contribution::ShadowBounds,
-        synthetic::{SyntheticPointLight, SyntheticView},
+        synthetic::{LampShadowMethod, SyntheticPointLight, SyntheticView},
     };
 
     #[cfg(target_os = "macos")]
@@ -31,7 +31,28 @@ mod metal {
         let Some(gpu) = support::gate("lamp visibility") else {
             return;
         };
-        let (device, queue, caps) = support::device(&gpu, "ray-query", 1);
+        for (hardware, method) in [
+            ("ray-query", LampShadowMethod::Traced),
+            ("", LampShadowMethod::Drawn),
+        ] {
+            println!("lamps {method:?}");
+            let (device, queue, caps) = support::device(&gpu, hardware, 1);
+            walls_stop_lamps(&device, &queue, &caps, method);
+            wall_outside_camera_and_sun_volumes_still_casts(&device, &queue, &caps);
+            mirrored_receiver_keeps_its_exposed_lamp_light(&device, &queue, &caps);
+            a_long_lamp_beside_a_wall_lights_its_own_side_only(&device, &queue, &caps);
+        }
+    }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[expect(clippy::print_stdout, reason = "test proof log")]
+    fn walls_stop_lamps(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        caps: &thrum_render::capabilities::DeviceCapabilities,
+        method: LampShadowMethod,
+    ) {
         let source = Vec3::new(0.0, 1.0, 2.0);
         let half = Vec3::new(0.65, 0.65, 0.09);
         let wall = |distance| fixture::box_at(1, Vec3::new(0.0, 0.62, distance), half);
@@ -59,24 +80,20 @@ mod metal {
         ] {
             scene.instances[1] = caster;
             scene.local_lights = lights;
-            let (prepared, target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
-            assert!(prepared.shadow_selection().lamps);
-            let pixels = support::submit_bytes(&device, &queue, &prepared, &target);
+            let (prepared, target) = fixture::prepare(device, caps, queue, &scene, lighting);
+            assert_eq!(prepared.shadow_selection().lamps, Some(method));
+            let pixels = support::submit_bytes(device, queue, &prepared, &target);
             let color = fixture::sample(&scene.view, &pixels, Vec3::ZERO);
             assert_eq!(color[0] <= 2, blocked, "{description}: {color:?}");
             assert_eq!(color[1] > 20, green_light, "{description}: {color:?}");
             scene.lamp_shadows = false;
-            let (prepared, target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
+            let (prepared, target) = fixture::prepare(device, caps, queue, &scene, lighting);
             scene.lamp_shadows = true;
-            let pixels = support::submit_bytes(&device, &queue, &prepared, &target);
+            let pixels = support::submit_bytes(device, queue, &prepared, &target);
             let unshadowed = fixture::sample(&scene.view, &pixels, Vec3::ZERO);
             assert!(unshadowed[0] > 20, "{description}: {unshadowed:?}");
             println!("{description}: {color:?}, without shadows {unshadowed:?}");
         }
-        wall_outside_camera_and_sun_volumes_still_casts(&device, &queue, &caps);
-        mirrored_receiver_keeps_its_exposed_lamp_light(&device, &queue, &caps);
-        a_long_lamp_beside_a_wall_lights_its_own_side_only(&device, &queue, &caps);
-    }
     }
 
     #[cfg(target_os = "macos")]
@@ -206,7 +223,7 @@ mod metal {
             body: glam::Mat3::from_diagonal(half).to_cols_array_2d(),
             ..lamp(at, 5.0, [500.0; 3])
         }];
-        let [behind, beyond_the_end] = [Vec3::ZERO, Vec3::new(1.9, 0.0, 1.0)];
+        let [behind, beyond_the_end] = [Vec3::ZERO, Vec3::new(-1.9, 0.0, 1.0)];
         let mut seen = |shadows: bool, drawn: bool| {
             scene.lamp_shadows = shadows;
             if !drawn {

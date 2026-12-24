@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import tomllib
 from sdk_release_name import sdk_package_name
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / ".config/sim2d-profile/clippy.toml"
@@ -100,7 +101,7 @@ def configuration_errors(directory, manifest, allowed, sdk_module=False, exempti
 
 def clippy(manifest, target, profile, build_directory=None, *, members=()):
     rustc = Path(subprocess.check_output(
-        ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip())
+        ["rustup", "which", "--toolchain", CHANNEL, "rustc"], text=True).strip())
     # Match ./dev when a standalone compiler or Clippy is ahead of the rustup shims.
     environment = dict(os.environ, RUSTC=str(rustc), RUSTC_WRAPPER="",
                        PATH=os.pathsep.join([str(rustc.parent), os.environ["PATH"]]),
@@ -111,7 +112,7 @@ def clippy(manifest, target, profile, build_directory=None, *, members=()):
     selection = ["--manifest-path", str(manifest)]
     if members:
         selection = ["--locked", *(arg for member in members for arg in ("-p", member))]
-    result = subprocess.run(["rustup", "run", "stable", "cargo", "clippy", "--offline",
+    result = subprocess.run(["rustup", "run", CHANNEL, "cargo", "clippy", "--offline",
                              *selection, "--target", triple, "--profile", profile,
                              "--all-targets", "--no-deps", "--",
                              *PROFILE_LINT_FLAGS],

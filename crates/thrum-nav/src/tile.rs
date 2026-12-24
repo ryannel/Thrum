@@ -25,7 +25,7 @@ const MAGIC: u32 = u32::from_le_bytes(*b"NAVT");
 /// Opens a tile's stored form, which carries its identity.
 const STORED_MAGIC: u32 = u32::from_le_bytes(*b"NAVS");
 /// Version of the builder and the byte form.
-pub const BUILDER_VERSION: u32 = 1;
+pub const BUILDER_VERSION: u32 = 2;
 
 /// One convex polygon of a tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

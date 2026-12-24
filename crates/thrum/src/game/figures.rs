@@ -15,8 +15,10 @@ use std::{
 };
 
 use super::{TestGame, TestScreen, assets::Assets};
-use crate::{Entity, Error, FigureLook, Model, frame::model::Solid};
+use crate::{ClothLook, Entity, Error, FigureLook, Model, frame::model::Solid};
 
+#[cfg(feature = "play")]
+pub(super) mod cloths;
 #[cfg(feature = "play")]
 pub(super) mod host;
 
@@ -37,6 +39,8 @@ pub(crate) struct Figures {
 struct Models {
     /// Each model by its identity: its name, or why it cannot walk.
     known: BTreeMap<u128, Result<String, String>>,
+    /// The cloths of those that have some.
+    cloths: BTreeMap<u128, Vec<String>>,
     store: Option<PathBuf>,
 }
 
@@ -49,8 +53,15 @@ impl Models {
             };
             (model.id, walks)
         });
+        let cloths = assets
+            .models
+            .iter()
+            .filter(|model| !model.cloths.is_empty());
         Self {
             known: known.collect(),
+            cloths: cloths
+                .map(|model| (model.id, model.cloths.clone()))
+                .collect(),
             store: assets.store.clone(),
         }
     }
@@ -62,7 +73,7 @@ impl Figures {
         self.models = Models::new(assets);
     }
 
-    /// Take a model's gaits from the renderer, which holds them already.
+    /// Take a model's gaits and cloths from the renderer, which holds them already.
     #[cfg(all(
         feature = "play",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
@@ -71,9 +82,10 @@ impl Figures {
         &mut self,
         model: u128,
         gaits: std::sync::Arc<thrum_animation::Locomotion>,
+        garments: Vec<std::sync::Arc<thrum_animation::cloth::Garment>>,
     ) {
         if let Some(host) = &mut self.host {
-            host.gaits(model, gaits);
+            host.gaits(model, host::Cooked { gaits, garments });
         }
     }
 
@@ -190,6 +202,33 @@ impl TestScreen<'_> {
         #[cfg(not(feature = "play"))]
         {
             let _ = (self, entity);
+            None
+        }
+    }
+
+    /// Read how a cloth of an entity's [`Model`] hung in the last picture. `None`
+    /// before a picture, and for one that follows the bones: far from the camera, or while a clip
+    /// has the whole body.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const CLOAK: thrum::ClothPart = thrum::ClothPart::new("person", "Cloak");
+    /// fn stays_out_of_the_legs(game: &mut thrum::TestGame, hero: Entity) -> Result {
+    ///     for _ in 0..240 {
+    ///         game.step()?;
+    ///         game.screen().picture(true)?;
+    ///         let cloak = game.screen().cloth(hero, CLOAK).expect("the hero wears it");
+    ///         assert!(cloak.inside < 0.01, "{cloak:?}");
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn cloth(&mut self, entity: Entity, part: crate::ClothPart) -> Option<ClothLook> {
+        #[cfg(feature = "play")]
+        return self.0.screen.figures.host.as_mut()?.cloth(entity, part);
+        #[cfg(not(feature = "play"))]
+        {
+            let _ = (self, entity, part);
             None
         }
     }

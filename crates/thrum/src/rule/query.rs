@@ -602,7 +602,7 @@ fn journal_component<T: Component, R>(
     result.map_err(|error| {
         Error::refused(
             "T0308",
-            std::any::type_name::<T>(),
+            crate::names::type_name::<T>(),
             error.to_string(),
             "Correct the rule's component value.",
         )

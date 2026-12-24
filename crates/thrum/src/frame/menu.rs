@@ -264,7 +264,7 @@ impl<'a> Options<'a> {
     pub fn show<T: SettingFields>(&mut self, ui: &mut Ui<'_>) {
         let kind = TypeId::of::<T>();
         let Some(owner) = self.owners().find(|owner| owner.kind() == kind) else {
-            let name = std::any::type_name::<T>();
+            let name = crate::names::type_name::<T>();
             self.refuse(Error::invalid(
                 name,
                 "it is not one of the game's options. Register it with Game::options or Game::local_options",
@@ -670,7 +670,7 @@ impl Ui<'_> {
     /// ```
     pub fn settings<T: SettingFields>(&mut self, value: &mut T) {
         let mut panel = Panel::default();
-        let group = std::any::type_name::<T>();
+        let group = crate::names::type_name::<T>();
         let group = group.rsplit("::").next().unwrap_or(group).to_lowercase();
         let changed = value.declare(&group, &mut panel).and_then(|()| {
             for (key, to) in panel.draw(self, true) {

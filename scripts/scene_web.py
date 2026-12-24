@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 from scene_package import resolve, workspace_metadata
+from rust_compiler import CHANNEL
 
 
 def main(folder):
@@ -18,8 +19,8 @@ def main(folder):
     scene_output = Path(os.environ.get('THRUM_SCENE_OUTPUT', str(target / 'scenes' / package))).resolve()
     web = scene_output / 'web'
     web.mkdir(parents=True, exist_ok=True)
-    cargo = ['rustup', 'run', 'stable', 'cargo']
-    rustc = subprocess.check_output(['rustup', 'which', '--toolchain', 'stable', 'rustc'], text=True).strip()
+    cargo = ['rustup', 'run', CHANNEL, 'cargo']
+    rustc = subprocess.check_output(['rustup', 'which', '--toolchain', CHANNEL, 'rustc'], text=True).strip()
     wasm_env = dict(os.environ, RUSTC=rustc,
                     PATH=str(Path(rustc).parent) + os.pathsep + os.environ['PATH'])
     # Keep the input to wasm-bindgen separate from concurrent ordinary scene builds.

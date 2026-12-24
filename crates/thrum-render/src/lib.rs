@@ -10,6 +10,9 @@
 //! The synthetic lit output is diagnostic, not a complete clustered/CSM scene
 //! or a cooked-content readiness claim.
 
+// What only 3D scenes reach is left out of a 2D game's export, and is no fault here.
+#![cfg_attr(thrum_flat, allow(dead_code, unused_imports, unused_variables))]
+
 pub mod abi;
 mod apple_tile;
 pub mod atmosphere;
@@ -50,6 +53,7 @@ pub mod render_config;
 pub mod runtime;
 mod shader_constants;
 mod shaders;
+pub mod solid;
 pub mod sprite;
 #[doc(hidden)]
 pub use records::{RecordLayout, RecordMember, RecordScalar, layouts as record_layouts};

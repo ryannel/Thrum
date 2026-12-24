@@ -2,7 +2,9 @@
 use std::borrow::Cow;
 
 use crate::{
-    capabilities::SunShadowMethod, runtime::PipelineInput, synthetic::scene_source::SunShadows,
+    capabilities::{LampShadowMethod, SunShadowMethod},
+    runtime::PipelineInput,
+    synthetic::scene_source::SunShadows,
 };
 
 pub(crate) const CLUSTER_PROBE_WORKGROUP: u32 = 64;
@@ -239,7 +241,7 @@ macro_rules! wgsl {
         )
     };
     ("synthetic_environment.wgsl") => {
-        $crate::shaders::wgsl!(@environment_surface "    let environment=decode_sky_light(encoded,aerial_frame.sun_lux.w*aerial_frame.colour_pre_exposure.rgb);\n")
+        $crate::shaders::wgsl!(@environment_surface "    let environment=decode_sky_light(encoded,aerial_frame.sun_lux.w*aerial_frame.colour_brightness.rgb*seen_brightness(aerial_frame,encoded.rgb/SKY_LUT_GAIN));\n")
     };
     (@environment_surface $decode:literal) => {
         concat!(
@@ -254,7 +256,7 @@ macro_rules! wgsl {
     };
     (@unoccluded_environment) => { "diffuse+ao*environment*ess" };
     (@ambient_environment) => {
-        $crate::shaders::wgsl!(@ambient_environment_terms "    let environment=decode_sky_light(encoded,aerial_frame.sun_lux.w*aerial_frame.colour_pre_exposure.rgb);\n")
+        $crate::shaders::wgsl!(@ambient_environment_terms "    let environment=decode_sky_light(encoded,aerial_frame.sun_lux.w*aerial_frame.colour_brightness.rgb*seen_brightness(aerial_frame,encoded.rgb/SKY_LUT_GAIN));\n")
     };
     (@ambient_environment_terms $decode:literal) => {
         concat!(
@@ -328,6 +330,16 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@file "records/presented_instance.wgsl"),
             $crate::shaders::wgsl!(@file "records/mesh_vertex.wgsl"),
             $crate::shaders::wgsl!(@file "synthetic/shadow.wgsl"),
+        )
+    };
+    ("synthetic/lamp_shadows/casters.wgsl") => {
+        concat!(
+            $crate::shaders::wgsl!(@file "records/shadow_view.wgsl"),
+            $crate::shaders::wgsl!(@file "records/instance.wgsl"),
+            $crate::shaders::wgsl!(@file "records/serials.wgsl"),
+            $crate::shaders::wgsl!(@file "records/presented_instance.wgsl"),
+            $crate::shaders::wgsl!(@file "records/mesh_vertex.wgsl"),
+            $crate::shaders::wgsl!(@file "synthetic/lamp_shadows/casters.wgsl"),
         )
     };
     ("synthetic/stars.wgsl") => {
@@ -536,7 +548,7 @@ pub(crate) struct SceneVariant {
     pub(crate) shadows: SunShadows,
     pub(crate) mapped_sun: crate::synthetic::scene_source::MappedSunFilter,
     pub(crate) sun: SunShadowMethod,
-    pub(crate) traced_lamps: bool,
+    pub(crate) lamps: Option<LampShadowMethod>,
     pub(crate) soft_sun: bool,
     pub(crate) occlusion: Option<crate::capabilities::AmbientOcclusionMethod>,
     /// LIGHTING's screen-space bounce, read by the light step.
@@ -547,6 +559,50 @@ pub(crate) struct SceneVariant {
     pub(crate) translucent: bool,
     /// LIGHTING's screen-space reflections, marched inside the forward light step.
     pub(crate) reflections: bool,
+}
+
+/// The answer for a 3D shader in a program that holds the 2D ones alone.
+#[cold]
+fn left_out() -> Cow<'static, str> {
+    unreachable!("a program for 2D scenes asked for a 3D shader")
+}
+
+/// While this is held, a debug build refuses a shader that the thread compiles and that
+/// [`Shader::draws_2d`] does not name, because an exported 2D game would not hold it.
+pub(crate) struct For2d(bool);
+
+thread_local! {
+    static FOR_2D: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+impl For2d {
+    pub(crate) fn begin() -> Self {
+        let outer = FOR_2D.get();
+        FOR_2D.set(true);
+        Self(outer)
+    }
+}
+
+impl Drop for For2d {
+    fn drop(&mut self) {
+        FOR_2D.set(self.0);
+    }
+}
+
+impl Shader {
+    /// Whether 2D scenes are drawn with it, so that a program for them alone holds it.
+    const fn draws_2d(self) -> bool {
+        matches!(
+            self,
+            Self::Present
+                | Self::DisplayReferred
+                | Self::CopyMarker
+                | Self::Sprite
+                | Self::SpriteInterface
+                | Self::SpriteLit
+                | Self::SpriteLights
+        )
+    }
 }
 
 macro_rules! shader_catalog {
@@ -565,14 +621,30 @@ macro_rules! shader_catalog {
 
         impl Shader {
             pub(crate) fn source(self) -> Cow<'static, str> {
+                debug_assert!(
+                    !FOR_2D.get() || self.draws_2d(),
+                    "a 2D scene is drawn with a shader that Shader::draws_2d does not name"
+                );
                 match self {
-                    $(Self::$name => ($source).into(),)*
+                    $(Self::$name => {
+                        const HELD: bool = !cfg!(thrum_flat) || Shader::$name.draws_2d();
+                        if HELD { ($source).into() } else { left_out() }
+                    })*
+                    #[cfg(thrum_flat)]
+                    _ => left_out(),
+                    #[cfg(not(thrum_flat))]
                     Self::GroundBandExposure(variant) => crate::synthetic::exposure::ground_band_source(variant).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::WorldLightExposure(variant) => crate::synthetic::exposure::world_light_source(variant).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::Scene(variant) => crate::synthetic::scene_source::main_source(variant).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::ViewVolume(cascades, cloud, medium, near) => crate::atmosphere::gpu::view_volume::source(cascades, cloud, medium, near).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::AtmosphereChartOverlay(haze, cloud) => crate::atmosphere::overlay::chart_overlay_source(haze, cloud).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::AtmosphereOverlayDiffuse(haze, cloud) => crate::atmosphere::overlay::diffuse_source(haze, cloud).into(),
+                    #[cfg(not(thrum_flat))]
                     Self::SecondaryScene(variant) => crate::synthetic::secondary::composed_source(variant).into(),
                 }
             }
@@ -627,9 +699,21 @@ shader_catalog! {
     LampMaps => format!(
         "{}\n{}\n{}\n{}",
         crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
-        wgsl!("synthetic/raytrace/lamp_body.wgsl"),
-        wgsl!("synthetic/raytrace/lamp_map.wgsl"),
-        wgsl!("synthetic/raytrace/lamps_trace.wgsl"),
+        wgsl!("synthetic/lamp_shadows/body.wgsl"),
+        wgsl!("synthetic/lamp_shadows/map.wgsl"),
+        wgsl!("synthetic/lamp_shadows/trace.wgsl"),
+    );
+    LampCasters => format!(
+        "const LAMP_CASTER_BITS: u32 = {bits}u;\nconst LAMP_CASTER_SLOT: u32 = {slot}u;\n{}\n{}\n{}",
+        wgsl!("synthetic/lamp_shadows/body.wgsl"),
+        wgsl!("synthetic/lamp_shadows/map.wgsl"),
+        wgsl!("synthetic/lamp_shadows/casters.wgsl"),
+        bits = crate::synthetic::LAMP_CASTER_BITS,
+        slot = (1_u32 << crate::synthetic::LAMP_CASTER_BITS) - 1,
+    );
+    LampFold => concat!(
+        wgsl!("synthetic/lamp_shadows/map.wgsl"),
+        wgsl!("synthetic/lamp_shadows/fold.wgsl"),
     );
     SoftSun => crate::synthetic::soft_sun_shader();
     CombinedVisibility => crate::synthetic::combined_visibility_shader();
@@ -1045,7 +1129,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     shadows,
                     mapped_sun: crate::synthetic::scene_source::MappedSunFilter::WideGather,
                     sun: SunShadowMethod::Maps,
-                    traced_lamps: false,
+                    lamps: None,
                     soft_sun: false,
                     occlusion: None,
                     bounce: false,
@@ -1058,10 +1142,14 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     if sun == SunShadowMethod::Traced && shadows == SunShadows::Disabled {
                         continue;
                     }
-                    for traced_lamps in [false, true] {
+                    for lamps in [
+                        None,
+                        Some(LampShadowMethod::Traced),
+                        Some(LampShadowMethod::Drawn),
+                    ] {
                         let variant = SceneVariant {
                             sun,
-                            traced_lamps,
+                            lamps,
                             ..variant
                         };
                         for occlusion in [
@@ -1135,7 +1223,7 @@ pub(crate) fn light_variants() -> [SceneVariant; 5] {
         shadows: SunShadows::Enabled,
         mapped_sun: crate::synthetic::scene_source::MappedSunFilter::WideGather,
         sun: SunShadowMethod::Maps,
-        traced_lamps: false,
+        lamps: None,
         soft_sun: false,
         occlusion: None,
         bounce: false,
@@ -1263,8 +1351,9 @@ mod tests {
             (
                 Shader::CameraEye,
                 "camera_ev",
-                &["INCIDENT_METER_LUX_SCALE", "ADAPTED_LUX"][..],
+                &["INCIDENT_METER_LUX_SCALE"][..],
             ),
+            (Shader::CameraEye, "key_stops", &["ADAPTED_LUX"][..]),
         ] {
             let module =
                 wgpu::naga::front::wgsl::parse_str(&shader.source()).expect("production WGSL");

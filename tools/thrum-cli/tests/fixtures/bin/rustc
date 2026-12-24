@@ -1,5 +1,9 @@
 #!/bin/sh
 [ "$THRUM_WARM_LAUNCH" = 1 ] && exit 0
+if [ "$1" = -vV ]; then
+    printf 'rustc 1.0.0\nrelease: 1.0.0\nhost: aarch64-apple-darwin\n'
+    exit 0
+fi
 if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
     previous=
     kind=
@@ -15,7 +19,9 @@ if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
             # Reuse one stable tracked probe script instead of writing a fresh
             # shell executable on every check or reload (WP148).
             exec /bin/ln -sf "${0%/*}/rules-entry" "$output" ;;
-        */host-*)
+        */rules-rustc-*|*/libthrum_live.new)
+            : >"$output"; exit 0 ;;
+        */host.new)
             # The CPU peer exercises one fixed host. Reuse its executable
             # for every link instead of writing a new shell program before
             # the preflight and the time-bounded dev-link handshake.

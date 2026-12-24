@@ -1,16 +1,10 @@
 use std::{
-    collections::BTreeSet,
-    fs,
+    fs::{self, File},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU32, Ordering},
     time::{Duration, SystemTime},
 };
 
-use serde_json::{Value, json};
-
-use super::{
-    ANY_GAME, Cargo, MARKER, Settings, Shared, profiles, relock, setting, shared_folder, unit,
-};
+use super::{Checkout, Fit, Set, Settings, Stage, brings, set::setting};
 
 struct Folder(PathBuf);
 
@@ -23,17 +17,17 @@ impl Folder {
         Self(folder)
     }
 
-    fn shared(&self, name: &str) -> Shared {
-        Shared {
-            folder: self.0.join("cache").join(name),
-            root: self.0.join("cache"),
-            limit: 10_000,
-            checkout: None,
-        }
+    fn write(&self, name: &str, text: &str) {
+        let path = self.0.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
     }
 
-    fn game(&self, name: &str) -> PathBuf {
-        self.0.join(name).join("target")
+    fn settings(&self, vars: &[(&str, &str)]) -> Settings {
+        let home = self.0.join("home");
+        let mut all = vec![("HOME".into(), home.clone().into_os_string())];
+        all.extend(vars.iter().map(|&(key, value)| (key.into(), value.into())));
+        Settings::from_vars(&all, Some(&home.join(".cargo")))
     }
 }
 
@@ -43,396 +37,197 @@ impl Drop for Folder {
     }
 }
 
-const ENGINE: &str = "00112233445566aa";
-const SCRIPT: &str = "00112233445566bb";
-const GAME: &str = "00112233445566cc";
-/// A package beside the game, which only that game names.
-const HELPER: &str = "00112233445566dd";
+/// An engine's checkout, whose Cargo is this package's fixture and compiles nothing.
+struct Engine(Folder);
 
-fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
-}
-
-/// What a build of one engine crate, its build script and the game leaves in each Cargo layout,
-/// and the messages Cargo prints about it.
-fn cargo(target: &Path, folders: bool, text: &str) -> Vec<Value> {
-    let debug = target.join("debug");
-    let out = |package: &str, hash: &str, file: &str| {
-        let (folder, record) = if folders {
-            let folder = debug.join("build").join(package).join(hash);
-            (folder.join("out"), folder.join("fingerprint"))
-        } else {
-            (
-                debug.join("deps"),
-                debug.join(".fingerprint").join(format!("{package}-{hash}")),
-            )
-        };
-        write(&folder.join(file), text);
-        write(&record.join("done"), text);
-        folder.join(file)
-    };
-    let library = out("engine", ENGINE, &format!("libengine-{ENGINE}.rlib"));
-    let program = out("engine", ENGINE, &format!("libengine-{ENGINE}.dylib"));
-    let shared = out("engine", ENGINE, &format!("libthrum-{ENGINE}.dylib"));
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        for file in [&program, &shared] {
-            fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+impl Engine {
+    fn new(name: &str) -> Self {
+        let root = Folder::new(name);
+        for file in ["Cargo.toml", "Cargo.lock", "crates/sdk/build.rs"] {
+            root.write(&format!("thrum/{file}"), "");
         }
+        root.write("thrum/crates/thrum/Cargo.toml", "");
+        root.write("thrum/crates/thrum/src/lib.rs", "pub fn tide() {}");
+        Self(root)
     }
-    let generated = if folders {
-        debug.join("build/engine").join(SCRIPT).join("out")
-    } else {
-        debug.join("build").join(format!("engine-{SCRIPT}/out"))
-    };
-    write(&generated.join("generated.rs"), text);
-    let game = out("game", GAME, &format!("libgame-{GAME}.rlib"));
-    let helper = out("helper", HELPER, &format!("libhelper-{HELPER}.rlib"));
-    let own = target.parent().unwrap().join("Cargo.toml");
-    vec![
-        json!({"reason": "build-script-executed", "package_id": "registry+x#engine@1.0.0",
-            "out_dir": generated}),
-        json!({"reason": "compiler-artifact", "package_id": "registry+x#engine@1.0.0",
-            "manifest_path": "/elsewhere/engine/Cargo.toml", "fresh": false,
-            "filenames": [library, program, shared]}),
-        json!({"reason": "compiler-artifact", "package_id": "path+file:///x#game@0.1.0",
-            "manifest_path": own, "fresh": false, "filenames": [game]}),
-        json!({"reason": "compiler-artifact", "package_id": "path+file:///beside/helper#0.1.0",
-            "manifest_path": "/beside/helper/Cargo.toml", "fresh": false, "filenames": [helper]}),
-    ]
-}
 
-fn build(shared: &Shared, target: &Path, folders: bool) -> bool {
-    let first = shared.fill(target, || ()).unwrap();
-    let compiled = !target.join("debug").exists();
-    let artifacts = if compiled {
-        cargo(target, folders, "built")
-    } else {
-        Vec::new()
-    };
-    shared
-        .keep(target.parent().unwrap(), target, &artifacts, first)
-        .unwrap();
-    compiled
-}
+    fn set(&self, target: &str, stage: Stage) -> Set {
+        self.set_by("1.0.0", target, stage)
+    }
 
-#[test]
-fn a_second_game_starts_with_the_first_ones_engine_and_none_of_its_own_files() {
-    for folders in [true, false] {
-        let root = Folder::new(if folders { "folders" } else { "names" });
-        let shared = root.shared("live");
-        let (one, two) = (root.game("one"), root.game("two"));
-        assert!(build(&shared, &one, folders));
-        assert!(!build(&shared, &two, folders));
-        let files = |target: &Path| {
-            let mut found = BTreeSet::new();
-            let mut folders = vec![target.to_owned()];
-            while let Some(folder) = folders.pop() {
-                for entry in fs::read_dir(folder).unwrap() {
-                    let path = entry.unwrap().path();
-                    if path.is_dir() {
-                        folders.push(path);
-                    } else {
-                        found.insert(path.strip_prefix(target).unwrap().to_owned());
-                    }
-                }
-            }
-            found
+    fn set_by(&self, compiler: &str, target: &str, stage: Stage) -> Set {
+        let cargo = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin/cargo");
+        let fit = Fit {
+            target: target.to_owned(),
+            stage,
+            abort: false,
+            compiler: "rustc".into(),
+            identity: format!("rustc {compiler}\nrelease: {compiler}\n"),
+            cargo: cargo.into(),
+            wrapper: None,
+            home: self.0.0.join("home"),
+            shows: false,
         };
-        let mut expected = files(&one);
-        expected.retain(|path| {
-            let path = path.to_string_lossy();
-            !path.contains(GAME) && !path.contains(HELPER)
-        });
-        assert_eq!(files(&two), expected);
-        for path in &expected {
-            let times =
-                [&one, &two].map(|t| fs::metadata(t.join(path)).unwrap().modified().unwrap());
-            assert!(path.ends_with(MARKER) || times[0] == times[1], "{path:?}");
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt as _;
-            let same = |end: &str| {
-                let path = expected
-                    .iter()
-                    .find(|path| path.to_string_lossy().ends_with(end));
-                let path = path.unwrap();
-                let file = |target: &Path| fs::metadata(target.join(path)).unwrap().ino();
-                file(&one) == file(&two)
-            };
-            // A scanned program stays the same file. Cargo's records must not, and the engine's
-            // library would be read again after each new link.
-            assert!(same(&format!("libengine-{ENGINE}.dylib")));
-            assert!(!same(&format!("libthrum-{ENGINE}.dylib")) && !same(".rlib") && !same("done"));
-        }
+        let checkout = Checkout::around(&self.0.0.join("thrum/crates/sdk")).unwrap();
+        checkout.set(&fit).unwrap()
     }
 }
 
+fn made(set: &Set) -> SystemTime {
+    let made = fs::metadata(set.folder.join("made")).unwrap();
+    made.modified().unwrap()
+}
+
 #[test]
-fn games_starting_at_once_wait_for_one_build() {
-    let root = Folder::new("together");
-    let compiled = AtomicU32::new(0);
-    std::thread::scope(|scope| {
-        for index in 0..4 {
-            let (root, compiled) = (&root, &compiled);
-            scope.spawn(move || {
-                let target = root.game(&format!("game{index}"));
-                if build(&root.shared("live"), &target, true) {
-                    compiled.fetch_add(1, Ordering::Relaxed);
-                }
-                assert!(target.join("debug/build/engine").join(ENGINE).is_dir());
-            });
+#[cfg(unix)]
+fn an_engine_is_compiled_once_and_again_after_an_edit() {
+    let engine = Engine::new("once");
+    let mac = || engine.set("aarch64-apple-darwin", Stage::Making);
+    let first = mac();
+    // The game's one dependency names the engine, and leads to it a second time.
+    for folder in ["front", "deps"] {
+        for file in ["libthrum_engine-00aa.rmeta", "libthrum_engine-00aa.rlib"] {
+            assert!(first.folder.join(folder).join(file).is_file(), "{file}");
         }
-    });
-    assert_eq!(compiled.load(Ordering::Relaxed), 1);
+    }
+    let when = made(&first);
+    assert_eq!((mac(), made(&mac())), (first.clone(), when));
+
+    let source = "thrum/crates/thrum/src/lib.rs";
+    engine.0.write(source, "pub fn tide() { /* higher */ }");
+    let second = mac();
+    assert_ne!(second.mark, first.mark);
+    // A game may still be compiling with the first one.
+    assert!(first.folder.is_dir());
+    // A change of the date alone is compiled to the same engine.
+    engine.0.write(source, "pub fn tide() { /* higher */ }");
+    let when = made(&second);
+    assert_eq!(mac(), second);
+    assert!(made(&second) > when);
+    engine.0.write(source, "pub fn tide() { /* lower */ }");
+    let third = mac();
+    assert!(third.folder.is_dir() && second.folder.is_dir() && !first.folder.is_dir());
 }
 
 #[test]
-fn a_game_says_at_once_that_it_waits_for_another_games_build() {
-    let root = Folder::new("waiting");
-    let shared = root.shared("live");
-    let one = root.game("one");
-    let lock = shared.fill(&one, || panic!("nobody else builds")).unwrap();
-    let (heard, waits) = std::sync::mpsc::channel();
-    std::thread::scope(|scope| {
-        let two = scope.spawn(|| {
-            let waiting = move || heard.send(()).unwrap();
-            let first = root.shared("live").fill(&root.game("two"), waiting);
-            first.unwrap().is_none()
-        });
-        // The first build still holds its lock here.
-        waits.recv_timeout(Duration::from_secs(8)).unwrap();
-        let artifacts = cargo(&one, true, "built");
-        shared
-            .keep(one.parent().unwrap(), &one, &artifacts, lock)
-            .unwrap();
-        assert!(two.join().unwrap());
-    });
+#[cfg(unix)]
+fn each_kind_of_build_has_an_engine_of_its_own() {
+    let engine = Engine::new("kinds");
+    // What its page needs to mix sound comes from the checkout.
+    for file in ["audio.mjs", "port.mjs", "worklet.mjs"] {
+        engine
+            .0
+            .write(&format!("thrum/crates/thrum-audio/web/{file}"), file);
+    }
+    let page = engine.set("wasm32-unknown-unknown", Stage::Making);
+    let sound = page.folder.join("sound");
+    assert_eq!(fs::read_dir(&sound).unwrap().count(), 4);
+    let making = engine.set("aarch64-apple-darwin", Stage::Making);
+    let shipping = engine.set("aarch64-apple-darwin", Stage::Shipping);
+    assert!(!making.folder.join("sound").exists());
+    assert_ne!(making.folder, shipping.folder);
+    let page = engine.set("wasm32-unknown-unknown", Stage::Shipping);
+    let flat = engine.set("wasm32-unknown-unknown", Stage::ShippingFlat);
+    assert_ne!(page.folder, flat.folder);
 }
 
 #[test]
-fn only_an_engine_checkouts_own_packages_are_shared_by_path() {
-    let root = Folder::new("shares");
-    let shared = Shared {
-        checkout: Some("/engine".into()),
-        ..root.shared("live")
+#[cfg(unix)]
+fn the_engine_of_a_checkout_that_is_gone_is_deleted() {
+    let (old, new) = (Engine::new("old"), Engine::new("new"));
+    let gone = old.set("aarch64-apple-darwin", Stage::Making).folder;
+    fs::rename(old.0.0.join("home"), new.0.0.join("home")).unwrap();
+    let gone = new.0.0.join(gone.strip_prefix(&old.0.0).unwrap());
+    assert!(gone.is_dir());
+    fs::remove_dir_all(old.0.0.join("thrum")).unwrap();
+    let kept = new.set("aarch64-apple-darwin", Stage::Making);
+    assert!(kept.folder.is_dir() && !gone.exists());
+}
+
+#[test]
+#[cfg(unix)]
+fn the_engine_of_a_compiler_that_nobody_uses_is_deleted() {
+    let engine = Engine::new("compilers");
+    let mac = |compiler| {
+        engine
+            .set_by(compiler, "aarch64-apple-darwin", Stage::Making)
+            .folder
     };
-    let shares = |shared: &Shared, path: &str| {
-        let artifact = json!({"package_id": format!("path+file://{path}#0.1.0")});
-        shared.shares(Path::new("/engine/tmp/game"), &artifact)
-    };
-    assert!(shares(&shared, "/engine/crates/thrum"));
-    assert!(!shares(&shared, "/engine/tmp/game/rules"));
-    assert!(!shares(&shared, "/beside/helper"));
-    assert!(!shares(&root.shared("live"), "/engine/crates/thrum"));
+    let (first, second) = (mac("1.0.0"), mac("1.1.0"));
+    assert!(first.is_dir() && second.is_dir());
+    // It says of itself when a game last asked for it.
+    let used = first.ancestors().nth(2).unwrap().join("source");
+    let used = File::options().append(true).open(used).unwrap();
+    let month = Duration::from_hours(30 * 24);
+    used.set_modified(SystemTime::now() - month).unwrap();
+    let third = mac("1.2.0");
+    assert!(!first.exists() && second.is_dir() && third.is_dir());
 }
 
 #[test]
-fn a_failed_first_build_leaves_the_next_game_to_build() {
-    let root = Folder::new("failed");
-    let shared = root.shared("live");
-    let lock = shared.fill(&root.game("one"), || ()).unwrap();
-    assert!(lock.is_some());
-    drop(lock);
-    assert!(build(&shared, &root.game("two"), true));
-}
-
-#[test]
-fn a_checkouts_rebuilt_unit_replaces_the_kept_one() {
-    let root = Folder::new("checkout");
-    let shared = Shared {
-        checkout: Some("/elsewhere".into()),
-        ..root.shared("live")
-    };
-    let (one, two) = (root.game("one"), root.game("two"));
-    build(&shared, &one, true);
-    build(&shared, &two, true);
-    let artifacts = cargo(&one, true, "edited");
-    shared
-        .keep(one.parent().unwrap(), &one, &artifacts, None)
-        .unwrap();
-    assert!(shared.fill(&two, || ()).unwrap().is_none());
-    let library = format!("debug/build/engine/{ENGINE}/out/libengine-{ENGINE}.rlib");
-    assert_eq!(fs::read_to_string(two.join(library)).unwrap(), "edited");
-}
-
-#[test]
-fn old_and_oversized_builds_go_but_not_one_in_use() {
-    let root = Folder::new("tidy");
-    let kept = |name: &str, days: u64, size: &str| {
-        let folder = root.0.join("cache").join(name);
-        write(&folder.join("size"), size);
-        write(&folder.join("units/one"), "");
-        write(&folder.join("used"), "");
-        let day = Duration::from_hours(24);
-        let then = SystemTime::now() - day * u32::try_from(days).unwrap();
-        let file = fs::File::options()
-            .write(true)
-            .open(folder.join("used"))
-            .unwrap();
-        file.set_modified(then).unwrap();
-        folder
-    };
-    let forgotten = kept("live-forgotten", 30, "10");
-    let running = kept("live-running", 40, "10");
-    let older = kept("live-older", 3, "6000");
-    let newer = kept("live-newer", 1, "6000");
-    // The cache's folder may be one that a person also keeps other things in.
-    let theirs = root.0.join("cache/photographs");
-    write(&theirs.join("harbour.png"), "");
-    let lock = fs::File::create(running.with_extension("lock")).unwrap();
-    lock.lock_shared().unwrap();
-    build(&root.shared("live"), &root.game("one"), true);
-    assert_eq!(
-        [forgotten, running, older, newer].map(|folder| folder.is_dir()),
-        [false, true, false, true]
+fn the_persons_wrapper_is_found_as_cargo_finds_it() {
+    let root = Folder::new("wrapper");
+    root.write(
+        "home/.cargo/config.toml",
+        "[build]\nrustc-wrapper = \"/opt/sccache\"\n",
     );
-    assert!(theirs.join("harbour.png").is_file());
-}
-
-#[test]
-fn a_unit_is_named_by_its_hash_in_either_layout() {
-    let name = |path: &str| unit(Path::new(path));
-    let hash = Some(ENGINE.to_owned());
-    assert_eq!(
-        name(&format!("debug/build/engine/{ENGINE}/out/x.rlib")),
-        hash
-    );
-    assert_eq!(name(&format!("debug/deps/libengine-{ENGINE}.rlib")), hash);
-    assert_eq!(name(&format!("debug/build/engine-{ENGINE}/out")), hash);
-    assert_eq!(name("debug/libgame.rlib"), None);
-    assert_eq!(name("debug/deps/engine-0011223344556zzz.d"), None);
-}
-
-#[test]
-fn a_new_game_takes_the_kept_versions_under_its_own_name() {
-    let package = |name: &str, more: &str| {
-        format!("[[package]]\nname = {name:?}\nversion = \"1.0.0\"\n{more}")
-    };
-    let file = |packages: &[String]| format!("# Cargo\nversion = 4\n\n{}", packages.join("\n"));
-    let (adler, zeno) = (
-        package("adler", "source = \"r\"\n"),
-        package("zeno", "source = \"r\"\n"),
-    );
-    let deps = "dependencies = [\n \"adler\",\n]\n";
-    let first = file(&[adler.clone(), package("berth", deps), zeno.clone()]);
-    let kept = relock(&first, "berth", ANY_GAME).unwrap();
-    assert_eq!(
-        relock(&kept, ANY_GAME, "zz-top").unwrap(),
-        file(&[adler.clone(), zeno.clone(), package("zz-top", deps)])
-    );
-    assert_eq!(relock(&kept, ANY_GAME, "berth").unwrap(), first);
-    // Two packages of one name need names Cargo writes differently.
-    assert_eq!(relock(&kept, ANY_GAME, "zeno"), None);
-}
-
-#[test]
-fn the_persons_settings_are_read_as_cargo_reads_them() {
-    let root = Folder::new("settings");
-    let home = root.0.join("home");
     let game = root.0.join("work/game");
-    write(
-        &home.join(".cargo/config.toml"),
-        "[build]\n# a cache\nrustc-wrapper = \"/opt/sccache\"\n",
-    );
-    fs::create_dir_all(&game).unwrap();
-    let settings = |vars: &[(&str, &str)]| {
-        let mut all = vec![("HOME".into(), home.clone().into_os_string())];
-        all.extend(vars.iter().map(|&(key, value)| (key.into(), value.into())));
-        Settings::from_vars(&all, Some(&home.join(".cargo")))
-    };
-    let own = |settings: Settings| settings.wrapper(&game).unwrap();
-    assert_eq!(own(settings(&[])), "/opt/sccache");
-    assert_eq!(own(settings(&[("RUSTC_WRAPPER", "ccache")])), "ccache");
-    write(
-        &root.0.join("work/.cargo/config.toml"),
+    let own = |vars| root.settings(vars).wrapper(&game).unwrap();
+    assert_eq!(own(&[]), "/opt/sccache");
+    assert_eq!(own(&[("RUSTC_WRAPPER", "ccache")]), "ccache");
+    root.write(
+        "work/.cargo/config.toml",
         "build.rustc-wrapper = 'tools/wrap'\n",
     );
-    assert_eq!(own(settings(&[])), root.0.join("work/tools/wrap"));
+    assert_eq!(own(&[]), root.0.join("work/tools/wrap"));
     assert_eq!(
         setting("[env]\nrustc-wrapper = \"x\"\n", "build", "rustc-wrapper"),
         None
     );
-
-    let elsewhere = root.0.join("elsewhere");
-    let moved = settings(&[("THRUM_ENGINE_CACHE", elsewhere.to_str().unwrap())]);
-    assert_eq!(moved.folder.unwrap(), elsewhere);
-    assert!(settings(&[]).folder.unwrap().starts_with(&home));
-    assert!(settings(&[("THRUM_ENGINE_CACHE", "off")]).folder.is_none());
-
-    // A setting that cannot be used is not ignored in silence.
-    let right = settings(&[("THRUM_ENGINE_CACHE_GIB", "20")]);
-    assert_eq!(right.ignored, Vec::<String>::new());
-    let wrong = settings(&[
-        ("THRUM_ENGINE_CACHE", "beside/me"),
-        ("THRUM_ENGINE_CACHE_GIB", "20 GB"),
-    ]);
-    assert!(wrong.folder.is_none() && wrong.limit.is_none());
-    assert!(wrong.ignored[0].starts_with("THRUM_ENGINE_CACHE is beside/me"));
-    assert!(wrong.ignored[1].starts_with("THRUM_ENGINE_CACHE_GIB is 20 GB"));
 }
 
 #[test]
-fn only_a_manifests_profiles_change_its_engine() {
-    let manifest =
-        "[package]\nname = \"a\"\n[profile.dev.package.png]\nopt-level = 1\n[features]\n";
+fn the_games_own_crate_that_reaches_for_the_browser_is_named() {
+    let tree = "0 wasm-bindgen v0.2.130\n1 js-sys v0.3.107\n2 web-sys v0.3.107\n3 wgpu v30.0.1\n4 six v0.1.0 (/six)\n3 wgpu-types v30.0.2\n4 wgpu v30.0.1 (*)\n";
+    assert_eq!(brings(tree, "six").as_deref(), Some("wgpu"));
     assert_eq!(
-        profiles(manifest),
-        "[profile.dev.package.png]\nopt-level = 1\n"
+        brings("0 wasm-bindgen v0.2.130\n1 six v0.1.0\n", "six").as_deref(),
+        Some("wasm-bindgen")
     );
+    assert_eq!(brings("", "six"), None);
 }
 
 #[test]
-fn a_game_in_the_engines_own_workspace_keeps_the_workspaces_target_folder() {
-    let root = Folder::new("workspace");
-    let folder = root.0.join("checkout/examples/game");
-    fs::create_dir_all(&folder).unwrap();
-    let assets =
-        crate::catalog::Assets::prepare(&folder, folder.join("target"), false, true, None, false)
-            .unwrap();
-    let vars = [(
-        "THRUM_ENGINE_CACHE".into(),
-        root.0.join("cache").into_os_string(),
-    )];
-    let shares = |workspace: &str, source: Value, target: &str| {
-        let sdk = env!("THRUM_SDK_PACKAGE");
-        let metadata = json!({
-            "packages": [
-                {"id": "game", "name": "game", "source": null, "dependencies":
-                    [{"name": sdk, "rename": "thrum", "kind": null}]},
-                {"id": "sdk", "name": sdk, "source": source,
-                    "manifest_path": root.0.join("checkout/crates/thrum/Cargo.toml")},
-            ],
-            "resolve": {"nodes": [
-                {"id": "game", "deps": [{"name": "thrum", "pkg": "sdk"}]},
-                {"id": "sdk", "deps": [], "features": []},
-            ]},
-            "workspace_root": root.0.join(workspace),
-            "target_directory": "/target",
-            "build_directory": target,
-        });
-        let cargo = Cargo {
-            directory: &folder,
-            game: &metadata["packages"][0],
-            metadata: &metadata,
-            assets: &assets,
-            legacy: None,
-            structured_findings: false,
-            launch_jobs: None,
-            web: None,
-            compiler: "rustc".into(),
-            path: None,
-            engine: Settings::from_vars(&vars, None),
-        };
-        shared_folder(&cargo).is_some()
-    };
-    let git = json!("git+https://example.test/thrum#0123456789");
-    assert!(!shares("checkout", Value::Null, "/target"));
-    assert!(shares("elsewhere", Value::Null, "/target"));
-    assert!(shares("elsewhere", git.clone(), "/target"));
-    // A person who told Cargo where units go keeps them there.
-    assert!(!shares("elsewhere", git, "/units"));
+fn a_game_that_ends_on_a_panic_gets_an_engine_that_does() {
+    let root = Folder::new("panic");
+    root.write(
+        "game/Cargo.toml",
+        "[profile.release] # for players\npanic = \"abort\"\n[profile.dist]\ninherits = \"release\"\n[profile]\ntrial.inherits = \"dist\"\ntrial.panic = \"unwind\"\nlast = { lto = true, inherits = \"dist\" }\n",
+    );
+    let game = root.0.join("game");
+    let aborts = |vars, profile| root.settings(vars).aborts(&game, profile);
+    assert!(aborts(&[], "release") && !aborts(&[], "dev"));
+    assert!(aborts(&[], "dist") && !aborts(&[], "trial") && aborts(&[], "last"));
+    assert!(aborts(&[("CARGO_PROFILE_DEV_PANIC", "abort")], "dev"));
+    // Cargo puts a person's configuration before the manifest.
+    root.write(
+        "home/.cargo/config.toml",
+        "[profile.release]\npanic = \"unwind\"\n",
+    );
+    assert!(!aborts(&[], "release"));
+}
+
+#[test]
+fn the_engine_is_kept_in_the_persons_folder_or_the_one_they_name() {
+    let root = Folder::new("home");
+    let home = |vars| root.settings(vars).home().map_err(|why| why.to_string());
+    assert_eq!(home(&[]).unwrap(), root.0.join("home/.thrum"));
+    assert_eq!(
+        home(&[("THRUM_HOME", "/elsewhere")]).unwrap(),
+        PathBuf::from("/elsewhere")
+    );
+    assert_eq!(
+        home(&[("THRUM_HOME", "beside/me")]).unwrap_err(),
+        "THRUM_HOME is beside/me, which is not a full path"
+    );
 }

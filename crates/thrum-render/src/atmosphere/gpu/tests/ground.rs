@@ -348,7 +348,7 @@ fn gpu_ground_quadrature_boundary_zero_units_and_profile_cache() {
         let mut changed = [0.0_f32; 36];
         changed[19] = 2000.0;
         changed[20..24].copy_from_slice(&[0.6, -0.8, 0.0, 0.0]);
-        changed[24..28].copy_from_slice(&[1.0 / 0.2126, 0.0, 0.0, 1.0 / 1024.0]);
+        changed[24..28].copy_from_slice(&[1.0 / 0.2126, 0.0, 0.0, 0.0]);
         fixture.queue.write_buffer(
             &fixture.uniform,
             0,
@@ -421,7 +421,7 @@ fn terminal_ground_uses_local_sun(fixture: &Fixture) {
     let mut frame = [0.0_f32; 36];
     frame[19] = 100_000.0;
     frame[20..24].copy_from_slice(&[elevation.cos(), elevation.sin(), 0.0, 1.0]);
-    frame[24..28].copy_from_slice(&[1.0, 1.0, 1.0, 1.0 / 1024.0]);
+    frame[24..28].copy_from_slice(&[1.0, 1.0, 1.0, 0.0]);
     frame[28..32].copy_from_slice(&super::super::super::model::sky_mapping(100_000.0));
     fixture.queue.write_buffer(
         &fixture.uniform,

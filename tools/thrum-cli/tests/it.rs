@@ -2,6 +2,7 @@
 
 mod book;
 mod change_and_see;
+mod cloth;
 mod code_reload_recordings;
 mod code_reload_world;
 mod command_table;
@@ -29,6 +30,7 @@ mod match_roster;
 mod match_saves;
 mod match_world;
 mod named_commands;
+mod one_engine;
 mod playtest_worker;
 mod serve_contract;
 mod shader_values_cli;

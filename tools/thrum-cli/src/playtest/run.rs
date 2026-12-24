@@ -191,75 +191,69 @@ pub(super) fn prepare<T>(
     };
     let variants = request.variants()?;
     told("building");
-    prepared_game(
-        directory,
-        &command,
-        None,
-        environment,
-        |cargo, output, _| {
-            let worker = build::worker(cargo, output)?;
-            let offered = build::offered(cargo, &worker, &variants)?;
-            let known = offered.scenarios.iter().map(String::as_str);
-            let scenario = match (&request.scenario, offered.scenarios.as_slice()) {
-                (_, []) => {
-                    return Err("this game has no scenario to play. Write one in src/playtests.rs and register it with .playtest(..); `thrum docs Playtest` shows how".into());
-                }
-                (Some(asked), _) if offered.scenarios.contains(asked) => asked.clone(),
-                (Some(asked), all) => {
-                    let near = nearest(asked, known, 5);
-                    let near = if near.is_empty() {
-                        all.iter().map(String::as_str).collect()
-                    } else {
-                        near
-                    };
-                    let why = format!(
-                        "this game has no scenario `{asked}`. It has {}",
-                        near.join(", ")
-                    );
-                    return Err(Refusal::new("unknown-name", why)
-                        .with("nearest", near)
-                        .into());
-                }
-                (None, [only]) => only.clone(),
-                (None, _) => return choose(offered),
-            };
-            if let Some(why) = offered.unready.get(&scenario) {
-                return Err(format!("scenario `{scenario}` cannot be played: {why}").into());
+    prepared_game(directory, &command, None, environment, |cargo, output| {
+        let worker = build::worker(cargo, output)?;
+        let offered = build::offered(cargo, &worker, &variants)?;
+        let known = offered.scenarios.iter().map(String::as_str);
+        let scenario = match (&request.scenario, offered.scenarios.as_slice()) {
+            (_, []) => {
+                return Err("this game has no scenario to play. Write one in src/playtests.rs and register it with .playtest(..); `thrum docs Playtest` shows how".into());
             }
-            let names: Vec<_> = offered
-                .settings
-                .iter()
-                .map(|settings| request.name(settings, &offered.defaults))
-                .collect();
-            if let Some(again) = names
-                .iter()
-                .enumerate()
-                .find(|(at, name)| names[..*at].contains(name))
-            {
-                let own = |(key, values): &&(String, Vec<Value>)| {
-                    let given = offered.settings[again.0].get(key);
-                    values.len() == 1 && given.is_some() && given == offered.defaults.get(key)
+            (Some(asked), _) if offered.scenarios.contains(asked) => asked.clone(),
+            (Some(asked), all) => {
+                let near = nearest(asked, known, 5);
+                let near = if near.is_empty() {
+                    all.iter().map(String::as_str).collect()
+                } else {
+                    near
                 };
-                return Err(match request.compare.iter().find(own) {
-                    Some((key, _)) => {
-                        let value = build::written(&offered.defaults[key]);
-                        let why = format!(
-                            "has only {key}={value}, which is the game's own value. Give another to compare with it"
-                        );
-                        bad("compare", why)
-                    }
-                    None => bad("compare", format!("has {} twice", again.1)),
-                });
+                let why = format!(
+                    "this game has no scenario `{asked}`. It has {}",
+                    near.join(", ")
+                );
+                return Err(Refusal::new("unknown-name", why)
+                    .with("nearest", near)
+                    .into());
             }
-            ready(Ready {
-                cargo,
-                worker,
-                offered,
-                scenario,
-                names,
-            })
-        },
-    )
+            (None, [only]) => only.clone(),
+            (None, _) => return choose(offered),
+        };
+        if let Some(why) = offered.unready.get(&scenario) {
+            return Err(format!("scenario `{scenario}` cannot be played: {why}").into());
+        }
+        let names: Vec<_> = offered
+            .settings
+            .iter()
+            .map(|settings| request.name(settings, &offered.defaults))
+            .collect();
+        if let Some(again) = names
+            .iter()
+            .enumerate()
+            .find(|(at, name)| names[..*at].contains(name))
+        {
+            let own = |(key, values): &&(String, Vec<Value>)| {
+                let given = offered.settings[again.0].get(key);
+                values.len() == 1 && given.is_some() && given == offered.defaults.get(key)
+            };
+            return Err(match request.compare.iter().find(own) {
+                Some((key, _)) => {
+                    let value = build::written(&offered.defaults[key]);
+                    let why = format!(
+                        "has only {key}={value}, which is the game's own value. Give another to compare with it"
+                    );
+                    bad("compare", why)
+                }
+                None => bad("compare", format!("has {} twice", again.1)),
+            });
+        }
+        ready(Ready {
+            cargo,
+            worker,
+            offered,
+            scenario,
+            names,
+        })
+    })
 }
 
 /// Play the request, and keep a recording of every play worth opening.

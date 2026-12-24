@@ -209,7 +209,7 @@ impl LiveLook {
     pub(crate) fn of<A: ScreenActions, T: super::input::Look>(action: Action<A, T>) -> Self {
         let field = pad::field_of(action);
         Self {
-            map: std::any::type_name::<A>(),
+            map: crate::names::type_name::<A>(),
             field: field.map_or("", |field| field.name),
             limits: field
                 .and_then(|field| field.aim)

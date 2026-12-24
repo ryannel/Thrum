@@ -174,7 +174,6 @@ def prepare(output):
     service = f"http://127.0.0.1:{service_port}"
     game = WORK / "swarm"
     run(log, [tool, "new", game, "--template", "multiplayer"], WORK, env)
-    shutil.copyfile(ROOT / "Cargo.lock", game / "Cargo.lock")
     lib, rules = game / "src/lib.rs", game / "src/rules.rs"
     edit(lib, ".multiplayer(Multiplayer::players(1..=4))",
          f'.multiplayer(Multiplayer::players(1..=4).service("{service}").page("{page}"))')

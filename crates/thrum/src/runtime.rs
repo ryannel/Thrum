@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     collections::HashMap,
     sync::{Arc, Mutex},
 };
@@ -10,7 +10,10 @@ use thrum_core::{
     sim::{Edit, EditWriter, SystemId, TickGame, WorldRead},
 };
 
-use crate::{Data, Entity, Event, PhaseClock, Result, Tick, data::DataWriter, time::PhaseTicks};
+use crate::{
+    Data, Entity, Event, PhaseClock, Result, Tick, data::DataWriter, names::type_name,
+    time::PhaseTicks,
+};
 
 pub(crate) mod image;
 
@@ -44,6 +47,8 @@ pub(crate) trait Value: Send + Sync {
     fn visit_content_ids(&self, visit: &mut dyn FnMut(TypeId, u128));
     fn equals(&self, other: &dyn Value) -> bool;
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool);
+    fn level3d_changed(&mut self, before: &crate::Level3d<'_>, after: &crate::Level3d<'_>);
+    fn hand_over(&self, level: &crate::Level3d<'_>) -> Vec<Vec<u8>>;
 }
 
 impl<T: Data> Value for T {
@@ -120,6 +125,12 @@ impl<T: Data> Value for T {
     }
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
         Data::update_players(self, players, new_tick);
+    }
+    fn level3d_changed(&mut self, before: &crate::Level3d<'_>, after: &crate::Level3d<'_>) {
+        Data::level3d_changed(self, before, after);
+    }
+    fn hand_over(&self, level: &crate::Level3d<'_>) -> Vec<Vec<u8>> {
+        Data::hand_over(self, level)
     }
     fn encode_value(&self, digest: &mut Digest<'_>) {
         self.write(&mut DataWriter::new(digest));
@@ -221,6 +232,25 @@ impl Resources {
         }
     }
 
+    /// Tell the resources that follow the 3D level what a rule has done to it.
+    pub(crate) fn level3d_changed(
+        &mut self,
+        before: &crate::Level3d<'_>,
+        after: &crate::Level3d<'_>,
+    ) {
+        for slot in self.0.iter_mut().filter(|slot| slot.active) {
+            slot.value.level3d_changed(before, after);
+        }
+    }
+
+    /// What a reload of the code hands over besides the world.
+    pub(crate) fn hand_over(&self, level: &crate::Level3d<'_>) -> Vec<Vec<u8>> {
+        let active = self.active();
+        active
+            .flat_map(|slot| slot.value.hand_over(level))
+            .collect()
+    }
+
     pub(crate) fn active(&self) -> impl Iterator<Item = &ResourceSlot> {
         self.0.iter().filter(|slot| slot.active)
     }
@@ -237,7 +267,6 @@ impl Resources {
             .find_map(|slot| slot.value.any().downcast_ref())
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn get_mut<T: Data>(&mut self) -> Option<&mut T> {
         self.0
             .iter_mut()
@@ -636,6 +665,8 @@ pub(crate) struct State {
     pub(crate) scene_entry: u64,
     pub(crate) phase: Option<usize>,
     pub(crate) phase_clock: PhaseTicks,
+    /// What the air has done since the game's first weather. It outlives scenes.
+    pub(crate) air: Option<crate::weather::Air>,
     pub(crate) presentation: bool,
     pub(crate) cuts: Vec<Entity>,
     pub(crate) pause: Option<PauseState>,
@@ -677,6 +708,7 @@ impl Clone for State {
         self.entry_counts = source.entry_counts;
         self.phase = source.phase;
         self.phase_clock = source.phase_clock;
+        self.air = source.air;
         self.presentation = source.presentation;
         self.cuts.clone_from(&source.cuts);
         self.pause.clone_from(&source.pause);
@@ -817,6 +849,11 @@ impl StateEncode for State {
             .map_or(u64::MAX, |phase| phase as u64)
             .encode(digest);
         self.phase_clock.write(&mut DataWriter::new(digest));
+        // A game that never had weather digests as it did before there was any.
+        if let Some(air) = &self.air {
+            digest.bytes(b"thrum air");
+            air.write(&mut DataWriter::new(digest));
+        }
         if let Some(pause) = &self.pause {
             digest.bytes(b"thrum pause");
             pause.game_tick.encode(digest);

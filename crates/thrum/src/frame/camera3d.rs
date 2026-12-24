@@ -147,6 +147,8 @@ pub struct Camera3d {
     cut: bool,
     ease: Option<Ease>,
     shown: View,
+    /// How far it has lately moved and turned in a picture, as [`View::way_to`] gives it.
+    pace: [f32; 2],
     viewport: Option<[f32; 2]>,
 }
 
@@ -161,6 +163,8 @@ struct Track {
     yaw_wish: f32,
     /// How many metres nearer than its rig says an orbiting camera stands, for what is behind it.
     drawn_in: f32,
+    /// How many metres nearer it stands so that nothing low hides the character's legs.
+    tucked: f32,
     /// The middle of the followed body, from its transform.
     middle: Option<[f32; 3]>,
     /// How far an orbiting camera's pivot is brought from its height toward the middle of the
@@ -230,10 +234,12 @@ impl View {
         }
     }
 
-    /// Whether going from `self` to `to` in one picture is a jump rather than a movement.
-    fn jumps(self, to: Self) -> bool {
-        Point::from_array(self.eye).distance(Point::from_array(to.eye)) > JUMP_METRES
-            || self.rotation.angle_between(to.rotation) > JUMP_RADIANS
+    /// How far `to` is moved from here, in metres, and turned, in radians.
+    fn way_to(self, to: Self) -> [f32; 2] {
+        [
+            Point::from_array(self.eye).distance(Point::from_array(to.eye)),
+            self.rotation.angle_between(to.rotation),
+        ]
     }
 }
 
@@ -275,6 +281,26 @@ impl Room<'_> {
         self.level.map_or(1.0, in_level).min(over)
     }
 
+    /// How far along `way` from a pivot the eye can go and see a point, up to `reach`. It gives the
+    /// whole reach where standing half as far would not show the point either.
+    fn sees_from(&self, point: Point, pivot: Point, way: Point, reach: f32) -> f32 {
+        let sees = |far: f32| self.clear_way(point, pivot + way * far, SPARE) >= 1.0;
+        if sees(reach) || !sees(reach * CLOSE) {
+            return reach;
+        }
+        let (mut near, mut far) = (reach * CLOSE, reach);
+        // To a millimetre or two from the usual few metres.
+        for _ in 0..11 {
+            let middle = near.midpoint(far);
+            if sees(middle) {
+                near = middle;
+            } else {
+                far = middle;
+            }
+        }
+        near
+    }
+
     /// Where a ball can stand at the middle of a body, and how large it can be. In a tight place it
     /// stands up from there by its radius, and is smaller where even that is not clear.
     fn stand(&self, middle: Point, radius: f32, corner: f32) -> (Point, f32) {
@@ -290,17 +316,25 @@ impl Room<'_> {
     }
 }
 
-/// A camera moved further than this in one picture has jumped.
-const JUMP_METRES: f32 = 2.0;
-const JUMP_RADIANS: f32 = 0.5;
+/// A camera moved or turned further than this in one picture, in metres and radians, has jumped,
+/// unless it goes on as it did: a jump is also more than this many times its pace, of which each
+/// picture leaves so much.
+const JUMP: [f32; 2] = [2.0, 0.5];
+const JUMP_PACE: f32 = 4.0;
+const PACE_KEPT: f32 = 0.8;
 /// An orbiting camera keeps at least this far from the ground and walls, in metres.
 const CLEARANCE: f32 = 0.2;
 /// How much wider the way to an orbiting camera's pivot is than the way back from it, in metres, so
 /// that the way back does not start against what stopped the pivot.
 const SPARE: f32 = 0.01;
 /// An orbiting camera that a ceiling brings closer than this part of its distance looks at the
-/// middle of the body instead of at its height, where there is more room.
+/// middle of the body instead of at its height, where there is more room. Nor does it come closer
+/// than this to show the legs.
 const CLOSE: f32 = 0.5;
+/// How far up from the feet to the middle of the body an orbiting camera keeps in sight.
+const SHINS: f32 = 0.4;
+/// The time an orbiting camera takes to go most of the way to where it sees them.
+const TUCK_IN: f32 = 0.5;
 /// The time an orbiting camera takes to go most of the way back once nothing is behind it.
 const BACK_OUT: f32 = 0.3;
 /// The renderer places nothing further than this from the world's origin, in metres.
@@ -346,6 +380,7 @@ impl Camera3d {
                 fov: 50.0,
                 near: 0.1,
             },
+            pace: [0.0; 2],
             viewport: None,
         }
     }
@@ -353,7 +388,8 @@ impl Camera3d {
     /// Stand at one point and look at another.
     ///
     /// A frame function that moves the camera along a path of its own puts one of these in the
-    /// screen for every picture. A move of more than two metres in one picture is a cut.
+    /// screen for every picture. A move of more than two metres in one picture is a cut, unless the
+    /// camera has been going about as fast.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -657,6 +693,7 @@ impl Camera3d {
             shake: self.shake,
             kicks: self.kicks,
             shown: self.shown,
+            pace: self.pace,
             viewport: self.viewport,
             cut: ease.is_none(),
             track: None,
@@ -758,6 +795,7 @@ impl Camera3d {
     pub(crate) fn rewind(&mut self, before: &Self) {
         self.track = before.track;
         self.shown = before.shown;
+        self.pace = before.pace;
     }
 
     /// Take the player's look, which holds while none is given.
@@ -770,6 +808,7 @@ impl Camera3d {
     pub(crate) fn carry_view(&mut self, from: &Self) {
         self.turn = from.turn;
         self.shown = from.shown;
+        self.pace = from.pace;
         self.shake = self.shake.or(from.shake);
         self.kicks.carry(&from.kicks);
     }
@@ -802,10 +841,12 @@ impl Camera3d {
         let point = Point::from_array(track.point);
         let mut view = self.view_from(point, track.yaw, body, 0.0);
         if self.rig == Rig::Orbit {
-            let kept = if fresh || snap || jumped {
-                0.0
-            } else {
-                (-dt.max(0.0) / BACK_OUT).exp()
+            let kept = |time: f32| {
+                if fresh || snap || jumped {
+                    0.0
+                } else {
+                    (-dt.max(0.0) / time).exp()
+                }
             };
             view = self.view_in(&mut track, view, body, room, kept);
             self.track = Some(track);
@@ -813,7 +854,10 @@ impl Camera3d {
         self.shown = self
             .ease
             .map_or(view, |ease| ease.from.between(view, ease.progress()));
-        self.ease.is_none() && (jumped || (fresh && before.jumps(view)))
+        let way = before.way_to(view);
+        let leapt = (0..2).any(|of| way[of] > JUMP[of].max(self.pace[of] * JUMP_PACE));
+        self.pace = std::array::from_fn(|of| self.pace[of].max(way[of]));
+        self.ease.is_none() && (jumped || (fresh && leapt))
     }
 
     /// An orbiting camera's view with everything between it and its character clear.
@@ -821,15 +865,17 @@ impl Camera3d {
     /// The one place known to be clear is the middle of the body, so the pivot goes from there to
     /// its height as far as it can, and the camera goes back from the pivot as far as it can. What
     /// is in the way stops either at once; `kept` is how much of the last picture's hold remains
-    /// after it is gone.
+    /// after it is gone, for the time that takes. What is only between the camera and the legs
+    /// brings it nearer gently, so that running past a crate moves nothing.
     fn view_in(
         &self,
         track: &mut Track,
         free: View,
         body: Option<crate::Rot3>,
         room: Room<'_>,
-        kept: f32,
+        kept: impl Fn(f32) -> f32,
     ) -> View {
+        let back_out = kept(BACK_OUT);
         let lift = Point::Y * finite(self.height, 0.0);
         let [wide, high] = self.viewport.unwrap_or(DEFAULT_EXTENT);
         let half = (free.fov.to_radians() * 0.5).tan();
@@ -855,7 +901,7 @@ impl Camera3d {
                 lowered += (full - lowered) * (short / gain).min(gain / short);
             }
         }
-        track.lowered = lowered.max(track.lowered * kept).min(full);
+        track.lowered = lowered.max(track.lowered * back_out).min(full);
 
         let own = feet + lift - rise.normalize_or_zero() * track.lowered;
         let shift = own - (feet + lift);
@@ -863,8 +909,14 @@ impl Camera3d {
         let trailing = trailing + shift;
         let pivot = own.lerp(trailing, room.clear_way(own, trailing, radius + SPARE));
         track.point = (pivot - lift - shift).to_array();
-        track.drawn_in = (arm.length() - reach(pivot)).max(track.drawn_in * kept);
-        let view = self.view_from(pivot - lift, track.yaw, body, track.drawn_in);
+        track.drawn_in = (arm.length() - reach(pivot)).max(track.drawn_in * back_out);
+
+        let away = arm.length() - track.drawn_in;
+        let shins = feet + track.middle.map_or(Point::Y * clearance, Point::from_array) * SHINS;
+        let nearer = away - room.sees_from(shins, pivot, arm.normalize_or_zero(), away);
+        track.tucked = nearer + (track.tucked - nearer) * kept(TUCK_IN);
+        let drawn_in = track.drawn_in + track.tucked.min(away);
+        let view = self.view_from(pivot - lift, track.yaw, body, drawn_in);
         View {
             near: view.near * (radius / corner).min(1.0),
             ..view
@@ -883,6 +935,7 @@ impl Camera3d {
                 yaw: 0.0,
                 yaw_wish: 0.0,
                 drawn_in: 0.0,
+                tucked: 0.0,
                 middle: None,
                 lowered: 0.0,
             });
@@ -893,9 +946,9 @@ impl Camera3d {
         let heading = pose.rotation.heading().turns_f32() * std::f32::consts::TAU;
         let damping = self.damping.num().float();
         // What holds an orbiting camera is let go in its own time, with damping or without.
-        let (drawn_in, lowered) = self
-            .track
-            .map_or((0.0, 0.0), |last| (last.drawn_in, last.lowered));
+        let (drawn_in, tucked, lowered) = self.track.map_or((0.0, 0.0, 0.0), |last| {
+            (last.drawn_in, last.tucked, last.lowered)
+        });
         let track = match self.track.filter(|_| !snap && damping > 0.0) {
             None => Track {
                 point: wish,
@@ -903,6 +956,7 @@ impl Camera3d {
                 yaw: heading,
                 yaw_wish: heading,
                 drawn_in,
+                tucked,
                 middle,
                 lowered,
             },
@@ -916,6 +970,7 @@ impl Camera3d {
                     yaw: trail(last.yaw, last.yaw_wish, yaw_wish, damping, dt),
                     yaw_wish,
                     drawn_in,
+                    tucked,
                     middle,
                     lowered,
                 }
@@ -1016,6 +1071,7 @@ impl Camera3d {
 
     /// The picture was drawn: a playing ease goes on by its time.
     pub(crate) fn advance(&mut self, dt: f32) {
+        self.pace = self.pace.map(|pace| pace * PACE_KEPT);
         if let Some(ease) = &mut self.ease {
             ease.elapsed += dt.max(0.0);
             if ease.elapsed >= ease.duration {

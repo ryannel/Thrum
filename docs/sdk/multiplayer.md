@@ -1,7 +1,7 @@
 # Play the same game alone or together
 
-Start with a crowd whose rules already work for each player. The game declaration adds the
-`multiplayer` feature, a seat limit and the standard lobby. The arena uses the same registered rules in
+Start with a crowd whose rules already work for each player. The game declaration adds a
+seat limit and the standard lobby. The arena uses the same registered rules in
 solo play and in a match.
 
 ```sh
@@ -471,7 +471,7 @@ it do not play together.
   who the match is waiting for.
 - **A modal shown because the game is paused must not be `.pausing()`.** It would hold the pause it
   shows, on every screen, and the match could never resume. Keep whether your pause menu is open in a
-  `Screen<bool>`, as [the interface chapter's](interface.md#pause-and-resume) does, or show an ordinary
+  `Screen<bool>`, as [the interface chapter's](interface.md#make-a-menu-of-your-own) does, or show an ordinary
   modal while `pause.is_on()`.
 
 ## What rules may not use

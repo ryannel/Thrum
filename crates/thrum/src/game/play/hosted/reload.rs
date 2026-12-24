@@ -5,11 +5,14 @@ use std::{cell::RefCell, num::NonZeroU32, time::Duration};
 
 use thrum_app::GameError;
 use thrum_core::{ClockConfig, TickClock};
-use thrum_render::runtime::{FrameError, FrameHost};
+use thrum_render::{
+    runtime::{FrameError, FrameHost},
+    solid::Solid,
+};
 
 use super::{
     super::super::assets::Assets, super::hosted_assets::AssetReader, Source, World, content,
-    extraction::Retained, picture, rejected, scene_lighting, shape_sprite_scene,
+    extraction::Retained, outdoors, picture, rejected, scene_lighting, shape_sprite_scene,
 };
 #[cfg(feature = "ui")]
 use super::{SceneState, interface};
@@ -124,11 +127,12 @@ pub(super) fn install_program(
 ) -> Result<(), GameError> {
     let new_capacity = u32::try_from(new_test_game.runtime.read().capacity()).unwrap_or(u32::MAX);
     #[cfg(feature = "ui")]
-    let new_has_interface = new_test_game
-        .frames
-        .iter()
-        .flatten()
-        .any(|frame| frame.uses_ui)
+    let new_has_interface = new_assets.has_pictures()
+        || new_test_game
+            .frames
+            .iter()
+            .flatten()
+            .any(|frame| frame.uses_ui)
         || new_test_game.has_touch_bindings();
     #[cfg(feature = "ui")]
     let same_interface = new_has_interface == host.source().interface.is_some();
@@ -143,6 +147,7 @@ pub(super) fn install_program(
         && source.solids.as_ref().is_none_or(|solids| {
             solids.holds_levels_of(&new_test_game) && solids.draws(&new_test_game)
         })
+        && source.clouds.is_some() == (source.solids.is_some() && new_test_game.has_weather())
         && u32::try_from(source.game.borrow_mut().runtime.read().capacity()) == Ok(new_capacity)
         && new_test_game.max_particle_capacity() <= source.game.borrow_mut().max_particle_capacity()
     {
@@ -182,27 +187,25 @@ pub(super) fn install_program(
         .checked_add(sprite_capacity)
         .and_then(|total| total.checked_add(tile_capacity))
         .ok_or_else(|| rejected("too many world sprite slots"))?;
-    let (reader, contribution) = AssetReader::prepare(
-        new_assets,
-        cooked,
-        &mut scene,
-        host.source().solids.is_some(),
-    )?;
+    let (reader, contribution) =
+        AssetReader::prepare(new_assets, cooked, &mut scene, (&new_test_game, false))?;
+    let loading = reader.loading.clone();
     let stats = contribution
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);
     let solids = host.source().solids.as_ref();
-    let solids = solids.map(|solids| solids.reloaded(&new_test_game, new_capacity));
+    let solids = solids.map(|solids| Solid::new(solids.reloaded(&new_test_game, new_capacity)));
+    let (mut clouds, mut sky) = (None, None);
     if let Some(solids) = &solids {
-        let scene = solids.scene().map_err(FrameError::Render)?;
+        let mut scene = solids.scene().map_err(FrameError::Render)?;
+        (clouds, sky) = outdoors::prepare(&new_test_game, &mut scene)?.unzip();
         pollster::block_on(host.replace_scene(scene, new_interface_config))
             .map_err(|error| picture::too_large(new_capacity, error))?;
     } else {
         pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
     }
-    if let Some(contribution) = contribution {
-        host.set_scene_contribution(Box::new(contribution))?;
-    }
+    let minds = super::minds::over(&new_test_game, host.world_mut());
+    outdoors::attach(host, contribution, sky, minds)?;
     {
         let source = host.source_mut();
         {
@@ -214,6 +217,7 @@ pub(super) fn install_program(
         }
         source.assets = reader;
         source.solids = solids;
+        source.clouds = clouds;
         source.retained = RefCell::new(Retained::new(new_capacity, sprite_capacity, tile_capacity));
         source.rows = Vec::with_capacity(new_capacity as usize + 32);
         source.changes.clear();
@@ -224,6 +228,7 @@ pub(super) fn install_program(
             source.interface.clone_from(&new_interface_display);
         }
     }
+    host.world_mut().loading = loading;
     #[cfg(feature = "ui")]
     {
         host.world_mut().interface = new_interface_display;

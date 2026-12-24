@@ -53,6 +53,7 @@ impl ScratchGame {
             .current_dir(root)
             .env("THRUM_FIXTURE", root)
             .env("THRUM_COUNT_CARGO", "1")
+            .env("THRUM_HOME", root.join("thrum-home"))
             .env("PATH", &bin)
             .env("RUSTC", bin.join("rustc"))
             .output()

@@ -323,23 +323,21 @@ impl TestGame {
         self.step()
     }
 
-    /// Move a screen without a display on by a tick's time, though no tick was run.
+    /// Move the screen of a held game on by a tick's time, though no tick was run.
     #[cfg_attr(
-        not(all(feature = "play", target_os = "macos")),
+        not(feature = "play"),
         expect(
             clippy::unused_self,
             clippy::unnecessary_wraps,
-            reason = "a displayed screen has a clock of its own"
+            reason = "nothing draws this screen"
         )
     )]
     fn pass_screen_time(&mut self) -> Result {
-        #[cfg(all(feature = "play", target_os = "macos"))]
-        {
-            self.finish_offscreen_tick()?;
+        #[cfg(feature = "play")]
+        if self.hosted {
+            self.finish_unseen_tick()?;
             let tick = self.tick_seconds();
-            if let Some(link) = &mut self.dev_link
-                && link.offscreen_extent.is_some()
-            {
+            if let Some(link) = &mut self.dev_link {
                 link.pending_screen_dt = tick;
             }
         }
@@ -655,6 +653,7 @@ fn group_rows<'a>(
         Place::BottomRight => "bottom right",
         Place::Modal => "modal",
         Place::Page => "page",
+        Place::Cover => "loading",
     };
     group
         .elements

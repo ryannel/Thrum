@@ -729,6 +729,20 @@ impl Body {
     /// Put the feet of a body that coasted down where its loop has them at the current tick.
     pub fn stand(&mut self, locomotion: &Locomotion) {
         self.current.transition = None;
+        self.land(locomotion);
+    }
+
+    /// Go on from `at`, wherever that is, in the stride the body was in. Its feet find the ground
+    /// there, and the way between counts as no walking.
+    pub fn put(&mut self, locomotion: &Locomotion, at: Published) {
+        self.current.at = at;
+        self.current.reached = self.current.phase;
+        self.land(locomotion);
+        // What is left of a change of gait goes on from the tick before.
+        self.previous.tick = self.previous.tick.saturating_sub(1);
+    }
+
+    fn land(&mut self, locomotion: &Locomotion) {
         self.current.feet = [Foot::default(); MAX_FEET];
         self.current.fit = Fit::default();
         self.stop = settle::Stop::default();
@@ -1095,7 +1109,7 @@ impl Body {
             };
             self.stop = self.settle(locomotion, at, raw);
         } else {
-            self.stop = settle::Stop::default();
+            self.stop = self.stop.left(self.dt);
         }
         Self::turned(locomotion, at.bend.value, at.lean.value, pose);
         // Where the clip puts each foot before the body is fitted to the ground.

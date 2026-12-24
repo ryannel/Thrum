@@ -235,6 +235,26 @@ impl Color {
         Self::srgb(r, g, b)
     }
 
+    /// The colour as a page writes it, solid.
+    pub(crate) fn css(self) -> String {
+        let [r, g, b, _] = self.0.map(|channel| {
+            let linear = channel.float().clamp(0.0, 1.0);
+            let curved = if linear <= 0.003_130_8 {
+                12.92 * linear
+            } else {
+                1.055 * linear.powf(1.0 / 2.4) - 0.055
+            };
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "it is from 0 to 255"
+            )]
+            let byte = (curved * 255.0).round() as u8;
+            byte
+        });
+        format!("#{r:02x}{g:02x}{b:02x}")
+    }
+
     /// Make a colour from linear RGB values with an opacity from 0 (clear) to 1 (opaque), as most
     /// 2D engines' tints take one. An opacity outside that range is clamped to it. On an entity's
     /// [`Sprite`] the opacity is world state, like the colour: every screen shows it.

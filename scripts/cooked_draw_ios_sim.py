@@ -17,6 +17,7 @@ import sys
 import time
 
 from cooked_draw_sim_launcher import REPORT_ENV, attributed_device, launch
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -82,7 +83,7 @@ def main():
         env = dict(os.environ, RUSTC_WRAPPER='')
         run(['examples/v1-game-ios/ios/build-simulator.sh', '--proving'], env, 300)
         store = out / 'store'
-        rustc = run(['rustup', 'which', '--toolchain', 'stable', 'rustc'])
+        rustc = run(['rustup', 'which', '--toolchain', CHANNEL, 'rustc'])
         env.update(RUSTC=rustc, PATH=str(Path(rustc).parent) + os.pathsep + env['PATH'])
         if args.visuals:
             from cooked_draw_fixture import sources, cook
