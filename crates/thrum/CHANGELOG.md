@@ -7,6 +7,8 @@
 
 ## Unreleased
 
+- A world's digest leaves out each of the engine's own components that no entity holds, so a later version of the
+  engine can add to them and a game's kept digests still match. Digests kept from before this version do not.
 - `Draw3d` draws smoke, dust, fire and sparks from `Effect3d` files, flashes of light, tracers, trails, skid marks,
   lines and bullet holes in a 3D scene, from a place or a point of a model. A 3D sound takes the same places. See
   [make a 3D game feel good](../../docs/sdk/feel.md#show-a-burst-a-stream-and-a-flash-of-light).
