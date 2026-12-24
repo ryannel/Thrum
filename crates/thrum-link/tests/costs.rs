@@ -50,7 +50,6 @@ fn solid() -> Solid {
         }),
         dropped_lights: 3,
         clamped_lights: 0,
-        clamped_casters: 1,
     }
 }
 

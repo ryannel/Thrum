@@ -9,6 +9,7 @@ use thrum_render::contribution::EffectTime;
 use crate::MeshPlacement;
 
 pub(crate) mod draw;
+mod limbs;
 pub(crate) mod resident;
 pub(crate) mod selection;
 

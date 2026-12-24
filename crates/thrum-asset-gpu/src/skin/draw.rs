@@ -1,3 +1,4 @@
+mod casts;
 pub(crate) mod far;
 mod requests;
 use std::cell::{Cell, RefCell};
@@ -10,7 +11,7 @@ use thrum_asset::animation::SkinVertex;
 use thrum_render::{
     binding,
     contribution::{
-        ContributionFrame, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
+        CasterTargets, ContributionFrame, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
         SecondaryViewFrame, ShadowBounds,
     },
     runtime::DeviceSite,
@@ -97,7 +98,7 @@ pub(crate) struct Pipelines {
     dry: Option<thrum_render::runtime::RenderPipeline>,
     receiver: Option<thrum_render::runtime::RenderPipeline>,
     secondary: Vec<thrum_render::runtime::RenderPipeline>,
-    shadow: Option<thrum_render::runtime::RenderPipeline>,
+    shadow: CasterTargets<thrum_render::runtime::RenderPipeline>,
     secondary_shadow: Vec<Option<thrum_render::runtime::RenderPipeline>>,
     /// Built only when the configuration places a skin that wears its own materials.
     models: Option<Box<ModelPipelines>>,
@@ -297,10 +298,9 @@ impl Pipelines {
                 pipeline
             })
             .collect();
-        let shadow = surface
-            .shadow
-            .as_ref()
-            .map(|view| caster(device, &layout, view, textured, preskinned));
+        let shadow = CasterTargets::new(surface, |view| {
+            caster(device, &layout, view, textured, preskinned)
+        });
         let secondary_shadow = surface
             .secondary_surfaces
             .iter()
@@ -336,7 +336,7 @@ impl Pipelines {
                             fragment: view.fragment_entry,
                         })
                         .collect(),
-                    shadow: surface.shadow.as_ref(),
+                    scene: surface,
                     secondary_shadows: surface
                         .secondary_surfaces
                         .iter()
@@ -410,10 +410,14 @@ impl Pipelines {
         })
     }
 
-    /// The Sun pass of the main scene, or of secondary view `index`.
-    fn sun(&self, index: Option<usize>) -> Option<SkinPass<'_>> {
+    /// The pass `cascade` of the main scene, or of secondary view `index`.
+    fn casters(
+        &self,
+        index: Option<usize>,
+        cascade: Option<&SecondaryShadowCascade>,
+    ) -> Option<SkinPass<'_>> {
         let named = match index {
-            None => self.shadow.as_ref(),
+            None => self.shadow.get(cascade),
             Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
         }?;
         Some(SkinPass {
@@ -421,7 +425,7 @@ impl Pipelines {
             model: self
                 .models
                 .as_ref()
-                .map(|models| models.caster(index, named)),
+                .map(|models| models.caster(index, cascade, named)),
         })
     }
 
@@ -484,11 +488,13 @@ impl Pipelines {
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
         secondary: Option<usize>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
     ) -> usize {
         let key = cascade.map_or(thrum_render::contribution::SunLayerKey::Height, |c| c.key);
-        let far = self.draw_far(instances, pass, far::View::Sun(key), |p| p.sun(secondary));
-        let Some(view) = self.sun(secondary) else {
+        let far = self.draw_far(instances, pass, far::View::Sun(key), |p| {
+            p.casters(secondary, cascade)
+        });
+        let Some(view) = self.casters(secondary, cascade) else {
             return 0;
         };
         far + view.draw(instances, pass, 1, |instance| {
@@ -694,7 +700,7 @@ fn caster(
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             buffers: &[Some(buffer_layout)],
         },
-        primitive: crate::draw::caster_primitive(),
+        primitive: crate::draw::caster_primitive(surface),
         depth_stencil: Some(crate::draw::caster_depth(surface)),
         multisample: wgpu::MultisampleState::default(),
         fragment: None,
@@ -827,6 +833,7 @@ pub(crate) struct Instance {
     submitted_shadow_only: Cell<Option<Tier>>,
     visible: Cell<Visible>,
     pub(crate) caster: Cell<Option<ShadowBounds>>,
+    cast: RefCell<casts::Cast>,
 }
 
 impl Instance {
@@ -914,6 +921,7 @@ impl Instance {
             submitted_shadow_only: Cell::default(),
             visible: Cell::default(),
             caster: Cell::default(),
+            cast: RefCell::default(),
         }
     }
 
@@ -1332,6 +1340,7 @@ impl Instance {
 
     pub(crate) fn submitted(&self, advanced: bool) {
         self.submitted_shadow_only.set(self.shadow_only.get());
+        self.commit_cast();
         self.requests.borrow_mut().submitted(advanced);
         if !advanced {
             return;

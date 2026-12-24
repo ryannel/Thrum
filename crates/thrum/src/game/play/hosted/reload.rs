@@ -12,7 +12,7 @@ use thrum_render::{
 
 use super::{
     super::super::assets::Assets, super::hosted_assets::AssetReader, Source, World, content,
-    extraction::Retained, outdoors, picture, rejected, scene_lighting, shape_sprite_scene,
+    drawn3d, extraction::Retained, outdoors, picture, rejected, scene_lighting, shape_sprite_scene,
 };
 #[cfg(feature = "ui")]
 use super::{SceneState, interface};
@@ -149,6 +149,7 @@ pub(super) fn install_program(
                 && solids.holds_lands_of(&new_test_game)
                 && solids.draws(&new_test_game)
         })
+        && source.drawn3d.is_some() == drawn3d::used(&new_test_game)
         && source.clouds.is_some() == (source.solids.is_some() && new_test_game.has_weather())
         && u32::try_from(source.game.borrow_mut().runtime.read().capacity()) == Ok(new_capacity)
         && new_test_game.max_particle_capacity() <= source.game.borrow_mut().max_particle_capacity()
@@ -196,6 +197,7 @@ pub(super) fn install_program(
     let stats = contribution
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);
+    let (drawn, drawer) = drawn3d::prepare(&new_test_game, contribution.as_ref()).unzip();
     let still = {
         let game = host.source().game.borrow_mut();
         let link = game.dev_link.as_ref();
@@ -215,7 +217,7 @@ pub(super) fn install_program(
     }
     let minds = super::minds::over(&new_test_game, host.world_mut());
     let hills = super::lands::ground(solids.as_deref(), still);
-    outdoors::attach(host, contribution, hills, sky, minds)?;
+    outdoors::attach(host, contribution, hills, sky, drawer, minds)?;
     {
         let source = host.source_mut();
         {
@@ -227,6 +229,7 @@ pub(super) fn install_program(
         }
         source.assets = reader;
         source.solids = solids;
+        source.drawn3d = drawn;
         source.clouds = clouds;
         source.retained = RefCell::new(Retained::new(new_capacity, sprite_capacity, tile_capacity));
         source.rows = Vec::with_capacity(new_capacity as usize + 32);

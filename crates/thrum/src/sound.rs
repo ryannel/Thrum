@@ -11,7 +11,7 @@ use std::{
 };
 
 use crate::{
-    Data, Entity, Num, Vec2, Vec3,
+    Data, Entity, Num, Spot3d, Vec2, Vec3,
     data::{DataReader, DataWriter, InvalidData, schema_id},
     frame::{EventCursor, FrameArgument, FrameContext},
     num,
@@ -436,6 +436,7 @@ impl Audio<'_> {
                 limit: None,
                 muffle: 0.0,
             },
+            spot: None,
             muffled: false,
             travels: false,
         });
@@ -496,12 +497,15 @@ impl PlaySound<'_> {
     /// const HIT: SoundAsset = SoundAsset::new("sounds/hit");
     /// fn flat(mut audio: Audio) { audio.play(HIT).at(vec2(3, 0)); }
     /// fn deep(mut audio: Audio) { audio.play(HIT).at(vec3(3, 1, -8)); audio.play(HIT).at([3.0, 1.0, -8.0]); }
+    /// fn muzzle(mut audio: Audio, gun: Entity) { audio.play(HIT).at(Spot3d::on(gun, [0.0, 0.0, -0.4])); }
     /// ```
     pub fn at(self, place: impl Into<SoundSpot>) -> Self {
-        let (at, at3d) = match place.into().0 {
-            Spot::Flat(at) => (Some(at), None),
-            Spot::Deep(at) => (None, Some(at)),
+        let (at, at3d, spot) = match place.into().0 {
+            Spot::Flat(at) => (Some(at), None, None),
+            Spot::Deep(at) => (None, Some(at), None),
+            Spot::On(spot) => (None, None, Some(spot)),
         };
+        self.speaker.borrow_mut().queued[self.index].spot = spot;
         self.edit(|play| (play.at, play.at3d) = (at, at3d))
     }
 
@@ -791,6 +795,8 @@ impl PlayedSound {
 #[derive(Clone, Copy)]
 struct Queued {
     sound: PlayedSound,
+    /// Where it is to sound, until the picture that says it knows the place.
+    spot: Option<Spot3d>,
     /// It says its own muffle.
     muffled: bool,
     travels: bool,
@@ -1151,6 +1157,25 @@ impl Speaker {
                 .muffle
                 .get_or_insert(0.0);
         }
+    }
+
+    /// Find the places of the sounds that this picture says on a [`Spot3d`]. `find` gives one and
+    /// whether the player holds it: no wall is nearer than the hand.
+    pub(crate) fn find_spots(&mut self, find: &dyn Fn(Spot3d) -> Option<([f32; 3], bool)>) {
+        let mut queued = std::mem::take(&mut self.queued);
+        queued.retain_mut(|play| {
+            let Some(spot) = play.spot.take() else {
+                return true;
+            };
+            let Some(([x, y, z], held)) = find(spot) else {
+                self.not_heard(play.sound.sound, Unheard::Nowhere);
+                return false;
+            };
+            play.sound.at3d = Some(crate::vec3(x, y, z));
+            play.muffled |= held;
+            true
+        });
+        self.queued = queued;
     }
 
     /// End a picture: gather what frame functions said and hand it to the output. `place` says where

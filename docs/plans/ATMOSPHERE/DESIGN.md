@@ -113,18 +113,21 @@ light would change as the player walks.
 `AtmosphereFrame::with_sky_brightness` draws the daylit sky brighter than it is, together with the haze before distant things
 and the mirror image of both. The standard look asks for 2. A maker names a colour as it looks, and so named, grass and brick
 are about twice as bright as the real ones. Under a true sky such a yard looked grey and near evening. The light the sky gives
-stays true: twice the light would fill every shadow. Three things hold it back:
+stays true: twice the light would fill every shadow. Four things hold it back:
 
 - It fades to 1 as the Sun sinks from 20 degrees, because at dusk the sky already outshines the ground.
 - It is 1 under a Moon.
 - A part of the sky that outshines sunlit ground is raised less. When all of it was raised alike, the glow round the Sun
   filled the picture.
+- The haze in the view volume is raised less as cloud covers the sky (`volume_aerial_decode.wgsl`), because the deck
+  behind it is drawn as bright as it is. Raised, it drew a bright line where the land meets the deck.
 
 Shaders ask `seen_brightness` (`records/observer.wgsl`). A ray that gathers light for the probes takes
 `EnvironmentReflection.light`, which is the true sky.
 
 Two things are left as they are. The reflection cube of a sky with cloud is stored already lit, so it stays at its true
-brightness, and a cloud provider that reads `environment_sky_radiance` as light is given the brighter sky.
+brightness, and a cloud provider that reads `environment_sky_radiance` as light is given the brighter sky. One that lights
+its clouds asks `environment_clear_sky_light`, which is the true one.
 
 ### Night
 
@@ -146,10 +149,14 @@ Sun to a flat disc. Fixed exposure and failed readings keep 1/1024 (`synthetic/e
 With a sky overlay, the meter compares against the open sky, so a cloud crossing the Sun does not pump the exposure. A
 view-volume frame built by hand must declare `with_overlay_exposure_adaptation` to get this. `with_overcast_adaptation`
 follows broad cloud instead, in display gain only: it exposes for the light under the whole sky and leaves the picture
-darker by half the loss of daylight, in stops, and by 1.25 at most (`atmosphere/overlay_exposure.wgsl`). Where the
-low-light key darkens a dim scene too, the darker of the two counts, not both: at dusk their sum was a black picture.
-The camera's eye is held against that same light. A deck outshines the ground it lights by 2.5 stops or more in any
-view, so under one the eye goes half of the way to it (`seen_light` in `synthetic/exposure_light.wgsl`).
+darker by half the loss of daylight, in stops, and by 1.6 at most (`atmosphere/overlay_exposure.wgsl`). In the open
+the bright west holds a picture of dusk down, and a deck hides it, so a dusk under cloud is darkened by up to 0.8 of a
+stop more. Without that a closed sky grew brighter as the Sun set. As night falls the low-light key takes over from both,
+because with their sum the dusk was black.
+The camera's eye is held against that same light. A deck outshines the ground it lights by 2.5 stops in any view, as it
+does in a photograph of such a day. The eye goes a tenth of the way to it, which keeps the deck's shape and leaves the
+ground softly lit. What outshines the deck itself is a lamp, and the eye follows that whole (`seen_light` in
+`synthetic/exposure_light.wgsl`).
 
 ## The air at the ground
 
@@ -222,10 +229,14 @@ texel, which is the default, or fewer taps from a mip chain of the sky. The chai
 
 ## The Sun's cascades round the camera
 
-`synthetic/shadow.rs` lays out ten square maps of 2048² centred on the camera, with radii from 4 m doubling to 2,048 m.
-The Sun moves every frame on a five-minute day, so caching these maps does not help. The rules:
+`synthetic/shadow.rs` lays out ten square maps of 2304² round the camera, with radii from 4 m doubling to 2,048 m. Every
+picture in flight draws into the one set, at 16 bits a texel, and a map is kept until something it shows has changed. The
+rules:
 
-1. **Layout ignores where the camera looks.** Each map snaps to whole texels and has a 16-texel guard band.
+1. **Layout ignores where the camera looks.** Each map has a 16-texel guard band and stands on a lattice 256 texels
+   apart, so a walk leaves it where it is for many pictures. Each map's lattice is shifted from its neighbours', so that
+   they do not all step in one picture. Where a map stands follows from the camera's place alone, never from how it got
+   there, so a jump, a rewind or a capture draws the same shadows.
 2. **Distance alone picks the cascade.** The choice blends over the outer quarter of each radius (`sun_cascade_choice`
    in `records/shadow_cascades.wgsl`). Choosing by which square holds a point fails at a low Sun, when fine squares
    cover far ground.
@@ -237,20 +248,40 @@ The Sun moves every frame on a five-minute day, so caching these maps does not h
    bounds. Bounds made a cactus's shadow blink, because its arms are wide and its trunk thin.
 6. **The maps of radius 16 m and less are drawn four times**, shifted by parts of a texel. A turning Sun slides the grid
    under each edge, and one drawing makes the edge creep and then jump a whole texel.
+7. **A map is drawn again only where a caster changed** (`synthetic/shadow/kept.rs`). It empties that patch and draws the
+   casters that reach it. Past half the map it draws the whole, because emptying a map costs less than loading it. A
+   caster that moved by less than a fifth of the map's texel waits, and what it owes adds up. So a drifting balloon's
+   shadow follows it to within a fifth of a texel at every distance, and a far map is drawn a few times a second.
+8. **The Sun turns by steps** of a twentieth of its own disc's radius, at another moment for each map. The softening of the
+   edge hides a step that small, on the shortest day a scene can set.
+9. **Depth is measured near the receivers.** A map spans from one radius below the camera to three above it. A caster
+   higher up is held at the near end, where it still casts, and a blocker that far away is measured in a coarser map
+   anyway. A device that cannot hold a caster there (`DEPTH_CLIP_CONTROL`) uses 32 bits and spans every caster.
+
+What a contribution draws is its own to report. `SceneContribution::caster_changes` says which of its casters came, went or
+moved, and by how much. One that doesn't say has every map drawn whole in every picture. Plants in wind report how far
+their leaves can have moved, a skinned figure the farthest any of its limbs or cloths did, and layered ground the patches
+that slide at the end of a ring. A plant that changes its level of detail is taken up within half a second.
+
+**Wind over a forest makes a fine map last a picture or two**, and then keeping it costs more than it saves: a map that is
+kept holds the plants on every side of the camera. So such a map is drawn for one picture. It is emptied, and holds only
+the part that picture reads and only the plants whose shadow the camera can see. Coarser maps outlast the wind and are
+kept as usual.
 
 `with_sun_shadow_profile(count, reach)` gives a view fewer cascades. The browser reads depth with single loads and
 native Metal with gathers. Gathers moved exact Chrome pixels, so keep both (`MappedSunFilter`). Rejected: cascades
-fitted to the view (they move as the camera turns), stepping the Sun (every shadow jumps), redrawing far maps less often
-(a drifting balloon's shadow falls behind), smoothing Sun visibility over frames (the same shadow leaves a trail), and
-variance or moment maps (they leak light). A scene may ask for one hard traced ray instead of the maps
-(`SunShadowMethod::Traced`); the maps are the default.
+fitted to the view (they move as the camera turns), stepping the Sun by as much as an edge can show (every shadow jumps),
+redrawing far maps every few pictures whatever moved (a drifting balloon's shadow falls behind), smoothing Sun visibility
+over frames (the same shadow leaves a trail), and variance or moment maps (they leak light). A scene may ask for one hard
+traced ray instead of the maps (`SunShadowMethod::Traced`); the maps are the default.
 
 ### What the caster height map holds
 
 One extra layer looks straight down: a 1024² map of 32 m texels holding the ground and what stands on it. Past the
 cascades' reach, and blended in over the last two fifths of it, a receiver marches this map toward the Sun
 (`horizon_visibility`). Below about 6° of Sun it can also darken near terrain, because a depth map cannot hold a ray
-that clips a distant crest.
+that clips a distant crest. The height below which air stands in shadow is read out of this map toward the Sun
+(`synthetic/air_shadow.wgsl`), and only when the map, its place or the Sun has changed.
 
 A height map treats everything as solid to the ground, so a balloon became a 200 m tower with a blinking stripe of
 shadow. List such mesh rows in `SyntheticScene::aloft_mesh_rows`; they cast in the cascades and stay out of this map.

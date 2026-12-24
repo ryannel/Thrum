@@ -8,8 +8,8 @@ use glam::Mat4;
 use thrum_render::{
     binding,
     contribution::{
-        ContributionFrame, EffectTime, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
-        SecondaryViewFrame, ShadowBounds, SunCasterVolume,
+        CasterChanges, CasterTargets, ContributionFrame, EffectTime, SceneShadowSurface,
+        SceneSurface, SecondaryShadowCascade, SecondaryViewFrame, ShadowBounds,
     },
 };
 use wgpu::util::DeviceExt;
@@ -21,6 +21,7 @@ use crate::foliage::{
 };
 use crate::{MeshPlacement, load::GpuMesh};
 
+mod casts;
 #[cfg(test)]
 mod colour_tests;
 mod coverage;
@@ -180,7 +181,7 @@ pub(super) struct Pipelines {
     coverage: Option<coverage::Probe>,
     pub(super) sun_draws: Cell<usize>,
     forward: ForwardPipelines,
-    shadow: Option<[thrum_render::runtime::RenderPipeline; 3]>,
+    shadow: CasterTargets<[thrum_render::runtime::RenderPipeline; 3]>,
     secondary_shadow: Vec<Option<[thrum_render::runtime::RenderPipeline; 3]>>,
     forward_group: wgpu::BindGroupLayout,
     shadow_group: wgpu::BindGroupLayout,
@@ -228,6 +229,7 @@ pub(super) struct Batch {
     visible: Cell<bool>,
     pending: Cell<Option<History>>,
     retained: Cell<Option<History>>,
+    casts: casts::Casts,
 }
 
 /// Which Sun caster pipeline a batch draws with.
@@ -597,9 +599,9 @@ impl Pipelines {
                 cutout,
                 secondary,
             },
-            shadow: surface
-                .shadow
-                .map(|shadow| Self::caster(device, shadow, &shadow_group)),
+            shadow: CasterTargets::without_lamps(surface, |shadow| {
+                Self::caster(device, *shadow, &shadow_group)
+            }),
             secondary_shadow,
             forward_group: forward_group.into_raw(),
             shadow_group: shadow_group.into_raw(),
@@ -649,7 +651,7 @@ impl Pipelines {
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     buffers: &vertices(),
                 },
-                primitive: super::caster_primitive(),
+                primitive: super::caster_primitive(&surface),
                 depth_stencil: Some(caster_depth(&surface)),
                 multisample: wgpu::MultisampleState::default(),
                 fragment: entry.map(|entry| wgpu::FragmentState {
@@ -801,6 +803,7 @@ impl Pipelines {
             visible: Cell::new(false),
             pending: Cell::new(None),
             retained: Cell::new(None),
+            casts: casts::Casts::default(),
         }
     }
 
@@ -891,9 +894,10 @@ impl Pipelines {
         &self,
         batch: &Batch,
         pass: &mut wgpu::RenderPass<'_>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
     ) -> bool {
-        let Some(pipelines) = self.shadow.as_ref().filter(|_| batch.casts_shadows) else {
+        let pipelines = self.shadow.get(cascade);
+        let Some(pipelines) = pipelines.filter(|_| batch.casts_shadows) else {
             return false;
         };
         let count = if batch.detail.is_some() {
@@ -906,7 +910,7 @@ impl Pipelines {
             &stage.caster_boxes,
             count,
             batch.coarse_by_impostor.get(),
-            cascade.filter(|_| batch.detail.is_some()).as_ref(),
+            cascade.filter(|_| batch.detail.is_some()),
         );
         drop(stage);
         if runs.is_empty() {
@@ -927,7 +931,7 @@ impl Pipelines {
         batch: &Batch,
         pass: &mut wgpu::RenderPass<'_>,
         index: usize,
-        cascade: SecondaryShadowCascade,
+        cascade: &SecondaryShadowCascade,
     ) -> bool {
         if !batch.casts_shadows {
             return false;
@@ -943,7 +947,7 @@ impl Pipelines {
         } else {
             batch.total_instances
         };
-        let count = select::view_shadow_count(batch.active_bounds.get(), selected, &cascade);
+        let count = select::view_shadow_count(batch.active_bounds.get(), selected, cascade);
         if count == 0 {
             return false;
         }
@@ -1083,35 +1087,17 @@ pub(super) fn geometry_casts(crown_m: f32, cascade: &impl CasterVolume) -> bool 
 pub(super) struct Caster {
     pub(super) bounds: Option<ShadowBounds>,
     pub(super) crown_m: f32,
-    /// The box, extruded away from the Sun, can reach the main camera's receiver frustum
-    /// ([`SunCasterVolume`]). Admission and tier stay rotation-invariant; this only spares the
-    /// main camera's cascades a caster whose shadow cannot land on anything it sees.
-    pub(super) receives: bool,
 }
 
 impl Caster {
     pub(super) fn new(bounds: Option<ShadowBounds>, crown_m: f32) -> Self {
-        Self {
-            bounds,
-            crown_m,
-            receives: true,
-        }
+        Self { bounds, crown_m }
     }
 
-    /// Mark whether the caster's shadow can reach the main camera's receivers.
-    pub(super) fn with_receivers(self, receivers: Option<&SunCasterVolume>) -> Self {
-        Self {
-            receives: receivers
-                .is_none_or(|volume| self.bounds.is_none_or(|bounds| volume.overlaps(bounds))),
-            ..self
-        }
-    }
-
-    /// Conservative volume test; a caster without a box is kept. In a main-camera cascade a
-    /// caster whose shadow misses the camera's receivers is skipped as well.
+    /// Conservative volume test; a caster without a box is kept. Whether the camera sees where
+    /// the shadow falls does not matter: the map outlives this picture, and the camera may turn.
     pub(super) fn reaches(self, cascade: &impl CasterVolume) -> bool {
-        (self.receives || !cascade.main_camera_cascade())
-            && self.bounds.is_none_or(|bounds| cascade.overlaps(bounds))
+        self.bounds.is_none_or(|bounds| cascade.overlaps(bounds))
     }
 }
 
@@ -1177,13 +1163,17 @@ impl Batch {
         }
     }
 
-    pub(super) fn in_caster_view(&self, view: Option<SecondaryShadowCascade>) -> bool {
+    pub(super) fn in_caster_view(&self, view: Option<&SecondaryShadowCascade>) -> bool {
         view.zip(self.active_bounds.get())
             .is_none_or(|(view, bounds)| view.overlaps(bounds))
     }
 
     pub(super) fn caster_bounds(&self) -> Option<ShadowBounds> {
         self.active_bounds.get().filter(|_| self.casts_shadows)
+    }
+
+    pub(super) fn caster_changes(&self, changes: &mut CasterChanges) {
+        self.casts.changes(changes);
     }
 
     pub(super) fn gpu_instance_buffer_bytes(&self) -> u64 {
@@ -1236,15 +1226,9 @@ impl Batch {
 
         self.fading.set(0);
         self.whole_drops.set(0);
-        let (active_count, caster_count) = if self.detail.is_some() {
+        let (active_count, caster_count, casters) = if self.detail.is_some() {
             let mut stage = self.stage.borrow_mut();
-            let out = stage.stage_main(
-                view,
-                cell_visible,
-                previous.is_some(),
-                frame.sun_casters.as_ref(),
-                stats,
-            );
+            let out = stage.stage_main(view, cell_visible, previous.is_some(), stats);
             if out.write_buffer {
                 let bytes: &[u8] = bytemuck::cast_slice(stage.main_uploaded_slice());
                 queue.write_buffer(&self.instances, 0, bytes);
@@ -1253,12 +1237,15 @@ impl Batch {
             }
             self.fading.set(out.fading);
             self.whole_drops.set(out.whole_drops);
-            (out.visible_count, out.caster_count)
+            (out.visible_count, out.caster_count, out.casters)
         } else if cell_visible {
-            (self.total_instances, self.total_instances)
+            (self.total_instances, self.total_instances, 0)
         } else {
-            (0, self.total_instances)
+            (0, self.total_instances, 0)
         };
+        let cast = self.caster_bounds().filter(|_| caster_count > 0);
+        self.casts
+            .stage(current, casters, cast, frame.history_reset);
 
         self.caster_active_count.set(caster_count);
         self.main_active_count.set(active_count);
@@ -1325,6 +1312,7 @@ impl Batch {
 
     pub(super) fn submitted(&self, stats: &mut crate::FoliageStagingStats) {
         self.retained.set(self.pending.take());
+        self.casts.submitted();
         self.stage.borrow_mut().submitted(stats);
     }
 

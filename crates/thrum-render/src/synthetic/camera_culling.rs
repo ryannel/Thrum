@@ -453,6 +453,7 @@ impl PreparedSynthetic {
                     range: 0..1,
                     view: &prepass.depth,
                     clear: 0.0,
+                    renewed: false,
                 }),
                 self.key.device_generation,
                 timings,

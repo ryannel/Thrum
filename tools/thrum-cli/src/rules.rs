@@ -95,7 +95,7 @@ impl Cargo<'_> {
 }
 
 /// The compiler of the game in `directory`: the one its `rust-toolchain.toml` names, which rustup
-/// downloads when it is missing, saying so. Without rustup it is the `rustc` on PATH.
+/// installs when it is missing, saying so. Without rustup it is the `rustc` on PATH.
 pub(crate) fn compiler(
     explicit: Option<std::ffi::OsString>,
     directory: &Path,
@@ -103,14 +103,27 @@ pub(crate) fn compiler(
     if let Some(compiler) = explicit {
         return Ok(compiler);
     }
-    let Ok(found) = Command::new("rustup")
-        .args(["which", "rustc"])
-        .current_dir(directory)
-        .stderr(std::process::Stdio::inherit())
-        .output()
-    else {
+    let which = || {
+        // To install one here is something that rustup is going to stop doing.
+        Command::new("rustup")
+            .args(["which", "rustc"])
+            .env("RUSTUP_AUTO_INSTALL", "0")
+            .current_dir(directory)
+            .output()
+    };
+    let Ok(mut found) = which() else {
         return Ok("rustc".into());
     };
+    if !found.status.success() {
+        let installed = Command::new("rustup")
+            .args(["toolchain", "install"])
+            .current_dir(directory)
+            .stdout(std::process::Stdio::null())
+            .status();
+        if installed.is_ok_and(|ended| ended.success()) {
+            found = which()?;
+        }
+    }
     if !found.status.success() {
         return Err(crate::refusal::Refusal::new(
             "missing-tool",
@@ -1005,7 +1018,7 @@ fn clippy_refusal(
     report.trim_end().to_owned().into()
 }
 
-fn sha256(text: &str) -> String {
+pub(crate) fn sha256(text: &str) -> String {
     use sha2::{Digest as _, Sha256};
     format!("{:x}", Sha256::digest(text))
 }

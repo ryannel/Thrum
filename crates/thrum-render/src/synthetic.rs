@@ -108,6 +108,7 @@ pub mod screen_reflection;
 pub(crate) mod secondary;
 mod shadow;
 pub(crate) mod stars;
+mod sun_passes;
 mod taau;
 mod target;
 mod target_inputs;
@@ -130,7 +131,7 @@ pub use view::{JITTER_FRAMES, Reconstruction};
 
 pub(crate) use air_shadow::AIR_SHADOW_PASS;
 
-use air_shadow::{AirShadowPrepared, AirShadowTarget};
+use air_shadow::AirShadowPrepared;
 use cluster::ClusterTable;
 pub use cluster::{LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, SyntheticPointLight};
 use cluster_gpu::ClusterCompute;
@@ -147,7 +148,7 @@ use history_gpu::TransformHistory;
 use mesh_arena::{ArenaLimits, MeshArena};
 use mesh_route::{BucketRoute, MeshSelection, admit_meshes};
 pub use scene_apply::{PictureRows, SceneApplyReport};
-use shadow::{CasterBox, CasterDraw, CasterDraws, ShadowPrepared, ShadowTarget};
+use shadow::{CasterBox, ShadowPrepared, ShadowTarget};
 use stars::{StarPrepared, StarTarget};
 use upload::{InstanceUpload, PackedInstances};
 pub use view::SyntheticView;
@@ -518,8 +519,6 @@ pub struct InstanceUploadReport {
     pub changed_rows: usize,
     /// Malformed presentation rows kept at their previously valid GPU value.
     pub dropped_invalid: usize,
-    /// Active casters flattened to a prepared cascade depth plane.
-    pub clamped_shadow_casters: usize,
     /// Queue write calls made for this update.
     pub writes: usize,
     /// Payload bytes enqueued, including unchanged rows in a full fallback.
@@ -673,8 +672,8 @@ struct SceneContext<'a> {
     readback: Option<&'a mut PixelReadback>,
     contribution: Option<&'a mut (dyn SceneContribution + 'static)>,
     contribution_frame: ContributionFrame,
-    shadow_written: bool,
-    cooked_shadow_fit: Option<shadow::FittedShadow>,
+    /// What this recording draws into the Sun's maps, chosen before the first pass that asks.
+    sun: Option<shadow::Recording>,
     exposure_side: usize,
     overlay_written: bool,
 }
@@ -707,175 +706,6 @@ impl SceneContext<'_> {
             self.timings.as_deref_mut(),
             self.overlay_written || self.prepared.effect_graph().sky_overlays.is_empty(),
         )
-    }
-
-    /// Write this recording's Sun fit once, before the first pass that reads
-    /// the caster views; whether the cooked contribution draws into it.
-    fn shadow_fit(&mut self) -> Result<Option<&shadow::FittedShadow>, RenderError> {
-        let shadow = self
-            .prepared
-            .shadow
-            .as_ref()
-            .ok_or(RenderError::GraphPassMismatch)?;
-        if !self.shadow_written {
-            let bounds = self
-                .contribution
-                .as_deref()
-                .and_then(SceneContribution::shadow_bounds);
-            self.cooked_shadow_fit =
-                shadow.write_recording(bounds, self.prepared.cascade_casters());
-            self.shadow_written = true;
-        }
-        Ok(self.cooked_shadow_fit.as_ref())
-    }
-
-    /// Every Sun pass's caster list, against the views this recording fits.
-    fn caster_cull(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
-        self.shadow_fit()?;
-        let (culling, _) = self
-            .prepared
-            .caster_culling
-            .as_ref()
-            .ok_or(RenderError::GraphPassMismatch)?;
-        let count = self.prepared.shadow_cascade_count() as usize;
-        let refracted = self
-            .prepared
-            .shadow
-            .as_ref()
-            .is_some_and(ShadowPrepared::has_refracted_view);
-        let result = culling.encode_layers(
-            self.encoder,
-            self.generation,
-            pass,
-            self.timings.as_deref_mut(),
-            (0..count)
-                .chain(std::iter::once(shadow::HEIGHT_LAYER))
-                .chain(refracted.then_some(shadow::MAPS)),
-        );
-        result?.then_some(()).ok_or(RenderError::GraphPassMismatch)
-    }
-
-    fn shadow(&mut self, index: usize, pass: &CompiledPass) -> Result<(), RenderError> {
-        let contribution_cascade = self.shadow_fit()?.map(|fit| fit.caster_volume(index));
-        let shadow = self
-            .prepared
-            .shadow
-            .as_ref()
-            .ok_or(RenderError::GraphPassMismatch)?;
-        let shadow_target = self
-            .target
-            .shadow
-            .as_ref()
-            .ok_or(RenderError::GraphPassMismatch)?;
-        let (cascade, _) = shadow::layer_sample(index, shadow::MAPS);
-        let prepared = &self.prepared;
-        let arena = &prepared.mesh_arena;
-        let buffers = arena.buffers().ok_or(RenderError::GraphPassMismatch)?;
-        // Every admitted caster draws, on screen or not: the route's members,
-        // or the cube over the physical rows.
-        let (indices, base_vertex) = prepared.cube_draw.clone();
-        let cube = [CasterDraw {
-            bucket: 0,
-            member_offset: 0,
-            indices,
-            base_vertex,
-            instances: prepared.instance_upload.active_count(),
-        }];
-        let caster_draws = |cascade: usize| -> Result<_, RenderError> {
-            Ok(CasterDraws {
-                indices: &buffers.indices,
-                two_sided: prepared.instance_upload.two_sided_count() != 0,
-                members: prepared.shadow_members.as_ref(),
-                culled: match &prepared.caster_culling {
-                    Some((culling, groups)) => Some(
-                        groups
-                            .get(cascade)
-                            .zip(culling.lists().nth(cascade).map(|(_, args)| args))
-                            .ok_or(RenderError::GraphPassMismatch)?,
-                    ),
-                    None => None,
-                },
-                draws: prepared.bucket_route.as_ref().map_or(&cube, |route| {
-                    if cascade == shadow::HEIGHT_LAYER {
-                        route.height_caster_draws()
-                    } else {
-                        route.caster_draws()
-                    }
-                }),
-            })
-        };
-        let casters = caster_draws(cascade)?;
-        let refracted = (index == shadow::HEIGHT_LAYER && shadow.has_refracted_view())
-            .then(|| caster_draws(shadow::MAPS))
-            .transpose()?;
-        let contribution =
-            self.contribution.as_deref().zip(contribution_cascade).map(
-                |(contribution, cascade)| shadow::CasterContribution::Main(contribution, cascade),
-            );
-        // A pass that encodes no caster draw only clears its layer. Tile-based
-        // GPUs write no trustworthy timestamp pair for it, so it reserves none
-        // and the batch records it as cleared in its place.
-        let culled = casters.culled.is_some();
-        // A contribution without caster bounds has selected no casters this frame.
-        let contributes = self
-            .contribution
-            .as_deref()
-            .is_some_and(|contribution| contribution.shadow_bounds().is_some());
-        let synthetic = casters
-            .draws
-            .iter()
-            .chain(refracted.iter().flat_map(|view| view.draws))
-            .any(|draw| shadow::caster_command(draw, culled).is_some());
-        let draws = (contribution.is_some() && contributes) || synthetic;
-        let reserved = draws && self.timings.is_some();
-        let timings = match self.timings.as_deref_mut() {
-            Some(timings) if !draws => {
-                timings.record_cleared_pass(self.generation, &pass.name, pass.timing)?;
-                None
-            }
-            timings => timings,
-        };
-        let shadow_owners = timings.as_ref().map(|_| {
-            let live_contrib = (contribution.is_some() && contributes).then(|| {
-                self.contribution
-                    .as_deref()
-                    .map_or_else(crate::timing::PassOwners::none, |entry| {
-                        entry.pass_owners(crate::timing::ContributedPass::Shadow)
-                    })
-            });
-            crate::timing::ContributionOwners::resolve_fused_live(
-                crate::timing::FusedPassRole::Shadow,
-                synthetic,
-                false,
-                live_contrib.as_ref(),
-            )
-        });
-        let contributed = shadow.encode_cascade(
-            self.encoder,
-            shadow_target,
-            prepared.history.read_group(),
-            &casters,
-            refracted.as_ref(),
-            self.generation,
-            index,
-            pass,
-            self.graph_ids
-                .shadow
-                .as_ref()
-                .ok_or(RenderError::GraphPassMismatch)?,
-            timings.map(|timings| (timings, shadow_owners.as_ref())),
-            contribution,
-        )?;
-        // A contribution may cull a layer it overlaps; the pass then received no
-        // draw, and its reserved pair is never read.
-        if reserved
-            && !synthetic
-            && !contributed
-            && let Some(timings) = self.timings.as_deref_mut()
-        {
-            timings.void_last_pass(self.generation, &pass.name)?;
-        }
-        Ok(())
     }
 
     fn opaque(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
@@ -943,20 +773,18 @@ impl SceneContext<'_> {
     }
 
     fn air_shadow(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
-        let (air, target) = (self.prepared.air_shadow.as_ref())
-            .zip(self.target.air_shadow.as_ref())
-            .ok_or(RenderError::GraphPassMismatch)?;
+        self.record_sun()?;
+        let air = (self.prepared.air_shadow.as_ref()).ok_or(RenderError::GraphPassMismatch)?;
+        if !self.sun.as_ref().is_some_and(shadow::Recording::heights) {
+            if let Some(timings) = self.timings.as_deref_mut() {
+                timings.record_cleared_pass(self.generation, &pass.name, pass.timing)?;
+            }
+            return Ok(());
+        }
         let resource =
             (self.graph_ids.air_shadow.as_ref()).ok_or(RenderError::GraphPassMismatch)?;
         let timings = self.timings.as_deref_mut();
-        air.encode(
-            self.encoder,
-            target,
-            self.generation,
-            pass,
-            resource,
-            timings,
-        )
+        air.encode(self.encoder, self.generation, pass, resource, timings)
     }
 
     fn cluster(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
@@ -1682,8 +1510,8 @@ impl PreparedSynthetic {
         if let Some(shadow) = self.shadow.as_mut() {
             shadow.update(
                 &view,
-                (&scene.instances, self.caster_boxes.as_deref()),
                 packed_light_direction(&light_data),
+                presentation_alpha,
             )?;
         }
         self.history.synchronize_key(crate::history::HistoryKey {
@@ -1836,8 +1664,27 @@ impl PreparedSynthetic {
             .as_ref()
             .map(|p| (p.rays_per_frame(), p.memory_bytes()))
     }
+
+    /// The rows the Sun's maps are drawn from.
+    fn caster_rows(&self) -> shadow::kept::Rows<'_> {
+        let (records, places) = self.instance_upload.placed_rows();
+        shadow::kept::Rows {
+            records,
+            places,
+            casters: self.caster_boxes.as_deref(),
+            two_sided: self.instance_upload.two_sided_count() != 0,
+        }
+    }
+
     /// Take the mesh each changed row draws, before anything fits a view to it.
     pub(crate) fn follow_meshes(&mut self, instances: &[InstanceRecord], changed_slots: &[u32]) {
+        if let Some(shadow) = &self.shadow {
+            let rows = self.caster_rows();
+            let mut kept = shadow.kept();
+            for &slot in changed_slots {
+                kept.note(slot, &rows, false);
+            }
+        }
         if let (Some(route), Some(boxes)) = (&mut self.bucket_route, &mut self.caster_boxes) {
             route.follow_meshes(&self.mesh_arena, instances, changed_slots, boxes);
         }
@@ -1857,20 +1704,17 @@ impl PreparedSynthetic {
         changed_slots: &[u32],
     ) -> Result<InstanceUploadReport, RenderError> {
         self.follow_meshes(instances, changed_slots);
-        let shadow = self.shadow.as_ref();
         let boxes = self.caster_boxes.as_deref();
-        let report = self.instance_upload.replace(
-            queue,
-            instances,
-            changed_slots,
-            boxes,
-            |slot, instance| {
-                instance.is_active()
-                    && shadow.is_some_and(|shadow| {
-                        !shadow.contains_caster(instance, caster_box(boxes, slot))
-                    })
-            },
-        )?;
+        let report = self
+            .instance_upload
+            .replace(queue, instances, changed_slots, boxes)?;
+        if let Some(shadow) = &self.shadow {
+            let mut kept = shadow.kept();
+            let rows = self.caster_rows();
+            for &slot in changed_slots {
+                kept.follow(slot, &rows);
+            }
+        }
         if let Some(visibility) = &mut self.visibility {
             visibility.set_active(queue, self.instance_upload.active_count());
         }
@@ -2112,8 +1956,7 @@ impl PreparedSynthetic {
             readback: None,
             contribution: None,
             contribution_frame: self.contribution_frame(target.drawn),
-            cooked_shadow_fit: None,
-            shadow_written: false,
+            sun: None,
             overlay_written: false,
             exposure_side: self.history.write_side(),
         })
@@ -2178,8 +2021,7 @@ impl PreparedSynthetic {
             readback,
             contribution,
             contribution_frame: self.contribution_frame(target.drawn),
-            cooked_shadow_fit: None,
-            shadow_written: false,
+            sun: None,
             overlay_written: false,
             exposure_side: self.history.write_side(),
         })
@@ -2358,7 +2200,7 @@ pub struct OffscreenTarget {
     view_bind_group: wgpu::BindGroup,
     aux_buffer: wgpu::Buffer,
     shadow: Option<ShadowTarget>,
-    air_shadow: Option<AirShadowTarget>,
+    air_shadow: Option<wgpu::Texture>,
     volume_group: Option<wgpu::BindGroup>,
     visibility: Option<VisibilityTarget>,
     occlusion: Option<camera_culling::PrepassCulling>,
@@ -2407,7 +2249,7 @@ impl OffscreenTarget {
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
     #[must_use]
     pub fn air_shadow_witness(&self) -> Option<&wgpu::Texture> {
-        let texture = self.textures.texture(self.ids.air_shadow.as_ref()?)?;
+        let texture = self.air_shadow.as_ref()?;
         texture
             .usage()
             .contains(wgpu::TextureUsages::COPY_SRC)
@@ -2416,7 +2258,7 @@ impl OffscreenTarget {
 
     #[cfg(feature = "creation-counters")]
     pub(crate) fn shadow_witness(&self) -> Option<&wgpu::Texture> {
-        let texture = self.textures.texture(self.ids.shadow.as_ref()?)?;
+        let texture = self.shadow.as_ref()?.array_view.texture();
         texture
             .usage()
             .contains(wgpu::TextureUsages::COPY_SRC)
@@ -2638,7 +2480,6 @@ impl OffscreenTarget {
                 .pack_aux(width, height),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
-        let (shadow, air_shadow) = prepared.prepare_target_shadows(device, &textures, &ids)?;
         let prepass_depth = ids
             .prepass_depth
             .as_ref()
@@ -2687,24 +2528,28 @@ impl OffscreenTarget {
             }
             (None, ..) => view_entries.extend(camera_culling::visible_entry(visibility.as_ref())),
         }
-        if let (Some((samples, filter_sampler)), Some(target_shadow)) = (&prepared.shadow, &shadow)
-        {
+        if let Some(sun) = &prepared.shadow {
             view_entries.extend([
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: samples.as_entire_binding(),
+                    resource: sun.samples.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&target_shadow.array_view),
+                    resource: wgpu::BindingResource::TextureView(&sun.maps.array_view),
                 },
                 wgpu::BindGroupEntry {
                     binding: shadow::FILTER_SAMPLER_BINDING,
-                    resource: wgpu::BindingResource::Sampler(filter_sampler),
+                    resource: wgpu::BindingResource::Sampler(&sun.filter_sampler),
                 },
             ]);
         }
-        view_entries.extend(air_shadow.as_ref().map(AirShadowTarget::view_entry));
+        view_entries.extend(
+            prepared
+                .air_shadow
+                .as_ref()
+                .map(AirShadowPrepared::view_entry),
+        );
         let secondary = prepared
             .secondary
             .iter()
@@ -2761,9 +2606,12 @@ impl OffscreenTarget {
             display,
             view_bind_group,
             aux_buffer: aux,
-            volume_group: prepared.prepare_target_volume(device, shadow.as_ref()),
-            shadow,
-            air_shadow,
+            volume_group: prepared.prepare_target_volume(device),
+            shadow: prepared.shadow.as_ref().map(|sun| sun.maps.clone()),
+            air_shadow: prepared
+                .air_shadow
+                .as_ref()
+                .map(|air| air.heights().clone()),
             visibility,
             occlusion,
             culling_stats: camera_culling::CullingStats::new(

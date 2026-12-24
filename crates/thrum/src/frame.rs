@@ -3,6 +3,7 @@ pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
 pub(crate) mod cloth;
+pub(crate) mod draw3d;
 pub(crate) mod figure;
 pub(crate) mod held;
 pub(crate) mod input;
@@ -20,6 +21,7 @@ mod request;
 pub(crate) mod seats;
 pub(crate) mod shader;
 pub(crate) mod shape;
+pub(crate) mod sight;
 pub(crate) mod sky;
 pub(crate) mod spot;
 pub(crate) mod standing;
@@ -334,6 +336,8 @@ pub struct FrameCallback {
     capture: Vec<(Option<InputContext>, bool)>,
     pub(crate) touch: Vec<(Option<InputContext>, &'static [touch::TouchBinding])>,
     pub(crate) actions: Vec<actions::ActionMap>,
+    /// Whether it is the scene's own [`PauseMenu`].
+    is_menu: bool,
 }
 
 #[doc(hidden)]
@@ -458,6 +462,8 @@ pub struct FrameContext<'a> {
     pub(crate) session: &'a crate::game::multiplayer::screen::ScreenSession,
     interface: &'a RefCell<ui::Interface>,
     offered: menu::Offered<'a>,
+    /// Whether the scene has a [`PauseMenu`].
+    has_menu: bool,
     asked_options: &'a RefCell<Vec<crate::runtime::ValueRef>>,
     window: &'a RefCell<window::Window>,
     requested_scene: &'a RefCell<Option<crate::runtime::ValueRef>>,
@@ -527,6 +533,10 @@ impl Need {
             id: std::any::TypeId::of::<T>(),
             name: crate::names::type_name::<T>(),
         }
+    }
+
+    pub(crate) fn draws3d(&self) -> bool {
+        self.id == std::any::TypeId::of::<draw3d::Draw3d<'static>>()
     }
 }
 
@@ -981,6 +991,7 @@ impl FrameCallback {
             capture: Vec::new(),
             touch: Vec::new(),
             actions: Vec::new(),
+            is_menu: false,
         }
     }
 }
@@ -1035,6 +1046,7 @@ macro_rules! functions {
                     capture,
                     touch,
                     actions,
+                    is_menu: false,
                 }
             }
         }
@@ -1274,9 +1286,13 @@ impl ScreenState {
         )
     }
 
-    /// Going back in time leaves no kick of what has not happened yet.
+    /// Going back in time leaves no kick or mark of what has not happened yet.
     pub(crate) fn drop_kicks(&mut self) {
-        self.looks.get_mut().models.still();
+        let looks = self.looks.get_mut();
+        looks.models.still();
+        if let Some(drawn) = &mut looks.drawn3d {
+            drawn.rewind();
+        }
         if let Some(mut camera) = self.value::<crate::Camera3d>() {
             camera.still();
             self.set_value(camera);
@@ -1342,6 +1358,15 @@ impl ScreenState {
                 .iter()
                 .any(|(kind, _)| kinds.contains(kind))
         })
+    }
+
+    /// What a frame function that takes `Draw3d` brought with it.
+    pub(crate) fn draws3d(callbacks: &[FrameCallback]) -> Option<draw3d::UsesDraw3d> {
+        let kind = std::any::TypeId::of::<draw3d::UsesDraw3d>();
+        let mut screens = callbacks.iter().flat_map(|callback| &callback.screens);
+        let &(_, make) = screens.find(|(screen, _)| *screen == kind)?;
+        let made = make().into_inner().downcast::<draw3d::UsesDraw3d>();
+        made.ok().map(|made| *made)
     }
 
     /// Change a value this screen holds, if it has one.
@@ -1425,6 +1450,7 @@ impl ScreenState {
         self.seats.own.set(false);
         let (kind, initialize) = input::context_value();
         self.values.entry(kind).or_insert_with(initialize);
+        let has_menu = callbacks.iter().any(|callback| callback.is_menu);
         for callback in callbacks {
             for &(kind, make) in &callback.screens {
                 self.values.entry(kind).or_insert_with(make);
@@ -1464,6 +1490,7 @@ impl ScreenState {
                 save_prefabs: saves.2,
                 interface: &self.interface,
                 offered,
+                has_menu,
                 asked_options: &self.asked_options,
                 window: &self.window,
                 player: self.player.unwrap_or(crate::Player::FIRST),

@@ -15,6 +15,7 @@ pub(super) fn prepare(
     let device = surface.device;
     let sun = view
         .shadow
+        .as_ref()
         .map(|shadow| super::prepare_shadow(device, shadow, geometry));
     // Use this view's own cascades and sky. The primary water path is
     // absent in a clipped, reflected opaque pass.

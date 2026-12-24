@@ -200,6 +200,7 @@ fn compile(
             .map_err(|_| "the linker query did not finish")?;
         Ok((artifacts?, linker?))
     })?;
+    crate::editor::learn(cargo, Some(set), &artifacts);
     let mut linker = linker;
     let units = crate::rules::warm::units(&artifacts);
     let mut game_rlib: Option<PathBuf> = None;

@@ -158,7 +158,6 @@ fn solid(sample: &FrameSample) -> Solid {
         },
         dropped_lights: sample.dropped_light_references as u64,
         clamped_lights: sample.clamped_light_channels,
-        clamped_casters: sample.clamped_shadow_casters,
     }
 }
 

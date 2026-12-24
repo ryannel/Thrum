@@ -13,9 +13,9 @@ use super::{
     RayStructureSelection, RenderError, RetainedRayMeshes, SCENE_FORMAT, SYNTHETIC_REVISION,
     SdrToneStage, ShadowPrepared, ShadowSelection, StarPrepared, SunShadowMethod, SurfaceParts,
     SyntheticScene, TextureClasses, TransformHistory, VIEW_BYTES, VIEW_SLOTS, abi, admit_meshes,
-    camera_culling, caster_box, checked_display_gain, cluster, draw_witness_usage, forward,
-    history_gpu, mesh_arena, mesh_rows, native_witness, pack_frame_lighting,
-    packed_light_direction, raytrace, scene_source, shadow, storage_buffer, taau, temporal,
+    camera_culling, checked_display_gain, cluster, draw_witness_usage, forward, history_gpu,
+    mesh_arena, mesh_rows, native_witness, pack_frame_lighting, packed_light_direction, raytrace,
+    scene_source, storage_buffer, taau, temporal,
 };
 use crate::abi::AbiError;
 use crate::atmosphere::{AtmospherePrepared, CloudPrepared, ground_band};
@@ -301,7 +301,7 @@ impl PreparedSynthetic {
             bytemuck::cast_slice(&packed_instances.rows),
             instance_bytes,
         );
-        let mut instance_upload = InstanceUpload::new(
+        let instance_upload = InstanceUpload::new(
             instance_buffer,
             packed_instances,
             &scene.instances,
@@ -568,19 +568,19 @@ impl PreparedSynthetic {
                 direction,
                 refraction,
                 &instance_layout,
+                shadow_selection.sun == SunShadowMethod::Maps || sun_path.is_some() || view_volume,
             )?)
         } else {
             None
         };
-        let air_shadow = (shadow.is_some() && atmosphere.is_some() && !view_volume).then(|| {
-            AirShadowPrepared::new(device, shadow::SAMPLE_BYTES as u64, DIRECTIONAL_BYTES)
-        });
-        if let Some(shadow) = shadow.as_ref() {
-            instance_upload.seed_shadow_clamps(&scene.instances, |slot, instance| {
-                instance.is_active()
-                    && !shadow.contains_caster(instance, caster_box(caster_boxes.as_deref(), slot))
-            });
-        }
+        #[cfg(all(feature = "creation-counters", target_os = "macos"))]
+        let copy_heights = capabilities.observe_ray_preparation;
+        #[cfg(not(all(feature = "creation-counters", target_os = "macos")))]
+        let copy_heights = false;
+        let air_shadow = shadow
+            .as_ref()
+            .filter(|_| atmosphere.is_some() && !view_volume)
+            .map(|shadow| AirShadowPrepared::new(device, shadow, &directional, copy_heights));
         let views: Vec<wgpu::TextureView> = classes
             .arrays()
             .iter()
@@ -1425,7 +1425,7 @@ fn light_layout_entries(
     let mut light_entries = vec![
         binding::uniform(
             slots::LIGHT,
-            wgpu::ShaderStages::FRAGMENT,
+            wgpu::ShaderStages::VERTEX_FRAGMENT,
             DIRECTIONAL_BYTES,
         ),
         binding::storage(
@@ -1448,7 +1448,7 @@ fn light_layout_entries(
         ),
         binding::uniform(
             slots::ENVIRONMENT_LIGHT,
-            wgpu::ShaderStages::FRAGMENT,
+            wgpu::ShaderStages::VERTEX_FRAGMENT,
             ENVIRONMENT_BYTES,
         ),
     ];

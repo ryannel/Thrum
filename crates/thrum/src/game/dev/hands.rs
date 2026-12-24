@@ -791,6 +791,10 @@ fn group_rows<'a>(
                                 row["note"] = json!(note);
                             }
                         }
+                        Works::Waits { asks, .. } => {
+                            row["keys of"] = json!(control.label);
+                            row["note"] = json!(asks);
+                        }
                     }
                     if let Some(value) = control.works.shown() {
                         row["value"] = value.into();

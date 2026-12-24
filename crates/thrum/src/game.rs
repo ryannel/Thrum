@@ -57,6 +57,11 @@ pub(crate) mod recording;
 pub use recording::Recording;
 #[cfg(feature = "play")]
 mod play;
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) use play::hosted::drawn3d::{HOST_DRAWN3D, HostDrawn3d};
 pub(crate) mod reload;
 #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
 pub use play::{__dev_deliver_game, __dev_run_mac_host};
@@ -694,7 +699,10 @@ impl Game {
         let mut events = frames
             .iter()
             .flatten()
-            .any(|callback| callback.reads_events)
+            // What draws in 3D can name an entity that went in this tick.
+            .any(|callback| {
+                callback.reads_events || callback.needs.iter().any(crate::frame::Need::draws3d)
+            })
             .then(crate::frame::EventRing::default);
         let (mut program, mut registry, systems) = Program::compile(
             Names(names),

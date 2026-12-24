@@ -228,6 +228,40 @@ fn a_pad_alone_goes_all_the_way_through_the_menu() {
     assert!(seen(&game).ticks > held, "and the game goes on");
 }
 
+/// The pages lie on both sides of this one, and still a shoulder is a button like any other.
+#[test]
+fn a_shoulder_is_the_answer_while_an_action_waits_and_turns_the_page_after() {
+    let scratch = Scratch::new("sdk-pause-shoulders");
+    let mut game = game(&scratch);
+    game.step().unwrap();
+    tap(&mut game, Key::Escape);
+    click_on(&mut game, "Options");
+    press(&mut game, Pad::RIGHT_SHOULDER);
+    click_on(&mut game, "Jump");
+    press(&mut game, Pad::LEFT_SHOULDER);
+    assert_eq!(game.screen().shown("Jump").as_deref(), Some("Space, LB"));
+    click_on(&mut game, "Run fast");
+    press(&mut game, Pad::RIGHT_SHOULDER);
+    assert_eq!(game.screen().shown("Run fast").as_deref(), Some("Q, RB"));
+
+    // It is no way for a stick to go, which goes on waiting.
+    click_on(&mut game, "Go");
+    press(&mut game, Pad::RIGHT_SHOULDER);
+    let asks = "Press a key for up, or push a stick";
+    assert!(game.screen().has_text(asks));
+    // Whoever goes to another action first is asked for that one.
+    click_on(&mut game, "Jump");
+    assert!(!game.screen().has_text(asks));
+    press(&mut game, Pad::SOUTH);
+    assert_eq!(game.screen().shown("Jump").as_deref(), Some("Space, A"));
+
+    press(&mut game, Pad::RIGHT_SHOULDER);
+    assert!(game.screen().has_text("Text size"));
+    press(&mut game, Pad::LEFT_SHOULDER);
+    press(&mut game, Pad::LEFT_SHOULDER);
+    assert!(game.screen().has_text("Master volume"));
+}
+
 #[test]
 fn an_action_that_takes_anothers_key_is_said_to() {
     let scratch = Scratch::new("sdk-pause-clash");
@@ -385,6 +419,22 @@ fn a_title_opens_the_options_and_has_the_picture_back() {
         game.screen().picture(true).unwrap();
         assert!(game.screen().has_text("Skylark"));
     }
+}
+
+#[test]
+fn options_opened_without_the_menu_name_the_line_that_is_missing() {
+    let mut game = Game::new("Skylark")
+        .scene(|scene: &mut Scene| scene.each_frame(title))
+        .test()
+        .unwrap();
+    game.screen().picture(true).unwrap();
+    let mut screen = game.screen();
+    screen.click("Options").unwrap();
+    let said = screen.diagnostics().join(" ");
+    assert!(
+        said.contains("scene.pause_menu(PauseMenu::new())"),
+        "{said:?}"
+    );
 }
 
 #[derive(Actions)]
