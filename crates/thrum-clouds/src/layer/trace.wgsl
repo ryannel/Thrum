@@ -25,27 +25,7 @@ fn cloud_ray_phase(texel: vec2<u32>, ordinal: u32) -> f32 {
     return f32((rank + 149u * ordinal) & 255u) * (1.0 / 256.0) + (0.5 / 256.0);
 }
 
-@compute @workgroup_size(8,8)
-fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
-    let size=cloud.active_extent;
-    let stride=cloud.temporal.z;
-    let phase_index = cloud.temporal.y % (stride * stride);
-    let offset = vec2(phase_index % stride, phase_index / stride);
-    // Dispatch just the current phase of a sparse trace. This visits the
-    // same texels as a full dispatch with skipped lanes, without idle groups.
-    let sparse_stops = SPARSE_STOPS;
-    let texel=select(id.xy*stride+offset,id.xy,cloud.temporal.w!=0u || sparse_stops);
-    if any(texel>=size) {return;}
-    var depths = vec4(0.0);
-    if sparse_stops {
-        depths = cloud_block_depths(scene_depth, texel);
-    }
-    let all_sky = sparse_stops && all(depths == vec4(0.0));
-    if all_sky && cloud.temporal.w == 0u && any(texel % stride != offset) { return; }
-    trace_texel(texel, depths, all_sky, false);
-}
-
-fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool) {
+fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     let size=cloud.active_extent;
     let volume_flags = u32(cloud.volume.w);
     cloud_march_arm = volume_flags & 7u;
@@ -135,7 +115,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
     // when the history is invalid, joins the list the phase dispatch traces, so
     // its march neither holds a SIMD group of kept blocks nor runs alone.
     // The cost attribution's before-WP44 arm (fourth camera word 1) traces here.
-    if surface && cloud.previous_camera.w != 1.0 {
+    if SURFACE_PASS && (!RUNTIME_CHOICES || cloud.previous_camera.w != 1.0) {
         let keep = cloud.temporal.x != 0u && cloud.temporal.w == 0u && cloud.previous_camera.w == 0.0;
         if !keep || !cloud_land_carry(texel, depths, select(distances, vec4(0.0), sky), camera) {
             cloud_land_defer(texel);
@@ -161,7 +141,9 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
         && weather_volume.far_index.x != 0u
         && max(cloud.bank_noise.w, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) == 0.0;
     let sparse = weather_volume.far_index.x != 0u && (!SURFACE_STOPS || sparse_stops);
-    let valley_plume_path = WEATHER_SHARED_KEYS && sparse && cloud.light_samples == 0u;
+    // A program without choices has one way to light a sample: from the light cache.
+    let valley_plume_path = !RUNTIME_CHOICES
+        || (WEATHER_SHARED_KEYS && sparse && cloud.light_samples == 0u);
     let low_sun_env = select(0.0, 1.0 - smoothstep(0.36, 0.62, atmosphere.sun_lux.y), valley_plume_path);
     // Keep an incident horizon direction for the side of the plume at low Sun
     // and after the direct beam sets.

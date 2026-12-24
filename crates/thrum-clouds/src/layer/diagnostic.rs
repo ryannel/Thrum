@@ -35,22 +35,19 @@ impl Probe {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cloud lighting stage observer"),
             source: wgpu::ShaderSource::Wgsl(
-                crate::weather_volume::key_shader(
-                    format!(
-                        "{}\n{}",
-                        super::prepare::trace_shader(
-                            &layer.environment,
-                            false,
-                            super::Stops::Centre,
-                            device.limits().max_sampled_textures_per_shader_stage >= 18,
-                            false,
-                            layer.light_cache.requests,
-                            false,
-                        ),
-                        include_str!("diagnostic.wgsl")
-                    ),
-                    layer.stops == super::Stops::SparseSky,
-                    has_coarse,
+                format!(
+                    "{}\n{}",
+                    super::programs::Shader {
+                        environment: layer.environment.shader_source.clone(),
+                        shapes: false,
+                        stops: super::Stops::Centre,
+                        use_textures: device.limits().max_sampled_textures_per_shader_stage >= 18,
+                        light_requests: None,
+                        local_volumes: layer.stops == super::Stops::SparseSky,
+                        has_coarse,
+                    }
+                    .whole_trace(),
+                    include_str!("diagnostic.wgsl")
                 )
                 .into(),
             ),
@@ -59,8 +56,8 @@ impl Probe {
             label: None,
             bind_group_layouts: &[
                 Some(&layer.environment.layout),
-                Some(&layer.trace.get_bind_group_layout(1)),
-                Some(&layer.trace.get_bind_group_layout(2)),
+                Some(&layer.programs.trace.get_bind_group_layout(1)),
+                Some(&layer.programs.trace.get_bind_group_layout(2)),
                 Some(&layout),
             ],
             immediate_size: 0,

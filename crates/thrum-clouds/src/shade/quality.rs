@@ -383,6 +383,14 @@ impl Shade {
     }
 
     pub(super) fn apply_quality(&mut self) {
+        let diagnosed = self.quality.knobs().iter().any(|knob| {
+            knob.value != 0 && [LIGHT, READER, LOCAL_LIGHT, ATTRIBUTION].contains(&&*knob.name)
+        });
+        if let Some(layer) = self.gpu.as_mut().and_then(|gpu| gpu.sky.as_mut())
+            && diagnosed
+        {
+            layer.allow_choices();
+        }
         self.apply_reader();
         self.apply_local_light();
         self.apply_billow_detail();

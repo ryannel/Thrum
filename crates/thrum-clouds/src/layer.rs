@@ -19,6 +19,7 @@ pub(crate) mod light;
 pub(crate) mod light_cache;
 mod overlay;
 pub(crate) mod prepare;
+mod programs;
 pub(crate) mod refresh;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod resize;
@@ -199,10 +200,7 @@ pub(crate) struct Layer {
     queue: wgpu::Queue,
     textures: [wgpu::Texture; 2],
     detail_noise: Noise,
-    trace: thrum_render::runtime::ComputePipeline,
-    trace_sparse: Option<[thrum_render::runtime::ComputePipeline; 2]>,
-    /// The local light cache's fill, sharing the trace's bindings.
-    fill_light: Option<thrum_render::runtime::ComputePipeline>,
+    programs: programs::Programs,
     light_cache: light_cache::LightCache,
     local_light: light_cache::LocalLight,
     /// Weather seconds before the cache refreshes unchanged light.
@@ -678,7 +676,7 @@ impl Layer {
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));
-        if self.fill_light.is_some() {
+        if self.programs.fill_light.is_some() {
             let weather_changing = weather_decision.cycle_coverage_delta > 0.0
                 || weather_decision.cycle_kind_delta > 0.0
                 || weather_decision.sun_over_tolerance();
@@ -814,38 +812,30 @@ impl Layer {
         } else if let Some(land) = self.temporal.land_group() {
             pass.set_bind_group(3, land, &[]);
         }
-        if let Some(fill) = &self.fill_light {
+        if let Some(fill) = &self.programs.fill_light {
             self.light_cache.encode(pass, fill);
         }
         let [width, height] = self.active_extent();
-        if self.stops == Stops::SparseSky
-            && self.trace_stride > 1
-            && let Some([sky, surface]) = &self.trace_sparse
-        {
-            // The surface pass keeps or lists each off-phase land block; the
-            // phase dispatch then traces the lattice and, in the rows after it,
-            // the listed blocks.
+        let Some(surface) = &self.programs.surface else {
+            pass.set_pipeline(&self.programs.trace);
+            let [columns, rows] = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
+            pass.dispatch_workgroups(columns, rows, 1);
+            return;
+        };
+        // The surface pass keeps or lists each off-phase land block; the phase
+        // dispatch then traces the lattice and, in the rows after it, the listed
+        // blocks. A frame that traces everything needs neither the pass nor the list.
+        let mut listed_rows = 0;
+        let [columns, rows] = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
+        if self.trace_stride > 1 {
             if self.cost_arm.0.traces_land() {
                 pass.set_pipeline(surface);
                 pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
             }
-            pass.set_pipeline(sky);
-            let [columns, rows] = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
-            let listed_rows = (width * height).div_ceil(64 * columns);
-            pass.dispatch_workgroups(columns, rows + listed_rows, 1);
-            return;
+            listed_rows = (width * height).div_ceil(64 * columns);
         }
-        pass.set_pipeline(&self.trace);
-        let dispatch = [width, height].map(|side| {
-            side.div_ceil(
-                8 * if self.stops == Stops::SparseSky {
-                    1
-                } else {
-                    self.trace_stride
-                },
-            )
-        });
-        pass.dispatch_workgroups(dispatch[0], dispatch[1], 1);
+        pass.set_pipeline(&self.programs.trace);
+        pass.dispatch_workgroups(columns, rows + listed_rows, 1);
     }
 
     pub(crate) fn field_runs(&self) -> bool {
@@ -923,7 +913,7 @@ impl Layer {
                 self.lighting.ambient.size(),
             ),
         ];
-        if self.fill_light.is_some() {
+        if self.programs.fill_light.is_some() {
             resources.push(("cloud local light cache".into(), self.light_cache.bytes()));
         }
         if let Some(overlay) = &self.overlay {
@@ -966,6 +956,11 @@ impl Layer {
         self.committed = None;
     }
 
+    /// Let the trace change its reader, light and cost arm while it runs, as a diagnostic does.
+    pub(crate) fn allow_choices(&mut self) {
+        self.programs.allow_choices();
+    }
+
     /// Select where lit valley samples take their local light.
     pub(crate) fn set_local_light(&mut self, light: light_cache::LocalLight, age: f64, fill: u32) {
         self.light_cache.set_fill(fill);
@@ -975,7 +970,10 @@ impl Layer {
 
     /// The local light cache's selection, fill, size and fallbacks so far.
     pub(crate) fn light_record(&self) -> Option<light_cache::LightRecord> {
-        self.fill_light.is_some().then_some(self.light_record)
+        self.programs
+            .fill_light
+            .is_some()
+            .then_some(self.light_record)
     }
 
     pub(crate) fn set_overlay_cadence(&mut self, slices: u32) {

@@ -433,11 +433,16 @@ fn cloud_sky_probes(point: vec3<f32>, footprint: f32, lee_rise: f32) -> vec3<f32
     let direction = mapping.path_border.xyz;
     let across = vec3(direction.z, 0.0, -direction.x);
     let up = vec3(0.0, 0.58, 0.0);
-    let left = cloud_sky_depth(point, normalize(up + across), footprint);
-    let right = cloud_sky_depth(point, normalize(up - across), footprint);
-    let lee = cloud_sky_depth(point, normalize(vec3(-direction.x, lee_rise, -direction.z)), footprint);
-    let escape = (cloud_sky_open(left) + cloud_sky_open(right) + cloud_sky_open(lee)) / 3.0;
-    return vec3(escape, (left.x + right.x + lee.x) / 3.0, min(left.x, right.x));
+    let directions = array(normalize(up + across), normalize(up - across),
+        normalize(vec3(-direction.x, lee_rise, -direction.z)));
+    var escape = 0.0;
+    var near = vec3(0.0);
+    for (var i = 0u; i < 3u; i++) {
+        let depth = cloud_sky_depth(point, directions[i], footprint);
+        escape += cloud_sky_open(depth) / 3.0;
+        near[i] = depth.x;
+    }
+    return vec3(escape, (near.x + near.y + near.z) / 3.0, min(near.x, near.y));
 }
 
 // The view's weight on the daylight taps: full in the visible part of a
