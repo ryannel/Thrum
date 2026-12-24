@@ -171,6 +171,25 @@ fn check_anywhere(device: &OpenedDevice, output: &Path) -> Outcome {
     Ok(())
 }
 
+/// A saved rule goes on under the same sky: the next picture is the last one, a tick later.
+#[cfg(all(feature = "outdoors", feature = "dev"))]
+fn check_saved_rule(mut host: Host, saved: Game, output: &Path) -> Outcome {
+    let before = picture(&mut host, 140, output, "before_a_save")?;
+    let (next, kept) = {
+        let mut running = host.host().source().game.borrow_mut();
+        let handoff = running.take_code_handoff()?;
+        let (next, outcome) = super::super::content::start(&running, saved, handoff)?;
+        (next, outcome.kept_world)
+    };
+    assert!(kept, "the world goes on");
+    super::super::reload::install_program(host.host_mut(), next, Assets::default(), kept)?;
+    let after = picture(&mut host, 160, output, "after_a_save")?;
+    let changed = before.rgba.iter().zip(&after.rgba);
+    let changed = changed.map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+    assert!(changed < 24, "a saved rule changed the sky by {changed}");
+    Ok(())
+}
+
 /// A storm closes the sky over a scene, and a scene without weather in the same game stays clear.
 #[cfg(feature = "outdoors")]
 pub(super) fn check_weather(device: &OpenedDevice, output: &Path) -> Outcome {
@@ -191,7 +210,7 @@ pub(super) fn check_weather(device: &OpenedDevice, output: &Path) -> Outcome {
         });
         game.scene(view::<Desert>)
     };
-    let light = |game: crate::TestGame, name| -> Outcome<i32> {
+    let light = |game: crate::TestGame, name| -> Outcome<(Host, i32)> {
         let mut host = played(game, device)?;
         let mut sky = 0;
         for millis in (20..=120).step_by(20) {
@@ -199,16 +218,18 @@ pub(super) fn check_weather(device: &OpenedDevice, output: &Path) -> Outcome {
             let [red, _, blue] = image.px(320, 60).map(i32::from);
             sky = blue - red;
         }
-        Ok(sky)
+        Ok((host, sky))
     };
-    let (storm, clear) = (
-        light(game().test()?, "storm")?,
-        light(game().test_in(Desert)?, "desert")?,
-    );
+    let (_, clear) = light(game().test_in(Desert)?, "desert")?;
+    let (host, storm) = light(game().test()?, "storm")?;
     assert!(
         storm * 3 < clear,
         "how blue a storm's sky is, {storm}, beside a clear one, {clear}"
     );
+    #[cfg(feature = "dev")]
+    check_saved_rule(host, game(), output)?;
+    #[cfg(not(feature = "dev"))]
+    drop(host);
     Ok(())
 }
 
