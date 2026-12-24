@@ -932,8 +932,11 @@ also reads the names in your source and says which layer only one side uses:
 note: layer "coin" is asked for at rules/src/play.rs:31, and nothing in the game is put on it, so nothing is found there. "coins" is nearly the same name.
 ```
 
-It says nothing of a layer it cannot follow, such as one handed to a function or named by a record, nor of
-one you keep for later in a constant. Give each layer a constant, and the compiler finds a misspelt name.
+It reads a name written in `Layer::new` or kept in a constant. It says nothing of a layer it cannot follow, such
+as one handed to a function or named by a record, nor of one you keep for later in a constant. A name worked out
+while the game runs, as in `Layer::new(kind)`, may be any, so once a collider is put on such a layer the check
+no longer says that nothing is on one, and once a query asks for one, no longer that nothing asks. Give each
+layer a constant, and the compiler finds a misspelt name.
 
 What can never do anything is refused instead, such as a rule for a phase of another scene
 ([T0219](errors.md)) or a background colour in a 3D scene ([T0221](errors.md)). What only shows once the
@@ -4955,9 +4958,12 @@ thrum shot throw --plan throw.json --size 1280x720
   most.
 
 The folder holds `0000.png` onward and `frames.json`, which says the tick of each picture and each press.
+Filming into it again takes the earlier film's pictures out first, so it always holds one film. A folder of
+numbered pictures with no `frames.json` is refused and left as it was.
 `ffmpeg -framerate 120 -i throw/%04d.png throw.mp4` makes one file of it. A plan with a name it doesn't
-know is refused with the line of the script. Leave `--replay` out:
-a recording brings its own input.
+know is refused with the line of the script, and so is a line that starts after the last picture or presses a
+key that an earlier line still holds. A recording brings its own input, so with `--replay` a plan has a `rate`
+and a length and no script.
 
 ## Keep saves in another folder
 
