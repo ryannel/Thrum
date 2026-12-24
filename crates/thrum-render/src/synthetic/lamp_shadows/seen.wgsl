@@ -1,5 +1,3 @@
-const FILTER_REACH: f32 = 1.5;
-
 // How much of a lamp's light reaches this point past what stands round the lamp, filtered over
 // three texels. Each texel is compared with the plane of the surface in that texel's own
 // direction, so a surface seen at a slant does not shade itself. The edge softens on its lit side
@@ -18,12 +16,6 @@ fn lamp_seen(index: u32, point: vec3<f32>, normal: vec3<f32>, arrives: vec3<f32>
     if distance <= 1e-4 || height >= -1e-5 { return 1.0; }
     let uv = lamp_map_point(lifted/distance);
     let nearness = 1.0/distance;
-    // The square folds along its middle lines, so the plane slopes otherwise on each side.
-    let reach = FILTER_REACH/LAMP_MAP_SIDE;
-    let after = (vec2(dot(lamp_map_direction(uv+vec2(reach,0.0)),lit_normal),
-        dot(lamp_map_direction(uv+vec2(0.0,reach)),lit_normal))/height-nearness)/FILTER_REACH;
-    let before = (nearness-vec2(dot(lamp_map_direction(uv-vec2(reach,0.0)),lit_normal),
-        dot(lamp_map_direction(uv-vec2(0.0,reach)),lit_normal))/height)/FILTER_REACH;
     let texel = LAMP_MAP_GUTTER+uv*LAMP_MAP_SIDE;
     let first = floor(texel-0.5)-1.0;
     let part = texel-0.5-floor(texel-0.5);
@@ -33,10 +25,11 @@ fn lamp_seen(index: u32, point: vec3<f32>, normal: vec3<f32>, arrives: vec3<f32>
         let corner = first+2.0*vec2(f32(block & 1u),f32(block >> 1u));
         let far = lamp_map_block(corner,layer);
         // A gather answers in the order (0,1), (1,1), (1,0), (0,0).
-        let x = corner.x+vec4(0.5,1.5,1.5,0.5)-texel.x;
-        let y = corner.y+vec4(1.5,1.5,0.5,0.5)-texel.y;
-        let plane = nearness+x*select(vec4(before.x),vec4(after.x),x > vec4(0.0))
-            +y*select(vec4(before.y),vec4(after.y),y > vec4(0.0));
+        let x = corner.x+vec4(0.5,1.5,1.5,0.5)-LAMP_MAP_GUTTER;
+        let y = corner.y+vec4(1.5,1.5,0.5,0.5)-LAMP_MAP_GUTTER;
+        // Toward the horizon of a surface its plane runs off to nothing, and anything behind the
+        // point would shade it. What shades it is nearer than the point itself.
+        let plane = max(vec4(nearness),lamp_map_slopes(x/LAMP_MAP_SIDE,y/LAMP_MAP_SIDE,lit_normal)/height);
         let clear = select(vec4(0.0),vec4(1.0),far*plane >= vec4(0.995));
         let near_x = vec2(select(1.0,1.0-part.x,(block & 1u) == 0u),select(part.x,1.0,(block & 1u) == 0u));
         let near_y = vec2(select(1.0,1.0-part.y,block < 2u),select(part.y,1.0,block < 2u));

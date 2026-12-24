@@ -223,7 +223,7 @@ mod metal {
             body: glam::Mat3::from_diagonal(half).to_cols_array_2d(),
             ..lamp(at, 5.0, [500.0; 3])
         }];
-        let [behind, beyond_the_end] = [Vec3::ZERO, Vec3::new(1.9, 0.0, 1.0)];
+        let [behind, beyond_the_end] = [Vec3::ZERO, Vec3::new(-1.9, 0.0, 1.0)];
         let mut seen = |shadows: bool, drawn: bool| {
             scene.lamp_shadows = shadows;
             if !drawn {

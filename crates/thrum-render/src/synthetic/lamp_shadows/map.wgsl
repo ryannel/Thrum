@@ -31,6 +31,23 @@ fn lamp_map_direction(uv: vec2<f32>) -> vec3<f32> {
     return normalize(vec3(p-select(vec2(-fold),vec2(fold),p >= vec2(0.0)),z));
 }
 
+// `lamp_map_direction` of four points at once, and how far each runs along `normal`.
+fn lamp_map_slopes(u: vec4<f32>, v: vec4<f32>, normal: vec3<f32>) -> vec4<f32> {
+    var x = u*2.0-1.0;
+    var y = v*2.0-1.0;
+    let past_x = abs(x) > vec4(1.0);
+    y = select(y,-y,past_x);
+    x = select(x,sign(x)*2.0-x,past_x);
+    let past_y = abs(y) > vec4(1.0);
+    x = select(x,-x,past_y);
+    y = select(y,sign(y)*2.0-y,past_y);
+    let z = 1.0-abs(x)-abs(y);
+    let fold = max(-z,vec4(0.0));
+    x -= select(-fold,fold,x >= vec4(0.0));
+    y -= select(-fold,fold,y >= vec4(0.0));
+    return (x*normal.x+y*normal.y+z*normal.z)*inverseSqrt(x*x+y*y+z*z);
+}
+
 fn lamp_map_point(direction: vec3<f32>) -> vec2<f32> {
     let p = direction.xy/(abs(direction.x)+abs(direction.y)+abs(direction.z));
     let folded = (1.0-abs(p.yx))*select(vec2(-1.0),vec2(1.0),p >= vec2(0.0));
