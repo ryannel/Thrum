@@ -21,19 +21,19 @@ pub(super) use thrum_clouds::Shade as Sky;
 pub(super) use missing::{Clouds, Sky, prepare};
 
 /// Attach what is drawn beside the rows of a scene: the game's model files, its clouds and, over them
-/// all, what its walkers have in mind.
+/// all, what the tools show.
 pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     host: &mut FrameHost<W, V>,
     models: Option<thrum_asset_gpu::CookedAssets>,
     sky: Option<Sky>,
-    minds: Option<Box<dyn SceneContribution>>,
+    over: Option<Box<dyn SceneContribution>>,
 ) -> Result<(), GameError> {
     let models = models.map(member);
     #[cfg(feature = "outdoors")]
     let sky = sky.map(member);
     #[cfg(not(feature = "outdoors"))]
     let sky = sky.map(|none| match none {});
-    let mut members: Vec<_> = models.into_iter().chain(sky).chain(minds).collect();
+    let mut members: Vec<_> = models.into_iter().chain(sky).chain(over).collect();
     match members.len() {
         0 => {}
         1 => host.set_scene_contribution(members.remove(0))?,

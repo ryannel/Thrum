@@ -79,6 +79,7 @@ impl Wheels {
         }
     }
 
+    #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) const fn room(&self) -> u32 {
         self.room
     }
@@ -253,10 +254,10 @@ fn under(
         showing.alpha,
         (dt, stood.pose.scale, lowest),
     );
-    let axes = Mat3::from_cols_array_2d(&stood.pose.rotation.axes().map(|axis| axis.f32()));
+    let axes = Mat3::from_cols_array_2d(&stood.pose.rotation.axes().map(crate::Vec3::f32));
     let place = |at: usize, wheel: Rolling| {
         let hub = Vec3::from_array(wheel.hub) * Vec3::from_array(stood.scale);
-        let looks_left = if at % 2 == 0 {
+        let looks_left = if at.is_multiple_of(2) {
             std::f32::consts::PI
         } else {
             0.0
@@ -279,6 +280,29 @@ fn under(
         car,
         rolling.map(|wheel| place(at.next().expect("four wheels"), wheel)),
     ))
+}
+
+/// One wheel for a tool that draws round it.
+#[cfg(feature = "dev")]
+pub(super) struct Hub {
+    pub(super) pose: Pose3d,
+    pub(super) radius: f32,
+}
+
+/// The wheels of a car where this picture shows them.
+#[cfg(feature = "dev")]
+pub(super) fn hubs(
+    game: &TestGame,
+    page: &PublicationPage,
+    showing: Showing<'_>,
+    entity: Entity,
+) -> Option<[Hub; WHEELS as usize]> {
+    let (car, wheels) = under(game, page, showing, entity)?;
+    let [radius, _] = car.wheel_size();
+    Some(wheels.map(|wheel| Hub {
+        radius: radius * wheel.scale[1],
+        pose: wheel.pose,
+    }))
 }
 
 /// A wheel that an asset draws.
@@ -359,7 +383,7 @@ pub(super) fn tyre() -> SyntheticMesh {
 /// five split spokes that fall back toward the hub.
 pub(super) fn rim() -> SyntheticMesh {
     let barrel = meshes::lathe(&[
-        ([0.318, 0.45], [-0.3, 1.0]),
+        ([0.319, 0.45], [-0.3, 1.0]),
         ([0.352, 0.47], [0.2, 1.0]),
         ([0.36, 0.45], [1.0, 0.3]),
         ([0.356, 0.43], [1.0, 0.0]),
@@ -367,9 +391,9 @@ pub(super) fn rim() -> SyntheticMesh {
         ([0.356, -0.43], [0.0, -1.0]),
         ([0.332, -0.43], [0.0, -1.0]),
         ([0.332, -0.43], [-1.0, 0.0]),
-        ([0.318, 0.38], [-1.0, 0.02]),
-        ([0.318, 0.45], [-1.0, 0.1]),
-        ([0.318, 0.45], [-0.3, 1.0]),
+        ([0.319, 0.38], [-1.0, 0.02]),
+        ([0.319, 0.45], [-1.0, 0.1]),
+        ([0.319, 0.45], [-0.3, 1.0]),
     ]);
     let hub = meshes::lathe(&[
         ([0.0, 0.31], [0.0, 1.0]),
@@ -468,7 +492,7 @@ mod tests {
     const HOOP: ModelAsset = ModelAsset::new("hoop", [-0.1, -0.3, -0.3], [0.1, 0.3, 0.3]);
 
     /// A yard with a car in it, which goes ahead at 20 metres a second as it steers right.
-    fn moving(car: Car) -> crate::Result<(TestGame, Entity)> {
+    fn moving(car: &Car) -> crate::Result<(TestGame, Entity)> {
         let mut game = Game::new("Yard")
             .scene(|scene: &mut Scene| {
                 scene.camera(Camera3d::default());
@@ -480,7 +504,7 @@ mod tests {
             Transform3d::at(0, 0.55, 0),
             Body3d::dynamic().mass(1200).moving(vec3(0, 0, -20)),
             Collider3d::cuboid(1.7, 0.7, 4),
-            car,
+            *car,
         ))?;
         for _ in 0..40 {
             let mut driven = game.get::<Car>(car)?;
@@ -505,7 +529,7 @@ mod tests {
 
     #[test]
     fn a_car_stands_on_wheels_that_roll_and_steer_between_ticks() -> crate::Result {
-        let (game, car) = moving(Car::four_wheels(1.5, 2.6, 0.34))?;
+        let (game, car) = moving(&Car::four_wheels(1.5, 2.6, 0.34))?;
         let tyres = |share| {
             let rows = rows(&game, share);
             assert_eq!(rows.len(), 12);
@@ -545,7 +569,7 @@ mod tests {
     #[test]
     fn a_wheel_of_the_games_own_lies_on_its_side_or_is_the_catalogs() -> crate::Result {
         let own = Model::cylinder(0.34, 0.2).material(Color::RED);
-        let (game, _) = moving(Car::four_wheels(1.5, 2.6, 0.34).wheel(own))?;
+        let (game, _) = moving(&Car::four_wheels(1.5, 2.6, 0.34).wheel(own))?;
         let drawn = rows(&game, 1.0);
         assert_eq!(drawn.len(), 4);
         for row in &drawn {
@@ -553,8 +577,8 @@ mod tests {
             assert!((axle.length() - 0.2).abs() < 1e-3 && axle.y.abs() < 0.02);
             assert_eq!((row.mesh, row.material), (Some(Mesh::Tube as u32), 54));
         }
-        let (game, _) = moving(Car::four_wheels(1.5, 2.6, 0.34).wheel(Model::new(HOOP)))?;
-        assert!(rows(&game, 1.0).is_empty());
+        let (game, _) = moving(&Car::four_wheels(1.5, 2.6, 0.34).wheel(Model::new(HOOP)))?;
+        assert_eq!(rows(&game, 1.0).len(), 0);
         let page = game.runtime.latest().unwrap();
         let mut keys = Vec::new();
         let showing = game.standing(&page).showing(1.0, None);

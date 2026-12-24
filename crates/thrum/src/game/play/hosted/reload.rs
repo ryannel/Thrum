@@ -204,9 +204,10 @@ pub(super) fn install_program(
     } else {
         pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
     }
-    let minds = super::minds::over(&new_test_game, host.world_mut());
-    outdoors::attach(host, contribution, sky, minds)?;
+    let over = super::overlay::over(&new_test_game, host.world_mut());
+    outdoors::attach(host, contribution, sky, over)?;
     {
+        let overlay = host.world_mut().overlay.clone();
         let source = host.source_mut();
         {
             let mut current = source.game.borrow_mut();
@@ -218,6 +219,7 @@ pub(super) fn install_program(
         source.assets = reader;
         source.solids = solids;
         source.clouds = clouds;
+        source.overlay = overlay;
         source.retained = RefCell::new(Retained::new(new_capacity, sprite_capacity, tile_capacity));
         source.rows = Vec::with_capacity(new_capacity as usize + 32);
         source.changes.clear();

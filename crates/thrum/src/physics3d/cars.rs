@@ -67,7 +67,7 @@ impl Axle {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Car {
     /// At the size that the game gave it, whatever its entity's scale.
-    car: thrum_dynamics3d::Car,
+    given: thrum_dynamics3d::Car,
     /// What each wheel is drawn as, if not as the engine's own.
     wheel: Option<Model>,
     /// Whether a step has had it.
@@ -119,7 +119,7 @@ impl Car {
     ) -> Self {
         let (across, along, radius) = (across.into().0, along.into().0, radius.into().0);
         Self {
-            car: thrum_dynamics3d::Car::new(across, along, radius),
+            given: thrum_dynamics3d::Car::new(across, along, radius),
             wheel: None,
             known: false,
         }
@@ -133,7 +133,7 @@ impl Car {
     /// ```
     #[must_use]
     pub fn top_speed(mut self, speed: impl Into<Num>) -> Self {
-        self.car.top_speed = speed.into().0;
+        self.given.top_speed = speed.into().0;
         self
     }
 
@@ -144,7 +144,7 @@ impl Car {
     /// ```
     #[must_use]
     pub fn to_hundred(mut self, time: Seconds) -> Self {
-        self.car.to_hundred = time.num().0;
+        self.given.to_hundred = time.num().0;
         self
     }
 
@@ -156,7 +156,7 @@ impl Car {
     /// ```
     #[must_use]
     pub fn grip(mut self, grip: impl Into<Num>) -> Self {
-        self.car.grip = grip.into().0;
+        self.given.grip = grip.into().0;
         self
     }
 
@@ -168,7 +168,7 @@ impl Car {
     /// ```
     #[must_use]
     pub fn keeps(mut self, share: impl Into<Num>) -> Self {
-        self.car.keeps = share.into().0;
+        self.given.keeps = share.into().0;
         self
     }
 
@@ -180,7 +180,7 @@ impl Car {
     /// ```
     #[must_use]
     pub fn steady(mut self, share: impl Into<Num>) -> Self {
-        self.car.steady = share.into().0;
+        self.given.steady = share.into().0;
         self
     }
 
@@ -192,9 +192,9 @@ impl Car {
     /// ```
     #[must_use]
     pub fn travel(mut self, metres: impl Into<Num>) -> Self {
-        self.car.travel = metres.into().0;
+        self.given.travel = metres.into().0;
         if !self.known {
-            self.car.settle();
+            self.given.settle();
         }
         self
     }
@@ -206,7 +206,7 @@ impl Car {
     /// ```
     #[must_use]
     pub fn clearance(mut self, metres: impl Into<Num>) -> Self {
-        self.car.clearance = metres.into().0;
+        self.given.clearance = metres.into().0;
         self
     }
 
@@ -217,7 +217,7 @@ impl Car {
     /// ```
     #[must_use]
     pub fn driven(mut self, axle: Axle) -> Self {
-        self.car.driven = axle.0;
+        self.given.driven = axle.0;
         self
     }
 
@@ -229,7 +229,7 @@ impl Car {
     /// ```
     #[must_use]
     pub fn gears(mut self, gears: u8) -> Self {
-        self.car.gears = gears;
+        self.given.gears = gears;
         self
     }
 
@@ -255,11 +255,11 @@ impl Car {
     /// fn chase(mut cars: Query<&mut Car>) { for car in &mut cars { car.drive(1, 0, 0.2); } }
     /// ```
     pub fn drive(&mut self, gas: impl Into<Num>, brake: impl Into<Num>, steer: impl Into<Num>) {
-        self.car.wish = thrum_dynamics3d::Wish {
+        self.given.wish = thrum_dynamics3d::Wish {
             gas: gas.into().0,
             brake: brake.into().0,
             steer: steer.into().0,
-            ..self.car.wish
+            ..self.given.wish
         };
     }
 
@@ -270,7 +270,7 @@ impl Car {
     /// fn park(car: &mut Car) { car.handbrake(true); }
     /// ```
     pub fn handbrake(&mut self, held: bool) {
-        self.car.wish.handbrake = held;
+        self.given.wish.handbrake = held;
     }
 
     /// How fast it goes ahead over what it stands on, in metres a second, below zero as it backs
@@ -279,7 +279,7 @@ impl Car {
     /// fn km_h(car: &thrum::Car) -> thrum::Num { car.speed() * 3.6 }
     /// ```
     pub fn speed(&self) -> Num {
-        Num(self.car.reading().speed)
+        Num(self.given.reading().speed)
     }
 
     /// The degrees between where it points and where it goes: above zero as it slides to its own
@@ -288,7 +288,7 @@ impl Car {
     /// fn drifts(car: &thrum::Car) -> bool { car.drift().abs() > 15 && car.speed() > 10 }
     /// ```
     pub fn drift(&self) -> Num {
-        Num(self.car.reading().drift * DEGREES)
+        Num(self.given.reading().drift * DEGREES)
     }
 
     /// The gear it is in, from 1, or 0 as it backs up.
@@ -296,7 +296,7 @@ impl Car {
     /// fn shows(car: &thrum::Car) -> String { car.gear().to_string() }
     /// ```
     pub fn gear(&self) -> u8 {
-        self.car.reading().gear
+        self.given.reading().gear
     }
 
     /// How fast its engine turns, from 0 to 1, where it goes up a gear.
@@ -304,7 +304,7 @@ impl Car {
     /// fn pitch(car: &thrum::Car) -> thrum::Num { car.revs() * 0.8 + 0.6 }
     /// ```
     pub fn revs(&self) -> Num {
-        Num(self.car.reading().revs)
+        Num(self.given.reading().revs)
     }
 
     /// The wheels as the last step left them: front left, front right, back left, back right.
@@ -318,7 +318,7 @@ impl Car {
     /// }
     /// ```
     pub fn wheels(&self) -> [Wheel; 4] {
-        self.car.wheels().map(|wheel| Wheel {
+        self.given.wheels().map(|wheel| Wheel {
             touches: wheel.on.map(|_| from_point(wheel.point)),
             on: match wheel.on {
                 Some(ContactPartner::Body(id)) => Some(Entity(id.0)),
@@ -331,7 +331,7 @@ impl Car {
 
     /// The car that the step drives, at its entity's scale.
     fn sized(&self, scale: N) -> thrum_dynamics3d::Car {
-        let mut car = self.car;
+        let mut car = self.given;
         for size in sizes(&mut car) {
             *size = *size * scale;
         }
@@ -340,12 +340,12 @@ impl Car {
 
     /// What the step made of it, in the settings that the game gave.
     fn stepped(&self, stepped: &thrum_dynamics3d::Car) -> Self {
-        let (mut given, mut car) = (self.car, *stepped);
+        let (mut given, mut car) = (self.given, *stepped);
         for (size, given) in sizes(&mut car).into_iter().zip(sizes(&mut given)) {
             *size = *given;
         }
         Self {
-            car,
+            given: car,
             known: true,
             ..*self
         }
@@ -382,7 +382,10 @@ impl Car {
 
     /// The radius and the width of a wheel.
     pub(crate) fn wheel_size(&self) -> [f32; 2] {
-        [Num(self.car.radius).float(), Num(self.car.width).float()]
+        [
+            Num(self.given.radius).float(),
+            Num(self.given.width).float(),
+        ]
     }
 
     /// The wheels part of the way from the last tick to this one, under a body of this scale whose
@@ -396,10 +399,10 @@ impl Car {
         let float = |number: N| Num(number).float();
         let before = before.filter(|before| before.known).unwrap_or(self);
         let between = |from: f32, to: f32| from + (to - from) * share;
-        let turned = between(float(before.car.steered()), float(self.car.steered()));
+        let turned = between(float(before.given.steered()), float(self.given.steered()));
         std::array::from_fn(|at| {
-            let (was, now) = (&before.car.wheels()[at], &self.car.wheels()[at]);
-            let mount = self.car.mount(at, lowest.0);
+            let (was, now) = (&before.given.wheels()[at], &self.given.wheels()[at]);
+            let mount = self.given.mount(at, lowest.0);
             // What the step keeps of a wheel is at the size that it is in the world.
             let drop = between(float(was.drop), float(now.drop)) / scale.max(1.0e-6);
             // It may go round more than once in a tick, so its speed says which way and how often.
@@ -474,7 +477,7 @@ impl Scratch {
 
 impl Car {
     fn encode(&self, writer: &mut DataWriter<'_, '_>) {
-        self.car.encode(writer.digest);
+        self.given.encode(writer.digest);
         self.wheel.write(writer);
         self.known.write(writer);
     }
@@ -501,7 +504,7 @@ impl Data for Car {
 
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
         Ok(Self {
-            car: thrum_dynamics3d::Car::decode(reader.0).map_err(|_| InvalidData)?,
+            given: thrum_dynamics3d::Car::decode(reader.0).map_err(|_| InvalidData)?,
             wheel: reader.field("wheel")?,
             known: reader.field("known")?,
         })
@@ -509,7 +512,7 @@ impl Data for Car {
 
     #[cfg(feature = "dev")]
     fn dev_read(&self) -> crate::dev::FieldValue {
-        let car = &self.car;
+        let car = &self.given;
         let wish = &car.wish;
         let mut seen = serde_json::json!({
             "speed": self.speed().dev_read(),
@@ -544,11 +547,11 @@ impl Data for Car {
         let Some((_, setting)) = setting else {
             return Err(crate::dev::field_missing(field));
         };
-        let mut car = self.car;
+        let mut car = self.given;
         *setting(&mut car) = Num::dev_decode(value)?.0;
         car.check()
-            .map_err(|why| crate::Error::invalid(Self::SCHEMA, &why.to_string()))?;
-        self.car = car;
+            .map_err(|why| crate::Error::invalid(Self::SCHEMA, why.to_string()))?;
+        self.given = car;
         Ok(())
     }
 }

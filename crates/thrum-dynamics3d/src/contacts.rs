@@ -135,6 +135,21 @@ impl ContactEntry {
     }
 }
 
+/// Where one thing pressed another in the last step, for tools that draw it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Press {
+    /// The body with the lesser identity.
+    pub a: StableId,
+    /// What it met.
+    pub partner: ContactPartner,
+    /// The place, in the world.
+    pub point: Vector3,
+    /// The way from `a` to its partner.
+    pub normal: Vector3,
+    /// How hard they pressed each other there over the tick, in newtons.
+    pub load: N,
+}
+
 /// Active exact-overlap sensor pair `(a, b)` with `a < b`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct SensorOverlap {

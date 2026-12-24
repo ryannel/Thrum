@@ -1,10 +1,6 @@
 //! A car in a 3D game through the SDK's public names: the one the book drives, on the ground, on a
 //! hill, on ice and grown to twice its size, with no window.
 
-#![expect(
-    clippy::needless_pass_by_value,
-    reason = "rules take their parameters by value"
-)]
 use thrum::prelude::*;
 use thrum::{RulesModule, TestGame};
 
@@ -49,7 +45,7 @@ mod road {
     }
 
     pub(super) fn stand(mut entities: Entities<'_>) {
-        entities.spawn(super::car(Car::four_wheels(1.5, 2.6, 0.34)));
+        entities.spawn(super::car(&Car::four_wheels(1.5, 2.6, 0.34)));
     }
 
     /// Full gas, from side to side, and the handbrake at the end of each turn.
@@ -71,17 +67,17 @@ fn parked() -> Result<TestGame> {
             scene.rules(physics3d::step);
         })
         .test()?;
-    game.spawn(car(Car::four_wheels(1.5, 2.6, 0.34)))?;
+    game.spawn(car(&Car::four_wheels(1.5, 2.6, 0.34)))?;
     game.step()?;
     Ok(game)
 }
 
-fn car(car: Car) -> impl Spawn {
+fn car(car: &Car) -> impl Spawn + use<> {
     let (body, shape) = (
         Body3d::dynamic().mass(1200),
         Collider3d::cuboid(1.7, 0.7, 4),
     );
-    (Transform3d::at(0, 0.55, 0), body, shape, car)
+    (Transform3d::at(0, 0.55, 0), body, shape, *car)
 }
 
 fn only(game: &mut TestGame) -> (Entity, Car) {
@@ -164,7 +160,7 @@ fn a_car_reads_out_what_its_wheels_do() -> Result {
 fn a_car_grows_with_its_entity() -> Result {
     let mut game = parked()?;
     let (small, _) = only(&mut game);
-    let large = game.spawn(car(Car::four_wheels(1.5, 2.6, 0.34)))?;
+    let large = game.spawn(car(&Car::four_wheels(1.5, 2.6, 0.34)))?;
     game.set(large, Transform3d::at(20, 1.1, 0).scaled(2))?;
     game.step_ticks(60)?;
     for (car, scale) in [(small, 1), (large, 2)] {
@@ -228,7 +224,7 @@ fn a_car_that_cannot_be_is_refused() -> Result {
         good.top_speed(0),
     ] {
         let mut game = parked()?;
-        game.spawn(self::car(car))?;
+        game.spawn(self::car(&car))?;
         said.push(game.step().expect_err("a car that cannot be").to_string());
     }
     let mut game = parked()?;
@@ -281,5 +277,30 @@ fn a_drive_replays_after_a_save_and_a_rewind() -> Result {
         assert_eq!(game.digest(), digest);
     }
     assert_eq!(made().play_run(run)?.digest(), digests[89]);
+    Ok(())
+}
+
+#[cfg(feature = "dev")]
+#[test]
+fn a_tool_asks_to_see_what_a_game_has() -> Result {
+    use serde_json::{Value, json};
+    let mut link = super::frame_costs::Link::to(parked()?);
+    let mut ask = |request: Value| link.request(request);
+    let shows = |status: Value| status["result"]["shows"].clone();
+    assert_eq!(
+        shows(ask(json!({"request": "status"}))),
+        json!({"physics": false})
+    );
+    let shown = ask(json!({"request": "show", "show": ["physics"]}));
+    assert_eq!(shown["result"], json!({}), "{shown}");
+    assert_eq!(
+        shows(ask(json!({"request": "status"}))),
+        json!({"physics": true})
+    );
+    let none = ask(json!({"request": "show", "show": ["minds"]}));
+    assert!(
+        none["error"].as_str().expect("why").contains("Walker3d"),
+        "{none}"
+    );
     Ok(())
 }

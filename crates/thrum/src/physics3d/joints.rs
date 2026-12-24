@@ -1071,11 +1071,9 @@ pub struct Broke3d {
     pub torque: Num,
 }
 
-/// The joints that hold, the most loaded first, for a person or an agent to read.
+/// The component that is this one of an entity's joints.
 #[cfg(feature = "dev")]
-pub(super) fn seen(entries: &[JointEntry]) -> crate::dev::FieldValue {
-    /// The most joints that one read lists.
-    const LISTED: usize = 32;
+pub(crate) fn name(slot: u8) -> &'static str {
     const NAMES: [&str; 5] = [
         Hinge3d::NAME,
         Slide3d::NAME,
@@ -1083,6 +1081,14 @@ pub(super) fn seen(entries: &[JointEntry]) -> crate::dev::FieldValue {
         Weld3d::NAME,
         Tether3d::NAME,
     ];
+    NAMES[usize::from(slot)]
+}
+
+/// The joints that hold, the most loaded first, for a person or an agent to read.
+#[cfg(feature = "dev")]
+pub(super) fn seen(entries: &[JointEntry]) -> crate::dev::FieldValue {
+    /// The most joints that one read lists.
+    const LISTED: usize = 32;
     let whole = entries.iter().filter(|entry| !entry.joint.is_broken());
     let load = |entry: &JointEntry| f32::from_bits(entry.joint.reading().load.to_bits());
     let mut whole: Vec<_> = whole.map(|entry| (load(entry), entry)).collect();
@@ -1092,7 +1098,7 @@ pub(super) fn seen(entries: &[JointEntry]) -> crate::dev::FieldValue {
         let id = |id: StableId| crate::physics::Resting::id(Entity(id.0));
         let to = joint.a.map_or_else(|| "world".into(), id);
         serde_json::json!({
-            "joint": NAMES[usize::from(entry.id.slot)],
+            "joint": name(entry.id.slot),
             "entity": id(entry.id.owner),
             "holds": id(joint.b),
             "to": to,

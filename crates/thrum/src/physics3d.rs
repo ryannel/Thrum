@@ -29,8 +29,11 @@ use thrum_dynamics3d::{
     ShapePart, StepError, StepStats, Turn, Vector3,
 };
 
+#[cfg(feature = "play")]
 pub(crate) use self::cars::Rolling;
 pub use self::cars::{Axle, Car, Wheel};
+#[cfg(all(feature = "dev", feature = "play"))]
+pub(crate) use self::joints::name as joint_name;
 pub use self::joints::{Ball3d, Broke3d, Hinge3d, Joints, Slide3d, Tether3d, Weld3d};
 use crate::{
     Angle, Collider3d, ContactKind, Data, Emit, Entity, Family, Level3d, Num, Query, Res, ResMut,
@@ -720,6 +723,24 @@ pub struct PhysicsContacts3d {
     /// The cars as the last step left them.
     #[cfg(feature = "dev")]
     cars: Vec<thrum_dynamics3d::CarEntry>,
+    /// Where the bodies that the last step moved pressed something.
+    #[cfg(feature = "dev")]
+    presses: Vec<thrum_dynamics3d::Press>,
+}
+
+#[cfg(all(feature = "dev", feature = "play"))]
+impl PhysicsContacts3d {
+    pub(crate) fn joints(&self) -> &[thrum_dynamics3d::JointEntry] {
+        &self.joints
+    }
+
+    pub(crate) fn cars(&self) -> &[thrum_dynamics3d::CarEntry] {
+        &self.cars
+    }
+
+    pub(crate) fn presses(&self) -> &[thrum_dynamics3d::Press] {
+        &self.presses
+    }
 }
 
 impl PartialEq for PhysicsContacts3d {
@@ -1234,9 +1255,12 @@ impl Scratch {
             .map_err(|error| refusal(error, &self.entries))?;
         contacts.last = self.step.stats();
         #[cfg(feature = "dev")]
-        contacts.joints.clone_from(&self.joints.entries);
-        #[cfg(feature = "dev")]
-        contacts.cars.clone_from(&self.cars.entries);
+        {
+            contacts.joints.clone_from(&self.joints.entries);
+            contacts.cars.clone_from(&self.cars.entries);
+            contacts.presses.clear();
+            contacts.presses.extend(self.step.presses(settings.tick));
+        }
         if let Some(lost) = self
             .entries
             .iter()

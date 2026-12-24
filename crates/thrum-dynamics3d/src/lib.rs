@@ -25,7 +25,7 @@ pub use body::{Body, BodyError, BodyKind, BodyShape, BodyState, Mass};
 pub use car::{Axle, Car, CarEntry, CarError, CarReading, Wheel, Wish};
 pub use contacts::{
     ContactEntry, ContactEvent, ContactEventKind, ContactKey, ContactPartner, ContactPoint,
-    ContactTarget, Contacts, SensorOverlap, event_id,
+    ContactTarget, Contacts, Press, SensorOverlap, event_id,
 };
 pub use inertia::Inertia;
 pub use joint::{

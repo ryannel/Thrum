@@ -39,7 +39,8 @@ use crate::{
     Body, BodyKind, CarEntry, JointEntry, JointId,
     body::{Stillness, vec_is_finite},
     contacts::{
-        ContactEntry, ContactEvent, ContactKey, Contacts, Pieces, SensorOverlap, Surroundings,
+        ContactEntry, ContactEvent, ContactKey, Contacts, Pieces, Press, SensorOverlap,
+        Surroundings,
     },
 };
 
@@ -327,6 +328,12 @@ impl BodyStep {
     /// What the last step did.
     pub fn stats(&self) -> StepStats {
         self.stats
+    }
+
+    /// Where the bodies that the last step moved pressed something, in a tick this long.
+    pub fn presses(&self, tick: N) -> impl Iterator<Item = Press> + '_ {
+        let contacts = self.constraints.iter();
+        contacts.flat_map(move |contact| contact.pressed(&self.motions, tick))
     }
 
     /// The joints that broke in the last step, in identity order.
