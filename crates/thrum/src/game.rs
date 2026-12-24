@@ -15,8 +15,8 @@ use crate::{
     player::{Roster, RosterChange, SEAT_COUNT, TickInputs},
     prefab::{Authored, Catalog, Fields},
     rule::{
-        Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, access::Column,
-        params::Context, query::matching,
+        Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, RuleShape,
+        access::Column, params::Context, query::matching,
     },
     runtime::{
         Authority, Candidate, EventBuffers, Operation, State, Transition, ValueRef,
@@ -599,6 +599,9 @@ impl Game {
             rules_module,
             library_set,
         )?;
+        for (scene, frames) in frames.iter().enumerate() {
+            crate::scene::check::frames(&program, scene, frames, &global)?;
+        }
         if visible {
             register_picture_columns(&mut registry, frame_columns, deep)?;
         }
@@ -2255,7 +2258,10 @@ impl TestGame {
     ///
     /// # Panics
     /// Only if an internal harness invariant is broken.
-    pub fn run<M, O: Send + 'static>(&mut self, function: impl RuleFunction<M, O>) -> Result<O> {
+    pub fn run<M, O: Send + 'static>(
+        &mut self,
+        function: impl RuleShape<M, O> + RuleFunction<M, O>,
+    ) -> Result<O> {
         self.run_invocation(function.compile())
     }
 

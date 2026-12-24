@@ -1,4 +1,4 @@
-use thrum::prelude::*;
+use thrum::{Hit, prelude::*};
 
 const WHOLE: Layer = Layer::new("whole");
 const SPLIT: Layer = Layer::new("split");

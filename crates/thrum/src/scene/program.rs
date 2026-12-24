@@ -236,7 +236,7 @@ impl Program {
                 let mut providers = global.to_vec();
                 providers.extend(scenes[scene].resources.iter().map(|value| value.id()));
                 for (name, signature) in step.signatures() {
-                    signature.validate(name, &providers, Some(names.0[scene].id))?;
+                    signature.validate(name, &providers, Some(&names.0[scene]))?;
                     if signature.reads_space() {
                         scenes[scene].space_cell.get_or_insert_default();
                     }
@@ -551,7 +551,7 @@ impl Program {
             for callback in scene.tiles.callbacks() {
                 let callback = callback.invoke.lock().expect("glyph callback");
                 let signature = &callback.signature;
-                signature.validate(callback.name, &providers, Some(names.0[index].id))?;
+                signature.validate(callback.name, &providers, Some(&names.0[index]))?;
                 glyph_maps.extend(signature.action_maps());
                 if signature.reads_space() {
                     scene.space_cell.get_or_insert_default();
@@ -820,7 +820,7 @@ impl Program {
         signature.validate(
             rule,
             &state.resources.types(),
-            state.scene_value.as_ref().map(|value| value.0.id()),
+            self.names.0.get(state.scene),
         )?;
         for (column, _) in signature.columns() {
             if !self.columns.iter().any(|known| known.key == column.key) {

@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{borrow::Cow, fmt};
 
 /// The reason a game description, rule or test operation was refused.
 /// ```
@@ -63,7 +63,7 @@ pub struct Diagnostic {
     code: &'static str,
     object: String,
     cause: String,
-    remedy: &'static str,
+    remedy: Cow<'static, str>,
 }
 
 /// The outcome of a game operation.
@@ -107,13 +107,13 @@ impl Error {
         code: &'static str,
         object: impl Into<String>,
         cause: impl Into<String>,
-        remedy: &'static str,
+        remedy: impl Into<Cow<'static, str>>,
     ) -> Self {
         Self::Refused(Diagnostic {
             code,
             object: object.into(),
             cause: cause.into(),
-            remedy,
+            remedy: remedy.into(),
         })
     }
 }

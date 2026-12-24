@@ -221,6 +221,11 @@ macro_rules! marker {
 /// let copy = health;
 /// assert_eq!(health, copy);
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a component",
+    note = "Put `#[derive(Component)]` on a type of the game's own.",
+    note = "`Pose2d` and `Pose3d` are what a picture shows, for a query in a frame function. A rule asks for `Transform2d` or `Transform3d`."
+)]
 pub trait Component: Data + Copy {}
 
 /// A component that a frame query can read directly from the published row.
@@ -899,16 +904,25 @@ impl<T: Data> StateDecode for Stored<T> {
     }
 }
 
-marker!(
-    PhaseType,
-    "Data naming one phase of a scene.",
-    r"
-```
-#[derive(thrum::Phase)]
-enum Stage { Play, Finished }
-```
-"
-);
+/// Data naming one phase of a scene.
+///
+/// ```
+/// #[derive(thrum::Phase)]
+/// enum Stage { Play, Finished }
+/// ```
+pub trait PhaseType: Data {
+    /// Every value that needs no fields, which a scene of this type has from the start.
+    ///
+    /// ```
+    /// use thrum::{Phase, PhaseType};
+    /// #[derive(Phase)] enum Stage { Rest, Wave(u32) }
+    /// assert_eq!(Stage::__plain(), [Stage::Rest]);
+    /// ```
+    #[doc(hidden)]
+    fn __plain() -> Vec<Self> {
+        Vec::new()
+    }
+}
 
 /// Emit reflection adapter methods only when the game enables the dev link.
 ///

@@ -294,6 +294,8 @@ pub(crate) enum Parameter {
     Query(String, Projection),
     Exclusive(String, Exclusive),
     Random(String),
+    /// The type of phase a rule reads, which its scene has to go through.
+    Phase(String, TypeId, &'static str),
     Family,
     Keep,
     Space,
@@ -316,6 +318,7 @@ impl Parameter {
             Self::Query(name, _)
             | Self::Exclusive(name, _)
             | Self::Random(name)
+            | Self::Phase(name, ..)
             | Self::Input(name, ..)
             | Self::Character(name, ..)
             | Self::CharacterIdentity(name)
@@ -448,8 +451,9 @@ impl Signature {
         &self,
         rule: &str,
         resources: &[TypeId],
-        scene_value: Option<TypeId>,
+        scene: Option<&crate::scene::SceneNames>,
     ) -> Result {
+        let scene_value = scene.map(|scene| scene.id);
         for (index, param) in self.0.iter().enumerate() {
             match param {
                 Parameter::Query(name, projection) => {
@@ -489,6 +493,12 @@ impl Signature {
                                 "Drop one access or use one parameter for both operations.",
                             ));
                         }
+                    }
+                }
+                Parameter::Phase(name, kind, phase) => {
+                    let runs = scene.and_then(|scene| scene.phase_values.first());
+                    if runs.is_none_or(|first| first.id() != *kind) {
+                        return Err(crate::scene::check::no_phase(rule, name, phase));
                     }
                 }
                 Parameter::Character(name, column, write) => {
@@ -563,6 +573,7 @@ impl Signature {
                 }
                 Parameter::Character(_, column, write) => insert(*column, *write),
                 Parameter::Random(_)
+                | Parameter::Phase(..)
                 | Parameter::Keep
                 | Parameter::Input(..)
                 | Parameter::CharacterIdentity(_)
@@ -629,6 +640,7 @@ impl Signature {
                 Parameter::Input(_, _, true)
                 | Parameter::Character(..)
                 | Parameter::CharacterIdentity(_)
+                | Parameter::Phase(..)
                 | Parameter::Random(_) => continue,
                 #[cfg(feature = "dev")]
                 Parameter::Events(..) => continue,

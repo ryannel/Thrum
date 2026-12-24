@@ -6,11 +6,12 @@ use std::{
 
 use crate::{
     Error, PhaseType, Resource, Result, SceneType, Seconds,
-    rule::{Invocation, ReadFunction, Rule, Rules},
+    rule::{Invocation, ReadFunction, Rule, RuleShape, Rules, Scheduling},
     runtime::ValueRef,
 };
 
 pub(crate) mod authored;
+pub(crate) mod check;
 mod phase;
 mod players;
 mod program;
@@ -91,6 +92,7 @@ pub(crate) struct Definition {
     pub(crate) level_limit: Option<usize>,
     pub(crate) phase_values: Vec<ValueRef>,
     pub(crate) first_phase: Option<usize>,
+    pub(crate) known_phases: check::Phases,
     pub(crate) phases: Vec<PhaseDefinition>,
     pub(crate) main: Vec<(Option<usize>, Rule)>,
     pub(crate) enter: Vec<Rule>,
@@ -346,7 +348,10 @@ impl<S: SceneType> Scene<S> {
     /// fn change(_: PlayersMut) {}
     /// Scene::<()>::default().each_frame(change);
     /// ```
-    pub fn each_frame<M>(&mut self, functions: impl crate::frame::FrameFunctions<M>) {
+    pub fn each_frame<M>(
+        &mut self,
+        functions: impl crate::frame::FrameShape<M> + crate::frame::FrameFunctions<M>,
+    ) {
         functions.compile_into(&mut self.definition.frames);
     }
 
@@ -577,13 +582,13 @@ impl<S: SceneType> Scene<S> {
     }
 
     #[doc = scene_example!("Append rules that run as the scene is entered.", "scene.on_enter(|tick: Tick| { let _ = tick.number(); });")]
-    pub fn on_enter<M>(&mut self, rules: impl Rules<M>) {
+    pub fn on_enter<M>(&mut self, rules: impl Scheduling<M> + Rules<M>) {
         let rules = self.definition.authored_rules(rules);
         self.definition.enter.extend(rules);
     }
 
     #[doc = scene_example!("Append rules that run before this scene is left.", "scene.on_exit(|| {});")]
-    pub fn on_exit<M>(&mut self, rules: impl Rules<M>) {
+    pub fn on_exit<M>(&mut self, rules: impl Scheduling<M> + Rules<M>) {
         let rules = self.definition.authored_rules(rules);
         self.definition.exit.extend(rules);
     }
@@ -597,7 +602,7 @@ impl<S: SceneType> Scene<S> {
     /// let mut score = 0;
     /// scene.rules(move || { score += 1; });
     /// ```
-    pub fn rules<M>(&mut self, rules: impl Rules<M>) {
+    pub fn rules<M>(&mut self, rules: impl Scheduling<M> + Rules<M>) {
         let list = self.definition.authored_rules(rules);
         self.definition
             .main
@@ -619,6 +624,13 @@ impl<S: SceneType> Scene<S> {
                 "Declare the starting phase once.",
             ));
         } else {
+            self.definition.known_phases = check::Phases {
+                kind: Some(TypeId::of::<P>()),
+                plain: P::__plain()
+                    .into_iter()
+                    .map(|phase| -> ValueRef { Arc::new(phase) })
+                    .collect(),
+            };
             self.definition.first_phase = Some(phase_index(&mut self.definition, first));
         }
     }
@@ -637,6 +649,7 @@ impl<S: SceneType> Scene<S> {
         if let Some(error) = self.definition.invalid.take() {
             return Err(error);
         }
+        check::phases(&mut self.definition)?;
         crate::physics::complete_scene(&mut self.definition)?;
         let names = SceneNames {
             id: TypeId::of::<S>(),
@@ -680,7 +693,7 @@ impl<P: PhaseType> PhaseBlock<'_, P> {
         clippy::return_self_not_must_use,
         reason = "each phase declaration takes effect even when it ends a chain"
     )]
-    pub fn on_enter<M>(self, rules: impl Rules<M>) -> Self {
+    pub fn on_enter<M>(self, rules: impl Scheduling<M> + Rules<M>) -> Self {
         let rules = self.definition.authored_rules(rules);
         self.definition.phases[self.index].enter.extend(rules);
         self
@@ -691,7 +704,7 @@ impl<P: PhaseType> PhaseBlock<'_, P> {
         clippy::return_self_not_must_use,
         reason = "each phase declaration takes effect even when it ends a chain"
     )]
-    pub fn on_exit<M>(self, rules: impl Rules<M>) -> Self {
+    pub fn on_exit<M>(self, rules: impl Scheduling<M> + Rules<M>) -> Self {
         let rules = self.definition.authored_rules(rules);
         self.definition.phases[self.index].exit.extend(rules);
         self
@@ -702,7 +715,7 @@ impl<P: PhaseType> PhaseBlock<'_, P> {
         clippy::return_self_not_must_use,
         reason = "each phase declaration takes effect even when it ends a chain"
     )]
-    pub fn rules<M>(self, rules: impl Rules<M>) -> Self {
+    pub fn rules<M>(self, rules: impl Scheduling<M> + Rules<M>) -> Self {
         let list = self.definition.authored_rules(rules);
         self.definition
             .main
@@ -732,7 +745,7 @@ impl<P: PhaseType> PhaseBlock<'_, P> {
     }
 
     #[doc = scene_example!("Run a rule once after the deadline tick's other rules.", "fn finish(_: Tick) {}", "scene.phase(Stage::Play).lasts(seconds(4)).then_run(finish);")]
-    pub fn then_run<M>(self, rule: impl Rules<M>) {
+    pub fn then_run<M>(self, rule: impl Scheduling<M> + Rules<M>) {
         let list = self.definition.authored_rules(rule);
         self.definition.phases[self.index].expiry = Some(Expiry::Run(list));
     }
@@ -751,7 +764,9 @@ impl PhaseDuration<()> for Seconds {
     }
 }
 
-impl<M, F: ReadFunction<M, Seconds>> PhaseDuration<crate::rule::Function<M>> for F {
+impl<M, F: RuleShape<M, Seconds> + ReadFunction<M, Seconds>> PhaseDuration<crate::rule::Function<M>>
+    for F
+{
     fn duration(self) -> Duration {
         Duration::Read(self.compile())
     }

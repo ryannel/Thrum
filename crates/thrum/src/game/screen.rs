@@ -496,6 +496,7 @@ impl TestGame {
         screen.draw(
             &mut self.frames[frame_scene],
             state,
+            self.authority.program.names(),
             self.frames_events.as_ref().unwrap_or(&empty),
             committed,
             frame,

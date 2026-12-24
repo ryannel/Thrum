@@ -42,24 +42,32 @@ pub fn rules_sources(input: TokenStream) -> TokenStream {
 }
 
 /// Declare portable world data.
+///
+/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it.
 #[proc_macro_derive(Data, attributes(data))]
 pub fn data(input: TokenStream) -> TokenStream {
     derive_data(input, None)
 }
 
 /// Declare data attached to an entity.
+///
+/// It brings `Clone`, `Copy`, `PartialEq` and `Debug`, so derive none of them beside it.
 #[proc_macro_derive(Component)]
 pub fn component(input: TokenStream) -> TokenStream {
     derive_data(input, Some("Component"))
 }
 
 /// Declare data shared across rules.
+///
+/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it.
 #[proc_macro_derive(Resource)]
 pub fn resource(input: TokenStream) -> TokenStream {
     derive_data(input, Some("Resource"))
 }
 
 /// Declare versioned data kept in a slot.
+///
+/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it.
 #[proc_macro_derive(Save, attributes(save))]
 pub fn save(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -69,24 +77,33 @@ pub fn save(input: TokenStream) -> TokenStream {
 }
 
 /// Declare data sent to later rules of a tick.
+///
+/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it.
 #[proc_macro_derive(Event)]
 pub fn event(input: TokenStream) -> TokenStream {
     derive_data(input, Some("Event"))
 }
 
 /// Declare a message sent once by a screen.
+///
+/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it.
 #[proc_macro_derive(Command)]
 pub fn command(input: TokenStream) -> TokenStream {
     derive_data(input, Some("Command"))
 }
 
 /// Declare the data a scene is entered with.
+///
+/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it.
 #[proc_macro_derive(Scene)]
 pub fn scene(input: TokenStream) -> TokenStream {
     derive_data(input, Some("SceneType"))
 }
 
 /// Declare the phases of a scene.
+///
+/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it.
+/// Every variant without fields is a phase of any scene that starts in one of them.
 #[proc_macro_derive(Phase)]
 pub fn phase(input: TokenStream) -> TokenStream {
     derive_data(input, Some("PhaseType"))
@@ -721,9 +738,13 @@ fn expand_data_with(
             });
         }
         let (implementation_generics, use_generics, requirements) = generics.split_for_impl();
-        let scene = (marker == "SceneType").then(|| scene_authored(input)).flatten();
+        let known = match marker {
+            "SceneType" => scene_authored(input),
+            "PhaseType" => Some(plain_phases(&variants)),
+            _ => None,
+        };
         let marker = format_ident!("{marker}");
-        quote!(impl #implementation_generics ::thrum::#marker for #name #use_generics #requirements { #scene } #writable)
+        quote!(impl #implementation_generics ::thrum::#marker for #name #use_generics #requirements { #known } #writable)
     });
     let update = variants.iter().map(|(path, fields)| {
         let values = bindings(fields);
@@ -780,6 +801,19 @@ fn expand_data_with(
         }
         #marker
     })
+}
+
+/// The phases that a value of the type names with no fields to choose.
+fn plain_phases(variants: &[(Tokens, &Fields)]) -> Tokens {
+    let plain = variants
+        .iter()
+        .filter(|(_, fields)| matches!(fields, Fields::Unit))
+        .map(|(path, _)| path);
+    quote! {
+        fn __plain() -> ::std::vec::Vec<Self> {
+            ::std::vec![#(#plain),*]
+        }
+    }
 }
 
 /// The type that writes and reads this data in place of its derived fields.
@@ -965,12 +999,38 @@ fn value_traits(
 }
 
 /// Bundle named rule parameters into one user-defined parameter.
+///
+/// The struct's one lifetime is the rule's run, and every loan in a field names it, a query's
+/// components too: `decks: Query<'t, &'t Deck>`.
 #[proc_macro_derive(Params, attributes(params))]
 pub fn params(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     expand_params(&input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+/// Where a type names `'static`, which no loan of the world lives for.
+fn lasting(ty: Tokens) -> Option<proc_macro2::Span> {
+    use proc_macro2::TokenTree;
+    let mut quoted = false;
+    for token in ty {
+        match token {
+            TokenTree::Ident(name) if quoted && name == "static" => return Some(name.span()),
+            TokenTree::Group(group) => {
+                if let Some(span) = lasting(group.stream()) {
+                    return Some(span);
+                }
+            }
+            TokenTree::Punct(mark) if mark.as_char() == '\'' => {
+                quoted = true;
+                continue;
+            }
+            _ => {}
+        }
+        quoted = false;
+    }
+    None
 }
 
 fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
@@ -996,6 +1056,17 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
         return Err(syn::Error::new(
             name.span(),
             "T0102: Params takes one rule lifetime",
+        ));
+    }
+    if let Some(span) = types(&data.fields)
+        .into_iter()
+        .find_map(|ty| lasting(quote!(#ty)))
+    {
+        return Err(syn::Error::new(
+            span,
+            format!(
+                "T0102: Params lends its fields for one run of the rule, so write `{lifetime}` here in place of `'static`"
+            ),
         ));
     }
     let members = members(&data.fields);
@@ -1042,6 +1113,9 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
                 }
                 fn columns(columns: &mut Vec<::thrum::__derive::Column>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::columns(columns);)*
+                }
+                fn needs(needs: &mut Vec<::thrum::__derive::Need>) {
+                    #(<#field_types as ::thrum::__derive::FrameArgument>::needs(needs);)*
                 }
                 fn item<'__thrum>(
                     scratch: &'__thrum mut Self::Scratch,

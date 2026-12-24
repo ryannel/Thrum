@@ -247,18 +247,10 @@ fn timed(scene: &mut Scene) {
     scene.phases(Stage::A);
     scene
         .phase(Stage::A)
-        .on_enter(
-            |mut log: ResMut<'_, ClockLog>, mut phase: PhaseMut<'_, Stage>| {
-                log.enters += 1;
-                assert!(!phase.resume(Stage::A, PhaseClock::at(seconds(1))));
-            },
-        )
-        .rules(
-            |mut log: ResMut<'_, ClockLog>, mut phase: PhaseMut<'_, Stage>| {
-                assert!(!phase.resume(Stage::A, PhaseClock::at(seconds(1))));
-                log.clock = Some(phase.clock());
-            },
-        )
+        .on_enter(|mut log: ResMut<'_, ClockLog>| log.enters += 1)
+        .rules(|mut log: ResMut<'_, ClockLog>, phase: Phase<'_, Stage>| {
+            log.clock = Some(phase.clock());
+        })
         .on_exit(|mut log: ResMut<'_, ClockLog>| log.leaves += 1)
         .lasts(|log: Res<'_, ClockLog>| {
             seconds(i32::try_from(log.length).expect("test fixture provides this value"))

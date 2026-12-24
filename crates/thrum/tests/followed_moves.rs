@@ -1,4 +1,4 @@
-use thrum::prelude::*;
+use thrum::{Hit, prelude::*};
 
 pub(super) const WALL: Layer = Layer::new("wall");
 pub(super) const WATCH: Layer = Layer::new("watch");
