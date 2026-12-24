@@ -662,7 +662,8 @@ impl Column<'_> {
         let mut rows = vec![(label, control.label.as_str(), text)];
         if let (Some(set), Some(detail)) = (detail, &control.detail) {
             // Dark letters on the accent fade sooner than pale ones on a panel.
-            let faint = if text == on_accent { 0.88 } else { 0.72 };
+            let chosen = matches!(state, State::Focused | State::Pressed);
+            let faint = if chosen { 0.88 } else { 0.72 };
             rows.push((set, detail, tinted(text, text[3] * faint)));
         }
         let gap = self.px(2.0);
