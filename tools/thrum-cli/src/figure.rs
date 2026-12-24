@@ -145,7 +145,7 @@ fn table(name: &str, report: &FigureReport) -> crate::Result<String> {
             told.push("It bends its knees as it lands.");
         }
         if lost("climb") {
-            told.push("It hangs still while it climbs.");
+            told.push("It climbs hand over hand, by a clip the tool writes.");
         }
         let told = told.join(" ");
         writeln!(text, "Not found: {}. {told}", report.not_found.join(", "))?;

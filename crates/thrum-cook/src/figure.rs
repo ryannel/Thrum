@@ -20,6 +20,7 @@ use crate::locomotion::{
 };
 
 mod air;
+mod climb;
 pub(crate) mod file;
 mod names;
 pub(crate) mod report;
@@ -30,7 +31,7 @@ pub(crate) use names::{NotThere, Use, chosen, lacks, uses, words};
 use step::{Points, Slide, Step, Way};
 
 /// Version of what this finds. It joins the product's key.
-pub(crate) const VERSION: u32 = 3;
+pub(crate) const VERSION: u32 = 4;
 /// How far a turn at full rate bends the spine, in radians over its joints together.
 const SPINE_BEND: f32 = 0.35;
 /// How far one joint of the spine bends into a turn, in radians.
@@ -210,6 +211,11 @@ pub(crate) fn find(
             }
         }
         kept.push(used);
+    }
+    let idle = kept.iter().find(|used| used.kind == Use::Idle);
+    if let Some(idle) = idle.filter(|_| kept.iter().all(|used| used.kind != Use::Climb)) {
+        let written = climb::written(skeleton, &legs, (front, length), &idle.frames[0]);
+        kept.extend(written);
     }
     air::fit(skeleton, &legs, length, &points, &mut kept);
     let set = assembled(skeleton, front, &legs, soles, &kept)?;

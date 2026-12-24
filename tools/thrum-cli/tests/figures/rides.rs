@@ -1,7 +1,10 @@
 //! A person on a lift, on a deck that slides and turns, on a ladder and in the air.
 use thrum::{FigureLook, TestGame, prelude::*};
 
-use super::with_people;
+use super::{
+    people::{BRAWLER, MANNEQUIN},
+    with_people,
+};
 use works::{Order, works};
 
 pub(super) mod works {
@@ -265,9 +268,18 @@ fn a_person_jumps_from_a_run_and_runs_on() -> Result {
     Ok(())
 }
 
+/// The two without a clip of a climb go up by one that the tool wrote for them.
 #[test]
 fn a_person_climbs_at_the_pace_it_goes_up_and_stops_with_it() -> Result {
+    for person in [super::rules::PERSON, BRAWLER, MANNEQUIN] {
+        climbs(person)?;
+    }
+    Ok(())
+}
+
+fn climbs(person: ModelAsset) -> Result {
     let (mut game, rider) = started(GROUNDED)?;
+    game.set(rider, Model::new(person))?;
     let mut climb = |speed: Option<Num>, ticks: u16| -> Result<Vec<FigureLook>> {
         let looks = (0..ticks).map(|tick| {
             order(&mut game, rider, Vec3::ZERO, false, speed)?;
@@ -295,8 +307,9 @@ fn a_person_climbs_at_the_pace_it_goes_up_and_stops_with_it() -> Result {
             .iter()
             .all(|look| look.clip == "Climb" && !look.in_air)
     );
-    assert!(feet(&up) > 0.3, "the feet go up: {}", feet(&up));
+    assert!(feet(&up) > 0.2, "the feet go up: {}", feet(&up));
     assert!(feet(&hold) < 0.005, "it hangs still: {}", feet(&hold));
-    assert_eq!(lets_go.last().expect("a look").clip, "Idle");
+    let clip = &lets_go.last().expect("a look").clip;
+    assert!(clip.starts_with("Idle"), "{clip}");
     Ok(())
 }

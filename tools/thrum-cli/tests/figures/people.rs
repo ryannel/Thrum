@@ -4,9 +4,11 @@ use thrum::{TestGame, prelude::*};
 use super::{Seen, Walk, Walker, game, walk};
 
 /// Like KayKit's: no clip of its own, and two files of motion on its skeleton.
-const BRAWLER: ModelAsset = ModelAsset::new("Brawler", [-0.8, 0.0, -0.4], [0.8, 1.4, 0.4]);
+pub(super) const BRAWLER: ModelAsset =
+    ModelAsset::new("Brawler", [-0.8, 0.0, -0.4], [0.8, 1.4, 0.4]);
 /// Like Quaternius's: every clip in its own file, and feet that tremble and creep.
-const MANNEQUIN: ModelAsset = ModelAsset::new("mannequin", [-0.8, 0.0, -0.4], [0.8, 1.9, 0.4]);
+pub(super) const MANNEQUIN: ModelAsset =
+    ModelAsset::new("mannequin", [-0.8, 0.0, -0.4], [0.8, 1.9, 0.4]);
 
 /// The whole course: open ground with hard turns and circles, a stop, a slope, steps and a jump.
 fn course(person: ModelAsset, [slowly, quickly]: [&str; 2]) -> Result {
