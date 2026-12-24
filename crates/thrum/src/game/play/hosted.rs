@@ -46,6 +46,8 @@ pub(in crate::game) mod props;
 pub(super) mod scene_state;
 mod shapes;
 mod solids;
+#[cfg(target_os = "macos")]
+mod watched;
 use scene_state::SceneState;
 use shapes::{push_drawn_shapes, push_particles, shape_row, shape_sprite_scene};
 
@@ -144,7 +146,7 @@ pub(super) struct Hosted {
     #[cfg(target_os = "macos")]
     proof_input: Option<std::path::PathBuf>,
     #[cfg(target_os = "macos")]
-    window_witness: Option<WindowWitness>,
+    window_witness: Option<watched::Watched>,
     #[cfg(all(feature = "ui", target_os = "macos"))]
     interface_script: Option<thrum_app::InterfaceScript>,
     #[cfg(all(feature = "ui", target_os = "macos"))]
@@ -175,12 +177,6 @@ type TicketClipboard = Arc<Mutex<ClipboardExchange>>;
 struct ClipboardExchange {
     copy: Option<String>,
     written: Option<bool>,
-}
-
-#[cfg(target_os = "macos")]
-struct WindowWitness {
-    file: std::fs::File,
-    taps_remaining: u8,
 }
 
 fn mouse_key(button: usize) -> Option<Key> {
@@ -496,7 +492,7 @@ impl Hosted {
             window_record: self
                 .window_witness
                 .as_ref()
-                .map(|witness| witness.file.try_clone())
+                .map(watched::Watched::record)
                 .transpose()
                 .map_err(rejected)?,
 
@@ -601,7 +597,9 @@ impl Hosted {
             last_particles: std::rc::Rc::clone(&self.last_particles),
         };
         #[cfg(target_os = "macos")]
-        world.record(gpu.capabilities)?;
+        if let Some(record) = &world.window_record {
+            record.device(gpu.capabilities).map_err(rejected)?;
+        }
         #[cfg(target_os = "macos")]
         let governed = !self.offscreen;
         #[cfg(not(any(target_os = "macos", thrum_flat)))]
@@ -646,13 +644,7 @@ impl Hosted {
         path: &std::path::Path,
         prove_pointer: bool,
     ) -> std::io::Result<()> {
-        use std::io::Write;
-        let mut file = std::fs::File::create(path)?;
-        writeln!(file, "pid {}", std::process::id())?;
-        self.window_witness = Some(WindowWitness {
-            file,
-            taps_remaining: if prove_pointer { 2 } else { 0 },
-        });
+        self.window_witness = Some(watched::Watched::begin(path, prove_pointer)?);
         Ok(())
     }
 }
@@ -813,21 +805,12 @@ impl Game for Hosted {
         #[cfg(target_os = "macos")]
         if let PointerEvent::Captured(captured) = event
             && let Some(witness) = &mut self.window_witness
+            && witness.pointer(captured, self.capture)
         {
-            use std::io::Write;
-            drop(writeln!(witness.file, "pointer {captured}"));
-            // Advance from the window's acknowledgement of a requested grab or release.
-            // A release caused by loss of focus must not advance the proof.
-            if captured == self.capture
-                && matches!((witness.taps_remaining, captured), (2, true) | (1, false))
-            {
-                witness.taps_remaining -= 1;
-                input.extend([
-                    DeviceEvent::Key(Key::Tab, true),
-                    DeviceEvent::Key(Key::Tab, false),
-                ]);
-                drop(writeln!(witness.file, "input Tab"));
-            }
+            input.extend([
+                DeviceEvent::Key(Key::Tab, true),
+                DeviceEvent::Key(Key::Tab, false),
+            ]);
         }
     }
 
@@ -1135,9 +1118,8 @@ impl Game for Hosted {
         });
         drop(game);
         #[cfg(target_os = "macos")]
-        if submitted && let Some(mut file) = host.world().window_record.as_ref() {
-            use std::io::Write;
-            drop(writeln!(file, "picture {}", host.world().witness()));
+        if submitted && let Some(record) = &host.world().window_record {
+            record.picture(&host.world().witness());
         }
         #[cfg(all(feature = "ui", target_os = "macos"))]
         if submitted && let Some(record) = &host.world().window_interface {
@@ -1271,7 +1253,7 @@ pub(super) struct World {
     #[cfg(target_os = "macos")]
     proof_input: Option<std::path::PathBuf>,
     #[cfg(target_os = "macos")]
-    window_record: Option<std::fs::File>,
+    window_record: Option<watched::Record>,
     #[cfg(all(feature = "ui", target_os = "macos"))]
     window_interface: Option<WindowInterface>,
     game: SceneState<RunningGame>,
@@ -1291,31 +1273,6 @@ pub(super) struct World {
 }
 
 impl World {
-    /// Write the device's capabilities to a run's record of its window, if it keeps one.
-    #[cfg(target_os = "macos")]
-    fn record(
-        &self,
-        capabilities: &thrum_render::capabilities::DeviceCapabilities,
-    ) -> Result<(), GameError> {
-        use std::io::Write;
-        let Some(mut file) = self.window_record.as_ref() else {
-            return Ok(());
-        };
-        let admitted: Vec<_> = capabilities
-            .hardware()
-            .iter()
-            .filter(|selection| selection.declined.is_none())
-            .map(|selection| selection.request.feature.name())
-            .collect();
-        let record = serde_json::json!({
-            "generation": capabilities.generation(),
-            "adapter": capabilities.adapter().name,
-            "backend": format!("{:?}", capabilities.adapter().backend),
-            "admitted": admitted,
-        });
-        writeln!(file, "capabilities {record}").map_err(rejected)
-    }
-
     /// Whether the game stands still because its scene cannot be shown yet.
     #[cfg(target_arch = "wasm32")]
     pub(super) const fn opens(&self) -> bool {
