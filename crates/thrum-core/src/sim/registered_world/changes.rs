@@ -96,8 +96,8 @@ impl Trail {
 pub(super) struct DigestParts {
     /// By component: the revision a column was digested at, and what that gave.
     pub(super) columns: Mutex<Vec<Option<(u64, u64)>>>,
-    /// How often a kept part was taken, for [`RegisteredWorld::check_kept`].
-    pub(super) reused: AtomicU64,
+    /// How many digests were taken.
+    digests: AtomicU64,
     /// The metadata of a slot that no entity ever had.
     pub(super) unused_slot: Repeated,
     /// The free list of a world that never had an entity.
@@ -110,10 +110,16 @@ impl DigestParts {
         unused.record(|digest| Slot::UNUSED.encode(digest));
         Self {
             columns: Mutex::new(vec![None; components]),
-            reused: AtomicU64::new(0),
+            digests: AtomicU64::new(0),
             unused_slot: Repeated::new(&unused.into_bytes().expect("a slot is small"), capacity),
             unused_free: Countdown::new(capacity),
         }
+    }
+
+    /// A build with debug assertions checks what every 64th digest takes for granted. Checking each
+    /// would cost a game in development what it holds and has room for in every tick.
+    pub(super) fn check_this_one(&self) -> bool {
+        cfg!(debug_assertions) && self.digests.fetch_add(1, Ordering::Relaxed) % 64 == 63
     }
 }
 
@@ -132,19 +138,27 @@ impl Looked {
 }
 
 impl RegisteredWorld {
-    /// In a build with debug assertions, work out every 64th kept part of a digest again. It
-    /// differs when something wrote to a column and did not say so.
+    /// No slot past the used ones was ever touched, and the free list ends with them in order.
+    pub(super) fn check_unused(&self) {
+        let unused = &self.slots[self.used..];
+        assert!(unused.iter().all(|slot| *slot == Slot::UNUSED));
+        let numbers = self.free[..unused.len()].iter();
+        let expected = (0..self.slots.len()).rev();
+        assert!(
+            numbers
+                .zip(expected)
+                .all(|(&slot, expected)| slot as usize == expected)
+        );
+    }
+
+    /// A kept part differs when something wrote to a column and did not say so.
     pub(super) fn check_kept(&self, component: usize, kept: u64) {
-        if cfg!(debug_assertions)
-            && self.digest_parts.reused.fetch_add(1, Ordering::Relaxed) % 64 == 63
-        {
-            let schema = self.registry.entries[component].schema;
-            assert_eq!(
-                self.digest_column(component),
-                Ok(kept),
-                "{schema:?} was written past its Trail, so its digest and Space2d are stale"
-            );
-        }
+        let schema = self.registry.entries[component].schema;
+        assert_eq!(
+            self.digest_column(component),
+            Ok(kept),
+            "{schema:?} was written past its Trail, so its digest and Space2d are stale"
+        );
     }
 
     /// The slots that ever held an entity. No slot from here on does: each is as the world was

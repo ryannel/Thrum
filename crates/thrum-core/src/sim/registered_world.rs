@@ -743,6 +743,10 @@ impl RegisteredWorld {
     ) -> Result<(), ComponentSchemaId> {
         use crate::profile::StateEncode;
         self.encode_metadata(digest);
+        let check = self.digest_parts.check_this_one();
+        if check {
+            self.check_unused();
+        }
         let mut known = self.digest_parts.columns.lock().expect("column digests");
         for &component in &self.schema_order {
             let entry = &self.registry.entries[component];
@@ -752,7 +756,9 @@ impl RegisteredWorld {
             let revision = self.trails[component].revision() + self.columns[component].revision();
             let digest_value = match known[component] {
                 Some((at, value)) if at == revision => {
-                    self.check_kept(component, value);
+                    if check {
+                        self.check_kept(component, value);
+                    }
                     value
                 }
                 _ => {
@@ -773,7 +779,6 @@ impl RegisteredWorld {
             .expect("capacity fits u64")
             .encode(digest);
         let (used, unused) = self.slots.split_at(self.used);
-        debug_assert!(unused.iter().all(|slot| *slot == Slot::UNUSED));
         self.looked.at(used.len());
         for slot in used {
             slot.encode(digest);
@@ -801,12 +806,6 @@ impl RegisteredWorld {
             .encode(digest);
         // The slots never used are at the bottom of the list, in the order it was made with.
         let (unused, returned) = self.free.split_at(self.capacity() - self.used);
-        debug_assert!(
-            unused
-                .iter()
-                .zip((0..self.capacity()).rev())
-                .all(|(&slot, expected)| slot as usize == expected)
-        );
         self.digest_parts.unused_free.append(digest, unused.len());
         self.looked.at(returned.len());
         for slot in returned {

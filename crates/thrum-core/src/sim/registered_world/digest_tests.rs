@@ -69,6 +69,18 @@ fn every_covered_metadata_kind_changes_the_digest_independently() {
     assert_ne!(digest(&world, 0), digest(&world, 1));
 }
 
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "was written past its Trail")]
+fn a_write_that_nobody_noted_is_found() {
+    let mut world = fixture();
+    digest(&world, 0);
+    world.change_ticks[0] += 1;
+    for tick in 1..64 {
+        digest(&world, tick);
+    }
+}
+
 /// An engine component that a game never uses leaves its recorded runs as they are.
 #[test]
 fn an_unused_component_is_left_out_of_the_digest_when_told_so() {

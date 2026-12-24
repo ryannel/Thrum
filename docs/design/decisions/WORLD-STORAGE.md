@@ -20,7 +20,7 @@ checked handles. No storage type, row number or library name reaches a game, a s
   comes or goes. A reader that keeps something from tick to tick asks which slots a component changed since it last looked
   (`ChangePoint`, for a component that `ComponentRegistry::follow` names) and never compares the world. New code that
   writes a column must tell the column's `Trail`, or its kept digest and `Space2d` go stale; a build with debug assertions
-  works out every 64th kept digest again to catch it. `crates/thrum/tests/capacity.rs` counts the slots, colliders and
+  works out the whole of every 64th digest to catch it. `crates/thrum/tests/capacity.rs` counts the slots, colliders and
   level pieces looked at one by one, so the count and not a clock says when that is lost.
 
 **What lost.** hecs carried an early version and was correct. In a prototype with 10,000 and 100,000 entities, a tick with
