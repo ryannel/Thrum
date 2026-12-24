@@ -253,8 +253,28 @@ Every body meets every other body and the level's solid pieces, whatever their l
 is for `Space2d`, which finds a body as it finds any collider. A one-way piece of the level is a thin solid
 shelf to a body: a body lands on it from above.
 
-A collider on an entity with no body detects and never pushes, as before: `Space2d` finds it, the step
+A collider on an entity with no body detects and never pushes: `Space2d` finds it, the step
 does not move it and bodies pass through it. Use one for a trigger zone or a pickup.
+
+## Bodies and parts
+
+A collider on a child goes where its parent takes it, turned and scaled, and `Space2d` finds it there. It
+adds nothing to the parent's body: a body has the one shape on its own entity.
+
+A child can have a body of its own. The step moves it in the world, among the other bodies, and writes its
+`Transform2d` back relative to its parent:
+
+- A kinematic child goes where its parent takes it, and shoves what is in the way: a shield on a character's arm.
+  Its own velocity and spin come on top. A lift with a velocity climbs the mast of a ship that sails, and a rotor
+  with a spin turns on a helicopter that flies, at the rate they have on one that stands. You give the velocity in
+  the world, as for any body, and it goes round with the parent as that turns. A rule that writes the child's own
+  `Transform2d` moves it there in that tick instead.
+- A dynamic child is carried by a parent that a rule moves, and falls and collides as it goes. A parent that moves
+  by its own body carries it nowhere: the step moves each by itself. Nothing joins the two, so detach the child to
+  throw it.
+
+The step takes a body's place and turn and not its scale. Size a body with its collider, and keep the
+`scale` of a body and of what it is attached to at 1, so that `Space2d` and the picture agree with it.
 
 ## Sleep
 
@@ -372,6 +392,10 @@ What differs in 3D:
   each with its offset and its turn, at the scale of the entity's `Transform3d`. A crate can stand on its entity's
   origin with `.standing()`, and a hammer is a compound with a heavy head: its centre of mass and how it turns
   come from where its parts are. `Collider3d` has no polygon.
+- **Parts.** A child's body is stepped in the world and its `Transform3d` stays relative to its parent, as
+  [in 2D](#bodies-and-parts). Its shape takes its parents' scale as well as its own, so a part of a grown
+  machine is as large to the step as it looks. A part whose parent shrinks to nothing leaves the world, so what
+  stood on it falls, and it is back as the parent grows. Its own scale may never be 0.
 - **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
   turns a top half a turn a second.
 - **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is

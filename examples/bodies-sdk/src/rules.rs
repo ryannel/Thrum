@@ -49,13 +49,6 @@ pub(crate) struct Rock {
     fragment: bool,
 }
 
-/// The bar that shows a rock turn: its own entity, placed on its rock after the step, since
-/// a child's shape is drawn at its local place.
-#[derive(Component)]
-pub(crate) struct Mark {
-    rock: Entity,
-}
-
 #[derive(Component)]
 pub(crate) struct Well {
     pull: Num,
@@ -123,15 +116,17 @@ fn rock(at: Vec2, velocity: Vec2, radius: Num, fragment: bool) -> impl Spawn {
     )
 }
 
-/// Spawn a rock with a diameter bar across it that turns with it. Placed 0.001 units below
-/// the rock's centre so y-sorting always keeps the bar in front of its disc at every angle.
+/// Spawn a rock with a diameter bar across it, which shows its turning.
 fn spawn_rock(entities: &mut Entities<'_>, at: Vec2, velocity: Vec2, radius: Num, fragment: bool) {
     let rock = entities.spawn(rock(at, velocity, radius, fragment));
-    entities.spawn((
-        Transform2d::at(at.x, at.y - num(0.001)),
+    let bar = entities.spawn((
+        Transform2d::ORIGIN,
         Shape2d::rect(radius * num(1.75), radius * num(0.24)).color(MARK_COLOR),
-        Mark { rock },
     ));
+    entities
+        .attach(bar)
+        .to(rock)
+        .keep_local(Transform2d::ORIGIN);
 }
 
 fn well(x: i32, radius: Num, pull: Num) -> impl Spawn {
@@ -193,7 +188,7 @@ fn populate<T: thrum::SceneType>(scene: &mut Scene<T>) {
     scene.players().spawn(worker).control(walk);
     scene.rules(release);
     scene.rules((pull_to_wells, run_lift, wake_pile, physics::step));
-    scene.rules((shatter, follow_marks, listen, watch));
+    scene.rules((shatter, listen, watch));
 }
 
 /// Follow the same run in close-up. The rules own the strike and release times.
@@ -430,29 +425,6 @@ pub(crate) fn shatter(
                 spawn_rock(&mut entities, place, body.velocity() + kick, radius, true);
             }
             run.rocks += u32::from(parts) - 1;
-        }
-    }
-}
-
-/// After the step: each mark lies across its rock, turned with it, and goes with it.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the SDK lends rule parameters by value"
-)]
-pub(crate) fn follow_marks(
-    rocks: Query<'_, &Transform2d, With<Rock>>,
-    mut marks: Query<'_, (Entity, &mut Transform2d, &Mark), Without<Rock>>,
-    mut entities: Entities<'_>,
-) {
-    for (me, at, mark) in &mut marks {
-        let Some(rock_at) = rocks.get(mark.rock) else {
-            entities.despawn(me);
-            continue;
-        };
-        let place = vec2(rock_at.position.x, rock_at.position.y - num(0.001));
-        if at.position != place || at.turn != rock_at.turn {
-            at.position = place;
-            at.turn = rock_at.turn;
         }
     }
 }

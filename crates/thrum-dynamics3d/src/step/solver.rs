@@ -8,7 +8,7 @@ use thrum_sim3d::{ContactManifold, Vector3};
 
 use super::{SLOP, Settings, seams::unit};
 use crate::{
-    Body, BodyKind, Inertia, Turn,
+    Body, BodyKind, BodyState, Inertia, Turn,
     contacts::{ContactEntry, ContactKey, ContactPoint},
 };
 
@@ -42,7 +42,7 @@ pub(super) struct Rates {
 impl Rates {
     pub(super) fn new(settings: &Settings) -> Self {
         let substeps = N::from_i32(i32::try_from(settings.substeps).expect("bounded substeps"));
-        let h = settings.tick / substeps;
+        let h = settings.substep();
         let inverse_h = substeps / settings.tick;
         let hertz = CONTACT_STIFFNESS * inverse_h;
         Self {
@@ -101,7 +101,7 @@ impl Motion {
         inverse_inertia: Inertia::ZERO,
     };
 
-    pub(super) fn new(body: &Body) -> Self {
+    pub(super) fn new(body: &BodyState) -> Self {
         let dynamic = body.kind() == BodyKind::Dynamic;
         Self {
             linear: body.linear,
@@ -116,6 +116,18 @@ impl Motion {
                 Inertia::ZERO
             },
         }
+    }
+
+    /// Go on for a sub-step at the velocities it has.
+    fn advance(&mut self, h: N) {
+        self.moved = self.moved + self.linear * h;
+        self.turn = self.turn.advance(self.angular, h);
+    }
+
+    /// Where the motion has taken a body's origin, and its turn.
+    pub(super) fn place(&self, body: &BodyState) -> (Vector3, Turn) {
+        let centre = body.centre() + self.moved;
+        (centre - self.turn.rotate(body.local_centre()), self.turn)
     }
 
     pub(super) fn is_pushed(&self) -> bool {
@@ -487,6 +499,19 @@ impl Constraint {
     }
 }
 
+impl BodyState {
+    /// Where a tick takes a body that nothing pushes, at the velocities it has. A kinematic body
+    /// ends a step here to the bit.
+    pub fn coasted(&self, settings: &Settings) -> (Vector3, Turn) {
+        let mut motion = Motion::new(self);
+        let h = settings.substep();
+        for _ in 0..settings.substeps {
+            motion.advance(h);
+        }
+        motion.place(self)
+    }
+}
+
 /// Advance `movers`, each a body and its rank in `motions`, through one tick.
 pub(super) fn solve<'a>(
     settings: &Settings,
@@ -510,9 +535,7 @@ pub(super) fn solve<'a>(
             contact.solve(motions, rates, true, reverse);
         }
         for (rank, _) in movers.clone() {
-            let motion = &mut motions[rank];
-            motion.moved = motion.moved + motion.linear * h;
-            motion.turn = motion.turn.advance(motion.angular, h);
+            motions[rank].advance(h);
         }
         for contact in constraints.iter_mut() {
             contact.solve(motions, rates, false, reverse);

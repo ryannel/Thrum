@@ -446,8 +446,10 @@ impl Solids {
         let mut retained = self.retained.borrow_mut();
         let retained = &mut *retained;
         let new_tick = retained.source.replace(source) != Some(source);
-        let stage = game.stage(page, 1.0);
-        let jumped = &game.screen.pending_pose_cuts;
+        let standing = game.standing(page);
+        // A thing goes with what it is attached to, over a jump too. A picture can cover several
+        // ticks, and the jump may be in an earlier one.
+        let jumped = standing.jumped(&game.screen.pending_pose_cuts);
         retained.ground[0] = retained.ground[1];
         retained.swinging.clear();
         let changed = &mut retained.changed;
@@ -475,8 +477,8 @@ impl Solids {
                 if state.tree.is_disabled(entity) {
                     return;
                 }
-                let (at, from) = stage.world_at::<Transform3d>(handle, entity);
-                if stage.swings::<Transform3d>(entity) {
+                let ends = standing.ends::<Transform3d>(handle, entity);
+                if ends.swings {
                     retained.swinging.push(entity);
                 }
                 let slot = handle.slot as usize;
@@ -484,11 +486,7 @@ impl Solids {
                     retained.materials[slot] = model.material;
                     retained.changed.push(handle.slot);
                 }
-                // A thing goes with what it is attached to, over a jump too. A picture can cover
-                // several ticks, and the jump may be in an earlier one.
-                let cut = !jumped.is_empty()
-                    && stage.family(entity).any(|entity| jumped.contains(&entity));
-                if cut && new_tick {
+                if new_tick && jumped.has(entity) {
                     retained.cuts[slot] = retained.cuts[slot].wrapping_add(1);
                 }
                 let life = life(handle.generation, retained.cuts[slot]);
@@ -498,12 +496,12 @@ impl Solids {
                 };
                 let mut before = [None; PARTS as usize];
                 // Most of a world stands still, and there each piece comes from where it is.
-                if from != at {
-                    for (slot, part) in before.iter_mut().zip(stood(from)) {
+                if ends.from != ends.now {
+                    for (slot, part) in before.iter_mut().zip(stood(ends.from)) {
                         *slot = Some(part);
                     }
                 }
-                for part in stood(at) {
+                for part in stood(ends.now) {
                     let row = RenderRow::new(
                         self.slot(part.pool, handle.slot),
                         life,
@@ -617,8 +615,9 @@ impl Solids {
         }
         let cuts = &retained.cuts;
         let looks = game.screen.looks.borrow();
+        let showing = game.standing(&page).showing(alpha, Some(&looks));
         let place = |rows: &mut PictureRows<'_>, entity: Entity| {
-            let Some(shown) = game.shown_model(&page, &looks.models, entity, alpha) else {
+            let Some(shown) = game.shown_model(showing, entity) else {
                 return;
             };
             let slot = shown.handle.slot;
@@ -651,15 +650,14 @@ impl Solids {
                 }
             }
         };
-        let stage = game.stage(&page, alpha);
         let mut moved: Vec<Entity> = looks
             .models
             .iter()
             .filter(|(_, dressing)| dressing.moves() || dressing.hides())
             .map(|(entity, _)| entity)
-            .chain(stage.predicted())
+            .chain(showing.standing.predicted())
             .collect();
-        moved.extend(stage.carried_by(moved.iter().copied()));
+        moved.extend(showing.standing.carried_by(moved.iter().copied()));
         moved.extend(&retained.swinging);
         moved.sort_unstable();
         moved.dedup();
@@ -968,27 +966,107 @@ mod tests {
         for ticks in [1, 1, 2, 3, 1] {
             game.step_ticks(ticks)?;
             let page = game.runtime.latest().unwrap();
+            let stands = |entity: Entity, alpha| {
+                let handle = game.runtime.handle(entity.stable()).unwrap();
+                let showing = game.standing(&page).showing(alpha, None);
+                let stood = showing.place::<Transform3d>(handle, entity).unwrap();
+                stood.pose.position
+            };
             solids.extract(&mut rows, &page, &game);
             let frame = rows.frame();
             for entity in [runner, flag] {
                 let row = frame.ids().iter().position(|id| *id == entity.0).unwrap();
                 let drawn = [frame.previous()[row], frame.current()[row]];
-                let stood = [0.0, 1.0].map(|alpha| {
-                    let stage = game.stage(&page, alpha);
-                    stage.stood3d(entity, None).pose.position
-                });
+                let stood = [0.0, 1.0].map(|alpha| stands(entity, alpha));
                 for (drawn, stood) in drawn.iter().zip(stood) {
                     let near = drawn.iter().zip(stood).all(|(a, b)| (a - b).abs() < 1e-3);
                     assert!(near, "after {ticks} ticks: {drawn:?}, not {stood:?}");
                 }
             }
-            let [from, to] = [0.0, 1.0]
-                .map(|alpha| game.stage(&page, alpha).stood3d(runner, None).pose.position[0]);
+            let [from, to] = [0.0, 1.0].map(|alpha| stands(runner, alpha)[0]);
             assert!(
                 (to - from - 1.0).abs() < 1e-3,
                 "one tick apart: {from} {to}"
             );
             assert_eq!(solids.retained.borrow().swinging, [flag]);
+        }
+        Ok(())
+    }
+
+    /// A row starts where the last tick's row ended, in the tick a thing is let go, taken up or
+    /// changes places with its parent too, and all that hangs on nothing settles.
+    #[test]
+    fn a_row_goes_on_from_the_last_one_when_what_it_hangs_from_changes() -> crate::Result {
+        use crate::prelude::*;
+
+        /// The cart and its load.
+        #[derive(Resource, Default)]
+        struct Pair(Option<Entity>, Option<Entity>);
+
+        #[expect(clippy::needless_pass_by_value, reason = "rules take what they read")]
+        fn haul(
+            pair: Res<'_, Pair>,
+            mut poses: Query<'_, &mut Transform3d>,
+            mut entities: Entities<'_>,
+            tick: Tick,
+        ) {
+            let Pair(Some(cart), Some(load)) = *pair else {
+                return;
+            };
+            let now = |at| tick.number() == Tick::test(at).number();
+            if tick.number() < Tick::test(9).number() {
+                let at = poses.get_mut(cart).expect("a cart");
+                at.position.x += num(1.0);
+                at.turn_y(Angle::degrees(40));
+            }
+            if now(2) {
+                entities.attach(load).to(cart).keep_world();
+            }
+            if now(4) {
+                // Each hangs on the other in turn, and nothing between.
+                entities.detach(load).keep_world();
+                entities.attach(cart).to(load).keep_world();
+            }
+            if now(6) {
+                entities.detach(cart).keep_world();
+                entities.attach(load).to(cart).keep_world();
+            }
+            if now(8) {
+                entities.detach(load).keep_world();
+            }
+        }
+
+        let mut game = Game::new("Yard")
+            .resource(Pair::default())
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.rules(haul);
+            })
+            .test()?;
+        let cube = || Model::cuboid(1, 1, 1);
+        let cart = game.spawn((Transform3d::ORIGIN, cube()))?;
+        let load = game.spawn((Transform3d::at(0, 1, -2), cube()))?;
+        game.set_resource(Pair(Some(cart), Some(load)))?;
+        let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
+        let rows = (capacity * POOLS + 1) as usize;
+        let mut rows = RenderExtractor::new(rows, rows);
+        let mut last = [None; 2];
+        for tick in 1..=10 {
+            game.step()?;
+            solids.extract(&mut rows, &game.runtime.latest().unwrap(), &game);
+            let frame = rows.frame();
+            for (entity, last) in [cart, load].into_iter().zip(&mut last) {
+                let row = frame.ids().iter().position(|id| *id == entity.0).unwrap();
+                let (from, at) = (frame.previous()[row], frame.current()[row]);
+                let ended: [f32; 3] = last.replace(at).unwrap_or(from);
+                let near = from.iter().zip(ended).all(|(a, b)| (a - b).abs() < 1e-3);
+                assert!(near, "tick {tick}: {entity:?} from {from:?}, not {ended:?}");
+                assert!(
+                    tick < 10 || at.map(f32::to_bits) == from.map(f32::to_bits),
+                    "{entity:?} slides: {from:?} {at:?}"
+                );
+            }
         }
         Ok(())
     }

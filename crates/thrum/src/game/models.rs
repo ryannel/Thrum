@@ -1,10 +1,9 @@
 //! What one picture shows of each entity's model, for the host's rows and for a test's readings.
 use crate::{
     Entity, Model, Pose3d, TestGame, Transform3d,
-    data::Stored,
-    frame::model::{ModelDressings, PlayedPose},
+    frame::{model::PlayedPose, standing::Showing},
 };
-use thrum_core::{Handle, sim::PublicationPage};
+use thrum_core::Handle;
 
 /// One entity's model in one picture, prediction and this screen's dressing included.
 pub(super) struct ShownAs {
@@ -19,24 +18,17 @@ pub(super) struct ShownAs {
 }
 
 impl TestGame {
-    /// The model an entity shows in a picture of `page`, or `None` when it shows none.
-    pub(super) fn shown_model(
-        &self,
-        page: &PublicationPage,
-        dressings: &ModelDressings,
-        entity: Entity,
-        alpha: f32,
-    ) -> Option<ShownAs> {
+    /// The model an entity shows in a picture, or `None` when it shows none.
+    pub(super) fn shown_model(&self, showing: Showing<'_>, entity: Entity) -> Option<ShownAs> {
         if self.authority.state.tree.is_disabled(entity) {
             return None;
         }
         let handle = self.runtime.handle(entity.stable())?;
-        let model = page.component::<Stored<Model>>(handle)?.0;
-        page.component::<Stored<Transform3d>>(handle)?;
-        let stood = self.stage(page, alpha).stood3d(entity, Some(dressings));
+        let model = showing.standing.read::<Model>(handle)?;
+        let stood = showing.shown::<Transform3d>(handle, entity)?;
         Some(ShownAs {
             handle,
-            played: self.played_pose(page.id().tick, dressings, entity, &model, alpha),
+            played: self.played_pose(showing, entity, &model),
             model,
             pose: stood.pose,
             scale: stood.scale,
@@ -44,22 +36,21 @@ impl TestGame {
         })
     }
 
-    /// What an entity's model plays in a picture of `tick`: the screen's clip, or the world's.
+    /// What an entity's model plays in a picture: the screen's clip, or the world's.
     fn played_pose(
         &self,
-        tick: u64,
-        dressings: &ModelDressings,
+        showing: Showing<'_>,
         entity: Entity,
         model: &Model,
-        alpha: f32,
     ) -> Option<PlayedPose> {
-        let screened = dressings
-            .get(entity)
-            .and_then(|dressing| dressing.pose(self.screen.seconds));
+        let screened = showing
+            .looks
+            .and_then(|looks| looks.models.get(entity)?.pose(self.screen.seconds));
         screened.or_else(|| {
-            let tick = self.authority.state.tick_number(tick);
+            let tick = self.authority.state.tick_number(showing.standing.tick());
             let rate = self.authority.program.rate();
-            model.played.map(|played| played.pose(tick, alpha, rate))
+            let played = model.played?;
+            Some(played.pose(tick, showing.alpha, rate))
         })
     }
 }
@@ -92,12 +83,12 @@ impl super::TestScreen<'_> {
         let looks = self.0.screen.looks.borrow();
         let page = self.0.runtime.latest()?;
         let alpha = self.0.screen.drawn_alpha.unwrap_or(1.0);
-        let played = self
-            .0
-            .played_pose(page.id().tick, &looks.models, entity, &model, alpha);
+        let showing = self.0.standing(&page).showing(alpha, Some(&looks));
+        let played = self.0.played_pose(showing, entity, &model);
         let mut look = looks.models.look(entity, model, at, played);
-        if let Some(shown) = self.0.shown_model(&page, &looks.models, entity, alpha) {
+        if let Some(shown) = self.0.shown_model(showing, entity) {
             look.scale = shown.scale;
+            look.hidden = shown.hidden;
         }
         Some(look)
     }
@@ -120,7 +111,8 @@ impl super::TestScreen<'_> {
         let page = self.0.runtime.latest()?;
         let looks = self.0.screen.looks.borrow();
         let alpha = self.0.screen.drawn_alpha?;
-        let shown = self.0.shown_model(&page, &looks.models, entity, alpha)?;
+        let showing = self.0.standing(&page).showing(alpha, Some(&looks));
+        let shown = self.0.shown_model(showing, entity)?;
         (!shown.hidden).then_some(shown.pose)
     }
 

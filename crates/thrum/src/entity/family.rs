@@ -1,6 +1,8 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    cell::Cell,
+    collections::{BTreeMap, BTreeSet, HashMap},
     fmt,
+    hash::BuildHasherDefault,
     sync::{Arc, Mutex},
 };
 
@@ -12,6 +14,7 @@ use thrum_core::{
 use crate::{
     Data, Entity, Error, Result, Transform2d, Transform3d,
     data::{DataReader, DataWriter, InvalidData, schema_id},
+    frame::look::IdentityHasher,
     rule::params::{Param, ParameterList, ReadContext, ReadOnly},
     runtime::{LiveDirectory, Requests},
     transform::Transform,
@@ -125,6 +128,38 @@ mod image;
 impl Tree {
     pub(crate) fn parent(&self, child: Entity) -> Option<Entity> {
         self.parents.get(&child).copied()
+    }
+
+    /// Whether any entity is attached to another.
+    pub(crate) fn attached(&self) -> bool {
+        !self.parents.is_empty()
+    }
+
+    /// Everything the entity is attached to, nearest first.
+    pub(crate) fn ancestors(&self, entity: Entity) -> impl Iterator<Item = Entity> + '_ {
+        std::iter::successors(self.parent(entity), |&entity| self.parent(entity))
+    }
+
+    /// The entities whose parent differs between two trees, among those attached in either.
+    pub(crate) fn moved_since(&self, before: &Self, mut visit: impl FnMut(Entity)) {
+        use std::cmp::Ordering;
+        let mut now = self.parents.iter().peekable();
+        let mut then = before.parents.iter().peekable();
+        loop {
+            let order = match (now.peek(), then.peek()) {
+                (Some((a, _)), Some((b, _))) => a.cmp(b),
+                (Some(_), None) => Ordering::Less,
+                (None, Some(_)) => Ordering::Greater,
+                (None, None) => return,
+            };
+            let from_now = order.is_le().then(|| now.next()).flatten();
+            let from_then = order.is_ge().then(|| then.next()).flatten();
+            if from_now != from_then
+                && let Some((&entity, _)) = from_now.or(from_then)
+            {
+                visit(entity);
+            }
+        }
     }
 
     pub(crate) fn children(&self, parent: Entity) -> &[Entity] {
@@ -273,11 +308,97 @@ impl Tree {
             entity: Entity,
             local: &impl Fn(Entity) -> Option<T>,
         ) -> T {
+            count(1);
             let place = local(entity).unwrap_or(T::ORIGIN);
             tree.parent(entity)
                 .map_or(place, |parent| world(tree, parent, local).compose(place))
         }
         world(self, entity, &local)
+    }
+}
+
+thread_local! {
+    static WORKED: Cell<usize> = const { Cell::new(0) };
+}
+
+fn count(places: usize) {
+    WORKED.set(WORKED.get().wrapping_add(places));
+}
+
+/// How many places of things on or under a parent this thread has worked out, by any route. It
+/// says what attached things cost where a time would say how busy the machine is.
+pub(crate) fn places_worked() -> usize {
+    WORKED.get()
+}
+
+/// Answers about entities that each follow from the answer about what the entity is attached to.
+///
+/// Parents are worked out before their children and each answer once until the next
+/// [`clear`](Self::clear), so asking about every link of a chain costs the chain's length.
+pub(crate) struct Climb<R> {
+    known: HashMap<Entity, R, BuildHasherDefault<IdentityHasher>>,
+    /// The entities between the one asked about and the nearest known answer.
+    walk: Vec<Entity>,
+}
+
+impl<R> Default for Climb<R> {
+    fn default() -> Self {
+        Self {
+            known: HashMap::default(),
+            walk: Vec::new(),
+        }
+    }
+}
+
+impl<R> Climb<R> {
+    pub(crate) fn clear(&mut self) {
+        if !self.known.is_empty() {
+            self.known.clear();
+        }
+    }
+}
+
+impl<R: Copy> Climb<R> {
+    /// The answer about an entity. `work` gives one from the entity and its parent's answer.
+    pub(crate) fn answer(
+        &mut self,
+        tree: &Tree,
+        entity: Entity,
+        mut work: impl FnMut(Entity, Option<R>) -> R,
+    ) -> R {
+        let mut above = self.known.get(&entity).copied();
+        let mut lowest = entity;
+        self.walk.clear();
+        while above.is_none() {
+            self.walk.push(lowest);
+            let Some(parent) = tree.parent(lowest) else {
+                break;
+            };
+            lowest = parent;
+            above = self.known.get(&parent).copied();
+        }
+        count(self.walk.len());
+        while let Some(entity) = self.walk.pop() {
+            let answer = work(entity, above);
+            self.known.insert(entity, answer);
+            above = Some(answer);
+        }
+        above.expect("the walk began at the entity")
+    }
+}
+
+impl<T: Transform> Climb<T> {
+    /// An entity's place in the world, each transform on the way there taken from `own`.
+    pub(crate) fn world(
+        &mut self,
+        tree: &Tree,
+        entity: Entity,
+        own: impl Fn(Entity) -> Option<T>,
+    ) -> T {
+        self.answer(tree, entity, |entity, parent| {
+            let own = own(entity).unwrap_or(T::ORIGIN);
+            parent.map_or(own, |parent| parent.compose(own))
+        })
     }
 }
 
@@ -389,18 +510,20 @@ impl FamilyTransforms {
         }
     }
 
+    fn own2d(&self, rows: &FamilyRows, entity: Entity) -> Option<Transform2d> {
+        entry(&self.two, self.physical(rows, entity)?)
+    }
+
+    fn own3d(&self, rows: &FamilyRows, entity: Entity) -> Option<Transform3d> {
+        entry(&self.three, self.physical(rows, entity)?)
+    }
+
     pub(super) fn world2d(&self, rows: &FamilyRows, entity: Entity) -> Transform2d {
-        rows.tree.world(entity, |entity| {
-            self.physical(rows, entity)
-                .and_then(|row| entry(&self.two, row))
-        })
+        rows.tree.world(entity, |entity| self.own2d(rows, entity))
     }
 
     pub(super) fn world3d(&self, rows: &FamilyRows, entity: Entity) -> Transform3d {
-        rows.tree.world(entity, |entity| {
-            self.physical(rows, entity)
-                .and_then(|row| entry(&self.three, row))
-        })
+        rows.tree.world(entity, |entity| self.own3d(rows, entity))
     }
 
     #[expect(
@@ -468,6 +591,21 @@ impl Family<'_> {
     /// ```
     pub fn world2d(&self, entity: Entity) -> Transform2d {
         self.1.world2d(self.0, entity)
+    }
+
+    /// What is attached to what.
+    pub(crate) fn tree(&self) -> &Tree {
+        &self.0.tree
+    }
+
+    /// An entity's own 2D transform when the rule began, which is relative to its parent.
+    pub(crate) fn own2d(&self, entity: Entity) -> Option<Transform2d> {
+        self.1.own2d(self.0, entity)
+    }
+
+    /// As [`own2d`](Self::own2d), in 3D.
+    pub(crate) fn own3d(&self, entity: Entity) -> Option<Transform3d> {
+        self.1.own3d(self.0, entity)
     }
 
     /// Compose the 3D transform through its parents.

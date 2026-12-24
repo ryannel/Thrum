@@ -33,17 +33,15 @@ fn bounds(view: View, extent: [f32; 2], model: Model, shown: &ShownAs) -> Option
 
 impl super::Screen {
     pub(super) fn drawn_models(&self, game: &TestGame, view: View, items: &mut Value) {
-        let Some(page) = game.runtime.latest() else {
-            return;
-        };
         let extent = self.extent.map(|axis| axis as f32);
         let looks = game.screen.looks.borrow();
+        let showing = game.committed().showing(1.0, Some(&looks));
         let world = game.runtime.read();
         let mut entities = Vec::new();
         crate::runtime::collect_entities(&world, &mut entities);
         for (entity, handle) in entities {
             let Some(shown) = game
-                .shown_model(&page, &looks.models, entity, 1.0)
+                .shown_model(showing, entity)
                 .filter(|shown| !shown.hidden)
             else {
                 continue;

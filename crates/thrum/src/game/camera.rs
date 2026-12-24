@@ -7,13 +7,12 @@
 //! picture's before any shake, and `finish_after_frame` after them so a frame function's rig
 //! edits, cuts, retargets and shakes land in the same picture. Nothing here touches the world:
 //! a rule never reads a camera and the digest never depends on one.
-use super::stage::Stage;
 use crate::{
     Camera2d, Entity, Player, Rect, Transform2d,
-    data::Stored,
     frame::{
         ScreenState,
         camera::{Followed, RigSnapshot, Target},
+        standing::Source,
     },
     runtime::{Authority, State},
 };
@@ -58,28 +57,22 @@ fn sample_followed(
     screen.drawn_camera_character = target.and_then(|(entity, mine)| mine.then_some(entity));
     let (target, mine) = target?;
     let handle = runtime.handle(target.stable())?;
-    page.component::<Stored<Transform2d>>(handle)?;
-    let stage = Stage {
-        state,
-        runtime,
-        page,
-        alpha,
-        #[cfg(feature = "multiplayer")]
-        prediction: &screen.prediction,
-    };
-    let (at, from) = stage.world::<Transform2d>(target);
+    let standing = screen.standing(state, runtime, Source::Page(page));
+    // The rig settles before frame functions dress anything, so it follows the world.
+    let stood = standing.showing(alpha, None);
+    let position = stood.place::<Transform2d>(handle, target)?.pose.position;
+    let ends = standing.ends::<Transform2d>(handle, target);
+    let jumped = standing.any_carrier(target, |entity| {
+        screen.pending_camera_cuts.contains(&entity)
+    });
     let replaced = mine && screen.submitted_camera_character != Some(target);
     #[expect(clippy::cast_precision_loss, reason = "tick rates are small integers")]
     let rate = rate as f32;
-    let velocity = [
-        (at.position.x - from.position.x).float() * rate,
-        (at.position.y - from.position.y).float() * rate,
-    ];
-    let mut family = stage.family(target);
+    let step = ends.now.position - ends.from.position;
     Some(Followed {
-        position: stage.stood2d(target, None).pose.position,
-        velocity,
-        snap: snap || replaced || family.any(|entity| screen.pending_camera_cuts.contains(&entity)),
+        position,
+        velocity: step.f32().map(|axis| axis * rate),
+        snap: snap || replaced || jumped,
     })
 }
 

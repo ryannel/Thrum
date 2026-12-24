@@ -111,7 +111,7 @@ fn no_own_body(mut shown: Shown<Model>, frame: Frame) {
 
 An entity that is [attached](prefabs.md#attach-and-detach-things) to another is drawn at its place on
 it: it turns, moves and hides as its parent does, between ticks and after a frame function has dressed
-the parent.
+the parent. A lamp or a sound on it is there too, and a camera can follow it.
 
 ## Cameras
 

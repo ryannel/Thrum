@@ -242,18 +242,20 @@ pub trait MatchPose: sealed::Pose + Sized {
 }
 
 macro_rules! shown_pose {
-    ($pose:ident, $transform:ident, $predicted:ident) => {
+    ($pose:ident, $transform:ident) => {
         impl MatchPose for crate::$pose {
             fn read(game: &crate::TestGame, entity: Entity) -> crate::Result<Self> {
-                if let Some(pose) = game.screen.prediction.$predicted(entity) {
-                    return Ok(pose);
-                }
-                let at = game.get::<crate::$transform>(entity)?;
-                Ok(Self::sample(at, None, 1.0, false, false))
+                game.get::<crate::$transform>(entity)?;
+                let live = "an entity with a transform is alive";
+                let handle = game.runtime.handle(entity.stable()).expect(live);
+                // This reads the committed world, which can be ahead of the last page.
+                let showing = game.committed().showing(1.0, None);
+                let stood = showing.place::<crate::$transform>(handle, entity);
+                Ok(stood.expect(live).pose)
             }
         }
     };
 }
 
-shown_pose!(Pose2d, Transform2d, pose2d);
-shown_pose!(Pose3d, Transform3d, pose3d);
+shown_pose!(Pose2d, Transform2d);
+shown_pose!(Pose3d, Transform3d);

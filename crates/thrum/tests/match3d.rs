@@ -4,6 +4,7 @@
 use thrum::{RulesModule, prelude::*};
 
 const GROUND: Layer = Layer::new("ground");
+const HUM: SoundAsset = SoundAsset::new("match3d/hum");
 const TICK: f64 = 1.0 / 60.0;
 
 #[derive(Actions)]
@@ -21,10 +22,10 @@ struct Hero {
 struct Works(u32);
 
 mod rules {
-    use super::{GROUND, Hero, Walk, Works};
+    use super::{GROUND, HUM, Hero, Walk, Works};
     use thrum::prelude::*;
 
-    /// A hill. Half a second in every hero gets a hat, and a second in a wall goes up across the way.
+    /// A hill. Half a second in every hero gets a hat with a lamp that hums, and a second in a wall goes up across the way.
     pub(super) fn build(mut level: LevelMut3d<'_>) {
         let hill = [[0, 0, 0, 0], [0, 1, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]];
         level.load(&Terrain::from_heights(hill, 4), GROUND);
@@ -43,7 +44,12 @@ mod rules {
         works.0 += 1;
         if works.0 == 30 {
             for hero in &heroes {
-                let hat = entities.spawn((Transform3d::ORIGIN, Model::sphere(0.2)));
+                let hat = entities.spawn((
+                    Transform3d::ORIGIN,
+                    Model::sphere(0.2),
+                    Light3d::point(Color::WHITE, 5),
+                    Sound::looping(HUM),
+                ));
                 let on_top = Transform3d::at(0, 1, 0);
                 entities.attach(hat).to(hero).keep_local(on_top);
             }
@@ -115,7 +121,7 @@ fn a_predicted_walk_over_a_hill_agrees_and_a_late_joiner_meets_the_raised_wall()
         table.step_for(seconds(TICK))?;
         assert!(table.digests_agree());
         top = top.max(table.host().get::<Transform3d>(hero)?.position.y);
-        // The guest sees its own hero ahead of the match, and the hat on it.
+        // The guest sees its own hero ahead of the match, and the hat, its lamp and its hum on it.
         let peer = table.peer(guest);
         let confirmed = peer.get::<Transform3d>(hero)?.position.x.f32();
         peer.screen().picture(true)?;
@@ -123,6 +129,15 @@ fn a_predicted_walk_over_a_hill_agrees_and_a_late_joiner_meets_the_raised_wall()
         let seen = peer.screen().model_pose(hat).expect("a hat").position;
         let off = [seen[0] - x, seen[1] - y - 1.0, seen[2] - z];
         assert!(off.iter().all(|axis| axis.abs() < 1e-3), "{off:?}");
+        let lamps = peer.screen().lights3d();
+        let lamp = lamps.iter().find(|lamp| lamp.entity == hat);
+        let hums = peer.screen().sounding();
+        let hum = hums.iter().find(|hum| hum.entity == hat);
+        let hum = hum.and_then(|hum| hum.at3d).map(Vec3::f32);
+        for at in [lamp.map(|lamp| lamp.at), hum] {
+            let at = at.expect("a lamp and a hum");
+            assert!(at.iter().zip(seen).all(|(a, b)| (a - b).abs() < 1e-3));
+        }
         ahead = ahead.max(x - confirmed);
     }
     assert!(ahead > 0.3, "the hero never ran ahead: {ahead}");

@@ -83,6 +83,13 @@ impl Default for Settings {
     }
 }
 
+impl Settings {
+    /// Seconds in a sub-step.
+    fn substep(&self) -> N {
+        self.tick / N::from_i32(i32::try_from(self.substeps).expect("bounded substeps"))
+    }
+}
+
 /// Fixed-level collision geometry and surface material supplied to [`BodyStep::step_with_level`].
 #[derive(Clone, Copy)]
 pub struct LevelInput<'a> {
@@ -534,9 +541,9 @@ impl BodyStep {
             }
             if body.kind() != BodyKind::Static {
                 let motion = &self.motions[rank];
-                let centre = body.centre() + motion.moved;
-                body.turn = motion.turn;
-                body.position = centre - body.turn.rotate(body.local_centre());
+                let (position, turn) = motion.place(body);
+                body.position = position;
+                body.turn = turn;
                 body.linear = motion.linear;
                 body.angular = motion.angular;
             }
@@ -689,12 +696,7 @@ impl BodyStep {
         let (position, turn) = if self.waves[rank] == 0 || body.kind() == BodyKind::Static {
             (body.position, body.turn)
         } else {
-            let motion = &self.motions[rank];
-            let centre = body.centre() + motion.moved;
-            (
-                centre - motion.turn.rotate(body.local_centre()),
-                motion.turn,
-            )
+            self.motions[rank].place(body)
         };
         out.clear();
         body.shape()

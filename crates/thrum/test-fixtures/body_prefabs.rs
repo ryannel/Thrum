@@ -1,4 +1,5 @@
-//! Checks that a prefab whose rigid body cannot be made is refused at startup by name.
+//! Checks that a prefab whose rigid body cannot be made is refused at startup by name, and that
+//! the book's tank is drawn with its turret on it.
 
 use thrum::prelude::*;
 
@@ -9,6 +10,39 @@ prefabs! {
     const DENTED: Prefab = "dented";
     const BODILESS: Prefab = "bodiless";
     const BALL: Prefab = "ball";
+    const TANK: Prefab = "tank";
+}
+
+const TURRET: Part = Part::new("turret");
+
+/// The tank of `docs/sdk/prefabs.md`.
+fn tank() -> PrefabDef {
+    PrefabDef::new((Shape2d::rect(2.0, 1.2),))
+        .part(TURRET, (Transform2d::at(0, 0.5), Shape2d::rect(0.3, 1.0)))
+        .child((Transform2d::at(-0.8, -0.6), Shape2d::circle(0.2)))
+        .child((Transform2d::at(0.8, -0.6), Shape2d::circle(0.2)))
+}
+
+/// Draw a tank that points left, and print where the picture has the hull and the turret.
+#[expect(
+    clippy::print_stdout,
+    reason = "the integration test reads the fixture output"
+)]
+fn park(game: Game) {
+    let mut game = game.test().expect("the game starts");
+    let left = TANK.at(3, 1).turned(Angle::degrees(90));
+    let tank = game.spawn(left).expect("a tank");
+    let turret = game
+        .run(move |family: Family<'_>| family.part(tank, TURRET))
+        .expect("a turret");
+    game.step().expect("a tick");
+    game.screen().picture(true).expect("a picture");
+    let mut shown = |entity| {
+        let pose = game.screen().sprite_pose(entity).expect("a drawn part");
+        pose.position
+    };
+    let ([x, y], [part_x, part_y]) = (shown(tank), shown(turret));
+    println!("hull {x} {y} turret {part_x} {part_y}");
 }
 
 fn drop_ball(mut entities: Entities<'_>) {
@@ -53,7 +87,8 @@ fn main() {
     let dent = [vec2(-1, 0), vec2(0, 0.2), vec2(1, 0), vec2(0, 1)];
     let mut game = Game::new("body prefabs")
         .tick_rate(60)
-        .prefab(BALL, (Body2d::dynamic(), Collider2d::circle(0.5)));
+        .prefab(BALL, (Body2d::dynamic(), Collider2d::circle(0.5)))
+        .prefab(TANK, tank());
     game = match case.as_str() {
         "no-collider" => game.prefab(LOOSE, (Body2d::dynamic(),)),
         _ => game.prefab(LOOSE, sound()),
@@ -78,6 +113,11 @@ fn main() {
         _ => game.prefab(BODILESS, sound()),
     };
     match case.as_str() {
+        "tank" => {
+            return park(game.scene(|scene: &mut Scene| {
+                scene.camera(Camera2d::exactly(16.0, 9.0));
+            }));
+        }
         "fall-default" => {
             return fall(game.scene(|scene: &mut Scene| {
                 scene.on_enter(drop_ball);

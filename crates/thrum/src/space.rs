@@ -1,4 +1,5 @@
 use std::{
+    cell::RefCell,
     collections::BTreeMap,
     sync::{Arc, Mutex},
 };
@@ -13,7 +14,7 @@ use thrum_sim2d::{Circle, CircleIndex};
 use crate::{
     Angle, Component, Data, Entity, Error, Num, Result, Transform2d, Transform3d, Vec2,
     data::Stored,
-    entity::family::Tree,
+    entity::family::{Climb, Tree},
     rule::{
         access::{Bindings, Parameter},
         params::{Context, Param, ParameterList, ReadContext, ReadOnly},
@@ -604,6 +605,8 @@ struct SpaceColumns<'t> {
     colliders: ColumnRead<'t, Stored<Collider2d>>,
     two: ColumnRead<'t, Stored<Transform2d>>,
     three: ColumnRead<'t, Stored<Transform3d>>,
+    /// Where what colliders are attached to stands, each worked out once.
+    worlds: RefCell<(Climb<Transform2d>, Climb<Transform3d>)>,
 }
 
 impl<'t> SpaceColumns<'t> {
@@ -620,6 +623,7 @@ impl<'t> SpaceColumns<'t> {
             three: world
                 .column(bindings.read())
                 .expect("declared 3D transform read"),
+            worlds: RefCell::default(),
         }
     }
 
@@ -634,7 +638,8 @@ impl<'t> SpaceColumns<'t> {
         let mut parent_scale = Num::ONE;
         let (position, centre, scale) = if let Some(local) = self.two.at_slot(handle.slot) {
             let at = if let Some(parent) = parent {
-                let parent = self.tree.world(parent, |entity| {
+                let worlds = &mut self.worlds.borrow_mut().0;
+                let parent = worlds.world(self.tree, parent, |entity| {
                     self.two
                         .at_slot(self.world.handle(entity.stable())?.slot)
                         .map(|stored| stored.0)
@@ -652,7 +657,8 @@ impl<'t> SpaceColumns<'t> {
             )
         } else if let Some(local) = self.three.at_slot(handle.slot) {
             let at = if parent.is_some() {
-                self.tree.world(entity, |entity| {
+                let worlds = &mut self.worlds.borrow_mut().1;
+                worlds.world(self.tree, entity, |entity| {
                     self.three
                         .at_slot(self.world.handle(entity.stable())?.slot)
                         .map(|stored| stored.0)

@@ -504,6 +504,11 @@ impl Dressing {
             && !self.hidden
     }
 
+    /// Whether what is attached to the entity is shown elsewhere, or not at all, because of it.
+    pub(crate) fn carries(&self) -> bool {
+        self.offset.is_some() || self.turn.is_some() || self.scale.is_some() || self.hidden
+    }
+
     /// Clear what lasts one picture; a clip and a flash outlast it.
     fn clear_picture(&mut self, time: f32) {
         self.flash_until = self.flash_until.filter(|&until| until > time);

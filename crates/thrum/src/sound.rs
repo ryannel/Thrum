@@ -1120,18 +1120,20 @@ impl Speaker {
         })
     }
 
-    /// End a picture: gather what frame functions said and hand it to the output.
+    /// End a picture: gather what frame functions said and hand it to the output. `place` says where
+    /// the picture has an entity, for a sound to be heard there.
     pub(crate) fn finish(
         &mut self,
         world: &crate::runtime::State,
         page: &thrum_core::sim::PublicationPage,
+        place: &dyn Fn(thrum_core::Handle, Entity) -> Option<[f32; 3]>,
         music: &Music,
         around: Surroundings<'_>,
     ) {
         self.settle();
         self.deep = around.place.level.is_some();
         self.walls.begin();
-        self.gather_entities(world, page);
+        self.gather_entities(world, page, place);
         let shown = &self.shown;
         self.walls
             .loops(around.place, around.dt, &mut self.entities, |entity| {
@@ -1182,51 +1184,46 @@ impl Speaker {
         &mut self,
         world: &crate::runtime::State,
         page: &thrum_core::sim::PublicationPage,
+        place: &dyn Fn(thrum_core::Handle, Entity) -> Option<[f32; 3]>,
     ) {
         use crate::data::Stored;
         let held = crate::runtime::State::paused(world);
         let shown = &self.shown;
         let mut entities = BTreeMap::new();
-        let mut hear =
-            |id: thrum_core::StableId, sound: Option<&Stored<Sound>>, at: Option<[f32; 3]>| {
-                let Some(sound) = sound.map(|sound| &sound.0) else {
-                    return;
-                };
-                let entity = Entity(id.0);
-                if world.tree.is_disabled(entity) {
-                    return;
-                }
-                let over = shown.get(&entity).copied().unwrap_or_default();
-                let place = at.filter(|_| sound.placed).map(|at| {
-                    let radius = sound.radius.map_or(HEARD_WITHIN, Num::float);
-                    let endless = radius >= f32::MAX;
-                    (at, if endless { f32::INFINITY } else { radius })
-                });
-                entities.insert(
-                    entity,
-                    EntityVoice {
-                        sound: sound.asset,
-                        volume: over.volume.unwrap_or(sound.volume.float()),
-                        pitch: over.pitch.unwrap_or(sound.pitch.float()),
-                        place,
-                        muffle: over.muffle.unwrap_or(0.0),
-                        held,
-                    },
-                );
+        let mut hear = |handle, id: thrum_core::StableId, sound: Option<&Stored<Sound>>, stands| {
+            let Some(sound) = sound.map(|sound| &sound.0) else {
+                return;
             };
+            let entity = Entity(id.0);
+            if world.tree.is_disabled(entity) {
+                return;
+            }
+            let over = shown.get(&entity).copied().unwrap_or_default();
+            let at = (sound.placed && stands).then(|| place(handle, entity));
+            let place = at.flatten().map(|at| {
+                let radius = sound.radius.map_or(HEARD_WITHIN, Num::float);
+                let endless = radius >= f32::MAX;
+                (at, if endless { f32::INFINITY } else { radius })
+            });
+            entities.insert(
+                entity,
+                EntityVoice {
+                    sound: sound.asset,
+                    volume: over.volume.unwrap_or(sound.volume.float()),
+                    pitch: over.pitch.unwrap_or(sound.pitch.float()),
+                    place,
+                    muffle: over.muffle.unwrap_or(0.0),
+                    held,
+                },
+            );
+        };
         if self.deep {
-            page.visit2::<Stored<Sound>, Stored<crate::Transform3d>>(|_, id, sound, at| {
-                let at = at.map(|at| at.0.position);
-                hear(
-                    id,
-                    sound,
-                    at.map(|at| [at.x.float(), at.y.float(), at.z.float()]),
-                );
+            page.visit2::<Stored<Sound>, Stored<crate::Transform3d>>(|handle, id, sound, at| {
+                hear(handle, id, sound, at.is_some());
             });
         } else {
-            page.visit2::<Stored<Sound>, Stored<crate::Transform2d>>(|_, id, sound, at| {
-                let at = at.map(|at| at.0.position);
-                hear(id, sound, at.map(|at| [at.x.float(), at.y.float(), 0.0]));
+            page.visit2::<Stored<Sound>, Stored<crate::Transform2d>>(|handle, id, sound, at| {
+                hear(handle, id, sound, at.is_some());
             });
         }
         self.entities = entities;

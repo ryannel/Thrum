@@ -6,7 +6,10 @@ use super::{
     TestGame,
     screen_events::{Contact, ScreenEvent as Raw},
 };
-use crate::frame::ui::{Interface, TestActivation, TestTarget};
+use crate::frame::{
+    standing::{Source, Standing},
+    ui::{Interface, TestActivation, TestTarget},
+};
 
 #[derive(Clone)]
 pub(super) struct SceneView {
@@ -537,7 +540,14 @@ impl TestGame {
             report_flat_drawing(&mut self.screen, self.hosted);
         }
         self.screen.drawn_alpha = Some(alpha);
-        finish_sound(&mut self.screen, state, &page, dt, self.hosted);
+        finish_sound(
+            &mut self.screen,
+            state,
+            &self.runtime,
+            &page,
+            [alpha, dt],
+            self.hosted,
+        );
         self.gather_lights(&page, alpha);
         if space {
             self.gather_lamps(&page, alpha);
@@ -1647,17 +1657,17 @@ impl TestGame {
             .value::<crate::Lighting2d>()
             .unwrap_or_default()
             .ambient;
-        let stage = super::stage::Stage {
-            state,
-            runtime: &self.runtime,
-            page,
-            alpha,
-            #[cfg(feature = "multiplayer")]
-            prediction: &screen.prediction,
+        let mut lights = std::mem::take(&mut screen.looks.get_mut().lights);
+        let looks = screen.looks.borrow();
+        let standing = screen.standing(state, &self.runtime, Source::Page(page));
+        let showing = standing.showing(alpha, Some(&looks));
+        let pose = |handle, entity| {
+            let stood = (!state.tree.is_disabled(entity))
+                .then(|| showing.place::<crate::Transform2d>(handle, entity))??;
+            (!stood.hidden).then_some(stood.pose)
         };
-        let pose = |entity| stage.stood2d(entity, None).pose;
         let mut diagnostics = Vec::new();
-        screen.looks.get_mut().lights.gather(
+        lights.gather(
             &crate::frame::light::LightScene {
                 scene: state.scene,
                 label: view.label,
@@ -1668,6 +1678,8 @@ impl TestGame {
             },
             &mut diagnostics,
         );
+        drop(looks);
+        screen.looks.get_mut().lights = lights;
         for message in diagnostics {
             if self.hosted {
                 eprintln!("{message}");
@@ -1684,28 +1696,24 @@ impl TestGame {
     fn gather_lamps(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
         let state = &self.authority.state;
         let screen = &mut self.screen;
-        #[cfg(feature = "multiplayer")]
-        let prediction = &screen.prediction;
-        let pose = |entity: crate::Entity, at, previous| {
-            if state.tree.is_disabled(entity) {
-                return None;
-            }
-            #[cfg(feature = "multiplayer")]
-            if let Some(pose) = prediction.pose3d(entity) {
-                return Some(pose);
-            }
-            let cut = state.cuts.contains(&entity);
-            Some(crate::Pose3d::sample(at, previous, alpha, cut, false))
+        let mut lamps = std::mem::take(&mut screen.looks.get_mut().lamps);
+        let looks = screen.looks.borrow();
+        let standing = screen.standing(state, &self.runtime, Source::Page(page));
+        let showing = standing.showing(alpha, Some(&looks));
+        let place = |handle, entity| {
+            (!state.tree.is_disabled(entity))
+                .then(|| showing.shown::<crate::Transform3d>(handle, entity))?
         };
-        let looks = screen.looks.get_mut();
-        let diagnostic = looks.lamps.gather(&crate::frame::light3d::LightScene3d {
+        let diagnostic = lamps.gather(&crate::frame::light3d::LightScene3d {
             label: self.views[state.scene].label,
             page,
             eye: screen.view3d.map_or([0.0; 3], |view| view.eye),
             limit: self.look.lamps as usize,
             models: &looks.models,
-            pose: &pose,
+            place: &place,
         });
+        drop(looks);
+        screen.looks.get_mut().lamps = lamps;
         if let Some(message) = diagnostic {
             if self.hosted {
                 eprintln!("{message}");
@@ -1714,42 +1722,51 @@ impl TestGame {
         }
     }
 
+    /// Keep where a test's picture shows each sprite and shape.
     fn gather_sprite_poses(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
+        use crate::{Shape2d, Sprite, Transform2d};
         let state = &self.authority.state;
         let screen = &mut self.screen;
-        let stage = super::stage::Stage {
-            state,
-            runtime: &self.runtime,
-            page,
-            alpha,
-            #[cfg(feature = "multiplayer")]
-            prediction: &screen.prediction,
-        };
-        let looks = screen.looks.get_mut();
-        looks.entity_poses.clear();
-        for slot in 0..u32::try_from(page.slot_capacity()).unwrap_or(u32::MAX) {
-            let (Some(handle), Some(stable)) = (page.handle(slot), page.stable_id(slot)) else {
-                continue;
-            };
+        let mut poses = std::mem::take(&mut screen.looks.get_mut().entity_poses);
+        poses.clear();
+        let looks = screen.looks.borrow();
+        let standing = screen.standing(state, &self.runtime, Source::Page(page));
+        let showing = standing.showing(alpha, Some(&looks));
+        page.visit2::<Stored<Sprite>, Stored<Shape2d>>(|handle, stable, sprite, shape| {
             let entity = crate::Entity(stable.0);
-            let drawn = page.component::<Stored<crate::Sprite>>(handle).is_some()
-                || page.component::<Stored<crate::Shape2d>>(handle).is_some();
-            if !drawn
-                || state.tree.is_disabled(entity)
-                || page
-                    .component::<Stored<crate::Transform2d>>(handle)
-                    .is_none()
-            {
-                continue;
+            if sprite.is_none() && shape.is_none() || state.tree.is_disabled(entity) {
+                return;
             }
-            let stood = stage.stood2d(entity, Some(&looks.dressing));
-            if !stood.hidden {
-                looks.entity_poses.insert(entity, stood.pose);
+            let stood = showing.shown::<Transform2d>(handle, entity);
+            if let Some(stood) = stood.filter(|stood| !stood.hidden) {
+                poses.insert(entity, stood.pose);
             }
-        }
+        });
+        drop(looks);
+        screen.looks.get_mut().entity_poses = poses;
+    }
+
+    /// Where the world's entities stand in a picture of `page`, on this screen.
+    #[cfg_attr(
+        not(feature = "play"),
+        expect(dead_code, reason = "a windowless picture asks its screen")
+    )]
+    pub(super) fn standing<'a>(
+        &'a self,
+        page: &'a thrum_core::sim::PublicationPage,
+    ) -> Standing<'a> {
+        let state = &self.authority.state;
+        self.screen
+            .standing(state, &self.runtime, Source::Page(page))
+    }
+
+    /// Where the committed world has its entities. It can be ahead of the last published page.
+    pub(super) fn committed(&self) -> Standing<'_> {
+        let source = Source::Committed(self.authority.program.bindings());
+        self.screen
+            .standing(&self.authority.state, &self.runtime, source)
     }
 }
-
 /// Settle the shapes and particles a picture's frame functions drew.
 fn settle_drawing(
     screen: &mut crate::frame::ScreenState,
@@ -1772,8 +1789,9 @@ fn settle_drawing(
 fn finish_sound(
     screen: &mut crate::frame::ScreenState,
     state: &crate::runtime::State,
+    runtime: &thrum_core::sim::GameRuntime<crate::runtime::Authority>,
     page: &thrum_core::sim::PublicationPage,
-    dt: f32,
+    [alpha, dt]: [f32; 2],
     hosted: bool,
 ) {
     use crate::sound::{Ear, Place, Surroundings};
@@ -1784,6 +1802,22 @@ fn finish_sound(
     let music = screen.with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
     let acoustics = screen
         .with_value::<crate::Acoustics, _>(|acoustics| acoustics.cloned().unwrap_or_default());
+    let looks = screen.looks.borrow();
+    let standing = screen.standing(state, runtime, Source::Page(page));
+    let showing = standing.showing(alpha, Some(&looks));
+    let deep = screen.heard3d.is_some();
+    // Where this picture shows each entity, and through that what it is heard from.
+    let stands = |handle, entity| {
+        if deep {
+            let stood = showing.place::<crate::Transform3d>(handle, entity)?;
+            return Some(stood.pose.position);
+        }
+        let [x, y] = showing
+            .place::<crate::Transform2d>(handle, entity)?
+            .pose
+            .position;
+        Some([x, y, 0.0])
+    };
     let place = match screen.heard3d {
         Some(view) => Place {
             ear: Ear::deep(view),
@@ -1801,8 +1835,8 @@ fn finish_sound(
         dt,
         hosted,
     };
-    let speaker = screen.speaker.get_mut();
-    speaker.finish(state, page, &music, around);
+    let mut speaker = screen.speaker.borrow_mut();
+    speaker.finish(state, page, &stands, &music, around);
     for line in speaker.take_notices() {
         if hosted {
             crate::notice::say(&line);

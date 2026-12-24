@@ -11,14 +11,14 @@ use std::{
 use thrum_core::{
     Handle,
     profile::StateEncode,
-    sim::{EntityWriter, RegisteredWorldError, WorldRead},
+    sim::{EntityWriter, LiveSlot, RegisteredWorldError, WorldRead},
 };
 
 use super::Body2d;
 use crate::{
     Collider2d, Collider3d, Component, Data, Entity, Error, Result,
     data::Stored,
-    entity::{Birth, Changes},
+    entity::{Birth, Changes, family::Climb},
     prefab::{Prepared, staging::Staging},
     rule::{
         access::{Bindings, Column},
@@ -58,10 +58,57 @@ pub(crate) trait Rigid: Component {
     fn mark_support_changed(&mut self);
 }
 
+/// How a body whose entity is attached to another stands on it: the two transforms that its place
+/// in the world was last worked out from. It tells the step a rule's write to the entity from the
+/// parent's own motion, whatever the world's place rounds to.
+#[derive(Data, Copy)]
+pub(crate) struct Seat<T: Transform> {
+    /// What the entity is attached to.
+    pub(crate) parent: Entity,
+    /// Where that stands in the world.
+    pub(crate) onto: T,
+    /// The entity's own transform, relative to it.
+    pub(crate) own: T,
+}
+
+/// What moved a body since its last step.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Moved {
+    /// A rule wrote the entity's own transform.
+    Itself,
+    /// What the entity is attached to moved, turned or grew, and the entity went with it.
+    WithParent,
+    /// The entity was attached or let go, and is in its new place without going there.
+    Rehung,
+}
+
+impl<T: Transform> Seat<T> {
+    /// The entity's place in the world.
+    pub(crate) fn place(self) -> T {
+        self.onto.compose(self.own)
+    }
+
+    /// What moved a body since it stood as `was`. The caller knows whether one that is attached to
+    /// nothing has left its place.
+    pub(crate) fn moved(was: Option<Self>, now: Option<Self>, left: bool) -> Option<Moved> {
+        match (was, now) {
+            (None, None) => left.then_some(Moved::Itself),
+            (Some(was), Some(now)) if was.parent == now.parent => {
+                if was.own.same_place(now.own) {
+                    (was.onto != now.onto).then_some(Moved::WithParent)
+                } else {
+                    Some(Moved::Itself)
+                }
+            }
+            _ => Some(Moved::Rehung),
+        }
+    }
+}
+
 /// Bodies whose colliders a rule changed, to be written once the colliders are.
 pub(crate) type Reshaped = Box<dyn FnOnce(&mut Context<'_, '_>) -> Result>;
 /// Rows a rule wrote, each the entity's handle and the component's new value.
-pub(crate) type Written<'a> = dyn Iterator<Item = (Handle, &'a dyn Any)> + 'a;
+pub(crate) type Written<'a> = dyn Iterator<Item = (Handle, &'a mut dyn Any)> + 'a;
 
 /// One kind of rigid body, for code that does not know its type.
 ///
@@ -87,7 +134,7 @@ pub struct Hooks {
     pub(crate) check_edits: fn(&mut Changes, &WorldRead<'_>, &Bindings, &str) -> Result,
     pub(crate) colliders_written:
         fn(&Context<'_, '_>, &mut Written<'_>) -> Result<Option<Reshaped>>,
-    pub(crate) body_written: fn(&Context<'_, '_>, Handle, &mut dyn Any) -> Result,
+    pub(crate) bodies_written: fn(&Context<'_, '_>, &mut Written<'_>) -> Result,
 }
 
 impl Hooks {
@@ -106,7 +153,7 @@ impl Hooks {
             spawn: Birth::fill_body::<B>,
             check_edits: Changes::check_body_edits::<B>,
             colliders_written: colliders_written::<B>,
-            body_written: body_written::<B>,
+            bodies_written: bodies_written::<B>,
         }
     }
 
@@ -187,14 +234,12 @@ pub(crate) fn settle_written<'a, T: Data>(
     context: &Context<'_, '_>,
     rows: impl Iterator<Item = (Handle, &'a mut T)>,
 ) -> Result<Option<Reshaped>> {
+    let mut rows = rows.map(|(handle, value)| -> (Handle, &mut dyn Any) { (handle, value) });
     if let Some(hooks) = T::rigid() {
         if !super::is_step(context.name) {
-            for (handle, value) in rows {
-                (hooks.body_written)(context, handle, value)?;
-            }
+            (hooks.bodies_written)(context, &mut rows)?;
         }
     } else if let Some(hooks) = shaped_by::<T>(context.columns) {
-        let mut rows = rows.map(|(handle, value)| -> (Handle, &dyn Any) { (handle, value) });
         return (hooks.colliders_written)(context, &mut rows);
     }
     Ok(None)
@@ -206,6 +251,7 @@ fn colliders_written<B: Rigid>(
 ) -> Result<Option<Reshaped>> {
     let world = context.world.as_ref().expect("rule world").read();
     let mut bodies: Vec<(Handle, Stored<B>)> = Vec::new();
+    let mut places = Climb::default();
     for (handle, collider) in rows {
         let collider = *collider
             .downcast_ref::<B::Collider>()
@@ -213,9 +259,11 @@ fn colliders_written<B: Rigid>(
         let body = component::<B>(&world, context.bindings, handle);
         let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
         check_edited(context.name, body, Some(collider), at)?;
-        if let Some(body) = body
-            && !body.matches_collider(collider, at)
-        {
+        let Some(body) = body.filter(|body| !body.matches_collider(collider, at)) else {
+            continue;
+        };
+        let at = stands(&mut places, context, &world, handle, at);
+        if !body.matches_collider(collider, at) {
             let old = component::<B::Collider>(&world, context.bindings, handle);
             bodies.push((handle, Stored(body.reshaped_by(old, collider, at))));
         }
@@ -248,23 +296,52 @@ fn write_bodies<B: Rigid>(
     })
 }
 
-fn body_written<B: Rigid>(context: &Context<'_, '_>, handle: Handle, body: &mut dyn Any) -> Result {
+/// Where an entity whose own transform is `at` stands in the world. The step places and sizes a
+/// body there, so one that differs only by its parents is as the step left it. `places` holds what
+/// is worked out for the other rows of the same rule.
+fn stands<T: Transform>(
+    places: &mut Climb<T>,
+    context: &Context<'_, '_>,
+    world: &WorldRead<'_>,
+    handle: Handle,
+    at: T,
+) -> T {
+    let tree = &context.candidate.state.tree;
+    let entity = world.live_at_slot(handle.slot).map(LiveSlot::stable_id);
+    let parent = entity.and_then(|entity| tree.parent(Entity(entity.0)));
+    parent.map_or(at, |parent| {
+        let own = |entity: Entity| {
+            let handle = world.handle(entity.stable())?;
+            component::<T>(world, context.bindings, handle)
+        };
+        places.world(tree, parent, own).compose(at)
+    })
+}
+
+fn bodies_written<B: Rigid>(context: &Context<'_, '_>, rows: &mut Written<'_>) -> Result {
     let world = context.world.as_ref().expect("rule world").read();
-    let body = body.downcast_mut::<B>().expect("a body row");
-    let collider = component::<B::Collider>(&world, context.bindings, handle);
-    let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
-    check_edited(context.name, Some(*body), collider, at)?;
-    let Some(collider) = collider else {
-        return Ok(());
-    };
-    let old = component::<B>(&world, context.bindings, handle);
-    let replaced = old.is_none_or(|old| body.needs_shaping(&old, collider, at));
-    if replaced || !body.matches_collider(collider, at) {
-        let mut shaped = body.shaped_by(collider, at);
-        if old.is_some() {
-            shaped.mark_support_changed();
+    let mut places = Climb::default();
+    for (handle, body) in rows {
+        let body = body.downcast_mut::<B>().expect("a body row");
+        let collider = component::<B::Collider>(&world, context.bindings, handle);
+        let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
+        check_edited(context.name, Some(*body), collider, at)?;
+        let Some(collider) = collider else {
+            continue;
+        };
+        let old = component::<B>(&world, context.bindings, handle);
+        let replaced = old.is_none_or(|old| body.needs_shaping(&old, collider, at));
+        if !replaced && body.matches_collider(collider, at) {
+            continue;
         }
-        *body = shaped;
+        let at = stands(&mut places, context, &world, handle, at);
+        if replaced || !body.matches_collider(collider, at) {
+            let mut shaped = body.shaped_by(collider, at);
+            if old.is_some() {
+                shaped.mark_support_changed();
+            }
+            *body = shaped;
+        }
     }
     Ok(())
 }

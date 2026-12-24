@@ -4,6 +4,8 @@ use std::process::{Command, Output};
 
 mod aim;
 mod arrivals;
+mod attached;
+mod attached3d;
 mod bodies2d;
 #[cfg(feature = "multiplayer")]
 mod bodies2d_match;

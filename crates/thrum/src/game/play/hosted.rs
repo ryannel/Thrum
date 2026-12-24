@@ -1391,15 +1391,15 @@ impl World {
             .latest()
             .and_then(|page| page.previous_id().map(|id| id.tick));
         let character = game.character(Player::FIRST).ok();
-        let pose = character.and_then(|entity| game.get::<Transform2d>(entity).ok());
-        let previous_pose = character
-            .and_then(|entity| game.runtime.handle(entity.stable()))
-            .and_then(|handle| {
-                game.runtime
-                    .latest()?
-                    .previous_component::<Stored<Transform2d>>(handle)
-                    .map(|at| at.0)
-            });
+        let page = game.runtime.latest();
+        let pose = character.and_then(|entity| game.committed().stands::<Transform2d>(entity));
+        let ends = character.zip(page.as_ref()).and_then(|(entity, page)| {
+            let handle = game.runtime.handle(entity.stable())?;
+            let standing = game.standing(page);
+            standing.read::<Transform2d>(handle)?;
+            let from = standing.ends::<Transform2d>(handle, entity).from;
+            Some((from, standing.cut(entity)))
+        });
         let active = character.and_then(|entity| {
             game.screen
                 .looks
@@ -1499,9 +1499,9 @@ impl World {
             "previous_tick": previous,
             "game_tick": state.tick_number(tick),
             "paused": state.paused(),
-            "cut": character.is_some_and(|entity| state.cuts.contains(&entity)),
+            "cut": ends.is_some_and(|(_, cut)| cut),
             "pose": pose.map(|at| [at.position.x.float(), at.position.y.float()]),
-            "previous_pose": previous_pose.map(|at| [at.position.x.float(), at.position.y.float()]),
+            "previous_pose": ends.map(|(at, _)| [at.position.x.float(), at.position.y.float()]),
             "clip": active.map(|playing| playing.clip.label.unwrap_or("clip")),
             "camera": camera.centre,
             "damping": camera.damping.num().float(),
@@ -2238,8 +2238,12 @@ impl Source {
         .float();
         let mut changes = std::mem::take(&mut self.changes);
         let retained = self.retained.borrow();
-        let stage = game.stage(&page, alpha);
-        let places = retained.picture_places(&game, &looks, &stage);
+        let showing = game.standing(&page).showing(alpha, Some(&looks));
+        let places = retained.picture_places(&page, &state.tree, showing);
+        let place = |entity: Entity| {
+            let handle = game.runtime.handle(entity.stable())?;
+            showing.place::<Transform2d>(handle, entity)
+        };
         for &entity in &places {
             let Some(handle) = game.runtime.handle(entity.stable()) else {
                 continue;
@@ -2247,7 +2251,9 @@ impl Source {
             let Some(shape) = page.component::<Stored<Shape2d>>(handle) else {
                 continue;
             };
-            let (pose, hidden) = stage.undressed2d(entity, Some(&looks.dressing));
+            let Some(stood) = place(entity) else {
+                continue;
+            };
             changes.push(SpriteAppearanceChange {
                 slot: handle.slot,
                 generation: handle.generation,
@@ -2256,11 +2262,11 @@ impl Source {
                 tint: None,
                 flash: None,
                 pose: Some(SpritePose {
-                    position: pose.position.map(f64::from),
-                    rotation: pose.turn,
+                    position: stood.pose.position.map(f64::from),
+                    rotation: stood.pose.turn,
                     scale: [
-                        shape.0.size.x.float() * pose.scale,
-                        shape.0.size.y.float() * pose.scale,
+                        shape.0.size.x.float() * stood.scale[0],
+                        shape.0.size.y.float() * stood.scale[1],
                     ],
                 }),
                 scale_multiplier: None,
@@ -2268,20 +2274,17 @@ impl Source {
                 turn: None,
                 flip_x: false,
                 flip_y: false,
-                hidden,
+                hidden: stood.hidden,
             });
         }
         for sprite in retained.picture_sprites(&game, &looks, &places) {
             let dressing = looks.dressing.get(&sprite.entity);
-            let placed = places
-                .binary_search(&sprite.entity)
-                .is_ok()
-                .then(|| stage.undressed2d(sprite.entity, Some(&looks.dressing)));
-            let hidden = placed.is_some_and(|(_, hidden)| hidden);
-            let pose = placed.map(|(pose, _)| SpritePose {
-                position: pose.position.map(f64::from),
-                rotation: pose.turn,
-                scale: [pose.scale; 2],
+            let placed = places.binary_search(&sprite.entity).is_ok();
+            let stood = placed.then(|| place(sprite.entity)).flatten();
+            let pose = stood.map(|stood| SpritePose {
+                position: stood.pose.position.map(f64::from),
+                rotation: stood.pose.turn,
+                scale: stood.scale,
             });
             if pose.is_none() && dressing.is_none() && sprite.clip.is_none() {
                 continue;
@@ -2312,7 +2315,8 @@ impl Source {
                 turn: dressing.and_then(|value| value.turn),
                 flip_x: dressing.is_some_and(|value| value.flip),
                 flip_y: dressing.is_some_and(|value| value.flip_y),
-                hidden: hidden || dressing.is_some_and(|value| value.hidden),
+                hidden: dressing.is_some_and(|value| value.hidden)
+                    || stood.is_some_and(|stood| stood.hidden),
             });
         }
         self.dropped_drawn +=
@@ -2550,6 +2554,8 @@ fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
 
 #[cfg(test)]
 mod appearance_tests;
+#[cfg(test)]
+mod attached_tests;
 #[cfg(test)]
 mod draw_shapes_tests;
 #[cfg(all(test, feature = "dev"))]
