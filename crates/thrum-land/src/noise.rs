@@ -106,7 +106,12 @@ impl Noise {
             let seed = self
                 .0
                 .wrapping_add(octave.unsigned_abs().wrapping_mul(0x5BD1_E995));
-            each(high, lattice(seed, x, z) * REACH);
+            // Noise is nothing at every corner of its lattice. So that no corner of one octave lies on
+            // another's, the middle of the world included, each lattice stands where its seed says.
+            let place = hash(seed, 0, 0);
+            let [east, south] =
+                [place, place >> 8].map(|bits| n((bits & 255).cast_signed()) / n(256));
+            each(high, lattice(seed, x + east, z + south) * REACH);
             let [c, s] = TURN;
             (x, z) = ((x * c - z * s) * n(2), (x * s + z * c) * n(2));
             high = high * GAIN;
@@ -178,6 +183,21 @@ mod tests {
     }
 
     #[test]
+    fn no_place_is_the_same_in_every_country() {
+        // Lattices that all stand on the middle of the world would meet there, and one beside it.
+        for shape in [Noise::hills, Noise::ridges] {
+            for [x, z] in [[0, 0], [300, 0], [0, -900], [-1_500, 600], [1_237, 455]] {
+                let heights = (0..64).map(|seed| shape(Noise::new(seed), n(x), n(z), n(300)));
+                let [low, high] = heights.fold([n(1), n(-1)], |[low, high], height| {
+                    [low.min(height), high.max(height)]
+                });
+                let far = Number::literal(0.6);
+                assert!(low < -far && high > far, "{x} {z}: {low:?} {high:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_seed_names_one_ground_and_a_width_scales_it() {
         let (a, b) = (Noise::new(1), Noise::new(2));
         let at = |noise: Noise, x: i32, wide: i32| noise.hills(n(x), n(3 * x), n(wide));
@@ -187,6 +207,6 @@ mod tests {
         // The bits every device must find.
         let bits =
             [(17, 100), (-3_000, 900), (4_095, 77)].map(|(x, wide)| at(a, x, wide).to_bits());
-        assert_eq!(bits, [3_183_739_718, 3_184_649_159, 1_041_568_444]);
+        assert_eq!(bits, [1_049_532_075, 1_049_942_550, 3_171_409_906]);
     }
 }
