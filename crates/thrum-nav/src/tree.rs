@@ -223,15 +223,24 @@ impl Tree {
 
     /// How far it is to walk from a spot in the tree to a place in the goal's polygon.
     pub fn walk(&self, ground: &Ground, from: Spot, goal: Vector3) -> Option<Number> {
+        let corners = self.corners(ground, from, goal)?;
+        Some(
+            corners
+                .windows(2)
+                .fold(Number::ZERO, |sum, pair| sum + (pair[1] - pair[0]).length()),
+        )
+    }
+
+    /// The way from a spot in the tree to a place in the goal's polygon: where it begins, each corner
+    /// it turns at and where it ends.
+    pub fn corners(&self, ground: &Ground, from: Spot, goal: Vector3) -> Option<Vec<Vector3>> {
         let start = self.leave(ground, from)?;
-        let mut at = from.at;
-        let mut sum = Number::ZERO;
+        let mut corners = vec![from.at];
         self.pull(start, from.at, goal, |corner| {
-            sum = sum + (corner - at).length();
-            at = corner;
+            corners.push(corner);
             true
         });
-        Some(sum)
+        Some(corners)
     }
 
     /// Pull a string tight along the gaps and give the corners it turns at and then the goal, until

@@ -7,7 +7,7 @@ use thrum_core::profile::Number;
 use thrum_sim3d::Vector3;
 
 use crate::{
-    NavAgent, NavTile, PolyRef,
+    Lead, NavAgent, NavTile, PolyRef,
     agent::Grid,
     mesh::{Loaded, SideEdge, overlap},
     n,
@@ -149,18 +149,17 @@ impl Part {
         part
     }
 
+    /// The edges of a polygon, cut where the ground beyond them begins and ends.
     pub(crate) fn edges(&self, poly: usize) -> &[Edge] {
         let first = poly.checked_sub(1).map_or(0, |before| self.ends[before]);
         &self.edges[first as usize..self.ends[poly] as usize]
     }
 
-    /// Whether a point is over a polygon, with a little slack so that no point falls between two.
-    fn over(&self, poly: usize, at: Vector3, slack: Number) -> bool {
-        self.edges(poly).iter().all(|edge| {
-            let side = cross2(edge.a, edge.b, at);
-            side >= Number::ZERO
-                || side * side <= slack * slack * flat_distance_squared(edge.a, edge.b)
-        })
+    /// Whether a point is over a polygon.
+    fn over(&self, poly: usize, at: Vector3) -> bool {
+        self.edges(poly)
+            .iter()
+            .all(|edge| cross2(edge.a, edge.b, at) >= Number::ZERO)
     }
 
     /// The polygon's corners.
@@ -380,7 +379,9 @@ impl Ground {
     }
 
     /// The ground nearest a point, if there is any no farther across than `reach` nor above or below
-    /// than `rise`. `keep` says which islands count.
+    /// than `rise`. `keep` says which islands count. A height that is climbed in one step does not make
+    /// it farther: beside a stair the ground is as high as the step, and he who stands there below it
+    /// is on it all the same.
     pub fn nearest(
         &self,
         point: Vector3,
@@ -414,6 +415,7 @@ impl Ground {
         keep: impl Fn(u32) -> bool,
     ) -> Option<Spot> {
         let [first, last] = self.reach?;
+        let climbed = |up: Number| (up.abs() - self.agent.step_height).max(Number::ZERO);
         let low = self.agent.tile_of(point.x - reach, point.z - reach);
         let high = self.agent.tile_of(point.x + reach, point.z + reach);
         let mut best: Option<(Number, Spot)> = None;
@@ -435,7 +437,7 @@ impl Ground {
                         gap(min.y, max.y, point.y),
                         gap(min.z, max.z, point.z),
                     ];
-                    let least = x * x + z * z + y * y * steepness;
+                    let least = x * x + z * z + climbed(y) * climbed(y) * steepness;
                     if x > reach
                         || z > reach
                         || y > rise
@@ -450,7 +452,8 @@ impl Ground {
                     if gap.y.abs() > rise || across > reach * reach {
                         continue;
                     }
-                    let distance = across + gap.y * gap.y * steepness;
+                    let up = climbed(gap.y);
+                    let distance = across + up * up * steepness;
                     if best.is_none_or(|(least, _)| distance < least) {
                         best = Some((distance, spot));
                     }
@@ -516,7 +519,7 @@ impl Ground {
 
     /// The point of a polygon nearest another across the ground.
     fn on(part: &Part, tile: [i32; 2], poly: usize, point: Vector3) -> Spot {
-        let at = if part.over(poly, point, Number::ZERO) {
+        let at = if part.over(poly, point) {
             point
         } else {
             let mut best = (Number::ZERO, point);
@@ -542,18 +545,8 @@ impl Ground {
     /// along the others, to the nearest place that can be reached without leaving the way there.
     pub fn slide(&self, from: Spot, to: Vector3) -> Spot {
         let slack = self.agent.cell_size() / n(16);
-        let Some(part) = self.part(from.poly.tile) else {
+        if !self.has(from.poly) {
             return from;
-        };
-        let first = usize::from(from.poly.poly);
-        if first >= part.ends.len() {
-            return from;
-        }
-        if part.over(first, to, Number::ZERO) {
-            return Spot {
-                at: Vector3::new(to.x, part.height(first, to), to.z),
-                poly: from.poly,
-            };
         }
         let middle = (from.at + to) * Number::literal(0.5);
         let half = flat_distance_squared(from.at, to).sqrt() * Number::literal(0.5) + slack;
@@ -564,44 +557,37 @@ impl Ground {
         // A step crosses a few polygons. The list says which have been looked at.
         let mut seen = vec![from.poly];
         let mut next = 0;
-        let mut best = (flat_distance_squared(from.at, to), from);
+        let mut best: Option<(Number, Spot)> = None;
         while let Some(&poly) = seen.get(next) {
             next += 1;
             let Some(part) = self.part(poly.tile) else {
                 continue;
             };
             let index = usize::from(poly.poly);
-            let there = || Spot {
-                at: Vector3::new(to.x, part.height(index, to), to.z),
-                poly,
-            };
-            if part.over(index, to, Number::ZERO) {
-                return there();
+            if part.over(index, to) {
+                return Spot {
+                    at: Vector3::new(to.x, part.height(index, to), to.z),
+                    poly,
+                };
             }
-            if part.over(index, to, slack) && best.0 > Number::ZERO {
-                best = (Number::ZERO, there());
-            }
-            for edge in part.edges(index) {
-                if !near(edge) {
-                    continue;
+            for edge in part.edges(index).iter().filter(|edge| near(edge)) {
+                if let Some(beyond) = Self::past(poly.tile, edge.to)
+                    && self.has(beyond)
+                    && seen.len() < 64
+                    && !seen.contains(&beyond)
+                {
+                    seen.push(beyond);
                 }
-                match Self::past(poly.tile, edge.to) {
-                    Some(beyond) if self.has(beyond) => {
-                        if seen.len() < 64 && !seen.contains(&beyond) {
-                            seen.push(beyond);
-                        }
-                    }
-                    _ => {
-                        let (_, on) = closest_on_segment(edge.a, edge.b, to);
-                        let distance = flat_distance_squared(on, to);
-                        if distance < best.0 {
-                            best = (distance, Spot { at: on, poly });
-                        }
-                    }
+                // An edge with ground beyond it counts too, for a point that rounding has put
+                // between two polygons.
+                let (_, on) = closest_on_segment(edge.a, edge.b, to);
+                let distance = flat_distance_squared(on, to);
+                if best.is_none_or(|(least, _)| distance < least) {
+                    best = Some((distance, Spot { at: on, poly }));
                 }
             }
         }
-        let Spot { at, poly } = best.1;
+        let Spot { at, poly } = best.map_or(from, |(_, spot)| spot);
         let height = self
             .part(poly.tile)
             .map_or(at.y, |part| part.height(usize::from(poly.poly), at));
@@ -611,19 +597,87 @@ impl Ground {
         }
     }
 
-    /// The corners of a tile's polygons, one after another.
-    pub fn polygons(&self, tile: [i32; 2]) -> impl Iterator<Item = Vec<Vector3>> + '_ {
-        self.part(tile)
-            .into_iter()
-            .flat_map(|part| (0..part.ends.len()).map(|poly| part.corners(poly)))
+    /// How far the ground goes on in a straight line from a spot towards a point: the point itself, or
+    /// where a wall or an edge ends it.
+    pub fn straight(&self, from: Spot, to: Vector3) -> Spot {
+        let mut poly = from.poly;
+        let mut gone = Number::ZERO;
+        let along = |part: Number| from.at + (to - from.at) * part;
+        let same = Number::literal(0.0001);
+        for _ in 0..64 {
+            let Some(part) = self.part(poly.tile).filter(|_| self.has(poly)) else {
+                break;
+            };
+            let index = usize::from(poly.poly);
+            if part.over(index, to) {
+                gone = Number::ONE;
+                break;
+            }
+            // The line leaves by the first side it comes to the far side of. A side may be in pieces,
+            // so the piece nearest to where it crosses is meant.
+            let mut best: Option<(Number, Number, Beyond)> = None;
+            for edge in part.edges(index) {
+                let [here, there] = [from.at, to].map(|at| cross2(edge.a, edge.b, at));
+                if there >= Number::ZERO || here <= there {
+                    continue;
+                }
+                let part = (here / (here - there)).max(Number::ZERO);
+                let (_, on) = closest_on_segment(edge.a, edge.b, along(part));
+                let off = flat_distance_squared(on, along(part));
+                let sooner = best.is_none_or(|(least, miss, _)| {
+                    part < least - same || part <= least + same && off < miss
+                });
+                if sooner {
+                    best = Some((part, off, edge.to));
+                }
+            }
+            let Some((part, _, beyond)) = best else {
+                break;
+            };
+            gone = gone.max(part.min(Number::ONE));
+            match Self::past(poly.tile, beyond).filter(|&next| self.has(next)) {
+                Some(next) => poly = next,
+                None => break,
+            }
+        }
+        let at = along(gone);
+        let height = self
+            .part(poly.tile)
+            .map_or(at.y, |part| part.height(usize::from(poly.poly), at));
+        Spot {
+            at: Vector3::new(at.x, height, at.z),
+            poly,
+        }
     }
 
-    /// The pieces of a tile's edges with no ground beyond them.
-    pub fn walls(&self, tile: [i32; 2]) -> impl Iterator<Item = [Vector3; 2]> + '_ {
-        let edges = self.part(tile).map_or(&[][..], |part| &part.edges);
-        edges
-            .iter()
-            .filter(|edge| edge.to == Beyond::Nothing)
-            .map(|edge| [edge.a, edge.b])
+    /// How wide the ground is across a way at its narrowest over the next `far` metres, looked at every
+    /// half metre and no further than a metre and a half to either side. The way is one long and flat.
+    fn width(&self, from: Spot, way: Vector3, far: i32) -> Number {
+        let side = Vector3::new(-way.z, Number::ZERO, way.x) * Number::literal(1.5);
+        (0..=2 * far).fold(n(3), |least, i| {
+            let at = self.straight(from, from.at + way * (n(i) / n(2)));
+            let ends = [side, side * n(-1)].map(|side| self.straight(at, at.at + side).at);
+            least.min(flat_distance_squared(ends[0], ends[1]).sqrt())
+        })
+    }
+
+    /// The way on through a place less than `room` wide that somebody comes to within three metres, one
+    /// long and flat, or nothing when his way is wider.
+    pub fn narrows(&self, from: Spot, lead: Lead, room: Number) -> Option<Vector3> {
+        let unit = |to: Vector3| {
+            let long = flat_distance_squared(to, Vector3::ZERO).sqrt();
+            (long > Number::literal(0.01))
+                .then(|| Vector3::new(to.x, Number::ZERO, to.z) * (Number::ONE / long))
+        };
+        let near = flat_distance_squared(lead.corner, from.at) < n(9);
+        let round = lead.after.filter(|_| near).and_then(|after| {
+            let corner = self.straight(from, lead.corner);
+            let way = unit(after - lead.corner)?;
+            (self.width(corner, way, 1) < room).then_some(way)
+        });
+        round.or_else(|| {
+            let way = unit(lead.corner - from.at)?;
+            (self.width(from, way, 3) < room).then_some(way)
+        })
     }
 }

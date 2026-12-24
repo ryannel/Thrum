@@ -1,7 +1,7 @@
 //! The ground people walk on: the way a shared tree gives is the way a search for one gives, a step
 //! never leaves the ground, and a tile put in again joins as it did.
 
-use thrum_core::profile::{Number, random};
+use thrum_core::profile::{Number, Vector, random, rotate_vector};
 use thrum_nav::{
     Ground, MadeTile, NavAgent, NavLevel, NavMesh, NavSolid, PathOutcome, Spot, TileBuilder, Tree,
     level_tiles, tile_price,
@@ -208,4 +208,152 @@ fn a_tile_put_in_again_joins_as_it_did() {
             b.lead(&ground, from, goal.at)
         );
     }
+}
+
+/// Walkers of a game keep only their place, and find their polygon again each tick. The stalls stand
+/// so that the ground ends on the line between two tiles.
+#[test]
+fn somebody_who_finds_his_polygon_anew_at_each_step_gets_there_too() {
+    let agent = NavAgent::new(ratio(7, 20), ratio(9, 5), ratio(3, 10), ratio(7, 10), 1)
+        .expect("a valid nav agent");
+    let mut b = PieceBuilder::default();
+    let mut pieces = vec![solid(
+        &mut b,
+        v(n(-20), n(-1), n(-20)),
+        v(n(20), n(0), n(20)),
+    )];
+    for i in 0..12 {
+        let out = rotate_vector(ratio(i, 12), Vector { x: n(14), y: n(0) });
+        let half = v(ratio(3, 2), ratio(6, 5), n(1));
+        let middle = v(out.x, half.y, out.y);
+        pieces.push(solid(&mut b, middle - half, middle + half));
+    }
+    let fixed = FixedLevel::assemble(&pieces);
+    let level = NavLevel::new(&fixed);
+    let mut builder = TileBuilder::default();
+    let tiles: Vec<_> = level_tiles(level, &agent)
+        .into_iter()
+        .map(|tile| MadeTile::new(&agent, builder.build(level, &agent, tile)))
+        .collect();
+    let mut ground = Ground::new(agent);
+    ground.put(&tiles);
+    let step = ratio(1, 40);
+    let mut stuck = Vec::new();
+    for i in 0..400 {
+        let [from, goal] = [0, 1].map(|end| {
+            let [x, z] = [0, 1].map(|axis| (random(3, i, end, axis) - ratio(1, 2)) * n(36));
+            ground
+                .nearest(v(x, n(0), z), [n(3), n(1)], |_| true)
+                .expect("ground near every place")
+        });
+        if ground.island(from.poly) != ground.island(goal.poly) {
+            continue;
+        }
+        let mut tree = Tree::new(&ground, goal.poly);
+        let mut at = from;
+        let mut left = 3_000;
+        while across(at.at, goal.at) > step && left > 0 {
+            left -= 1;
+            assert!(tree.grow_to(&ground, at.poly, &mut u32::MAX.clone()));
+            let lead = tree.lead(&ground, at, goal.at).expect("a way");
+            let to = lead.corner - at.at;
+            let length = across(lead.corner, at.at).max(ratio(1, 1000));
+            let to = at.at + v(to.x, n(0), to.z) * (step.min(length) / length);
+            let next = ground.slide(at, to).at;
+            at = ground
+                .nearest(next, [ratio(7, 20), ratio(2, 5)], |_| true)
+                .expect("ground underfoot");
+        }
+        if left == 0 {
+            stuck.push((at, goal, tree.lead(&ground, at, goal.at)));
+        }
+    }
+    assert!(stuck.is_empty(), "{} stuck: {stuck:#?}", stuck.len());
+}
+
+/// A flat floor of forty metres with solids on it, by their middle and half their size.
+fn floor_with(solids: &[(Vector3, Vector3)]) -> Ground {
+    let agent = NavAgent::new(ratio(7, 20), ratio(9, 5), ratio(3, 10), ratio(7, 10), 1)
+        .expect("a valid nav agent");
+    let mut b = PieceBuilder::default();
+    let mut pieces = vec![solid(
+        &mut b,
+        v(n(-20), n(-1), n(-20)),
+        v(n(20), n(0), n(20)),
+    )];
+    for &(middle, half) in solids {
+        pieces.push(solid(&mut b, middle - half, middle + half));
+    }
+    let fixed = FixedLevel::assemble(&pieces);
+    let level = NavLevel::new(&fixed);
+    let mut builder = TileBuilder::default();
+    let tiles: Vec<_> = level_tiles(level, &agent)
+        .into_iter()
+        .map(|tile| MadeTile::new(&agent, builder.build(level, &agent, tile)))
+        .collect();
+    let mut ground = Ground::new(agent);
+    ground.put(&tiles);
+    ground
+}
+
+/// Beside a stair the ground is made at the height of the step while his feet are still on the floor.
+/// He is on the ground there, and not a little behind himself.
+#[test]
+fn a_height_climbed_in_one_step_does_not_move_him_across() {
+    let steps: Vec<_> = (1..5)
+        .map(|i| {
+            let half = v(ratio(1, 4), ratio(3 * i, 20), ratio(3, 2));
+            (v(ratio(i, 2), half.y, n(0)), half)
+        })
+        .collect();
+    let ground = floor_with(&steps);
+    let mut highest = n(0);
+    // The first step begins at a quarter of a metre, and the wall of the second keeps him off at 0.4 m.
+    for i in 0..20 {
+        let at = v(ratio(i, 50), n(0), ratio(8, 5));
+        let spot = ground
+            .nearest(at, [ratio(7, 20), ratio(2, 5)], |_| true)
+            .expect("ground beside the stair");
+        assert!(across(spot.at, at) < ratio(1, 50), "{at:?} {spot:?}");
+        highest = highest.max(spot.at.y);
+    }
+    assert!(highest > ratio(1, 10), "{highest:?}");
+}
+
+/// A doorway of 1.2 m is narrow from both sides and not from beside it, and a wall ends a straight way.
+#[test]
+fn a_doorway_is_narrow_and_the_square_is_not() {
+    let wall = |x: Number| (v(x, ratio(3, 2), n(0)), v(n(4), ratio(3, 2), ratio(1, 4)));
+    let ground = floor_with(&[wall(ratio(-23, 5)), wall(ratio(23, 5))]);
+    let on = |x: i32, z: i32| {
+        ground
+            .nearest(
+                v(ratio(x, 2), n(0), n(z)),
+                [ratio(1, 10), ratio(1, 10)],
+                |_| true,
+            )
+            .expect("ground")
+    };
+    let through = |from: Spot, goal: Spot| {
+        let mut tree = Tree::new(&ground, goal.poly);
+        assert!(tree.grow_to(&ground, from.poly, &mut u32::MAX.clone()));
+        let lead = tree.lead(&ground, from, goal.at).expect("a way");
+        ground.narrows(from, lead, ratio(3, 2))
+    };
+    for (z, way) in [(2, -1), (-2, 1)] {
+        let found = through(on(0, z), on(0, -z)).expect("a doorway ahead");
+        assert!(found.z * n(way) > ratio(9, 10), "{found:?}");
+        assert_eq!(through(on(0, z), on(8, z)), None);
+    }
+    assert_eq!(through(on(0, 9), on(0, -9)), None, "still far off");
+    let ahead = ground.straight(on(4, 3), v(n(2), n(0), n(-3))).at;
+    assert!(
+        across(ahead, v(n(2), n(0), ratio(3, 5))) < ratio(1, 5),
+        "{ahead:?}"
+    );
+    let free = ground.straight(on(0, 3), v(n(0), n(0), n(-3))).at;
+    assert!(
+        across(free, v(n(0), n(0), n(-3))) < ratio(1, 100),
+        "{free:?}"
+    );
 }
