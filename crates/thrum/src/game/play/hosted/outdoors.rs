@@ -100,7 +100,7 @@ mod drawn {
         }
 
         /// Whether the parts that stand can draw this game's weather too.
-        #[cfg(feature = "dev")]
+        #[cfg(all(feature = "dev", target_os = "macos"))]
         pub(in super::super) fn draws(&self, game: &TestGame) -> bool {
             self.clouds.is_some() == game.has_weather()
         }
@@ -146,7 +146,7 @@ mod missing {
             match *self {}
         }
 
-        #[cfg(feature = "dev")]
+        #[cfg(all(feature = "dev", target_os = "macos"))]
         pub(in super::super) fn draws(&self, _: &TestGame) -> bool {
             match *self {}
         }
