@@ -14,9 +14,12 @@ The game description is in `src/lib.rs`. Keep world-changing functions in the de
 rules module at `src/rules.rs`. Put your authored sheets and images under `assets/`.
 
 Use `thrum check` to validate startup and the rules. Use `thrum run` on macOS and
-`thrum run --web` for Chrome. The tool cooks the assets and writes `src/art.rs`.
+`thrum run --web` for Chrome. The tool cooks the assets and writes `src/art.rs`, and
+`thrum check --cook` does so with no window.
 
-Use `thrum mcp` to start a solo game with `{"target":"offscreen"}`. Step to a useful tick.
+Use `thrum mcp` to start a solo game with `{"target":"offscreen"}`. It has no window and no sound, and keeps its saves
+under `target`. Read the screen with `screen` and `{}`, and play with `{"key":["Enter"]}`, `{"click":"Resume"}` or
+`{"pad":["START"]}`. Step to a useful tick.
 To compare a turn, call `experiment` with `{"frames":[0,3,6],"actions":[{"map":"Pilot","field":"steer","edit":{"kind":"steer","x":1},"ticks":6}]}`,
 using your game's action names. It returns submitted pictures and rewinds the paused world.
 Save a change, then call `experiment` with `{"pairs":true}` for both versions or `{}` for the new pictures.

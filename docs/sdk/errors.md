@@ -151,8 +151,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
 | T0611 | A sheet, sound or music file under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)). |
-| T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
-| T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
+| T0612 | `src/art.rs` is older than the assets. | Run `thrum check --cook`, or give an agent's `check` tool `cook`. Neither opens a window. |
+| T0613 | The game has no cooked assets yet. | Run `thrum check --cook`, which opens no window, or `thrum run`. |
 | T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
 | T0615 | Music layers in the code and the cooked store differ. | Cook and rebuild together with `thrum run` ([sound](sound.md)). |
 | T0616 | A sheet or music file names an image or recording that is not beside it. | Use the nearest name it offers, or add the file. |
@@ -235,6 +235,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `missing-inputs` | The file names others that are not there. `missing_inputs` lists them. |
 | `invalid-source` | The file is damaged or incomplete. `reason` says how. |
 | `io-error` | A file could not be read or written. |
+| `tool-fault` | An MCP tool failed on a fault in thrum itself. The session and its game go on. |
 | `internal-error` | The tool could not write its own reply. |
 
 Export refuses a game whose manifest turns on the SDK's `dev`

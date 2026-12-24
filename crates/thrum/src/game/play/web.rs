@@ -195,6 +195,7 @@ pub(super) fn launch(game: Game) -> Result {
                     if paused && !game.replay_finished && !game.authority.state.paused() {
                         game.pause();
                         game.step().map_err(js)?;
+                        game.screen.tool_hold = Some(false);
                     }
                     if let Some(outcome) = &reload_outcome {
                         let summary =

@@ -24,7 +24,8 @@ one or two channels. It validates a product before it exposes any frame and hold
   (`mix/music.rs`), positions and gains. It never runs by itself. `Mix::pull` fills a buffer of stereo `f32` frames.
 
 **An output** pulls the mix for a device: `AppleOutput` (`output/apple.rs`) on the Mac and iOS, and an audio worklet in
-Chrome (`audio/web/`). Linux and Windows have no output and can only pull into a buffer.
+Chrome (`audio/web/`). Linux and Windows have no output and can only pull into a buffer. A Mac run without a window opens
+none either: its mixer is pulled up to the screen's clock and the frames are dropped (`Hearer::Nobody`).
 
 **`thrum` gives it to a game** (`thrum/src/sound.rs`). `Audio`, `Sound`, `Screen<Music>` and `Mix`, the volume setting,
 fill a `Speaker` during a picture. `sound/output.rs` then makes the handle's calls through its `Backend` trait: `Mixer`

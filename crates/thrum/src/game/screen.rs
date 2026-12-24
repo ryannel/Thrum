@@ -31,6 +31,10 @@ pub(super) struct SceneView {
     pub(super) label: &'static str,
 }
 
+/// The ticks between two pictures of a display that shows fifteen a second.
+#[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+const MOST_UNSEEN: u32 = 4;
+
 impl SceneView {
     /// Give the screen what this scene starts with.
     fn start(&self, screen: &mut crate::frame::ScreenState, viewport: Option<[f32; 2]>) {
@@ -212,8 +216,43 @@ impl TestGame {
             }
             self.draw_sample(dt, Some(1.0), Some(extent.map(|v| v as f32)))?;
             self.submit_screen_picture();
+            if let Some(link) = &mut self.dev_link {
+                link.unseen_ticks += 1;
+            }
         }
         Ok(())
+    }
+
+    /// A 3D picture is built up from the ones before it. After more ticks than a slow display skips,
+    /// what the last picture showed says nothing about this one, so start the build again, and
+    /// keep a waiting picture until it is whole.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    pub(super) fn cut_after_unseen_ticks(&mut self) -> Result {
+        if !self.jumps_restart_pictures() {
+            return Ok(());
+        }
+        let link = self.dev_link.as_mut().expect("attached tool");
+        if link.picture.is_some() && link.picture_steps >= MOST_UNSEEN {
+            let steps = std::mem::take(&mut link.picture_steps);
+            self.dev_step(steps)?;
+        }
+        let frames = thrum_app::offscreen::pixel::settle_frames(&self.look.drawn());
+        let link = self.dev_link.as_mut().expect("attached tool");
+        if link.unseen_ticks >= MOST_UNSEEN {
+            self.screen.view3d_cuts += 1;
+            link.settling = frames;
+        }
+        link.unseen_ticks = 0;
+        Ok(())
+    }
+
+    /// Whether a picture is whole again after a jump. A picture whose costs were asked for is the
+    /// one its ticks were run for, so it does not wait.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    fn jumps_restart_pictures(&self) -> bool {
+        let link = self.dev_link.as_ref();
+        self.is_3d()
+            && link.is_some_and(|link| link.offscreen_extent.is_some() && !link.costs.armed())
     }
 
     fn submit_screen_picture(&mut self) {
@@ -382,9 +421,38 @@ impl TestGame {
         }
     }
 
+    /// Whether the screen has asked for something that only a tick can admit.
+    #[cfg(any(
+        feature = "dev",
+        all(
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )
+    ))]
+    pub(super) fn screen_waits(&self) -> bool {
+        self.screen.requested_scene.borrow().is_some()
+            || self.restore.is_some()
+            || !self.screen.outbox.borrow().is_empty()
+            || !self.screen.replies.borrow().is_empty()
+            || !self.inputs.roster.is_empty()
+            || !self.inputs.settings.is_empty()
+    }
+
     pub(super) fn publish_screen_page(&mut self) -> bool {
         self.runtime
             .publish_current_if_available(&mut self.authority, &mut self.candidate)
+    }
+
+    /// Pass on what the frame functions asked of the pause switch, unless a tool has the switch.
+    fn ask_for_pause(&mut self) -> Option<bool> {
+        let pause = self.screen.requested_pause.take()?;
+        if let Some(own) = &mut self.screen.tool_hold {
+            *own = pause;
+            return None;
+        }
+        self.screen.input.paused(pause);
+        self.request_pause(crate::runtime::PauseAsk::Switch(pause));
+        Some(pause)
     }
 
     pub(super) fn draw_sample(
@@ -592,11 +660,7 @@ impl TestGame {
             camera.advance(dt);
             screen.set_value(camera);
         }
-        let requested = screen.requested_pause.take();
-        if let Some(pause) = requested {
-            screen.input.paused(pause);
-            self.request_pause(crate::runtime::PauseAsk::Switch(pause));
-        }
+        let requested = self.ask_for_pause();
         if let Some(queues) = queues {
             self.observe_frame_outputs(&queues, requested);
         }
@@ -1444,6 +1508,15 @@ impl TestScreen<'_> {
         let key = format!("{key:?}");
         let id = crate::frame::ui::key_id(&key);
         self.activate(TestTarget::Key(key, id))
+    }
+
+    /// Work a card by the text of its key.
+    #[cfg(feature = "dev")]
+    pub(super) fn choose_named(&mut self, key: &str) -> Result {
+        self.activate(TestTarget::Key(
+            key.to_owned(),
+            crate::frame::ui::key_id(key),
+        ))
     }
 
     fn activate(&mut self, target: TestTarget) -> Result {

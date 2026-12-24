@@ -319,25 +319,6 @@ use crate::{
     frame::pad::{BUTTONS, PadIntent, button_intent},
 };
 
-impl Raw {
-    pub(in crate::game) fn pad_reading(&self) -> Option<PadReading> {
-        if let Self::Pad {
-            connected,
-            buttons,
-            axes,
-        } = *self
-        {
-            Some(PadReading {
-                connected,
-                buttons,
-                axes,
-            })
-        } else {
-            None
-        }
-    }
-}
-
 /// A shell reports the entire pad at once. Attribute only changed controls,
 /// even on release and when another axis or button is held.
 struct PadChange {

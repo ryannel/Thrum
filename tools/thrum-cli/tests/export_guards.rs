@@ -163,7 +163,7 @@ fn stale_catalog_refused() {
     let (exported, error) = game.export("--mac");
     assert!(!exported, "{error}");
     assert!(
-        error.contains("thrum export refused") && error.contains("thrum run"),
+        error.contains("thrum export refused") && error.contains("thrum check --cook"),
         "{error}"
     );
 }

@@ -334,8 +334,9 @@ pub(super) fn launch(mut game: Game) -> Result {
     let mut assets = super::super::assets::Assets::load(module)?;
     #[cfg(feature = "sound")]
     {
-        assets.sound_tap =
-            crate::sound::output::Tap::new(options.sound_tap.clone(), options.sound_tap_seconds);
+        use crate::sound::output::{Hearer, Tap};
+        let tap = Tap::new(options.sound_tap.clone(), options.sound_tap_seconds);
+        assets.hearer = tap.map_or(Hearer::Speakers, Hearer::Tap);
     }
     let package = module.package();
     let folder = std::env::home_dir().map(|home| home.join("Documents/Thrum").join(package));

@@ -13,10 +13,11 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Read a command's flags, or its result in a script | `thrum check --help`, `thrum check --message-format json` | [When something goes wrong](errors.md) |
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
-| Start a 3D game | `--template 3d`, seen from behind, or `--template first-person` | [Make a game from a template](new.md) |
+| Start a 3D game | `--template 3d`, seen from behind, `--template first-person`, or `--template 3d-empty` for a floor and one body | [Make a game from a template](new.md) |
 | Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
 | Run in Chrome or on the iPhone simulator | `thrum run --web` or `thrum run --ios` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Run without a window and still see pictures | `thrum run --offscreen`, or `thrum shot target/shot.png` for one picture | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| Bring changed art and sound into the game with no window | `thrum check --cook` | [Add your first sprite](sprites.md) |
 | Check the game without opening a window | `thrum check`, then `cargo test` | [Write your first rule](rules.md), [Test a game with no window](testing.md) |
 
 ## Make the game
@@ -42,6 +43,18 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Find what is near a point or hit by a shot | `Near`, `Found` and `Swept` | [Levels and character moves in 2D](levels.md) |
 | Use numbers that agree on every machine | `Num`, `Vec2` and `Angle` | [Numbers, time and space](numbers.md) |
 | Wait a number of seconds in a rule | `Timer`, `Cooldown` and `Seconds` | [Numbers, time and space](numbers.md) |
+
+## Let things fall, roll and bump
+
+| I want to | Do this | Chapter |
+|---|---|---|
+| Make things fall, roll and bump | `Body3d` or `Body2d` beside a collider, and the step among the scene's rules | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| Set gravity, or turn it off for one thing | `scene.physics3d(Physics3d::gravity(..))`, `.gravity_scale(0)` | [Rigid bodies](bodies.md#put-the-step-in-a-scene) |
+| Push, kick or spin a thing | `push`, `impulse`, `push_at` and `set_spin` on its body | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| Move a platform, a lift or a door | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| Know what hit what and how hard | `Events<Contact3d>` in a rule after the step | [Rigid bodies](bodies.md#read-a-contact) |
+| Know that something came into a zone | A `.sensor()` collider on a fixed body, or `space.touching(zone)` | [Rigid bodies](bodies.md#bodies-in-3d) |
+| Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 
 ## Show and hear
 
@@ -70,6 +83,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Find out whether a setting makes the game easier, or how often a play breaks | `.playtest(..)`, `Playtest` and `thrum playtest` | [Play it a thousand times](testing.md#play-it-a-thousand-times) |
 | Change a value while the game runs | `thrum tools` | [Tune a running game](tools.md) |
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Let an agent press keys, buttons and a pad, and read the screen | `screen` in `thrum mcp` | [Look into a running game with an agent](agent.md#play-as-a-player-does) |
 | Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Look into a running game with an agent](agent.md) |
 | Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Look into a running game with an agent](agent.md) |
@@ -84,5 +98,34 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Run a match host with no window | `thrum serve --port 47000` | [Ship a game and host its matches](ship.md) |
 | Make an app or a web folder | `thrum export --mac`, `thrum export --web` or `thrum export --ios` | [Ship a game and host its matches](ship.md) |
 | Understand a refusal | Find its code | [When something goes wrong](errors.md) |
+
+## Words from other engines
+
+Searching for one, as in `thrum docs --search raycast`, shows its section first.
+
+| Elsewhere | In Thrum | Chapter |
+|---|---|---|
+| restitution, bounciness, elasticity | `.bounce(b)` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| rigidbody, rigid body, physics body, static body | `Body3d`, `Body2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| torque, add force, apply force, angular velocity | `push_at`, `push`, `set_spin` | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| collision, collision event, on collision enter, manifold | `Contact3d`, `Contact2d` | [Rigid bodies](bodies.md#read-a-contact) |
+| trigger, trigger zone, overlap event, area3d | `.sensor()` | [Rigid bodies](bodies.md#bodies-in-3d) |
+| raycast, ray cast, linecast, spherecast, shapecast, hitscan | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
+| character controller, move and slide, kinematic character | `move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
+| hinge, joint, constraint, ragdoll | Not built | [Rigid bodies](bodies.md#what-is-not-built) |
+| game object, gameobject, node, actor, instantiate | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
+| parent, child, scene graph | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |
+| system, script, monobehaviour, fixed update | A rule | [Write your first rule](rules.md) |
+| global, singleton, autoload | A `Resource` | [Write your first rule](rules.md#keep-state-in-components-and-resources) |
+| signal, message bus | An `Event` | [Write your first rule](rules.md#tell-later-rules-what-happened) |
+| state machine, game state | Phases | [Write your first rule](rules.md#split-a-scene-into-phases) |
+| delta time, deltatime, frame time | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
+| quaternion, euler, rotation | `Angle`, `Turn` | [Numbers, time and space](numbers.md#turn-with-angle) |
+| gamepad, controller, joystick | `Pad` | [Read the player's controls](input.md#support-game-pads) |
+| hud, canvas, widget, menu | `Ui` | [Show a game's interface](interface.md) |
+| directional light, skybox, ambient | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
+| point light, spot light, spotlight | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
+| mesh, material, primitive | `Model` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| playerprefs, persistence, serialize | `#[derive(Save)]` | [Save progress and replays](saves.md#choose-what-a-save-keeps) |
 
 [When something goes wrong](errors.md)

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::{
     ProcessEnvironment, Result,
-    args::{GameCommand, Mode},
+    args::{Cook, GameCommand, Mode},
     command_table::{CommandTable, McpContext, McpRun},
     launch::{self, AgentGame},
     prepared_game,
@@ -140,6 +140,7 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     }
     let png = match name {
         "picture" => result.get_mut("result"),
+        "screen" => result.get_mut("picture"),
         "experiment" if failed => result.pointer_mut("/running/frame"),
         _ => None,
     }
@@ -247,13 +248,37 @@ impl<'a> Session<'a> {
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
-                let outcome = self.checked_call(name, arguments);
-                let result = outcome.unwrap_or_else(|error| refusal::document(error.as_ref()));
+                let result = self.guarded_call(name, arguments);
                 tool_result(name, result)
             }
             _ => return Some(rpc_error(id, -32601, "Method not found")),
         };
         Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
+    }
+
+    /// Run a tool and answer with its result or its refusal. A fault inside the tool is a refusal
+    /// too: the session and the game in it are worth more than one answer.
+    fn guarded_call(&mut self, name: &str, arguments: Value) -> Value {
+        let call = std::panic::AssertUnwindSafe(|| {
+            self.checked_call(name, arguments)
+                .unwrap_or_else(|error| refusal::document(error.as_ref()))
+        });
+        std::panic::catch_unwind(call).unwrap_or_else(|fault| {
+            let why = fault
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| fault.downcast_ref::<&str>().copied())
+                .unwrap_or("no message");
+            let running = if self.running.is_some() {
+                "The session and its game go on: `status` shows where it stands"
+            } else {
+                "The session goes on"
+            };
+            let told = format!(
+                "`{name}` failed inside the tool: {why}. {running}. This is a fault in thrum, not in your game: the same call will fail again, so use other arguments or another tool, and report it with this message"
+            );
+            refusal::document(&Refusal::new("tool-fault", told).with("tool", name))
+        })
     }
 
     /// Run a tool whose arguments fit its schema. Everything else is refused here, at once.
@@ -377,7 +402,8 @@ impl<'a> Session<'a> {
 
     fn call(&mut self, name: &str, input: Value) -> Result<Value> {
         let automatic = self.auto_reload
-            && (name == "picture" || name == "time" && input["operation"] == "step");
+            && (matches!(name, "picture" | "screen")
+                || name == "time" && input["operation"] == "step");
         if name == "reload" || automatic {
             if let Some(Connection::Scene(_)) = &self.running {
                 return Err(Refusal::new(
@@ -406,6 +432,7 @@ impl<'a> Session<'a> {
             {
                 return self.picture(&input);
             }
+            "screen" => return self.screen(input),
             "start" => return self.start(&input),
             "experiment" => return Ok(self.experiment(&input)),
             "trace_input" => return Ok(self.query_trace(&input)),
@@ -414,7 +441,7 @@ impl<'a> Session<'a> {
                 self.events.clear();
                 return Ok(json!({"stopped": stopped}));
             }
-            "check" => return Ok(self.check()),
+            "check" => return Ok(self.check(input["cook"] == true)),
             "scenes" => return self.scenes(),
             "settings" if input["operation"] == "set" => return self.set_setting(input),
             "catalog" => return self.catalog(&input),
@@ -529,6 +556,22 @@ impl<'a> Session<'a> {
             }
             thread::sleep(POLL);
         }
+    }
+
+    /// Work the screen, and add a picture of what came of it.
+    fn screen(&mut self, mut input: Value) -> Result<Value> {
+        let picture = input
+            .as_object_mut()
+            .and_then(|input| input.remove("picture"));
+        let mut reply = self.wire("screen", input)?;
+        if picture == Some(Value::Bool(true)) && reply.get("error").is_none() {
+            let shown = self.wire("picture", json!({}))?;
+            if shown.get("error").is_some() {
+                return Ok(shown);
+            }
+            reply["picture"] = shown["result"].clone();
+        }
+        Ok(reply)
     }
 
     /// A picture that may step the ticks it serves and carry its frame cost report.
@@ -740,9 +783,17 @@ impl<'a> Session<'a> {
 
     /// Start an engine scene, which draws off-screen and stands at tick 0.
     fn start_scene(&mut self, scene: &crate::scene::Package, input: &Value) -> Result<Value> {
-        let game_only = ["scene", "record", "host", "join", "auto_reload"]
-            .into_iter()
-            .find(|name| input.get(name).is_some_and(|value| *value != false));
+        let game_only = [
+            "scene",
+            "record",
+            "host",
+            "join",
+            "auto_reload",
+            "slots",
+            "sound",
+        ]
+        .into_iter()
+        .find(|name| input.get(name).is_some_and(|value| *value != false));
         if let Some(name) = game_only {
             return Err(Refusal::new(
                 "invalid-arguments",
@@ -801,7 +852,7 @@ impl<'a> Session<'a> {
         error
     }
 
-    fn check(&self) -> Value {
+    fn check(&self, cook: bool) -> Value {
         let running = match &self.running {
             Some(Connection::Scene(scene)) => Some(scene.folder.as_str()),
             _ => None,
@@ -819,6 +870,11 @@ impl<'a> Session<'a> {
             mode: Mode::Check,
             mcp: true,
             json: true,
+            cook: match (cook, self.running.is_some()) {
+                (false, _) => Cook::Refuse,
+                (true, true) => Cook::Names,
+                (true, false) => Cook::All,
+            },
             ..GameCommand::default()
         };
         match prepared_game(
@@ -885,6 +941,19 @@ impl<'a> Session<'a> {
                 "auto_reload requires an owned solo session without an explicit recording".into(),
             );
         }
+        let of_a_new_run = ["slots", "sound"]
+            .into_iter()
+            .find(|name| input.get(name).is_some());
+        if let Some(name) = of_a_new_run
+            && matches!(target, "attach" | "chrome-webgpu")
+        {
+            return Err(Refusal::new(
+                "invalid-arguments",
+                format!("start: `{name}` is for the targets offscreen and mac-metal"),
+            )
+            .with("field", name)
+            .into());
+        }
         if target == "attach" {
             return self.attach(input);
         }
@@ -940,10 +1009,17 @@ impl<'a> Session<'a> {
             command
                 .game_args
                 .extend(self.environment.sound_tap.iter().cloned());
-            if let Some(slots) = &self.slots {
+            let asked = input["slots"].as_str().map(|folder| self.game.join(folder));
+            if let Some(slots) = asked.as_ref().or(self.slots.as_ref()) {
                 command
                     .game_args
                     .extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
+            }
+            if let Some(sound) = input["sound"].as_bool() {
+                let sound = if sound { "on" } else { "off" };
+                command
+                    .game_args
+                    .extend(["--thrum-sound".into(), sound.into()]);
             }
         }
         if let Some(path) = replay {

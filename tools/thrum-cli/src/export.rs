@@ -79,7 +79,7 @@ pub(crate) fn run(
         let text = error.to_string();
         if text.contains("T0612") {
             Err(format!(
-                "thrum export refused: {text}\nThe game's generated asset catalog, src/art.rs, is stale. Run `thrum run` to write it, then export again."
+                "thrum export refused: {text}\nThe game's generated asset catalog, src/art.rs, is stale. Run `thrum check --cook` to write it, then export again."
             )
             .into())
         } else {

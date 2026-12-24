@@ -16,13 +16,13 @@ use thrum_cli::{
 
 /// Exact built-in `thrum help` output (`core` entries + trailing newline).
 const BUILTIN_HELP: &str = "\
-usage: thrum new <folder> [--template 2d|platformer|top-down|3d|first-person|multiplayer]
+usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-person|multiplayer]
        thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]
        thrum run --offscreen [--scene <name>]
        thrum serve [--port <port>|--bind <address>]
        thrum run [--mac|--web] [--host|--join <ticket>]
        thrum run --ios --join <invite link|code|ticket>
-       thrum check [--message-format text|json]
+       thrum check [--cook] [--message-format text|json]
        thrum export --mac|--web|--ios|--server [--out <folder>]
        thrum shot <file> [--size <width>x<height>] [--density <times>] [--scene <name>|--replay <file>]
        thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--costs] [--web] [--width <pixels> --height <pixels>] [--message-format=json]
@@ -350,6 +350,45 @@ fn module_in_its_own_folder_adds_cli_command_and_mcp_tool() {
         dual_reply["result"]["structuredContent"],
         json!({"dual": "from-mcp"})
     );
+}
+
+#[test]
+fn a_fault_inside_one_tool_is_a_refusal_and_the_session_goes_on() {
+    let faulty = CommandEntry::mcp(
+        "sample_fault",
+        McpEntry::new(
+            "Fail as a fault in the tool would.",
+            json!({"type": "object", "additionalProperties": false}),
+            |_, _| panic!("index 7 is past the end"),
+        ),
+    );
+    let table = CommandTable::with_modules([
+        ("sample", sample_module::entries()),
+        ("faulty", vec![faulty]),
+    ]);
+    let ask = |id: u32, name: &str, arguments: Value| {
+        json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+               "params": {"name": name, "arguments": arguments}})
+    };
+    let lines = run_mcp_session(
+        table,
+        &[
+            ask(1, "sample_fault", json!({})),
+            ask(2, "sample_sum", json!({"a": 19, "b": 23})),
+        ],
+    )
+    .expect("the session outlives the fault");
+    let reply = |index: usize| serde_json::from_str::<Value>(&lines[index]).expect("a reply");
+    let fault = &reply(0)["result"];
+    assert_eq!(fault["isError"], true);
+    let fault = &fault["structuredContent"];
+    assert_eq!(fault["error_code"], "tool-fault");
+    let why = fault["error"].as_str().expect("why");
+    assert!(
+        why.contains("sample_fault") && why.contains("index 7 is past the end"),
+        "{why}"
+    );
+    assert_eq!(reply(1)["result"]["structuredContent"], json!({"sum": 42}));
 }
 
 #[test]

@@ -1,5 +1,5 @@
 //! The Mac shell's pad route: the first connected gamepad through GameController, rumble through
-//! its haptics, and for proof a scripted pad and a trace of what the route read and played.
+//! its haptics, neither of them in a run without a window, and for proof a scripted pad and a trace of what the route read and played.
 //!
 //! `thrum run --mac --pad-script FILE` names a JSON file of steps, each `{"frame": N, "connected": true,
 //! "buttons": ["SOUTH"], "axes": {"RIGHT_STICK_X": 1.0}}`; from a step's frame onward the route
@@ -38,7 +38,8 @@ pub(super) struct PadProof {
 }
 
 pub(super) struct MacPad {
-    device: thrum_app::gamepad::Gamepads,
+    /// The pads on this Mac, for a game with a window.
+    device: Option<thrum_app::gamepad::Gamepads>,
     script: Vec<(u64, PadReading)>,
     trace: Option<File>,
     frame: u64,
@@ -50,7 +51,7 @@ pub(super) struct MacPad {
     reason = "a proof script or trace that cannot be used is reported without stopping play"
 )]
 impl MacPad {
-    pub(super) fn open(proof: &PadProof) -> Self {
+    pub(super) fn open(proof: &PadProof, devices: bool) -> Self {
         let script = proof
             .script
             .as_deref()
@@ -67,7 +68,7 @@ impl MacPad {
                 .ok()
         });
         Self {
-            device: thrum_app::gamepad::Gamepads::default(),
+            device: devices.then(thrum_app::gamepad::Gamepads::default),
             script,
             trace,
             frame: 0,
@@ -125,7 +126,11 @@ impl PadRoute for MacPad {
     fn read(&mut self) -> PadReading {
         self.frame += 1;
         let reading = self.scripted().unwrap_or_else(|| {
-            if let Some(device) = self.device.read() {
+            if let Some(device) = self
+                .device
+                .as_mut()
+                .and_then(thrum_app::gamepad::Gamepads::read)
+            {
                 return PadReading {
                     connected: true,
                     buttons: device.buttons,
@@ -154,7 +159,8 @@ impl PadRoute for MacPad {
 
     fn rumble(&mut self, pulse: RumblePulse) {
         let scripted = self.scripted().is_some();
-        let played = !scripted && self.device.rumble(pulse.strength, pulse.seconds);
+        let device = self.device.as_mut().filter(|_| !scripted);
+        let played = device.is_some_and(|pads| pads.rumble(pulse.strength, pulse.seconds));
         let row = serde_json::json!({
             "frame": self.frame,
             "rumble": { "strength": pulse.strength, "seconds": pulse.seconds },

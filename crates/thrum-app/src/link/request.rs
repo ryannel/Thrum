@@ -83,7 +83,7 @@ fn unanswered(request: &str) -> Option<&'static str> {
             NO_WORLD
         }
         "mark" | "rewind" => NO_HISTORY,
-        "input" => NO_PLAYER,
+        "input" | "screen" => NO_PLAYER,
         "network" | "set_network" => NO_MATCH,
         _ if request.starts_with("trace_") => NO_HISTORY,
         _ => return None,

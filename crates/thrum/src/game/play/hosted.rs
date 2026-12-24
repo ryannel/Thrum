@@ -233,14 +233,16 @@ impl Hosted {
         #[cfg(feature = "sound")]
         let deep = game.is_3d();
         #[cfg(all(feature = "sound", any(target_os = "macos", target_os = "ios")))]
-        crate::sound::output::attach(
-            game.screen.speaker.get_mut(),
-            &assets.sounds,
-            &assets.tracks,
-            assets.store.as_deref(),
-            assets.sound_tap.clone(),
-            deep,
-        );
+        {
+            game.screen.speaker.get_mut().hearer = assets.hearer.clone();
+            crate::sound::output::attach(
+                game.screen.speaker.get_mut(),
+                &assets.sounds,
+                &assets.tracks,
+                assets.store.as_deref(),
+                deep,
+            );
+        }
         #[cfg(all(feature = "sound", target_arch = "wasm32"))]
         crate::sound::output::attach(
             game.screen.speaker.get_mut(),
@@ -1326,6 +1328,15 @@ impl World {
         Ok(())
     }
 
+    /// Whether a tool's request waits for more pictures, though the clock stands.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn tool_waits(&self) -> bool {
+        let game = self.game.borrow_mut();
+        game.dev_link
+            .as_ref()
+            .is_some_and(|link| link.hands.is_some() || link.picture.is_some() && link.settling > 0)
+    }
+
     /// The pixel an agent asked about since the last look.
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn asked_pixel(&self) -> Option<pixel::AskedPixel> {
@@ -1688,6 +1699,8 @@ impl FrameWorld for World {
         }
         if let Some(pad) = &mut self.pad {
             let reading = pad.read();
+            #[cfg(feature = "dev")]
+            let reading = game.tool_pad(reading);
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
                 game.observe_pad(reading);
@@ -1711,11 +1724,36 @@ impl FrameWorld for World {
                 let mut pictures = frames.pictures.lock().expect("dev pictures");
                 pictures.publish(game);
                 game.__dev_pump();
-                pictures.request = game.dev_link.as_ref().and_then(|link| link.picture);
+                #[cfg(target_os = "macos")]
+                game.cut_after_unseen_ticks()
+                    .map_err(|error| FrameError::World(error.to_string()))?;
+                pictures.request = game.dev_link.as_ref().and_then(|link| {
+                    #[cfg(target_os = "macos")]
+                    if link.settling > 0 {
+                        return None;
+                    }
+                    link.picture
+                });
                 if pictures.request.is_none() {
                     pictures.endpoints.clear();
                 }
             }
+            #[cfg(feature = "ui")]
+            if let Some(interface) = &self.interface {
+                game.work_hands(
+                    &mut interface::hands::Reach {
+                        display: &mut interface.borrow_mut(),
+                        now,
+                    },
+                    now,
+                );
+            } else {
+                game.work_hands(&mut crate::game::dev::hands::Bare, now);
+            }
+            #[cfg(not(feature = "ui"))]
+            game.work_hands(&mut crate::game::dev::hands::Bare, now);
+            game.keep_tool_hold()
+                .map_err(|error| FrameError::World(error.to_string()))?;
             #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
             {
                 let mut mail = frames.costs.lock().expect("frame costs");
@@ -1788,6 +1826,10 @@ impl FrameWorld for World {
         if game.playback.is_none() && !self.host_paused && paused != was_paused {
             sync_clock_pause(&mut self.clock, paused, now)?;
         }
+        #[cfg(feature = "dev")]
+        let tool_steps = game.hands_step();
+        #[cfg(not(feature = "dev"))]
+        let tool_steps = false;
         let request = !game.inputs.pause.is_empty();
         let mut completed = 0;
         let mut queued = 0;
@@ -1803,16 +1845,13 @@ impl FrameWorld for World {
             queued = report.queued;
         } else if !game.replay_finished
             && !self.host_paused
-            && (request
-                || (paused
-                    && (game.screen.requested_scene.borrow().is_some()
-                        || game.restore.is_some()
-                        || !game.screen.outbox.borrow().is_empty()
-                        || !game.screen.replies.borrow().is_empty()
-                        || !game.inputs.roster.is_empty()
-                        || !game.inputs.settings.is_empty())))
+            && !tool_steps
+            && (request || (paused && game.screen_waits()))
         {
             game.step()
+                .map_err(|error| FrameError::World(error.to_string()))?;
+            #[cfg(feature = "dev")]
+            game.keep_tool_hold()
                 .map_err(|error| FrameError::World(error.to_string()))?;
             completed = 1;
             sync_clock_pause(&mut self.clock, game.authority.state.paused(), now)?;
@@ -1994,6 +2033,16 @@ impl Source {
                 return true;
             }
             game.screen().__picture_submitted();
+            #[cfg(feature = "dev")]
+            if let Some(link) = &mut game.dev_link {
+                #[cfg(target_os = "macos")]
+                {
+                    link.settling = link.settling.saturating_sub(1);
+                }
+                if let Some(hands) = &mut link.hands {
+                    hands.picture_shown();
+                }
+            }
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
                 interface.borrow_mut().submitted(game.screen.observed);

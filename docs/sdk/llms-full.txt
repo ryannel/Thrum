@@ -67,7 +67,7 @@ thrum check
 thrum run
 ```
 
-Without `--template` you get the `2d` template. There are six:
+Without `--template` you get the `2d` template. There are seven:
 
 | Template | What it starts with |
 |---|---|
@@ -75,8 +75,12 @@ Without `--template` you get the `2d` template. There are six:
 | `thrum new runner --template platformer` | Two tile levels, jumping, checkpoints and a level file. |
 | `thrum new crowd --template top-down` | A hero, a following crowd and a status display. |
 | `thrum new island --template 3d` | A 3D island to climb, seen from behind, with embers to gather and a beacon to light. |
+| `thrum new marble --template 3d-empty` | A floor, a Sun, a camera and one ball that falls: a 3D game with nothing to take out first. |
 | `thrum new cloister --template first-person` | A 3D courtyard seen through the eyes, with sparks to throw at its lanterns. |
 | `thrum new arena --template multiplayer` | A game that plays alone or as a match of several players. |
+
+The game is named after its folder: `thrum new marble-run` makes Marble Run. The name is in `Game::new` in
+`src/lib.rs`, so change it there.
 
 Each game has the same layout:
 
@@ -191,9 +195,9 @@ fn ship() -> impl Spawn {
 ```
 
 Keep images and sheet descriptions under `assets/` and let the tool update
-`src/art.rs`. `thrum run` and `thrum shot frame.png`, which starts the game with no window, both cook new or
-changed art and update `src/art.rs`. `thrum check` never writes `src/art.rs`: it refuses with T0612
-while the file is older than the assets, so run one of the others first.
+`src/art.rs`. `thrum check --cook` cooks new or changed art, updates `src/art.rs` and checks the game, and opens
+no window. `thrum run` and `thrum shot frame.png` cook too. Without `--cook`, `thrum check` never writes
+`src/art.rs`: it refuses with T0612 while the file is older than the assets.
 
 Draw the art with any image tool that writes PNG, or a small program of your own: the tool reads the
 image and its sheet description and nothing else.
@@ -4858,7 +4862,8 @@ match.
 `thrum run --offscreen` runs a solo game on the Mac with no window, drawing its pictures off the
 screen. It prints `THRUM_TOOLS_URL=` and the address of its tools page, and an agent attaches to it
 with `thrum mcp`, as [Look into a running game with an agent](agent.md) shows. Use it for work that
-needs the game running but no one to watch it.
+needs the game running but no one to watch it. It plays no sound and keeps its saves in the project's `target`
+folder, [apart from the player's own](agent.md#leave-no-trace-on-the-player).
 
 ```sh
 thrum run --offscreen
@@ -4896,7 +4901,8 @@ thrum shot phone.png --size 1170x2532 --density 3
 
 On the Mac a game keeps its save slots in `~/Library/Application Support/Thrum/<package>`.
 `--slot-directory <folder>` uses another folder for this run, such as an empty one to play as a new
-player, or a copy of a player's slots to see their problem. It works only for the Mac window.
+player, or a copy of a player's slots to see their problem. It works on the Mac, in a window or with `--offscreen`,
+which otherwise keeps its own slots in the project's `target` folder.
 
 ```sh
 thrum run --slot-directory fresh-saves
@@ -7868,7 +7874,8 @@ slot as a fixture and check that the conversion still reads it.
 
 On the Mac a game keeps its slots as files in `~/Library/Application Support/Thrum/<package>`, named
 after the slot with `.save` added. `thrum run --slot-directory fresh-saves` uses another folder, such as
-an empty one for a fresh start. An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
+an empty one for a fresh start. A run without a window keeps its own in the project's `target/sdk/<package>/slots`.
+An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
 the slots in the page's storage for that address. A test keeps them in memory and writes nothing.
 
 The player's settings and changed controls are kept beside the slots, in `settings.json` and
@@ -8176,14 +8183,15 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 | Tool | What to ask it for |
 |---|---|
-| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
-| `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
-| `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix, what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
+| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`; [what an off-screen run leaves alone](#leave-no-trace-on-the-player) is the player's), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
+| `check` | Validate the game in this folder. `cook` first cooks new and changed assets and writes their names into `src/art.rs`. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
+| `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix (`output` is `muted` in a run without a window), what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. A value outside the range is moved to its end, and the reply gives the `value` it stored. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
+| `screen` | [Play as a player does](#play-as-a-player-does): read the texts and controls on the screen, or click, press keys and a pad, and read the screen that came of it. |
 | `input` | Hold, press, release or steer a registered action on a seat. In a paused game, supply `ticks` and then step the ticks that consume it. A press takes 1. Without `ticks` a paused game refuses the action, and a running one holds it until release. |
 | `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
@@ -8198,6 +8206,43 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
 | `log` | Drain coded dev-link errors since the last log read. For an engine scene, also the saved files it refuses. |
+
+## Play as a player does
+
+`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt` or a `bar`, with
+the group it is `in`, its box `at` left, top, width and height in the picture's pixels, and for a control whether it is
+`enabled` and `focused`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
+paused. So a menu can be checked without a picture.
+
+Give it something to do and it answers with the screen that came of it:
+
+| Do | Call `screen` with |
+|---|---|
+| Click a button by its label | `{"click":"Roll again"}` |
+| Pick a card by the `key` it lists | `{"choose":"high"}` |
+| Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
+| Press a pad's button, or push its stick | `{"pad":["START"]}`, `{"left_stick":[0,1],"ticks":30}` |
+| Click a place in the picture | `{"pointer":[480,270],"key":["MouseLeft"]}` |
+| See it as well | add `"picture":true` |
+
+The press goes the way a player's own does: through the menu that is open, the bindings and the
+[input context](input.md#switch-what-the-keys-do-with-an-input-context), so a button under a menu, a disabled one or
+one that is not there is refused with the reason. `pressed` says what each press did: `sampled` with the `actions` it
+worked, `activated` for a control, `passed_to_game` for one that no rule's action takes, such as a menu key that the
+screen reads itself, or why it did nothing, such as `paused_screen_ignores_new_press`.
+
+`ticks` pass as they do for a player. The clock stands before and after, and a game that has paused itself stays
+paused, so `ticks` in the reply is how many the game's clock moved. The hold that `time` and `start` put on the clock
+is the tool's alone: the game's `Pause` does not see it, and starting a new scene does not end it. Use `input` to drive
+an action by its name past the screen, on any seat, and `time` to step even a game that is paused.
+
+## Leave no trace on the player
+
+An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
+in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
+`start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
+`"sound":true` to hear it. The mix runs all the same, so `status` counts what a player would have heard. A shot
+and a trace keep their saves in memory.
 
 ## See a save in the running game
 
@@ -8240,8 +8285,8 @@ After each save, send `experiment` with `{}` to check the save and see
 the new submission from the same start. To manage the steps separately,
 call `reload` with `{}`, then ask for `picture`.
 The same calls work with `mac-metal` and `chrome-webgpu`.
-Set `"auto_reload":true` on `start` to check for saves before each step and
-picture. A failed save returns an error. Fix it and call `reload` again.
+Set `"auto_reload":true` on `start` to check for saves before each step,
+screen and picture. A failed save returns an error. Fix it and call `reload` again.
 Keep automatic reload off when you want to inspect the last good picture
 while the file on disk still has an error.
 
@@ -8761,6 +8806,7 @@ list of nested field names.
 | `settings` | — | Control declarations and values with `owner` on each control |
 | `set_setting` | `key`, `value` | Acknowledgement at the admitting tick for shared values, immediate for local values |
 | `input` | `seat`, `map`, `field`, `edit`, `ticks?` | Acknowledgement that the input was queued |
+| `screen` | `click?`, `choose?`, `key?`, `pad?`, `left_stick?`, `right_stick?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
 | `pause` | — | Acknowledgement of pause |
 | `resume` | — | Acknowledgement that resume was queued |
 | `step` | `ticks` | Acknowledgement after stepping |
@@ -9565,9 +9611,9 @@ with the rest of the game's art.
 
 ## Add sounds and music
 
-Save a `.wav` or an `.ogg` anywhere under `assets/`. `thrum run` or `thrum shot frame.png` cooks it and writes a
-constant into `src/art.rs`, so `assets/sounds/hit.wav` becomes `art::sounds::HIT`. `thrum check` only
-checks that `src/art.rs` is current, and refuses with T0612 until one of them has run.
+Save a `.wav` or an `.ogg` anywhere under `assets/`. `thrum check --cook` cooks it and writes a constant into
+`src/art.rs`, so `assets/sounds/hit.wav` becomes `art::sounds::HIT`. `thrum run` and `thrum shot frame.png` do so
+too. Without `--cook`, `thrum check` only checks that `src/art.rs` is current, and refuses with T0612.
 
 Music is streamed, and it may have up to four layers that play in step. Put the layers' recordings in one
 folder and a small file beside them that names them in order:
@@ -9807,9 +9853,10 @@ console in a browser, once for each sound and reason:
 | `NotLoaded` | The game had only just started, or the store has no such recording. A loop and the music start as soon as theirs is there, and say so when they have waited two seconds. |
 | `TooMany` | The play is past its `limit`, or 48 louder sounds are playing. Play fewer, or give the sound a smaller radius. |
 | `OutOfRange` | The camera is outside its radius. Usually that is what you want. |
-| `NoDevice` | No device plays the mix: the Mac has none, the app is off the screen, or a browser's page has not had its first press. |
+| `NoDevice` | No device plays the mix: the Mac has none, the app is hidden, or a browser's page has not had its first press. |
 
-`thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music, and how many loops would be
+`thrum mcp`'s `status` tool counts them under `sound`, with the output's state (`muted` in a run without a window,
+which mixes for nobody), the music, and how many loops would be
 heard if each had a voice and how many have one. A test reads them with `screen.unheard()`:
 
 ```rust
@@ -10428,10 +10475,11 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Read a command's flags, or its result in a script | `thrum check --help`, `thrum check --message-format json` | [When something goes wrong](errors.md) |
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
-| Start a 3D game | `--template 3d`, seen from behind, or `--template first-person` | [Make a game from a template](new.md) |
+| Start a 3D game | `--template 3d`, seen from behind, `--template first-person`, or `--template 3d-empty` for a floor and one body | [Make a game from a template](new.md) |
 | Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
 | Run in Chrome or on the iPhone simulator | `thrum run --web` or `thrum run --ios` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Run without a window and still see pictures | `thrum run --offscreen`, or `thrum shot target/shot.png` for one picture | [Run on the Mac, in Chrome and on the simulator](run.md) |
+| Bring changed art and sound into the game with no window | `thrum check --cook` | [Add your first sprite](sprites.md) |
 | Check the game without opening a window | `thrum check`, then `cargo test` | [Write your first rule](rules.md), [Test a game with no window](testing.md) |
 
 ## Make the game
@@ -10457,6 +10505,18 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Find what is near a point or hit by a shot | `Near`, `Found` and `Swept` | [Levels and character moves in 2D](levels.md) |
 | Use numbers that agree on every machine | `Num`, `Vec2` and `Angle` | [Numbers, time and space](numbers.md) |
 | Wait a number of seconds in a rule | `Timer`, `Cooldown` and `Seconds` | [Numbers, time and space](numbers.md) |
+
+## Let things fall, roll and bump
+
+| I want to | Do this | Chapter |
+|---|---|---|
+| Make things fall, roll and bump | `Body3d` or `Body2d` beside a collider, and the step among the scene's rules | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| Set gravity, or turn it off for one thing | `scene.physics3d(Physics3d::gravity(..))`, `.gravity_scale(0)` | [Rigid bodies](bodies.md#put-the-step-in-a-scene) |
+| Push, kick or spin a thing | `push`, `impulse`, `push_at` and `set_spin` on its body | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| Move a platform, a lift or a door | A `kinematic()` body whose `Transform3d` a rule writes | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| Know what hit what and how hard | `Events<Contact3d>` in a rule after the step | [Rigid bodies](bodies.md#read-a-contact) |
+| Know that something came into a zone | A `.sensor()` collider on a fixed body, or `space.touching(zone)` | [Rigid bodies](bodies.md#bodies-in-3d) |
+| Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
 
 ## Show and hear
 
@@ -10485,6 +10545,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Find out whether a setting makes the game easier, or how often a play breaks | `.playtest(..)`, `Playtest` and `thrum playtest` | [Play it a thousand times](testing.md#play-it-a-thousand-times) |
 | Change a value while the game runs | `thrum tools` | [Tune a running game](tools.md) |
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Let an agent press keys, buttons and a pad, and read the screen | `screen` in `thrum mcp` | [Look into a running game with an agent](agent.md#play-as-a-player-does) |
 | Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Look into a running game with an agent](agent.md) |
 | Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Look into a running game with an agent](agent.md) |
@@ -10499,6 +10560,35 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Run a match host with no window | `thrum serve --port 47000` | [Ship a game and host its matches](ship.md) |
 | Make an app or a web folder | `thrum export --mac`, `thrum export --web` or `thrum export --ios` | [Ship a game and host its matches](ship.md) |
 | Understand a refusal | Find its code | [When something goes wrong](errors.md) |
+
+## Words from other engines
+
+Searching for one, as in `thrum docs --search raycast`, shows its section first.
+
+| Elsewhere | In Thrum | Chapter |
+|---|---|---|
+| restitution, bounciness, elasticity | `.bounce(b)` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| rigidbody, rigid body, physics body, static body | `Body3d`, `Body2d` | [Rigid bodies](bodies.md#give-a-prefab-a-body) |
+| torque, add force, apply force, angular velocity | `push_at`, `push`, `set_spin` | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
+| collision, collision event, on collision enter, manifold | `Contact3d`, `Contact2d` | [Rigid bodies](bodies.md#read-a-contact) |
+| trigger, trigger zone, overlap event, area3d | `.sensor()` | [Rigid bodies](bodies.md#bodies-in-3d) |
+| raycast, ray cast, linecast, spherecast, shapecast, hitscan | `space.ray`, `space.sweep_sphere` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
+| character controller, move and slide, kinematic character | `move_shape` | [Levels and character moves in 3D](levels3d.md#move-a-character) |
+| hinge, joint, constraint, ragdoll | Not built | [Rigid bodies](bodies.md#what-is-not-built) |
+| game object, gameobject, node, actor, instantiate | An entity from a `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md#declare-a-prefab-and-spawn-it) |
+| parent, child, scene graph | `Attach`, `Family` | [Make things from prefabs](prefabs.md#attach-and-detach-things) |
+| system, script, monobehaviour, fixed update | A rule | [Write your first rule](rules.md) |
+| global, singleton, autoload | A `Resource` | [Write your first rule](rules.md#keep-state-in-components-and-resources) |
+| signal, message bus | An `Event` | [Write your first rule](rules.md#tell-later-rules-what-happened) |
+| state machine, game state | Phases | [Write your first rule](rules.md#split-a-scene-into-phases) |
+| delta time, deltatime, frame time | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
+| quaternion, euler, rotation | `Angle`, `Turn` | [Numbers, time and space](numbers.md#turn-with-angle) |
+| gamepad, controller, joystick | `Pad` | [Read the player's controls](input.md#support-game-pads) |
+| hud, canvas, widget, menu | `Ui` | [Show a game's interface](interface.md) |
+| directional light, skybox, ambient | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
+| point light, spot light, spotlight | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
+| mesh, material, primitive | `Model` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
+| playerprefs, persistence, serialize | `#[derive(Save)]` | [Save progress and replays](saves.md#choose-what-a-save-keeps) |
 
 [When something goes wrong](errors.md)
 
@@ -10655,8 +10745,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
 | T0611 | A sheet, sound or music file under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)). |
-| T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
-| T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
+| T0612 | `src/art.rs` is older than the assets. | Run `thrum check --cook`, or give an agent's `check` tool `cook`. Neither opens a window. |
+| T0613 | The game has no cooked assets yet. | Run `thrum check --cook`, which opens no window, or `thrum run`. |
 | T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
 | T0615 | Music layers in the code and the cooked store differ. | Cook and rebuild together with `thrum run` ([sound](sound.md)). |
 | T0616 | A sheet or music file names an image or recording that is not beside it. | Use the nearest name it offers, or add the file. |
@@ -10739,6 +10829,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `missing-inputs` | The file names others that are not there. `missing_inputs` lists them. |
 | `invalid-source` | The file is damaged or incomplete. `reason` says how. |
 | `io-error` | A file could not be read or written. |
+| `tool-fault` | An MCP tool failed on a fault in thrum itself. The session and its game go on. |
 | `internal-error` | The tool could not write its own reply. |
 
 Export refuses a game whose manifest turns on the SDK's `dev`

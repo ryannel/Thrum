@@ -64,7 +64,6 @@ fn keep_sound(
             &assets.sounds,
             &assets.tracks,
             assets.store.as_deref(),
-            assets.sound_tap.clone(),
             deep,
         );
     }
@@ -90,6 +89,7 @@ pub(super) fn replace(
     )))]
     let _ = assets;
     next.dev_link = current.dev_link.take();
+    next.screen.tool_hold = current.screen.tool_hold;
     next.screen.input.aims.carry_on(&current.screen.input.aims);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
     next.storage.carry_on(&mut current.storage);

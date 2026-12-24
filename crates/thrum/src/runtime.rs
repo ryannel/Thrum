@@ -584,6 +584,16 @@ impl PauseState {
         self.by.or_else(|| self.holds.first().copied())
     }
 
+    /// Who the screen sees holding the game. `tool` is where the game's own switch would be while
+    /// a tool has the switch.
+    pub(crate) fn shown(&self, tool: Option<bool>) -> Option<crate::Player> {
+        match tool {
+            None => self.who(),
+            Some(true) => Some(crate::Player::FIRST),
+            Some(false) => self.holds.first().copied(),
+        }
+    }
+
     /// Apply one admitted request to the record as it stands. A request that
     /// says what the record already says changes nothing.
     pub(crate) fn apply(&mut self, request: PauseRequest) {

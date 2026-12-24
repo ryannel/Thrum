@@ -7,6 +7,12 @@
 
 ## Unreleased
 
+- `thrum mcp` has a `screen` tool that reads the texts and controls on the screen and plays with a pointer, keys and a
+  pad as a player does. A tool's hold on the clock no longer shows in the game's `Pause`.
+- A run without a window plays no sound, reads no pad and keeps its saves in the project's `target` folder. `start` takes
+  `slots` and `sound`.
+- `thrum check --cook` brings changed art and sound into the game with no window.
+- `thrum new` names a game after its folder, and `--template 3d-empty` starts one with a floor and one body.
 - `Game::playtest` registers a scenario: a scene, a bot or a recorded run, when the play is over and the numbers to read.
   `thrum playtest` plays it over seeds and over values of a setting with no window, names the better value and
   how sure that is, and records the seeds worth opening. See

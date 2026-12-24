@@ -110,8 +110,13 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         super::super::assets::Assets::load(game.description.rules_module.expect("checked digest"))?;
     #[cfg(feature = "sound")]
     {
-        assets.sound_tap =
-            crate::sound::output::Tap::new(options.sound_tap.clone(), options.sound_tap_seconds);
+        use crate::sound::output::{Hearer, Tap};
+        let tap = Tap::new(options.sound_tap.clone(), options.sound_tap_seconds);
+        assets.hearer = match tap {
+            Some(tap) => Hearer::Tap(tap),
+            None if options.sound.unwrap_or(!options.is_offscreen()) => Hearer::Speakers,
+            None => Hearer::Nobody,
+        };
     }
     let output = options.entry_output.take();
     let package = game
@@ -119,9 +124,11 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         .rules_module
         .expect("checked digest")
         .package();
+    // Only a window is the player's own game. A picture, a capture or an agent's run leaves the
+    // player's saves, settings and controls alone, and keeps nothing unless it is given a folder.
     let folder = options.slots.clone().or_else(|| {
-        std::env::home_dir()
-            .map(|home| home.join("Library/Application Support/Thrum").join(package))
+        let home = std::env::home_dir().filter(|_| !options.is_offscreen())?;
+        Some(home.join("Library/Application Support/Thrum").join(package))
     });
     let choices = folder.clone();
     game.description.save_setup.backend =
@@ -208,6 +215,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         if options.dev_paused && live_local.is_none() && !game.replay_finished {
             game.pause();
             game.step()?;
+            game.screen.tool_hold = Some(false);
         }
         if let Some(address) = options.dev_link.take() {
             game.__dev_connect(address)?;
@@ -245,8 +253,12 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
             super::scene_entry::write(&output, record);
         })));
     }
-    // Every Mac run, windowed or captured, reads the pad through the same route.
-    hosted.use_pad(Box::new(pad::MacPad::open(&options.pad)));
+    // Every Mac run, windowed or captured, reads the pad through the same route. The pad in the
+    // player's hands belongs to the game on the screen.
+    hosted.use_pad(Box::new(pad::MacPad::open(
+        &options.pad,
+        !options.is_offscreen(),
+    )));
     let mut hosted = match offscreen(hosted, &mut options) {
         ControlFlow::Break(ran) => return ran.map_err(|error| Error::invalid(name, error)),
         ControlFlow::Continue(hosted) => hosted,
@@ -379,6 +391,9 @@ struct LaunchOptions {
     window_witness: Option<(std::path::PathBuf, bool)>,
     realtime: bool,
     pad: pad::PadProof,
+    /// Whether the Mac's speakers play the mix. Without a word, only a window's game is heard.
+    #[cfg(feature = "sound")]
+    sound: Option<bool>,
     #[cfg(feature = "sound")]
     sound_tap: Option<std::path::PathBuf>,
     #[cfg(feature = "sound")]
@@ -389,6 +404,15 @@ impl LaunchOptions {
     #[cfg(feature = "dev")]
     fn offscreen_extent(&self) -> [u32; 2] {
         self.shot_size.unwrap_or([960, 540])
+    }
+
+    /// Whether this run draws for a file or an agent, with no window for a player.
+    fn is_offscreen(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.dev_offscreen {
+            return true;
+        }
+        self.costs.is_some() || self.capture.is_some() || self.shot.is_some()
     }
 
     fn read() -> Result<Self> {
@@ -467,6 +491,8 @@ impl LaunchOptions {
                 "--thrum-costs" => options.costs = Some(value.into()),
                 "--thrum-pad-script" => options.pad.script = Some(value.into()),
                 "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
+                #[cfg(feature = "sound")]
+                "--thrum-sound" => options.sound = Some(value == "on"),
                 #[cfg(feature = "sound")]
                 "--thrum-sound-tap" => options.sound_tap = Some(value.into()),
                 #[cfg(feature = "sound")]

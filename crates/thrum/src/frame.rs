@@ -441,6 +441,7 @@ pub struct FrameContext<'a> {
     pub(crate) pose_cuts: &'a std::collections::HashSet<crate::Entity>,
     pub(crate) screens: &'a Values,
     pub(crate) requested_pause: &'a std::cell::Cell<Option<bool>>,
+    tool_hold: Option<bool>,
     pub(crate) player: crate::Player,
     pub(crate) replies: &'a RefCell<Vec<crate::input::offer::Reply>>,
     pub(crate) outbox: &'a RefCell<VecDeque<crate::input::command::Message>>,
@@ -809,7 +810,7 @@ impl FrameArgument for Pause<'_> {
                 .world
                 .pause
                 .as_ref()
-                .and_then(crate::runtime::PauseState::who),
+                .and_then(|pause| pause.shown(context.tool_hold)),
             requested: context.requested_pause,
         })
     }
@@ -1158,6 +1159,9 @@ pub(crate) struct ScreenState {
     places: standing::Kept,
     pub(crate) speaker: RefCell<crate::sound::Speaker>,
     pub(crate) requested_pause: std::cell::Cell<Option<bool>>,
+    /// A tool holds the game's clock with the pause switch. The value is where the game's own
+    /// switch would be, which is what its screen sees.
+    pub(crate) tool_hold: Option<bool>,
     pub(crate) player: Option<crate::Player>,
     pub(crate) warned_commands: HashMap<usize, crate::input::command::Message>,
     pub(crate) diagnostics: Vec<String>,
@@ -1390,6 +1394,7 @@ impl ScreenState {
                 pose_cuts: &self.pending_pose_cuts,
                 screens: &self.values,
                 requested_pause: &self.requested_pause,
+                tool_hold: self.tool_hold,
                 requested_scene: &self.requested_scene,
                 requested_restore: &self.requested_restore,
                 #[cfg(feature = "multiplayer")]
