@@ -25,6 +25,8 @@ struct Seen {
     lying: [f32; 3],
     standing: [f32; 3],
     roofed: [f32; 3],
+    /// How much brighter than the sky just above it the brightest line about the horizon is.
+    line: f32,
 }
 
 fn luminance([red, green, blue]: [f32; 3]) -> f32 {
@@ -37,6 +39,7 @@ fn field(weather: Weather, sun: f32, bounce: bool) -> Game {
         Camera3d::looking_at([0.0, 3.0, 0.0], [0.0, 0.0, -4.0]).fov(40.0),
         Camera3d::looking_at([6.0, 1.2, 0.0], [6.0, 1.0, -5.0]).fov(30.0),
         Camera3d::looking_at([60.0, 1.6, 4.0], [60.0, 0.0, 0.0]).fov(40.0),
+        Camera3d::looking_at([-20.0, 2.0, 0.0], [-20.0, 2.0, -5.0]).fov(3.0),
     ];
     Game::new("Cards")
         .look(Look::standard().gives_way(&[]).bounce(bounce))
@@ -66,7 +69,7 @@ fn field(weather: Weather, sun: f32, bounce: bool) -> Game {
                     reason = "a small index"
                 )]
                 let view = (frame.seconds() * 60.0 / FRAMES as f32) as usize;
-                *camera = views[view.min(3)];
+                *camera = views[view.min(4)];
             });
         })
 }
@@ -81,8 +84,9 @@ fn seen(weather: Weather, sun: f32, bounce: bool) -> Outcome<Seen> {
         thrum_render::runtime::CaptureLimits::default(),
         thrum_render::synthetic::CaptureSource::SceneLinear,
     )?;
-    let mut seen = [[0.0; 3]; 4];
-    for frame in 1..=4 * FRAMES {
+    let mut seen = [[0.0; 3]; 5];
+    let mut rows = [0.0; SIDE as usize];
+    for frame in 1..=5 * FRAMES {
         let at = Duration::from_micros(u64::from(frame) * 16_667 - 200);
         assert!(host.step_at(at)?.submitted);
         let image = readback(&mut host)?;
@@ -104,15 +108,25 @@ fn seen(weather: Weather, sun: f32, bounce: bool) -> Outcome<Seen> {
             let light = image.light_at([x, y]).expect("light in the picture");
             sum = std::array::from_fn(|channel| sum[channel] + weight * light[channel]);
             weights += weight;
+            if view == 4 {
+                rows[y as usize] += luminance(light);
+            }
         }
         seen[view] = sum.map(|channel| channel / weights);
     }
-    let [sky, lying, standing, roofed] = seen;
+    let [sky, lying, standing, roofed, _] = seen;
+    // The horizon is in the middle. The sky six lines above it is well clear of the ground.
+    let middle = SIDE as usize / 2;
+    let line = rows[middle - 6..middle + 6]
+        .iter()
+        .fold(0.0_f32, |most, row| most.max(*row))
+        / rows[middle - 6];
     Ok(Seen {
         sky,
         lying,
         standing,
         roofed,
+        line,
     })
 }
 
@@ -134,6 +148,8 @@ pub(super) fn check() -> Outcome {
         );
         // Only a ray finds the roof.
         assert!(!bounce || roofed < 0.25, "{name}: roofed {roofed}");
+        // The land goes into the haze under the deck, with no bright line between them.
+        assert!(seen.line < 1.06, "{name}: a line of {}", seen.line);
         // Half of what a standing card sees is grass, which gives it a little green.
         for (card, most) in [(seen.lying, 1.25), (seen.standing, 1.4)] {
             let [red, green, blue] = card.map(|channel| channel / luminance(card));

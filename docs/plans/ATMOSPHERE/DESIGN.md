@@ -113,12 +113,14 @@ light would change as the player walks.
 `AtmosphereFrame::with_sky_brightness` draws the daylit sky brighter than it is, together with the haze before distant things
 and the mirror image of both. The standard look asks for 2. A maker names a colour as it looks, and so named, grass and brick
 are about twice as bright as the real ones. Under a true sky such a yard looked grey and near evening. The light the sky gives
-stays true: twice the light would fill every shadow. Three things hold it back:
+stays true: twice the light would fill every shadow. Four things hold it back:
 
 - It fades to 1 as the Sun sinks from 20 degrees, because at dusk the sky already outshines the ground.
 - It is 1 under a Moon.
 - A part of the sky that outshines sunlit ground is raised less. When all of it was raised alike, the glow round the Sun
   filled the picture.
+- The haze in the view volume is raised less as cloud covers the sky (`volume_aerial_decode.wgsl`), because the deck
+  behind it is drawn as bright as it is. Raised, it drew a bright line where the land meets the deck.
 
 Shaders ask `seen_brightness` (`records/observer.wgsl`). A ray that gathers light for the probes takes
 `EnvironmentReflection.light`, which is the true sky.
