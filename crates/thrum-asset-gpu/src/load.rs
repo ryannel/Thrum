@@ -1265,8 +1265,9 @@ impl Loader {
                 hashes.push(hash(extra, ProductKind::AnimationClip, portable)?);
             }
             let clips_end = hashes.len();
-            if let Some(locomoted) = &placement.locomoted {
-                hashes.push(hash(&locomoted.set, ProductKind::LocomotionSet, portable)?);
+            let moved = placement.locomoted.as_ref().map(|locomoted| &locomoted.set);
+            if let Some(set) = moved.or(placement.gaits.as_ref()) {
+                hashes.push(hash(set, ProductKind::LocomotionSet, portable)?);
             }
             let resident = if let Some(resident) =
                 skins.get(&hashes).or_else(|| confirmed.skins.get(&hashes))

@@ -16,8 +16,8 @@ use thrum_render::contribution::{
 use thrum_render::runtime::{DeviceSite, PipelineInput, RenderPipeline};
 
 use super::{
-    BoundInstances, Camera, InstanceClip, InstanceLook, InstancePose, InstanceStats, ModelInstance,
-    ModelInstances, Shared, Stage,
+    BoundInstances, Camera, InstanceClip, InstanceClips, InstanceLook, InstancePose, InstanceStats,
+    ModelInstances, Picture, Shared, Stage,
 };
 use crate::MeshPlacement;
 use crate::draw::Pipelines;
@@ -292,6 +292,17 @@ impl Stage for Arc<Opened> {
             };
             kind.models.prepare(&shape.wears[0].parts);
         }
+        let gaits = shapes
+            .iter()
+            .map(|[_, moving]| match &moving.as_ref()?.geometry {
+                Geometry::Moving(resident) => resident.locomotion.clone(),
+                Geometry::Still(_) => None,
+            });
+        *list
+            .shared
+            .gaits
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = gaits.collect();
         Box::new(Bound {
             opened: Arc::clone(self),
             shared: Arc::clone(&list.shared),
@@ -435,6 +446,15 @@ struct Was {
 struct Seen {
     copies: HashMap<u64, Was>,
     poses: Vec<Row>,
+    /// Distinct poses among them.
+    sampled: usize,
+}
+
+/// What poses one copy: its model's clips, or the joints given with the list.
+#[derive(Clone, Copy)]
+enum Posed<'a> {
+    Clips(InstanceClips),
+    Joints(&'a [[[f32; 4]; 4]]),
 }
 
 type PoseKey = (usize, [u32; 3], Option<[u32; 3]>, u32);
@@ -533,16 +553,12 @@ impl State {
     }
 
     /// Lay out every copy that something in the frame can see.
-    fn collect(
-        &mut self,
-        list: &[ModelInstance],
-        frame: &ContributionFrame,
-        views: &[SecondaryViewFrame],
-    ) {
+    fn collect(&mut self, list: &Picture, frame: &ContributionFrame, views: &[SecondaryViewFrame]) {
         self.data.clear();
         self.posed.clear();
         self.now.copies.clear();
         self.now.poses.clear();
+        self.now.sampled = 0;
         self.bounds = None;
         self.stats = InstanceStats::default();
         for shape in self.shapes.iter_mut().flatten().flatten() {
@@ -557,12 +573,20 @@ impl State {
             .iter()
             .map(|view| Frustum::new(view.record.view_proj))
             .collect();
-        for copy in list {
+        for copy in &list.copies {
             let Some(shapes) = self.shapes.get_mut(copy.model) else {
                 continue;
             };
             let transform = Mat4::from_cols_array_2d(&copy.transform);
-            let posed = copy.pose.filter(|_| shapes[1].is_some());
+            let posed = copy.pose.and_then(|pose| {
+                let moving = shapes[1].as_ref()?;
+                Some(match pose {
+                    InstancePose::Clips(clips) => Posed::Clips(clips),
+                    InstancePose::Joints(first) => {
+                        Posed::Joints(moving.geometry.joints(&list.joints, first)?)
+                    }
+                })
+            });
             let Some(shape) = &mut shapes[usize::from(posed.is_some())] else {
                 continue;
             };
@@ -604,7 +628,7 @@ impl State {
                         [&mut self.global, &mut self.palette],
                         resident,
                         copy.model,
-                        pose,
+                        &pose,
                     ));
                 }
                 let old = self.before.copies.get(&copy.key).filter(|old| {
@@ -638,7 +662,7 @@ impl State {
             }
             self.now.copies.insert(copy.key, was);
         }
-        self.stats.poses = self.posed.len();
+        self.stats.poses = self.now.sampled;
         // The poses follow the copies, those of the last frame after this frame's.
         let copies = self.data.len();
         let first = u32::try_from(copies).unwrap_or(u32::MAX);
@@ -699,9 +723,24 @@ impl Seen {
         [global, palette]: [&mut Vec<Mat4>; 2],
         resident: &Resident,
         model: usize,
-        pose: InstancePose,
+        pose: &Posed<'_>,
     ) -> u32 {
         let product = &resident.product;
+        let pose = match pose {
+            Posed::Clips(clips) => clips,
+            Posed::Joints(joints) => {
+                let first = self.poses.len();
+                let bones = joints.iter().zip(product.skeleton().joints());
+                self.poses.extend(bones.flat_map(|(joint, bone)| {
+                    rows(
+                        Mat4::from_cols_array_2d(joint)
+                            * Mat4::from_cols_array_2d(&bone.inverse_bind),
+                    )
+                }));
+                self.sampled += 1;
+                return u32::try_from(first).unwrap_or(0);
+            }
+        };
         let clips = product.clips();
         let moment = |of: InstanceClip| {
             let clip = of.clip.min(clips.len() - 1);
@@ -746,12 +785,24 @@ impl Seen {
             self.poses
                 .extend(palette.iter().flat_map(|joint| rows(*joint)));
             debug_assert_eq!((self.poses.len() - first) % JOINT_ROWS, 0);
+            self.sampled += 1;
             u32::try_from(first).unwrap_or(0)
         })
     }
 }
 
 impl Geometry {
+    /// The joints of a skin from the `first` on, or `None` when they are not all there and finite.
+    fn joints<'a>(&self, joints: &'a [[[f32; 4]; 4]], first: usize) -> Option<&'a [[[f32; 4]; 4]]> {
+        let Self::Moving(resident) = self else {
+            return None;
+        };
+        let count = resident.product.skeleton().joints().len();
+        let joints = joints.get(first..first.checked_add(count)?)?;
+        let finite = joints.iter().flatten().flatten().all(|x| x.is_finite());
+        finite.then_some(joints)
+    }
+
     /// The box a copy fills, whatever its pose.
     fn bounds(&self, transform: Mat4) -> Option<(Vec3, Vec3)> {
         match self {
