@@ -178,8 +178,10 @@ fn cloud_light_cache_coarse_read(index: u32, level: WeatherVolumeLevel, point: v
 
 // One filtered cache read at each level the sample blends, at most two.
 // Where the cache holds no node the share passes to the next coarser level,
-// and where none holds it the sample takes the Sun path alone.
-fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSample {
+// and where none holds it the sample takes the Sun path alone. `deck` is the
+// share of the sample that is a deck, whose density is in no level: clear air in
+// the coarse levels covers nothing of it, so its light fades with the fine levels.
+fn cloud_light_cache_read(point: vec3<f32>, distance: f32, deck: f32) -> CloudLightCacheSample {
     let volume_point = point + vec3(cloud.volume.x, 0.0, cloud.volume.y);
     var sum = array(vec4(0.0), vec4(0.0));
     // The share the levels cover, as the density read blends them, and the
@@ -229,7 +231,7 @@ fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSam
     let b = sum[1] / lit;
     let scale = 2.0 * light_cache.params.x;
     return CloudLightCacheSample(vec2(a.x, b.x * LIGHT_CACHE_SEGMENT), vec2(a.y, a.w),
-        vec3(b.y, b.z * scale, b.w * scale), a.z, covered);
+        vec3(b.y, b.z * scale, b.w * scale), a.z, mix(covered, lit, deck));
 }
 
 // The daylight source's local light from the cache: one Sun-path read where

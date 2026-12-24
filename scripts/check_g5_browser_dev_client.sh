@@ -11,9 +11,9 @@ limit=${1:-180}
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work="$repo/tmp/g5-browser-client/page-$(date +%s)"
 mkdir -p "$work"
-PATH="$(dirname "$(rustup which --toolchain stable rustc)"):$PATH"
-export PATH
 cd "$repo"
+PATH="$(dirname "$(rustup which rustc)"):$PATH"
+export PATH
 if lsof -nP -iTCP:8000 -sTCP:LISTEN >/dev/null 2>&1; then
   echo "port 8000 is in use; stop the previous runner first" >&2
   exit 1

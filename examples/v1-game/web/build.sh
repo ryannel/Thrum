@@ -23,8 +23,10 @@ case "$mode" in
   --proving) cargo_target=$build_root/v1-game-proving ;;
   --dev) cargo_target=$build_root/v1-game-dev-material ;;
 esac
-rustc_path=$(rustup which rustc --toolchain stable)
-RUSTC="$rustc_path" rustup run stable cargo build -p v1-game --lib --release --target wasm32-unknown-unknown --locked --offline --target-dir "$cargo_target" "$@"
+# Inside the checkout rustup reads rust-toolchain.toml, which names the compiler.
+rustc_path=$(rustup which rustc)
+cargo=$(dirname "$rustc_path")/cargo
+RUSTC="$rustc_path" "$cargo" build -p v1-game --lib --release --target wasm32-unknown-unknown --locked --offline --target-dir "$cargo_target" "$@"
 mkdir -p "$web_output"
 if command -v wasm-bindgen >/dev/null 2>&1; then
   bindgen_bin=wasm-bindgen
@@ -53,7 +55,7 @@ if [ -n "$mode" ]; then
   cp examples/v1-game/routes/*.json "$web_output/"
   witness=$(mktemp "$web_output/.temporal-witness.XXXXXX")
   trap 'rm -f "$witness"' EXIT
-  RUSTC="$rustc_path" rustup run stable cargo run --locked --offline --quiet \
+  RUSTC="$rustc_path" "$cargo" run --locked --offline --quiet \
     -p thrum-render --example temporal_witness --target-dir "$build_root" > "$witness"
   chmod a+r "$witness"
   mv "$witness" "$web_output/temporal-witness.json"

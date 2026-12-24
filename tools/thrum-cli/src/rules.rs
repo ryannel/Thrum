@@ -91,17 +91,32 @@ impl Cargo<'_> {
     }
 }
 
-pub(crate) fn compiler(explicit: Option<std::ffi::OsString>) -> std::ffi::OsString {
+/// The compiler of the game in `directory`: the one its `rust-toolchain.toml` names, which rustup
+/// downloads when it is missing, saying so. Without rustup it is the `rustc` on PATH.
+pub(crate) fn compiler(
+    explicit: Option<std::ffi::OsString>,
+    directory: &Path,
+) -> Result<std::ffi::OsString> {
     if let Some(compiler) = explicit {
-        return compiler;
+        return Ok(compiler);
     }
-    Command::new("rustup")
-        .args(["which", "--toolchain", "stable", "rustc"])
+    let Ok(found) = Command::new("rustup")
+        .args(["which", "rustc"])
+        .current_dir(directory)
+        .stderr(std::process::Stdio::inherit())
         .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .and_then(|output| String::from_utf8(output.stdout).ok())
-        .map_or_else(|| "rustc".into(), |path| path.trim().into())
+    else {
+        return Ok("rustc".into());
+    };
+    if !found.status.success() {
+        return Err(crate::refusal::Refusal::new(
+            "missing-tool",
+            "rustup has no compiler for this game; it says why above. rust-toolchain.toml names the one this engine \
+             was tested with. Install it with rustup toolchain install",
+        )
+        .into());
+    }
+    Ok(String::from_utf8(found.stdout)?.trim().into())
 }
 
 impl Cargo<'_> {

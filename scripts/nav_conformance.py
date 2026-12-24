@@ -15,12 +15,13 @@ import time
 
 from sim2d_conformance import ROOT, command, device_command, identity
 import simulator_lifecycle
+from rust_compiler import CHANNEL
 
 SCRATCH = ROOT / "tmp/nav"
 RETAINED = ROOT / "examples/nav-run/tests/fixtures/nav-vectors.txt"
 TREK_RETAINED = ROOT / "examples/nav-run/tests/fixtures/trek-digests.txt"
 AGENT_SOURCE = ROOT / "crates/thrum-nav/src/agent.rs"
-CARGO = ["rustup", "run", "stable", "cargo"]
+CARGO = ["rustup", "run", CHANNEL, "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
 FAMILIES = ("tile/", "query/", "change/", "walk/")
@@ -55,7 +56,7 @@ DEFAULT_DIVISIONS = (2, 3, 4, 6)
 
 
 def cargo_environment():
-    env = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", "stable", "rustc"]).strip())
+    env = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", CHANNEL, "rustc"]).strip())
     env.setdefault("RUSTC_WRAPPER", "")
     return env
 

@@ -109,6 +109,13 @@ impl SharedGpuChecks {
         Ok(Self { rules })
     }
 
+    /// Whether `case` reads the sprite fixture that [`prepare_sdk_sprite_fixture`] cooks.
+    pub(crate) fn needs_sprites(&self, case: &TestCase) -> bool {
+        self.rules
+            .iter()
+            .any(|rule| matches!(rule.mode, ShortMode::IgnoredSdkSprite) && rule.case == *case)
+    }
+
     /// Validates that every mapped short check is listed in `.config/device-tests.tsv`.
     pub(crate) fn validate(&self, inventory: &Inventory) -> Result<(), String> {
         let ws_device: BTreeSet<TestCase> = inventory
@@ -217,9 +224,10 @@ fn target_dir(root: &Path) -> PathBuf {
 }
 
 /// Builds `thrum-cook` during the build phase so fixture cooking is not penalized by compilation.
-pub(crate) fn build_sdk_cooker() -> Result<(), Box<dyn Error>> {
+pub(crate) fn build_sdk_cooker(profile: &str) -> Result<(), Box<dyn Error>> {
     let status = crate::cargo_command()
         .args(["build", "--locked", "--offline", "-p", "thrum-cook"])
+        .args(["--profile", profile])
         .status()?;
     if !status.success() {
         return Err(format!("cargo build -p thrum-cook failed with {status}").into());
@@ -233,7 +241,7 @@ pub(crate) fn prepare_sdk_sprite_fixture(root: &Path) -> Result<PathBuf, Box<dyn
     let target = target_dir(root);
     let cooker = target.join("debug").join("thrum-cook");
     if !cooker.is_file() {
-        build_sdk_cooker()?;
+        build_sdk_cooker("dev")?;
     }
     let fixture = root.join("crates/thrum/tests/fixtures/sprite_appearance");
     let package_dir = target.join("sdk/sprite-appearance-proof");

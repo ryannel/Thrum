@@ -11,12 +11,12 @@ use crate::graph::{
     Access, AccessKind, CompiledPass, FrameGraph, PassBody, PassScope, PipelineKey, ResourceId,
 };
 use crate::pass_key::{PassKey, PipelineRole};
-use crate::records::EyeStep;
+use crate::records::{Eye, EyeStep};
 use crate::runtime::{DeviceSite, PipelineInput};
 use crate::shaders::Shader;
 
-/// Bytes of the settled reading.
-pub(crate) const STATE_BYTES: u64 = 16;
+/// Bytes of the settled reading and what it was held against.
+pub(crate) const STATE_BYTES: u64 = size_of::<Eye>() as u64;
 const STEP_BYTES: u64 = size_of::<EyeStep>() as u64;
 /// The longest step the eye takes for one picture.
 const LONGEST_STEP: f32 = 0.25;

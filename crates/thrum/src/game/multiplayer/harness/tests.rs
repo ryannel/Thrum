@@ -523,3 +523,5 @@ mod prediction;
 mod sound;
 
 mod invites;
+
+mod weather;

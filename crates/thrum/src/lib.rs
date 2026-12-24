@@ -58,6 +58,7 @@ mod space;
 mod space3d;
 mod time;
 mod transform;
+mod weather;
 
 pub use content::{Content, ContentType, Id, test_id};
 pub use data::{Component, Data, Event, PhaseType, Resource, SceneType};
@@ -149,6 +150,7 @@ pub use space3d::{
 pub use thrum_derive::Command;
 pub use time::{Cooldown, PhaseClock, Seconds, Tick, TickNumber, Timer, seconds};
 pub use transform::{Angle, Rot3, Transform2d, Transform3d, Vec3, vec3};
+pub use weather::Weather;
 
 /// Declare data attached to an entity.
 /// ```
@@ -304,8 +306,9 @@ pub mod prelude {
         Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d,
         Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset,
         Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
-        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, With, WithDisabled,
-        Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
+        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Weather, With,
+        WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2,
+        vec3,
     };
     pub use crate::{
         Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,

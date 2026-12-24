@@ -339,11 +339,105 @@ pub(crate) struct DispatchManifest {
     pub(crate) workspace: Vec<TestCase>,
     pub(crate) draw_probe: Vec<TestCase>,
     pub(crate) ignored_sdk_sprite: Vec<TestCase>,
+    /// Cases named one by one that neither the workspace nor the draw-probe build runs by itself.
+    pub(crate) other: BTreeMap<OtherBuild, Vec<TestCase>>,
+}
+
+/// A build that only a case named by hand needs, by its name in the list, in the order one is chosen for a case
+/// that is in several.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum OtherBuild {
+    /// The device cases of a feature line, which `./dev long-tests` runs too.
+    Feature(String),
+    /// A long test, built as its line says.
+    Long(String),
+    /// A case the workspace ignores, with a feature line's features, which can only add to it.
+    IgnoredFeature(String),
+    Ignored(String),
+}
+
+impl OtherBuild {
+    fn new(variant: &str, ignored: bool) -> Self {
+        let name = variant.to_owned();
+        if variant.starts_with("long:") {
+            Self::Long(name)
+        } else if !variant.starts_with("feature:") {
+            Self::Ignored(name)
+        } else if ignored {
+            Self::IgnoredFeature(name)
+        } else {
+            Self::Feature(name)
+        }
+    }
+
+    fn variant(&self) -> &str {
+        let (Self::Feature(name)
+        | Self::Long(name)
+        | Self::IgnoredFeature(name)
+        | Self::Ignored(name)) = self;
+        name
+    }
+
+    fn label(&self) -> String {
+        match self {
+            Self::Feature(name) | Self::Long(name) => name.clone(),
+            Self::IgnoredFeature(name) | Self::Ignored(name) => format!("ignored:{name}"),
+        }
+    }
+
+    fn run(
+        &self,
+        root: &Path,
+        graph: &Graph,
+        cases: &[TestCase],
+    ) -> Result<VariantRun, Box<dyn Error>> {
+        let mut folder = None;
+        let mut args = if self.variant().starts_with("feature:") {
+            // The build ./dev check and ./dev long-tests keep for these.
+            folder = Some(crate::cpu_tests::FEATURES_FOLDER);
+            let list = crate::long_tests::MainTierList::read(root)?;
+            let line = list
+                .features
+                .iter()
+                .find(|line| line.variant() == self.variant())
+                .ok_or_else(|| format!("no line of the long tests builds {}", self.variant()))?;
+            let features: Vec<String> = line.named_features().collect();
+            let mut args = vec!["-p".to_owned(), line.package.clone()];
+            args.extend(["--features".to_owned(), features.join(",")]);
+            args.extend(binary_args(graph, cases));
+            args
+        } else {
+            build_args(graph, cases, false)?
+        };
+        if matches!(self, Self::Long(name) if name.ends_with(":release")) {
+            args.extend(["--cargo-profile", UNLIMITED_PROFILE].map(Into::into));
+        }
+        if !matches!(self, Self::Feature(_)) {
+            args.extend(["--run-ignored", "only"].map(Into::into));
+        }
+        args.push("--ignore-default-filter".to_owned());
+        Ok(VariantRun {
+            variant: self.label(),
+            // An ignored case may measure for minutes.
+            profile: if matches!(self, Self::Feature(_)) {
+                GPU_TEST_PROFILE
+            } else {
+                UNLIMITED_PROFILE
+            },
+            folder,
+            expected: cases.to_vec(),
+            args,
+            env: Vec::new(),
+        })
+    }
 }
 
 impl DispatchManifest {
     pub(crate) fn total_cases(&self) -> usize {
-        self.workspace.len() + self.draw_probe.len() + self.ignored_sdk_sprite.len()
+        self.workspace.len()
+            + self.draw_probe.len()
+            + self.ignored_sdk_sprite.len()
+            + self.other.values().map(Vec::len).sum::<usize>()
     }
 
     pub(crate) fn write_manifest(&self, out: &mut impl Write) -> std::io::Result<()> {
@@ -374,9 +468,14 @@ impl DispatchManifest {
         } else {
             writeln!(
                 out,
-                "gpu-tests manifest: {} workspace device cases, {} draw-probe device cases ({} total)",
+                "gpu-tests manifest: {} workspace device cases, {} draw-probe device cases{} ({} total)",
                 self.workspace.len(),
                 self.draw_probe.len(),
+                if self.other.is_empty() && self.ignored_sdk_sprite.is_empty() {
+                    ""
+                } else {
+                    ", the rest in builds of their own"
+                },
                 self.total_cases()
             )?;
         }
@@ -399,6 +498,17 @@ impl DispatchManifest {
                 "  manifest\tdraw-probe\t{}\t{}",
                 case.binary, case.name
             )?;
+        }
+        for (build, cases) in &self.other {
+            for case in cases {
+                writeln!(
+                    out,
+                    "  manifest\t{}\t{}\t{}",
+                    build.label(),
+                    case.binary,
+                    case.name
+                )?;
+            }
         }
         for case in &self.ignored_sdk_sprite {
             if let Some(reasons) = self.short_reasons.get(case) {
@@ -473,7 +583,7 @@ pub(crate) fn build_manifest(
         }
     }
     if !options.cases.is_empty() {
-        return exact_cases(inventory, &options.cases);
+        return exact_cases(inventory, shared, &options.cases);
     }
     if options.workspace {
         return Ok(DispatchManifest {
@@ -484,6 +594,7 @@ pub(crate) fn build_manifest(
             workspace: inventory.device_cases("workspace", None),
             draw_probe: inventory.device_cases("draw-probe", None),
             ignored_sdk_sprite: Vec::new(),
+            other: BTreeMap::new(),
         });
     }
     if options.short {
@@ -498,6 +609,7 @@ pub(crate) fn build_manifest(
             workspace: selected.workspace,
             draw_probe: Vec::new(),
             ignored_sdk_sprite: selected.ignored_sdk_sprite,
+            other: BTreeMap::new(),
         });
     }
     let mut selected = BTreeMap::new();
@@ -534,11 +646,17 @@ pub(crate) fn build_manifest(
         workspace: inventory.device_cases("workspace", Some(&package_set)),
         draw_probe: inventory.device_cases("draw-probe", Some(&package_set)),
         ignored_sdk_sprite: Vec::new(),
+        other: BTreeMap::new(),
     })
 }
 
-/// The manifest of exact device cases named on the command line, each in the builds the list gives it.
-fn exact_cases(inventory: &Inventory, cases: &[String]) -> Result<DispatchManifest, String> {
+/// The manifest of exact device cases named on the command line. Each runs in the workspace and draw-probe builds
+/// that the list gives it, or else in the one other build that shows most of it.
+fn exact_cases(
+    inventory: &Inventory,
+    shared: &short::SharedGpuChecks,
+    cases: &[String],
+) -> Result<DispatchManifest, String> {
     let workspace = inventory.device_cases("workspace", None);
     let draw_probe = inventory.device_cases("draw-probe", None);
     let mut manifest = DispatchManifest {
@@ -549,6 +667,7 @@ fn exact_cases(inventory: &Inventory, cases: &[String]) -> Result<DispatchManife
         workspace: Vec::new(),
         draw_probe: Vec::new(),
         ignored_sdk_sprite: Vec::new(),
+        other: BTreeMap::new(),
     };
     for name in cases {
         let named = |case: &&TestCase| case.full_name() == *name;
@@ -561,10 +680,22 @@ fn exact_cases(inventory: &Inventory, cases: &[String]) -> Result<DispatchManife
             manifest.draw_probe.push(case.clone());
             found = true;
         }
-        if !found {
-            return Err(format!(
+        if found {
+            continue;
+        }
+        let other = inventory.variants.iter().filter_map(|(variant, listed)| {
+            let (case, ignored) = listed.iter().find(|(case, _)| case.full_name() == *name)?;
+            Some((OtherBuild::new(variant, *ignored), case.clone()))
+        });
+        let (build, case) = other.min().ok_or_else(|| {
+            format!(
                 "--case {name:?} is not a device case of {INVENTORY_PATH} (`<binary-id> <case>`)"
-            ));
+            )
+        })?;
+        if shared.needs_sprites(&case) {
+            manifest.ignored_sdk_sprite.push(case);
+        } else {
+            manifest.other.entry(build).or_default().push(case);
         }
     }
     Ok(manifest)
@@ -631,7 +762,7 @@ impl CaseOutcome {
 
 #[derive(Debug, Clone)]
 pub(crate) struct CaseVerdict {
-    pub(crate) variant: &'static str,
+    pub(crate) variant: String,
     pub(crate) case: TestCase,
     pub(crate) outcome: CaseOutcome,
     pub(crate) seconds: Option<f64>,
@@ -649,6 +780,16 @@ pub(crate) struct PassReconciliation {
 }
 
 impl PassReconciliation {
+    /// A case that only the guard against a hang can stop has failed, and another run would hang too.
+    fn hangs_fail(&mut self) {
+        for verdict in &mut self.verdicts {
+            if verdict.outcome == CaseOutcome::Timeout {
+                verdict.outcome = CaseOutcome::Fail;
+            }
+        }
+        self.failed += std::mem::take(&mut self.timed_out);
+    }
+
     #[cfg(test)]
     fn all_passed(&self) -> bool {
         self.failed == 0
@@ -662,7 +803,7 @@ impl PassReconciliation {
 /// Reconciles Nextest's JUnit XML against the expected manifest for one execution variant.
 /// Any `thrum-gpu-skip:` in a case's captured output is treated as `Skipped` (non-passing).
 pub(crate) fn reconcile_junit(
-    variant: &'static str,
+    variant: &str,
     expected: &[TestCase],
     xml: &str,
 ) -> PassReconciliation {
@@ -694,7 +835,7 @@ pub(crate) fn reconcile_junit(
                 CaseOutcome::Pass
             };
             result.verdicts.push(CaseVerdict {
-                variant,
+                variant: variant.to_owned(),
                 case: case.clone(),
                 outcome,
                 seconds: Some(time.seconds),
@@ -702,7 +843,7 @@ pub(crate) fn reconcile_junit(
         } else {
             result.missing += 1;
             result.verdicts.push(CaseVerdict {
-                variant,
+                variant: variant.to_owned(),
                 case: case.clone(),
                 outcome: CaseOutcome::Missing,
                 seconds: None,
@@ -730,6 +871,12 @@ fn build_args(
         let names = cases.iter().map(|case| case.package().to_owned()).collect();
         crate::cpu_tests::package_selection(&names)?
     };
+    args.extend(binary_args(graph, cases));
+    Ok(args)
+}
+
+/// The arguments that select the binaries holding `cases`, and the cases in them.
+fn binary_args(graph: &Graph, cases: &[TestCase]) -> Vec<String> {
     let binaries: BTreeSet<&str> = cases.iter().map(|case| case.binary.as_str()).collect();
     let selectors: BTreeSet<Vec<String>> = graph
         .packages
@@ -738,10 +885,10 @@ fn build_args(
         .filter(|target| binaries.contains(target.id.as_str()))
         .map(crate::selection::TestTarget::selector)
         .collect();
-    args.extend(selectors.into_iter().flatten());
+    let mut args: Vec<String> = selectors.into_iter().flatten().collect();
     args.extend(nextest_filter_args(cases));
     args.push("--no-tests=fail".to_owned());
-    Ok(args)
+    args
 }
 
 /// The runs of cargo-nextest `manifest` needs, each built before the GPU is taken.
@@ -754,7 +901,9 @@ fn prepare(
     let mut runs = Vec::new();
     if !manifest.workspace.is_empty() {
         runs.push(VariantRun {
-            variant: "workspace",
+            variant: "workspace".to_owned(),
+            profile: GPU_TEST_PROFILE,
+            folder: None,
             expected: manifest.workspace.clone(),
             args: build_args(graph, &manifest.workspace, whole)?,
             env: Vec::new(),
@@ -768,19 +917,23 @@ fn prepare(
         args.extend(nextest_filter_args(&manifest.draw_probe));
         args.push("--no-tests=fail".to_owned());
         runs.push(VariantRun {
-            variant: "draw-probe",
+            variant: "draw-probe".to_owned(),
+            profile: GPU_TEST_PROFILE,
+            folder: None,
             expected: manifest.draw_probe.clone(),
             args,
             env: Vec::new(),
         });
     }
     if !manifest.ignored_sdk_sprite.is_empty() {
-        short::build_sdk_cooker()?;
+        short::build_sdk_cooker("dev")?;
         let mut args = build_args(graph, &manifest.ignored_sdk_sprite, false)?;
         args.extend(["--run-ignored", "ignored-only"].map(Into::into));
         let output = short::prepare_sdk_sprite_fixture(root)?;
         runs.push(VariantRun {
-            variant: "ignored-sdk-sprite",
+            variant: "ignored-sdk-sprite".to_owned(),
+            profile: GPU_TEST_PROFILE,
+            folder: None,
             expected: manifest.ignored_sdk_sprite.clone(),
             args,
             env: vec![(
@@ -789,9 +942,16 @@ fn prepare(
             )],
         });
     }
+    for (build, cases) in &manifest.other {
+        let run = build.run(root, graph, cases)?;
+        if cases.iter().any(|case| case.package() == "thrum-engine") {
+            // crates/thrum/tests/cook_sprite_looks.py builds it, and by then the run holds the GPU.
+            run.with(|_| short::build_sdk_cooker("test"))?;
+        }
+        runs.push(run);
+    }
     for run in &runs {
-        let args: Vec<&str> = run.args.iter().map(String::as_str).collect();
-        nextest::build(&args)?;
+        run.with(nextest::build)?;
     }
     Ok(runs)
 }
@@ -815,7 +975,7 @@ struct RunTotals {
 }
 
 impl RunTotals {
-    fn absorb(&mut self, variant: &'static str, ran_ok: bool, rec: PassReconciliation) {
+    fn absorb(&mut self, variant: &str, ran_ok: bool, rec: PassReconciliation) {
         if rec.failed + rec.skipped + rec.missing > 0
             || !rec.unexpected.is_empty()
             || (!ran_ok && rec.timed_out == 0)
@@ -884,11 +1044,18 @@ impl RunTotals {
 
 /// The hang guard of the `gpu-tests` profile in `.config/nextest.toml`, which the retry keeps.
 const GPU_TEST_LIMIT: f64 = 60.0;
+const GPU_TEST_PROFILE: &str = "gpu-tests";
+/// The profile, of cargo-nextest and of Cargo, that builds and runs the long tests: it stops only a case that hangs.
+const UNLIMITED_PROFILE: &str = "long-tests";
 
 /// One run of cargo-nextest in `./dev gpu-tests`, kept so a stopped case can run again alone with
 /// the same build.
 struct VariantRun {
-    variant: &'static str,
+    variant: String,
+    /// Of `.config/nextest.toml`.
+    profile: &'static str,
+    /// The build folder under `target/lanes`; without one it builds in `target` itself.
+    folder: Option<&'static str>,
     expected: Vec<TestCase>,
     args: Vec<String>,
     env: Vec<(&'static str, String)>,
@@ -899,16 +1066,26 @@ impl VariantRun {
         self.env.iter().map(|(k, v)| (*k, v.as_str())).collect()
     }
 
-    fn alone(&self, case: &Stopped) -> Command {
+    /// Runs `work` with these arguments, where the build is.
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&[&str]) -> Result<T, Box<dyn Error>>,
+    ) -> Result<T, Box<dyn Error>> {
+        let _builds = crate::lane::Builds::here(self.folder, None)?;
+        work(&self.args.iter().map(String::as_str).collect::<Vec<_>>())
+    }
+
+    fn alone(&self, case: &Stopped) -> Result<Command, Box<dyn Error>> {
         let filter = load_verdict::exact_filter(&case.name);
-        let args: Vec<&str> = self.args.iter().map(String::as_str).collect();
-        let mut command = nextest::command(
-            "gpu-tests",
-            &nextest::serial_args(&args, &filter),
-            PoolWidth::Machine,
-        );
-        command.envs(self.env());
-        command
+        self.with(|args| {
+            let mut command = nextest::command(
+                self.profile,
+                &nextest::serial_args(args, &filter),
+                PoolWidth::Machine,
+            );
+            command.envs(self.env());
+            Ok(command)
+        })
     }
 }
 
@@ -939,17 +1116,17 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<Judged, Box<dyn Error>
     let store = root.join(NEXTEST_STORE);
     let mut totals = RunTotals::default();
     for run in &runs {
-        let args: Vec<&str> = run.args.iter().map(String::as_str).collect();
-        let (ran, xml) = nextest::run(&store, "gpu-tests", &args, PoolWidth::Machine, &run.env())?;
-        totals.absorb(
-            run.variant,
-            ran.is_ok(),
-            reconcile_junit(run.variant, &run.expected, &xml),
-        );
+        let (ran, xml) = run
+            .with(|args| nextest::run(&store, run.profile, args, PoolWidth::Machine, &run.env()))?;
+        let mut read = reconcile_junit(&run.variant, &run.expected, &xml);
+        if run.profile == UNLIMITED_PROFILE {
+            read.hangs_fail();
+        }
+        totals.absorb(&run.variant, ran.is_ok(), read);
     }
     let mut rerun = NextestRerun {
         junit: store.join("gpu-tests").join("junit.xml"),
-        command: |case: &Stopped| Ok(runs[case.run].alone(case)),
+        command: |case: &Stopped| runs[case.run].alone(case),
     };
     let (verdict, retry_lines) = totals.settle(&mut rerun, &mut MacProbe::new())?;
     let mut out = std::io::stdout().lock();
@@ -1003,8 +1180,8 @@ mod tests {
     use std::{collections::BTreeSet, path::Path};
 
     use super::{
-        CaseOutcome, CliOptions, Inventory, TestCase, nextest_filter_args, parse_cli,
-        reconcile_junit, touched_packages_for_paths,
+        CaseOutcome, CliOptions, Inventory, TestCase, exact_cases, nextest_filter_args, parse_cli,
+        reconcile_junit, short::SharedGpuChecks, touched_packages_for_paths,
     };
     use crate::selection::{Graph, Package};
 
@@ -1038,6 +1215,7 @@ mod tests {
             "water-scene::it\tfoam_scene_gpu::wind_sweep\tworkspace\n",
             "water-scene::it\tfoam_scene_gpu::ten_minutes\tignored:workspace, long:water-scene:it::foam_scene_gpu:release\n",
             "v1-game::it\tcooked_assets_gpu::a_fetched_edit\tworkspace, draw-probe\n",
+            "thrum-engine\tdraws::on_metal\tignored:workspace, ignored:feature:thrum-engine:multiplayer,dev\n",
         ))
         .unwrap()
     }
@@ -1079,6 +1257,43 @@ mod tests {
             1
         );
         assert_eq!(inv.device_cases("workspace", Some(&set(&[]))), []);
+    }
+
+    #[test]
+    fn a_case_can_be_named_whatever_build_holds_it() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let inventory = Inventory::read(&root).expect("read .config/device-tests.tsv");
+        let shared = SharedGpuChecks::read(&root).expect("read the short checks");
+        let every: Vec<String> = inventory
+            .every_case(None)
+            .iter()
+            .map(TestCase::full_name)
+            .collect();
+        let manifest = exact_cases(&inventory, &shared, &every).expect("every listed case starts");
+        assert!(manifest.total_cases() >= every.len());
+        assert_eq!(manifest.ignored_sdk_sprite.len(), 1);
+        for build in manifest
+            .other
+            .keys()
+            .filter(|build| build.variant() != "workspace")
+        {
+            // Panics here rather than on the day somebody asks for the case.
+            assert!(build.variant().split(':').count() >= 3, "{build:?}");
+        }
+
+        let place = |name: &str| {
+            let manifest = exact_cases(&sample_inventory(), &shared, &[name.to_owned()]).unwrap();
+            manifest.other.into_keys().next().map(|build| build.label())
+        };
+        assert_eq!(place("water-scene::it foam_scene_gpu::wind_sweep"), None);
+        assert_eq!(
+            place("water-scene::it foam_scene_gpu::ten_minutes").unwrap(),
+            "long:water-scene:it::foam_scene_gpu:release"
+        );
+        assert_eq!(
+            place("thrum-engine draws::on_metal").unwrap(),
+            "ignored:feature:thrum-engine:multiplayer,dev"
+        );
     }
 
     #[test]
@@ -1371,7 +1586,7 @@ mod tests {
 
         #[test]
         fn load_verdict_gpu_tests_replays_exact_cases_through_the_runner() {
-            use super::super::{Inventory, exact_cases, parse_cli};
+            use super::super::{Inventory, exact_cases, parse_cli, short::SharedGpuChecks};
             let args = ["--case", "p::it a::gpu_case", "--case", "p lib_gpu"].map(String::from);
             let options = parse_cli(&args).unwrap();
             assert_eq!(options.cases, ["p::it a::gpu_case", "p lib_gpu"]);
@@ -1379,10 +1594,11 @@ mod tests {
             assert!(parse_cli(&mixed).is_err());
             let inventory =
                 Inventory::parse("p::it\ta::gpu_case\tworkspace\np\tlib_gpu\tworkspace\n").unwrap();
-            let manifest = exact_cases(&inventory, &options.cases).unwrap();
+            let shared = SharedGpuChecks::default();
+            let manifest = exact_cases(&inventory, &shared, &options.cases).unwrap();
             let names: Vec<String> = manifest.workspace.iter().map(TestCase::full_name).collect();
             assert_eq!(names, ["p::it a::gpu_case", "p lib_gpu"]);
-            assert!(exact_cases(&inventory, &["p::it a::cpu_case".to_owned()]).is_err());
+            assert!(exact_cases(&inventory, &shared, &["p::it a::cpu_case".to_owned()]).is_err());
         }
 
         #[test]

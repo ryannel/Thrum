@@ -15,8 +15,9 @@ device can do, and in Chrome on WebGPU.
 
 ## Make a game
 
-Making your own game? Start with [Make a game with Thrum](docs/sdk/README.md). You need stable Rust and no checkout of the
-engine. Nothing is in a registry yet, so put a full commit ID from this repository in place of `REVISION`.
+Making your own game? Start with [Make a game with Thrum](docs/sdk/README.md). You need Rust from
+[rustup](https://rustup.rs) and no checkout of the engine. Nothing is in a registry yet, so put a full commit ID from this
+repository in place of `REVISION`.
 
 ```sh
 cargo install --locked --git https://github.com/ryannel/Thrum.git --rev REVISION thrum-cli
@@ -30,11 +31,11 @@ thing or prints a chapter of the book, and `thrum mcp` plays and inspects the ru
 
 ## Work on the engine
 
-Install stable Rust through `rustup`, and Python 3.11 or later. On Windows, use Git Bash for `./dev`, or `./dev.ps1`.
+Install [`rustup`](https://rustup.rs), and Python 3.11 or later. On Windows, use Git Bash for `./dev`, or `./dev.ps1`.
 
 ```sh
-rustup toolchain install stable --profile minimal --component rustfmt --component clippy
-rustup target add --toolchain stable wasm32-unknown-unknown aarch64-apple-ios-sim
+rustup toolchain install   # the Rust that rust-toolchain.toml names
+rustup target add wasm32-unknown-unknown aarch64-apple-ios-sim
 ./dev starter      # a lit scene that reloads as you edit it; add --web for Chrome
 ./dev quick        # checks what you changed
 ```

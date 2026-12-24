@@ -1,31 +1,39 @@
 @group(0) @binding(5) var<uniform> previous_exposure: ExposureSample;
 const WORLD_LIGHT_ADAPTING: u32 = 32u;
 
-fn adapt_world_light_ev(raw_ev: f32, lux: f32, limits: vec2<f32>) -> vec2<f32> {
+// Meter display gain against an open receiver under the whole sky, independently of local cloud
+// shade. `caught` is the share of the Sun that the metered surface catches, so that this and the
+// reading it replaces are of one surface.
+fn adapt_world_light_ev(raw_ev: f32, caught: f32) -> vec2<f32> {
+    let limits = policy.inverse_compensation_min_max;
+    let low_light = (policy.mode & (EXPOSURE_FACES_SUN - 1u)) == EXPOSURE_LOW_LIGHT;
     let clear_sky = environment_light.sky_diffuse[2].w == 0.0;
+    let clear_ground = environment_light.sky_diffuse[3].w;
     var desired_ev = raw_ev;
-    let clear = environment_light.sky_diffuse[3].w;
-    if !clear_sky && clear > 1e-8 && lux > 1e-8 {
-        // Meter display gain against an open horizontal receiver with the
-        // current sky diffuse, independently of local cloud shade.
-        let direct = dot(directional.irradiance.rgb, REC709_LUMA)
-            * max(0.0, directional.direction_to_light.y);
+    if !clear_sky && clear_ground > 1e-8 && eye.ground_lux > 1e-8 {
+        let sun = dot(directional.irradiance.rgb, REC709_LUMA);
+        let direct = sun * caught;
+        let clear = clear_ground + sun * (caught - max(0.0, directional.direction_to_light.y));
         let diffuse = dot(environment_light.horizontal_irradiance.rgb, REC709_LUMA);
-        let broad_diffuse = clamp(log2((direct + diffuse) / clear), 0.0, 0.18);
-        desired_ev += log2(clear / lux) + broad_diffuse;
+        let cover = environment_light.sky_diffuse[4].w;
+        var open = clear;
+        var darker = 0.0;
         if policy.atmosphere == 2u {
             // Estimate the light across the whole sky using its projected
             // open fraction. A small cloud crossing the solar disc should
-            // not re-key the scene. Respond halfway in stops to broad loss
-            // of daylight and retain the low-light key through twilight.
-            let cover = environment_light.sky_diffuse[4].w;
-            let broad = diffuse + direct * (1.0 - cover);
-            let loss = log2(clear / max(broad, 1e-8));
-            desired_ev -= smoothstep(0.1*ADAPTED_LUX, ADAPTED_LUX, clear)
-                        * clamp(0.5 * loss, 0.0, 1.5);
+            // not re-key the scene. Follow broad loss of daylight, and leave
+            // the picture darker by half of it in stops. Where the low-light
+            // key darkens it too, take the darker of the two, not both.
+            open = clamp(diffuse + direct * (1.0 - cover), 1e-8, clear);
+            darker = min(0.5 * log2(clear / open), 1.25);
+            if low_light { darker = max(0.0, darker - key_stops(open)); }
         }
+        eye.ground_lux = open;
+        eye.covered = cover;
+        let broad_diffuse = clamp(log2((direct + diffuse) / clear), 0.0, 0.18);
+        desired_ev = camera_ev(seen_light(eye), limits.y, low_light).y + darker + broad_diffuse;
     }
-    desired_ev = clamp(desired_ev, limits.x, limits.y);
+    desired_ev = clamp(desired_ev, limits.z, limits.w);
     let previous = vec2(serials.previous_lo, serials.previous_hi);
     let was_adapting = (previous_exposure.metadata.x & WORLD_LIGHT_ADAPTING) != 0u;
     if all(previous == vec2(0u)) ||

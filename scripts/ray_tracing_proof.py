@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from rust_compiler import CHANNEL
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +28,7 @@ def command(*args):
 
 
 def run_test(case, *, release=False, extra_env=None):
-    args = ["rustup", "run", "stable", "cargo", "test", "--locked", "--offline"]
+    args = ["rustup", "run", CHANNEL, "cargo", "test", "--locked", "--offline"]
     if release:
         args.append("--release")
     args.extend(["-p", "v1-game", "--features", "draw-probe", "--test", "it",

@@ -17,6 +17,7 @@ from capture_spool import decoded_frames
 from capture_v1_runtime import preview
 from render2d import EXTENTS, PASSES, ROOT, digest, git, load
 from t2_writer_probe import package
+from rust_compiler import CHANNEL
 
 PACKAGE = "crowd-2d-view"
 COUNTS = (2000, 5000, 10000)
@@ -31,8 +32,8 @@ def invoke(command, timeout=1500, **options):
 
 
 def build(target, scratch):
-    compiler = subprocess.check_output(["rustup", "which", "rustc", "--toolchain", "stable"], text=True).strip()
-    cmd = ["rustup", "run", "stable", "cargo", "build", "--locked", "--offline", "--release", "-p", PACKAGE]
+    compiler = subprocess.check_output(["rustup", "which", "rustc", "--toolchain", CHANNEL], text=True).strip()
+    cmd = ["rustup", "run", CHANNEL, "cargo", "build", "--locked", "--offline", "--release", "-p", PACKAGE]
     env = dict(os.environ, RUSTC=compiler, RUSTC_WRAPPER="")
     target_root = Path(env.get("CARGO_TARGET_DIR", ROOT / "target"))
     if not target_root.is_absolute():

@@ -5,10 +5,11 @@ from pathlib import Path
 import subprocess
 
 from game_rules import ROOT
+from rust_compiler import CHANNEL
 
 
 def cargo_environment():
-    compiler = subprocess.check_output(["rustup", "which", "--toolchain", "stable", "rustc"],
+    compiler = subprocess.check_output(["rustup", "which", "--toolchain", CHANNEL, "rustc"],
                                        text=True).strip()
     environment = dict(os.environ, RUSTC=compiler,
                        PATH=str(Path(compiler).parent) + os.pathsep + os.environ["PATH"])

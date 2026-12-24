@@ -14,12 +14,16 @@ pub(super) const ATTRIBUTION: &str = "cloud cost attribution";
 pub(super) const LOCAL_LIGHT: &str = "cloud local light";
 /// Weather seconds before the local light cache refreshes unchanged light.
 pub(super) const LOCAL_LIGHT_AGE: &str = "cloud local light age";
+/// Work the local light cache's steady refresh takes a frame.
+pub(super) const LOCAL_LIGHT_FILL: &str = "cloud local light fill";
 /// Multi-scale billow detail and wispy edge breakup (0 legacy control, 1 default).
 pub(super) const BILLOW_DETAIL: &str = "cloud billow detail";
 /// Ticks each reader holds when the diagnostic selection alternates them.
 const ALTERNATE_TICKS: u64 = 120;
 const SCALE: &str = "cloud layer scale";
 const STEP: &str = "cloud trace step length";
+const SUNLIGHT: &str = "cloud sunlight";
+const LENGTHEN: &str = "cloud trace step doubling";
 const CAP: &str = "cloud trace sample cap";
 pub(super) const OVERLAY: &str = "cloud sky overlay cadence";
 const GROUND_BAND: &str = "cloud ground band cadence";
@@ -86,6 +90,17 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
             QualityInvalidation::None,
         )
     });
+    // The steady refresh is the clouds' largest cost that no picture size
+    // lowers. A sweep takes the cache's columns and bricks at this many a frame.
+    let local_light_fill = coarse_levels.then(|| {
+        knob(
+            LOCAL_LIGHT_FILL,
+            "Columns and bricks of local light the steady refresh fills a frame",
+            crate::layer::light_cache::DEFAULT_FILL,
+            32..=1024,
+            QualityInvalidation::None,
+        )
+    });
     // The in-run cost attribution is a diagnostic too (`attribution.rs`).
     let attribution = coarse_levels.then(|| {
         knob(
@@ -111,6 +126,7 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
             .chain(reader)
             .chain(local_light)
             .chain(local_light_age)
+            .chain(local_light_fill)
             .chain(attribution)
             .chain(billow_detail)
             .collect(),
@@ -135,7 +151,7 @@ pub(super) fn scale(ground: bool) -> QualityKnob {
     )
 }
 
-pub(super) fn sky(profile: crate::SkyProfile, ground: bool) -> [QualityKnob; 6] {
+pub(super) fn sky(profile: crate::SkyProfile, ground: bool) -> [QualityKnob; 8] {
     let reset = QualityInvalidation::EffectHistory;
     [
         knob(
@@ -165,6 +181,20 @@ pub(super) fn sky(profile: crate::SkyProfile, ground: bool) -> [QualityKnob; 6] 
             "Maximum samples per visible ray",
             crate::layer::MAX_TRACE_SAMPLES,
             256..=1024,
+            reset,
+        ),
+        knob(
+            LENGTHEN,
+            "Samples after which a long ray's step has doubled; 0 keeps the step",
+            0,
+            0..=64,
+            reset,
+        ),
+        knob(
+            SUNLIGHT,
+            "Percent of the usual sunlight that lit clouds return by day",
+            100,
+            50..=400,
             reset,
         ),
         knob(
@@ -205,6 +235,65 @@ pub(super) fn settings(knobs: Vec<QualityKnob>) -> Result<QualitySettings, Error
 }
 
 impl Shade {
+    /// Choose how fast the local light cache refreshes light that nothing changed: so many
+    /// columns and bricks a frame, and a new sweep every so many weather seconds.
+    ///
+    /// The refresh costs the same whatever the picture's size. A changing coverage or kind still
+    /// refreshes the light of what the view shows as it changes.
+    /// # Errors
+    /// Refuses a volume without coarse levels, which has no cache, and values out of range.
+    pub fn with_local_light_refresh(mut self, fill: u32, seconds: u32) -> Result<Self, Error> {
+        for (name, value) in [(LOCAL_LIGHT_FILL, fill), (LOCAL_LIGHT_AGE, seconds)] {
+            let mut knob = self.declared(name)?;
+            knob.value = value;
+            self.configure_quality([knob])?;
+        }
+        Ok(self)
+    }
+
+    /// Choose how much sunlight lit clouds return by day, as a percentage of the usual.
+    ///
+    /// At 100 a cloud with the Sun behind the viewer is a middle grey beside sunlit ground.
+    /// # Errors
+    /// Refuses a shade that shows no sky, and a share outside 50 to 400.
+    pub fn with_sunlight(mut self, percent: u32) -> Result<Self, Error> {
+        let mut knob = self.declared(SUNLIGHT)?;
+        knob.value = percent;
+        self.configure_quality([knob])?;
+        Ok(self)
+    }
+
+    /// Let the step of a ray lengthen with the samples it has spent, doubling after this many.
+    ///
+    /// A ray that crosses many clouds takes far longer than the rest, and the trace waits for it:
+    /// that is most of the cost of a small picture. Its last samples are its most distant.
+    /// # Errors
+    /// Refuses a shade that shows no sky, and more than 64 samples.
+    pub fn with_lengthening_steps(mut self, samples: u32) -> Result<Self, Error> {
+        let mut knob = self.declared(LENGTHEN)?;
+        knob.value = samples;
+        self.configure_quality([knob])?;
+        Ok(self)
+    }
+
+    /// Let the frame governor refresh the sky more sparsely when a picture costs too much.
+    /// # Errors
+    /// Refuses a shade that shows no sky.
+    pub fn with_governed_refresh(mut self) -> Result<Self, Error> {
+        let mut knob = self.declared(REFRESH)?;
+        knob.governor_steps = Some([knob.value, 2, 2]);
+        self.configure_quality([knob])?;
+        Ok(self)
+    }
+
+    fn declared(&self, name: &'static str) -> Result<QualityKnob, Error> {
+        let mut knobs = self.quality.knobs().iter();
+        knobs
+            .find(|knob| knob.name == name)
+            .cloned()
+            .ok_or(Error::Unsupported("this shade has no such quality control"))
+    }
+
     pub(super) fn configure_ground_quality(&mut self) {
         let fixed_scale = self.sky.is_some().then(|| scale(true));
         self.configure_quality(ground_cadence().into_iter().chain(fixed_scale))
@@ -255,6 +344,7 @@ impl Shade {
                 .map(|knob| knob.value)
         };
         let (selection, age) = (value(LOCAL_LIGHT), value(LOCAL_LIGHT_AGE));
+        let fill = value(LOCAL_LIGHT_FILL).unwrap_or(crate::layer::light_cache::DEFAULT_FILL);
         if let Some(layer) = self.gpu.as_mut().and_then(|gpu| gpu.sky.as_mut()) {
             layer.set_local_light(
                 match selection {
@@ -265,6 +355,7 @@ impl Shade {
                     }
                 },
                 f64::from(age.unwrap_or(4)),
+                fill,
             );
         }
     }
@@ -334,6 +425,8 @@ impl Shade {
                     * f32::from(u16::try_from(required(STEP)).expect("bounded percentage"))
                     / 100.0,
                 cap: required(CAP),
+                lengthen: required(LENGTHEN),
+                sunlight: required(SUNLIGHT),
             });
             layer.set_overlay_cadence(required(OVERLAY));
         }

@@ -11,6 +11,8 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+from rust_compiler import CARGO, CHANNEL
+
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "target"
 WASM = TARGET / "wasm32-unknown-unknown/release/thrum_audio.wasm"
@@ -20,8 +22,6 @@ PAGE = ROOT / "scripts/audio_page.mjs"
 FIXTURES = ROOT / "crates/thrum-audio/tests/fixtures/audio"
 # The runs both mixes make, each with its retained digest beside the tests.
 RUNS = ("reference", "turning")
-CARGO_CHANNEL = "stable"
-CARGO = ("rustup", "run", CARGO_CHANNEL, "cargo")
 
 
 def run(*command, capture=False, timeout=600, env=None):
@@ -33,7 +33,7 @@ def run(*command, capture=False, timeout=600, env=None):
 
 
 def cargo_env():
-    rustc = run("rustup", "which", "--toolchain", CARGO_CHANNEL, "rustc", capture=True)
+    rustc = run("rustup", "which", "--toolchain", CHANNEL, "rustc", capture=True)
     return dict(os.environ, RUSTC=rustc, RUSTC_WRAPPER=os.environ.get("RUSTC_WRAPPER", ""))
 
 
@@ -57,7 +57,7 @@ def metadata():
         "revision": run("git", "rev-parse", "HEAD", capture=True),
         "utc": datetime.now(timezone.utc).isoformat(),
         "host": platform.platform(),
-        "rustc": run("rustup", "run", "stable", "rustc", "--version", capture=True),
+        "rustc": run("rustup", "run", CHANNEL, "rustc", "--version", capture=True),
         "node": run("node", "--version", capture=True),
         "wasm": str(WASM.relative_to(ROOT)),
         "wasm_sha256": sha256(WASM),

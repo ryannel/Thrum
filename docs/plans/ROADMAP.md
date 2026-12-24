@@ -18,8 +18,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that turns with the mouse, a stick or a
   finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
-  It is drawn with the standard look, with lamps and a sky that can be hazy, dusk or night
-  ([light a 3D scene](../sdk/light3d.md)).
+  It is drawn with the standard look, with lamps that stop at walls on every device and a sky that can be hazy, dusk or
+  night ([light a 3D scene](../sdk/light3d.md)). It holds an even rate by itself, and says which part of the picture gave way.
 - **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
   installed tool and its book, went from an empty folder to a finished marble course in 36 minutes: rigid bodies, sound,
   checkpoints, a saved best time and seven tests, on a Mac that other builds kept busy.
@@ -28,6 +28,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
 - **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
   name or a question, and a wrong request is refused with the field at fault and what it may be.
+- **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
+  a pad, with no window, no sound and none of the player's own saves.
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
   window, and any play of it opens in the trace, in an agent's session and on the review page.
 - **Checks follow the change.** `./dev quick` checks an edit while you work, `./dev check` runs once before a push, and
@@ -44,10 +46,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Light | Lamps stop at walls on devices without rays too, and a room is lit in its first picture | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
-| Rate | A scene holds the screen's rate by itself, full screen at 120 Hz included, at two thirds of the screen's size or more | The same scenes and the templates, full screen, with what gave way named by `thrum mcp` |
+| Light | Bounced light on devices without rays. In Chrome a person in front of a lamp is nearly black, and a sealed room still takes the sky's light | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
+| Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Feet that hold on anyone's clips, jump clips, waving, holding and looking ([design](next/people.md)) | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Weather, lakes, rivers, rain and woods as SDK calls ([design](next/world.md)) | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there. Things under a closed deck of cloud as bright as that sky lights them, and cloud shaders that compile in seconds, where the first start in Chrome takes a minute | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -70,8 +72,8 @@ tests take 7 to 12, where they took 45.*
   builds, an error names its line and the last picture stays
   ([how](CONTENT-LOOP/DESIGN.md#saved-engine-shaders)). The two largest shaders, the starter's lit surfaces and the sea under
   clouds, still take 1.3 s, nearly all of it in Apple's compiler.
-- **An engine change:** done for the processor's tests ([what their time goes on](GATE-TIME/DESIGN.md)). What is left is the
-  graphics tests a renderer change needs: ten minutes on a busy Mac, and to be halved.
+- **An engine change:** done for the processor's tests ([what their time goes on](GATE-TIME/DESIGN.md)). The graphics tests a
+  renderer change needs take five to seven minutes beside other builds, where they took over ten.
 
 Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step times that `./dev check` prints.
 
@@ -93,13 +95,10 @@ picture within 30 seconds of the download with no engine crate compiled.
 ### 4. Let an agent find and drive everything
 
 *Ambition 1.* `thrum describe`, `thrum docs` and the refusals carried a newcomer through a whole 3D game without a look at
-the engine's source. What got in its way comes next:
+the engine's source. Most of what got in its way is mended: silence where there was a mistake, a menu that no agent could
+press, text with no room and one size. One thing is left:
 
-- **A mistake is never met with silence.** A phase nobody declared did nothing, and a file model in a level was not drawn.
-- **An agent can press what a player presses:** keys, a pad and the buttons of a menu, off-screen, without sound and without
-  touching the player's own saves.
-- **The interface is fit for a finished game:** text that takes the room it needs, sizes for a title, and an options menu
-  from one line. Today an exported web page or Mac app still shows its players the maker's own sliders.
+- **An options menu from one line.** Today an exported web page or Mac app still shows its players the maker's own sliders.
 
 Known by: a second newcomer makes another game and meets none of the faults that the first wrote down.
 

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 RECIPE = ROOT / "crates/thrum-matches/deploy"
@@ -31,7 +32,7 @@ def package(output, host, machine):
     target_dir = (ROOT / os.environ.get("CARGO_TARGET_DIR", "target")).resolve()
     service = target_dir / target / "release/thrum-matches"
     subprocess.run(
-        ["rustup", "run", "stable", "cargo", "build", "--locked", "--release",
+        ["rustup", "run", CHANNEL, "cargo", "build", "--locked", "--release",
          "--target", target, "--target-dir", target_dir, "-p", "thrum-matches", "--bin", "thrum-matches"],
         cwd=ROOT, check=True,
     )

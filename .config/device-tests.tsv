@@ -103,6 +103,7 @@ thrum-cook::it	edit_to_visible::texture_and_mesh_edits_become_visible_without_re
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::attached_tests::parts_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::culling_tests::solids_out_of_sight_are_not_drawn	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::draw_shapes_tests::a_storm_closes_the_sky_on_metal	ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_scenes_3d_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_shapes_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
@@ -369,6 +370,7 @@ thrum-render::it	gpu::sun_cascades_shadow_near_and_far_receivers_from_off_camera
 thrum-render::it	gpu::two_submitted_views_keep_their_own_camera_and_exposure_pixels	feature:thrum-render:creation-counters, workspace
 thrum-render::it	graph_kinds::metal_every_texel_every_mip_all_scopes_resize_and_replacement	feature:thrum-render:creation-counters, workspace
 thrum-render::it	graph_kinds::the_graphs_of_a_device_with_no_optional_feature_match_their_record	feature:thrum-render:creation-counters, workspace
+thrum-render::it	haze_scale_gpu::clouds_keep_a_low_sun_exposed_as_an_open_sky_is	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::ground_fog_sun_visibility	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::metal_clear_is_identity_and_clouds_scale_only_solar_scatter	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::sky_overlay_with_sun_path	feature:thrum-render:creation-counters, workspace
