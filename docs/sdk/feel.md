@@ -267,10 +267,11 @@ fn engines(engines: Query<(Entity, &Pose3d), With<Engine>>, mut draw: Draw3d) {
 ```
 
 Particles and a `Light3d::cone` go ahead from a spot on an entity and up from a plain place, unless
-`.toward(direction)` says another way. `.color`, `.scale`, `.rate` and `.lasting` mean what they mean in
-2D. `.drift([1.0, 0.0, 0.2])` blows a burst or a stream along with the wind, in metres a second. When the
-wind of a stream changes, the smoke in the air turns with it from where it is. A stream on an entity's
-spot needs no `.key(..)`, because each entity has its own.
+`.toward(direction)` says another way. `burst` returns a `BurstDraw3d`, `emit` an `EmitDraw3d` and `light` a
+`LightDraw3d`, whose `.color`, `.scale`, `.rate` and `.lasting` mean what they mean in 2D.
+`.drift([1.0, 0.0, 0.2])` blows a burst or a stream along with the wind, in metres a second. When the wind
+of a stream changes, the smoke in the air turns with it from where it is. A stream on an entity's spot
+needs no `.key(..)`, because each entity has its own.
 
 An effect is a file under `assets/effects/`, and saving it changes the running game, the particles that
 already fly included. A 3D one says `Effect3d`:
@@ -360,6 +361,9 @@ fn skid(cars: Query<Entity, With<Car>>, mut draw: Draw3d) {
 | `line(from, to)` | A straight line: a laser, a rope | `.width(0.01)`, white, for this picture |
 | `decal(sprite, at, normal)` | A flat picture on whatever is there: a hole, a scorch, blood | `.size(0.2)`, `.turn(0.0)`, `.lasting(seconds(60))` |
 
+They return a `TracerDraw`, a `TrailDraw`, a `LineDraw3d` and a `DecalDraw`, which a function of your own
+can take to dress them.
+
 - A tracer, a trail and a line glow with their colour. `trail(..).flat()` lies on the ground instead, lit
   as the ground is: a skid mark, a snail's track. It follows the bumps of the level within half a metre
   over or under its spot, and does not climb a wall.
@@ -371,12 +375,13 @@ fn skid(cars: Query<Entity, With<Car>>, mut draw: Draw3d) {
 
 All of this is for show, on this screen alone, and a player who joins later does not see it. What everyone
 must see, or what must push something, is an entity. Going back in time clears the decals and the trails.
-`examples/gunsmoke` draws all of it, in a dim room and over a track.
 
 ## Check it in a test
 
 `screen().model_pose(gun)`, `spot(..)`, `camera3d()` and `lights3d()` answer as the last picture had
-them, kicks included. `bursts3d()`, `particles3d()`, `lines3d()` and `decals()` list what `Draw3d` drew:
+them, kicks included. `bursts3d()`, `particles3d()`, `lines3d()` and `decals()` list what `Draw3d` drew, each
+as a `DrawnBurst3d`, a `DrawnParticle3d`, a `DrawnLine3d` or a `DrawnDecal`. The `kind` of a line is a
+`DrawnLineKind3d`: a tracer, a trail or a plain line.
 
 ```rust
 use thrum::prelude::*;
