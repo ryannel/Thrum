@@ -3,6 +3,8 @@
 //! One kind of tree serves both levels: the things of a scene, and the triangles of one mesh. Each
 //! node holds the boxes of the two ways on, so a ray reads one node to choose between them.
 
+use std::ops::Range;
+
 use glam::Vec3;
 
 use crate::records::{RayBranch, RayNode};
@@ -19,7 +21,7 @@ pub(super) const LEAF_MOST: usize = 1 << (31 - MORE_SHIFT);
 /// Where the box round nothing starts and ends. No ray meets it, and it can still be multiplied by
 /// the inverse of a direction.
 const NOWHERE: f32 = 1e15;
-/// Places on each axis at which a set of items may be parted.
+/// Places along an axis at which a set of items may be parted.
 const BINS: usize = 12;
 
 /// A box along the axes.
@@ -36,10 +38,14 @@ impl Bounds {
     };
 
     pub(super) fn round(points: impl IntoIterator<Item = Vec3>) -> Self {
-        points.into_iter().fold(Self::NOTHING, |all, point| Self {
-            low: all.low.min(point),
-            high: all.high.max(point),
-        })
+        points.into_iter().fold(Self::NOTHING, Self::reaching)
+    }
+
+    fn reaching(self, point: Vec3) -> Self {
+        Self {
+            low: self.low.min(point),
+            high: self.high.max(point),
+        }
     }
 
     pub(super) fn with(self, other: Self) -> Self {
@@ -49,16 +55,14 @@ impl Bounds {
         }
     }
 
-    pub(super) fn is_nothing(self) -> bool {
-        self.low.x > self.high.x
+    /// Twice the middle, which orders boxes as the middle does.
+    fn centre(self) -> Vec3 {
+        self.low + self.high
     }
 
     /// Half the box's surface. A ray's chance of meeting the box goes by it.
     fn area(self) -> f32 {
-        if self.is_nothing() {
-            return 0.0;
-        }
-        let size = self.high - self.low;
+        let size = (self.high - self.low).max(Vec3::ZERO);
         size.x * size.y + size.y * size.z + size.z * size.x
     }
 
@@ -79,11 +83,44 @@ pub(super) struct Tree {
     pub(super) order: Vec<u32>,
 }
 
-/// Items of the order that still wait for their node.
+/// An item with its box beside it, so that those of one part lie together in memory.
+#[derive(Clone, Copy)]
+struct Item {
+    bounds: Bounds,
+    number: u32,
+}
+
+/// The box round some items and the box round their centres.
+#[derive(Clone, Copy)]
+struct Part {
+    bounds: Bounds,
+    centres: Bounds,
+}
+
+impl Part {
+    const NOTHING: Self = Self {
+        bounds: Bounds::NOTHING,
+        centres: Bounds::NOTHING,
+    };
+
+    fn of(items: &[Item]) -> Self {
+        items.iter().fold(Self::NOTHING, Self::with)
+    }
+
+    fn with(self, item: &Item) -> Self {
+        Self {
+            bounds: self.bounds.with(item.bounds),
+            centres: self.centres.reaching(item.bounds.centre()),
+        }
+    }
+}
+
+/// Items that still wait for their node.
 struct Waiting {
     /// The node and the branch that lead to them, or none for the root.
     from: Option<(usize, usize)>,
-    items: std::ops::Range<usize>,
+    items: Range<usize>,
+    centres: Bounds,
     depth: u32,
 }
 
@@ -91,123 +128,122 @@ struct Waiting {
 /// and there always is one.
 pub(super) fn grow(boxes: &[Bounds], leaf: usize) -> Tree {
     debug_assert!((1..=LEAF_MOST).contains(&leaf) && boxes.len() < 1 << MORE_SHIFT);
-    let mut order: Vec<u32> = (0..number(boxes.len())).collect();
+    let mut items: Vec<_> = (0..)
+        .zip(boxes)
+        .map(|(number, &bounds)| Item { bounds, number })
+        .collect();
+    let all = Part::of(&items);
     let mut nodes = Vec::with_capacity(boxes.len().max(1));
     let mut waiting = vec![Waiting {
         from: None,
-        items: 0..boxes.len(),
+        items: 0..items.len(),
+        centres: all.centres,
         depth: 0,
     }];
-    while let Some(Waiting { from, items, depth }) = waiting.pop() {
+    while let Some(next) = waiting.pop() {
         let at = nodes.len();
-        if let Some((node, branch)) = from {
+        if let Some((node, branch)) = next.from {
             let node: &mut RayNode = &mut nodes[node];
             node.branches[branch].leads_to = number(at);
         }
+        let Range { start, end } = next.items;
         // A tree of one leaf has a node too, so that a ray reads every tree alike.
-        let first = if items.len() <= leaf {
-            items.len()
+        let (first, parts) = if end - start <= leaf {
+            (end - start, [all, Part::NOTHING])
         } else {
-            part(boxes, &mut order[items.clone()], depth, leaf)
+            split(&mut items[start..end], next.centres, next.depth, leaf)
         };
-        let middle = items.start + first;
-        let halves = [items.start..middle, middle..items.end];
-        let branches = halves.clone().map(|half| {
-            let bounds = order[half.clone()]
-                .iter()
-                .fold(Bounds::NOTHING, |all, &item| all.with(boxes[item as usize]));
-            let more = number(half.len().saturating_sub(1));
-            bounds.branch(LEAF | more << MORE_SHIFT | number(half.start))
+        let halves = [start..start + first, start + first..end];
+        nodes.push(RayNode {
+            branches: std::array::from_fn(|branch| {
+                let half = &halves[branch];
+                let more = number(half.len().saturating_sub(1));
+                let leads_to = LEAF | more << MORE_SHIFT | number(half.start);
+                parts[branch].bounds.branch(leads_to)
+            }),
         });
-        nodes.push(RayNode { branches });
         // The last to wait is the first to go on, so the first branch follows its node in memory.
         for (branch, half) in halves.into_iter().enumerate().rev() {
             if half.len() > leaf {
                 waiting.push(Waiting {
                     from: Some((at, branch)),
                     items: half,
-                    depth: depth + 1,
+                    centres: parts[branch].centres,
+                    depth: next.depth + 1,
                 });
             }
         }
     }
-    Tree { nodes, order }
+    Tree {
+        nodes,
+        order: items.iter().map(|item| item.number).collect(),
+    }
 }
 
 /// Order `items` in two parts that rays are least likely to need together, and say how many are in
-/// the first. Neither part is empty.
-fn part(boxes: &[Bounds], items: &mut [u32], depth: u32, leaf: usize) -> usize {
-    let centre = |item: u32| {
-        let each = boxes[item as usize];
-        each.low + each.high
-    };
-    let spread = Bounds::round(items.iter().map(|&item| centre(item)));
-    let size = spread.high - spread.low;
+/// the first and what both hold. Neither part is empty. They are parted along the axis on which
+/// their centres lie furthest apart: to try all three takes twice as long and saves a ray a few
+/// boxes in a hundred.
+fn split(items: &mut [Item], centres: Bounds, depth: u32, leaf: usize) -> (usize, [Part; 2]) {
+    let size = centres.high - centres.low;
+    let axis = size.max_position();
     // Halving from here on just reaches the leaves in the room there is.
     let halvings = items.len().div_ceil(leaf).next_power_of_two().ilog2();
-    if size.max_element() <= 0.0 || depth + halvings >= DEEPEST {
+    if size[axis] <= 0.0 || depth + halvings >= DEEPEST {
         let middle = items.len() / 2;
-        let axis = size.max_position();
-        items.select_nth_unstable_by(middle, |&a, &b| centre(a)[axis].total_cmp(&centre(b)[axis]));
-        return middle;
+        let along = |item: &Item| item.bounds.centre()[axis];
+        items.select_nth_unstable_by(middle, |a, b| along(a).total_cmp(&along(b)));
+        let (first, second) = items.split_at(middle);
+        return (middle, [Part::of(first), Part::of(second)]);
     }
-    let scale = Vec3::from_array(size.to_array().map(|size| {
-        if size > 0.0 {
-            // Just short of the last bin's end, where the furthest centre would be past it.
-            BINS as f32 * 0.9999 / size
-        } else {
-            0.0
-        }
-    }));
+    // Just short of the last bin's end, where the furthest centre would be past it.
+    let scale = BINS as f32 * 0.9999 / size[axis];
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "each centre is between the start of the first bin and the end of the last"
     )]
-    let bins_of = |item: u32| {
-        let at = (centre(item) - spread.low) * scale;
-        at.to_array().map(|at| at as usize)
+    let bin_of = |item: &Item| {
+        let along = item.bounds.centre()[axis] - centres.low[axis];
+        ((along * scale) as usize).min(BINS - 1)
     };
-    let mut bins = [[(Bounds::NOTHING, 0_u32); BINS]; 3];
-    for &item in &*items {
-        let at = bins_of(item);
-        for axis in 0..3 {
-            let (held, count) = &mut bins[axis][at[axis].min(BINS - 1)];
-            *held = held.with(boxes[item as usize]);
-            *count += 1;
+    let mut bins = [(Bounds::NOTHING, 0_u32); BINS];
+    for item in &*items {
+        let (held, count) = &mut bins[bin_of(item)];
+        *held = held.with(item.bounds);
+        *count += 1;
+    }
+    // What the bins hold from each one on, and then up to it. The outermost two hold something, so
+    // neither part is ever empty.
+    let add = |(held, count): (Bounds, u32), bin: (Bounds, u32)| (held.with(bin.0), count + bin.1);
+    let cost = |(held, count): (Bounds, u32)| held.area() * count as f32;
+    let mut after = [0.0; BINS];
+    let mut held = (Bounds::NOTHING, 0);
+    for bin in (1..BINS).rev() {
+        held = add(held, bins[bin]);
+        after[bin] = cost(held);
+    }
+    let mut best = (f32::INFINITY, 1);
+    held = (Bounds::NOTHING, 0);
+    for bin in 1..BINS {
+        held = add(held, bins[bin - 1]);
+        let both = cost(held) + after[bin];
+        if both < best.0 {
+            best = (both, bin);
         }
     }
-    let mut best = (f32::INFINITY, 0, 0);
-    for (axis, bins) in bins.iter().enumerate() {
-        let mut after = [(Bounds::NOTHING, 0); BINS];
-        for bin in (1..BINS).rev() {
-            let (bounds, count) = after.get(bin + 1).copied().unwrap_or((Bounds::NOTHING, 0));
-            after[bin] = (bounds.with(bins[bin].0), count + bins[bin].1);
-        }
-        let mut before = (Bounds::NOTHING, 0);
-        for bin in 1..BINS {
-            before = (before.0.with(bins[bin - 1].0), before.1 + bins[bin - 1].1);
-            if before.1 == 0 || after[bin].1 == 0 {
-                continue;
-            }
-            let cost = [before, after[bin]]
-                .map(|(bounds, count)| bounds.area() * count as f32)
-                .iter()
-                .sum::<f32>();
-            if cost < best.0 {
-                best = (cost, axis, bin);
-            }
-        }
-    }
-    let (_, axis, bin) = best;
+    let mut parts = [Part::NOTHING; 2];
     let mut first = 0;
     for at in 0..items.len() {
-        if bins_of(items[at])[axis] < bin {
+        let item = items[at];
+        let half = usize::from(bin_of(&item) >= best.1);
+        parts[half] = parts[half].with(&item);
+        if half == 0 {
             items.swap(first, at);
             first += 1;
         }
     }
-    first
+    (first, parts)
 }
 
 /// The same node with what its branches lead to moved: to `nodes` nodes and `items` items further on.
