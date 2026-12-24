@@ -42,6 +42,8 @@ Each game has the same layout:
 - `rust-toolchain.toml` names the exact Rust this version of Thrum is tested
   with, for `thrum`, a plain `cargo` and your editor alike. rustup downloads it
   if you do not have it, and a newer Rust on your Mac changes nothing.
+- `rust-project.json` tells [your editor](manifest.md#your-editor-knows-the-engine)
+  about the engine. `thrum` writes it, once the engine has been compiled here.
 - `AGENTS.md` tells an agent working on the game where to start: `thrum docs`
   for this book, `thrum check` and `thrum mcp`.
 

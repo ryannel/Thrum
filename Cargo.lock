@@ -3776,6 +3776,7 @@ dependencies = [
  "thrum-review",
  "thrum-test-support",
  "toml_edit",
+ "zstd",
 ]
 
 [[package]]

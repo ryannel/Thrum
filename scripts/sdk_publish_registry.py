@@ -2,6 +2,7 @@
 
 The registry serves engine archives made by Cargo and exact released archives
 from Cargo's existing crates.io cache. It never accepts a publish request.
+Beside it are the files that a release has its crates fetch.
 """
 
 from contextlib import contextmanager
@@ -11,6 +12,7 @@ import json
 from pathlib import Path
 import tarfile
 import threading
+import time
 import tomllib
 
 CRATES_IO = "https://github.com/rust-lang/crates.io-index"
@@ -62,8 +64,41 @@ def package_index(archive, release_index=None):
     }
 
 
+class Downloads:
+    """A folder of files to fetch, and what may happen to one on its way."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        # A part of a name, and "damaged" or "stopped" for what happens to that file.
+        self.fault = None
+        # When the last byte of each file left.
+        self.sent = {}
+
+    def send(self, handler, name):
+        file = self.folder / name
+        if ".." in name or not file.is_file():
+            handler.send_error(404)
+            return
+        size = file.stat().st_size
+        fault = self.fault[1] if self.fault and self.fault[0] in name else None
+        handler.send_response(200)
+        handler.send_header("Content-Length", str(size))
+        handler.end_headers()
+        left = size // 2 if fault == "stopped" else size
+        with file.open("rb") as data:
+            while left and (block := data.read(min(left, 1 << 20))):
+                left -= len(block)
+                if fault == "damaged" and not left:
+                    block = block[:-1] + bytes([block[-1] ^ 1])
+                handler.wfile.write(block)
+        if fault == "stopped":
+            handler.close_connection = True
+            return
+        self.sent[name] = time.time()
+
+
 @contextmanager
-def serve(cargo_home, archives_folder, version, port=0):
+def serve(cargo_home, archives_folder, version, port=0, downloads=None):
     index_cache, archive_cache = crates_cache(cargo_home)
 
     class Handler(BaseHTTPRequestHandler):
@@ -71,6 +106,9 @@ def serve(cargo_home, archives_folder, version, port=0):
             pass
 
         def do_GET(self):
+            if downloads and self.path.startswith("/downloads/"):
+                downloads.send(self, self.path.removeprefix("/downloads/"))
+                return
             data = self.payload()
             if data is None:
                 self.send_error(404)
