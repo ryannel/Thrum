@@ -1,0 +1,5 @@
+Sheet(
+    grid: (64, 64),
+    unit: 64.0,
+    frames: ["hole"],
+)

@@ -776,6 +776,8 @@ pub(crate) struct Looks {
     pub(crate) shapes: super::shape::ScreenShapes,
     /// Particle effects storage, allocated lazily on first use.
     pub(crate) particles: Option<Box<super::particle::ScreenParticles>>,
+    /// What `Draw3d` drew, allocated on first use.
+    pub(crate) drawn3d: Option<Box<super::draw3d::Drawings>>,
 }
 
 impl Looks {
@@ -798,6 +800,9 @@ impl Looks {
         });
         if let Some(particles) = self.particles.as_mut() {
             particles.begin_picture();
+        }
+        if let Some(drawn) = self.drawn3d.as_mut() {
+            drawn.begin();
         }
         self.sprites.retain(|sprite| {
             sprite.duration.is_some_and(|duration| {
@@ -842,6 +847,9 @@ impl Looks {
                 if burst.visible_since.is_none()
                     && let Some(spec) = effects.get(&burst.effect.id)
                 {
+                    if !particles.fits(burst.effect, spec, false) {
+                        continue;
+                    }
                     let color = if burst.color_set {
                         burst.color
                     } else {

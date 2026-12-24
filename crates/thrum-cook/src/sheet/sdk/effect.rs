@@ -11,6 +11,8 @@ use serde_json::{Value, json};
 
 use super::{Diagnostic, at, at_offset, distance};
 
+mod deep;
+
 const FIELDS: &[&str] = &[
     "sprite",
     "count",
@@ -195,6 +197,34 @@ struct Effect {
     layer: i32,
     #[serde(default)]
     follows: bool,
+    /// What an `Effect3d` file says beside the fields it shares with this one.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    deep: Option<deep::Deep>,
+}
+
+impl Default for Effect {
+    fn default() -> Self {
+        Self {
+            sprite: None,
+            count: 0,
+            rate: 0.0,
+            from: EmitFrom::default(),
+            life: default_life(),
+            speed: Range::default(),
+            direction: Range::default(),
+            spread: Range::default(),
+            spin: Range::default(),
+            gravity: (0.0, 0.0),
+            drag: 0.0,
+            size: default_size(),
+            color: default_color(),
+            glow: 0.0,
+            unlit: false,
+            layer: default_layer(),
+            follows: false,
+            deep: None,
+        }
+    }
 }
 
 fn logical_name(root: &Path, path: &Path) -> Option<String> {
@@ -247,10 +277,17 @@ fn nearest_in_sheet(needle: &str, candidates: &BTreeSet<String>) -> Option<Strin
 }
 
 fn parse_effect(path: &Path, text: &str) -> Result<Effect, Diagnostic> {
-    ron::from_str(text).map_err(|error: ron::error::SpannedError| {
+    let deep = deep::is_deep(text);
+    let fields = if deep { deep::FIELDS } else { FIELDS };
+    let parsed = if deep {
+        ron::from_str::<deep::Effect3d>(text).map(Effect::from)
+    } else {
+        ron::from_str(text)
+    };
+    parsed.map_err(|error: ron::error::SpannedError| {
         let suggested_fix = match &error.code {
             ron::error::Error::NoSuchStructField { found, .. } => {
-                nearest(found, FIELDS.iter().copied())
+                nearest(found, fields.iter().copied())
             }
             _ => None,
         };
@@ -332,6 +369,9 @@ fn validate(
     known_frames: &BTreeSet<String>,
     known_clips: &BTreeSet<String>,
 ) -> Result<Effect, Diagnostic> {
+    if let Some(deep) = &effect.deep {
+        deep.validate(path, text)?;
+    }
     if !effect.rate.is_finite() || effect.rate < 0.0 {
         return Err(field_error(
             path,

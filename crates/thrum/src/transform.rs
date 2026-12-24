@@ -222,6 +222,19 @@ impl Vec3 {
     }
 }
 
+impl From<Vec3> for [f32; 3] {
+    /// The way or place as a screen has it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let up: [f32; 3] = Vec3::UP.into();
+    /// assert_eq!(up, [0.0, 1.0, 0.0]);
+    /// ```
+    fn from(vector: Vec3) -> Self {
+        vector.f32()
+    }
+}
+
 impl Add for Vec3 {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
