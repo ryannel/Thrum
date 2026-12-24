@@ -5,7 +5,7 @@ use thrum_sim3d::Vector3;
 
 use crate::{
     PolyRef,
-    ground::{Ground, Spot},
+    ground::{Ground, Part, Spot},
     query::{closest_on_segment, cross2, flat_distance_squared},
     table::Table,
 };
@@ -300,7 +300,7 @@ impl Tree {
         }
         let tile = self.tiles.get(poly.tile).unwrap_or_else(|| {
             let start = self.firsts.len();
-            let count = ground.part(poly.tile).map_or(0, |part| part.count());
+            let count = ground.part(poly.tile).map_or(0, Part::count);
             self.firsts.push(u32::try_from(count).unwrap_or(0));
             self.firsts.resize(start + 1 + count, NONE);
             self.tiles.put(poly.tile, start);

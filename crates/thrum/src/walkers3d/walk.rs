@@ -64,6 +64,16 @@ struct Scratch {
     places: Vec<Option<Spot>>,
 }
 
+/// Where a goal leads those of one sort and island.
+#[derive(Clone, Copy)]
+struct Place {
+    spot: Spot,
+    /// Whether that is near enough to it.
+    reaches: bool,
+    /// Which of the tick's trees goes there, once somebody has asked for the way.
+    tree: Option<usize>,
+}
+
 /// One walker of the tick.
 #[derive(Clone)]
 struct Row {
@@ -423,10 +433,8 @@ impl Scratch {
         level: &Level3d<'_>,
         tick: Tick,
     ) {
-        // Where each goal leads those of one sort and island, whether that is near enough to it, and
-        // which of the trees goes there once somebody asks for the way.
-        let mut goals: BTreeMap<(usize, u32, [u32; 3]), (Spot, bool, Option<usize>)> =
-            BTreeMap::new();
+        // Where each goal leads those of one sort and island.
+        let mut goals: BTreeMap<(usize, u32, [u32; 3]), Place> = BTreeMap::new();
         let mut trees: Vec<(usize, PolyRef)> = Vec::new();
         let mut asks: Vec<(u64, usize, Ask)> = Vec::new();
         for (index, ((entity, walker, _, _, _), row)) in
@@ -463,19 +471,25 @@ impl Scratch {
                 [goal.x, goal.y, goal.z].map(|axis| axis.0.to_bits()),
             );
             let found = goals.get(&key).copied().or_else(|| {
-                let place = ground.ground(sort);
-                let mine = place.toward(point(goal), |run| run == island)?;
-                let any = place.toward(point(goal), |_| true)?;
+                let land = ground.ground(sort);
+                let mine = land.toward(point(goal), |run| run == island)?;
+                let any = land.toward(point(goal), |_| true)?;
                 let [mine_off, any_off] =
                     [mine, any].map(|spot| from_point(spot.at).distance(goal));
-                let joined = place.island(any.poly) == Some(island);
+                let joined = land.island(any.poly) == Some(island);
                 let reaches = (joined || mine_off <= any_off + num(0.5)) && any_off <= 2;
-                goals.insert(key, (mine, reaches, None));
-                Some((mine, reaches, None))
+                let place = Place {
+                    spot: mine,
+                    reaches,
+                    tree: None,
+                };
+                goals.insert(key, place);
+                Some(place)
             });
-            let Some((place, reaches, tree)) = found else {
+            let Some(place) = found else {
                 continue;
             };
+            let reaches = place.reaches;
             if !reaches && (row.lacks || ground.awaited(sort, level, None)) {
                 walker.going = Going::Waiting;
                 continue;
@@ -485,20 +499,24 @@ impl Scratch {
             } else if !reaches && walker.going != Going::NoWay {
                 walker.set_off();
                 walker.going = Going::NoWay;
-                say_no_way(ground, sort, entity, goal, from_point(place.at));
+                say_no_way(ground, sort, entity, goal, from_point(place.spot.at));
             }
-            row.goal = Some((place, reaches));
+            row.goal = Some((place.spot, reaches));
             if walker.stands() {
                 continue;
             }
-            let tree = tree.unwrap_or_else(|| {
-                let leads = (sort, place.poly);
+            let tree = place.tree.unwrap_or_else(|| {
+                let leads = (sort, place.spot.poly);
                 let known = trees.iter().position(|&known| known == leads);
                 let tree = known.unwrap_or(trees.len());
                 if known.is_none() {
                     trees.push(leads);
                 }
-                goals.insert(key, (place, reaches, Some(tree)));
+                let asked = Place {
+                    tree: Some(tree),
+                    ..place
+                };
+                goals.insert(key, asked);
                 tree
             });
             asks.push((
