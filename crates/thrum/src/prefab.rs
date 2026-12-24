@@ -1210,6 +1210,14 @@ pub(crate) struct PreparedChild {
 }
 
 impl Prepared {
+    /// Visit this prefab and everything spawned under it.
+    pub(crate) fn visit(&self, look: &mut impl FnMut(&Self)) {
+        look(self);
+        for child in &self.children {
+            child.value.visit(look);
+        }
+    }
+
     #[cfg(feature = "multiplayer")]
     pub(crate) fn match_fields(&self) -> impl Iterator<Item = (u128, &dyn Value)> {
         self.fields

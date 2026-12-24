@@ -644,7 +644,9 @@ pub(super) fn preflight(cargo: &Cargo<'_>, parts: &MacParts, pass: &Value) -> Re
         .arg(pass.to_string())
         .output()?;
     if output.status.success() {
-        crate::rules::tell(&crate::rules::probe::notes(&output.stderr));
+        let mut notes = crate::rules::probe::notes(&output.stderr);
+        notes.extend(crate::rules::layers::notes(cargo)?);
+        crate::rules::tell(&notes);
         Ok(())
     } else {
         Err(format!(

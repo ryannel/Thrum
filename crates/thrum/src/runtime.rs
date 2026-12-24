@@ -237,7 +237,6 @@ impl Resources {
             .find_map(|slot| slot.value.any().downcast_ref())
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn get_mut<T: Data>(&mut self) -> Option<&mut T> {
         self.0
             .iter_mut()
@@ -584,6 +583,16 @@ impl PauseState {
         self.by.or_else(|| self.holds.first().copied())
     }
 
+    /// Who the screen sees holding the game. `tool` is where the game's own switch would be while
+    /// a tool has the switch.
+    pub(crate) fn shown(&self, tool: Option<bool>) -> Option<crate::Player> {
+        match tool {
+            None => self.who(),
+            Some(true) => Some(crate::Player::FIRST),
+            Some(false) => self.holds.first().copied(),
+        }
+    }
+
     /// Apply one admitted request to the record as it stands. A request that
     /// says what the record already says changes nothing.
     pub(crate) fn apply(&mut self, request: PauseRequest) {
@@ -626,6 +635,8 @@ pub(crate) struct State {
     pub(crate) scene_entry: u64,
     pub(crate) phase: Option<usize>,
     pub(crate) phase_clock: PhaseTicks,
+    /// What the air has done since the game's first weather. It outlives scenes.
+    pub(crate) air: Option<crate::weather::Air>,
     pub(crate) presentation: bool,
     pub(crate) cuts: Vec<Entity>,
     pub(crate) pause: Option<PauseState>,
@@ -667,6 +678,7 @@ impl Clone for State {
         self.entry_counts = source.entry_counts;
         self.phase = source.phase;
         self.phase_clock = source.phase_clock;
+        self.air = source.air;
         self.presentation = source.presentation;
         self.cuts.clone_from(&source.cuts);
         self.pause.clone_from(&source.pause);
@@ -807,6 +819,11 @@ impl StateEncode for State {
             .map_or(u64::MAX, |phase| phase as u64)
             .encode(digest);
         self.phase_clock.write(&mut DataWriter::new(digest));
+        // A game that never had weather digests as it did before there was any.
+        if let Some(air) = &self.air {
+            digest.bytes(b"thrum air");
+            air.write(&mut DataWriter::new(digest));
+        }
         if let Some(pause) = &self.pause {
             digest.bytes(b"thrum pause");
             pause.game_tick.encode(digest);

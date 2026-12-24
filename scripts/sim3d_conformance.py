@@ -15,6 +15,7 @@ import tempfile
 
 from sim2d_conformance import ROOT, command, device_command, identity, load_cost_record
 import simulator_lifecycle
+from rust_compiler import CHANNEL
 
 SCRATCH = ROOT / "tmp/sim3d"
 FIXTURES = ROOT / "examples/sim3d-run/tests/fixtures"
@@ -26,13 +27,13 @@ FIXED_INPUTS = FIXTURES / "fixed-inputs.txt"
 FIXED_RETAINED = FIXTURES / "fixed-vectors.txt"
 MOVE_RETAINED = FIXTURES / "move-vectors.txt"
 WALK_RETAINED = FIXTURES / "walk-digests.txt"
-CARGO = ["rustup", "run", "stable", "cargo"]
+CARGO = ["rustup", "run", CHANNEL, "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES, "linux-host")
 
 
 def cargo_environment():
-    env = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", "stable", "rustc"]).strip())
+    env = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", CHANNEL, "rustc"]).strip())
     env.setdefault("RUSTC_WRAPPER", "")
     return env
 

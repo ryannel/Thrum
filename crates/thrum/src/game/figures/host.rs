@@ -6,15 +6,19 @@ use std::{
 };
 
 use glam::{Mat4, Quat, Vec3};
+use thrum_animation::cloth::{Garment, Stands};
 use thrum_animation::{
     Body, Ground, GroundHit, Locomotion, MidPose, Pose, Published, Support, Tier,
 };
 use thrum_core::Handle;
 
-use super::Models;
+use super::{
+    Models,
+    cloths::{self, Clothes, Moment},
+};
 use crate::{
-    Angle, Collider3d, Entity, Figure, FigureLook, FootLook, Layers, Model, Num, Rot3, TestGame,
-    Transform3d,
+    Angle, ClothLook, ClothPart, Collider3d, Entity, Figure, FigureLook, FootLook, Layers, Model,
+    Num, Rot3, TestGame, Transform3d,
     frame::{
         camera3d::View,
         look::Looks,
@@ -59,12 +63,12 @@ pub(super) trait Host: Send {
     fn advance(&mut self, picture: Picture<'_>, turning: &mut HashMap<Entity, f32>);
     /// Pose every body where the picture shows it.
     fn pose(&mut self, showing: Showing<'_>);
-    /// Take the gaits of a model from the renderer, which holds them already.
+    /// Take what a model was cooked with from the renderer, which holds it already.
     #[cfg_attr(
         not(any(target_os = "macos", target_os = "ios", target_arch = "wasm32")),
         expect(dead_code, reason = "a window's renderer holds the gaits")
     )]
-    fn gaits(&mut self, model: u128, gaits: Arc<Locomotion>);
+    fn gaits(&mut self, model: u128, cooked: Cooked);
     /// Read the gaits that nobody lent from the cooked store, once. `tell` says what cannot be.
     fn read_gaits(&mut self, models: &Models, tell: bool);
     /// The model whose gaits a figure still waits for.
@@ -77,15 +81,42 @@ pub(super) trait Host: Send {
     fn drawn(&self, entity: Entity) -> Option<Drawn<'_>>;
     /// What the last picture showed of a figure.
     fn look(&self, entity: Entity) -> Option<FigureLook>;
+    /// How a cloth of a figure hung in it.
+    fn cloth(&mut self, entity: Entity, part: ClothPart) -> Option<ClothLook>;
 }
+
+/// What the cook made of one model that walks.
+#[derive(Clone)]
+pub(super) struct Cooked {
+    pub(super) gaits: Arc<Locomotion>,
+    pub(super) garments: Vec<Arc<Garment>>,
+}
+
+impl Cooked {
+    /// Whether they are of one cook.
+    fn same(&self, other: &Self) -> bool {
+        self.gaits.set().bytes() == other.gaits.set().bytes()
+            && self
+                .garments
+                .iter()
+                .map(|garment| garment.rig().bytes())
+                .eq(other.garments.iter().map(|garment| garment.rig().bytes()))
+    }
+}
+
+/// Every model's.
+type Gaits = BTreeMap<u128, Cooked>;
 
 /// How one figure's model is drawn.
 #[derive(Clone, Copy)]
 pub(crate) struct Drawn<'a> {
     /// The turn about the up axis from the file's own front to the way an entity faces.
     pub(crate) front: f32,
-    /// Its joints in the skeleton's order, in the model's own space.
+    /// Its joints in the skeleton's order, in the model's own space, and after them the frames of
+    /// its cloths' points when they swing.
     pub(crate) joints: &'a [Matrix],
+    /// How far the furthest of those points is from the model's origin.
+    pub(crate) reach: Option<f32>,
 }
 
 /// The picture that the bodies are walked up to.
@@ -186,6 +217,13 @@ struct Walker {
     mid: MidPose,
     pose: Pose,
     joints: Vec<Matrix>,
+    clothes: Option<Box<dyn Clothes>>,
+    /// How far it went in the last tick.
+    went: Vec3,
+    /// How far the furthest drawn point of its clothes is from the model's origin.
+    reach: Option<f32>,
+    /// Its model plays a clip with the whole body.
+    plays: bool,
     /// Where each foot came down, as pictures had it: its lock and the drawn joint.
     prints: Vec<Option<(Vec3, Vec3)>>,
     look: Option<FigureLook>,
@@ -206,7 +244,9 @@ struct Person {
 struct People {
     level: Arc<Level>,
     bodies: BTreeMap<Entity, Person>,
-    gaits: BTreeMap<u128, Arc<Locomotion>>,
+    gaits: Gaits,
+    /// What the renderer lent last.
+    lent: BTreeMap<u128, Arc<Locomotion>>,
     /// The windowless store has been read.
     read: bool,
     tick: Option<u64>,
@@ -280,6 +320,24 @@ fn support(
     }
 }
 
+/// How much larger a placement draws a model than its file has it, over its three axes.
+fn size(placed: Mat4) -> f32 {
+    placed.determinant().abs().cbrt()
+}
+
+/// The height of the floor over where a figure stands, when it stands on one.
+fn floor(support: Support) -> Option<f32> {
+    (support == Support::Ground).then_some(0.0)
+}
+
+impl Build {
+    /// From the model's space to the world's axes, about where it stands, turned so far from its
+    /// file.
+    fn turned(&self, by: f32) -> Mat4 {
+        Mat4::from_rotation_y(by) * self.placed
+    }
+}
+
 /// The model's file coordinates in its entity's own, as the entity's scale has it.
 fn placed(model: &Model, scale: f32) -> Option<(u128, Mat4)> {
     let Solid::Asset(asset) = model.solid else {
@@ -315,7 +373,10 @@ impl Place {
 
 impl Walker {
     fn new(
-        rig: &Arc<Locomotion>,
+        Cooked {
+            gaits: rig,
+            garments,
+        }: &Cooked,
         entity: Entity,
         level: &Arc<Level>,
         sample: &Sample,
@@ -352,6 +413,10 @@ impl Walker {
             mid: MidPose::default(),
             pose: Pose::default(),
             joints: Vec::new(),
+            clothes: cloths::dress(garments, size(sample.build.placed)),
+            went: Vec3::ZERO,
+            reach: None,
+            plays: sample.plays,
             prints: vec![None; rig.set().legs().len()],
             look: None,
             corrections: None,
@@ -392,11 +457,99 @@ impl Walker {
             step.with_y(0.0).length() / dt
         };
         self.place = place;
+        self.went = step;
         let next = Published::new(place.at, self.headings[1]).supported(place.support);
         if self.tier == Tier::Near {
             self.body.advance(&self.rig, next);
         } else {
             self.body.coast(&self.rig, next);
+        }
+        if self.tier != Tier::Near || self.plays {
+            self.undress();
+        } else if let Some(clothes) = self.clothes.as_mut().filter(|clothes| clothes.swing()) {
+            self.body.pose(&self.rig, 1.0, &mut self.pose);
+            clothes.step(Moment {
+                stands: Stands {
+                    joints: &self.pose.model,
+                    turned: self.build.turned(self.headings[1] + self.front),
+                    floor: floor(place.support),
+                },
+                by: step,
+                turned: turn,
+                dt,
+            });
+        }
+    }
+
+    /// Leave its clothes to the bones until they start again.
+    fn undress(&mut self) {
+        if let Some(clothes) = &mut self.clothes {
+            clothes.stop();
+        }
+    }
+
+    /// Start clothes that do not swing yet, as if they had come along in the last tick.
+    fn dress(&mut self, dt: f32) {
+        if self.tier != Tier::Near || self.plays {
+            return self.undress();
+        }
+        let Some(clothes) = self.clothes.as_mut().filter(|clothes| !clothes.swing()) else {
+            return;
+        };
+        let mut before = Pose::default();
+        self.body.pose(&self.rig, 0.0, &mut before);
+        self.body.pose(&self.rig, 1.0, &mut self.pose);
+        let playing = &self.rig.set().loops()[self.body.playing()];
+        let pace = playing.own_speed() * size(self.build.placed);
+        let [from, to] = self
+            .headings
+            .map(|heading| self.build.turned(heading + self.front));
+        let floor = floor(self.place.support);
+        clothes.start(
+            (
+                playing.name(),
+                if pace > 0.0 { self.speed / pace } else { 0.0 },
+            ),
+            Stands {
+                joints: &before.model,
+                turned: from,
+                floor,
+            },
+            Moment {
+                stands: Stands {
+                    joints: &self.pose.model,
+                    turned: to,
+                    floor,
+                },
+                by: self.went,
+                turned: 0.0,
+                dt,
+            },
+        );
+    }
+
+    /// Go on from elsewhere at once, in the same stride and the same folds.
+    fn put(&mut self, place: Place, dt: f32) {
+        let turned = wrapped(place.heading - self.headings[1]);
+        self.headings = [place.heading; 2];
+        self.turning = 0.0;
+        self.place = place;
+        self.went = Vec3::ZERO;
+        self.prints.fill(None);
+        let at = Published::new(place.at, place.heading).supported(place.support);
+        self.body.put(&self.rig, at);
+        if let Some(clothes) = self.clothes.as_mut().filter(|clothes| clothes.swing()) {
+            self.body.pose(&self.rig, 1.0, &mut self.pose);
+            clothes.put(Moment {
+                stands: Stands {
+                    joints: &self.pose.model,
+                    turned: self.build.turned(place.heading + self.front),
+                    floor: floor(place.support),
+                },
+                by: Vec3::ZERO,
+                turned,
+                dt,
+            });
         }
     }
 
@@ -432,6 +585,7 @@ impl Walker {
 
     fn pose(&mut self, alpha: f32, plays: bool, root: impl Fn() -> Option<Mat4>) {
         self.look = None;
+        self.reach = None;
         self.joints.clear();
         if plays {
             return;
@@ -445,6 +599,15 @@ impl Walker {
         }
         let model = &self.pose.model;
         self.joints.extend(model.iter().map(Mat4::to_cols_array_2d));
+        let facing = self.heading(alpha);
+        if let Some(clothes) = self.clothes.as_mut().filter(|clothes| clothes.swing()) {
+            // The points are about where it stands at the end of the tick, and the picture has it
+            // on its way there.
+            let back = Mat4::from_translation(self.went * (alpha - 1.0));
+            let drawn = back * self.build.turned(facing + self.front);
+            let furthest = clothes.frames(alpha, drawn.inverse(), &mut self.joints);
+            self.reach = Some((furthest + self.went.length()) / size(self.build.placed));
+        }
         let Some(root) = root() else {
             return;
         };
@@ -498,7 +661,7 @@ impl Person {
     fn advance(
         &mut self,
         entity: Entity,
-        (level, gaits): (&Arc<Level>, &BTreeMap<u128, Arc<Locomotion>>),
+        (level, gaits): (&Arc<Level>, &Gaits),
         tick: u64,
         dt: f32,
         seen: Option<(View, f32)>,
@@ -520,11 +683,11 @@ impl Person {
                 break;
             }
         }
-        if let Some(walker) = &mut self.walker
-            && coasted
-            && walker.tier == Tier::Near
-        {
-            walker.body.stand(&walker.rig);
+        if let Some(walker) = &mut self.walker {
+            if coasted && walker.tier == Tier::Near {
+                walker.body.stand(&walker.rig);
+            }
+            walker.dress(dt);
         }
     }
 
@@ -532,30 +695,35 @@ impl Person {
         &mut self,
         entity: Entity,
         level: &Arc<Level>,
-        gaits: &BTreeMap<u128, Arc<Locomotion>>,
+        gaits: &Gaits,
         sample: &Sample,
         dt: f32,
     ) {
-        let Some(rig) = gaits.get(&sample.build.model) else {
+        let Some(cooked) = gaits.get(&sample.build.model) else {
             self.walker = None;
             return;
         };
         if let Some(walker) = self.walker.as_mut().filter(|walker| {
             walker.build == sample.build
-                && Arc::ptr_eq(&walker.rig, rig)
+                && Arc::ptr_eq(&walker.rig, &cooked.gaits)
                 && walker.corrections.is_none()
                 && sample.clock >= walker.clock
                 && sample.clock - walker.clock <= MISSING + 1
-                && !(sample.cut && sample.clock > walker.clock)
         }) {
             let ticks = sample.clock - walker.clock;
             walker.clock = sample.clock;
-            walker.walk(sample.place, ticks, dt);
+            walker.plays = sample.plays;
+            if sample.cut && ticks > 0 {
+                walker.put(sample.place, dt);
+            } else {
+                walker.walk(sample.place, ticks, dt);
+            }
             return;
         }
-        let tier = self.walker.as_ref().map_or(Tier::Near, |w| w.tier);
-        let mut walker = Walker::new(rig, entity, level, sample, dt);
-        walker.tier = tier;
+        let mut walker = Walker::new(cooked, entity, level, sample, dt);
+        walker.tier = self.walker.as_ref().map_or(Tier::Near, |last| last.tier);
+        // At its own first tick, so that it hangs the same whichever picture is the first.
+        walker.dress(dt);
         self.walker = Some(walker);
     }
 }
@@ -676,8 +844,16 @@ impl Host for People {
         }
     }
 
-    fn gaits(&mut self, model: u128, gaits: Arc<Locomotion>) {
-        self.gaits.insert(model, gaits);
+    fn gaits(&mut self, model: u128, cooked: Cooked) {
+        let lent = self.lent.insert(model, Arc::clone(&cooked.gaits));
+        if lent.is_some_and(|last| Arc::ptr_eq(&last, &cooked.gaits)) {
+            return;
+        }
+        // When the renderer first has them depends on the machine. What was read from the store
+        // until then is the same, and a body that walks with it goes on.
+        if self.gaits.get(&model).is_none_or(|own| !own.same(&cooked)) {
+            self.gaits.insert(model, cooked);
+        }
     }
 
     fn read_gaits(&mut self, models: &Models, tell: bool) {
@@ -694,9 +870,10 @@ impl Host for People {
             if self.gaits.contains_key(id) {
                 continue;
             }
-            match open(store, name) {
-                Ok(gaits) => {
-                    self.gaits.insert(*id, Arc::new(gaits));
+            let cloths = models.cloths.get(id).map_or(&[][..], Vec::as_slice);
+            match open(store, name, cloths) {
+                Ok(cooked) => {
+                    self.gaits.insert(*id, cooked);
                 }
                 Err(_) if !tell => {}
                 Err(why) => crate::notice::say(&format!(
@@ -711,6 +888,7 @@ impl Host for People {
         Some(Drawn {
             front: walker.front,
             joints: &walker.joints,
+            reach: walker.reach,
         })
     }
 
@@ -723,6 +901,13 @@ impl Host for People {
 
     fn look(&self, entity: Entity) -> Option<FigureLook> {
         self.bodies.get(&entity)?.walker.as_ref()?.look.clone()
+    }
+
+    fn cloth(&mut self, entity: Entity, part: ClothPart) -> Option<ClothLook> {
+        let walker = self.bodies.get_mut(&entity)?.walker.as_mut()?;
+        let drawn = walker.reach.is_some() && walker.build.model == part.model;
+        let clothes = walker.clothes.as_mut().filter(|_| drawn)?;
+        clothes.look(part.name, walker.place.at)
     }
 }
 
@@ -750,7 +935,7 @@ impl Person {
     fn run(
         &mut self,
         entity: Entity,
-        (level, gaits): (&Arc<Level>, &BTreeMap<u128, Arc<Locomotion>>),
+        (level, gaits): (&Arc<Level>, &Gaits),
         picture: &Picture<'_>,
         run: crate::game::multiplayer::prediction::presentation::Run,
     ) {
@@ -758,7 +943,7 @@ impl Person {
             return;
         };
         self.samples.clear();
-        let Some(rig) = gaits.get(&newest.build.model) else {
+        let Some(cooked) = gaits.get(&newest.build.model) else {
             self.walker = None;
             self.samples.push_back(newest);
             return;
@@ -784,13 +969,13 @@ impl Person {
         let coasted = self.walker.as_ref().is_some_and(|w| w.tier != Tier::Near);
         let current = self.walker.as_mut().filter(|walker| {
             walker.build == newest.build
-                && Arc::ptr_eq(&walker.rig, rig)
-                && !run.cut
+                && Arc::ptr_eq(&walker.rig, &cooked.gaits)
                 && (walker.corrections.is_none()
                     || run.tick.saturating_sub(walker.clock) <= MISSING + 1)
         });
         if let Some(walker) = current {
             walker.choose(picture.seen);
+            walker.plays = newest.plays;
             // One that was the world's until now goes on from where the screen has it.
             let taken = walker.corrections.is_none();
             let ticks = if taken {
@@ -809,7 +994,9 @@ impl Person {
                 }
                 walker.corrections = Some(run.corrections);
             }
-            if ticks > 0 {
+            if ticks > 0 && run.cut {
+                walker.put(Place::new(&run.to, bears(&run.to, None, 1)), picture.dt);
+            } else if ticks > 0 {
                 let support = bears(&run.to, Some(walker.place), ticks);
                 walker.walk(Place::new(&run.to, support), ticks, picture.dt);
                 if coasted && walker.tier == Tier::Near {
@@ -817,6 +1004,7 @@ impl Person {
                 }
             }
             walker.clock = run.tick;
+            walker.dress(picture.dt);
         } else {
             let sample = Sample {
                 clock: run.tick,
@@ -824,8 +1012,9 @@ impl Person {
                 build: newest.build.clone(),
                 ..newest
             };
-            let mut walker = Walker::new(rig, entity, level, &sample, picture.dt);
+            let mut walker = Walker::new(cooked, entity, level, &sample, picture.dt);
             walker.corrections = Some(run.corrections);
+            walker.dress(picture.dt);
             self.walker = Some(walker);
         }
         self.samples.push_back(newest);
@@ -835,16 +1024,16 @@ impl Person {
 
 /// A browser's test has no disk to read gaits from.
 #[cfg(target_arch = "wasm32")]
-fn open(_: &Path, _: &str) -> Result<Locomotion, String> {
+fn open(_: &Path, _: &str, _: &[String]) -> Result<Cooked, String> {
     Err("a browser has no store on disk".to_owned())
 }
 
-/// Read a model's gaits and the skeleton they are for from a cooked store.
+/// Read a model's gaits and cloths, and the skeleton they are for, from a cooked store.
 #[cfg(not(target_arch = "wasm32"))]
-fn open(store: &Path, name: &str) -> Result<Locomotion, String> {
+fn open(store: &Path, name: &str, cloths: &[String]) -> Result<Cooked, String> {
     use thrum_asset::{
         AssetStore, Profile,
-        animation::{LocomotionSet, Skeleton},
+        animation::{ClothRig, LocomotionSet, Skeleton, Skin},
     };
     let store = AssetStore::new(store);
     let words = |error: thrum_asset::AssetError| error.to_string();
@@ -859,7 +1048,20 @@ fn open(store: &Path, name: &str) -> Result<Locomotion, String> {
     };
     let skeleton = Skeleton::open(product("skeleton")?).map_err(words)?;
     let set = LocomotionSet::open(product("figure")?).map_err(words)?;
-    Locomotion::new(Arc::new(set), &skeleton).map_err(words)
+    let gaits = Locomotion::new(Arc::new(set), &skeleton).map_err(words)?;
+    let mut garments = Vec::new();
+    if !cloths.is_empty() {
+        let skin = Skin::open(product("skin")?).map_err(words)?;
+        for cloth in cloths {
+            let rig = ClothRig::open(product(&format!("cloth.{cloth}"))?).map_err(words)?;
+            let garment = Garment::new(rig, &skeleton, &skin).map_err(words)?;
+            garments.push(Arc::new(garment));
+        }
+    }
+    Ok(Cooked {
+        gaits: Arc::new(gaits),
+        garments,
+    })
 }
 
 impl TestGame {

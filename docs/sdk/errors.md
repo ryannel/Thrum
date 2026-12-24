@@ -151,14 +151,15 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
 | T0611 | A sheet, sound, music file, soil or map under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)), or do what it says of the picture ([soils](worlds.md)). |
-| T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
-| T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
+| T0612 | `src/art.rs` is older than the assets. | Run `thrum check --cook`, or give an agent's `check` tool `cook`. Neither opens a window. |
+| T0613 | The game has no cooked assets yet. | Run `thrum check --cook`, which opens no window, or `thrum run`. |
 | T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
 | T0615 | Music layers in the code and the cooked store differ. | Cook and rebuild together with `thrum run` ([sound](sound.md)). |
 | T0616 | A sheet or music file names an image or recording that is not beside it. | Use the nearest name it offers, or add the file. |
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Do what the message says: most often, export it again as a `.glb` with triangles, PNG or JPEG images and no mesh compression, or rename one ([models](models.md)). |
+| T0623 | A 3D scene has weather, and the game is built without the part of the SDK that draws it. | Add `"thrum/outdoors"` to the `play` line of `Cargo.toml` ([outdoors](outdoors.md)). |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
 | T0631 | A `Terrain::shaped` has a size it cannot have. | Make it the size the message names, or change the size of its cells ([worlds](worlds.md)). |
 | T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
@@ -237,6 +238,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `missing-inputs` | The file names others that are not there. `missing_inputs` lists them. |
 | `invalid-source` | The file is damaged or incomplete. `reason` says how. |
 | `io-error` | A file could not be read or written. |
+| `tool-fault` | An MCP tool failed on a fault in thrum itself. The session and its game go on. |
 | `internal-error` | The tool could not write its own reply. |
 
 Export refuses a game whose manifest turns on the SDK's `dev`

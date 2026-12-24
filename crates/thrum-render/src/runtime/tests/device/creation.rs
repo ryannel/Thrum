@@ -804,12 +804,13 @@ fn chart_cadence_gpu_host_tiers_reuse_the_atmosphere_resources() {
         assert_eq!(quality(&host, "atmosphere.chart cadence"), 4);
         assert_eq!(quality(&host, "atmosphere.aerial cadence"), 1);
 
-        for (start, chart, aerial) in [(2, 6, 2), (6, 8, 4)] {
-            for tick in start..start + 4 {
-                host.governor_display_tick(Duration::from_millis(tick * 5), tick);
-            }
+        for (at, thermal, chart, aerial) in [
+            (25, ThermalState::Fair, 6, 2),
+            (45, ThermalState::Serious, 8, 4),
+        ] {
+            host.governor_display(DisplayRecord { thermal, ..display }, false);
             assert!(
-                host.drive(Duration::from_millis((start + 3) * 5), Some(&output))
+                host.drive(Duration::from_millis(at), Some(&output))
                     .unwrap()
                     .submitted
             );

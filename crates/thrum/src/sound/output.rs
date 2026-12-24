@@ -167,6 +167,13 @@ pub(crate) trait Backend: Shared {
     fn music(&mut self, track: Option<usize>, gains: &[f32], fade: f32) -> Result<(), String>;
     fn volumes(&mut self, volumes: [f32; 3]);
     fn update(&mut self);
+    /// The screen's clock has come to this second. Only a mix that no device plays needs to know.
+    fn run_to(&mut self, _seconds: f64) {}
+    /// Whether the mix goes to nobody on purpose.
+    #[cfg(feature = "dev")]
+    fn is_unheard(&self) -> bool {
+        false
+    }
     /// What became of plays since the last call.
     fn answers(&mut self) -> Vec<Answer>;
     fn heard(&mut self) -> Heard;
@@ -518,6 +525,7 @@ impl Output {
         self.music(said.music);
         self.report_unloaded(said);
         self.backend.update();
+        self.backend.run_to(said.seconds);
         self.report_crowd();
         if self.backend.wants_record() {
             let record = self.record();
@@ -699,16 +707,40 @@ impl Output {
     pub(crate) fn pull(&mut self, frames: usize) -> Option<Vec<[f32; 2]>> {
         self.backend.pull(frames)
     }
+
+    /// Whether the mix goes to nobody on purpose, as in a run without a window.
+    #[cfg(feature = "dev")]
+    pub(crate) fn is_unheard(&self) -> bool {
+        self.backend.is_unheard()
+    }
 }
 
-/// Give a live shell's screen its mix: the device, and the catalog's products from the store.
+/// Who hears the mix of a game on this machine.
+#[derive(Clone, Debug, Default)]
+#[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+pub(crate) enum Hearer {
+    /// Whoever sits at the machine, through its output device.
+    #[default]
+    Speakers,
+    /// A proof, through a silenced device.
+    Tap(Tap),
+    /// Nobody. No device opens, and the mix runs on the screen's clock, so that its counts still
+    /// say what a player would have heard.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only a Mac run has no window")
+    )]
+    Nobody,
+}
+
+/// Give a live shell's screen its mix: the device its [`Hearer`] needs, and the catalog's products
+/// from the store.
 #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
 pub(crate) fn attach(
     speaker: &mut super::Speaker,
     sounds: &[String],
     tracks: &[(String, Vec<String>)],
     store: Option<&std::path::Path>,
-    tap: Option<Tap>,
     deep: bool,
 ) {
     if sounds.is_empty() && tracks.is_empty() {
@@ -716,6 +748,18 @@ pub(crate) fn attach(
     }
     let Some(store) = store else {
         return;
+    };
+    let tap = match &speaker.hearer {
+        Hearer::Speakers => None,
+        Hearer::Tap(tap) => Some(tap.clone()),
+        Hearer::Nobody => {
+            if let Ok(mixer) = Mixer::unheard() {
+                let products = Box::new(store::Loader::start(store.to_path_buf()));
+                let output = Output::new(Box::new(mixer), products, sounds, tracks, deep);
+                speaker.output = Some(output);
+            }
+            return;
+        }
     };
     let Ok((handle, mix)) = thrum_audio::Handle::new(mixer::config()) else {
         return;
@@ -798,6 +842,14 @@ mod mixer {
     pub(crate) enum Sink {
         /// No device: a test pulls the frames.
         Buffer(Box<Mix>),
+        /// No device: the frames up to the screen's clock are mixed and dropped.
+        #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+        Unheard {
+            mix: Box<Mix>,
+            /// The screen's second the mix has reached.
+            reached: f64,
+            frames: Vec<f32>,
+        },
         #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
         Apple(super::apple::Device),
     }
@@ -826,6 +878,21 @@ mod mixer {
             let (handle, mut mix) = Handle::new(config()).map_err(|e| e.to_string())?;
             mix.start_pulling();
             Ok(Self::with(handle, Sink::Buffer(Box::new(mix))))
+        }
+
+        /// A mix that keeps up with the screen's clock and that no device plays.
+        #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+        pub(super) fn unheard() -> Result<Self, String> {
+            let (handle, mut mix) = Handle::new(config()).map_err(|e| e.to_string())?;
+            mix.start_pulling();
+            Ok(Self::with(
+                handle,
+                Sink::Unheard {
+                    mix: Box::new(mix),
+                    reached: 0.0,
+                    frames: Vec::new(),
+                },
+            ))
         }
 
         pub(crate) fn with(handle: Handle, sink: Sink) -> Self {
@@ -960,6 +1027,28 @@ mod mixer {
             });
         }
 
+        #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+        fn run_to(&mut self, seconds: f64) {
+            let Sink::Unheard {
+                mix,
+                reached,
+                frames,
+            } = &mut self.sink
+            else {
+                return;
+            };
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "at most a second of frames"
+            )]
+            let count = ((seconds - *reached).clamp(0.0, 1.0) * f64::from(thrum_audio::SAMPLE_RATE))
+                as usize;
+            *reached = seconds;
+            frames.resize(count * 2, 0.0);
+            mix.pull(frames);
+        }
+
         fn update(&mut self) {
             self.handle.update();
             let answers = &mut self.answers;
@@ -1004,9 +1093,20 @@ mod mixer {
             }
         }
 
+        #[cfg(all(
+            feature = "dev",
+            feature = "play",
+            any(target_os = "macos", target_os = "ios")
+        ))]
+        fn is_unheard(&self) -> bool {
+            matches!(self.sink, Sink::Unheard { .. })
+        }
+
         fn wants_record(&self) -> bool {
             match &self.sink {
                 Sink::Buffer(_) => false,
+                #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+                Sink::Unheard { .. } => false,
                 #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
                 Sink::Apple(device) => device.tapped,
             }
@@ -1029,7 +1129,7 @@ mod mixer {
                     Some(samples)
                 }
                 #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
-                Sink::Apple(_) => None,
+                Sink::Apple(_) | Sink::Unheard { .. } => None,
             }
         }
     }
@@ -1107,6 +1207,22 @@ mod tests {
         output.give(vec![track("music-fight.music")]);
         output.receive();
         assert_eq!((output.refused.len(), output.findings.len()), (0, 1));
+    }
+
+    /// A run without a window opens no device, and its mix keeps up with the screen's clock.
+    #[cfg(all(feature = "play", feature = "dev", target_os = "macos"))]
+    #[test]
+    fn a_mix_that_nobody_hears_runs_on_the_screens_clock() {
+        use super::Backend;
+
+        let mut mixer = super::Mixer::unheard().expect("a mix");
+        for picture in 1..=30 {
+            mixer.run_to(f64::from(picture) / 60.0);
+        }
+        mixer.update();
+        assert!(mixer.is_unheard());
+        let half_a_second = u64::from(thrum_audio::SAMPLE_RATE) / 2;
+        assert!(mixer.heard().frames.abs_diff(half_a_second) <= 30);
     }
 
     /// The flag an iPhone's shell sets stops the output and starts it again.

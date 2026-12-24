@@ -33,14 +33,25 @@ fn presenting() -> FrameConfig {
     }
 }
 
-fn fixture(root: &std::path::Path) -> CookConfig {
+/// The side of a cloud volume, in texels. One takes a little over one copy unit in either format, and the
+/// twelve several times what the staging ring holds. The second, uncompressed, takes several copies, each of
+/// some slices.
+const fn cloud_side(compressed: bool, index: u32) -> u32 {
+    if compressed || index == 1 { 128 } else { 64 }
+}
+
+fn fixture(root: &std::path::Path, compressed: bool) -> CookConfig {
     let source = root.join("source");
     std::fs::create_dir_all(source.join("meshes")).expect("source");
     demo::write_grid_gltf(&source.join("meshes"), "terrain", 8, 0.25).expect("mesh");
     demo::write_checker_png(&source.join("foam.linear.png"), 32, [200, 40, 20]).expect("texture");
     for index in 0..12 {
-        demo::write_cloud_volume(&source.join(format!("cloud{index}.tvol")), 128, index + 1)
-            .expect("volume");
+        demo::write_cloud_volume(
+            &source.join(format!("cloud{index}.tvol")),
+            cloud_side(compressed, index),
+            index + 1,
+        )
+        .expect("volume");
     }
     CookConfig {
         source,
@@ -384,7 +395,7 @@ fn overlapping_edits_case(compressed: bool, remote: bool, consumer_first: bool) 
     };
     let root = Scratch::with_runner_cleanup("lent-overlap");
     let loaders = LoaderDrain::default();
-    let cook = fixture(root.path());
+    let cook = fixture(root.path(), compressed);
     let mut cooker = Cooker::open(cook.clone()).expect("cooker");
     assert_eq!(cooker.cook_all().expect("cook").failed, []);
     pollster::block_on(async {
@@ -415,8 +426,12 @@ fn overlapping_edits_case(compressed: bool, remote: bool, consumer_first: bool) 
         });
         let pipelines = host.pipeline_creation_count();
         for (index, seed) in [(0, 98), (1, 99)] {
-            demo::write_cloud_volume(&cook.source.join(format!("cloud{index}.tvol")), 128, seed)
-                .expect("edit");
+            demo::write_cloud_volume(
+                &cook.source.join(format!("cloud{index}.tvol")),
+                cloud_side(compressed, index),
+                seed,
+            )
+            .expect("edit");
             assert_eq!(cooker.cook_all().expect("recook").failed, []);
             if remote {
                 feed.publish(client.poll().await.expect("fetch edit").expect("new head"));
@@ -527,7 +542,7 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
     };
     let root = Scratch::with_runner_cleanup("lent-texels");
     let loaders = LoaderDrain::default();
-    let cook = fixture(root.path());
+    let cook = fixture(root.path(), compressed);
     let mut cooker = Cooker::open(cook.clone()).expect("cooker");
     assert_eq!(cooker.cook_all().expect("cook").failed, []);
     pollster::block_on(async {
@@ -590,7 +605,12 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
         let old = lease.offered().expect("old");
         let pipelines = host.pipeline_creation_count();
         let bind_groups = witness.lock().expect("witness").bind_groups_created;
-        demo::write_cloud_volume(&cook.source.join("cloud0.tvol"), 128, 98).expect("edit");
+        demo::write_cloud_volume(
+            &cook.source.join("cloud0.tvol"),
+            cloud_side(compressed, 0),
+            98,
+        )
+        .expect("edit");
         assert_eq!(cooker.cook_all().expect("recook").failed, []);
         until(&lease, &mut host, &device, &mut clock, || {
             lease.offered().is_some_and(|set| set.generation == 2)
@@ -645,7 +665,7 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
             for index in 0..12 {
                 demo::write_cloud_volume(
                     &cook.source.join(format!("cloud{index}.tvol")),
-                    128,
+                    cloud_side(compressed, index),
                     seed + index,
                 )
                 .expect("superseding edit");

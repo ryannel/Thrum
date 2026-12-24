@@ -270,9 +270,10 @@ fn a_scene_stands_on_ground_from_a_function() -> Result {
     game.step()?;
     let level = game.level3d();
     for (x, z) in [(0, 0), (-128, 128), (63, 64), (100, -90)] {
+        // The ground is looked for from 32 km up, where a number's steps are 2 mm.
         let height = level.ground_height(x, z).expect("ground");
         assert!(
-            (height - hills(x.into(), z.into())).abs() < 0.001,
+            (height - hills(x.into(), z.into())).abs() < 0.002,
             "{x} {z}"
         );
     }

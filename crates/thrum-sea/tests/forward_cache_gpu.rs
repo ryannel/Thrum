@@ -155,7 +155,8 @@ fn forward_fields_and_full_lean_pyramids(portable: bool, wind: f64) {
     };
     for time in [10.125, 86400.125] {
         let output = h.frame(&spectrum, time, &[], true).expect("submitted");
-        support::check_long(&mut h, &output, &spectrum, time, &[], true);
+        // Each texel of the cache is held to the model below, through the texture that is drawn.
+        support::check_long(&mut h, &output, &spectrum, time, &[], false);
         for index in 0..2 {
             let texture = h.sea.filtered_texture(index).expect("forward texture");
             let width = texture.width() as usize;
@@ -307,8 +308,13 @@ fn check_cache(
             ];
             let cpu = model.forward(rest, time).expect("forward");
             let offset = (level * 5 * 128 * 128 + pixel) * 4;
-            let actual = base[offset + 1] + base[offset + 4 * 128 * 128 * 4 + 2];
-            height = height.max((actual - cpu.displacement[1]).abs());
+            for (axis, expected) in cpu.displacement.into_iter().enumerate() {
+                let actual = base[offset + axis] + base[offset + 4 * 128 * 128 * 4 + axis + 1];
+                assert!((actual - expected).abs() < 0.002, "texture displacement");
+                if axis == 1 {
+                    height = height.max((actual - expected).abs());
+                }
+            }
             for axis in 0..2 {
                 slope = slope.max((base[offset + 128 * 128 * 4 + axis] - cpu.slope[axis]).abs());
             }

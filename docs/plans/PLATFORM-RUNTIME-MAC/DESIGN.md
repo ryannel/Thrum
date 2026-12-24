@@ -89,15 +89,15 @@ before the latest edit. Observing it would make a slider jump back under the pla
 
 ## Rate and resolution
 
-`FrameRateRequest::resolve` in `display_link.rs` chooses the rate. A window asks for its panel's rate, at least 60 Hz.
-Full screen on a panel faster than 60 Hz asks for a **fixed 60 Hz**, because an uneven 80 frames a second looks worse
-than an even 60 ([the
-policy](../APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-60-hz-and-full-resolution-by-default)).
-`Config::mac_frame_rate` forces a fixed 60 or 120. At any fixed rate, which includes all of full screen, the owner
+`FrameRateRequest::resolve` in `display_link.rs` chooses the rate: the panel's own, in a window and full screen, and half
+of it when the governor finds that a fast panel cannot be kept up with ([the
+policy](../APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-the-panels-own-rate)).
+`Config::mac_frame_rate` forces a fixed 60, or the panel's full rate. At any fixed rate, which includes all of full screen, the owner
 refuses a target that has passed or an interval already served, so one refresh never gets two pictures.
 
-A 3D game at full screen on such a panel takes its output scale from `DeviceCapabilities::mac_fullscreen_output_scale`,
-which is native today. 2D is always native, because a sprite scene has one output pixel for each backing pixel.
+A 3D game at full screen on a panel faster than 60 Hz takes its output scale from
+`DeviceCapabilities::mac_fullscreen_output_scale`, which is native, until [the governor finds the graphics chip too
+slow](../APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-the-panels-own-rate). 2D is always native, because a sprite scene has one output pixel for each backing pixel.
 `Config::mac_output_scale` forces a scale.
 
 Extended brightness is on only when `Game::supports_edr` says so, which no SDK game does. `display.rs` samples

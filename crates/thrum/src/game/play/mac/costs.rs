@@ -8,12 +8,13 @@
 
 use std::{
     fs,
+    io::{BufRead as _, Write as _},
     path::Path,
     time::{Duration, Instant},
 };
 
 use thrum_app::offscreen::{Offscreen, open_device};
-use thrum_render::capabilities::OpenedDevice;
+use thrum_render::{capabilities::OpenedDevice, runtime::FrameSample, synthetic::RenderScale};
 
 use super::Hosted;
 
@@ -24,12 +25,12 @@ const WARM: u64 = 60;
 /// Ticks recorded.
 const TICKS: u64 = 240;
 
-/// Draw the picture at `index` half-ticks and keep every frame that completes.
+/// Draw the picture at `index` half-ticks and hand over every frame that completes.
 fn picture(
     offscreen: &mut Offscreen<Hosted>,
     index: u64,
     rate: u64,
-    rows: &mut Vec<serde_json::Value>,
+    mut done: impl FnMut(&FrameSample),
 ) -> Result<u64, Failure> {
     let now = Duration::from_nanos(index * 1_000_000_000 / (2 * rate));
     let report = offscreen.step_at(now)?;
@@ -39,7 +40,7 @@ fn picture(
     let started = Instant::now();
     while offscreen.pending_frames() != 0 {
         if let Some(sample) = offscreen.completed()? {
-            rows.push(super::super::costs::row(&sample));
+            done(&sample);
         } else {
             if started.elapsed() > Duration::from_secs(10) {
                 return Err("a picture's GPU slot did not retire".into());
@@ -48,7 +49,7 @@ fn picture(
         }
     }
     while let Some(sample) = offscreen.completed()? {
-        rows.push(super::super::costs::row(&sample));
+        done(&sample);
     }
     Ok(report.tick)
 }
@@ -97,17 +98,19 @@ pub(super) fn record(hosted: Hosted, output: &Path, extent: [u32; 2]) -> Result<
     } = pollster::block_on(open_device(&hosted))?;
     let rate = u64::from(hosted.rate());
     let mut offscreen = Offscreen::new(hosted.offscreen(), &device, &capabilities, &queue, extent)?;
+    super::settle(&mut offscreen, Duration::ZERO)?;
     offscreen.set_timing_requested(true);
-    let mut warm = Vec::new();
     for index in 1..=2 * WARM {
-        picture(&mut offscreen, index, rate, &mut warm)?;
+        picture(&mut offscreen, index, rate, |_| ())?;
     }
     let settled = resources(&offscreen, &device);
     let start = offscreen.host().world().digest();
     let mut rows = Vec::with_capacity(usize::try_from(2 * TICKS)?);
     let mut digests = serde_json::Map::new();
     for index in 2 * WARM + 1..=2 * (WARM + TICKS) {
-        let tick = picture(&mut offscreen, index, rate, &mut rows)?;
+        let tick = picture(&mut offscreen, index, rate, |sample| {
+            rows.push(super::super::costs::row(sample));
+        })?;
         let counted = tick.saturating_sub(WARM);
         if index % 2 == 0 && (counted == 120 || counted == TICKS) {
             digests.insert(
@@ -132,4 +135,102 @@ pub(super) fn record(hosted: Hosted, output: &Path, extent: [u32; 2]) -> Result<
     });
     fs::write(output, serde_json::to_vec_pretty(&record)?)?;
     Ok(())
+}
+
+/// `--thrum-paired WALK`: draw the launched scene's pictures one at a time as `thrum-bench pairs`
+/// asks for them, in turns with another build of the game (`docs/PAIRED-TIMING.md`).
+pub(super) fn take_turns(hosted: Hosted) -> Result<(), Failure> {
+    let answer = |reply: &serde_json::Value| {
+        let mut out = std::io::stdout().lock();
+        out.write_all(format!("paired-timing {reply}\n").as_bytes())?;
+        out.flush()
+    };
+    let mut hosted = Some(hosted);
+    let mut stage = None;
+    for line in std::io::stdin().lock().lines() {
+        let request: serde_json::Value = serde_json::from_str(&line?)?;
+        let reply = if let Some(prepare) = request.get("prepare") {
+            let hosted = hosted.take().ok_or("prepared twice")?;
+            open_turns(hosted, prepare).map(|(turns, recipe)| {
+                stage = Some(turns);
+                serde_json::json!({"prepared": {"frames": 2 * TICKS, "settings": {"recipe": recipe}}})
+            })
+        } else if let Some(frame) = request.get("draw").and_then(serde_json::Value::as_u64) {
+            stage
+                .as_mut()
+                .ok_or_else(|| "draw came before prepare".into())
+                .and_then(|turns: &mut Turns| turns.draw(frame))
+        } else {
+            return Ok(());
+        };
+        answer(&reply.unwrap_or_else(|why| serde_json::json!({"failed": why.to_string()})))?;
+    }
+    Ok(())
+}
+
+struct Turns {
+    offscreen: Offscreen<Hosted>,
+    rate: u64,
+    output: [u32; 2],
+    // The host's own handle does not keep the queue's submissions coming.
+    _device: (wgpu::Device, wgpu::Queue),
+}
+
+fn open_turns(hosted: Hosted, prepare: &serde_json::Value) -> Result<(Turns, String), Failure> {
+    let output: [u32; 2] = serde_json::from_value(prepare["output"].clone())?;
+    let percent = prepare["scale_percent"].as_u64().unwrap_or(100);
+    let OpenedDevice {
+        device,
+        queue,
+        capabilities,
+        ..
+    } = pollster::block_on(open_device(&hosted))?;
+    let rate = u64::from(hosted.rate());
+    let mut offscreen = Offscreen::new(hosted.offscreen(), &device, &capabilities, &queue, output)?;
+    offscreen.set_timing_requested(true);
+    let scale = RenderScale::STEPS
+        .into_iter()
+        .find(|step| u64::from(step.percent()) == percent)
+        .ok_or("no render scale draws at that percentage")?;
+    if scale != RenderScale::Native {
+        offscreen.host_mut().set_render_scale(scale)?;
+    }
+    for index in 1..=2 * WARM {
+        picture(&mut offscreen, index, rate, |_| ())?;
+    }
+    let recipe = format!("{:?}", capabilities.recipe());
+    Ok((
+        Turns {
+            offscreen,
+            rate,
+            output,
+            _device: (device, queue),
+        },
+        recipe,
+    ))
+}
+
+impl Turns {
+    fn draw(&mut self, frame: u64) -> Result<serde_json::Value, Failure> {
+        let mut drawn = None;
+        let index = 2 * WARM + 1 + frame;
+        picture(&mut self.offscreen, index, self.rate, |sample| {
+            drawn = Some(sample.clone());
+        })?;
+        let sample = drawn.ok_or("the picture did not complete")?;
+        let gpu = sample
+            .gpu_pass_ns
+            .as_ref()
+            .and_then(thrum_render::timing::SceneGpuTimings::timed_pass_span_nanoseconds)
+            .filter(|_| !sample.timing_fault)
+            .ok_or("the picture came back without its GPU time")?;
+        Ok(serde_json::json!({"finished": {
+            "frame": frame,
+            "pose": [sample.tick, sample.presentation_alpha],
+            "output": self.output,
+            "drawn": sample.render_extent,
+            "gpu_ms": gpu / 1e6,
+            "cpu_ms": sample.wall.as_secs_f64() * 1e3,
+        }}))
+    }
 }

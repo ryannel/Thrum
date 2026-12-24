@@ -10,6 +10,7 @@ const MAX_OBSERVATION: Duration = Duration::from_secs(15);
 const MAX_CLIENTS: usize = 8;
 pub(crate) const MAX_REQUESTS: usize = 32;
 const MAX_EVENTS: usize = 256;
+const AWAY: &str = "The game is not attached or has too many requests";
 
 #[derive(Default)]
 pub(super) struct Broker {
@@ -42,9 +43,39 @@ struct Route {
     client: String,
     id: u64,
     watch: bool,
+    /// Whether the game has been given it.
+    sent: bool,
 }
 
 impl Broker {
+    /// A page that has just started exchanges for the first time. The page before it may have taken
+    /// requests along as it went, and nobody will answer those.
+    pub(super) fn joined(&mut self) {
+        self.abandon(|route| route.sent);
+    }
+
+    /// Tell each agent about its requests that no game will answer now. One the game never had can
+    /// be asked again. One it had may have been acted on, so only the agent can judge that.
+    fn abandon(&mut self, lost: impl Fn(&Route) -> bool) {
+        let gone: Vec<_> = self
+            .routes
+            .extract_if(.., |_, route| !route.watch && lost(route))
+            .collect();
+        for (_, route) in gone {
+            let agent = route.client == "mcp" || route.client.starts_with("mcp-attach-");
+            if agent && route.sent {
+                self.reject(
+                    &route.client,
+                    route.id,
+                    "no-answer",
+                    "the game's page was replaced or closed before it answered. Read status before asking again for something that changes the game",
+                );
+            } else if agent {
+                self.reject(&route.client, route.id, "not-attached", AWAY);
+            }
+        }
+    }
+
     pub(super) fn observing(&self) -> bool {
         self.observation.is_some()
     }
@@ -93,6 +124,7 @@ impl Broker {
             observer.events.clear();
             observer.events.push_back(json!({"event": "disconnected"}));
         }
+        self.abandon(|_| true);
         self.routes.clear();
     }
 
@@ -180,7 +212,8 @@ impl Broker {
                 | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
                 | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording" | "input"
                 | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn"
-                | "despawn" | "network" | "set_network" | "frame_costs" | "pixel" | "saves",
+                | "despawn" | "network" | "set_network" | "frame_costs" | "pixel" | "saves"
+                | "screen",
             ) => false,
             // An experiment keeps the world its turn starts from. Reading it changes nothing.
             Some("take_reload_handoff")
@@ -238,12 +271,7 @@ impl Broker {
                 .count()
                 >= MAX_REQUESTS
         {
-            self.reject(
-                client,
-                id,
-                "not-attached",
-                "The game is not attached or has too many requests",
-            );
+            self.reject(client, id, "not-attached", AWAY);
             return;
         }
         self.next_id += 1;
@@ -253,6 +281,7 @@ impl Broker {
                 client: client.to_owned(),
                 id,
                 watch,
+                sent: false,
             },
         );
         message["id"] = self.next_id.into();
@@ -315,6 +344,11 @@ impl Broker {
     }
 
     pub(super) fn outgoing(&mut self) -> VecDeque<String> {
+        if !self.outgoing.is_empty() {
+            for route in self.routes.values_mut() {
+                route.sent = true;
+            }
+        }
         std::mem::take(&mut self.outgoing)
     }
 
@@ -513,6 +547,43 @@ mod tests {
             stops.len(),
             1,
             "only browser-tab watch should be stopped: {stops:?}"
+        );
+    }
+
+    /// A page that reloads takes along what it was given and answers none of it. What it was not
+    /// given yet waits for the page that comes, or is said never to have reached a game.
+    #[test]
+    fn a_reloaded_page_leaves_no_request_without_an_answer() {
+        let ask = |id: u64, request: &str| json!({"client":"mcp","requests":[{"id":id,"request":request}]});
+        let codes = |events: VecDeque<Value>| -> Vec<(u64, String)> {
+            events
+                .iter()
+                .filter_map(|event| {
+                    Some((
+                        event["id"].as_u64()?,
+                        event["error_code"].as_str()?.to_owned(),
+                    ))
+                })
+                .collect()
+        };
+        let mut broker = Broker::default();
+        broker.heard();
+        assert!(broker.poll(&ask(1, "step"), true).unwrap().is_empty());
+        assert_eq!(broker.outgoing().len(), 1);
+        assert!(broker.poll(&ask(2, "status"), true).unwrap().is_empty());
+        broker.joined();
+        let told = codes(broker.take_events("mcp").unwrap());
+        assert_eq!(told, [(1, "no-answer".to_owned())]);
+        let waits = broker.outgoing();
+        assert!(waits.len() == 1 && waits[0].contains("status"));
+
+        // The next page takes longer than the lease, so the game is away meanwhile.
+        assert!(broker.poll(&ask(3, "picture"), true).unwrap().is_empty());
+        broker.disconnect();
+        let told = codes(broker.take_events("mcp").unwrap());
+        assert_eq!(
+            told,
+            [(2, "no-answer".to_owned()), (3, "not-attached".to_owned())]
         );
     }
 }

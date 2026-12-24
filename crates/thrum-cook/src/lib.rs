@@ -15,6 +15,7 @@ mod animation;
 mod audio;
 pub mod breakable;
 mod cas;
+mod cloth;
 mod cooker;
 pub mod demo;
 mod document;
@@ -46,6 +47,7 @@ use std::fmt;
 pub use animation::AnimationCookReport;
 pub use audio::{AudioKind, cook_audio};
 pub use cas::{Cas, Durability};
+pub use cloth::ClothFound;
 pub use cooker::{
     CookConfig, CookReport, Cooker, CookerCapabilities, ProductSpec, SourceSpec,
     capabilities as cooker_capabilities, classify_source, supported_sources,

@@ -1,11 +1,13 @@
 //! Retained inputs for allocating another target ring on the same device.
 
+use crate::capabilities::LampShadowMethod;
+
 use super::{
     AirShadowPrepared, Arc, AtmospherePrepared, BucketRoute, CasterCulling, CloudPrepared,
     ContributionPasses, CullMode, DeviceCapabilities, DirectionalLight, OffscreenTarget,
     PipelineKey, PreparedSynthetic, SdrToneStage, StarPrepared, SyntheticView, TextureClasses,
-    Vec3, VisibilityPrepared, mesh_arena, mesh_route, packed_light_direction, secondary, taau,
-    temporal,
+    Vec3, VisibilityPrepared, camera_culling::CountedSun, mesh_arena, mesh_route,
+    packed_light_direction, secondary, shadow, taau, temporal,
 };
 
 /// Device resources retain their original handles. Only extent-dependent
@@ -34,7 +36,7 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) traced_view: bool,
     pub(super) traced_reflection_view: bool,
     pub(super) uses_shadow_rays: bool,
-    pub(super) lamp_maps: bool,
+    pub(super) lamp_maps: Option<LampShadowMethod>,
     pub(super) screen_occlusion: Option<super::screen_occlusion::Pipelines>,
     pub(super) bloom: Option<super::camera_bloom::BloomPipelines>,
     pub(super) eye: Option<super::camera_eye::EyePipelines>,
@@ -100,7 +102,7 @@ impl PreparedSynthetic {
             traced_view: self.traced_view.is_some(),
             traced_reflection_view: self.traced_reflection_view.is_some(),
             uses_shadow_rays: self.uses_shadow_rays(),
-            lamp_maps: self.lamp_shadows.is_some(),
+            lamp_maps: self.shadow_selection.lamps,
             screen_occlusion: self
                 .screen_occlusion
                 .as_ref()
@@ -225,7 +227,7 @@ impl PreparedSynthetic {
             probes.update(
                 queue,
                 Vec3::from(view.camera_position()),
-                !history_valid,
+                view.camera_cut(),
                 Vec3::from_slice(&light_data.direction_to_light[..3]),
                 Vec3::from_slice(&light_data.irradiance[..3]),
             );
@@ -274,6 +276,28 @@ impl PreparedSynthetic {
 }
 
 impl SyntheticTargetInputs {
+    /// The caster lists whose counts are read back: every cascade's, and the height map's.
+    pub(super) fn counted_suns(&self) -> Vec<CountedSun> {
+        if self.caster_culling.is_none() || self.visibility.is_none() {
+            return Vec::new();
+        }
+        let outlined = |cascade: u32| cascade < self.sun_outline_count;
+        (0..self.sun_cascade_count)
+            .map(|cascade| CountedSun {
+                list: cascade as usize,
+                layers: if outlined(cascade) {
+                    crate::shader_constants::SUN_OUTLINE_SAMPLES
+                } else {
+                    1
+                },
+            })
+            .chain(std::iter::once(CountedSun {
+                list: shadow::HEIGHT_LAYER,
+                layers: 1,
+            }))
+            .collect()
+    }
+
     pub(super) fn camera_culling(&self) -> CullMode {
         self.visibility
             .as_ref()

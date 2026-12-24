@@ -178,5 +178,9 @@ To time programs that `scripts/paired_timing.py` doesn't build, write a plan and
 To hold more versions against the first in the same run, list them under `"others"`. Each gets a report of its own, in
 the folders `2`, `3` and so on, and they share the copy's launches.
 
+A game made with the SDK is already such a program. Launch it with `--thrum-paired WALK --thrum-scene 'Town'` and it
+draws the first four seconds of that scene two pictures a tick, so one plan times two builds of any game, or one build at
+two sizes. `examples/town` and `examples/lamplight` are there to be timed this way.
+
 The folder then holds `report.md`, `report.json`, every frame in `record.json`, and what each program printed on
 standard error.

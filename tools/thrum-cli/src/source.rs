@@ -7,6 +7,11 @@ use crate::refusal::Refusal;
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const REVISION: &str = env!("THRUM_TOOL_REVISION");
 pub(crate) const SDK: &str = env!("THRUM_SDK_PACKAGE");
+/// The Rust this engine is built and tested with, which every new game names too.
+pub(crate) const COMPILER: &str = env!("THRUM_COMPILER");
+/// The outside crates this engine is built and tested with. A new game starts from these versions, so that it gets
+/// the wasm-bindgen its web tool reads, and nothing newer that nobody here has built. Cargo drops what it does not use.
+pub(crate) const VERSIONS: &str = include_str!(concat!(env!("OUT_DIR"), "/engine.lock"));
 pub(crate) const PACKAGED: &str = env!("THRUM_TOOL_PACKAGED");
 pub(crate) const URL: &str = env!("THRUM_TOOL_SOURCE");
 

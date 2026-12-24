@@ -19,8 +19,10 @@ thrum-asset-gpu::it	await_drawn::a_loader_failure_ends_the_wait	feature:thrum-as
 thrum-asset-gpu::it	await_drawn::waiting_draws_frames_until_content_is_drawn_and_reads_nothing_back	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_fault_gpu::staging_fill_failure_frees_slot_retains_set_and_next_publication_recovers	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_texture_quality::every_compressed_product_level_clears_the_quality_floor_and_substitutes_do_not	workspace
-thrum-asset-gpu::it	cooked_view_gpu::a_cooked_view_matches_the_ordinary_camera_on_each_draw_path	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::a_cooked_view_matches_the_ordinary_camera_drawn_directly	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::a_cooked_view_matches_the_ordinary_camera_drawn_indirectly	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::foliage_keeps_both_faces_lit_through_edge_on	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::maps_fallback::first_submission_keeps_the_ordered_members_resident_maps_receiver	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_direct	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_indirect	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
@@ -28,6 +30,7 @@ thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_hook_that_writes_non_fin
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_old_request_direct	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_old_request_indirect	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::requests_before_the_first_frame_draw_the_newest_hook_on_each_path	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::model_instances::a_cloak_is_drawn_where_its_points_are	workspace
 thrum-asset-gpu::it	cooked_view_gpu::model_instances::a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once	workspace
 thrum-asset-gpu::it	cooked_view_gpu::model_materials::a_model_draws_the_materials_in_its_own_file	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	drawn_publication::remote_feed_reports_the_head_its_drawn_set_was_fetched_with	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
@@ -99,6 +102,8 @@ thrum-clouds::it	weather_volume_gpu::weather_volume_reseeds_after_a_cut_a_backwa
 thrum-cook::it	edit_to_visible::texture_and_mesh_edits_become_visible_without_reuploading_unchanged_products	workspace
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::attached_tests::parts_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
+thrum-engine	game::play::hosted::culling_tests::solids_out_of_sight_are_not_drawn	feature:thrum-engine:multiplayer,dev, workspace
+thrum-engine	game::play::hosted::draw_shapes_tests::a_storm_closes_the_sky_on_metal	ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_scenes_3d_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_shapes_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
@@ -306,6 +311,9 @@ thrum-render	synthetic::tests::forward_observation_gpu::forward_observation_gpu_
 thrum-render	synthetic::tests::motion::metal_perspective_geometry_sky_and_stars_are_zero_under_static_jitter	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::motion::metal_sky_pan_and_solar_sidereal_phase_match_independent_projection	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::motion::metal_static_jitter_is_zero_at_every_texel_and_motion_control_is_nonzero	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::probe_volume_gpu::a_room_is_lit_at_once_follows_its_door_and_may_be_made_of_planes_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::probe_volume_gpu::a_still_room_with_a_lamp_close_to_a_wall_never_flashes_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::probe_volume_gpu::a_wall_over_stacked_crates_has_no_black_wedge_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_candidate_fallback_draws_on_both_recipes_with_probe_volume_lifecycle_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_does_not_fill_the_depth_behind_a_thin_post	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_draws_contact_and_preserves_open_ground_with_screen_bounce_gpu	feature:thrum-render:creation-counters, workspace
@@ -364,6 +372,7 @@ thrum-render::it	gpu::sun_cascades_shadow_near_and_far_receivers_from_off_camera
 thrum-render::it	gpu::two_submitted_views_keep_their_own_camera_and_exposure_pixels	feature:thrum-render:creation-counters, workspace
 thrum-render::it	graph_kinds::metal_every_texel_every_mip_all_scopes_resize_and_replacement	feature:thrum-render:creation-counters, workspace
 thrum-render::it	graph_kinds::the_graphs_of_a_device_with_no_optional_feature_match_their_record	feature:thrum-render:creation-counters, workspace
+thrum-render::it	haze_scale_gpu::clouds_keep_a_low_sun_exposed_as_an_open_sky_is	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::ground_fog_sun_visibility	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::metal_clear_is_identity_and_clouds_scale_only_solar_scatter	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::sky_overlay_with_sun_path	feature:thrum-render:creation-counters, workspace
@@ -376,6 +385,7 @@ thrum-render::it	metalfx_fallback::rejection_uses_prepared_taau_and_reports_why	
 thrum-render::it	metalfx_reset::acquisition_and_submission_reset_native_history	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::device_replacement_resets_native_history	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::metalfx_motion_and_jitter_signs_match_translating_edges	feature:thrum-render:creation-counters, workspace
+thrum-render::it	metalfx_reset::still_edges_are_smooth_and_stay_still	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metallib_keys::mismatched_metallib_keys_fall_back_before_drawing	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metallib_reflection::metallib_dispatch_uses_the_wgsl_stage_record	feature:thrum-render:creation-counters, workspace
 thrum-render::it	native_segment::locked_wgpu_refuses_raw_then_wgpu_even_for_noop_raw_callback	feature:thrum-render:creation-counters, workspace
@@ -389,6 +399,7 @@ thrum-render::it	prepared_paths::forced_refresh_changes_the_budget_and_keeps_ren
 thrum-render::it	prepared_paths::lost_device_rebuilds_a_separate_generation_before_play	feature:thrum-render:creation-counters, workspace
 thrum-render::it	prepared_paths::metalfx_resize_builds_only_on_the_extent_worker	feature:thrum-render:creation-counters, workspace
 thrum-render::it	prepared_paths::replaced_surface_lease_reuses_ready_scene_and_history	feature:thrum-render:creation-counters, workspace
+thrum-render::it	prepared_paths::the_wait_for_a_drawable_is_not_the_processors_work	feature:thrum-render:creation-counters, workspace
 thrum-render::it	presenter_single_path::resize_and_rotation_compile_only_host_graphs_and_present_once	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_ambient_knob_gpu::ambient_extent_is_live_and_off_restores_the_prior_frame	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_ambient_knob_gpu::ambient_keeps_the_existing_forward_contributor_targets	feature:thrum-render:creation-counters, workspace
@@ -400,6 +411,7 @@ thrum-render::it	ray_hit_radiance_gpu::radiance_at_a_hit_matches_scene_geometry_
 thrum-render::it	ray_hit_radiance_selection_gpu::hit_radiance_selection_fallback_and_device_replacement	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_instances_seam::metal::a_contribution_offers_scene_membership_after_upload_without_any_draw	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_lamp_shadow_gpu::metal::direct_lamps_obey_distance_overlap_and_quality	feature:thrum-render:creation-counters, workspace
+thrum-render::it	ray_light_timing_gpu::frames_that_fill_the_light_and_frames_that_do_not_are_both_timed	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_quality_knobs_gpu::ray_quality_knobs_declare_and_respect_invalidation_without_allocating	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_request_gpu::metal::mac_launch_admits_rays_and_keeps_the_original_recipe_on_fallback	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_shadow_band_gpu::terminator::terminator_excuses_only_the_first_crossing	feature:thrum-render:creation-counters, workspace
@@ -549,6 +561,7 @@ thrum-water::it	interaction_gpu::endpoint_clock_keeps_discarded_and_capture_fram
 thrum-water::it	interaction_gpu::impact_is_applied_once_at_the_named_tick_and_scales_with_impulse	workspace
 thrum-water::it	interaction_gpu::moving_pressure_answers_from_its_submitted_endpoints	workspace
 thrum-water::it	map_gpu::continuous_map_matches_the_cpu_at_scattered_points_and_shores_and_stage_ramp	workspace
+thrum-water::it	prepared_in_place_gpu::effects_prepared_in_place_leave_a_scene_its_rays_and_bounced_light	workspace
 thrum-water::it	query_gpu::chart_queries_keep_both_tick_pages_and_sample_their_own_stage	workspace
 thrum-water::it	query_gpu::mailbox_samples_the_gale_at_its_use_tick	workspace
 thrum-water::it	query_gpu::tick_stage_carry_uses_the_last_submitted_gale_view	workspace
@@ -758,6 +771,8 @@ v1-game::it	view_volume::view_volume_sky_gpu::metal_sky_applies_the_sampled_term
 v1-game::it	wet_provider_gpu::registered_dry_wetness_preserves_default_game_pixels	workspace
 water-scene::it	bodies_gpu::no_lower_sea_sheet_is_hidden_under_the_lake	workspace
 water-scene::it	bodies_gpu::submitted_island_has_the_maps_bodies_and_no_bridge_over_the_ridge	workspace
+water-scene::it	capabilities_gpu::a_breaking_sea_draws_the_same_shore_with_a_depth_draw_first	workspace
+water-scene::it	capabilities_gpu::a_submerged_panel_fades_smoothly_to_the_horizon	workspace
 water-scene::it	capabilities_gpu::an_omitted_wave_field_leaves_the_map_and_body_query_running	workspace
 water-scene::it	capabilities_gpu::see_through_water_gathers_a_submerged_panel_without_reflections	workspace
 water-scene::it	capabilities_gpu::wave_only_and_full_open_sea_have_the_same_submitted_colour	workspace
@@ -777,7 +792,15 @@ water-scene::it	channel_gpu::submitted_channel_depth_follows_the_chart_and_both_
 water-scene::it	cloud_shade_gpu::cloud_factor_is_linear_in_direct_sun_and_keeps_sky_light	workspace
 water-scene::it	cloud_shade_gpu::the_foam_residual_at_half_sun_keeps_its_sky_term	workspace
 water-scene::it	clouds_ground_gpu::the_island_ground_keeps_its_shore_and_takes_each_accepted_lake_stage	workspace
+water-scene::it	clouds_sea_gpu::a_launch_stirs_the_mist_and_its_light	workspace
+water-scene::it	clouds_sea_gpu::a_ridge_lens_shades_only_what_lies_below_it	workspace
+water-scene::it	clouds_sea_gpu::an_overcast_deck_hides_the_stars	workspace
+water-scene::it	clouds_sea_gpu::direct_sunlight_through_cloud_streets_matches_its_own_integral	workspace
+water-scene::it	clouds_sea_gpu::direct_sunlight_through_open_weather_matches_its_own_integral	workspace
+water-scene::it	clouds_sea_gpu::direct_sunlight_under_a_storm_matches_its_own_integral	workspace
 water-scene::it	clouds_sea_gpu::sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport	workspace
+water-scene::it	clouds_sea_gpu::stars_shine_through_a_clear_night	workspace
+water-scene::it	clouds_selection_gpu::a_storm_front_keeps_its_parcels_and_pass_order_at_every_quality	workspace
 water-scene::it	clouds_selection_gpu::sea_weather_is_opt_in_and_submitted_after_water	workspace
 water-scene::it	controls::field_overlay_restores_the_same_submitted_water_when_disabled	workspace
 water-scene::it	controls::fixed_endpoints_admit_or_coalesce_the_same_high_lake_drag	workspace
@@ -790,10 +813,13 @@ water-scene::it	falls_gpu::a_uniform_sampled_chart_uses_the_single_current_resou
 water-scene::it	falls_gpu::metal_map_agrees_with_the_model_down_the_rock_below_a_brink	workspace
 water-scene::it	falls_gpu::sheet_draws_before_the_gather_and_writes_temporal_inputs	workspace
 water-scene::it	falls_gpu::the_metal_gather_reads_translucent_water_over_the_unchanged_opaque_depth	workspace
+water-scene::it	floating_gpu::a_calm_fleet_drains_metal_answers_and_stays_at_rest	workspace
+water-scene::it	floating_gpu::a_gale_fleet_drains_metal_answers_and_rides_the_waves	workspace
 water-scene::it	floating_gpu::a_gale_keeps_the_fleet_in_contact_on_metal_at_fifteen_metres_per_second	ignored:workspace, long:water-scene:it::floating_gpu:release
 water-scene::it	floating_gpu::a_gale_keeps_the_fleet_in_contact_on_metal_at_five_metres_per_second	ignored:workspace, long:water-scene:it::floating_gpu:release
 water-scene::it	floating_gpu::a_gale_keeps_the_fleet_in_contact_on_metal_at_rest	ignored:workspace, long:water-scene:it::floating_gpu:release
-water-scene::it	floating_gpu::running_scene_drains_metal_answers_and_draws_the_fleet	workspace
+water-scene::it	floating_gpu::a_wet_deck_joint_keeps_an_unbroken_highlight	workspace
+water-scene::it	floating_gpu::rain_darkens_a_moving_deck	workspace
 water-scene::it	flow_bands_gpu::map_without_flow_keeps_the_pre_wp5_graph_and_storage	workspace
 water-scene::it	flow_bands_gpu::submitted_calm_surface_and_mailbox_follow_the_current	workspace
 water-scene::it	flow_bands_gpu::submitted_depth_tracks_running_water_in_calm	workspace
@@ -809,6 +835,7 @@ water-scene::it	frame_contract_gpu::tick_and_repeat_motion_follow_the_cpu_surfac
 water-scene::it	gather_gpu::calm_deep_chart_and_basin_reflect_an_unregistered_panel	workspace
 water-scene::it	gather_gpu::gather_admits_visible_bodies_and_preserves_the_waterless_graph	workspace
 water-scene::it	gather_gpu::gather_skips_a_deep_rough_basin_and_keeps_visible_readers	workspace
+water-scene::it	gather_gpu::incident_samples_reach_the_window_edges	workspace
 water-scene::it	gather_gpu::rough_deep_chart_and_basin_skip_the_gather	workspace
 water-scene::it	gather_gpu::scenery_in_front_of_a_registered_reflection_stays_in_front	workspace
 water-scene::it	governor_gpu::water_governor_steps_down_and_recovers_without_changing_queries	workspace
@@ -854,8 +881,14 @@ water-scene::it	mirror_capability_gpu::omitted_capability_and_live_knob_endpoint
 water-scene::it	mirror_lookup_gpu::flat_scenery_projects_through_the_jittered_mirror	workspace
 water-scene::it	mirror_units_gpu::high_exposure_far_panel	workspace
 water-scene::it	mirror_units_gpu::high_exposure_near_panel	workspace
+water-scene::it	mirror_units_gpu::high_exposure_panel_through_mist	workspace
+water-scene::it	mirror_units_gpu::high_exposure_roof_shadow_in_mist	workspace
+water-scene::it	mirror_units_gpu::high_exposure_roof_shadow_in_mist_with_twice_the_slices	workspace
 water-scene::it	mirror_units_gpu::low_exposure_far_panel	workspace
 water-scene::it	mirror_units_gpu::low_exposure_near_panel	workspace
+water-scene::it	mirror_units_gpu::low_exposure_panel_through_mist	workspace
+water-scene::it	mirror_units_gpu::low_exposure_roof_shadow_in_mist	workspace
+water-scene::it	mirror_units_gpu::low_exposure_roof_shadow_in_mist_with_twice_the_slices	workspace
 water-scene::it	mirror_views_gpu::two_viewports_draw_and_keep_level_identity	workspace
 water-scene::it	optics_once_gpu::gather_applies_exposure_and_aerial_transport_once	workspace
 water-scene::it	plunge_gpu::running_lip_feeds_the_pool_and_the_dry_sample_feeds_nothing	workspace
@@ -869,6 +902,7 @@ water-scene::it	rain_bands_gpu::surface_gain_uses_depth_and_the_soft_roof_edge	w
 water-scene::it	rain_bands_gpu::the_moving_surface_filters_and_removes_live_rain	workspace
 water-scene::it	rain_capabilities_gpu::a_dry_receiver_restores_the_hollows_without_attaching_film	workspace
 water-scene::it	rain_capabilities_gpu::a_wet_receiver_replaces_its_bands_fine_rings_and_film	workspace
+water-scene::it	rain_capabilities_gpu::quality_changes_the_impacts_drawn_and_no_physical_rain	workspace
 water-scene::it	rain_controls_gpu::rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history	workspace
 water-scene::it	rain_mirror_gpu::a_dry_shelf_cannot_set_the_plane_inside_a_served_band	workspace
 water-scene::it	rain_mirror_gpu::a_ridge_keeps_hidden_water_out_of_the_only_mirror_view	workspace

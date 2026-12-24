@@ -21,7 +21,11 @@ fn samples(draw: &Fixture, texture: &wgpu::Texture, channel: usize) -> Vec<f32> 
         .collect()
 }
 
-pub(super) fn check(device: &super::Device) {
+pub(super) fn a_launch_stirs_the_mist_and_its_light() {
+    let Some(gpu) = thrum_test_support::gpu("mist over a lake", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    let device = crate::support::device(&gpu);
     let [still, stirred] = ["crossing.control", "crossing"].map(|name| {
         let take = name.parse::<Passage>().expect("lake passage");
         let scene = take.build(true).expect("mist over lake");

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::{
     ProcessEnvironment, Result,
-    args::{GameCommand, Mode},
+    args::{Cook, GameCommand, Mode},
     command_table::{CommandTable, McpContext, McpRun},
     launch::{self, AgentGame},
     prepared_game,
@@ -30,6 +30,9 @@ pub(super) mod trace;
 const PROTOCOL: &str = "2025-11-25";
 const POLL: Duration = Duration::from_millis(12);
 const DEADLINE: Duration = Duration::from_secs(15);
+/// How long to go on asking a game that is away. A page in Chrome is, from its reload until the new
+/// one has started.
+const REJOIN: Duration = Duration::from_secs(10);
 /// How long a trace's replay may commit no tick before the tool gives up on it. A replay of any
 /// length succeeds while it keeps committing ticks.
 const TRACE_SILENCE: Duration = Duration::from_secs(15);
@@ -140,6 +143,7 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     }
     let png = match name {
         "picture" => result.get_mut("result"),
+        "screen" => result.get_mut("picture"),
         "experiment" if failed => result.pointer_mut("/running/frame"),
         _ => None,
     }
@@ -247,13 +251,37 @@ impl<'a> Session<'a> {
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
-                let outcome = self.checked_call(name, arguments);
-                let result = outcome.unwrap_or_else(|error| refusal::document(error.as_ref()));
+                let result = self.guarded_call(name, arguments);
                 tool_result(name, result)
             }
             _ => return Some(rpc_error(id, -32601, "Method not found")),
         };
         Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
+    }
+
+    /// Run a tool and answer with its result or its refusal. A fault inside the tool is a refusal
+    /// too: the session and the game in it are worth more than one answer.
+    fn guarded_call(&mut self, name: &str, arguments: Value) -> Value {
+        let call = std::panic::AssertUnwindSafe(|| {
+            self.checked_call(name, arguments)
+                .unwrap_or_else(|error| refusal::document(error.as_ref()))
+        });
+        std::panic::catch_unwind(call).unwrap_or_else(|fault| {
+            let why = fault
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| fault.downcast_ref::<&str>().copied())
+                .unwrap_or("no message");
+            let running = if self.running.is_some() {
+                "The session and its game go on: `status` shows where it stands"
+            } else {
+                "The session goes on"
+            };
+            let told = format!(
+                "`{name}` failed inside the tool: {why}. {running}. This is a fault in thrum, not in your game: the same call will fail again, so use other arguments or another tool, and report it with this message"
+            );
+            refusal::document(&Refusal::new("tool-fault", told).with("tool", name))
+        })
     }
 
     /// Run a tool whose arguments fit its schema. Everything else is refused here, at once.
@@ -377,7 +405,8 @@ impl<'a> Session<'a> {
 
     fn call(&mut self, name: &str, input: Value) -> Result<Value> {
         let automatic = self.auto_reload
-            && (name == "picture" || name == "time" && input["operation"] == "step");
+            && (matches!(name, "picture" | "screen")
+                || name == "time" && input["operation"] == "step");
         if name == "reload" || automatic {
             if let Some(Connection::Scene(_)) = &self.running {
                 return Err(Refusal::new(
@@ -406,6 +435,7 @@ impl<'a> Session<'a> {
             {
                 return self.picture(&input);
             }
+            "screen" => return self.screen(input),
             "start" => return self.start(&input),
             "experiment" => return Ok(self.experiment(&input)),
             "trace_input" => return Ok(self.query_trace(&input)),
@@ -414,7 +444,7 @@ impl<'a> Session<'a> {
                 self.events.clear();
                 return Ok(json!({"stopped": stopped}));
             }
-            "check" => return Ok(self.check()),
+            "check" => return Ok(self.check(input["cook"] == true)),
             "scenes" => return self.scenes(),
             "settings" if input["operation"] == "set" => return self.set_setting(input),
             "catalog" => return self.catalog(&input),
@@ -531,6 +561,22 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Work the screen, and add a picture of what came of it.
+    fn screen(&mut self, mut input: Value) -> Result<Value> {
+        let picture = input
+            .as_object_mut()
+            .and_then(|input| input.remove("picture"));
+        let mut reply = self.wire("screen", input)?;
+        if picture == Some(Value::Bool(true)) && reply.get("error").is_none() {
+            let shown = self.wire("picture", json!({}))?;
+            if shown.get("error").is_some() {
+                return Ok(shown);
+            }
+            reply["picture"] = shown["result"].clone();
+        }
+        Ok(reply)
+    }
+
     /// A picture that may step the ticks it serves and carry its frame cost report.
     fn picture(&mut self, input: &Value) -> Result<Value> {
         let Some(step) = input
@@ -626,6 +672,7 @@ impl<'a> Session<'a> {
             self.serial += 1;
             request["id"] = self.serial.into();
         }
+        let asked_for = pending.clone();
         let mut answers = vec![Value::Null; pending.len()];
         let requests = pending
             .iter()
@@ -653,13 +700,19 @@ impl<'a> Session<'a> {
                     continue;
                 }
                 message["session"] = self.generation.into();
-                if message["event"] == "disconnected" && requests == "status" {
-                    self.remember(message);
-                    return Err(Refusal::new(
-                        "no-answer",
-                        "the game disconnected before answering status",
-                    )
-                    .into());
+                let index = message["id"]
+                    .as_u64()
+                    .filter(|_| message.get("event").is_none())
+                    .and_then(|id| id.checked_sub(first))
+                    .and_then(|index| usize::try_from(index).ok());
+                let missed = message["error_code"] == "not-attached"
+                    || message["error_code"] == "no-answer" && requests == "status";
+                if missed
+                    && start.elapsed() < REJOIN.min(deadline)
+                    && let Some(request) = index.and_then(|index| asked_for.get(index))
+                {
+                    pending.push(request.clone());
+                    continue;
                 }
                 if message.get("error_code").is_some() {
                     if self.errors.len() == MAX_EVENTS {
@@ -667,9 +720,7 @@ impl<'a> Session<'a> {
                     }
                     self.errors.push_back(message.clone());
                 }
-                if message.get("event").is_none()
-                    && let Some(id) = message["id"].as_u64()
-                    && let Some(index) = id.checked_sub(first).and_then(|i| usize::try_from(i).ok())
+                if let Some(index) = index
                     && let Some(slot) = answers.get_mut(index)
                 {
                     *slot = message;
@@ -708,6 +759,7 @@ impl<'a> Session<'a> {
                 .into());
             }
             match &self.running {
+                _ if !pending.is_empty() => thread::sleep(POLL * 4),
                 Some(Connection::Owned(game)) => game
                     .tools
                     .bridge
@@ -740,9 +792,17 @@ impl<'a> Session<'a> {
 
     /// Start an engine scene, which draws off-screen and stands at tick 0.
     fn start_scene(&mut self, scene: &crate::scene::Package, input: &Value) -> Result<Value> {
-        let game_only = ["scene", "record", "host", "join", "auto_reload"]
-            .into_iter()
-            .find(|name| input.get(name).is_some_and(|value| *value != false));
+        let game_only = [
+            "scene",
+            "record",
+            "host",
+            "join",
+            "auto_reload",
+            "slots",
+            "sound",
+        ]
+        .into_iter()
+        .find(|name| input.get(name).is_some_and(|value| *value != false));
         if let Some(name) = game_only {
             return Err(Refusal::new(
                 "invalid-arguments",
@@ -801,7 +861,7 @@ impl<'a> Session<'a> {
         error
     }
 
-    fn check(&self) -> Value {
+    fn check(&self, cook: bool) -> Value {
         let running = match &self.running {
             Some(Connection::Scene(scene)) => Some(scene.folder.as_str()),
             _ => None,
@@ -819,6 +879,11 @@ impl<'a> Session<'a> {
             mode: Mode::Check,
             mcp: true,
             json: true,
+            cook: match (cook, self.running.is_some()) {
+                (false, _) => Cook::Refuse,
+                (true, true) => Cook::Names,
+                (true, false) => Cook::All,
+            },
             ..GameCommand::default()
         };
         match prepared_game(
@@ -885,6 +950,19 @@ impl<'a> Session<'a> {
                 "auto_reload requires an owned solo session without an explicit recording".into(),
             );
         }
+        let of_a_new_run = ["slots", "sound"]
+            .into_iter()
+            .find(|name| input.get(name).is_some());
+        if let Some(name) = of_a_new_run
+            && matches!(target, "attach" | "chrome-webgpu")
+        {
+            return Err(Refusal::new(
+                "invalid-arguments",
+                format!("start: `{name}` is for the targets offscreen and mac-metal"),
+            )
+            .with("field", name)
+            .into());
+        }
         if target == "attach" {
             return self.attach(input);
         }
@@ -940,11 +1018,7 @@ impl<'a> Session<'a> {
             command
                 .game_args
                 .extend(self.environment.sound_tap.iter().cloned());
-            if let Some(slots) = &self.slots {
-                command
-                    .game_args
-                    .extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
-            }
+            command.game_args.extend(self.players_things(input));
         }
         if let Some(path) = replay {
             let dimension = |axis: &str| {
@@ -1034,6 +1108,20 @@ impl<'a> Session<'a> {
     }
 
     /// Watch the game a `thrum run` already holds.
+    /// Where a Mac run keeps its slots and whether it is heard, when `start` or the session says.
+    fn players_things(&self, input: &Value) -> Vec<String> {
+        let mut arguments = Vec::new();
+        let asked = input["slots"].as_str().map(|folder| self.game.join(folder));
+        if let Some(slots) = asked.as_ref().or(self.slots.as_ref()) {
+            arguments.extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
+        }
+        if let Some(sound) = input["sound"].as_bool() {
+            let sound = if sound { "on" } else { "off" };
+            arguments.extend(["--thrum-sound".into(), sound.into()]);
+        }
+        arguments
+    }
+
     fn attach(&mut self, input: &Value) -> Result<Value> {
         let (address, timeout) = attachment(self.game, input)?;
         let socket: std::net::SocketAddr = address
@@ -1169,8 +1257,81 @@ fn poll_attached(
 
 #[cfg(test)]
 mod tests {
-    use super::tool_result;
-    use serde_json::json;
+    use std::{thread, time::Duration};
+
+    use serde_json::Value;
+
+    use super::{CommandTable, Path, ProcessEnvironment, Session, json, tool_result};
+    use crate::tools_page;
+
+    /// A page in Chrome is away while it reloads. The agent's next request waits for it, and an
+    /// agent that asks for the status hears it although the old page took the question along.
+    #[test]
+    fn the_first_request_after_a_reload_reaches_the_new_page() -> crate::Result<()> {
+        let folder = std::env::temp_dir().join(format!("thrum-mcp-reload-{}", std::process::id()));
+        let tools = tools_page::Server::start(&folder, true, &tools_page::Browser::default())?;
+        let table = CommandTable::builtin_table()?;
+        let environment = ProcessEnvironment::default();
+        let mut session = Session::new(&table, &folder, &environment);
+        let bridge = tools.bridge.clone();
+        // One page's life: it says hello, answers so many requests by its name, and is gone.
+        let page = move |name: &'static str, wait: u64, answers: usize| {
+            let bridge = bridge.clone();
+            thread::spawn(move || {
+                thread::sleep(Duration::from_millis(wait));
+                bridge.joined();
+                let mut told = String::new();
+                for _ in 0..answers {
+                    let asked = loop {
+                        let asked = bridge.exchange(told.as_bytes());
+                        told.clear();
+                        if !asked.is_empty() {
+                            break asked;
+                        }
+                        thread::sleep(Duration::from_millis(5));
+                    };
+                    let asked: Value = serde_json::from_str(&asked).expect("one request");
+                    told =
+                        json!({"id":asked["id"],"result":{"page":name,"asked":asked["request"]}})
+                            .to_string();
+                }
+                bridge.exchange(told.as_bytes())
+            })
+        };
+        let first = page("first", 0, 1);
+        first_exchange(&tools.bridge);
+        let attached = session.attach(&json!({"tools_url": tools.address}))?;
+        assert_eq!(attached["status"]["result"]["page"], "first");
+        first.join().expect("the first page");
+
+        // `thrum run` replaced the page, and the next one starts a while later.
+        tools.bridge.reset();
+        let second = page("second", 150, 1);
+        let answer = session.wire("status", json!({}))?;
+        assert_eq!(answer["result"]["page"], "second", "{answer}");
+        second.join().expect("the second page");
+
+        // The player reloaded it by hand, and the page that went took a question along.
+        let third = page("third", 150, 2);
+        let bridge = tools.bridge.clone();
+        let taken = thread::spawn(move || while bridge.exchange(&[]).is_empty() {});
+        let answer = session.wire("status", json!({}))?;
+        assert_eq!(answer["result"]["page"], "third", "{answer}");
+        taken.join().expect("the page that went");
+        let answer = session.wire("census", json!({}))?;
+        assert_eq!(answer["result"]["asked"], "census", "{answer}");
+        third.join().expect("the third page");
+        drop(session);
+        drop(tools);
+        std::fs::remove_dir_all(folder)?;
+        Ok(())
+    }
+
+    fn first_exchange(bridge: &tools_page::Bridge) {
+        while !bridge.ready() {
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
 
     #[test]
     fn only_a_picture_moves_png_bytes_to_image_content() {
@@ -1185,5 +1346,21 @@ mod tests {
         );
         assert_eq!(picture["content"][1]["type"], "image");
         assert_eq!(picture["content"][1]["data"], "value");
+    }
+
+    #[test]
+    fn a_run_keeps_its_slots_and_is_heard_as_start_says() {
+        let table = CommandTable::default_table().unwrap();
+        let environment = ProcessEnvironment::default();
+        let mut session = Session::new(&table, Path::new("/games/marble"), &environment);
+        assert_eq!(session.players_things(&json!({})), [""; 0]);
+        let asked = session.players_things(&json!({"slots": "fresh", "sound": true}));
+        let folder = ["--thrum-slot-directory", "/games/marble/fresh"];
+        assert_eq!(asked, [folder[0], folder[1], "--thrum-sound", "on"]);
+        // A session with a folder of its own uses it until `start` names another.
+        session.slots = Some("/session".into());
+        let kept = session.players_things(&json!({"sound": false}));
+        assert_eq!(kept, [folder[0], "/session", "--thrum-sound", "off"]);
+        assert_eq!(session.players_things(&json!({"slots": "fresh"})), folder);
     }
 }

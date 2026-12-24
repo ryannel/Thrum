@@ -336,7 +336,7 @@ fn aerial_storage_matches_float32_transport_and_consumer_units() {
             packed[16..20].copy_from_slice(&[0.0, 245.0, 0.0, 245.0]);
             let (sin, cos) = degrees.to_radians().sin_cos();
             packed[20..24].copy_from_slice(&[cos, sin, 0.0, 127_000.0]);
-            packed[24..28].copy_from_slice(&[1.0, 1.0, 1.0, 1.0 / 1024.0]);
+            packed[24..28].copy_from_slice(&[1.0, 1.0, 1.0, 0.0]);
             queue.write_buffer(
                 &atmosphere.uniform,
                 0,

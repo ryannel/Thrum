@@ -17,6 +17,7 @@
 // platform-only tests: they drive the winit and AppKit shell, which exists only on macOS.
 #[cfg(target_os = "macos")]
 mod app;
+pub mod arguments;
 /// Bounded submitted-image sink shared by native platform adapters.
 #[cfg(any(
     target_os = "macos",
@@ -79,9 +80,9 @@ pub use app::InterfaceScript;
 pub use app::{
     DisplayOverride, DisplayOverrideError, ExtentWindow, GovernorProof, REPORT_VARIABLE,
     ScaleReplay, TransitionArm, WindowDisplayOptions, WindowExtentCapture, WindowGame,
-    WindowQualification, WindowTransitionProof, run, run_until_closed, run_with_display,
-    run_with_extent_capture, run_with_qualification, run_with_qualification_and_display,
-    run_with_transition_proof, thermal_state,
+    WindowQualification, WindowTransitionProof, run, run_full_screen_check, run_until_closed,
+    run_with_display, run_with_extent_capture, run_with_qualification,
+    run_with_qualification_and_display, run_with_transition_proof, thermal_state,
 };
 #[cfg(feature = "interface")]
 pub use game::OutputMetrics;

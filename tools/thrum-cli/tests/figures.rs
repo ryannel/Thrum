@@ -9,25 +9,28 @@ use thrum_test_support::Scratch;
 
 use rules::{Walk, Walker, yard};
 
-mod rules {
+pub(super) mod rules {
     use thrum::prelude::*;
 
     pub(super) const GROUND: Layer = Layer::new("ground");
     const PEOPLE: Layer = Layer::new("people");
-    pub(super) const PERSON: ModelAsset =
+    pub(crate) const PERSON: ModelAsset =
         ModelAsset::new("person", [-0.31, 0.0, -0.22], [0.31, 1.72, 0.29]);
     pub(super) const SPEED: Num = num(5.0);
 
     #[derive(Actions)]
-    pub(super) struct Walk {
+    pub(crate) struct Walk {
         #[bind(Keys::WASD, Pad::LEFT_STICK)]
-        pub(super) go: Stick,
+        pub(crate) go: Stick,
         #[bind(Key::Space, Pad::SOUTH)]
-        pub(super) jump: Button,
+        pub(crate) jump: Button,
+        /// Be elsewhere at once.
+        #[bind(Key::H)]
+        pub(crate) hop: Button,
     }
 
     #[derive(Component, Default)]
-    pub(super) struct Walker {
+    pub(crate) struct Walker {
         velocity: Vec3,
         on_floor: bool,
     }
@@ -80,6 +83,9 @@ mod rules {
         walker.velocity = moved.slide(velocity);
         walker.on_floor = moved.on_floor();
         at.follow(&moved);
+        if walk.hop.pressed {
+            at.teleport(vec3(at.position.x - 40, 0, at.position.z));
+        }
     }
 }
 
@@ -112,6 +118,7 @@ static COOKED: LazyLock<Cooked> = LazyLock::new(|| {
     assert!(report.failed.is_empty(), "{:?}", report.failed);
     let (catalog, _) = thrum_cook::sdk_catalog(&source).expect("a catalog");
     thrum::__derive::link_figures();
+    thrum::__derive::link_cloths();
     Cooked {
         catalog: catalog.leak(),
         store: store.to_str().expect("a path in words").to_owned().leak(),
@@ -119,7 +126,7 @@ static COOKED: LazyLock<Cooked> = LazyLock::new(|| {
     }
 });
 
-fn game() -> Game {
+pub(super) fn game() -> Game {
     let build = (Some(COOKED.catalog), None, "figures", Some(COOKED.store));
     let module = module_path!();
     let rules = RulesModule::declared(module, "crate::figures::rules", None, None, build);
@@ -356,7 +363,7 @@ fn a_second_player_sees_the_first_walk_through_dropped_ticks() -> Result {
 }
 
 fn boxed(scene: &mut Scene) {
-    scene.camera(Camera3d::orbiting_my_character());
+    scene.camera(Camera3d::looking_at([1.0, 3.0, 6.0], [1.0, 0.5, 0.0]));
     scene.on_enter(|mut entities: Entities<'_>| {
         for x in [0, 2] {
             entities.spawn((

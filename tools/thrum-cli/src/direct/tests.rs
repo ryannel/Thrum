@@ -179,6 +179,40 @@ fn only_the_live_build_makes_the_engine_a_shared_library() {
         "{live}"
     );
     assert_eq!(wrap(&root.0, &[], &arguments), arguments.join(" "));
+
+    // What a dependency depends on is linked too, and Cargo names only its folder.
+    let deeper = root.0.join("deeper");
+    fs::create_dir(&deeper).unwrap();
+    fs::write(deeper.join("libzip-2.rmeta"), "").unwrap();
+    let code = deeper.join("libzip-2.rlib");
+    let late = std::thread::spawn({
+        let code = code.clone();
+        move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            fs::write(code, "").unwrap();
+        }
+    });
+    let folder = format!("dependency={}", deeper.display());
+    let arguments = [
+        "--crate-name",
+        "thrum",
+        "--crate-type",
+        "lib",
+        "-L",
+        &folder,
+    ];
+    let live = [("THRUM_ENGINE_LIBRARY", "1")];
+    wrap(&root.0, &live, &arguments);
+    assert!(
+        code.is_file(),
+        "the engine was linked before the code it needs was written"
+    );
+    late.join().unwrap();
+    // A folder that every crate shares also holds metadata that never gets code.
+    for name in ["libchecked-3.rmeta", "libchecked-4.rmeta"] {
+        fs::write(deeper.join(name), "").unwrap();
+    }
+    wrap(&root.0, &live, &arguments);
 }
 
 #[test]

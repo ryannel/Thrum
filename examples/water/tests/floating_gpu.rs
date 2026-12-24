@@ -11,43 +11,55 @@ use water_scene::{
 };
 
 thrum_test_support::macos_gpu_test! {
-fn running_scene_drains_metal_answers_and_draws_the_fleet() {
-    let Some(test_gpu) = thrum_test_support::gpu(
-        "running_scene_drains_metal_answers_and_draws_the_fleet",
-        Some(wgpu::Backend::Metal),
-    ) else {
-        return;
-    };
-    for wind in [Wind::Calm, Wind::Gale] {
-        let scene = water_scene::floating::build(wind, false, 0.0, 0.0, false).expect("scene");
-        let bodies = scene.observer();
-        let mailbox = scene.mailbox.clone();
-        let initial = bodies();
-        let mut host = support::Fixture::from_game(&test_gpu, [128, 96], scene.game, scene.report);
-        for frame in 0..80 {
-            host.frame(f64::from(frame) / 120.0);
-        }
-        let stats = mailbox.stats();
-        assert!(stats.age_one + stats.age_two > 200, "{stats:?}");
-        assert_eq!(stats.blocking_reads, 0);
-        let bodies = bodies();
-        assert_eq!(bodies.len(), 9);
-        for (body, old) in bodies.iter().zip(&initial) {
-            if matches!(wind, Wind::Calm) {
-                assert!((body.position.y + body.draft()).abs() < 0.001);
-                assert!(body.velocity.length() < 0.001);
-            } else {
-                assert!((body.position.y - old.position.y).abs() > 0.015);
-                assert!(body.rotation.is_finite());
-            }
-        }
-    }
-    moving_deck_rain_wetness(&test_gpu);
+fn a_calm_fleet_drains_metal_answers_and_stays_at_rest() {
+    fleet_on_metal("a calm fleet", Wind::Calm);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn a_gale_fleet_drains_metal_answers_and_rides_the_waves() {
+    fleet_on_metal("a fleet in a gale", Wind::Gale);
 }
 }
 
 #[cfg(target_os = "macos")]
-fn moving_deck_rain_wetness(gpu: &thrum_test_support::Gpu) {
+fn fleet_on_metal(name: &str, wind: Wind) {
+    let Some(test_gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    let scene = water_scene::floating::build(wind, false, 0.0, 0.0, false).expect("scene");
+    let bodies = scene.observer();
+    let mailbox = scene.mailbox.clone();
+    let initial = bodies();
+    let mut host = support::Fixture::from_game(&test_gpu, [128, 96], scene.game, scene.report);
+    for frame in 0..80 {
+        host.frame(f64::from(frame) / 120.0);
+    }
+    let stats = mailbox.stats();
+    assert!(stats.age_one + stats.age_two > 200, "{stats:?}");
+    assert_eq!(stats.blocking_reads, 0);
+    let bodies = bodies();
+    assert_eq!(bodies.len(), 9);
+    for (body, old) in bodies.iter().zip(&initial) {
+        if matches!(wind, Wind::Calm) {
+            assert!((body.position.y + body.draft()).abs() < 0.001);
+            assert!(body.velocity.length() < 0.001);
+        } else {
+            assert!((body.position.y - old.position.y).abs() > 0.015);
+            assert!(body.rotation.is_finite());
+        }
+    }
+}
+
+/// The same storm twice, at one size and at each of the `targets` ticks: with every deck material as it
+/// was, then wet.
+#[cfg(target_os = "macos")]
+fn deck_in_rain(
+    gpu: &thrum_test_support::Gpu,
+    passage: &str,
+    size: [u32; 2],
+    targets: &[u32],
+) -> [Vec<Vec<u8>>; 2] {
     use std::time::Duration;
     use thrum_render::wetness::WetnessProvider;
     use water_scene::clouds::passage::Passage;
@@ -55,7 +67,7 @@ fn moving_deck_rain_wetness(gpu: &thrum_test_support::Gpu) {
     // unchanged. The control returns each original material at the hook.
     const DRY: &str =
         "fn wet_material(p:vec3f,n:vec3f,b:vec3f,r:f32,m:f32)->vec4f{return vec4f(b,r);}";
-    let run = |passage: &str, size, targets: &[u32], wet: bool| {
+    let [dry, storm] = [false, true].map(|wet| {
         let take = passage.parse::<Passage>().expect("storm route");
         let scene = take.build(true).expect("two launches beneath a front");
         let game = if wet {
@@ -106,15 +118,21 @@ fn moving_deck_rain_wetness(gpu: &thrum_test_support::Gpu) {
             result.push((f.image(), hits));
         }
         result
-    };
-    let onboard = |wet| run("tower.pair.at1450", [384, 216], &[124, 358], wet);
-    let dry = onboard(false);
-    let storm = onboard(true);
-    for (i, ((before, expected), (after, got))) in dry.iter().zip(&storm).enumerate() {
+    });
+    for ((_, expected), (_, got)) in dry.iter().zip(&storm) {
         assert_eq!(
             expected, got,
             "the material view cannot change the weather clock"
         );
+    }
+    [dry, storm].map(|views| views.into_iter().map(|(image, _)| image).collect())
+}
+
+thrum_test_support::macos_gpu_test! {
+fn rain_darkens_a_moving_deck() {
+    let Some(gpu) = thrum_test_support::gpu("rain on a moving deck", Some(wgpu::Backend::Metal)) else { return };
+    let [dry, storm] = deck_in_rain(&gpu, "tower.pair.at1450", [384, 216], &[124, 358]);
+    for (i, (before, after)) in dry.iter().zip(&storm).enumerate() {
         let mut darker = 0;
         let mut brighter = 0;
         let mut foredeck = 0;
@@ -150,15 +168,15 @@ fn moving_deck_rain_wetness(gpu: &thrum_test_support::Gpu) {
             "wet wood, {darker} pixels darker and {brighter} brighter"
         );
     }
-    let quarter = |wet| {
-        run("tower.quarter.at1450", [1920, 1080], &[124], wet)
-            .pop()
-            .expect("downwind")
-    };
-    let (dry, expected) = quarter(false);
-    let (storm, observed) = quarter(true);
-    assert_eq!(expected, observed);
-    caulk_highlight(&dry, &storm);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn a_wet_deck_joint_keeps_an_unbroken_highlight() {
+    let Some(gpu) = thrum_test_support::gpu("a wet deck joint", Some(wgpu::Backend::Metal)) else { return };
+    let [dry, storm] = deck_in_rain(&gpu, "tower.quarter.at1450", [1920, 1080], &[124]);
+    caulk_highlight(&dry[0], &storm[0]);
+}
 }
 
 // This joint runs diagonally in the Sun reflection between the forward

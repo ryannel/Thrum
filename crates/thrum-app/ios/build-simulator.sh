@@ -21,7 +21,7 @@ if [[ -n "${5:-}" ]]; then
     swift_defines=(-D "$5")
 fi
 
-rustc="$(rustup which --toolchain stable rustc)"
+rustc="$(rustup which rustc)"
 export PATH="$(dirname -- "$rustc"):$PATH"
 export RUSTC="$rustc"
 plist="$source/Info.plist"
@@ -29,7 +29,7 @@ min_ios="$(plutil -extract MinimumOSVersion raw -expect string "$plist")"
 export IPHONEOS_DEPLOYMENT_TARGET="$min_ios"
 name="$(plutil -extract CFBundleExecutable raw -expect string "$plist")"
 app="$output/$name.app"
-rustup run stable cargo build --locked --offline --release --package "$package" --lib \
+cargo build --locked --offline --release --package "$package" --lib \
     --target aarch64-apple-ios-sim --target-dir "$cargo_target" ${cargo_features[@]+"${cargo_features[@]}"}
 mkdir -p "$app" "$output/module-cache"
 cp "$plist" "$app/Info.plist"

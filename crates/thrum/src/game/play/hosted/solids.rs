@@ -15,8 +15,6 @@ use glam::Vec3;
 use thrum_app::device_picture;
 use thrum_asset_gpu::CookedSource;
 use thrum_core::sim::PublicationPage;
-#[cfg(feature = "dev")]
-use thrum_render::look::ResolvedLook;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
     atmosphere::{Aerosol, AtmosphereFrame, HARVARD_1908},
@@ -25,10 +23,13 @@ use thrum_render::{
     look::Look,
     runtime::{FrameError, SceneFrame},
     synthetic::{
-        FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, PictureRows, Reconstruction,
-        SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight, SyntheticScene, SyntheticView,
+        CullMode, FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, PictureRows,
+        Reconstruction, SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight, SyntheticScene,
+        SyntheticView,
     },
 };
+#[cfg(feature = "dev")]
+use thrum_render::{governor::QualityState, look::ResolvedLook};
 
 use crate::{
     Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
@@ -80,7 +81,10 @@ pub(super) struct Solids {
     retained: RefCell<Retained>,
     /// The look last told to `status`.
     #[cfg(feature = "dev")]
-    reported: Cell<Option<ResolvedLook>>,
+    reported: RefCell<Option<ResolvedLook>>,
+    /// What gave way when that was last told, and the display's rate then.
+    #[cfg(feature = "dev")]
+    reported_rate: Cell<Option<(Option<QualityState>, u32)>>,
 }
 
 /// What the renderer holds of the world, kept between pictures.
@@ -233,8 +237,7 @@ fn white_in(sky: Sky) -> f32 {
 /// The pieces a model draws at a pose, with a scale on each of its own axes. A piece with no
 /// volume is left out.
 pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
-    let axes = pose
-        .rotation
+    let axes = (pose.rotation * model.facing())
         .axes()
         .map(|axis| Vec3::from_array(axis.f32()));
     let size = model.size.f32();
@@ -338,11 +341,20 @@ impl Solids {
         self.asked == game.look
     }
 
+    /// Whether the picture gives way otherwise, or on another display, than at the last call.
+    #[cfg(feature = "dev")]
+    pub(super) fn rate_changed(&self, state: Option<QualityState>, hertz: u32) -> bool {
+        let now = Some((state, hertz));
+        self.reported_rate.replace(now) != now
+    }
+
     /// What each part of the look became, once for each change.
     #[cfg(feature = "dev")]
     pub(super) fn report(&self, resolved: ResolvedLook) -> Option<serde_json::Value> {
-        (self.reported.replace(Some(resolved)) != Some(resolved)).then(|| {
-            resolved
+        let mut reported = self.reported.borrow_mut();
+        (reported.as_ref() != Some(&resolved)).then(|| {
+            reported
+                .insert(resolved)
                 .parts(&self.look)
                 .into_iter()
                 .map(|part| {
@@ -389,7 +401,9 @@ impl Solids {
             look: game.look.drawn(),
             reconstruction,
             #[cfg(feature = "dev")]
-            reported: Cell::new(None),
+            reported: RefCell::new(None),
+            #[cfg(feature = "dev")]
+            reported_rate: Cell::new(None),
             retained: RefCell::new(Retained {
                 level,
                 lands,
@@ -452,6 +466,9 @@ impl Solids {
         scene.star_catalogue = Some(&STARS);
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
+        // What the camera or a layer of the Sun's shadows cannot see is not drawn, so a picture costs
+        // what it shows and not what the scene holds.
+        scene.camera_culling = CullMode::Frustum;
         scene.materials = std::iter::once(Ground::plain())
             .chain(retained.materials.iter().copied())
             .map(|material| record(material, 0.0))
@@ -780,7 +797,11 @@ impl Solids {
                 .with_celestial_basis(stars(sky))?
                 .with_celestial_epoch(game.screen.view3d_cuts);
         }
-        let air = air(sky, start.ground.as_ref(), eye.y)?;
+        let mut air = air(sky, start.ground.as_ref(), eye.y)?;
+        if game.has_weather() {
+            air = air.with_view_volume().with_overlay_exposure_adaptation();
+            seen = seen.with_overcast_adaptation()?;
+        }
         Ok(SceneFrame {
             view: self.look.dress(&seen, self.reconstruction, extent)?,
             lighting: FrameLighting::Atmosphere(self.look.light(air)?),

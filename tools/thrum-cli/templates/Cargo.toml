@@ -9,12 +9,17 @@ autotests = false
 
 [dev-dependencies]
 lamplight = { path = "../../../examples/lamplight" }
-thrum = { package = "thrum-engine", path = "../../../crates/thrum", features = ["play", "ui", "sound"] }
+thrum = { package = "thrum-engine", path = "../../../crates/thrum", features = ["play", "ui", "sound", "outdoors"] }
 
 # Apart: each is a whole game, whose `rules_module!(crate::rules)` names the root of its own program.
 [[test]]
 name = "third-person"
 path = "third_person.rs"
+
+# Apart: a whole game too, with its own `crate::rules`.
+[[test]]
+name = "empty"
+path = "empty.rs"
 
 # Apart: a whole game too, with its own `crate::rules`.
 [[test]]

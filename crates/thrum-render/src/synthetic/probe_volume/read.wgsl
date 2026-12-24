@@ -31,14 +31,15 @@ fn probe_oct_encode(dir: vec3<f32>) -> vec2<f32> {
     return p;
 }
 
+// `encoded` is a direction from `probe_oct_encode`, which a caller works out once for its eight probes.
 fn probe_atlas_uv(
     storage: vec3<u32>,
     dims: vec3<u32>,
-    dir: vec3<f32>,
+    encoded: vec2<f32>,
     interior: f32,
     tile: f32,
 ) -> vec2<f32> {
-    let oct = probe_oct_encode(dir) * 0.5 + vec2<f32>(0.5, 0.5);
+    let oct = encoded * 0.5 + vec2<f32>(0.5, 0.5);
     let tile_x = f32(storage.x);
     let tile_y = f32(storage.y * dims.z + storage.z);
     let local = vec2<f32>(1.0, 1.0) + oct * interior;
@@ -53,142 +54,173 @@ struct ProbeCascadeSample {
     outer_blend: f32,
 }
 
+// The least weight of probes in sight that lights a point in full.
+const SEEN_WEIGHT: f32 = 0.004;
+// Where too few probes see a point at its surface, they look for it this many metres further out into
+// the space the surface faces. Only those of the finest grid do. In a coarser one the probes round
+// that place are too far apart to tell a room from what is past its wall.
+const PROBE_FURTHER_OUT: f32 = 0.5;
+
+fn probe_index(cascade_idx: u32, storage: vec3<u32>) -> u32 {
+    let dims = probe_config.dims_frame.xyz;
+    return ((cascade_idx * dims.y + storage.y) * dims.z + storage.z) * dims.x + storage.x;
+}
+
+struct ProbesAround {
+    // The lowest of the eight, and how far a place lies from it to the next along each axis.
+    cell: vec3<i32>,
+    alpha: vec3<f32>,
+    // Where the lowest is stored, and the next along each axis.
+    first: vec3<u32>,
+    next: vec3<u32>,
+}
+
+// The eight probes of a cascade round a place, or those at the edge of its grid for one past it.
+fn probes_around(cascade_idx: u32, place: vec3<f32>) -> ProbesAround {
+    let c = probe_config.cascades[cascade_idx];
+    let dims = probe_config.dims_frame.xyz;
+    let last = vec3<f32>(dims - vec3<u32>(1u));
+    let rel = clamp(place / c.spacing - (vec3<f32>(c.origin_cell) + vec3<f32>(0.5)), vec3<f32>(0.0), last);
+    let base = min(floor(rel), last - vec3<f32>(1.0));
+    let cell = c.origin_cell + vec3<i32>(base);
+    let first = vec3<u32>(
+        probe_rem_euclid(cell.x, i32(dims.x)),
+        probe_rem_euclid(cell.y, i32(dims.y)),
+        probe_rem_euclid(cell.z, i32(dims.z)),
+    );
+    return ProbesAround(cell, rel - base, first, select(first + 1u, vec3<u32>(0u), first + 1u == dims));
+}
+
+// `facing` is a surface's normal from `probe_oct_encode`.
+fn probe_encoded_irradiance(cascade_idx: u32, storage: vec3<u32>, facing: vec2<f32>) -> vec3<f32> {
+    let uv = probe_atlas_uv(storage, probe_config.dims_frame.xyz, facing, PROBE_IRR_INTERIOR, PROBE_IRR_TILE);
+    return max(
+        textureSampleLevel(probe_irradiance_atlas, probe_sampler, uv, i32(cascade_idx), 0.0).rgb,
+        vec3<f32>(0.0),
+    );
+}
+
+// How much further a point is from a probe than the probe sees towards it.
+fn probe_overshoot(cascade_idx: u32, storage: vec3<u32>, from_probe: vec3<f32>) -> f32 {
+    let distance = length(from_probe);
+    if distance <= 1e-4 {
+        return 0.0;
+    }
+    let uv = probe_atlas_uv(storage, probe_config.dims_frame.xyz, probe_oct_encode(from_probe / distance),
+        PROBE_DIST_INTERIOR, PROBE_DIST_TILE);
+    return max(distance - textureSampleLevel(probe_distance_atlas, probe_sampler, uv, i32(cascade_idx), 0.0).r, 0.0);
+}
+
+// In a tight corner a point may be out of every probe's sight, and some of them on the other side of
+// the wall. The best guess at the point's own side is the probe that comes nearest to seeing
+// it, and of those as near the dimmest, so that daylight does not run along the joints of a closed
+// room. Nothing where no probe has light, or one has just come into the volume and has none yet.
+fn probe_unseen(cascade_idx: u32, world_position: vec3<f32>, normal: vec3<f32>, place: vec3<f32>) -> vec4<f32> {
+    let around = probes_around(cascade_idx, place);
+    let spacing = probe_config.cascades[cascade_idx].spacing;
+    let normal_oct = probe_oct_encode(normal);
+    var sum = vec4<f32>(0.0);
+    for (var i = 0u; i < 8u; i = i + 1u) {
+        let off = vec3<i32>(i32(i & 1u), i32((i >> 1u) & 1u), i32((i >> 2u) & 1u));
+        let storage = select(around.first, around.next, off == vec3<i32>(1));
+        let st = probe_states[probe_index(cascade_idx, storage)];
+        let kind = st.state & 0xffu;
+        if kind == PROBE_STATE_NEW {
+            return vec4<f32>(0.0);
+        }
+        if kind != PROBE_STATE_ACTIVE {
+            continue;
+        }
+        let probe = (vec3<f32>(around.cell + off) + vec3<f32>(0.5)) * spacing + st.offset;
+        let ahead = dot(probe - world_position, normal);
+        let near = mix(vec3<f32>(1.0) - around.alpha, around.alpha, vec3<f32>(off));
+        let encoded = probe_encoded_irradiance(cascade_idx, storage, normal_oct);
+        let light = dot(encoded, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let past = probe_overshoot(cascade_idx, storage, place - probe) / 0.1;
+        let weight = (near.x * near.y * near.z + 0.05) * select(1e-6, 1.0, ahead > 0.0)
+            / ((pow(light, 8.0) + 1e-8) * (1.0 + pow(past, 6.0)));
+        sum += vec4<f32>(encoded, 1.0) * weight;
+    }
+    return sum / max(sum.w, 1e-12);
+}
+
+// The light at a point on a surface from the eight probes round `place`, which is out along the
+// surface's normal. Each probe counts by how near it is and how well it sees `place`. The light is in
+// the atlas's encoding and times the sum of their weights, which is in `w`.
+fn probe_gather(cascade_idx: u32, world_position: vec3<f32>, normal: vec3<f32>, place: vec3<f32>) -> vec4<f32> {
+    let around = probes_around(cascade_idx, place);
+    let spacing = probe_config.cascades[cascade_idx].spacing;
+    // The spread allows for the blur of a 10x10 map in a corner of a room, and stays below the
+    // thickness of a wall.
+    let variance = min(0.015 * spacing * spacing, 0.015);
+    let normal_oct = probe_oct_encode(normal);
+    var sum = vec4<f32>(0.0);
+    for (var i = 0u; i < 8u; i = i + 1u) {
+        let off = vec3<i32>(i32(i & 1u), i32((i >> 1u) & 1u), i32((i >> 2u) & 1u));
+        let storage = select(around.first, around.next, off == vec3<i32>(1));
+        let st = probe_states[probe_index(cascade_idx, storage)];
+        if (st.state & 0xffu) != PROBE_STATE_ACTIVE {
+            continue;
+        }
+        let probe = (vec3<f32>(around.cell + off) + vec3<f32>(0.5)) * spacing + st.offset;
+
+        // Smooth backface weight: zero for probes behind the surface.
+        let to_probe = probe - world_position;
+        let facing = dot(to_probe, normal) / max(length(to_probe), 1e-5);
+        if facing <= 0.0 {
+            continue;
+        }
+
+        // Chebyshev visibility.
+        let past = probe_overshoot(cascade_idx, storage, place - probe);
+        let cheb = variance / (variance + past * past);
+        var seen = cheb * cheb * cheb;
+        // Majercik 2019 crush threshold: drive tiny occluded weights to zero.
+        if seen < 0.2 {
+            seen = seen * (seen * seen) / 0.04;
+        }
+
+        let near = mix(vec3<f32>(1.0) - around.alpha, around.alpha, vec3<f32>(off));
+        let w = near.x * near.y * near.z * facing * facing * seen;
+        if w > 1e-6 {
+            sum += vec4<f32>(probe_encoded_irradiance(cascade_idx, storage, normal_oct), 1.0) * w;
+        }
+    }
+    return sum;
+}
+
 fn probe_sample_cascade(
     cascade_idx: u32,
     world_position: vec3<f32>,
     normal: vec3<f32>,
 ) -> ProbeCascadeSample {
     let c = probe_config.cascades[cascade_idx];
-    let dims = probe_config.dims_frame.xyz;
-    let spacing = c.spacing;
     // Normal bias stays below 0.2 m on cascade 0 so points on thin walls never
     // bias through to the other side, while keeping concave corners well inside.
-    let bias = normal * (probe_config.params.y * spacing + 0.04);
-    let biased_pos = world_position + bias;
-    let rel = biased_pos / spacing - (vec3<f32>(c.origin_cell) + vec3<f32>(0.5));
-    let max_c = vec3<f32>(f32(dims.x - 1u), f32(dims.y - 1u), f32(dims.z - 1u));
-    if any(rel < vec3<f32>(0.0)) || any(rel > max_c) {
-        return ProbeCascadeSample(vec3<f32>(0.0), false, 1.0);
-    }
-
-    let margin = min(rel, max_c - rel);
+    let biased = world_position + normal * (probe_config.params.y * c.spacing + 0.04);
+    let rel = biased / c.spacing - (vec3<f32>(c.origin_cell) + vec3<f32>(0.5));
+    let margin = min(rel, vec3<f32>(probe_config.dims_frame.xyz - vec3<u32>(1u)) - rel);
     let min_margin = min(margin.x, min(margin.y, margin.z));
-    let outer_blend = clamp(1.0 - min_margin, 0.0, 1.0);
-
-    let base_cell_f = min(floor(rel), max_c - vec3<f32>(1.0));
-    let base_cell = vec3<i32>(base_cell_f);
-    let alpha = clamp(rel - base_cell_f, vec3<f32>(0.0), vec3<f32>(1.0));
-    let cascade_offset = cascade_idx * dims.x * dims.y * dims.z;
-
-    var sum_irr = vec3<f32>(0.0);
-    var sum_w = 0.0;
-    var fallback_irr = vec3<f32>(0.0);
-    var fallback_w = 0.0;
-
-    for (var i = 0u; i < 8u; i = i + 1u) {
-        let off = vec3<i32>(i32(i & 1u), i32((i >> 1u) & 1u), i32((i >> 2u) & 1u));
-        let wc = c.origin_cell + base_cell + off;
-        let sc = vec3<u32>(
-            probe_rem_euclid(wc.x, i32(dims.x)),
-            probe_rem_euclid(wc.y, i32(dims.y)),
-            probe_rem_euclid(wc.z, i32(dims.z)),
-        );
-        let probe_idx = cascade_offset + (sc.y * dims.z + sc.z) * dims.x + sc.x;
-        let st = probe_states[probe_idx];
-        if (st.state & 0xffu) != PROBE_STATE_ACTIVE {
-            continue;
-        }
-        let probe_pos = (vec3<f32>(wc) + vec3<f32>(0.5)) * spacing + st.offset;
-
-        let tri = mix(vec3<f32>(1.0) - alpha, alpha, vec3<f32>(off));
-        let w_tri = tri.x * tri.y * tri.z;
-
-        // Smooth backface weight: zero for probes behind the surface.
-        let to_probe = probe_pos - world_position;
-        let to_probe_len = length(to_probe);
-        var facing = 1.0;
-        if to_probe_len > 1e-5 {
-            facing = dot(to_probe / to_probe_len, normal);
-        }
-        if facing <= 0.0 {
-            continue;
-        }
-        let w_facing = facing * facing;
-
-        // Chebyshev visibility test from biased_pos.
-        let from_probe = biased_pos - probe_pos;
-        let dist = length(from_probe);
-        var cheb_linear = 1.0;
-        var w_vis = 1.0;
-        if dist > 1e-4 {
-            let dir_from_probe = from_probe / dist;
-            let dist_uv = probe_atlas_uv(sc, dims, dir_from_probe, PROBE_DIST_INTERIOR, PROBE_DIST_TILE);
-            let moments = textureSampleLevel(
-                probe_distance_atlas,
-                probe_sampler,
-                dist_uv,
-                i32(cascade_idx),
-                0.0,
-            ).rg;
-            if dist > moments.x {
-                let s2 = spacing * spacing;
-                // Bound variance: floor prevents indoor concave-corner self-occlusion from
-                // 10x10 octahedral blurring; ceiling prevents outdoor sky/roof discontinuities
-                // from inflating variance and defeating Chebyshev across roofs and walls.
-                let variance = clamp(moments.y - moments.x * moments.x, 0.015 * s2, 0.05 * s2);
-                let diff = dist - moments.x;
-                cheb_linear = variance / (variance + diff * diff);
-                w_vis = cheb_linear * cheb_linear * cheb_linear;
-                // Majercik 2019 crush threshold: drive tiny occluded weights to zero.
-                if w_vis < 0.2 {
-                    w_vis = w_vis * (w_vis * w_vis) / 0.04;
-                }
-            }
-        }
-
-        let w = w_tri * w_facing * w_vis;
-        let w_fb = w_tri * w_facing * cheb_linear;
-        if w <= 1e-6 && w_fb <= 0.02 {
-            continue;
-        }
-
-        let irr_uv = probe_atlas_uv(sc, dims, normal, PROBE_IRR_INTERIOR, PROBE_IRR_TILE);
-        let encoded = max(
-            textureSampleLevel(
-                probe_irradiance_atlas,
-                probe_sampler,
-                irr_uv,
-                i32(cascade_idx),
-                0.0,
-            ).rgb,
-            vec3<f32>(0.0),
-        );
-
-        if w_fb > 1e-6 {
-            fallback_irr += encoded * w_fb;
-            fallback_w += w_fb;
-        }
-        if w <= 1e-6 {
-            continue;
-        }
-
-        sum_irr += encoded * w;
-        sum_w += w;
-    }
-
-    var avg_encoded: vec3<f32>;
-    if sum_w > 1e-5 {
-        avg_encoded = sum_irr / sum_w;
-    } else if fallback_w > 1e-6 {
-        // Keep tight concave corners inside this cascade instead of falling through
-        // to coarser outdoor cascades or open sky.
-        avg_encoded = fallback_irr / fallback_w;
-    } else {
+    if min_margin < 0.0 {
         return ProbeCascadeSample(vec3<f32>(0.0), false, 1.0);
     }
+
+    var sum = probe_gather(cascade_idx, world_position, normal, biased);
+    if sum.w < SEEN_WEIGHT && cascade_idx == 0u {
+        let place = biased + normal * PROBE_FURTHER_OUT;
+        sum += probe_gather(cascade_idx, world_position, normal, place) * (1.0 - sum.w / SEEN_WEIGHT);
+    }
+    if sum.w < SEEN_WEIGHT {
+        let unseen = probe_unseen(cascade_idx, world_position, normal, biased);
+        if unseen.w == 0.0 {
+            return ProbeCascadeSample(vec3<f32>(0.0), false, 1.0);
+        }
+        sum += unseen * (SEEN_WEIGHT - sum.w);
+    }
+    let encoded = sum.rgb / sum.w;
     // Decode from gamma-5 storage back to linear physical irradiance (3 multiplies).
-    let e2 = avg_encoded * avg_encoded;
-    return ProbeCascadeSample(e2 * e2 * avg_encoded, true, outer_blend);
+    let e2 = encoded * encoded;
+    return ProbeCascadeSample(e2 * e2 * encoded, true, clamp(1.0 - min_margin, 0.0, 1.0));
 }
 
 // Fraction of open sky lighting at a point, used to dim environment reflections indoors.
@@ -207,35 +239,28 @@ fn probe_irradiance(
     normal: vec3<f32>,
     fallback_sky: vec3<f32>,
 ) -> vec3<f32> {
-    let fill_alpha = probe_config.params.x;
-    if fill_alpha <= 0.0 {
-        return fallback_sky;
-    }
-
     var result = fallback_sky;
     var found = false;
+    // How much of the next cascade shows at the edge of the first that holds the point.
+    var outer_share = 0.0;
 
+    // The lookup is written once, for the cascade that holds the point and for the one past it.
     for (var c = 0u; c < 4u; c = c + 1u) {
         let sample = probe_sample_cascade(c, world_position, normal);
+        if found {
+            result = mix(result, select(fallback_sky, sample.irradiance, sample.valid), outer_share);
+            outer_share = 0.0;
+            break;
+        }
         if sample.valid {
             result = sample.irradiance;
             found = true;
-            if sample.outer_blend > 0.0 {
-                var outer = fallback_sky;
-                if c + 1u < 4u {
-                    let next_sample = probe_sample_cascade(c + 1u, world_position, normal);
-                    if next_sample.valid {
-                        outer = next_sample.irradiance;
-                    }
-                }
-                result = mix(result, outer, sample.outer_blend);
+            outer_share = sample.outer_blend;
+            if outer_share <= 0.0 {
+                break;
             }
-            break;
         }
     }
-
-    if !found {
-        return fallback_sky;
-    }
-    return mix(fallback_sky, result, fill_alpha);
+    // Past the last cascade there is only the sky.
+    return mix(result, fallback_sky, outer_share);
 }

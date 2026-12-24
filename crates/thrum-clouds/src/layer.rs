@@ -39,6 +39,10 @@ pub(crate) struct Quality {
     pub layer_percent: u32,
     pub step: f32,
     pub cap: u32,
+    /// Samples after which a ray's step has doubled. Zero keeps it.
+    pub lengthen: u32,
+    /// Sunlight that lit clouds return, as a percentage of the proving game's.
+    pub sunlight: u32,
 }
 
 /// Resolution and march controls, independent of the authoritative weather.
@@ -136,6 +140,8 @@ pub(crate) struct Uniform {
     puff_noise: [f32; 4],
     /// The camera of the history's submission, for matching retained surface stops.
     previous_camera: [f32; 4],
+    /// The share of sunlight the clouds return, then the samples in which a step doubles.
+    look: [f32; 4],
 }
 
 #[derive(Clone, Copy)]
@@ -463,6 +469,17 @@ impl Layer {
         self
     }
 
+    /// The cost attribution's land arm: 0 production, 1 land traced in every frame, 2 no land rays.
+    fn land_arm(&self) -> f32 {
+        if !self.cost_arm.0.traces_land() {
+            2.0
+        } else if self.cost_arm.0.keeps_land_history() && !self.cost_arm.1 {
+            0.0
+        } else {
+            1.0
+        }
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "physical data narrows relative to the cloud anchor"
@@ -649,19 +666,14 @@ impl Layer {
                 self.march_arm.word() + self.billow_detail.flag_offset(),
             ],
             puff_noise: crate::noise::heaped_noise(anchor, self.local_volumes),
-            // The fourth word is the cost attribution's land arm: 0 production,
-            // 1 land traced in every frame, 2 no land rays.
-            previous_camera: [
-                previous_camera[0],
-                previous_camera[1],
-                previous_camera[2],
-                if !self.cost_arm.0.traces_land() {
-                    2.0
-                } else if self.cost_arm.0.keeps_land_history() && !self.cost_arm.1 {
-                    0.0
-                } else {
-                    1.0
-                },
+            previous_camera: Vec3::from_array(previous_camera)
+                .extend(self.land_arm())
+                .to_array(),
+            look: [
+                self.quality.sunlight as f32 / 100.0,
+                self.quality.lengthen as f32,
+                0.0,
+                0.0,
             ],
         };
         self.queue
@@ -955,7 +967,8 @@ impl Layer {
     }
 
     /// Select where lit valley samples take their local light.
-    pub(crate) fn set_local_light(&mut self, light: light_cache::LocalLight, age: f64) {
+    pub(crate) fn set_local_light(&mut self, light: light_cache::LocalLight, age: f64, fill: u32) {
+        self.light_cache.set_fill(fill);
         self.local_light = light;
         self.local_light_age = age;
     }

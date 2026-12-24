@@ -35,6 +35,7 @@ mod frame_error_kinds;
 mod generation_transition;
 #[cfg(feature = "creation-counters")]
 mod governor_knobs;
+mod governor_load;
 mod governor_policy;
 #[cfg(feature = "creation-counters")]
 mod governor_transition;
@@ -70,6 +71,8 @@ mod ray_hit_radiance_gpu;
 mod ray_hit_radiance_selection_gpu;
 mod ray_instances_seam;
 mod ray_lamp_shadow_gpu;
+#[cfg(feature = "creation-counters")]
+mod ray_light_timing_gpu;
 #[cfg(feature = "creation-counters")]
 mod ray_quality_knobs_gpu;
 mod ray_request_gpu;

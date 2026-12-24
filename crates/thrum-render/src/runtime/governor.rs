@@ -3,11 +3,20 @@
 use super::{FrameError, FrameHost, FrameSample, FrameWorld, SceneSource};
 use crate::{
     contribution::QualityKnob,
-    governor::{DisplayRecord, FrameCost, Governor, QualityState, SampleMark, TimingSource},
+    governor::{
+        DisplayRecord, FrameCost, GivesWay, Governor, Limit, Order, QualityState, SampleMark,
+        TimingSource,
+    },
     synthetic::{NativeOutcome, NativeSegment, PreparedSynthetic},
     timing::TimingCategory,
 };
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
 
 // Browser validation scopes resolve on a later event-loop turn.
 pub(super) type PendingReceiver =
@@ -27,6 +36,10 @@ pub struct GovernorFrame {
     pub state: QualityState,
     /// Committed values of the controls governed at this tier.
     pub knobs: Arc<[QualityKnob]>,
+    /// The order in which parts give way.
+    pub order: Order,
+    /// Whether every part that may give way has given all it can.
+    pub spent: bool,
     /// Most recently admitted measurement source.
     pub source: Option<TimingSource>,
     /// Budget calculated from the platform's display interval.
@@ -51,7 +64,78 @@ pub(super) struct GovernorHost {
     preparing: bool,
     frame_transition: (u64, u64),
     first_frame: bool,
+    world: WorldCost,
+    finished: Finished,
     knobs: GovernorKnobs,
+}
+
+/// Updates of the world, and how long they took together.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct Updates {
+    count: u32,
+    took: Duration,
+}
+
+/// What the world's updates cost the thread that draws, when both share it.
+#[derive(Default)]
+struct WorldCost {
+    /// The updates that the last picture with any waited for. They hold up every picture beside them.
+    last: Updates,
+    /// The updates since the last picture was submitted.
+    since: Updates,
+}
+
+impl WorldCost {
+    /// The world made its due updates. A page that shows every second refresh makes some of them
+    /// with no picture, and those hold up the next one all the same.
+    fn updated(&mut self, count: u32, took: Duration) {
+        self.since.count = self.since.count.saturating_add(count);
+        self.since.took = self.since.took.saturating_add(took);
+    }
+
+    fn submitted(&mut self) {
+        if self.since.count > 0 {
+            self.last = std::mem::take(&mut self.since);
+        }
+    }
+
+    /// The updates that held this picture up.
+    fn beside(&self, sample: &FrameSample) -> Updates {
+        if sample.world_threaded {
+            // A world on a thread of its own holds no picture up.
+            Updates::default()
+        } else if sample.completed_ticks > 0 {
+            Updates {
+                count: sample.completed_ticks,
+                took: sample.tick_cpu,
+            }
+        } else {
+            self.last
+        }
+    }
+}
+
+/// How long after its submission the graphics chip had finished each of the last pictures, in
+/// nanoseconds, by the order they were submitted in. Zero until one is finished.
+#[derive(Clone, Default)]
+pub(super) struct Finished(Arc<[AtomicU64; 8]>);
+
+impl Finished {
+    pub(super) fn after(&self, order: u64, elapsed: Duration) {
+        let nanoseconds = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
+        let at = usize::try_from(order % self.0.len() as u64).unwrap_or_default();
+        self.0[at].store(nanoseconds.max(1), Ordering::Release);
+    }
+
+    /// The soonest of them. Everything else that runs on the machine can only make the news of a
+    /// picture later than the chip was, never sooner.
+    fn soonest(&self) -> Option<Duration> {
+        let finished = self.0.iter().map(|picture| picture.load(Ordering::Acquire));
+        finished
+            .filter(|&nanoseconds| nanoseconds != 0)
+            .min()
+            .map(Duration::from_nanos)
+    }
 }
 
 struct GovernorKnobs {
@@ -117,6 +201,12 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.restore_contribution()
     }
 
+    #[cfg(thrum_flat)]
+    fn prepare_receiver(&self) -> Result<PendingReceiver, FrameError> {
+        Err(FrameError::InvalidState(super::preparation::FLAT))
+    }
+
+    #[cfg(not(thrum_flat))]
     fn prepare_receiver(&self) -> Result<PendingReceiver, FrameError> {
         let lighting = self
             .replacement_frame(self.render_extent, self.visual_lighting)?
@@ -164,7 +254,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         {
             next.commit_mesh_rows(previous);
         }
-        self.install_prepared_for_display(super::PreparedRenderer::ThreeD(Box::new(next)));
+        self.install_prepared_for_display(super::PreparedRenderer::ThreeD(
+            crate::solid::Solid::new(next),
+        ));
         Ok(())
     }
 
@@ -222,21 +314,41 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// List contribution quality controls with committed values and declared invalidations.
     #[must_use]
     pub fn quality_knobs(&self) -> Vec<QualityKnob> {
-        let mut knobs = self
+        self.knobs_by_part().map(|(_, knob)| knob).collect()
+    }
+
+    /// Every quality control beside the part of the picture it belongs to.
+    fn knobs_by_part(&self) -> impl Iterator<Item = (GivesWay, QualityKnob)> {
+        let own = self
             .contribution
             .as_ref()
             .map_or_else(Vec::new, |entry| entry.quality_knobs());
-        if let Some(scene) = self.prepared.three_d() {
-            knobs.extend_from_slice(scene.lamp_quality());
-            knobs.extend_from_slice(scene.sun_penumbra_quality());
-            knobs.extend_from_slice(scene.ambient_occlusion_quality());
-            knobs.extend_from_slice(scene.hit_radiance_quality());
-        }
-        if let Some(scene) = self.prepared.three_d() {
-            knobs.extend_from_slice(scene.atmosphere_quality());
-        }
-        knobs
+        let effects = own.into_iter().map(|knob| (GivesWay::Effects, knob));
+        effects.chain(self.prepared.three_d().into_iter().flat_map(|scene| {
+            [
+                (GivesWay::LampShadows, scene.lamp_quality()),
+                (GivesWay::Contact, scene.sun_penumbra_quality()),
+                (GivesWay::Contact, scene.ambient_occlusion_quality()),
+                (GivesWay::Reflections, scene.reflection_quality()),
+                (GivesWay::Reflections, scene.hit_radiance_quality()),
+                (GivesWay::Air, scene.atmosphere_quality()),
+            ]
+            .into_iter()
+            .flat_map(|(part, knobs)| knobs.iter().map(move |knob| (part, knob.clone())))
+        }))
     }
+
+    /// The parts of the prepared scene that have something to give.
+    fn offered(&self) -> Vec<GivesWay> {
+        let mut parts = vec![GivesWay::Size];
+        for (part, knob) in self.knobs_by_part() {
+            if knob.governor_steps.is_some() && !parts.contains(&part) {
+                parts.push(part);
+            }
+        }
+        parts
+    }
+
     /// Stage a quality value for the next frame boundary.
     /// # Errors
     /// Refuses an absent contribution, unknown name or out-of-range value.
@@ -262,6 +374,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 .set_lamp_quality(name, value)
                 .or_else(|| scene.set_sun_penumbra_quality(name, value))
                 .or_else(|| scene.set_ambient_quality(name, value))
+                .or_else(|| scene.set_reflection_quality(name, value))
                 .or_else(|| scene.set_hit_radiance_quality(name, value))
         {
             return result;
@@ -283,9 +396,14 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .ok_or(crate::contribution::QualityError::NoContribution)?
             .set_quality_knob(name, value)
     }
-    /// Enable dynamic quality on a prepared 3D scene with render-scale support.
-    /// Returns whether the scene admitted it.
+    /// Enable dynamic quality on a prepared 3D scene with render-scale support, giving way in the
+    /// standard order. Returns whether the scene admitted it.
     pub fn enable_governor(&mut self, display: DisplayRecord) -> bool {
+        self.govern(display, Order::STANDARD)
+    }
+
+    /// Enable dynamic quality as [`Self::enable_governor`] does, giving way in this order.
+    pub fn govern(&mut self, display: DisplayRecord, order: Order) -> bool {
         if !self
             .prepared
             .three_d()
@@ -294,11 +412,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             return false;
         }
         self.governor = Some(GovernorHost {
-            policy: Governor::new(self.render_scale, display),
+            policy: Governor::new(self.render_scale, display).with_order(order, &self.offered()),
             display,
             preparing: false,
             frame_transition: (self.generation, self.presenter_generation),
             first_frame: false,
+            world: WorldCost::default(),
+            finished: Finished::default(),
             knobs: GovernorKnobs {
                 committed: Arc::from([]),
                 apply_tier: true,
@@ -314,6 +434,49 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             governor.display = display;
             governor.preparing = preparing;
         }
+    }
+
+    /// Say what share of the display's size in each direction the picture is shown at, which sets
+    /// how far its drawn size may give way.
+    pub fn governor_shown_at(&mut self, output_percent: u32) {
+        if let Some(governor) = &mut self.governor {
+            governor.policy.shown_at(output_percent);
+        }
+    }
+
+    /// Whether the picture gives way to hold the display's rate.
+    #[must_use]
+    pub const fn is_governed(&self) -> bool {
+        self.governor.is_some()
+    }
+
+    /// What the picture gives up now, or `None` when nothing governs it.
+    #[must_use]
+    pub fn governor_state(&self) -> Option<QualityState> {
+        Some(self.governor.as_ref()?.policy.state())
+    }
+
+    /// The refresh of the display that the governor works to.
+    #[must_use]
+    pub fn governor_interval(&self) -> Option<Duration> {
+        Some(self.governor.as_ref()?.display.interval)
+    }
+
+    /// What keeps frames from the display's rate, as far as the governor can tell.
+    #[must_use]
+    pub fn governor_limit(&self) -> Limit {
+        self.governor
+            .as_ref()
+            .map_or(Limit::Nothing, |governor| governor.policy.state().limit)
+    }
+
+    /// How many refreshes of the display each picture should stay for: one, or two when a fast
+    /// display cannot be held and nothing is left to give.
+    #[must_use]
+    pub fn governor_refreshes(&self) -> u8 {
+        self.governor
+            .as_ref()
+            .map_or(1, |governor| governor.policy.state().refreshes)
     }
 
     /// A new numbered display-link opportunity. Sequence gaps and opportunities with no
@@ -375,20 +538,40 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.governor.as_ref()?.policy.last_observed_order()
     }
 
-    /// Feed an elapsed RAF interval when the browser device cannot report GPU timestamps.
-    pub fn governor_animation_frame(&mut self, order: u64, interval: Duration) {
+    /// Feed an elapsed RAF interval when the browser device cannot report GPU timestamps, how long
+    /// the page itself worked in it and how soon the graphics chip had finished its picture, as
+    /// [`finished_in`](Self::finished_in) says it.
+    pub fn governor_animation_frame(
+        &mut self,
+        order: u64,
+        interval: Duration,
+        page: Duration,
+        finished: Option<Duration>,
+    ) {
         if let Some(governor) = &mut self.governor {
             let mark = governor.policy.mark();
-            governor.policy.observe(
-                order,
-                mark,
-                FrameCost {
-                    elapsed: interval,
-                    scale_dependent: Duration::ZERO,
-                    source: TimingSource::AnimationFrame,
-                },
-            );
+            let cost = FrameCost {
+                world: governor.world.last.took.min(page),
+                updates: governor.world.last.count,
+                ..governor.policy.animation_frame(interval, page, finished)
+            };
+            governor.policy.observe(order, mark, cost);
         }
+    }
+
+    /// How soon after its submission the graphics chip has lately finished a picture. `None` when it
+    /// is still at the one before the last, or when nothing governs the picture.
+    #[must_use]
+    pub fn finished_in(&self) -> Option<Duration> {
+        let governor = self.governor.as_ref()?;
+        (self.pending_frames() <= 1)
+            .then(|| governor.finished.soonest())
+            .flatten()
+    }
+
+    /// Where a submission's completion tells the governor how long it took.
+    pub(super) fn governor_finished(&self) -> Option<Finished> {
+        Some(self.governor.as_ref()?.finished.clone())
     }
 
     pub(super) fn governor_boundary(&mut self, now: Duration) {
@@ -409,30 +592,36 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     }
 
     pub(super) fn commit_governor(&mut self, now: Duration) -> Result<(), FrameError> {
+        let offered = match &self.governor {
+            None => return Ok(()),
+            Some(governor) => governor.knobs.apply_tier.then(|| self.offered()),
+        };
         let Some(governor) = &mut self.governor else {
             return Ok(());
         };
-        let before = governor.policy.state();
+        if let Some(offered) = offered {
+            governor.policy.offer(&offered);
+        }
         let changed = governor.policy.commit(now);
         let state = governor.policy.state();
         if let Some(tick) = &mut self.governor_display_tick {
             tick.mark = Some(governor.policy.mark());
         }
         self.render_scale = state.scale;
-        if governor.policy.mark().held()
-            || (!governor.knobs.apply_tier && (!changed || before.tier == state.tier))
-        {
+        if governor.policy.mark().held() || !(governor.knobs.apply_tier || changed) {
             return Ok(());
         }
-        for knob in self.quality_knobs() {
-            let Some(steps) = knob.governor_steps else {
-                continue;
-            };
-            let value = steps[usize::from(state.tier)];
-            if value != knob.value {
-                self.set_quality_knob(&knob.name, value)
-                    .map_err(|error| FrameError::Scene(error.to_string()))?;
-            }
+        let staged: Vec<_> = self
+            .knobs_by_part()
+            .filter_map(|(part, knob)| {
+                let steps = knob.governor_steps?;
+                let value = steps[usize::from(state.level(part)).min(steps.len() - 1)];
+                (value != knob.value).then_some((knob.name, value))
+            })
+            .collect();
+        for (name, value) in staged {
+            self.set_quality_knob(&name, value)
+                .map_err(|error| FrameError::Scene(error.to_string()))?;
         }
         if let Some(governor) = &mut self.governor {
             governor.knobs.apply_tier = false;
@@ -463,6 +652,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         Some(GovernorFrame {
             state: governor.policy.state(),
             knobs: Arc::clone(&governor.knobs.committed),
+            order: governor.policy.order(),
+            spent: governor.policy.spent(),
             source: governor.policy.source(),
             budget: governor.policy.budget(),
             display: governor.display,
@@ -490,6 +681,12 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
 impl GovernorHost {
     pub(super) fn submitted(&mut self) {
         self.first_frame = false;
+        self.world.submitted();
+    }
+
+    /// The world made this many updates in this time, with or without a picture to follow.
+    pub(super) fn updated(&mut self, count: u32, took: Duration) {
+        self.world.updated(count, took);
     }
 
     pub(super) fn refresh(&mut self) {
@@ -509,10 +706,12 @@ impl GovernorHost {
             };
             let measured = timing.sum() + sample.gpu_present_ns.unwrap_or_default();
             // Passes can overlap. Use the timed output interval when available,
-            // with a floor from passes that can outlast the output consumer.
+            // with a floor from passes that can outlast the output consumer. It
+            // starts at the first pass and ends with the output, so it holds the
+            // native segment between the two.
             let span = timing
                 .timed_pass_span_nanoseconds()
-                .map_or(measured, |span| {
+                .map_or(measured + segment, |span| {
                     timing
                         .passes()
                         .iter()
@@ -528,24 +727,28 @@ impl GovernorHost {
                 scale_work
             };
             let ns = |value| Duration::try_from_secs_f64(value * 1e-9).ok();
-            let elapsed = ns(span + segment)?;
-            // The native owner can encode the next frame while the GPU
-            // executes the previous one. The slower stage sets its delivery
-            // rate. Missed display opportunities still account for stalls
-            // when that overlap cannot be achieved.
-            #[cfg(not(target_arch = "wasm32"))]
-            let elapsed = elapsed.max(sample.render_cpu);
-            let scale_dependent = ns(scale_work)?;
-            Some(FrameCost {
-                elapsed,
-                scale_dependent,
-                source: TimingSource::Gpu,
-            })
+            Some((ns(span)?, ns(scale_work)?))
+        });
+        let Updates {
+            count: updates,
+            took: world,
+        } = self.world.beside(sample);
+        let processor = sample.render_cpu + world;
+        let gpu = gpu.map(|(elapsed, scale_dependent)| FrameCost {
+            elapsed,
+            scale_dependent,
+            processor,
+            world,
+            updates,
+            source: TimingSource::Gpu,
         });
         #[cfg(not(target_arch = "wasm32"))]
         let gpu = gpu.or(Some(FrameCost {
-            elapsed: sample.render_cpu,
+            elapsed: processor,
             scale_dependent: Duration::ZERO,
+            processor,
+            world,
+            updates,
             source: TimingSource::RenderCpu,
         }));
         let cost = gpu?;
@@ -553,5 +756,57 @@ impl GovernorHost {
             .policy
             .observe(sample.submission_order, frame.mark, cost);
         Some((cost, admitted))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Duration, Finished, Updates, WorldCost};
+    use crate::runtime::tests::sample;
+
+    /// On a page that shows every second refresh, all the updates can fall between two pictures.
+    /// What a slow one took must not count after that.
+    #[test]
+    fn an_update_that_no_picture_was_made_of_holds_up_the_next() {
+        let ms = Duration::from_millis;
+        let mut world = WorldCost::default();
+        let mut picture = sample(1);
+        picture.tick_cpu = ms(12);
+        world.updated(1, ms(12));
+        world.submitted();
+        assert_eq!(world.beside(&picture).took, ms(12));
+        picture.completed_ticks = 0;
+        assert_eq!(world.beside(&picture).took, ms(12));
+        for _ in 0..2 {
+            world.updated(1, ms(2));
+            world.updated(0, ms(0));
+            world.submitted();
+        }
+        let light = Updates {
+            count: 1,
+            took: ms(2),
+        };
+        assert_eq!(world.beside(&picture), light);
+        // Nothing was due before this one, which stands beside those that waited.
+        world.submitted();
+        assert_eq!(world.beside(&picture), light);
+        picture.world_threaded = true;
+        assert_eq!(world.beside(&picture), Updates::default());
+    }
+
+    #[test]
+    fn late_news_of_a_quick_picture_does_not_speak_against_the_chip() {
+        let ms = Duration::from_millis;
+        let finished = Finished::default();
+        assert_eq!(finished.soonest(), None);
+        for (order, elapsed) in (0..).zip([9, 3, 12, 11, 9, 14, 10, 9]) {
+            finished.after(order, ms(elapsed));
+        }
+        assert_eq!(finished.soonest(), Some(ms(3)));
+        // Eight slow ones in a row are the chip's own.
+        for order in 8..16 {
+            finished.after(order, ms(12));
+        }
+        assert_eq!(finished.soonest(), Some(ms(12)));
     }
 }

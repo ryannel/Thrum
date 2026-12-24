@@ -1,18 +1,21 @@
-//! Deterministic XPBD ropes, cloth and soft bodies in the portable rules profile.
+//! Cloth for the eye, in the arithmetic of the rules: a net of points that swings on somebody who
+//! moves, and stays outside their limbs.
+//!
+//! A [`Net`] says what a cloth is made of and never changes. A [`Cloth`] is where its points are.
+//! Each tick [`Cloth::step`] takes the [`Wearer`] as it stands at that tick, and the same wearers
+//! end on the same bits everywhere.
 
+mod cloth;
 mod error;
-pub mod fixtures;
-mod runtime;
-mod solver;
-mod types;
-mod world;
+mod limb;
+mod net;
 
-pub use error::DeformableError;
-pub use runtime::{DeformableCandidate, DeformableGame, FixtureTick};
-pub use types::{
-    Constraint, ConstraintId, ConstraintKind, Particle, ParticleId, StepConfig, StepMetrics,
-};
-pub use world::DeformableWorld;
+pub use cloth::{Cloth, Fabric, Wearer, Went};
+pub use error::NetError;
+pub use limb::{Limb, Touch};
+pub use net::{Length, Net, NetParts, Share};
 
-/// Default sub-steps per 60 Hz tick, chosen from the WP1 sub-step error table.
-pub const DEFAULT_SUBSTEPS: u32 = 8;
+/// Sub-steps in a second of a net whose points are 6 cm apart.
+pub const FULL_PACE: i32 = 480;
+/// Sub-steps in a second of a net whose points are 10 cm apart.
+pub const COARSE_PACE: i32 = 240;

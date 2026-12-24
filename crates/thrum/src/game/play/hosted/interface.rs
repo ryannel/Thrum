@@ -77,6 +77,8 @@ enum Identity {
     Scrim,
 }
 
+#[cfg(feature = "dev")]
+pub(in crate::game::play) mod hands;
 mod layout;
 #[cfg(feature = "dev")]
 pub(in crate::game) mod trace;

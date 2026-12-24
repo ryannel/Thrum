@@ -1,4 +1,4 @@
-use thrum::prelude::*;
+use thrum::{Device, prelude::*};
 
 #[derive(Actions)]
 struct ArenaControls {
@@ -293,4 +293,43 @@ fn touch_controls_stay_clear_of_safe_areas_across_rotations() {
     let jump_l = game.screen().touch_button_center("Jump").unwrap();
     assert!(jump_l[0] <= landscape[0] - landscape_insets[2]);
     assert!(jump_l[1] <= landscape[1] - landscape_insets[3]);
+}
+
+/// A phone has no keys to press, so a hint names the button on the glass before the first touch.
+#[test]
+fn a_touch_screen_hints_at_touch_before_the_first_touch() -> Result {
+    let hint = |mut ui: Ui<'_>| {
+        ui.bottom_center(|ui| {
+            ui.prompt(RunnerControls::JUMP).caption("Jump");
+        });
+    };
+    let mut game = Game::new("Hint")
+        .scene(move |scene: &mut Scene| {
+            scene.each_frame(hint);
+        })
+        .test()?;
+    game.screen().picture(true)?;
+    assert_eq!(
+        game.screen().prompts(),
+        [(Device::Keys, "Space".to_owned())]
+    );
+    game.screen().touch_screen();
+    game.screen().picture(true)?;
+    let touch = [(Device::Touch, "Jump".to_owned())];
+    assert_eq!(game.screen().prompts(), touch);
+    // A keyboard with the tablet takes the hints over, and a touch takes them back.
+    game.screen().key(Key::Space, true);
+    game.screen().picture(true)?;
+    assert_eq!(
+        game.screen().prompts(),
+        [(Device::Keys, "Space".to_owned())]
+    );
+    // The screen goes on being one to touch, which a player at the keys does not hear of again.
+    game.screen().touch_screen();
+    game.screen().picture(true)?;
+    assert_eq!(game.screen().prompts()[0].0, Device::Keys);
+    game.screen().touch_down(1, 20.0, 20.0);
+    game.screen().picture(true)?;
+    assert_eq!(game.screen().prompts(), touch);
+    Ok(())
 }

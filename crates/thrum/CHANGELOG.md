@@ -10,12 +10,50 @@
 - `scene.ground` takes a `Terrain`, and `Terrain::shaped` makes one from a function: hills up to 2,048 cells a side. `Soil`s
   lie on it by slope, height, patches or a painted map, six come with Thrum, and a game's own come from folders of
   pictures. `Level3d::soil_at` says what lies at a point. See [hills with soils](../../docs/sdk/worlds.md).
+- A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
+  outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
+  reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).
+- `thrum mcp` has a `screen` tool that reads the texts and controls on the screen and plays with a pointer, keys and a
+  pad as a player does. A tool's hold on the clock no longer shows in the game's `Pause`.
+- A run without a window plays no sound, reads no pad and keeps its saves in the project's `target` folder. `start` takes
+  `slots` and `sound`.
+- `thrum check --cook` brings changed art and sound into the game with no window.
+- `thrum new` names a game after its folder, and `--template 3d-empty` starts one with a floor and one body.
+- A game's own program answers `--help` with what it takes, and refuses an argument it doesn't know before it
+  opens a window.
+- `thrum shot throw --plan throw.json` films what a player does with the keys and the mouse, at 1 to 240 pictures a
+  second. `thrum takes --record realtime --rate 120` captures a turn at another rate.
+- A game that a tool holds paused holds its picture clock too, in Chrome and in a window as it did off the screen.
+- `thrum check` tells of a layer that only one side of the game uses, of records nobody reads or loads and of an
+  action map whose input context nothing enters. A running game tells of a prompt for a map that nothing reads and
+  of a clip on a model that doesn't have it.
+- A scene named without its values, such as `thrum shot --scene Results`, is refused with its fields and an example.
+  A field of a scene or a record that is a word of Rust, such as `r#type`, is written `type` in RON.
 - `Game::playtest` registers a scenario: a scene, a bot or a recorded run, when the play is over and the numbers to read.
   `thrum playtest` plays it over seeds and over values of a setting with no window, names the better value and
   how sure that is, and records the seeds worth opening. See
   [the testing chapter](../../docs/sdk/testing.md#play-it-a-thousand-times).
 - `thrum takes` pairs two takes of a 3D game by their camera, replays a take in one run of the game, and reads the
   tick rate from the running game. `--tick-hz` is gone.
+- A 3D game holds a steady rate by itself, in a window, in full screen, in Chrome and on an iPhone: the screen's
+  own, or every second refresh where 120 Hz is out of reach. When the graphics chip is too slow for a scene, parts
+  of the picture give way in an order that `Look::gives_way` sets, never below two thirds of the screen's size.
+  `status` says in `look.rate` what gave way and why. See
+  [when a device cannot keep up](../../docs/sdk/light3d.md#when-a-device-cannot-keep-up). Recorded frame times and
+  offscreen runs prove it so far. Nobody has yet watched a 3D game hold its rate on a 120 Hz screen, in Chrome or on
+  an iPhone.
+- A 3D game draws only the solids that its picture shows, and only those into each layer of the Sun's shadows
+  that can cast into it.
+- A 3D picture with the standard look takes the graphics chip up to a sixth less time, most in a scene with many
+  solids or lamps, and is the same to the eye.
+- `--thrum-full-screen SECONDS` holds a game at full screen and prints every late picture.
+- A `Camera3d` that a frame function replaces in every picture may go faster than two metres a picture. Only the
+  start of that is a cut, and not every picture of it.
+- `scene.weather(Weather::fair())` gives a 3D scene clouds that drift and a wind that rules read with
+  `wind_at`. `turn_to` changes the weather over a time. It is part of the world, so a rewind and a late
+  joiner see the same clouds, and a save that holds the `Weather` brings them back. Drawing
+  it takes the new `outdoors` feature, which the 3D templates turn on. See
+  [the outdoors chapter](../../docs/sdk/outdoors.md).
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,

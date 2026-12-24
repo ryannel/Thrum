@@ -193,8 +193,8 @@ impl Package {
         })
     }
 
-    fn cargo(&self, subcommand: &str, environment: &ProcessEnvironment) -> Command {
-        let compiler = rules::compiler(environment.rustc.clone());
+    fn cargo(&self, subcommand: &str, environment: &ProcessEnvironment) -> Result<Command> {
+        let compiler = rules::compiler(environment.rustc.clone(), &self.workspace)?;
         let path = prepared_path(&compiler, environment.path.as_ref());
         let beside = path
             .as_ref()
@@ -212,13 +212,13 @@ impl Package {
         if let Some(path) = path {
             cargo.env("PATH", path);
         }
-        cargo
+        Ok(cargo)
     }
 
     /// Run Cargo for its messages, and refuse a failed build with each error's file and line.
     fn messages(&self, subcommand: &str, environment: &ProcessEnvironment) -> Result<Vec<Value>> {
         probe::messages_or(
-            &mut self.cargo(subcommand, environment),
+            &mut self.cargo(subcommand, environment)?,
             |messages, rendered| {
                 let findings = rules::compiler_findings(messages, |name| {
                     Some(self.workspace.join(name)).filter(|file| file.is_file())

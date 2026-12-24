@@ -273,8 +273,9 @@ A child can have a body of its own. The step moves it in the world, among the ot
   by its own body carries it nowhere: the step moves each by itself. Nothing joins the two, so detach the child to
   throw it.
 
-The step takes a body's place and turn and not its scale. Size a body with its collider, and keep the
-`scale` of a body and of what it is attached to at 1, so that `Space2d` and the picture agree with it.
+A body's shape takes the scale of its own `Transform2d` and of its parents, so it is as large to the step as
+it looks, and `Space2d` agrees. One scaled to nothing leaves the world, so what stood on it falls, and it is
+back, at rest, as it grows again.
 
 ## Sleep
 
@@ -395,8 +396,8 @@ What differs in 3D:
   come from where its parts are. `Collider3d` has no polygon.
 - **Parts.** A child's body is stepped in the world and its `Transform3d` stays relative to its parent, as
   [in 2D](#bodies-and-parts). Its shape takes its parents' scale as well as its own, so a part of a grown
-  machine is as large to the step as it looks. A part whose parent shrinks to nothing leaves the world, so what
-  stood on it falls, and it is back as the parent grows. Its own scale may never be 0.
+  machine is as large to the step as it looks. A part whose parent shrinks to nothing leaves the world until the
+  parent grows. Its own scale may never be 0.
 - **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
   turns a top half a turn a second.
 - **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is
@@ -556,7 +557,5 @@ fn confirmed(scene: &mut Scene) {
 - `Space2d` does not meet a turned rect or capsule, or a polygon, exactly: it finds a turned rect or capsule
   as if it were not turned, and a polygon by the circle around it.
 - In 2D nothing stops two small bodies moving fast from passing through each other. In 3D the step does.
-- A body on an entity with a parent is not built. The step takes an entity's `Transform2d` or `Transform3d` for a
-  place in the world, and a child's is its place on its parent, so put bodies on entities with no parent.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)

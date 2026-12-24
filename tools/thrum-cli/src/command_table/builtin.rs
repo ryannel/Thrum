@@ -20,6 +20,7 @@ pub(super) fn commands() -> Vec<(&'static str, CliEntry)> {
     let mut commands = play_commands();
     commands.extend(make_commands());
     commands.extend(ask_commands());
+    commands.push(crate::cloth::command());
     commands
 }
 
@@ -34,7 +35,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                     &[
                         Flag::taking(
                             "--template",
-                            "2d|platformer|top-down|3d|first-person|multiplayer",
+                            "2d|platformer|top-down|3d|3d-empty|first-person|multiplayer",
                             "What to start from (default 2d)",
                         ),
                         FORMAT,
@@ -43,7 +44,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                 &[],
                 &[(
                     0,
-                    "thrum new <folder> [--template 2d|platformer|top-down|3d|first-person|multiplayer]",
+                    "thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-person|multiplayer]",
                 )],
             ),
         ),
@@ -116,9 +117,17 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
             CliEntry::builtin(
                 BuiltinCli::Check,
                 "Check the game's rules and art without running it.",
-                &[FORMAT],
+                const {
+                    &[
+                        Flag::new(
+                            "--cook",
+                            "First cook new and changed assets and write their names into src/art.rs",
+                        ),
+                        FORMAT,
+                    ]
+                },
                 &[],
-                &[(6, "thrum check [--message-format text|json]")],
+                &[(6, "thrum check [--cook] [--message-format text|json]")],
             ),
         ),
         (
@@ -135,7 +144,7 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
             "shot",
             CliEntry::builtin(
                 BuiltinCli::Shot,
-                "Write one picture of the game to a PNG file.",
+                "Write one picture of the game to a PNG file, or film what a player does.",
                 const {
                     &[
                         Flag::taking(
@@ -148,6 +157,11 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
                             "<times>",
                             "The display's pixels to a point, such as 3 for a phone (default 1)",
                         ),
+                        Flag::taking(
+                            "--plan",
+                            "<file.json>",
+                            "Play this first: keys, mouse buttons and movement at moments in seconds. A <file.png> is then the last picture, and a <folder> keeps them all as a film",
+                        ),
                         SCENE,
                         RECORD,
                         REPLAY,
@@ -157,7 +171,7 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
                 PROOF_FLAGS,
                 &[(
                     8,
-                    "thrum shot <file> [--size <width>x<height>] [--density <times>] [--scene <name>|--replay <file>]",
+                    "thrum shot <file.png|folder> [--plan <file.json>] [--size <width>x<height>] [--density <times>] [--scene <name>|--replay <file>]",
                 )],
             ),
         ),

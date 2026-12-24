@@ -137,7 +137,7 @@ impl CasterBox {
     /// instance's origin, or `None` for a box that only moves. Turning a basis
     /// changes no length in it, so the row's two stored shapes bound every one
     /// between them.
-    fn swept(self, instance: &InstanceRecord) -> Option<f32> {
+    pub(super) fn swept(self, instance: &InstanceRecord) -> Option<f32> {
         instance.basis_blends().then(|| {
             let side = self.axis_reach();
             // The farthest corner, exact for a box without shear.
@@ -156,24 +156,29 @@ impl CasterBox {
     /// endpoint, both in world units. The unit box reproduces the legacy cube
     /// arithmetic exactly. A turning or scaling box counts as its
     /// [swept](Self::swept) ball, so the bounds hold at every presentation alpha.
-    fn along(self, axis: Vec3, instance: &InstanceRecord, swept: Option<f32>) -> (f32, [Vec3; 2]) {
+    pub(super) fn along(
+        self,
+        axis: Vec3,
+        instance: &InstanceRecord,
+        swept: Option<f32>,
+    ) -> (f32, [Vec3; 2]) {
         if let Some(reach) = swept {
             let centers = [instance.previous[3], instance.current[3]]
                 .map(|center| Vec4::from_array(center).truncate());
             return (reach * axis.length(), centers);
         }
-        let columns = std::array::from_fn::<_, 3, _>(|index| {
-            let column = instance.current[index];
-            Vec3::new(column[0], column[1], column[2])
-        });
-        let extent = (0..3)
-            .map(|index| self.half[index] * axis.dot(columns[index]).abs())
-            .sum::<f32>();
-        let offset = (0..3).fold(Vec3::ZERO, |sum, index| {
-            sum + columns[index] * self.center[index]
-        });
-        let centers = [instance.previous[3], instance.current[3]]
-            .map(|center| Vec3::new(center[0], center[1], center[2]) + offset);
+        // Written out: this runs for every instance and cascade, and an unoptimised build pays for each closure.
+        let [x, y, z, current] = &instance.current;
+        let vector = |row: &[f32; 4]| Vec3::new(row[0], row[1], row[2]);
+        let (x, y, z) = (vector(x), vector(y), vector(z));
+        let extent = self.half[0] * axis.dot(x).abs()
+            + self.half[1] * axis.dot(y).abs()
+            + self.half[2] * axis.dot(z).abs();
+        let offset = x * self.center[0] + y * self.center[1] + z * self.center[2];
+        let centers = [
+            vector(&instance.previous[3]) + offset,
+            vector(current) + offset,
+        ];
         (extent, centers)
     }
 }
@@ -374,15 +379,7 @@ impl ShadowPrepared {
         let mut inputs = FitInputs::new(view, (instances, casters), light_direction)?;
         inputs.refraction = refraction;
         let fitted = inputs.fit(None)?;
-        let view_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("synthetic Sun cascade view"),
-            entries: &[binding::uniform(
-                0,
-                wgpu::ShaderStages::VERTEX
-                    | super::forward::mesh_stage_visibility(device.features()),
-                CASTER_VIEW_RANGE,
-            )],
-        });
+        let view_layout = caster_view_layout(device);
         let (count, reach) = inputs
             .profile
             .unwrap_or((SUN_CASCADE_COUNT, RECEIVER_REACH));
@@ -738,6 +735,20 @@ impl ShadowPrepared {
             None => false,
         }
     }
+}
+
+/// The group 0 every caster pipeline reads its light's view from, a contribution's included.
+pub(super) fn caster_view_layout(
+    device: &crate::runtime::DeviceSite,
+) -> crate::runtime::PipelineInput<wgpu::BindGroupLayout> {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("synthetic Sun cascade view"),
+        entries: &[binding::uniform(
+            0,
+            wgpu::ShaderStages::VERTEX | super::forward::mesh_stage_visibility(device.features()),
+            CASTER_VIEW_RANGE,
+        )],
+    })
 }
 
 impl ShadowTarget {

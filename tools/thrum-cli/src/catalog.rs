@@ -126,6 +126,21 @@ impl Assets {
         }
     }
 
+    /// Bring `src/art.rs` up to date, and leave the store to the running game that holds it.
+    pub(crate) fn name_again(
+        directory: &Path,
+        output: PathBuf,
+        json_mode: bool,
+    ) -> crate::Result<Self> {
+        Self::describe(
+            directory,
+            directory.join("assets"),
+            output,
+            false,
+            json_mode,
+        )
+    }
+
     pub(crate) fn refresh(&self, directory: &Path, json_mode: bool) -> crate::Result<Self> {
         // The live watcher still owns cooking and publishing this store.
         Self::describe(
@@ -219,8 +234,9 @@ impl Assets {
                 return Err(diagnostic(
                     &json!({
                         "file": art, "line": 1, "column": 1,
-                        "code": "T0612", "message": "the generated asset catalog is stale",
-                        "suggested_fix": "thrum run"
+                        "code": "T0612",
+                        "message": "the generated asset catalog is stale: src/art.rs does not name what assets/ holds now",
+                        "suggested_fix": "thrum check --cook"
                     }),
                     json_mode,
                 )
@@ -611,6 +627,25 @@ fn tell_notes(report: &thrum_cook::CookReport) -> io::Result<()> {
         .try_for_each(|(asset, note)| writeln!(told, "{asset}: {note}"))
 }
 
+/// The catalog's records of the models in an asset folder.
+pub(crate) fn models(root: &Path, json_mode: bool) -> crate::Result<Vec<Value>> {
+    let (catalog, valid) = thrum_cook::sdk_catalog(root)?;
+    let document: Value = serde_json::from_str(&catalog)?;
+    if !valid {
+        return Err(diagnostic(&document, json_mode).into());
+    }
+    let records = document.as_array().into_iter().flatten();
+    Ok(records
+        .filter(|record| record["model"].is_string())
+        .cloned()
+        .collect())
+}
+
+/// The Rust constant that an asset's name gives.
+pub(crate) fn constant(name: &str) -> String {
+    identifier(name).to_uppercase()
+}
+
 /// The products that move a model with clips, beside the one that shows it at rest.
 fn rig_products(record: &Value) -> Vec<String> {
     let (Some(model), Some(clips)) = (record["model"].as_str(), record["clips"].as_array()) else {
@@ -628,6 +663,7 @@ fn rig_products(record: &Value) -> Vec<String> {
                 .iter()
                 .filter_map(|clip| Some(format!("clip.{}", clip["name"].as_str()?))),
         )
+        .chain(cloths(record).map(|cloth| format!("cloth.{cloth}")))
         .map(|part| format!("{model}#{part}"))
         .collect()
 }
@@ -636,6 +672,17 @@ fn rig_products(record: &Value) -> Vec<String> {
 fn walks(record: &Value) -> bool {
     let clips = record["clips"].as_array();
     clips.is_some_and(|clips| clips.iter().any(|clip| clip.get("pace").is_some()))
+}
+
+/// The names of a model's meshes that are cloth.
+fn cloths(record: &Value) -> impl Iterator<Item = &str> {
+    let cloths = record["cloths"].as_array().into_iter().flatten();
+    cloths.filter_map(|cloth| cloth["name"].as_str())
+}
+
+/// Whether a cloth swings, or lies on the body all over and follows it.
+pub(crate) fn swings(cloth: &Value) -> bool {
+    cloth["points"][0].as_u64().is_some_and(|points| points > 0)
 }
 
 /// Whether a file is a model the catalog lists.
@@ -1011,6 +1058,9 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
     if models.clone().any(walks) {
         output.push_str("::thrum::__figures!();\n\n");
     }
+    if models.clone().any(|record| cloths(record).next().is_some()) {
+        output.push_str("::thrum::__cloths!();\n\n");
+    }
     render(&root, "", &mut output)?;
     Ok(output)
 }
@@ -1049,6 +1099,13 @@ fn insert_model<'a>(root: &mut Module<'a>, record: &'a Value, model: &'a str) ->
             kind,
             format!("{model:?}, {name:?}, {seconds}{pace}"),
         )?;
+    }
+    for cloth in record["cloths"].as_array().into_iter().flatten() {
+        if swings(cloth) {
+            let name = cloth["name"].as_str().ok_or("a cloth has no name")?;
+            let part = format!("{model:?}, {name:?}");
+            insert(&mut module.constants, name, "ClothPart", part)?;
+        }
     }
     Ok(())
 }
@@ -1095,7 +1152,7 @@ fn insert(
     kind: &'static str,
     asset: String,
 ) -> crate::Result<()> {
-    let key = identifier(name).to_uppercase();
+    let key = constant(name);
     if constants.insert(key.clone(), (kind, asset)).is_some() {
         return Err(format!("asset names share Rust constant {key}").into());
     }
@@ -1125,6 +1182,9 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
                 output,
                 "{indent}/// The gait {clip} of {asset}, at {pace} metres a second."
             )?;
+        } else if *kind == "ClothPart" {
+            let cloth = arguments.split(", ").nth(1).unwrap_or_default();
+            writeln!(output, "{indent}/// The cloth {cloth} of {asset}.")?;
         } else {
             writeln!(output, "{indent}/// {asset}.")?;
         }
@@ -1155,10 +1215,13 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
     }
     let mut kinds = module.constants.values().map(|(kind, _)| *kind);
     if kinds.any(|kind| kind == "ModelClip::gait") {
-        // A figure plays its clips by itself, so a game that names none leaves none unused.
+        // A figure plays its clips and swings its cloths by itself, so a game that names none leaves
+        // none unused.
         for (key, (kind, _)) in &module.constants {
             if kind.starts_with("ModelClip") {
                 writeln!(output, "{indent}const _: ::thrum::ModelClip = {key};")?;
+            } else if *kind == "ClothPart" {
+                writeln!(output, "{indent}const _: ::thrum::ClothPart = {key};")?;
             }
         }
     }

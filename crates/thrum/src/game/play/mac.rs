@@ -4,7 +4,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use thrum_app::offscreen::{Offscreen, open_device};
+use thrum_app::{
+    arguments::{self, Given},
+    offscreen::{Offscreen, open_device},
+};
 use thrum_render::capabilities::OpenedDevice;
 
 use super::{Game, hosted::Hosted};
@@ -15,8 +18,10 @@ mod costs;
 mod dev_session;
 #[cfg(feature = "dev")]
 pub(super) mod host_dylib;
+mod launch_arguments;
 mod pad;
 use crate::{Error, Result};
+use launch_arguments::{ARGUMENTS, TOOL, left_out};
 
 pub(super) fn measure(
     game: Game,
@@ -77,8 +82,11 @@ pub(super) fn measure(
     })
 }
 
+/// Play a checked game, once what its program was started with is something it takes.
 pub(super) fn launch(game: Game) -> Result {
-    launch_with_options(game, LaunchOptions::read()?)
+    let options = LaunchOptions::read()?;
+    game.__require_rules_pass()?;
+    launch_with_options(game, options)
 }
 
 #[cfg(feature = "dev")]
@@ -110,8 +118,13 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         super::super::assets::Assets::load(game.description.rules_module.expect("checked digest"))?;
     #[cfg(feature = "sound")]
     {
-        assets.sound_tap =
-            crate::sound::output::Tap::new(options.sound_tap.clone(), options.sound_tap_seconds);
+        use crate::sound::output::{Hearer, Tap};
+        let tap = Tap::new(options.sound_tap.clone(), options.sound_tap_seconds);
+        assets.hearer = match tap {
+            Some(tap) => Hearer::Tap(tap),
+            None if options.sound.unwrap_or(!options.is_offscreen()) => Hearer::Speakers,
+            None => Hearer::Nobody,
+        };
     }
     let output = options.entry_output.take();
     let package = game
@@ -119,9 +132,11 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         .rules_module
         .expect("checked digest")
         .package();
+    // Only a window is the player's own game. A picture, a capture or an agent's run leaves the
+    // player's saves, settings and controls alone, and keeps nothing unless it is given a folder.
     let folder = options.slots.clone().or_else(|| {
-        std::env::home_dir()
-            .map(|home| home.join("Library/Application Support/Thrum").join(package))
+        let home = std::env::home_dir().filter(|_| !options.is_offscreen())?;
+        Some(home.join("Library/Application Support/Thrum").join(package))
     });
     let choices = folder.clone();
     game.description.save_setup.backend =
@@ -153,7 +168,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         start_match(game, true)?
     } else if live_local == Some(false) {
         game.test()?
-    } else if let Some(replay) = options.replay.take() {
+    } else if let Some(replay) = options.replay.clone() {
         #[cfg(feature = "dev")]
         use_trace_content(&mut game, options.trace_content.as_deref())?;
         game.open_recording(crate::Recording::read(replay)?)?
@@ -206,6 +221,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
             game.retain_inputs()?;
         }
         if options.dev_paused && live_local.is_none() && !game.replay_finished {
+            game.screen.tool_hold = Some(false);
             game.pause();
             game.step()?;
         }
@@ -245,8 +261,12 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
             super::scene_entry::write(&output, record);
         })));
     }
-    // Every Mac run, windowed or captured, reads the pad through the same route.
-    hosted.use_pad(Box::new(pad::MacPad::open(&options.pad)));
+    // Every Mac run, windowed or captured, reads the pad through the same route. The pad in the
+    // player's hands belongs to the game on the screen.
+    hosted.use_pad(Box::new(pad::MacPad::open(
+        &options.pad,
+        !options.is_offscreen(),
+    )));
     let mut hosted = match offscreen(hosted, &mut options) {
         ControlFlow::Break(ran) => return ran.map_err(|error| Error::invalid(name, error)),
         ControlFlow::Continue(hosted) => hosted,
@@ -261,7 +281,10 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         hosted.script_window(script);
     }
     let title = Box::leak(name.into_boxed_str());
-    let config = thrum_app::Config::new("thrum", title);
+    let config = thrum_app::Config {
+        arguments: Some(ARGUMENTS),
+        ..thrum_app::Config::new("thrum", title)
+    };
     #[cfg(feature = "dev")]
     if options.dev_paused {
         hosted.request_window_focus();
@@ -279,6 +302,8 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
             },
             || Ok::<_, Error>(hosted),
         );
+    } else if let Some(length) = options.full_screen {
+        thrum_app::run_full_screen_check(config, length, || Ok::<_, Error>(hosted));
     } else {
         thrum_app::run_until_closed(config, || Ok::<_, Error>(hosted));
     }
@@ -296,20 +321,44 @@ fn offscreen(
             dev_session::run(hosted, options.offscreen_extent()).map_err(|error| error.to_string()),
         );
     }
-    if let Some(output) = options.costs.take() {
+    if let Some(costs) = options.costs.take() {
+        let extent = options.shot_size.unwrap_or([1920, 1080]);
         return ControlFlow::Break(
-            costs::record(hosted, &output, options.shot_size.unwrap_or([1920, 1080]))
-                .map_err(|error| error.to_string()),
+            match costs {
+                Costs::Record(output) => costs::record(hosted, &output, extent),
+                Costs::TakeTurns => costs::take_turns(hosted),
+            }
+            .map_err(|error| error.to_string()),
         );
     }
     if let Some(output) = options.capture.take() {
         return ControlFlow::Break(
             capture::record(
                 hosted,
-                &output,
-                options.realtime,
-                options.capture_plan.as_deref(),
-                options.shot_size.unwrap_or([640, 360]),
+                capture::Film {
+                    keep: capture::Keep::Film(&output),
+                    realtime: options.realtime,
+                    plan: options.capture_plan.as_deref(),
+                    replays: options.replay.is_some(),
+                    extent: options.shot_size.unwrap_or([640, 360]),
+                    density: options.shot_density,
+                },
+            )
+            .map_err(|error| error.to_string()),
+        );
+    }
+    if let (Some(output), Some(plan)) = (&options.shot, &options.capture_plan) {
+        return ControlFlow::Break(
+            capture::record(
+                hosted,
+                capture::Film {
+                    keep: capture::Keep::Last(output),
+                    realtime: false,
+                    plan: Some(plan),
+                    replays: options.replay.is_some(),
+                    extent: options.shot_size.unwrap_or([960, 540]),
+                    density: options.shot_density,
+                },
             )
             .map_err(|error| error.to_string()),
         );
@@ -345,6 +394,14 @@ enum TableMode {
     Join(super::super::multiplayer::live::MatchTicket),
 }
 
+/// What an offscreen run that times the picture does.
+enum Costs {
+    /// Record each part of every picture to this file.
+    Record(std::path::PathBuf),
+    /// Draw in turns with another build ([`costs::take_turns`]).
+    TakeTurns,
+}
+
 #[derive(Default)]
 struct LaunchOptions {
     #[cfg(feature = "multiplayer")]
@@ -375,10 +432,15 @@ struct LaunchOptions {
     shot_density: Option<f64>,
     capture: Option<std::path::PathBuf>,
     capture_plan: Option<std::path::PathBuf>,
-    costs: Option<std::path::PathBuf>,
+    costs: Option<Costs>,
     window_witness: Option<(std::path::PathBuf, bool)>,
+    /// Hold the whole screen for this long and report every late picture.
+    full_screen: Option<Duration>,
     realtime: bool,
     pad: pad::PadProof,
+    /// Whether the Mac's speakers play the mix. Without a word, only a window's game is heard.
+    #[cfg(feature = "sound")]
+    sound: Option<bool>,
     #[cfg(feature = "sound")]
     sound_tap: Option<std::path::PathBuf>,
     #[cfg(feature = "sound")]
@@ -391,18 +453,31 @@ impl LaunchOptions {
         self.shot_size.unwrap_or([960, 540])
     }
 
+    /// Whether this run draws for a file or an agent, with no window for a player.
+    fn is_offscreen(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.dev_offscreen {
+            return true;
+        }
+        self.costs.is_some() || self.capture.is_some() || self.shot.is_some()
+    }
+
+    /// Read what the program was started with, before it opens anything. One that was asked what it
+    /// takes, or given what it doesn't, says so and ends here.
     fn read() -> Result<Self> {
+        let program = std::env::current_exe().ok();
+        let program = program.as_deref().and_then(Path::file_name);
+        let program = program.map_or("this game".into(), |name| name.to_string_lossy());
+        let given = std::env::args_os().skip(1);
+        let given = arguments::read(&program, ARGUMENTS, &[TOOL], given)
+            .unwrap_or_else(|stop| arguments::end(&program, &left_out(stop)));
+        Self::of(given)
+    }
+
+    fn of(given: Vec<Given>) -> Result<Self> {
         let mut options = Self::default();
-        let mut args = std::env::args_os().skip(1);
-        while let Some(option) = args.next() {
-            let flag = option.to_string_lossy();
-            if !flag.starts_with("--thrum-") {
-                continue;
-            }
-            let value = args
-                .next()
-                .ok_or_else(|| Error::invalid(flag.as_ref(), "expected an argument value"))?;
-            match flag.as_ref() {
+        for (flag, value) in given {
+            match flag {
                 #[cfg(feature = "multiplayer")]
                 "--thrum-host" => {
                     let address = value.to_string_lossy().parse().map_err(
@@ -464,9 +539,12 @@ impl LaunchOptions {
                     options.realtime = true;
                 }
                 "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
-                "--thrum-costs" => options.costs = Some(value.into()),
+                "--thrum-costs" => options.costs = Some(Costs::Record(value.into())),
+                "--thrum-paired" => options.costs = Some(Costs::TakeTurns),
                 "--thrum-pad-script" => options.pad.script = Some(value.into()),
                 "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
+                #[cfg(feature = "sound")]
+                "--thrum-sound" => options.sound = Some(value == "on"),
                 #[cfg(feature = "sound")]
                 "--thrum-sound-tap" => options.sound_tap = Some(value.into()),
                 #[cfg(feature = "sound")]
@@ -480,6 +558,17 @@ impl LaunchOptions {
                 "--thrum-window-witness" | "--thrum-window-pointer-proof" => {
                     options.window_witness =
                         Some((value.into(), flag == "--thrum-window-pointer-proof"));
+                }
+                "--thrum-full-screen" => {
+                    let seconds = value
+                        .to_string_lossy()
+                        .parse()
+                        .ok()
+                        .filter(|seconds| (1..=600).contains(seconds))
+                        .ok_or_else(|| {
+                            Error::invalid("full screen", "expected a number of seconds up to 600")
+                        })?;
+                    options.full_screen = Some(Duration::from_secs(seconds));
                 }
                 "--thrum-shot" => options.shot = Some(value.into()),
                 "--thrum-shot-witness" => options.shot_witness = Some(value.into()),
@@ -510,7 +599,7 @@ impl LaunchOptions {
                             .map_err(|_| Error::invalid("scene", "expected UTF-8 RON"))?,
                     );
                 }
-                _ => return Err(Error::invalid(flag.as_ref(), "unknown game launch option")),
+                _ => return Err(Error::invalid(flag, "this build has no such launch option")),
             }
         }
         Ok(options)
@@ -552,6 +641,7 @@ fn shot(
     } else {
         45
     };
+    settle(&mut offscreen, Duration::ZERO)?;
     for picture in 0..45_u64 {
         if picture == snap {
             offscreen.host().world().snap_camera();
@@ -559,6 +649,7 @@ fn shot(
         let now = Duration::from_nanos((picture * 1_000_000_000).div_ceil(60));
         offscreen.step_at(now)?;
         wait_frames(&mut offscreen)?;
+        settle(&mut offscreen, now)?;
     }
     // One picture, whose size is whatever was asked for.
     offscreen.enable_capture_with_limits(
@@ -631,6 +722,19 @@ fn write_picture(file: &Path, png: &[u8]) -> std::result::Result<(), String> {
     std::fs::write(&file, png).map_err(refused)
 }
 
+/// Draw the same moment again until what it should show has loaded.
+fn settle(
+    offscreen: &mut Offscreen<Hosted>,
+    now: Duration,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    while offscreen.host().world().waits() {
+        offscreen.step_at(now)?;
+        wait_frames(offscreen)?;
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    Ok(())
+}
+
 pub(super) fn wait_frames<G: thrum_app::Game>(
     offscreen: &mut Offscreen<G>,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
@@ -645,4 +749,59 @@ pub(super) fn wait_frames<G: thrum_app::Game>(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use thrum_app::arguments::{self, Stop};
+
+    use super::{ARGUMENTS, LaunchOptions, left_out};
+
+    #[test]
+    fn a_game_reads_every_argument_that_its_help_lists() {
+        for argument in ARGUMENTS {
+            let value = match argument.name {
+                "--thrum-shot-size" => "64x36",
+                "--thrum-shot-density" | "--thrum-replay-start" | "--thrum-sound-tap-seconds" => {
+                    "2"
+                }
+                "--thrum-host" | "--thrum-dev-link" => "127.0.0.1:0",
+                "--thrum-check-candidate" => "{}",
+                // A ticket is read whole, so this one is refused as a ticket.
+                "--thrum-join" => "not-a-ticket",
+                _ => "somewhere",
+            };
+            let read = LaunchOptions::of(vec![(argument.name, value.into())]);
+            let refused = read.err().map(|error| error.to_string());
+            if argument.name == "--thrum-join" {
+                assert!(!refused.expect("a wrong ticket").contains("--thrum-join"));
+            } else {
+                assert_eq!(refused, None, "{}", argument.name);
+            }
+        }
+    }
+
+    #[test]
+    fn an_argument_that_this_build_left_out_names_the_feature_it_needs() {
+        let refused = |name: &str| {
+            let read = arguments::read("yard", ARGUMENTS, &[], [name.into(), "x".into()]);
+            read.err().map(|stop| left_out(stop).to_string())
+        };
+        assert!(!refused("--thrum-hots").unwrap().contains("feature"));
+        for (name, feature, has) in [
+            ("--thrum-host", "multiplayer", cfg!(feature = "multiplayer")),
+            ("--thrum-sound-tap", "sound", cfg!(feature = "sound")),
+        ] {
+            let said = refused(name);
+            assert_eq!(said.is_none(), has, "{said:?}");
+            if let Some(said) = said {
+                assert!(
+                    said.contains(&format!("without its {feature} feature")),
+                    "{said}"
+                );
+            }
+        }
+        let help = Stop::Help("text".into());
+        assert_eq!(left_out(help), Stop::Help("text".into()));
+    }
 }

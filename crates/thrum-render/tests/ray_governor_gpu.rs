@@ -155,7 +155,7 @@ fn ray_effects_step_by_governor_tier_without_allocating() {
             ("Sun penumbra settle length", 16),
             ("Sun penumbra dive limit", 30),
             ("Sun penumbra rim rays", rim_rays),
-            ("lamp maps", 8),
+            ("lamp maps", 8 >> tier),
             ("Ambient occlusion extent", ao_extent),
             ("Ambient occlusion settle length", 16),
         ];
@@ -445,10 +445,10 @@ fn ray_effects_step_by_governor_tier_without_allocating() {
     ];
 
     let mut now = Duration::ZERO;
-    for (expected_tier, thermal) in [
-        (0u8, ThermalState::Nominal),
-        (1u8, ThermalState::Fair),
-        (2u8, ThermalState::Serious),
+    for thermal in [
+        ThermalState::Nominal,
+        ThermalState::Fair,
+        ThermalState::Serious,
     ] {
         host.governor_display(display(thermal), false);
         now += Duration::from_millis(16);
@@ -462,11 +462,11 @@ fn ray_effects_step_by_governor_tier_without_allocating() {
                 host.poll_completed().expect("Metal completion")
             });
         let gov = sample.governor.expect("governor frame record");
-        assert_eq!(gov.state.tier, expected_tier);
+        assert_eq!(gov.state.tier, 0, "this scene has no part to give but its size");
         for name in ray_knob_names {
             assert!(
                 !gov.knobs.iter().any(|knob| knob.name == name),
-                "hard-traced scene must list no governed ray knob {name:?} at tier {expected_tier}: {:?}",
+                "hard-traced scene must list no governed ray knob {name:?} when {thermal:?}: {:?}",
                 gov.knobs
             );
         }

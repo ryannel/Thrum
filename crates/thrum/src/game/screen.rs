@@ -29,7 +29,14 @@ pub(super) struct SceneView {
     pub(super) max_particles: usize,
     pub(super) has_max_particles: bool,
     pub(super) label: &'static str,
+    /// The models it names, and the scenes its screen may ask for.
+    pub(super) models: Vec<crate::ModelAsset>,
+    pub(super) leads: Vec<usize>,
 }
+
+/// The ticks between two pictures of a display that shows fifteen a second.
+#[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+const MOST_UNSEEN: u32 = 4;
 
 impl SceneView {
     /// How high level ground lies, or none where there are hills or nothing.
@@ -70,7 +77,7 @@ impl SceneView {
 impl TestGame {
     /// Whether this game's scenes show a 3D world.
     pub(super) fn is_3d(&self) -> bool {
-        self.views.iter().any(|view| view.camera3d.is_some())
+        !cfg!(thrum_flat) && self.views.iter().any(|view| view.camera3d.is_some())
     }
 
     /// The 3D camera the last picture was drawn through, in a scene that has one.
@@ -185,29 +192,39 @@ impl TestGame {
         }
     }
 
-    // With no display each tick supplies one interval. Reading the same
-    // tick again advances neither effects nor shader clocks.
-    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-    pub(super) fn picture_dt(&mut self, display: f32) -> f32 {
-        if let Some(link) = &mut self.dev_link
-            && link.offscreen_extent.is_some()
-        {
-            return std::mem::take(&mut link.pending_screen_dt);
+    /// The screen time of the next picture. With no display, and while a tool holds the game
+    /// paused, each tick supplies one interval, and reading the same tick again advances neither
+    /// effects nor shader clocks.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(super) fn picture_dt(&mut self, display: f32, viewport: [f32; 2]) -> f32 {
+        let held = self.screen.tool_hold.is_some() && self.authority.state.paused();
+        let Some(link) = &mut self.dev_link else {
+            return display;
+        };
+        link.viewport = Some(viewport);
+        let ticked = std::mem::take(&mut link.pending_screen_dt);
+        if ticked > 0.0 || link.has_no_display() || held {
+            ticked
+        } else {
+            display
         }
-        display
     }
 
     /// The host draws the last tick of a batch. If another tick comes first,
     /// consume the previous tick's events and start its effect lifetimes here.
-    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-    pub(super) fn finish_offscreen_tick(&mut self) -> Result {
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(super) fn finish_unseen_tick(&mut self) -> Result {
         let Some(link) = &mut self.dev_link else {
             return Ok(());
         };
-        let Some(extent) = link.offscreen_extent else {
-            return Ok(());
-        };
         let dt = std::mem::take(&mut link.pending_screen_dt);
+        #[cfg(target_os = "macos")]
+        let viewport = link
+            .offscreen_extent
+            .map(|extent| extent.map(|v| v as f32))
+            .or(link.viewport);
+        #[cfg(not(target_os = "macos"))]
+        let viewport = link.viewport;
         if dt > 0.0 {
             if !self.publish_screen_page() {
                 return Err(crate::Error::invalid(
@@ -215,10 +232,46 @@ impl TestGame {
                     "no current publication is available",
                 ));
             }
-            self.draw_sample(dt, Some(1.0), Some(extent.map(|v| v as f32)))?;
+            self.draw_sample(dt, Some(1.0), viewport)?;
             self.submit_screen_picture();
+            #[cfg(target_os = "macos")]
+            if let Some(link) = &mut self.dev_link {
+                link.unseen_ticks += 1;
+            }
         }
         Ok(())
+    }
+
+    /// A 3D picture is built up from the ones before it. After more ticks than a slow display skips,
+    /// what the last picture showed says nothing about this one, so start the build again, and
+    /// keep a waiting picture until it is whole.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    pub(super) fn cut_after_unseen_ticks(&mut self) -> Result {
+        if !self.jumps_restart_pictures() {
+            return Ok(());
+        }
+        let link = self.dev_link.as_mut().expect("attached tool");
+        if link.picture.is_some() && link.picture_steps >= MOST_UNSEEN {
+            let steps = std::mem::take(&mut link.picture_steps);
+            self.dev_step(steps)?;
+        }
+        let frames = thrum_app::offscreen::pixel::settle_frames(&self.look.drawn());
+        let link = self.dev_link.as_mut().expect("attached tool");
+        if link.unseen_ticks >= MOST_UNSEEN {
+            self.screen.view3d_cuts += 1;
+            link.settling = frames;
+        }
+        link.unseen_ticks = 0;
+        Ok(())
+    }
+
+    /// Whether a picture is whole again after a jump. A picture whose costs were asked for is the
+    /// one its ticks were run for, so it does not wait.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    fn jumps_restart_pictures(&self) -> bool {
+        let link = self.dev_link.as_ref();
+        self.is_3d()
+            && link.is_some_and(|link| link.offscreen_extent.is_some() && !link.costs.armed())
     }
 
     fn submit_screen_picture(&mut self) {
@@ -387,9 +440,38 @@ impl TestGame {
         }
     }
 
+    /// Whether the screen has asked for something that only a tick can admit.
+    #[cfg(any(
+        feature = "dev",
+        all(
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )
+    ))]
+    pub(super) fn screen_waits(&self) -> bool {
+        self.screen.requested_scene.borrow().is_some()
+            || self.restore.is_some()
+            || !self.screen.outbox.borrow().is_empty()
+            || !self.screen.replies.borrow().is_empty()
+            || !self.inputs.roster.is_empty()
+            || !self.inputs.settings.is_empty()
+    }
+
     pub(super) fn publish_screen_page(&mut self) -> bool {
         self.runtime
             .publish_current_if_available(&mut self.authority, &mut self.candidate)
+    }
+
+    /// Pass on what the frame functions asked of the pause switch, unless a tool has the switch.
+    fn ask_for_pause(&mut self) -> Option<bool> {
+        let pause = self.screen.requested_pause.take()?;
+        if let Some(own) = &mut self.screen.tool_hold {
+            *own = pause;
+            return None;
+        }
+        self.screen.input.paused(pause);
+        self.request_pause(crate::runtime::PauseAsk::Switch(pause));
+        Some(pause)
     }
 
     pub(super) fn draw_sample(
@@ -408,6 +490,8 @@ impl TestGame {
         self.record_pending_command_waits();
         self.prepare_save_picture();
         self.screen.input.turn_sticks(dt);
+        #[cfg(feature = "dev")]
+        self.screen.input.reads.clear();
         #[cfg(feature = "multiplayer")]
         self.prepare_lobby_picture();
         let state = &self.authority.state;
@@ -597,11 +681,7 @@ impl TestGame {
             camera.advance(dt);
             screen.set_value(camera);
         }
-        let requested = screen.requested_pause.take();
-        if let Some(pause) = requested {
-            screen.input.paused(pause);
-            self.request_pause(crate::runtime::PauseAsk::Switch(pause));
-        }
+        let requested = self.ask_for_pause();
         if let Some(queues) = queues {
             self.observe_frame_outputs(&queues, requested);
         }
@@ -755,6 +835,18 @@ impl TestScreen<'_> {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Make this screen one to touch, as a phone's is: it shows the touch controls, and its prompts
+    /// say how to touch until the player uses something else.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().touch_screen();
+    /// ```
+    pub fn touch_screen(&mut self) {
+        self.0.screen.input.show_touch();
     }
 
     /// Set the virtual touch viewport size and safe-area insets `[left, top, right, bottom]` in points.
@@ -1449,6 +1541,15 @@ impl TestScreen<'_> {
         let key = format!("{key:?}");
         let id = crate::frame::ui::key_id(&key);
         self.activate(TestTarget::Key(key, id))
+    }
+
+    /// Work a card by the text of its key.
+    #[cfg(feature = "dev")]
+    pub(super) fn choose_named(&mut self, key: &str) -> Result {
+        self.activate(TestTarget::Key(
+            key.to_owned(),
+            crate::frame::ui::key_id(key),
+        ))
     }
 
     fn activate(&mut self, target: TestTarget) -> Result {

@@ -51,13 +51,15 @@ and tests need none of them, so a headless test build stays small.
 | `play` | The window, drawing, cooked assets and game pads: what `thrum run` needs. |
 | `ui` | Frame functions that draw an interface with `Ui`. Turns on `play`. |
 | `sound` | Sounds and music. |
+| `outdoors` | The clouds of a 3D scene's [weather](outdoors.md). Turns on `play`. |
 | `multiplayer` | Matches: hosting, joining, the lobby and match services. |
 | `dev` | The development link that `thrum run`, `thrum tools` and `thrum mcp` use. |
 | `pinned-metal` | The Mac's pinned Metal backend, which gets a scene's shaders ready several at a time. Turns on `play` and needs the patches above. |
 
 `default` is `play`, `ui` and `sound`. A template turns the SDK's defaults off,
 names `pinned-metal` (or `multiplayer`) on the dependency, and gathers `play`,
-`ui` and `sound` in a `play` feature of the game's own, which is on by default.
+`ui` and `sound` in a `play` feature of the game's own, which is on by default. The 3D templates
+add `outdoors` to it.
 Leave `dev` out of the game's manifest: `thrum run` turns it on for development,
 and `thrum export --mac` refuses a game that turns it on itself, because an export
 would then carry the development link.

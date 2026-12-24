@@ -1,11 +1,13 @@
 //! Compiles and binds the prepared scene and capture graph.
 
+use super::lamp_shadows;
 use super::{
     AUX_BYTES, CaptureSource, DEPTH_FORMAT, DIRECTIONAL_BYTES, ExposureResolve,
     ForwardObservationMode, MOTION_FORMAT, PreToneInput, PreparedSynthetic, RenderError,
     SCENE_FORMAT, SceneFamily, SceneGraphs, TargetResources, VIEW_BYTES, air_shadow, exposure,
     history_gpu, shadow,
 };
+use crate::capabilities::LampShadowMethod;
 use crate::graph::PassBody;
 use crate::graph::{
     Access, AccessKind, CompiledGraph, FrameGraph, GraphError, PassKind, PassScope, PipelineKey,
@@ -471,7 +473,7 @@ impl super::SyntheticTargetInputs {
             late_uniforms.extend(accesses[start..].iter().cloned());
         }
         let shadow_reads = accesses.len();
-        let shadow = self.append_shadow_passes(
+        let sun = self.append_shadow_passes(
             &mut graph,
             &instance,
             (&mesh, &route),
@@ -479,6 +481,7 @@ impl super::SyntheticTargetInputs {
             &mut prepared_keys,
             (&contribution_reads, &effect_resources.simulate_draws),
         )?;
+        let (shadow, caster_args) = sun.unzip();
         // Late draws use the same scene-owned view group and may read its
         // point-Sun operation without preparing a submerged Sun-path field.
         if self.sun_path || self.effect_graph.late_sun_visibility {
@@ -511,16 +514,36 @@ impl super::SyntheticTargetInputs {
         let secondary_shared = self.secondary_inputs(&accesses, &route);
         if let Some(structure) = ray_structure.as_ref().filter(|_| self.uses_shadow_rays) {
             accesses.push(Access::new(structure.clone(), 0..1, AccessKind::RayQuery));
-            if self.lamp_maps {
-                super::raytrace::append_lamp_maps(
-                    &mut graph,
-                    &mut prepared_keys,
-                    self.key,
-                    structure,
-                    &mut accesses,
-                )?;
-            }
         }
+        let lamp_reads = match self.lamp_maps {
+            None => None,
+            Some(LampShadowMethod::Traced) => Some(lamp_shadows::Reads::Structure(
+                ray_structure
+                    .as_ref()
+                    .ok_or(RenderError::GraphPassMismatch)?,
+            )),
+            Some(LampShadowMethod::Drawn) => {
+                Some(lamp_shadows::Reads::Casters(lamp_shadows::DrawnReads {
+                    casters: self.lamp_caster_reads(
+                        &instance,
+                        &mesh,
+                        &mut graph,
+                        &contribution_reads,
+                    )?,
+                    after: &effect_resources.simulate_draws,
+                }))
+            }
+        };
+        let lamp_faces = match lamp_reads {
+            Some(reads) => lamp_shadows::append_graph(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                reads,
+                &mut accesses,
+            )?,
+            None => None,
+        };
         let [depth, scene, motion, reactive] = self.forward_attachments(
             &mut graph,
             &mut accesses,
@@ -529,13 +552,14 @@ impl super::SyntheticTargetInputs {
             observation,
         )?;
         let camera_start = accesses.len();
-        let camera = self.append_camera_visibility(
+        let mut camera = self.append_camera_visibility(
             &mut graph,
             (view.clone(), &instance, &mesh, &route),
             [width, height],
             &mut accesses,
             &mut prepared_keys,
         )?;
+        camera.stats.extend(caster_args.into_iter().flatten());
         let ambient_receiver = self
             .ambient
             .as_ref()
@@ -1140,6 +1164,7 @@ impl super::SyntheticTargetInputs {
                 bloom,
                 output,
                 shadow,
+                lamp_faces,
                 air_shadow,
                 prepass_depth: camera.prepass_depth,
             },
@@ -1452,6 +1477,40 @@ impl super::SyntheticTargetInputs {
         Ok(())
     }
 
+    /// What draws the casters round the lamps reads: their rows, their meshes and the time they
+    /// are shown at.
+    fn lamp_caster_reads(
+        &self,
+        instance: &ResourceId,
+        mesh: &[Access],
+        graph: &mut FrameGraph,
+        contributed: &[Access],
+    ) -> Result<Vec<Access>, RenderError> {
+        let serials = graph.resource(
+            ResourceDescriptor::Buffer {
+                bytes: history_gpu::SERIAL_BYTES,
+                usage: wgpu::BufferUsages::UNIFORM,
+            },
+            ResourceScope::Imported { initialized: true },
+        )?;
+        let mut reads = vec![
+            Access::new(
+                instance.clone(),
+                0..self.instance_bytes,
+                AccessKind::StorageRead,
+            ),
+            Access::new(
+                serials,
+                0..history_gpu::SERIAL_BYTES,
+                AccessKind::UniformRead,
+            ),
+        ];
+        reads.extend(mesh.iter().chain(contributed).cloned());
+        Ok(reads)
+    }
+
+    /// Every Sun depth pass. Returns the depth maps and the draw arguments of the caster lists
+    /// that are counted, in [`Self::counted_suns`]' order.
     fn append_shadow_passes(
         &self,
         graph: &mut FrameGraph,
@@ -1460,7 +1519,7 @@ impl super::SyntheticTargetInputs {
         accesses: &mut Vec<Access>,
         prepared_keys: &mut BTreeSet<PipelineKey>,
         (contribution_reads, simulate_draws): (&[Access], &[usize]),
-    ) -> Result<Option<ResourceId>, RenderError> {
+    ) -> Result<Option<(ResourceId, Vec<ResourceId>)>, RenderError> {
         if self.shadow.is_none() {
             return Ok(None);
         }
@@ -1527,6 +1586,7 @@ impl super::SyntheticTargetInputs {
                 crate::shader_constants::SHADOW_HEIGHT_LAYER,
             ))
         };
+        let mut counted = Vec::new();
         let lists = match &self.caster_culling {
             Some(culling) => {
                 let mut cull = vec![
@@ -1544,6 +1604,11 @@ impl super::SyntheticTargetInputs {
                 cull.extend(refracted.map(|view| uniform(view, shadow::CASTER_VIEW_RANGE)));
                 cull.extend_from_slice(route);
                 let ids = culling.append_outputs(graph, &mut cull)?;
+                counted.extend(
+                    self.counted_suns()
+                        .iter()
+                        .map(|sun| ids.lists[sun.list].1.clone()),
+                );
                 let key = self.caster_cull_key();
                 prepared_keys.insert(key);
                 graph.declare(
@@ -1649,7 +1714,7 @@ impl super::SyntheticTargetInputs {
                 AccessKind::SampledRead,
             )
         }));
-        Ok(Some(maps))
+        Ok(Some((maps, counted)))
     }
     fn append_cluster_reads(
         &self,
@@ -2003,6 +2068,9 @@ impl super::SyntheticTargetInputs {
                 B::new(id, PassKind::Compute, |frame, pass| frame.camera_eye(pass))
             }
             PassKey::LampMaps => B::new(id, PassKind::Compute, |frame, pass| frame.lamp_maps(pass)),
+            PassKey::LampCasters => {
+                B::new(id, PassKind::Render, |frame, pass| frame.lamp_casters(pass))
+            }
             PassKey::ScreenReflectionCopy => B::new(id, PassKind::Compute, |frame, pass| {
                 frame.screen_reflection_copy(pass)
             }),

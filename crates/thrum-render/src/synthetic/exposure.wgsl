@@ -4,8 +4,9 @@
 @group(0) @binding(1) var<uniform> directional: DirectionalLight;
 @group(0) @binding(4) var<uniform> environment_light: EnvironmentLight;
 @group(0) @binding(2) var<uniform> serials: Serials;
-// The light the picture itself shows (synthetic/camera_eye.wgsl), or zero with no eye.
-@group(0) @binding(6) var<uniform> eye: vec4<f32>;
+// The light the picture itself shows (synthetic/camera_eye.wgsl), or zero with no eye. This writes
+// the light that the reading is held against.
+@group(0) @binding(6) var<storage,read_write> eye: Eye;
 @group(0) @binding(3) var<storage,read_write> result: ExposureSample;
 const FLOOR: u32 = 1u;
 const CLAMP: u32 = 2u;
@@ -32,19 +33,23 @@ fn resolve() {
         flags = INVALID | NOT_METERED;
         if policy.atmosphere != 0u && finite(directional.direction_to_light.y)
             && valid_rgb(directional.irradiance.rgb) && valid_rgb(environment_light.horizontal_irradiance.rgb) {
-            var incident = environment_light.horizontal_irradiance.rgb + directional.irradiance.rgb * max(directional.direction_to_light.y, 0.0) * incident_sun_factor();
+            // The share of the Sun that the metered surface catches.
+            var caught = max(directional.direction_to_light.y, 0.0);
             if (policy.mode & EXPOSURE_FACES_SUN) != 0u && directional.direction_to_light.y < 0.5 {
                 // Flat ground catches little of a low Sun that walls and faces catch whole.
                 // Metering half of it keeps those within a stop of the ground meter.
-                incident = environment_light.horizontal_irradiance.rgb + directional.irradiance.rgb * 0.5 * incident_sun_factor();
+                caught = 0.5;
             }
+            var incident = environment_light.horizontal_irradiance.rgb + directional.irradiance.rgb * caught * incident_sun_factor();
             if any(policy.medium_factor != vec3(1.0)) {
                 incident *= policy.medium_factor;
             }
             let measured = dot(incident, REC709_LUMA);
             if finite(measured) && measured >= 0.0 {
                 lux = measured;
-                let levels = camera_ev(seen_light(measured, eye.xy), parameters.y, meter == EXPOSURE_LOW_LIGHT);
+                eye.ground_lux = measured;
+                eye.covered = 0.0;
+                let levels = camera_ev(seen_light(eye), parameters.y, meter == EXPOSURE_LOW_LIGHT);
                 let storage_ev = clamp(levels.x, parameters.z, parameters.w);
                 let storage_inverse = CAMERA_EXPOSURE_NORMALIZATION * exp2(storage_ev);
                 storage_scale = clamp(0.25 / storage_inverse, policy.meter_storage_floor, 64.0);

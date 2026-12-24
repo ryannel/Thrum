@@ -4,7 +4,7 @@ use thrum_render::{
     contribution::{RayInstances, ShadowBounds},
     present::SurfaceProfile,
     runtime::{FrameError, FrameSample, SurfaceOutput},
-    synthetic::ShadowSelection,
+    synthetic::{LampShadowMethod, ShadowSelection},
 };
 
 pub(super) fn prove(metal: &Metal, fixture: &mut Fixture) {
@@ -130,6 +130,7 @@ fn prove_phase(metal: &Metal, replacement: &Metal, fixture: &mut Fixture, phase:
         let expected = ShadowSelection {
             requested_sun: requested,
             requested_lamps: traced,
+            lamps: traced.then_some(LampShadowMethod::Drawn),
             fallback: traced.then_some(RayStructureSelection::PreparationFailed),
             ..ShadowSelection::default()
         };

@@ -24,6 +24,7 @@ const PANELS: usize = 384;
 const STEPS: usize = 256;
 
 /// An immutable response of a uniform reef to one incoming swell.
+#[derive(Clone)]
 pub struct BreakerRun {
     origin: [f64; 2],
     axis: [f64; 2],

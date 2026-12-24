@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use super::mesh_arena::{ArenaBuffers, MeshArena, MeshId, MeshRow, VERTEX_BYTES};
 use super::{PreparedSynthetic, RenderError, SceneFamily, mesh_rows::LiveRows};
-use crate::capabilities::DeviceCapabilities;
+use crate::capabilities::{DeviceCapabilities, LampShadowMethod};
 use crate::contribution::{ContributedHit, RAY_MASK_OPAQUE, RayInstances, SceneContribution};
 use crate::graph::{
     Access, AccessKind, FrameGraph, GraphError, PassKind, PassScope, ResourceDescriptor,
@@ -363,9 +363,10 @@ impl SceneStructure {
             });
         }
 
-        if let Some(lamps) = &scene.lamp_shadows {
-            lamp_group
-                .get_or_insert_with(|| lamps.bind_structure(scene.capabilities.device(), tlas));
+        if lamp_group.is_none()
+            && let Some(lamps) = &scene.lamp_shadows
+        {
+            *lamp_group = lamps.bind_structure(scene.capabilities.device(), tlas);
         }
         if let Some(ambient) = &scene.ambient {
             ambient_group.get_or_insert_with(|| {
@@ -550,7 +551,8 @@ fn transform(row: &crate::abi::InstanceRecord, alpha: f32) -> [f32; 12] {
 
 impl PreparedSynthetic {
     pub(super) fn uses_shadow_rays(&self) -> bool {
-        (self.shadow.is_some() && !self.surface_uses_cascades()) || self.lamp_shadows.is_some()
+        (self.shadow.is_some() && !self.surface_uses_cascades())
+            || self.shadow_selection.lamps == Some(LampShadowMethod::Traced)
     }
 
     fn create_ray_light_groups(
@@ -691,6 +693,12 @@ impl PreparedSynthetic {
         {
             return reflections.light_group(self, None, side);
         }
+        if self.ray_structure.is_none() && self.lamp_shadows.is_some() {
+            let groups = self
+                .lamp_light_groups
+                .get_or_init(|| self.create_ambient_light_groups(None, None, None, None, None));
+            return Ok(groups[side].clone());
+        }
         let bounce = |history: usize| {
             target
                 .screen_occlusion
@@ -813,9 +821,6 @@ impl PreparedSynthetic {
             .record(self, &self.mesh_arena, encoder, contribution)
     }
 }
-
-mod lamps;
-pub(super) use lamps::{LampShadows, append_graph as append_lamp_maps};
 
 #[cfg(all(feature = "creation-counters", target_os = "macos"))]
 mod diagnostics;

@@ -231,7 +231,11 @@ fn read(
     clippy::print_stderr,
     reason = "record absolute contrast at each exposure"
 )]
-pub(super) fn check(gpu: &thrum_test_support::Gpu, scale: f32) {
+pub(super) fn extinction(scale: f32) {
+    let Some(gpu) = &thrum_test_support::gpu("mist over a mirror", Some(wgpu::Backend::Metal))
+    else {
+        return;
+    };
     let segment = 20.0_f64.hypot(1.6).hypot(1.4);
     let t = (-FOG.extinction() * segment).exp();
     let dry = read(gpu, 0., scale, None, false);
@@ -251,21 +255,29 @@ pub(super) fn check(gpu: &thrum_test_support::Gpu, scale: f32) {
         measured < t - 0.1 && measured > t * t * t + 0.05,
         "single or repeated stretch at {measured}"
     );
+}
 
-    // Check the direct source separately from that extinction using
-    // the same panels, sight lines and storage scale.
-    for double in [false, true] {
-        let measure = |amount, x| read(gpu, amount, scale, Some(x), double);
-        let clear = measure(0., -2.1);
-        let left = measure(1., -2.1);
-        let right = measure(1., 2.1);
-        eprintln!(
-            "off-camera roof, double {double}, dry {clear}, mist left {left}, mist right {right}"
-        );
-        // Resolve both signs above the dry residual and the quantization
-        // of a half at the fixture's working luminance.
-        let margin = 2. * clear.abs().max(4.);
-        assert!(left > margin && right < -margin);
-        assert!((left + right).abs() < margin);
-    }
+/// Check the direct source separately from that extinction using
+/// the same panels, sight lines and storage scale.
+#[expect(
+    clippy::print_stderr,
+    reason = "record absolute contrast at each exposure"
+)]
+pub(super) fn roof_shadow(scale: f32, double: bool) {
+    let Some(gpu) = &thrum_test_support::gpu("roof shadow in mist", Some(wgpu::Backend::Metal))
+    else {
+        return;
+    };
+    let measure = |amount, x| read(gpu, amount, scale, Some(x), double);
+    let clear = measure(0., -2.1);
+    let left = measure(1., -2.1);
+    let right = measure(1., 2.1);
+    eprintln!(
+        "off-camera roof, double {double}, dry {clear}, mist left {left}, mist right {right}"
+    );
+    // Resolve both signs above the dry residual and the quantization
+    // of a half at the fixture's working luminance.
+    let margin = 2. * clear.abs().max(4.);
+    assert!(left > margin && right < -margin);
+    assert!((left + right).abs() < margin);
 }

@@ -59,15 +59,13 @@ fn gather_admits_visible_bodies_and_preserves_the_waterless_graph() {
     rig.host.set_scene_contribution(Box::<thrum_render::contribution::SceneContributions>::default()).expect("detach");
     assert_eq!(graph(&rig), baseline);
     assert_eq!(rig.host.storage_report(), storage);
-    drop(rig);
-    incident_samples_reach_the_window_edges(&gpu);
 }
 }
 
 // A level, unforced section and a single luminous floor leave no
 // physical discontinuity at any of the four sides of the viewport.
-#[cfg(target_os = "macos")]
-fn incident_samples_reach_the_window_edges(gpu: &thrum_test_support::Gpu) {
+thrum_test_support::macos_gpu_test! {
+fn incident_samples_reach_the_window_edges() {
     use std::sync::{Arc, Mutex};
     use thrum_sea_model::{Cascade, Component, Spectrum};
     use thrum_water::{Optics, OpticsPaths, Profile, Water};
@@ -75,6 +73,7 @@ fn incident_samples_reach_the_window_edges(gpu: &thrum_test_support::Gpu) {
 
     const WIDTH: usize = 257;
     const HEIGHT: usize = 145;
+    let Some(gpu) = thrum_test_support::gpu("gather at the window edges", Some(wgpu::Backend::Metal)) else { return };
     let (mut map, _, _) = support::surf::beach();
     let wave = Component {
         wave_vector: [0.12, 0.0],
@@ -117,7 +116,7 @@ fn incident_samples_reach_the_window_edges(gpu: &thrum_test_support::Gpu) {
     };
     let view = camera([-20., 2., -0.1], [-20., 0., 0.], 0.7, 1. / 16384.);
     let mut rig = Rig::with_extent(
-        gpu,
+        &gpu,
         &view,
         sun(7., 0.000_01),
         &[panel],
@@ -134,6 +133,7 @@ fn incident_samples_reach_the_window_edges(gpu: &thrum_test_support::Gpu) {
         reference > 0.1 && sides.iter().all(|v| *v > 0.7 * reference),
         "floor through the water, centre {reference}, edges {sides:?}"
     );
+}
 }
 
 thrum_test_support::macos_gpu_test! {

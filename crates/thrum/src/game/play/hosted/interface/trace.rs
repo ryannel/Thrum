@@ -300,10 +300,15 @@ fn sampling(
     });
     let pressed =
         matches!(raw, Raw::Key(_, true) | Raw::Down(..)) || pad.is_some_and(|p| p.presses != 0);
-    row["sampling"] = if pressed && !input.accepts_play_presses() {
-        json!("paused_screen_ignores_new_press")
-    } else if bindings.is_empty() && pressed {
+    let read = key.is_some_and(|key| input.reads.key(key))
+        || pad.is_some_and(|change| input.reads.buttons(change.presses));
+    if pressed && read {
+        row["read_by_screen"] = true.into();
+    }
+    row["sampling"] = if bindings.is_empty() && pressed {
         json!("unbound_input")
+    } else if pressed && !input.accepts_play_presses() {
+        json!("paused_screen_ignores_new_press")
     } else if !bindings.is_empty() && !bindings.iter().any(|v| v["enabled"] == true) {
         row["active"] = bindings[0]["active"].clone();
         row["required"] = bindings[0]["required"].clone();
@@ -318,25 +323,6 @@ use crate::{
     __derive::PadReading,
     frame::pad::{BUTTONS, PadIntent, button_intent},
 };
-
-impl Raw {
-    pub(in crate::game) fn pad_reading(&self) -> Option<PadReading> {
-        if let Self::Pad {
-            connected,
-            buttons,
-            axes,
-        } = *self
-        {
-            Some(PadReading {
-                connected,
-                buttons,
-                axes,
-            })
-        } else {
-            None
-        }
-    }
-}
 
 /// A shell reports the entire pad at once. Attribute only changed controls,
 /// even on release and when another axis or button is held.

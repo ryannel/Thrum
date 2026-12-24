@@ -70,6 +70,42 @@ fn output_scale_policy_and_rounding() {
 }
 
 #[test]
+fn the_output_comes_down_once_a_full_screen_drawn_as_small_as_it_may_be_is_still_too_slow() {
+    use thrum_render::governor::{DisplayRecord, Governor, Limit, ThermalState};
+    let display = DisplayRecord {
+        interval: Duration::from_secs_f64(1.0 / 120.0),
+        thermal: ThermalState::Nominal,
+    };
+    let state = |scale, limit| {
+        let mut state = Governor::new(Native, display).state();
+        state.scale = scale;
+        state.limit = limit;
+        state
+    };
+    let slow = state(RenderScale::Percent67, Limit::Graphics);
+    let mut output = FittedOutput::default();
+    // A thread's limit and a picture that can still be drawn smaller say nothing of the output.
+    for other in [
+        state(RenderScale::Percent67, Limit::Pictures),
+        state(Percent75, Limit::Graphics),
+        state(Native, Limit::Nothing),
+    ] {
+        for _ in 0..200 {
+            assert!(!output.note(&other));
+        }
+    }
+    // A burst ends before new targets are built.
+    for _ in 0..FittedOutput::WANTING - 1 {
+        assert!(!output.note(&slow));
+    }
+    assert!(!output.note(&state(RenderScale::Percent67, Limit::Nothing)));
+    let asked = (0..200).filter(|_| output.note(&slow)).count();
+    assert_eq!((asked, output.step(Native)), (1, RenderScale::Percent67));
+    output.reset();
+    assert_eq!(output.step(Native), Native);
+}
+
+#[test]
 fn mode_change_enters_once_with_early_platform_flag_and_intermediate_extents() {
     let mut change = windowed();
     change.event(ModeEvent::Start(true), at(100));

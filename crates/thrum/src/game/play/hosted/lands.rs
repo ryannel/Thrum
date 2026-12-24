@@ -1,9 +1,8 @@
 //! The hills a 3D scene stands on, for the part of the picture that draws them.
 use std::sync::Arc;
 
-use thrum_asset_gpu::{CookedAssets, CookedSource};
+use thrum_asset_gpu::CookedSource;
 use thrum_land_gpu::{Feed, Ground, MadeSoil, Pictures, Shown, SoilLook};
-use thrum_render::contribution::{SceneContribution, SceneContributions};
 
 use super::solids::Solids;
 use crate::{
@@ -128,21 +127,10 @@ impl Lands {
     }
 }
 
-/// What a scene draws beside its rows: cooked models and the hills it stands on, or either. A
-/// `still` waits in every picture until all of its ground is there.
-pub(super) fn contribution(
-    cooked: Option<CookedAssets>,
-    solids: Option<&Solids>,
-    still: bool,
-) -> Option<Box<dyn SceneContribution>> {
-    let hills = solids.and_then(Solids::hills);
-    let hills = hills.map(|hills| -> Box<dyn SceneContribution> {
-        hills.feed().wait(still);
-        Box::new(hills)
-    });
-    let cooked = cooked.map(|cooked| -> Box<dyn SceneContribution> { Box::new(cooked) });
-    match (cooked, hills) {
-        (Some(cooked), Some(hills)) => Some(Box::new(SceneContributions::new(vec![cooked, hills]))),
-        (cooked, hills) => cooked.or(hills),
-    }
+/// What draws the hills a scene stands on, for a game with some. A `still` waits in every picture until
+/// all of its ground is there.
+pub(super) fn ground(solids: Option<&Solids>, still: bool) -> Option<Ground> {
+    let hills = solids.and_then(Solids::hills)?;
+    hills.feed().wait(still);
+    Some(hills)
 }

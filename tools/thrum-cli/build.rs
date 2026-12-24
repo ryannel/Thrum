@@ -77,9 +77,28 @@ fn capabilities() -> io::Result<()> {
     )
 }
 
+/// Embed what the games `thrum new` makes start from: the compiler `rust-toolchain.toml` names and the engine's
+/// lockfile. `support/` has links to both, under names that rustup and Cargo do not read.
+fn versions() -> io::Result<()> {
+    let lockfile = std::fs::canonicalize("support/engine.lock")?;
+    println!("cargo:rerun-if-changed={}", lockfile.display());
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").ok_or(io::Error::other("no OUT_DIR"))?);
+    std::fs::copy(lockfile, out.join("engine.lock"))?;
+    let file = std::fs::canonicalize("support/compiler.toml")?;
+    println!("cargo:rerun-if-changed={}", file.display());
+    let text = std::fs::read_to_string(file)?;
+    let version = text
+        .lines()
+        .find_map(|line| line.strip_prefix("channel = \"")?.strip_suffix('"'))
+        .ok_or(io::Error::other("rust-toolchain.toml names no channel"))?;
+    println!("cargo:rustc-env=THRUM_COMPILER={version}");
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
     book()?;
     capabilities()?;
+    versions()?;
     // Cargo adds this file to the archive, never to the checkout. Do not
     // accidentally ask Git for the revision of the customer's own repository.
     let packaged = std::fs::read_to_string(".cargo_vcs_info.json").ok();

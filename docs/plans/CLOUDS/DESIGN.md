@@ -172,6 +172,8 @@ eye, plus sky probes. They do not conserve energy. With ground, the forest mist 
 (`ground_plume_path` in `layer/trace.wgsl`). The shared shader also narrows the middle lobe, turns the lit plane less
 and opens the back boundary at low Sun, and dims the sparse sky's ambient at high Sun (`layer/scattering.wgsl`,
 `layer/source_light.wgsl`). None of that is in the CPU reference, so look at the picture after a change there.
+They return about a third of the sunlight that a real cloud does, so with the Sun behind the viewer a heap is a middle
+grey. `Shade::with_sunlight` raises it by day; the SDK's sky uses 250%.
 
 ### Local light is cached where it lies
 
@@ -181,14 +183,21 @@ anything that depends on the view, so turning the camera costs nothing. A brick'
 for that brick. Until then a sample uses the next coarser level or the Sun path, **never** taps, because a frame that
 falls back to taps is slow exactly when the camera moves fast. Taps remain as a diagnostic knob, and run without a
 warning when the cache is larger than the device's storage binding limit, so check `LightRecord` after enlarging the
-volume.
+volume. A deck's density is in no level, so clear air in the coarse levels covers nothing of it: its light fades out with
+the fine levels, and past them its sky access comes from the condensate above the sample.
+
+The steady refresh takes 512 columns and bricks a frame, whatever the picture's size.
+`Shade::with_local_light_refresh` takes fewer over a longer age, and then spreads what a turning sky refreshes for the
+view over as many more frames.
 
 ### The trace
 
 `layer/trace.wgsl` marches front to back below the render extent. The engine's one reconstructor finishes the picture.
 
 - **Steps.** In sparse skies a step inside cloud is about `max(42 m, 0.0018 × distance)`, split in three on entry or
-  where optical depth changes quickly, with at most 72 extra samples.
+  where optical depth changes quickly, with at most 72 extra samples. `Shade::with_lengthening_steps(n)` lengthens a
+  ray's step with the samples it has spent, doubled after `n`. A dispatch waits for its longest rays, those that pass
+  many distant clouds, and they cost the same at 320×180 as at 1280×720. The SDK's sky uses 8.
 - **Stop.** A ray ends at transmittance 0.001. Over the Sun's disc it goes on to 1e-8, because the disc shines through.
 - **Air.** Haze is composed in parts of at most 0.25 air optical depth. One part a ray tints far mist wrongly.
 - **Sparse refresh.** Stride 2 or 4 traces one texel a block and reprojects the rest along the cloud's motion.
@@ -281,7 +290,7 @@ together.
 | Handover 300–500 m; with ground, full cloud detail from 1,000 m | `layer/scattering.wgsl`, `clouds/tests/medium_coefficients_gpu.rs` |
 | The Sun path refills whole when a component of its direction jumps by 0.0005, or 0.008 for plumes with the Sun above 33° | `sun_path/schedule.rs` |
 | Presentation delay is even and at least 2 ticks with plumes, and at least one tick a part with puffs; coarse levels need plumes | `clouds/src/weather_volume.rs` |
-| Local light refreshes when the volume's key turns, the path turns past cos 0.99985, or 4 weather seconds pass | `layer/light_cache.rs` |
+| Local light refreshes when the volume's key turns, the path turns past cos 0.99985, or 4 weather seconds pass (16 in the SDK's sky) | `layer/light_cache.rs` |
 | History is bounded past a coverage or type change of 0.015, or a Sun turn of 0.008 rad (below 12.7°, 0.0015 in the sine of its elevation); full trace at 0.25, or 0.08 rad; dropped past 0.75 weather seconds a cycle | `layer/refresh.rs`, `layer/tests.rs` |
 | The overlay redraws whole when the Sun moves over 0.1° in an update, otherwise in 8 slices | `layer/overlay.rs` |
 | Map and Sun path work with WebGPU's default limits | `clouds/tests/portable_limits_gpu.rs` |
@@ -340,4 +349,5 @@ form's sources, so a picture can be tied to the form that drew it.
 - **A shaft under broken cloud spreads into a pool where it meets mist.** Mist depth, local banks, the opening's width,
   the ground band's spacing and the diffuse term were ruled out. Nobody has tried a view from inside thin mist.
 - **Only the Sun and the sky light a cloud.** Nothing in `thrum-clouds` takes light from the Moon or a lamp.
-- **Weather has no save format.** A game replays ticks, or starts from `with_initial_time` or `with_steady_history`.
+- **Weather has no save format.** A game that keeps the air's travel and age makes a tick's state with `State::at`, as the
+  SDK does. Another replays ticks, or starts from `with_initial_time` or `with_steady_history`.

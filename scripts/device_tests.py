@@ -108,7 +108,7 @@ def standing(root, paths, manifests, rows):
         if not names:
             continue
         text = text_of(root / path)
-        if names.isdisjoint(name.findall(text)):
+        if "test" not in text or names.isdisjoint(name.findall(text)):
             continue
         for function, skipped in test_functions(mask(text, strings=True)):
             ignored.setdefault((names_of[folder.as_posix() + "/"], function), set()).add(skipped)

@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from rust_compiler import CHANNEL
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -21,8 +22,8 @@ REPO = Path(__file__).resolve().parent.parent
 def env(extra=None, wasm=False):
     values = dict(os.environ, THRUM_REQUIRE_GPU="1", **(extra or {}))
     if wasm:
-        # The Wasm target is installed for rustup's stable toolchain, not a rustc found earlier on PATH.
-        rustc = subprocess.run(["rustup", "which", "rustc", "--toolchain", "stable"], capture_output=True, text=True)
+        # The Wasm target is installed for the compiler rust-toolchain.toml names, not a rustc found earlier on PATH.
+        rustc = subprocess.run(["rustup", "which", "rustc", "--toolchain", CHANNEL], capture_output=True, text=True)
         if rustc.returncode == 0:
             values["RUSTC"] = rustc.stdout.strip()
     return values
@@ -49,7 +50,7 @@ def chrome(output):
     (stores / "fixture.json").write_text(json.dumps(json.loads(fixture), indent=2) + "\n")
     target = os.environ.get("CARGO_TARGET_DIR", str(REPO / "target"))
     cargo_target = Path(target) / "v1-game-draw-probe"
-    run(["rustup", "run", "stable", "cargo", "build", "-p", "v1-game", "--lib", "--release", "--target",
+    run(["rustup", "run", CHANNEL, "cargo", "build", "-p", "v1-game", "--lib", "--release", "--target",
          "wasm32-unknown-unknown", "--locked", "--offline", "--target-dir", str(cargo_target), "--features", "draw-probe"],
         wasm=True)
     web = output / "web"

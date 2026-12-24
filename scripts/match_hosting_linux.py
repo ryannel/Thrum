@@ -21,17 +21,18 @@ import tarfile
 import tempfile
 import time
 
+from rust_compiler import CHANNEL
 from sim2d_conformance import ROOT, references
 from sim3d_conformance import FIXED_RETAINED, INDEX_RETAINED, MOVE_RETAINED, RETAINED, WALK_RETAINED
 
 BODIES = 10_000
 TICKS = 600
-CARGO = ["rustup", "run", "stable", "cargo"]
+CARGO = ["rustup", "run", CHANNEL, "cargo"]
 IMAGE = """\
 FROM rust:{rust}-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends python3 \\
     && rm -rf /var/lib/apt/lists/*
-RUN rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+RUN rustup toolchain install {rust} --profile minimal --component clippy --component rustfmt
 """
 PROC_SAMPLE = """\
 import json, os, sys, time
@@ -82,7 +83,7 @@ def proof_source_matches(commit, *, conformance_only):
 
 
 def rust_version():
-    return output("rustup", "run", "stable", "rustc", "--version").split()[1]
+    return output("rustup", "run", CHANNEL, "rustc", "--version").split()[1]
 
 
 def builder_image():
@@ -206,7 +207,7 @@ def assemble(image, scratch, package, evidence):
 
 def mac_build(scratch):
     target = ROOT / "target" / "match-hosting-wp2"
-    rustc = output("rustup", "which", "--toolchain", "stable", "rustc")
+    rustc = output("rustup", "which", "--toolchain", CHANNEL, "rustc")
     env = os.environ | {"RUSTC": rustc}
     cargo = [*CARGO, "build", "--locked", "--offline", "--release", "--target-dir", target,
              "-p", "match-proof", "--features", "sockets"]

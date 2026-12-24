@@ -28,6 +28,26 @@ fn sample_admission_and_direct_transport_have_physical_limits() {
     for ground in [[1.1, 0.0, 0.0], [0.0, -0.1, 0.0], [f32::NAN; 3]] {
         assert!(frame.with_ground_colour(ground).is_err());
     }
+    for brightness in [0.9, 4.1, f32::NAN] {
+        assert!(frame.with_sky_brightness(brightness).is_err());
+    }
+}
+
+/// A sky drawn twice as bright is so by day, and as it is after the Sun has set and by moonlight.
+#[test]
+fn a_brighter_sky_is_brighter_only_by_day() {
+    let under = |degrees: f32, lux: f32| {
+        let (up, level) = degrees.to_radians().sin_cos();
+        AtmosphereFrame::new([0.0, up, -level], lux, [1.0; 3], 2.0, 1)
+            .and_then(|frame| frame.with_sky_brightness(2.0))
+            .expect("a sky")
+            .seen_sky_brightness()
+    };
+    let seen = |degrees: f32| under(degrees, 127_000.0);
+    assert!((under(60.0, 0.3) - 1.0).abs() < 1e-4, "a full Moon");
+    assert_eq!([seen(-10.0), seen(0.0)], [1.0; 2]);
+    assert!((1.4..1.6).contains(&seen(10.0)), "{}", seen(10.0));
+    assert_eq!([seen(21.0), seen(90.0)], [2.0; 2]);
 }
 
 /// The named airs give the visual range they promise against the profile's own molecules, and
@@ -146,6 +166,7 @@ fn portable_lut_graph_renders_live_sun_and_rejects_mode_changes() {
             AtmosphereFrame::new([0.0, 0.5, -0.866], 63_500.0, [1.0; 3], 2.0, 1)
                 .expect("changed intensity with cached sky"),
             AtmosphereFrame::new([0.0, 0.02, -1.0], 127_000.0, [1.0; 3], 2.0, 2).expect("sunset"),
+            noon.with_sky_brightness(2.0).expect("a brighter sky"),
         ] {
             prepared
                 .update_frame(
@@ -201,6 +222,13 @@ fn portable_lut_graph_renders_live_sun_and_rejects_mode_changes() {
             captures[2][centre] < captures[0][centre],
             "intensity changes refresh irradiance even with cached unit sky LUT"
         );
+        let blue = |picture: &[u8]| u32::from(picture[(4 * 128 + 8) * 4 + 2]);
+        assert!(
+            blue(&captures[4]) > blue(&captures[0]) + 20,
+            "a brighter sky is seen brighter"
+        );
+        let lift = captures[4][centre].abs_diff(captures[0][centre]);
+        assert!(lift < 6, "and lights a wall as before: {lift}");
         let changed = captures[0]
             .as_chunks::<4>()
             .0

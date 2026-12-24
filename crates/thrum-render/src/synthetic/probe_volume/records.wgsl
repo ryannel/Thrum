@@ -13,7 +13,8 @@ struct ProbeVolumeConfig {
     dims_frame: vec4<u32>,
     // [rays_per_probe, update_stride, probes_per_frame, reset_all]
     schedule: vec4<u32>,
-    // [fill_alpha, normal_bias_scale, max_ray_reach, hysteresis]
+    // [fill, normal_bias_scale, max_ray_reach, hysteresis]. A fill step has 1 where the means start
+    // again and 2 where it adds to them.
     params: vec4<f32>,
     ray_rot_x: vec4<f32>,
     ray_rot_y: vec4<f32>,
@@ -23,4 +24,6 @@ struct ProbeVolumeConfig {
 struct ProbeState {
     offset: vec3<f32>,
     state: u32,
+    // [mean, variance, evidence of a change, updates left to follow it] of the light its rays see.
+    seen: vec4<f32>,
 }

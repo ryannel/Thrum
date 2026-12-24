@@ -21,6 +21,7 @@ mod profile_recording;
 mod qualification;
 #[cfg(native_qualification_signpost)]
 mod qualification_signpost;
+mod rate_check;
 mod raw_mouse;
 mod recovery;
 mod refresh_account;
@@ -96,6 +97,8 @@ enum RunMode {
     Ordinary,
     Bounded,
     QuietUntilClosed,
+    /// Hold the whole screen for this long and account for every refresh.
+    FullScreen(Duration),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -136,6 +139,10 @@ struct App<G: Game> {
     first_submission: display_link::FirstSubmission,
     frame_rate: Option<FrameRateRequest>,
     refresh_period: Option<f64>,
+    /// How many refreshes each picture is shown for. The governor asks for two on a fast display
+    /// that the game cannot keep up with.
+    picture_refreshes: u8,
+    fitted_output: output_scale::FittedOutput,
     window: Option<Arc<Window>>,
     pointer_grab: CursorGrabMode,
     display_target: Option<f64>,
@@ -172,6 +179,7 @@ struct App<G: Game> {
     world_tick: u64,
     render_in_flight: Option<u64>,
     refresh_account: Arc<Mutex<refresh_account::Account>>,
+    rate_check: Option<rate_check::RateCheck>,
     window_occlusions: u64,
     thermal_states: [bool; 4],
     counters: FrameCounters,
@@ -309,6 +317,7 @@ impl<G: WindowGame + 'static> App<G> {
                 }))?;
             }
             if matches!(event, ModeEvent::Complete(_)) {
+                self.fitted_output.reset();
                 self.refresh_monitor_period();
             }
         }
@@ -332,7 +341,10 @@ impl<G: WindowGame + 'static> App<G> {
             .transition_proof
             .as_ref()
             .and_then(|proof| proof.fullscreen_output_scale);
-        let registry = proof.unwrap_or_else(DeviceCapabilities::mac_fullscreen_output_scale);
+        let registry = proof.unwrap_or_else(|| {
+            self.fitted_output
+                .step(DeviceCapabilities::mac_fullscreen_output_scale())
+        });
         if let Some(request) = self.output_mode.observe(backing, |fullscreen| {
             output_scale::resolve(kind, fullscreen, hz, registry, forced)
         }) && self.output_log.is_some()
@@ -470,6 +482,8 @@ impl<G: WindowGame + 'static> App<G> {
             first_submission: display_link::FirstSubmission::default(),
             frame_rate: None,
             refresh_period: None,
+            picture_refreshes: 1,
+            fitted_output: output_scale::FittedOutput::default(),
             window: None,
             pointer_grab: CursorGrabMode::None,
             display_target: None,
@@ -509,6 +523,7 @@ impl<G: WindowGame + 'static> App<G> {
             world_tick: 0,
             render_in_flight: None,
             refresh_account: Arc::default(),
+            rate_check: None,
             window_occlusions: 0,
             thermal_states: [false; 4],
             counters: FrameCounters::default(),
@@ -824,6 +839,12 @@ impl<G: WindowGame + 'static> App<G> {
     }
 
     fn prepare_transition_window(&mut self, window: &Window) -> Result<(), String> {
+        if self.rate_check.is_some() {
+            window.set_borderless_game(true);
+            if !window.set_simple_fullscreen(true) {
+                return Err("could not cover the screen for the full-screen check".to_owned());
+            }
+        }
         if let Some(proof) = &self.transition_proof {
             if matches!(
                 proof.arm,
@@ -936,9 +957,7 @@ impl<G: WindowGame + 'static> App<G> {
             .as_ref()
             .is_some_and(|proof| proof.governor.is_some());
         let window = self.open_window(event_loop, governor_proof)?;
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = wgpu::Backends::METAL;
-        let instance = wgpu::Instance::new(descriptor);
+        let instance = thrum_render::capabilities::metal_instance();
         let surface = Arc::new(
             instance
                 .create_surface(Arc::clone(&window))
@@ -1086,6 +1105,7 @@ impl<G: WindowGame + 'static> App<G> {
         self.load_params(false)?;
         self.game.reload();
         if (self.config.window_always_on_top
+            || self.rate_check.is_some()
             || self
                 .qualification
                 .as_ref()
@@ -1124,6 +1144,22 @@ impl<G: WindowGame + 'static> App<G> {
 
     fn keep_sample(&mut self, sample: FrameSample) {
         self.game.observe_frame(&sample);
+        if let Some(governor) = &sample.governor {
+            self.hold_pictures(governor.state.refreshes);
+            // Only a whole panel has something to give, and only the output policy of a fast one asks.
+            if self.output_mode.fullscreen()
+                && !self.output_mode.held()
+                && self.panel_hz() > 60.0
+                && self.config.mac_output_scale.is_none()
+                && self.fitted_output.note(&governor.state)
+                && let Err(error) = self.sample_output()
+            {
+                self.error.get_or_insert(error);
+            }
+        }
+        if let Some(check) = &mut self.rate_check {
+            check.keep(&sample);
+        }
         self.samples.push(sample);
     }
 
@@ -1814,9 +1850,13 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                     account.callback(target, period)
                 };
                 self.display_tick = number;
-                self.governor_display.interval =
-                    Duration::try_from_secs_f64(fixed_period.unwrap_or(observed_period))
-                        .unwrap_or_default();
+                // The governor works from the display's own refresh, which the link no longer
+                // follows while pictures stay for two.
+                if self.picture_refreshes == 1 {
+                    self.governor_display.interval =
+                        Duration::try_from_secs_f64(fixed_period.unwrap_or(observed_period))
+                            .unwrap_or_default();
+                }
                 self.profile.set_available(self.recovery.ready());
                 if let Ok(timestamp) = Duration::try_from_secs_f64(callback) {
                     self.profile.callback(timestamp);
@@ -1829,6 +1869,14 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                     false,
                 );
                 self.sync_panel();
+                if let Some(check) = &mut self.rate_check {
+                    let mut account = self.refresh_account.lock().expect("refresh account lock");
+                    if check.step(callback, self.presented > 0, &mut account) {
+                        drop(account);
+                        event_loop.exit();
+                        return;
+                    }
+                }
                 if let Some(pan) = &mut self.qualification {
                     let result = self
                         .panel
@@ -2306,6 +2354,28 @@ pub fn run_until_closed<G: WindowGame + 'static, E: std::error::Error>(
     );
 }
 
+/// Cover the screen, draw for `length` once the game has settled, print every refresh that went
+/// without a new picture, and close. The run fails when there was one. It takes the keyboard, so
+/// somebody has to be there.
+///
+/// # Panics
+/// If the platform refuses to create the event loop, as on a second call in one process.
+pub fn run_full_screen_check<G: WindowGame + 'static, E: std::error::Error>(
+    config: Config,
+    length: Duration,
+    game: impl FnOnce() -> Result<G, E>,
+) {
+    run_with(
+        config,
+        RunMode::FullScreen(length),
+        None,
+        None,
+        None,
+        None,
+        game,
+    );
+}
+
 /// Run the window with a typed display override and optional qualification.
 ///
 /// # Panics
@@ -2347,6 +2417,7 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
     display_options: Option<WindowDisplayOptions>,
     game: impl FnOnce() -> Result<G, E>,
 ) {
+    crate::arguments::admit(&config, &[]);
     #[cfg(live_shaders)]
     crate::engine_shaders::read();
     // This is the native shell process boundary. Read settings once before
@@ -2378,9 +2449,10 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
     };
     let unattended = options.unattended;
     if unattended
-        && (extent_capture
-            .as_ref()
-            .is_some_and(|capture| matches!(capture.window, ExtentWindow::Fullscreen))
+        && (matches!(mode, RunMode::FullScreen(_))
+            || extent_capture
+                .as_ref()
+                .is_some_and(|capture| matches!(capture.window, ExtentWindow::Fullscreen))
             || transition_proof.as_ref().is_some_and(|proof| {
                 matches!(
                     proof.arm,
@@ -2422,6 +2494,11 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
         }
     };
     app.placement = placement;
+    if let RunMode::FullScreen(length) = mode {
+        let check = rate_check::RateCheck::new(length);
+        app.run_deadline = Some(check.deadline());
+        app.rate_check = Some(check);
+    }
     if unattended && leased {
         app.first_submission = display_link::FirstSubmission::Hidden;
     }
@@ -2438,6 +2515,9 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
     };
     if let Err(error) = event_loop.run_app(&mut app) {
         app.error = Some(format!("event loop: {error}"));
+    }
+    if app.closed_by_user && app.rate_check.is_some() {
+        app.error = Some("the window was closed before the full-screen check ended".to_owned());
     }
     if app.closed_by_user && app.error.is_none() {
         app.error = Some(format!(
@@ -2492,33 +2572,20 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
             }
         }
     }
-    if let Some(observer) = &app.qualification {
-        let output = &observer.options.output;
-        let [nominal, fair, serious, critical] = app.thermal_states;
-        if let Err(error) = std::fs::write(
-            output.join("refresh-window.txt"),
-            format!(
-                "occluded_window_events={}\noccluded_surface_attempts={}\nthermal_nominal={nominal}\nthermal_fair={fair}\nthermal_serious={serious}\nthermal_critical={critical}\n",
-                app.window_occlusions, app.occluded
-            ),
-        ) && result.is_ok()
-        {
-            result = Err(format!("refresh window: {error}"));
+    if result.is_ok()
+        && let Some(check) = &app.rate_check
+    {
+        let account = app.refresh_account.lock().expect("refresh account lock");
+        result = check.report(&account, app.panel_hz(), app.surface_extent);
+        if let Ok(report) = &result {
+            println!("{report}");
         }
-        let samples = if observer.options.refresh_measurement.is_some() {
-            qualification::write_cadence_samples(output, &app.samples)
-        } else {
-            std::fs::write(
-                output.join("gpu-samples.txt"),
-                format!("{:#?}\n", app.samples),
-            )
-        };
-        if let Err(error) = samples {
-            eprintln!("{}: sample record: {error}", app.config.name);
-            if observer.options.refresh_measurement.is_some() && result.is_ok() {
-                result = Err(format!("cadence samples: {error}"));
-            }
-        }
+    }
+    if let Some(observer) = &app.qualification
+        && let Err(error) = qualification::record_samples(&app, &observer.options)
+        && result.is_ok()
+    {
+        result = Err(error);
     }
     match result {
         Ok(report) => {
@@ -2536,7 +2603,7 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
 
 /// The ordinary window and proofs print their reports. Starter windows report on request.
 fn prints_report(mode: RunMode, requested: Option<&str>) -> bool {
-    !matches!(mode, RunMode::QuietUntilClosed) || requested == Some("1")
+    !matches!(mode, RunMode::QuietUntilClosed | RunMode::FullScreen(_)) || requested == Some("1")
 }
 
 /// The run's presented-frame bound, or `None` to run until the window closes.

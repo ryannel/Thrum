@@ -1,5 +1,6 @@
-use std::{collections::VecDeque, sync::Mutex};
+use std::{collections::VecDeque, sync::Mutex, time::Duration};
 
+use super::Instant;
 use serde_json::{Value, json};
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
@@ -12,9 +13,29 @@ pub(super) struct Pictures {
     pub(super) request: Option<u64>,
     pub(super) reply: Option<(u64, crate::Result<Value>)>,
     pub(super) endpoints: VecDeque<(SourceTick, u64)>,
+    /// What a picture taken now would lack, because it is still loading.
+    missing: Option<Vec<String>>,
+    asked: Option<Instant>,
 }
 
+/// A picture waits this long for what it should show, and is then taken as it is.
+const WAITS: Duration = Duration::from_secs(8);
+
 impl Pictures {
+    /// Take the request that the tools have made, and what is missing now.
+    pub(super) fn ask(&mut self, request: Option<u64>, missing: Option<Vec<String>>) {
+        if self.request != request {
+            self.asked = request.map(|_| Instant::now());
+        }
+        self.request = request;
+        self.missing = missing;
+    }
+
+    /// Whether the picture that was asked for should still wait.
+    pub(super) fn too_early(&self) -> bool {
+        self.missing.is_some() && self.asked.is_some_and(|asked| asked.elapsed() < WAITS)
+    }
+
     /// Retire the submitted picture once, whether the next opportunity
     /// comes from the frame pump, an idle offscreen host or the web link.
     pub(super) fn publish(&mut self, game: &mut crate::TestGame) {
@@ -72,7 +93,7 @@ pub(super) fn receive(
             };
             let png = thrum_link::picture::png(&image.rgba, image.extent)
                 .map_err(|error| invalid(error.to_string()))?;
-            Ok(json!({
+            let mut picture = json!({
                 "session": image.session,
                 "submission": image.sample.submission_order,
                 "device_generation": image.device_generation,
@@ -83,10 +104,34 @@ pub(super) fn receive(
                 "fraction": image.sample.presentation_alpha,
                 "extent": image.extent,
                 "png": thrum_link::picture::base64(&png),
-            }))
+            });
+            if let Some(missing) = &shared.lock().expect("dev pictures").missing {
+                picture["loading"] = json!(missing);
+            }
+            Ok(picture)
         });
     let mut pictures = shared.lock().expect("dev pictures");
     if pictures.request == Some(id) {
         pictures.reply = Some((id, result));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_waits_for_what_it_should_show_and_not_for_ever() {
+        let missing = || Some(vec!["assets/cart".to_owned()]);
+        let mut pictures = Pictures::default();
+        pictures.ask(None, missing());
+        assert!(!pictures.too_early(), "nobody asked");
+        pictures.ask(Some(7), missing());
+        assert!(pictures.too_early());
+        pictures.ask(Some(7), None);
+        assert!(!pictures.too_early(), "the cart is here");
+        pictures.ask(Some(7), missing());
+        pictures.asked = pictures.asked.and_then(|asked| asked.checked_sub(WAITS));
+        assert!(!pictures.too_early(), "it is taken, and says what it lacks");
     }
 }

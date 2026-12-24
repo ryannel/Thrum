@@ -332,14 +332,12 @@ fn current(library: &Path) -> bool {
 pub(super) fn run(
     cargo: &Cargo<'_>,
     probe: &Path,
-    validate: bool,
+    ask: Option<&str>,
 ) -> Result<(String, Vec<String>)> {
     let mut command = Command::new(probe);
     command.current_dir(cargo.directory);
     cargo.assets.apply(&mut command);
-    if validate {
-        command.arg("validate");
-    }
+    command.args(ask);
     let output = command.output()?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr)

@@ -91,7 +91,7 @@ impl HitRadianceProducts {
              @group({group}) @binding(2) var<storage, read> ray_hit_normals: array<u32>;\n\
              @group({group}) @binding(3) var<uniform> ray_hit_config: RayHitConfig;\n"
         );
-        let lamp_body = wgsl!("synthetic/raytrace/lamp_body.wgsl");
+        let lamp_body = wgsl!("synthetic/lamp_shadows/body.wgsl");
         let body = wgsl!("synthetic/raytrace/hit_radiance.wgsl");
         format!("{cloud_helper}{indirect_helper}{bindings}{lamp_body}{body}")
     }
@@ -231,7 +231,7 @@ impl HitTable {
             color,
             normal_offset,
             emission,
-            padding: 0,
+            sheet: u32::from(normals.is_some_and(RayNormals::is_sheet)),
         });
     }
 
@@ -465,7 +465,7 @@ mod layout_tests {
              @group(1) @binding(1) var<storage, read> ray_hit_records: array<RayHitRecord>;\n\
              @group(1) @binding(2) var<storage, read> ray_hit_normals: array<u32>;\n\
              @group(1) @binding(3) var<uniform> ray_hit_config: RayHitConfig;\n{}{}",
-            wgsl!("synthetic/raytrace/lamp_body.wgsl"),
+            wgsl!("synthetic/lamp_shadows/body.wgsl"),
             wgsl!("synthetic/raytrace/hit_radiance.wgsl")
         );
         let module = wgpu::naga::front::wgsl::parse_str(&source).expect("parse hit_radiance.wgsl");

@@ -152,6 +152,8 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
     let solar_margin = cloud.sun_angular_radius + 4.0 / f32(size.y);
     let covers_disc = dot(ray, atmosphere.sun_lux.xyz) >= cos(solar_margin);
     let transmission_floor = select(0.001, 1e-8, covers_disc);
+    // How bright daylight makes the clouds. Low Sun keeps its own balance.
+    let sunlight = mix(1.0, cloud.look.x, smoothstep(0.10, 0.45, atmosphere.sun_lux.y));
     let sun_base=sun_irradiance(vec3(camera.x,cloud.heights.x,camera.z));
     let sun_top=sun_irradiance(vec3(camera.x,cloud.heights.y,camera.z));
     let ground_plume_path = WEATHER_SHARED_KEYS && per_pixel && !sparse_stops
@@ -199,6 +201,8 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
     var previous_density = 0.0;
     let refine = WEATHER_SHARED_KEYS && sparse && cloud.density_profile.y == 0.0;
     let jitter = cloud_ray_phase(texel, cloud.temporal.y);
+    // A ray's step has doubled after this many samples.
+    let lengthen = select(0.0, 1.0 / cloud.look.y, cloud.look.y > 0.0);
     for (var coarse = 0u; (coarse < cloud.sample_cap || remaining > 0u) &&
          distance < end && total.transmittance * part.transmittance > transmission_floor;) {
         if remaining == 0u { coarse += 1u; }
@@ -225,7 +229,12 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
         samples+=1u;
         var step=min(end-distance,max(cloud.heights.z,distance*0.003));
         if sparse && occupied_until > distance {
-            step = min(occupied_until - distance, min(step, max(42.0, distance * 0.0018)));
+            // Every ray of a dispatch waits for its longest, so the few that pass
+            // many clouds set its time whatever the picture's size. The step can
+            // lengthen with the samples a ray has spent, which are its far ones.
+            let lengthened = 1.0 + f32(coarse) * lengthen;
+            step = min(occupied_until - distance, min(step * lengthened,
+                max(42.0, distance * 0.0018) * lengthened));
         }
         if in_ground {
             // Increasing the upper plume stride must not change the
@@ -337,7 +346,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
                     let cached = LIGHT_CACHE_ENABLED && valley_plume && cloud_light_cache_selected();
                     var cache = cloud_light_cache_none();
                     if cached && ((sunlit && daylight < 1.0) || low_source || (daylight > 0.0 && sunlit)) {
-                        cache = cloud_light_cache_read(point, at);
+                        cache = cloud_light_cache_read(point, at, deck_fraction);
                     }
                     // Where daylight and low Sun blend, the daylight light
                     // reuses the low-Sun path's Sun depth: one Sun-path read.
@@ -399,7 +408,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
                             low_light = cloud_valley_low_taps(point, material_footprint, at, transmission, twilight);
                         }
                         source = cloud_valley_low_source(
-                            point, low_light, solar, phase,
+                            point, low_light, solar * sunlight, phase,
                             upper_sigma, sun_depths.x, column.yz, sun_alignment, twilight, at,
                             horizon_light, ray_sky,
                         );
@@ -432,7 +441,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
                         } else {
                             day_light = cloud_daylight_taps(point, world, material_footprint, at, transmission);
                         }
-                        let heaped_source = cloud_daylight_source(day_light, solar, phase, upper_sigma, fog_depth);
+                        let heaped_source = cloud_daylight_source(day_light, solar * sunlight, phase, upper_sigma, fog_depth);
                         source = mix(source, heaped_source, daylight);
                     }
                     radiance += detailed_sigma * source;

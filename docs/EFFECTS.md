@@ -27,9 +27,11 @@ does step 7: copy that from `examples/lighting/src/mover.rs`.
    it. A pass that draws can be skipped only if its cadence is `Skippable`.
 6. **Commit in `submitted(true)`, and nowhere else.** Clocks, history sides, anchors and last frame's deformation all move
    there. A discarded frame and a capture must leave no trace.
-7. **Return `true` from `supports_candidate_preparation`, and implement `prepare_candidate`.** Without it your effect turns
-   [ray tracing](RAY-TRACING.md) off for the whole scene, bounced light included, with no error. Both hooks exist only
-   off the web, so mark them `#[cfg(not(target_arch = "wasm32"))]`.
+7. **Return `true` from `supports_candidate_preparation` when you can, and implement `prepare_candidate`.** It lets a new
+   scene be made ready beside the one on screen. Without it your effect is rebuilt in place after the scene changes, and
+   [rays](RAY-TRACING.md) stay on either way. An effect whose rebuild fails in a scene that traces turns rays off, and
+   `status` says which one and why; `name` is what it is called there. Both hooks exist only off the web, so mark them
+   `#[cfg(not(target_arch = "wasm32"))]`.
 
 Attach it with `FrameHost::set_scene_contribution`, or `SkyGame::with_contribution`. Several effects go into one
 `SceneContributions`, in drawing order. A wrapper of your own must forward every hook, because a hook left at its default
@@ -55,6 +57,11 @@ depth, a larger value is nearer.
 
 To light with the sky, take `SceneSurface::environment_products()`. Its WGSL declares group 0, so move it to a free group.
 Its values are not exposed yet: apply `environment_storage_scale()` once, to the finished colour.
+
+If you draw from indirect records, keep every range in them inside its buffers yourself, on the processor or by how the
+shader that writes them is made. A finished build on an Apple device has none of wgpu's checks of indirect draws, for your
+effect as for the engine ([why](plans/CULLING/DESIGN.md#the-mode-is-chosen-per-scene-by-measurement)). A build with debug
+assertions keeps them, so run it before you ship.
 
 ## Move smoothly between ticks
 

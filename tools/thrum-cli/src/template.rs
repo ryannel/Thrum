@@ -3,16 +3,17 @@ use std::{
     path::{Component, Path},
 };
 
-use crate::source::{PACKAGED, REVISION, SDK, URL, VERSION, patches};
+use crate::source::{COMPILER, PACKAGED, REVISION, SDK, URL, VERSION, VERSIONS, patches};
 
 type TemplateFile = (&'static str, &'static [u8]);
 
 /// The templates `thrum new --template` makes, the default first.
-pub(crate) const NAMES: [&str; 6] = [
+pub(crate) const NAMES: [&str; 7] = [
     "2d",
     "platformer",
     "top-down",
     "3d",
+    "3d-empty",
     "first-person",
     "multiplayer",
 ];
@@ -92,6 +93,11 @@ const THREE_D: &[TemplateFile] = &[
     file!("3d", "assets/sounds/ember.wav", "assets/sounds/ember.wav"),
     file!("3d", "assets/sounds/jump.wav", "assets/sounds/jump.wav"),
     file!("3d", "assets/sounds/splash.wav", "assets/sounds/splash.wav"),
+];
+
+const THREE_D_EMPTY: &[TemplateFile] = &[
+    file!("3d-empty", "src/lib.rs", "src/lib.rs"),
+    file!("3d-empty", "src/rules.rs", "src/rules.rs"),
 ];
 
 const FIRST_PERSON: &[TemplateFile] = &[
@@ -175,6 +181,11 @@ pub(crate) fn create(
     } else {
         String::new()
     };
+    // The 3D templates can show weather: `scene.weather(Weather::fair())` needs nothing else.
+    let play = match template {
+        "3d" | "first-person" => format!(", \"{alias}/outdoors\""),
+        _ => play,
+    };
     let requires_play = if template == "multiplayer" {
         ""
     } else {
@@ -194,19 +205,32 @@ pub(crate) fn create(
             "platformer" => PLATFORMER,
             "top-down" => TOP_DOWN,
             "3d" => THREE_D,
+            "3d-empty" => THREE_D_EMPTY,
             "first-person" => FIRST_PERSON,
             "multiplayer" => MULTIPLAYER,
             _ => TWO_D,
         };
+        let title = title(name);
         for &(name, data) in template_files {
-            put(folder, name, data)?;
+            if name == "src/lib.rs" {
+                let source = std::str::from_utf8(data).expect("a template's source is text");
+                put(folder, name, titled(source, &title).as_bytes())?;
+            } else {
+                put(folder, name, data)?;
+            }
         }
         put(folder, "Cargo.toml", manifest.as_bytes())?;
-        if let Some(lockfile) = engine.lockfile(&manifest, name) {
-            put(folder, "Cargo.lock", lockfile.as_bytes())?;
-        }
+        let resolved = engine.lockfile(&manifest, name);
+        let versions = resolved.as_deref().unwrap_or(VERSIONS);
+        put(folder, "Cargo.lock", versions.as_bytes())?;
         put(folder, "src/main.rs", entry.as_bytes())?;
         put(folder, "tests/game.rs", test.as_bytes())?;
+        let toolchain = format!(
+            "# The Rust this version of Thrum is tested with. rustup downloads it if it is missing.\n\
+             [toolchain]\nchannel = {COMPILER:?}\nprofile = \"minimal\"\n\
+             components = [\"clippy\", \"rustfmt\"]\n"
+        );
+        put(folder, "rust-toolchain.toml", toolchain.as_bytes())?;
         put(folder, ".gitignore", b"/target/\n/export/\n")?;
         put(
             folder,
@@ -221,6 +245,24 @@ pub(crate) fn create(
         return Err(format!("cannot write {}: {error}", folder.display()));
     }
     Ok(())
+}
+
+/// The game's name as its folder says it: `marble-run` makes "Marble Run".
+fn title(folder: &str) -> String {
+    let words = folder.split(['-', '_']).filter(|word| !word.is_empty());
+    let words = words.map(|word| {
+        let (first, rest) = word.split_at(1);
+        first.to_uppercase() + rest
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// A template's source with the new game's name in place of the template's own.
+fn titled(source: &str, title: &str) -> String {
+    const NEW: &str = "Game::new(\"";
+    let start = source.find(NEW).expect("a template names its game") + NEW.len();
+    let end = start + source[start..].find('"').expect("the name ends");
+    format!("{}{title}{}", &source[..start], &source[end..])
 }
 
 fn put(folder: &Path, name: &str, data: &[u8]) -> std::io::Result<()> {

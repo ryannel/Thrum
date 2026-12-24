@@ -46,7 +46,6 @@ fn sea_front_uses_one_clock_and_the_trade_wind_in_both_shells() {
 thrum_test_support::macos_gpu_test! {
 fn sea_weather_is_opt_in_and_submitted_after_water() {
     use support::Fixture;
-    use thrum_water::quality::Preset;
     use water_scene::{clouds::Selection, settings::Settings};
 
     let Some(gpu) = thrum_test_support::gpu("sea weather selection", Some(wgpu::Backend::Metal)) else { return };
@@ -76,7 +75,16 @@ fn sea_weather_is_opt_in_and_submitted_after_water() {
     assert!(tap.weather_columns().is_some());
     assert!(tap.sky_products().is_some());
     assert!(sample.tick > first.tick);
-    drop((off,on));
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn a_storm_front_keeps_its_parcels_and_pass_order_at_every_quality() {
+    use support::Fixture;
+    use thrum_water::quality::Preset;
+    use water_scene::clouds::Selection;
+
+    let Some(gpu) = thrum_test_support::gpu("storm front presets", Some(wgpu::Backend::Metal)) else { return };
     let original=water_scene::quality::launch();
     let mut parcels=None;
     for (preset, spatial, quality, extent) in [

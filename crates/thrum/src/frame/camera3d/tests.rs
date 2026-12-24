@@ -173,11 +173,29 @@ fn a_replaced_camera_cuts_only_when_it_jumps() {
         let mut next = Camera3d::looking_at(eye, [0.0, 1.0, 0.0]);
         next.carry_view(&last);
         let cut = next.settle(None, Room::default(), false, 0.02);
+        next.advance(0.02);
         last = next;
         cut
     };
     assert!(!replace([0.1, 1.0, 5.0]));
     assert!(replace([4.0, 1.0, 5.0]));
+    // One that drives on at 5 m a picture, shown some places twice, cuts at the start alone.
+    let mut x = 4.0;
+    let mut drive = |cells: &[f32]| {
+        let cuts = cells.iter().map(|way| {
+            x += way;
+            let mut next = Camera3d::looking_at([x, 1.0, 5.0], [x + 9.0, 1.0, 5.0]);
+            next.carry_view(&last);
+            let cut = next.settle(None, Room::default(), false, 0.02);
+            next.advance(0.02);
+            last = next;
+            usize::from(cut)
+        });
+        cuts.sum::<usize>()
+    };
+    assert_eq!(drive(&[5.0; 40]), 1);
+    assert_eq!(drive(&[0.0, 10.0].repeat(20)), 0);
+    assert_eq!(drive(&[5.0, 5.0, 60.0, 5.0]), 1);
 }
 
 #[test]

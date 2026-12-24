@@ -245,7 +245,8 @@ fn ride(
 
 Move the decks first, as in `scene.rules((sail, ride))`: `motion_of` tells how far a deck has gone this
 tick, and that is nothing until its own rule has run. A rider that runs first is still lifted by a rising
-deck, a tick behind it, and is left behind by one that slides.
+deck, a tick behind it, and is left behind by one that slides. Riders in each other's way, or on
+each other's shoulders, rise together, and only the level holds one down.
 
 `Collider3d` has `sphere`, `capsule`, `cuboid` and `compound`, which joins up to eight of them into one
 answer. `offset` and `turned` place a shape about its entity and act in the order they are written.

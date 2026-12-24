@@ -117,6 +117,14 @@ pub(super) struct Admission {
     pub(super) interval_served: bool,
 }
 
+/// One refresh of the measured time.
+pub(super) struct Refresh {
+    pub(super) target: f64,
+    /// What kept a new picture from it, or `None` when it got one.
+    pub(super) unserved: Option<Place>,
+    pub(super) submission: Option<u64>,
+}
+
 /// Boundaries just established by the account, on the Core Animation clock.
 #[derive(Clone, Copy, Default)]
 pub(super) struct CallbackInterval {
@@ -440,6 +448,18 @@ impl Account {
         if let Some(row) = self.current.take() {
             self.close(row);
         }
+    }
+
+    /// Every refresh of the measured time, in order.
+    pub(super) fn measured(&self) -> impl Iterator<Item = Refresh> + '_ {
+        self.measurement
+            .iter()
+            .flat_map(|measurement| &measurement.rows)
+            .map(|row| Refresh {
+                target: row.target,
+                unserved: row.unserved(),
+                submission: row.interval_present.map(|present| present.submission),
+            })
     }
 
     pub(super) fn counts(&self) -> String {

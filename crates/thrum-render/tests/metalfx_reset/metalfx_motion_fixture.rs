@@ -21,6 +21,8 @@ use thrum_render::{
 
 const EDGE: usize = 64;
 const FRAMES: u16 = 24;
+/// Pictures of a still cube: one round of sample positions to settle in, and one to judge.
+const HELD_FRAMES: u16 = 64;
 
 struct World(u16);
 impl FrameWorld for World {
@@ -66,10 +68,15 @@ impl FrameWorld for World {
     }
 }
 
-struct Source(SyntheticView);
+struct Source {
+    view: SyntheticView,
+    /// Where the cube stands in every picture, or nothing for one that travels.
+    held: Option<f64>,
+}
 impl SceneSource<SourceTick> for Source {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
-        let phase = f64::from(u16::try_from(page.tick).expect("fixture tick"));
+        let travelled = f64::from(u16::try_from(page.tick).expect("fixture tick"));
+        let phase = self.held.unwrap_or(travelled);
         into.extract(*page, [0.0; 3], |sink| {
             sink.push(
                 0,
@@ -89,8 +96,12 @@ impl SceneSource<SourceTick> for Source {
         _: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
         Ok(SceneFrame {
-            view: self.0,
-            lighting: FrameLighting::Diagnostic(SyntheticLight::default()),
+            view: self.view,
+            // A held cube is brighter than white, against the same dark sky.
+            lighting: FrameLighting::Diagnostic(SyntheticLight {
+                irradiance: [if self.held.is_some() { 12.0 } else { 4.0 }; 3],
+                ..SyntheticLight::default()
+            }),
         })
     }
 }
@@ -101,9 +112,22 @@ fn arm(
     mode: Reconstruction,
     probe: MetalFxProbe,
     factor: u32,
+    held: Option<f64>,
 ) -> Vec<Vec<u8>> {
     let device = caps.site();
     let mut scene = SyntheticScene::grid(1).expect("translating cube");
+    if held.is_some() {
+        scene.view = SyntheticView::perspective(
+            [1.4, -1.1, -2.6],
+            [-0.15, 0.1, 0.5],
+            [0.0, 1.0, 0.0],
+            0.5,
+            1.0,
+            0.1,
+            50.0,
+        )
+        .expect("a camera on the cube");
+    }
     scene.view = match mode {
         Reconstruction::MetalFx => scene.view.with_metalfx().with_metalfx_probe(probe),
         Reconstruction::Taau => scene.view.with_reconstruction(true),
@@ -116,7 +140,10 @@ fn arm(
         view: &texture,
         extent,
     };
-    let source = Source(scene.view);
+    let source = Source {
+        view: scene.view,
+        held,
+    };
     let mut host = pollster::block_on(Box::pin(FrameHost::new(
         caps,
         queue,
@@ -133,7 +160,8 @@ fn arm(
     assert_eq!(host.reconstruction(), mode);
     host.enable_submitted_capture_from(0, CaptureLimits::default(), CaptureSource::Sdr)
         .expect("submitted SDR tap");
-    (1..=FRAMES)
+    let frames = if held.is_some() { HELD_FRAMES } else { FRAMES };
+    (1..=frames)
         .map(|tick| {
             let report = host
                 .drive(Duration::from_millis(u64::from(tick)), Some(&surface))
@@ -151,6 +179,31 @@ fn arm(
         .collect()
 }
 
+/// The light the display gives off for a stored step, and the step that gives off that light.
+fn light(step: u8) -> f64 {
+    let value = f64::from(step) / 255.0;
+    if value <= 0.04045 {
+        value / 12.92
+    } else {
+        ((value + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a mean of display light encodes to 0 to 255"
+)]
+fn step(light: f64) -> u8 {
+    let value = if light <= 0.003_130_8 {
+        light * 12.92
+    } else {
+        1.055 * light.powf(1.0 / 2.4) - 0.055
+    };
+    (value * 255.0).round() as u8
+}
+
+/// Each block of sixteen samples as one pixel giving off their mean light.
 fn box_reference(image: &[u8]) -> Vec<u8> {
     const STRIDE: usize = 4;
     (0..EDGE * EDGE)
@@ -158,17 +211,96 @@ fn box_reference(image: &[u8]) -> Vec<u8> {
             let x = (index % EDGE) * STRIDE;
             let y = (index / EDGE) * STRIDE;
             (0..4).map(move |channel| {
-                let total: usize = (y..y + STRIDE)
+                let total: f64 = (y..y + STRIDE)
                     .flat_map(|yy| {
-                        (x..x + STRIDE).map(move |xx| {
-                            usize::from(image[(yy * EDGE * STRIDE + xx) * 4 + channel])
-                        })
+                        (x..x + STRIDE)
+                            .map(move |xx| light(image[(yy * EDGE * STRIDE + xx) * 4 + channel]))
                     })
                     .sum();
-                u8::try_from((total + 8) / 16).expect("channel average")
+                step(total / 16.0)
             })
         })
         .collect()
+}
+
+/// The pixels, less the border, where the reference changes by more than the eye would miss.
+fn on_edge(reference: &[u8], index: usize) -> bool {
+    [index - 4, index + 4, index - EDGE * 4, index + EDGE * 4]
+        .into_iter()
+        .any(|at| {
+            (0..3).any(|channel| reference[index + channel].abs_diff(reference[at + channel]) >= 8)
+        })
+}
+
+/// The mean difference of two pictures on the reference's edges, in steps of the display.
+fn mean_on_edges(a: &[u8], b: &[u8], reference: &[u8]) -> f64 {
+    let (mut total, mut count) = (0_u32, 0_u32);
+    for y in 1..EDGE - 1 {
+        for x in 1..EDGE - 1 {
+            let index = (y * EDGE + x) * 4;
+            if on_edge(reference, index) {
+                total += (0..3)
+                    .map(|channel| u32::from(a[index + channel].abs_diff(b[index + channel])))
+                    .sum::<u32>();
+                count += 3;
+            }
+        }
+    }
+    f64::from(total) / f64::from(count)
+}
+
+pub(super) fn still_edges_are_smooth_and_stay_still() {
+    let Some(opened) = thrum_test_support::open(
+        "still edges",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Native,
+        &thrum_test_support::Restriction::default(),
+    ) else {
+        return;
+    };
+    let caps = opened
+        .capabilities
+        .with_recipe_override("apple-tile")
+        .expect("Apple tile recipe");
+    let held = |mode, factor| {
+        arm(
+            &caps,
+            &opened.queue,
+            mode,
+            MetalFxProbe::None,
+            factor,
+            Some(9.3),
+        )
+    };
+    let reference = box_reference(held(Reconstruction::Off, 4).last().expect("reference"));
+    let rough = held(Reconstruction::Off, 1);
+    let stepped = mean_on_edges(rough.last().expect("one sample"), &reference, &reference);
+    for mode in [Reconstruction::Taau, Reconstruction::MetalFx] {
+        let settled = &held(mode, 1)[usize::from(HELD_FRAMES / 2)..];
+        let off = settled
+            .iter()
+            .map(|image| mean_on_edges(image, &reference, &reference))
+            .sum::<f64>()
+            / settled.len() as f64;
+        let change = settled
+            .windows(2)
+            .map(|pair| mean_on_edges(&pair[0], &pair[1], &reference))
+            .sum::<f64>()
+            / (settled.len() - 1) as f64;
+        writeln!(
+            std::io::stdout().lock(),
+            "{mode:?}: {off:.2} from the reference where one sample is {stepped:.2}, {change:.2} between pictures"
+        )
+        .expect("write target proof");
+        assert!(
+            off < 0.5 * stepped,
+            "{mode:?} leaves edges stepped: {off:.2} of {stepped:.2}"
+        );
+        assert!(
+            change < 1.5,
+            "{mode:?} lets still edges shimmer: {change:.2}"
+        );
+    }
 }
 
 fn edge_error(output: &[Vec<u8>], reference: &[Vec<u8>], mask: &[Vec<u8>]) -> u64 {
@@ -177,10 +309,7 @@ fn edge_error(output: &[Vec<u8>], reference: &[Vec<u8>], mask: &[Vec<u8>]) -> u6
         for y in 1..EDGE - 1 {
             for x in 1..EDGE - 1 {
                 let index = (y * EDGE + x) * 4;
-                let adjacent = [index - 4, index + 4, index - EDGE * 4, index + EDGE * 4];
-                if adjacent.into_iter().all(|at| {
-                    (0..3).all(|channel| edges[index + channel].abs_diff(edges[at + channel]) < 8)
-                }) {
+                if !on_edge(edges, index) {
                     continue;
                 }
                 total += (0..3)
@@ -213,6 +342,7 @@ pub(super) fn metalfx_motion_and_jitter_signs_match_translating_edges() {
         Reconstruction::Off,
         MetalFxProbe::None,
         4,
+        None,
     )
     .iter()
     .map(|image| box_reference(image))
@@ -223,6 +353,7 @@ pub(super) fn metalfx_motion_and_jitter_signs_match_translating_edges() {
         Reconstruction::Taau,
         MetalFxProbe::None,
         1,
+        None,
     );
     let errors = [
         MetalFxProbe::None,
@@ -231,7 +362,14 @@ pub(super) fn metalfx_motion_and_jitter_signs_match_translating_edges() {
         MetalFxProbe::ReverseJitterX,
     ]
     .map(|probe| {
-        let frames = arm(&caps, &opened.queue, Reconstruction::MetalFx, probe, 1);
+        let frames = arm(
+            &caps,
+            &opened.queue,
+            Reconstruction::MetalFx,
+            probe,
+            1,
+            None,
+        );
         let errors = [
             edge_error(&frames, &reference, &reference),
             edge_error(&frames, &twin, &reference),

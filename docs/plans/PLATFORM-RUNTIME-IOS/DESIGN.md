@@ -23,9 +23,9 @@ game never sees it: `crates/thrum/src/game/play/ios.rs` implements it for them a
 old windows. winit doesn't close a window when it is dropped, and the drawing layer outlives it, so the bridge detaches
 both.
 
-**A frame.** The display link asks for 120 Hz and accepts 60. Main keeps the newest target and sends one job at a time.
-The render owner advances the world, encodes, and then, in one short section, acquires a drawable, submits and presents.
-The reply wakes main.
+**A frame.** The display link asks for the screen's own rate, or for half of it when the governor says so. Main keeps
+the newest target and sends one job at a time. The render owner advances the world, encodes, and then, in one short
+section, acquires a drawable, submits and presents. The reply wakes main.
 
 ## The surface lease
 
@@ -114,5 +114,3 @@ or a scripted gesture in the app.
 - **Frame threads keep the default scheduling class.** The Mac raises its own
   ([frame threads](../PLATFORM-RUNTIME-MAC/DESIGN.md#frame-threads)); this shell doesn't.
 - **Standard brightness only.** The shell reads the screen's headroom, but only the witness uses it.
-- **The quality governor is blind.** An SDK 3D game starts one on a phone that has the Apple recipe, but this shell
-  feeds it no display rate, heat or GPU time, so it can't react.

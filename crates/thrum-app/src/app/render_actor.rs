@@ -836,6 +836,8 @@ impl<G: Game> Actor<G> {
             self.transition.holds_governor() || chart_cadence.is_some(),
         );
         self.host
+            .governor_shown_at(request.platform.extent.output_scale.percent());
+        self.host
             .governor_display_tick(now, request.platform.display_tick);
         if let Some(cadence) = chart_cadence {
             self.host

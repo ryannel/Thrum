@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHANNEL } from './rust_compiler.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const cases = ['temporal', 'effect-state', 'environment-off-parity', 'environment-cost', 'environment', 'normal', 'pause', 'resize', 'overload', 'input', 'controls', 'tabs', 'params', 'device-loss', 'late-device-loss', 'device-recovery', 'device-recovery-retry', 'device-recovery-acquire', 'sky-reflections', 'valley', 'valley-recovery', 'valley-late-attach', 'material', 'material-disabled', 'field', 'field-direct', 'field-occlusion', 'field-oracle', 'route', 'moving-route', 'moving-route-controls', 'g4-route'];
@@ -114,6 +115,7 @@ async function assets(directory) {
 async function qualifyGovernor(cdp, origin, output, wasm) {
   const arms = [];
   let refresh;
+  let rate;
   const deadlineMs = 24000;
   const readIntervalMs = 2000;
   for (const timestamps of [true, false]) {
@@ -189,13 +191,16 @@ async function qualifyGovernor(cdp, origin, output, wasm) {
         throw new Error(`Governor did not lower and recover on ${source} (before: ${prior?.scale}, loaded: ${minimum}, final: ${trace.rows.at(-1)?.scale}), see ${output}`);
       }
       arms.push({ source, rounds, drop, recovery, settled: trace.rows.at(-1), presented: trace.presented });
-      if (!timestamps) refresh = await qualifyGovernorRefresh(cdp, sessionId, output);
+      if (!timestamps) {
+        refresh = await qualifyGovernorRefresh(cdp, sessionId, output);
+        rate = await qualifyGovernorRate(cdp, sessionId, output);
+      }
     } finally {
       await cdp.call('Target.closeTarget', { targetId });
     }
   }
   const record = {
-    case: 'governor', target: 'chrome-webgpu', arms, refresh, wasm: wasm.sha256,
+    case: 'governor', target: 'chrome-webgpu', arms, refresh, rate, wasm: wasm.sha256,
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim(),
   };
   await fs.writeFile(path.join(output, 'governor.json'), JSON.stringify(record, null, 2));
@@ -255,6 +260,55 @@ async function qualifyGovernorRefresh(cdp, sessionId, output) {
     }
     return { hz, frames: rows.length, last };
   });
+}
+
+// A page on a 120 Hz display that cannot time the graphics chip. A heavy place takes the fast rate
+// from it, and a light one has to give it back.
+async function qualifyGovernorRate(cdp, sessionId, output) {
+  const reply = await cdp.call('Runtime.evaluate', {
+    expression: `(async () => {
+      const wasm = await import('/v1_game.js');
+      const canvas = document.createElement('canvas');
+      canvas.width = 1280;
+      canvas.height = 720;
+      document.querySelector('canvas').replaceWith(canvas);
+      const game = await wasm.create_governor_game(canvas, false, 12288);
+      const rows = [];
+      let time = 0;
+      let trace = { tick: 0 };
+      try {
+        // The chip's work is real and the callback clock is not, as in the refresh check. While the
+        // load runs at the fast rate, each picture misses one refresh.
+        const deadline = performance.now() + 60000;
+        while (trace.tick < 420) {
+          const loaded = trace.tick >= trace.load_start && trace.tick < trace.load_end;
+          const halved = rows.at(-1)?.refreshes === 2;
+          time += loaded && !halved ? 2000 / 120 : 1000 / 120;
+          game.frame(time);
+          while (!game.drain_frames()) {
+            if (performance.now() >= deadline) throw new Error('WebGPU did not retire the loaded frames before the deadline');
+            await new Promise(resolve => setTimeout(resolve, 0));
+          }
+          trace = JSON.parse(game.take_trace());
+          rows.push(...trace.rows);
+        }
+        return { load_start: trace.load_start, load_end: trace.load_end, rows };
+      } finally {
+        game.free();
+      }
+    })()`,
+    awaitPromise: true, returnByValue: true,
+  }, sessionId, 65000);
+  if (reply.exceptionDetails) throw new Error(JSON.stringify(reply.exceptionDetails));
+  const { load_end, rows } = reply.result.value;
+  await fs.writeFile(path.join(output, 'governor-rate.json'), JSON.stringify(reply.result.value));
+  const halved = rows.find(row => row.refreshes === 2);
+  const returned = halved && rows.find(row => row.tick >= load_end && row.refreshes === 1);
+  const last = rows.at(-1);
+  if (!returned || last.refreshes !== 1 || last.source !== 'AnimationFrame') {
+    throw new Error(`An untimed 120 Hz page ${halved ? 'did not get its fast rate back' : 'never gave up its fast rate'}, see ${output}`);
+  }
+  return { halved, returned, last };
 }
 
 async function serve(files, receive) {
@@ -2689,7 +2743,7 @@ async function main() {
     if (proving) args['web-root'] = 'target/v1-game-web-proving';
   }
   if (['exit-scene', 'rain', 'scale', 'g4-route', 'no-compile', 'interface-text', 'interface-text-visual', 'interface-status', 'interface-status-cost', 'interface-modal'].includes(args.case) && args.cook === 'target/debug/thrum-cook') {
-    execFileSync('rustup', ['run', 'stable', 'cargo', 'build', '--locked', '--offline', '--target-dir', 'target', '-p', 'thrum-cook', '--bin', 'thrum-cook'],
+    execFileSync('rustup', ['run', CHANNEL, 'cargo', 'build', '--locked', '--offline', '--target-dir', 'target', '-p', 'thrum-cook', '--bin', 'thrum-cook'],
       { cwd: repo, env: { ...process.env, RUSTC_WRAPPER: '' }, stdio: 'inherit' });
   }
   if (args.case === 'content-edits' && args.cook === 'target/debug/thrum-cook') {
@@ -2791,7 +2845,7 @@ async function main() {
         ? 'exit-flythrough.json' : undefined);
     }
     const temporalDefinition = modes.includes('temporal')
-      ? execFileSync('rustup', ['run', 'stable', 'cargo', 'run', '--locked', '--offline', '--quiet', '-p', 'thrum-render', '--example', 'temporal_witness'], { cwd: repo })
+      ? execFileSync('rustup', ['run', CHANNEL, 'cargo', 'run', '--locked', '--offline', '--quiet', '-p', 'thrum-render', '--example', 'temporal_witness'], { cwd: repo })
       : undefined;
     let assetsOrigin;
     let assetsSource;
@@ -2892,7 +2946,7 @@ async function main() {
           }
           if (mode === 'effect-after-opaque') {
             await cdp.call('Page.navigate', { url: 'about:blank' }, sessionId);
-            if (args.cook === 'target/debug/thrum-cook') execFileSync('rustup', ['run', 'stable', 'cargo', 'build', '--locked', '--offline', '-p', 'thrum-cook'], { cwd: repo, stdio: 'inherit' });
+            if (args.cook === 'target/debug/thrum-cook') execFileSync('rustup', ['run', CHANNEL, 'cargo', 'build', '--locked', '--offline', '-p', 'thrum-cook'], { cwd: repo, stdio: 'inherit' });
             const fixed = path.join(output, 'effect-after-opaque-fixed');
             const log = await fs.open(path.join(output, 'effect-fixed.log'), 'w');
             try {

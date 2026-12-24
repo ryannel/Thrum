@@ -35,9 +35,21 @@ pub(crate) const IRRADIANCE_TILE: u32 = IRRADIANCE_INTERIOR + 2;
 pub(crate) const DISTANCE_INTERIOR: u32 = 10;
 /// Tile size (including 1px wrap border) for distance moments.
 pub(crate) const DISTANCE_TILE: u32 = DISTANCE_INTERIOR + 2;
-/// Frames over which a reset volume blends from the environment's diffuse product
-/// into the filling probes.
-pub(crate) const FILL_FRAMES: u32 = UPDATE_STRIDE;
+/// Sweeps of the whole volume that fill it within one picture. Each sweep carries light one bounce
+/// further, and the first ones only pass it on: their means start again with the next.
+const PASSING_SWEEPS: u32 = 3;
+const FILL_SWEEPS: u32 = 5;
+/// Sweeps that cover the outer cascades too. A room is lit by the probes near the camera.
+const WIDE_SWEEPS: u32 = 2;
+/// The most steps one picture takes: its own, and the rest of a fill.
+pub(crate) const MAX_STEPS: u32 = FILL_SWEEPS * UPDATE_STRIDE;
+/// Probes of the two inner cascades updated in one step.
+const INNER_PROBES_PER_FRAME: u32 = 2 * PROBES_PER_CASCADE / UPDATE_STRIDE;
+/// A camera has jumped if it crosses this many of the finest cells between two pictures, and more
+/// than this many times as many as in the pictures just before. One that drives or flies as fast as
+/// that in every picture has not: it would pay for a fill in each.
+const JUMP_CELLS: u32 = 5;
+const JUMP_PACE: u32 = 4;
 /// Irradiance atlas width per cascade layer.
 pub(crate) const IRRADIANCE_ATLAS_WIDTH: u32 = GRID_DIMS[0] * IRRADIANCE_TILE;
 /// Irradiance atlas height per cascade layer.
@@ -51,7 +63,7 @@ pub(crate) const DISTANCE_ATLAS_HEIGHT: u32 = GRID_DIMS[1] * GRID_DIMS[2] * DIST
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct CascadeGpu {
-    /// Current integer world cell of grid corner `(0, 0, 0)` and cell spacing in `w` (as bits? no: separate).
+    /// Current integer world cell of grid corner `(0, 0, 0)` and cell spacing in `w`.
     pub origin_cell: [i32; 3],
     pub spacing: f32,
     /// Previous frame's integer world cell of grid corner `(0, 0, 0)`; `w` is 1 if reset.
@@ -68,7 +80,8 @@ pub(crate) struct ProbeVolumeConfig {
     pub dims_frame: [u32; 4],
     /// `[rays_per_probe, update_stride, probes_per_frame, reset_all]`.
     pub schedule: [u32; 4],
-    /// `[fill_alpha, normal_bias_scale, max_ray_reach, hysteresis]`.
+    /// `[fill, normal_bias_scale, max_ray_reach, hysteresis]`. `fill` is zero for a picture's
+    /// ordinary step, one for a fill step whose means start again and two for one that adds to them.
     pub params: [f32; 4],
     /// Deterministic 3×3 ray rotation columns (padded to vec4 for WGSL alignment).
     pub ray_rot_x: [f32; 4],
@@ -76,12 +89,16 @@ pub(crate) struct ProbeVolumeConfig {
     pub ray_rot_z: [f32; 4],
 }
 
-/// Per-probe relocation offset and classification state (16 bytes).
+/// Per-probe relocation offset, classification state and the light its rays see (32 bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct ProbeState {
     pub offset: [f32; 3],
     pub state: u32,
+    /// `[mean, variance, evidence, following]` of the light its rays see, in the atlas's encoding.
+    /// The evidence sums how far the samples keep to one side of the mean, below nothing where they
+    /// are darker. The last counts the updates for which the probe still follows a change.
+    pub seen: [f32; 4],
 }
 
 /// CPU state for one scrolling probe grid.
@@ -108,7 +125,7 @@ impl CascadeState {
     }
 
     /// Scroll the grid by whole cells to stay centred on `camera`.
-    /// Returns `true` if the move exceeded the grid extent (forcing a full reset).
+    /// Returns `true` if the move left no cell of the grid where it was.
     pub(crate) fn scroll(&mut self, camera: Vec3, force_reset: bool) -> bool {
         let target = centered_origin(camera, self.spacing, self.dims);
         let overflow = force_reset
@@ -128,6 +145,14 @@ impl CascadeState {
         }
     }
 
+    /// The most cells along one axis from where the grid was at `before`.
+    fn crossed_since(&self, before: &Self) -> u32 {
+        (0..3)
+            .map(|axis| self.origin_cell[axis].abs_diff(before.origin_cell[axis]))
+            .max()
+            .unwrap_or(0)
+    }
+
     #[must_use]
     pub(crate) fn to_gpu(self) -> CascadeGpu {
         CascadeGpu {
@@ -145,7 +170,8 @@ impl CascadeState {
 pub(crate) struct VolumeSchedule {
     cascades: [CascadeState; CASCADE_COUNT],
     frame_index: u32,
-    fill_frames: u32,
+    /// Cells of the finest grid the camera has lately crossed in a picture.
+    pace: u32,
     initialized: bool,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
@@ -158,7 +184,7 @@ pub(crate) struct VolumeSchedule {
 struct PendingStep {
     cascades: [CascadeState; CASCADE_COUNT],
     frame_index: u32,
-    fill_frames: u32,
+    pace: u32,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
     sun_adapt_frames: u32,
@@ -179,7 +205,7 @@ impl VolumeSchedule {
         Self {
             cascades,
             frame_index: 0,
-            fill_frames: 0,
+            pace: 0,
             initialized: false,
             last_sun_dir: Vec3::Y,
             last_sun_irradiance: Vec3::ZERO,
@@ -189,36 +215,38 @@ impl VolumeSchedule {
         }
     }
 
-    /// Force a full reset on the next frame (e.g., on device replacement or timeline sync).
+    /// Fill the volume again for the next picture.
     pub(crate) fn invalidate(&mut self) {
         self.initialized = false;
-        self.fill_frames = 0;
         self.sun_adapt_frames = 0;
         self.sun_adapt_hysteresis = 0.97;
         self.pending = None;
     }
 
-    /// Prepare the next frame's GPU config without committing it until `submitted()`.
+    /// Prepare the next picture's steps without committing them until `submitted()`. The first is
+    /// the one every picture takes. The rest follow only where the light has to be right at once:
+    /// in a new volume, after a cut and after a jump. `cut` says that what the probes hold may be
+    /// another place's.
     pub(crate) fn prepare(
         &mut self,
         camera: Vec3,
-        history_reset: bool,
+        cut: bool,
         sun_dir: Vec3,
         sun_irradiance: Vec3,
-    ) -> ProbeVolumeConfig {
+    ) -> Vec<ProbeVolumeConfig> {
         let mut next_cascades = self.cascades;
-        let force_reset = !self.initialized || history_reset;
-        // Check if innermost cascade teleported further than its grid extent.
-        let innermost_overflow = next_cascades[0].scroll(camera, force_reset);
-        let reset_all = force_reset || innermost_overflow;
-        for cascade in &mut next_cascades[1..] {
-            cascade.scroll(camera, reset_all);
+        let force_reset = !self.initialized || cut;
+        for cascade in &mut next_cascades {
+            cascade.scroll(camera, force_reset);
         }
+        let reset_all = force_reset;
+        let crossed = if reset_all {
+            0
+        } else {
+            next_cascades[0].crossed_since(&self.cascades[0])
+        };
+        let jumped = crossed >= JUMP_CELLS && crossed > self.pace.saturating_mul(JUMP_PACE);
         let next_frame = if reset_all { 0 } else { self.frame_index };
-        let next_fill = if reset_all { 0 } else { self.fill_frames };
-        // After this frame's trace+blend pass runs, `next_fill + 1` frames will have been traced.
-        let fill_after = (next_fill + 1).min(FILL_FRAMES);
-        let fill_alpha = (fill_after as f32 / FILL_FRAMES as f32).clamp(0.0, 1.0);
 
         // Keep hysteresis high (0.97) when lighting is steady so dark interiors never
         // flicker from 64-ray Monte Carlo noise; lower it when the Sun accumulates a
@@ -273,31 +301,58 @@ impl VolumeSchedule {
             0.97
         };
 
-        let rot = ray_rotation(next_frame);
-        let config = ProbeVolumeConfig {
-            cascades: std::array::from_fn(|i| next_cascades[i].to_gpu()),
-            dims_frame: [GRID_DIMS[0], GRID_DIMS[1], GRID_DIMS[2], next_frame],
-            schedule: [
-                RAYS_PER_PROBE,
-                UPDATE_STRIDE,
-                PROBES_PER_FRAME,
-                u32::from(reset_all),
-            ],
-            params: [fill_alpha, 0.08, 250.0, hysteresis],
-            ray_rot_x: [rot.x_axis.x, rot.x_axis.y, rot.x_axis.z, 0.0],
-            ray_rot_y: [rot.y_axis.x, rot.y_axis.y, rot.y_axis.z, 0.0],
-            ray_rot_z: [rot.z_axis.x, rot.z_axis.y, rot.z_axis.z, 0.0],
+        let fill = reset_all || jumped;
+        let step = |step: u32| {
+            let sweep = step / UPDATE_STRIDE;
+            let frame = next_frame.wrapping_add(step);
+            let rot = ray_rotation(frame);
+            let mut cascades = next_cascades;
+            // Cells enter once, in the first step.
+            for cascade in &mut cascades {
+                cascade.reset &= step == 0;
+                if step > 0 {
+                    cascade.prev_origin_cell = cascade.origin_cell;
+                }
+            }
+            ProbeVolumeConfig {
+                cascades: cascades.map(CascadeState::to_gpu),
+                dims_frame: [GRID_DIMS[0], GRID_DIMS[1], GRID_DIMS[2], frame],
+                schedule: [
+                    RAYS_PER_PROBE,
+                    UPDATE_STRIDE,
+                    if fill && sweep >= WIDE_SWEEPS {
+                        INNER_PROBES_PER_FRAME
+                    } else {
+                        PROBES_PER_FRAME
+                    },
+                    u32::from(reset_all && step == 0),
+                ],
+                params: [
+                    match (fill, sweep < PASSING_SWEEPS) {
+                        (false, _) => 0.0,
+                        (true, true) => 1.0,
+                        (true, false) => 2.0,
+                    },
+                    0.08,
+                    250.0,
+                    hysteresis,
+                ],
+                ray_rot_x: rot.x_axis.extend(0.0).to_array(),
+                ray_rot_y: rot.y_axis.extend(0.0).to_array(),
+                ray_rot_z: rot.z_axis.extend(0.0).to_array(),
+            }
         };
+        let steps = if fill { MAX_STEPS } else { 1 };
         self.pending = Some(PendingStep {
             cascades: next_cascades,
-            frame_index: next_frame.wrapping_add(1),
-            fill_frames: fill_after,
+            frame_index: next_frame.wrapping_add(steps),
+            pace: crossed.max(self.pace / 2),
             last_sun_dir: next_sun_dir,
             last_sun_irradiance: next_sun_irr,
             sun_adapt_frames: next_adapt_frames,
             sun_adapt_hysteresis: next_adapt_h,
         });
-        config
+        (0..steps).map(step).collect()
     }
 
     /// Commit the pending frame update after GPU submission succeeds.
@@ -305,7 +360,7 @@ impl VolumeSchedule {
         if let Some(step) = self.pending.take() {
             self.cascades = step.cascades;
             self.frame_index = step.frame_index;
-            self.fill_frames = step.fill_frames;
+            self.pace = step.pace;
             self.last_sun_dir = step.last_sun_dir;
             self.last_sun_irradiance = step.last_sun_irradiance;
             self.sun_adapt_frames = step.sun_adapt_frames;
@@ -492,8 +547,7 @@ mod tests {
     #[derive(Clone, Copy, Debug)]
     struct CornerProbe {
         position: Vec3,
-        mean_distance: f32,
-        mean_distance_sq: f32,
+        sees: f32,
         active: bool,
     }
 
@@ -528,13 +582,11 @@ mod tests {
             let w_facing = facing * facing;
 
             let dist = (biased_position - corner.position).length();
-            let w_vis = if dist <= corner.mean_distance {
+            let w_vis = if dist <= corner.sees {
                 1.0
             } else {
-                let variance = (corner.mean_distance_sq
-                    - corner.mean_distance * corner.mean_distance)
-                    .max(1e-4);
-                let diff = dist - corner.mean_distance;
+                let variance = 0.015;
+                let diff = dist - corner.sees;
                 let chebyshev = variance / (variance + diff * diff);
                 chebyshev * chebyshev * chebyshev
             };
@@ -627,8 +679,7 @@ mod tests {
                 );
             CornerProbe {
                 position: pos,
-                mean_distance: 10.0,
-                mean_distance_sq: 100.0,
+                sees: 10.0,
                 active: true,
             }
         });
@@ -651,8 +702,7 @@ mod tests {
 
         // Now mark corner 7 (1, 1, 1) as seeing a wall at distance 0.25 (closer than the point).
         let mut corners_occluded = corners_all_open;
-        corners_occluded[7].mean_distance = 0.25;
-        corners_occluded[7].mean_distance_sq = 0.25 * 0.25 + 0.001;
+        corners_occluded[7].sees = 0.25;
         let weights_occ = eight_probe_weights(point, biased, normal, point, &corners_occluded);
         let total_occ: f32 = weights_occ.iter().sum();
         assert!(
@@ -730,6 +780,96 @@ mod tests {
             assert_eq!(active_a, active_b);
             assert_eq!(active_a.len(), PROBES_PER_FRAME as usize);
         }
+    }
+
+    #[test]
+    fn the_volume_fills_in_one_picture_only_where_its_light_is_another_places() {
+        let mut volume = VolumeSchedule::new();
+        let mut steps = |camera: Vec3, cut: bool, sun: Vec3| {
+            let steps = volume.prepare(camera, cut, sun, Vec3::splat(100.0));
+            volume.submitted();
+            steps
+        };
+        let noon = Vec3::Y;
+        let first = steps(Vec3::ZERO, false, noon);
+        assert_eq!(first.len(), MAX_STEPS as usize, "a new volume");
+        // Every probe near the camera is reached in each sweep, and enters its cell once.
+        let frames: Vec<_> = first.iter().map(|step| step.dims_frame[3]).collect();
+        assert_eq!(frames, (0..MAX_STEPS).collect::<Vec<_>>());
+        assert!(first[0].cascades.iter().all(|cascade| cascade.reset == 1));
+        assert!(
+            first[1..].iter().all(|step| step.schedule[3] == 0
+                && step.cascades.iter().all(|cascade| cascade.reset == 0))
+        );
+        assert_eq!(steps(Vec3::ZERO, false, noon).len(), 1, "a still camera");
+        assert_eq!(steps(Vec3::X, false, noon).len(), 1, "a walk");
+        assert_eq!(
+            steps(Vec3::X, false, Vec3::X).len(),
+            1,
+            "a change of the Sun"
+        );
+        assert_eq!(
+            steps(Vec3::X, true, noon).len(),
+            MAX_STEPS as usize,
+            "a cut"
+        );
+        let jump = Vec3::X * 12.0;
+        assert_eq!(steps(jump, false, noon).len(), MAX_STEPS as usize, "a jump");
+        assert_eq!(steps(jump, false, noon).len(), 1);
+    }
+
+    #[test]
+    fn a_camera_that_keeps_travelling_fast_pays_for_one_fill() {
+        // Cells crossed in successive pictures: at one speed, with uneven picture times, with every
+        // other picture shown twice, and at more than the whole grid in a picture.
+        for pictures in [&[7_u8][..], &[4, 7, 5, 16, 6], &[0, 7], &[25, 60]] {
+            let mut volume = VolumeSchedule::new();
+            let mut at = 0.0;
+            let mut fills = 0;
+            for &cells in pictures.iter().cycle().take(120) {
+                at += f32::from(cells);
+                let steps = volume.prepare(Vec3::X * at, false, Vec3::Y, Vec3::ONE);
+                volume.submitted();
+                fills += usize::from(steps.len() > 1);
+            }
+            assert!(
+                fills <= 2,
+                "a new volume and the start: {fills} of {pictures:?}"
+            );
+            // A cut is one however fast the camera goes, and so is a jump soon after it stops.
+            let mut fills_at = |x: f32, cut| {
+                let steps = volume.prepare(Vec3::X * x, cut, Vec3::Y, Vec3::ONE);
+                volume.submitted();
+                steps.len() > 1
+            };
+            assert!(fills_at(at + 7.0, true));
+            for _ in 0..6 {
+                assert!(!fills_at(at + 7.0, false));
+            }
+            assert!(fills_at(at - 30.0, false), "{pictures:?}");
+        }
+    }
+
+    #[test]
+    fn a_step_updates_no_probe_with_the_four_beside_it() {
+        // `evidence_beside` in blend.wgsl reads those while the step writes its own.
+        let [x, _, z] = GRID_DIMS;
+        for beside in [1, x - 1, x, x * (z - 1)] {
+            assert_ne!(beside % UPDATE_STRIDE, 0);
+        }
+    }
+
+    #[test]
+    fn a_fill_whose_picture_was_never_submitted_is_asked_for_again() {
+        let mut volume = VolumeSchedule::new();
+        for _ in 0..2 {
+            let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE);
+            assert_eq!(steps.len(), MAX_STEPS as usize);
+        }
+        volume.submitted();
+        volume.invalidate();
+        let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE);
+        assert_eq!(steps.len(), MAX_STEPS as usize, "after a live edit");
     }
 
     #[test]

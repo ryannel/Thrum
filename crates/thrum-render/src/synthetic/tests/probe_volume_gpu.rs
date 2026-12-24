@@ -320,6 +320,240 @@ fn box_scene(doorway: bool, probes: bool) -> SyntheticScene {
     scene
 }
 
+/// The room with a doorway, its roof and its other three walls each a single plane that faces out.
+fn room_of_planes() -> SyntheticScene {
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    for (normal, across) in [
+        (Vec3::Y, Vec3::X),
+        (Vec3::X, Vec3::Z),
+        (Vec3::NEG_X, Vec3::NEG_Z),
+        (Vec3::NEG_Z, Vec3::X),
+    ] {
+        let first = u32::try_from(vertices.len()).expect("few corners");
+        for [u, v] in [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, 1.0]] {
+            let position = normal + across * u + normal.cross(across) * v;
+            vertices.push(SyntheticVertex {
+                position: position.to_array(),
+                normal: normal.to_array(),
+                uv: [0.0; 2],
+                tangent: across.extend(1.0).to_array(),
+            });
+        }
+        indices.extend([0, 1, 2, 2, 1, 3].map(|corner| first + corner));
+    }
+    let mut scene = box_scene(true, true);
+    // The first row is the floor, and the last three the wall with the doorway.
+    scene.instances.drain(1..5);
+    let walls = scene.instances.len();
+    for (slot, row) in (0..).zip(&mut scene.instances) {
+        row.ids[0] = slot;
+    }
+    let slot = u32::try_from(walls).expect("few rows");
+    scene
+        .instances
+        .push(cube(slot, 0, Vec3::new(0.0, 2.0, 0.0), Vec3::splat(2.0)));
+    let mut slots = vec![SyntheticMeshChoice::Cube; walls];
+    slots.push(SyntheticMeshChoice::Mesh(0));
+    scene.meshes = Some(Arc::new(SyntheticMeshes {
+        meshes: vec![SyntheticMesh { vertices, indices }],
+        slots,
+        updates: None,
+    }));
+    scene
+}
+
+/// Light a room bounces for itself: there in the first picture, followed within a second when a door
+/// opens, and the same whether its walls are solid or single planes.
+#[test]
+fn a_room_is_lit_at_once_follows_its_door_and_may_be_made_of_planes_gpu() {
+    let Some(base) = portable_device("a room, its door and its planes") else {
+        return;
+    };
+    let gpu = ray_device(&base.gpu, 10);
+    if gpu.capabilities.resolve_ray_structure(true) != RayStructureSelection::Enabled {
+        return;
+    }
+    let sun = sky_light(Vec3::new(0.15, 0.55, -0.82), 1.8);
+    let floor = |draw: &Draw<'_>, bytes: &[u8]| {
+        [1.2, -0.6].map(|z| linear_lum(rgb(&draw.scene.view, bytes, Vec3::new(0.0, 0.0, z))))
+    };
+    let mut open = Draw::new(&gpu, box_scene(true, true), sun);
+    let first = open.frame(true);
+    let first = floor(&open, &first);
+    let settled = open.settle(48);
+    let settled = floor(&open, &settled);
+
+    let mut door = box_scene(true, true);
+    let mut leaf = cube(8, 0, Vec3::new(0.0, 1.3, 2.2), Vec3::new(1.0, 1.3, 0.1));
+    door.instances.push(leaf);
+    let mut door = Draw::new(&gpu, door, sun);
+    let shut = door.settle(SETTLE_FRAMES);
+    let shut = floor(&door, &shut);
+    leaf.current[3][1] = -50.0;
+    leaf.previous = leaf.current;
+    door.scene.instances[8] = leaf;
+    door.prepared
+        .upload_instances(&gpu.queue, &door.scene.instances, &[8])
+        .expect("the open door");
+    let opened = door.settle(60);
+    let opened = floor(&door, &opened);
+
+    let mut planes = Draw::new(&gpu, room_of_planes(), sun);
+    let planes_bytes = planes.settle(SETTLE_FRAMES);
+    let planes = floor(&planes, &planes_bytes);
+    println!(
+        "floor by the door and at the back: first {first:.4?}, settled {settled:.4?}, shut {shut:.4?}, a second after opening {opened:.4?}, planes {planes:.4?}"
+    );
+    for at in 0..2 {
+        assert!(shut[at] < settled[at] * 0.2, "a shut room is dark");
+        // White walls pass light on many times, so this room is a slow one: its back is at a third in
+        // a second. Light that finds its way through a wall of no thickness may add to the last.
+        for (what, light, least, most) in [
+            ("first", first, 0.8, 1.25),
+            ("opened", opened, 0.3, 1.25),
+            ("planes", planes, 0.8, 1.7),
+        ] {
+            let share = light[at] / settled[at];
+            assert!((least..most).contains(&share), "{what} at {at}: {share:.2}");
+        }
+    }
+}
+
+/// A lamp just off a wall lights a small bright spot on it, which one ray in some hundred meets. No
+/// probe may take such a ray for a change: a room where nothing moves stays as it is.
+#[test]
+fn a_still_room_with_a_lamp_close_to_a_wall_never_flashes_gpu() {
+    let Some(base) = portable_device("a still room with a lamp by its wall") else {
+        return;
+    };
+    let gpu = ray_device(&base.gpu, 10);
+    if gpu.capabilities.resolve_ray_structure(true) != RayStructureSelection::Enabled {
+        return;
+    }
+    // Eight metres by six, and 2.7 m high.
+    let mut scene = base_scene([-3.2, 1.7, 2.6], [1.0, 1.2, -1.5], true);
+    // Neither has a part in this, and 1000 pictures have to be quick.
+    scene.sun_shadows = false;
+    scene.ambient_occlusion = AmbientOcclusionRequest::Off;
+    scene.materials = vec![MaterialRecord {
+        base_rgba: [0.5, 0.5, 0.5, 1.0],
+        ..Default::default()
+    }];
+    scene.instances = [
+        ([0.0, -0.1, 0.0], [4.4, 0.1, 3.4]),
+        ([0.0, 2.8, 0.0], [4.4, 0.1, 3.4]),
+        ([0.0, 1.35, -3.1], [4.2, 1.35, 0.1]),
+        ([0.0, 1.35, 3.1], [4.2, 1.35, 0.1]),
+        ([-4.1, 1.35, 0.0], [0.1, 1.35, 3.0]),
+        ([4.1, 1.35, 0.0], [0.1, 1.35, 3.0]),
+    ]
+    .into_iter()
+    .zip(0..)
+    .map(|((middle, half), slot)| cube(slot, 0, middle.into(), half.into()))
+    .collect();
+    scene.local_lights = [[-1.0, 1.8, -2.9], [3.9, 1.8, 0.5]]
+        .map(|position| SyntheticPointLight {
+            position,
+            radius: 8.0,
+            candela: [20_000.0; 3],
+            ..SyntheticPointLight::DARK
+        })
+        .to_vec();
+    let mut room = Draw::new(&gpu, scene, sky_light(Vec3::new(0.3, -0.9, 0.2), 1.7));
+    assert!(room.prepared.probe_volume_stats().is_some());
+    // The means of 16 by 16 parts of the picture, so that one pixel's edge does not count.
+    let parts = |bytes: &[u8]| {
+        let side = EXTENT as usize / 16;
+        let mut parts = [0_u32; 256];
+        for (pixel, rgba) in bytes.as_chunks::<4>().0.iter().enumerate() {
+            let (x, y) = (pixel % EXTENT as usize, pixel / EXTENT as usize);
+            parts[y / side * 16 + x / side] += u32::from(rgba[1]);
+        }
+        parts.map(|sum| sum as f32 / (side * side) as f32)
+    };
+    let mut before = parts(&room.settle(60));
+    let brightest = before.iter().copied().fold(0.0, f32::max);
+    assert!(brightest > 60.0, "the room is lit: {brightest}");
+    let mut worst = 0.0_f32;
+    // 1000 pictures, and every fourth is read: a flash takes far longer to die away.
+    for _ in 0..250 {
+        let now = parts(&room.settle(3));
+        worst = now.iter().zip(before).fold(worst, |worst, (now, before)| {
+            worst.max((now - before).abs())
+        });
+        before = now;
+    }
+    println!("the largest step of a part between two readings: {worst:.2}");
+    assert!(worst < 4.0, "a part jumped by {worst}");
+}
+
+/// A shed with crates stacked by its back wall. Over the crates there is a place where every probe of
+/// the innermost grid is just out of the wall's sight, and one of those stands in the dark behind it.
+fn shed_scene() -> SyntheticScene {
+    // Seen from far off, so that the wall is near the edge of the innermost grid.
+    let eye = [6.99, 2.4, 9.0];
+    let mut scene = base_scene(eye, [3.0, 1.7, -4.85], true);
+    scene.view =
+        SyntheticView::perspective(eye, [3.0, 1.7, -4.85], [0.0, 1.0, 0.0], 0.2, 1.0, 0.1, 80.0)
+            .unwrap();
+    let colours = [
+        [0.21, 0.25, 0.09, 1.0],
+        [0.32, 0.19, 0.1, 1.0],
+        [0.15, 0.08, 0.04, 1.0],
+        [0.32, 0.3, 0.25, 1.0],
+        [0.33, 0.17, 0.06, 1.0],
+    ];
+    scene.materials = colours
+        .map(|base_rgba| MaterialRecord {
+            base_rgba,
+            ..Default::default()
+        })
+        .to_vec();
+    scene.instances = [
+        // The ground, the roof, the back wall and a garden wall behind it, and three crates.
+        ([3.0, -0.2, 0.0], [14.0, 0.2, 14.0], 0),
+        ([3.5, 2.37, -3.2], [2.3, 0.07, 1.8], 1),
+        ([3.5, 1.15, -4.9], [2.0, 1.15, 0.05], 2),
+        ([0.0, 1.3, -6.0], [8.0, 1.3, 0.2], 3),
+        ([2.6, 0.4, -3.9], [0.4; 3], 4),
+        ([3.5, 0.4, -3.8], [0.4; 3], 4),
+        ([3.0, 1.15, -3.9], [0.35; 3], 4),
+    ]
+    .into_iter()
+    .zip(0..)
+    .map(|((middle, half, material), slot)| cube(slot, material, middle.into(), half.into()))
+    .collect();
+    scene
+}
+
+/// A wall over crates is lit by the air before it, not by the dark behind it.
+#[test]
+fn a_wall_over_stacked_crates_has_no_black_wedge_gpu() {
+    let Some(base) = portable_device("a wall over crates") else {
+        return;
+    };
+    let gpu = ray_device(&base.gpu, 10);
+    if gpu.capabilities.resolve_ray_structure(true) != RayStructureSelection::Enabled {
+        return;
+    }
+    let mut shed = Draw::new(
+        &gpu,
+        shed_scene(),
+        sky_light(Vec3::new(0.47, 0.79, 0.4), 1.9),
+    );
+    let bytes = shed.settle(SETTLE_FRAMES);
+    let mut lights: Vec<f32> = (0_u8..=12)
+        .flat_map(|x| (0_u8..=3).map(move |y| (f32::from(x), f32::from(y))))
+        .map(|(x, y)| Vec3::new(2.4 + 0.2 * x, 1.65 + 0.15 * y, -4.85))
+        .map(|at| linear_lum(rgb(&shed.scene.view, &bytes, at)))
+        .collect();
+    lights.sort_by(f32::total_cmp);
+    let (darkest, middle) = (lights[0], lights[lights.len() / 2]);
+    println!("the wall over the crates: darkest {darkest:.4}, middle {middle:.4}");
+    assert!(darkest > middle * 0.5, "{darkest} of {middle}");
+}
+
 /// Open ground with a white floor at y = 0 under open sky.
 fn open_ground_scene(probes: bool) -> SyntheticScene {
     let mut scene = base_scene([-1.3, 1.8, 1.2], [0.0, 0.0, -0.3], probes);
@@ -457,8 +691,8 @@ pub(super) fn verify_volume() {
         "WP2.2 closed box vs open ground: open {open_rgb:?} (lum {open_lum:.4}), closed {closed_rgb:?} (lum {closed_lum:.4})"
     );
     assert!(
-        closed_lum < open_lum / 20.0,
-        "closed box centre lum {closed_lum:.4} must be under 1/20 of open ground {open_lum:.4}"
+        closed_lum < open_lum / 200.0,
+        "closed box centre lum {closed_lum:.4} must be under 1/200 of open ground {open_lum:.4}"
     );
 
     // 1b. Smooth metal wall inside the closed room vs under open sky (with ScreenSpace occlusion):
@@ -756,8 +990,7 @@ pub(super) fn verify_lifecycle() {
         assert!(bytes.iter().any(|&b| b != 0));
     }
 
-    // 2c. Contribution lacking candidate preparation resolves Probes -> Screen with UnsupportedContribution
-    // and still draws cleanly.
+    // 2c. A scene whose contribution refused rays resolves Probes -> Screen and still draws cleanly.
     {
         let prepared = pollster::block_on(PreparedSynthetic::prepare_candidate(
             &gpu.capabilities,

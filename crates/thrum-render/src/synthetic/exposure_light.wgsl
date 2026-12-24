@@ -16,13 +16,40 @@ fn key_value(lux: f32) -> f32 {
     let luminance = 0.18 * lux / 3.14159265;
     return 1.03 - 2.0 / (2.0 + log2(luminance + 1.0) * 0.30103);
 }
-// The light the camera exposes for, given the eye's settled reading: log2 lux, then whether there is
-// one. An eye follows the picture where it is stops away from what the light on open ground would
-// show: under a roof by day, or among lamps by night.
-fn seen_light(measured: f32, eye: vec2<f32>) -> f32 {
-    if eye.y == 0.0 { return measured; }
-    let apart = clamp(eye.x - log2(max(measured, 1e-6)), -6.0, 12.0);
-    return measured * exp2(apart * smoothstep(1.0, 3.0, abs(apart)));
+// The camera's eye: what it has settled to, and what its reading is held against.
+struct Eye {
+    // The light it has settled to, in log2 lux on a mid-grey picture, then 1 once there is one.
+    seen: f32,
+    settled: f32,
+    // The stops by which a sky drawn brighter than it is raised the reading.
+    lifted: f32,
+    // From the resolve: the light on open ground, in lux, and the share of the sky that is covered.
+    ground_lux: f32,
+    covered: f32,
+    padding: array<f32, 3>,
+}
+// The light the camera exposes for. An eye follows the picture where it is stops away from what the
+// light on open ground would show: under a roof by day, or among lamps by night. A sky that was only
+// drawn brighter does not darken the ground under it, and a cloud that hides it is not drawn so.
+fn seen_light(eye: Eye) -> f32 {
+    if eye.settled == 0.0 { return eye.ground_lux; }
+    let brighter = clamp(eye.seen - log2(max(eye.ground_lux, 1e-6)), -6.0, 12.0);
+    let apart = select(brighter, max(brighter - eye.lifted * (1.0 - eye.covered), 0.0), brighter > 0.0);
+    return eye.ground_lux * exp2(mix(followed(apart), followed_under_deck(apart), eye.covered));
+}
+fn followed(apart: f32) -> f32 {
+    return apart * smoothstep(1.0, 3.0, abs(apart));
+}
+// A deck outshines the ground it lights by 2.5 stops, and by more than 4 with the Sun low, in every
+// view of it. Going all the way to it would leave the ground black, and not going would leave the
+// deck white. What outshines the deck itself is a lamp, and the eye follows that whole.
+fn followed_under_deck(apart: f32) -> f32 {
+    if apart <= 0.0 { return followed(apart); }
+    return apart * mix(0.5, 1.0, smoothstep(4.0, 7.0, apart));
+}
+// How many stops the low-light key already darkens a picture lit by this many lux.
+fn key_stops(lux: f32) -> f32 {
+    return max(0.0, -log2(key_value(lux) / key_value(ADAPTED_LUX)));
 }
 // The EV for a light in lux, before the camera's bounds: the one its storage scale follows, then the
 // one it shows.
@@ -30,7 +57,7 @@ fn camera_ev(lux: f32, compensation: f32, low_light: bool) -> vec2<f32> {
     // Key the real illuminance. The positive guard only protects log2.
     var ev = log2(max(lux * INCIDENT_METER_LUX_SCALE, 1e-20)) - compensation;
     if !low_light { return vec2(ev); }
-    ev -= min(0.0, log2(key_value(lux) / key_value(ADAPTED_LUX)));
+    ev += key_stops(lux);
     // Compress the camera's gain at very low scene keys while preserving the pre-grade scale for
     // dim HDR storage.
     let depth = max(0.0, 1.5 - (ev + compensation));
