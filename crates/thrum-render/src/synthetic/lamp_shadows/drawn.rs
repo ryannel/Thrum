@@ -680,3 +680,96 @@ impl Drawn {
         pass.dispatch_workgroups(side, side, count.max(1));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A unit cube that stood at `from` a tick ago and is at `to` now.
+    fn cube(from: [f32; 3], to: [f32; 3]) -> InstanceRecord {
+        let place = |[x, y, z]: [f32; 3]| Mat4::from_translation(Vec3::new(x, y, z));
+        InstanceRecord {
+            current: place(to).to_cols_array_2d(),
+            previous: place(from).to_cols_array_2d(),
+            ..InstanceRecord::zeroed()
+        }
+    }
+
+    fn caster(row: u32, instance: &InstanceRecord) -> Caster<'_> {
+        Caster {
+            row,
+            instance,
+            mesh: [0, 36, 0],
+            bounds: CasterBox::UNIT,
+        }
+    }
+
+    /// Lamps of a five metre reach along the x axis, each with the map of its own number.
+    fn lamps(places: &[f32]) -> LampMapRefresh {
+        let mut due = LampMapRefresh::zeroed();
+        for (map, &x) in (0_u8..).zip(places) {
+            let at = usize::from(map);
+            due.maps[at][0] = [x, 0.0, 0.0, 5.0];
+            due.maps[at][1][3] = f32::from(map);
+            due.count[0] += 1;
+        }
+        due
+    }
+
+    #[test]
+    fn a_caster_is_drawn_only_on_the_sides_of_a_lamp_that_it_stands_on() {
+        let faces = |at: [f32; 3]| faces_reached(&caster(0, &cube(at, at)), Vec3::ZERO, 5.0, None);
+        for (face, at) in [3.0, -3.0]
+            .into_iter()
+            .flat_map(|x| [[x, 0.0, 0.0], [0.0, x, 0.0], [0.0, 0.0, x]])
+            .enumerate()
+        {
+            // The faces run +x, -x, +y and so on.
+            assert_eq!(faces(at), 1 << (face % 3 * 2 + face / 3), "{at:?}");
+        }
+        assert_eq!(faces([7.0, 0.0, 0.0]), 0, "out of the lamp's reach");
+        assert_eq!(faces([0.0; 3]).count_ones(), 6, "round the lamp");
+        assert!(faces([2.5, 2.5, 0.0]) & 0b101 == 0b101, "across an edge");
+    }
+
+    #[test]
+    fn a_lamp_is_drawn_again_only_while_something_round_it_moves() {
+        let still = cube([3.0, 0.0, 0.0], [3.0, 0.0, 0.0]);
+        let due = lamps(&[0.0, 20.0]);
+        let mut recorded = Recorded::default();
+        let mut drawn = |instances: &[InstanceRecord], contributed: bool| {
+            let casters = (0..).zip(instances).map(|(row, each)| caster(row, each));
+            recorded.place(&due, casters, contributed).count[0]
+        };
+        for _ in 0..SETTLED {
+            assert_eq!(drawn(&[still], false), 2, "both are new");
+        }
+        assert_eq!(drawn(&[still], false), 0, "nothing has changed");
+        let walks = cube([19.0, 0.0, 3.0], [19.1, 0.0, 3.0]);
+        for _ in 0..2 * SETTLED {
+            assert_eq!(drawn(&[still, walks], false), 1, "someone walks by one");
+        }
+        let gone = cube([60.0, 0.0, 0.0], [60.1, 0.0, 0.0]);
+        for _ in 0..SETTLED {
+            assert_eq!(drawn(&[still, gone], false), 1, "the walker has left it");
+        }
+        assert_eq!(drawn(&[still, gone], false), 0);
+        assert_eq!(drawn(&[still, gone], true), 2, "nobody knows what an effect casts");
+    }
+
+    #[test]
+    fn a_caster_is_filed_under_the_lamp_whose_map_is_drawn() {
+        let [a, b] = [0.0, 20.0].map(|x| cube([x + 3.0, 0.0, 0.0], [x + 3.0, 0.0, 0.0]));
+        let due = lamps(&[0.0, 20.0]);
+        let mut recorded = Recorded::default();
+        for _ in 0..SETTLED {
+            recorded.place(&due, [caster(4, &a), caster(9, &b)].into_iter(), false);
+        }
+        let moved = cube([23.0, 0.0, 0.0], [23.1, 0.0, 0.0]);
+        let refresh = recorded.place(&due, [caster(4, &a), caster(9, &moved)].into_iter(), false);
+        assert_eq!(refresh.count[0], 1);
+        assert_eq!(refresh.maps[0][0][0].to_bits(), 20.0_f32.to_bits());
+        let filed: Vec<_> = recorded.casters.iter().map(|placed| (placed.tile, placed.entry)).collect();
+        assert_eq!(filed, [(0, 9)], "the only row drawn, the lamp's first face");
+    }
+}

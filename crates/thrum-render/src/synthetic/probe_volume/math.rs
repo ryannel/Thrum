@@ -60,7 +60,7 @@ pub(crate) const DISTANCE_ATLAS_HEIGHT: u32 = GRID_DIMS[1] * GRID_DIMS[2] * DIST
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct CascadeGpu {
-    /// Current integer world cell of grid corner `(0, 0, 0)` and cell spacing in `w` (as bits? no: separate).
+    /// Current integer world cell of grid corner `(0, 0, 0)` and cell spacing in `w`.
     pub origin_cell: [i32; 3],
     pub spacing: f32,
     /// Previous frame's integer world cell of grid corner `(0, 0, 0)`; `w` is 1 if reset.
@@ -765,6 +765,45 @@ mod tests {
             assert_eq!(active_a, active_b);
             assert_eq!(active_a.len(), PROBES_PER_FRAME as usize);
         }
+    }
+
+    #[test]
+    fn the_volume_fills_in_one_picture_only_where_its_light_is_another_places() {
+        let mut volume = VolumeSchedule::new();
+        let mut steps = |camera: Vec3, cut: bool, sun: Vec3| {
+            let steps = volume.prepare(camera, cut, sun, Vec3::splat(100.0));
+            volume.submitted();
+            steps
+        };
+        let noon = Vec3::Y;
+        let first = steps(Vec3::ZERO, false, noon);
+        assert_eq!(first.len(), MAX_STEPS as usize, "a new volume");
+        // Every probe near the camera is reached in each sweep, and enters its cell once.
+        let frames: Vec<_> = first.iter().map(|step| step.dims_frame[3]).collect();
+        assert_eq!(frames, (0..MAX_STEPS).collect::<Vec<_>>());
+        assert!(first[0].cascades.iter().all(|cascade| cascade.reset == 1));
+        assert!(first[1..].iter().all(|step| step.schedule[3] == 0
+            && step.cascades.iter().all(|cascade| cascade.reset == 0)));
+        assert_eq!(steps(Vec3::ZERO, false, noon).len(), 1, "a still camera");
+        assert_eq!(steps(Vec3::X, false, noon).len(), 1, "a walk");
+        assert_eq!(steps(Vec3::X, false, Vec3::X).len(), 1, "a change of the Sun");
+        assert_eq!(steps(Vec3::X, true, noon).len(), MAX_STEPS as usize, "a cut");
+        let jump = Vec3::X * 12.0;
+        assert_eq!(steps(jump, false, noon).len(), MAX_STEPS as usize, "a jump");
+        assert_eq!(steps(jump, false, noon).len(), 1);
+    }
+
+    #[test]
+    fn a_fill_whose_picture_was_never_submitted_is_asked_for_again() {
+        let mut volume = VolumeSchedule::new();
+        for _ in 0..2 {
+            let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE);
+            assert_eq!(steps.len(), MAX_STEPS as usize);
+        }
+        volume.submitted();
+        volume.invalidate();
+        let steps = volume.prepare(Vec3::ZERO, false, Vec3::Y, Vec3::ONE);
+        assert_eq!(steps.len(), MAX_STEPS as usize, "after a live edit");
     }
 
     #[test]
