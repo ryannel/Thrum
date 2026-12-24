@@ -186,8 +186,8 @@ fn it_is_at_a_hundred_in_four_seconds() -> Result {
 }
 ```
 
-An agent drives with `thrum mcp`'s [`screen`](agent.md): `{"triggers":[0,1],"left_stick":[-0.4,0],"ticks":6}` holds a pad
-for a tenth of a second. The next request goes on from there, and `picture` with `show` of `["physics"]`
+An agent drives through [`thrum mcp`](agent.md): `screen` with `{"triggers":[0,1],"left_stick":[-0.4,0],"ticks":6}` holds
+a pad for a tenth of a second. The next request goes on from there, and `picture` with `show` of `["physics"]`
 [draws each wheel's grip and load](joints.md#see-what-holds-what).
 
 ## When it does not drive well
