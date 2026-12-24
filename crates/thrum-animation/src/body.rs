@@ -31,6 +31,9 @@ pub const SETTLE_HALF_LIFE: f32 = 0.12;
 /// in seconds, so one blocked tick does not stop a gait. A phase always advances by exactly what
 /// the tick achieved.
 pub const PACE_HALF_LIFE: f32 = 0.08;
+/// The same for a body halted out of a run: its gait's clock stands still with it, so a leg
+/// caught in mid-swing would hang there for as long as the pace took to fall.
+const HALT_HALF_LIFE: f32 = 0.03;
 /// Share of the lean that balances a turn's centripetal pull.
 pub const LEAN_SHARE: f32 = 0.6;
 /// Largest lean, in radians.
@@ -75,12 +78,15 @@ const FULL_STEP: f32 = 0.10;
 const SETTING_OFF: f32 = 1.7;
 /// The shortest time a change's difference takes to leave a leg that is about to land, in seconds.
 const SHORTEST_LEG_SECONDS: f32 = 0.1;
+/// A leg caught in the air as a body stops comes down within this many seconds, however far it
+/// has to come: the rest of the body may take longer. Of two legs only, as the settling step is.
+const GATHER_SECONDS: f32 = 0.3;
 /// A foot waiting after a change of loop lands, while its contact is down, once it is drawn this
 /// close above the height its loop gives it, in metres at unit scale.
 pub const LAND_HEIGHT: f32 = 5e-3;
 
 /// A body in the air draws its feet up by this share of the leg's length.
-pub const TUCK_SHARE: f32 = 0.24;
+const TUCK_SHARE: f32 = 0.24;
 /// Legs draw up and reach down again with this half-life, in seconds.
 const TUCK_HALF_LIFE: f32 = 0.05;
 /// A falling body's legs reach for the ground this long before it lands, in seconds.
@@ -730,6 +736,14 @@ impl Body {
         self.previous = self.current.clone();
     }
 
+    /// How far a planted foot drawn with its joint at the world's `at` is over the ground there, or
+    /// `None` where there is no ground. Under zero, it is in it.
+    #[must_use]
+    pub fn over_ground(&self, locomotion: &Locomotion, leg: usize, at: Vec3) -> Option<f32> {
+        let hit = self.ground.as_ref()?.probe(at.x, at.z, at.y + self.scale)?;
+        Some(at.y - self.joint_over(locomotion, leg, hit))
+    }
+
     /// Move everything the body remembers by `by`, as something under or around it moved: it
     /// counts as no walking.
     pub fn carry(&mut self, by: Vec3) {
@@ -769,6 +783,24 @@ impl Body {
         }
     }
 
+    /// A stop from a walk eases down with its last stride, so only a faster body is hurried.
+    fn pace_half_life(&self, locomotion: &Locomotion, now: &Snapshot, speed: f32) -> f32 {
+        let set = locomotion.set();
+        let Some(&slowest) = set.travel_in(now.set).first() else {
+            return PACE_HALF_LIFE;
+        };
+        let walk = set.loops()[slowest];
+        let halted = now.at.support == Support::Ground
+            && speed < walk.band_low * self.scale * START_SHARE * 0.5;
+        let faster = now.pace.value > walk.band_high * self.scale
+            || (now.playing != slowest && set.travel_in(now.set).contains(&now.playing));
+        if halted && faster {
+            HALT_HALF_LIFE
+        } else {
+            PACE_HALF_LIFE
+        }
+    }
+
     fn step<const POSE: bool>(&mut self, locomotion: &Locomotion, next: Published) {
         let set = locomotion.set();
         let now = self.current.clone();
@@ -792,7 +824,9 @@ impl Body {
         let (speed, rate) = achieved(grounded || airborne);
         let (speed, rate) = (speed / self.dt, rate / self.dt);
         let reached = now.phase + self.advance_of(locomotion, now.playing, distance, turn);
-        let pace = now.pace.step(speed, self.dt, PACE_HALF_LIFE);
+        let pace = now
+            .pace
+            .step(speed, self.dt, self.pace_half_life(locomotion, &now, speed));
         let swing = now.swing.step(rate, self.dt, PACE_HALF_LIFE);
         let set_index = locomotion.set_for(next.stance);
         let gait = self.choose(locomotion, set_index, now.playing, pace.value, swing.value);
@@ -887,6 +921,13 @@ impl Body {
                     let joint = u32::try_from(joint).ok()?;
                     let leg = set.legs().iter().position(|l| l.chain().contains(&joint))?;
                     let contact = set.contact(playing, leg);
+                    if travels(now.playing)
+                        && role == LoopRole::Idle
+                        && set.legs().len() == 2
+                        && now.feet[leg].held.is_none()
+                    {
+                        return Some(GATHER_SECONDS);
+                    }
                     if set.loops()[playing].role() != LoopRole::Travel
                         || advance <= 0.0
                         || contact.down(phase)
@@ -1312,7 +1353,21 @@ impl Body {
                     // A foot lands on the floor its loop gives it, not where a change's decaying
                     // difference shows it; one still easing out of a release lands that far off.
                     // On the ground it lands on the ground under it, turned to its normal.
-                    let (landing, turn) = exact[i].map_or((offset, turn), |hit| {
+                    let eased = state.release.take().and_then(|r| {
+                        let (offset, left) = r.at(since(&r))?;
+                        Some((offset, Quat::IDENTITY.slerp(r.turn, left)))
+                    });
+                    let (eased, left) = eased.unwrap_or_default();
+                    let under = if eased.with_y(0.0) == Vec3::ZERO {
+                        exact[i]
+                    } else {
+                        // The ground straight under where the clip has it is not under it.
+                        let at = clip_position + eased;
+                        let top = at.y + self.scale;
+                        let asked = self.ground.as_ref();
+                        asked.and_then(|ground| ground.probe(at.x, at.z, top))
+                    };
+                    let (landing, turn) = under.map_or((offset, turn), |hit| {
                         (
                             self.joint_over(locomotion, i, hit) - flat,
                             ground::tilt(ground::limited(hit.normal)),
@@ -1321,17 +1376,7 @@ impl Body {
                     let floor = world.transform_point3(Vec3::new(leaned.x, floors[i], leaned.z))
                         + Vec3::Y * landing;
                     let clip_rotation = turn * world_rotation * clip_model_rotation;
-                    let (position, rotation) = match state
-                        .release
-                        .take()
-                        .and_then(|r| r.at(since(&r)).map(|shown| (r, shown)))
-                    {
-                        Some((r, (offset, left))) => (
-                            floor + offset,
-                            Quat::IDENTITY.slerp(r.turn, left) * clip_rotation,
-                        ),
-                        None => (floor, clip_rotation),
-                    };
+                    let (position, rotation) = (floor + eased, left * clip_rotation);
                     // Ground out of the leg's reach, even with the hips lowered, is not held: the
                     // leg reaches towards it short of straight instead.
                     let top = world.transform_point3(pose.model_position(l.chain()[0] as usize));
@@ -1343,7 +1388,7 @@ impl Body {
                         state.held = Some((position, rotation));
                         state.lift = (floors[i] - locomotion.grounds()[i]) * self.scale;
                         if self.stop.standing()
-                            && let Some(hit) = exact[i]
+                            && let Some(hit) = under
                         {
                             // End the last swing on the exact landing. Otherwise the eased
                             // ground height can still be above the new lock on a slope.
