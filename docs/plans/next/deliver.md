@@ -7,8 +7,8 @@ leaves this Mac before that.
 
 **Slices 1 to 4 are built.** A game names one crate, the engine is compiled once for every game on the Mac, and an editor
 knows it. A release can be made on this Mac and installed from an empty account, and then the engine arrives compiled
-([how to try it](../../../CONTRIBUTING.md#a-release-on-this-mac)). Slices 5 to 7 are not begun: versions side by side, the parts for Chrome
-and the iPhone, and the command that makes a release to send out.
+([how to try it](../../../CONTRIBUTING.md#a-release-on-this-mac)). Slices 5 to 7 are not begun: versions side by side,
+the parts for Chrome and the iPhone, and the command that makes a release to send out.
 
 # Part 1. Install Thrum
 

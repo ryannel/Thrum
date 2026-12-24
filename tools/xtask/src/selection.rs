@@ -37,6 +37,9 @@ const NO_TEST_FOLDERS: &[&str] = &[
     "scripts/",
     ".config/",
     "tests/fixtures/",
+    // The two crates of a release, which are in no workspace.
+    "crates/sdk/",
+    "tools/thrum-start/",
 ];
 
 /// A test that reads another package's files or root test data, which Cargo's graph cannot show: a
