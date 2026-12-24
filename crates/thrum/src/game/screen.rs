@@ -327,9 +327,8 @@ impl TestGame {
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(
-            clippy::unused_self,
             clippy::unnecessary_wraps,
-            reason = "a match screen reads its seat and the pause setting"
+            reason = "in a match not everybody may pause"
         )
     )]
     fn hold_player(&self) -> Option<crate::Player> {
