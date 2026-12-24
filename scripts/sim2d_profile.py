@@ -157,6 +157,9 @@ def check_merge():
         directory = (ROOT / entry["manifest"]).parent
         if entry.get("rules_module"):  # Its source may hold no condition at all.
             lint_module(directory)
+            # `check` asks this function for the rules the game declares.
+            if not any("pub fn game() -> Game" in path.read_text() for path in directory.glob("src/*.rs")):
+                raise RuntimeError(f"{name}: a game's crate needs `pub fn game() -> Game`")
             results.append({"package": name, "target": "native", "profile": "dev", "result": "pass"})
             continue
         for build in builds_that_differ(directory):

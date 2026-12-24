@@ -21,3 +21,8 @@ pub fn course(walkers: u32) -> Game {
         .resource(rules::Crowd(walkers))
         .scene(rules::walk_the_course)
 }
+
+/// The yard as it is walked by default.
+pub fn game() -> Game {
+    course(24)
+}
