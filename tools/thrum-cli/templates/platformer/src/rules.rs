@@ -13,10 +13,12 @@ pub struct Controls {
     #[bind(Key::Space, Pad::SOUTH, Touch::button("Jump"))]
     /// Jump press and release.
     pub jump: Button,
-    #[bind(Key::R)]
+    #[bind(Key::R, Pad::NORTH)]
+    #[label("Change the roofs")]
     /// Change the current roof sheet.
     pub relight: Button,
-    #[bind(Key::T)]
+    #[bind(Key::T, Pad::WEST)]
+    #[label("Back to the checkpoint")]
     /// Return to the current checkpoint for the camera cut.
     pub restart: Button,
 }

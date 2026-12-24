@@ -91,11 +91,6 @@ fn settings(scene: &Definition, deep: bool) -> Result {
             "scene.shader(..)",
             "Take it out. A 3D scene is coloured by its materials, its sky and the game's Look.",
         ),
-        (
-            scene.max_particles.is_some(),
-            "scene.max_particles(..)",
-            "Take it out. A 3D scene shows no particle effects.",
-        ),
     ];
     for (named_here, call, remedy) in flat {
         if named_here {
@@ -212,13 +207,13 @@ fn draws(scene: &Definition, frame: &FrameCallback, deep: bool) -> Result {
         (
             NeedKind::Flat,
             "3D",
-            "Dress a model with Shown<Model>, give an entity a Model, or put it on the screen with Ui.",
+            "Draw effects, lights, lines and marks with Draw3d, dress a model with Shown<Model>, or put it on the screen with Ui.",
         )
     } else {
         (
             NeedKind::Deep,
             "2D",
-            "Dress a sprite with Shown<Sprite> or a light with Shown<Light2d>, or make the scene 3D with scene.camera(Camera3d::..).",
+            "Draw effects, lights and shapes with Draw2d, dress a sprite with Shown<Sprite> or a light with Shown<Light2d>, or make the scene 3D with scene.camera(Camera3d::..).",
         )
     };
     let Some(need) = frame.needs.iter().find(|need| need.kind == wrong) else {

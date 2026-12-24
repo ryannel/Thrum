@@ -541,6 +541,20 @@ impl SceneSurface<'_> {
         }
     }
 
+    /// [`Self::shader_source`] with the scene's light as functions for a draw over the finished
+    /// picture: `late_surface` for a mark on what the scene drew, and `late_ambient`, `late_sunlight`
+    /// and `late_air` for what hangs before it. They need the view at group 0 and the light at group
+    /// 1, as a [`AfterOpaqueKind::LitRender`] pass has them. `None` for a scene without an atmosphere.
+    #[must_use]
+    pub fn late_light_source(&self) -> Option<String> {
+        self.environment?;
+        Some(crate::synthetic::scene_source::late(
+            self.shader_source,
+            self.shadow.is_some(),
+            self.sun_optical_depth,
+        ))
+    }
+
     /// Borrow Sun, sky, diffuse and aerial products for a volume pipeline.
     /// Reflection is excluded from the bind group. The shader's entry points
     /// may use the other lighting operations and the scene storage scale.

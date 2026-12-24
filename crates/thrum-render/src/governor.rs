@@ -141,16 +141,20 @@ pub enum GivesWay {
     Reflections,
     /// What the scene's own effects name, such as the waves of a sea.
     Effects,
+    /// How many particles are thrown: the controls of the scene's effects whose names begin with
+    /// [`PARTICLES`](Self::PARTICLES).
+    Particles,
 }
 
 impl GivesWay {
     /// Every part, as [`Order::STANDARD`] has them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Size,
         Self::Air,
         Self::LampShadows,
         Self::Contact,
         Self::Effects,
+        Self::Particles,
         Self::Reflections,
     ];
 
@@ -164,6 +168,19 @@ impl GivesWay {
             Self::Contact => "contact shading",
             Self::Reflections => "reflections",
             Self::Effects => "effects",
+            Self::Particles => "particles",
+        }
+    }
+
+    /// What the name of a control begins with that belongs to [`Self::Particles`].
+    pub const PARTICLES: &'static str = "particles.";
+
+    /// The part that a control of the scene's own effects belongs to.
+    pub(crate) fn of_effect(control: &str) -> Self {
+        if control.starts_with(Self::PARTICLES) {
+            Self::Particles
+        } else {
+            Self::Effects
         }
     }
 }

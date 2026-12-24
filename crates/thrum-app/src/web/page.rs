@@ -243,6 +243,7 @@ impl<G: Game<World: InlineWorld>> PageRuntime for PageGame<G> {
 }
 
 /// The page interface for any hosted game, ready to attach to the shared browser driver.
+#[cfg(feature = "scene-page")]
 #[wasm_bindgen]
 pub struct Page {
     runtime: Box<dyn PageRuntime>,
@@ -252,6 +253,7 @@ pub struct Page {
 /// A game exports only its launch function, returning this engine-owned value.
 /// # Errors
 /// Returns a device, surface or game preparation failure.
+#[cfg(feature = "scene-page")]
 pub async fn create_page<G>(canvas: HtmlCanvasElement, game: G) -> Result<Page, WebHostError>
 where
     G: Game<World: InlineWorld> + 'static,
@@ -268,6 +270,7 @@ where
     })
 }
 
+#[cfg(feature = "scene-page")]
 impl Page {
     fn page_runtime(&self) -> &dyn PageRuntime {
         self.runtime.as_ref()
@@ -278,6 +281,7 @@ impl Page {
     }
 }
 
+#[cfg(feature = "scene-page")]
 crate::export_page_methods!(Page);
 
 /// Format a model report for a page or an explicit capture driver.

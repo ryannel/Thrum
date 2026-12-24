@@ -45,6 +45,10 @@ pub(crate) struct Seats {
 pub struct LocalSeats<'a>(&'a Seats);
 
 impl<'a> LocalSeats<'a> {
+    pub(super) const fn of(context: &'a FrameContext<'_>) -> Self {
+        Self(context.seats)
+    }
+
     /// Everybody who plays at this machine, the first of them first.
     ///
     /// ```
@@ -169,7 +173,7 @@ impl FrameArgument for LocalSeats<'_> {
         context: &'a FrameContext<'_>,
         _: &EventCursor,
     ) -> Result<LocalSeats<'a>> {
-        Ok(LocalSeats(context.seats))
+        Ok(LocalSeats::of(context))
     }
 }
 

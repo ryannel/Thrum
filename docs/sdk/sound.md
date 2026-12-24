@@ -173,10 +173,12 @@ fn noises(
 }
 ```
 
-In a 3D scene `at` takes a `Vec3`, or three numbers for a place only this screen knows, and a `Sound` on an entity
-follows its `Transform3d`. The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without
-a word from you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
-muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D scene has 16.
+In a 3D scene `at` takes a `Vec3`, three numbers for a place only this screen knows, or a
+`Spot3d::on(gun, MUZZLE)` for a point of a model, and a `Sound` on an entity follows its `Transform3d`.
+The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without a word from
+you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
+muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D
+scene has 16.
 
 - Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
 - `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
@@ -217,20 +219,20 @@ Say `music.track = MusicAsset::SILENCE` to fade the music out.
 
 ## Let the player set the volume
 
-The volumes are a local setting, `Mix`, kept on this machine across a restart and never part of the world.
-It has `master`, `music` and `effects`, from 0 to 1, and starts at 1, 0.8 and 1. It is on the tools page's
-settings panel. An options menu sets it through `Screen<Mix>`, and the change is heard in the same picture.
+The volumes are an option of the player's, `Mix`, kept on this machine across a restart and never part of the
+world. It has `master`, `music` and `effects`, from 0 to 1, and starts at 1, 0.8 and 1.
+[The options menu](interface.md#give-the-game-its-options-menu) has a page for it, and it is on the tools page.
+A menu of your own draws the page with `options.sound(ui)` or sets a volume through `Screen<Mix>`. A change is
+heard in the same picture.
 
 ```rust
 use thrum::prelude::*;
 
-fn options(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
-    ui.modal("Options", |ui| {
-        if ui.button("Quieter music").clicked() {
-            mix.music = (mix.music - 0.1).max(0.0);
-        }
-        if ui.button("Louder music").clicked() {
-            mix.music = (mix.music + 0.1).min(1.0);
+fn quiet(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
+    ui.modal("Radio", |ui| {
+        ui.slider("Music", &mut mix.music, 0.0..=1.0).step(0.1);
+        if ui.button("Silence").clicked() {
+            mix.master = 0.0;
         }
     });
 }
@@ -282,7 +284,8 @@ A test needs no device. After a picture, the test screen reports what it said:
   its `sound`, its place `at` or, in a 3D scene, `at3d` (both `None` for a sound heard as it is), `radius`,
   `volume`, `pitch`, `limit`, and `muffle` for what a wall takes.
 - `screen.unheard()` lists each `UnheardSound` since the last read: a play that was not heard, with its `sound` and
-  `why`. A test has no recordings, so it knows of a play that was out of range or past a limit of zero.
+  `why`. A test has no recordings, so it knows of a play that was out of range, past a limit of
+  zero or on an entity with no place.
 - `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at` or `at3d`,
   the `volume`, `pitch` and `muffle` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
 - `screen.music()` returns the `PlayingMusic`: the `track` said and each layer's volume in `layers`.

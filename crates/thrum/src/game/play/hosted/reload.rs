@@ -12,7 +12,7 @@ use thrum_render::{
 
 use super::{
     super::super::assets::Assets, super::hosted_assets::AssetReader, Source, World, content,
-    extraction::Retained, outdoors, picture, rejected, scene_lighting, shape_sprite_scene,
+    drawn3d, extraction::Retained, outdoors, picture, rejected, scene_lighting, shape_sprite_scene,
 };
 #[cfg(feature = "ui")]
 use super::{SceneState, interface};
@@ -149,6 +149,7 @@ pub(super) fn install_program(
                 && solids.holds_lands_of(&new_test_game)
                 && solids.draws(&new_test_game)
         })
+        && source.drawn3d.is_some() == drawn3d::used(&new_test_game)
         && source.outdoors.as_ref().map_or_else(
             || source.solids.is_none() || !new_test_game.has_weather(),
             |outdoors| outdoors.draws(&new_test_game),
@@ -199,6 +200,7 @@ pub(super) fn install_program(
     let stats = contribution
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);
+    let (drawn, drawer) = drawn3d::prepare(&new_test_game, contribution.as_ref()).unzip();
     let still = {
         let game = host.source().game.borrow_mut();
         let link = game.dev_link.as_ref();
@@ -218,7 +220,7 @@ pub(super) fn install_program(
     }
     let minds = super::minds::over(&new_test_game, host.world_mut());
     let hills = super::lands::ground(solids.as_deref(), still);
-    outdoors::attach(host, contribution, hills, parts, minds)?;
+    outdoors::attach(host, contribution, hills, parts, drawer, minds)?;
     {
         let source = host.source_mut();
         {
@@ -230,6 +232,7 @@ pub(super) fn install_program(
         }
         source.assets = reader;
         source.solids = solids;
+        source.drawn3d = drawn;
         source.outdoors = outside;
         source.retained = RefCell::new(Retained::new(new_capacity, sprite_capacity, tile_capacity));
         source.rows = Vec::with_capacity(new_capacity as usize + 32);

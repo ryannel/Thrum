@@ -88,7 +88,8 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 ## Play as a player does
 
-`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt` or a `bar`, with
+`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt`, a `bar`, or a
+`slider`, a `toggle` or a `choice` with the `value` it shows, with
 the group it is `in`, its box `at` left, top, width and height in the picture's pixels, and for a control whether it is
 `enabled` and `focused`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
 paused. So a menu can be checked without a picture.
@@ -99,6 +100,8 @@ Give it something to do and it answers with the screen that came of it:
 |---|---|
 | Click a button by its label | `{"click":"Roll again"}` |
 | Pick a card by the `key` it lists | `{"choose":"high"}` |
+| Set a slider, a toggle or a choice by its words | `{"choose":"Music volume=40%"}`, `{"choose":"Subtitles=Off"}` |
+| Turn to a page of the options menu | `{"click":"Controls"}` |
 | Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
 | Press a pad's button, or push its stick | `{"pad":["START"]}`, `{"left_stick":[0,1],"ticks":30}` |
 | Play a second person's pad, where the game [seats several](together.md) | `{"with_pad":2,"pad":["START"]}`, then `{"with_pad":2,"pad":["SOUTH"]}` |
@@ -618,6 +621,8 @@ margin can make the changed pixels occupy less of the screen than the quad.
 In a 3D scene a `model/<entity>` entry has the place and turn of the model and
 the box it has on the screen, and `held` when
 [the player holds it](feel.md#hold-something-in-first-person) in front of the eye.
+There `effects`, `lines` and `decals` list what
+[`Draw3d` drew](feel.md#show-a-burst-a-stream-and-a-flash-of-light), with the pixel it is at.
 `focus` identifies the selected node. `focus_highlight` records the node and
 pixel rectangle of its visible highlight. A touch on the modal scrim can
 hide the highlight while leaving the selection and world unchanged.

@@ -1,8 +1,8 @@
 # Make a 3D game feel good
 
-A rule says what happened with an event. A frame function makes it felt: it kicks the camera and holds
-the gun. All of that belongs to one screen and never changes play, so a match, a replay and a save know
-nothing of it.
+A rule says what happened with an event. A frame function makes it felt: it kicks the camera, holds the
+gun and draws the flash, the smoke and the hole in the wall. All of that belongs to one screen and never
+changes play, so a match, a replay and a save know nothing of it.
 
 `thrum new cloister --template first-person` starts with a thing in the hand and a kick for each throw.
 
@@ -215,13 +215,173 @@ fn swap(
 ## Name a point of a model
 
 `Spot3d::on(gun, [0.0, 0.02, -0.32])` is a point of the gun, in metres to its right, up and back from its
-middle, wherever the picture has it: in the world or in the hand. A `Vec3` or three numbers are a
-`Spot3d` too, a place in the world.
+middle, wherever the picture has it: in the world or in the hand. A `Vec3` or three numbers, such as
+`pose.position`, are a `Spot3d` too, a place in the world. If the entity is gone, as a rocket is in the
+tick it bursts, the spot is where it last stood, for as long as a frame function can read that tick's
+events.
+
+What `Draw3d` draws takes a `Spot3d`, and so does [a sound's `at`](sound.md#hear-a-3d-scene).
+
+## Show a burst, a stream and a flash of light
+
+`Draw3d` is [`Draw2d`](effects.md) with a depth to it. `burst` throws particles once, `emit` keeps a
+stream going while you ask in each picture, and `light` draws a light that is no entity:
+
+```rust
+use thrum::prelude::*;
+
+const SMOKE: EffectAsset = EffectAsset::new("effects/smoke");
+const DUST: EffectAsset = EffectAsset::new("effects/dust");
+const EXHAUST: EffectAsset = EffectAsset::new("effects/exhaust");
+const MUZZLE: [f32; 3] = [0.0, 0.02, -0.32];
+
+#[derive(Component)]
+struct Engine;
+
+#[derive(Event)]
+struct Shot {
+    gun: Entity,
+    to: Vec3,
+    /// The way out of the wall it hit, from the ray's hit.
+    wall: Option<Vec3>,
+}
+
+fn flash(shots: Events<Shot>, mut draw: Draw3d) {
+    for shot in shots.read() {
+        let muzzle = Spot3d::on(shot.gun, MUZZLE);
+        draw.burst(SMOKE, muzzle);
+        let warm = Color::rgb(1.0, 0.7, 0.4);
+        draw.light(Light3d::point(warm, 9).lumens(2_500), muzzle).lasting(seconds(0.05));
+        if let Some(wall) = shot.wall {
+            draw.burst(DUST, shot.to).toward(wall);
+        }
+    }
+}
+
+fn engines(engines: Query<(Entity, &Pose3d), With<Engine>>, mut draw: Draw3d) {
+    for (engine, pose) in &engines {
+        let tail = Spot3d::on(engine, [0.0, 0.0, 1.2]);
+        draw.emit(EXHAUST, tail).toward(-pose.rotation.forward());
+    }
+}
+```
+
+Particles and a `Light3d::cone` go ahead from a spot on an entity and up from a plain place, unless
+`.toward(direction)` says another way. `burst` returns a `BurstDraw3d`, `emit` an `EmitDraw3d` and `light` a
+`LightDraw3d`, whose `.color`, `.scale`, `.rate` and `.lasting` mean what they mean in 2D.
+`.drift([1.0, 0.0, 0.2])` blows a burst or a stream along with the wind, in metres a second. When the wind
+of a stream changes, the smoke in the air turns with it from where it is. A stream on an entity's spot
+needs no `.key(..)`, because each entity has its own.
+
+An effect is a file under `assets/effects/`, and saving it changes the running game, the particles that
+already fly included. A 3D one says `Effect3d`:
+
+```ron
+Effect3d(
+    look: Puff, count: 14, from: Sphere(0.03), life: (0.6, 1.4), speed: (1.0, 5.0), cone: 40.0, drag: 4.0,
+    gravity: (0.0, 0.4, 0.0), size: [(0.0, 0.06), (1.0, 0.7)],
+    color: [(0.0, (0.7, 0.7, 0.7, 0.5)), (1.0, (0.7, 0.7, 0.7, 0.0))],
+)
+```
+
+- `look` is `Dot`, a soft dot; `Puff`, a ragged cloud of smoke or dust; or `Flame`. None needs any art.
+  `sprite` draws a frame or a clip of a sheet instead, as in 2D.
+- `from` is `Point`, `Sphere(radius)` or `Disc(radius)`. A wide `Disc` over the camera makes snow.
+- `cone` is how wide they spread, in degrees from side to side. Leave it out for every direction.
+- `size` is in metres. `stretch: 0.01` draws each particle as a streak as long as it flies in 0.01
+  seconds: a spark, a raindrop. `flat: true` lays it across its way in place of facing the camera: a ring
+  on water.
+- `glow: 8.0` makes it shine by itself, eight times as bright as white paper looks in the same picture. A
+  `Flame` glows at 3 unless you say. The sky, the Sun, the lamps and the light that comes back from the
+  walls light everything else, and smoke under a roof of the level does not get the light of the sky.
+- `follows: true` keeps the particles on their spot as it moves. On a held gun the flash should follow
+  and the smoke stay behind.
+- `count`, `rate`, `life`, `speed`, `spin`, `drag`, `gravity` and `color` are as in
+  [a 2D effect](effects.md#play-particle-effects-from-files), with a third number where there is a place.
+
+Particles fade where they meet a surface, so smoke has no hard edge at a wall. A scene holds 4,096 of
+them, or what `scene.max_particles(..)` says, and no more are born past that. What the camera does not
+see is not drawn. The cost is in how much of the picture they cover, one over another: on an M3 Max at
+1920 by 1080, 4,096 snowflakes took 0.4 ms of the GPU, and a column of 1,000 wide puffs 5 ms. Make thick
+smoke from a few big puffs. A picture shows 8 lights from `draw.light` on top of the scene's own lamps, the
+strongest first, and they throw no shadow.
+
+## Draw tracers, trails and bullet holes
+
+```rust
+use thrum::prelude::*;
+
+const HOLE: SpriteAsset = SpriteAsset::new("marks/hole");
+
+#[derive(Component)]
+struct Rocket;
+
+#[derive(Component)]
+struct Car;
+
+#[derive(Event)]
+struct Shot {
+    gun: Entity,
+    to: Vec3,
+    wall: Option<Vec3>,
+    hit: Option<Entity>,
+}
+
+fn marks(shots: Events<Shot>, rockets: Query<Entity, With<Rocket>>, mut draw: Draw3d) {
+    for shot in shots.read() {
+        draw.tracer(Spot3d::on(shot.gun, [0.0, 0.02, -0.32]), shot.to);
+        if let Some(wall) = shot.wall {
+            draw.decal(HOLE, shot.to, wall).size(0.08).on(shot.hit);
+        }
+    }
+    for rocket in &rockets {
+        let tail = Spot3d::on(rocket, [0.0, 0.0, 0.4]);
+        draw.trail(tail).width(0.12).lasting(seconds(0.6));
+    }
+}
+
+fn skid(cars: Query<Entity, With<Car>>, mut draw: Draw3d) {
+    for car in &cars {
+        for (wheel, side) in [(0, -0.7), (1, 0.7)] {
+            draw.trail(Spot3d::on(car, [side, 0.0, 1.3]))
+                .key(wheel)
+                .flat()
+                .width(0.2)
+                .lasting(seconds(20))
+                .color(Color::rgba(0.03, 0.03, 0.03, 0.8));
+        }
+    }
+}
+```
+
+| Call | Draws | Unless you say |
+|---|---|---|
+| `tracer(from, to)` | A bright streak that flies once | `.speed(300.0)`, `.length(6.0)`, `.width(0.02)`, a warm `.color` |
+| `trail(at)` | A ribbon behind a moving point, while you ask in each picture | `.width(0.05)`, `.lasting(seconds(0.3))`, white |
+| `line(from, to)` | A straight line: a laser, a rope | `.width(0.01)`, white, for this picture |
+| `decal(sprite, at, normal)` | A flat picture on whatever is there: a hole, a scorch, blood | `.size(0.2)`, `.turn(0.0)`, `.lasting(seconds(60))` |
+
+They return a `TracerDraw`, a `TrailDraw`, a `LineDraw3d` and a `DecalDraw`, which a function of your own
+can take to dress them.
+
+- A tracer, a trail and a line glow with their colour. `trail(..).flat()` lies on the ground instead, lit
+  as the ground is: a skid mark, a snail's track. It follows the bumps of the level within half a metre
+  over or under its spot, and does not climb a wall.
+- Two trails from one line of code on one entity each need their own `.key(..)`.
+- A decal's `sprite` is a frame of [a sheet](sprites.md). `.on(entity)` takes an entity, or the `entity` of
+  a ray's hit, which is `None` for the level. The decal then moves with what it hit and goes when that
+  goes. Every decal fades in its last second.
+- A screen keeps 256 decals and 2,048 bends of its trails, and the oldest gives way.
+
+All of this is for show, on this screen alone, and a player who joins later does not see it. What everyone
+must see, or what must push something, is an entity. Going back in time clears the decals and the trails.
 
 ## Check it in a test
 
 `screen().model_pose(gun)`, `spot(..)`, `camera3d()` and `lights3d()` answer as the last picture had
-them, kicks included:
+them, kicks included. `bursts3d()`, `particles3d()`, `lines3d()` and `decals()` list what `Draw3d` drew, each
+as a `DrawnBurst3d`, a `DrawnParticle3d`, a `DrawnLine3d` or a `DrawnDecal`. The `kind` of a line is a
+`DrawnLineKind3d`: a tracer, a trail or a plain line.
 
 ```rust
 use thrum::prelude::*;
@@ -232,15 +392,16 @@ struct Shot;
 fn range(scene: &mut Scene) {
     scene.camera(Camera3d::looking_at([0.0, 1.6, 0.0], [0.0, 1.6, -5.0]));
     scene.on_enter(|mut shots: Emit<Shot>| shots.send(Shot));
-    scene.each_frame(|shots: Events<Shot>, mut camera: Screen<Camera3d>| {
+    scene.each_frame(|shots: Events<Shot>, mut camera: Screen<Camera3d>, mut draw: Draw3d| {
         for _ in shots.read() {
             camera.kick(Kick::up(1.5));
+            draw.decal(SpriteAsset::new("marks/hole"), [0.0, 1.6, -5.0], [0.0, 0.0, 1.0]);
         }
     });
 }
 
 #[test]
-fn a_shot_lifts_the_view_and_lets_it_down() -> Result {
+fn a_shot_lifts_the_view_for_a_moment_and_leaves_a_hole() -> Result {
     let mut game = Game::new("Range").scene(range).test()?;
     game.step()?;
     game.screen().advance(seconds(0.02))?;
@@ -248,9 +409,11 @@ fn a_shot_lifts_the_view_and_lets_it_down() -> Result {
     assert!(game.screen().camera3d().direction()[1] > 0.02);
     game.screen().advance(seconds(1))?;
     assert_eq!(game.screen().camera3d().direction()[1], 0.0);
+    assert_eq!(game.screen().decals().len(), 1);
     Ok(())
 }
 ```
 
 In `thrum mcp`, [a trace](agent.md) lists a held model with the place it has in the hand and the box it
-has on the screen, marked `held`.
+has on the screen, marked `held`, and `effects`, `lines` and `decals` with what `Draw3d` drew and where it
+is on the screen.

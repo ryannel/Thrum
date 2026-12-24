@@ -339,10 +339,9 @@ impl Loading {
                 Element::Bar(self.stats().arriving.unwrap_or(0.0)),
             ]
         };
-        Some(Group {
-            place: Place::Cover,
-            elements,
-        })
+        let mut cover = Group::new(Place::Cover);
+        cover.elements = elements;
+        Some(cover)
     }
 }
 

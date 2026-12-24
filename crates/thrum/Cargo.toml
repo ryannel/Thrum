@@ -30,7 +30,7 @@ dev = ["dep:thrum-link", "dep:thrum-playtest", "dep:web-time", "thrum-transport?
 # Draw the clouds of a scene's weather and a level's water. Their rules need no feature.
 outdoors = ["play", "dep:thrum-cloud-model", "dep:thrum-clouds", "dep:thrum-sea-model", "dep:thrum-water", "dep:thrum-water-model"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
-play = ["thrum-link?/picture", "dep:thrum-animation", "dep:thrum-app", "thrum-app/gamepad", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-land-gpu", "dep:thrum-nav-overlay", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
+play = ["thrum-link?/picture", "dep:thrum-animation", "dep:thrum-app", "thrum-app/gamepad", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-land-gpu", "dep:thrum-nav-overlay", "dep:thrum-render", "dep:bytemuck", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
 
 [dependencies]
 thrum-animation = { version = "=0.1.0", path = "../thrum-animation", optional = true }
@@ -51,6 +51,7 @@ thrum-land = { version = "=0.1.0", path = "../thrum-land" }
 thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 thrum-audio = { version = "=0.1.0", path = "../thrum-audio", optional = true }
 glam = { version = "0.33.12", default-features = false, features = ["std"] }
+bytemuck = { version = "1.25.2", features = ["derive"], optional = true }
 log = "0.4.34"
 smallvec = "1.16.4"
 ron = "0.12.2"

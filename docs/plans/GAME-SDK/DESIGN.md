@@ -198,7 +198,9 @@ compiler where the engine's compiled crates are. The engine is compiled apart fr
 what it uses, into a set: a folder under `~/.thrum` for one compiler, one target and one kind of build. A set never
 changes, and an edit in a checkout makes another. The tool compiles the script's own code (`crates/sdk/engine.rs`) and
 finds the same set without running it, then tells Cargo the answer in the script's place. The shared library that a
-saved rule links against is made once in each set. [The delivery design](../next/deliver.md) holds the reasons. The
+saved rule links against is made once in each set. In a release the sets arrive compiled, with the tool of that version, and
+`scripts/sdk_release.py` makes one. An editor learns of the engine from the `rust-project.json` that the tool writes
+(`tools/thrum-cli/src/editor.rs`), because Cargo sees only the small crate. [The delivery design](../next/deliver.md) holds the reasons. The
 examples in this repository name `thrum-engine` itself and compile it with themselves.
 
 **The world moves as an image.** `game/reload.rs` writes the committed world, and the new program compares its shape:

@@ -1,6 +1,8 @@
 //! A place in a 3D picture that is worked out only when the picture is: a point of a model goes
 //! where the camera, a kick and the hand that holds it put the model last.
-use crate::{Entity, Pose3d, Rot3, Transform3d, Vec3, vec3};
+use glam::Quat;
+
+use crate::{Entity, Pose3d, Transform3d, Vec3, vec3};
 
 use super::{
     EventRing,
@@ -57,19 +59,32 @@ impl From<[f32; 3]> for Spot3d {
 }
 
 /// Where one picture has a spot.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Spotted {
     pub(crate) at: [f32; 3],
     /// How the entity is turned there, whose ahead is `-z`. `None` for a plain place.
-    #[expect(dead_code, reason = "what is thrown from a spot goes ahead of it")]
-    pub(crate) turn: Option<Rot3>,
-    /// How what stays on a held thing is drawn, as the thing is. `at` is the point of the world that
-    /// shows at the same place, for what leaves it.
-    #[expect(
-        dead_code,
-        reason = "a flash that follows a held muzzle is drawn with the gun"
-    )]
-    pub(crate) held: Option<Shrink>,
+    pub(crate) turn: Option<Quat>,
+    /// For a spot on a held thing, what stays on it. `at` is for what leaves it.
+    pub(crate) held: Option<InHand>,
+}
+
+/// A spot on a thing the player holds, for what is drawn as the thing is.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct InHand {
+    /// Where the hand has the spot. [`Spotted::at`] is the point of the world that shows at the same
+    /// place of the screen.
+    pub(crate) at: [f32; 3],
+    pub(crate) shrink: Shrink,
+}
+
+impl From<[f32; 3]> for Spotted {
+    fn from(at: [f32; 3]) -> Self {
+        Self {
+            at,
+            turn: None,
+            held: None,
+        }
+    }
 }
 
 impl Showing<'_> {
@@ -77,13 +92,7 @@ impl Showing<'_> {
     /// has been gone for longer than an event is kept. Ask after the picture's view is final.
     pub(crate) fn spot(self, spot: Spot3d, events: Option<&EventRing>) -> Option<Spotted> {
         let (entity, [x, y, z]) = match spot.0 {
-            Spot::At(at) => {
-                return Some(Spotted {
-                    at,
-                    turn: None,
-                    held: None,
-                });
-            }
+            Spot::At(at) => return Some(at.into()),
             Spot::On(entity, point) => (entity, point),
         };
         let stood = if let Some(handle) = self.standing.handle(entity) {
@@ -100,10 +109,12 @@ impl Showing<'_> {
             .f32();
         let at = std::array::from_fn(|axis| stood.pose.position[axis] + away[axis]);
         let held = self.shrink(stood.held);
+        let (turn, real) = stood.pose.rotation.to_quaternion();
+        let [i, j, k] = turn.f32();
         Some(Spotted {
             at: held.map_or(at, |held| held.seen(at)),
-            turn: Some(stood.pose.rotation),
-            held,
+            turn: Some(Quat::from_xyzw(i, j, k, real.float())),
+            held: held.map(|shrink| InHand { at, shrink }),
         })
     }
 }

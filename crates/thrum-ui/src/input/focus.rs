@@ -26,6 +26,12 @@ impl<K: Copy + Ord> Router<K> {
         }
     }
 
+    /// Give a control of the open scope the focus, as a menu does that goes back to where it was.
+    /// One that is not there or not enabled leaves the focus where it is.
+    pub fn focus_on(&mut self, id: NodeId) {
+        self.set_focus(Some(id));
+    }
+
     pub(super) fn set_focus(&mut self, id: Option<NodeId>) {
         let Some(id) = id else { return };
         if self.top_id().is_some()
@@ -189,7 +195,11 @@ pub(super) fn hit_edges(control: &Control, axis: usize) -> [f64; 2] {
 }
 
 fn in_hit_box(control: &Control, point: [f64; 2]) -> bool {
-    (0..2).all(|axis| {
+    let seen = control.button.within.is_none_or(|within| {
+        let end = within.end();
+        (0..2).all(|axis| (within.origin[axis]..=end[axis]).contains(&point[axis]))
+    });
+    seen && (0..2).all(|axis| {
         let [start, end] = hit_edges(control, axis);
         (start..=end).contains(&point[axis])
     })
