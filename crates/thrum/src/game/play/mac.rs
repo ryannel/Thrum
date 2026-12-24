@@ -221,6 +221,10 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         }
         if let Some(address) = options.dev_link.take() {
             game.__dev_connect(address)?;
+            // The tool asked for the pause, unless a player's own menu holds it.
+            game.hold_screen(
+                options.dev_paused && !game.authority.state.holds_pause(crate::Player::FIRST),
+            );
             if options.dev_offscreen
                 && live_local.is_none()
                 && let Some(link) = &mut game.dev_link
@@ -319,10 +323,28 @@ fn offscreen(
         return ControlFlow::Break(
             capture::record(
                 hosted,
-                &output,
-                options.realtime,
-                options.capture_plan.as_deref(),
-                options.shot_size.unwrap_or([640, 360]),
+                capture::Film {
+                    keep: capture::Keep::Film(&output),
+                    realtime: options.realtime,
+                    plan: options.capture_plan.as_deref(),
+                    extent: options.shot_size.unwrap_or([640, 360]),
+                    density: options.shot_density,
+                },
+            )
+            .map_err(|error| error.to_string()),
+        );
+    }
+    if let (Some(output), Some(plan)) = (&options.shot, &options.capture_plan) {
+        return ControlFlow::Break(
+            capture::record(
+                hosted,
+                capture::Film {
+                    keep: capture::Keep::Last(output),
+                    realtime: false,
+                    plan: Some(plan),
+                    extent: options.shot_size.unwrap_or([960, 540]),
+                    density: options.shot_density,
+                },
             )
             .map_err(|error| error.to_string()),
         );

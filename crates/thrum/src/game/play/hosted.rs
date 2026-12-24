@@ -465,9 +465,9 @@ impl Hosted {
                 .interface_script
                 .as_ref()
                 .map(|_| Arc::clone(&self.window_interface)),
-            #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+            #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
             pointer_position: [0.0; 2],
-            #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+            #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
             pointer_buttons: [false; 3],
             scene_entry: self.scene_entry.take(),
             #[cfg(target_os = "macos")]
@@ -1224,9 +1224,9 @@ fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Resul
 pub(super) struct World {
     #[cfg(feature = "ui")]
     interface: Option<SceneState<interface::Display>>,
-    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
     pointer_position: [f64; 2],
-    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
     pointer_buttons: [bool; 3],
     scene_entry: Option<super::scene_entry::Report>,
     #[cfg(target_os = "macos")]
@@ -1342,7 +1342,7 @@ impl World {
         self.game.borrow_mut().in_match()
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn wants_pointer(&self) -> bool {
         self.game.borrow_mut().wants_pointer()
     }
@@ -1580,7 +1580,7 @@ impl FrameWorld for World {
                     game.screen().pointer_captured(captured);
                 }
                 DeviceEvent::Pointer(PointerEvent::Position(at)) => {
-                    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+                    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
                     if let Some(interface) = &self.interface {
                         use thrum_ui::{Contact, Event};
                         let position = at.map(f64::from);
@@ -1611,7 +1611,7 @@ impl FrameWorld for World {
                     game.screen.input.movement(delta);
                 }
                 DeviceEvent::Pointer(PointerEvent::Button(button, pressed)) => {
-                    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+                    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
                     if let Some(interface) = &self.interface {
                         use thrum_ui::{Contact, Event};
                         let Some(held) = self.pointer_buttons.get_mut(button) else {
@@ -1644,7 +1644,7 @@ impl FrameWorld for World {
                 }
                 DeviceEvent::FocusLost => {
                     input.release_all();
-                    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
+                    #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
                     {
                         self.pointer_buttons.fill(false);
                     }

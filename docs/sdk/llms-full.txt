@@ -916,19 +916,33 @@ first picture after the tick that sent it, so a picture between ticks reads none
 ## See what nothing reads
 
 `thrum check` ends with a note for each thing the game describes and nothing in it uses: an event that is
-sent and never read, or read and never sent, a resource or a setting that no function takes, offers that no
-frame function shows, and a scene that nothing enters. A note stops nothing, because the rule that reads it
+sent and never read, or read and never sent, a resource or a setting that no function takes, records that no
+function reads or that the game never loads, offers that no frame function shows, an action map whose input
+context nothing enters, and a scene that nothing enters. A note stops nothing, because the rule that reads it
 may be the next one you write.
 
 ```text
 note: event Bump is sent, and no rule or frame function reads it. Read it with Events<Bump>, or take it out.
 ```
 
+A layer name is only text, so a misspelt one would let a thing fall through the floor in silence. The check
+also reads the names in your source and says which layer only one side uses:
+
+```text
+note: layer "coin" is asked for at rules/src/play.rs:31, and nothing in the game is put on it, so nothing is found there. "coins" is nearly the same name.
+```
+
+It says nothing of a layer it cannot follow, such as one handed to a function or named by a record, nor of
+one you keep for later in a constant. Give each layer a constant, and the compiler finds a misspelt name.
+
 What can never do anything is refused instead, such as a rule for a phase of another scene
 ([T0219](errors.md)) or a background colour in a 3D scene ([T0221](errors.md)). What only shows once the
 game runs is said once in its log and in a test screen's `diagnostics`: an entity or a 3D level that no picture shows, a
-body in a scene that never steps, a dressing on an entity without the look it dresses, or a command that no
-rule reads.
+body in a scene that never steps, a dressing on an entity without the look it dresses, a clip on a model that
+doesn't have it, a command that no rule reads, or a `ui.prompt` for an action map that nothing reads.
+
+Some things are left unsaid, because a finished game does them on purpose: a prefab that nothing spawns, one
+action of a map whose others are read, and an input context with no controls in it.
 
 ## Draw random numbers
 
@@ -1526,6 +1540,9 @@ Notice:
 - `scene.input_context` chooses the context at the scene's first picture.
 - While the shop is open, Space drives `Shop::buy` and the `Play` map reads idle, so the world keeps
   ticking but the character does not jump. A key held across the switch does not carry over.
+- A map whose context nothing enters is a note of `thrum check`, and so is a context whose name is
+  nearly that of a map's. A context with no map at all is a way to take the controls away, so
+  nothing is said of it.
 - An open modal from `ui.modal` takes the keys for itself in the same way. Local maps with no context
   still work, which is how Escape closes it.
 
@@ -3840,7 +3857,8 @@ props/fox: vertex colours are ignored; bake them into the base colour texture
 A file that cannot be read is refused with [T0619](errors.md), which names it and says what to do. A game
 that runs already keeps the last model that could be read. A name with no file, or a clip of another model, is
 [T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
-the tool's output, and the model stands at rest.
+the tool's output, and the model stands at rest. So is a clip on a plain shape such as `Model::cuboid`, which
+has none. A test game says both in its screen's `diagnostics`.
 
 Every model under `assets/` is loaded when the game starts, whether a scene shows it or not. A game with
 no models in `assets/` carries none of the code that draws them.
@@ -4806,6 +4824,13 @@ any time. Set these variables to change it:
 If you use a compiler cache such as `sccache` through `RUSTC_WRAPPER` or Cargo's configuration, Thrum
 still calls it.
 
+### What a game's program takes
+
+`thrum run` starts the program it built. Started by hand, that program opens its window, so ask it
+first: `--help` lists every argument it takes and starts nothing. An argument it doesn't know is
+refused by name, before a window, a sound or a file is opened. What follows a lone `--` is left for the
+game's own code to read. The engine's examples answer the same way.
+
 ## Run in Chrome
 
 To play in Chrome, add the `wasm32-unknown-unknown` Rust target and install the matching
@@ -4849,7 +4874,14 @@ thrum run --scene Results
 thrum run --web --scene 'Results(points: 12)'
 ```
 
-A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has.
+A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has. A
+scene named without the values it needs is refused with its fields, their types and an example you can
+copy:
+
+```text
+T0601: scene Results: it is entered with values, and none were given: points: u32. Write it as 'Results(points: 3)', quoted for the shell.
+```
+
 `--scene` works on the Mac, in Chrome and on the simulator, and can't be combined with `--replay` or a
 match.
 
@@ -4891,6 +4923,41 @@ thrum shot frame.png
 thrum shot results.png --scene Results
 thrum shot phone.png --size 1170x2532 --density 3
 ```
+
+## Film what a player does
+
+`--plan <file.json>` plays the game first, with the keys and the mouse of a script. A path such as
+`thrown.png` is then the last picture, and a path with no extension is a folder that keeps every
+picture:
+
+```json
+{"rate": 120, "seconds": 3, "script": [
+  {"at": 0.2, "for": 0.8, "key": "W"},
+  {"at": 0.6, "for": 0.5, "move": [260, -60]},
+  {"at": 1.3, "button": "left"}
+]}
+```
+
+```sh
+thrum shot thrown.png --plan throw.json
+thrum shot throw --plan throw.json --size 1280x720
+```
+
+- `rate` is the pictures a second, 60 unless you say. The script counts in seconds, so it plays the same at
+  30 and at 120, and the two films show what a slow screen does to a throw. The world ticks at its own rate.
+- `key` is named as the game binds it, `button` is `left`, `right` or `middle`, and each is down for `for`
+  seconds, a tenth when it isn't said.
+- `move` pushes the mouse right and down by so many counts, spread over `for`. A game that binds
+  `Mouse::look()` has the pointer, as in a window the player has clicked; 100 counts turn it 15 degrees unless
+  the player's look settings say otherwise.
+- `point` puts the pointer at a pixel of the picture, for a button on the screen or an aim in 2D.
+- The film ends at `seconds` or after `frames` pictures, or half a second after the script does. A minute is the
+  most.
+
+The folder holds `0000.png` onward and `frames.json`, which says the tick of each picture and each press.
+`ffmpeg -framerate 120 -i throw/%04d.png throw.mp4` makes one file of it. A plan with a name it doesn't
+know is refused with the line of the script. Leave `--replay` out:
+a recording brings its own input.
 
 ## Keep saves in another folder
 
@@ -8214,8 +8281,11 @@ In an offscreen solo session the screen's clock advances one tick at a time.
 Each tick runs the frame functions with one tick's `Frame::dt()`, whether
 you step with `time`, step with `picture`, or resume. A burst can finish
 between pictures. Waiting while paused takes no screen time, so another
-picture at the same tick has zero `dt`. A window keeps display time during
-a pause.
+picture at the same tick has zero `dt`. A Mac window and a browser tab do the
+same while you hold the game paused, so a kick or a flash is still there in
+the next picture and `step` moves it on tick by tick. They go back to the
+display's time when you resume. A pause of the player's own, such as an open
+menu, leaves the screen's clock running in a window or a tab.
 `thrum run --mac` watches the windowed game and `thrum run --web` watches
 the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 
@@ -8388,7 +8458,10 @@ stopped first. `target` is `offscreen` or
 `chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
 `thrum run` from where it is and then puts it back. A realtime capture stops at
 `frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to
-10000), whichever comes first.
+10000), whichever comes first. Off the screen, `rate` (`--rate`) asks for 30 or 120
+frames a second in place of 60. `actions` press what a map binds to a mouse button and steer an
+aim by the action's own name. To play the mouse itself, [film a script](run.md#film-what-a-player-does)
+with `thrum shot --plan`.
 Its world is read only at the start of the turn. To read another moment,
 restore a frame.
 
@@ -25816,6 +25889,20 @@ let _ = Play::__authored("Play").unwrap();
 
 #### Errors
 The value has fields that cannot be read or the input is malformed.
+
+### `SceneType::__fields`
+
+```rust
+fn __fields() -> Vec<AuthoredField>
+```
+
+The fields an authored value has.
+
+```rust
+use thrum::{Scene, SceneType};
+#[derive(Scene, Default)] struct Play;
+assert!(Play::__fields().is_empty());
+```
 
 ## `thrum::Scenes`
 

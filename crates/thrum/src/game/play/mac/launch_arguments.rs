@@ -3,8 +3,8 @@
 use thrum_app::arguments::Argument;
 
 /// What `--help` says after the list.
-pub(super) const TOOL: &str = "`thrum run` and `thrum shot` build the game and pass these for you. `thrum shot <file>` draws a \
-picture and opens no window. What follows a lone -- is left for the game's own code to read.";
+pub(super) const TOOL: &str = "`thrum run` builds the game and passes these for you. `thrum shot picture.png` draws a picture and \
+opens no window. What follows a lone -- is left for the game's own code to read.";
 
 macro_rules! arguments {
     ($($(#[$when:meta])* $name:literal $value:literal: $says:literal;)+) => {
@@ -23,7 +23,7 @@ arguments! {
     "--thrum-shot-witness" "<file.json>": "Say beside a shot what world it showed.";
     "--thrum-fixed" "<folder>": "Film into this folder on the world's own clock. Opens no window.";
     "--thrum-realtime" "<folder>": "Film into this folder on the wall's clock. Opens no window.";
-    "--thrum-capture-plan" "<file.json>": "What to press and how many pictures to film.";
+    "--thrum-capture-plan" "<file.json>": "What a player presses and where the mouse goes, how long and at how many pictures a second. With --thrum-shot the last picture is kept.";
     "--thrum-record" "<file.run>": "Keep the run in this file.";
     "--thrum-replay" "<file.run>": "Play a kept run.";
     "--thrum-replay-start" "<tick>": "Start a kept run at this tick.";

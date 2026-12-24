@@ -5,7 +5,7 @@ use std::{
 };
 
 use thrum_app::{
-    Game as _,
+    Game as _, PointerEvent,
     offscreen::{Offscreen, open_device},
 };
 use thrum_render::capabilities::OpenedDevice;
@@ -14,39 +14,27 @@ use crate::Key;
 
 use super::super::hosted::{DeviceEvent, ScreenEdits};
 use super::{Hosted, wait_frames};
+use plan::{CapturePlan, Cue};
+
+mod plan;
 
 type Failure = Box<dyn std::error::Error>;
 
-#[derive(serde::Deserialize)]
-struct CapturePlan {
-    cues: std::collections::BTreeMap<u32, Vec<Cue>>,
-    #[serde(default)]
-    frames: Option<u32>,
-    #[serde(default)]
-    skipped_fixed_intervals: std::collections::BTreeMap<u32, u32>,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Cue {
-    Key(String, bool),
-    Rewind(usize),
-    Edit {
-        original: PathBuf,
-        replacement: PathBuf,
-        asset: String,
-    },
-    Discard,
-}
-
 impl CapturePlan {
     fn apply(
-        &self,
+        &mut self,
         frame: u32,
+        span: [Duration; 2],
         arm: &super::super::hosted::SharedInput,
         inputs: &mut Vec<serde_json::Value>,
     ) -> Result<bool, Failure> {
         let mut discard = false;
+        let [from, to] = span.map(|at| at.as_secs_f64());
+        for (event, mut said) in self.between(from, to) {
+            arm.lock().expect("capture input").push(event);
+            said["frame"] = frame.into();
+            inputs.push(said);
+        }
         for cue in self.cues.get(&frame).into_iter().flatten() {
             match cue {
                 Cue::Key(name, down) => {
@@ -80,11 +68,28 @@ impl CapturePlan {
     }
 }
 
-/// The most pictures one capture keeps: a minute at 60 Hz.
-const MOST_FRAMES: u32 = 3600;
-
 /// A kept picture: its file, extent and pixels.
 type Kept = (PathBuf, [u32; 2], Vec<u8>);
+
+/// What is kept of a film.
+#[derive(Clone, Copy)]
+pub(super) enum Keep<'a> {
+    /// Every picture, in a folder with a record of them.
+    Film(&'a Path),
+    /// The last picture, in a file.
+    Last(&'a Path),
+}
+
+/// How a film is drawn.
+#[derive(Clone, Copy)]
+pub(super) struct Film<'a> {
+    pub(super) keep: Keep<'a>,
+    pub(super) realtime: bool,
+    pub(super) plan: Option<&'a Path>,
+    pub(super) extent: [u32; 2],
+    /// Pixels to a point of the interface.
+    pub(super) density: Option<f64>,
+}
 
 /// Writes each kept picture as a PNG on its own threads while the capture runs, so a long
 /// capture at a large extent holds no more than a few pictures in memory.
@@ -138,10 +143,15 @@ impl Writer {
 }
 
 fn write_png(path: &Path, extent: [u32; 2], pixels: &[u8]) -> Result<(), Failure> {
+    fs::write(path, encode_png(extent, pixels)?)?;
+    Ok(())
+}
+
+fn encode_png(extent: [u32; 2], pixels: &[u8]) -> Result<Vec<u8>, Failure> {
     use image::ImageEncoder as _;
-    let file = std::io::BufWriter::new(fs::File::create(path)?);
+    let mut png = Vec::new();
     image::codecs::png::PngEncoder::new_with_quality(
-        file,
+        &mut png,
         image::codecs::png::CompressionType::Fast,
         image::codecs::png::FilterType::Adaptive,
     )
@@ -151,17 +161,25 @@ fn write_png(path: &Path, extent: [u32; 2], pixels: &[u8]) -> Result<(), Failure
         extent[1],
         image::ExtendedColorType::Rgba8,
     )?;
-    Ok(())
+    Ok(png)
 }
 
-pub(super) fn record(
-    hosted: Hosted,
-    output: &Path,
-    realtime: bool,
-    plan: Option<&Path>,
-    extent: [u32; 2],
-) -> Result<(), Failure> {
-    fs::create_dir_all(output)?;
+pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
+    let Film {
+        realtime, extent, ..
+    } = film;
+    // What is wrong with the plan is said before anything is made.
+    let mut plan = film.plan.map_or_else(
+        || Ok(CapturePlan::default()),
+        |file| {
+            let refused = |why: String| format!("capture plan {}: {why}", file.display());
+            let text = fs::read(file).map_err(|error| refused(error.to_string()))?;
+            CapturePlan::read(&text).map_err(refused)
+        },
+    )?;
+    if let Keep::Film(output) = film.keep {
+        fs::create_dir_all(output)?;
+    }
     let OpenedDevice {
         device,
         queue,
@@ -170,6 +188,14 @@ pub(super) fn record(
     } = pollster::block_on(open_device(&hosted))?;
     let arm = hosted.input();
     let mut offscreen = Offscreen::new(hosted.offscreen(), &device, &capabilities, &queue, extent)?;
+    #[cfg(feature = "ui")]
+    if let Some(density) = film.density {
+        offscreen.interface_output(thrum_app::OutputMetrics {
+            extent,
+            density,
+            insets: [0.0; 4],
+        })?;
+    }
     // Six readbacks in flight, as the engine's other Mac realtime captures keep, so a loaded
     // machine that is late with one readback does not lose a picture.
     offscreen.enable_capture_with_limits(
@@ -179,21 +205,16 @@ pub(super) fn record(
             ..thrum_render::runtime::CaptureLimits::default()
         },
     )?;
-    let interval = Duration::from_nanos(16_666_667);
+    let interval = plan.interval;
     let start = Instant::now();
-    let mut pictures = Vec::with_capacity(128);
-    let writer = Writer::new();
+    let mut kept = Pictures::new(film.keep);
     let mut states = Vec::new();
     let mut inputs = Vec::new();
     let mut discarded = Vec::new();
-    let plan = plan.map(fs::read).transpose()?;
-    let plan: Option<CapturePlan> = plan.as_deref().map(serde_json::from_slice).transpose()?;
-    let frames = plan.as_ref().and_then(|plan| plan.frames).unwrap_or(128);
-    if !(1..=MOST_FRAMES).contains(&frames) {
-        return Err(format!("a capture plan must ask for 1 to {MOST_FRAMES} frames").into());
-    }
     let mut fixed_time = Duration::ZERO;
-    for frame in 0..frames {
+    let mut shown = Duration::ZERO;
+    let mut held = false;
+    for frame in 0..plan.frames {
         let target = interval * (frame + 1);
         if realtime {
             std::thread::sleep(target.saturating_sub(start.elapsed()));
@@ -202,18 +223,23 @@ pub(super) fn record(
             start.elapsed()
         } else {
             let skipped = plan
-                .as_ref()
-                .and_then(|plan| plan.skipped_fixed_intervals.get(&frame))
+                .skipped_fixed_intervals
+                .get(&frame)
                 .copied()
                 .unwrap_or_default();
             fixed_time += interval * skipped + interval;
             fixed_time
         };
-        let discard = plan
-            .as_ref()
-            .map(|plan| plan.apply(frame, &arm, &mut inputs))
-            .transpose()?
-            .unwrap_or(false);
+        // A game that asks for the pointer has it, as in a window that the player has clicked.
+        let wants = plan.uses_mouse() && offscreen.host().world().wants_pointer();
+        if wants != held {
+            held = wants;
+            arm.lock()
+                .expect("capture input")
+                .push(DeviceEvent::Pointer(PointerEvent::Captured(held)));
+        }
+        let discard = plan.apply(frame, [shown, now], &arm, &mut inputs)?;
+        shown = now;
         if discard {
             let host = offscreen.host_mut();
             Hosted::apply(host, ScreenEdits::default())?;
@@ -235,29 +261,33 @@ pub(super) fn record(
             wait_frames(&mut offscreen)?;
         }
         states.push(offscreen.host().world().witness());
-        drain(&mut offscreen, &mut pictures, output, &writer)?;
+        kept.drain(&mut offscreen)?;
     }
     wait_frames(&mut offscreen)?;
     let deadline = Instant::now() + Duration::from_secs(8);
     let submitted = offscreen.last_submission().map_or(0, |index| index + 1);
-    while pictures.len() < usize::try_from(submitted)? && Instant::now() < deadline {
+    while kept.rows.len() < usize::try_from(submitted)? && Instant::now() < deadline {
         offscreen.completed()?;
-        drain(&mut offscreen, &mut pictures, output, &writer)?;
+        kept.drain(&mut offscreen)?;
         std::thread::sleep(Duration::from_millis(1));
     }
     let omissions = offscreen.omissions();
-    if omissions > u64::try_from(discarded.len())? || pictures.len() != usize::try_from(submitted)?
+    if omissions > u64::try_from(discarded.len())? || kept.rows.len() != usize::try_from(submitted)?
     {
         return Err(format!(
             "incomplete submitted-output capture: {} / {submitted}, {omissions} omissions",
-            pictures.len()
+            kept.rows.len()
         )
         .into());
     }
-    writer.finish()?;
+    let Keep::Film(output) = film.keep else {
+        return kept.finish().map(drop);
+    };
+    let pictures = kept.finish()?;
     let record = serde_json::json!({
         "mode": if realtime { "realtime" } else { "fixed" },
         "extent": extent,
+        "rate": plan.rate,
         "device": capabilities.adapter().name,
         "passes": offscreen.scene_pass_names()?,
         "pictures": pictures,
@@ -274,34 +304,66 @@ pub(super) fn record(
     Ok(())
 }
 
-fn drain(
-    offscreen: &mut Offscreen<Hosted>,
-    pictures: &mut Vec<serde_json::Value>,
-    output: &Path,
-    writer: &Writer,
-) -> Result<(), Failure> {
-    while let Some(image) = offscreen.image()? {
-        let file = format!("{:04}.png", pictures.len());
-        writer.write(output.join(&file), image.extent, image.rgba.clone())?;
-        let edited_pixels = image
-            .rgba
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .filter(|pixel| pixel[0] > 155 && pixel[1] < 95 && pixel[2] > 155)
-            .count();
-        pictures.push(serde_json::json!({
-            "file": file,
-            "tick": image.source.tick,
-            "timeline": image.source.timeline,
-            "alpha": image.sample.presentation_alpha,
-            "submission": image.sample.submission_order,
-            "observed_seconds": image.sample.observation.as_secs_f64(),
-            "submitted_seconds": image.submitted_elapsed.as_secs_f64(),
-            "rgba_hash": thrum_asset::ContentHash::of(&image.rgba).to_string(),
-            "edited_pixels": edited_pixels,
-        }));
-        offscreen.recycle(image);
+/// The pictures of a film as they come back from the GPU.
+struct Pictures<'a> {
+    keep: Keep<'a>,
+    writer: Writer,
+    rows: Vec<serde_json::Value>,
+    last: Option<([u32; 2], Vec<u8>)>,
+}
+
+impl<'a> Pictures<'a> {
+    fn new(keep: Keep<'a>) -> Self {
+        Self {
+            keep,
+            writer: Writer::new(),
+            rows: Vec::with_capacity(128),
+            last: None,
+        }
     }
-    Ok(())
+
+    fn drain(&mut self, offscreen: &mut Offscreen<Hosted>) -> Result<(), Failure> {
+        while let Some(image) = offscreen.image()? {
+            let file = format!("{:04}.png", self.rows.len());
+            let output = match self.keep {
+                Keep::Film(output) => output,
+                Keep::Last(_) => {
+                    self.last = Some((image.extent, image.rgba.clone()));
+                    self.rows.push(serde_json::Value::Null);
+                    offscreen.recycle(image);
+                    continue;
+                }
+            };
+            self.writer
+                .write(output.join(&file), image.extent, image.rgba.clone())?;
+            let edited_pixels = image
+                .rgba
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|pixel| pixel[0] > 155 && pixel[1] < 95 && pixel[2] > 155)
+                .count();
+            self.rows.push(serde_json::json!({
+                "file": file,
+                "tick": image.source.tick,
+                "timeline": image.source.timeline,
+                "alpha": image.sample.presentation_alpha,
+                "submission": image.sample.submission_order,
+                "observed_seconds": image.sample.observation.as_secs_f64(),
+                "submitted_seconds": image.submitted_elapsed.as_secs_f64(),
+                "rgba_hash": thrum_asset::ContentHash::of(&image.rgba).to_string(),
+                "edited_pixels": edited_pixels,
+            }));
+            offscreen.recycle(image);
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> Result<Vec<serde_json::Value>, Failure> {
+        self.writer.finish()?;
+        if let (Keep::Last(file), Some((extent, pixels))) = (self.keep, self.last) {
+            super::write_picture(file, &encode_png(extent, &pixels)?)?;
+        }
+        Ok(self.rows)
+    }
 }

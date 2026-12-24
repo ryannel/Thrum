@@ -277,7 +277,10 @@ stopped first. `target` is `offscreen` or
 `chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
 `thrum run` from where it is and then puts it back. A realtime capture stops at
 `frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to
-10000), whichever comes first.
+10000), whichever comes first. Off the screen, `rate` (`--rate`) asks for 30 or 120
+frames a second in place of 60. `actions` press what a map binds to a mouse button and steer an
+aim by the action's own name. To play the mouse itself, [film a script](run.md#film-what-a-player-does)
+with `thrum shot --plan`.
 Its world is read only at the start of the turn. To read another moment,
 restore a frame.
 

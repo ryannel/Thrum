@@ -129,6 +129,41 @@ thrum shot results.png --scene Results
 thrum shot phone.png --size 1170x2532 --density 3
 ```
 
+## Film what a player does
+
+`--plan <file.json>` plays the game first, with the keys and the mouse of a script. A path such as
+`thrown.png` is then the last picture, and a path with no extension is a folder that keeps every
+picture:
+
+```json
+{"rate": 120, "seconds": 3, "script": [
+  {"at": 0.2, "for": 0.8, "key": "W"},
+  {"at": 0.6, "for": 0.5, "move": [260, -60]},
+  {"at": 1.3, "button": "left"}
+]}
+```
+
+```sh
+thrum shot thrown.png --plan throw.json
+thrum shot throw --plan throw.json --size 1280x720
+```
+
+- `rate` is the pictures a second, 60 unless you say. The script counts in seconds, so it plays the same at
+  30 and at 120, and the two films show what a slow screen does to a throw. The world ticks at its own rate.
+- `key` is named as the game binds it, `button` is `left`, `right` or `middle`, and each is down for `for`
+  seconds, a tenth when it isn't said.
+- `move` pushes the mouse right and down by so many counts, spread over `for`. A game that binds
+  `Mouse::look()` has the pointer, as in a window the player has clicked; 100 counts turn it 15 degrees unless
+  the player's look settings say otherwise.
+- `point` puts the pointer at a pixel of the picture, for a button on the screen or an aim in 2D.
+- The film ends at `seconds` or after `frames` pictures, or half a second after the script does. A minute is the
+  most.
+
+The folder holds `0000.png` onward and `frames.json`, which says the tick of each picture and each press.
+`ffmpeg -framerate 120 -i throw/%04d.png throw.mp4` makes one file of it. A plan with a name it doesn't
+know is refused with the line of the script. Leave `--replay` out:
+a recording brings its own input.
+
 ## Keep saves in another folder
 
 On the Mac a game keeps its save slots in `~/Library/Application Support/Thrum/<package>`.

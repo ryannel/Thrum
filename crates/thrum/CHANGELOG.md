@@ -9,6 +9,9 @@
 
 - A game's own program answers `--help` with what it takes, and refuses an argument it doesn't know before it
   opens a window.
+- `thrum shot throw --plan throw.json` films what a player does with the keys and the mouse, at 1 to 240 pictures a
+  second. `thrum takes --record realtime --rate 120` captures a turn at another rate.
+- A game that a tool holds paused holds its picture clock too, in Chrome and in a window as it did off the screen.
 - `thrum check` tells of a layer that only one side of the game uses, of records nobody reads or loads and of an
   action map whose input context nothing enters. A running game tells of a prompt for a map that nothing reads and
   of a clip on a model that doesn't have it.

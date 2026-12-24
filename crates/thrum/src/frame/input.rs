@@ -62,6 +62,11 @@ macro_rules! keys {
             pub(crate) const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
             const ALL: [Self; Self::COUNT] = [$(Self::$name),+];
 
+            #[cfg(all(feature = "play", target_os = "macos"))]
+            pub(crate) fn names() -> impl Iterator<Item = &'static str> {
+                [$(stringify!($name)),+].into_iter()
+            }
+
             pub(crate) fn from_index(index: usize) -> Option<Self> {
                 Self::ALL.get(index).copied()
             }
