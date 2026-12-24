@@ -124,6 +124,16 @@ def freeze(source):
     (source / "revision.txt").write_text(revision + "\n")
 
 
+def contents(folder, but):
+    """Stands for all files of a folder but those in one folder of it."""
+    every = hashlib.sha256()
+    for file in sorted(folder.rglob("*")):
+        name = file.relative_to(folder)
+        if file.is_file() and name.parts[0] != but and name.name != "revision.txt":
+            every.update(f"{name} {hashlib.sha256(file.read_bytes()).hexdigest()}\n".encode())
+    return every.hexdigest()
+
+
 def copy(file, to):
     """Copy a file, and what a link leads to in place of the link."""
     to.parent.mkdir(parents=True, exist_ok=True)
@@ -198,7 +208,7 @@ def crate(name, folder, out, env):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path, help="where to put the release")
-    parser.add_argument("--again", action="store_true", help="keep what the last run compiled of the same source")
+    parser.add_argument("--again", action="store_true", help="compile only what changed since the last run")
     options = parser.parse_args()
     out = options.folder.resolve()
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
@@ -213,6 +223,12 @@ def main():
     package = WORK / "thrum"
     shutil.rmtree(package, ignore_errors=True)
     freeze(package / "source")
+    # An engine is a whole to the code that makes it, which compiles no version twice.
+    same = contents(package / "source", "tools")
+    kept = WORK / "engines.sha256"
+    if not kept.is_file() or kept.read_text() != same:
+        shutil.rmtree(WORK / "engines", ignore_errors=True)
+    kept.write_text(same)
     for name in run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "crates/sdk"], ROOT).split():
         copy(ROOT / name, package / Path(name).relative_to("crates/sdk"))
     env = account(WORK)

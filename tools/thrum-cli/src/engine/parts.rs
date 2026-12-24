@@ -33,7 +33,7 @@ pub(crate) fn of_this_computer(release: &Release) -> Option<[String; 2]> {
 /// Have the set for a build here, where a release brings one for it. An engine that is compiled on this
 /// computer needs nothing brought.
 pub(super) fn arrive(checkout: &Checkout, fit: &Fit) -> Result<()> {
-    let Some(release) = checkout.release().filter(|_| !fit.here) else {
+    let Some(release) = checkout.release.as_ref().filter(|_| !fit.here) else {
         return Ok(());
     };
     if checkout.latest(fit).is_some() {
@@ -184,8 +184,10 @@ fn unpack(archive: &Path, folder: &Path) -> release::Result<()> {
     let done = tar.wait_with_output().map_err(failed)?;
     // It knows better why it stopped reading, a full disk above all.
     if !done.status.success() {
-        let why = String::from_utf8_lossy(&done.stderr);
-        return Err(format!("could not unpack the engine\n{}", why.trim()));
+        let said = String::from_utf8_lossy(&done.stderr);
+        // It goes on with the next file, and says the same of each.
+        let why = said.lines().next().unwrap_or("tar stopped");
+        return Err(format!("could not unpack the engine: {why}"));
     }
     unpacked.map(drop).map_err(failed)
 }

@@ -93,6 +93,9 @@ fn an_engine_is_compiled_once_and_again_after_an_edit() {
         };
         assert_eq!(file.file_name(), "libthrum_engine-00aa.rlib");
     }
+    // It says where an editor finds its source, and nothing of other people's crates.
+    let about = "thrum_engine|2024|crates/thrum/src/lib.rs|dev,play|";
+    assert_eq!(first.lines("crate"), [about]);
     let when = made(&first);
     assert_eq!((mac(), made(&mac())), (first.clone(), when));
 
@@ -276,9 +279,12 @@ impl Released {
             ("computer-dev-macros", "macros.tar.zst"),
             ("computer-dev", "engine.tar.zst"),
         ] {
-            use sha2::{Digest as _, Sha256};
+            use {
+                sha2::{Digest as _, Sha256},
+                std::fmt::Write as _,
+            };
             let sum = Sha256::digest(fs::read(self.folder.0.join(file)).unwrap());
-            says += &format!("part {name} 1 {sum:x} {file}\n");
+            writeln!(says, "part {name} 1 {sum:x} {file}").unwrap();
         }
         self.folder.write("crate/release.txt", &says);
     }

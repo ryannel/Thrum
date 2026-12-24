@@ -42,7 +42,9 @@ fn run(mut command: Command) -> std::io::Result<ExitCode> {
 #[cfg(not(unix))]
 fn run(mut command: Command) -> std::io::Result<ExitCode> {
     let ended = command.status()?.code();
-    Ok(ended.and_then(|code| u8::try_from(code).ok()).map_or(ExitCode::FAILURE, ExitCode::from))
+    Ok(ended
+        .and_then(|code| u8::try_from(code).ok())
+        .map_or(ExitCode::FAILURE, ExitCode::from))
 }
 
 /// The tool of the version that the game here names, or of the newest version.
@@ -53,9 +55,9 @@ fn tool() -> Result<PathBuf> {
         Some(game) => match locked(&game)? {
             Some(version) => match Release::at(&home.join(version)) {
                 Some(release) => release,
-                None => ask(&game, &home)?,
+                None => ask(&game, &home, true)?,
             },
-            None => ask(&game, &home)?,
+            None => ask(&game, &home, true)?,
         },
         None => newest(&home)?,
     };
@@ -75,7 +77,9 @@ fn fetch(release: &Release, place: &Path) -> Result<()> {
     let name = format!("tool-{computer}");
     if let Some(part) = release.part(&name) {
         let size = part.bytes.div_ceil(1_000_000);
-        say(format_args!("thrum: fetching the tool of {version}, {size} MB"));
+        say(format_args!(
+            "thrum: fetching the tool of {version}, {size} MB"
+        ));
         return release.fetch(&name, place, untar);
     }
     if env::var("THRUM_BUILD").as_deref() != Ok("source") {
@@ -120,12 +124,9 @@ fn untar(archive: &Path, folder: &Path) -> Result<()> {
     if done.status.success() {
         return Ok(());
     }
-    let why = String::from_utf8_lossy(&done.stderr);
-    let folder = folder.display();
-    Err(format!(
-        "could not unpack the download in {folder}\n{}",
-        why.trim()
-    ))
+    let said = String::from_utf8_lossy(&done.stderr);
+    let why = said.lines().next().unwrap_or("tar stopped");
+    Err(format!("could not unpack the download: {why}"))
 }
 
 /// The folder that says which engine the game around a directory uses: the one with its lock file, or
@@ -173,13 +174,17 @@ fn locked(game: &Path) -> Result<Option<String>> {
     })
 }
 
-/// Have Cargo find the engine that a package names, and keep what the crate says of it.
-fn ask(package: &Path, home: &Path) -> Result<Release> {
+/// Have Cargo find the engine that a package names, and keep what the crate says of it. Cargo goes on
+/// for some ten seconds where there is no network, unless `patiently` is false.
+fn ask(package: &Path, home: &Path, patiently: bool) -> Result<Release> {
     let mut cargo = Command::new("cargo");
     cargo
         .args(["metadata", "--format-version", "1"])
         .current_dir(package)
         .stdin(Stdio::null());
+    if !patiently {
+        cargo.env("CARGO_NET_RETRY", "0");
+    }
     let said = cargo.output();
     let said = said.map_err(|why| format!("could not start cargo: {why}"))?;
     if !said.status.success() {
@@ -219,10 +224,10 @@ fn ask(package: &Path, home: &Path) -> Result<Release> {
 /// game, it is the newest on this computer.
 fn newest(home: &Path) -> Result<Release> {
     let making = env::args().nth(1).is_some_and(|command| command == "new");
-    let here = on_this_computer(home);
-    if !making && let Some(release) = here {
-        return Ok(release);
-    }
+    let here = match on_this_computer(home) {
+        Some(release) if !making => return Ok(release),
+        here => here,
+    };
     let folder = env::temp_dir().join(format!("thrum-newest-{}", std::process::id()));
     let manifest = "[package]\nname = \"newest\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[lib]\npath = \"lib.rs\"\n\n[workspace]\n\n[dependencies]\nthrum = \"*\"\n";
     let written = fs::create_dir_all(&folder)
@@ -230,9 +235,9 @@ fn newest(home: &Path) -> Result<Release> {
         .and_then(|()| fs::write(folder.join("lib.rs"), ""));
     let asked = written
         .map_err(|why| format!("could not write in {}: {why}", folder.display()))
-        .and_then(|()| ask(&folder, home));
+        .and_then(|()| ask(&folder, home, here.is_none()));
     let _deleted = fs::remove_dir_all(folder);
-    match (asked, on_this_computer(home)) {
+    match (asked, here) {
         (Err(_), Some(release)) => Ok(release),
         (asked, _) => asked,
     }
@@ -245,7 +250,10 @@ fn on_this_computer(home: &Path) -> Option<Release> {
     releases
         .filter(|release| release.folder.join("tool").is_dir())
         .max_by_key(|release| {
-            let mut numbers = release.version().split(['.', '-']).map(|part| part.parse().ok());
+            let mut numbers = release
+                .version()
+                .split(['.', '-'])
+                .map(|part| part.parse().ok());
             [(); 3].map(|()| numbers.next().flatten().unwrap_or(0_u32))
         })
 }

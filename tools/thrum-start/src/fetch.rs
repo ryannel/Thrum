@@ -65,7 +65,7 @@ impl Release {
             self.download(&part, &archive)?;
             if sha256(&archive)? != part.sha256 {
                 return Err(format!(
-                    "the download is not what {version} was released with. Run the same command again. If it repeats, something on the way changes files"
+                    "the download is not what {version} was released with. Try once more. If it repeats, something on the way changes files"
                 ));
             }
             let whole = incoming.join("whole");
@@ -102,8 +102,9 @@ impl Release {
         };
         let failed = failed.map_err(|why| format!("could not start curl: {why}"))?;
         failed.map_or(Ok(()), |why| {
-            let why = why.trim();
-            Err(format!("could not download {address}\n{why}"))
+            // It says the same of each try.
+            let why = why.lines().last().unwrap_or("curl stopped");
+            Err(format!("could not download {address}: {why}"))
         })
     }
 }

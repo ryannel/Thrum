@@ -271,7 +271,7 @@ pub(crate) struct Checkout {
     root: PathBuf,
     /// Cargo made it from a revision or it was released, and nobody edits it.
     fixed: bool,
-    release: Option<Release>,
+    pub(crate) release: Option<Release>,
 }
 
 impl Checkout {
@@ -294,10 +294,6 @@ impl Checkout {
             root,
             release: None,
         })
-    }
-
-    pub(crate) fn release(&self) -> Option<&Release> {
-        self.release.as_ref()
     }
 
     /// The folder of the source, which a release unpacks the first time.
@@ -421,12 +417,15 @@ impl Checkout {
     /// What an editor needs to read the engine, a line for each of its own crates: the name, the edition,
     /// the first source file, the features and the others of these crates it uses.
     fn own_crates(&self, fit: &Fit, messages: &str) -> Result<Vec<String>> {
+        // Cargo names files by where a folder is, and a person's path to it may lead through links.
+        let root = fs::canonicalize(&self.root);
+        let root = root.unwrap_or_else(|_| self.root.clone());
         let mut sources = BTreeMap::new();
         for line in messages.lines().filter(|line| line.starts_with(ARTIFACT)) {
             let say = |key| value(line, key).unwrap_or_default();
             let source = PathBuf::from(say("src_path"));
             // The changed crates of other people are in the checkout too.
-            if let Ok(source) = source.strip_prefix(&self.root)
+            if let Ok(source) = source.strip_prefix(&root)
                 && !source.starts_with("vendor")
             {
                 let source = source.display().to_string();
@@ -877,17 +876,6 @@ impl Set {
             .filter(|(first, _)| *first == word)
             .map(|(_, rest)| rest.to_owned())
             .collect()
-    }
-
-    /// The compiled library of one of its crates of macros.
-    pub(crate) fn macros(&self, name: &str) -> Option<PathBuf> {
-        let library = format!("lib{name}-");
-        let files = fs::read_dir(self.folder.join("deps")).ok()?;
-        let mut files = files.filter_map(|file| Some(file.ok()?.path()));
-        files.find(|file| {
-            let name = file.file_name().and_then(OsStr::to_str).unwrap_or_default();
-            name.starts_with(&library) && ["dylib", "so", "dll"].iter().any(|own| is(name, own))
-        })
     }
 
     /// The compiler's search paths: the engine for the game's one dependency to name, and what that

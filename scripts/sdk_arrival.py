@@ -4,12 +4,12 @@
     python3 scripts/sdk_release.py tmp/release
     python3 scripts/sdk_arrival.py tmp/release start             # with the right Rust there
     python3 scripts/sdk_arrival.py tmp/release start --other     # with only another Rust there
+    python3 scripts/sdk_arrival.py tmp/release editor            # rust-analyzer in every template
     python3 scripts/sdk_arrival.py tmp/release faults            # a damaged file, a stopped download, a full disk
     python3 scripts/sdk_arrival.py tmp/release source --other    # an engine compiled here for another Rust
 
 The registry, the downloads and Rust itself come from this Mac over the loopback. The account has a home of its own
-and nothing in it. A run that draws needs the GPU: start it with `python3 scripts/device_lock.py gpu --`, or `quiet`
-to read its times."""
+and nothing in it. A new game draws a picture, for which this takes its turn on the GPU by itself."""
 
 import argparse
 from contextlib import contextmanager
@@ -27,6 +27,8 @@ import threading
 import time
 import tomllib
 
+import device_lock
+import rust_analyzer
 from rust_compiler import CHANNEL
 from sdk_publish_registry import Downloads, serve
 
@@ -54,6 +56,8 @@ class Account:
         self.env = {"HOME": str(folder), "RUSTUP_HOME": str(rustup_home), "TMPDIR": str(folder / "tmp"),
                     "PATH": f"{cargo}/bin:{rustup}:/usr/bin:/bin:/usr/sbin:/sbin",
                     "THRUM_DOWNLOADS": address.removeprefix("sparse+") + "/downloads", **(extra or {})}
+        if jobs := os.environ.get("CARGO_BUILD_JOBS"):
+            self.env["CARGO_BUILD_JOBS"] = jobs
         (folder / "tmp").mkdir()
 
     @property
@@ -71,6 +75,19 @@ class Account:
 
 
 @contextmanager
+def drawing():
+    """Hold the GPU for commands that draw, beside others that do."""
+    held = [] if "gpu" in device_lock.held() else device_lock.take("gpu", 3600)
+    if held is None:
+        sys.exit(device_lock.UNJUDGED)
+    try:
+        yield
+    finally:
+        for file in held:
+            file.close()
+
+
+@contextmanager
 def person(release, other=False, extra=None):
     """An empty account beside a server that has the release."""
     downloads = Downloads(release / "downloads")
@@ -85,7 +102,12 @@ def person(release, other=False, extra=None):
                 more["RUSTUP_DIST_SERVER"] = address.removeprefix("sparse+") + "/downloads/rust"
                 rust_mirror(release / "downloads/rust", more["RUSTUP_DIST_SERVER"])
                 another_rust(rustup_home)
-            yield Account(folder / "home", address, rustup_home, more), downloads, version
+            try:
+                yield Account(folder / "home", address, rustup_home, more), downloads, version
+            finally:
+                # What a command left running behind it, which is under this folder's own name.
+                while subprocess.run(["pkill", "-f", str(folder)], check=False).returncode == 0:
+                    time.sleep(0.2)
 
 
 def own_rustup():
@@ -174,8 +196,9 @@ def start(release, other):
     """From nothing to a picture, and what a person does next."""
     with person(release, other) as (account, downloads, version):
         account.type("cargo install thrum-cli")
-        started = time.time()
-        print(account.type("thrum new starboard"))
+        with drawing():
+            started = time.time()
+            print(account.type("thrum new starboard"))
         game = account.home / "starboard"
         picture = game / "target/first.png"
         drawn = picture.stat().st_mtime
@@ -191,25 +214,95 @@ def start(release, other):
         account.type("thrum get", game)
         account.type("cargo build --release --quiet", game)
         no_engine_compiled(account, version, game)
-        editor(account, game)
+        if analyzer().is_file():
+            nothing_wrong(account, game)
         used = subprocess.run(["du", "-sh", account.thrum], capture_output=True, text=True).stdout.split()[0]
         say(f"~/.thrum has {used}")
         offline = {"THRUM_DOWNLOADS": "/nowhere", "CARGO_HTTP_PROXY": "http://127.0.0.1:9"}
-        account.type("thrum new second --template 3d", **offline)
+        with drawing():
+            account.type("thrum new second --template 3d", **offline)
         account.type("thrum check", account.home / "second", **offline)
         no_engine_compiled(account, version, account.home / "second")
         say("no crate of the engine was compiled, and the second game needed no network")
 
 
-def editor(account, game):
-    """rust-analyzer finds nothing wrong in the game."""
-    analyzer = own_rustup() / "toolchains" / f"{CHANNEL}-{COMPUTER}" / "bin/rust-analyzer"
-    if not analyzer.is_file():
-        say("rust-analyzer is not here: rustup component add rust-analyzer")
-        return
-    assert (game / "rust-project.json").is_file()
-    said = account.type(f"{analyzer} diagnostics .", game)
-    assert "\nat crate" not in said, said
+def analyzer():
+    return own_rustup() / "toolchains" / f"{CHANNEL}-{COMPUTER}" / "bin/rust-analyzer"
+
+
+def nothing_wrong(account, game):
+    """rust-analyzer reads the whole game and finds no mistake."""
+    said = account.type(f"{analyzer()} diagnostics .", game)
+    assert "scan complete" in said and "\nat crate" not in said, said
+
+
+def editor(release):
+    """An editor knows the engine in every template, and after `cargo add`."""
+    if not analyzer().is_file():
+        raise SystemExit(f"rust-analyzer is not here: rustup component add rust-analyzer --toolchain {CHANNEL}")
+    with person(release) as (account, _, version):
+        account.type("cargo install thrum-cli")
+        templates = ["2d", "platformer", "top-down", "3d", "3d-empty", "first-person", "multiplayer"]
+        with drawing():
+            for template in templates:
+                account.type(f"thrum new game-{template} --template {template}")
+        for template in templates:
+            nothing_wrong(account, account.home / f"game-{template}")
+        in_an_editor(account, version, account.home / "game-2d")
+        say("no crate of the engine was compiled")
+
+
+def in_an_editor(account, version, game):
+    """What somebody sees who opens a game, makes a mistake and adds two crates."""
+    whole_game = (game / "src/lib.rs").read_text()
+    (game / "src/lib.rs").write_text(whole_game + "\npub fn wrong() -> u32 {\n    \"word\"\n}\n")
+    assert "expected u32" in account.type(f"{analyzer()} diagnostics .", game, fails=True)
+    (game / "src/lib.rs").write_text(whole_game)
+    with rust_analyzer.Editor(analyzer(), game, account.env) as open_game:
+        lib, rules = "src/lib.rs", "src/rules.rs"
+        open_game.open(lib)
+        open_game.open(rules)
+        open_game.wait(lambda: open_game.settled, 120, "a game that is read")
+
+        def knows_the_engine():
+            explained, place = open_game.explains(rules, "Sprite::"), open_game.opens(rules, "Sprite::")
+            assert "pub struct Sprite" in explained and "---" in explained, explained
+            assert place.startswith(f"{account.thrum.resolve()}/{version}/source/crates/thrum/"), place
+            return explained.split("---")[-1].strip().splitlines()[0], place
+        say("Sprite is explained and opened: {}  {}".format(*knows_the_engine()))
+
+        text = (game / lib).read_text()
+        started = time.time()
+        open_game.save(lib, text.replace("Color::", "Colour::"))
+        open_game.wait(lambda: open_game.mistakes(lib, "rustc"), 120, "the compiler's words")
+        say(f"a saved mistake shows after {time.time() - started:.1f} s: {open_game.mistakes(lib, 'rustc')[0]!r}")
+        open_game.save(lib, text)
+        open_game.wait(lambda: not open_game.mistakes(lib, "rustc"), 120, "no mistake")
+
+        account.type("cargo add serde --features derive", game)
+        account.type("cargo add rand", game)
+        started = time.time()
+        open_game.save(lib, text + "\n#[derive(serde::Serialize)]\npub struct Note {\n    pub text: String,\n}\n\n"
+                       "pub fn dice() -> u32 {\n    rand::random_range(1..=6)\n}\n")
+        described = game / "rust-project.json"
+        seen = [described.stat().st_mtime]
+
+        def watched(ready):
+            """What an editor's watcher does beside it: it tells of the description that was written."""
+            def look():
+                written = described.stat().st_mtime
+                if written != seen[0]:
+                    seen[0] = written
+                    open_game.changed(described.name)
+                return ready()
+            return look
+        open_game.wait(watched(lambda: "/rand-" in open_game.opens(lib, "random_range")), 120, "the added crate")
+        say(f"an added crate is known {time.time() - started:.1f} s after the save")
+        open_game.wait(watched(lambda: '"macros"' in described.read_text()), 300, "the added crate's macros")
+        say(f"and its macros after {time.time() - started:.1f} s")
+        knows_the_engine()
+    nothing_wrong(account, game)
+    no_engine_compiled(account, version, game)
 
 
 def whole(account, version):
@@ -267,8 +360,9 @@ def source(release, other):
     """Without a compiled engine for this Rust, Cargo says what to write, and that compiles one for every game."""
     with person(release, other) as (account, _, version):
         account.type("cargo install thrum-cli")
-        account.type("thrum new starboard")
+        account.type("thrum new starboard", THRUM_BUILD="source")
         game = account.home / "starboard"
+        assert not whole(account, version)[0], "an engine arrived that nobody asked for"
         rust = OTHER if other else CHANNEL
         toolchain = (game / "rust-toolchain.toml").read_text().replace(CHANNEL, rust)
         (game / "rust-toolchain.toml").write_text(re.sub(r"components = .*\n", "", toolchain))
@@ -285,12 +379,12 @@ def source(release, other):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("release", type=Path, help="the folder that sdk_release.py wrote")
-    parser.add_argument("case", choices=["start", "faults", "source"])
+    parser.add_argument("case", choices=["start", "editor", "faults", "source"])
     parser.add_argument("--other", action="store_true", help=f"the account has only Rust {OTHER}")
     options = parser.parse_args()
     release = options.release.resolve()
-    if options.case == "faults":
-        faults(release)
+    if options.case in ("editor", "faults"):
+        {"editor": editor, "faults": faults}[options.case](release)
     else:
         {"start": start, "source": source}[options.case](release, options.other)
     print("passed", file=sys.stderr)

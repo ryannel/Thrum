@@ -358,7 +358,7 @@ fn made(
     let mut text = String::new();
     let picture = get::first_picture(folder, environment).map_err(|why| {
         let folder = folder.display();
-        format!("{folder} is made, and its first picture is not drawn yet: {why}\nThrum tries again when you run it")
+        format!("{folder} is made, and its first picture is not drawn yet: {why}\nThe next command in it tries again")
     })?;
     if let Some(picture) = picture {
         made["picture"] = json!(picture);

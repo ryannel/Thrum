@@ -13,6 +13,7 @@
 
 use std::{
     collections::BTreeMap,
+    ffi::OsStr,
     fs,
     io::{BufRead as _, BufReader, Write},
     path::{Path, PathBuf},
@@ -164,7 +165,7 @@ fn write(cargo: &Cargo<'_>, set: &Set, messages: &[Value]) -> Result<bool> {
 }
 
 /// The folder of the compiler and Rust's own source.
-fn sysroot(compiler: &std::ffi::OsStr) -> Result<PathBuf> {
+fn sysroot(compiler: &OsStr) -> Result<PathBuf> {
     let compiler = Path::new(compiler);
     if compiler.is_absolute()
         && let Some(folder) = compiler.ancestors().nth(2)
@@ -233,7 +234,7 @@ impl Crates {
                 "target": host,
                 "is_proc_macro": false,
             });
-            if let Some(library) = set.macros(name) {
+            if let Some(library) = macros(set, name) {
                 row["is_proc_macro"] = true.into();
                 row["proc_macro_dylib_path"] = json!(library);
             }
@@ -304,6 +305,19 @@ impl Crates {
         }
         Ok(())
     }
+}
+
+/// The compiled library of one of the engine's crates of macros.
+fn macros(set: &Set, name: &str) -> Option<PathBuf> {
+    let library = format!("lib{name}-");
+    let files = fs::read_dir(set.folder.join("deps")).ok()?;
+    let mut files = files.filter_map(|file| Some(file.ok()?.path()));
+    files.find(|file| {
+        let name = file.file_name().and_then(OsStr::to_str);
+        let ours = name.is_some_and(|name| name.starts_with(&library));
+        let own = file.extension().and_then(OsStr::to_str);
+        ours && own.is_some_and(|own| matches!(own, "dylib" | "so" | "dll"))
+    })
 }
 
 fn string(value: &Value) -> &str {
