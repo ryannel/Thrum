@@ -1124,6 +1124,17 @@ impl Speaker {
         })
     }
 
+    /// Let no wall of the level muffle the loops of these entities in this picture.
+    pub(crate) fn in_hand(&mut self, entities: impl Iterator<Item = Entity>) {
+        for entity in entities {
+            self.shown
+                .entry(entity)
+                .or_default()
+                .muffle
+                .get_or_insert(0.0);
+        }
+    }
+
     /// End a picture: gather what frame functions said and hand it to the output. `place` says where
     /// the picture has an entity, for a sound to be heard there.
     pub(crate) fn finish(

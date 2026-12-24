@@ -1,7 +1,7 @@
 //! What one picture shows of each entity's model, for the host's rows and for a test's readings.
 use crate::{
     Entity, Model, Pose3d, Spot3d, TestGame, Transform3d,
-    frame::{model::PlayedPose, standing::Showing},
+    frame::{held::Shrink, model::PlayedPose, standing::Showing},
 };
 use thrum_core::Handle;
 
@@ -13,6 +13,8 @@ pub(super) struct ShownAs {
     /// The scale on each of the model's own axes, the entity's own scale included.
     pub(super) scale: [f32; 3],
     pub(super) hidden: bool,
+    /// How a model in the player's hand is drawn from that pose.
+    pub(super) held: Option<Shrink>,
     /// The clips an asset's model shows, or `None` at rest.
     pub(super) played: Option<PlayedPose>,
 }
@@ -33,6 +35,7 @@ impl TestGame {
             pose: stood.pose,
             scale: stood.scale,
             hidden: stood.hidden,
+            held: showing.shrink(stood.held),
         })
     }
 

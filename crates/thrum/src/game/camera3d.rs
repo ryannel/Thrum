@@ -9,6 +9,7 @@ use crate::{
         ScreenState,
         camera::Target,
         camera3d::{Followed, Room},
+        held::Hand,
         standing::Source,
     },
     runtime::{Authority, State},
@@ -105,8 +106,8 @@ pub(super) fn settle_before_frame(
     })
 }
 
-/// Settle again after the frame functions when one changed the camera, then lay on the shake and
-/// give the picture its view.
+/// Settle again after the frame functions when one changed the camera, then lay on what is only seen,
+/// give the picture its view and put what the player holds in front of it.
 pub(super) fn finish_after_frame(
     settled: Option<Settled>,
     screen: &mut ScreenState,
@@ -130,9 +131,20 @@ pub(super) fn finish_after_frame(
         camera.rewind(&settled.before);
         cut |= picture.settle(&mut camera, screen, picture.dt);
     }
-    screen.heard3d = Some(camera.view());
+    let steady = camera.view();
+    screen.heard3d = Some(steady);
+    camera.apply_kicks(screen.seconds_f64);
     camera.apply_shake(screen.seconds);
-    screen.view3d = Some(camera.view());
+    let mut view = camera.view();
+    let sway = screen
+        .sway
+        .go_on(steady, screen.seconds_f64, picture.dt, cut || picture.snap);
+    let models = &mut screen.looks.get_mut().models;
+    models.settle(Hand { view, sway }, screen.seconds_f64);
+    if let Some(near) = models.near(view) {
+        view.near = view.near.min(near);
+    }
+    screen.view3d = Some(view);
     screen.view3d_cuts += u64::from(cut);
     camera.advance(picture.dt);
     screen.set_value(camera);

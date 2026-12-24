@@ -1,91 +1,9 @@
 # Game feel in 3D
-Part 1 is the book as it will read when this is built. Part 2 is for the builder. Paths and line numbers are those of commit `777a587cc`, under `crates/` unless they start with `docs/`. `kit3d`, `models3d`, `bodies3d` and `light3d` are the branches `vision/kit3d` and so on, which were being built when this was written.
+Kicks, springs, `Me`, `Spot3d` and things held in first person are built and taught in [the book](../../sdk/feel.md). This page is the rest. Part 1 is the book as it will read when this is built. Part 2 is for the builder. Paths and line numbers are those of commit `777a587cc`, under `crates/` unless they start with `docs/`. `kit3d`, `models3d`, `bodies3d` and `light3d` are the branches `vision/kit3d` and so on, which were being built when this was written.
 
-# Part 1. The book: `docs/sdk/feel.md`, and a section for `sound.md`
-# Make a 3D game feel good
-A rule says what happened with an event. A frame function makes it felt: it kicks the camera, holds the gun, throws the smoke. All of that belongs to one screen and never changes play. Only the [hit stop](#stop-for-a-blow) is a rule's. [The last example](#a-whole-range) is a whole game, and the ones between use its names, such as `Walk`, `Gun`, `Shot` and `MUZZLE`.
+# Part 1. The book: more of `docs/sdk/feel.md`, and a section for `sound.md`
+Only the [hit stop](#stop-for-a-blow) is a rule's; all the rest belongs to one screen. [The last example](#a-whole-range) is a whole game, and the ones between use its names, such as `Walk`, `Gun`, `Shot` and `MUZZLE`.
 
-## Kick the camera
-```rust
-use thrum::prelude::*;
-#[derive(Event)] struct Shot { by: Player, gun: Entity, to: Vec3, wall: Option<Vec3>, hit: Option<Entity> }
-fn range(scene: &mut Scene) { scene.each_frame(recoil); }
-fn recoil(shots: Events<Shot>, me: Me, mut camera: Screen<Camera3d>) {
-    for shot in shots.read() {
-        if shot.by == me.player() { camera.kick(Kick::up(1.5).side_between(-0.4, 0.4).back(0.02)); }
-    }
-}
-```
-`Me` is this screen's player: `me.player()`, and `me.character()`, which is `None` while they have none.
-
-A `Kick` jumps to its peak and settles by itself. `up`, `side` and `roll` are degrees, and a positive `side` or `roll` goes left. `shift`, `lift` and `back` are metres to the right, up and back. Any of them starts a kick, as `Kick::lift(-0.06)` for a landing, and the others add to it.
-
-- `.lasting(seconds(0.5))` is how long it takes to settle, 0.25 seconds unless you say.
-- `.bounce(0.3)` is how far it swings past, here 0.3 of its peak. It is 0.1 unless you say, and 0 for none.
-- Kicks add up. Three quick shots climb higher than one, the same at 30 pictures a second as at 120. For a quick push with a slow rock, kick twice. The camera, and each model, keeps the last 16.
-
-| To move the camera | Say | How long |
-| --- | --- | --- |
-| A shot, a landing, a blow | `camera.kick(Kick::up(2.0))` | Settles by itself, adds up |
-| An explosion, an engine | `camera.shake(0.1)` | Dies away; the strongest one shows |
-| A step, a breath, a lean | `camera.nudge(Kick::lift(0.01).roll(0.5))` | This picture, at its peak; several functions add up |
-| A recoil that moves the aim | `camera.pitch` and `camera.yaw`, in degrees on top of the look | Until you change them |
-
-The first three are only seen. `camera.ray(..)` and `camera.eye()` answer as if they were not there, so a shot goes where the player aims. For a recoil that the player must pull against, keep it in a component and add it in both places:
-```rust
-#[derive(Component, Default)] struct Recoil { climb: Num, toward: Vec3 }
-#[derive(Default)] struct Climb(Spring);
-fn aim(recoil: &mut Recoil, walk: &Walk, tick: Tick) { // A control rule of the character.
-    recoil.toward = walk.look.lifted(Angle::degrees(recoil.climb)).direction(); // The way a shot flies.
-    recoil.climb = (recoil.climb - tick.dt() * 6).max(0);
-    if walk.fire.pressed { recoil.climb += num(2.0); }
-}
-fn climb(me: Me, recoils: Query<&Recoil>, mut shown: Screen<Climb>, mut camera: Screen<Camera3d>, frame: Frame) {
-    if let Some(recoil) = recoils.get(me.character()) { camera.pitch = shown.0.toward(recoil.climb.f32(), seconds(0.06), frame); }
-}
-```
-A `Spring` moves a number of your own to a target without a jump, the same at any picture rate, and is there after the time you give. Here it turns the rule's steps into a smooth climb. `spring.bounce = 0.2` makes it swing past. `lifted` stops short of straight up, as the camera does.
-
-## Hold something in first person
-```rust
-fn hold(me: Me, guns: Query<(Entity, &Gun)>, mut shown: Shown<Model>) {
-    for (entity, gun) in &guns {
-        if gun.owner == me.player() { shown.of(entity).hold_at([0.14, -0.16, -0.45]); }
-    }
-}
-```
-`hold_at` shows an entity's model in front of the eye, its origin that many metres to the right, up and back, so ahead is negative. Say it every picture. The model's own ahead, `-z`, points ahead, whichever way the entity is turned in the world. Any model will do: a shape, a glTF gun, a pair of hands. Its children come with it, and so do its `Light3d` and its `Sound`: a held torch lights what the player looks at.
-
-The entity itself stays where your rules put it, which is where other players see it. A clip a rule plays on it, such as a reload, shows in the hand too.
-
-| After `hold_at(..)` | Unless you say | What it does |
-| --- | --- | --- |
-| `.turn([up, left, roll])` | none | Turns it in the hand, in degrees |
-| `.fov(degrees)` | 50 | Its own field of view, so a wide view of the world does not stretch it |
-| `.sway(amount)` | 1 | How much it lags a turn, breathes and swings with the steps. Say 0 for a dashboard or a helmet |
-| `.pivot([right, up, back])` | its origin | The point of the model that turns, kicks and sway go about, such as the butt of a rifle |
-
-`shown.of(gun).kick(Kick::back(0.05).up(4.0))` kicks one thing and leaves the camera and the other hand alone. It works on any model, held or not, so everyone sees the gun jump.
-
-**Walls.** A held model never cuts into a wall while a quarter of its reach is free round the eye. A rifle that ends 1.2 metres away needs 0.3 metres, so give the character a radius of 0.35 and eyes 0.3 below the top of its collider. If the camera is inside your own character's model, say `shown.of(character).hide()`: what you hold still shows. A held model casts no shadow.
-
-Raise it, aim down its sights and put it away with a `Spring`. Here a rule changes `InHand`, the old gun goes down and the new one comes up. Narrow `camera.fov` by the same `aim` to look closer:
-```rust
-#[derive(Component)] struct InHand(Entity); // On the character.
-#[derive(LocalActions)] struct Sight { #[bind(Mouse::RIGHT, Pad::LEFT_TRIGGER)] aim: Button }
-#[derive(Default)] struct Hand { gun: Option<Entity>, up: Spring, aim: Spring }
-fn swap(me: Me, wanted: Query<&InHand>, guns: Query<(Entity, &Gun)>, keys: MyInput<Sight>, mut hand: Screen<Hand>, mut shown: Shown<Model>, frame: Frame) {
-    let wanted = wanted.get(me.character()).map(|hand| hand.0);
-    let ready = wanted == hand.gun;
-    let up = hand.up.toward(if ready { 1.0 } else { 0.0 }, seconds(0.2), frame);
-    if !ready && up < 0.03 { hand.gun = wanted; }
-    let aim = hand.aim.toward(if ready && keys.aim.held { 1.0 } else { 0.0 }, seconds(0.12), frame);
-    for (entity, _) in guns.iter().filter(|(_, gun)| gun.owner == me.player()) {
-        if Some(entity) != hand.gun { shown.of(entity).hide(); continue; }
-        shown.of(entity).hold_at([0.14 * (1.0 - aim), -0.56 + 0.4 * up + 0.05 * aim, -0.45]).sway(1.0 - 0.7 * aim);
-    }
-}
-```
 ## Show a burst, a stream and a flash of light
 `Draw3d` is [`Draw2d`](../../sdk/effects.md) with a depth to it. `burst` throws particles once, `emit` keeps a stream going while you ask, `light` draws a light that is no entity, and `lasting`, `color`, `scale`, `rate` and `key` mean what they mean there.
 ```rust
@@ -190,7 +108,7 @@ fn a_shot_marks_the_wall() -> Result {
     Ok(())
 }
 ```
-`screen().particles3d()`, `bursts3d()`, `lines3d()`, `lights3d()`, `lens()`, `camera3d()` and `model_pose(gun)` answer the same way. In `thrum mcp`, a picture lists a held model with the place and box it has on the screen, marked `held`.
+`screen().particles3d()`, `bursts3d()`, `lines3d()`, `lights3d()`, `lens()`, `camera3d()` and `model_pose(gun)` answer the same way.
 
 ## A whole range
 ```rust
@@ -299,11 +217,12 @@ In a 3D scene `at` takes the same places as `Draw3d`, and a `Sound` on an entity
 | Sky light and Sun visibility for an effect | `environment_products`, `point_sun_visibility_shader` | `thrum-render/src/contribution.rs:444`, `:527` |
 | Exposure in stops | `meter_daylight(view, compensation_ev, darkest)`; the SDK passes 0 | `thrum-app/src/device_picture.rs`; `solids.rs:462` |
 | Placed sound | The mixer has 3D places and an oriented listener | `thrum-audio/src/spatial.rs`, `handle.rs:590-740` |
-| Pause; who this screen is | Rules skip and `game_tick` stands still; `FrameContext::player`, which no argument shows | `thrum/src/runtime.rs:567-583`; `thrum/src/scene/program.rs:1762-1865`; `thrum/src/frame.rs:366` |
+| Pause | Rules skip and `game_tick` stands still | `thrum/src/runtime.rs:567-583`; `thrum/src/scene/program.rs:1762-1865` |
+| A spot, and a held thing | `Showing::spot` answers a `Spot3d` once the view is final, with the way a held thing is squeezed towards the eye | `thrum/src/frame/spot.rs`, `held.rs` |
 
-Missing: `Me`, a held model, kicks, springs, `Draw3d`, decals, a lens, hit stop, and all 3D sound in the SDK. `PlaySound::at` takes a `Vec2` (`thrum/src/sound.rs:449`), `Speaker::finish` visits `Transform2d` only (`:845`), and the listener comes from `Camera2d` (`thrum/src/game/screen.rs:1716`). `report_flat_drawing` (`:1738`) says "use `Draw3d`" from now on.
+Missing: `Draw3d`, decals, a lens, hit stop, and all 3D sound in the SDK. `PlaySound::at` takes a `Vec2` (`thrum/src/sound.rs:449`), `Speaker::finish` visits `Transform2d` only (`:845`), and the listener comes from `Camera2d` (`thrum/src/game/screen.rs:1716`). `report_flat_drawing` (`:1738`) says "use `Draw3d`" from now on.
 
-**Pages.** `effects.md`, `scenes3d.md` and `howto.md` link to `feel.md`; `errors.md` gets T0218, free today, or the next free code; `agent.md` gets `held`. The compile check gives every block a module of its own (`scripts/test_sdk_guides.py:492`). Nest a block that has no `use thrum::prelude::*;` inside the module of its page's last whole block, with `use super::*;`: then it sees `Gun`, `Shot` and the rest, and may define its own `hold`.
+**Pages.** `effects.md` links to `feel.md`; `errors.md` gets T0218, free today, or the next free code. The compile check gives every block a module of its own (`scripts/test_sdk_guides.py:492`). Nest a block that has no `use thrum::prelude::*;` inside the module of its page's last whole block, with `use super::*;`: then it sees `Gun`, `Shot` and the rest, and may define its own `hold`.
 
 What River Gun patched or wrote by hand, against this design:
 
@@ -312,7 +231,7 @@ What River Gun patched or wrote by hand, against this design:
 | `engine/camera.patch`: roll, near plane 0.02 m | Built; `hold_at` lowers the near plane itself |
 | `engine/lens.patch`: bend 0.105, fringe 0.0045, vignette 0.42, grain 0.045 | `Lens`, slice 6 |
 | `src/fx`: smoke, flame, sparks, drops, rings, a muzzle light made from depth; hulls in `src/game.rs` | `Draw3d`, slices 3, 4 and 9, with a real lamp |
-| `src/gun.rs`, `rig.rs`: springs with damping 0.42 to 0.92 about the butt and the wrist | `Kick`, `Spring`, `bounce` and `.pivot`, slices 1 and 2. Its slip and cheek weld are its own numbers in `hold_at` and `.turn` |
+| `src/gun.rs`, `rig.rs`: springs with damping 0.42 to 0.92 about the butt and the wrist | `Kick`, `Spring`, `bounce` and `.pivot`, built. Its slip and cheek weld are its own numbers in `hold_at` and `.turn` |
 | `src/audio.rs`: delay queue, takes, distance and echo baked into recordings, returns from named slopes at 112 to 540 m | Slices 5 and 7; the slopes are `.at(..).travels()` |
 | `src/hero`: its own model pass; `engine/fit-bridge.sh` | `models3d`; a game on the public crate has no bridge |
 ## Order of one picture
@@ -322,22 +241,8 @@ What River Gun patched or wrote by hand, against this design:
 4. Every `Spot3d` is resolved against the final view and poses. So it is kept as data, `At([f32; 3])` or `On(Entity, [f32; 3])`, and no call answers with a place. For an entity that is gone, `EntityWriter::submit` (`thrum/src/entity.rs:842`), which still sees the row, adds its last world place to the tick's entry in `EventRing`, so the place lives as long as the events that can name it. A spot with no answer draws nothing and prints a notice once.
 5. `Draw3d` settles. Lights join `ScreenLights3d::gather`, and sound takes its places.
 6. `frame`, `sample_rows` and `sample_local_lights` read the results, and the contribution's `encode_upload` copies the quads.
-## A held model
-In `Solids::rows` a held row goes last through one affine about the eye. With `R` the view's axes, and `w` and `h` the world's and the model's vertical fields of view: `k = tan(w/2) / tan(h/2)`, `s = 0.25 / max(k, 1)`, `A = R · diag(s·k, s·k, s) · Rᵀ`, `position' = eye + A · (position − eye)`, `basis' = A · basis`. Dividing by depth cancels `s`, so the picture is the one the model's field of view gives. No axis is longer than a quarter, so a point 1.2 m from the eye lands within 0.3 m of it at every field of view and place on the screen. [Unreal](https://dev.epicgames.com/documentation/en-us/unreal-engine/first-person-rendering) does the same. There is no second pass, camera or depth clear.
-- **Normals** come from the basis before `A`, or a gun that is not turning would change its highlights as `camera.fov` zooms. `RenderRow` gets `with_normals(basis)`, and `set_basis` (`thrum-render/src/abi.rs:329`) uses it. The instances of `models3d` need the same.
-- **Pose.** `ShownModel::hold_at` returns a `HeldModel` that edits the same `ModelDressing`. It replaces what `stood` finds for the entity, so neither its world turn nor a hidden parent counts. Children inherit the pose, the field of view and `A`. When the people chapter's `Held` is on the same entity, `hold_at` wins on this screen; that chapter must also put a model's `-z` ahead.
-- **A new life.** A held row's generation is `life(..)` with one fixed bit pattern mixed in (`solids.rs`, `life`). Taking up, putting down and swapping are then cuts to the renderer, and the first picture has no smear.
-- **Near plane.** While something is held it is `0.02 · s` metres, so what is 2 cm ahead in the hand still shows. The lamp grid's depth slices follow the near plane (`thrum-render/src/synthetic/cluster.rs:65`) and get a little thicker.
-- **No shadow.** Add `RenderRow::without_shadow()`. `set_cast_width` (`thrum-render/src/synthetic/upload.rs:381`) then writes −1, which `shadow_rejects_width` (`records/shadow_view.wgsl:11`) refuses at every minimum, zero included. Keep a held row out of the ray structure too.
-- **A spot on it** is not shrunk. Its point `(x, y, z)` in view axes becomes `(k·x, k·y, z)`, the world point seen at the same place on the screen. A particle that `follows` one goes through `A`, size included. The others are born into the world. `model_pose` gives the pose before `A`.
-- **Its lamp and drawn lights** stand on the line from the eye to that spot, at most 0.3 m out, so a wall in front of the gun is lit and not passed. A cone shines along the held `-z`. In `light3d`, `shown()` places a lamp with `ModelDressing::place`; it takes the held pose here instead. **Its sound** comes from the spot and is never muffled by the level.
-- **Sway**, first values: it trails the view's turn by a critically damped follow of 0.08 s, held to 4 degrees; it swings 8 mm sideways and 5 mm up over each 1.5 m walked; it breathes 2 mm at 0.25 Hz. The swing fades out above 1 m/s of climb or fall and from 8 to 12 m/s of travel. A camera cut resets it.
-- **Occlusion.** The screen-space radius is `1/s` times too wide on a shrunken model. If the gun looks dirty, scale `frame.radius` in `synthetic/screen_occlusion.wgsl` by `depth / 0.5` for what is nearer than half a metre.
-- **The tool.** `drawn_models` (`thrum/src/game/recording/trace/solids.rs`) writes `held: true`, the held pose, and `bounds` from the corners after `A`.
-## Kicks and springs
-Both are the exact answer of a damped oscillator, so they are functions of age and the picture rate cannot matter. A bounce `b` gives the damping `ζ = −ln b / √(π² + ln² b)`, and 1 for `b = 0`. A kick of peak `P` over `T` seconds is `P · n · e^(−ζωt) · sin(ω√(1−ζ²)·t)`, or `P · ωt · e^(1−ωt)` at `ζ = 1`, with `ωT = max(4/ζ, 7)` and `n` set so that the first peak is `P`. Checked by arithmetic: the swing past is `b`, and at `T` no more than 4% is left. It is dropped at `2T`. A `Spring { at, speed, bounce }` takes the exact step for a target that holds still during the picture, with `ωT = max(4/ζ, 5.8)`.
-
-The camera and each `ModelDressing` keep `(Kick, start)` on the screen clock, as `flash_until` is kept. `side_between` stays a range in the value and `kick` draws it from a count that the camera or the dressing keeps, hashed as particle seeds are. Nudges are summed and cleared each picture. `yaw` joins `pitch` in the rig and in `same_rig` (`camera3d.rs:608`). `Aim::lifted` and the camera share one limit of 89 degrees, in place of 89.9 in `STEEPEST`.
+## A spot on a held thing
+`Spotted::at` is the point of the world that shows at the same place as the point in the hand, for what leaves it: smoke, a tracer, a drawn light. A light is brought to at most 0.3 m from the eye on that line (`Shrink::lamp`), so that a wall in front of the gun is lit and not passed. A particle that `follows` a held thing stays on it instead: its place in the hand, and its size, go through `Spotted::held`.
 ## `Draw3d`
 **One store.** `ScreenParticles` keeps `[f32; 3]` for origin, offset and velocity. 2D has a third axis of zero and keeps its own birth sampler, so its drawn values stay bit for bit. `Effect(..)` and `Effect3d(..)` files load into one catalogue. Air that moves at `w` changes the closed form to `x = w·t + (v − w)·a + g·b`, with the `a` and `b` of `evaluate`. An effect of the other kind plays nothing and prints: *effects/dust is a 2D effect. Write `Effect3d(..)` in its file to play it with `Draw3d`.* The entity of a `Spot3d` joins the stream's key.
 
@@ -381,7 +286,7 @@ So ticks go on, and each one that is not paused counts `still` down before the e
 | Kicks on models, particles, trails, decals, drawn lights and models | `Looks`, on the screen clock | Until they die or a scene entry |
 | This picture's quads and boxes; echo lines and filters | `drawn3d.rs`, in buffers sized at startup; the mix | One picture; until the acoustics change |
 ## What it costs
-Nothing was measured for this design. A held model, a kick and a spot cost one row write each. Where there is no record, the builder takes one when the slice lands. `evidence/` is `.orchestrate/evidence/` in the main checkout.
+Nothing was measured for this design. Where there is no record, the builder takes one when the slice lands. `evidence/` is `.orchestrate/evidence/` in the main checkout.
 
 | Part | Time | Memory |
 | --- | --- | --- |
@@ -397,9 +302,9 @@ All of it works on the Mac and in Chrome alike, on portable WebGPU: the quads ne
 - **Live reload and matches.** A saved effect file changes the next picture, living particles included, and a saved sheet changes decals. Predicted events play once, as now. A match with a hit stop stays in step, though it does not look good.
 - **2D and size.** 2D particle values, the audio reference digest and the plain display shader stay as they are. A game that uses none of this ships none: look for the noise, lens and echo code in a built starter's Wasm.
 ## Slices
-Each lands alone with its pages, compiled examples, tests and one proof, looked at on the Mac and in Chrome. 1 waits for `kit3d` and `models3d`, which change `solids.rs`, and 3 for `light3d`. 2, 3 and 4 follow 1. 5 to 8 need only `Spot3d`, and can run beside them.
-1. **Held things and `Me`.** `hold_at` with `fov`, `turn` and `pivot`, children, lamp, near plane, no shadow, `Spot3d`, the tool's `held`. *Proof:* a film of a box gun 1.2 m long at the side of the picture as the character walks into a corner and turns, at `camera.fov` 50 and 90: nothing is cut and the gun keeps its size. Then it takes up a torch and lights a wall it touches. Tests hold every corner within 0.3 m of the eye, and no motion in the first held picture.
-2. **Kicks.** `Kick`, `nudge`, `yaw`, `lifted`, `Spring`, sway. *Proof:* ten shots filmed at 30 and at 120 pictures a second climb and rock alike; a test holds the kicked views at equal times to 0.001 degrees, and one the swing past to `bounce`.
+Each lands alone with its pages, compiled examples, tests and one proof, looked at on the Mac and in Chrome.
+1. **Held things and `Me`.** Built, and taught in [the book](../../sdk/feel.md#hold-something-in-first-person).
+2. **Kicks.** Built, and taught in [the book](../../sdk/feel.md#kick-the-camera).
 3. **Particles and drawn lights.** *Proof:* a muzzle flash, smoke and dust in a dim room with 64 lamps: the flash lights the smoke, no lamp goes out, no hard edge at the wall, clean while the camera turns. A test bursts a rocket in the tick that despawns it.
 4. **Ribbons and decals.** *Proof:* a wall and a moving crate shot twenty times: holes stay on both, tracers leave the muzzle, a turning rocket's trail has no gaps, and a car's skid marks lie on a bumpy road.
 5. **Placed 3D sound.** Built, and taught in [the book](../../sdk/sound.md#hear-a-3d-scene) without the echo. `Spot3d` still has to become a `SoundSpot` with slice 3.

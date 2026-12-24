@@ -1964,6 +1964,7 @@ impl TestGame {
         self.screen.requested_restore.get_mut().take();
         self.screen.reset_pose_cuts();
         self.screen.speaker.get_mut().drop_travelling();
+        self.screen.drop_kicks();
         self.record_pose_cuts();
         self.authority.events.clear();
         if let Some(events) = &mut self.frames_events {

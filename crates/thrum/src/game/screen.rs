@@ -1832,6 +1832,12 @@ fn finish_sound(
         hosted,
     };
     let mut speaker = screen.speaker.borrow_mut();
+    if deep {
+        // What the player holds is nearer than any wall.
+        let held: Vec<_> = looks.models.held().collect();
+        let carried = showing.standing.carried_by(held.iter().copied());
+        speaker.in_hand(held.into_iter().chain(carried));
+    }
     speaker.finish(state, page, &stands, &music, around);
     for line in speaker.take_notices() {
         if hosted {

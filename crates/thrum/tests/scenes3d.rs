@@ -703,15 +703,15 @@ fn a_view_from_the_eyes_hides_the_body_it_belongs_to() -> Result {
         (Transform3d::ORIGIN, Model::capsule(0.3, 1.8))
     }
 
-    fn no_own_body(mut shown: Shown<'_, Model>, frame: Frame) {
-        if let Some(me) = frame.my_character() {
+    fn no_own_body(mut shown: Shown<'_, Model>, me: Me) {
+        if let Some(me) = me.character() {
             shown.of(me).hide();
         }
     }
 
     /// Runs after `no_own_body`, in the written order.
-    fn wave(mut shown: Shown<'_, Model>, frame: Frame) {
-        if let Some(me) = frame.my_character() {
+    fn wave(mut shown: Shown<'_, Model>, me: Me) {
+        if let Some(me) = me.character() {
             shown.of(me).scale(2.0);
         }
     }

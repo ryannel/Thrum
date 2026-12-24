@@ -4,6 +4,7 @@ use crate::{Entity, Pose3d, Rot3, Transform3d, Vec3, vec3};
 
 use super::{
     EventRing,
+    held::Shrink,
     standing::{Placed, Showing},
 };
 
@@ -62,6 +63,13 @@ pub(crate) struct Spotted {
     /// How the entity is turned there, whose ahead is `-z`. `None` for a plain place.
     #[expect(dead_code, reason = "what is thrown from a spot goes ahead of it")]
     pub(crate) turn: Option<Rot3>,
+    /// How what stays on a held thing is drawn, as the thing is. `at` is the point of the world that
+    /// shows at the same place, for what leaves it.
+    #[expect(
+        dead_code,
+        reason = "a flash that follows a held muzzle is drawn with the gun"
+    )]
+    pub(crate) held: Option<Shrink>,
 }
 
 impl Showing<'_> {
@@ -69,7 +77,13 @@ impl Showing<'_> {
     /// has been gone for longer than an event is kept. Ask after the picture's view is final.
     pub(crate) fn spot(self, spot: Spot3d, events: Option<&EventRing>) -> Option<Spotted> {
         let (entity, [x, y, z]) = match spot.0 {
-            Spot::At(at) => return Some(Spotted { at, turn: None }),
+            Spot::At(at) => {
+                return Some(Spotted {
+                    at,
+                    turn: None,
+                    held: None,
+                });
+            }
             Spot::On(entity, point) => (entity, point),
         };
         let stood = if let Some(handle) = self.standing.handle(entity) {
@@ -84,9 +98,12 @@ impl Showing<'_> {
             .rotation
             .rotate(vec3(x * across, y * up, z * back))
             .f32();
+        let at = std::array::from_fn(|axis| stood.pose.position[axis] + away[axis]);
+        let held = self.shrink(stood.held);
         Some(Spotted {
-            at: std::array::from_fn(|axis| stood.pose.position[axis] + away[axis]),
+            at: held.map_or(at, |held| held.seen(at)),
             turn: Some(stood.pose.rotation),
+            held,
         })
     }
 }

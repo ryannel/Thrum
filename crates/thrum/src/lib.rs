@@ -63,7 +63,9 @@ pub use error::{Diagnostic, Error, Result};
 pub use frame::SceneRequest;
 pub use frame::camera::Camera2d;
 pub use frame::camera3d::{Camera3d, Ray3d};
+pub use frame::held::HeldModel;
 pub use frame::input::Key;
+pub use frame::kick::{Kick, KickParts, Spring};
 pub use frame::light::{Light2d, LightCone, LightDraw, LightLook, Lighting2d, ShownLight};
 pub use frame::light3d::{Light3d, LightLook3d, ShownLight3d};
 pub use frame::look::{
@@ -79,7 +81,7 @@ pub use frame::sky::{Ground, Sky};
 pub use frame::spot::Spot3d;
 pub use frame::{Align, Panel, ShownText, Size, Style};
 pub use frame::{
-    Binding, Bindings, ButtonView, Device, Frame, InputContext, Modal, MyInput, Pad, Pause,
+    Binding, Bindings, ButtonView, Device, Frame, InputContext, Me, Modal, MyInput, Pad, Pause,
     Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse, Screen,
     TextView, Ui,
 };
@@ -296,8 +298,8 @@ pub mod prelude {
         prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
-        Body3d, Bounds3d, Collider3d, Contact3d, Hit3d, Level3d, LevelMut3d, Physics3d, Space3d,
-        Spot3d, Terrain, physics3d,
+        Body3d, Bounds3d, Collider3d, Contact3d, Hit3d, Kick, KickParts, Level3d, LevelMut3d, Me,
+        Physics3d, Space3d, Spot3d, Spring, Terrain, physics3d,
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{

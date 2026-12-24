@@ -6,7 +6,7 @@ steps and touch the lamp at the top. Two templates start further on, with sounds
 | Template | What it is |
 |---|---|
 | `thrum new island --template 3d` | Seen from behind: climb an island, gather its embers and light the beacon. |
-| `thrum new cloister --template first-person` | Seen through the eyes: throw sparks to light the lanterns of a courtyard. |
+| `thrum new cloister --template first-person` | Seen through the eyes, with a lighter in the hand: throw sparks to light the lanterns of a courtyard. |
 
 ## The whole game
 

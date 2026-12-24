@@ -16,7 +16,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in shapes and
   materials, [glTF models](../sdk/models.md) with their materials and clips, a look that turns with the mouse, a stick or a
   finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
-  knocked over as in 2D. It is drawn with the standard look, with lamps and a sky that can be hazy, dusk or night
+  knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
+  It is drawn with the standard look, with lamps and a sky that can be hazy, dusk or night
   ([light a 3D scene](../sdk/light3d.md)).
 - **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
   installed tool and its book, went from an empty folder to a finished marble course in 36 minutes: rigid bodies, sound,
@@ -149,8 +150,8 @@ second on this Mac and never below 30. It is published only when [the owner has 
 
 In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
-- **Game feel in 3D** ([design](next/feel.md)): a held model with its own field of view, recoil, effects, decals, a lens
-  and echo in sound. River Gun wrote all of these by hand.
+- **More game feel in 3D** ([design](next/feel.md)): effects, decals, a lens, a hit stop and echo in sound. River Gun wrote
+  these by hand. Kicks and things held in first person are built ([the book](../sdk/feel.md)).
 - **Joints and vehicles** ([design](next/joints.md)): doors, ropes, ragdolls, a car and a hover craft that are good to
   drive, as steady in a replay as the bodies are.
 - **People who find their own way** ([design](next/minds.md)): navigation, senses and crowds as SDK calls. The engine crates

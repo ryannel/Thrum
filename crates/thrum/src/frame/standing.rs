@@ -30,7 +30,7 @@ use crate::{
     vec3,
 };
 
-use super::look::Looks;
+use super::{held::Shrink, look::Looks};
 
 /// Which of the world's values a place is worked out from.
 #[derive(Clone, Copy)]
@@ -61,6 +61,9 @@ pub(crate) struct Stood<T: Placed> {
     pub(crate) scale: T::Axes,
     /// A frame function hid it, or something it is attached to.
     pub(crate) hidden: bool,
+    /// The player holds it, or what it is attached to, in front of the eye. This is the vertical
+    /// field of view in degrees that it shows through.
+    pub(crate) held: Option<f32>,
 }
 
 /// What one picture has of an entity.
@@ -478,6 +481,11 @@ impl Showing<'_> {
         Some(self.pictured(handle, entity)?.shown)
     }
 
+    /// How a thing held through a field of view of its own is drawn.
+    pub(crate) fn shrink(self, held: Option<f32>) -> Option<Shrink> {
+        Some(self.looks?.models.hand()?.shrink(held?))
+    }
+
     /// Whether this screen, ahead of the world, runs the entity itself.
     pub(crate) fn predicts<T: Placed>(self, entity: Entity) -> bool {
         self.standing.predicts::<T>(entity).is_some()
@@ -536,7 +544,10 @@ impl Showing<'_> {
         let place = T::stand(on, own);
         let dressed = handle.and_then(|handle| T::dress(self, handle, entity, on, own));
         Pictured {
-            place,
+            // A thing in the hand is there and not where the world has it.
+            place: dressed
+                .filter(|stood| stood.held.is_some())
+                .unwrap_or(place),
             shown: dressed.unwrap_or(place),
             carries: carries || dressed.is_some(),
         }
@@ -575,6 +586,7 @@ impl Placed for Transform2d {
                 pose: own,
                 scale: [own.scale; 2],
                 hidden: false,
+                held: None,
             };
         };
         let [across, up] = parent.scale;
@@ -614,6 +626,7 @@ impl Placed for Transform2d {
             },
             scale,
             hidden: parent.hidden,
+            held: parent.held,
         }
     }
 
@@ -674,6 +687,7 @@ impl Placed for Transform3d {
                 pose: own,
                 scale: [own.scale; 3],
                 hidden: false,
+                held: None,
             };
         };
         let scale = stretch(parent.scale, own.rotation).map(|axis| axis * own.scale);
@@ -688,6 +702,7 @@ impl Placed for Transform3d {
             },
             scale,
             hidden: parent.hidden,
+            held: parent.held,
         }
     }
 
@@ -702,8 +717,16 @@ impl Placed for Transform3d {
         if !dressing.moves() && !dressing.hides() {
             return None;
         }
-        let rotation = dressing.rotated(own.rotation);
-        let mut stood = Self::stand(parent, Pose3d { rotation, ..own });
+        let hand = showing.looks?.models.hand();
+        let held = hand.and_then(|hand| dressing.held(hand, own.scale));
+        let mut stood = if let Some((pose, fov)) = held {
+            Stood {
+                held: Some(fov),
+                ..Self::stand(None, pose)
+            }
+        } else {
+            Self::stand(parent, dressing.posed(own))
+        };
         dressing.lay_on(&mut stood.pose.position, &mut stood.scale);
         stood.hidden |= dressing.hides();
         Some(stood)

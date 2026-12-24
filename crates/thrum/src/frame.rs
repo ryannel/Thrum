@@ -1,7 +1,9 @@
 pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
+pub(crate) mod held;
 pub(crate) mod input;
+pub(crate) mod kick;
 pub(crate) mod light;
 pub(crate) mod light3d;
 pub(crate) mod look;
@@ -46,7 +48,6 @@ pub struct Frame {
     behind: f32,
     age: f32,
     dt: f32,
-    mine: Option<crate::Entity>,
 }
 
 impl Frame {
@@ -60,24 +61,7 @@ impl Frame {
             },
             age,
             dt,
-            mine: None,
         }
-    }
-
-    /// The character of this screen's player, as the world has it. `None` while it has none.
-    ///
-    /// A view from the character's own eyes hides its body from the one screen it belongs to:
-    ///
-    /// ```
-    /// use thrum::prelude::*;
-    /// fn no_own_body(mut shown: Shown<Model>, frame: Frame) {
-    ///     if let Some(me) = frame.my_character() {
-    ///         shown.of(me).hide();
-    ///     }
-    /// }
-    /// ```
-    pub const fn my_character(self) -> Option<crate::Entity> {
-        self.mine
     }
 
     /// Seconds since this screen began producing pictures.
@@ -606,10 +590,58 @@ impl FrameArgument for Frame {
     type Item<'a> = Self;
 
     fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Self> {
-        let mine = crate::Players(&context.world.roster).character(context.player);
+        Ok(context.frame)
+    }
+}
+
+/// The player of this screen, for a frame function that shows one player what is theirs.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn no_own_body(me: Me, mut shown: Shown<Model>) {
+///     if let Some(character) = me.character() {
+///         shown.of(character).hide();
+///     }
+/// }
+/// ```
+#[derive(Clone, Copy, Debug)]
+pub struct Me {
+    player: crate::Player,
+    character: Option<crate::Entity>,
+}
+
+impl Me {
+    /// The player who looks at this screen.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Component)] struct Gun { owner: Player }
+    /// fn mine(me: Me, gun: &Gun) -> bool { gun.owner == me.player() }
+    /// ```
+    pub const fn player(self) -> crate::Player {
+        self.player
+    }
+
+    /// Their character, as the world has it, or `None` while they have none.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Component)] struct Health(u32);
+    /// fn health(me: Me, all: Query<&Health>) -> Option<u32> { Some(all.get(me.character())?.0) }
+    /// ```
+    pub const fn character(self) -> Option<crate::Entity> {
+        self.character
+    }
+}
+
+impl FrameArgument for Me {
+    type Scratch = ();
+    type Item<'a> = Self;
+
+    fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Self> {
         Ok(Self {
-            mine,
-            ..context.frame
+            player: context.player,
+            character: crate::Players(&context.world.roster).character(context.player),
         })
     }
 }
@@ -1068,8 +1100,10 @@ pub(crate) struct ScreenState {
     pub(crate) keep_camera: bool,
     /// Where the last picture of a 3D scene was seen from.
     pub(crate) view3d: Option<camera3d::View>,
-    /// Where the last picture of a 3D scene was heard from: its view before any shake.
+    /// Where the last picture of a 3D scene was heard from: its view before any kick or shake.
     pub(crate) heard3d: Option<camera3d::View>,
+    /// The weight of what this screen holds in front of that view.
+    pub(crate) sway: held::Sway,
     /// The fraction between ticks the last picture was drawn at.
     pub(crate) drawn_alpha: Option<f32>,
     /// Mistakes named once and not in every picture that repeats them.
@@ -1096,6 +1130,15 @@ impl ScreenState {
             &self.prediction,
             &self.places,
         )
+    }
+
+    /// Going back in time leaves no kick of what has not happened yet.
+    pub(crate) fn drop_kicks(&mut self) {
+        self.looks.get_mut().models.still();
+        if let Some(mut camera) = self.value::<crate::Camera3d>() {
+            camera.still();
+            self.set_value(camera);
+        }
     }
 
     pub(crate) fn reset_pose_cuts(&mut self) {

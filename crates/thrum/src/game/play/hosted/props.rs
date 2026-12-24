@@ -14,7 +14,10 @@ use super::{Source, solids::Solids};
 use crate::{
     Entity, Model, ModelClip, Num, Pose3d, TestGame,
     data::Stored,
-    frame::model::{Material, PlayedPose, Solid},
+    frame::{
+        held::Shrink,
+        model::{Material, PlayedPose, Solid},
+    },
     game::assets::CatalogModel,
 };
 
@@ -76,6 +79,8 @@ pub(super) struct Shown<'a> {
     /// The scale on each of the model's own axes, the pose's included.
     pub(super) scale: [f32; 3],
     pub(super) played: Option<PlayedPose>,
+    /// How a model in the player's hand is drawn from that pose.
+    pub(super) held: Option<Shrink>,
     pub(super) key: u64,
     pub(super) life: u64,
 }
@@ -138,6 +143,15 @@ impl Props {
         if !(transform.is_finite() && volume.is_finite() && volume.abs() > 1e-18) {
             return;
         }
+        let drawn = shown.held.map_or(transform, |held| {
+            let [x, y, z, at] = transform.to_cols_array_2d();
+            let axes = [x, y, z].map(|[x, y, z, _]| [x, y, z]);
+            let [x, y, z] = held
+                .basis(axes)
+                .map(|axis| Vec3::from_array(axis).extend(0.0));
+            let at = held.point([at[0], at[1], at[2]]);
+            Mat4::from_cols(x, y, z, Vec3::from_array(at).extend(1.0))
+        });
         let clip = |(clip, seconds, looping): (ModelClip, f32, bool)| {
             let found = file.clips.iter().position(|own| own.id == clip.clip.id);
             if found.is_none() {
@@ -162,10 +176,13 @@ impl Props {
             model: index,
             key: shown.key,
             life: shown.life,
-            transform: transform.to_cols_array_2d(),
+            transform: drawn.to_cols_array_2d(),
             look: look(shown.material),
             pose,
-            casts_shadows: true,
+            normals: shown
+                .held
+                .map(|_| glam::Mat3::from_mat4(transform).to_cols_array_2d()),
+            casts_shadows: shown.held.is_none(),
         });
     }
 
@@ -216,8 +233,9 @@ impl Props {
                 pose: shown.pose,
                 scale: shown.scale,
                 played: shown.played,
+                held: shown.held,
                 key: u64::from(handle.slot),
-                life: solids.life(handle),
+                life: solids.life(handle, shown.held.is_some()),
             };
             self.add(&mut list, models, &shown);
         });
@@ -254,6 +272,7 @@ mod tests {
             pose: Pose3d::sample(pose, None, 1.0, false, false),
             scale: [1.0; 3],
             played: None,
+            held: None,
             key: 0,
             life: 1,
         };

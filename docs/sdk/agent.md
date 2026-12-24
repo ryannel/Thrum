@@ -477,6 +477,9 @@ In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
 top, width, height in viewport pixels) for its extracted quad. A transparent
 margin can make the changed pixels occupy less of the screen than the quad.
+In a 3D scene a `model/<entity>` entry has the place and turn of the model and
+the box it has on the screen, and `held` when
+[the player holds it](feel.md#hold-something-in-first-person) in front of the eye.
 `focus` identifies the selected node. `focus_highlight` records the node and
 pixel rectangle of its visible highlight. A touch on the modal scrim can
 hide the highlight while leaving the selection and world unchanged.

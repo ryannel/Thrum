@@ -19,6 +19,7 @@ mod draw_shapes;
 #[cfg(all(feature = "dev", feature = "play"))]
 mod engine_shaders;
 mod feature_closure;
+mod first_person;
 #[cfg(feature = "dev")]
 mod frame_costs;
 mod frame_events;

@@ -285,6 +285,10 @@ impl ShaderAsset {
 /// fn valley(scene: &mut Scene) { stage(scene, Camera3d::orbiting_my_character()); }
 /// ```
 #[derive(Clone, Copy)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a scene makes one, once, and a 3D camera holds its kicks"
+)]
 pub enum SceneCamera {
     /// A camera on the 2D world.
     ///
