@@ -1,10 +1,7 @@
 //! Leave one part of the picture out, so that a tool can see what it adds.
 
-use super::{FrameError, FrameHost, FrameWorld, PicturePart, SceneSource};
-use crate::{
-    capabilities::{AmbientOcclusionRequest, GlobalIlluminationRequest, ReflectionsRequest},
-    synthetic::SyntheticScene,
-};
+use super::{FrameError, FrameHost, FrameWorld, PicturePart, SceneSource, SyntheticScene};
+use crate::capabilities::{AmbientOcclusionRequest, GlobalIlluminationRequest, ReflectionsRequest};
 
 /// What a scene asked for before a part was left out.
 #[derive(Clone, Copy, PartialEq)]

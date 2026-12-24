@@ -34,8 +34,8 @@ const SHELL: &str = "thrum-app";
 const ATTACH: Duration = Duration::from_secs(60);
 /// Lines of a scene's own words kept for the message that says why it ended.
 const LAST_WORDS: usize = 12;
-/// Set by this tool for every scene it starts.
-const OURS: [&str; 2] = ["THRUM_ASSET_STORE", "THRUM_DEV_LINK"];
+/// The cooked store a scene reads. A caller may name one that was cooked elsewhere.
+const STORE: &str = "THRUM_ASSET_STORE";
 
 /// A workspace package that is an engine scene.
 #[derive(Debug)]
@@ -246,7 +246,11 @@ impl Package {
             .find_map(|message| message["executable"].as_str())
             .ok_or("Cargo did not name the scene's program")?;
         let output = self.target.join("scenes").join(&self.name);
-        let assets = stages::time("cook_ms", || Assets::cook(&self.folder, &output))?;
+        let cooked = options.iter().find(|(name, _)| name == STORE);
+        let assets = match cooked {
+            Some((_, store)) => Assets::cooked(self.workspace.join(store))?,
+            None => stages::time("cook_ms", || Assets::cook(&self.folder, &output))?,
+        };
         let tools = Server::start(
             &output,
             false,
@@ -262,7 +266,7 @@ impl Package {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
-        // What `./dev scene` sets, unless the caller or the environment already has.
+        // What `./dev scene` sets, unless the options name another.
         let name = self.folder.file_name().unwrap_or_default();
         let parameters = format!("{}.params.json", name.to_string_lossy());
         for (variable, file) in [
@@ -270,12 +274,12 @@ impl Package {
             ("THRUM_MATERIAL", "material.wgsl"),
         ] {
             let file = self.folder.join(file);
-            if std::env::var_os(variable).is_none() && file.is_file() {
+            if file.is_file() {
                 launch.env(variable, file);
             }
         }
         launch.envs(options);
-        launch.env("THRUM_ASSET_STORE", &assets.store);
+        launch.env(STORE, &assets.store);
         tools
             .link
             .as_ref()
@@ -309,7 +313,7 @@ fn launch_options(options: Option<&Value>) -> Result<Vec<(String, String)>> {
         if !name.starts_with("THRUM_") {
             return Err(refuse("is not a scene's option. Their names start with THRUM_").into());
         }
-        if OURS.contains(&name.as_str()) {
+        if name == crate::dev_link::ADDRESS_VARIABLE {
             return Err(refuse("is set by this tool").into());
         }
         let value = match value {
@@ -437,6 +441,22 @@ struct Assets {
 }
 
 impl Assets {
+    /// A store cooked elsewhere, which nothing here cooks again.
+    fn cooked(store: PathBuf) -> Result<Self> {
+        if !store.is_dir() {
+            let message = format!("start: there is no cooked store at {}", store.display());
+            return Err(Refusal::new("invalid-arguments", message)
+                .with("field", format!("options.{STORE}"))
+                .into());
+        }
+        Ok(Self {
+            store,
+            errors: Arc::default(),
+            stop: Arc::default(),
+            watcher: None,
+        })
+    }
+
     fn cook(folder: &Path, output: &Path) -> Result<Self> {
         let source = folder.join("assets");
         let store = output.join("store");

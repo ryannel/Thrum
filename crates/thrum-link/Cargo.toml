@@ -10,6 +10,10 @@ repository = "https://github.com/ryannel/Thrum"
 exclude = ["/tests/"]
 description = "The framing of the link between a running Thrum program and its development tools"
 
+[lib]
+test = false
+doctest = false
+
 [dependencies]
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 serde = { version = "1.0.228", features = ["derive"] }

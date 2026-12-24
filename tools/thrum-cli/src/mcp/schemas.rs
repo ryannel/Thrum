@@ -167,7 +167,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "options",
-                    json!({"type": "object", "description": "An engine scene's launch options, by the THRUM_ names in its README, such as {\"THRUM_WATER_WALK\": \"reef\"}. What it can change while it runs is in `settings`."}),
+                    json!({"type": "object", "additionalProperties": true, "description": "An engine scene's launch options, by the THRUM_ names in its README, such as {\"THRUM_WATER_WALK\": \"reef\"}. What it can change while it runs is in `settings`."}),
                     false,
                 ),
                 (
@@ -614,7 +614,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "frame_costs",
-            "What one pictured frame cost: rule and host times and GPU passes, then sprites and sheets in 2D. In 3D, time by system, what culling kept, what the renderer chose and why, and memory by owner.",
+            "What one pictured frame cost: rule and host times and GPU passes, then sprites and sheet memory in 2D. In 3D, time by system, what culling kept, what the renderer chose and why, and memory by owner.",
             vec![
                 ("operation", choice("read (default) returns one picture's report and needs session and submission. start keeps costs for later pictures. stop ends that.",
                     &["read", "start", "stop"]).with_default("read"), false),

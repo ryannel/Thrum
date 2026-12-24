@@ -89,6 +89,21 @@ nothing. Forgetting `hardware_requests` or `prefer_apple_tile_with` silently tur
 `Offscreen<G>` draws into a texture. It shows what the game draws and proves nothing about windows, display timing or
 colour on a panel.
 
+### The tools reach a scene through one link
+
+`link::serve` answers `thrum mcp` for any `LinkedScene` drawing into an `Offscreen<G>`, in the messages an SDK game already
+speaks (`crates/thrum-link` holds the framing, the picture's encoding and the cost report that both share). A scene that asks for
+its window instead is refused when the tools started it, so an agent's run can never open one. Only the `dev-link` feature
+builds the link, and no scene selects that feature itself.
+
+The clock is held until a request moves it. **A picture first draws until what builds up over frames has settled**, or it
+would show a half-lit scene and blame the setting that was just changed. The frame that a picture shows is the frame its costs
+describe, so a picture that steps draws the settling frames before the last tick.
+
+A pixel is explained by drawing the scene again without one part at a time. The scene is prepared again for each part and once
+more at the end, and what moved between the two whole pictures is the noise that an effect has to exceed. Parts that would
+change what the scene is, such as the water or the Sun, are not left out.
+
 ### The sky kit starts from the standard look
 
 `SkyGame::new(controls, camera, update)` begins with `Look::standard()`, and `with_look` replaces it. The kit prints what each

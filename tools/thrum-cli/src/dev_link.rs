@@ -8,7 +8,7 @@ use std::{
 
 use serde_json::Value;
 
-const ADDRESS_VARIABLE: &str = "THRUM_DEV_LINK";
+pub(crate) const ADDRESS_VARIABLE: &str = "THRUM_DEV_LINK";
 
 /// One private loopback endpoint to hand to a launched development game.
 pub struct Listener(TcpListener);

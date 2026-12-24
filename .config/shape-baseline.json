@@ -89,7 +89,7 @@
       "version": 2,
       "files": {
         "crates/thrum-app/src/app/profile_recording.rs": 2,
-        "crates/thrum-app/src/sky.rs": 4,
+        "crates/thrum-app/src/sky.rs": 2,
         "crates/thrum-app/src/sky/capture.rs": 2,
         "crates/thrum-app/src/sky/live_capture.rs": 1,
         "crates/thrum-render/src/capabilities.rs": 1,

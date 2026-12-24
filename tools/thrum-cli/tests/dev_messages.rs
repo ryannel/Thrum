@@ -15,11 +15,13 @@ fn book_requests_match_the_dev_link_in_both_directions() {
     let expected = decoder(&source, &seat);
     let documented = book(&chapter);
     assert_eq!(documented, expected);
-    let version = source
+    let version = fs::read_to_string(root.join("crates/thrum-link/src/lib.rs"))
+        .expect("read the link's framing")
         .lines()
-        .find_map(|line| line.strip_prefix("pub(crate) const VERSION: u32 = "))
+        .find_map(|line| line.strip_prefix("pub const VERSION: u32 = "))
         .expect("dev link version declaration")
-        .trim_end_matches(';');
+        .trim_end_matches(';')
+        .to_owned();
     assert!(chapter.contains(&format!("| Request (v{version}) |")));
 
     let extra_code = source.replacen("    Status,", "    Status,\n    Planted,", 1);

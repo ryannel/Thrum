@@ -833,7 +833,7 @@ impl TestGame {
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
             )),
-            Request::Pixel { x, y, parts } => self.ask_pixel(id, [x, y], parts),
+            Request::Pixel { x, y, parts } => self.ask_pixel(id, [x, y], parts.unwrap_or(true)),
             Request::FrameCosts {
                 operation,
                 gpu,

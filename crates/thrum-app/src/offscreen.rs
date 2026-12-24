@@ -23,7 +23,7 @@ use thrum_render::{
 use crate::{Game, GameError, Gpu, WorldLink, game::apply_frame_edits};
 
 pub mod clock;
-#[cfg(all(feature = "dev-link", target_os = "macos"))]
+#[cfg(feature = "dev-link")]
 pub mod pixel;
 pub mod thread_policy;
 pub use crate::capture_writer as writer;

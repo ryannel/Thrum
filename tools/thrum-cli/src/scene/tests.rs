@@ -79,7 +79,7 @@ fn launch_options_are_the_scenes_own_variables() {
     );
     for (options, reason) in [
         (json!({"PATH": "/tmp"}), "start with THRUM_"),
-        (json!({"THRUM_ASSET_STORE": "/tmp"}), "set by this tool"),
+        (json!({"THRUM_DEV_LINK": "127.0.0.1:1"}), "set by this tool"),
         (json!({"THRUM_WATER_WALK": [1]}), "text or a number"),
     ] {
         let refused = launch_options(Some(&options)).unwrap_err().to_string();

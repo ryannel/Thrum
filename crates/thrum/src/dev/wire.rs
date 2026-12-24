@@ -51,9 +51,9 @@ pub(crate) enum Request {
     Pixel {
         x: u32,
         y: u32,
-        /// Draw the game without one part of its picture at a time as well.
-        #[serde(default = "with_parts")]
-        parts: bool,
+        /// Draw the game without one part of its picture at a time as well. True unless it says no.
+        #[serde(default)]
+        parts: Option<bool>,
     },
     FrameCosts {
         #[serde(default)]
@@ -212,10 +212,6 @@ pub(crate) enum Request {
         library: String,
         pass: Value,
     },
-}
-
-fn with_parts() -> bool {
-    true
 }
 
 /// A pixel an agent asked about, until the host has drawn the answer.
