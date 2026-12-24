@@ -17,7 +17,7 @@
         let hv = light.direction_to_light.xyz+v;
         h = v;
         if dot(hv,hv)>0.000001 { h = normalize(hv); }
-        fresnel_power = pow(clamp(1.0-dot(v,h),0.0,1.0),5.0);
+        fresnel_power = surface_sheen*pow(clamp(1.0-dot(v,h),0.0,1.0),5.0);
     }
     // Smooth interpolation can put a shading normal behind V on the visible
     // face: a front-facing triangle, or either face of a two-sided material

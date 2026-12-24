@@ -619,6 +619,11 @@ impl ShadowBounds {
             .then_some(Self { min, max })
     }
 
+    /// Its lowest corner and its highest.
+    #[must_use]
+    pub const fn corners(self) -> [[f32; 3]; 2] {
+        [self.min, self.max]
+    }
     /// Smallest box containing both inputs.
     #[must_use]
     pub fn union(self, other: Self) -> Self {
