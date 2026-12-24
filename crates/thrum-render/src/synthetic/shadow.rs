@@ -223,7 +223,15 @@ impl CasterBox {
     /// The box in the world that holds all of it at every moment of the tick, or `None` for a row
     /// that casts nothing.
     fn world(self, instance: &InstanceRecord) -> Option<ShadowBounds> {
-        if !instance.is_active() || !instance.casts_shadow() {
+        if !instance.casts_shadow() {
+            return None;
+        }
+        self.filled(instance)
+    }
+
+    /// The box in the world that holds a row at every moment of the tick, whether or not it casts.
+    pub(super) fn filled(self, instance: &InstanceRecord) -> Option<ShadowBounds> {
+        if !instance.is_active() {
             return None;
         }
         let vector = |row: &[f32; 4]| Vec3::new(row[0], row[1], row[2]);

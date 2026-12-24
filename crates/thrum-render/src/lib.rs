@@ -45,6 +45,7 @@ pub mod live_shaders;
 pub mod look;
 pub mod memory;
 mod pass_key;
+pub mod pick;
 pub mod present;
 mod records;
 #[doc(hidden)]

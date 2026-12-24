@@ -53,6 +53,12 @@ impl CookedFrames {
             .ok_or(Missing::Frame)
     }
 
+    /// The place of each frame in the table, and its size.
+    pub(super) fn sizes(&self) -> impl Iterator<Item = (u32, [u32; 2])> {
+        let frames = self.slots.iter().flat_map(|slot| slot.by_name.values());
+        frames.map(|frame| (frame.index, frame.size))
+    }
+
     pub(super) fn view(&self, slot: usize) -> Option<&wgpu::TextureView> {
         self.slots.get(slot)?.view.as_ref()
     }
