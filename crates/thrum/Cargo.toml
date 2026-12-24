@@ -28,7 +28,7 @@ multiplayer = ["dep:thrum-network", "dep:thrum-transport", "dep:sha2", "dep:getr
 creation-counters = ["play", "thrum-render/creation-counters"]
 dev = ["dep:thrum-link", "dep:thrum-playtest", "dep:web-time", "thrum-transport?/conditioner", "thrum-app?/dev-link"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
-play = ["thrum-link?/picture", "dep:thrum-animation", "dep:thrum-app", "thrum-app/gamepad", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
+play = ["thrum-link?/picture", "dep:thrum-animation", "dep:thrum-app", "thrum-app/gamepad", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-render", "dep:bytemuck", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
 
 [dependencies]
 thrum-animation = { version = "=0.1.0", path = "../thrum-animation", optional = true }
@@ -46,6 +46,7 @@ thrum-sim2d = { version = "=0.1.0", path = "../thrum-sim2d" }
 thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 thrum-audio = { version = "=0.1.0", path = "../thrum-audio", optional = true }
 glam = { version = "0.33.12", default-features = false, features = ["std"] }
+bytemuck = { version = "1.25.2", features = ["derive"], optional = true }
 smallvec = "1.16.4"
 ron = "0.12.2"
 serde = { version = "1.0.228", features = ["derive"] }

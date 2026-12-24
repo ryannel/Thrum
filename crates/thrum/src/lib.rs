@@ -67,6 +67,10 @@ pub use error::{Diagnostic, Error, Result};
 pub use frame::SceneRequest;
 pub use frame::camera::Camera2d;
 pub use frame::camera3d::{Camera3d, Ray3d};
+pub use frame::draw3d::{
+    BurstDraw3d, DecalDraw, Draw3d, DrawnBurst3d, DrawnDecal, DrawnLine3d, DrawnLineKind3d,
+    EmitDraw3d, LightDraw3d, LineDraw3d, TracerDraw, TrailDraw,
+};
 pub use frame::figure::{Figure, FigureLook, FootLook};
 pub use frame::held::HeldModel;
 pub use frame::input::Key;
@@ -78,6 +82,7 @@ pub use frame::look::{
     Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
 pub use frame::model::{Material, Model, ModelAsset, ModelClip, ModelLook, Play, ShownModel};
+pub use frame::particle::deep::DrawnParticle3d;
 pub use frame::particle::{DrawnParticle, EmitDraw};
 pub use frame::rendering::{Contact, Edges, GivesWay, Look};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
@@ -291,8 +296,8 @@ pub mod prelude {
         Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding,
         Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned,
         ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d, ContactKind,
-        Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities,
-        Entity, Error, Event, Events, Family, Figure, Frame, Game, Ground, Heading, Id,
+        Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, Draw3d, EffectAsset, Emit,
+        Entities, Entity, Error, Event, Events, Family, Figure, Frame, Game, Ground, Heading, Id,
         InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d,
         Light3d, Lighting2d, List, LocalActions, Look, Mark, Material, Mix, Model, ModelAsset,
         ModelClip, Music, MusicAsset, MusicLayer, MyInput, MyOffer, Num, Offer, OfferId,

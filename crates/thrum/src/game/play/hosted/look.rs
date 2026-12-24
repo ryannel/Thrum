@@ -64,6 +64,7 @@ fn order(parts: impl Iterator<Item = GivesWay>) -> Order {
             GivesWay::Air => Part::Air,
             GivesWay::LampShadows => Part::LampShadows,
             GivesWay::Contact => Part::Contact,
+            GivesWay::Particles => Part::Effects,
             GivesWay::Reflections => Part::Reflections,
         })
         .collect();
@@ -80,11 +81,8 @@ mod tests {
             Look::standard().drawn(),
             Drawn {
                 sampling: Sampling::Governed,
-                // Every part that the SDK's scenes have, in the engine's own order.
-                gives_way: Order::new(&Part::ALL.map(|part| match part {
-                    Part::Effects => Part::Size,
-                    part => part,
-                })),
+                // Every part, in the engine's own order.
+                gives_way: Order::STANDARD,
                 camera_chain: Drawn::standard().camera_chain.with_eye(),
                 ..Drawn::standard()
             }

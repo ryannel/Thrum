@@ -17,6 +17,7 @@ use thrum_render::{
 };
 
 use super::{RunningGame, Source, World, solids::Solids};
+use crate::frame::draw3d::UsesDraw3d;
 
 pub(super) const fn config(gpu: &Gpu<'_>) -> FrameConfig {
     FrameConfig {
@@ -244,12 +245,21 @@ impl Source {
         extent: [u32; 2],
     ) -> Result<SceneFrame, FrameError> {
         let solids = self.solids()?;
+        if let Some(drawn) = &self.drawn3d {
+            let game = self.game.borrow_mut();
+            let uses = |uses: Option<&UsesDraw3d>| uses.map(|uses| uses.thrown.set(drawn.thrown()));
+            game.screen.with_value::<UsesDraw3d, _>(uses);
+        }
         let seconds = self
             .draw(source, alpha, extent)
             .map_err(FrameError::Scene)?;
         self.show_props(source, alpha);
         let mut frame = solids.frame(&self.game.borrow_mut(), extent)?;
         frame.view = frame.view.with_picture_seconds(seconds);
+        if let Some(drawn) = &self.drawn3d {
+            let game = self.game.borrow_mut();
+            drawn.write(&game, &self.assets.catalog);
+        }
         Ok(frame)
     }
 

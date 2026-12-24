@@ -173,8 +173,8 @@ fn noises(
 }
 ```
 
-In a 3D scene `at` takes a `Vec3`, or three numbers for a place only this screen knows, and a `Sound` on an entity
-follows its `Transform3d`. The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without
+In a 3D scene `at` takes a `Vec3`, three numbers for a place only this screen knows, or a
+`Spot3d::on(gun, MUZZLE)` for a point of a model, and a `Sound` on an entity follows its `Transform3d`. The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without
 a word from you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
 muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D scene has 16.
 
@@ -282,7 +282,8 @@ A test needs no device. After a picture, the test screen reports what it said:
   its `sound`, its place `at` or, in a 3D scene, `at3d` (both `None` for a sound heard as it is), `radius`,
   `volume`, `pitch`, `limit`, and `muffle` for what a wall takes.
 - `screen.unheard()` lists each `UnheardSound` since the last read: a play that was not heard, with its `sound` and
-  `why`. A test has no recordings, so it knows of a play that was out of range or past a limit of zero.
+  `why`. A test has no recordings, so it knows of a play that was out of range, past a limit of
+  zero or on an entity with no place.
 - `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at` or `at3d`,
   the `volume`, `pitch` and `muffle` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
 - `screen.music()` returns the `PlayingMusic`: the `track` said and each layer's volume in `layers`.

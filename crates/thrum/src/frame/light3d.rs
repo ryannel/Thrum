@@ -151,12 +151,12 @@ struct Dressing {
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct LightLook3d {
-    /// The entity whose [`Light3d`] this is.
+    /// The entity whose [`Light3d`] this is, or `None` for one that [`Draw3d`](crate::Draw3d) drew.
     ///
     /// ```
-    /// fn whose(light: &thrum::LightLook3d) -> thrum::Entity { light.entity }
+    /// fn drawn(light: &thrum::LightLook3d) -> bool { light.entity.is_none() }
     /// ```
-    pub entity: Entity,
+    pub entity: Option<Entity>,
     /// The world place the light leaves from, at the pose this picture shows.
     ///
     /// ```
@@ -202,6 +202,33 @@ pub struct LightLook3d {
 }
 
 impl LightLook3d {
+    /// A light that a frame function drew at a place, or `None` for one that gives no light.
+    pub(crate) fn drawn(light: &Light3d, at: [f32; 3], toward: [f32; 3]) -> Option<Self> {
+        let (lumens, reach) = (light.lumens.float(), light.reach.float());
+        if !(lumens > 0.0 && lumens.is_finite() && reach > 0.0 && reach.is_finite()) {
+            return None;
+        }
+        let half = BARE_BULB / 2.0;
+        Some(Self {
+            entity: None,
+            at,
+            color: light.color.unwrap_or(Color::WHITE),
+            lumens,
+            reach,
+            toward: light.cone.map(|_| toward),
+            angle: turn_of(light),
+            body: [[half, 0.0, 0.0], [0.0, half, 0.0], [0.0, 0.0, half]],
+            surface: surface(Solid::Sphere, [BARE_BULB; 3]),
+            glow: false,
+        })
+    }
+
+    /// How much it matters to a picture taken from `eye`.
+    pub(crate) fn matters(&self, eye: [f32; 3]) -> f32 {
+        let away: f32 = (0..3).map(|i| (self.at[i] - eye[i]).powi(2)).sum();
+        self.lumens / (1.0 + away)
+    }
+
     /// The intensity along the middle of the light, in candela.
     pub(crate) fn candela(&self) -> f32 {
         // The light a cone holds: whole to its inner angle, then falling as the square of the
@@ -259,8 +286,22 @@ impl ScreenLights3d {
         self.dressing.clear();
     }
 
-    /// Gather this picture's lights. Returns the diagnostic to publish.
-    pub(crate) fn gather(&mut self, scene: &LightScene3d<'_>) -> Option<String> {
+    /// Gather this picture's lights: the lamps of the world, up to the most a picture shows, and
+    /// after those that are lit the `drawn` ones, which take no lamp's place. Returns the
+    /// diagnostic to publish.
+    pub(crate) fn gather(
+        &mut self,
+        scene: &LightScene3d<'_>,
+        drawn: &[LightLook3d],
+    ) -> Option<String> {
+        let diagnostic = self.gather_lamps(scene);
+        self.lights
+            .splice(self.lit..self.lit, drawn.iter().copied());
+        self.lit += drawn.len();
+        diagnostic
+    }
+
+    fn gather_lamps(&mut self, scene: &LightScene3d<'_>) -> Option<String> {
         self.lights.clear();
         let page = scene.page;
         self.index.update(page);
@@ -290,10 +331,7 @@ impl ScreenLights3d {
             return None;
         }
         // Keep the lights that matter most where the picture is taken from.
-        let matters = |light: &LightLook3d| {
-            let away: f32 = (0..3).map(|i| (light.at[i] - scene.eye[i]).powi(2)).sum();
-            light.lumens / (1.0 + away)
-        };
+        let matters = |light: &LightLook3d| light.matters(scene.eye);
         self.lights[..self.lit].sort_by(|a, b| {
             matters(b)
                 .total_cmp(&matters(a))
@@ -366,7 +404,7 @@ fn shown(
         .or_else(|| model.map(|model| own.material(model.material).color))
         .unwrap_or(Color::WHITE);
     Some(LightLook3d {
-        entity,
+        entity: Some(entity),
         at,
         color,
         lumens: if out { 0.0 } else { lumens },
@@ -374,9 +412,7 @@ fn shown(
         toward: light
             .cone
             .map(|_| pose.rotation.rotate(crate::vec3(0, 0, -1)).f32()),
-        angle: light.cone.map_or(std::f32::consts::TAU, |angle| {
-            angle.turns_f32().rem_euclid(1.0) * std::f32::consts::TAU
-        }),
+        angle: turn_of(light),
         body: std::array::from_fn(|axis| {
             let mut unit = [0; 3];
             unit[axis] = 1;
@@ -395,6 +431,13 @@ fn shown(
         }),
         surface: surface(solid, size),
         glow,
+    })
+}
+
+/// The angle between the sides of a light's cone in radians, a full turn for one all round.
+fn turn_of(light: &Light3d) -> f32 {
+    light.cone.map_or(std::f32::consts::TAU, |angle| {
+        angle.turns_f32().rem_euclid(1.0) * std::f32::consts::TAU
     })
 }
 

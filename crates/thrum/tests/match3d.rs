@@ -130,7 +130,7 @@ fn a_predicted_walk_over_a_hill_agrees_and_a_late_joiner_meets_the_raised_wall()
         let off = [seen[0] - x, seen[1] - y - 1.0, seen[2] - z];
         assert!(off.iter().all(|axis| axis.abs() < 1e-3), "{off:?}");
         let lamps = peer.screen().lights3d();
-        let lamp = lamps.iter().find(|lamp| lamp.entity == hat);
+        let lamp = lamps.iter().find(|lamp| lamp.entity == Some(hat));
         let hums = peer.screen().sounding();
         let hum = hums.iter().find(|hum| hum.entity == hat);
         let hum = hum.and_then(|hum| hum.at3d).map(Vec3::f32);

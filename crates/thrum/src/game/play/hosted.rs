@@ -32,6 +32,7 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+pub(in crate::game) mod drawn3d;
 mod level_models;
 mod look;
 mod meshes;
@@ -542,6 +543,7 @@ impl Hosted {
                     .map(thrum_asset_gpu::CookedAssets::lease);
             }
         }
+        let (drawn, drawer) = drawn3d::prepare(&game.borrow_mut(), contribution.as_ref()).unzip();
         let solids = {
             let game = game.borrow_mut();
             game.is_3d()
@@ -550,6 +552,7 @@ impl Hosted {
         let source = Source {
             game,
             solids,
+            drawn3d: drawn,
             clock: Cell::new(Duration::ZERO),
             drawn: Cell::new(false),
             picture: None,
@@ -607,8 +610,9 @@ impl Hosted {
             )
             .await?
         };
-        if let Some(contribution) = contribution {
-            host.set_scene_contribution(Box::new(contribution))?;
+        let cooked = contribution.map(drawn3d::boxed);
+        if let Some(contribution) = drawn3d::together(cooked, drawer) {
+            host.set_scene_contribution(contribution)?;
         }
         host.finish_preparation();
         Ok(Prepared::inline(host))
@@ -1959,6 +1963,8 @@ impl InlineWorld for World {
 pub(super) struct Source {
     game: SceneState<RunningGame>,
     solids: Option<solids::Solids>,
+    /// Hands what `Draw3d` drew to the contribution that shows it, in a game that takes it.
+    drawn3d: Option<Box<dyn drawn3d::Write>>,
     /// The screen's clock at the last picture.
     clock: Cell<Duration>,
     /// This host frame has drawn a picture.
