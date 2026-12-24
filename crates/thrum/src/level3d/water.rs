@@ -60,9 +60,7 @@ impl GroundPoint {
         self.z.write(writer);
     }
 
-    fn read(
-        input: &mut DataReader<'_, '_>,
-    ) -> std::result::Result<Self, crate::data::InvalidData> {
+    fn read(input: &mut DataReader<'_, '_>) -> std::result::Result<Self, crate::data::InvalidData> {
         Ok(Self {
             x: Num::read(input)?,
             z: Num::read(input)?,

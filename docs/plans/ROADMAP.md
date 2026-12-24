@@ -20,6 +20,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
   It is drawn with the standard look, with lamps that stop at walls on every device and a sky that can be hazy, dusk or
   night ([light a 3D scene](../sdk/light3d.md)). It holds an even rate by itself, and says which part of the picture gave way.
+- **A 3D game can have a lake and a river.** Two calls pour them. The river cuts its own bed in the scene's hills, and a rule asks
+  how high and deep the water is and where it runs ([weather, lakes and rivers](../sdk/outdoors.md)).
 - **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
   installed tool and its book, went from an empty folder to a finished marble course in 36 minutes: rigid bodies, sound,
   checkpoints, a saved best time and seven tests, on a Mac that other builds kept busy.
@@ -53,7 +55,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 | Light | Bounced light on devices without rays. In Chrome a person in front of a lamp is nearly black, and a sealed room still takes the sky's light | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
 | Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Feet that hold on anyone's clips, jump clips, waving, holding and looking ([design](next/people.md)) | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there. Things under a closed deck of cloud as bright as that sky lights them, and cloud shaders that compile in seconds, where the first start in Chrome takes a minute | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Rain, woods, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) that are there. Things under a closed deck of cloud as bright as that sky lights them, and cloud shaders that compile in seconds, where the first start in Chrome takes a minute | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 

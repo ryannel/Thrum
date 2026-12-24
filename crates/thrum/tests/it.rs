@@ -80,7 +80,6 @@ mod carried_rider;
 mod content_fields;
 mod followed_moves;
 mod level3d;
-mod water3d;
 mod level_contacts;
 mod level_content;
 mod level_depth;
@@ -93,6 +92,7 @@ mod outside_rules;
 mod placed_glyphs;
 mod refused_glyph;
 mod tiled_geometry;
+mod water3d;
 
 fn fixture(binary: &str, args: &[&str]) -> Output {
     let output = Command::new(binary)

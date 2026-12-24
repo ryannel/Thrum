@@ -386,7 +386,7 @@ fn validate(grid: &Grid, d: &Declaration, p: &Profile, closed: bool) -> Result<(
         p.imbalance,
         p.wet_depth,
         p.join_length,
-        p.chop.chop,
+        p.chop.height,
         p.chop.depth_limit,
     ];
     if positive.iter().any(|&v| bad(v) || v <= 0.0)

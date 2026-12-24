@@ -11,8 +11,8 @@ use std::{
 };
 #[cfg(target_os = "macos")]
 use thrum_water_model::{
-    Bed, Body, BodyKind, Chart, ChartSamples, Chop, FlowBands, FlowBandsProfile, FlowSample, Gauge, Map,
-    River, Stage,
+    Bed, Body, BodyKind, Chart, ChartSamples, Chop, FlowBands, FlowBandsProfile, FlowSample, Gauge,
+    Map, River, Stage,
 };
 
 /// A survey on one lattice. Every list holds one entry per bed sample, x fastest.

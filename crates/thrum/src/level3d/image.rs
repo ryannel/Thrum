@@ -90,7 +90,11 @@ impl Solid {
                 } else {
                     Terrain::plain()
                 };
-                let soils: u64 = if kind == SOIL_TERRAIN { value(input)? } else { 0 };
+                let soils: u64 = if kind == SOIL_TERRAIN {
+                    value(input)?
+                } else {
+                    0
+                };
                 let layer = value(input)?;
                 let cell = value(input)?;
                 let width = usize::try_from(word(input)?).map_err(|_| StateDecodeError::Limit)?;

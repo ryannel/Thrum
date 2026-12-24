@@ -2203,8 +2203,13 @@ impl SceneSource<Arc<PublicationPage>> for Source {
             .map_or_else(ExtractReport::default, |solids| {
                 let mut game = self.game.borrow_mut();
                 let report = solids.extract(into, page, &game);
-                let water = self.outdoors.as_ref().and_then(outdoors::Outdoors::take_notice);
-                game.storage.notices.extend(solids.take_notice().into_iter().chain(water));
+                let water = self
+                    .outdoors
+                    .as_ref()
+                    .and_then(outdoors::Outdoors::take_notice);
+                game.storage
+                    .notices
+                    .extend(solids.take_notice().into_iter().chain(water));
                 report
             })
     }

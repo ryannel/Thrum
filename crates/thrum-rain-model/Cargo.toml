@@ -15,7 +15,7 @@ exclude = ["/tests/", "/benches/", "/examples/"]
 doctest = false
 
 [dependencies]
-glam = { version = "=0.33.12", default-features = false, features = ["std", "f64"] }
+glam = { version = "0.33.12", default-features = false, features = ["std", "f64"] }
 thrum-cloud-model = { version = "=0.1.0", path = "../thrum-cloud-model" }
 thrum-water-model = { version = "=0.1.0", path = "../thrum-water-model" }
 

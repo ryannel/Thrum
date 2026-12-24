@@ -85,7 +85,7 @@ pub fn key_for_version(grid: &Grid, d: &Declaration, p: &Profile, version: u32) 
         p.wet_depth,
         p.dry_margin,
         p.join_length,
-        p.chop.chop,
+        p.chop.height,
         p.chop.depth_limit,
         p.least_fall,
         p.steepest_slope,

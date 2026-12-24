@@ -315,9 +315,9 @@ pub mod prelude {
         Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d,
         Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset,
         Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
-        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather, With,
-        WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2,
-        vec3,
+        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather,
+        With, WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id,
+        vec2, vec3,
     };
     pub use crate::{
         Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,

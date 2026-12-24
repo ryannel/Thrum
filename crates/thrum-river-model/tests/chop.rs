@@ -134,7 +134,13 @@ fn the_law_s_edges_rest_the_cap_and_the_bands() {
     // The gains are the heights over each band's own rms.
     let g = profile.chop.gains(0.4, 1.2, MANNING);
     let h = profile.chop.heights(0.4, 1.2, MANNING);
-    assert_eq!(g, [h[0] / profile.chop.band_rms[0], h[1] / profile.chop.band_rms[1]]);
+    assert_eq!(
+        g,
+        [
+            h[0] / profile.chop.band_rms[0],
+            h[1] / profile.chop.band_rms[1]
+        ]
+    );
 }
 
 #[test]

@@ -23,7 +23,7 @@ workspace = true
 
 [dev-dependencies]
 thrum-fixtures = { path = "../thrum-fixtures" }
-divan = "=0.1.21"
+divan = "0.1.21"
 
 [[bench]]
 name = "surf"

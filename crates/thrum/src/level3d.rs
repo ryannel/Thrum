@@ -20,8 +20,8 @@ use crate::{
     vec3,
 };
 
-mod image;
 mod flooded;
+mod image;
 mod shapes;
 mod shown;
 mod soil;
@@ -1356,10 +1356,14 @@ impl Held {
     /// What was found wrong with a function of heights since it was first asked.
     pub(crate) fn fault(&self) -> Option<Error> {
         let floor = self.built.floor.land.iter();
-        let loaded = self.recipe.pieces.iter().filter_map(|piece| match &piece.solid {
-            Solid::Terrain(terrain, _) => Some(terrain),
-            _ => None,
-        });
+        let loaded = self
+            .recipe
+            .pieces
+            .iter()
+            .filter_map(|piece| match &piece.solid {
+                Solid::Terrain(terrain, _) => Some(terrain),
+                _ => None,
+            });
         floor.chain(loaded).find_map(Terrain::found)
     }
 

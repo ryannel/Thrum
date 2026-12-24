@@ -67,7 +67,11 @@ impl Flooded {
         waters: impl Iterator<Item = &'w Water> + Clone,
     ) -> Result<Self> {
         let survey = Survey::of(terrain, waters)?;
-        let heights = survey.ground.iter().map(|&metres| rounded(metres).0).collect();
+        let heights = survey
+            .ground
+            .iter()
+            .map(|&metres| rounded(metres).0)
+            .collect();
         let lattice = Lattice::of(&survey);
         Ok(Self {
             key,
@@ -160,12 +164,10 @@ impl Flooded {
         let height = mixed(&|corner| Num::from(self.lattice.level[corner.water]));
         let depth = height - mixed(&|corner| corner.ground);
         // Beyond the shore there is no level, and what is not a number is not deep.
-        if !(depth > 0) {
+        if depth.float().is_nan() || depth <= 0 {
             return None;
         }
-        let flow = |axis: usize| {
-            mixed(&|corner| Num::from(self.lattice.flow[corner.water][axis]))
-        };
+        let flow = |axis: usize| mixed(&|corner| Num::from(self.lattice.flow[corner.water][axis]));
         Some(WaterAt {
             height,
             depth,
@@ -188,7 +190,11 @@ impl Lattice {
             for column in 0..cells(self.width) {
                 let first = row * self.width + column;
                 let corners = [first, first + 1, first + self.width, first + self.width + 1];
-                let part = corners.map(|at| self.shore[at].min(1.0)).iter().sum::<f32>() / 4.0;
+                let part = corners
+                    .map(|at| self.shore[at].min(1.0))
+                    .iter()
+                    .sum::<f32>()
+                    / 4.0;
                 let at = (row + self.first[1]) * (across - 1) + column + self.first[0];
                 #[expect(
                     clippy::cast_possible_truncation,
@@ -208,7 +214,12 @@ impl Lattice {
         let around = whole_cells(SHORE_REACH / survey.cell).max(2);
         let mut low = [survey.width, survey.depth];
         let mut high = [0, 0];
-        for (index, _) in survey.level.iter().enumerate().filter(|(_, wet)| wet.is_some()) {
+        for (index, _) in survey
+            .level
+            .iter()
+            .enumerate()
+            .filter(|(_, wet)| wet.is_some())
+        {
             let at = [index % survey.width, index / survey.width];
             for axis in 0..2 {
                 low[axis] = low[axis].min(at[axis].saturating_sub(around));
@@ -250,9 +261,14 @@ impl Lattice {
             first: low,
             width,
             depth,
-            level: level.into_iter().map(|level| level.map_or(f32::NAN, narrow)).collect(),
+            level: level
+                .into_iter()
+                .map(|level| level.map_or(f32::NAN, narrow))
+                .collect(),
             wet,
-            flow: (0..count).map(|at| survey.flow[index(at)].map(narrow)).collect(),
+            flow: (0..count)
+                .map(|at| survey.flow[index(at)].map(narrow))
+                .collect(),
             slope: kept(&survey.slope),
             breadth: narrow(survey.breadth),
             shore,
@@ -283,7 +299,11 @@ fn shore(
     ];
     for forward in [true, false] {
         for turn in 0..width * depth {
-            let at = if forward { turn } else { width * depth - 1 - turn };
+            let at = if forward {
+                turn
+            } else {
+                width * depth - 1 - turn
+            };
             for (dx, dz, long) in steps {
                 let (dx, dz) = if forward { (-dx, -dz) } else { (dx, dz) };
                 let beside = (at % width)

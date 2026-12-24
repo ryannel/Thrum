@@ -7,7 +7,7 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 
 use super::{
     Terrain,
-    water::{Kind, GroundPoint, Water},
+    water::{GroundPoint, Kind, Water},
 };
 use crate::{Error, Num};
 
@@ -42,7 +42,9 @@ pub(super) enum Report {
         deepest: f64,
     },
     /// At each point the course was given with: level, slope and speed in the middle.
-    River { points: Vec<(GroundPoint, [f64; 3])> },
+    River {
+        points: Vec<(GroundPoint, [f64; 3])>,
+    },
 }
 
 impl Report {
@@ -122,9 +124,8 @@ impl Survey {
         let mut rims = Vec::new();
         for water in waters.clone() {
             if let Kind::Lake { at, dug, .. } = &water.kind {
-                let rim = dug.map(|(radius, depth)| {
-                    survey.dig(at.metres(), metres(radius), metres(depth))
-                });
+                let rim = dug
+                    .map(|(radius, depth)| survey.dig(at.metres(), metres(radius), metres(depth)));
                 rims.push(rim);
             }
         }
@@ -365,7 +366,10 @@ impl Survey {
                     let (dx, dz) = (sample.at[0] - x, sample.at[1] - z);
                     Metres(dx * dx + dz * dz)
                 };
-                let near = samples.iter().min_by_key(far).expect("a course has samples");
+                let near = samples
+                    .iter()
+                    .min_by_key(far)
+                    .expect("a course has samples");
                 (place, [near.level, near.slope, near.speed])
             })
             .collect();
@@ -404,9 +408,7 @@ impl Survey {
             let before = line[line.len() - 2];
             let towards = [(end[0] - before[0]), (end[1] - before[1])];
             let steps = whole(8.0 * width / step);
-            let on = |count: usize| {
-                [0, 1].map(|axis| end[axis] + towards[axis] * count as f64)
-            };
+            let on = |count: usize| [0, 1].map(|axis| end[axis] + towards[axis] * count as f64);
             let Some(out) = (0..steps).find(|count| inside(on(*count)) < -width) else {
                 return false;
             };
@@ -416,11 +418,12 @@ impl Survey {
         line.reverse();
         let enters = leaves(&mut line);
         line.reverse();
-        let first = line.iter().position(|at| inside(*at) >= -width).unwrap_or(0);
+        let first = line
+            .iter()
+            .position(|at| inside(*at) >= -width)
+            .unwrap_or(0);
         line.drain(..first);
-        let water = |at: [f64; 2]| {
-            self.nearest(at).and_then(|index| self.level[index])
-        };
+        let water = |at: [f64; 2]| self.nearest(at).and_then(|index| self.level[index]);
         // Where it starts in other water, its own surface begins where it leaves that, and what is
         // before the last of it is not the river's.
         let run_on = whole(2.5 * width / step);
@@ -637,7 +640,11 @@ impl Survey {
     /// Shape the ground beside a river and set its water on it.
     fn cut(&mut self, samples: &[Sample], width: f64, depth: f64) {
         let crest = 2.5 * self.cell;
-        let highest = self.ground.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let highest = self
+            .ground
+            .iter()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max);
         let lowest = self.ground.iter().copied().fold(f64::INFINITY, f64::min);
         // For each height, how far along the course the nearest of it is, and how far from it.
         let mut near = vec![(f64::INFINITY, 0.0); self.ground.len()];
@@ -749,14 +756,20 @@ enum Source {
     Spring,
     Edge,
     /// Standing water at a level, up to and including a sample.
-    Water { level: f64, until: usize },
+    Water {
+        level: f64,
+        until: usize,
+    },
 }
 
 #[derive(Clone, Copy)]
 enum End {
     Edge,
     /// Standing or running water from this sample on, with its level there.
-    Water { level: f64, from: usize },
+    Water {
+        level: f64,
+        from: usize,
+    },
 }
 
 struct Sample {
@@ -862,7 +875,9 @@ fn curve(along: &[GroundPoint], step: f64) -> Vec<[f64; 2]> {
         while long - from >= wait {
             from += wait;
             wait = step;
-            even.push([0, 1].map(|axis| pair[0][axis] + (pair[1][axis] - pair[0][axis]) * from / long));
+            even.push(
+                [0, 1].map(|axis| pair[0][axis] + (pair[1][axis] - pair[0][axis]) * from / long),
+            );
         }
         wait -= long - from;
     }
@@ -925,7 +940,7 @@ fn cube_root(of: f64) -> f64 {
     let mut root = if of > 1.0 { of } else { 1.0 };
     for _ in 0..40 {
         let next = (2.0 * root + of / (root * root)) / 3.0;
-        if next == root {
+        if next.to_bits() == root.to_bits() {
             break;
         }
         root = next;

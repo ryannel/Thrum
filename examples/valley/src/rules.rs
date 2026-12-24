@@ -68,7 +68,13 @@ pub fn pour(mut level: LevelMut3d<'_>, place: Res<'_, Valley>) {
         level.pour(Water::river(course).width(6).depth(0.6));
     }
     let stone = Color::hex(0x77_746c);
-    for (x, z, size) in [(-16, 34, 3), (13, 31, 2), (9, 6, 2), (-3, -8, 1), (20, 50, 4)] {
+    for (x, z, size) in [
+        (-16, 34, 3),
+        (13, 31, 2),
+        (9, 6, 2),
+        (-3, -8, 1),
+        (20, 50, 4),
+    ] {
         let at = vec3(x, height(x.into(), z.into()), z);
         level.add(Model::sphere(size).material(stone), at, GROUND);
     }
@@ -105,34 +111,44 @@ pub fn gather(place: Res<'_, Valley>, mut weather: ResMut<'_, Weather>) {
 /// Put fifty leaves on the river's first reach, and fifty more near its mouth.
 pub fn cast(mut entities: Entities<'_>) {
     const COLOURS: [u32; 4] = [0xc8_612c, 0xd9_a03a, 0x9c_3f22, 0xb8_862f];
-    for index in 0..100 {
-        let (across, along) = (index % 10, index % 50 / 10);
+    for (index, colour) in (0..100).zip(COLOURS.into_iter().cycle()) {
+        let (across, along) = (index * 7 % 10, index * 3 % 50 / 5);
         let at = if index < 50 {
-            vec3(num(3.4) + num(0.45) * across, 0, num(0.5) * along - 119)
+            vec3(num(3.4) + num(0.45) * across, 0, num(0.3) * along - 119)
         } else {
-            vec3(num(0.35) * across + num(0.4), 0, num(1.5) * along + 12)
+            vec3(num(0.35) * across + num(0.4), 0, num(0.8) * along + 12)
         };
-        let colour = Color::hex(COLOURS[index as usize % 4]);
         let turned = Rot3::about(Vec3::UP, Angle::degrees(index * 37));
         entities.spawn((
             Transform3d::from(at).rotated(turned),
             Leaf,
-            Model::cuboid(0.16, 0.012, 0.09).material(colour),
+            Model::cuboid(0.16, 0.012, 0.09).material(Color::hex(colour)),
         ));
     }
 }
 
-/// Let the water carry its leaves.
+/// Let the water carry its leaves, and the wind push them a little. A leaf turns where the current
+/// is faster on one side of it than on the other.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "rule parameters are lent by value"
 )]
-pub fn drift(level: Level3d<'_>, mut leaves: Query<'_, &mut Transform3d, With<Leaf>>, tick: Tick) {
+pub fn drift(
+    level: Level3d<'_>,
+    weather: Res<'_, Weather>,
+    mut leaves: Query<'_, &mut Transform3d, With<Leaf>>,
+    tick: Tick,
+) {
     for at in &mut leaves {
-        if let Some(water) = level.water(at.position) {
-            at.position += water.flow * tick.dt();
-            at.position.y = water.height;
-        }
+        let here = at.position;
+        let Some(water) = level.water(here) else {
+            continue;
+        };
+        let flow = |to: Vec3| level.water(here + to).map_or(water.flow, |beside| beside.flow);
+        let turn = flow(Vec3::Z).x - flow(-Vec3::Z).x - flow(Vec3::X).z + flow(-Vec3::X).z;
+        at.rotation = Rot3::about_y(Angle::degrees(turn * 14 * tick.dt())) * at.rotation;
+        at.position += (water.flow + weather.wind_at(here) / 50) * tick.dt();
+        at.position.y = water.height;
     }
 }
 
@@ -156,10 +172,6 @@ fn wade(pace: Vec3, at: Vec3, water: WaterAt) -> Vec3 {
 }
 
 /// Walk, wade, and swim where the water is over the shoulders.
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "a control function borrows its character and its actions"
-)]
 pub fn walk(
     at: &mut Transform3d,
     walker: &mut Walker,

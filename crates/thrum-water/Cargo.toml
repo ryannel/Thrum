@@ -17,20 +17,20 @@ doctest = false
 workspace = true
 
 [dependencies]
-glam = { version = "=0.33.12", default-features = false, features = ["std", "u32", "f64"] }
-bytemuck = { version = "=1.25.2", features = ["derive"] }
+glam = { version = "0.33.12", default-features = false, features = ["std", "u32", "f64"] }
+bytemuck = { version = "1.25.2", features = ["derive"] }
 thrum-asset-gpu = { version = "=0.1.0", path = "../thrum-asset-gpu" }
 thrum-rain-model = { version = "=0.1.0", path = "../thrum-rain-model" }
 thrum-render = { version = "=0.1.0", path = "../thrum-render" }
 thrum-sea = { version = "=0.1.0", path = "../thrum-sea" }
 thrum-sea-model = { version = "=0.1.0", path = "../thrum-sea-model" }
 thrum-water-model = { version = "=0.1.0", path = "../thrum-water-model" }
-web-time = "=1.1.0"
+web-time = "1.1.0"
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }
 
 [dev-dependencies]
 thrum-fixtures = { path = "../thrum-fixtures" }
-pollster = "=1.0.1"
+pollster = "1.0.1"
 thrum-core = { path = "../thrum-core" }
 thrum-nav-overlay = { path = "../thrum-nav-overlay" }
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }

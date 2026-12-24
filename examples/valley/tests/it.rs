@@ -24,6 +24,9 @@ fn somebody_wades_in_and_swims_while_the_river_brings_its_leaves() -> Result {
     let leaves: Vec<Vec3> = game.run(|leaves: Query<'_, &Transform3d, With<Leaf>>| {
         leaves.iter().map(|at| at.position).collect()
     })?;
-    assert!(leaves.iter().all(|at| at.z > -115), "none is left at the source");
+    assert!(
+        leaves.iter().all(|at| at.z > -115),
+        "none is left at the source"
+    );
     Ok(())
 }

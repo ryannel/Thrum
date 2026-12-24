@@ -103,16 +103,15 @@ impl Lakes {
             shown.blow(wind(game));
             return;
         }
-        let water: Option<Box<dyn SceneContribution>> = match land {
-            Some(land) => match shown.pour(land, wind(game)) {
-                Ok(water) => Some(Box::new(water)),
-                Err(why) => {
-                    shown.notice = Some(format!("the level's water cannot be drawn: {why}"));
-                    None
-                }
-            },
-            None => {
-                *shown = Shown::default();
+        let Some(land) = land else {
+            *shown = Shown::default();
+            self.place.put(None);
+            return;
+        };
+        let water: Option<Box<dyn SceneContribution>> = match shown.pour(land, wind(game)) {
+            Ok(water) => Some(Box::new(water)),
+            Err(why) => {
+                shown.notice = Some(format!("the level's water cannot be drawn: {why}"));
                 None
             }
         };
@@ -201,9 +200,15 @@ impl Waves {
         const STEPS: u32 = 8;
         let energy = |spectrum: &Spectrum| {
             let of = |waves: &[thrum_sea_model::Component]| -> f64 {
-                waves.iter().map(|wave| wave.amplitude * wave.amplitude).sum()
+                waves
+                    .iter()
+                    .map(|wave| wave.amplitude * wave.amplitude)
+                    .sum()
             };
-            let [a, b, c] = spectrum.cascades.each_ref().map(|band| of(band.components()));
+            let [a, b, c] = spectrum
+                .cascades
+                .each_ref()
+                .map(|band| of(band.components()));
             [of(&spectrum.long), a, b, c]
         };
         let full = energy(storm);
@@ -275,11 +280,19 @@ fn chart(land: &Flooded) -> Result<Map, String> {
         let level = f64::from(lattice.level[here]);
         if (row + WALL) * width + column + WALL != index {
             bed[index] = bed[index].max(level) + 1.0;
-            levels[index] = if level.is_nan() { bed[index] - 1.0 } else { level };
+            levels[index] = if level.is_nan() {
+                bed[index] - 1.0
+            } else {
+                level
+            };
             continue;
         }
         footprint[index] = !level.is_nan();
-        levels[index] = if level.is_nan() { bed[index] - 1.0 } else { level };
+        levels[index] = if level.is_nan() {
+            bed[index] - 1.0
+        } else {
+            level
+        };
         if !lattice.wet[here] {
             continue;
         }
@@ -314,8 +327,13 @@ fn chart(land: &Flooded) -> Result<Map, String> {
     let first = |axis: usize, from: crate::Num| {
         f64::from(from.float()) + (lattice.first[axis] as f64 - WALL as f64) * cell
     };
-    let bed = Bed::new([first(0, origin.x), first(1, origin.z)], cell, [width, depth], bed)
-        .map_err(|error| said(&error))?;
+    let bed = Bed::new(
+        [first(0, origin.x), first(1, origin.z)],
+        cell,
+        [width, depth],
+        bed,
+    )
+    .map_err(|error| said(&error))?;
     let still = Stage {
         min: 0.0,
         max: 0.0,
@@ -365,10 +383,11 @@ fn chart(land: &Flooded) -> Result<Map, String> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        Game, Layer, Level3d, LevelMut3d, Num, Result, Scene, Terrain, Water, WaterAt,
-    };
+    use std::sync::Arc;
 
+    use crate::{Game, Layer, Level3d, LevelMut3d, Num, Result, Scene, Terrain, Water, WaterAt};
+
+    type Height = fn(Num, Num) -> Num;
 
     /// A pond in level ground, a stream that ends in a tarn, and a steep one that leaves the terrain.
     fn poured(level: &mut LevelMut3d<'_>, which: usize) {
@@ -378,7 +397,7 @@ mod tests {
             level.pour(Water::lake((4, -6)).dug(20, 3));
             return;
         }
-        let shapes: [(i32, fn(Num, Num) -> Num); 2] = [
+        let shapes: [(i32, Height); 2] = [
             (192, |x, z| x * x / 200 + (Num::from(96) - z) / 100),
             (128, |x, z| x * x / 80 + (Num::from(64) - z) / 14),
         ];
@@ -390,7 +409,11 @@ mod tests {
         } else {
             size / 2
         };
-        level.pour(Water::river([(5, -size / 2 + 6), (-7, -size / 4), (0, end)]));
+        level.pour(Water::river([
+            (5, -size / 2 + 6),
+            (-7, -size / 4),
+            (0, end),
+        ]));
     }
 
     #[test]
@@ -401,14 +424,16 @@ mod tests {
                     scene.on_enter(move |mut level: LevelMut3d<'_>| poured(&mut level, which));
                 })
                 .test()?;
-            let land = game.authority.state.level3d.flooded().expect("water").clone();
+            let land = game.authority.state.level3d.flooded().expect("water");
+            let land = Arc::clone(land);
             let map = super::chart(&land).expect("a map");
             let lattice = land.lattice();
             let (origin, cell) = (land.ground().origin(), land.ground().cell());
             let mut places = Vec::new();
             for row in 0..(lattice.depth - 1) * 3 {
                 for column in 0..(lattice.width - 1) * 3 {
-                    let at = |first: usize, step: usize| (first as f32) + (step as f32 + 0.37) / 3.0;
+                    let at =
+                        |first: usize, step: usize| (first as f32) + (step as f32 + 0.37) / 3.0;
                     places.push([
                         origin.x + cell * Num::from(at(lattice.first[0], column)),
                         origin.z + cell * Num::from(at(lattice.first[1], row)),
@@ -424,7 +449,8 @@ mod tests {
                 let at = at.map(|axis| f64::from(axis.float()));
                 let drawn = map.wet_sample(at);
                 wet += usize::from(read.is_some());
-                let (height, depth) = drawn.map_or((f64::NAN, 0.0), |water| (water.row.level, water.depth));
+                let (height, depth) =
+                    drawn.map_or((f64::NAN, 0.0), |water| (water.row.level, water.depth));
                 match read {
                     // The map's ground is curved within a cell, where the level's is two triangles.
                     None => assert!(depth < 0.1, "{which}: only drawn at {at:?}, {depth} deep"),
