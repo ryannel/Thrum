@@ -889,6 +889,7 @@ water-scene::it	rain_bands_gpu::surface_gain_uses_depth_and_the_soft_roof_edge	w
 water-scene::it	rain_bands_gpu::the_moving_surface_filters_and_removes_live_rain	workspace
 water-scene::it	rain_capabilities_gpu::a_dry_receiver_restores_the_hollows_without_attaching_film	workspace
 water-scene::it	rain_capabilities_gpu::a_wet_receiver_replaces_its_bands_fine_rings_and_film	workspace
+water-scene::it	rain_capabilities_gpu::quality_changes_the_impacts_drawn_and_no_physical_rain	workspace
 water-scene::it	rain_controls_gpu::rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history	workspace
 water-scene::it	rain_mirror_gpu::a_dry_shelf_cannot_set_the_plane_inside_a_served_band	workspace
 water-scene::it	rain_mirror_gpu::a_ridge_keeps_hidden_water_out_of_the_only_mirror_view	workspace
