@@ -279,6 +279,16 @@ const CASES: &[(&str, &str, &str)] = &[
         "Use the simulation tick",
     ),
     (
+        r#"pub fn load() { let _ = std::fs::read("data"); }"#,
+        "std::fs::read",
+        "file access is outside the tick",
+    ),
+    (
+        "pub fn reach() { crate::draw(); }",
+        "cannot find function",
+        "draw",
+    ),
+    (
         "pub fn map() { let _ = std::collections::HashMap::<u32,u32>::new(); }",
         "HashMap",
         "Use BTreeMap",

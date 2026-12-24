@@ -129,7 +129,9 @@ fn the_dev_feature_adds_only_what_the_tools_speak_and_a_shared_browser_clock() {
 fn multiplayer_is_opt_in_and_does_not_require_a_renderer() {
     for target in ["aarch64-apple-darwin", "wasm32-unknown-unknown"] {
         let default = closure(&["--target", target]);
-        assert!(!packages(&default).contains("thrum-network"), "{default}");
+        for absent in ["thrum-network", "thrum-transport"] {
+            assert!(!packages(&default).contains(absent), "{default}");
+        }
 
         let host = closure(&[
             "--target",
@@ -139,7 +141,9 @@ fn multiplayer_is_opt_in_and_does_not_require_a_renderer() {
             "multiplayer",
         ]);
         let packages = packages(&host);
-        assert!(packages.contains("thrum-network"), "{host}");
+        for present in ["thrum-network", "thrum-transport"] {
+            assert!(packages.contains(present), "{host}");
+        }
         for absent in ["thrum-app", "thrum-render", "wgpu", "winit"] {
             assert!(!packages.contains(absent), "{host}");
         }

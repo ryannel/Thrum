@@ -4,9 +4,6 @@ use super::dev_fixture::Game;
 
 #[test]
 fn allocations_and_profiler_work_follow_active_subscriptions() {
-    let mut default = Game::with_sdk_features(false, true, None);
-    assert!(default.wire.is_none());
-    default.oracle("tick");
     let mut plain = Game::start(false, None);
     let mut game = Game::start(true, None);
     let status = json!({"request": "status"});

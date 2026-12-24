@@ -13,8 +13,6 @@ use crate::{
     selection::{Change, CheckSelection, Graph, SHARED_INPUTS, package_inputs, suites},
 };
 
-const GAME_RULES: &str = "test_game_rules.py";
-
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -94,13 +92,9 @@ fn step_selection_of_a_plans_file_runs_the_guards_and_docs_checks_and_compiles_n
     for suite in ["test_repo_check.py", "test_shape_rules.py"] {
         assert!(!selection.suites.includes(suite));
     }
-    // The external rules suite waits for ./dev check-all; the doc tests run in both.
-    assert!(!Selection::All(String::new()).runs_step_for(Step::GameRulesSuite, false));
     for run_controls in [false, true] {
         assert!(Selection::All(String::new()).runs_step_for(Step::DocTests, run_controls));
     }
-    assert!(Selection::All(String::new()).runs_step_for(Step::GameRulesSuite, true));
-    assert!(!selection.suites.includes(GAME_RULES));
 }
 
 #[test]
@@ -158,7 +152,6 @@ fn step_selection_of_the_sdk_surface_script_runs_its_check_and_controls() {
     assert!(!selection.steps.runs(Part::Compile));
     let wrapper = chosen(&["tools/thrum-cli/support/rules-rustdoc.rs"]);
     assert!(wrapper.steps.runs(Part::SdkSurfaceCheck));
-    assert!(wrapper.steps.runs(Part::Profile2dCheck));
     // And the SDK guides guard for a guide.
     let selection = chosen(&["docs/sdk/rules.md"]);
     assert!(selection.steps.runs(Part::SdkGuidesCheck));
@@ -228,11 +221,6 @@ fn a_guard_follows_only_the_features_it_builds_with() {
             "{path} must not select 2D profile guard check: {:?}",
             sel.steps
         );
-        assert!(
-            !sel.suites.includes(GAME_RULES),
-            "{path} must not select {GAME_RULES}: {:?}",
-            sel.suites
-        );
         // The book compiles against the SDK with `play` and `ui` and reads the tool's surface,
         // so the drawing, asset and cooking crates beneath them reach its guard.
         assert!(
@@ -258,11 +246,6 @@ fn a_guard_follows_only_the_features_it_builds_with() {
             "{path} must not select 2D profile guard check: {:?}",
             sel.steps
         );
-        assert!(
-            !sel.suites.includes(GAME_RULES),
-            "{path} must not select {GAME_RULES}: {:?}",
-            sel.suites
-        );
     }
 
     for path in [
@@ -277,11 +260,6 @@ fn a_guard_follows_only_the_features_it_builds_with() {
             sel.steps.runs(Part::Profile2dCheck),
             "{path} must select 2D profile guard check: {:?}",
             sel.steps
-        );
-        assert!(
-            sel.suites.includes(GAME_RULES),
-            "{path} must select {GAME_RULES}: {:?}",
-            sel.suites
         );
     }
 

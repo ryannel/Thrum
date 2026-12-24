@@ -1048,7 +1048,7 @@ pub(crate) fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, check_syntax, compiler_findings, rules_file};
+    use super::{BTreeMap, Path, check_syntax, compiler_findings, read_local, rules_file};
     use serde_json::json;
 
     #[test]
@@ -1074,6 +1074,38 @@ mod tests {
         assert_eq!(found[0]["span"]["line"], 18);
         // With no call in the game, the compiler's own answer is all there is.
         assert_eq!(found[1]["span"]["file"], library);
+    }
+
+    #[test]
+    fn a_game_has_one_rules_module_and_nothing_else_of_that_name() {
+        let root = Path::new("/game/src/lib.rs");
+        let read = |source: &str| {
+            let (mut files, mut digest) = (BTreeMap::new(), BTreeMap::new());
+            read_local(root, source, &mut files, &mut digest).map(|expands| (expands, files))
+        };
+        let (expands, files) = read("mod rules { pub fn score() {} }\nfn draw() {}").unwrap();
+        assert!(!expands);
+        assert!(files["lib.rs"].contains("pub fn score() {}"));
+        // Only the compiler knows what this makes, so the check asks it.
+        assert!(read("mod rules {}\nmake_more!();").unwrap().0);
+        for (source, said) in [
+            ("fn score() {}", "lib.rs: define mod rules in the game"),
+            (
+                "mod rules {}\nmod rules {}",
+                "lib.rs: declare one rules module",
+            ),
+            (
+                "#[cfg(unix)]\nmod rules {}",
+                "attributes cannot change the rules declaration",
+            ),
+            (
+                "mod rules {}\nfn rules() {}",
+                "lib.rs:2: root item rules conflicts with the rules module",
+            ),
+        ] {
+            let error = read(source).unwrap_err().to_string();
+            assert!(error.contains(said), "{source}: {error}");
+        }
     }
 
     #[test]

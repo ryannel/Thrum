@@ -148,58 +148,69 @@ def builds_that_differ(directory):
     return list(product(TARGETS, PROFILES))
 
 
-def check_merge():
-    """The profile's lints as a landing runs them. `check` tries every build of every package, and builds each game to
-    compare the rules it declares with the ones that were linted."""
-    from game_rules import lint_module
+def placed_catalog(art):
+    """The asset catalog as a crate in another folder can compile it: with each painted map where it is.
+    `placed` in tools/thrum-cli/src/catalog/ground.rs does the same for a game."""
+    assets = json.dumps(str(art.resolve().parent.parent / "assets"), ensure_ascii=False)
+    return art.read_text().replace('include_bytes!("../assets/', f"include_bytes!({assets[:-1]}/")
+
+
+def lint_rules_modules(directories):
+    """Lint the rules of this repository's SDK games on their own, as `thrum check` lints a game's: each module and the
+    asset catalog make a package of one workspace, where nothing else of the game can be reached."""
+    parent = ROOT / "tmp/sim2d"
+    parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="rules-", dir=parent) as scratch:
+        workspace = Path(scratch)
+        for name, directory in directories.items():
+            source = directory / "src"
+            declared = {found for path in source.rglob("*.rs")
+                        for found in re.findall(r"rules_module!\(\s*([\w:]+)", path.read_text())}
+            if declared != {"crate::rules"}:
+                raise RuntimeError(f"{name}: a game here declares `rules_module!(crate::rules)`, not {sorted(declared)}")
+            package = workspace / name
+            for path in (source / "rules.rs", *(source / "rules").rglob("*.rs")):
+                copy = package / "src" / path.relative_to(source)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_text(path.read_text())
+            lib = "pub mod rules;\n"
+            if (source / "art.rs").is_file():
+                (package / "src/art.rs").write_text(placed_catalog(source / "art.rs"))
+                lib += "#[doc(hidden)] pub mod art;\n"
+            (package / "src/lib.rs").write_text(lib)
+            (package / "Cargo.toml").write_text(
+                f'[package]\nname = "{name}-rules"\nversion = "0.0.0"\nedition = "2024"\n[dependencies]\n'
+                f'thrum = {{ package = "{sdk_package_name()}", path = {json.dumps(str(ROOT / "crates/thrum"))}, '
+                'default-features = false }\n')
+        manifest = workspace / "Cargo.toml"
+        manifest.write_text(f'[workspace]\nresolver = "3"\nmembers = {json.dumps(list(directories))}\n')
+        manifest.with_name("Cargo.lock").write_bytes((ROOT / "Cargo.lock").read_bytes())
+        manifest.with_name("clippy.toml").write_bytes(PROFILE.read_bytes())
+        code, output = clippy(manifest, "native", "dev", ROOT / "target/rules-check")
+        if code:
+            for name, directory in directories.items():
+                output = output.replace(f"--> {name}/src/", f"--> {directory.relative_to(ROOT)}/src/")
+            raise RuntimeError(f"rules modules: profile Clippy failed\n{output}")
+
+
+def check():
+    """Every registered package under the profile's lints, in the builds that its source can tell apart."""
     checked = validated()
-    groups, results = {}, []
+    games, groups, results = {}, {}, []
     for name, entry in checked.items():
         directory = (ROOT / entry["manifest"]).parent
-        if entry.get("rules_module"):  # Its source may hold no condition at all.
-            lint_module(directory)
-            # `check` asks this function for the rules the game declares.
-            if not any("pub fn game() -> Game" in path.read_text() for path in directory.glob("src/*.rs")):
-                raise RuntimeError(f"{name}: a game's crate needs `pub fn game() -> Game`")
-            results.append({"package": name, "target": "native", "profile": "dev", "result": "pass"})
+        if entry.get("rules_module"):
+            games[name] = directory
             continue
         for build in builds_that_differ(directory):
             groups.setdefault(build, []).append(name)
+    lint_rules_modules(games)
+    results += [{"package": name, "target": "native", "profile": "dev", "result": "pass"} for name in games]
     for (target, profile), members in groups.items():
         code, output = clippy(ROOT / checked[members[0]]["manifest"], target, profile, members=members)
         if code:
             raise RuntimeError(f"{', '.join(members)} [{target}, {profile}]: profile Clippy failed\n{output}")
         results += [{"package": name, "target": target, "profile": profile, "result": "pass"} for name in members]
-    return results
-
-
-def check():
-    checked = validated()
-    # Ordinary rules have no features, no feature selection and identical
-    # clippy.toml files, so they share an invocation. A profile base has explicit
-    # build and dev dependencies that change the resolved graph. Keep it separate,
-    # as well as each SDK rules module.
-    members = [name for name, entry in checked.items()
-               if not entry.get("rules_module") and not entry.get("profile_base")]
-    results = []
-    for name, entry in checked.items():
-        manifest = ROOT / entry["manifest"]
-        if entry.get("rules_module"):
-            from game_rules import check as check_game_rules
-            outcomes = []
-            check_game_rules(manifest.parent, outcomes=outcomes)
-            results.extend({"package": name, **row} for row in outcomes)
-            continue
-        if name in members and name != members[0]:
-            continue
-        group = members if name in members else [name]
-        for target, profile in product(TARGETS, PROFILES):
-            code, output = clippy(manifest, target, profile, members=group if len(group) > 1 else ())
-            if code:
-                raise RuntimeError(f"{', '.join(group)} [{target}, {profile}]: profile Clippy failed\n{output}")
-            for member in group:
-                results.append({"package": member, "target": target, "profile": profile,
-                                "result": "pass", "output": output if member == name else f"shared with {name}"})
     return results
 
 
@@ -256,14 +267,14 @@ def control_rows(fixtures, scratch):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "check-merge", "controls", "sync"])
+    parser.add_argument("action", choices=["check", "controls", "sync"])
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.action == "sync":
         for entry in profile_packages(packages()).values():
             (ROOT / entry["manifest"]).with_name("clippy.toml").write_bytes(PROFILE.read_bytes())
         return
-    rows = {"check": check, "check-merge": check_merge, "controls": controls}[args.action]()
+    rows = {"check": check, "controls": controls}[args.action]()
     record = {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "target": "mac-metal", "action": args.action, "rows": rows}
     if args.output:
