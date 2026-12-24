@@ -756,8 +756,7 @@ pub(super) fn verify_lifecycle() {
         assert!(bytes.iter().any(|&b| b != 0));
     }
 
-    // 2c. Contribution lacking candidate preparation resolves Probes -> Screen with UnsupportedContribution
-    // and still draws cleanly.
+    // 2c. A scene whose contribution refused rays resolves Probes -> Screen and still draws cleanly.
     {
         let prepared = pollster::block_on(PreparedSynthetic::prepare_candidate(
             &gpu.capabilities,

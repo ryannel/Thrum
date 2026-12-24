@@ -40,7 +40,7 @@ pub enum RayStructureSelection {
     MissingRayQuery,
     /// The resolved recipe does not support ray effects.
     UnsupportedRecipe,
-    /// A scene contribution does not support candidate preparation.
+    /// A scene contribution refused to be prepared on the traced scene.
     UnsupportedContribution,
     /// The scene could not prepare its resources and fell back.
     PreparationFailed,

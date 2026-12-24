@@ -81,7 +81,7 @@ pub struct Look {
     pub global_illumination: GlobalIlluminationRequest,
     /// Reflections of what the camera sees in smooth surfaces.
     pub reflections: ReflectionsRequest,
-    /// Shadows of local lights. Without hardware rays a light shines through what is in its way.
+    /// Shadows of local lights: traced where the device has hardware rays, drawn elsewhere.
     pub lamp_shadows: bool,
     /// Camera stages to prepare, such as bloom.
     pub camera_chain: CameraChainRequest,
