@@ -182,13 +182,13 @@ impl<'t> Move3d<'t> {
         self.resolve()
     }
 
-    /// Whether the shape stands on a floor where it is, on any layer.
     /// Advance against what a filter lets through.
     pub(crate) fn through(mut self, filter: Filter) -> Moved3d {
         self.filter = filter;
         self.resolve()
     }
 
+    /// Whether the shape stands on a floor where it is, on any layer.
     pub(crate) fn stands(self) -> bool {
         self.resolve().on_floor()
     }

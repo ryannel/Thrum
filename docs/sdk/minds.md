@@ -53,14 +53,15 @@ fn yard(scene: &mut Scene) {
 |---|---|
 | `walk_to(x)`, `run_to(x)` | Goes there and stands. `x` is a place, or somebody, and then he stops a metre short |
 | `stop()` | Stands where he is |
-| `face(place)` | Looks there whatever he does, until the next order |
-| `push(velocity)` | Throws him. He lands and goes on with his order |
+| `face(place)` | Looks there whatever he does, also when only the place he is sent to changes. `stop()` and a new order end it |
+| `push(velocity)` | Throws him. He lands and goes on with his order. Without some lift, as in `away * 3 + vec3(0, 3, 0)`, his feet stop him at once |
 
 - **An order stands until you give another.** The same word again is the same order, and only its goal moves. So a rule
   may give its orders every tick, and one who is sent to somebody follows him. `walker.running()` before an order makes
-  it one to run.
-- **`walker.going()` says how it goes:** `Walking`, `Arrived`, `Waiting`, `NoWay` or `Falling`. `walker.stood()` is how
-  long he has been where he was sent.
+  it one to run. A `Goal3d` holds a place or somebody, for a component that keeps where he is to go.
+- **He keeps his place.** Whoever is shouldered or moved more than a metre off where he stood walks back to it.
+- **`walker.going()` says how it goes,** as a `Going`: `Walking`, `Arrived`, `Waiting`, `NoWay` or `Falling`.
+  `walker.stood()` is how long he has been where he was sent.
 - **No way there?** He goes as near as he can and stands, and `going()` is `NoWay`. He sets off by himself when a way
   opens. The terminal says once why: *Entity(3) finds no way to (12, 3, 4): a step of 0.5 m, and it climbs 0.3 m.*
 - **He walks up steps of 0.3 m and slopes of 45 degrees,** as `move_shape` does with its `step_up`. His size is his
@@ -160,8 +161,13 @@ and no phone has been timed yet.
 | Entering the scene, on the Mac and in Chrome | 0.05 and 0.13 s | 0.05 and 0.4 s | 0.1 and 0.5 s |
 
 The engine makes the ground near the walkers and the marks before the first picture and the rest of a big level while
-the game runs. Until that is done, a tick in the town costs up to twice as much. Entering a scene again takes a quarter
-of the time.
+the game runs. Entering a scene again takes a quarter of the time.
+
+- **Until the ground is made and the ways are found, a tick costs more,** however few walk: about 10 ms on the Mac for
+  the first 8 seconds in the town when 200 set off for 200 places. Those who go to one place share its cost.
+- **Keep a level to a few hundred metres.** Each tile costs more the more there are: 1 by 1 km still had ground to make
+  after 80 seconds, at 3 to 10 ms a tick. Whoever is sent there says `Waiting` until his is made.
+- **Beyond 5 km from the middle of the world** `Ground::flat()` gives no ground to walk on, and `going()` is `NoWay`.
 
 The 400 walkers nearest a player steer every tick, or as many as you say:
 `scene.walkers3d(Walkers3d::default().in_full(800))`. The rest steer 15 times a second and glide between.
@@ -175,6 +181,8 @@ A test steps the game until somebody has got there:
 
 ```rust
 use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
 
 #[derive(Component)]
 struct Guard;
@@ -191,7 +199,7 @@ fn send(mut guards: Query<&mut Walker3d, With<Guard>>) {
 }
 
 fn yard(scene: &mut Scene) {
-    scene.ground(Ground::flat());
+    scene.ground(Ground::flat().on(GROUND));
     scene.on_enter(post);
     scene.rules((send, walkers3d::step));
 }

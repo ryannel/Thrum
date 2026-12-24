@@ -243,17 +243,24 @@ What only `minds` shows, such as an order's line (`#[track_caller]`), is kept in
 5. **Memory belongs to the senses, and an order says which memory it is for:** a `Noticed` turns into a goal that
    carries when it began. That memory's clock waits until the walker first stops for the order, not at each corner of a
    search. Somebody just lost is followed for half a second more, so a chase turns the corner.
-6. **One tree for each goal.** Grown from the goal over the flat graph, it gives everybody his next two corners. A way out
-   of a polygon remembers its next corner and how much of its gap is seen from there, so ways are straight over open
-   ground, and a walker reads his in 50 ns. One way for each polygon, measured from gap to gap, was tried first: it grew
-   six times faster and sent people 50 degrees off over a plain. Over a town of 5,300 polygons a tree takes 1.5 ms for any
-   number of people; a search takes 1.7 ms for one who goes 110 m. A tick settles 10,000 ways at most, oldest order first.
+6. **One tree for each goal.** Grown from the goal over the flat graph, it gives everybody his next two corners. A way
+   out of a polygon is for the part of a gap from all of which its next corner is seen, and whoever stands elsewhere goes
+   by an end of that part, as in [Polyanya](https://www.ijcai.org/proceedings/2017/70). So its length is one somebody can
+   walk, and what is left falls with every step, whichever ways are dropped. Ways that only guessed where they cross a
+   gap led one in 240 lone walkers to and fro on the line between two tiles for ever, and now none in 4,780 trips among
+   turned blocks. Whoever sees his goal goes straight there. Over a town of 5,300 polygons a tree takes 3.5 ms for any
+   number of people and a walker reads his lead in 0.3 µs; a search takes 1.7 ms for one who goes 110 m. One way for each
+   polygon, from gap to gap, grew ten times faster and sent people 50 degrees off over a plain. A tick settles 10,000
+   ways at most, oldest order first.
 7. **Steer by the time until contact, then push apart what still touches,** by half each. People do the
    [first](https://arxiv.org/abs/1412.1082). ORCA promises no contact, so it locks: two groups of 30 did not pass each
-   other within 180 s in openings of 0.9, 1.2 and 1.5 m, and this took 163, 95 and 64. Bodies count as 0.7 of their
-   colliders' width: in six squares of 200, ten minutes each with a player who shoulders through, no two middles came
-   nearer than 0.43 m. **Who is stopped by those who have arrived has arrived.** Of 2,000 sent to one spot 5 then end 15
-   cm or more inside a neighbour, and 871 without it.
+   other within 180 s in openings of 0.9, 1.2 and 1.5 m, and this takes 170, 110 and 80. Two groups of 60 take seven
+   minutes or more at 0.9 m. Bodies count as 0.7 of their colliders' width: in squares of 40 to 200, ten minutes each
+   with a player who shoulders through, no two middles came nearer than 0.42 m and nobody else was held up for longer
+   than 16 s. **Who is stopped by those who have arrived has arrived.** Of 2,000 sent to one spot 5 then end 15 cm or
+   more inside a neighbour, and 871 without it. He sets off again when he is moved a metre farther from his goal.
+   **He faces between where he moves and where he wants to go.** Choosing one or the other by his speed turned heads to
+   and fro all over a slow crowd: 63,000 ticks of 720,000 with four swings of two degrees in a second, and now none.
 8. **Walkers ride the ground's surface,** whose edge already keeps a body's width from every wall. The kinematic move
    takes 10 to 16 µs each, all of part 3 only 1.5. `move_shape` is for the air and lost ground. The mesh's
    `climb` is rounded up: rounded down it shuts steps of exactly 0.3 m, such as the cloister's.
