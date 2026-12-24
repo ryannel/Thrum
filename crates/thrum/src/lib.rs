@@ -1,5 +1,12 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
+#![cfg_attr(
+    not(feature = "play"),
+    expect(
+        dead_code,
+        reason = "a game's rules compile without the picture, which reads the rest"
+    )
+)]
 
 extern crate self as thrum;
 

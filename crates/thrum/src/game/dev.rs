@@ -1038,7 +1038,7 @@ impl TestGame {
             .unheard_sounds()
             .map(|(sound, why, times)| json!({"sound": sound, "why": why.name(), "times": times}))
             .collect();
-        let mut status = json!({
+        let status = json!({
             "output": "none",
             "started": speaker.tally.started,
             "unheard": unheard,
@@ -1046,10 +1046,12 @@ impl TestGame {
         });
         #[cfg(feature = "sound")]
         if let Some(output) = &mut speaker.output {
+            let mut status = status;
             let heard = output.heard();
             status["output"] = json!(if heard.playing { "playing" } else { "silent" });
             status["loops"] =
                 json!({"in_range": heard.loops_in_range, "sounding": heard.voiced_emitters});
+            return status;
         }
         status
     }

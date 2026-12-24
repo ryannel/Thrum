@@ -9,6 +9,14 @@ resolver = "3"
 [profile.dev]
 debug = "line-tables-only"
 
+# Rust 1.99 and 1.100 for the Mac ship a strip tool that cannot start. Cargo runs it on every build script it compiles
+# without debug info, and each run printed a warning and left a crash report.
+[profile.dev.package."*"]
+strip = "none"
+
+[profile.release.package."*"]
+strip = "none"
+
 # Test programs are compiled far more often than most of their tests need speed. Debug assertions and overflow
 # checks stay on at every level, so no test changes meaning with it.
 [profile.test]
