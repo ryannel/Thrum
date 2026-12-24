@@ -472,7 +472,9 @@ fn contract_hosts_keep_saves_in_memory_beside_a_hand_run_folder() {
     assert!(!peer.offers_continue(), "an empty folder has no checkpoint");
     assert_eq!(peer.start(), (1, 1));
     thrum_test_support::wait::until("the hand-run host saves", STOP, || {
-        (folder.files().len() >= 2).then_some(())
+        // A save is written beside its name and then given it.
+        let written = |(name, _): &(String, _)| name.ends_with(".save");
+        (folder.files().iter().filter(|file| written(file)).count() == 2).then_some(())
     });
     drop(peer);
     drop(by_hand);
