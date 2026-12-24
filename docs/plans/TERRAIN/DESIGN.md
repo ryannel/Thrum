@@ -36,7 +36,8 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
 
 ### Layered ground
 
-`examples/dale` is a valley a kilometre long of four soils, one of them painted, to judge all of this in.
+`examples/dale` is a valley a kilometre long of four soils, one of them painted, to judge all of this in. `examples/meadow`
+is rolling ground for judging grass: its scene takes the wind, the clouds, the Sun and how fast one goes through it.
 
 - **`Land`** (`crates/thrum-land/src/land.rs`) is heights by tiles and the soils that lie on them. The same heights and the
   same rules answer the game's questions (`Level3d::soil_at`), what characters stand on and the picture.
@@ -54,6 +55,27 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
   would be made again in every frame.
 - **Soils** are two pictures each (`soils.wgsl`): Thrum makes six on the GPU (`made.wgsl`), and `thrum-cook` cooks a game's
   own from a folder under `soils/`.
+
+### Grass
+
+What is said of a soil's grass is in `crates/thrum/src/level3d/grass.rs`, and `thrum-land-gpu` draws it. Nothing is placed or
+kept: the device picks the blades afresh for each picture, in the frame's compute step.
+
+- **Blocks** (`grass.rs`) are 8 by 8 tiles of about a metre on the nearest pages, within 105 m and in view. The processor
+  lists some hundreds of them.
+- **Tiles** (`grass_tiles` in `grow.wgsl`) that no grass grows on or nobody sees go no further. Each other tile asks for
+  bunches of 64 places, by its distance.
+- **Blades** (`grass_blades`) stand on the ground as it is drawn, slid towards the coarser page and all. One takes its soil by
+  how much there is of each, its colour and height from its tuft and from the same blotches that tint the ground, and its lean
+  from the wind and from who walks by. 40 bytes each go to one of four lists by how tall it is on the screen, and flowers to a
+  fifth.
+- **Drawing** (`blades.wgsl`) is five indirect draws of strips, of five stretches down to one, before the ground that they
+  hide.
+
+The wind is the one that rules read: `Air::gust` and `grass_gust` are the same three waves, and tests hold both to
+`Weather::wind_at`. Waves a few metres long and each blade's own swing ride on it, which rules do not know of. Whoever moves
+leaves a trail for 1.8 seconds (`Trodden` in `crates/thrum/src/game/play/hosted/lands/meadow.rs`), and blades lean out of the
+last 32 stretches of all the trails near by.
 
 ### Pages of cooked ground
 
@@ -103,6 +125,21 @@ page, so the same number is found on both sides of every edge and no hole opens 
 lumps lies over near and far ground alike at the same places, so nothing in it changes as ground comes near. A soil's own
 picture is cut in lozenges, each from another part of it, because sixty metres up a repeat shows as a grid. A soil given
 `.steep` is laid from the side on a cliff, where one laid from above is drawn out.
+
+**Grass thins by rank, and nothing fades.** Every tile has one endless list of places, spread evenly however many are taken from
+its start (a sequence of low discrepancy). A tile takes as many as its distance asks for, so the same blades stay and the last
+ones come and go, and each grows from nothing. Rings with a density each were rejected, because a ring's edge travels over the
+ground with the camera.
+
+**Far grass is a colour and a normal, from one function.** `grass_canopy` says what standing grass throws back: more along the
+ground than straight up, yellow light through the blades with the Sun ahead, no glare. The ground takes it over where blades
+thin out, far blades take it too, and painted pages keep how much grass they have beside their colour, so the light on them is
+found when they are drawn. A test compares the colour of a meadow from 1.7 m and from 70 m up, under five Suns.
+
+**Cliffs are read from the side.** A page is painted from above, so on a steep slope its texels are long. There it is read as
+coarsely across as they are long, its normals are those of a wider piece of the slope, and one more size of blocks is laid from
+the side when it is drawn. Blotches also show less where the ground is seen along: a flat pattern would be combed into streaks,
+and what is dark on real ground lies low and is hidden.
 
 **Cracks are closed by shared edges, not skirts.** Neighbours must have the same points along a shared edge. A stitch
 does that, or every level keeps the full fine edge and needs no stitch. Skirts hide the crack and break picking and
@@ -157,5 +194,8 @@ to a level of its own (`examples/v1-game/src/navigation.rs`).
   river and tile layout. Layered ground does not draw it.
 - **There is no digging or overhang, and no more than 2,048 cells a side.** A `Terrain` has one height at a point, and
   every machine makes all of it. [Large worlds](../next/worlds.md) holds what comes next.
+- **Grass stands on the finest pages alone**, which reach 110 cells. On cells of a quarter of a metre that is 27 m.
+- **Grass throws no shadow** on anything but itself, and that one is worked out from how deep in it a point lies.
+- **Grass stands under water too**, where a river or a lake covers a soil that grows it.
 - **Layered ground is not in secondary views.** A mirror and water show the sky over it, and light that comes back from it
   has the first soil's colour.

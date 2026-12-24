@@ -82,6 +82,17 @@ pub(crate) struct Square {
     picture: [u32; 4],
 }
 
+impl Square {
+    /// Its first corner, in cells.
+    pub(crate) const fn corner(&self) -> [i32; 2] {
+        [self.corners[0], self.corners[1]]
+    }
+
+    pub(crate) const fn level(&self) -> u32 {
+        self.shape[0]
+    }
+}
+
 /// What one picture draws.
 #[derive(Default)]
 pub(crate) struct Drawn {

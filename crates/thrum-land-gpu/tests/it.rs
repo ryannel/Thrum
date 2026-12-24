@@ -2,3 +2,4 @@
 #![expect(clippy::expect_used, reason = "a test says what it could not do")]
 
 mod drawn_gpu;
+mod grass_gpu;

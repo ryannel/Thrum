@@ -135,7 +135,9 @@ fn read_soils(input: &mut DataReader<'_, '_>) -> Result<Vec<Soil>, StateDecodeEr
         let made_of: SoilAsset = value(input)?;
         let covers: Num = value(input)?;
         let ranges: [Option<[Num; 2]>; 4] = value(input)?;
-        let painted = match value::<Option<u128>>(input)? {
+        let map = value::<Option<u128>>(input)?;
+        let grass = value(input)?;
+        let painted = match map {
             Some(id) => {
                 let [width, height]: [u32; 2] = value(input)?;
                 let pixels = usize::try_from(u64::from(width) * u64::from(height));
@@ -149,7 +151,7 @@ fn read_soils(input: &mut DataReader<'_, '_>) -> Result<Vec<Soil>, StateDecodeEr
             }
             None => None,
         };
-        soils.push(Soil::from_parts(made_of, covers, ranges, painted));
+        soils.push(Soil::from_parts(made_of, covers, ranges, painted, grass));
     }
     Ok(soils)
 }
@@ -184,11 +186,11 @@ mod tests {
         super::{Built, Drawn},
         *,
     };
-    use crate::{Layer, Mark, Model, Transform3d, vec3};
+    use crate::{Color, Layer, Mark, Model, Transform3d, vec3};
 
     fn level() -> Recipe {
         let solid = Layer::new("solid");
-        let hill = Terrain::from_heights([[0, 1, 0], [0, 2, 1]], 4).material(crate::Color::GREEN);
+        let hill = Terrain::from_heights([[0, 1, 0], [0, 2, 1]], 4).material(Color::GREEN);
         let pieces = [
             Solid::Terrain(hill, solid),
             Solid::Model(Model::cylinder(1, 2), Transform3d::at(1, 2, 3), Some(solid)),
@@ -280,7 +282,13 @@ mod tests {
         let hill = Terrain::from_heights([[0, 0, 3], [0, 0, 3], [0, 0, 3]], 2)
             .material(SoilAsset::GRASS)
             .steep(SoilAsset::ROCK)
-            .soil(Soil::new(SoilAsset::MUD).painted(map).repeats(4));
+            .soil(Soil::new(SoilAsset::MUD).painted(map).repeats(4))
+            .soil(
+                Soil::new(SoilAsset::GRASS)
+                    .above(9, 12)
+                    .grass(0.9)
+                    .flowers(Color::WHITE, 6),
+            );
         let mut level = Recipe {
             next: 1,
             pieces: vec![Piece {

@@ -80,8 +80,9 @@ impl FrameWorld for Still {
     }
 }
 
-/// Whatever camera the test holds.
-struct Camera(Arc<Mutex<SyntheticView>>);
+/// Whatever camera and light the test holds.
+type Held = Arc<Mutex<(SyntheticView, FrameLighting)>>;
+struct Camera(Held);
 impl SceneSource<SourceTick> for Camera {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
         into.extract(*page, [0.0; 3], |_| {})
@@ -93,17 +94,15 @@ impl SceneSource<SourceTick> for Camera {
         _: [u32; 2],
         _: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
-        Ok(SceneFrame {
-            view: *self.0.lock().expect("camera"),
-            lighting: LIGHT,
-        })
+        let (view, lighting) = *self.0.lock().expect("camera");
+        Ok(SceneFrame { view, lighting })
     }
 }
 
-struct Stage {
+pub(crate) struct Stage {
     host: FrameHost<Still, Camera>,
-    camera: Arc<Mutex<SyntheticView>>,
-    feed: Feed,
+    camera: Held,
+    pub(crate) feed: Feed,
     extent: [u32; 2],
 }
 
@@ -128,7 +127,7 @@ fn land() -> Arc<Land> {
     Arc::new(land.expect("land"))
 }
 
-fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
+pub(crate) fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
     SoilLook {
         pictures,
         covers: 2.5,
@@ -137,11 +136,20 @@ fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
         roughness: 0.9,
         metal: 0.0,
         cliff: false,
+        grass: None,
     }
 }
 
 impl Stage {
     fn new(test: &str, extent: [u32; 2], soils: [SoilLook; 2]) -> Option<Self> {
+        let shown = Shown {
+            land: land(),
+            soils: soils.into(),
+        };
+        Self::of(test, extent, shown)
+    }
+
+    pub(crate) fn of(test: &str, extent: [u32; 2], shown: Shown) -> Option<Self> {
         let opened = thrum_test_support::open(
             test,
             Some(wgpu::Backend::Metal),
@@ -149,14 +157,11 @@ impl Stage {
             &thrum_test_support::Restriction::default(),
         )?;
         let feed = Feed::default();
-        feed.show(Some(Shown {
-            land: land(),
-            soils: soils.into(),
-        }));
+        feed.show(Some(shown));
         let mut scene = SyntheticScene::grid(1).expect("scene");
         scene.sun_shadows = true;
         scene.instances[0].deactivate();
-        let camera = Arc::new(Mutex::new(scene.view));
+        let camera = Arc::new(Mutex::new((scene.view, LIGHT)));
         let config = FrameConfig {
             render_extent: extent,
             surface: None,
@@ -181,13 +186,18 @@ impl Stage {
         })
     }
 
-    fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
+    /// Light it by this from the next picture on.
+    pub(crate) fn light(&mut self, light: FrameLighting) {
+        self.camera.lock().expect("camera").1 = light;
+    }
+
+    pub(crate) fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
         #[expect(
             clippy::cast_precision_loss,
             reason = "a picture is a few hundred wide"
         )]
         let shape = self.extent[0] as f32 / self.extent[1] as f32;
-        *self.camera.lock().expect("camera") =
+        self.camera.lock().expect("camera").0 =
             SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 0.9, shape, 0.1, 4_000.0)
                 .expect("camera");
         self.host.capture_pixels().expect("picture")

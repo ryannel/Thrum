@@ -64,6 +64,9 @@ struct GroundSurface {
     roughness: f32,
     metal: f32,
     varies: f32,
+    // How much of it is lit as standing grass, and how much of it has any.
+    grass: f32,
+    grown: f32,
 }
 
 // Near ground: two soils and a share at each corner of the triangle. Equal ones are merged, and the
@@ -115,6 +118,14 @@ fn ground_widened(dx: vec2<f32>, dy: vec2<f32>, more: f32) -> mat2x2<f32> {
         vec2(-along.y, along.x) * sqrt(max(middle - apart, more * more)));
 }
 
+// How a page's ground leans within so much of its picture.
+fn ground_leans(layer: u32, cells: vec2<f32>, wide: f32) -> vec3<f32> {
+    let uv = (cells + 2.0) * 4.0 / GROUND_TEXELS;
+    let leans = textureSampleGrad(ground_painted, ground_paint_sampler, uv, layer * 2u + 1u,
+        vec2(wide, 0.0), vec2(0.0, wide)).xy * 2.0 - 1.0;
+    return vec3(leans.x, sqrt(max(1.0 - dot(leans, leans), 0.0)), leans.y);
+}
+
 // Far ground, from a page's picture. One that is still coarse is read no more sharply than it is.
 fn ground_far_look(layer: u32, cells: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, blur: f32) -> GroundSurface {
     let uv = (cells + 2.0) * 4.0 / GROUND_TEXELS;
@@ -129,8 +140,16 @@ fn ground_far_look(layer: u32, cells: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, b
     let second = textureSampleGrad(ground_painted, ground_paint_sampler, uv, layer * 2u + 1u, wide, deep);
     let flat_part = second.xy * 2.0 - 1.0;
     let normal = vec3(flat_part.x, sqrt(max(1.0 - dot(flat_part, flat_part), 0.0)), flat_part.y);
-    return GroundSurface(first.rgb * first.rgb, first.a, normal, second.z,
-        saturate(second.w * 8.0 - 7.0), min(second.w, 0.75));
+    return GroundSurface(first.rgb * first.rgb, min(first.a / 0.75, 1.0), normal, second.z,
+        saturate(second.w * 8.0 - 7.0), min(second.w, 0.75), saturate(first.a * 4.0 - 3.0), saturate(first.a * 4.0 - 3.0));
+}
+
+// The Sun lights no lump on a slope that it does not reach, and one that it only grazes no more
+// than a little: what shades a slope is found for the slope and not for its lumps.
+fn ground_lit(normal: vec3<f32>, slope: vec3<f32>) -> vec3<f32> {
+    let sun = light.direction_to_light.xyz;
+    let most = max(dot(slope, sun), 0.0) * 6.0;
+    return normalize(normal - sun * max(dot(normal, sun) - most, 0.0));
 }
 
 fn ground_surface(input: GroundOutput) -> GroundSurface {
@@ -141,7 +160,12 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
     let dy = place.dy.xz;
     let level = input.picture.x;
     let stride = f32(1u << level) * ground.cell;
-    let blur = vec2<f32>(vec2(input.picture.w & 255u, (input.picture.w >> 8u) & 255u)) / 32.0;
+    // A page is painted from above, so its texels are drawn out down a cliff. There it is read as
+    // coarsely across as they are long, and what is finer is laid from the side (`ground_vary`).
+    let blur = vec2<f32>(vec2(input.picture.w & 255u, (input.picture.w >> 8u) & 255u)) / 32.0
+        * max(0.85 / max(place.normal.y, 0.1), 1.0);
+    let steep = smoothstep(0.80, 0.50, place.normal.y);
+    let v = normalize(view.camera_xyz_time.xyz - input.world_position);
     var surface: GroundSurface;
     if level == 0u {
         // Whole pictures of soils from the world's own middle, so that pages meet.
@@ -152,6 +176,17 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
         surface.roughness = look.roughness;
         surface.metal = look.metal;
         surface.varies = look.varies;
+        if look.grown > 0.0 {
+            // Near by it lies in the shade of the blades on it. Farther off it takes over from them.
+            let far = grass_fills(distance(input.world_position, grass.eye), grass);
+            // The lower the Sun, the less of it comes down between them.
+            let shade = mix(0.16, 0.62, saturate(light.direction_to_light.y * 1.3));
+            surface.grown = look.grown;
+            surface.grass = look.grown * far;
+            surface.colour = mix(surface.colour * mix(1.0, shade, look.grown), look.leaf / look.grown,
+                surface.grass);
+            surface.normal = normalize(mix(surface.normal, place.normal, surface.grass));
+        }
     } else {
         surface = ground_far_look(input.picture.y, input.uv / f32(1u << level), dx / stride,
             dy / stride, blur.x);
@@ -168,22 +203,35 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
         surface.roughness = mix(surface.roughness, coarse.roughness, input.slid);
         surface.metal = mix(surface.metal, coarse.metal, input.slid);
         surface.varies = mix(surface.varies, coarse.varies, input.slid);
+        surface.grass = mix(surface.grass, coarse.grass, input.slid);
+        surface.grown = mix(surface.grown, coarse.grown, input.slid);
+    }
+    let painted = select(1.0, input.slid, level == 0u);
+    if steep * painted > 0.0 {
+        // So are its gullies, which are as deep in a page's own normals. A cliff leans as a wider
+        // piece of it does.
+        let page = select(vec2(input.picture.y, level), vec2(input.picture.z, level + 1u), level == 0u);
+        let inside = vec2<f32>(input.corner & vec2(i32(64u << page.y) - 1)) + input.uv;
+        let leans = ground_leans(page.x, inside / f32(1u << page.y), 6.0 / GROUND_TEXELS);
+        surface.normal = normalize(mix(surface.normal, leans, 0.85 * steep * painted));
     }
     if surface.varies > 0.0 {
         // Near and far alike, so nothing in it changes as ground comes near.
-        let vary = ground_vary(place, surface.varies);
+        let shows = mix(mix(0.2, 0.5, surface.grass), 1.0,
+            smoothstep(0.05, mix(0.7, 0.5, surface.grass), dot(place.normal, v)));
+        let vary = ground_vary(ground_evened(place), surface.varies, surface.grass, painted, shows);
         surface.colour *= vary.tint;
-        surface.normal = normalize(surface.normal - vary.bends);
+        surface.normal = normalize(surface.normal - vary.bends * (1.0 - 0.7 * surface.grass));
+    }
+    surface.normal = ground_lit(surface.normal, place.normal);
+    if surface.grass > 0.0 {
+        let canopy = grass_canopy(surface.colour, place.normal, v, light.direction_to_light.xyz);
+        surface.colour = mix(surface.colour, canopy.colour, surface.grass);
+        surface.normal = normalize(mix(surface.normal, canopy.normal, surface.grass));
+        surface.occlusion = mix(surface.occlusion, canopy.occlusion, surface.grass);
+        surface.roughness = mix(surface.roughness, 0.92, surface.grass);
     }
     return surface;
-}
-
-// The Sun lights no lump on a slope that it does not reach, and one that it only grazes no more
-// than a little: what shades a slope is found for the slope and not for its lumps.
-fn ground_lit(normal: vec3<f32>, slope: vec3<f32>) -> vec3<f32> {
-    let sun = light.direction_to_light.xyz;
-    let most = max(dot(slope, sun), 0.0) * 6.0;
-    return normalize(normal - sun * max(dot(normal, sun) - most, 0.0));
 }
 
 fn ground_shade(input: GroundOutput, front_facing: bool, shadowed: bool) -> OpaqueFragmentOutput {
@@ -195,8 +243,10 @@ fn ground_shade(input: GroundOutput, front_facing: bool, shadowed: bool) -> Opaq
     var material: MaterialRecord;
     material.base = vec4(1.0);
     material.surface = vec4(1.0);
+    // From among blades little is thrown back along the ground, however low the Sun is.
+    surface_sheen = 1.0 - surface.grown;
     let colour = shade_texels(plain, receiver, front_facing, shadowed, material,
-        ground_lit(surface.normal, plain.normal),
+        surface.normal,
         vec4(surface.colour, 1.0), vec4(surface.occlusion, surface.roughness, surface.metal, 1.0),
         vec4(0.0));
     return opaque_fragment_output(plain, colour);

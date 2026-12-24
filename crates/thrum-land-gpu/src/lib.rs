@@ -12,18 +12,20 @@
 
 mod feed;
 mod gpu;
+mod grass;
 mod maker;
 mod pages;
 #[cfg(not(target_arch = "wasm32"))]
 mod rays;
 mod select;
 
-pub use feed::{Feed, MadeSoil, Pictures, Shown, SoilLook, SoilPictures};
+pub use feed::{Air, Feed, GrassLook, MadeSoil, Pictures, Shown, SoilLook, SoilPictures, Walker};
 
 use thrum_render::{
     contribution::{
-        ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
-        SecondaryShadowCascade, ShadowBounds, SunLayerKey,
+        ContributionFrame, ContributionPasses, QualityError, QualityInvalidation, QualityKnob,
+        QualitySettings, SceneContribution, SceneSurface, SecondaryShadowCascade, ShadowBounds,
+        SunLayerKey,
     },
     memory::{MemoryHeld, MemoryTally},
     runtime::{FrameError, RenderPipeline},
@@ -31,19 +33,25 @@ use thrum_render::{
 };
 use web_time::Instant;
 
+use feed::Asked;
 use gpu::{CORNERS, Frame, Kit, PaintPlace, Programs, Soils, Store, WALL};
+use grass::Field;
 use maker::{Maker, Want, make_all};
 use pages::{Drawn, Pages, SHARP, float};
 use select::{Eye, RING, START};
 
 /// Texels a frame paints beside pages with nothing yet: four whole ones.
 const PAINTED: usize = 4 * 272 * 272;
+/// The control over how many blades of grass a picture has, in hundredths of all there may be.
+const BLADES: &str = "grass";
 /// Who the ground's memory and time belong to.
 const OWNER: &str = "ground";
 
 /// The ground of a scene, drawn from pages.
 pub struct Ground {
     feed: Feed,
+    /// How much of the grass is drawn, by somebody's choice or the governor's.
+    quality: QualitySettings,
     kit: Option<(u64, Kit)>,
     programs: Option<Programs>,
     live: Option<Live>,
@@ -74,10 +82,22 @@ struct Live {
 
 impl Ground {
     /// Ground that draws what the feed shows.
+    ///
+    /// # Panics
+    /// Never: its one control is within its range.
     #[must_use]
-    pub const fn new(feed: Feed) -> Self {
+    pub fn new(feed: Feed) -> Self {
+        let blades = QualityKnob {
+            name: BLADES.into(),
+            effect: "Blades of grass, in hundredths of those a full picture has",
+            value: 100,
+            range: 10..=200,
+            invalidation: QualityInvalidation::None,
+            governor_steps: Some([100, 60, 35]),
+        };
         Self {
             feed,
+            quality: QualitySettings::new(vec![blades]).expect("a value in its range"),
             kit: None,
             programs: None,
             live: None,
@@ -94,10 +114,10 @@ impl Ground {
         &self.feed
     }
 
-    /// Whether to wait for all of the ground, and where somebody stands who is not the camera.
-    fn follow(&mut self) -> Option<(bool, Option<[f32; 2]>)> {
+    /// Take on what is asked for, or nothing where no ground is shown.
+    fn follow(&mut self) -> Option<Asked> {
         let asked = self.feed.asked();
-        let Some(shown) = asked.shown else {
+        let Some(shown) = asked.shown.clone() else {
             self.live = None;
             return None;
         };
@@ -136,7 +156,7 @@ impl Ground {
                 live.rays = self.wants_rays.then(rays::Rays::new);
             }
         }
-        Some((asked.patient, asked.stands))
+        Some(asked)
     }
 
     fn pass<'a>(
@@ -291,6 +311,45 @@ impl Live {
     }
 }
 
+impl Live {
+    /// Look for the grass of a picture on the patches it draws.
+    fn grow(
+        &mut self,
+        kit: &Kit,
+        frame: &ContributionFrame,
+        eye: Eye,
+        asked: &Asked,
+        (blades, seconds): (u32, f32),
+    ) {
+        let grows = |soil: &SoilLook| soil.grass;
+        let mut grown = self.shown.soils.iter().filter_map(grows).peekable();
+        if grown.peek().is_none() {
+            return;
+        }
+        let blooms = grown.any(|grass| grass.flowers > 0.0);
+        let land = &self.shown.land;
+        let cell = float(land.cell());
+        let [x, y, z] = frame.camera;
+        let field = Field {
+            frame,
+            eye: asked.stands.map_or([x, y, z], |[x, z]| [x, y, z]),
+            squares: &self.drawn.squares,
+            origin: land.origin().map(float),
+            cell,
+            finest: RING * START * cell / eye.lens,
+            air: asked.air,
+            walkers: &asked.walkers,
+            blades,
+            seconds,
+            history: self.known && !frame.history_reset,
+            blooms,
+        };
+        if self.store.grass.write(kit, &field) {
+            self.store.rebind(kit, &self.soils);
+        }
+    }
+}
+
 impl SceneContribution for Ground {
     fn pass_owners(&self, _: ContributedPass) -> PassOwners {
         PassOwners::system(OWNER)
@@ -372,9 +431,10 @@ impl SceneContribution for Ground {
             now.duration_since(before).as_secs_f32().min(0.1)
         });
         self.clock = Some(now);
-        let Some((patient, stands)) = self.follow() else {
+        let Some(asked) = self.follow() else {
             return;
         };
+        let patient = asked.patient;
         let (Some((generation, kit)), Some(live)) = (&self.kit, &mut self.live) else {
             return;
         };
@@ -383,10 +443,13 @@ impl SceneContribution for Ground {
         }
         let maker = self.maker.get_or_insert_with(Maker::new);
         live.take(kit, maker.take());
-        let eye = eye(frame, stands, live);
+        let eye = eye(frame, asked.stands, live);
         live.choose(kit, eye, passed, patient);
         maker.ask(&live.shown.land, &live.pages.wants);
         live.list(kit, frame, eye);
+        let blades = self.quality.knobs()[0].value;
+        let settle = if patient { f32::INFINITY } else { passed };
+        live.grow(kit, frame, eye, &asked, (blades, settle));
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(rays) = &mut live.rays {
             rays.build(kit, &live.shown.land, encoder, patient);
@@ -396,9 +459,9 @@ impl SceneContribution for Ground {
     }
 
     fn computes(&self, _: &ContributionFrame) -> bool {
-        self.live
-            .as_ref()
-            .is_some_and(|live| live.soils.waits() || !live.painting.is_empty())
+        self.live.as_ref().is_some_and(|live| {
+            live.soils.waits() || !live.painting.is_empty() || live.store.grass.waits()
+        })
     }
 
     fn encode_compute(&mut self, pass: &mut wgpu::ComputePass<'_>, _: &ContributionFrame) {
@@ -408,10 +471,30 @@ impl SceneContribution for Ground {
             }
             live.store
                 .encode_paint(kit, &live.soils, &live.painting, pass);
+            live.store.grass.encode(kit, pass);
         }
     }
 
+    fn quality_knobs(&self) -> Vec<QualityKnob> {
+        self.quality.knobs().to_vec()
+    }
+
+    fn set_quality_knob(&mut self, name: &str, value: u32) -> Result<(), QualityError> {
+        self.quality.set(name, value)
+    }
+
+    fn commit_quality_knobs(&mut self) -> QualityInvalidation {
+        self.quality.commit()
+    }
+
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        // Grass first: what it hides of the ground is then never lit.
+        if let (Some(programs), Some(live)) = (&self.programs, &self.live)
+            && live.store.grass.waits()
+        {
+            pass.set_bind_group(2, &live.store.whole, &[]);
+            live.store.grass.draw(&programs.grass, pass);
+        }
         self.pass(None, pass, |programs| Some(&programs.forward), 2);
     }
 
@@ -436,6 +519,7 @@ impl SceneContribution for Ground {
         if let Some(live) = &mut self.live {
             live.pages.submitted();
             live.soils.submitted();
+            live.store.grass.submitted();
             live.known = !live.lists.is_empty();
         }
     }

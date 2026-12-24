@@ -4,14 +4,18 @@ use std::sync::Arc;
 use thrum_asset_gpu::CookedSource;
 use thrum_land_gpu::{Feed, Ground, MadeSoil, Pictures, Shown, SoilLook};
 
+use thrum_render::extract::SourceTick;
+
 use super::solids::Solids;
 use crate::{
-    Terrain,
+    Entity, Model, Terrain,
     game::TestGame,
     level3d::{Held, Soil, SoilAsset},
 };
 
+mod meadow;
 mod pictures;
+use meadow::Trodden;
 use pictures::Cooked;
 
 /// What a scene's ground is made of, kept while it is shown.
@@ -20,6 +24,7 @@ pub(super) struct Lands {
     feed: Feed,
     shown: Option<Shown>,
     cooked: Cooked,
+    trodden: Trodden,
 }
 
 /// The soils that Thrum makes, in the order `SoilAsset::MADE` has them.
@@ -40,6 +45,7 @@ impl Lands {
                 feed: Feed::default(),
                 shown: None,
                 cooked: Cooked::new(cooked),
+                trodden: Trodden::default(),
             };
             lands.follow(&game.authority.state.level3d);
             lands
@@ -92,6 +98,26 @@ impl Lands {
         self.feed.show(self.shown.clone());
     }
 
+    /// Note who moved in a tick, for the grass they may stand in.
+    pub(super) fn moved(&mut self, entity: Entity, model: &Model) {
+        if self.has_grass() {
+            self.trodden.note(entity, model);
+        }
+    }
+
+    /// Tell the grass of a picture what blows over it and who walks through it.
+    pub(super) fn show_grass(&mut self, game: &TestGame, source: SourceTick, alpha: f32) {
+        if self.has_grass() {
+            self.feed.blow(meadow::air(game, source, alpha));
+            self.feed.part(self.trodden.walkers(game, source, alpha));
+        }
+    }
+
+    fn has_grass(&self) -> bool {
+        let shown = self.shown.as_ref();
+        shown.is_some_and(|shown| shown.soils.iter().any(|soil| soil.grass.is_some()))
+    }
+
     fn look(&self, terrain: &Terrain) -> Shown {
         Shown {
             land: Arc::clone(terrain.land()),
@@ -123,6 +149,9 @@ impl Lands {
             roughness: plain.roughness.float(),
             metal: if plain.metal { 1.0 } else { 0.0 },
             cliff: soil.is_steep(),
+            grass: soil
+                .grown()
+                .map(|grown| meadow::look(grown, soil.made_of, far_colour)),
         }
     }
 }

@@ -8,6 +8,7 @@ use thrum_render::{
 
 use crate::{
     feed::{MadeSoil, Pictures, SoilLook, SoilPictures},
+    grass::{Drawers, Grass, Growers, Under},
     pages::{SHARP, Square, sizes},
     select::PATCH,
 };
@@ -45,6 +46,37 @@ struct Soil {
     colour: [f32; 4],
     shape: [f32; 4],
     varies: [f32; 4],
+    grows: [f32; 4],
+    leaf: [f32; 4],
+    petals: [f32; 4],
+}
+
+impl Soil {
+    /// Bare ground of one colour.
+    const PLAIN: Self = Self {
+        colour: [0.5, 0.5, 0.5, 0.9],
+        shape: [0.4, -1.0, 0.0, 0.0],
+        varies: [0.0; 4],
+        grows: [0.0; 4],
+        leaf: [0.0; 4],
+        petals: [0.0; 4],
+    };
+
+    /// The grass on it, as `soils.wgsl` has it.
+    fn with(mut self, look: &SoilLook) -> Self {
+        if let Some(grass) = &look.grass {
+            // How much of the ground the blades hide.
+            let hides = 1.0 - (-3.0 * grass.thick * (grass.height / 0.35).min(1.5)).exp();
+            let [r, g, b] = grass.leaf;
+            self.grows = [grass.height, grass.thick, grass.dry, grass.flowers];
+            self.leaf = [r, g, b, hides];
+            let [r, g, b] = grass.petals;
+            let [red, green, blue] = look.far_colour;
+            let light = 0.3 * red + 0.6 * green + 0.1 * blue;
+            self.petals = [r, g, b, light.max(0.01).recip()];
+        }
+        self
+    }
 }
 
 /// Bytes a texel to paint takes: its soils, its normal and its height.
@@ -65,7 +97,7 @@ const fn varies(look: &SoilLook) -> [f32; 4] {
     let [apart, larger] = match look.pictures {
         // One material all over is the colour somebody asked for.
         Pictures::None => [0.0, 0.0],
-        Pictures::Made(MadeSoil::Grass) => [EARTH, 0.0],
+        Pictures::Made(MadeSoil::Grass) => [0.7 * EARTH, 0.0],
         Pictures::Made(MadeSoil::Rock) => [ROCK, 1.0],
         Pictures::Made(MadeSoil::Mud) => [0.45 * EARTH, 0.0],
         Pictures::Made(MadeSoil::Snow) => [0.16 * EARTH, 0.25],
@@ -85,7 +117,7 @@ pub(crate) struct PaintPlace {
     pub(crate) side: u32,
 }
 
-const fn buffer(
+pub(crate) const fn buffer(
     binding: u32,
     stages: wgpu::ShaderStages,
     uniform: bool,
@@ -106,7 +138,7 @@ const fn buffer(
     }
 }
 
-const fn texture(
+pub(crate) const fn texture(
     binding: u32,
     stages: wgpu::ShaderStages,
     sample_type: wgpu::TextureSampleType,
@@ -123,7 +155,10 @@ const fn texture(
     }
 }
 
-const fn sampler(binding: u32, stages: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
+pub(crate) const fn sampler(
+    binding: u32,
+    stages: wgpu::ShaderStages,
+) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: stages,
@@ -185,6 +220,7 @@ impl Bindings {
             texture(6, S::FRAGMENT, wgpu::TextureSampleType::Uint),
             texture(7, S::FRAGMENT, FILTERED),
             sampler(8, S::FRAGMENT),
+            buffer(9, S::VERTEX_FRAGMENT, true),
         ];
         let mut written_heights = buffer(2, S::COMPUTE, false);
         written_heights.ty = wgpu::BindingType::Buffer {
@@ -219,6 +255,8 @@ impl Bindings {
 /// The programs, compiled against one prepared scene.
 pub(crate) struct Programs {
     pub(crate) forward: RenderPipeline,
+    /// Blades of grass, where the ground they stand on is drawn after them.
+    pub(crate) grass: Drawers,
     pub(crate) receiver: Option<RenderPipeline>,
     pub(crate) caster: Option<RenderPipeline>,
 }
@@ -236,7 +274,7 @@ const ABREAST: u32 = 2;
 
 /// Which group the ground's own entries are bound to, for the programs that share them, and where a
 /// page's heights are.
-fn group(at: u32) -> String {
+pub(crate) fn group(at: u32) -> String {
     let side = Page::SIDE;
     format!(
         "const GROUND = {at}u;\nconst GROUND_ABREAST = {ABREAST}u;\nconst GROUND_SIDE = {side};\n"
@@ -247,17 +285,28 @@ fn group(at: u32) -> String {
 pub(crate) fn forward_source(scene: &str) -> String {
     // A scene whose Sun is traced by rays takes the triangle that each pixel lies on as well.
     let traced = scene.contains("fn shadow_tangent_surface(");
+    // One with no clouds has no name for their shade.
+    let clouds = if scene.contains("fn cloud_factor(") {
+        "cloud_factor(point)"
+    } else {
+        "1.0"
+    };
     [
         scene,
+        &format!("fn grass_clouds(point: vec3<f32>) -> f32 {{ return {clouds}; }}"),
         &group(2),
         include_str!("ground.wgsl"),
         include_str!("soils.wgsl"),
+        include_str!("grass.wgsl"),
+        "@group(2) @binding(9) var<uniform> grass: GrassFrame;",
+        include_str!("canopy.wgsl"),
         if traced {
             include_str!("traced.wgsl")
         } else {
             include_str!("mapped.wgsl")
         },
         include_str!("forward.wgsl"),
+        include_str!("blades.wgsl"),
     ]
     .join("\n")
 }
@@ -340,11 +389,14 @@ impl Programs {
                     cache: None,
                 })
             };
-        let entry = match surface.fragment_entry {
-            "shadowed_fragment" => "ground_shadowed_fragment",
-            _ => "ground_fragment",
+        let shadowed = surface.fragment_entry == "shadowed_fragment";
+        let entry = if shadowed {
+            "ground_shadowed_fragment"
+        } else {
+            "ground_fragment"
         };
         Self {
+            grass: Drawers::new(surface, &module, &layout, shadowed),
             forward: pipeline(
                 "ground",
                 entry,
@@ -456,6 +508,7 @@ pub(crate) struct Kit {
     pub(crate) queue: wgpu::Queue,
     pub(crate) bindings: Bindings,
     painters: Painters,
+    pub(crate) growers: Growers,
     pub(crate) grid: wgpu::Buffer,
     pictured: wgpu::Sampler,
     painted: wgpu::Sampler,
@@ -508,6 +561,7 @@ impl Kit {
             queue: queue.clone(),
             bindings,
             painters,
+            growers: Growers::new(device),
             grid,
         }
     }
@@ -531,11 +585,7 @@ const SOIL_MIPS: u32 = SoilPictures::SIDE.ilog2() + 1;
 impl Soils {
     pub(crate) fn new(kit: &Kit, looks: &[SoilLook]) -> Self {
         let mut pictures: Vec<Pictures> = Vec::new();
-        let mut table = [Soil {
-            colour: [0.5, 0.5, 0.5, 0.9],
-            shape: [0.4, -1.0, 0.0, 0.0],
-            varies: [0.0; 4],
-        }; SOILS];
+        let mut table = [Soil::PLAIN; SOILS];
         for (row, look) in table.iter_mut().zip(looks) {
             let place = (look.pictures != Pictures::None).then(|| {
                 let known = pictures.iter().position(|known| *known == look.pictures);
@@ -551,7 +601,9 @@ impl Soils {
                 colour: [r, g, b, look.roughness],
                 shape: [look.covers.recip(), layer, look.metal, 0.0],
                 varies: varies(look),
-            };
+                ..Soil::PLAIN
+            }
+            .with(look);
         }
         let layers = u32::try_from(2 * pictures.len()).unwrap_or(0) + VARIES;
         // With no picture nothing varies either, and there is one pixel to bind.
@@ -701,7 +753,10 @@ impl Soils {
     }
 }
 
-const fn bound(binding: u32, resource: wgpu::BindingResource<'_>) -> wgpu::BindGroupEntry<'_> {
+pub(crate) const fn bound(
+    binding: u32,
+    resource: wgpu::BindingResource<'_>,
+) -> wgpu::BindGroupEntry<'_> {
     wgpu::BindGroupEntry { binding, resource }
 }
 
@@ -769,6 +824,7 @@ pub(crate) struct Store {
     pub(crate) squares: wgpu::Buffer,
     sources: wgpu::Buffer,
     places: wgpu::Buffer,
+    pub(crate) grass: Grass,
     pub(crate) shape: wgpu::BindGroup,
     pub(crate) whole: wgpu::BindGroup,
 }
@@ -832,7 +888,9 @@ impl Store {
             wgpu::BufferUsages::UNIFORM,
         );
         let cones = buffer("ground late pages", 32 * 1_024, wgpu::BufferUsages::STORAGE);
-        let (shape, whole) = groups(kit, soils, [&heights, &near, &painted], &frame, &cones);
+        let mut grass = Grass::new(kit);
+        let textures = [&heights, &near, &painted];
+        let (shape, whole) = groups(kit, soils, textures, &frame, &cones, &mut grass);
         Self {
             squares: buffer(
                 "ground patches",
@@ -846,6 +904,7 @@ impl Store {
             painted,
             frame,
             cones,
+            grass,
             shape,
             whole,
         }
@@ -859,6 +918,7 @@ impl Store {
             [&self.heights, &self.near, &self.painted],
             &self.frame,
             &self.cones,
+            &mut self.grass,
         );
     }
 
@@ -1016,6 +1076,7 @@ impl Store {
         ] {
             held.buffer("patches and paint", buffer);
         }
+        self.grass.memory(held);
     }
 }
 
@@ -1030,7 +1091,7 @@ fn sources(device: &wgpu::Device) -> wgpu::Buffer {
     })
 }
 
-fn grow(kit: &Kit, buffer: &mut wgpu::Buffer, bytes: u64) -> bool {
+pub(crate) fn grow(kit: &Kit, buffer: &mut wgpu::Buffer, bytes: u64) -> bool {
     if bytes <= buffer.size() {
         return false;
     }
@@ -1049,9 +1110,22 @@ fn groups(
     [heights, near, painted]: [&wgpu::Texture; 3],
     frame: &wgpu::Buffer,
     cones: &wgpu::Buffer,
+    grass: &mut Grass,
 ) -> (wgpu::BindGroup, wgpu::BindGroup) {
     let [heights, near, painted, pictures] =
         [heights, near, painted, &soils.texture].map(whole_view);
+    grass.bind(
+        kit,
+        &Under {
+            frame,
+            cones,
+            heights: &heights,
+            soils: &soils.uniform,
+            pictures: &pictures,
+            sampler: &kit.pictured,
+            near: &near,
+        },
+    );
     let shape = [
         bound(0, frame.as_entire_binding()),
         bound(1, cones.as_entire_binding()),
@@ -1062,6 +1136,7 @@ fn groups(
         bound(6, wgpu::BindingResource::TextureView(&near)),
         bound(7, wgpu::BindingResource::TextureView(&painted)),
         bound(8, wgpu::BindingResource::Sampler(&kit.painted)),
+        bound(9, grass.frame.as_entire_binding()),
     ];
     let group = |label, layout, entries: &[wgpu::BindGroupEntry<'_>]| {
         kit.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1112,6 +1187,14 @@ mod tests {
             let (name, scene) = of_kind.max_by_key(|(_, scene)| scene.len()).expect("one");
             compiles(name, &forward_source(scene));
         }
+        // One without clouds, which has less to call.
+        let clear = scenes
+            .iter()
+            .find(|(_, scene)| !scene.contains("fn cloud_factor("));
+        let (name, scene) = clear.expect("a scene without clouds");
+        compiles(name, &forward_source(scene));
+        compiles("grass", &crate::grass::grow_source());
+        compiles("grass draws", &crate::grass::settle_source());
         compiles("caster", &caster_source());
         compiles("paint", &paint_source());
         compiles("mips", include_str!("mips.wgsl"));
@@ -1122,7 +1205,7 @@ mod tests {
     fn records_have_the_layout_the_programs_read() {
         assert_eq!(size_of::<Frame>(), 64);
         assert_eq!(size_of::<Square>(), 48);
-        assert_eq!(size_of::<Soil>(), 48);
+        assert_eq!(size_of::<Soil>(), 96);
         assert_eq!(size_of::<PaintPlace>(), 16);
     }
 }

@@ -20,11 +20,14 @@ use crate::{
     vec3,
 };
 
+mod grass;
 mod image;
 mod shapes;
 mod soil;
 mod terrain;
 
+#[cfg(feature = "play")]
+pub(crate) use grass::Grown;
 pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
 

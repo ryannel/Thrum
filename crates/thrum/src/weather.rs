@@ -83,6 +83,23 @@ impl Air {
     }
 }
 
+/// The wind near the ground as a picture shows it.
+#[cfg(feature = "play")]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Breeze {
+    /// The mean wind along x and z, in metres a second.
+    pub(crate) wind: [f32; 2],
+    /// How far it has carried the air, in metres.
+    pub(crate) travel: [f64; 2],
+}
+
+/// Whole cycles of each gust along x and z in 1,024 m, and its share, as [`Air::gust`] has them.
+#[cfg(feature = "play")]
+pub(crate) fn gusts() -> [[f32; 3]; 3] {
+    #[expect(clippy::cast_precision_loss, reason = "a few cycles")]
+    GUSTS.map(|([x, z], share)| [x as f32, z as f32, share])
+}
+
 /// How many ticks of another rate take as long as these.
 fn in_rate(ticks: u64, from: u32, to: u32) -> u64 {
     if from == to {
@@ -449,6 +466,24 @@ impl Weather {
         }
         let now = self.now();
         self.air.step(now.wind, now.rain);
+    }
+
+    /// The wind of a picture `share` of the way from the last tick but one to the last.
+    #[cfg(feature = "play")]
+    pub(crate) fn breeze(&self, share: f64) -> Breeze {
+        let air = &self.air;
+        let wind = self.wind_now();
+        Breeze {
+            wind: [wind.x, wind.z].map(Num::float),
+            travel: [0, 1].map(|axis| {
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "2^53 parts are 137 million kilometres"
+                )]
+                let [from, to] = [air.before, air.travel].map(|at| at[axis] as f64 / PARTS as f64);
+                from + (to - from) * share
+            }),
+        }
     }
 
     /// The sky a picture shows. A paused game shows its last tick, and the clouds stand still.
