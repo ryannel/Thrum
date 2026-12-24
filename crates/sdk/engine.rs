@@ -99,7 +99,7 @@ pub(crate) struct Fit {
     pub(crate) home: PathBuf,
     /// Show what Cargo says while it compiles. A build script has nobody to show it to.
     pub(crate) shows: bool,
-    /// The person asked for an engine compiled here, with `THRUM_BUILD=source`.
+    /// The person asked for an engine that is not here to be compiled, with `THRUM_BUILD=source`.
     pub(crate) here: bool,
 }
 
@@ -323,8 +323,8 @@ impl Checkout {
         let name = fit.name();
         Set::latest(&self.compiled(fit).join(&name)).or_else(|| {
             let release = self.release.as_ref()?;
-            let fits = !fit.here && fits(release, fit);
-            Set::latest(&release.folder.join("parts").join(&name)).filter(|_| fits)
+            let arrived = Set::latest(&release.folder.join("parts").join(&name));
+            arrived.filter(|_| fits(release, fit))
         })
     }
 
