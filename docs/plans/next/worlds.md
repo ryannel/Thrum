@@ -191,8 +191,7 @@ has run on an iPhone.** Part 1's river, road and sites were worked out on Part 1
 ## What exists, and what becomes of it
 | Part | Becomes |
 |---|---|
-| `Terrain` as one grid and one mesh (`level3d/terrain.rs`, `hosted/level_models.rs`) | Drawn and stood on by tiles |
-| `Heightfield` (`thrum-sim3d/src/fixed/heightfield.rs`) | Reads tiles from a source, walks a ray cell by cell |
+| `Heightfield` (`thrum-sim3d/src/fixed/heightfield.rs`) | Reads a function's tiles already; walks a ray cell by cell |
 | Recipe, `Built`, pins for rewind (`thrum/src/level3d.rs`) | Split by place |
 | `GroundPages`, `GroundReader`, stitches (`thrum-asset-gpu/src/ground/`), `MeshLod`, the forest's soils | Deleted |
 
@@ -206,7 +205,7 @@ Terrain (function or picture) and soils      declared by the scene, so every mac
       -> picture: pages, by distance         strides 1 to 64, may be late
 ```
 
-A new crate without a GPU, `thrum-land`, holds `Land`, its packs and `Noise`. The world owns cuts, which places are
+`thrum-land`, which has no GPU, holds `Land` and `Noise`, and will hold its packs. The world owns cuts, which places are
 awake and since when, their pieces and their folded entities: all of it is saved, rewound and sent to a joiner. Tiles,
 collision trees, courses and ways are derived, in fixed caches. Pages, far shapes and models belong to each screen.
 
@@ -336,18 +335,15 @@ collision trees, courses and ways are derived, in fixed caches. Pages, far shape
   edge (`thrum-water-model/src/map.rs`): it needs an end that goes on in the next map.
 
 ## Measure before building
-**Before slice 1,** the patches in ten Sun maps, 2.5 M triangles, in the real renderer on the Mac and in Chrome: over 2
-ms, maps beyond 256 m take coarser ones. On an iPhone the soils' cost, two texels against four, and the memory it gives
-before the system ends a game. **Before 2,** a wait in Chrome at 20 Mbit/s and 100 ms, which should take 0.2 s. **Before
-4,** `fold` with 500 entities. **Before 5,** a river across the edge of two water maps: no line in its waves.
+On an iPhone the soils' cost, two texels against four, and the memory it gives before the system ends a game. **Before
+2,** a wait in Chrome at 20 Mbit/s and 100 ms, which should take 0.2 s. **Before 4,** `fold` with 500 entities. **Before
+5,** a river across the edge of two water maps: no line in its waves.
 
 ## Slices
-Each lands with its part of the page. Slices 1, 2, 5, 6 and 7 close with a look review in motion, by somebody who did
-not build them, at noon and a low Sun, on the Mac and in Chrome. So far only stills of made-up soils were judged.
-1. **The layered ground of one valley:** `Soil`, `Terrain::shaped`, `Noise`, `soil_at`, tiles, patches, painted pages,
-   for 1 km held whole. *Proof:* a walk through a valley of four soils, one painted, with a page in ten late or
-   arriving, has no hole; no change of level moves a pixel by 10 cm or more than 100 pixels by 12 of 255; a frame costs
-   no more than with today's one mesh; a saved soil and a saved function show within a second.
+Slice 1, the layered ground of one valley, is built: `examples/dale` shows it. Each of the rest lands with its part of
+the page. Slices 2, 5, 6 and 7 close with a look review in motion, by somebody who did not build them, at noon and a low
+Sun, on the Mac and in Chrome.
+
 2. **Kilometres:** the root, pictures, packs, rays, the wait, the ground's name, models on drawn ground, `thrum map`.
    *Proof:* 4 km from a picture and 16 from a function open within 0.2 s of slice 1's valley; a ray of 1.4 km takes
    under 0.1 ms over tiles held and under 1 ms over ground never asked for; in Chrome a car outruns a slow server, the

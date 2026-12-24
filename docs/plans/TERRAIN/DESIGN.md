@@ -38,6 +38,8 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
 
 - **`Land`** (`crates/thrum-land/src/land.rs`) is heights by tiles and the soils that lie on them. The same heights and the
   same rules answer the game's questions (`Level3d::soil_at`), what characters stand on and the picture.
+  A game that is being written has this crate and the next optimised and the rest of the engine not, so whatever goes
+  through all of a valley's million heights is here.
 - **`Ground`** (`crates/thrum-land-gpu/src/lib.rs`) draws it on the scene contribution seam. It follows a **`Feed`**, which
   holds the land to show and how each soil looks, so a reload or a new level needs no new scene.
 - **A patch** is one grid of 32 by 32 cells. Patches double in size at each doubling of distance, and each slides into the
