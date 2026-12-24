@@ -7,8 +7,10 @@ use crate::binding;
 pub enum AfterOpaqueKind {
     /// Load scene colour, motion and reactive targets and draw into them.
     Render,
-    /// Opaque material draw in an isolated render pass with the forward light group at group 1.
-    /// Use for an explicitly selected stage-boundary cost diagnostic.
+    /// A render pass with the forward light group at group 1, for what is lit as the scene is. With
+    /// `depth` it draws over the finished picture, with the pass's own inputs at group 2 and the
+    /// functions of [`SceneSurface::late_light_source`](super::SceneSurface::late_light_source).
+    /// With `write_depth` it draws opaque materials for a stage-boundary cost diagnostic.
     LitRender,
     /// Read requested scene inputs and write declared effect-local resources.
     Compute,
@@ -50,7 +52,7 @@ pub struct AfterOpaquePass {
     pub cadence: super::EffectCadence,
     /// Effect-local resource hazards, including history previous/next/result bindings.
     pub accesses: Vec<super::EffectAccess>,
-    /// Sample the current frame's reverse-Z depth at group 1, binding 0.
+    /// Sample the current frame's reverse-Z depth at binding 0 of the pass's inputs.
     pub depth: bool,
     /// Attach and store scene depth for a displaced surface. Cannot also sample it.
     pub write_depth: bool,
@@ -64,8 +66,10 @@ impl AfterOpaquePass {
     pub(super) fn skippable_composite(&self) -> bool {
         use crate::graph::AccessKind;
 
-        self.kind == AfterOpaqueKind::Render
-            && self.cadence == super::EffectCadence::Skippable
+        matches!(
+            self.kind,
+            AfterOpaqueKind::Render | AfterOpaqueKind::LitRender
+        ) && self.cadence == super::EffectCadence::Skippable
             && !self.write_depth
             && self.accesses.iter().all(|access| {
                 !matches!(
@@ -75,7 +79,8 @@ impl AfterOpaquePass {
             })
     }
 
-    /// Explicit group 1 layout used by this pass. Group 0 is the scene view layout.
+    /// Explicit layout of this pass's inputs, at group 1, or at 2 in a
+    /// [`AfterOpaqueKind::LitRender`] pass. Group 0 is the scene view layout.
     /// Create the pipeline in `rebuild`; the renderer prepares matching target bindings.
     #[must_use]
     pub fn input_layout(&self, device: &wgpu::Device) -> wgpu::BindGroupLayout {

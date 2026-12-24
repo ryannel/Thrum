@@ -1,0 +1,6 @@
+// What a sliding wheel throws up.
+Effect3d(
+    look: Puff, rate: 26.0, from: Disc(0.12), life: (0.5, 1.1), speed: (0.4, 1.4), cone: 80.0, drag: 2.0,
+    gravity: (0.0, -0.3, 0.0), size: [(0.0, 0.18), (1.0, 0.95)],
+    color: [(0.0, (0.55, 0.47, 0.36, 0.4)), (1.0, (0.55, 0.47, 0.36, 0.0))],
+)

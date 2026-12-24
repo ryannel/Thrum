@@ -1,0 +1,22 @@
+[package]
+# A release packs it as thrum-cli, the name of the tool it starts, which the repository has already.
+name = "thrum-start"
+description = "The thrum command: fetches the engine version a game names and starts its tool"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+publish = false
+readme = "README.md"
+repository = "https://github.com/ryannel/Thrum"
+
+[[bin]]
+name = "thrum"
+path = "src/main.rs"
+test = false
+
+# Rust 1.99 and 1.100 for the Mac ship a strip tool that cannot start, and an install would print why.
+[profile.release]
+strip = "none"
+
+# People install it by itself, so it is in nobody else's workspace.
+[workspace]

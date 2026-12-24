@@ -131,6 +131,13 @@ pub enum GivesWay {
     /// let _coarse = thrum::Look::standard().gives_way(&[thrum::GivesWay::Contact]);
     /// ```
     Contact,
+    /// How many particles the bursts and streams of [`Draw3d`](crate::Draw3d) throw. Those in the
+    /// air live out their lives.
+    ///
+    /// ```
+    /// let _thin = thrum::Look::standard().gives_way(&[thrum::GivesWay::Particles]);
+    /// ```
+    Particles,
     /// Reflections of what the camera sees: first those in rough surfaces, then all of them.
     ///
     /// ```
@@ -146,12 +153,13 @@ impl GivesWay {
     /// use thrum::GivesWay;
     /// assert_eq!(GivesWay::STANDARD.last(), Some(&GivesWay::Reflections));
     /// ```
-    pub const STANDARD: [Self; 6] = [
+    pub const STANDARD: [Self; 7] = [
         Self::Size,
         Self::Outdoors,
         Self::Air,
         Self::LampShadows,
         Self::Contact,
+        Self::Particles,
         Self::Reflections,
     ];
 }

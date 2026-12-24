@@ -3,6 +3,7 @@ pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
 pub(crate) mod cloth;
+pub(crate) mod draw3d;
 pub(crate) mod figure;
 pub(crate) mod held;
 pub(crate) mod input;
@@ -20,6 +21,7 @@ mod request;
 pub(crate) mod seats;
 pub(crate) mod shader;
 pub(crate) mod shape;
+pub(crate) mod sight;
 pub(crate) mod sky;
 pub(crate) mod spot;
 pub(crate) mod standing;
@@ -531,6 +533,10 @@ impl Need {
             id: std::any::TypeId::of::<T>(),
             name: crate::names::type_name::<T>(),
         }
+    }
+
+    pub(crate) fn draws3d(&self) -> bool {
+        self.id == std::any::TypeId::of::<draw3d::Draw3d<'static>>()
     }
 }
 
@@ -1280,9 +1286,13 @@ impl ScreenState {
         )
     }
 
-    /// Going back in time leaves no kick of what has not happened yet.
+    /// Going back in time leaves no kick or mark of what has not happened yet.
     pub(crate) fn drop_kicks(&mut self) {
-        self.looks.get_mut().models.still();
+        let looks = self.looks.get_mut();
+        looks.models.still();
+        if let Some(drawn) = &mut looks.drawn3d {
+            drawn.rewind();
+        }
         if let Some(mut camera) = self.value::<crate::Camera3d>() {
             camera.still();
             self.set_value(camera);
@@ -1348,6 +1358,15 @@ impl ScreenState {
                 .iter()
                 .any(|(kind, _)| kinds.contains(kind))
         })
+    }
+
+    /// What a frame function that takes `Draw3d` brought with it.
+    pub(crate) fn draws3d(callbacks: &[FrameCallback]) -> Option<draw3d::UsesDraw3d> {
+        let kind = std::any::TypeId::of::<draw3d::UsesDraw3d>();
+        let mut screens = callbacks.iter().flat_map(|callback| &callback.screens);
+        let &(_, make) = screens.find(|(screen, _)| *screen == kind)?;
+        let made = make().into_inner().downcast::<draw3d::UsesDraw3d>();
+        made.ok().map(|made| *made)
     }
 
     /// Change a value this screen holds, if it has one.
