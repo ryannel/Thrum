@@ -1,9 +1,11 @@
-//! The Mac shell's gamepad route: the first connected extended gamepad through Apple's
+//! The Mac shell's gamepad route: every connected extended gamepad through Apple's
 //! GameController framework, and rumble through its Core Haptics engine.
 #![expect(
     unsafe_code,
     reason = "GameController and Core Haptics are Objective-C frameworks reached through messages"
 )]
+
+use std::cell::OnceCell;
 
 use objc2::{
     class, msg_send,
@@ -38,46 +40,65 @@ pub struct GamepadReading {
 /// The gamepads the Mac sees.
 #[derive(Default)]
 pub struct Gamepads {
-    engine: Option<(usize, Retained<AnyObject>)>,
+    /// Every pad that is plugged in, in the order they came.
+    known: Vec<Known>,
+    made: u64,
 }
 
-// SAFETY: the only state is a Core Haptics engine, which Core Haptics documents as safe to use
-// from any thread; the controller list is read fresh on each call.
+struct Known {
+    id: u64,
+    controller: Retained<AnyObject>,
+    /// Its haptics, once a pulse has asked for them. A pad without any keeps nothing.
+    engine: OnceCell<Option<Retained<AnyObject>>>,
+}
+
+// SAFETY: the state is controllers, whose inputs GameController lets any thread read, and Core
+// Haptics engines, which Core Haptics documents as safe to use from any thread.
 unsafe impl Send for Gamepads {}
 
 impl Gamepads {
-    /// Read the first connected extended gamepad, or nothing when none is connected.
+    /// Read every connected extended gamepad, each with a number that is its own until it goes. A
+    /// pad that comes back has another.
     #[must_use]
-    #[expect(
-        clippy::unused_self,
-        reason = "the route reads through the same handle that owns its rumble engine"
-    )]
-    pub fn read(&mut self) -> Option<GamepadReading> {
-        let (_, pad) = first_gamepad()?;
-        Some(read_gamepad(&pad))
+    pub fn read(&mut self) -> Vec<(u64, GamepadReading)> {
+        // SAFETY: `+[GCController controllers]` returns an array of controllers.
+        let controllers: Retained<NSArray<AnyObject>> =
+            unsafe { msg_send![class!(GCController), controllers] };
+        let same = |known: &Known, controller: &Retained<AnyObject>| {
+            Retained::as_ptr(&known.controller) == Retained::as_ptr(controller)
+        };
+        self.known
+            .retain(|known| controllers.iter().any(|here| same(known, &here)));
+        for controller in &controllers {
+            if !self.known.iter().any(|known| same(known, &controller)) {
+                self.made += 1;
+                self.known.push(Known {
+                    id: self.made,
+                    controller,
+                    engine: OnceCell::new(),
+                });
+            }
+        }
+        let read = |known: &Known| {
+            let pad = property(&known.controller, sel!(extendedGamepad))?;
+            Some((known.id, read_gamepad(&pad)))
+        };
+        self.known.iter().filter_map(read).collect()
     }
 
-    /// Play a rumble pulse on the first connected gamepad. Returns whether a pad's haptics took it.
-    pub fn rumble(&mut self, strength: f32, seconds: f32) -> bool {
-        let Some((controller, _)) = first_gamepad() else {
+    /// Play a rumble pulse on one gamepad. Returns whether its haptics took it.
+    pub fn rumble(&self, id: u64, strength: f32, seconds: f32) -> bool {
+        let Some(known) = self.known.iter().find(|known| known.id == id) else {
             return false;
         };
-        let identity = Retained::as_ptr(&controller).addr();
-        if self
-            .engine
-            .as_ref()
-            .is_none_or(|(known, _)| *known != identity)
-        {
-            self.engine = start_engine(&controller).map(|engine| (identity, engine));
-        }
-        let Some((_, engine)) = &self.engine else {
-            return false;
-        };
-        play(
-            engine,
-            strength.clamp(0.0, 1.0),
-            f64::from(seconds.clamp(0.0, 5.0)),
-        )
+        let engine = known.engine.get_or_init(|| start_engine(&known.controller));
+        engine.as_ref().is_some_and(|engine| {
+            play(
+                engine,
+                strength.clamp(0.0, 1.0),
+                f64::from(seconds.clamp(0.0, 5.0)),
+            )
+        })
     }
 }
 
@@ -86,16 +107,6 @@ fn property(receiver: &AnyObject, getter: Sel) -> Option<Retained<AnyObject>> {
     // SAFETY: every caller passes a getter the receiver's class declares as returning an object
     // or nil, and `performSelector:` returns that object.
     unsafe { msg_send![receiver, performSelector: getter] }
-}
-
-fn first_gamepad() -> Option<(Retained<AnyObject>, Retained<AnyObject>)> {
-    // SAFETY: `+[GCController controllers]` returns an array of controllers.
-    let controllers: Retained<NSArray<AnyObject>> =
-        unsafe { msg_send![class!(GCController), controllers] };
-    controllers.iter().find_map(|controller| {
-        let pad = property(&controller, sel!(extendedGamepad))?;
-        Some((controller, pad))
-    })
 }
 
 fn pressed(button: Option<Retained<AnyObject>>) -> bool {

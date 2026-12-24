@@ -4,7 +4,8 @@ use crate::{Aim, Angle, Axis, Button, Heading, Num, Stick};
 
 use super::{
     EventCursor, FrameArgument, FrameContext, MakeValue,
-    aim::{AimMap, Aims, LookSource},
+    actions::ActionMap,
+    aim::{Aims, LookSource},
 };
 
 /// The action maps driven by a screen's devices.
@@ -61,6 +62,11 @@ macro_rules! keys {
         impl Key {
             pub(crate) const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
             const ALL: [Self; Self::COUNT] = [$(Self::$name),+];
+
+            /// Its name, as a binding writes it after `Key::`.
+            pub(crate) const fn name(self) -> &'static str {
+                match self { $(Self::$name => stringify!($name),)+ }
+            }
 
             #[cfg(all(feature = "play", target_os = "macos"))]
             pub(crate) fn names() -> impl Iterator<Item = &'static str> {
@@ -138,6 +144,10 @@ keys!(
     Shift
 );
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing about the button, and they change apart"
+)]
 #[derive(Clone, Copy, Default)]
 struct KeyState {
     held: bool,
@@ -148,6 +158,20 @@ struct KeyState {
     shared_frames: usize,
     ticks: usize,
     released: bool,
+    /// Whether its last press put it on, for a player who presses once in place of holding.
+    latched: bool,
+}
+
+impl KeyState {
+    /// This key together with the same one of somebody else.
+    fn with(mut self, other: Self) -> Self {
+        self.held |= other.held;
+        self.frames = self.frames.saturating_add(other.frames);
+        self.ticks = self.ticks.saturating_add(other.ticks);
+        self.released |= other.released;
+        self.latched |= other.latched;
+        self
+    }
 }
 
 /// A captured pointer's transition requested by the active context.
@@ -231,6 +255,10 @@ pub(crate) struct ScreenInput {
     /// Mouse and touch look in degrees, unwrapped, for headings with their own settings.
     look_raw: f64,
     pub(crate) aims: Aims,
+    /// Every action map the game reads, for the menu that lists them.
+    pub(crate) maps: Vec<ActionMap>,
+    /// Whether the player presses once where the game's own way is to hold.
+    pub(crate) press_once: bool,
     pub(crate) touch: super::touch::TouchState,
     pub(crate) physical: bool,
     pub(crate) context: InputContext,
@@ -239,10 +267,22 @@ pub(crate) struct ScreenInput {
     captured: bool,
     /// Whether Escape gave the pointer back while an aim held it, until a click takes it again.
     freed: bool,
+    /// Whether the player took the pointer back since the last picture while the game wanted it: a
+    /// browser does so on Escape and does not say which key it was.
+    pub(crate) let_go: bool,
     heading: Angle,
     pub(crate) position: [f32; 2],
     #[cfg(feature = "dev")]
     pub(crate) reads: ScreenReads,
+    /// The hands of everybody else who shares this picture, in the order they sat down. What this
+    /// screen does to its own devices, such as opening a menu over play, it does to theirs.
+    pub(crate) friends: Vec<Friend>,
+}
+
+/// Somebody else who plays in this picture, with devices of their own.
+pub(crate) struct Friend {
+    pub(crate) player: crate::Player,
+    pub(crate) input: ScreenInput,
 }
 
 impl Default for ScreenInput {
@@ -259,6 +299,8 @@ impl Default for ScreenInput {
             remap: std::cell::RefCell::default(),
             look_raw: 0.0,
             aims: Aims::default(),
+            maps: Vec::new(),
+            press_once: false,
             touch: super::touch::TouchState::default(),
             physical: false,
             context: InputContext::PLAY,
@@ -266,15 +308,66 @@ impl Default for ScreenInput {
             paused: false,
             captured: false,
             freed: false,
+            let_go: false,
             heading: Angle::ZERO,
             position: [0.0; 2],
             #[cfg(feature = "dev")]
             reads: ScreenReads::default(),
+            friends: Vec::new(),
         }
     }
 }
 
 impl ScreenInput {
+    /// New hands for somebody who sits down at this screen.
+    pub(crate) fn for_a_friend(&self) -> Self {
+        Self {
+            context: self.context,
+            paused: self.paused,
+            aims: self.aims.at_rest(),
+            remap: std::cell::RefCell::new(self.remap.borrow().shared()),
+            press_once: self.press_once,
+            ..Self::default()
+        }
+    }
+
+    /// The devices of the first person here, or of a friend by their place in the list of people.
+    pub(crate) fn at(&mut self, place: usize) -> &mut Self {
+        match place.checked_sub(1) {
+            None => self,
+            Some(friend) => &mut self.friends[friend].input,
+        }
+    }
+
+    /// The first person goes home, and the next has this screen: its mouse, its touches and the
+    /// controls that this machine keeps.
+    pub(crate) fn pass_on(&mut self) -> crate::Player {
+        let mut next = self.friends.remove(0);
+        next.input.friends = std::mem::take(&mut self.friends);
+        std::mem::swap(&mut next.input.remap, &mut self.remap);
+        std::mem::swap(&mut next.input.touch, &mut self.touch);
+        std::mem::swap(&mut next.input.maps, &mut self.maps);
+        next.input.position = self.position;
+        (next.input.captured, next.input.freed) = (self.captured, self.freed);
+        *self = next.input;
+        next.player
+    }
+
+    /// The devices of somebody who plays in this picture. `first` has the screen's own.
+    pub(crate) fn hands_of(&self, first: crate::Player, player: crate::Player) -> Option<&Self> {
+        if player == first {
+            return Some(self);
+        }
+        let friend = self.friends.iter().find(|friend| friend.player == player);
+        friend.map(|friend| &friend.input)
+    }
+
+    /// Whether anybody who plays in this picture has touched a device. Nobody has yet in a build
+    /// that a saved edit has just made.
+    pub(crate) fn anybody_played(&self) -> bool {
+        self.physical || self.friends.iter().any(|friend| friend.input.physical)
+    }
+
     pub(crate) fn key(&mut self, key: Key, pressed: bool) -> bool {
         self.physical = true;
         if pressed {
@@ -349,6 +442,9 @@ impl ScreenInput {
             self.context,
             &self.remap.borrow(),
         );
+        for friend in &mut self.friends {
+            friend.input.turn_sticks(dt);
+        }
     }
 
     /// Whether an aim in the active context turns with the mouse, from its raw movement.
@@ -356,8 +452,31 @@ impl ScreenInput {
         self.aims.holds_mouse(self.context, &self.remap.borrow())
     }
 
-    /// The key or pad button newly pressed in this frame.
+    /// Whether anybody at this screen pressed this key since the last picture, whatever the context
+    /// is.
+    pub(crate) fn went_down(&self, key: Key) -> bool {
+        #[cfg(feature = "dev")]
+        self.reads.note_key(key);
+        self.everybody()
+            .any(|one| one.keys[key as usize].frames != 0)
+    }
+
+    /// As [`Self::went_down`], for a button of the pad.
+    pub(crate) fn pad_went_down(&self, pad: super::pad::Pad) -> bool {
+        #[cfg(feature = "dev")]
+        self.reads.note_pad(pad);
+        pad.button().is_some_and(|button| {
+            self.everybody()
+                .any(|one| one.pad_buttons[button].frames != 0)
+        })
+    }
+
+    /// The key or pad button that anybody at this screen newly pressed in this frame.
     pub(crate) fn pressed_this_frame(&self) -> Option<super::pad::Binding> {
+        self.everybody().find_map(Self::own_press)
+    }
+
+    fn own_press(&self) -> Option<super::pad::Binding> {
         let pad = self
             .pad_buttons
             .iter()
@@ -385,7 +504,7 @@ impl ScreenInput {
         let Some(field) = super::pad::field_of(action) else {
             return (String::new(), device, None);
         };
-        let key = super::pad::field_key::<A>(field.name);
+        let key = super::pad::field_key(crate::names::type_name::<A>(), field.name);
         let remap = self.remap.borrow();
         let owned: Vec<&str>;
         let sources: &[&str] = if let Some(sources) = remap.binding(&key) {
@@ -454,6 +573,9 @@ impl ScreenInput {
             }
             self.touch.context_changed();
         }
+        for friend in &mut self.friends {
+            friend.input.context(context);
+        }
     }
 
     pub(crate) fn binding_epoch(&self, context: Option<InputContext>) -> Option<u64> {
@@ -470,6 +592,22 @@ impl ScreenInput {
 
     pub(crate) fn paused(&mut self, paused: bool) {
         self.paused = paused;
+        for friend in &mut self.friends {
+            friend.input.paused(paused);
+        }
+    }
+
+    /// The hands of everybody in this picture, the first player's first. A menu hears them all.
+    pub(crate) fn everybody(&self) -> impl Iterator<Item = &Self> {
+        std::iter::once(self).chain(self.friends.iter().map(|friend| &friend.input))
+    }
+
+    /// Say whether whoever plays here presses once where the game's own way is to hold.
+    pub(crate) fn press_once(&mut self, once: bool) {
+        self.press_once = once;
+        for friend in &mut self.friends {
+            friend.input.press_once = once;
+        }
     }
 
     pub(crate) fn finish_frame(&mut self) {
@@ -479,7 +617,11 @@ impl ScreenInput {
             key.shared_frames = 0;
             key.released = false;
         }
+        self.let_go = false;
         self.touch.finish_frame();
+        for friend in &mut self.friends {
+            friend.input.finish_frame();
+        }
     }
 
     pub(crate) fn finish_tick(&mut self) {
@@ -487,6 +629,9 @@ impl ScreenInput {
             key.ticks = 0;
         }
         self.touch.finish_tick();
+        for friend in &mut self.friends {
+            friend.input.finish_tick();
+        }
     }
 
     pub(crate) fn sync_touch_bindings<'a>(
@@ -578,9 +723,13 @@ impl ScreenInput {
         self.pad_buttons.fill(KeyState::default());
         self.pad.reading.buttons = 0;
         self.touch.release_all();
+        for friend in &mut self.friends {
+            friend.input.release_all();
+        }
     }
 
-    pub(crate) fn captured(&mut self, captured: bool) {
+    pub(crate) fn captured(&mut self, captured: bool, wanted: bool) {
+        self.let_go |= self.captured && !captured && wanted;
         self.captured = captured;
     }
 }
@@ -599,6 +748,7 @@ type CaptureBinding = (Option<InputContext>, bool);
 fn transition(entry: &mut KeyState, pressed: bool, epoch: u64, accepts_press: bool) -> bool {
     let down = pressed && !entry.held;
     if down {
+        entry.latched = entry.epoch != epoch || !entry.latched;
         entry.epoch = epoch;
         entry.shared = accepts_press;
         entry.frames = entry.frames.saturating_add(1);
@@ -696,14 +846,14 @@ impl<'a> DeviceInput<'a> {
         if self.local && self.active() {
             self.screen.reads.note_key(key);
         }
-        self.button_state(self.screen.keys[key as usize])
+        self.everybody(|screen| screen.keys[key as usize])
     }
 
     fn pad_button(&self, pad: super::pad::Pad) -> KeyState {
         #[cfg(feature = "dev")]
         self.note_pad(pad);
         pad.button().map_or_else(KeyState::default, |button| {
-            self.button_state(self.screen.pad_buttons[button])
+            self.everybody(|screen| screen.pad_buttons[button])
         })
     }
 
@@ -714,7 +864,21 @@ impl<'a> DeviceInput<'a> {
         }
     }
 
-    fn button_state(&self, mut state: KeyState) -> KeyState {
+    /// Everybody whose devices this map hears: a menu in a picture that several people share hears
+    /// them all, and an action of play only the person it is read for.
+    fn heard(&self) -> impl Iterator<Item = &'a ScreenInput> {
+        let friends = self.screen.friends.iter().filter(|_| self.local);
+        std::iter::once(self.screen).chain(friends.map(|friend| &friend.input))
+    }
+
+    fn everybody(&self, read: impl Fn(&ScreenInput) -> KeyState) -> KeyState {
+        self.heard()
+            .map(|screen| self.button_state(screen, read(screen)))
+            .reduce(KeyState::with)
+            .unwrap_or_default()
+    }
+
+    fn button_state(&self, screen: &ScreenInput, mut state: KeyState) -> KeyState {
         if !self.active() {
             return KeyState::default();
         }
@@ -725,11 +889,11 @@ impl<'a> DeviceInput<'a> {
         } else {
             state.frames
         };
-        if (self.context.is_some() && state.epoch != self.screen.epoch)
-            || (!self.local && !state.shared)
+        if (self.context.is_some() && state.epoch != screen.epoch) || (!self.local && !state.shared)
         {
             state.held = false;
             state.released = false;
+            state.latched = false;
         }
         state
     }
@@ -761,12 +925,14 @@ impl<'a> DeviceInput<'a> {
             shared_frames: state.shared_frames,
             ticks: state.ticks,
             released: state.released,
+            latched: state.latched,
         };
         if (self.context.is_some() && key.epoch != self.screen.epoch)
             || (!self.local && !key.shared)
         {
             key.held = false;
             key.released = false;
+            key.latched = false;
         }
         key
     }
@@ -805,12 +971,12 @@ impl<'a> DeviceInput<'a> {
         }
         #[cfg(feature = "dev")]
         self.note_pad(pad);
-        let value = match pad.name() {
-            "DPAD_X" => self.screen.pad.dpad()[0],
-            "DPAD_Y" => self.screen.pad.dpad()[1],
-            _ => pad.axis().map_or(0.0, |axis| self.screen.pad.axis(axis)),
+        let read = |screen: &ScreenInput| match pad.name() {
+            "DPAD_X" => screen.pad.dpad()[0],
+            "DPAD_Y" => screen.pad.dpad()[1],
+            _ => pad.axis().map_or(0.0, |axis| screen.pad.axis(axis)),
         };
-        num_or_zero(value)
+        num_or_zero(self.heard().map(read).sum())
     }
 
     /// A pad control read as a stick.
@@ -820,12 +986,16 @@ impl<'a> DeviceInput<'a> {
         }
         #[cfg(feature = "dev")]
         self.note_pad(pad);
-        let [x, y] = match pad.name() {
-            "LEFT_STICK" => [self.screen.pad.axis(0), self.screen.pad.axis(1)],
-            "RIGHT_STICK" => [self.screen.pad.axis(2), self.screen.pad.axis(3)],
-            "DPAD" => self.screen.pad.dpad(),
-            _ => return crate::Vec2::ZERO,
+        let read = |screen: &ScreenInput| match pad.name() {
+            "LEFT_STICK" => [screen.pad.axis(0), screen.pad.axis(1)],
+            "RIGHT_STICK" => [screen.pad.axis(2), screen.pad.axis(3)],
+            "DPAD" => screen.pad.dpad(),
+            _ => [0.0; 2],
         };
+        let [x, y] = self
+            .heard()
+            .map(read)
+            .fold([0.0; 2], |sum, one| [sum[0] + one[0], sum[1] + one[1]]);
         crate::vec2(num_or_zero(x), num_or_zero(y))
     }
 
@@ -879,6 +1049,10 @@ impl<'a> DeviceInput<'a> {
         sample: impl FnOnce(&Field<'_>),
     ) {
         let map = crate::names::type_name::<A>();
+        let once = self.screen.press_once
+            && A::FIELDS
+                .iter()
+                .any(|field| field.holds && field.name == name);
         let remap = self.screen.remap.borrow();
         if remap.is_plain() {
             drop(remap);
@@ -887,10 +1061,11 @@ impl<'a> DeviceInput<'a> {
                 key: None,
                 name,
                 bindings,
+                once,
             });
             return;
         }
-        let key = super::pad::field_key::<A>(name);
+        let key = super::pad::field_key(map, name);
         if let Some(sources) = remap.binding(&key) {
             let sources: Vec<String> = sources.to_vec();
             drop(remap);
@@ -900,6 +1075,7 @@ impl<'a> DeviceInput<'a> {
                 key: Some(&key),
                 name,
                 bindings: &sources,
+                once,
             });
         } else {
             drop(remap);
@@ -908,6 +1084,7 @@ impl<'a> DeviceInput<'a> {
                 key: Some(&key),
                 name,
                 bindings,
+                once,
             });
         }
     }
@@ -956,6 +1133,8 @@ pub struct Field<'a> {
     /// fn bindings<'a>(field: &'a thrum::__derive::Field<'a>) -> &'a [&'a str] { field.bindings }
     /// ```
     pub bindings: &'a [&'a str],
+    /// Whether the player presses this button once to hold it and once more to let it go.
+    once: bool,
 }
 
 impl<'a> Field<'a> {
@@ -970,6 +1149,7 @@ impl<'a> Field<'a> {
             key: None,
             name,
             bindings,
+            once: false,
         }
     }
 }
@@ -1136,13 +1316,21 @@ impl BoundField for Button {
             } else {
                 input.key(button_key(binding))
             };
-            count += if input.at_tick {
+            let presses = if input.at_tick {
                 state.ticks
             } else {
                 state.frames
             };
-            held |= state.held;
-            released |= state.released;
+            if field.once {
+                // The press that lets it go is no press of the action.
+                count += if state.latched { presses } else { 0 };
+                held |= state.latched;
+                released |= presses != 0 && !state.latched;
+            } else {
+                count += presses;
+                held |= state.held;
+                released |= state.released;
+            }
         }
         self.held = held;
         self.pressed = count != 0;
@@ -1156,7 +1344,19 @@ impl BoundField for Button {
     }
 }
 
+/// The names of the keys that a player chose one by one, as `Keys::A+D`.
+fn chosen_keys<const N: usize>(binding: &str) -> Option<[&'static str; N]> {
+    let keys = binding.strip_prefix("Keys::")?.split('+');
+    let keys: Vec<_> = keys
+        .map(|key| Key::named(key).map(Key::name))
+        .collect::<Option<_>>()?;
+    keys.try_into().ok()
+}
+
 pub(crate) fn axis_keys(binding: &str) -> Option<[&'static str; 2]> {
+    if let Some(chosen) = chosen_keys(binding) {
+        return Some(chosen);
+    }
     Some(
         match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
             Some("A_D") => ["A", "D"],
@@ -1196,6 +1396,9 @@ impl BoundField for Axis {
 }
 
 pub(crate) fn stick_keys(binding: &str) -> Option<[&'static str; 4]> {
+    if let Some(chosen) = chosen_keys(binding) {
+        return Some(chosen);
+    }
     Some(
         match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
             Some("WASD") => ["A", "D", "S", "W"],
@@ -1333,8 +1536,8 @@ impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
         }
     }
 
-    fn aims(aims: &mut Vec<AimMap>) {
-        aims.extend(AimMap::of::<A>());
+    fn actions(maps: &mut Vec<ActionMap>) {
+        maps.push(ActionMap::of::<A>());
     }
 
     fn needs(needs: &mut Vec<super::Need>) {

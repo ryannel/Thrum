@@ -17,6 +17,17 @@
 - A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
   outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
   reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).
+- `Game::local_players` seats up to four people at one Mac or page. Start on a second pad asks, **A** joins, and
+  `Split::shared` with `keeping_us_in_view` keeps everybody in one picture. `LocalSeats` is for a lobby or a menu of your
+  own, and `TestGame::plug_in_pad` for a test. See [the chapter on playing together](../../docs/sdk/together.md).
+- In a browser every pad with the standard mapping is read, not the first pad alone. A pad with another mapping, which
+  was read as if it had the standard one, does nothing.
+- `start` in `thrum mcp` takes `beside`: the same game with other settings, as it was at a commit, or a recorded turn by
+  the rules it was made with. Both step together, `picture` joins them, and `watch` finds the first tick at which they
+  differ. *Play beside* on the tools page's Review tab does it with an open turn. See
+  [the agent chapter](../../docs/sdk/agent.md#play-two-versions-side-by-side).
+- A take keeps the files of the game it was made from, and a recording the layout of its actions. So a turn plays under
+  rules that were edited since, and a saved rule that adds or removes an action keeps the running world.
 - `thrum mcp` has a `screen` tool that reads the texts and controls on the screen and plays with a pointer, keys and a
   pad as a player does. A tool's hold on the clock no longer shows in the game's `Pause`.
 - A run without a window plays no sound, reads no pad and keeps its saves in the project's `target` folder. `start` takes

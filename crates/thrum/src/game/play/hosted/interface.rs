@@ -5,9 +5,9 @@ use std::{
 
 use thrum_app::{GameError, KeyCode, OutputMetrics};
 use thrum_ui::{
-    Anchor, Button, ButtonState, Contact, Event, Image, InputLayout, InterfaceConfig, Node, NodeId,
-    NodeKind, PaintInputs, PaintList, Routed, Router, Scope, Size, SizeRule, Tree, TreeError,
-    Viewport,
+    Anchor, Box2, Button, ButtonState, Contact, Direction, Event, Image, InputLayout, Intent,
+    InterfaceConfig, Node, NodeId, NodeKind, PaintInputs, PaintList, Routed, Router, Scope, Size,
+    SizeRule, Tree, TreeError, Viewport,
 };
 
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
     frame::{
         pad::PadIntent,
         touch::TouchOverlay,
-        ui::{Element, Group},
+        ui::{Edit, Element, Group, Place},
     },
 };
 
@@ -48,6 +48,7 @@ fn lift(event: Event<KeyCode>) -> Event<UiKey> {
         Event::Repeat(contact) => Event::Repeat(lift_contact(contact)),
         Event::Move(contact, at) => Event::Move(lift_contact(contact), at),
         Event::Hover(at) => Event::Hover(at),
+        Event::Scroll(at, by) => Event::Scroll(at, by),
         Event::Release(contact, at) => Event::Release(lift_contact(contact), at),
         Event::Cancel(contact) => Event::Cancel(lift_contact(contact)),
         Event::Interrupted => Event::Interrupted,
@@ -74,12 +75,15 @@ enum Identity {
     Control(u64, u8),
     TouchStick(u8),
     TouchButton(usize, u8),
+    /// A part of the thumb beside a column that scrolls.
+    Thumb(Place, u8),
     Scrim,
 }
 
 #[cfg(feature = "dev")]
 pub(in crate::game::play) mod hands;
 mod layout;
+mod reach;
 #[cfg(feature = "dev")]
 pub(in crate::game) mod trace;
 
@@ -89,6 +93,8 @@ pub(in crate::game) struct Display {
     #[cfg(feature = "dev")]
     routes: Option<Vec<serde_json::Value>>,
     theme: Theme,
+    /// How much larger than its theme the player wants the interface.
+    enlarged: f32,
     kind: Type,
     output: Option<OutputMetrics>,
     tree: Option<Tree>,
@@ -106,6 +112,9 @@ pub(in crate::game) struct Display {
     scale: u32,
     open: bool,
     activation: Option<NodeId>,
+    /// The control that the game knows to have the focus. Where it names another, a menu moved it.
+    focus: Option<u64>,
+    reaching: reach::Reaching,
     /// The start of each text already said to be cut and where it stood, so each is said once.
     said: HashSet<(Identity, String)>,
     pub(super) error: Option<String>,
@@ -124,6 +133,7 @@ impl Display {
             #[cfg(feature = "dev")]
             routes: None,
             theme: *theme,
+            enlarged: 1.0,
             kind: typeface(theme)?,
             output: None,
             tree: None,
@@ -140,6 +150,8 @@ impl Display {
             scale: 1,
             open: false,
             activation: None,
+            focus: None,
+            reaching: reach::Reaching::default(),
             said: HashSet::new(),
             error: None,
         })
@@ -192,6 +204,7 @@ impl Display {
         self.scale = 1;
         self.open = false;
         self.activation = None;
+        self.reaching = reach::Reaching::default();
         self.said.clear();
         self.error = None;
     }
@@ -249,6 +262,11 @@ impl Display {
         })
     }
 
+    /// Draw the interface at the size its player asks for from now on.
+    pub(super) fn enlarge(&mut self, game: &TestGame) {
+        self.enlarged = game.screen.comfort().text_size.times();
+    }
+
     pub(super) fn paint(
         &mut self,
         extent: [u32; 2],
@@ -262,7 +280,7 @@ impl Display {
             extent,
             insets.map(|inset| inset * density),
             density,
-            self.theme.scale,
+            self.theme.scale * self.enlarged,
         );
         let mut keys = HashMap::new();
         let mut held = Vec::new();
@@ -281,20 +299,32 @@ impl Display {
                 _ => State::Idle,
             });
         }
+        let moved = self.reaching.ease() | std::mem::take(&mut self.reaching.dragged);
         let same = self.tree.is_some()
+            && !moved
+            && !self.reaching.follow
             && self.canvas == Some(canvas)
             && self.held == held
             && self.touch_overlay == touch
             && self.description == description;
         if !same {
-            let scene = layout::Scene {
-                canvas,
-                theme: &self.theme,
-                groups: description,
-                touch: touch.as_ref(),
-                held: &held,
+            let mut place = |scrolled: &HashMap<_, f64>| {
+                let scene = layout::Scene {
+                    canvas,
+                    theme: &self.theme,
+                    groups: description,
+                    touch: touch.as_ref(),
+                    held: &held,
+                    scrolled,
+                };
+                layout::place(&mut self.kind, &scene)
             };
-            let placed = layout::place(&mut self.kind, &scene);
+            let mut placed = place(&self.reaching.scrolled);
+            let focus = self.router.focus();
+            let focus = focus.and_then(|node| keys.get(&node).copied());
+            if self.reaching.laid_out(&placed.bands, focus) {
+                placed = place(&self.reaching.scrolled);
+            }
             self.show(placed)?;
             self.say_cut(extent);
             self.held = held;
@@ -370,10 +400,8 @@ impl Display {
             let new = self.placed.items.iter().chain(&self.placed.over);
             for (_, new) in old.zip(new).filter(|(old, new)| old.draw != new.draw) {
                 let id = node(&mut self.identities, new.key);
-                match &new.draw {
-                    Draw::Button { enabled } => tree.set_enabled(id, *enabled),
-                    draw => tree.set_kind(id, draw.kind()),
-                }
+                let kind = new.draw.kind(&mut self.identities);
+                tree.set_kind(id, kind);
             }
             return Ok(());
         }
@@ -382,8 +410,8 @@ impl Display {
             items
                 .iter()
                 .map(|item| {
-                    let mut leaf =
-                        Node::new(node(&mut self.identities, item.key), item.draw.kind());
+                    let kind = item.draw.kind(&mut self.identities);
+                    let mut leaf = Node::new(node(&mut self.identities, item.key), kind);
                     let [x, y, width, height] = item.rect;
                     leaf.anchor = [Anchor::Point(x), Anchor::Point(y)];
                     leaf.size = [Size::fixed(width), Size::fixed(height)];
@@ -413,9 +441,15 @@ impl Display {
             if start.len() < line.text.len() {
                 start.push('…');
             }
+            let how = if line.scrolls {
+                "so its list scrolls under a wheel or a finger, and a pad cannot reach it there. \
+                 Put it in a modal or a page, which keys and pads scroll, or say less at once."
+            } else {
+                "however small it is set: part of it is cut or covered. Say less at once, or \
+                 divide it between pages."
+            };
             crate::notice::say(&format!(
-                "Ui: a {width}x{height} picture has no room for {start:?}, however small it is \
-                 set: part of it is cut or covered. Say less at once, or divide it between pages."
+                "Ui: a {width}x{height} picture has no room for {start:?}, {how}"
             ));
         }
     }
@@ -442,12 +476,14 @@ impl Display {
             groups: description,
             touch,
             held: &held,
+            scrolled: &HashMap::new(),
         };
         let cut = layout::place(&mut kind, &scene).cut;
         Ok(cut.into_iter().map(|line| line.text).collect())
     }
 
-    pub(super) fn submitted(&mut self, now: Duration) {
+    /// The picture that was painted is on the screen, and its game has the focus on this control.
+    pub(super) fn submitted(&mut self, focus: Option<u64>, now: Duration) {
         let Some(draft) = self.draft.take() else {
             return;
         };
@@ -460,9 +496,18 @@ impl Display {
         }
         if !self.open && draft.has_modal {
             self.router.open(MODAL, Scope::default(), now);
+            self.reaching.follow = true;
         }
         self.open = draft.has_modal;
         self.submitted_keys = draft.keys;
+        if focus != self.focus {
+            self.focus = focus;
+            let node = focus.and_then(|id| self.identities.get(&Identity::Control(id, 0)));
+            if let Some(&node) = node {
+                self.router.focus_on(node);
+                self.reaching.follow = true;
+            }
+        }
         self.scale = draft.scale;
     }
 
@@ -555,12 +600,6 @@ impl Display {
     }
 
     pub(super) fn route(&mut self, event: Event<KeyCode>, now: Duration, game: &mut TestGame) {
-        if game.recording.is_some()
-            && let Some(raw) =
-                crate::game::screen_events::ScreenEvent::from_interface(&event, super::key)
-        {
-            game.observe_input(|| raw);
-        }
         let raw_key = match &event {
             Event::Press {
                 contact: Contact::Key(code),
@@ -572,8 +611,18 @@ impl Display {
             _ => None,
         };
         // InputContext separates game actions from context-free local keys while a modal is open.
+        let mut place = 0;
         if let Some((key, down)) = raw_key {
-            game.screen.input.key(key, down);
+            let Some((whose, _)) = game.hand_key(key, down) else {
+                return;
+            };
+            place = whose;
+        }
+        if game.recording.is_some()
+            && let Some(raw) =
+                crate::game::screen_events::ScreenEvent::from_interface(&event, super::key)
+        {
+            game.observe_input_at(place, || raw);
         }
         self.router.advance(now);
         let pointer_position = match &event {
@@ -597,8 +646,8 @@ impl Display {
         now: Duration,
         game: &mut TestGame,
     ) {
-        use thrum_ui::{Direction, Intent};
         self.router.advance(now);
+        self.hold_pad(intent, down, now);
         let contact = Contact::Key(UiKey::Pad(intent as u8));
         let event = if down {
             Event::Press {
@@ -630,11 +679,57 @@ impl Display {
         if self.routes.is_some() {
             self.note_route(&event, now, game);
         }
-        match self.router.route(event, now) {
+        // A finger on a button is a finger in use, though the game never sees it.
+        if let Event::Press {
+            contact: Contact::Touch(_),
+            ..
+        } = &event
+        {
+            game.screen.input.device = crate::Device::Touch;
+        }
+        let Some(event) = self.reach(event, now, game) else {
+            return;
+        };
+        let down = match &event {
+            Event::Press {
+                intent: Some(Intent::Direction(way @ (Direction::Up | Direction::Down))),
+                ..
+            } => Some(*way == Direction::Down),
+            _ => None,
+        };
+        let by_key = match &event {
+            Event::Press {
+                contact: Contact::Key(_),
+                ..
+            }
+            | Event::Repeat(_) => Some(self.router.focus()),
+            _ => None,
+        };
+        let released = match &event {
+            Event::Release(Contact::Pointer(_) | Contact::Touch(_), at) => *at,
+            _ => None,
+        };
+        let routed = self.router.route(event, now);
+        if let Some(before) = by_key {
+            if self.router.focus() == before {
+                if let Some(down) = down {
+                    self.read_on(down);
+                }
+            } else {
+                self.reaching.follow = true;
+            }
+        }
+        match routed {
             Some(Routed::Activated(node)) => {
                 self.activation = Some(node);
                 if let Some(&key) = self.submitted_keys.get(&node) {
-                    game.screen.interface.get_mut().activation = Some(key);
+                    let edit = released.map_or(Edit::Press, |at| self.pressed_part(key, at));
+                    let interface = game.screen.interface.get_mut();
+                    if edit == Edit::Press {
+                        interface.activation = Some(key);
+                    } else {
+                        interface.edits.push((key, edit));
+                    }
                 }
             }
             Some(Routed::Interrupted | Routed::Game(Event::Interrupted)) => {
@@ -653,18 +748,34 @@ impl Display {
             }
             _ => {}
         }
+        if self.open && self.focus != self.focused() {
+            self.focus = self.focused();
+            game.screen.interface.get_mut().focus = self.focus;
+        }
     }
 }
 
 impl Draw {
-    fn kind(&self) -> NodeKind {
+    fn kind(&self, identities: &mut HashMap<Identity, NodeId>) -> NodeKind {
         match self {
             Self::Plate(plate, shadow) => NodeKind::Plate(*plate, *shadow),
             Self::Marks(marks) => NodeKind::Marks(marks.clone()),
-            Self::Button { enabled } => NodeKind::Button(Button {
-                enabled: *enabled,
-                ..Button::default()
-            }),
+            Self::Button {
+                enabled,
+                near,
+                within,
+            } => {
+                let [before, after] =
+                    near.map(|id| id.map(|id| node(identities, Identity::Control(id, 0))));
+                NodeKind::Button(Button {
+                    enabled: *enabled,
+                    within: within.map(|[x, y, width, height]| Box2 {
+                        origin: [x, y],
+                        size: [width, height],
+                    }),
+                    neighbours: [None, None, before, after],
+                })
+            }
         }
     }
 }

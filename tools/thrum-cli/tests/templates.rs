@@ -94,6 +94,12 @@ fn each_template_writes_a_game_that_names_the_engine_in_one_line() {
             let kept = fs::read_to_string(kept).expect("the template's catalog");
             assert_eq!(text("src/art.rs"), kept, "copy it into the template");
         }
+        let mut sources = text("src/lib.rs");
+        if game.join("src/screen.rs").exists() {
+            sources += &text("src/screen.rs");
+        }
+        let menu = "scene.pause_menu(PauseMenu::new());";
+        assert!(sources.contains(menu), "{name} has its player's options");
         let agents = fs::read_to_string(game.join("AGENTS.md")).expect("template guidance");
         assert!(agents.contains("`thrum mcp`"), "{name}");
         fs::remove_dir_all(game).expect("remove one generated game");

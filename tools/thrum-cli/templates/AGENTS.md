@@ -10,6 +10,10 @@ game's own scenes, components, actions and settings.
 Add `--message-format json` to a command for one JSON document. A refusal always has `error` and
 `error_code`.
 
+`scene.pause_menu(PauseMenu::new())` gives the player a pause and their options: sound, keys, picture and
+accessibility. Values the player should choose go in `.options::<..>()` or `.local_options::<..>()`, which that menu
+shows and keeps. `.settings::<..>()` is for values you tune, and an exported game never shows them.
+
 The game description is in `src/lib.rs`. Keep world-changing functions in the declared
 rules module at `src/rules.rs`. Put your authored sheets and images under `assets/`.
 

@@ -24,6 +24,7 @@ use crate::{
         collect_entities, operation_result,
     },
     scene::{Definition, Names, Program, SceneDescription, SceneNames},
+    settings::For,
 };
 
 const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive history");
@@ -66,10 +67,12 @@ mod rules_module;
 pub(crate) mod save;
 mod screen;
 mod screen_events;
+pub(crate) mod seating;
 mod settings;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 pub use screen::TestScreen;
+pub use seating::{LocalPlayers, Split, TestPad};
 
 macro_rules! example {
     ($description:literal; $fence:literal; $($code:expr),+ $(,)?) => {
@@ -118,6 +121,8 @@ struct Description {
     /// How a 3D game says its scenes are drawn, if it does.
     look: Option<crate::Look>,
     theme: crate::Theme,
+    /// How many may play at one machine, if the game says.
+    local_players: Option<LocalPlayers>,
     rate: u32,
     library_set: usize,
     rules_module: Option<RulesModule>,
@@ -234,6 +239,21 @@ impl Game {
     /// ```
     pub const DEFAULT_MAX_ENTITIES: u32 = 256;
 
+    /// Say how many people may play at one machine. A game with `multiplayer` seats as many as its
+    /// matches do unless it says otherwise, and any other game seats one.
+    ///
+    /// Somebody presses Start on a second pad and says yes to the card that asks. They are then one
+    /// more player: the scene's `spawn` runs for them, and their pad drives its `control`.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _duel = Game::new("Duel").local_players(LocalPlayers::up_to(2)).scene(|_: &mut Scene| {});
+    /// ```
+    pub fn local_players(mut self, players: LocalPlayers) -> Self {
+        self.description.local_players = Some(players);
+        self
+    }
+
     /// Report the declaration on the returned game for the rules checker.
     ///
     /// ```
@@ -307,6 +327,7 @@ impl Game {
             capacity: Self::DEFAULT_MAX_ENTITIES,
             look: None,
             theme: crate::Theme::new(),
+            local_players: None,
             rate: 60,
             library_set: crate::library::current(),
             rules_module: None,
@@ -409,6 +430,7 @@ impl Game {
             capacity,
             look,
             theme,
+            local_players,
             rate,
             library_set,
             prefabs,
@@ -531,7 +553,7 @@ impl Game {
             crate::runtime::check_value(resource.as_ref())?;
             state.resources.install(resource.as_ref(), false);
         }
-        let mut storage = save_setup.start(persisted, &mut state, &content)?;
+        let mut storage = save_setup.start(persisted, &shared_settings, &mut state, &content)?;
         let _ = &mut storage;
         #[cfg(feature = "multiplayer")]
         let profiles = storage.profiles();
@@ -571,6 +593,7 @@ impl Game {
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
                 context: scene.context.unwrap_or_default(),
                 lighting: scene.lighting,
+                players: scene.players,
                 max_particles: scene
                     .max_particles
                     .unwrap_or(crate::frame::particle::DEFAULT_MAX_PARTICLES),
@@ -605,7 +628,8 @@ impl Game {
                 }
             }
         }
-        let frames: Vec<_> = scenes
+        let party = crate::scene::check::together::Party::of(&scenes, local_players)?;
+        let mut frames: Vec<_> = scenes
             .iter_mut()
             .map(|scene| std::mem::take(&mut scene.frames))
             .collect();
@@ -632,7 +656,7 @@ impl Game {
         }
         // The SDK registers the mix for every game with sound, and particle amount for games with effects.
         let mut local_settings = local_settings;
-        let mix = crate::settings::Local::of::<crate::Mix>();
+        let mix = crate::settings::Local::of::<crate::Mix>(For::Player);
         if frames
             .iter()
             .any(|frames| crate::frame::ScreenState::makes_sound(frames))
@@ -640,13 +664,21 @@ impl Game {
         {
             local_settings.push(mix);
         }
-        let particles_setting = crate::settings::Local::of::<crate::frame::particle::Particles>();
+        let particles_setting =
+            crate::settings::Local::of::<crate::frame::particle::Particles>(For::Player);
         if (!effects.is_empty() || views.iter().any(|view| view.has_max_particles))
             && !local_settings
                 .iter()
                 .any(|local| local.kind == particles_setting.kind)
         {
             local_settings.push(particles_setting);
+        }
+        if frames.iter().flatten().any(crate::frame::menu::is_used) {
+            for own in crate::frame::menu::own_options() {
+                if !local_settings.iter().any(|local| local.kind == own.kind) {
+                    local_settings.push(own);
+                }
+            }
         }
         let frame_columns: Vec<_> = frames
             .iter()
@@ -678,6 +710,17 @@ impl Game {
         characters?;
         for (scene, frames) in frames.iter().enumerate() {
             crate::scene::check::frames(&program, scene, frames, &global)?;
+        }
+        #[cfg(feature = "multiplayer")]
+        let match_seats = multiplayer.as_ref().map(Multiplayer::seat_limit);
+        #[cfg(not(feature = "multiplayer"))]
+        let match_seats = None;
+        let local_players = party.seats(&program.input, match_seats)?;
+        if local_players.most > 1 && visible {
+            for frames in &mut frames {
+                let card = crate::frame::seats::card;
+                frames.push(crate::__derive::FrameFunction::<_>::compile(card));
+            }
         }
         if visible {
             register_picture_columns(&mut registry, frame_columns, deep)?;
@@ -867,6 +910,8 @@ impl Game {
             recorded_file: None,
             replay_finished: false,
             playback: None,
+            #[cfg(feature = "dev")]
+            carried: None,
             initial_digest: None,
             #[cfg(feature = "dev")]
             level_behind: None,
@@ -914,6 +959,8 @@ impl Game {
             shown_scene: None,
             input_scene: None,
             test_picture_discarded: false,
+            pretended: Vec::new(),
+            pads_made: 0,
             frames_events: events,
             hosted: false,
             screen: crate::frame::ScreenState::default(),
@@ -951,6 +998,7 @@ impl Game {
             dev_key,
         };
         game.screen.figures.know(&assets);
+        game.screen.seats.seating = seating::Seating::new(local_players);
         #[cfg(feature = "multiplayer")]
         {
             game.screen.session.enabled = game.multiplayer.is_some();
@@ -977,7 +1025,8 @@ impl Game {
             game.initialize_settings()?;
         }
         game.record_pose_cuts();
-        game.watch_aims();
+        game.watch_actions();
+        game.describe_window();
         game.sync_input_state();
         if game.rules_digest.is_some() {
             game.initial_digest = Some(game.digest());
@@ -1046,6 +1095,17 @@ impl<S: SceneType + Default> FirstScene for S {
 }
 
 impl NewGame {
+    /// Say how many people may play at one machine, as [`Game::local_players`] does.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _duel = Game::new("Duel").local_players(LocalPlayers::up_to(2)).scene(|_: &mut Scene| {});
+    /// ```
+    pub fn local_players(mut self, players: LocalPlayers) -> Self {
+        self.0.local_players = Some(players);
+        self
+    }
+
     /// Register the first scene, whose type supplies the starting value.
     ///
     /// ```
@@ -1080,18 +1140,36 @@ macro_rules! settings {
                 part.apply(self)
             }
 
-            #[doc = example!("Register a shared setting resource at its defaults.", "# #[derive(Settings)] struct Feel { #[toggle] ready: bool }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.settings::<Feel>();")]
-            pub fn settings<T: crate::Settings>(mut self) -> Self {
+            #[doc = example!("Register world values you tune in the tools, a resource at its defaults. A player never sees them: the ones a player chooses are `options`.", "# #[derive(Settings)] struct Feel { #[toggle] ready: bool }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.settings::<Feel>();")]
+            pub fn settings<T: crate::Settings>(self) -> Self {
+                self.shared_setting::<T>(For::Maker)
+            }
+
+            #[doc = example!("Register values of one screen you tune in the tools. A player never sees them: the ones a player chooses are `local_options`.", "# #[derive(Settings)] struct Sun { #[slider(0.0..=90.0, default = 25.0)] angle: f32 }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.local_settings::<Sun>();")]
+            pub fn local_settings<T: crate::settings::SettingFields>(self) -> Self {
+                self.local_setting::<T>(For::Maker)
+            }
+
+            #[doc = example!("Register options of the world a player chooses, such as its difficulty. The options menu offers them, their machine keeps them, and rules read them as a resource from the first tick.", "# #[derive(Settings)] struct Rules { #[toggle] assist: bool }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.options::<Rules>();")]
+            pub fn options<T: crate::Settings>(self) -> Self {
+                self.shared_setting::<T>(For::Player)
+            }
+
+            #[doc = example!("Register options of one player's own screen, such as subtitles. The options menu offers them and their machine keeps them.", "# #[derive(Settings)] struct View { #[toggle(default = true)] subtitles: bool }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.local_options::<View>();")]
+            pub fn local_options<T: crate::settings::SettingFields>(self) -> Self {
+                self.local_setting::<T>(For::Player)
+            }
+
+            fn shared_setting<T: crate::Settings>(mut self, whose: For) -> Self {
                 let defaults = T::default();
                 self.$description.settings.push(defaults.validate());
-                self.$description.shared_settings.push(crate::settings::Shared::of::<T>());
+                self.$description.shared_settings.push(crate::settings::Shared::of::<T>(whose));
                 self.resource(defaults)
             }
 
-            #[doc = example!("Register a setting owned by this screen.", "# #[derive(Settings)] struct Sun { #[slider(0.0..=90.0, default = 25.0)] angle: f32 }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.local_settings::<Sun>();")]
-            pub fn local_settings<T: crate::settings::SettingFields>(mut self) -> Self {
+            fn local_setting<T: crate::settings::SettingFields>(mut self, whose: For) -> Self {
                 self.$description.settings.push(T::default().validate_fields());
-                self.$description.local_settings.push(crate::settings::Local::of::<T>());
+                self.$description.local_settings.push(crate::settings::Local::of::<T>(whose));
                 self
             }
 
@@ -1244,8 +1322,17 @@ impl TestSetup {
     #[doc = example!("Start this test with the configured fixtures.", "let setup = Game::new(\"Example\").scene(|_: &mut Scene| {}).test_setup();", "let _game = setup.start().unwrap();")]
     /// # Errors
     /// The description or its initial scene is invalid.
-    pub fn start(self) -> Result<TestGame> {
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(unused_mut, reason = "only a native test has a settings file")
+    )]
+    pub fn start(mut self) -> Result<TestGame> {
         let first = (self.game.first)();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(path) = &self.settings_path {
+            self.game
+                .begin_with(&crate::save::file::KeptFile::at(path.clone()));
+        }
         #[cfg_attr(
             target_arch = "wasm32",
             expect(unused_mut, reason = "only a native test has a settings file")
@@ -1296,6 +1383,8 @@ pub struct TestGame {
     recorded_file: Option<recording::Stream>,
     replay_finished: bool,
     playback: Option<recording::Playback>,
+    #[cfg(feature = "dev")]
+    carried: Option<recording::carried::Carried>,
     initial_digest: Option<u64>,
     /// The scene entry whose standing 3D level this code's own was refused in place of, and the
     /// level the standing one was last brought up to.
@@ -1337,6 +1426,9 @@ pub struct TestGame {
     shown_scene: Option<u64>,
     input_scene: Option<u64>,
     test_picture_discarded: bool,
+    /// The pads a test or a tool plugged in, beside those of the machine.
+    pretended: Vec<(crate::PadId, crate::__derive::PadReading)>,
+    pads_made: u64,
     frames_events: Option<crate::frame::EventRing>,
     hosted: bool,
     screen: crate::frame::ScreenState,
@@ -1383,7 +1475,8 @@ impl TestGame {
             return;
         }
         self.effects = effects;
-        let particles_setting = crate::settings::Local::of::<crate::frame::particle::Particles>();
+        let particles_setting =
+            crate::settings::Local::of::<crate::frame::particle::Particles>(For::Player);
         if !self
             .local_settings
             .iter()
@@ -1527,11 +1620,11 @@ impl TestGame {
         self.request_pause(crate::runtime::PauseAsk::Switch(false));
     }
 
-    /// Queue a local pause request. Alone it is the first player's; in a match
+    /// Queue a local pause request. Alone it is that of the player whose window this is; in a match
     /// the host admits it for the seat it came from.
     pub(crate) fn request_pause(&mut self, ask: crate::runtime::PauseAsk) {
         self.inputs.pause.push(crate::runtime::PauseRequest {
-            player: crate::Player::FIRST,
+            player: self.first_here(),
             ask,
         });
     }
@@ -1551,15 +1644,17 @@ impl TestGame {
         #[cfg(all(feature = "dev", feature = "play"))]
         let tool_stepped = self.inputs.time_step;
         #[cfg(feature = "dev")]
+        let carried = self.admit_carried()?;
+        #[cfg(feature = "dev")]
         let samples_dev_actions =
             self.inputs.time_step || !self.authority.state.paused_after(&self.inputs.pause);
-        let poll =
-            self.screen.input.physical && !self.authority.state.paused_after(&self.inputs.pause);
+        let played = self.screen.input.anybody_played();
+        let poll = played && !self.authority.state.paused_after(&self.inputs.pause);
         #[cfg(feature = "dev")]
-        let poll = poll || (self.screen.input.physical && self.inputs.time_step);
+        let poll = !carried && (poll || (played && self.inputs.time_step));
         #[cfg(not(feature = "dev"))]
         if poll {
-            self.sampler.poll_devices(&self.screen.input);
+            self.poll_devices();
         }
         #[cfg(feature = "dev")]
         self.sample_dev_actions(poll)?;
@@ -1652,12 +1747,16 @@ impl TestGame {
         self.inputs.pause.clear();
         self.inputs.scene = None;
         self.sampler.finish();
+        self.settle_seats();
         self.sync_input_state();
         if poll {
             self.screen.input.finish_tick();
         }
         #[cfg(feature = "dev")]
-        self.publish_dev_tick();
+        {
+            self.follow_carried();
+            self.publish_dev_tick();
+        }
         self.save_committed_requests(saves);
         self.storage.confirmed(
             &self.authority.state,
@@ -2046,6 +2145,7 @@ impl TestGame {
         self.inputs.scene = None;
         *self.screen.requested_scene.get_mut() = None;
         self.sampler.resume(&self.authority.state.input);
+        self.settle_seats();
         self.sync_input_state();
         Ok(())
     }

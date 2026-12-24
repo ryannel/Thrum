@@ -1,4 +1,4 @@
-//! Local controls and presentation for the rooftop course.
+//! What the player sees and hears of the rooftop course.
 
 use thrum::prelude::*;
 
@@ -7,39 +7,31 @@ use crate::{
     rules::{Facing, Hero, Jumped, Landed, Level},
 };
 
-const MENU: InputContext = InputContext::new("menu");
-
-#[derive(LocalActions)]
-struct ScreenKeys {
-    #[bind(Key::Escape)]
-    pause: Button,
-    #[bind(Key::Tab)]
-    context: Button,
-    #[bind(Key::M)]
-    damping: Button,
-}
-
-#[derive(LocalActions)]
-#[context(InputContext::PLAY)]
-struct Look {
-    #[bind(Mouse::look_x())]
-    heading: Heading,
-}
+/// The colour each player's hero is seen in.
+const COATS: [Color; 4] = [
+    Color::WHITE,
+    Color::rgb(1.0, 0.45, 0.35),
+    Color::rgb(0.35, 1.0, 0.7),
+    Color::rgb(1.0, 1.0, 0.3),
+];
 
 pub(crate) fn level(scene: &mut Scene<Level>) {
     scene.background(Color::rgb(0.035, 0.058, 0.11));
     scene.camera(
         Camera2d::exactly(16.0, 9.0)
-            .following_my_character()
+            // Everybody who plays at this screen, up to half as wide again while they are apart.
+            .keeping_us_in_view(24.0)
             .damping(seconds(0.15))
             .inside_level()
             .dead_zone(1.5, 3.0)
             .look_ahead(seconds(0.3)),
     );
+    scene.split(Split::shared());
     scene.each_frame(animate);
     scene.each_frame(dust);
     scene.each_frame(shake_on_landing);
-    scene.each_frame(menu);
+    // Escape, a pad's menu button or the button on a phone pauses, with the player's options.
+    scene.pause_menu(PauseMenu::new());
 }
 
 #[expect(
@@ -51,21 +43,24 @@ fn animate(
     players: Players<'_>,
     mut shown: Shown<'_, Sprite>,
 ) {
-    let Some(hero) = players.character(Player::FIRST) else {
-        return;
-    };
-    let Some((state, facing)) = heroes.get(hero) else {
-        return;
-    };
-    let mut sprite = shown.of(hero);
-    sprite.flip_x(facing.0 == Side::Left);
-    sprite.play(if !state.on_floor {
-        art::hero::AIR
-    } else if state.velocity.x != Num::ZERO {
-        art::hero::RUN
-    } else {
-        art::hero::STAND
-    });
+    for player in players.iter() {
+        let Some(hero) = players.character(player) else {
+            continue;
+        };
+        let Some((state, facing)) = heroes.get(hero) else {
+            continue;
+        };
+        let mut sprite = shown.of(hero);
+        sprite.tint(COATS[player.index() as usize]);
+        sprite.flip_x(facing.0 == Side::Left);
+        sprite.play(if !state.on_floor {
+            art::hero::AIR
+        } else if state.velocity.x != Num::ZERO {
+            art::hero::RUN
+        } else {
+            art::hero::STAND
+        });
+    }
 }
 
 #[expect(
@@ -90,36 +85,5 @@ fn shake_on_landing(events: Events<'_, Landed>, mut camera: Screen<'_, Camera2d>
         if landing.speed > 13 {
             camera.shake(0.2);
         }
-    }
-}
-
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "frame parameters are supplied by the SDK"
-)]
-fn menu(
-    keys: MyInput<'_, ScreenKeys>,
-    _: MyInput<'_, Look>,
-    pause: Pause<'_>,
-    mut context: Screen<'_, InputContext>,
-    mut camera: Screen<'_, Camera2d>,
-) {
-    if keys.pause.pressed {
-        pause.toggle();
-    }
-    if keys.context.pressed {
-        *context = if *context == MENU {
-            InputContext::PLAY
-        } else {
-            MENU
-        };
-    }
-    if keys.damping.pressed {
-        let rig = camera.rig();
-        rig.damping = if rig.damping < seconds(0.3) {
-            seconds(1)
-        } else {
-            seconds(0.15)
-        };
     }
 }

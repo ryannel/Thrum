@@ -7,16 +7,18 @@ use crate::art;
 #[derive(Actions)]
 /// Actions used by the platforming rules.
 pub struct Controls {
-    #[bind(Keys::A_D, Keys::LEFT_RIGHT, Touch::stick_x())]
+    #[bind(Keys::A_D, Keys::LEFT_RIGHT, Pad::LEFT_STICK_X, Touch::stick_x())]
     /// Left and right movement.
     pub run: Axis,
-    #[bind(Key::Space, Touch::button("Jump"))]
+    #[bind(Key::Space, Pad::SOUTH, Touch::button("Jump"))]
     /// Jump press and release.
     pub jump: Button,
-    #[bind(Key::R)]
+    #[bind(Key::R, Pad::NORTH)]
+    #[label("Change the roofs")]
     /// Change the current roof sheet.
     pub relight: Button,
-    #[bind(Key::T)]
+    #[bind(Key::T, Pad::WEST)]
+    #[label("Back to the checkpoint")]
     /// Return to the current checkpoint for the camera cut.
     pub restart: Button,
 }

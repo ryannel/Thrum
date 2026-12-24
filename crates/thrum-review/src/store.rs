@@ -26,9 +26,10 @@ use crate::{
 };
 
 const STORE_FORMAT: u32 = 1;
-/// Format 3 says how the frames were captured. Format 2, still read, held only sampled stills.
-const MANIFEST_FORMAT: u32 = 3;
-const SAMPLED_MANIFEST_FORMAT: u32 = 2;
+/// Format 4 can hold the game's files. Format 3, still read, says how the frames were captured, and
+/// format 2, still read too, held only sampled stills.
+const MANIFEST_FORMAT: u32 = 4;
+const OLDEST_MANIFEST_FORMAT: u32 = 2;
 
 /// Default storage budget for a project's take store (256 MiB).
 ///
@@ -332,6 +333,23 @@ impl TakeStore {
         Ok(recording)
     }
 
+    /// The game's own files as the take keeps them, by their paths in its folder. Empty for a take
+    /// that keeps none.
+    ///
+    /// # Errors
+    /// Returns [`ReviewError`] if a file is missing or is not the one the take names.
+    pub fn read_source(&self, take: &Take) -> Result<BTreeMap<String, Vec<u8>>, ReviewError> {
+        take.manifest
+            .source
+            .iter()
+            .map(|(name, hex)| {
+                let hash = ContentHash::from_hex(hex)
+                    .ok_or_else(|| ReviewError::invalid("source", "invalid hash hex"))?;
+                Ok((name.clone(), self.read_object(name, hash)?))
+            })
+            .collect()
+    }
+
     /// Read the verified PNG bytes for a picture hash, if present.
     ///
     /// # Errors
@@ -520,7 +538,7 @@ impl TakeStore {
         }
         let manifest: TakeManifest = serde_json::from_slice(&manifest_bytes)
             .map_err(|e| ReviewError::json("manifest", e))?;
-        if ![SAMPLED_MANIFEST_FORMAT, MANIFEST_FORMAT].contains(&manifest.format) {
+        if !(OLDEST_MANIFEST_FORMAT..=MANIFEST_FORMAT).contains(&manifest.format) {
             return Err(ReviewError::invalid(
                 "manifest",
                 format!("unsupported manifest format {}", manifest.format),
@@ -731,6 +749,13 @@ impl TakeStore {
             serde_json::to_vec(&frame_records).map_err(|e| ReviewError::json("captures", e))?,
         );
 
+        let mut source = BTreeMap::new();
+        for (name, bytes) in &input.source {
+            let hash = ContentHash::of(bytes);
+            source.insert(name.clone(), hash.to_hex());
+            objects.entry(hash).or_insert_with(|| bytes.clone());
+        }
+
         let frame_count = u32::try_from(frame_records.len())
             .map_err(|_| ReviewError::invalid("frames", "too many frame records"))?;
         let manifest = TakeManifest {
@@ -744,6 +769,7 @@ impl TakeStore {
             sequence: input.sequence,
             parts,
             pictures: picture_hashes,
+            source,
         };
         let manifest_bytes =
             serde_json::to_vec(&manifest).map_err(|e| ReviewError::json("manifest", e))?;
@@ -763,11 +789,14 @@ impl TakeStore {
         manifest: &TakeManifest,
         kind: PartKind,
     ) -> Result<Vec<u8>, ReviewError> {
-        let hash = part_hash(manifest, kind)?;
+        self.read_object(kind.as_str(), part_hash(manifest, kind)?)
+    }
+
+    fn read_object(&self, part: &str, hash: ContentHash) -> Result<Vec<u8>, ReviewError> {
         let path = self.object_path(hash);
         if !path.is_file() {
             return Err(ReviewError::MissingPart {
-                part: kind.as_str().to_owned(),
+                part: part.to_owned(),
                 hash,
             });
         }
@@ -775,7 +804,7 @@ impl TakeStore {
         let actual = ContentHash::of(&bytes);
         if actual != hash {
             return Err(ReviewError::CorruptPart {
-                part: kind.as_str().to_owned(),
+                part: part.to_owned(),
                 expected: hash,
                 actual,
             });
@@ -808,7 +837,7 @@ impl TakeStore {
             total = total.saturating_add(manifest_bytes.len() as u64);
             let manifest: TakeManifest = serde_json::from_slice(&manifest_bytes)
                 .map_err(|e| ReviewError::json("manifest", e))?;
-            for hex in manifest.parts.values() {
+            for hex in manifest.parts.values().chain(manifest.source.values()) {
                 if let Some(hash) = ContentHash::from_hex(hex)
                     && seen_objects.insert(hash)
                 {
@@ -861,7 +890,7 @@ impl TakeStore {
             if let Ok(bytes) = fs::read(&path)
                 && let Ok(manifest) = serde_json::from_slice::<TakeManifest>(&bytes)
             {
-                for hex in manifest.parts.values() {
+                for hex in manifest.parts.values().chain(manifest.source.values()) {
                     live_objects.insert(hex.clone());
                 }
                 for hex in manifest.pictures.values() {

@@ -98,6 +98,10 @@ pub(crate) struct Definition {
     pub(crate) invalid: Option<Error>,
     pub(crate) player_spawn: Option<(usize, Arc<SpawnCallback>)>,
     pub(crate) away: crate::Away,
+    /// The scene says what its players are, so it is no menu.
+    pub(crate) players: bool,
+    /// How people at one machine share the picture, if the scene says.
+    pub(crate) split: Option<crate::Split>,
     pub(crate) frames: Vec<crate::frame::FrameCallback>,
     pub(crate) accepts: std::collections::BTreeMap<TypeId, &'static str>,
     pub(crate) deals: Vec<crate::__derive::Deal>,
@@ -369,6 +373,17 @@ impl<S: SceneType> Scene<S> {
         functions.compile_into(&mut self.definition.frames);
     }
 
+    /// Give this scene the menu its players expect: Escape, the pad's menu button or a button on a
+    /// phone holds the game and offers their options.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn play(scene: &mut Scene) { scene.pause_menu(PauseMenu::new()); }
+    /// ```
+    pub fn pause_menu(&mut self, menu: crate::PauseMenu) {
+        self.definition.frames.push(menu.compile());
+    }
+
     /// Allow this scene's local screen to request entry to `T`.
     ///
     /// ```
@@ -539,10 +554,24 @@ impl<S: SceneType> Scene<S> {
     /// scene.players().spawn(|| (Transform2d::at(0, 0),));
     /// ```
     pub fn players(&mut self) -> PlayerLine<'_> {
+        self.definition.players = true;
         PlayerLine {
             scene: &mut self.definition,
             control: None,
         }
+    }
+
+    /// Choose how people at one machine share this scene's picture.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn arena(scene: &mut Scene) {
+    ///     scene.camera(Camera2d::fit(24.0, 14.0).keeping_us_in_view(40.0));
+    ///     scene.split(Split::shared());
+    /// }
+    /// ```
+    pub fn split(&mut self, split: crate::Split) {
+        self.definition.split = Some(split);
     }
 
     /// Set the scene's spatial grid cell size.

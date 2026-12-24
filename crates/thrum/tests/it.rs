@@ -42,6 +42,7 @@ mod pad_input;
 mod particle_effects;
 #[cfg(feature = "multiplayer")]
 mod pause_holds;
+mod pause_menu;
 mod queued_offers;
 mod replay;
 mod rules;
@@ -114,6 +115,7 @@ mod save_kept;
 mod save_level;
 mod save_profile;
 mod save_restore;
+mod together;
 mod touch_controls;
 mod unheard_names;
 mod used_by_nothing;

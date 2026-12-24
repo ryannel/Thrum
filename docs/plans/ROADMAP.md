@@ -99,10 +99,9 @@ picture within 30 seconds of the download with no engine crate compiled.
 ### 4. Let an agent find and drive everything
 
 *Ambition 1.* `thrum describe`, `thrum docs` and the refusals carried a newcomer through a whole 3D game without a look at
-the engine's source. Most of what got in its way is mended: silence where there was a mistake, a menu that no agent could
-press, text with no room and one size. One thing is left:
-
-- **An options menu from one line.** Today an exported web page or Mac app still shows its players the maker's own sliders.
+the engine's source. What got in its way is mended: silence where there was a mistake, a menu that no agent could press,
+text with no room and one size, and an exported game that offered its player the maker's sliders and no options. What is
+left is to see it work for somebody new.
 
 Known by: a second newcomer makes another game and meets none of the faults that the first wrote down.
 
@@ -177,8 +176,9 @@ In rough order, by what each does for the vision. Take one when the item before 
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
   nets and things that squash.
-- **Split screen** ([design](next/views.md)): two players on one screen, and two variants of a game side by side for a person and
-  an agent to compare.
+- **Split screen** ([design](next/views.md)): a part of the window for each player, with a camera of its own. People at one Mac
+  [share one picture](../sdk/together.md) today, and an agent [plays two versions side by
+  side](../sdk/agent.md#play-two-versions-side-by-side). A person's window with both versions is to come.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
 - **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and

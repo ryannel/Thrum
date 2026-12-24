@@ -24,6 +24,8 @@ pub fn cloister(scene: &mut Scene) {
     scene.each_frame(nightfall);
     scene.each_frame(display);
     scene.each_frame(sounds);
+    // Escape, a pad's menu button or the button on a phone pauses, with the player's options.
+    scene.pause_menu(PauseMenu::new());
 }
 
 /// Show the player's own lighter in the hand. A throw makes it jump, and the view with it.

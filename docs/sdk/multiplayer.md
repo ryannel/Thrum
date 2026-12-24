@@ -11,7 +11,8 @@ thrum check
 thrum run --mac
 ```
 
-Choose **Play alone** in the lobby. Step out of the crowd with WASD or the arrow keys.
+Choose **Play alone** in the lobby. Step out of the crowd with WASD, the arrow keys or a pad's stick.
+Somebody else can press **Start** on a second pad and [play at the same screen](together.md).
 
 ## Start a match
 
@@ -471,7 +472,7 @@ it do not play together.
   who the match is waiting for.
 - **A modal shown because the game is paused must not be `.pausing()`.** It would hold the pause it
   shows, on every screen, and the match could never resume. Keep whether your pause menu is open in a
-  `Screen<bool>`, as [the interface chapter's](interface.md#pause-and-resume) does, or show an ordinary
+  `Screen<bool>`, as [the interface chapter's](interface.md#make-a-menu-of-your-own) does, or show an ordinary
   modal while `pause.is_on()`.
 
 ## What rules may not use
@@ -568,4 +569,4 @@ fn predicted(table: &mut TestMatch, peer: Peer) -> Result {
 }
 ```
 
-[Invite friends to a match](invites.md)
+[Play together at one screen](together.md)

@@ -493,10 +493,11 @@ impl TestGame {
     pub(super) fn sample_dev_actions(&mut self, poll: bool) -> Result {
         let Some(link) = &mut self.dev_link else {
             if poll {
-                self.sampler.poll_devices(&self.screen.input);
+                self.poll_devices();
             }
             return Ok(());
         };
+        let first = self.screen.seats.seating.people()[0].player;
         let screen = &self.screen.input;
         let roster = &self.authority.state.roster;
         link.actions.retain_mut(|hold| {
@@ -514,17 +515,28 @@ impl TestGame {
             true
         });
         if poll {
-            self.sampler.poll_devices(screen);
+            if screen.physical {
+                self.sampler.poll_devices(first, screen);
+            }
+            for friend in &screen.friends {
+                if friend.input.physical {
+                    self.sampler.poll_devices(friend.player, &friend.input);
+                }
+            }
         }
         if self.authority.state.paused_after(&self.inputs.pause) && !self.inputs.time_step {
             return Ok(());
         }
-        let sampled = poll.then_some(screen);
+        let sampled = |player| {
+            let hands = screen.hands_of(first, player);
+            hands.filter(|hands| poll && hands.physical)
+        };
         for index in (0..link.actions.len()).rev() {
             if link.actions[index].action.ticks == Some(0) {
                 let hold = link.actions.swap_remove(index);
                 if hold.eligible(screen) || hold.action.edit.holds_still() {
-                    self.sampler.neutralize_dev_control(&hold, sampled)?;
+                    self.sampler
+                        .neutralize_dev_control(&hold, sampled(hold.player))?;
                 }
             }
         }
@@ -550,11 +562,13 @@ impl TestGame {
                 if let Some(index) = previous {
                     let hold = link.actions.swap_remove(index);
                     if hold.eligible(screen) || hold.action.edit.holds_still() {
-                        self.sampler.neutralize_dev_control(&hold, sampled)?;
+                        self.sampler
+                            .neutralize_dev_control(&hold, sampled(hold.player))?;
                     }
                 } else if eligible {
                     // A release can follow a one-sample press in the same
                     // batch without a persistent hold. Keep its edge, not its down.
+                    let sampled = sampled(pending.player);
                     self.sampler
                         .dev_control(pending.player, &pending.action, sampled)?;
                 }
@@ -614,7 +628,8 @@ impl TestGame {
                             continue;
                         }
                         if !eligible {
-                            self.sampler.neutralize_dev_control(hold, sampled)?;
+                            self.sampler
+                                .neutralize_dev_control(hold, sampled(hold.player))?;
                         }
                         link.actions.swap_remove(index);
                     }
@@ -1015,7 +1030,7 @@ impl TestGame {
                     if !matches!(self.dev_access, Access::Solo) {
                         return Ok(Reply::Defer);
                     }
-                    self.step()?;
+                    return self.commit_change().map(Reply::Now);
                 }
                 Ok(Reply::Now(Value::Null))
             }
@@ -1065,6 +1080,9 @@ impl TestGame {
             }
             return Ok(());
         }
+        if self.hold_carried(true) {
+            return Ok(());
+        }
         self.inputs
             .pause
             .retain(|request| request.ask != crate::runtime::PauseAsk::Switch(false));
@@ -1082,6 +1100,9 @@ impl TestGame {
             if self.authority.state.paused() {
                 self.unpause();
             }
+            return Ok(());
+        }
+        if self.hold_carried(false) {
             return Ok(());
         }
         // A game that paused itself under the tool's hold stays as a player would find it.
@@ -1106,6 +1127,14 @@ impl TestGame {
             ));
         }
         for _ in 0..ticks {
+            if self.is_carrying() {
+                // The recorded turn says how each of its ticks was stepped.
+                self.step()?;
+                if !self.is_carrying() {
+                    self.dev_pause()?;
+                }
+                continue;
+            }
             self.inputs.time_step = self.authority.state.paused() && self.inputs.pause.is_empty();
             self.step()?;
             self.keep_tool_hold()?;
@@ -1262,6 +1291,9 @@ impl TestGame {
         }
         if let Some(ticket) = ticket {
             status["ticket"] = Value::from(ticket);
+        }
+        if let Some(turn) = self.carried_status() {
+            status["turn"] = turn;
         }
         status
     }
@@ -1603,12 +1635,17 @@ impl TestGame {
     }
 
     fn dev_admit(&mut self, edit: DevEdit) -> Result<Value> {
+        if self.inputs.edit.is_some() {
+            return Err(Error::invalid(
+                "dev edit",
+                "an edit waits for the recorded turn's next tick; step it first",
+            ));
+        }
         self.inputs.edit = Some(self.prepare_recorded_edit(&edit)?);
         if self.recording.is_some() {
             self.inputs.recorded_edit = Some(edit);
         }
-        self.step()?;
-        Ok(Value::Null)
+        self.commit_change()
     }
 
     fn dev_column(&self, name: &str) -> Result<Column> {

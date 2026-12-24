@@ -4,7 +4,7 @@ use std::{
 };
 
 use serde_json::{Map, Value as Json};
-use thrum_controls::{ControlError, Controls, Kind, Value};
+use thrum_controls::{ControlError, Controls, Kind, Spec, Value};
 
 use crate::{
     Error, Num, Resource, Result,
@@ -54,6 +54,15 @@ pub trait Settings: Resource + SettingFields {
 /// ```
 #[doc(hidden)]
 pub trait SettingFields: Clone + Default + PartialEq + Send + 'static {
+    /// What a player reads over these settings.
+    ///
+    /// ```
+    /// use thrum::{Settings, __derive::SettingFields};
+    /// #[derive(Settings)] struct LookAround { #[toggle(default = true)] on: bool }
+    /// assert_eq!(LookAround::TITLE, "Look around");
+    /// ```
+    const TITLE: &'static str;
+
     /// Declare typed controls in their authored order.
     ///
     /// ```
@@ -143,6 +152,26 @@ pub enum SettingValue {
         /// ```
         bool,
     ),
+    /// One of several, by its place among them.
+    ///
+    /// ```
+    /// use thrum::__derive::SettingValue;
+    /// #[derive(thrum::Data)] enum Speed { Slow, Fast }
+    /// assert_eq!(SettingValue::Choice(1), SettingValue::from(Speed::Fast));
+    /// ```
+    Choice(
+        /// The place, from zero.
+        /// ```
+        /// let _ = thrum::__derive::SettingValue::Choice(0);
+        /// ```
+        usize,
+    ),
+}
+
+impl<T: crate::Choice> From<T> for SettingValue {
+    fn from(value: T) -> Self {
+        Self::Choice(value.index())
+    }
 }
 
 impl From<f32> for SettingValue {
@@ -162,17 +191,13 @@ impl SettingValue {
         match self {
             Self::Number(value) => Json::from(value),
             Self::Toggle(value) => Json::from(value),
-        }
-    }
-
-    fn from_control(value: &Value) -> Option<Self> {
-        match value {
-            Value::Number(value) => Some(Self::Number(*value)),
-            Value::Flag(value) => Some(Self::Toggle(*value)),
-            _ => None,
+            Self::Choice(at) => Json::from(at),
         }
     }
 }
+
+/// The names of a choice in the code, which the machine's file keeps, and as a player reads them.
+type Named = (&'static [&'static str], &'static [&'static str]);
 
 /// The screen's typed settings controls.
 ///
@@ -186,14 +211,77 @@ pub struct Panel {
     pub(crate) controls: Controls,
     owners: Vec<Owner>,
     readouts: Map<String, Json>,
+    choices: std::collections::BTreeMap<String, Named>,
     clamps: Option<Vec<crate::game::reload::SettingClamp>>,
     current_shared: bool,
+    /// Controls that a menu does not show, because this device has no use for them.
+    hidden: Vec<String>,
+}
+
+/// For whom a setting is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum For {
+    /// An option a player chooses in a menu, kept on their machine.
+    Player,
+    /// A value the maker tunes in the tools. No shipped game shows or keeps it.
+    Maker,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) enum Owner {
     Local(Local),
     Shared(Shared),
+}
+
+impl Owner {
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Self::Local(local) => local.title,
+            Self::Shared(shared) => shared.title,
+        }
+    }
+
+    pub(crate) fn kind(self) -> TypeId {
+        match self {
+            Self::Local(local) => local.kind,
+            Self::Shared(shared) => shared.kind,
+        }
+    }
+
+    /// Its controls with the values the game itself gives them.
+    pub(crate) fn defaults(self) -> Result<Panel> {
+        let mut panel = Panel::default();
+        panel.register(self, |panel| match self {
+            Self::Local(local) => (local.defaults)(&(local.group)(), panel),
+            Self::Shared(shared) => (shared.defaults)(&(shared.group)(), panel),
+        })?;
+        Ok(panel)
+    }
+
+    /// Its controls with the values they have: a local one's in `value`, a shared one's in the world
+    /// and what waits to go there.
+    pub(crate) fn now(
+        self,
+        value: Option<&dyn Any>,
+        world: &Resources,
+        queued: &[ValueRef],
+    ) -> Result<Panel> {
+        let mut panel = Panel::default();
+        panel.register(self, |panel| match (self, value) {
+            (Self::Local(local), Some(value)) => (local.declare)(value, &(local.group)(), panel),
+            (Self::Shared(shared), _) => shared.declare(world, queued, panel),
+            (Self::Local(_), None) => Ok(()),
+        })?;
+        Ok(panel)
+    }
+
+    /// Whether a player chooses it, so their machine keeps it.
+    pub(crate) fn is_option(self) -> bool {
+        match self {
+            Self::Local(local) => local.whose == For::Player,
+            Self::Shared(shared) => shared.is_option(),
+        }
+    }
 }
 
 impl Panel {
@@ -217,6 +305,27 @@ impl Panel {
         declare(self)?;
         self.owners.resize(self.controls.specs().len(), owner);
         Ok(())
+    }
+
+    /// Leave out the controls whose keys `keeps` refuses.
+    pub(crate) fn keep(&mut self, keeps: impl Fn(&str) -> bool) {
+        let left = |key: &str| !keeps(key);
+        self.hidden = self
+            .controls
+            .specs()
+            .iter()
+            .map(Spec::key)
+            .filter(|key| left(key))
+            .map(str::to_owned)
+            .collect();
+    }
+
+    /// The controls it has, but for those left out.
+    pub(crate) fn shown(&self) -> impl Iterator<Item = &Spec> {
+        self.controls.specs().iter().filter(|spec| {
+            !matches!(spec.kind(), Kind::Readout { .. })
+                && !self.hidden.iter().any(|hidden| hidden == spec.key())
+        })
     }
 
     pub(crate) fn owner(&self, key: &str) -> Option<Owner> {
@@ -251,9 +360,54 @@ impl Panel {
     /// assert!(Panel::default().value("missing").is_none());
     /// ```
     pub fn value(&self, key: &str) -> Option<SettingValue> {
-        self.controls
-            .find(key)
-            .and_then(|id| SettingValue::from_control(self.controls.value(id)))
+        match self.controls.value(self.controls.find(key)?) {
+            Value::Number(value) => Some(SettingValue::Number(*value)),
+            Value::Flag(value) => Some(SettingValue::Toggle(*value)),
+            Value::Text(label) => {
+                let (_, labels) = self.choices.get(key)?;
+                let at = labels.iter().position(|other| other == label)?;
+                Some(SettingValue::Choice(at))
+            }
+            Value::Rows(_) => None,
+        }
+    }
+
+    /// A control's value as the machine's file keeps it: a choice by its name in the code, which
+    /// stays the same when its words or its place change.
+    fn kept(&self, key: &str) -> Option<Json> {
+        if let Some(value) = self.readouts.get(key) {
+            return Some(value.clone());
+        }
+        match (self.value(key)?, self.choices.get(key)) {
+            (SettingValue::Choice(at), Some((names, _))) => {
+                names.get(at).map(|name| (*name).into())
+            }
+            (value, _) => Some(value.json()),
+        }
+    }
+
+    /// A stored or typed value as this control takes it.
+    fn read(&self, key: &str, value: &Json) -> Result<SettingValue> {
+        match (value, self.choices.get(key)) {
+            (Json::String(name), Some((names, labels))) => names
+                .iter()
+                .position(|other| other == name)
+                .or_else(|| labels.iter().position(|other| other == name))
+                .map(SettingValue::Choice)
+                .ok_or_else(|| Error::invalid(key, format!("choose {}", labels.join(", ")))),
+            (Json::Number(at), Some((names, labels))) => at
+                .as_u64()
+                .and_then(|at| usize::try_from(at).ok())
+                .filter(|at| *at < names.len())
+                .map(SettingValue::Choice)
+                .ok_or_else(|| Error::invalid(key, format!("choose {}", labels.join(", ")))),
+            (Json::Number(value), None) => serde_json::from_value(value.clone().into())
+                .map(SettingValue::Number)
+                .map_err(|error| Error::invalid(key, error.to_string())),
+            (Json::Bool(value), None) => Ok(SettingValue::Toggle(*value)),
+            (_, None) => Err(Error::invalid(key, "expected a number or toggle")),
+            (_, Some(_)) => Err(Error::invalid(key, "expected one of the choices")),
+        }
     }
 
     /// Whether a control belongs to this screen alone, as the tools page shows it.
@@ -266,6 +420,11 @@ impl Panel {
     pub fn __local(&self, key: &str) -> Option<bool> {
         self.owner(key)
             .map(|owner| matches!(owner, Owner::Local(_)))
+    }
+
+    /// A value from the machine's file, held to the range its slider has today.
+    pub(crate) fn stored(&self, key: &str, value: &Json) -> Result<SettingValue> {
+        Ok(self.within_range(key, self.read(key, value)?))
     }
 
     /// Hold a stored number to the range its slider has today.
@@ -358,6 +517,27 @@ impl Panel {
             .toggle(key, label, value)
             .map(drop)
             .map_err(|error| control_error(&error))
+    }
+
+    /// Declare a choice of several in the shared typed controls model.
+    ///
+    /// ```
+    /// use thrum::__derive::{Panel, SettingValue};
+    /// #[derive(thrum::Data)] enum Speed { Slow, Fast }
+    /// let mut panel = Panel::default();
+    /// panel.choice("feel.speed", "Speed", &Speed::Fast).unwrap();
+    /// assert_eq!(panel.value("feel.speed"), Some(SettingValue::Choice(1)));
+    /// ```
+    ///
+    /// # Errors
+    /// The key or label is invalid.
+    pub fn choice<T: crate::Choice>(&mut self, key: &str, label: &str, value: &T) -> Result {
+        let chosen = T::LABELS.get(value.index()).copied().unwrap_or_default();
+        self.controls
+            .text_choices(key, label, chosen, T::LABELS)
+            .map_err(|error| control_error(&error))?;
+        self.choices.insert(key.to_owned(), (T::NAMES, T::LABELS));
+        Ok(())
     }
 
     /// Declare a numeric readout in the shared typed controls model.
@@ -519,6 +699,7 @@ fn control_error(error: &ControlError) -> Error {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Local {
+    pub(crate) whose: For,
     pub(crate) kind: TypeId,
     pub(crate) name: &'static str,
     group: fn() -> String,
@@ -527,17 +708,27 @@ pub(crate) struct Local {
     unchanged: fn(&dyn Any, &dyn Any) -> bool,
     declare: fn(&dyn Any, &str, &mut Panel) -> Result,
     edit: fn(&mut dyn Any, &str, SettingValue) -> Result,
+    /// What its player reads over its controls.
+    pub(crate) title: &'static str,
+    /// Declare it as the game has it, before its player chose anything.
+    defaults: fn(&str, &mut Panel) -> Result,
     restore_readout: fn(&mut dyn Any, &str, &StoredReadout) -> Result,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct Shared {
+    pub(crate) whose: For,
     pub(crate) name: &'static str,
     pub(crate) decode: crate::runtime::DecodeValue,
     pub(crate) kind: TypeId,
     group: fn() -> String,
-    declare: fn(&Resources, &str, &mut Panel) -> Result,
+    declare: fn(&Resources, &[ValueRef], &str, &mut Panel) -> Result,
     pub(crate) edit: fn(&Resources, &[ValueRef], &str, SettingValue) -> Result<ValueRef>,
+    snapshot: fn(&Resources, &[ValueRef]) -> Box<dyn Any + Send>,
+    unchanged: fn(&Resources, &[ValueRef], &dyn Any) -> bool,
+    pub(crate) title: &'static str,
+    defaults: fn(&str, &mut Panel) -> Result,
+    pub(crate) at_defaults: fn(&Resources, &[ValueRef]) -> bool,
 }
 
 fn group<T>() -> String {
@@ -552,8 +743,9 @@ fn group<T>() -> String {
 }
 
 impl Local {
-    pub(crate) fn of<T: SettingFields>() -> Self {
+    pub(crate) fn of<T: SettingFields>(whose: For) -> Self {
         Self {
+            whose,
             kind: TypeId::of::<T>(),
             name: type_name::<T>(),
             group: group::<T>,
@@ -581,6 +773,8 @@ impl Local {
                 *current = next;
                 Ok(())
             },
+            title: T::TITLE,
+            defaults: |group, panel| T::default().declare(group, panel),
         }
     }
 
@@ -595,21 +789,17 @@ impl Local {
         if panel.readouts.contains_key(key) {
             (self.restore_readout)(screen.setting_mut(self.kind), field, &StoredReadout(value))
         } else {
-            let value = match value {
-                Json::Number(_) => SettingValue::Number(
-                    serde_json::from_value(value)
-                        .map_err(|error| Error::invalid(key, error.to_string()))?,
-                ),
-                Json::Bool(value) => SettingValue::Toggle(value),
-                _ => return Err(Error::invalid(key, "expected a number or toggle")),
-            };
-            let value = panel.within_range(key, value);
-            self.edit(screen, field, value)
+            self.edit(screen, field, panel.stored(key, &value)?)
         }
     }
 
     pub(crate) fn install(self, screen: &mut ScreenState) {
         (self.initialize)(screen);
+    }
+
+    /// Change a value of it that a frame function holds.
+    pub(crate) fn change(self, value: &mut dyn Any, field: &str, to: SettingValue) -> Result {
+        (self.edit)(value, field, to)
     }
 
     pub(crate) fn declare(self, screen: &ScreenState, panel: &mut Panel) -> Result {
@@ -622,34 +812,79 @@ impl Local {
 }
 
 impl Shared {
-    pub(crate) fn of<T: Settings>() -> Self {
+    pub(crate) fn of<T: Settings>(whose: For) -> Self {
         Self {
+            whose,
             name: type_name::<T>(),
             decode: crate::game::restart::decode::<T>,
             kind: TypeId::of::<T>(),
             group: group::<T>,
-            declare: |world, group, panel| {
-                world
-                    .get::<T>()
+            declare: |world, queued, group, panel| {
+                current::<T>(world, queued)
                     .ok_or_else(missing::<T>)?
                     .declare(group, panel)
             },
             edit: |world, queued, field, value| {
-                let mut next = queued
-                    .iter()
-                    .find_map(|value| value.any().downcast_ref::<T>())
-                    .or_else(|| world.get::<T>())
+                let mut next = current::<T>(world, queued)
                     .ok_or_else(missing::<T>)?
                     .clone();
                 next.set_field(field, value)?;
                 Ok(Arc::new(next))
             },
+            snapshot: |world, queued| Box::new(current::<T>(world, queued).cloned()),
+            unchanged: |world, queued, snapshot| {
+                snapshot.downcast_ref::<Option<T>>().map(Option::as_ref)
+                    == Some(current::<T>(world, queued))
+            },
+            title: T::TITLE,
+            defaults: |group, panel| T::default().declare(group, panel),
+            at_defaults: |world, queued| current::<T>(world, queued) == Some(&T::default()),
         }
     }
 
-    pub(crate) fn declare(self, world: &Resources, panel: &mut Panel) -> Result {
-        (self.declare)(world, &(self.group)(), panel)
+    /// Whether a player chooses it, so their machine keeps it.
+    pub(crate) fn is_option(&self) -> bool {
+        self.whose == For::Player
     }
+
+    /// Its value with what a machine keeps of it, if that is another than the game's own. What
+    /// cannot be read is left, and said when the file is next looked at.
+    pub(crate) fn chosen_in(self, world: &Resources, kept: &Map<String, Json>) -> Option<ValueRef> {
+        let mut panel = Panel::default();
+        panel
+            .register(Owner::Shared(self), |panel| self.declare(world, &[], panel))
+            .ok()?;
+        let mut chosen = Vec::new();
+        for (key, value) in kept {
+            if panel.owner(key).is_some()
+                && let Ok((_, field)) = split(key)
+                && let Ok(value) = panel.stored(key, value)
+                && let Ok(next) = (self.edit)(world, &chosen, field, value)
+            {
+                chosen = vec![next];
+            }
+        }
+        let own = (self.at_defaults)(world, &chosen);
+        chosen.pop().filter(|_| !own)
+    }
+
+    /// Declare its controls with the values it is about to have.
+    pub(crate) fn declare(
+        self,
+        world: &Resources,
+        queued: &[ValueRef],
+        panel: &mut Panel,
+    ) -> Result {
+        (self.declare)(world, queued, &(self.group)(), panel)
+    }
+}
+
+/// A shared setting's value once the tick admits what is queued.
+fn current<'a, T: Settings>(world: &'a Resources, queued: &'a [ValueRef]) -> Option<&'a T> {
+    queued
+        .iter()
+        .find_map(|value| value.any().downcast_ref::<T>())
+        .or_else(|| world.get::<T>())
 }
 
 fn missing<T>() -> Error {
@@ -658,18 +893,26 @@ fn missing<T>() -> Error {
 
 pub(crate) fn edit_value(panel: &mut Panel, key: &str, value: &Json) -> Result<SettingValue> {
     let id = panel.controls.find(key).ok_or_else(|| {
-        let known = panel.controls.specs().iter().map(thrum_controls::Spec::key);
+        let known = panel.controls.specs().iter().map(Spec::key);
         crate::error::unknown_name("setting", key, known)
     })?;
-    match value {
-        Json::Number(value) => panel
+    let edited = match (value, panel.choices.get(key)) {
+        (value, Some((_, labels))) => {
+            let SettingValue::Choice(at) = panel.read(key, value)? else {
+                return Err(Error::invalid(key, "expected one of the choices"));
+            };
+            let label = labels[at].to_owned();
+            panel.controls.edit_value(id, Value::Text(label))
+        }
+        (Json::Number(value), None) => panel
             .controls
             .edit_display(id, value.as_f64().unwrap_or(f64::NAN)),
-        Json::Bool(value) => panel.controls.edit_value(id, Value::Flag(*value)),
+        (Json::Bool(value), None) => panel.controls.edit_value(id, Value::Flag(*value)),
         _ => return Err(Error::invalid(key, "expected a number or toggle")),
-    }
-    .map_err(|error| control_error(&error))?;
-    SettingValue::from_control(panel.controls.value(id))
+    };
+    edited.map_err(|error| control_error(&error))?;
+    panel
+        .value(key)
         .ok_or_else(|| Error::invalid(key, "not a setting control"))
 }
 
@@ -678,12 +921,14 @@ pub(crate) fn split(key: &str) -> Result<(&str, &str)> {
         .ok_or_else(|| Error::invalid(key, "use a setting name and field separated by a dot"))
 }
 
-/// Where a machine keeps its local settings.
+/// Where a machine keeps its player's options.
 #[derive(Default)]
 pub(crate) struct Storage {
     pub(crate) file: KeptFile,
-    /// Stored values of settings this build does not declare, written back as they were.
+    /// Stored values of options this build does not declare, written back as they were.
     pub(crate) carried: Map<String, Json>,
+    /// What this player chose for the whole game, while they play in somebody else's.
+    own: Map<String, Json>,
     written: Map<String, Json>,
     snapshots: Vec<Box<dyn Any + Send>>,
 }
@@ -692,40 +937,90 @@ pub(crate) struct Storage {
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
 pub(crate) const SLOT: crate::Slot = crate::Slot::new("thrum-settings");
 
+/// The options a file holds, by their keys.
+pub(crate) fn kept_in(file: &KeptFile) -> Result<Map<String, Json>> {
+    file.read()?.map_or_else(
+        || Ok(Map::new()),
+        |bytes| {
+            serde_json::from_slice(&bytes)
+                .map_err(|error| Error::invalid("settings", error.to_string()))
+        },
+    )
+}
+
+/// Everything a player has chosen, on the screen and in the world.
+pub(crate) struct Chosen<'a> {
+    pub(crate) local: Vec<Local>,
+    /// None while the world is another player's.
+    pub(crate) shared: Vec<Shared>,
+    pub(crate) screen: &'a ScreenState,
+    pub(crate) world: &'a Resources,
+    pub(crate) queued: &'a [ValueRef],
+}
+
+impl Chosen<'_> {
+    /// Their controls, with the values the tick is about to have.
+    pub(crate) fn panel(&self) -> Result<Panel> {
+        let mut panel = Panel::default();
+        for &entry in &self.local {
+            panel.register(Owner::Local(entry), |panel| {
+                entry.declare(self.screen, panel)
+            })?;
+        }
+        for &entry in &self.shared {
+            panel.register(Owner::Shared(entry), |panel| {
+                entry.declare(self.world, self.queued, panel)
+            })?;
+        }
+        Ok(panel)
+    }
+}
+
 impl Storage {
-    pub(crate) fn changed(&self, entries: &[Local], screen: &ScreenState) -> bool {
+    pub(crate) fn changed(&self, options: &Chosen<'_>) -> bool {
         self.file.is_kept()
-            && (self.snapshots.len() != entries.len()
-                || entries
+            && (self.snapshots.len() != options.local.len() + options.shared.len()
+                || options
+                    .local
                     .iter()
                     .zip(&self.snapshots)
-                    .any(|(entry, snapshot)| {
-                        !(entry.unchanged)(screen.setting(entry.kind).as_ref(), snapshot.as_ref())
+                    .any(|(entry, before)| {
+                        !(entry.unchanged)(
+                            options.screen.setting(entry.kind).as_ref(),
+                            before.as_ref(),
+                        )
+                    })
+                || options
+                    .shared
+                    .iter()
+                    .zip(&self.snapshots[options.local.len()..])
+                    .any(|(entry, before)| {
+                        !(entry.unchanged)(options.world, options.queued, before.as_ref())
                     }))
     }
 
-    pub(crate) fn checkpoint(&mut self, entries: &[Local], screen: &ScreenState) {
-        self.snapshots = entries
+    pub(crate) fn checkpoint(&mut self, options: &Chosen<'_>) {
+        let local = options
+            .local
             .iter()
-            .map(|entry| (entry.snapshot)(screen.setting(entry.kind).as_ref()))
-            .collect();
+            .map(|entry| (entry.snapshot)(options.screen.setting(entry.kind).as_ref()));
+        let shared = options
+            .shared
+            .iter()
+            .map(|entry| (entry.snapshot)(options.world, options.queued));
+        self.snapshots = local.chain(shared).collect();
     }
 
     pub(crate) fn read(&self) -> Result<Map<String, Json>> {
-        self.file.read()?.map_or_else(
-            || Ok(Map::new()),
-            |bytes| {
-                serde_json::from_slice(&bytes)
-                    .map_err(|error| Error::invalid("settings", error.to_string()))
-            },
-        )
+        kept_in(&self.file)
     }
 
+    /// Write the player's options where they have changed.
     pub(crate) fn sync(&mut self, panel: &Panel) -> Result {
         if !self.file.is_kept() {
             return Ok(());
         }
-        let values = self.values(panel);
+        let values = self.options(panel);
         if self.written != values {
             let bytes = serde_json::to_vec_pretty(&values)
                 .map_err(|error| Error::invalid("settings", error.to_string()))?;
@@ -735,31 +1030,52 @@ impl Storage {
         Ok(())
     }
 
-    /// Every setting's value now, as the file holds them.
-    fn values(&self, panel: &Panel) -> Map<String, Json> {
-        let mut values = self.carried.clone();
-        values.extend(panel.controls.specs().iter().filter_map(|spec| {
-            let key = spec.key();
-            let value = panel
-                .readouts
-                .get(key)
-                .cloned()
-                .or_else(|| panel.value(key).map(SettingValue::json))?;
-            Some((key.to_owned(), value))
-        }));
-        values
+    /// Every option's value now, as the file holds them.
+    fn options(&mut self, panel: &Panel) -> Map<String, Json> {
+        for (key, value) in values(panel, Owner::is_option) {
+            if matches!(panel.owner(&key), Some(Owner::Shared(_))) {
+                self.own.insert(key, value);
+            }
+        }
+        let mut options = self.carried.clone();
+        options.extend(self.own.clone());
+        options.extend(values(panel, Owner::is_option));
+        options
     }
 
-    /// Take over the file and what it was last given, and return every value it stands for.
+    /// Take over the file and what it was last given, and return every value of this screen's.
     #[cfg(all(
         feature = "dev",
         feature = "play",
         any(target_os = "macos", target_arch = "wasm32")
     ))]
     pub(crate) fn carry_on(&mut self, from: &mut Self, panel: &Panel) -> Map<String, Json> {
-        let values = from.values(panel);
         self.file = std::mem::take(&mut from.file);
         self.written = std::mem::take(&mut from.written);
-        values
+        self.own = std::mem::take(&mut from.own);
+        let mut all = std::mem::take(&mut from.carried);
+        all.extend(values(panel, |_| true));
+        all
     }
+}
+
+/// The player's options of a panel, as a machine's file holds them.
+#[cfg(all(
+    feature = "dev",
+    feature = "play",
+    any(target_os = "macos", target_arch = "wasm32")
+))]
+pub(crate) fn options(panel: &Panel) -> Map<String, Json> {
+    values(panel, Owner::is_option).collect()
+}
+
+/// The values of a panel's settings, as a machine's file holds them.
+fn values(panel: &Panel, includes: impl Fn(Owner) -> bool) -> impl Iterator<Item = (String, Json)> {
+    panel.controls.specs().iter().filter_map(move |spec| {
+        let key = spec.key();
+        includes(panel.owner(key)?)
+            .then(|| panel.kept(key))
+            .flatten()
+            .map(|value| (key.to_owned(), value))
+    })
 }

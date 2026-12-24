@@ -85,7 +85,7 @@ fn every_tool_argument_is_described_with_its_choices_and_shape() {
     assert_eq!(missing, Vec::<String>::new());
     // A client reads this list into every conversation, so it stays short.
     let size = json!(tools).to_string().len();
-    assert!(size < 24_500, "tools/list is {size} bytes");
+    assert!(size < 26_000, "tools/list is {size} bytes");
 }
 
 #[test]

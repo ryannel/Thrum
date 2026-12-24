@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use crate::{Action, Aim, Error, Key, Result, input::aim::AimLimits};
+use crate::{Action, Aim, Error, Key, Result, game::seating::side, input::aim::AimLimits};
 
 use super::{
     EventCursor, FrameArgument, FrameContext,
@@ -94,6 +94,11 @@ pub(crate) const AXES: [Pad; 6] = [
     Pad::LEFT_TRIGGER,
     Pad::RIGHT_TRIGGER,
 ];
+
+/// The bit a button has in a reading.
+pub(crate) fn button_bit(pad: Pad) -> u16 {
+    pad.button().map_or(0, |button| 1 << button)
+}
 
 const LEFT_TRIGGER_BUTTON: usize = 6;
 const RIGHT_TRIGGER_BUTTON: usize = 7;
@@ -257,7 +262,7 @@ impl Binding {
         }
     }
 
-    fn source(self) -> String {
+    pub(crate) fn source(self) -> String {
         match self {
             Self::Key(key) => format!("Key::{key:?}"),
             Self::Pad(pad) => format!("Pad::{}", pad.0),
@@ -320,8 +325,58 @@ pub(crate) fn source_label(binding: &str) -> Option<String> {
         ("Keys", "LEFT_RIGHT") => "←/→".to_owned(),
         ("Keys", "UP_DOWN") => "↑/↓".to_owned(),
         ("Touch", "look()") => "Drag".to_owned(),
+        // The keys a player chose one by one, from the lesser way to the greater.
+        ("Keys", keys) if keys.contains('+') => {
+            let keys: Vec<String> = keys
+                .split('+')
+                .filter_map(Key::named)
+                .map(key_label)
+                .collect();
+            match keys.as_slice() {
+                [left, right, down, up] => [up, left, down, right].map(String::as_str).join(" "),
+                keys => keys.join("/"),
+            }
+        }
         (_, name) => name.to_owned(),
     })
+}
+
+/// One pad, from when it is plugged in until it goes. A pad that comes back is another one, because
+/// neither a Mac nor a browser says which it was.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn sit_down(mut seats: LocalSeats) {
+///     if let Some(pad) = seats.waiting() { seats.join(pad); }
+/// }
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PadId(u64);
+
+impl PadId {
+    /// The right half of the keyboard, for a second person on it.
+    pub(crate) const KEYS: Self = Self(u64::MAX);
+    /// The first of the pads a tool or a test plugs in, apart from those of the machine.
+    pub(crate) const PRETENDED: u64 = 1 << 32;
+
+    pub(crate) const fn new(id: u64) -> Self {
+        Self(id)
+    }
+
+    /// The number that a shell gave it.
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) const fn number(self) -> u64 {
+        self.0
+    }
+
+    /// Whether this is the right half of the keyboard and not a pad.
+    ///
+    /// ```
+    /// fn asks(pad: thrum::PadId) -> &'static str { if pad.is_keys() { "Enter" } else { "A" } }
+    /// ```
+    pub fn is_keys(self) -> bool {
+        self == Self::KEYS
+    }
 }
 
 /// One pad's state as a shell reads it, once a frame.
@@ -365,6 +420,33 @@ impl PadReading {
             self.buttons |= 1 << button;
         } else {
             self.buttons &= !(1 << button);
+        }
+    }
+
+    /// Whether a stick or a trigger is past half its travel.
+    pub(crate) fn pushed(&self) -> bool {
+        self.axes.iter().any(|axis| axis.abs() > PRESS_TRAVEL)
+    }
+
+    /// This reading with some buttons let go.
+    pub(crate) fn without(mut self, buttons: u16) -> Self {
+        self.buttons &= !buttons;
+        for (axis, button) in [(4, LEFT_TRIGGER_BUTTON), (5, RIGHT_TRIGGER_BUTTON)] {
+            if buttons & (1 << button) != 0 {
+                self.axes[axis] = 0.0;
+            }
+        }
+        self
+    }
+
+    /// Add what another pad says, for a menu that every pad works.
+    pub(crate) fn lay_over(&mut self, other: Self) {
+        self.connected |= other.connected;
+        self.buttons |= other.buttons;
+        for (axis, value) in self.axes.iter_mut().zip(other.axes) {
+            if value.abs() > axis.abs() {
+                *axis = value;
+            }
         }
     }
 
@@ -494,10 +576,7 @@ impl PadState {
 
     /// Whether the reading moved a stick or a trigger past half its travel.
     pub(crate) fn pushed(&self) -> bool {
-        self.reading
-            .axes
-            .iter()
-            .any(|axis| axis.abs() > PRESS_TRAVEL)
+        self.reading.pushed()
     }
 }
 
@@ -566,6 +645,15 @@ impl Remap {
         self.bindings.is_empty() && self.looks.is_empty()
     }
 
+    /// The same controls for somebody else at this machine, whose pad shakes for them alone.
+    pub(crate) fn shared(&self) -> Self {
+        Self {
+            bindings: self.bindings.clone(),
+            looks: self.looks.clone(),
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn binding(&self, field: &str) -> Option<&[String]> {
         self.bindings
             .iter()
@@ -575,6 +663,42 @@ impl Remap {
 
     pub(crate) fn look(&self, field: &str) -> Option<&LookSetting> {
         self.looks.iter().find(|look| look.field == field)
+    }
+
+    /// Give an action one source on a device, in place of those it has there. Where two people share
+    /// the keyboard, by `halves`, the one at the other half keeps theirs.
+    pub(crate) fn bind(
+        &mut self,
+        key: String,
+        field: &FieldBinding,
+        (device, source): (Device, String),
+        halves: bool,
+    ) {
+        let theirs = |other: &str| halves && device == Device::Keys && side(other) != side(&source);
+        let current: Vec<String> = self.binding(&key).map_or_else(
+            || field.bindings.iter().map(ToString::to_string).collect(),
+            <[String]>::to_vec,
+        );
+        let mut next: Vec<String> = current
+            .into_iter()
+            .filter(|other| source_device(other) != Some(device) || theirs(other))
+            .collect();
+        next.push(source);
+        if self.binding(&key) == Some(next.as_slice()) {
+            return;
+        }
+        self.bindings.retain(|(name, _)| *name != key);
+        self.bindings.push((key, next));
+        self.changed = true;
+    }
+
+    /// Go back to the game's own bindings and looks.
+    pub(crate) fn reset(&mut self) {
+        if !self.is_plain() {
+            self.bindings.clear();
+            self.looks.clear();
+            self.changed = true;
+        }
     }
 
     pub(crate) fn encode(&self) -> Vec<u8> {
@@ -592,8 +716,8 @@ impl Remap {
 }
 
 /// The key naming one field of an action map in the remap table.
-pub(crate) fn field_key<A: 'static>(field: &str) -> String {
-    format!("{}.{field}", crate::names::type_name::<A>())
+pub(crate) fn field_key(map: &str, field: &str) -> String {
+    format!("{map}.{field}")
 }
 
 /// One bound field of an action map, as the derive declares it.
@@ -630,6 +754,35 @@ pub struct FieldBinding {
     /// fn aims(field: &thrum::__derive::FieldBinding) -> bool { field.aim.is_some() }
     /// ```
     pub aim: Option<AimLimits>,
+    /// What kind of action it is, as `BoundField::KIND`.
+    ///
+    /// ```
+    /// fn turns(field: &thrum::__derive::FieldBinding) -> bool { field.kind == 8 }
+    /// ```
+    pub kind: u8,
+    /// What a player reads for it.
+    ///
+    /// ```
+    /// use thrum::{Button, LocalActions, __derive::ScreenActions};
+    /// #[derive(LocalActions)] struct Menu { #[bind(Key::Escape)] go_back: Button }
+    /// assert_eq!(Menu::FIELDS[0].label, "Go back");
+    /// ```
+    pub label: &'static str,
+    /// Whether it is a button that does its work for as long as it is held.
+    ///
+    /// ```
+    /// use thrum::{Button, LocalActions, __derive::ScreenActions};
+    /// #[derive(LocalActions)] struct Eyes { #[bind(Key::Z)] #[hold] squint: Button }
+    /// assert!(Eyes::FIELDS[0].holds);
+    /// ```
+    pub holds: bool,
+}
+
+impl FieldBinding {
+    /// Whether it is a look, whose sensitivity and direction are the player's.
+    pub(crate) const fn turns(&self) -> bool {
+        self.kind & (8 | 16) != 0
+    }
 }
 
 /// The field an action names.
@@ -661,6 +814,7 @@ pub(crate) fn field_of<A: ScreenActions, T>(action: Action<A, T>) -> Option<&'st
 /// ```
 pub struct Bindings<'a> {
     input: &'a ScreenInput,
+    halves: bool,
 }
 
 impl Bindings<'_> {
@@ -687,35 +841,14 @@ impl Bindings<'_> {
         let Some(field) = field_of(action) else {
             return;
         };
-        let key = field_key::<A>(field.name);
-        let mut remap = self.input.remap.borrow_mut();
-        let current: Vec<String> = remap.binding(&key).map_or_else(
-            || {
-                field
-                    .bindings
-                    .iter()
-                    .map(|source| (*source).to_owned())
-                    .collect()
-            },
-            <[String]>::to_vec,
-        );
-        let device = input.device();
         // Only a stick can stand in for an aim's devices; a key would leave it with nothing to turn it.
         if field.aim.is_some() && !matches!(input, Binding::Pad(Pad::LEFT_STICK | Pad::RIGHT_STICK))
         {
             return;
         }
-        let mut next: Vec<String> = current
-            .into_iter()
-            .filter(|source| source_device(source) != Some(device))
-            .collect();
-        next.push(input.source());
-        if remap.binding(&key) == Some(next.as_slice()) {
-            return;
-        }
-        remap.bindings.retain(|(name, _)| *name != key);
-        remap.bindings.push((key, next));
-        remap.changed = true;
+        let key = field_key(crate::names::type_name::<A>(), field.name);
+        let mut remap = self.input.remap.borrow_mut();
+        remap.bind(key, field, (input.device(), input.source()), self.halves);
     }
 
     /// Return every action and look setting to the game's defaults.
@@ -724,12 +857,7 @@ impl Bindings<'_> {
     /// fn defaults(mut bindings: thrum::Bindings) { bindings.reset(); }
     /// ```
     pub fn reset(&mut self) {
-        let mut remap = self.input.remap.borrow_mut();
-        if !remap.is_plain() {
-            remap.bindings.clear();
-            remap.looks.clear();
-            remap.changed = true;
-        }
+        self.input.remap.borrow_mut().reset();
     }
 
     /// The key or pad button an action shows in a prompt, for the device the player last used.
@@ -826,7 +954,7 @@ impl Bindings<'_> {
         self.input
             .remap
             .borrow()
-            .look(&field_key::<A>(field.name))
+            .look(&field_key(crate::names::type_name::<A>(), field.name))
             .cloned()
     }
 
@@ -835,15 +963,26 @@ impl Bindings<'_> {
         action: Action<A, T>,
         edit: impl FnOnce(&mut LookSetting),
     ) {
-        let Some(field) = field_of(action) else {
-            return;
-        };
-        let key = field_key::<A>(field.name);
+        if let Some(field) = field_of(action) {
+            let key = field_key(crate::names::type_name::<A>(), field.name);
+            self.input.set_look(&key, field.bindings, edit);
+        }
+    }
+}
+
+impl ScreenInput {
+    /// Change how one look turns for this player.
+    pub(crate) fn set_look(
+        &self,
+        key: &str,
+        bindings: &[&str],
+        edit: impl FnOnce(&mut LookSetting),
+    ) {
         // Continue from the heading the player sees now, so a change turns only what moves after it.
-        let (now, raw) = self.input.heading_parts(&key, field.bindings);
-        let mut remap = self.input.remap.borrow_mut();
-        let mut look = remap.look(&key).cloned().unwrap_or(LookSetting {
-            field: key.clone(),
+        let (now, raw) = self.heading_parts(key, bindings);
+        let mut remap = self.remap.borrow_mut();
+        let mut look = remap.look(key).cloned().unwrap_or(LookSetting {
+            field: key.to_owned(),
             sensitivity: 1.0,
             invert_x: false,
             invert_y: false,
@@ -872,27 +1011,50 @@ impl FrameArgument for Bindings<'_> {
     ) -> Result<Bindings<'a>> {
         Ok(Bindings {
             input: context.input,
+            halves: context.seats.seating.halves(),
         })
     }
 }
 
-/// Rumble on this screen's pad. A pulse is nothing where no pad is connected.
+/// Rumble on a player's pad. A pulse is nothing where no pad is connected.
 ///
 /// ```
 /// fn landed(mut rumble: thrum::Rumble) { rumble.pulse(0.6, 0.15); }
 /// ```
 pub struct Rumble<'a> {
     input: &'a ScreenInput,
+    first: crate::Player,
+    /// Whose pad it is, or nobody who plays at this machine.
+    of: Option<&'a ScreenInput>,
 }
 
 impl Rumble<'_> {
+    /// The rumble of one player's pad, for a picture that several people share. For somebody who
+    /// plays at another machine it does nothing.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Event)] struct Hit { player: Player }
+    /// fn hits(hits: Events<Hit>, mut rumble: Rumble) {
+    ///     for hit in hits.read() { rumble.of(hit.player).pulse(0.8, 0.2); }
+    /// }
+    /// ```
+    #[must_use]
+    pub fn of(&mut self, player: crate::Player) -> Rumble<'_> {
+        Rumble {
+            of: self.input.hands_of(self.first, player),
+            ..*self
+        }
+    }
+
     /// Send a pulse of a strength from 0 to 1 for some seconds to the pad.
     ///
     /// ```
     /// fn bump(mut rumble: thrum::Rumble) { rumble.pulse(0.6, 0.15); }
     /// ```
     pub fn pulse(&mut self, strength: f32, seconds: f32) {
-        if !self.input.pad.connected()
+        let Some(input) = self.of else { return };
+        if !input.pad.connected()
             || !strength.is_finite()
             || !seconds.is_finite()
             || strength <= 0.0
@@ -900,20 +1062,20 @@ impl Rumble<'_> {
         {
             return;
         }
-        self.input.remap.borrow_mut().rumble.push(RumblePulse {
+        input.remap.borrow_mut().rumble.push(RumblePulse {
             strength: strength.min(1.0),
             seconds: seconds.min(5.0),
         });
     }
 
-    /// Whether a pad on this screen will feel a pulse.
+    /// Whether the player's pad will feel a pulse.
     ///
     /// ```
     /// fn felt(rumble: thrum::Rumble) -> bool { rumble.connected() }
     /// ```
     #[must_use]
     pub fn connected(&self) -> bool {
-        self.input.pad.connected()
+        self.of.is_some_and(|input| input.pad.connected())
     }
 }
 
@@ -928,6 +1090,8 @@ impl FrameArgument for Rumble<'_> {
     ) -> Result<Rumble<'a>> {
         Ok(Rumble {
             input: context.input,
+            first: context.player,
+            of: Some(context.input),
         })
     }
 }
