@@ -201,6 +201,10 @@ allowed_workspace_dependencies = ["thrum-engine"]
 manifest = "examples/lamplight/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
+[packages.dale]
+manifest = "examples/dale/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
 [packages.helm-course]
 manifest = "examples/helm-course/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
