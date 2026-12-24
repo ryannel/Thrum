@@ -80,16 +80,16 @@ fn found(context: &CliContext<'_>, name: Option<&str>) -> crate::Result<(Value, 
 
 /// What the cook found in one model.
 fn table(record: &Value) -> crate::Result<String> {
-    let none = Vec::new();
-    let cloths = record["cloths"].as_array().unwrap_or(&none);
-    let (swing, lie): (Vec<_>, Vec<_>) = cloths
-        .iter()
-        .partition(|cloth| crate::catalog::swings(cloth));
+    let found = record["cloths"].as_array().into_iter().flatten();
+    let swing = crate::catalog::cloths(record).filter_map(|(key, name)| {
+        let cloth = found.clone().find(|cloth| cloth["name"] == name)?;
+        Some((key, cloth))
+    });
     let word = |value: &Value| value.as_str().unwrap_or_default().to_owned();
     let mut rows = vec![["part", "from", "held by", "points", "far", "fabric"].map(str::to_owned)];
-    rows.extend(swing.iter().map(|cloth| {
+    rows.extend(swing.map(|(key, cloth)| {
         [
-            crate::catalog::constant(&word(&cloth["name"])),
+            key,
             "mesh".to_owned(),
             format!("{}, top 5 cm", word(&cloth["held_by"])),
             cloth["points"][0].to_string(),
@@ -111,18 +111,13 @@ fn table(record: &Value) -> crate::Result<String> {
             writeln!(text, "{}", line.trim_end())?;
         }
     }
-    for cloth in lie {
-        let name = word(&cloth["name"]);
-        writeln!(
-            text,
-            "Left to the bones: {name}. It lies on the body all over."
-        )?;
+    for cloth in found {
+        if let (Some(name), Some(why)) = (cloth["name"].as_str(), cloth["left"].as_str()) {
+            writeln!(text, "Left to the bones: {name}. {why}")?;
+        }
     }
     if text.is_empty() {
-        text.push_str(match record["no_figure"].as_str() {
-            Some(_) => "Nothing swings. Only a model that walks as a Figure has cloth so far.\n",
-            None => "Nothing swings. It has no mesh called Cloak or Cape.\n",
-        });
+        text.push_str("Nothing swings. It has no mesh called Cloak or Cape.\n");
     }
     Ok(text)
 }
@@ -175,5 +170,21 @@ mod tests {
         let (code, _, told) = ask(&["queen"], false);
         assert_ne!(code, ExitCode::SUCCESS);
         assert!(told.contains("It has: person"), "{told}");
+
+        // The same file whose idle has another name of as many letters: nobody walks by it.
+        let person = assets.join("person.glb");
+        let mut bytes = std::fs::read(&person).expect("the person");
+        let idle = b"\"Idle\"";
+        let at = bytes.windows(idle.len()).position(|word| word == idle);
+        bytes[at.expect("an idle")..][..idle.len()].copy_from_slice(b"\"Wave\"");
+        std::fs::write(&person, bytes).expect("a changed person");
+        let (code, table, _) = ask(&["person"], false);
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert!(table.starts_with("Left to the bones: Cloak. Only a model that walks as a Figure"));
+        assert!(table.contains("no clip called Idle"), "{table}");
+        let (_, all, _) = ask(&[], false);
+        assert_eq!(all, format!("person\n{table}"));
+        let (_, document, _) = ask(&["person"], true);
+        assert!(document.contains("\"left\":\"Only a model"), "{document}");
     }
 }

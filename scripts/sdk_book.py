@@ -34,7 +34,7 @@ SUMMARY = (
     "every chapter and then the SDK reference, all as they stood at the commit the tool was built "
     "from. `thrum describe` lists what this Thrum can do and what it cannot."
 )
-CONTENTS = re.compile(r"^\d+\. \[([^\]]+)\]\(([a-z0-9-]+\.md)\): (.+)$", re.M)
+CONTENTS = re.compile(r"^- \[([^\]]+)\]\(([a-z0-9-]+\.md)\): (.+)$", re.M)
 
 
 def chapters():

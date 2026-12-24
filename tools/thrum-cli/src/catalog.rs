@@ -655,7 +655,7 @@ fn rig_products(record: &Value) -> Vec<String> {
                 .iter()
                 .filter_map(|clip| Some(format!("clip.{}", clip["name"].as_str()?))),
         )
-        .chain(cloths(record).map(|cloth| format!("cloth.{cloth}")))
+        .chain(cloths(record).map(|(_, name)| format!("cloth.{name}")))
         .map(|part| format!("{model}#{part}"))
         .collect()
 }
@@ -666,15 +666,26 @@ fn walks(record: &Value) -> bool {
     clips.is_some_and(|clips| clips.iter().any(|clip| clip.get("pace").is_some()))
 }
 
-/// The names of a model's meshes that are cloth.
-fn cloths(record: &Value) -> impl Iterator<Item = &str> {
+/// The meshes of a model that swing: the constant that names each in its module, and its name in the
+/// file. Files have clips and meshes of one name, and names that differ only by a dot, so a taken
+/// constant gets a word or a number after it.
+pub(crate) fn cloths(record: &Value) -> impl Iterator<Item = (String, &str)> {
+    let clips = record["clips"].as_array().into_iter().flatten();
+    let clips = clips.filter_map(|clip| Some(constant(clip["name"].as_str()?)));
+    let mut taken: std::collections::BTreeSet<_> = clips.collect();
     let cloths = record["cloths"].as_array().into_iter().flatten();
-    cloths.filter_map(|cloth| cloth["name"].as_str())
-}
-
-/// Whether a cloth swings, or lies on the body all over and follows it.
-pub(crate) fn swings(cloth: &Value) -> bool {
-    cloth["points"][0].as_u64().is_some_and(|points| points > 0)
+    let swing = cloths.filter(|cloth| cloth.get("left").is_none());
+    swing
+        .filter_map(|cloth| cloth["name"].as_str())
+        .map(move |name| {
+            let own = constant(name);
+            let others = [own.clone(), format!("{own}_CLOTH")];
+            let more = (2..).map(|copy| format!("{own}_CLOTH_{copy}"));
+            let mut free = others.into_iter().chain(more);
+            let key = free.find(|key| !taken.contains(key)).unwrap_or(own);
+            taken.insert(key.clone());
+            (key, name)
+        })
 }
 
 /// Whether a file is a model the catalog lists.
@@ -1072,12 +1083,9 @@ fn insert_model<'a>(root: &mut Module<'a>, record: &'a Value, model: &'a str) ->
             format!("{model:?}, {name:?}, {seconds}{pace}"),
         )?;
     }
-    for cloth in record["cloths"].as_array().into_iter().flatten() {
-        if swings(cloth) {
-            let name = cloth["name"].as_str().ok_or("a cloth has no name")?;
-            let part = format!("{model:?}, {name:?}");
-            insert(&mut module.constants, name, "ClothPart", part)?;
-        }
+    for (key, name) in cloths(record) {
+        let part = format!("{model:?}, {name:?}");
+        insert(&mut module.constants, &key, "ClothPart", part)?;
     }
     Ok(())
 }
@@ -1283,6 +1291,53 @@ pub mod r#props {
     const _: ::thrum::ModelClip = TROT;"#
         ));
         assert!(rig_products(&inventory[0]).contains(&"deer#figure".to_owned()));
+    }
+
+    /// Two meshes and a clip of one name each keep a constant, and a cloth that is left to the bones
+    /// is nothing that a game has to carry.
+    #[test]
+    fn a_model_s_cloths_have_constants_of_their_own() {
+        let cloth = |name| json!({"name": name, "held_by": "chest", "points": [227, 101]});
+        let left =
+            json!({"name": "Cloak", "points": [0, 0], "left": "It lies on the body all over."});
+        let model = |cloths: Vec<Value>| {
+            json!([{
+                "model": "queen", "low": [-0.5, 0.0, -1.0], "high": [0.5, 1.7, 1.0],
+                "clips": [{"name": "Cape", "seconds": 2.0}],
+                "cloths": cloths,
+            }])
+        };
+        let some = model(vec![
+            cloth("Cape"),
+            cloth("cape_"),
+            left.clone(),
+            cloth("Cloak.001"),
+        ]);
+        let catalog = rust_catalog(&some).expect("a validated inventory");
+        for constant in [
+            r#"CAPE: ::thrum::ModelClip = ::thrum::ModelClip::new("queen", "Cape", 2.0);"#,
+            r#"CAPE_CLOTH: ::thrum::ClothPart = ::thrum::ClothPart::new("queen", "Cape");"#,
+            r#"CAPE_: ::thrum::ClothPart = ::thrum::ClothPart::new("queen", "cape_");"#,
+            "CLOAK_001: ::thrum::ClothPart =",
+        ] {
+            assert!(catalog.contains(constant), "{constant} in {catalog}");
+        }
+        assert!(catalog.contains("__cloths!"));
+        let products = rig_products(&some[0]);
+        assert!(products.contains(&"queen#cloth.Cape".to_owned()));
+        assert!(!products.contains(&"queen#cloth.Cloak".to_owned()));
+        let bare = rust_catalog(&model(vec![left])).expect("a validated inventory");
+        assert!(
+            !bare.contains("__cloths!") && !bare.contains("CLOAK"),
+            "{bare}"
+        );
+        let twins = model(vec![
+            cloth("Cloak.001"),
+            cloth("cloak-001"),
+            cloth("Cloak 001"),
+        ]);
+        let keys = cloths(&twins[0]).map(|(key, _)| key);
+        assert!(keys.eq(["CLOAK_001", "CLOAK_001_CLOTH", "CLOAK_001_CLOTH_2"]));
     }
 
     fn rustfmt(file: &Path) -> String {

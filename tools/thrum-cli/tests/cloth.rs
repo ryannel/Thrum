@@ -54,6 +54,23 @@ fn the_cloak_stays_out_of_the_legs() -> Result {
     Ok(())
 }
 
+/// The limits that the book's example gives a game: they hold with room to spare while the hero is
+/// turned right about three times a second.
+#[test]
+fn the_cloak_keeps_the_limits_of_the_book_in_quick_turns() -> Result {
+    let mut game = game().test()?;
+    let hero = game.single::<With<Walker>>()?;
+    for tick in 0..180 {
+        let way = if tick / 20 % 2 == 0 { -1 } else { 1 };
+        game.steer(Walk::GO, vec2(way, 0));
+        game.step()?;
+        let cloak = look(&mut game, hero)?;
+        assert!(cloak.inside < 0.02, "tick {tick}: {cloak:?}");
+        assert!(cloak.stretch < 0.2, "tick {tick}: {cloak:?}");
+    }
+    Ok(())
+}
+
 /// It lifts behind somebody who runs, and hangs again when they have stood for a while.
 #[test]
 fn the_cloak_streams_and_settles() -> Result {

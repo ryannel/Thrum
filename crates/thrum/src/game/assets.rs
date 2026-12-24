@@ -75,6 +75,9 @@ struct ModelRecord {
 #[derive(Deserialize)]
 struct ClothRecord {
     name: String,
+    /// Why it follows the bones, when it does.
+    #[serde(default)]
+    left: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -94,7 +97,7 @@ pub(super) struct CatalogModel {
     pub(super) clips: Vec<CatalogClip>,
     /// Why a [`Figure`](crate::Figure) cannot walk it, or `None` for one cooked with gaits.
     pub(super) no_figure: Option<String>,
-    /// The names of its meshes that are cloth.
+    /// The names of its meshes that swing.
     pub(super) cloths: Vec<String>,
 }
 
@@ -330,8 +333,11 @@ impl Assets {
                     if walks || model.no_figure.is_some() {
                         read.no_figure = model.no_figure;
                     }
-                    let cloths = model.cloths.into_iter();
-                    read.cloths = cloths.map(|cloth| cloth.name).collect();
+                    let swing = model
+                        .cloths
+                        .into_iter()
+                        .filter(|cloth| cloth.left.is_none());
+                    read.cloths = swing.map(|cloth| cloth.name).collect();
                     assets.models.push(read);
                     continue;
                 }

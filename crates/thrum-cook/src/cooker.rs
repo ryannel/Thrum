@@ -1572,6 +1572,7 @@ impl Cooker {
                 ) => rig
                     .cloths
                     .get(*cloth)
+                    .map(|cloth| &cloth.product)
                     .ok_or_else(|| CookError::Source("its cloth has no gaits to hang on".into()))?,
                 (_, ProductKind::Skeleton) => &rig.skeleton,
                 (_, ProductKind::LocomotionSet) => rig
