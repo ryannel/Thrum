@@ -128,8 +128,9 @@ pub struct Walker3d {
     going: Going,
     stood: Seconds,
     velocity: Vec3,
-    /// The place it goes to, as its order last had it.
+    /// The place it goes to, as its order last had it, and how far off that was when it last stopped.
     goal: Vec3,
+    left: Num,
     /// Ticks it has got nowhere, up to a few seconds.
     slow: u8,
     /// How many people away what does not give is, when it is held up by that.
@@ -166,6 +167,7 @@ impl Walker3d {
             stood: Seconds::ZERO,
             velocity: Vec3::ZERO,
             goal: Vec3::ZERO,
+            left: Num::ZERO,
             slow: 0,
             shut: None,
         }
@@ -266,11 +268,17 @@ impl Walker3d {
     pub fn stop(&mut self) {
         self.hurries = false;
         if self.order.take().is_some() {
-            self.arrive();
+            if self.going != Going::Falling {
+                self.going = Going::Arrived;
+            }
+            self.stood = Seconds::ZERO;
+            self.slow = 0;
+            self.shut = None;
         }
     }
 
-    /// Look toward a place whatever it does, until the next order.
+    /// Look toward a place whatever it does, also when only the place it is sent to changes, which is the
+    /// same order. An order to somebody, or one given after [`Self::stop`], ends it.
     /// ```
     /// use thrum::prelude::*;
     /// fn watch(walker: &mut Walker3d, door: Vec3) { walker.stop(); walker.face(door); }
@@ -280,7 +288,7 @@ impl Walker3d {
     }
 
     /// Throw it, by a velocity in metres a second added to its own. It lands, and then goes on with
-    /// its order.
+    /// its order. A push needs some lift, as here, or its feet stop it at once.
     /// ```
     /// use thrum::prelude::*;
     /// fn kick(walker: &mut Walker3d, away: Vec3) { walker.push(away * 3 + vec3(0, 3, 0)); }
@@ -298,7 +306,8 @@ impl Walker3d {
         self.going
     }
 
-    /// Whether it stands where it was sent. Whoever is stopped by those who have arrived has too.
+    /// Whether it stands where it was sent. Whoever is stopped by those who have arrived has too. One who
+    /// is then moved more than a metre farther off walks back.
     /// ```
     /// use thrum::prelude::*;
     /// assert!(Walker3d::new().arrived());
@@ -378,11 +387,11 @@ impl Walker3d {
         ground.way_from(size, &self.on, at.position, self.goal)
     }
 
-    fn arrive(&mut self) {
-        if self.going != Going::Falling {
-            self.going = Going::Arrived;
-        }
-        self.stood = Seconds::ZERO;
+    /// Stand from now on where it is, at its goal or as near as any way leads.
+    fn stay(&mut self, going: Going, at: Vec3) {
+        self.going = going;
+        self.left = at.distance(self.goal);
+        self.stood = Seconds::lit(0.000_001);
         self.slow = 0;
         self.shut = None;
     }

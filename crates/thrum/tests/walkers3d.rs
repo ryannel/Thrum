@@ -227,6 +227,102 @@ fn he_waits_for_ground_that_is_still_to_be_made() -> Result {
 }
 
 /// Behind a shut ring no way leads to him, and he sets off as soon as one does.
+/// Another place is another order, and the ground there is still to be made, whether he stands or walks
+/// when he is told. He never says that no way leads there.
+#[test]
+fn a_second_order_waits_for_its_ground_too() -> Result {
+    let mut game = started(&[]);
+    let who = send(&mut game, Vec3::ZERO, vec3(1, 0, 0));
+    arrives(&mut game, who, 200);
+    // Longer than it takes till he looks for ground of himself.
+    for (to, ticks) in [
+        (vec3(40, 0, 0), 90),
+        (vec3(0, 0, -45), 90),
+        (vec3(-60, 0, 30), 30),
+    ] {
+        game.set(who, Sent(Some(to)))?;
+        for _ in 0..ticks {
+            game.step()?;
+            let going = walker(&game, who).going();
+            assert!(
+                matches!(going, Going::Waiting | Going::Walking),
+                "{going:?}"
+            );
+        }
+        assert_eq!(walker(&game, who).going(), Going::Walking);
+    }
+    Ok(())
+}
+
+/// Whoever is carried off, by a rule or by a player who shoulders him along, goes back to his post.
+#[test]
+fn one_who_is_taken_off_his_place_goes_back() -> Result {
+    let post = vec3(2, 0, 0);
+    let mut game = started(&[]);
+    let who = send(&mut game, Vec3::ZERO, post);
+    arrives(&mut game, who, 200);
+    game.step_ticks(60)?;
+    game.set(who, Transform3d::at(2.7, 0, 0))?;
+    game.step_ticks(60)?;
+    assert!(
+        walker(&game, who).stood() > seconds(1),
+        "a nudge is nothing"
+    );
+    // As far off as this the ground is still to be made.
+    for off in [vec3(-2, 0, 0), vec3(30, 0, 30)] {
+        game.set(who, Transform3d::from(off))?;
+        game.step()?;
+        assert!(!walker(&game, who).arrived() && walker(&game, who).stood() == Seconds::ZERO);
+        arrives(&mut game, who, 2_400);
+        assert!(at(&game, who).distance(post) < 0.15);
+    }
+    // One who was told to stand where he is has no place to go back to.
+    game.set(who, Sent(None))?;
+    let mut stands = walker(&game, who);
+    stands.stop();
+    game.set(who, stands)?;
+    game.set(who, Transform3d::at(-3, 0, 0))?;
+    game.step_ticks(60)?;
+    assert!(walker(&game, who).arrived() && at(&game, who).x < -2.9);
+    Ok(())
+}
+
+/// Forty sent to one spot stand round it, and none of those in the press sets off again and again.
+#[test]
+fn a_crowd_round_one_spot_comes_to_rest() -> Result {
+    let mut game = started(&[]);
+    let all: Vec<Entity> = (0..40)
+        .map(|i| {
+            let out = Angle::turns(Num::from(i) / 40).direction_xz();
+            send(&mut game, out * (6 + i % 3), Vec3::ZERO)
+        })
+        .collect();
+    game.step_ticks(720)?;
+    let before: Vec<Vec3> = all.iter().map(|&who| at(&game, who)).collect();
+    game.step_ticks(120)?;
+    for (&who, before) in all.iter().zip(before) {
+        assert!(walker(&game, who).stood() > seconds(2), "{who:?}");
+        assert!(at(&game, who).distance(before) < 0.05, "{who:?}");
+    }
+    Ok(())
+}
+
+/// Where no ground is near, he says so and does not walk on the spot for ever.
+#[test]
+fn he_finds_no_way_where_there_is_no_ground() -> Result {
+    let post = (vec3(0, 8, 0), vec3(0.4, 16, 0.4));
+    let mut game = started(&[post]);
+    let on_a_post = send(&mut game, vec3(0, 16, 0), vec3(10, 0, 0));
+    let sent_too_far = send(&mut game, vec3(5, 0, 5), vec3(1.0e9, 0, 0));
+    let too_far_out = send(&mut game, vec3(8_000, 0, 0), vec3(8_010, 0, 0));
+    game.step_ticks(120)?;
+    for who in [on_a_post, sent_too_far, too_far_out] {
+        assert_eq!(walker(&game, who).going(), Going::NoWay);
+        assert_eq!(walker(&game, who).velocity(), Vec3::ZERO);
+    }
+    Ok(())
+}
+
 #[test]
 fn a_walker_shut_out_goes_as_near_as_he_can_and_on_when_it_opens() -> Result {
     let ring = [

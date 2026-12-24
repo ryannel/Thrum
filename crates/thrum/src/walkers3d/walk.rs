@@ -36,6 +36,9 @@ const PRESS: Num = num(0.03);
 const SQUEEZES: Num = num(0.9);
 /// Near enough to have arrived.
 const THERE: Num = num(0.1);
+/// How much farther from his goal than where he stopped one who stands may be moved before he sets off
+/// again, in metres. A crowd that presses round one place moves people about by less.
+const STRAYS: Num = num(1.0);
 /// How fast somebody who runs slows down to stop, in metres a second each second.
 const SLOWS: Num = num(4.0);
 /// Ticks without progress after which a walker is said to wait.
@@ -87,6 +90,8 @@ struct Row {
     lacks: bool,
     /// Where its order sends it now, if it has one.
     target: Option<Vec3>,
+    /// Whether it stood and something took it well away from there.
+    strayed: bool,
     /// The place on the ground it goes to, and whether that is as near as its goal has ground.
     goal: Option<(Spot, bool)>,
     /// The next place to walk to and the one after.
@@ -95,6 +100,14 @@ struct Row {
     /// How many ticks it answers for in this one. Far from every player it does so for a few at once,
     /// and glides on through the others.
     ticks: u32,
+}
+
+impl Row {
+    /// Whether its order sends it to another place than before.
+    fn moves(&self, walker: &Walker3d) -> bool {
+        let to = self.target;
+        to.is_some_and(|to| walker.goal.distance(to) > STEP)
+    }
 }
 
 /// The size of a walker from its standing capsule, or what is wrong with it.
@@ -307,7 +320,7 @@ impl Scratch {
                         (radius * 2).f32(),
                         height.f32()
                     ),
-                    "Give walkers one of four sizes and sets of layers. Sizes within a tenth are one.",
+                    "Give walkers one of four sizes and sets of layers. Sizes within a tenth are one, and a size asked of Walkable3d counts.",
                 )
             })?;
             let target = walker.order.map(|order| match order {
@@ -318,6 +331,7 @@ impl Scratch {
                     .or_else(|| places.get(entity).map(|at| at.position))
                     .unwrap_or(walker.goal),
             });
+            let left = at.position.distance(walker.goal);
             self.rows.push(Row {
                 sort,
                 radius,
@@ -326,6 +340,7 @@ impl Scratch {
                 awaits: false,
                 lacks: false,
                 target,
+                strayed: target.is_some() && walker.stands() && left > walker.left + STRAYS,
                 goal: None,
                 lead: None,
                 wants: Vec3::ZERO,
@@ -350,7 +365,8 @@ impl Scratch {
         let mut wanted = Vec::new();
         let mut who = Vec::new();
         for (index, ((_, walker, at, _, _), row)) in walkers.iter().zip(&self.rows).enumerate() {
-            let asks = walker.fresh
+            let leaves = walker.fresh || row.moves(walker) || row.strayed;
+            let asks = leaves
                 || walker.going == Going::Waiting
                 || (turn + index as u64).is_multiple_of(LOOKS)
                 || !ground.made_at(row.sort, at.position);
@@ -359,7 +375,8 @@ impl Scratch {
                 wanted.push(Wanted {
                     sort: row.sort,
                     at: at.position,
-                    to: row.target.filter(|_| !walker.stands()),
+                    to: (row.target.filter(|_| leaves || !walker.stands()))
+                        .filter(|&to| ground.in_reach(row.sort, to)),
                 });
             }
         }
@@ -450,14 +467,15 @@ impl Scratch {
             let Some(spot) = row.spot else {
                 continue;
             };
-            let moved = walker.goal.distance(target) > STEP;
             let person = matches!(walker.order, Some(Goal3d::Entity(_)));
+            let moved = row.moves(walker);
             if moved {
                 walker.goal = target;
             }
             if walker.stands() && walker.going == Going::Arrived {
-                let apart = from_point(spot.at).distance(target);
-                if !person || !moved || apart < SHORT + FOLLOWS {
+                let left = person && moved || row.strayed;
+                let near = person && from_point(spot.at).distance(target) < SHORT + FOLLOWS;
+                if !left || near {
                     continue;
                 }
                 walker.set_off();
@@ -486,24 +504,35 @@ impl Scratch {
                 goals.insert(key, place);
                 Some(place)
             });
-            let Some(place) = found else {
-                continue;
-            };
-            let reaches = place.reaches;
+            let reaches = found.is_some_and(|place| place.reaches);
             if !reaches && (row.lacks || ground.awaited(sort, level, None)) {
+                walker.set_off();
                 walker.going = Going::Waiting;
                 continue;
             }
+            let Some(place) = found else {
+                // So far off that nothing is near it.
+                if walker.going != Going::NoWay {
+                    walker.stay(Going::NoWay, from_point(spot.at));
+                    say_no_way(entity, goal, || no_way(ground, sort, goal, goal));
+                }
+                continue;
+            };
             if reaches && walker.going == Going::NoWay {
                 walker.set_off();
             } else if !reaches && walker.going != Going::NoWay {
                 walker.set_off();
                 walker.going = Going::NoWay;
-                say_no_way(ground, sort, entity, goal, from_point(place.spot.at));
+                let near = from_point(place.spot.at);
+                say_no_way(entity, goal, || no_way(ground, sort, goal, near));
             }
             row.goal = Some((place.spot, reaches));
             if walker.stands() {
-                continue;
+                let off = from_point(place.spot.at).distance(from_point(spot.at));
+                if !row.strayed && (!moved || off < STRAYS) {
+                    continue;
+                }
+                walker.stood = Seconds::ZERO;
             }
             let tree = place.tree.unwrap_or_else(|| {
                 let leads = (sort, place.spot.poly);
@@ -702,7 +731,7 @@ impl Scratch {
     ) {
         let tick = Seconds::lit(1.0) * dt;
         let resting: Vec<NavSolid> = ground.resting().copied().collect();
-        for (index, (_, walker, at, collider, _)) in walkers.iter_mut().enumerate() {
+        for (index, (entity, walker, at, collider, _)) in walkers.iter_mut().enumerate() {
             let row = &self.rows[index];
             let moved = &self.moved[index];
             let filter = ground::filter(&ground.sort(row.sort).on);
@@ -713,7 +742,13 @@ impl Scratch {
                         walker.going = Going::Waiting;
                     }
                 } else {
+                    let going = walker.going;
                     fall(ground, walker, at, collider, row, level, filter, dt);
+                    if walker.going == Going::NoWay && going != Going::NoWay {
+                        say_no_way(entity, walker.goal, || {
+                            "there is no ground that it can walk on near it".to_owned()
+                        });
+                    }
                 }
                 continue;
             };
@@ -806,12 +841,11 @@ fn follow(walker: &mut Walker3d, row: &Row, moved: &Moved, gone: Vec3, place: Sp
     let crowded = moved.held == Held::Arrived
         || moved.held == Held::Rival && (left < 0.7 || walker.slow > 15 && left < 1);
     if there || crowded {
-        let going = walker.going;
-        walker.arrive();
-        walker.stood = Seconds::lit(0.000_001);
-        if going == Going::NoWay {
-            walker.going = Going::NoWay;
-        }
+        let going = match walker.going {
+            Going::NoWay => Going::NoWay,
+            _ => Going::Arrived,
+        };
+        walker.stay(going, from_point(place.at));
     } else if walker.going != Going::NoWay {
         let waits = walker.shut.is_some() || walker.slow >= HELD;
         walker.going = if waits {
@@ -987,6 +1021,9 @@ fn fall(
             |_| true,
         );
         let to = near.map_or(Vec3::ZERO, |spot| from_point(spot.at) - moved.position);
+        if near.is_none() && walker.order.is_some() {
+            walker.going = Going::NoWay;
+        }
         walker.velocity = vec3(to.x, 0, to.z).normalized_or_zero() * walker.walks;
     } else {
         walker.velocity = gone;
@@ -1002,38 +1039,33 @@ fn fall(
 }
 
 /// Say once why somebody finds no way.
-fn say_no_way(ground: &WalkersGround3d, sort: usize, entity: Entity, goal: Vec3, place: Vec3) {
+fn say_no_way(entity: Entity, goal: Vec3, why: impl FnOnce() -> String) {
     let key = [goal.x, goal.y, goal.z].map(|axis| axis.f32().to_bits());
-    if !SAID.with_borrow_mut(|said| said.insert((entity, key))) {
-        return;
+    if SAID.with_borrow_mut(|said| said.insert((entity, key))) {
+        let [x, y, z] = goal.f32().map(|axis| (axis * 100.0).round() / 100.0);
+        let why = why();
+        crate::notice::say(&format!(
+            "{entity:?} finds no way to ({x}, {y}, {z}): {why}."
+        ));
     }
+}
+
+/// Why no way leads to a goal for somebody who can get as near to it as a place.
+fn no_way(ground: &WalkersGround3d, sort: usize, goal: Vec3, place: Vec3) -> String {
     let any = ground.ground(sort).toward(point(goal), |_| true);
-    let any = any.map(|spot| from_point(spot.at));
     let metres = |length: Num| (length.f32() * 100.0).round() / 100.0;
-    let why = match any {
-        None => "there is no ground".to_owned(),
-        Some(any) if any.distance(goal) > 2 => {
-            format!(
-                "the nearest ground is {} m away from it",
-                metres(any.distance(goal))
-            )
-        }
-        Some(any) => {
-            let across = vec3(any.x - place.x, 0, any.z - place.z).length();
-            let up = any.y - place.y;
-            if across < 1.5 && up > STEP {
-                format!(
-                    "a step of {} m, and it climbs {} m",
-                    metres(up),
-                    metres(STEP)
-                )
-            } else {
-                "nothing joins the ground there to where it stands".to_owned()
-            }
-        }
+    let Some(any) = any.map(|spot| from_point(spot.at)) else {
+        return "there is no ground".to_owned();
     };
-    let [x, y, z] = goal.f32().map(|axis| (axis * 100.0).round() / 100.0);
-    crate::notice::say(&format!(
-        "{entity:?} finds no way to ({x}, {y}, {z}): {why}."
-    ));
+    if any.distance(goal) > 2 {
+        let off = metres(any.distance(goal));
+        return format!("the nearest ground is {off} m away from it");
+    }
+    let across = vec3(any.x - place.x, 0, any.z - place.z).length();
+    let up = any.y - place.y;
+    if across < 1.5 && up > STEP {
+        let [up, climbs] = [up, STEP].map(metres);
+        return format!("a step of {up} m, and it climbs {climbs} m");
+    }
+    "nothing joins the ground there to where it stands".to_owned()
 }

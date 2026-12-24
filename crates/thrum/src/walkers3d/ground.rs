@@ -657,7 +657,14 @@ impl WalkersGround3d {
         let cover = self.cover(sort, level);
         let which = &self.memory.sorts[sort];
         let tile = which.agent.tile_of(at.x.0, at.z.0);
-        !which.has(tile) && (cover.endless || cover.has(tile))
+        let near = tile.iter().all(|axis| axis.abs() < FAR);
+        !which.has(tile) && (cover.endless && near || cover.has(tile))
+    }
+
+    /// Whether a place is near enough to the middle of the world for ground to be made on the way there.
+    pub(super) fn in_reach(&self, sort: usize, at: Vec3) -> bool {
+        let tile = self.memory.sorts[sort].agent.tile_of(at.x.0, at.z.0);
+        tile.iter().all(|axis| axis.abs() < FAR)
     }
 
     /// Whether the ground under a place is made.
