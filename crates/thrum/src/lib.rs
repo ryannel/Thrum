@@ -76,6 +76,7 @@ pub use frame::rendering::{Contact, Edges, Look};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
 pub use frame::sky::{Ground, Sky};
+pub use frame::spot::Spot3d;
 pub use frame::{Align, Panel, ShownText, Size, Style};
 pub use frame::{
     Binding, Bindings, ButtonView, Device, Frame, InputContext, Modal, MyInput, Pad, Pause,
@@ -296,7 +297,7 @@ pub mod prelude {
     };
     pub use crate::{
         Body3d, Bounds3d, Collider3d, Contact3d, Hit3d, Level3d, LevelMut3d, Physics3d, Space3d,
-        Terrain, physics3d,
+        Spot3d, Terrain, physics3d,
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{

@@ -230,6 +230,11 @@ impl<'a> Standing<'a> {
             .flatten()
     }
 
+    /// The entity's place in the world's rows, or `None` once it is gone.
+    pub(crate) fn handle(self, entity: Entity) -> Option<Handle> {
+        self.runtime.handle(entity.stable())
+    }
+
     /// One component of an entity at this tick.
     pub(crate) fn read<C: Component>(self, handle: Handle) -> Option<C> {
         match self.source {

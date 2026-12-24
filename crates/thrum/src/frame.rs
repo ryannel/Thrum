@@ -14,6 +14,7 @@ mod request;
 pub(crate) mod shader;
 pub(crate) mod shape;
 pub(crate) mod sky;
+pub(crate) mod spot;
 pub(crate) mod standing;
 pub(crate) mod touch;
 pub(crate) mod ui;
@@ -882,22 +883,39 @@ functions!((A a 0), (A a 0, B b 1), (A a 0, B b 1, C c 2),
 
 #[derive(Default)]
 pub(crate) struct EventRing {
-    ticks: VecDeque<(u64, EventBuffers)>,
+    ticks: VecDeque<EventTick>,
     overwritten_through: Option<u64>,
     overwritten: EventCounts,
+}
+
+/// What one tick told the screen.
+#[derive(Default)]
+struct EventTick {
+    tick: u64,
+    events: EventBuffers,
+    /// Where each entity that went in the tick last stood, for as long as an event can name it.
+    departed: Vec<(crate::Entity, crate::Transform3d)>,
 }
 
 type EventCounts = HashMap<std::any::TypeId, u64>;
 
 impl EventRing {
+    /// Where an entity that is gone last stood in the world.
+    pub(crate) fn departed(&self, entity: crate::Entity) -> Option<crate::Transform3d> {
+        let ticks = self.ticks.iter().rev();
+        ticks
+            .flat_map(|recorded| &recorded.departed)
+            .find_map(|&(gone, at)| (gone == entity).then_some(at))
+    }
+
     pub(crate) fn counts_through(&self, tick: Option<u64>) -> std::sync::Arc<EventCounts> {
         let mut counts = self.overwritten.clone();
-        for (_, events) in self
+        for recorded in self
             .ticks
             .iter()
-            .take_while(|(recorded, _)| tick.is_some_and(|tick| *recorded <= tick))
+            .take_while(|recorded| tick.is_some_and(|tick| recorded.tick <= tick))
         {
-            for (kind, count) in events.lengths().filter(|(_, count)| *count != 0) {
+            for (kind, count) in recorded.events.lengths().filter(|(_, count)| *count != 0) {
                 let total = counts.entry(kind).or_default();
                 *total = total.saturating_add(count as u64);
             }
@@ -910,27 +928,31 @@ impl EventRing {
         tick: u64,
         capacity: usize,
         events: &EventBuffers,
+        departed: &[(crate::Entity, crate::Transform3d)],
         skip: impl Fn(std::any::TypeId) -> usize,
     ) {
-        if let Some((latest, buffers)) = self.ticks.back_mut()
-            && *latest == tick
+        if let Some(latest) = self.ticks.back_mut()
+            && latest.tick == tick
         {
-            buffers.copy_events(events, skip);
+            latest.events.copy_events(events, skip);
+            departed.clone_into(&mut latest.departed);
             return;
         }
         let mut reusable = if self.ticks.len() == capacity {
-            let (oldest, buffers) = self.ticks.pop_front().expect("full event ring");
-            self.overwritten_through = Some(oldest);
-            for (kind, count) in buffers.lengths().filter(|(_, count)| *count != 0) {
+            let oldest = self.ticks.pop_front().expect("full event ring");
+            self.overwritten_through = Some(oldest.tick);
+            for (kind, count) in oldest.events.lengths().filter(|(_, count)| *count != 0) {
                 let total = self.overwritten.entry(kind).or_default();
                 *total = total.saturating_add(count as u64);
             }
-            buffers
+            oldest
         } else {
-            EventBuffers::default()
+            EventTick::default()
         };
-        reusable.copy_events(events, skip);
-        self.ticks.push_back((tick, reusable));
+        reusable.tick = tick;
+        reusable.events.copy_events(events, skip);
+        departed.clone_into(&mut reusable.departed);
+        self.ticks.push_back(reusable);
     }
 
     fn read<E: Event>(
@@ -958,7 +980,11 @@ impl EventRing {
             .get(&std::any::TypeId::of::<E>())
             .copied()
             .unwrap_or(0);
-        for (tick, events) in self.ticks.iter().take_while(|(tick, _)| *tick <= through) {
+        for EventTick { tick, events, .. } in self
+            .ticks
+            .iter()
+            .take_while(|recorded| recorded.tick <= through)
+        {
             let values = events.read::<E>();
             through_count = through_count.saturating_add(values.len() as u64);
             if *tick >= first {
@@ -977,7 +1003,7 @@ impl EventRing {
 
     // Returns whether the rewind predates the cumulative counts we can restore.
     pub(crate) fn truncate(&mut self, tick: u64) -> bool {
-        self.ticks.retain(|(recorded, _)| *recorded <= tick);
+        self.ticks.retain(|recorded| recorded.tick <= tick);
         if self.overwritten_through.is_some_and(|last| tick < last) {
             self.overwritten_through = None;
             self.overwritten.clear();
