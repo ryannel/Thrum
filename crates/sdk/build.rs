@@ -2,6 +2,7 @@
 //! and link.
 
 mod engine;
+mod objects;
 
 use std::{
     env::{var, var_os},
