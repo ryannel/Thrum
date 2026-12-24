@@ -231,6 +231,10 @@ fn a_gale_keeps_the_fleet_in_contact_on_metal_at_fifteen_metres_per_second() {
 /// What builds up over ten minutes is held on the CPU, by `gale_bounds`. This holds the scene that
 /// runs, whose bodies stand on the GPU's own answers one and two ticks late.
 #[cfg(target_os = "macos")]
+#[expect(
+    clippy::print_stderr,
+    reason = "a long run reports how close it came to its bounds"
+)]
 fn gale_on_metal(test: &str, speed: f32) {
     let Some(test_gpu) = thrum_test_support::gpu(test, Some(wgpu::Backend::Metal)) else {
         return;
