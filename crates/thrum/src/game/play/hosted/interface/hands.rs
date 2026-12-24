@@ -82,6 +82,13 @@ fn told(event: &Raw, routes: &[Value]) -> Option<Value> {
     let press = match event {
         Raw::Key(name, true) | Raw::ClickLabel(name) | Raw::ChooseKey(name) => name.clone(),
         Raw::Down(..) => "pointer".to_owned(),
+        Raw::Up(..)
+            if routes
+                .iter()
+                .any(|route| route["disposition"] == "activated") =>
+        {
+            "pointer".to_owned()
+        }
         Raw::Pad { buttons, axes, .. } if *buttons != 0 || axes.iter().any(|axis| *axis != 0.0) => {
             "pad".to_owned()
         }
@@ -102,16 +109,18 @@ fn told(event: &Raw, routes: &[Value]) -> Option<Value> {
         .find(|route| route["disposition"] == "activated")
         .or_else(|| routes.iter().find(|route| !actions(route).is_empty()))
         .or(routes.last())?;
-    // A key that no rule reads can still be one of the screen's own, so do not call it unbound.
-    let sampled = route["sampling"]
-        .as_str()
-        .filter(|how| *how != "unbound_input");
+    // What no rule reads can still be the screen's own, and a pause does not keep it from that.
+    let sampled = route["sampling"].as_str().filter(|how| match *how {
+        "unbound_input" => false,
+        "paused_screen_ignores_new_press" => route["read_by_screen"] != true,
+        _ => true,
+    });
     let mut row = json!({"press": press, "did": sampled.or(route["disposition"].as_str())});
     if let Some(label) = route["label"].as_str().filter(|label| *label != press) {
         row["on"] = label.into();
     }
     let actions = actions(route);
-    if !actions.is_empty() {
+    if !actions.is_empty() && row["did"] != "passed_to_game" {
         row["actions"] = actions.into();
     }
     Some(row)

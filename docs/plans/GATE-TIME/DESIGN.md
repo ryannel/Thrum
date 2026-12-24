@@ -41,9 +41,13 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
 - **A test's reads outside its package are declared.** Cargo cannot see them, so `DECLARED_EDGES` names each one, and a
   guard (`selection/reads.rs`) refuses a path out of a package that neither an edge nor a dependency covers.
 - **Three depths on the CPU.** `quick` lints and tests the changed packages. `check` takes the whole branch, lints the
-  whole workspace, and adds the browser and Windows builds, doc tests, feature builds and suites. Neither tests the
-  packages that depend on yours, nor runs the cases that first build a game with the SDK, such as those of `thrum-cli`
-  for the dev link and matches. `check-all` does both, with each guard's own controls.
+  whole workspace, and adds the browser and Windows builds, doc tests, feature builds and suites. It also steps the
+  example worlds whose timelines are kept when the change can reach their rules. Neither tests the other packages that
+  depend on yours; `check-all` does, with each guard's own controls.
+- **No test compiles the engine for itself.** Some cases of `thrum-cli` start a game built with the SDK, with the dev
+  link or without. The check builds those games anyway, beside its own tests, and `build_sdk_programs.py` finds them
+  before the cases start. When each kind had a build of its own, `check-all` compiled the engine five more times and
+  no test ran for six minutes. `quick`, and a `check` whose change does not reach the SDK, leave these cases out.
 - **One process a test.** cargo-nextest runs the tests (`.config/nextest.toml`), so one test that hangs or crashes takes
   nothing else with it. macOS gives programs that run side by side a shader cache each, so a GPU test starts with a copy
   of everything another one compiled (`shader_cache.rs`), and a changed shader is compiled once instead of in each.
@@ -220,7 +224,8 @@ exempt from the time limit may only fall (`limit-exempt`).
 ## Known limits
 
 - No test runs on Linux, Windows or an iPhone.
-- An edit that breaks the behaviour of a package that depends on yours shows only in `./dev check-all`.
+- An edit that breaks the behaviour of a package that depends on yours shows only in `./dev check-all`, unless a kept
+  timeline sees it.
 - `./dev slow --continue` skips a tier that passed, even at an earlier commit. The table shows the commit of each
   result. After a fix, run the tiers it could touch again by name.
 - The slower tiers run only when somebody asks, so a fault only they can see waits on `main` until then.

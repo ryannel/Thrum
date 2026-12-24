@@ -29,19 +29,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let req = ray_batch_requests[idx];
+    if req.reach <= 0.0 {
+        ray_batch_results[idx] = RayBatchResult(vec3<f32>(0.0), 0.0, 0u, 0u, 0u, 0u);
+        return;
+    }
     let dir = normalize(req.direction);
-    let sample = ray_hit_radiance_raw(req.origin, dir, req.reach, false);
+    let sample = ray_hit_radiance_raw(req.origin, dir, req.reach, true);
     if !sample.hit {
         // Miss: the sky, or the land below its horizon, in the ray's own direction. The caller's
         // cosine integration then recovers environment_diffuse. A slightly blurred sky keeps a
         // few rays quiet.
-        let sky_rad = environment_reflection(dir, RAY_MISS_ROUGHNESS, 1.0).radiance;
+        let sky_rad = environment_reflection(dir, RAY_MISS_ROUGHNESS, 1.0).light;
         ray_batch_results[idx] = RayBatchResult(sky_rad, req.reach, 0u, 0u, 0u, 0u);
         return;
     }
-    if !sample.front_face {
+    if !sample.front_face && !sample.sheet {
         ray_batch_results[idx] = RayBatchResult(vec3<f32>(0.0), sample.distance, 2u, 0u, 0u, 0u);
         return;
     }
-    ray_batch_results[idx] = RayBatchResult(sample.radiance, sample.distance, 1u, 0u, 0u, 0u);
+    ray_batch_results[idx] = RayBatchResult(sample.radiance, sample.distance,
+        select(3u, 1u, sample.front_face), 0u, 0u, 0u);
 }

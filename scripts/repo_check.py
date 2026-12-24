@@ -18,6 +18,7 @@ import tomllib
 from urllib.parse import unquote, urlsplit
 
 import ledger as maturity_ledger
+import rust_compiler
 import shape_rules
 from shape_matchers import mask, text_of
 import sim2d_profile
@@ -269,9 +270,6 @@ def check_packages(root, metadata, policy):
     return errors
 
 
-PATH_HEAD = re.compile(r"\b(\w+)\s*::")
-
-
 def check_unused_direct_dependencies(metadata, policy):
     """Reject a direct dependency whose crate name is never referenced in package Rust source."""
     errors = []
@@ -288,13 +286,34 @@ def check_unused_direct_dependencies(metadata, policy):
         for name, reason in implicit.items():
             if name not in declared or not reason.strip():
                 errors.append(f"invalid implicit dependency record: {package['name']} -> {name}")
-        named = set()
-        for path in rust_under(directory):
-            named.update(PATH_HEAD.findall(text_of(path)))
+        texts = [text_of(path) for path in rust_under(directory)]
         for dependency in package["dependencies"]:
             name = (dependency.get("rename") or dependency["name"]).replace("-", "_")
-            if dependency["name"] not in implicit and name not in named:
+            if dependency["name"] in implicit:
+                continue
+            path_head = re.compile(rf"\b{re.escape(name)}\s*::")
+            # Nearly every name is in one of the first files read, spelled plainly.
+            if not any(name in text and path_head.search(text) for text in texts):
                 errors.append(f"unused direct dependency: {package['name']} -> {name}")
+    return errors
+
+
+# The crate a game names. The game's own Cargo compiles it, so it is in no workspace but its own.
+APART = "crates/sdk/Cargo.toml"
+
+
+def check_crate_apart(root):
+    """It says which engine it brings, and brings no other crate into a game."""
+    path = root / APART
+    if not path.is_file():
+        return []
+    manifest = tomllib.loads(path.read_text())
+    engine = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+    errors = []
+    if manifest["package"]["version"] != engine:
+        errors.append(f"{APART}: version must be the engine's, {engine}")
+    if manifest.get("workspace") != {} or manifest.keys() & {"dependencies", "build-dependencies", "features"}:
+        errors.append(f"{APART}: a workspace of its own, no dependencies and no features")
     return errors
 
 
@@ -310,8 +329,8 @@ def check_manifest_inventory(root, metadata):
             names[:] = [n for n in names if n not in {"target", "tmp", ".git"}]
             if "Cargo.toml" in files:
                 discovered.add((Path(directory) / "Cargo.toml").resolve())
-    errors = []
-    for path in sorted(discovered - registered):
+    errors = check_crate_apart(root)
+    for path in sorted(discovered - registered - {(root / APART).resolve()}):
         display = path.relative_to(root.resolve()).as_posix() if path.is_relative_to(root.resolve()) else str(path)
         errors.append(f"unregistered package manifest: {display}")
     return errors
@@ -420,6 +439,19 @@ def rust_under(folder):
         yield from (Path(directory) / f for f in files if f.endswith(".rs"))
 
 
+COMPILERS_NAME = re.compile(r"\bany::(\{[^}]*\b)?type_name\b")
+
+
+def check_engine_names(root):
+    """A save, a recording and a digest hold the names of types, and the compiler gives the engine's
+    items another crate's name than a game does."""
+    source = root / "crates/thrum/src"
+    names = source / "names.rs"
+    return [f"{path.relative_to(root).as_posix()}: use crate::names::type_name, not the compiler's"
+            for path in sorted(rust_under(source))
+            if path != names and COMPILERS_NAME.search(path.read_text(encoding="utf-8"))]
+
+
 def rust_files(root):
     return sorted(path for base in RUST_ROOTS for path in rust_under(root / base))
 
@@ -495,6 +527,7 @@ def long_test_list(text):
 
 
 MOD_TOKEN = re.compile(r"[{}]|\bmod\s+(\w+)\s*([;{])")
+MOD_FILE = re.compile(r"mod\s+\w+\s*;")
 PATH_ATTRIBUTE = re.compile(r'#\[path\s*=\s*"([^"]+)"\]\s*(?:pub(?:\([^)]*\))?\s+)?$')
 
 
@@ -514,7 +547,10 @@ def module_files(root_file, module=None):
         text = text_of(path)
         own = path.parent if path == root_file or path.name == "mod.rs" else path.parent / path.stem
         inline, depth = [], 0  # inline modules open around this point, as (depth outside, name)
-        for match in MOD_TOKEN.finditer(mask(text, strings=True)):
+        code = mask(text, strings=True)
+        # Counting every brace is slow, and what follows the last declaration changes nothing.
+        last = max((declared.end() for declared in MOD_FILE.finditer(code)), default=0)
+        for match in MOD_TOKEN.finditer(code, 0, last):
             if match.group(0) == "{":
                 depth += 1
             elif match.group(0) == "}":
@@ -795,7 +831,7 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
     binaries, owners, library = {}, [], set()  # file -> {binary}; (package directory, name); library files
     for package in packages:
         directory = Path(package["manifest_path"]).resolve().parent
-        owners.append((directory, package["name"]))
+        owners.append((f"{directory}/", package["name"]))
         for target in package["targets"]:
             source = Path(target["src_path"]).resolve()
             if set(target["kind"]) & LIBRARY_KINDS:
@@ -810,7 +846,7 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
                                       "requires"))
             for path in modules_of(source):
                 binaries.setdefault(path, set()).add(target["name"])
-    owners.sort(key=lambda owner: len(owner[0].parts), reverse=True)
+    owners.sort(key=lambda owner: len(owner[0]), reverse=True)
 
     # Source files: test-only module files, then the test code inside every other file.
     sources = {path.resolve(): path for path in rust_files(root)}
@@ -842,7 +878,7 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
             continue
         if "feature" not in text:
             continue
-        package = next((name for directory, name in owners if resolved.is_relative_to(directory)), None)
+        package = next((name for directory, name in owners if str(resolved).startswith(directory)), None)
         if package is None:
             continue
         holders = binaries.get(resolved) or ({"lib"} if resolved in library else set())
@@ -857,15 +893,22 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
 
 # What a script may import from outside the repository.
 SCRIPT_PACKAGES = {"numpy"}
+IMPORT_LINE = re.compile(r"\bfrom\s+([\w.]+)\s+import\b|\bimport\s+([\w.](?:[\w., \t]|\\\n)*)")
 
 
 def check_script_imports(root, files):
     """A script that imports a deleted neighbour fails only when somebody runs it, so name it here."""
     errors = []
+    beside = cache(lambda folder: {other.stem for other in folder.glob("*.py")})
     for path in files:
-        beside = {other.stem for other in path.parent.glob("*.py")}
-        known = beside | {other.stem for other in (root / "scripts").glob("*.py")} | SCRIPT_PACKAGES
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        known = beside(path.parent) | beside(root / "scripts") | SCRIPT_PACKAGES | sys.stdlib_module_names
+        text = path.read_text(encoding="utf-8")
+        # Parsing them all takes a second. A line that seems to import is parsed only when it names something
+        # unknown, which it may do in a string.
+        names = [name for match in IMPORT_LINE.finditer(text) for name in (match[1] or match[2].replace("\\\n", "")).split(",")]
+        if all(name.split()[0].split(".")[0] in known for name in names if name.strip()):
+            continue
+        for node in ast.walk(ast.parse(text)):
             if isinstance(node, ast.Import):
                 names = [alias.name for alias in node.names]
             elif isinstance(node, ast.ImportFrom) and node.level == 0:
@@ -874,7 +917,7 @@ def check_script_imports(root, files):
                 continue
             errors += [f"{path.relative_to(root)}:{node.lineno}: imports {name}, which does not exist"
                        for name in names
-                       if name.split(".")[0] not in known | sys.stdlib_module_names]
+                       if name.split(".")[0] not in known]
     return errors
 
 
@@ -927,6 +970,7 @@ def only(paths):
     errors, _ = check_links(ROOT, markdown, shape_rules.files_in(ROOT))
     errors += shape_rules.check_files(ROOT, paths)
     errors += check_skills(ROOT)
+    errors += rust_compiler.disagreements(ROOT, files)
     errors += check_script_imports(ROOT, tracked_scripts())
     rust = [ROOT / path for path in files if path.endswith(".rs") and path.startswith(RUST_ROOTS)]
     errors += check_rust_layout(ROOT, rust)[0]
@@ -960,7 +1004,9 @@ def main():
     errors, links = check_links(ROOT, files)
     errors += shape_rules.check(ROOT)
     errors += check_skills(ROOT)
+    errors += rust_compiler.disagreements(ROOT, shape_rules.files_in(ROOT))
     errors += check_script_imports(ROOT, tracked_scripts())
+    errors += check_engine_names(ROOT)
     layout_errors, notes = check_rust_layout(ROOT, rust_files(ROOT))
     errors += layout_errors
     for note in notes:

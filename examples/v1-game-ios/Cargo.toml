@@ -20,12 +20,12 @@ proving = ["v1-game/proving", "dep:thrum-ui", "thrum-app/interface"]
 
 [dependencies]
 thrum-core = { path = "../../crates/thrum-core" }
-v1-game = { path = "../v1-game", default-features = false }
 pollster = "=1.0.1"
 thrum-render = { path = "../../crates/thrum-render" }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "metal", "wgsl"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
+v1-game = { path = "../v1-game", default-features = false }
 thrum-app = { path = "../../crates/thrum-app" }
 serde_json = "=1.0.154"
 thrum-ui = { path = "../../crates/thrum-ui", optional = true }

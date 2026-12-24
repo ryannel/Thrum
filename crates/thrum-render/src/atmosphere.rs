@@ -180,6 +180,7 @@ pub struct AtmosphereFrame {
     simulation_time_seconds: f64,
     aerosol: Option<Aerosol>,
     ground: Option<[f32; 3]>,
+    sky_brightness: f32,
     view_volume: bool,
     medium: Option<VolumeMedium>,
     overlay_exposure_adaptation: bool,
@@ -229,6 +230,7 @@ impl AtmosphereFrame {
             simulation_time_seconds: 0.0,
             aerosol: None,
             ground: None,
+            sky_brightness: 1.0,
             view_volume: false,
             medium: None,
             overlay_exposure_adaptation: false,
@@ -267,6 +269,33 @@ impl AtmosphereFrame {
         }
         self.ground = Some(colour);
         Ok(self)
+    }
+
+    /// Draw the daylit sky this many times as bright as it is, with the haze over distant things and
+    /// their mirror images, and leave the light it gives as it is. Colours are named as they look,
+    /// about twice as bright as the grass, brick and earth they stand for, so a true sky looks dull
+    /// over them. The glow round the Sun is raised less. The whole of it shows with the Sun 20
+    /// degrees up, and none once it has set or under a Moon. The mirror image of a sky with cloud
+    /// keeps its true brightness.
+    ///
+    /// # Errors
+    /// Returns invalid lighting for a brightness outside 1–4, including one that is not finite.
+    pub fn with_sky_brightness(mut self, brightness: f32) -> Result<Self, RenderError> {
+        if !(1.0..=4.0).contains(&brightness) {
+            return Err(RenderError::InvalidLighting);
+        }
+        self.sky_brightness = brightness;
+        Ok(self)
+    }
+
+    /// How bright the camera sees the sky with the Sun, or the Moon, where it is.
+    pub(crate) fn seen_sky_brightness(self) -> f32 {
+        // The sine of 20 degrees, and far more light than a Moon gives.
+        const HIGH: f32 = 0.342;
+        const DAYLIGHT: f32 = 10_000.0;
+        let height = (self.toward_sun[1] / HIGH).clamp(0.0, 1.0);
+        let day = (self.solar_illuminance_lux / DAYLIGHT).min(1.0);
+        1.0 + (self.sky_brightness - 1.0) * day * height * height * (3.0 - 2.0 * height)
     }
 
     /// The land's colour below the horizon.

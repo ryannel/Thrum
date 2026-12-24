@@ -9,6 +9,11 @@ const SCENE: Flag = Flag::taking(
 );
 const RECORD: Flag = Flag::taking("--record", "<file>", "Record the session to a file");
 const REPLAY: Flag = Flag::taking("--replay", "<file>", "Play a recording");
+const LOG: Flag = Flag::taking(
+    "--log",
+    "<level>",
+    "Print what the engine logs, such as warn or wgpu=info",
+);
 const SLOTS: Flag = Flag::taking(
     "--slot-directory",
     "<folder>",
@@ -20,6 +25,7 @@ pub(super) fn commands() -> Vec<(&'static str, CliEntry)> {
     let mut commands = play_commands();
     commands.extend(make_commands());
     commands.extend(ask_commands());
+    commands.push(crate::cloth::command());
     commands
 }
 
@@ -64,6 +70,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                         SCENE,
                         RECORD,
                         REPLAY,
+                        LOG,
                         Flag::taking(
                             "--replay-start",
                             "<tick>",
@@ -99,6 +106,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                         Flag::taking("--port", "<port>", "Listen on this local port"),
                         Flag::taking("--bind", "<address:port>", "Listen at this address"),
                         SLOTS,
+                        LOG,
                         Flag::taking("--match-trace", "<file>", "Record what the match did"),
                     ]
                 },
@@ -143,7 +151,7 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
             "shot",
             CliEntry::builtin(
                 BuiltinCli::Shot,
-                "Write one picture of the game to a PNG file.",
+                "Write one picture of the game to a PNG file, or film what a player does.",
                 const {
                     &[
                         Flag::taking(
@@ -156,16 +164,22 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
                             "<times>",
                             "The display's pixels to a point, such as 3 for a phone (default 1)",
                         ),
+                        Flag::taking(
+                            "--plan",
+                            "<file.json>",
+                            "Play this first: keys, mouse buttons and movement at moments in seconds. A <file.png> is then the last picture, and a <folder> keeps them all as a film",
+                        ),
                         SCENE,
                         RECORD,
                         REPLAY,
+                        LOG,
                         FORMAT,
                     ]
                 },
                 PROOF_FLAGS,
                 &[(
                     8,
-                    "thrum shot <file> [--size <width>x<height>] [--density <times>] [--scene <name>|--replay <file>]",
+                    "thrum shot <file.png|folder> [--plan <file.json>] [--size <width>x<height>] [--density <times>] [--scene <name>|--replay <file>]",
                 )],
             ),
         ),

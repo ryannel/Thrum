@@ -105,13 +105,20 @@ pub enum GivesWay {
     /// let _sharp = thrum::Look::standard().gives_way(&[thrum::GivesWay::Air]);
     /// ```
     Size,
+    /// How often the clouds of the [`Weather`](crate::Weather) are worked out again, from a quarter
+    /// of them for each picture to a sixteenth.
+    ///
+    /// ```
+    /// let _drift = thrum::Look::standard().gives_way(&[thrum::GivesWay::Outdoors]);
+    /// ```
+    Outdoors,
     /// How often the sky's light and the haze are worked out again.
     ///
     /// ```
     /// let _haze = thrum::Look::standard().gives_way(&[thrum::GivesWay::Air]);
     /// ```
     Air,
-    /// How many lamps have their shadows traced again for each picture, so that the shadow of
+    /// How many lamps have their shadows worked out again for each picture, so that the shadow of
     /// something quick lags a little.
     ///
     /// ```
@@ -139,8 +146,9 @@ impl GivesWay {
     /// use thrum::GivesWay;
     /// assert_eq!(GivesWay::STANDARD.last(), Some(&GivesWay::Reflections));
     /// ```
-    pub const STANDARD: [Self; 5] = [
+    pub const STANDARD: [Self; 6] = [
         Self::Size,
+        Self::Outdoors,
         Self::Air,
         Self::LampShadows,
         Self::Contact,
@@ -270,9 +278,8 @@ impl Look {
         self
     }
 
-    /// Let things cast shadows from a [`Light3d`]. It needs a device with rays; elsewhere a lamp
-    /// shines through what is in its way. It costs about 0.6 milliseconds in a
-    /// street of 12 lamps.
+    /// Let things cast shadows from a [`Light3d`]. In a street of 12 lamps it costs about 0.6
+    /// milliseconds on a device with rays, and 1.3 on one that draws the shadows.
     ///
     /// ```
     /// let _through = thrum::Look::standard().lamp_shadows(false);

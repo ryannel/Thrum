@@ -117,6 +117,7 @@ impl Game {
                 None,
             ),
         };
+        game.screen.tool_hold = run.tool_hold;
         let current = game.authority.program.input.frame_layout();
         let actions = if run.actions.is_empty() {
             &current
@@ -293,6 +294,8 @@ impl TestGame {
         };
         let digest = self.digest();
         if let Some(carried) = &mut self.carried {
+            // The screen shows the player's own pause, and not that of a tool that stepped the turn.
+            self.screen.tool_hold = carried.entries[at].tool_hold;
             if carried.entries[at].digest != digest {
                 carried.parted.get_or_insert(tick);
             } else if carried.parted.is_some_and(|parted| parted >= tick) {

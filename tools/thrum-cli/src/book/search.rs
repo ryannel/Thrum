@@ -15,10 +15,25 @@ pub(crate) struct Hit {
 
 /// The closest headings, items, codes, commands, tools and capabilities, best first.
 pub(crate) fn search(table: &CommandTable, words: &str) -> Vec<Hit> {
-    let words = spelled(words);
-    let mut hits = elsewhere(&words);
+    let (said, apart) = (spelled(words), spelled(&parted(words)));
+    let mut hits = elsewhere(&[said.as_slice(), &apart].concat());
+    named(table, &said, &mut hits);
+    if hits.is_empty() {
+        named(table, &apart, &mut hits);
+    }
+    hits.sort_by(|left, right| (right.0, right.1, &left.2).cmp(&(left.0, left.1, &right.2)));
+    let mut seen = std::collections::HashSet::new();
+    hits.retain(|hit| seen.insert(hit.2.clone()));
+    hits.into_iter()
+        .take(MOST)
+        .map(|(_, _, name, about)| Hit { name, about })
+        .collect()
+}
+
+/// Everything in the book that has any of these words.
+fn named(table: &CommandTable, words: &[String], hits: &mut Vec<Ranked>) {
     let mut add = |name: String, about: &str, title: &str, body: &str| {
-        let (matched, score) = rank(&words, title, body);
+        let (matched, score) = rank(words, title, body);
         if matched > 0 {
             hits.push((matched, score, name, about.to_owned()));
         }
@@ -72,13 +87,27 @@ pub(crate) fn search(table: &CommandTable, words: &str) -> Vec<Hit> {
         let about = format!("{} ({})", row.name, row.reach());
         add(format!("capability:{}", row.id), &about, row.name, row.note);
     }
-    hits.sort_by(|left, right| (right.0, right.1, &left.2).cmp(&(left.0, left.1, &right.2)));
-    let mut seen = std::collections::HashSet::new();
-    hits.retain(|hit| seen.insert(hit.2.clone()));
-    hits.into_iter()
-        .take(MOST)
-        .map(|(_, _, name, about)| Hit { name, about })
-        .collect()
+}
+
+/// The parts of names written as other engines write them: `RigidBody3D` is a rigid body.
+fn parted(words: &str) -> String {
+    let mut apart = String::new();
+    for word in words.split_whitespace() {
+        let flat = ["2D", "3D", "2d", "3d"]
+            .iter()
+            .find_map(|size| word.strip_suffix(size))
+            .unwrap_or(word);
+        let mut before = ' ';
+        for character in flat.chars() {
+            if character.is_uppercase() && before.is_lowercase() {
+                apart.push(' ');
+            }
+            apart.push(character);
+            before = character;
+        }
+        apart.push(' ');
+    }
+    apart
 }
 
 /// The words that say something, each in one spelling for a noun and its plural.
@@ -127,12 +156,15 @@ fn target(link: &str) -> Option<String> {
 fn elsewhere(words: &[String]) -> Vec<Ranked> {
     table_rows(|title| title == ELSEWHERE)
         .filter_map(|(theirs, ours, link)| {
-            let said = theirs.split(',').find(|name| {
-                let name = spelled(name);
-                !name.is_empty() && name.iter().all(|word| words.contains(word))
-            })?;
-            let about = format!("{} is {ours}", said.trim());
-            Some((spelled(said).len(), 1000, target(link)?, about))
+            // The longest of the names said: a collision event is more than a collision.
+            let (length, said) = theirs
+                .split(',')
+                .map(|name| (spelled(name), name.trim()))
+                .filter(|(name, _)| name.iter().all(|word| words.contains(word)))
+                .map(|(name, said)| (name.len(), said))
+                .max_by_key(|(length, _)| *length)
+                .filter(|(length, _)| *length > 0)?;
+            Some((length, 1000, target(link)?, format!("{said} is {ours}")))
         })
         .collect()
 }
@@ -201,10 +233,20 @@ mod tests {
             ("trigger", "bodies#bodies-in-3d"),
             ("collision", "bodies#read-a-contact"),
             ("collisions", "bodies#read-a-contact"),
+            ("collision event", "bodies#read-a-contact"),
+            ("RigidBody3D", "bodies#give-a-prefab-a-body"),
+            ("CharacterBody3D", "levels3d#move-a-character"),
+            ("OnTriggerEnter", "bodies#bodies-in-3d"),
+            ("joint", "joints"),
             (
                 "raycast",
                 "levels3d#ask-what-is-near-in-sight-and-underfoot",
             ),
+        ] {
+            let hits = search(&table, words);
+            assert_eq!(hits[0].name, section, "{words}: {hits:#?}");
+        }
+        for (words, section) in [
             ("how do I move a platform", "bodies#move-a-body-from-a-rule"),
             ("know what hit what", "bodies#read-a-contact"),
             ("make things fall", "bodies#give-a-prefab-a-body"),

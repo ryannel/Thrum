@@ -40,6 +40,8 @@ impl KindVersions {
             ProductKind::LocomotionSet => self.locomotion_set,
             ProductKind::RagdollRig => self.ragdoll_rig,
             ProductKind::FaceRig => self.face_rig,
+            // Cooked only with the rig it is part of, whose version and its own are in the key.
+            ProductKind::ClothRig => "cloth-by-rig",
             // No source action. The tile identity already includes the builder version.
             ProductKind::NavTile => "nav-tile-by-identity",
         }

@@ -17,7 +17,11 @@ use thrum_render::capabilities::OpenedDevice;
 #[cfg(feature = "dev")]
 use super::super::reload::install_program;
 use super::{
-    super::{super::super::assets::Assets, Hosted, sprite_looks_tests::readback},
+    super::{
+        super::super::assets::Assets,
+        Hosted,
+        sprite_looks_tests::{cooked, readback},
+    },
     Image, Outcome,
 };
 use crate::{TestGame, prelude::*};
@@ -35,6 +39,9 @@ struct Screenplay {
 }
 
 const SOLID: Layer = Layer::new("solid");
+
+/// The model file of the cooked fixture: a post one metre wide and two high.
+const POST_FILE: ModelAsset = ModelAsset::new("looks/post", [-0.5, 0.0, -0.5], [0.5, 2.0, 0.5]);
 
 const PLAIN: u32 = 0;
 const HIDDEN: u32 = 1;
@@ -68,9 +75,10 @@ fn game(play: &Screenplay, capacity: u32) -> Game {
 
 type Host = Offscreen<Hosted>;
 
-fn open(game: TestGame, device: &OpenedDevice) -> Outcome<Host> {
+fn open(game: TestGame, assets: Assets, device: &OpenedDevice) -> Outcome<Host> {
+    let store = assets.store.clone().map(Into::into);
     Ok(Offscreen::new(
-        Hosted::new(game, Assets::default(), None)?,
+        Hosted::new(game, assets, store)?,
         &device.device,
         &device.capabilities,
         &device.queue,
@@ -122,7 +130,9 @@ const POST: [u32; 2] = [160, 92];
 pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut String) -> Outcome {
     let play = Screenplay::default();
     let pictures = || play.pictures.load(Relaxed);
-    let mut host = open(game(&play, 64).test()?, device)?;
+    // A game's generated catalog does this when it lists a model.
+    crate::__derive::link_models();
+    let mut host = open(game(&play, 64).test()?, cooked()?, device)?;
     assert_eq!(pictures(), 0, "preparing a window draws no picture");
     host.enable_capture(1)?;
     let at_post = |image: &Image| image.px(POST[0], POST[1]);
@@ -175,12 +185,20 @@ pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut S
     run(&mut host, |mut level| level.clear())?;
     let cleared = picture(&mut host, 400, output, "level_cleared")?;
     assert_eq!(hue(at_post(&cleared)), "blue", "{:?}", at_post(&cleared));
+    // So is a piece that is a model file, in the file's own colours: blue below and red above.
+    run(&mut host, |mut level| {
+        level.place(Model::new(POST_FILE), vec3(0, 0, 3));
+    })?;
+    let model = picture(&mut host, 500, output, "level_model")?;
+    let halves = |image: &Image| [142, 88].map(|y| hue(image.px(POST[0], y)));
+    assert_eq!(halves(&model), ["blue", "red"], "the model file's colours");
+    run(&mut host, |mut level| level.clear())?;
     // A slope that no picture has shown covers the post at once.
     run(&mut host, |mut level| {
         let slope = Terrain::from_heights([[3.0, 3.0], [0.2, 0.2]], 4);
         level.load(&slope.material(Color::RED), SOLID);
     })?;
-    let slope = picture(&mut host, 500, output, "terrain")?;
+    let slope = picture(&mut host, 600, output, "terrain")?;
     assert_eq!(hue(at_post(&slope)), "red", "{:?}", at_post(&slope));
     run(&mut host, |mut level| level.clear())?;
 
@@ -193,24 +211,24 @@ pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut S
         parent
     };
     let parent = host.host().source().game.borrow_mut().run(part)?;
-    let part = picture(&mut host, 600, output, "part")?;
+    let part = picture(&mut host, 700, output, "part")?;
     assert_eq!(hue(at_post(&part)), "red", "{:?}", at_post(&part));
     host.host().source().game.borrow_mut().despawn(parent)?;
-    assert_eq!(pictures(), 9);
+    assert_eq!(pictures(), 10);
 
     #[cfg(feature = "dev")]
     {
         let reloaded = game(&play, 128).test()?;
-        install_program(host.host_mut(), reloaded, Assets::default(), false)?;
-        assert_eq!(pictures(), 9, "a reload draws no picture of its own");
+        install_program(host.host_mut(), reloaded, cooked()?, false)?;
+        assert_eq!(pictures(), 10, "a reload draws no picture of its own");
         spawn(&mut host, (Transform3d::ORIGIN, Post, post))?;
-        let after = picture(&mut host, 700, output, "reloaded")?;
+        let after = picture(&mut host, 800, output, "reloaded")?;
         assert_eq!(hue(at_post(&after)), "blue", "{:?}", at_post(&after));
-        assert_eq!(pictures(), 10);
+        assert_eq!(pictures(), 11);
     }
     writeln!(
         log,
-        "3D solids: late look, screen looks, one frame pass a picture, a level and a part OK"
+        "3D solids: late look, screen looks, one frame pass a picture, a level, a model file and a part OK"
     )?;
     Ok(())
 }

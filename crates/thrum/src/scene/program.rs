@@ -526,7 +526,7 @@ impl Program {
             scenes.push(ScenePlan {
                 space_cell,
                 space3d: false,
-                floor: crate::level3d::Floor(definition.ground.and_then(|ground| ground.layer)),
+                floor: crate::level3d::Floor::of(definition.ground.as_ref())?,
                 tiles: definition.tiles,
                 level_limit,
                 label: definition.label,
@@ -859,9 +859,9 @@ impl Program {
         Some((layout, plan.space_cell, plan.away))
     }
 
-    /// Whether a scene's rules use 3D space, and the layer its own ground is solid on.
+    /// Whether a scene's rules use 3D space, and its own ground.
     pub(crate) fn space3d(&self, scene: usize) -> (bool, crate::level3d::Floor) {
-        (self.scenes[scene].space3d, self.scenes[scene].floor)
+        (self.scenes[scene].space3d, self.scenes[scene].floor.clone())
     }
 
     pub(crate) fn level(&self, scene: usize) -> (&Arc<crate::Tileset>, usize) {
@@ -916,6 +916,14 @@ impl Program {
 
     pub(crate) fn bindings(&self) -> &Bindings {
         &self.slots[0].bindings
+    }
+
+    /// Whether any scene brings a resource of this type.
+    pub(crate) fn scenes_bring(&self, kind: TypeId) -> bool {
+        self.scenes
+            .iter()
+            .flat_map(|scene| &scene.resources)
+            .any(|resource| resource.id() == kind)
     }
 
     pub(crate) fn rate(&self) -> u32 {
@@ -1392,6 +1400,7 @@ impl Program {
                     candidate.state.resources.install(resource.as_ref(), true);
                 }
                 let state = &mut candidate.state;
+                crate::weather::enter(state, self.rate, candidate.restored.is_some());
                 for player in crate::Players(&state.roster).iter() {
                     let entry = state.roster.get_mut(player).expect("current player");
                     entry.character = None;
@@ -1421,7 +1430,10 @@ impl Program {
         use crate::dev::WorldEdit;
 
         if let WorldEdit::Resource(value) = edit {
-            return call.candidate.state.resources.admit_setting(value.as_ref());
+            let state = &mut call.candidate.state;
+            state.resources.admit_setting(value.as_ref())?;
+            crate::weather::enter(state, self.rate, false);
+            return Ok(());
         }
         let world = call.world.read();
         if !call.candidate.entities_valid {
@@ -1899,6 +1911,9 @@ impl Program {
         }
         if state.phase.is_some() {
             state.phase_clock.advance();
+        }
+        if let Some(air) = crate::weather::step(&mut state.resources) {
+            state.air = Some(air);
         }
         Ok(())
     }

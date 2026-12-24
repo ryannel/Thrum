@@ -92,6 +92,10 @@ impl<'t> Move2d<'t> {
 
     /// Advance against these layers, sliding along contacts.
     ///
+    /// A platform that has risen into the character's foot, by no more than half its height, lifts
+    /// it: the move ends on top of that platform. So does a low one that slid in from the side. Nothing else pushes a character out of what it
+    /// begins inside.
+    ///
     /// ```
     /// use thrum::prelude::*;
     /// fn walk(moving: thrum::Move2d) -> thrum::Moved2d { moving.on(Layer::new("floor")) }
@@ -195,17 +199,24 @@ impl<'t> Move2d<'t> {
             time = end_time;
         }
 
+        path.end = self.stand(path.end);
         path.compact();
         for hit in &mut hits {
             hit.remaining_motion = path.end - hit.mover_position;
         }
-        let rest = self
+        let rest: SmallVec<[Hit; 4]> = self
             .hits(path.end, Vec2::ZERO)
             .map(|mut hit| {
                 hit.fraction = Num::ONE;
                 hit
             })
             .collect();
+        for hit in &rest {
+            // One carried up by its floor has met it, though it never moved against it.
+            if hit.entity.is_some() && self.holds(hit.normal) && !normals.contains(&hit.normal) {
+                normals.push(hit.normal);
+            }
+        }
         Moved2d {
             position: path.end,
             path,
@@ -216,6 +227,34 @@ impl<'t> Move2d<'t> {
         }
     }
 }
+
+impl Move2d<'_> {
+    fn holds(&self, normal: Vec2) -> bool {
+        normal.dot(self.up) >= FLOOR
+    }
+
+    /// Raise the character until it is on the platform that has risen into its foot. Another
+    /// character overhead gives way, since its own move raises it in turn, and the level does not.
+    fn stand(&self, position: Vec2) -> Vec2 {
+        let mut rise = Num::ZERO;
+        for hit in self.hits(position, Vec2::ZERO) {
+            if hit.entity.is_some() && self.holds(hit.normal) {
+                rise = rise.max(hit.depth / hit.normal.dot(self.up));
+            }
+        }
+        if rise == 0 || rise > self.body.geometry.reach_along(self.up) {
+            return position;
+        }
+        let room = self
+            .hits(position, self.up * rise)
+            .filter(|hit| hit.entity.is_none() && hit.normal.dot(self.up) < 0)
+            .fold(Num::ONE, |room, hit| room.min(hit.fraction));
+        position + self.up * (rise * room)
+    }
+}
+
+/// The least part of a floor's normal that points up.
+const FLOOR: Num = num(0.5);
 
 fn same_contact(first: Hit, second: Hit) -> bool {
     first.entity == second.entity
@@ -301,7 +340,7 @@ impl Moved2d {
         self.rest
             .iter()
             .copied()
-            .find(|hit| hit.normal.dot(self.up) >= 0.5)
+            .find(|hit| hit.normal.dot(self.up) >= FLOOR)
     }
 
     /// Whether the mover ends on a floor.

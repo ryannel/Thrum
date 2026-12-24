@@ -552,6 +552,8 @@ fn mapped_sun_visibility(eye: vec3<f32>, receiver: ShadowReceiver) -> f32 {
 fn sun_visibility(_input: VertexOutput, receiver: ShadowReceiver) -> f32 {
     return mapped_sun_visibility(view.camera_xyz_time.xyz, receiver);
 }
+// Whether the search works out slopes of its own, so that every pixel of a quad has to enter it.
+const SUN_SEARCH_HAS_SLOPES: bool = false;
 
 // Within a few degrees of the horizon, rays that clip a distant crest cross a
 // wedge of terrain whose faces are nearly edge-on to the light; a depth map
@@ -561,6 +563,17 @@ const LOW_SUN_SINE: f32 = 0.1;
 fn low_sun_terrain(visibility: f32, receiver: ShadowReceiver) -> f32 {
     if visibility <= 0.0 || light.direction_to_light.y >= LOW_SUN_SINE { return visibility; }
     return min(visibility,horizon_visibility(receiver));
+}
+
+// Whether the Sun lights a surface turned this way, so that its shadow is worth the search. The search is
+// the dearest thing a surface does, and one that faces away gets nothing whatever it would find.
+//
+// The slopes never decide this. Reading them first makes every pixel of a quad work them out: Metal's
+// compiler moves slopes that only the search reads into the search, where a neighbour that faces away
+// takes no part, and the pixels at the edge of a shape are then shaded at random.
+fn faces_sun(n: vec3<f32>, receiver: ShadowReceiver) -> bool {
+    let slopes = dot(receiver.dx, receiver.dx) + dot(receiver.dy, receiver.dy);
+    return SUN_SEARCH_HAS_SLOPES || (slopes < 1e30 && dot(n, light.direction_to_light.xyz) > 0.0);
 }
 
 fn ambient_source(n: vec3<f32>) -> vec3<f32> {
@@ -598,4 +611,11 @@ fn shade_material(input: VertexOutput, receiver: ShadowReceiver, front_facing: b
     if scene_alpha_cutoff > 0.0 && base.a < scene_alpha_cutoff { discard; }
     let orm=textureSampleBias(orm_textures,material_sampler,input.uv,i32(material.texture_layers.z),view.mip_bias);
     let emissive=textureSampleBias(emissive_textures,material_sampler,input.uv,i32(material.texture_layers.w),view.mip_bias);
+    return shade_texels(input, receiver, front_facing, shadowed, material, shading_normal, base, orm, emissive);
+}
+
+// Light a surface whose pictures were read already, here or by a contribution with its own.
+fn shade_texels(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shadowed: bool,
+                material: MaterialRecord, shading_normal: vec3<f32>,
+                base: vec4<f32>, orm: vec4<f32>, emissive: vec4<f32>) -> vec4<f32> {
     // Keep implicit-derivative texture operations before the divergent Sun searches.

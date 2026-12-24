@@ -1,5 +1,7 @@
 //! Checks query overlap on a prefab under a disabled ancestor.
 
+extern crate thrum_engine as thrum;
+
 use thrum::prelude::*;
 #[derive(Component)]
 struct Charge(u32);

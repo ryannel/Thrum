@@ -196,7 +196,7 @@ impl Restart {
     /// The same entry with the identities that the scene gave out when it was entered, for a game
     /// of its own. In the running game they are taken.
     #[cfg(feature = "dev")]
-    pub(super) fn from_its_first(mut self) -> Self {
+    pub(super) fn with_first_counts(mut self) -> Self {
         self.counts = self.entered.unwrap_or(self.counts);
         self
     }

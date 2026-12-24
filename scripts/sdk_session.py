@@ -5,25 +5,7 @@ import signal
 import subprocess
 
 from sdk_mcp import Mcp
-from sdk_outside_game import ROOT, installed
-
-BINDGEN = {"wasm-bindgen", "js-sys", "web-sys", "wasm-bindgen-futures", "wasm-bindgen-macro",
-           "wasm-bindgen-macro-support", "wasm-bindgen-shared"}
-
-
-def pin_bindgen(game_lock):
-    """Give the game the engine's wasm-bindgen family; cargo cannot step the coupled crates down."""
-    def split(text):
-        head, *rest = text.split("\n[[package]]\n")
-        return head, rest
-
-    def name(block):
-        return block.split('"', 2)[1]
-
-    engine = {name(block): block for block in split((ROOT / "Cargo.lock").read_text())[1]
-              if name(block) in BINDGEN}
-    head, rest = split(game_lock.read_text())
-    game_lock.write_text("\n[[package]]\n".join([head, *(engine.get(name(b), b) for b in rest)]))
+from sdk_outside_game import installed
 
 
 def tool_for(work, log):

@@ -11,12 +11,12 @@ use crate::graph::{
     Access, AccessKind, CompiledPass, FrameGraph, PassBody, PassScope, PipelineKey, ResourceId,
 };
 use crate::pass_key::{PassKey, PipelineRole};
-use crate::records::EyeStep;
+use crate::records::{Eye, EyeStep};
 use crate::runtime::{DeviceSite, PipelineInput};
 use crate::shaders::Shader;
 
-/// Bytes of the settled reading.
-pub(crate) const STATE_BYTES: u64 = 16;
+/// Bytes of the settled reading and what it was held against.
+pub(crate) const STATE_BYTES: u64 = size_of::<Eye>() as u64;
 const STEP_BYTES: u64 = size_of::<EyeStep>() as u64;
 /// The longest step the eye takes for one picture.
 const LONGEST_STEP: f32 = 0.25;
@@ -90,12 +90,15 @@ impl EyePipelines {
         }
     }
 
-    /// Say how long ago the last picture was, and whether this one follows it at all.
-    pub(crate) fn update(&self, queue: &wgpu::Queue, seconds: f32, cut: bool) {
+    /// Say how long ago the last picture was, whether this one follows it at all, and how many
+    /// times as bright as it is this one draws its sky.
+    pub(crate) fn update(&self, queue: &wgpu::Queue, seconds: f32, cut: bool, sky: f32) {
         let step = EyeStep {
             seconds: seconds.clamp(0.0, LONGEST_STEP),
             snap: f32::from(u8::from(cut)),
-            padding: [0.0; 2],
+            // A bright part of the sky is lifted less, so a reading holds about half of it.
+            lifted: 0.5 * sky.log2(),
+            padding: 0.0,
         };
         queue.write_buffer(&self.step, 0, bytemuck::bytes_of(&step));
     }

@@ -205,15 +205,25 @@ fn whoever_touches_a_device_first_after_a_saved_change_has_their_own() {
     let (mut game, pad, second) = two_in_a_yard();
     change(&mut game, yard(false), true);
     game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0);
-    assert_eq!(moved(&mut game), [(Player::FIRST, num(0.0)), (second, num(1.0))]);
+    assert_eq!(
+        moved(&mut game),
+        [(Player::FIRST, num(0.0)), (second, num(1.0))]
+    );
     game.screen().key(Key::A, true);
-    assert_eq!(moved(&mut game), [(Player::FIRST, num(-1.0)), (second, num(1.0))]);
+    assert_eq!(
+        moved(&mut game),
+        [(Player::FIRST, num(-1.0)), (second, num(1.0))]
+    );
 }
 
 #[test]
 fn somebody_who_plays_on_alone_is_the_same_player_after_a_saved_change() {
     let (mut game, pad, second) = two_in_a_yard();
-    game.screen.seats.wishes.get_mut().push(Wish::Leave(Player::FIRST));
+    game.screen
+        .seats
+        .wishes
+        .get_mut()
+        .push(Wish::Leave(Player::FIRST));
     game.grant_seat_wishes();
     game.step().expect("a tick");
     change(&mut game, yard(false), true);

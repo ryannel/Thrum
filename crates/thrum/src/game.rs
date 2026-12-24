@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     num::NonZeroUsize,
     sync::{Arc, Mutex},
 };
@@ -12,6 +12,7 @@ use thrum_core::{
 use crate::{
     Component, Data, Entities, Entity, Error, Event, Filter, PhaseType, ResMut, Resource, Result,
     Scene, SceneType, Seconds, Spawn,
+    names::type_name,
     player::{Roster, RosterChange, SEAT_COUNT, TickInputs},
     prefab::{Authored, Catalog, Fields},
     rule::{
@@ -177,6 +178,16 @@ pub fn link_figures() {
     figures::host::install();
 }
 
+/// Keep the swinging of cloths in this program. `__cloths!` calls it at startup.
+///
+/// ```
+/// thrum::__derive::link_cloths();
+/// ```
+pub fn link_cloths() {
+    #[cfg(feature = "play")]
+    figures::cloths::install();
+}
+
 /// A rules-module declaration or function supplying part of a game description.
 #[doc(hidden)]
 ///
@@ -253,6 +264,29 @@ impl Game {
     #[doc(hidden)]
     pub fn __declared_rules_path(&self) -> Option<&'static str> {
         self.description.rules_module.map(RulesModule::path)
+    }
+
+    /// The game's name, the colours of its interface as a page writes them, and whether it has a 3D
+    /// scene, in JSON.
+    ///
+    /// ```
+    /// use thrum::{Color, Game, Scene, Theme};
+    /// let game = Game::new("Sketch").theme(Theme::new().accent(Color::hex(0x12ab9f)));
+    /// let face = game.scene(|_: &mut Scene| {}).__face();
+    /// assert!(face.contains("\"Sketch\"") && face.contains("\"#12ab9f\""));
+    /// assert!(face.contains("\"is_3d\":false"));
+    /// ```
+    #[doc(hidden)]
+    pub fn __face(&self) -> String {
+        let theme = &self.description.theme;
+        serde_json::json!({
+            "name": self.description.name,
+            "panel": theme.panel.css(),
+            "ink": theme.ink.css(),
+            "accent": theme.accent.css(),
+            "is_3d": self.description.scenes.iter().flatten().any(|(_, scene)| scene.is_3d()),
+        })
+        .to_string()
     }
 
     /// Return the portable rules digest captured when the game compiled.
@@ -553,7 +587,7 @@ impl Game {
                         .iter()
                         .any(|frame| frame.takes_screen(TypeId::of::<crate::Camera3d>())),
                 sky: scene.sky.unwrap_or_default(),
-                ground: scene.ground,
+                ground: scene.ground.clone(),
                 acoustics: scene.acoustics.clone().unwrap_or_default(),
                 music: scene.music,
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
@@ -565,6 +599,13 @@ impl Game {
                     .unwrap_or(crate::frame::particle::DEFAULT_MAX_PARTICLES),
                 has_max_particles: scene.max_particles.is_some(),
                 label: scene.label,
+                models: scene.models.clone(),
+                leads: names
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, known)| scene.accepts.contains_key(&known.id))
+                    .map(|(index, _)| index)
+                    .collect(),
             })
             .collect();
         let visible = scenes
@@ -685,7 +726,7 @@ impl Game {
         .map_err(|error| {
             Error::refused(
                 "T0200",
-                name,
+                name.as_str(),
                 error.to_string(),
                 "Correct the game description and retry.",
             )
@@ -836,6 +877,7 @@ impl Game {
             sampler.resume(&authority.state.input);
         }
         let mut game = TestGame {
+            name,
             restart_warning: if installed_image {
                 None
             } else {
@@ -1283,6 +1325,7 @@ impl TestSetup {
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
 pub struct TestGame {
+    name: String,
     pub(crate) restart_warning: Option<String>,
     #[cfg(feature = "dev")]
     trace_live: Option<Box<recording::live::Live>>,
@@ -1553,10 +1596,16 @@ impl TestGame {
     /// # Errors
     /// A rule or transition refused the tick.
     pub fn step(&mut self) -> Result {
-        #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-        self.finish_offscreen_tick()?;
+        // The picture may have asked too, since the last tick.
+        if let Some(fault) = self.authority.state.level3d.fault() {
+            return Err(fault);
+        }
+        #[cfg(all(feature = "dev", feature = "play"))]
+        self.finish_unseen_tick()?;
         self.candidate
             .discard_levels_before(self.history.oldest_tick());
+        #[cfg(all(feature = "dev", feature = "play"))]
+        let tool_stepped = self.inputs.time_step;
         #[cfg(feature = "dev")]
         let carried = self.admit_carried()?;
         #[cfg(feature = "dev")]
@@ -1641,9 +1690,9 @@ impl TestGame {
         #[cfg(feature = "dev")]
         if samples_dev_actions {
             self.count_dev_action_tick();
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(feature = "play")]
             if let Some(link) = &mut self.dev_link
-                && link.offscreen_extent.is_some()
+                && (link.has_no_display() || self.screen.tool_hold.is_some() && tool_stepped)
             {
                 link.pending_screen_dt =
                     crate::Num::ratio(1, u64::from(self.authority.program.rate())).float();

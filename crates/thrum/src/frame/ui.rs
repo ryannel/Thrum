@@ -43,19 +43,26 @@ pub(crate) enum Place {
     Modal,
     /// A modal that takes the whole screen, with no panel.
     Page,
+    /// The engine's own, over everything while a scene's models load.
+    Cover,
 }
 
 impl Place {
     /// Whether an interface here takes the controls from play.
     pub(crate) const fn exclusive(self) -> bool {
-        matches!(self, Self::Modal | Self::Page)
+        matches!(self, Self::Modal | Self::Page | Self::Cover)
     }
 
     /// Whether what stands here is centred across.
     const fn centred(self) -> bool {
         matches!(
             self,
-            Self::TopCenter | Self::Center | Self::BottomCenter | Self::Modal | Self::Page
+            Self::TopCenter
+                | Self::Center
+                | Self::BottomCenter
+                | Self::Modal
+                | Self::Page
+                | Self::Cover
         )
     }
 }
@@ -134,7 +141,7 @@ impl Group {
     /// What this group says about the look of its texts.
     pub(crate) fn setting<'a>(&self, theme: &'a Theme) -> Setting<'a> {
         // A page, and a group round a banner, stand on the scene.
-        let bare = self.place == Place::Page
+        let bare = matches!(self.place, Place::Page | Place::Cover)
             || self.place != Place::Modal
                 && self.elements.iter().any(|element| match element {
                     Element::Text(_, rank, style) => style
@@ -215,6 +222,8 @@ pub(crate) struct Interface {
     pub(crate) activation: Option<u64>,
     pub(crate) test_activation: Option<TestActivation>,
     pub(crate) focus: Option<u64>,
+    /// The action maps whose keys this screen has shown to the player.
+    pub(crate) prompted: Vec<(std::any::TypeId, &'static str)>,
 }
 
 impl Interface {
@@ -557,6 +566,12 @@ impl<'a> Ui<'a> {
     /// fn hint(mut ui: Ui) { ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Jump")); }
     /// ```
     pub fn prompt<A: ScreenActions, T>(&mut self, action: Action<A, T>) -> PromptView<'_> {
+        let map = (std::any::TypeId::of::<A>(), crate::names::type_name::<A>());
+        let mut state = self.state.borrow_mut();
+        if !state.prompted.contains(&map) {
+            state.prompted.push(map);
+        }
+        drop(state);
         let (label, device, pad) = self.input.prompt_glyph(action);
         self.glyph(label, device, pad)
     }
@@ -713,7 +728,8 @@ pub struct PromptView<'a> {
 }
 
 impl PromptView<'_> {
-    /// Name what the prompt does beside its glyph.
+    /// Name what the prompt does beside its glyph. A button on a touch screen that says as much
+    /// itself is shown once.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -724,7 +740,8 @@ impl PromptView<'_> {
         if let Element::Prompt(prompt) =
             &mut self.state.borrow_mut().draft[self.group].elements[self.element]
         {
-            prompt.caption = Some(text.into());
+            let text = text.into();
+            prompt.caption = (text != prompt.label).then_some(text);
         }
     }
 }

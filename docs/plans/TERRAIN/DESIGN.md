@@ -1,14 +1,18 @@
 # Ground: hills to stand on, and large ground that thins with distance
 
-TERRAIN is the ground of a 3D game. It has three parts, and they are not joined up yet.
+TERRAIN is the ground of a 3D game. It has four parts, and the last two are not joined to the first two yet.
 
-- **The SDK's `Terrain`** is a grid of heights that a game's characters stand on. **This is what a game maker uses.**
+- **The SDK's `Terrain`** is a grid or a function of heights that a game's characters stand on, and the soils that lie on
+  it. **This is what a game maker uses.**
+- **Layered ground** is `thrum-land`, the ground as numbers, and `thrum-land-gpu`, its picture. The SDK draws a `Terrain`
+  with soils through them.
 - **Ground pages in `thrum-asset-gpu`** draw a large surface as tiles with several detail levels. A host written against
   the engine crates can use them. The SDK has no call for them.
 - **The forest valley in `examples/v1-game`** is a **proving ground**: one fixed valley that tests ground, water,
   navigation and animals together. It is not a feature and nothing should import it.
 
-General terms are in [the glossary](../GLOSSARY.md). [The SDK guide](../../sdk/levels3d.md) teaches `Terrain`.
+General terms are in [the glossary](../GLOSSARY.md). The SDK book teaches `Terrain` in [levels](../../sdk/levels3d.md) and
+[hills with soils](../../sdk/worlds.md). [Large worlds](../next/worlds.md) says what comes after one valley.
 [VEGETATION](../VEGETATION/DESIGN.md) owns what grows on the ground, and [WATERS](../WATERS/DESIGN.md) what lies in it.
 
 ## The shape
@@ -23,11 +27,35 @@ replayed with everything else.
 A bad grid is refused when it is loaded, not when it is made: uneven rows, fewer than two rows of two, a height that is
 not finite, or a cell size that is not a distance.
 
-A hosted game draws the terrain as one mesh in one material, whole and at one level of detail, beside the models added to
+A hosted game draws a terrain of one plain material as one mesh, whole and at one level of detail, beside the models added to
 the level (`Recipe::drawn`, read by `crates/thrum/src/game/play/hosted/level_models.rs`). A new terrain gets a mesh in the
 running scene, and the last eight are kept, so a level that goes back to one it had shows it at once.
 
-### In the engine crate
+`Terrain::shaped(size, cell, function)` asks a function instead, one tile of 64 cells at a time and no earlier than
+somebody needs it. A scene can stand on it (`scene.ground`), and it can be loaded as any other can.
+
+### Layered ground
+
+`examples/dale` is a valley a kilometre long of four soils, one of them painted, to judge all of this in.
+
+- **`Land`** (`crates/thrum-land/src/land.rs`) is heights by tiles and the soils that lie on them. The same heights and the
+  same rules answer the game's questions (`Level3d::soil_at`), what characters stand on and the picture.
+  A game that is being written has this crate and the next optimised and the rest of the engine not, so whatever goes
+  through all of a valley's million heights is here.
+- **`Ground`** (`crates/thrum-land-gpu/src/lib.rs`) draws it on the scene contribution seam. It follows a **`Feed`**, which
+  holds the land to show and how each soil looks, so a reload or a new level needs no new scene.
+- **A patch** is one grid of 32 by 32 cells. Patches double in size at each doubling of distance, and each slides into the
+  coarser one round it before it is replaced (`select.rs`, `ground.wgsl`). They cast the Sun's shadows with the vertices
+  the camera saw. Walls go down from the land's edge, because ground that is open there lets a low Sun shine in under it.
+- **A page** is what 64 by 64 cells of one stride are drawn from: its heights and, near by, two soils and a share at each
+  height. A coarser page has a picture, painted once from the same soils (`pages.rs`, `paint.wgsl`). Threads make pages and
+  a frame uploads a few (`maker.rs`). There is room for 256 near pages and 128 painted ones, and no picture asks for more:
+  a long lens brings far ground no nearer than what it then wants fits (`longest` in `pages.rs`). A page that found no room
+  would be made again in every frame.
+- **Soils** are two pictures each (`soils.wgsl`): Thrum makes six on the GPU (`made.wgsl`), and `thrum-cook` cooks a game's
+  own from a folder under `soils/`.
+
+### Pages of cooked ground
 
 Code here is in `crates/thrum-asset-gpu/src/`.
 
@@ -48,6 +76,8 @@ discarded frame leaves the old one.
 | State | Owner |
 |---|---|
 | Heights that things stand on | the game's level, or the host's `FixedLevel` |
+| What a soil is and where it lies | the `Terrain` in the game's level |
+| Pages and painted pictures of layered ground | `thrum_land_gpu::Ground`, for as long as the scene is drawn |
 | Levels, errors, neighbours and stitches | cooked content and `CookedConfig` |
 | The level drawn this frame | the renderer, published as `GroundSelection` |
 | Material of the ground | the placement, or the host's material hook |
@@ -64,6 +94,15 @@ raised by 1 m, the triangles give 0.5 m at the centre and bilinear gives 0.25 m,
 Water still reads its bed bilinearly. So sample the bed from the triangles on a **finer grid lined up with the ground's**,
 never from the corner heights alone (`prepare_bed` in `examples/v1-game/src/forest_terrain.rs`).
 `folded_bank_cell_preserves_dry_centre_and_cross_section` in `examples/v1-game/tests/terrain_bank.rs` shows both cases.
+
+**A late page is a pretended distance.** Layered ground that has not arrived is drawn from the coarser page there is. The
+patches round it are chosen and slid by the greater of the distance to the camera and a cone that falls away from the late
+page, so the same number is found on both sides of every edge and no hole opens (`select.rs` has the test).
+
+**What tells one place of a soil from another is laid when it is drawn, not painted.** One picture of light, warmth and
+lumps lies over near and far ground alike at the same places, so nothing in it changes as ground comes near. A soil's own
+picture is cut in lozenges, each from another part of it, because sixty metres up a repeat shows as a grid. A soil given
+`.steep` is laid from the side on a cliff, where one laid from above is drawn out.
 
 **Cracks are closed by shared edges, not skirts.** Neighbours must have the same points along a shared edge. A stitch
 does that, or every level keeps the full fine edge and needs no stitch. Skirts hide the crack and break picking and
@@ -114,6 +153,9 @@ to a level of its own (`examples/v1-game/src/navigation.rs`).
   so a step of the frame-rate governor can also change them. Plants solved both problems, and ground has not.
 - **`GroundPages` and `GroundReader` have no user** outside their own tests. The renderer publishes selections that
   nothing in a game reads yet.
-- **There is no layered ground material.** Blending soil, moss and rock is a hand-written material hook in the forest
-  valley (`assets/forest-terrain/surface.wgsl`), which knows that valley's river and tile layout. It cannot be reused.
-- **There is no streaming, digging or overhang.** A `Terrain` is one grid with one height at a point, loaded whole.
+- **The forest valley has a ground material of its own** (`assets/forest-terrain/surface.wgsl`), which knows that valley's
+  river and tile layout. Layered ground does not draw it.
+- **There is no digging or overhang, and no more than 2,048 cells a side.** A `Terrain` has one height at a point, and
+  every machine makes all of it. [Large worlds](../next/worlds.md) holds what comes next.
+- **Layered ground is not in secondary views.** A mirror and water show the sky over it, and light that comes back from it
+  has the first soil's colour.

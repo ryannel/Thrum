@@ -2,7 +2,6 @@ mod changes;
 pub(crate) mod ios;
 mod live;
 mod mac_reload;
-pub(crate) mod profile;
 pub(crate) mod web;
 
 use std::{
@@ -18,7 +17,9 @@ use std::{
 use crate::{
     Result,
     args::{GameCommand, Mode, Page},
-    catalog, engine, metadata,
+    catalog,
+    engine::{PAGE, Stage},
+    metadata,
     rules::{Cargo, has_kind, package, probe::messages, text},
     source, stages, tools_page,
 };
@@ -626,7 +627,7 @@ impl Edits {
         // A running tool has to agree with the current game before writing
         // another catalog, just as a newly dispatched command does.
         let _admission = watch.admission();
-        let (metadata, _) = metadata::matched(cargo.directory, cargo.legacy, command.mode)?;
+        let metadata = metadata::matched(cargo.directory, cargo.legacy)?;
         let resolved = Cargo {
             game: metadata::package(&metadata, cargo.directory)?,
             metadata: &metadata,
@@ -646,9 +647,9 @@ fn reload(
 ) -> Result<(PathBuf, catalog::Assets)> {
     // Publication of newly added sheets can delay this step. Resolve again
     // so the rule check and build don't reuse the graph from before that wait.
-    let (metadata, _) = {
+    let metadata = {
         let _admission = watch.admission();
-        metadata::matched(cargo.directory, cargo.legacy, command.mode)?
+        metadata::matched(cargo.directory, cargo.legacy)?
     };
     let rebuilt = Cargo {
         game: metadata::package(&metadata, cargo.directory)?,
@@ -699,101 +700,33 @@ fn development(cargo: &Cargo<'_>, command: &GameCommand) -> bool {
             .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
 }
 
-/// The sound mix's module and its page scripts, built from the `thrum-audio` the game resolved.
+/// The sound mix's module and its page scripts, which a Chrome page loads.
 pub(crate) struct SoundModule {
     pub(crate) mix: PathBuf,
     pub(crate) scripts: PathBuf,
 }
 
-/// Build the mix module a Chrome page loads, when the game's catalog has sound.
-pub(crate) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
-    sound_mix(cargo, None)
-}
-
-/// The sound mix's module, built with `rustflags` for an export, which rewrite the build's own
-/// paths, in a build folder of its own so an export never rebuilds the mix `thrum run` serves.
-pub(crate) fn sound_mix(
-    cargo: &Cargo<'_>,
-    rustflags: Option<&[String]>,
-) -> Result<Option<SoundModule>> {
+/// The sound mix that belongs to a page's engine, when the game's catalog has sound.
+pub(crate) fn sound_module(cargo: &Cargo<'_>, stage: Stage) -> Result<Option<SoundModule>> {
     if !cargo.assets.has_sound() {
         return Ok(None);
     }
-    let audio = cargo.metadata["packages"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|package| package["name"] == "thrum-audio")
-        .ok_or("the game's thrum has no sound mix; build it with the sound feature")?;
-    let manifest = Path::new(text(audio, "manifest_path")?);
-    let scripts = manifest
-        .parent()
-        .ok_or("thrum-audio has no folder")?
-        .join("web");
-    // Cargo takes features only for the workspace's own packages, so the mix is built from AUDIO's
-    // manifest, into the game's target folder.
-    let target =
-        Path::new(text(cargo.metadata, "target_directory")?).join(if rustflags.is_some() {
-            "thrum-sound-export"
-        } else {
-            "thrum-sound"
-        });
-    let mut build = cargo.command("rustc");
-    if let Some(flags) = rustflags {
-        build
-            .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"))
-            .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo");
-    }
-    build.arg("--manifest-path").arg(manifest);
-    build.arg("--target-dir").arg(&target);
-    build.args([
-        "--lib",
-        "--release",
-        "--target",
-        "wasm32-unknown-unknown",
-        "--features",
-        "mix-module",
-        "--crate-type",
-        "cdylib",
-        "--message-format=json",
-    ]);
-    let mix = messages(&mut build)?
-        .iter()
-        .filter(|artifact| {
-            artifact["reason"] == "compiler-artifact" && artifact["target"]["name"] == "thrum_audio"
-        })
-        .flat_map(|artifact| artifact["filenames"].as_array().into_iter().flatten())
-        .filter_map(serde_json::Value::as_str)
-        .find(|path| Path::new(path).extension().is_some_and(|ext| ext == "wasm"))
-        .map(PathBuf::from)
-        .ok_or("Cargo did not report the sound mix's module")?;
-    Ok(Some(SoundModule { mix, scripts }))
+    let folder = cargo.sound_mix(stage)?;
+    Ok(Some(SoundModule {
+        mix: folder.join("mix.wasm"),
+        scripts: folder,
+    }))
 }
 
 fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathBuf> {
     Ok(game_binary(cargo, digest, mode, dev, false, None)?.0)
 }
 
-fn game_binary(
-    cargo: &Cargo<'_>,
-    digest: &str,
-    mode: Mode,
-    dev: bool,
-    compact_web: bool,
-    edition: Option<&changes::Edition>,
-) -> Result<(PathBuf, Vec<String>)> {
-    if compact_web {
-        profile::build(|compact| compile_game(cargo, digest, mode, dev, compact, edition))
-    } else {
-        compile_game(cargo, digest, mode, dev, false, edition)
-    }
-}
-
 /// The stack of a game's page. Preparing a 3D scene nests more than a page's usual megabyte holds
 /// in a build that is not optimised for size.
 pub(crate) const WEB_STACK: &str = "link-arg=-zstack-size=4194304";
 
-fn compile_game(
+fn game_binary(
     cargo: &Cargo<'_>,
     digest: &str,
     mode: Mode,
@@ -843,25 +776,11 @@ fn compile_game(
     let kind = if library.is_some() {
         // The library and binary can have the same wasm file name. Keep
         // their artifacts separate, including when a custom main is added.
-        if compact_web {
-            // Pay once for a smaller engine. Every edit links and passes
-            // that code through wasm-bindgen again. Leave the game's own
-            // profile, checks and debug assertions alone.
-            build.args([
-                "--config",
-                r#"profile.dev.package.thrum-engine.opt-level="s""#,
-            ]);
-            profile::configure(cargo, &mut build, true);
-        }
         build
             .args(["--lib", "--crate-type=cdylib"])
             .env("THRUM_DEV_WEB_LIBRARY", "1");
         "cdylib"
     } else {
-        if compact_web && mode == Mode::Offscreen {
-            // A replay encodes pictures, as the editor's own build does.
-            profile::configure(cargo, &mut build, false);
-        }
         build.args(["--bin", name]);
         "bin"
     };
@@ -876,14 +795,17 @@ fn compile_game(
     } else {
         build.env_remove("THRUM_CHECKED_RULES_DIGEST");
     }
-    if dev {
-        build.args(["--features", &source::dev_feature(cargo.game)?]);
-    }
-    if mode == Mode::Serve {
-        build.arg("--no-default-features");
+    let page = (mode == Mode::Web).then_some(PAGE);
+    if cargo.use_engine(&mut build, page, Stage::Making)?.is_none() {
+        if dev {
+            build.args(["--features", &source::dev_feature(cargo.game)?]);
+        }
+        if mode == Mode::Serve {
+            build.arg("--no-default-features");
+        }
     }
     if mode == Mode::Web {
-        build.args(["--target", "wasm32-unknown-unknown"]);
+        build.args(["--target", PAGE]);
         build.args(["--", "-C", WEB_STACK]);
         if library.is_some() && compact_web {
             // This development bundle drops DWARF during binding. Skip
@@ -908,12 +830,7 @@ fn compile_game(
             .collect::<Result<_>>()?;
         build.env("THRUM_SDK_CONTENT_JSON", serde_json::to_string(&content)?);
     }
-    let artifacts = if matches!(mode, Mode::Web | Mode::Ios) {
-        messages(&mut build)?
-    } else {
-        let target = Path::new(text(cargo.metadata, "target_directory")?);
-        engine::build(cargo, engine::Lane::Game, target, || messages(&mut build))?
-    };
+    let artifacts = messages(&mut build)?;
     let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
     if !artifacts.iter().any(|artifact| {
         artifact["reason"] == "compiler-artifact" && artifact["package_id"] == sdk["id"]

@@ -157,7 +157,7 @@ pub(crate) fn wants_json(input: &[String]) -> bool {
 }
 
 /// Take `--message-format` out of a finishing command's arguments, so no command reads it itself.
-fn take_format(input: Vec<String>) -> Result<Vec<String>, String> {
+pub(crate) fn take_format(input: Vec<String>) -> Result<Vec<String>, String> {
     let mut rest = Vec::with_capacity(input.len());
     let mut words = input.into_iter();
     while let Some(word) = words.next() {
@@ -222,6 +222,8 @@ pub(crate) struct GameCommand {
     pub(crate) bind: Option<String>,
     pub(crate) join: Option<String>,
     pub(crate) scene: Option<String>,
+    /// What the engine prints of what it logs, such as `wgpu=warn`.
+    pub(crate) log: Option<String>,
     pub(crate) record: Option<PathBuf>,
     pub(crate) replay: Option<PathBuf>,
     pub(crate) page: Page,
@@ -262,7 +264,7 @@ fn argument(input: &mut impl Iterator<Item = String>, option: &str) -> Result<St
         .ok_or_else(|| format!("{option} needs a value"))
 }
 
-/// A shot's path, read from the folder the command was run from, whichever folder the game runs in.
+/// A shot's path or its plan's, read from the folder the command was run from, whichever folder the game runs in.
 fn shot_path(input: &mut impl Iterator<Item = String>, option: &str) -> Result<String, String> {
     let path = argument(input, option)?;
     Ok(std::path::absolute(&path).map_or(path, |path| path.to_string_lossy().into_owned()))
@@ -484,6 +486,12 @@ fn game_options(
                     .extend(["--thrum-scene".to_owned(), scene.clone()]);
                 game.scene = Some(scene);
             }
+            "--log" if game.mode != Mode::Check && game.log.is_none() => {
+                let log = argument(&mut input, &option)?;
+                game.game_args
+                    .extend(["--thrum-log".to_owned(), log.clone()]);
+                game.log = Some(log);
+            }
             "--record" if game.mode != Mode::Check && game.record.is_none() => {
                 let file = argument(&mut input, &option)?;
                 game.game_args
@@ -527,6 +535,11 @@ fn game_options(
                     argument(&mut input, &option)?,
                 ]);
             }
+            "--plan" if game.mode == Mode::Shot => {
+                let plan = shot_path(&mut input, &option)?;
+                game.game_args
+                    .extend(["--thrum-capture-plan".to_owned(), plan]);
+            }
             "--proof-window"
             | "--capture-fixed"
             | "--capture-realtime"
@@ -553,7 +566,33 @@ fn game_options(
     validate(game)
 }
 
-fn validate(game: GameCommand) -> Result<Action, String> {
+/// `thrum shot film --plan plan.json` keeps every picture of the plan, in a folder. A path with
+/// an extension is one picture, the plan's last.
+fn film(game: &mut GameCommand) {
+    let planned = game
+        .game_args
+        .iter()
+        .any(|arg| arg == "--thrum-capture-plan");
+    let folder = game
+        .shot
+        .as_ref()
+        .is_some_and(|path| path.extension().is_none());
+    if game.mode != Mode::Shot || !planned || !folder {
+        return;
+    }
+    for arg in &mut game.game_args {
+        if arg == "--thrum-shot" {
+            "--thrum-fixed".clone_into(arg);
+        }
+    }
+    if !game.game_args.iter().any(|arg| arg == "--thrum-shot-size") {
+        game.game_args
+            .extend(["--thrum-shot-size".to_owned(), "960x540".to_owned()]);
+    }
+}
+
+fn validate(mut game: GameCommand) -> Result<Action, String> {
+    film(&mut game);
     if game.mode == Mode::Offscreen
         && (game.bind.is_some()
             || game.join.is_some()
@@ -590,4 +629,46 @@ fn validate(game: GameCommand) -> Result<Action, String> {
         return Err("record on Mac, then use thrum run --web --replay to play it in Chrome".into());
     }
     Ok(Action::Game(game))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Action, parse};
+    use crate::command_table::CommandTable;
+
+    fn game_args(input: &[&str]) -> Vec<String> {
+        let table = CommandTable::builtin_table().expect("the commands");
+        match parse(&table, input.iter().map(|&arg| arg.to_owned()), false) {
+            Ok(Action::Game(game)) => game.game_args,
+            Ok(_) => panic!("{input:?} starts no game"),
+            Err(why) => panic!("{input:?}: {why}"),
+        }
+    }
+
+    #[test]
+    fn a_shot_with_a_plan_is_its_last_picture_or_a_film_of_it() {
+        let here = |name: &str| std::path::absolute(name).unwrap().display().to_string();
+        let (plan, png, film) = (here("throw.json"), here("throw.png"), here("film"));
+        assert_eq!(
+            game_args(&["shot", "throw.png", "--plan", "throw.json"]),
+            ["--thrum-shot", &png, "--thrum-capture-plan", &plan]
+        );
+        assert_eq!(
+            game_args(&["shot", "film", "--plan", "throw.json"]),
+            [
+                "--thrum-fixed",
+                &film,
+                "--thrum-capture-plan",
+                &plan,
+                "--thrum-shot-size",
+                "960x540"
+            ]
+        );
+        assert_eq!(
+            game_args(&["shot", "film", "--size", "64x36", "--plan", "throw.json"]).len(),
+            6
+        );
+        // With nothing to play, a name is the picture's own.
+        assert_eq!(game_args(&["shot", "film"]), ["--thrum-shot", &film]);
+    }
 }

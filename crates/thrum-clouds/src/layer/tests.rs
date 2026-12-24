@@ -653,7 +653,8 @@ fn shader_record_matches_rust_offsets() {
             previous_raster,
             volume,
             puff_noise,
-            previous_camera
+            previous_camera,
+            look
         )],
     );
 }

@@ -54,13 +54,17 @@ def text_of(path):
     return _read(os.fspath(path), stat.st_mtime_ns, stat.st_size)
 
 
-@lru_cache(maxsize=None)
 def mask(text, strings=False):
     """The text with comments, and with `strings` its literals too, turned to spaces, newlines kept."""
-    pieces, kept, at = [], 0, 0
+    return _masks(text)[strings]
+
+
+@lru_cache(maxsize=None)
+def _masks(text):
+    """Both forms at once: finding the comments and literals is the slow part, and most files need both."""
+    comments, both, kept, kept_both, at = [], [], 0, 0, 0
     while match := LEXEME.search(text, at):
         start, at = match.span()
-        comment = text[start] == "/"
         if match.group() == "/*":
             depth = 1
             while depth and at < len(text):
@@ -70,10 +74,14 @@ def mask(text, strings=False):
                     break
                 depth += 1 if nested.group() == "/*" else -1
                 at = nested.end()
-        if comment or strings:
-            pieces += [text[kept:start], "\n".join(" " * len(line) for line in text[start:at].split("\n"))]
+        lexeme = text[start:at]
+        blank = "\n".join([" " * len(line) for line in lexeme.split("\n")]) if "\n" in lexeme else " " * (at - start)
+        both += [text[kept_both:start], blank]
+        kept_both = at
+        if text[start] == "/":
+            comments += [text[kept:start], blank]
             kept = at
-    return "".join(pieces) + text[kept:]
+    return "".join(comments) + text[kept:], "".join(both) + text[kept_both:]
 
 
 def test_file(relative):
@@ -355,7 +363,7 @@ def has_tests(files):
 
 def os_test_module_sites(root, relative, code, text):
     """Find OS conditions that remove tests: on a test module, or on any module or file holding tests."""
-    if not PLATFORM.search(code):
+    if not any(word in code for word in PLATFORM_WORDS) or not PLATFORM.search(code):
         return
     test_only = re.compile(r'^\s*(?:test\s*$|all\s*\([^\]]*\btest\b)')
     path = root / relative
@@ -393,7 +401,10 @@ def os_test_module_sites(root, relative, code, text):
 
 INCLUDE = re.compile(r'\binclude(?:_str|_bytes)?\s*!\s*\(\s*(?:r(\#*)"(.*?)"\1|"((?:\\.|[^"\\])*)")', re.S)
 ENV_READ = re.compile(r'\bstd\s*::\s*env\s*::\s*(?:var|var_os|vars)\b')
-STRING_ARGUMENT = re.compile(r'\bString\s*,?\s*>')
+# These begin with a plain word where they can, or are asked only of a text that holds one: Python finds a
+# word in the whole of the Rust ten times sooner than a pattern that begins with a choice or a `\b`.
+STRING_ARGUMENT = re.compile(r'String\s*,?\s*>')
+PLATFORM_WORDS = ("target_os", "target_family", "target_vendor", "unix", "windows")
 DEVICE_REQUEST = re.compile(r'(?:\.|::)\s*(?:request_adapter|request_device)\s*\(')
 
 
@@ -435,13 +446,13 @@ def rust_sites(root, relative, text, package, manifest, registry):
     library = manifest and ((root / package / "src/lib.rs").exists() or "lib" in manifest)
     if library and not test_file(relative) and Path(relative).name != "build.rs":
         name = manifest.get("package", {}).get("name")
-        if registry.get("packages", {}).get(name, {}).get("test_role") != "support" and ENV_READ.search(code):
+        if registry.get("packages", {}).get(name, {}).get("test_role") != "support" and "env" in code and ENV_READ.search(code):
             for match in ENV_READ.finditer(without_test_modules(code)):
                 # Binaries inside a library package are process edges too.
                 local = Path(relative).relative_to(package).as_posix()
                 if local != "src/main.rs" and not local.startswith("src/bin/"):
                     yield "library-env", match.start()
-    requests = list(DEVICE_REQUEST.finditer(code))
+    requests = list(DEVICE_REQUEST.finditer(code)) if "request_" in code else []
     if requests and not device_owner(relative, registry):
         for match in requests:
             yield "device-request", match.start()
@@ -453,7 +464,7 @@ def rust_sites(root, relative, text, package, manifest, registry):
     if test_file(relative) and not support_package(relative, registry):
         for offset in readback_sites(code, relative):
             yield "test-readback", offset
-        for match in DEADLINE_ASSERT.finditer(code):
+        for match in DEADLINE_ASSERT.finditer(code) if "Instant" in code else ():
             yield "test-deadline", match.start()
     for offset in os_test_module_sites(root, relative, code, text):
         yield "whole-file-gpu-gate", offset
@@ -580,11 +591,13 @@ def uncalled_scripts(root, paths):
     def named(script, names, modules):
         path = Path(script)
         return path.name in names or (path.suffix == ".py" and path.stem in modules)
-    # What every script's name ends in, so that the search below passes over nearly all of the Rust.
-    endings = {Path(s).suffix or Path(s).name for s in scripts}
+    # What every script's name ends in, and Python's own way to name one, so that the search below passes over
+    # nearly all of the Rust.
+    endings = "|".join(sorted({re.escape(Path(s).suffix or Path(s).name) for s in scripts}))
+    ending = re.compile(rf"(?:{endings})(?![A-Za-z0-9_-])")
     roots = [read(root, p) for p in paths if not p.startswith("scripts/") and runner_file(p)]
     roots += [text for text in (read(root, p) for p in paths if p.endswith(".rs") and not runner_file(p))
-              if any(ending in text for ending in endings)]
+              if ending.search(text) or any(word in text for word in ("import ", "import\t", "import_module"))]
     root_names, root_modules = set(), set()
     for text in roots:
         names, modules = names_in(text)
@@ -830,6 +843,10 @@ def examples_apart(text):
             yield line.start(1)
 
 
+def holds_unit_test(text):
+    return ("#[test]" in text or "_test!" in text) and UNIT_TEST.search(mask(text)) is not None
+
+
 def test_flags(root, paths, manifests):
     """[(manifest, line, why)] of each library and program whose test flags are not what its source holds.
 
@@ -864,7 +881,7 @@ def test_flags(root, paths, manifests):
                 own = files - apart
             targets.append((path, tables.get(path, {}), own))
         for path, table, own in targets:
-            holds = any(UNIT_TEST.search(mask(text_of(root / file))) for file in own)
+            holds = any(holds_unit_test(text_of(root / file)) for file in own)
             if holds != table.get("test", True):
                 why = "holds unit tests that `test = false` keeps from running" if holds \
                     else "holds no unit test, so its target says `test = false`"

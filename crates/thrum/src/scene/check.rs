@@ -93,7 +93,7 @@ pub(crate) fn unknown_phase<P: PhaseType>(
     call: &str,
     scene: Option<&SceneNames>,
 ) -> Error {
-    let kind = std::any::type_name::<P>();
+    let kind = crate::names::type_name::<P>();
     let value = spelled(kind, &format!("{phase:?}"));
     let has_phases = scene.is_some_and(|scene| {
         scene
@@ -214,7 +214,12 @@ pub(crate) fn frames(
     for frame in frames {
         for need in &frame.needs {
             match need.kind {
-                NeedKind::Event | NeedKind::Offer | NeedKind::Flat | NeedKind::Deep => {}
+                NeedKind::Event
+                | NeedKind::Offer
+                | NeedKind::Flat
+                | NeedKind::Deep
+                | NeedKind::Content
+                | NeedKind::Actions(_) => {}
                 NeedKind::Phase => {
                     let first = running.phase_values.first();
                     if first.is_none_or(|first| first.id() != need.id) {

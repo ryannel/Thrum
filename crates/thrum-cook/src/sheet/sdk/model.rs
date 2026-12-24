@@ -97,11 +97,12 @@ pub(crate) fn listed(
 
 fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookError> {
     let bytes = std::fs::read(path)?;
-    let (model, size, gaits) = guarded(|| {
+    let (model, size, gaits, cloths) = guarded(|| {
         let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
         let size = crate::mesh::measure(path, &model)?;
         let gaits = crate::rig::gaits(path, &model.clips)?;
-        Ok((model, size, gaits))
+        let cloths = crate::rig::found_cloths(path, &model)?;
+        Ok((model, size, gaits, cloths))
     })?;
     let clips: Vec<Value> = model
         .clips
@@ -123,6 +124,21 @@ fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookEr
     });
     if let Some(reason) = gaits.and_then(|gaits| gaits.missing) {
         record["no_figure"] = json!(reason);
+    }
+    if !cloths.is_empty() {
+        let cloth = |cloth: &crate::ClothFound| {
+            let mut record = json!({
+                "name": cloth.name,
+                "held_by": cloth.held_by,
+                "points": cloth.points,
+                "fabric": cloth.fabric,
+            });
+            if let Some(why) = &cloth.left {
+                record["left"] = json!(why);
+            }
+            record
+        };
+        record["cloths"] = cloths.iter().map(cloth).collect();
     }
     Ok((record, model))
 }

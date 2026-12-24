@@ -82,16 +82,11 @@ def prepare(mode, work, output):
     page = f"http://127.0.0.1:{page_port}{PAGE_PATH}"
     game = work / "swarm"
     run(log, [tool, "new", game, "--template", "multiplayer"], work, env)
-    shutil.copyfile(ROOT / "Cargo.lock", game / "Cargo.lock")
     # Three seats: the relay run fills them; the lobby run's fourth joiner meets a full match.
     edit(game / "src/lib.rs", ".multiplayer(Multiplayer::players(1..=4))",
          f'.multiplayer(Multiplayer::players(1..=3).service("{service}").page("{page}"))')
     # Heroes survive the ten-minute run: the swarm still fights, but bites land once an hour.
     edit(game / "src/rules.rs", "enemies_hurt_heroes.every(seconds(0.35))", "enemies_hurt_heroes.every(seconds(3600.0))")
-    # Optimised dependencies, as Rust game projects set: the ten-minute run shares a loaded Mac with other
-    # work, and an unoptimised engine falls behind the host once the waves grow.
-    with (game / "Cargo.toml").open("a") as manifest:
-        manifest.write('\n[profile.dev.package."*"]\nopt-level = 3\n')
     run(log, [tool, "check"], game, env)
     builds = output / "lease-builds.jsonl"
     builds.unlink(missing_ok=True)

@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from rust_compiler import CHANNEL
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -20,8 +21,8 @@ def env(wasm=False):
     values = dict(os.environ, THRUM_REQUIRE_GPU="1")
     if not wasm:
         return values
-    # The Wasm target is installed for rustup's stable toolchain, not a rustc found earlier on PATH.
-    rustc = subprocess.run(["rustup", "which", "rustc", "--toolchain", "stable"], capture_output=True, text=True)
+    # The Wasm target is installed for the compiler rust-toolchain.toml names, not a rustc found earlier on PATH.
+    rustc = subprocess.run(["rustup", "which", "rustc", "--toolchain", CHANNEL], capture_output=True, text=True)
     if rustc.returncode == 0:
         values["RUSTC"] = rustc.stdout.strip()
     return values

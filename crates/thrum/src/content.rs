@@ -1,5 +1,5 @@
 use std::{
-    any::{Any, TypeId, type_name},
+    any::{Any, TypeId},
     collections::BTreeMap,
     marker::PhantomData,
     path::{Path, PathBuf},
@@ -9,12 +9,13 @@ use std::{
 use crate::{
     Data, Error, Result,
     data::{DataReader, DataWriter, InvalidData, schema_id},
+    names::type_name,
     rule::params::{Param, ParameterList, ReadContext, ReadOnly},
 };
 
 mod fields;
 mod input;
-pub use fields::{ContentField, FieldCheck};
+pub use fields::{ContentField, FieldCheck, written};
 pub use input::{ContentFields, ContentInput, ContentShape};
 
 /// A record read by the rules. Derive this on the type stored in a RON file.
@@ -232,6 +233,30 @@ macro_rules! __at_startup {
     };
 }
 
+/// Run `$link` before `main`, for a catalog that says this and only constants besides. A linker for
+/// the web takes no more of a library than something names, so there the function is exported.
+///
+/// ```standalone_crate
+/// thrum::__catalog_links!("nothing", early);
+/// fn early() {}
+/// ```
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __catalog_links {
+    ($what:literal, $link:path) => {
+        const _: () = {
+            #[cfg_attr(
+                        target_family = "wasm",
+                        unsafe(export_name = concat!("thrum links ", $what, " of ", module_path!()))
+                    )]
+            extern "C" fn register() {
+                $link();
+            }
+            $crate::__at_startup!(register);
+        };
+    };
+}
+
 /// Link the drawing of cooked models. The generated asset catalog says this when it has one, so
 /// a game without models carries none of that code.
 ///
@@ -242,12 +267,7 @@ macro_rules! __at_startup {
 #[macro_export]
 macro_rules! __models {
     () => {
-        const _: () = {
-            extern "C" fn register() {
-                $crate::__derive::link_models();
-            }
-            $crate::__at_startup!(register);
-        };
+        $crate::__catalog_links!("models", $crate::__derive::link_models);
     };
 }
 
@@ -261,12 +281,21 @@ macro_rules! __models {
 #[macro_export]
 macro_rules! __figures {
     () => {
-        const _: () = {
-            extern "C" fn register() {
-                $crate::__derive::link_figures();
-            }
-            $crate::__at_startup!(register);
-        };
+        $crate::__catalog_links!("figures", $crate::__derive::link_figures);
+    };
+}
+
+/// Link what makes the cloths of a [`Figure`](crate::Figure) swing. The generated asset catalog says
+/// this when a model has one, so a game without cloth carries none of that code.
+///
+/// ```standalone_crate
+/// thrum::__cloths!();
+/// ```
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __cloths {
+    () => {
+        $crate::__catalog_links!("cloths", $crate::__derive::link_cloths);
     };
 }
 
@@ -638,24 +667,11 @@ impl Catalog {
     }
 }
 
-fn distance(a: &str, b: &str) -> usize {
-    let mut row: Vec<_> = (0..=b.chars().count()).collect();
-    for (y, a) in a.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = y + 1;
-        for (x, b) in b.chars().enumerate() {
-            let above = row[x + 1];
-            row[x + 1] = (diagonal + usize::from(a != b))
-                .min(above + 1)
-                .min(row[x] + 1);
-            diagonal = above;
-        }
-    }
-    row[row.len() - 1]
-}
-
 pub(crate) fn nearest<'a>(name: &str, choices: impl Iterator<Item = &'a str>) -> Option<&'a str> {
-    choices.min_by_key(|choice| (distance(name, choice), *choice))
+    // A name in the wrong case is the right name all but typed.
+    let asked = name.to_lowercase();
+    let apart = |choice: &str| crate::error::edit_distance(&asked, &choice.to_lowercase());
+    choices.min_by_key(|choice| (apart(choice), *choice))
 }
 
 pub(crate) fn missing(kind: &str, name: &str, nearest: Option<&str>) -> String {
@@ -670,8 +686,10 @@ pub(crate) struct Source {
     #[cfg(all(target_os = "macos", feature = "play", feature = "dev"))]
     trace_records: Option<Arc<BTreeMap<String, String>>>,
     load: fn(&Path, Option<&BTreeMap<String, String>>, &mut Catalog) -> Result,
+    id: TypeId,
+    name: &'static str,
     #[cfg(feature = "multiplayer")]
-    kind: (&'static str, u128),
+    schema: u128,
 }
 
 impl Source {
@@ -687,8 +705,10 @@ impl Source {
             #[cfg(all(target_os = "macos", feature = "play", feature = "dev"))]
             trace_records: None,
             load: load::<T>,
+            id: TypeId::of::<T>(),
+            name: type_name::<T>(),
             #[cfg(feature = "multiplayer")]
-            kind: (type_name::<T>(), T::SCHEMA),
+            schema: T::SCHEMA,
         }
     }
 
@@ -709,10 +729,44 @@ impl Source {
         }
     }
 
+    /// The type of the records, its name and their folder.
+    pub(crate) fn records(&self) -> (TypeId, &'static str, PathBuf) {
+        (self.id, self.name, self.folder.clone())
+    }
+
     #[cfg(feature = "multiplayer")]
     pub(crate) fn match_source(&self) -> (&'static str, u128, &Path) {
-        (self.kind.0, self.kind.1, &self.folder)
+        (self.name, self.schema, &self.folder)
     }
+}
+
+/// The folders under `root` that hold records and that no source reads, with how many each holds.
+pub(crate) fn unlisted(root: &Path, sources: &[Source]) -> Vec<(PathBuf, usize)> {
+    let mut found = Vec::new();
+    let mut folders = vec![root.to_owned()];
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        let mut records = 0;
+        for path in entries.flatten().map(|entry| entry.path()) {
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "ron") {
+                records += 1;
+            }
+        }
+        let same = |source: &Source| {
+            source.folder == folder
+                || matches!((source.folder.canonicalize(), folder.canonicalize()),
+                    (Ok(listed), Ok(folder)) if listed == folder)
+        };
+        if records > 0 && !sources.iter().any(same) {
+            found.push((folder, records));
+        }
+    }
+    found.sort();
+    found
 }
 
 type Insert = dyn Fn(&mut Catalog, &dyn Fn(char) -> bool) -> Result + Send + Sync;
@@ -993,7 +1047,9 @@ unsafe impl<T: ContentType> Param for Content<'_, T> {
     type State = Arc<Catalog>;
     type Item<'t> = Content<'t, T>;
 
-    fn describe(_: &str, _: &mut ParameterList) {}
+    fn describe(_: &str, list: &mut ParameterList) {
+        list.content::<T>();
+    }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         state.clone_from(&context.candidate.content);
         Ok(())
@@ -1038,3 +1094,28 @@ macro_rules! validators {
 }
 
 validators!((), (A), (A, B), (A, B, C), (A, B, C, D));
+
+#[cfg(test)]
+mod tests {
+    use super::{Source, unlisted};
+
+    #[test]
+    fn a_folder_of_records_that_the_game_never_loads_is_found() -> std::io::Result<()> {
+        let root = std::env::temp_dir().join(format!("thrum-unlisted-{}", std::process::id()));
+        for (folder, file) in [
+            ("fish", "carp.ron"),
+            ("birds", "jay.ron"),
+            ("fish/art", "a.png"),
+        ] {
+            std::fs::create_dir_all(root.join(folder))?;
+            std::fs::write(root.join(folder).join(file), "()")?;
+        }
+        let found = unlisted(&root, &[Source::of::<Bird>(root.join("birds"))]);
+        std::fs::remove_dir_all(&root)?;
+        assert_eq!(found, [(root.join("fish"), 1)]);
+        Ok(())
+    }
+
+    #[derive(crate::Content)]
+    struct Bird;
+}

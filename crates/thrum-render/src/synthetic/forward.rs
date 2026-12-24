@@ -354,6 +354,7 @@ impl PreparedSynthetic {
         exposure_side: usize,
     ) -> Result<(), RenderError> {
         if self.uses_shadow_rays()
+            || self.lamp_shadows.is_some()
             || self.ambient.is_some()
             || self.screen_occlusion.is_some()
             || self.probe_volume.is_some()

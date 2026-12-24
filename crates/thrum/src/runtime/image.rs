@@ -132,7 +132,11 @@ pub(crate) fn registered(
 impl super::State {
     pub(crate) fn write_image(&self, sink: &mut Digest<'_>) {
         use crate::{Data, data::DataWriter};
-        1_u16.encode(sink);
+        // 1: a world that never had weather; 2: its air follows.
+        (1 + u16::from(self.air.is_some())).encode(sink);
+        if let Some(air) = &self.air {
+            air.write(&mut DataWriter::new(sink));
+        }
         (self.scene as u64).encode(sink);
         if let Some(value) = &self.scene_value {
             value.0.encode_value(sink);
@@ -208,9 +212,11 @@ impl super::State {
     ) -> Result<Self, StateDecodeError> {
         use super::{SceneValue, Transition};
         let invalid = StateDecodeError::Invalid;
-        if u16::decode(reader)? != 1 {
-            return Err(invalid);
-        }
+        let air = match u16::decode(reader)? {
+            1 => None,
+            2 => Some(read_data(reader)?),
+            _ => return Err(invalid),
+        };
         let scene = read_index(reader)?;
         let (layout, space_cell, away) = program
             .image_scene_layout(scene, &unseeded.resources)
@@ -322,6 +328,7 @@ impl super::State {
             scene_entry,
             phase,
             phase_clock,
+            air,
             presentation: unseeded.presentation,
             cuts: Vec::new(),
             pause,

@@ -76,9 +76,9 @@ impl Live {
     fn promote(&mut self, host: &mut AgentGame) -> Result<Value> {
         let started = Instant::now();
         let watch = &host.watch;
-        let (graph, _) = {
+        let graph = {
             let _gate = watch.admission();
-            metadata::matched(&self.base, None, self.command.mode)?
+            metadata::matched(&self.base, None)?
         };
         let project = Cargo {
             directory: &self.base,

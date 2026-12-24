@@ -79,6 +79,9 @@ fn dunes(mut level: LevelMut3d) {
 }
 ```
 
+For a whole valley, shape the scene's own ground with a function and lay grass, rock and snow on it: see
+[Hills with soils](worlds.md).
+
 A `Terrain` can also be a field of a content record, written as `(cell: 1.0, heights: [[0.0, 1.0], [1.0, 2.0]])`.
 
 ## Move a character
@@ -242,7 +245,8 @@ fn ride(
 
 Move the decks first, as in `scene.rules((sail, ride))`: `motion_of` tells how far a deck has gone this
 tick, and that is nothing until its own rule has run. A rider that runs first is still lifted by a rising
-deck, a tick behind it, and is left behind by one that slides.
+deck, a tick behind it, and is left behind by one that slides. Riders in each other's way, or on
+each other's shoulders, rise together, and only the level holds one down.
 
 `Collider3d` has `sphere`, `capsule`, `cuboid` and `compound`, which joins up to eight of them into one
 answer. `offset` and `turned` place a shape about its entity and act in the order they are written.

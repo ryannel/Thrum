@@ -62,5 +62,5 @@ changing frequency needs an integrated phase. Detail is resolved, filtered or st
 
 Write a test that exposes the broken relationship, against an analytic or independent reference where one exists.
 Two evaluators that share an omission can't catch it. Then re-inspect the ordinary output in motion, with its
-neighbours running, and measure the cost. Record what the experiment established and what remains unproved in the
-plan log.
+neighbours running, and measure the cost. Say in the commit message what the experiment established and what it
+did not prove.

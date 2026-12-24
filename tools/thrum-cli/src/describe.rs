@@ -127,14 +127,9 @@ const ENVIRONMENT: &[(&str, bool, &str)] = &[
         "How many compile jobs to run. Builds then run one after another.",
     ),
     (
-        "THRUM_ENGINE_CACHE",
+        "THRUM_HOME",
         true,
-        "The folder that keeps engine builds for games to share. `off` makes each game build its own.",
-    ),
-    (
-        "THRUM_ENGINE_CACHE_GIB",
-        true,
-        "How large that folder may grow, in GiB. It is 10 otherwise.",
+        "The folder that keeps the compiled engine for every game. It is .thrum in your home folder otherwise.",
     ),
     (
         "THRUM_BROWSER",

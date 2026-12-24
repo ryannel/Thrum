@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests/fixtures/render-2d"
@@ -451,7 +452,7 @@ def prove_field(args, scratch):
             build = f"{build}, prebuilt page at {web.relative_to(ROOT)}"
         identity = digest(web / "v1_game_bg.wasm")
     commit = git("rev-parse", "HEAD")
-    compiler = ["rustc"] if metal else ["rustup", "run", "stable", "rustc"]
+    compiler = ["rustc"] if metal else ["rustup", "run", CHANNEL, "rustc"]
     result = {"target": args.target, "profile": "release", "commit": commit,
               "build": build, "artifact_sha256": identity,
               "toolchain": subprocess.check_output([*compiler, "--version"], text=True).strip(),
@@ -553,7 +554,7 @@ def main():
         web = build_proving_web()
     binary = args.binary.resolve() if metal else web / "v1_game_bg.wasm"
     identity = digest(binary)
-    compiler = ["rustc"] if metal else ["rustup", "run", "stable", "rustc"]
+    compiler = ["rustc"] if metal else ["rustup", "run", CHANNEL, "rustc"]
     record = {"target": args.target, "profile": "release", "commit": commit, "build": BUILDS[args.target],
               "toolchain": subprocess.check_output([*compiler, "--version"], text=True).strip(),
               "binary_sha256": identity, "runs": [], "take_started_unix_ns": []}

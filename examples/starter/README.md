@@ -14,7 +14,7 @@ On a Mac, from the repository root:
 ./dev starter
 ```
 
-If this is a fresh checkout, first run `rustup run stable cargo fetch --locked` once (see
+If this is a fresh checkout, first run `./dev cargo fetch --locked` once (see
 [CONTRIBUTING](../../CONTRIBUTING.md)). `./dev starter` is `./dev scene examples/starter`, which:
 
 1. builds `thrum-starter` and the `thrum-cook` cooker in release mode;
@@ -101,9 +101,9 @@ After that first run, rebuild, format and lint without opening a window (before 
 package is not in `Cargo.lock` yet):
 
 ```sh
-rustup run stable cargo build --locked --release -p thrum-<name>
-rustup run stable cargo fmt -p thrum-<name>
-rustup run stable cargo clippy --locked -p thrum-<name> --all-targets -- -D warnings
+./dev cargo build --locked --release -p thrum-<name>
+./dev cargo fmt -p thrum-<name>
+./dev cargo clippy --locked -p thrum-<name> --all-targets -- -D warnings
 ```
 
 Count your lines after formatting, since rustfmt can add some.
@@ -177,10 +177,9 @@ every capture, and `game.observe_look()` returns it:
 thrum-starter: reconstruction MetalFX, occlusion screen-space, bounced light probes, reflections screen-space, bloom on; AppleTile recipe
 ```
 
-Probes need hardware rays, which Chrome does not offer yet. On a Mac they also need every part of the scene to give
-the rays its geometry: cooked meshes, water and clouds do, while a custom contribution such as the mirror pool in
-`examples/clearing` does not unless it implements `supports_candidate_preparation`. The printed line then names the
-reason, as in `bounced light screen-space (no probes: RayStructure(UnsupportedContribution))`.
+Probes need hardware rays, which Chrome does not offer yet. The printed line then names the reason, as in
+`bounced light screen-space (no probes: RayStructure(MissingRayQuery))`. A custom contribution such as the mirror pool in
+`examples/clearing` leaves them on. The rays meet only what is offered to them, as cooked meshes, water and clouds are.
 
 At night the sky is black unless the scene asks for `.with_nightglow()`, which opens the exposure to starlight and
 so over-exposes anything a lamp lights.
@@ -301,8 +300,8 @@ Wasm, cooks and watches `assets/`, and serves the page and asset store on loopba
 Install the matching tools first, from the repository root:
 
 ```sh
-rustup target add --toolchain stable wasm32-unknown-unknown
-rustup run stable cargo install wasm-bindgen-cli --version 0.2.129 --locked
+rustup target add wasm32-unknown-unknown
+./dev cargo install wasm-bindgen-cli --version 0.2.129 --locked
 ```
 
 Keep the scene command running while the page is open; Ctrl-C stops both servers and the watcher.
@@ -410,7 +409,7 @@ shells. Its Rust package owns the world, scene, cooked font and interface. Its
    paths, executable and bundle ID with your own values.
 
    ```sh
-   rustup target add --toolchain stable aarch64-apple-ios-sim
+   rustup target add aarch64-apple-ios-sim
    crates/thrum-app/ios/build-simulator.sh my-game-ios examples/my-game-ios/ios target/my-game-ios-sim
    xcrun simctl install booted target/my-game-ios-sim/MyGame.app
    xcrun simctl launch booted org.example.my-game

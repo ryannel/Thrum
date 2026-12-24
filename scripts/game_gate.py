@@ -19,6 +19,7 @@ import tempfile
 
 import shape_rules
 import thrum_projects
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -126,7 +127,7 @@ def run(args, engine=ROOT):
                            CARGO_BUILD_BUILD_DIR=target, RUSTC_WRAPPER="",
                            THRUM_GAME_REVISION=record["game_revision"],
                            THRUM_ENGINE_REVISION=record["engine_revision"])
-                cargo = ["rustup", "run", "stable", "cargo"]
+                cargo = ["rustup", "run", CHANNEL, "cargo"]
                 # Verify compilation against this engine checkout before running any command:
                 # `test` and games without scripts/game.py build binaries; game.py commands check
                 # first so compile failures still exit 6 with a truthful build_exit_code.

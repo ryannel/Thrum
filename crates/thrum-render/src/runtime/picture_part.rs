@@ -68,7 +68,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 self.scene.reflections != ReflectionsRequest::Off,
                 self.reflections_selection().method.is_some(),
             ),
-            PicturePart::LampShadows => (self.scene.lamp_shadows, self.shadow_selection().lamps),
+            PicturePart::LampShadows => (
+                self.scene.lamp_shadows,
+                self.shadow_selection().lamps.is_some(),
+            ),
             PicturePart::Bloom => (self.camera_chain_selection().bloom, true),
         };
         match (asked, drawn) {

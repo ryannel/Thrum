@@ -5,13 +5,14 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def environment():
     env = dict(os.environ, RUSTC_WRAPPER='')
-    rustc = subprocess.check_output(['rustup', 'which', '--toolchain', 'stable', 'rustc'], text=True).strip()
+    rustc = subprocess.check_output(['rustup', 'which', '--toolchain', CHANNEL, 'rustc'], text=True).strip()
     env.update(RUSTC=rustc, PATH=str(Path(rustc).parent) + os.pathsep + env['PATH'])
     return env
 

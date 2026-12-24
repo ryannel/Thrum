@@ -1,5 +1,8 @@
 mod catalog;
 pub(crate) mod hands;
+#[cfg(test)]
+#[cfg(feature = "play")]
+mod held_tests;
 
 use super::recording::DevEdit;
 use std::collections::{BTreeMap, HashMap};
@@ -130,7 +133,7 @@ impl TestGame {
             return false;
         };
         for Envelope { id, request } in link.receive() {
-            if let Request::Picture { step } = request
+            if let Request::Picture { step, minds } = request
                 && self.hosted
                 && self
                     .dev_link
@@ -148,6 +151,7 @@ impl TestGame {
                 let link = self.dev_link.as_mut().expect("attached tool");
                 link.picture = Some(id);
                 link.picture_steps = step;
+                link.picture_minds = minds;
                 continue;
             }
             if let Request::CodeReload { library, pass } = request {
@@ -298,6 +302,15 @@ impl TestGame {
             return Ok(());
         }
         let steps = std::mem::take(&mut link.picture_steps);
+        self.dev_step(steps)
+    }
+
+    /// Run the ticks a picture asked for before it is drawn at all, for one that shows what the ticks
+    /// leave the walkers with in mind.
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(super) fn step_for_minds(&mut self) -> Result {
+        let link = self.dev_link.as_mut().filter(|link| link.picture_minds);
+        let steps = link.map_or(0, |link| std::mem::take(&mut link.picture_steps));
         self.dev_step(steps)
     }
 
@@ -1824,6 +1837,13 @@ impl TestGame {
             }
         }
         (counts.into_values().collect(), unassigned)
+    }
+
+    /// Everything that is in the world.
+    #[cfg(feature = "play")]
+    pub(super) fn dev_lives(&self) -> Vec<Entity> {
+        let world = self.runtime.read();
+        lives(&world).map(|(entity, _)| entity).collect()
     }
 
     pub(super) fn dev_origin(&self, world: &WorldRead<'_>, handle: Handle) -> Option<u128> {

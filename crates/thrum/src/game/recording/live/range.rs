@@ -72,6 +72,7 @@ impl TestGame {
                 tick: entry.tick,
                 digest: entry.digest,
                 input: entry.input.clone(),
+                tool_hold: entry.tool_hold,
                 screen_events: Vec::new(),
             });
             while game.committed_tick().saturating_add(1) < tick {

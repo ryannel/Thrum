@@ -113,32 +113,6 @@ fn an_event_sound_is_heard_once() -> Result {
     Ok(())
 }
 
-/// The multiplayer harness has the prediction: the SDK's lib tests run with matches compiled in.
-#[test]
-fn a_predicted_event_sound_is_not_played_again_on_host_confirmation() {
-    let Ok(fixture) = std::env::var("THRUM_SDK_MATCH_DEV_FIXTURE") else {
-        panic!("THRUM_SDK_MATCH_DEV_FIXTURE: the sdk-match-dev-fixture setup script builds it");
-    };
-    let output = std::process::Command::new(fixture)
-        .args([
-            "--exact",
-            "game::multiplayer::harness::tests::sound::a_predicted_hit_sound_plays_once_through_confirmation",
-            "--nocapture",
-        ])
-        .output()
-        .expect("run the SDK's match rehearsal");
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
-        output.status.success() && stdout.contains("1 passed"),
-        "{stdout}\n{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert!(
-        stdout.contains("predicted hit sound played once"),
-        "{stdout}"
-    );
-}
-
 fn burst(sound: SoundAsset, limit: Option<u16>) -> (thrum::TestGame, Arc<Mutex<u32>>) {
     let plays = Arc::new(Mutex::new(0_u32));
     let wanted = Arc::clone(&plays);

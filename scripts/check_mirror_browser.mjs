@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Cdp, hardware, waitFor, cleanup, serve } from './check_v1_browser.mjs';
 import { captureReceiver } from './browser_capture_receiver.mjs';
+import { CHANNEL } from './rust_compiler.mjs';
 
 const mode = process.argv[3];
 assert(process.argv[2] === '--case' && ['view', 'inspection', 'clearing'].includes(mode));
@@ -15,7 +16,7 @@ const output = path.resolve(process.env.THRUM_MIRROR_OUTPUT ?? `tmp/scene-views-
 await fs.mkdir(output, { recursive: true });
 const probeFiles = new Map();
 if (mode === 'view') {
-  const rustc = execFileSync('rustup', ['which', '--toolchain', 'stable', 'rustc'], { encoding: 'utf8' }).trim();
+  const rustc = execFileSync('rustup', ['which', '--toolchain', CHANNEL, 'rustc'], { encoding: 'utf8' }).trim();
   const env = { ...process.env, PATH: `${path.dirname(rustc)}:${process.env.PATH}` };
   const messages = execFileSync('cargo', ['test', '--no-run', '--locked', '--offline', '--release',
     '-p', 'mirror-scene', '--test', 'pool_gpu', '--target', 'wasm32-unknown-unknown',

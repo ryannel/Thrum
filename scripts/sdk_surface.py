@@ -65,7 +65,8 @@ def document(crate, directory=ROOT, target=None, *, features=()):
            "--document-private-items", "--document-hidden-items"], directory,
           env=env)
     with (Path(metadata["target_directory"]) / "doc" / f'{name.replace("-", "_")}.json').open() as source:
-        result = json.load(source)
+        # A game reaches the engine's own crate as `thrum`.
+        result = json.loads(source.read().replace('"thrum_engine"', '"thrum"'))
     if result["format_version"] != RUSTDOC_FORMAT:
         raise ValueError(f"rustdoc JSON format {result['format_version']}, expected {RUSTDOC_FORMAT}")
     return result

@@ -95,9 +95,12 @@ pub(crate) fn prepare(
 )]
 pub(crate) fn sample(view: &SyntheticView, pixels: &[u8], point: Vec3) -> [u8; 3] {
     let clip = Mat4::from_cols_array_2d(&view.view_proj_columns()) * point.extend(1.0);
+    assert!(
+        clip.x.abs() < clip.w && clip.y.abs() < clip.w,
+        "{point:?} is out of the picture"
+    );
     let x = ((0.5 + 0.5 * clip.x / clip.w) * EXTENT as f32) as usize;
     let y = ((0.5 - 0.5 * clip.y / clip.w) * EXTENT as f32) as usize;
-    assert!(x < EXTENT as usize && y < EXTENT as usize);
     let offset = (y * EXTENT as usize + x) * 4;
     pixels[offset..offset + 3].try_into().expect("RGB")
 }

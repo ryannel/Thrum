@@ -13,6 +13,7 @@ import time
 import background_launch
 import session_sockets as sockets
 import sim2d_conformance as conformance
+from rust_compiler import CHANNEL
 
 ROOT = conformance.ROOT
 SCRATCH = ROOT / "tmp/session-windowed"
@@ -23,13 +24,13 @@ EXTENT = (640, 360)
 def build(target, output):
     wasm = target == sockets.CHROME
     target_dir = ROOT / "target" / ("session-windowed-wasm" if wasm else "session-windowed")
-    args = ["rustup", "run", "stable", "cargo", "build", "--locked", "--offline", "--release", "-p", "match-proof",
+    args = ["rustup", "run", CHANNEL, "cargo", "build", "--locked", "--offline", "--release", "-p", "match-proof",
             "--features", "windowed", "--target-dir", str(target_dir)]
     if wasm:
         args += ["--lib", "--target", "wasm32-unknown-unknown"]
     else:
         args += ["--bin", "match-proof"]
-    env = dict(os.environ, RUSTC=conformance.command(["rustup", "which", "rustc", "--toolchain", "stable"]).strip(), RUSTC_WRAPPER="")
+    env = dict(os.environ, RUSTC=conformance.command(["rustup", "which", "rustc", "--toolchain", CHANNEL]).strip(), RUSTC_WRAPPER="")
     subprocess.run(args, cwd=ROOT, env=env, check=True)
     if wasm:
         output.mkdir()

@@ -5,7 +5,9 @@
 use proc_macro::TokenStream;
 use proc_macro2::{Ident, TokenStream as Tokens};
 use quote::{format_ident, quote};
-use syn::{Data, DeriveInput, Fields, Member, parse_macro_input, spanned::Spanned};
+use syn::{
+    Data, DeriveInput, Fields, Member, ext::IdentExt as _, parse_macro_input, spanned::Spanned,
+};
 
 mod bindings;
 mod looks;
@@ -442,6 +444,17 @@ fn touch_binding_tokens(expr: &syn::Expr) -> Option<Tokens> {
     }
 }
 
+/// The name a field is written with in RON, which has no `r#`, or none for one of a tuple.
+fn authored_name(field: &syn::Field) -> Tokens {
+    field.ident.as_ref().map_or_else(
+        || quote!(::core::option::Option::None),
+        |name| {
+            let name = name.unraw().to_string();
+            quote!(::core::option::Option::Some(#name))
+        },
+    )
+}
+
 fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
     let Data::Struct(shape) = &input.data else {
         return None;
@@ -449,20 +462,7 @@ fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
     let type_name = &input.ident;
     let members = members(&shape.fields);
     let types = types(&shape.fields);
-    let form = match &shape.fields {
-        Fields::Named(named) => {
-            let names = named
-                .named
-                .iter()
-                .map(|field| field.ident.as_ref().expect("named field"));
-            quote!(::thrum::__derive::ContentShape::Named(&[#(stringify!(#names)),*]))
-        }
-        Fields::Unnamed(tuple) => {
-            let count = tuple.unnamed.len();
-            quote!(::thrum::__derive::ContentShape::Tuple(#count))
-        }
-        Fields::Unit => quote!(::thrum::__derive::ContentShape::Unit),
-    };
+    let form = content::shape(&shape.fields);
     let read = members
         .iter()
         .zip(types)
@@ -470,15 +470,31 @@ fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
         .map(|(index, (member, ty))| {
             let field = quote!((&&::thrum::__derive::SceneField::<#ty>::default()));
             match member {
-                Member::Named(name) => quote!(#field.named(&fields, stringify!(#name))?),
+                Member::Named(name) => {
+                    let name = name.unraw().to_string();
+                    quote!(#field.named(&fields, #name)?)
+                }
                 Member::Unnamed(_) => quote!(#field.indexed(&fields, #index)?),
             }
         });
     let value = construct(quote!(Self), &shape.fields, &members, read);
+    let fields = shape.fields.iter().map(|field| {
+        let ty = &field.ty;
+        let name = authored_name(field);
+        let written = quote!(#ty).to_string().replace(' ', "");
+        quote!((&&::thrum::__derive::SceneField::<#ty>::default()).describe(#name, #written))
+    });
     Some(quote! {
+        fn __fields() -> ::std::vec::Vec<::thrum::__derive::AuthoredField> {
+            use ::thrum::__derive::ReadSceneField as _;
+            ::std::vec![#(#fields),*]
+        }
+
+
         fn __authored(text: &str) -> ::thrum::Result<Self> {
             use ::thrum::__derive::ReadSceneField as _;
             let fields = ::thrum::__derive::ContentInput::new(text).fields(stringify!(#type_name), #form)?;
+            fields.check(#form)?;
             Ok(#value)
         }
     })
@@ -857,7 +873,6 @@ fn data_codec(input: &DeriveInput) -> syn::Result<Option<syn::Path>> {
 /// What a player's saves know of a declaration beside its fields' types: the names of its variants and fields.
 fn saved_shape(input: &DeriveInput) -> syn::Result<String> {
     use std::fmt::Write as _;
-    use syn::ext::IdentExt as _;
 
     let names = |fields: &Fields| -> String {
         let names: Vec<_> = members(fields)

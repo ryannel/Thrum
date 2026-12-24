@@ -14,6 +14,7 @@ import tempfile
 from statistics import median
 
 import v1_simulator_route
+from rust_compiler import CHANNEL
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,7 +55,7 @@ def mac_binary(*, cook=False, counters=False, crowd=False, build_env=None):
         targets += ["--features", feature]
     if cook:
         targets += ["-p", "thrum-cook", "--bin", "thrum-cook"]
-    run("rustup", "run", "stable", "cargo", "build", "--locked", "--offline", "--release",
+    run("rustup", "run", CHANNEL, "cargo", "build", "--locked", "--offline", "--release",
         *targets, env=env, timeout=900)
     return Path(env["CARGO_TARGET_DIR"]) / "release" / package, env
 
@@ -780,7 +781,7 @@ def main():
     if args.check == "wgpu-pin":
         from apple_wgpu_pin import verify
 
-        pins = {name: verify(ROOT, name) for name in (args.crate or ["wgpu-hal", "wgpu-core"])}
+        pins = {name: verify(ROOT, name) for name in (args.crate or ["wgpu-hal", "wgpu-core", "raw-window-metal"])}
         print(json.dumps(pins, indent=2))
         return
     if args.target is None:

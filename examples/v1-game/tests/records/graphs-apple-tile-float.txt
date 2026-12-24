@@ -265,7 +265,7 @@ V1 surface present
 +   texture 32x24 Rgba16Float, persistent undefined on entry (retained/imported/history), to effect before tone 4: cloud internal field
 +   volume 64x64x64 7 mips Rgba8Unorm, imported (transient descriptor requires one layer and mip), here only
 +   buffer 12300 bytes, imported, here only
-+   buffer 416 bytes, imported, to effect before tone 4: cloud internal field
++   buffer 432 bytes, imported, to effect before tone 4: cloud internal field
 + effect after 2: cloud resolve
 +   texture 32x24 Rgba16Float, history (retained/imported/history), here only
 +   texture 32x24 Rgba16Float, history (retained/imported/history), to effect after 3: cloud compose

@@ -16,6 +16,7 @@ from copy import deepcopy
 
 import device_lock
 import simulator_lifecycle
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRATCH = ROOT / "tmp/sim2d"
@@ -57,7 +58,7 @@ def identity():
             "dirty": bool(command(["git", "status", "--porcelain"])),
             "utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "machine": platform.platform(), "load": os.getloadavg(),
-            "rustc": command(["rustup", "run", "stable", "rustc", "--version"]).strip()}
+            "rustc": command(["rustup", "run", CHANNEL, "rustc", "--version"]).strip()}
 
 
 def build_settings(manifest, lock, packages):
@@ -106,9 +107,9 @@ def runner_graph(tree, packages):
 
 def source_inputs(edges="normal,build"):
     """Portable, inspectable inputs of the package-scoped runner build."""
-    metadata = json.loads(command(["rustup", "run", "stable", "cargo", "metadata", "--locked", "--offline", "--format-version", "1"]))
+    metadata = json.loads(command(["rustup", "run", CHANNEL, "cargo", "metadata", "--locked", "--offline", "--format-version", "1"]))
     packages = {p["id"]: p for p in metadata["packages"]}
-    tree = command(["rustup", "run", "stable", "cargo", "tree", "--locked", "--offline", "-p", RUNNER,
+    tree = command(["rustup", "run", CHANNEL, "cargo", "tree", "--locked", "--offline", "-p", RUNNER,
                     "--target", "all", "--edges", edges, "--prefix", "depth", "--no-dedupe", "--format", "|{p}|{f}"])
     selected, graph = runner_graph(tree, packages)
     identities = {(packages[p]["name"], packages[p]["version"], packages[p]["source"]) for p in selected}
@@ -131,13 +132,13 @@ def source_key(inputs=None):
 
 
 def build(target, debug=False):
-    args = ["rustup", "run", "stable", "cargo", "build", "--locked", "--offline", "-p", RUNNER]
+    args = ["rustup", "run", CHANNEL, "cargo", "build", "--locked", "--offline", "-p", RUNNER]
     if not debug:
         args.append("--release")
     triple = {"ios-sim": "aarch64-apple-ios-sim", "chrome-webgpu": "wasm32-unknown-unknown"}.get(target)
     if triple:
         args += ["--target", triple]
-    environment = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", "stable", "rustc"]).strip())
+    environment = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", CHANNEL, "rustc"]).strip())
     environment.setdefault("RUSTC_WRAPPER", "")
     subprocess.run(args, cwd=ROOT, env=environment, check=True)
     profile = "debug" if debug else "release"
@@ -376,7 +377,7 @@ def record_trace(trace_name, destination):
 
 def allocation_counts():
     """Count optimized warmed calls; no count is a pass/fail threshold."""
-    args = ["rustup", "run", "stable", "cargo", "test", "--locked", "--offline", "--release",
+    args = ["rustup", "run", CHANNEL, "cargo", "test", "--locked", "--offline", "--release",
             "-p", "thrum-sim2d", "--test", "it", "allocations::", "--", "--nocapture"]
     output = command(args)
     counts = {name: int(count) for name, count in re.findall(r"^(.+): (\d+) allocations per warmed call$", output, re.MULTILINE)}
@@ -531,7 +532,7 @@ def sdk_costs(target):
         raise ValueError("SDK paired costs are measured on the Mac")
     inputs = source_inputs("normal,build,dev")
     measured_source = source_key(inputs)
-    command(["rustup", "run", "stable", "cargo", "build", "--locked", "--offline",
+    command(["rustup", "run", CHANNEL, "cargo", "build", "--locked", "--offline",
              "--release", "-p", RUNNER, "--example", "crowd-sdk-costs"])
     binary = ROOT / "target/release/examples/crowd-sdk-costs"
     artifact = hashlib.sha256(binary.read_bytes()).hexdigest()

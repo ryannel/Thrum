@@ -1,5 +1,7 @@
 //! Counts directory-sized allocations in windowless family rules.
 
+extern crate thrum_engine as thrum;
+
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,

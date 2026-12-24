@@ -14,6 +14,7 @@ import tempfile
 
 from sim2d_conformance import ROOT, command, device_command, identity
 import simulator_lifecycle
+from rust_compiler import CHANNEL
 
 SCRATCH = ROOT / "tmp/dynamics3d"
 FIXTURES = ROOT / "tests/fixtures/dynamics-3d"
@@ -22,7 +23,7 @@ WP3_DIGESTS = FIXTURES / "wp3-digests.txt"
 WP4_VECTORS = FIXTURES / "manifold-vectors.txt"
 WP4_DIGESTS = FIXTURES / "wp4-digests.txt"
 WP5_DIGESTS = FIXTURES / "wp5-digests.txt"
-CARGO = ["rustup", "run", "stable", "cargo"]
+CARGO = ["rustup", "run", CHANNEL, "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
 # The worlds of examples/dynamics3d-run/src/scenes.rs. Each checks its own saves and rewind.
@@ -42,7 +43,7 @@ WP4_WITNESS_KEYS = (
 
 
 def cargo_environment():
-    env = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", "stable", "rustc"]).strip())
+    env = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", CHANNEL, "rustc"]).strip())
     env.setdefault("RUSTC_WRAPPER", "")
     # An incremental build inlines nothing across crates, which triples the cost of a tick.
     env["CARGO_INCREMENTAL"] = "0"

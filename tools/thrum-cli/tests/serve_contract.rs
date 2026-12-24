@@ -3,7 +3,7 @@
 //! Each case starts the windowless host `thrum serve` builds and runs, as its own process with the
 //! contract's values in its environment, and joins it over loopback with a player's game: the same
 //! program run as a scripted peer, since a replica restores only a world of its own build. The
-//! setup script `build_sdk_serve_fixture.py` builds the program outside the case timers.
+//! setup script `build_sdk_programs.py` finds the program outside the case timers.
 
 use std::{
     io::{BufRead as _, BufReader, Write as _},
@@ -22,29 +22,15 @@ use serde_json::Value;
 
 /// The contract's bound on a host's exit after it stops.
 const STOP: Duration = Duration::from_secs(5);
+/// How long a started program may take to write its first line. The contract sets no bound, and macOS may hold
+/// a program it has not scanned for many seconds, though the setup script starts this one once beforehand.
+const START: Duration = Duration::from_secs(20);
 /// The fixture game's grace, in its description.
 const GRACE: Duration = Duration::from_secs(3);
 
 fn fixture() -> &'static Path {
     static FIXTURE: OnceLock<PathBuf> = OnceLock::new();
-    FIXTURE.get_or_init(|| {
-        if let Some(path) = std::env::var_os("THRUM_SDK_SERVE_FIXTURE") {
-            return path.into();
-        }
-        let output = Command::new("python3")
-            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/build_sdk_serve_fixture.py"))
-            .output()
-            .expect("build the windowless host");
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout)
-            .expect("a UTF-8 executable path")
-            .trim()
-            .into()
-    })
+    FIXTURE.get_or_init(|| super::sdk_programs::sdk_program("THRUM_SDK_SERVE"))
 }
 
 fn free_port() -> SocketAddr {
@@ -155,6 +141,9 @@ struct Host {
     input: Option<ChildStdin>,
     output: Option<BufReader<ChildStdout>>,
     spawned: Instant,
+    /// When its first line arrived. What the contract bounds above is counted from here, so that a slow start
+    /// is not taken for a slow end.
+    reported: Instant,
     ticket: String,
     rule_set: String,
 }
@@ -164,7 +153,8 @@ impl Host {
     fn contract(contract: Contract, folder: &Folder) -> Self {
         let (mut child, spawned) = spawn(Some(contract), folder);
         let output = BufReader::new(child.stdout.take().expect("piped output"));
-        let (first, output) = line(output, STOP);
+        let (first, output) = line(output, START);
+        let reported = Instant::now();
         let first = first.expect("a contract host reports before anything else");
         let report: Value =
             serde_json::from_str(first.trim_end()).expect("the report is one line of JSON");
@@ -191,6 +181,7 @@ impl Host {
             child,
             output: Some(output),
             spawned,
+            reported,
             ticket,
             rule_set,
         }
@@ -202,7 +193,7 @@ impl Host {
         let (mut child, spawned) = spawn(None, folder);
         let mut output = BufReader::new(child.stdout.take().expect("piped output"));
         let ticket = loop {
-            let (next, reader) = line(output, STOP);
+            let (next, reader) = line(output, START);
             output = reader;
             let next = next.expect("a hand-run host prints its ticket");
             if let Some(ticket) = next.trim_end().strip_prefix("Match ticket serve/") {
@@ -214,6 +205,7 @@ impl Host {
             child,
             output: Some(output),
             spawned,
+            reported: Instant::now(),
             ticket,
             rule_set: rule_set.to_owned(),
         }
@@ -359,7 +351,7 @@ fn binds_its_port_reports_first_and_ends_after_the_empty_time() {
     };
     let (mut child, _) = spawn(Some(held), &folder);
     let output = BufReader::new(child.stdout.take().expect("piped output"));
-    let (first, _output) = line(output, STOP);
+    let (first, _output) = line(output, START);
     assert_eq!(first, None, "a host that could not bind reported");
     assert!(!child.wait().expect("host status").success());
     drop(holder);
@@ -367,7 +359,7 @@ fn binds_its_port_reports_first_and_ends_after_the_empty_time() {
     // Given a free port it binds it and reports first, and ends itself when nobody joins.
     let contract = Contract::on_a_free_port(1, 30);
     let mut host = Host::contract(contract, &folder);
-    let reported = host.spawned.elapsed();
+    let reported = host.reported - host.spawned;
     // SESSION refuses a game of another identity, which holds no seat. A game of the reported
     // identity is admitted in every other case.
     let mut other = host.rule_set.clone().into_bytes();
@@ -379,7 +371,7 @@ fn binds_its_port_reports_first_and_ends_after_the_empty_time() {
     assert!(status.success(), "{status}");
     let empty = Duration::from_secs(contract.empty);
     assert!(
-        ended >= empty && ended < empty + STOP,
+        ended >= empty && ended < reported + empty + STOP,
         "an empty host ended at {ended:?}"
     );
     assert!(folder.files().is_empty(), "a contract host wrote a file");
@@ -457,7 +449,11 @@ fn the_longest_time_stops_the_match_with_input_open_and_a_player_seated() {
     assert!(host.input.is_some(), "the input stays open throughout");
     let (status, ended) = host.exit(longest + STOP);
     assert!(status.success(), "{status}");
-    assert!(ended < longest + STOP, "exited at {ended:?}");
+    let reported = host.reported - host.spawned;
+    assert!(
+        ended < reported + longest + STOP,
+        "exited at {ended:?}, reported at {reported:?}"
+    );
     println!("The longest time told the seated player {end} at {told:?}; exited at {ended:?}");
 }
 
@@ -475,13 +471,16 @@ fn contract_hosts_keep_saves_in_memory_beside_a_hand_run_folder() {
     peer.seated();
     assert!(!peer.offers_continue(), "an empty folder has no checkpoint");
     assert_eq!(peer.start(), (1, 1));
+    // A save is written beside its name and then given it.
+    let names = |files: &[(String, _)]| files.iter().map(|(name, _)| name.clone()).collect();
     thrum_test_support::wait::until("the hand-run host saves", STOP, || {
-        (folder.files().len() >= 2).then_some(())
+        let names: Vec<_> = names(&folder.files());
+        (names == ["auto.save", "tally.save"]).then_some(())
     });
     drop(peer);
     drop(by_hand);
     let saved = folder.files();
-    let names: Vec<_> = saved.iter().map(|(name, _)| name.as_str()).collect();
+    let names: Vec<_> = names(&saved);
     assert_eq!(names, ["auto.save", "tally.save"]);
 
     // Two contract hosts at once, then a third on the port the first held. Each offers Start

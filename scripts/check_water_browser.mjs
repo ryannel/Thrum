@@ -11,6 +11,7 @@ import {installWasmReceipt,readWasmReceipt} from './wasm_receipt.mjs';
 import {waterOverlayWitness} from './water_overlay_witness.mjs';
 import {weatherRoute, applyReplayEdit, capturePassage, measurePassage} from './weather_passage.mjs';
 import {mirrorWitness} from './water_mirror_witness.mjs';
+import { CHANNEL } from './rust_compiler.mjs';
 
 const mode = process.argv[process.argv.indexOf('--case') + 1];
 if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','river-all','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls','rain-slanted-shelter','rain-moving-boat','under','under-light','clouds','mirror','passage'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|river-all|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|rain-all|rain-controls|rain-slanted-shelter|rain-moving-boat|under|under-light|clouds|mirror|passage');
@@ -872,8 +873,8 @@ async function inspectChannelRipples(evaluate) {
 }
 
 async function inspectIsland(evaluate, result) {
-  const rustc=execFileSync('rustup',['which','--toolchain','stable','rustc'],{encoding:'utf8'}).trim();
-  const oracle=JSON.parse(execFileSync('rustup',['run','stable','cargo','run','--quiet','--release',
+  const rustc=execFileSync('rustup',['which','--toolchain',CHANNEL,'rustc'],{encoding:'utf8'}).trim();
+  const oracle=JSON.parse(execFileSync('rustup',['run',CHANNEL,'cargo','run','--quiet','--release',
     '--locked','--offline','-p','water-scene','--example','map_oracle'],{
     maxBuffer:8<<20,env:{...process.env,PATH:path.dirname(rustc)+path.delimiter+process.env.PATH,RUSTC_WRAPPER:''}
   }));
@@ -994,9 +995,9 @@ async function inspectSurf(evaluate,result,frame) {
     const [width,height,layers]=Array.isArray(size)?size:[size.width,size.height,size.depthOrArrayLayers];
     assert(Math.max(width,height)<=limits.maxTextureDimension2D&&layers<=limits.maxTextureArrayLayers,'surf texture exceeds portable limits');
   }
-  const rustc=execFileSync('rustup',['which','--toolchain','stable','rustc'],{encoding:'utf8'}).trim();
+  const rustc=execFileSync('rustup',['which','--toolchain',CHANNEL,'rustc'],{encoding:'utf8'}).trim();
   const time=(frame.tick-1+frame.alpha)/60;
-  const oracle=JSON.parse(execFileSync('rustup',['run','stable','cargo','run','--quiet','--release',
+  const oracle=JSON.parse(execFileSync('rustup',['run',CHANNEL,'cargo','run','--quiet','--release',
     '--locked','--offline','-p','water-scene','--example','surf_oracle'],{
     input:JSON.stringify({time,nodes}),maxBuffer:16<<20,
     env:{...process.env,PATH:path.dirname(rustc)+path.delimiter+process.env.PATH,RUSTC_WRAPPER:''}
@@ -1674,8 +1675,8 @@ try {
       'the physical incident meter must halve the measured light with a half factor');
     result.extent=[width,height];
   }else if(mode==='under'){
-    const rustc=execFileSync('rustup',['which','--toolchain','stable','rustc'],{encoding:'utf8'}).trim();
-    const oracle=JSON.parse(execFileSync('rustup',['run','stable','cargo','run','--quiet','--release',
+    const rustc=execFileSync('rustup',['which','--toolchain',CHANNEL,'rustc'],{encoding:'utf8'}).trim();
+    const oracle=JSON.parse(execFileSync('rustup',['run',CHANNEL,'cargo','run','--quiet','--release',
       '--locked','--offline','-p','water-scene','--example','lens_oracle'],{
       env:{...process.env,PATH:path.dirname(rustc)+path.delimiter+process.env.PATH,RUSTC:rustc}
     }));
@@ -2383,8 +2384,8 @@ try {
     await capture('island',10000-now);
     await inspectIsland(evaluate,result);
   } else if(mode==='first-frame'||mode==='frames'){
-    const rustc=execFileSync('rustup',['which','--toolchain','stable','rustc'],{encoding:'utf8'}).trim();
-    execFileSync('rustup',['run','stable','cargo','build','--release','--locked','--offline','-p','water-scene','--example','field_oracle'],{stdio:'inherit',env:{...process.env,PATH:path.dirname(rustc)+path.delimiter+process.env.PATH,RUSTC_WRAPPER:''}});
+    const rustc=execFileSync('rustup',['which','--toolchain',CHANNEL,'rustc'],{encoding:'utf8'}).trim();
+    execFileSync('rustup',['run',CHANNEL,'cargo','build','--release','--locked','--offline','-p','water-scene','--example','field_oracle'],{stdio:'inherit',env:{...process.env,PATH:path.dirname(rustc)+path.delimiter+process.env.PATH,RUSTC_WRAPPER:''}});
     await capture('first',0,true);
     if(mode==='frames'){
       await capture('between',1000/240,true);await capture('repeat',0,true);const beforeHide=await capture('next',1000/120,true);

@@ -59,6 +59,7 @@ const TIERS: &[(&str, &str)] = &[
         "audio-module",
         "the Mac's and Chrome's sound mixes, sample for sample",
     ),
+    ("page-sound", "a game's page in Chrome, listened to"),
 ];
 
 /// The last result of each tier that was asked for, beside the build output it judged.
@@ -99,6 +100,7 @@ fn run_tier(root: &Path, tier: &str, only: &[String]) -> Result<Judged, Box<dyn 
         "pictures" => pictures::run(root, only),
         "cross-target" => command("bash", &["scripts/check_cross_target.sh"]),
         "audio-module" => command(&python_executable(), &["scripts/audio.py", "module"]),
+        "page-sound" => command(&python_executable(), &["scripts/page_sound.py"]),
         other => Err(format!("no slow tier is named {other:?}").into()),
     }
 }

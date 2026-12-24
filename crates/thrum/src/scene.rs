@@ -1,11 +1,8 @@
-use std::{
-    any::{TypeId, type_name},
-    marker::PhantomData,
-    sync::Arc,
-};
+use std::{any::TypeId, marker::PhantomData, sync::Arc};
 
 use crate::{
     Error, PhaseType, Resource, Result, SceneType, Seconds,
+    names::type_name,
     rule::{Invocation, ReadFunction, Rule, RuleShape, Rules, Scheduling},
     runtime::ValueRef,
 };
@@ -46,6 +43,7 @@ pub(crate) struct SceneNames {
     pub(crate) id: TypeId,
     pub(crate) phase_values: Vec<ValueRef>,
     pub(crate) authored: fn(&str) -> Result<ValueRef>,
+    pub(crate) fields: fn() -> Vec<authored::AuthoredField>,
     pub(crate) schema: u128,
     #[cfg(feature = "dev")]
     pub(crate) shape: fn() -> crate::dev::FieldValue,
@@ -108,6 +106,7 @@ pub(crate) struct Definition {
     pub(crate) accepts: std::collections::BTreeMap<TypeId, &'static str>,
     pub(crate) deals: Vec<crate::__derive::Deal>,
     pub(crate) shader: Option<ShaderAsset>,
+    pub(crate) models: Vec<crate::ModelAsset>,
     pub(crate) camera: Option<crate::Camera2d>,
     pub(crate) camera3d: Option<crate::Camera3d>,
     pub(crate) sky: Option<crate::Sky>,
@@ -389,6 +388,19 @@ impl<S: SceneType> Scene<S> {
         self.definition.accepts.insert(kind, name);
     }
 
+    /// Name models that this scene shows after it has begun, such as what a rule spawns. The models
+    /// that stand in a scene as it begins need no naming, and neither do those of a prefab. The
+    /// scene waits for the models it names, and they are fetched while the scene before it runs.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const CRATE: ModelAsset = ModelAsset::new("props/crate", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+    /// Scene::<()>::default().models([CRATE]);
+    /// ```
+    pub fn models(&mut self, models: impl IntoIterator<Item = crate::ModelAsset>) {
+        self.definition.models.extend(models);
+    }
+
     /// Register the named functions that deal this scene's offers.
     ///
     /// ```
@@ -438,15 +450,20 @@ impl<S: SceneType> Scene<S> {
         self.definition.sky = Some(sky);
     }
 
-    /// Lay the ground a 3D scene stands on.
+    /// Lay the ground a 3D scene stands on: level to the horizon, or a [`Terrain`](crate::Terrain).
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// let mut scene = thrum::Scene::<()>::default();
-    /// scene.ground(Ground::flat().material(Color::GREEN).on(Layer::new("ground")));
+    /// const GROUND: Layer = Layer::new("ground");
+    /// const LAND: Noise = Noise::new(3);
+    /// fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 200) * 20 }
+    /// let mut yard = thrum::Scene::<()>::default();
+    /// yard.ground(Ground::flat().material(Color::GREEN).on(GROUND));
+    /// let mut valley = thrum::Scene::<()>::default();
+    /// valley.ground(Terrain::shaped(1_024, 1, height).material(SoilAsset::GRASS).on(GROUND));
     /// ```
-    pub fn ground(&mut self, ground: crate::Ground) {
-        self.definition.ground = Some(ground);
+    pub fn ground(&mut self, ground: impl Into<crate::Ground>) {
+        self.definition.ground = Some(ground.into());
     }
 
     /// Say what the place of this 3D scene does to its sounds. The screen's `Screen<Acoustics>`
@@ -585,6 +602,37 @@ impl<S: SceneType> Scene<S> {
         self.definition.resources.push(physics);
     }
 
+    /// Give this scene weather: the clouds, the wind and the rain that it opens under.
+    ///
+    /// Rules read it as `Res<Weather>` and change it as `ResMut<Weather>`.
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().weather(Weather::fair().wind(vec3(0, 0, 8)));
+    /// ```
+    pub fn weather(&mut self, weather: crate::Weather) {
+        self.definition
+            .resources
+            .retain(|known| known.any().downcast_ref::<crate::Weather>().is_none());
+        self.definition.resources.push(Arc::new(weather));
+    }
+
+    /// Set how the scene's walkers are worked out: how many of them steer every tick. A scene that
+    /// names `walkers3d::step` and sets nothing steers the 400 nearest a player every tick.
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().walkers3d(Walkers3d::default().in_full(800));
+    /// ```
+    pub fn walkers3d(&mut self, walkers: crate::walkers3d::Walkers3d) {
+        let walkers: ValueRef = Arc::new(walkers);
+        self.definition.resources.retain(|known| {
+            known
+                .any()
+                .downcast_ref::<crate::walkers3d::Walkers3d>()
+                .is_none()
+        });
+        self.definition.resources.push(walkers);
+    }
+
     /// Describe the glyphs of maps loaded in this scene.
     ///
     /// ```
@@ -692,6 +740,7 @@ impl<S: SceneType> Scene<S> {
             image: crate::runtime::image::read_value::<S>,
             phase_values: std::mem::take(&mut self.definition.phase_values),
             authored: |text| S::__authored(text).map(|value| -> ValueRef { Arc::new(value) }),
+            fields: S::__fields,
         };
         Ok((names, self.definition))
     }

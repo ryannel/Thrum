@@ -15,19 +15,25 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **A 3D game can be written with the public crate.** `thrum new --template 3d` and `--template first-person` each start a
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in shapes and
   materials, [glTF models](../sdk/models.md) with their materials and clips, [people who walk](../sdk/figures.md) with planted
-  feet as a rule moves them, a look that turns with the mouse, a stick or a
-  finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
+  feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that turns with the mouse, a stick or a
+  finger, levels, [hills with soils](../sdk/worlds.md), characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
-  It is drawn with the standard look, with lamps and a sky that can be hazy, dusk or night
-  ([light a 3D scene](../sdk/light3d.md)).
+  It is drawn with the standard look, with lamps that stop at walls on every device and a sky that can be hazy, dusk or
+  night ([light a 3D scene](../sdk/light3d.md)). It holds an even rate by itself, and says which part of the picture gave way.
 - **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
   installed tool and its book, went from an empty folder to a finished marble course in 36 minutes: rigid bodies, sound,
   checkpoints, a saved best time and seven tests, on a Mac that other builds kept busy.
 - **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
   glTF model is drawn with its own materials.
+- **A game names one crate, and the engine is compiled once for every game on a Mac.** One line in `Cargo.toml` names a
+  revision, or a checkout whose edits then show in every game that names it. There are no features to choose and nothing to
+  patch, a game may add any crate beside the engine, and a page is refused only a second `wasm-bindgen`
+  ([the manifest](../sdk/manifest.md)).
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
 - **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
   name or a question, and a wrong request is refused with the field at fault and what it may be.
+- **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
+  a pad, with no window, no sound and none of the player's own saves.
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
   window, and any play of it opens in the trace, in an agent's session and on the review page.
 - **Checks follow the change.** `./dev quick` checks an edit while you work, `./dev check` runs once before a push, and
@@ -44,10 +50,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Light | Lamps stop at walls on devices without rays too, and a room is lit in its first picture | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
-| Rate | A scene holds the screen's rate by itself, full screen at 120 Hz included, at two thirds of the screen's size or more | The same scenes and the templates, full screen, with what gave way named by `thrum mcp` |
+| Light | Bounced light on devices without rays. In Chrome a person in front of a lamp is nearly black, and a sealed room still takes the sky's light | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
+| Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Feet that hold on anyone's clips, jump clips, waving, holding and looking ([design](next/people.md)) | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Weather, lakes, rivers, rain and woods as SDK calls ([design](next/world.md)) | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there. Things under a closed deck of cloud as bright as that sky lights them, and cloud shaders that compile in seconds, where the first start in Chrome takes a minute | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -56,22 +62,22 @@ built. Its first part is the book page, which moves to `docs/sdk/` as its slices
 
 ### 2. See every change in under a second
 
-*Ambition 3. Measured on 23 December 2026 with `scripts/iteration_bench.py`, on a 14-core Mac that other builds held at
-a load of 90, as medians: 3.5 s to a new game's first picture, 0.6 s from a saved rule or frame function to the picture
-and 0.2 s from a saved look. With 12 more compilers running: 3.9 s, 0.8 to 0.9 s and 0.3 s. The first game on an engine
-revision builds the engine, in 3 to 4 minutes. At a load of 11 a new game takes 2.1 s and a saved rule 0.3 s. At 130 to
-180 they take 5 to 7 s and 0.7 to 1.6 s. For the engine, `./dev quick` takes 26 to 52 s after a one-function renderer edit
-at a load of 31 to 42. The whole of `./dev check` takes 2 to 4 minutes at a load of 17 to 27, where it took 47, and the long
-tests take 7 to 12, where they took 45.*
+*Ambition 3. Measured with `scripts/iteration_bench.py` on a 14-core Mac, as medians. On 24 December 2026, beside builds
+that held it at a load of 22 to 36: 1.7 s to a new game's first picture, 0.5 s from a saved rule or frame function to
+the picture and 0.1 s from a saved look. The day before, at a load of 90: 3.5 s, 0.6 s and 0.2 s. At 130 to 180 they
+took 5 to 7 s and 0.7 to 1.6 s. The first game on an engine revision builds the engine, in 3 to 5 minutes. For the
+engine, `./dev quick` takes 26 to 52 s after a one-function renderer edit at a load of 31 to 42. The whole of
+`./dev check` takes 2 to 4 minutes at a load of 17 to 27, where it took 47, and the long tests take 7 to 12, where they
+took 45.*
 
 - **A game:** done for the Mac. New games share one engine build, and a saved rule goes straight to the compiler and loads
-  from memory. Chrome still takes the slower path. The first `thrum check` on a revision builds the engine a second time.
+  from memory. Chrome still takes the slower path.
 - **An engine shader:** done for a Mac scene or game that runs from a checkout. A save shows in 0.2 to 0.7 s beside other
   builds, an error names its line and the last picture stays
   ([how](CONTENT-LOOP/DESIGN.md#saved-engine-shaders)). The two largest shaders, the starter's lit surfaces and the sea under
   clouds, still take 1.3 s, nearly all of it in Apple's compiler.
-- **An engine change:** done for the processor's tests ([what their time goes on](GATE-TIME/DESIGN.md)). What is left is the
-  graphics tests a renderer change needs: ten minutes on a busy Mac, and to be halved.
+- **An engine change:** done for the processor's tests ([what their time goes on](GATE-TIME/DESIGN.md)). The graphics tests a
+  renderer change needs take five to seven minutes beside other builds, where they took over ten.
 
 Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step times that `./dev check` prints.
 
@@ -81,8 +87,8 @@ Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step t
 812 MB of history, and the first game on an engine revision compiles the engine for 3 to 4 minutes.
 [Design](next/deliver.md).*
 
-- **A game names one crate and one version.** A registry holds that crate and the small command that fetches the rest. The
-  engine's own crates and its patched wgpu travel inside, so a game patches nothing.
+- **A game names a version.** A registry holds the one crate that a game names today by a revision, and the small command
+  that fetches the rest.
 - **The engine arrives compiled,** as Rust's own library does, with its source beside it for editors and other compilers.
 - **It is built and tried here first,** from a registry and a download server on this Mac. Nothing goes out before
   [its name, licence, home and keys are agreed](#waiting-for-the-owner).
@@ -93,20 +99,18 @@ picture within 30 seconds of the download with no engine crate compiled.
 ### 4. Let an agent find and drive everything
 
 *Ambition 1.* `thrum describe`, `thrum docs` and the refusals carried a newcomer through a whole 3D game without a look at
-the engine's source. What got in its way comes next:
+the engine's source. Most of what got in its way is mended: silence where there was a mistake, a menu that no agent could
+press, text with no room and one size. One thing is left:
 
-- **A mistake is never met with silence.** A phase nobody declared did nothing, and a file model in a level was not drawn.
-- **An agent can press what a player presses:** keys, a pad and the buttons of a menu, off-screen, without sound and without
-  touching the player's own saves.
-- **The interface is fit for a finished game:** text that takes the room it needs, sizes for a title, and an options menu
-  from one line. Today an exported web page or Mac app still shows its players the maker's own sliders.
+- **An options menu from one line.** Today an exported web page or Mac app still shows its players the maker's own sliders.
 
 Known by: a second newcomer makes another game and meets none of the faults that the first wrote down.
 
 ### 5. Make a new scene look good with nothing set
 
 *Ambition 7.* `Look::standard()` gives reconstruction, contact shading, bounced light, reflections, gentle bloom and one tone
-curve. What is left is its cost, and faults a player would notice in motion.
+curve. What is left is its cost, and faults a player would notice in motion. One is the exposure over a valley in shade: from
+60 m up in `examples/dale` with a low Sun, the sunlit rock and snow above it burn out to one cream and a mud track looks pale.
 
 Known by: `examples/starter`, built only on defaults, passes a look review at noon, low Sun and night on both targets.
 
@@ -162,8 +166,8 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Vehicles, ropes and falls** ([design](next/joints.md)): ropes, ragdolls, a car and a hover craft that are good to
   drive, as steady in a replay as the bodies are. Doors, chains, cranes and bridges
   [are built](../sdk/joints.md).
-- **People who find their own way** ([design](next/minds.md)): navigation, senses and crowds as SDK calls. The engine crates
-  hold them ([NPC](NPC/DESIGN.md)) and no 3D game can reach them.
+- **Characters with a mind** ([design](next/minds.md)): a guard who looks and listens, a herd that weighs what it wants,
+  cover, doors and ladders, in 2D too. In 3D they already [find their own way](../sdk/minds.md), hundreds at once.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
 - **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.
@@ -171,13 +175,15 @@ In rough order, by what each does for the vision. Take one when the item before 
   thirds of the panel's size or more.
 - **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
   Bend and the starter asks for comes first.
-- **Cloth and soft bodies** ([design](next/cloth.md)): cloaks on people first, then flags, nets and things that squash.
+- **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
+  nets and things that squash.
 - **Split screen** ([design](next/views.md)): a part of the window for each player, with a camera of its own. People at one Mac
   [share one picture](../sdk/together.md) today, and an agent [plays two versions side by
   side](../sdk/agent.md#play-two-versions-side-by-side). A person's window with both versions is to come.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
-- **Layered terrain and streamed worlds** ([design](next/worlds.md)) for places larger than one valley.
+- **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and
+  far shapes. One valley with layered soils [is built](../sdk/worlds.md).
 - **Motion matching and a free motion library** for people.
 - **Drawing beyond Apple:** a run on a discrete GPU on Windows and Linux.
 

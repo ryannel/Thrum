@@ -43,8 +43,12 @@ fn open(first: &Camera3d, then: Vec<Camera3d>, device: &OpenedDevice) -> Outcome
 }
 
 fn hosted(game: Game, device: &OpenedDevice) -> Outcome<Host> {
+    played(game.test()?, device)
+}
+
+fn played(game: crate::TestGame, device: &OpenedDevice) -> Outcome<Host> {
     let mut host = Offscreen::new(
-        Hosted::new(game.test()?, Assets::default(), None)?,
+        Hosted::new(game, Assets::default(), None)?,
         &device.device,
         &device.capabilities,
         &device.queue,
@@ -164,6 +168,91 @@ fn check_anywhere(device: &OpenedDevice, output: &Path) -> Outcome {
             }
         }
     }
+    Ok(())
+}
+
+/// A saved rule goes on under the same sky: the next picture is the last one, a tick later.
+#[cfg(all(feature = "outdoors", feature = "dev"))]
+fn check_saved_rule(mut host: Host, saved: Game, output: &Path) -> Outcome {
+    let before = picture(&mut host, 140, output, "before_a_save")?;
+    let (next, kept) = {
+        let mut running = host.host().source().game.borrow_mut();
+        let handoff = running.take_code_handoff()?;
+        let (next, outcome) = super::super::content::start(&running, saved, handoff)?;
+        (next, outcome.kept_world)
+    };
+    assert!(kept, "the world goes on");
+    super::super::reload::install_program(host.host_mut(), next, Assets::default(), kept)?;
+    let after = picture(&mut host, 160, output, "after_a_save")?;
+    let changed = before.rgba.iter().zip(&after.rgba);
+    let changed = changed.map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+    assert!(changed < 24, "a saved rule changed the sky by {changed}");
+    Ok(())
+}
+
+/// With the Sun low, a storm still shows its sky and the ground, and neither is white.
+#[cfg(feature = "outdoors")]
+fn check_storm_at_dusk(device: &OpenedDevice, output: &Path) -> Outcome {
+    let game = Game::new("Dusk").scene(|scene: &mut Scene| {
+        scene.sky(Sky::clear().sun(4.0, 190.0));
+        scene.ground(Ground::flat().material(Color::hex(0x006f_8f4a)));
+        scene.camera(Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 4.6, -10.0]).fov(65.0));
+        scene.weather(Weather::storm());
+    });
+    let mut host = hosted(game, device)?;
+    for millis in [20, 40, 60] {
+        let image = picture(&mut host, millis, output, "storm_at_dusk")?;
+        let green = |y| i32::from(image.px(320, y)[1]);
+        let (sky, ground) = (green(60), green(330));
+        assert!(
+            (90..225).contains(&sky) && (30..90).contains(&ground),
+            "picture {millis}: the sky is {sky} and the ground {ground}"
+        );
+    }
+    Ok(())
+}
+
+/// A storm closes the sky over a scene, and a scene without weather in the same game stays clear.
+#[cfg(feature = "outdoors")]
+pub(super) fn check_weather(device: &OpenedDevice, output: &Path) -> Outcome {
+    #[derive(Scene, Default)]
+    struct Moor;
+
+    #[derive(Scene)]
+    struct Desert;
+
+    fn view<S: crate::SceneType>(scene: &mut Scene<S>) {
+        scene.sky(Sky::clear().sun(40.0, 160.0));
+        scene.camera(Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 12.0, -20.0]));
+    }
+    let game = || {
+        let game = Game::new("Weather").scene(|scene: &mut Scene<Moor>| {
+            view(scene);
+            scene.weather(Weather::storm());
+        });
+        game.scene(view::<Desert>)
+    };
+    let light = |game: crate::TestGame, name| -> Outcome<(Host, i32)> {
+        let mut host = played(game, device)?;
+        let mut sky = 0;
+        for millis in (20..=120).step_by(20) {
+            let image = picture(&mut host, millis, output, name)?;
+            let [red, _, blue] = image.px(320, 60).map(i32::from);
+            sky = blue - red;
+        }
+        Ok((host, sky))
+    };
+    check_storm_at_dusk(device, output)?;
+    let (_, clear) = light(game().test_in(Desert)?, "desert")?;
+    let (host, storm) = light(game().test()?, "storm")?;
+    assert!(
+        storm * 3 < clear,
+        "how blue a storm's sky is, {storm}, beside a clear one, {clear}"
+    );
+    #[cfg(feature = "dev")]
+    check_saved_rule(host, game(), output)?;
+    #[cfg(not(feature = "dev"))]
+    drop(host);
     Ok(())
 }
 

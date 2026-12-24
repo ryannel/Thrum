@@ -4,7 +4,6 @@
 #[test]
 fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
     use super::{Scratch, use_test_host};
-    use serde_json::Value;
     use std::{fs, os::unix::fs::symlink, path::Path, process::Command};
 
     let game = Scratch::new(env!("CARGO_PKG_VERSION"), env!("THRUM_TOOL_REVISION"));
@@ -15,10 +14,9 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
         "fn main() -> thrum::Result { game::game().run() }",
     )
     .unwrap();
-    let metadata = root.join("metadata.json");
-    let mut graph: Value = serde_json::from_slice(&fs::read(&metadata).unwrap()).unwrap();
-    graph["packages"][2]["version"] = "0.2.129".into();
-    fs::write(&metadata, format!("{graph}\n")).unwrap();
+    let lock = root.join("engine/Cargo.lock");
+    let locked = fs::read_to_string(&lock).unwrap();
+    fs::write(&lock, locked.replace("0.2.130", "0.2.129")).unwrap();
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin");
     let home = root.join("cargo home");
     let version = home.join("thrum/web/0.2.129/bin");
@@ -40,6 +38,7 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
             .env("THRUM_COUNT_CARGO", "1")
             .env("THRUM_BACKGROUND", "1")
             .env("THRUM_WEB_DEBUG_NAMES", if debug_names { "1" } else { "0" })
+            .env("THRUM_HOME", root.join("thrum-home"))
             .env("PATH", &bin)
             .env("CARGO_HOME", &home)
             .env("RUSTC", bin.join("rustc"))
@@ -117,7 +116,8 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
         compile.ends_with(" -C debuginfo=none -C strip=debuginfo"),
         "skip DWARF without stripping WebAssembly target features: {compile}"
     );
-    assert!(compile.contains("profile.dev.package.thrum-engine.opt-level"));
+    // The page's engine is not compiled with the game: Cargo is told where it is.
+    assert!(compile.contains("target.wasm32-unknown-unknown.thrum.rustc-link-search="));
     fs::write(root.join("commands"), "").unwrap();
     let source = root.join("src/lib.rs");
     let time = fs::metadata(&source).unwrap().modified().unwrap();
@@ -140,7 +140,6 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
         .lines()
         .find(|cmd| cmd.contains("--crate-type=cdylib"))
         .unwrap();
-    assert!(!compile.contains("profile.dev.package.thrum-engine.opt-level"));
     assert!(!commands.contains("--jobs"), "{commands}");
     assert!(!compile.contains("debuginfo") && !compile.contains("strip="));
     let flags = fs::read_to_string(root.join("bound")).unwrap();

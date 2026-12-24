@@ -53,5 +53,5 @@ nearly full, so shorten a row when you add one.
 
 ## Older entries
 
-Some `rests_on` and `waits_on` entries name a numbered work package, such as `WATERS:WP8`, from a queue that has closed. To
+Some `rests_on` and `waits_on` entries name numbered work packages, such as `WATERS:WP8, WP9`, from a queue that has closed. To
 read its record, run `git show 24899b717:docs/plans/WATERS/RECORD.json`. Write plain words instead when you next edit the row.

@@ -16,7 +16,7 @@ made with the SDK gets the same checks from `thrum check` and needs none of this
 2. Give the crate the profile's lints and check it:
 
    ```sh
-   rustup target add --toolchain stable wasm32-unknown-unknown aarch64-apple-ios-sim
+   rustup target add wasm32-unknown-unknown aarch64-apple-ios-sim
    python3 scripts/sim2d_profile.py sync
    python3 scripts/sim2d_profile.py check
    ```
