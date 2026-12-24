@@ -1,6 +1,7 @@
 //! `./dev check` and `./dev check-all`: every step a change needs, each timed, with one verdict.
 
 use std::{
+    collections::BTreeSet,
     error::Error,
     io::Write,
     path::Path,
@@ -14,7 +15,7 @@ use crate::{
     cpu_tests::{self, Depth},
     device_tests, lane,
     load_verdict::{self, Verdict},
-    long_tests::MainTierList,
+    long_tests::{FeatureTests, MainTierList},
     nextest::{self, PoolWidth, SLOW_TEST_SECONDS, TestTime},
     python_cpu_only, script_suites,
     selection::{
@@ -336,7 +337,7 @@ fn run_step(
         Step::ClippyWorkspace => clippy(&["--workspace", "--all-targets"]),
         Step::ClippyWasm => check_web(),
         Step::CheckWindows => check_windows(),
-        Step::ClippyFeatureTests => lint_feature_tests(root),
+        Step::ClippyFeatureTests => lint_feature_tests(root, None),
         Step::BuildFeatureTests => {
             cpu_tests::build_feature_lines(root, graph, chosen.packages.as_ref(), depth)
         }
@@ -363,12 +364,13 @@ pub(crate) fn clippy(args: &[&str]) -> TaskResult {
 }
 
 /// Lints every target of each package a feature line names, with all their features on at once, so
-/// the dependency graph is resolved once.
-fn lint_feature_tests(root: &Path) -> TaskResult {
+/// the dependency graph is resolved once. With `names`, only the lines of those packages.
+pub(crate) fn lint_feature_tests(root: &Path, names: Option<&BTreeSet<String>>) -> TaskResult {
     let list = MainTierList::read(root)?;
     let mut args: Vec<String> = vec!["--all-targets".into()];
     let mut features = Vec::new();
-    for entry in &list.features {
+    let chosen = |entry: &&FeatureTests| names.is_none_or(|names| names.contains(&entry.package));
+    for entry in list.features.iter().filter(chosen) {
         if !args.contains(&entry.package) {
             args.extend(["--package".into(), entry.package.clone()]);
         }

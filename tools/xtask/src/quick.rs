@@ -111,7 +111,7 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
     let mut left = vec![
         "Clippy on the packages that depend on these",
         "Windows and wasm",
-        "feature lines",
+        "the tests of the feature lines",
         "doc tests",
         "the whole-repository guards",
     ];
@@ -168,6 +168,9 @@ fn steps(
             let mut args = cpu_tests::package_selection(&scope.packages)?;
             args.push("--all-targets".into());
             check::clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
+        })?;
+        record.step("Clippy on the feature lines", |_| {
+            check::lint_feature_tests(root, Some(&scope.packages))
         })?;
         record.step("tests", |record| {
             cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Check)
