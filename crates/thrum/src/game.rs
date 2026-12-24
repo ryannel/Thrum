@@ -1580,6 +1580,11 @@ impl TestGame {
             self.inputs.time_step = false;
         }
         stepped.map_err(history_error)?;
+        // Once the player has gone on, the next pause is their own.
+        #[cfg(all(feature = "dev", feature = "play"))]
+        if !self.authority.state.paused() {
+            self.hold_screen(false);
+        }
         #[cfg(feature = "dev")]
         if samples_dev_actions {
             self.count_dev_action_tick();

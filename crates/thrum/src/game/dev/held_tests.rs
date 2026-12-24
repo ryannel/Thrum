@@ -62,3 +62,19 @@ fn the_players_own_pause_leaves_the_screen_running() {
     display(&mut game);
     assert_eq!(seen(), [1.0 / 60.0; 2]);
 }
+
+#[test]
+fn a_pause_of_the_players_after_the_tools_leaves_the_screen_running() {
+    let (mut game, _tool, mut seen) = attached();
+    game.dev_pause().unwrap();
+    display(&mut game);
+    assert_eq!(seen(), [0.0]);
+    // The player goes on from the game's own menu, and later pauses there.
+    game.unpause();
+    game.step().unwrap();
+    game.pause();
+    game.step().unwrap();
+    assert!(game.authority.state.paused());
+    display(&mut game);
+    assert_eq!(seen(), [1.0 / 60.0]);
+}
