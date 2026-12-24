@@ -72,7 +72,7 @@ origin/main. ./dev check-all compiles them for every whole run.",
 gpu-tests --changed            The packages this checkout changes
 gpu-tests -p <package>...      These packages
 gpu-tests --short              The shared render and GPU crates' cases, in under a minute
-gpu-tests --case '<binary-id> <case>'...   Exactly these cases
+gpu-tests --case '<binary-id> <case>'...   Exactly these cases, a long or ignored one too
 gpu-tests --workspace                      Every device test
 
 Options: --paths (read changed paths on standard input) or --path <p>..., and --list.

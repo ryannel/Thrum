@@ -109,6 +109,13 @@ impl SharedGpuChecks {
         Ok(Self { rules })
     }
 
+    /// Whether `case` reads the sprite fixture that [`prepare_sdk_sprite_fixture`] cooks.
+    pub(crate) fn needs_sprites(&self, case: &TestCase) -> bool {
+        self.rules
+            .iter()
+            .any(|rule| matches!(rule.mode, ShortMode::IgnoredSdkSprite) && rule.case == *case)
+    }
+
     /// Validates that every mapped short check is listed in `.config/device-tests.tsv`.
     pub(crate) fn validate(&self, inventory: &Inventory) -> Result<(), String> {
         let ws_device: BTreeSet<TestCase> = inventory
