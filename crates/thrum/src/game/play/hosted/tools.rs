@@ -21,7 +21,7 @@ pub(super) fn hear(
     let mut pictures = frames.pictures.lock().expect("dev pictures");
     pictures.publish(game);
     game.__dev_pump();
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     game.cut_after_unseen_ticks()
         .map_err(|error| FrameError::World(error.to_string()))?;
     let link = game.dev_link.as_ref().filter(|link| link.picture.is_some());
@@ -38,7 +38,7 @@ pub(super) fn hear(
     let link = game.dev_link.as_ref().filter(|_| drawn);
     let request = link.and_then(|link| {
         // The frame after this one is the one that is taken.
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
         if link.settling > 2 || link.walking && link.picture_steps > 2 {
             return None;
         }

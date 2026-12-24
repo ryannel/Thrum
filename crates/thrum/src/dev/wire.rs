@@ -287,13 +287,16 @@ pub(crate) struct Connection {
     #[cfg(feature = "play")]
     pub(crate) pending_screen_dt: f32,
     /// Ticks an off-screen 3D game has run since its last picture.
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) unseen_ticks: u32,
     /// Pictures still to draw before one that builds up over frames is whole again.
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) settling: u32,
+    /// Whether the outstanding picture is to owe nothing to what was drawn before it.
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) fresh: bool,
     /// Whether the outstanding picture's ticks are drawn one by one.
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) walking: bool,
     /// The size of the last picture, in points of the output.
     #[cfg(feature = "play")]
@@ -362,11 +365,13 @@ impl Connection {
             pending_screen_dt: 0.0,
             #[cfg(feature = "play")]
             viewport: None,
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             unseen_ticks: 0,
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             settling: 0,
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            fresh: false,
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             walking: false,
             #[cfg(all(feature = "play", target_os = "macos"))]
             pixel: None,

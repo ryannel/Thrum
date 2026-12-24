@@ -158,3 +158,25 @@ fn pairs_and_pin_keep_a_chosen_result_until_replaced_or_the_start_changes() -> R
     assert!(elsewhere["comparison"].is_null());
     Ok(())
 }
+
+#[test]
+fn a_save_that_changes_the_level_is_compared_with_how_it_was() -> Result<()> {
+    let mut history = History::default();
+    let before = result(2, "low wall", 0)?;
+    let (start, again) = (before.start.clone(), before.plan.clone());
+    history.compare(before, &json!({}))?;
+    let mut after = result(2, "high wall", 90)?;
+    after.start = json!({"tick":2,"digest":"b"});
+    assert!(!history.compares(&again, &after.start));
+    // Somebody stepped in between, so it is another turn.
+    history.follow(&start, &json!({"tick":3,"digest":"b"}));
+    assert!(!history.compares(&again, &after.start));
+    history.follow(&start, &after.start);
+    let told = history.compare(after, &json!({}))?;
+    assert_eq!(told["samples"][0]["picture"]["changed"], 1.0);
+    assert_eq!(
+        told["samples"][0]["world"][0]["what"],
+        "the level, or values that no field shows"
+    );
+    Ok(())
+}

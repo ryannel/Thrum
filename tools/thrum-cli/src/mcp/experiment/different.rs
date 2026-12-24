@@ -155,7 +155,7 @@ pub(super) fn worlds(before: &Value, after: &Value) -> Value {
         row
     }));
     if rows.is_empty() {
-        rows.push(json!({"what": "values that no field shows"}));
+        rows.push(json!({"what": "the level, or values that no field shows"}));
     }
     let more = rows.len().saturating_sub(ROWS);
     if more > 0 {

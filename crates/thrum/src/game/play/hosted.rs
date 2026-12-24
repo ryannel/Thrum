@@ -2036,7 +2036,7 @@ impl Source {
             game.screen().__picture_submitted();
             #[cfg(feature = "dev")]
             if let Some(link) = &mut game.dev_link {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
                 {
                     link.settling = link.settling.saturating_sub(1);
                 }

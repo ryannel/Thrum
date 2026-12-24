@@ -239,8 +239,14 @@ the paused tick afterwards. The next `experiment` `{}` plays the same turn and
 compares with this one. If you have stepped on since, it begins again from
 where the game is.
 
+Nothing but the save makes the two differ: played again with nothing saved, the
+same turn gives the same picture, and `changed` is 0.
+
 A picture costs a model about its area: some 690 tokens at 960 by 540, and a
-quarter of that with `"small":true`.
+quarter of that with `"small":true`. Offscreen, the first 3D picture after a
+reload or a jump is drawn over eight frames, which leaves a little noise in soft
+light. The game goes on building it while it waits, so ask again a few seconds later
+for a finished one to judge or to keep.
 
 ## Repeat a turn from the same tick
 
@@ -450,7 +456,8 @@ stack frames and the project's normal compiler settings.
   From another starting tick or digest a new comparison begins.
 - Movement uses live solo development input and the same committed-world
   rewind as game tests. Pause and finish other input first. Use one
-  controller at a time. Local UI state, sound, physical input and external
+  controller at a time. The screen's clock goes back too, so what moves by it
+  looks the same each time. Local UI state, sound, physical input and external
   effects remain live. Matches, file recordings, replay, save callbacks
   and live persistent storage cannot run a rewind trial. The trial's
   speculative ticks leave the live trace when it rewinds. Use an ordinary

@@ -1231,6 +1231,18 @@ pub(crate) struct ScreenState {
 }
 
 impl ScreenState {
+    /// Show the next picture at this many seconds of the screen's clock.
+    pub(crate) fn set_clock(&mut self, seconds: f64) {
+        self.seconds_f64 = seconds;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "screen clock exposed as f32"
+        )]
+        {
+            self.seconds = seconds as f32;
+        }
+    }
+
     /// Where the world's entities stand on this screen.
     pub(crate) fn standing<'a>(
         &'a self,

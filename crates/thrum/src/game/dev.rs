@@ -153,14 +153,15 @@ impl TestGame {
                 link.picture = Some(id);
                 link.picture_steps = step;
                 link.picture_minds = minds;
-                #[cfg(all(feature = "play", target_os = "macos"))]
+                #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
                 {
                     link.walking = false;
-                    if fresh {
-                        link.unseen_ticks = super::screen::MOST_UNSEEN;
-                    }
+                    link.fresh = fresh;
                 }
-                #[cfg(not(all(feature = "play", target_os = "macos")))]
+                #[cfg(not(all(
+                    feature = "play",
+                    any(target_os = "macos", target_arch = "wasm32")
+                )))]
                 let _ = fresh;
                 continue;
             }
@@ -308,7 +309,6 @@ impl TestGame {
         let Some(link) = &mut self.dev_link else {
             return Ok(());
         };
-        #[cfg(target_os = "macos")]
         if link.walking && link.picture.is_some() {
             link.picture_steps -= 1;
             link.walking = link.picture_steps > 0;

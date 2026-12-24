@@ -1624,6 +1624,11 @@ impl PreparedSynthetic {
         if drawn != output && !self.supports_render_scale() {
             return Err(RenderError::UnsupportedRenderScale);
         }
+        if scene.view.history_reset() {
+            // Frames that build on nothing begin the sequence too, so that a view which is cut to
+            // twice is the same picture twice.
+            self.jitter_phase = 0;
+        }
         let view = if scene.view.jitter_enabled() || scene.view.reconstruction() {
             scene.view.at_jitter_phase(self.jitter_phase, drawn)
         } else {

@@ -68,7 +68,7 @@ impl Session<'_> {
         let mut kept = None;
         let result = (|| -> Result<Option<Comparison>> {
             let plan = Plan::parse(input, self.experiments.last.as_ref())?;
-            self.show_before(&plan, input)?;
+            let before = self.show_before(&plan, input)?;
             receipt = self.saved_edits(&mut observing)?;
             let art = match &self.running {
                 Some(Connection::Owned(game)) => game.experiment_art(),
@@ -92,6 +92,11 @@ impl Session<'_> {
                 );
             }
             let turn = self.play(&plan, true)?;
+            if let Some(before) = before
+                && receipt["world"] == "kept"
+            {
+                self.experiments.follow(&before, &turn.start);
+            }
             kept = Some(turn.kept);
             Ok(Some(Comparison {
                 plan,
@@ -149,19 +154,20 @@ impl Session<'_> {
         result
     }
 
-    /// Play the plan on what runs now, when a save waits and nothing yet shows how it was.
-    fn show_before(&mut self, plan: &Plan, input: &Value) -> Result<()> {
+    /// Play the plan on what runs now, when a save waits and nothing yet shows how it was. Returns
+    /// where the game stands when one does.
+    fn show_before(&mut self, plan: &Plan, input: &Value) -> Result<Option<Value>> {
         let waits = match &self.running {
             Some(Connection::Owned(game)) => game.save_waits(),
             _ => false,
         };
         if !waits {
-            return Ok(());
+            return Ok(None);
         }
         let status = checked(self.wire("status", json!({}))?)?;
         let anchor = json!({"tick":status["tick"],"digest":status["result"]["digest"]});
         if self.experiments.compares(plan, &anchor) {
-            return Ok(());
+            return Ok(Some(anchor));
         }
         let turn = self.play(plan, false)?;
         self.experiments.pinned = input["pin"] == true;
@@ -172,7 +178,7 @@ impl Session<'_> {
             samples: turn.samples,
             seen: false,
         });
-        Ok(())
+        Ok(Some(anchor))
     }
 
     /// Play the plan, picture it and go back.
@@ -424,6 +430,17 @@ impl History {
     fn compares(&self, plan: &Plan, start: &Value) -> bool {
         let kept = self.reference.as_ref();
         kept.is_some_and(|prior| prior.start == *start && prior.plan.frames == plan.frames)
+    }
+
+    /// Compare on from `after` with what was kept from `before`. A save that changes the level
+    /// changes the world that stands at the same tick.
+    fn follow(&mut self, before: &Value, after: &Value) {
+        if let Some(kept) = &mut self.reference
+            && kept.start == *before
+            && before["tick"] == after["tick"]
+        {
+            kept.start = after.clone();
+        }
     }
 
     fn compare(&mut self, current: Comparison, input: &Value) -> Result<Value> {

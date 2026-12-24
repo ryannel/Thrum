@@ -114,4 +114,9 @@ fn a_picture_a_few_ticks_on_shows_each_and_one_after_a_jump_is_built_anew() {
     assert_eq!(game.screen.view3d_cuts, cuts + 1);
     // Asked again, it is there.
     assert!(until_taken(&mut game, 0).len() <= 2);
+    // One to compare with another starts from nothing though nothing moved, in a window too.
+    game.dev_link.as_mut().unwrap().offscreen_extent = None;
+    game.dev_link.as_mut().unwrap().fresh = true;
+    assert_eq!(until_taken(&mut game, 1), [from + 37; 8]);
+    assert_eq!(game.screen.view3d_cuts, cuts + 2);
 }
