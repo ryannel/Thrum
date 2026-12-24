@@ -4561,6 +4561,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "walkers3d-sdk"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
+name = "walkers3d-sdk-run"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "thrum-engine",
+ "walkers3d-sdk",
+ "wasm-bindgen",
+ "web-time",
+]
+
+[[package]]
 name = "wasi"
 version = "0.11.1+wasi-snapshot-preview1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

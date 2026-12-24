@@ -261,6 +261,27 @@ manifest = "examples/bodies3d-sdk-run/Cargo.toml"
 allowed_workspace_dependencies = ["bodies3d-sdk"]
 implicit_dependencies = { wasm-bindgen = "the yard runner's wasm_bindgen export" }
 
+[packages.walkers3d-sdk]
+manifest = "examples/walkers3d-sdk/Cargo.toml"
+rule_package = true
+rules_module = true
+allowed_workspace_dependencies = ["thrum-engine"]
+
+[packages.walkers3d-sdk.conformance]
+runner = "walkers3d-sdk-run"
+# One visitor in the house for half an hour, 200 people in the square for ten minutes and 1,000 in the town.
+sizes = [[1, 108000], [200, 36000], [1000, 600]]
+wire = false
+witnesses = ["replays", "rewinds"]
+traces = [
+    { name = "walkers", retained = "examples/walkers3d-sdk/retained/walkers.txt", variant = false, witnesses = [] },
+]
+
+[packages.walkers3d-sdk-run]
+manifest = "examples/walkers3d-sdk-run/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine", "walkers3d-sdk"]
+implicit_dependencies = { wasm-bindgen = "the walkers runner's wasm_bindgen export" }
+
 [packages.course-3d]
 manifest = "examples/course-3d/Cargo.toml"
 rule_package = true
