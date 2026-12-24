@@ -77,6 +77,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Give the interface a font and colours | `Game::theme` with a `Theme` | [Show a game's interface](interface.md) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
+| Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d` and an `Effect3d` file | [Make a 3D game feel good](feel.md) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Give somebody a cloak that swings | A mesh called Cloak in the model's file | [Give somebody a cloak](cloth.md) |

@@ -76,6 +76,10 @@ pub use frame::SceneRequest;
 pub use frame::camera::Camera2d;
 pub use frame::camera3d::{Camera3d, Ray3d};
 pub use frame::cloth::{ClothLook, ClothPart};
+pub use frame::draw3d::{
+    BurstDraw3d, DecalDraw, Draw3d, DrawnBurst3d, DrawnDecal, DrawnLine3d, DrawnLineKind3d,
+    EmitDraw3d, LightDraw3d, LineDraw3d, TracerDraw, TrailDraw,
+};
 pub use frame::figure::{Figure, FigureLook, FootLook};
 pub use frame::held::HeldModel;
 pub use frame::input::Key;
@@ -87,6 +91,7 @@ pub use frame::look::{
     Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
 pub use frame::model::{Material, Model, ModelAsset, ModelClip, ModelLook, Play, ShownModel};
+pub use frame::particle::deep::DrawnParticle3d;
 pub use frame::particle::{DrawnParticle, EmitDraw};
 pub use frame::rendering::{Contact, Edges, GivesWay, Look};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
@@ -308,22 +313,22 @@ pub mod prelude {
         Accessibility, Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away,
         Axis, Binding, Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d,
         CharacterSpawned, ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d,
-        ContactKind, Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset,
-        Emit, Entities, Entity, Error, Event, Events, Family, Figure, Frame, Game, Ground, Heading,
-        Id, InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece,
-        Light2d, Light3d, Lighting2d, List, LocalActions, LocalPlayer, LocalPlayers, LocalSeats,
-        Look, Mark, Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset, MusicLayer,
-        MyInput, MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Options, OptionsPart, Outbox,
-        Pad, PadId, Panel, Params, Part, Pause, PauseMenu, Pending, PerPlayer, Phase, PhaseClock,
-        PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack, PlayerJoined, PlayerLeft,
-        PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query,
-        Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene,
-        Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown,
-        Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Split, Sprite, SpriteAsset,
-        Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
-        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Weather, With,
-        WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2,
-        vec3,
+        ContactKind, Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, Draw3d,
+        EffectAsset, Emit, Entities, Entity, Error, Event, Events, Family, Figure, Frame, Game,
+        Ground, Heading, Id, InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d,
+        LevelPiece, Light2d, Light3d, Lighting2d, List, LocalActions, LocalPlayer, LocalPlayers,
+        LocalSeats, Look, Mark, Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset,
+        MusicLayer, MyInput, MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Options,
+        OptionsPart, Outbox, Pad, PadId, Panel, Params, Part, Pause, PauseMenu, Pending, PerPlayer,
+        Phase, PhaseClock, PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack,
+        PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d,
+        Prefab, PrefabDef, Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result,
+        Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput,
+        ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn,
+        Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset,
+        Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3,
+        Weather, With, WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds,
+        test_id, vec2, vec3,
     };
     pub use crate::{
         Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,

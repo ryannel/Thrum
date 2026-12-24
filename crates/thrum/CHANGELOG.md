@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+- `Draw3d` draws smoke, dust, fire and sparks from `Effect3d` files, flashes of light, tracers, trails, skid marks,
+  lines and bullet holes in a 3D scene, from a place or a point of a model. A 3D sound takes the same places. See
+  [make a 3D game feel good](../../docs/sdk/feel.md#show-a-burst-a-stream-and-a-flash-of-light).
+  `LightLook3d::entity` is now an `Option`, and is `None` for a flash. `Look::gives_way` has a `Particles` part.
 - A game names one crate, `thrum`, by a Git revision or by a checkout's path. It has no features, no wgpu patches and no
   `[[bin]] required-features`, and the engine is compiled once for every game on a Mac. In the game's `Cargo.toml`, keep
   one line: `thrum = { git = "...", rev = "..." }`. See [the manifest chapter](../../docs/sdk/manifest.md).

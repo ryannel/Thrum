@@ -279,8 +279,7 @@ impl EffectGraph {
                 _ => {}
             }
             if pass.kind == AfterOpaqueKind::LitRender
-                && (!pass.write_depth
-                    || pass.depth
+                && (pass.write_depth == pass.depth
                     || pass.refraction
                     || pass.images != AfterOpaqueImages::None)
             {

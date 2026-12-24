@@ -1285,6 +1285,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "gunsmoke"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
 name = "half"
 version = "2.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3891,6 +3898,7 @@ dependencies = [
 name = "thrum-engine"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
  "getrandom 0.4.3",
  "glam",
  "image",
@@ -4192,6 +4200,7 @@ dependencies = [
 name = "thrum-templates"
 version = "0.1.0"
 dependencies = [
+ "gunsmoke",
  "lamplight",
  "thrum-engine",
 ]

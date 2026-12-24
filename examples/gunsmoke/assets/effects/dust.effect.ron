@@ -1,0 +1,6 @@
+// What a bullet knocks out of a wall.
+Effect3d(
+    look: Puff, count: 9, from: Sphere(0.02), life: (0.4, 1.0), speed: (0.5, 3.0), cone: 70.0, drag: 5.0,
+    spin: (-1.5, 1.5), gravity: (0.0, -0.6, 0.0), size: [(0.0, 0.05), (1.0, 0.42)],
+    color: [(0.0, (0.62, 0.55, 0.46, 0.75)), (1.0, (0.62, 0.55, 0.46, 0.0))],
+)

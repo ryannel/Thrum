@@ -622,6 +622,8 @@ margin can make the changed pixels occupy less of the screen than the quad.
 In a 3D scene a `model/<entity>` entry has the place and turn of the model and
 the box it has on the screen, and `held` when
 [the player holds it](feel.md#hold-something-in-first-person) in front of the eye.
+There `effects`, `lines` and `decals` list what
+[`Draw3d` drew](feel.md#show-a-burst-a-stream-and-a-flash-of-light), with the pixel it is at.
 `focus` identifies the selected node. `focus_highlight` records the node and
 pixel rectangle of its visible highlight. A touch on the modal scrim can
 hide the highlight while leaving the selection and world unchanged.

@@ -8,6 +8,7 @@ description = "The templates, built where they lie so that their own tests run"
 autotests = false
 
 [dev-dependencies]
+gunsmoke = { path = "../../../examples/gunsmoke" }
 lamplight = { path = "../../../examples/lamplight" }
 thrum = { package = "thrum-engine", path = "../../../crates/thrum", features = ["multiplayer", "play", "ui", "sound", "outdoors"] }
 
@@ -52,10 +53,14 @@ path = "top_down.rs"
 name = "multiplayer"
 path = "multiplayer.rs"
 
-# What `./dev pictures` draws: Lamplight and two of the games as programs that Cargo alone can build.
+# What `./dev pictures` draws: Lamplight, Gunsmoke and two of the games as programs that Cargo alone can build.
 [[example]]
 name = "picture-lamplight"
 path = "pictures/lamplight.rs"
+
+[[example]]
+name = "picture-gunsmoke"
+path = "pictures/gunsmoke.rs"
 
 [[example]]
 name = "picture-template-3d"

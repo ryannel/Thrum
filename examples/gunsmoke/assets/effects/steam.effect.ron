@@ -1,0 +1,6 @@
+// A chimney's steam, which the wind carries off.
+Effect3d(
+    look: Puff, rate: 14.0, from: Disc(0.18), life: (3.0, 4.5), speed: (1.4, 2.0), cone: 14.0, drag: 0.8,
+    spin: (-0.4, 0.4), gravity: (0.0, 0.5, 0.0), size: [(0.0, 0.45), (1.0, 2.4)],
+    color: [(0.0, (0.9, 0.9, 0.92, 0.0)), (0.08, (0.9, 0.9, 0.92, 0.55)), (1.0, (0.9, 0.9, 0.92, 0.0))],
+)
