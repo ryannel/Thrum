@@ -12,16 +12,13 @@ You need a Mac with Apple silicon, Xcode's command line tools (`xcode-select --i
 ```sh
 cargo install thrum-cli
 thrum new starboard
+cd starboard && thrum run
 ```
 
-The first line takes seconds. The second makes a game, downloads the engine already compiled, about 170 MB, compiles
-the game and draws its first picture to `starboard/target/first.png`. No part of the engine is compiled on your Mac.
-The next game takes seconds and needs no network.
-
-```sh
-cd starboard
-thrum run
-```
+The first line takes seconds. The second makes a game, downloads the engine already compiled, compiles the game and
+draws its first picture to `starboard/target/first.png`. No part of the engine is compiled on your Mac. The download is
+about 170 MB, and 100 MB more if you do not have Rust 1.100.0, the one this engine was compiled with. The engine for
+release builds, 150 MB, follows while you play. The next game takes seconds and needs no network.
 
 ## One line names the engine
 
@@ -33,10 +30,9 @@ thrum = "=0.2.0"
 That is all a game says about Thrum. There are no features to choose: sound, matches, the interface and 3D are always
 there, and a release build leaves out what the game does not use.
 
-To move to another version, change the number and run any `thrum` command. The tool fetches that version if you do not
-have it, and says what changed. To go back, change the number back. Two games can use two versions on one Mac: `thrum`
-reads the game it is run in and starts the tool of that version, so the commands, the book in `thrum docs` and the
-engine always agree.
+To move to another version, change the number and run any `thrum` command. The tool fetches that version if need be, and
+says what changed. To go back, change the number back. Two games can use two versions on one Mac: `thrum` starts the
+tool of the version its game names, so the commands, the book in `thrum docs` and the engine always agree.
 
 | Between | You can count on |
 |---|---|
@@ -44,27 +40,34 @@ engine always agree.
 | `0.2` and `0.3` | The changelog names what changed, what to write instead, and any save that no longer loads |
 | Any two versions | Recordings and online matches need the same version on every side |
 
-## Use Cargo as you always do
+## Use Cargo and your editor as you always do
 
-`cargo test`, `cargo clippy` and `cargo build` work in the game's folder and use the same compiled engine. Add any
-crate you like. If it needs something the engine also uses, your game gets its own copy, and nothing in the engine is
-compiled again. The types do not mix, which does not matter, because Thrum's functions take only Thrum's types and
-Rust's own.
+`cargo test`, `cargo clippy` and `cargo build` work in the game's folder and use the same compiled engine. In a game
+you have just cloned, run `thrum get` first. `rust-toolchain.toml` in the game names the Rust that your engine version
+needs. `thrum` keeps it right when you change the version, and a new Rust release changes nothing for a game you have.
 
-`rust-toolchain.toml` in the game names the Rust that your engine version was compiled with. `thrum` writes that file
-and keeps it right when you change the version. A new Rust release changes nothing for a game you already have.
+Add any crate you like. If it needs something the engine also uses, your game gets its own copy, and nothing in the
+engine is compiled again. The two copies never meet, because Thrum's functions take only Thrum's types and Rust's own.
+So a logger your game installs hears your own crates and not the engine. `thrum run --log wgpu=warn` prints what the
+engine logs.
+
+rust-analyzer completes, explains and opens Thrum's source as it does for any crate. `thrum new` writes a
+`rust-project.json`, which rust-analyzer finds by itself, and every save keeps it right.
 
 ## Chrome and the iPhone
 
-`thrum run --web` and `thrum run --ios` fetch what they need the first time, about 110 and 350 MB. To have it before
-you travel, run `thrum get web ios`.
+`thrum run --web` and `thrum run --ios` fetch what they need the first time, about 80 and 180 MB. What an export needs
+follows behind: 150 and 490 MB in all. To have it before you travel, run `thrum get web ios`.
 
 ## Without a network
 
 Everything you have used once works offline, new games too. `thrum get` lists the versions you have, their sizes and
-what is missing. `thrum get --remove 0.2.0` deletes one. They live in `~/.thrum`, or in the folder `THRUM_HOME` names.
+what is missing. A version takes more than 1.3 GB on the disk, and `thrum get --remove 0.2.0` deletes one. They live in
+`~/.thrum`, or in the folder `THRUM_HOME` names.
 
 ## On a build machine
+
+On a Mac with Rust and nothing else, the commands and the downloads are the same:
 
 ```yaml
 - run: cargo install thrum-cli
@@ -73,123 +76,119 @@ what is missing. `thrum get --remove 0.2.0` deletes one. They live in `~/.thrum`
 ```
 
 Keep `~/.thrum` and `~/.cargo/registry` between runs, by the hash of `Cargo.lock`, and the downloads happen once.
+Nothing arrives compiled for Linux yet. With `THRUM_BUILD=source` set, the first two lines work there and compile the
+tool and the engine, once for each version if you keep those folders. Do the rest on a Mac.
 
-## Another compiler, another computer
+## Another compiler
 
-The compiled engine fits one compiler exactly. With any other, or on a computer that has no compiled engine, the first
-build compiles it from the source that came with the crate. Your game changes in nothing. It takes a few minutes, once
-for each compiler, and every game on that computer then shares it. To ask for that yourself:
+The compiled engine fits one compiler exactly, and unwinds on a panic. With another compiler, or `panic = "abort"`,
+Cargo stops and says so. Put `THRUM_BUILD=source` in front of the same command once, as in
+`THRUM_BUILD=source cargo build`. This compiles the engine from the source that came with the crate. It takes a few
+minutes, during which Cargo says only `Compiling thrum`, and downloads the 22 MB of other people's crates that the
+engine uses. `thrum get source` fetches those ahead of time. Your game changes in nothing, and from then on every game
+finds that engine by itself.
 
-```sh
-THRUM_BUILD=source cargo build
-```
-
-The source is in `~/.thrum/0.2.0/source`, to read as well. To try a change to the engine, point the game at a
-checkout:
-
-```toml
-thrum = { path = "../thrum/crates/sdk" }
-```
+The source is in `~/.thrum/0.2.0/source`, to read as well. To try a change to the engine, point the game at a checkout
+with `thrum = { path = "../thrum/crates/sdk" }`, and an edit there shows in the next build.
 
 ## When it refuses
 
 | It says | Do this |
 |---|---|
 | `the download is not what 0.2.0 was released with` | Run it again. If it repeats, something on the way changes files |
-| `0.2.0 needs Rust 1.100.0 and there is no rustup` | Install rustup, or set `THRUM_BUILD=source` to use your own Rust |
-| `compiling the engine once from source, for Rust 1.99.1` | Wait, or use `thrum`, which brings the right Rust |
-| `compiling the engine once from source, for lto` | Wait, or take `lto` out of `[profile.release]` |
+| `0.2.0 needs Rust 1.100.0 and there is no rustup` | Install rustup, or use `THRUM_BUILD=source` with your own Rust |
+| `the engine for 0.2.0 is not here` | Run `thrum get` |
+| `no compiled engine for Rust 1.99.1` | Use `thrum`, which brings the right Rust, or `THRUM_BUILD=source` once |
 
 *Changes to other pages.* `new.md`: `thrum new` ends with a picture. `ship.md`: each export holds `licences.txt`,
-which has to go with the game. `howto.md`: the row about features goes. `errors.md`: the wgpu patches go.
+which has to go with the game. `howto.md`: the row about features goes. `errors.md`: the wgpu patches go, `--log` comes.
 
 # Part 2. Build notes
 
 ## The idea
 
 **The engine is delivered the way Rust delivers its own standard library:** compiled, for one compiler, with its own
-private copies of what it uses, and with its source beside it. The game's Cargo sees one package. That package is
-small Rust: `pub use thrum_engine::*` and a build script that tells the compiler where the engine's compiled crates
-are.
+private copies of what it uses, and with its source beside it. The game's Cargo sees one small package:
+`pub use thrum_engine::*`, and a build script that tells the compiler where the engine's compiled crates are. This is
+stable Cargo and rustc, and Cargo hands those folders on to the game's own compile, tests and link.
 
 ```rust
 // crates/sdk/build.rs, in short
-let parts = released(version, compiler, target, profile)   // ~/.thrum/0.2.0/parts/aarch64-apple-darwin-dev
-    .unwrap_or_else(|| from_source());                      // ~/.thrum/0.2.0/built/<compiler, target, profile>
-println!("cargo::rustc-link-search=crate={parts}/front");       // the engine, for this crate to name
-println!("cargo::rustc-link-search=dependency={parts}/deps");   // the 224 crates beneath it
+let fit = Fit::of_this_build();                     // the text of `rustc -vV`, target, profile, panic
+let set = built_here(&fit)                          // ~/.thrum/0.2.0/built/<fit>
+    .or_else(|| released(&fit))                     // ~/.thrum/0.2.0/parts/<fit>, unless THRUM_BUILD=source
+    .unwrap_or_else(|| from_source_if_asked(&fit)); // or stop, and say what to run
+println!("cargo::rustc-link-search=crate={set}/front");      // the engine, for this crate to name
+println!("cargo::rustc-link-search=dependency={set}/deps");  // the engine again, and the 224 crates beneath it
+println!("cargo::rustc-check-cfg=cfg(thrum_set, values(any()))");
+println!("cargo::rustc-cfg=thrum_set=\"{}\"", hash(&set));    // for sccache, see below
 ```
 
-This is stable Cargo and rustc. Cargo hands those folders on to the game's own compile, tests and link.
+## What the probes showed
 
-`from_source` runs a second Cargo on the engine's own workspace, cut to what the engine needs, with `--locked` and a
-lock file made for that cut. It clears the outer build's `CARGO_*` variables and `RUSTC_WORKSPACE_WRAPPER` first, and
-holds a file lock, so two games building at once compile the engine once.
-
-## What a probe showed
-
-Everything below ran on the night of 23 December 2026 against this engine at commit `121507770`, with a loopback
-registry and download folder, and `HOME` and `CARGO_HOME` empty. The parts were compiled in the checkout.
+On this Mac, on the night of 23 December 2026. First the engine at commit `121507770`, compiled in the checkout and used
+with `HOME` and `CARGO_HOME` empty, from a loopback registry and download folder:
 
 | Claim | Result |
 |---|---|
 | Parts from one folder serve another account's game | Yes: two crates compiled, 6 to 14 s, load 27 to 61 |
 | `cargo install`, then the first picture | 1.1 s, then 40 s at a load of 53, 28 s at 25, 138 s at 29 to 38 |
-| A second new game | 7 to 9 s, load 44 to 57 |
+| A second new game; the version line forward and back | 7 to 9 s, load 44 to 57; back with the server stopped |
 | The shared library, host and game library of a save | Linked from the parts in 1.4, 0.27 and 0.28 s, load 32 |
 | The game adds `serde`, `glam`, `rand`, `ring`, `image`, `wgpu` | Builds and draws. `ld` warns of one doubled class |
+| A tick of the top-down template, in a game being made | 19 to 25 µs, where today's takes 100, load 27 |
 | `cargo test`, `clippy`, doc tests | Pass. `cargo doc` needs the folders in `RUSTDOCFLAGS` |
 | Homebrew's Rust 1.99.1 | Compiles the engine once, 6 minutes at a load of 34 to 99, then 6.5 s a game |
-| `=0.2.0` to `=0.3.0` and back, the same engine twice | One line each way, the way back with the server stopped |
-| A cut-off download | Refused, nothing installed |
 | Chrome, and the iPhone's release set | The game compiled in 5 s and bound; compiled in 4 s. Neither was run |
 
-The pictures compared were the same byte for byte: development, release, Homebrew's and the game with six crates. The
-probe's launcher did not check the rules, which the tool does.
+The right Rust was there each time, and the launcher did not check the rules. The pictures compared were the same byte
+for byte. **The slow runs waited for macOS**, which scans each program and library when it is first loaded, one at a
+time: 0.16 s each with nothing waiting, far longer while other builds queue theirs. The engine brings 15 macro
+libraries, so 2.4 s at best, and 41 s once here. Fetch them first and load each once while the rest downloads.
 
-**The slow runs waited for macOS.** Unpacking `xz` took 8 to 13 s of each, and scans most of the rest. macOS scans
-each program and library the first time it is loaded, one at a time: 0.16 s each with nothing waiting, and far longer
-while other builds queue theirs. The engine's crates bring 15 macro libraries, so 2.4 s at best, and 41 s once here.
-Fetch them first and load each once while the rest downloads.
+Then a small engine of the same shape, to find what breaks. Each of these did, and each cure was run:
 
-**A game gets faster while it is made.** Its engine is now compiled for speed. The top-down template takes 19 to 25 µs
-a tick where a development build of today takes 100 µs, at a load of 27.
+- **A game with the engine's exact `serde`** fails: `colliding StableCrateId values`. So the engine is compiled with a
+  salt. Given in `RUSTFLAGS` it cures the Mac and neither Chrome nor the iPhone, because Cargo keeps those flags from
+  macro libraries once it has a `--target`. [A wrapper](#3-compiled-sets-and-what-fits-what) reaches them all.
+- **With sccache on, a changed set in the same folder** fails with `E0460`, since sccache does not look into `-L`
+  folders. `cfg(thrum_set)` tells it.
+- **The engine only in `front`** fails with `E0463`: to the game it is an indirect dependency. It goes in `deps` too.
+- **`lto = true`** fails with `failed to get bitcode from object file`. So release sets carry bitcode.
+- **Guessing where Cargo puts its libraries.** Cargo 1.100 makes no `deps` folder, and names the engine's own `.rlib`
+  without the hash its `.rmeta` has. Read both from `--message-format=json`, and give both the name with the hash.
 
 ## Decisions
 
 ### 1. Two small crates in a registry, and a folder of downloads
 
-| Crate | What it is |
-|---|---|
-| `thrum` | What a game names: the re-export, the build script, `release.txt` and the engine's source. 5.6 MB |
-| `thrum-cli` | What `cargo install` builds in a second. It fetches the version a game names and starts its tool |
+`thrum` is what a game names: the re-export, the build script, `release.txt` and the engine's source. `thrum-cli` is
+what `cargo install` builds in a second. It fetches the version a game names and starts its tool.
 
-- **Not 25 crates**, which is what a game with matches and the tool need today, wgpu's two among them. Each would be a
-  name, a page and a promise for ever, and a maker could depend on one. With one, the crates inside can be split,
-  merged and renamed in any release.
-- **Not a Git repository.** Cargo copies all its history, and a revision says nothing about which is newer or what
-  still fits.
+- **Not 25 crates**, which is what a game with matches and the tool need today. Each would be a name, a page and a
+  promise for ever. With one, the crates inside can be split, merged and renamed in any release.
+- **Not a Git repository.** Cargo copies all its history, and a revision does not say which is newer or what still fits.
 - **The source goes in the crate**, so a version still builds if the downloads are gone. The registry refuses files
   over 10 MB. With the tool, the book, water, clouds and people it comes to 7.8 MB, and the release stops at 9. Past
   that the source becomes one more download with its hash in the crate. Cargo leaves out any folder with a
-  `Cargo.toml`, so the inner manifests are packed as `Cargo.toml.in`.
-- **docs.rs will be empty**, because it has no network and another compiler. The reference is in `thrum docs`.
+  `Cargo.toml`, so the inner manifests are packed as `Cargo.toml.in`. docs.rs cannot build it; `thrum docs` has it all.
 - **`thrum-cli` knows three things:** where the lock file names the version, the lines of `release.txt`, and how to
-  start a tool. So an old one starts any new engine. `thrum new` takes the registry's newest version, or without a
-  network the newest on the disk.
-- **`=` in the version line.** With `"0.2.0"` Cargo keeps 0.2.1 once it is in the lock file, so changing the line back
-  would do nothing.
+  start a tool. So an old one starts any new engine. Where no tool was compiled, as on Linux, it compiles the one in
+  the crate's source. `thrum new` takes the registry's newest version, or without a network the newest on the disk.
+- **`=` in the version line,** or Cargo keeps a 0.2.1 that is in the lock file, and changing the line back does nothing.
 
 ### 2. wgpu keeps its name, and our patches stay ours
 
 A package cannot patch what a game resolves. The engine's source is a workspace of its own, though, so its
 `[patch.crates-io]` works there exactly as it does in this repository. No crate is renamed, the `pinned-metal` feature
 and the patch table leave every game, and an upstream release comes in as now: a new folder in `vendor/`, our patches
-on top, and `repo_check.py` proving the two agree. Renaming would have meant publishing five crates of wgpu's again at
-each of its releases, since `wgpu-core-deps-apple` and its Windows and Linux twin also name `wgpu-hal`.
+on top, and `repo_check.py` proving the two agree. Renaming would mean publishing five of wgpu's crates again at each
+of its releases. A game that uses wgpu itself gets the released one. The two cannot share a device, and the SDK never
+offered one. Both bring the class `RawWindowMetalLayer`, which `ld` joins with a warning. Two windows were not tried.
 
-A game that uses wgpu itself gets the released one. The two cannot share a device, and the SDK never offered one. Both
-bring the class `RawWindowMetalLayer`, which `ld` joins with a warning. A window from each was not tried.
+**What works through a global has two copies too,** `log` first of all: wgpu's 282 log calls reach a game's
+`env_logger` today and will not then. So the engine gets a small logger of its own, behind the launch option
+`--thrum-log`, which `thrum run --log` passes on. Without it the engine stays silent, as now.
 
 ### 3. Compiled sets, and what fits what
 
@@ -198,106 +197,126 @@ bring the class `RawWindowMetalLayer`, which `ld` joins with a warning. A window
 | The tool | 21 MB | about 6 MB; a development build is 8 | the first command |
 | Rules alone, from today's cache | 37 MB | 7 MB | `thrum new` |
 | Mac, development | 781 MB | 153 MB | `thrum new` |
-| Mac, release | 455 MB | 105 MB | `thrum new`, behind the first picture |
-| Chrome, development and release | 237 and 224 MB | 55 and 53 MB | the first `--web` |
-| iPhone, release | 417 MB | 98 MB | the first `--ios` |
-| The simulator, development and release | not measured | taken as 150 and 98 MB | the first `--ios` |
+| Mac, release | 455 MB and its bitcode | 148 MB; 105 without bitcode | `thrum new`, behind the first picture |
+| Chrome, development | 237 MB | 55 MB | the first `--web` |
+| Chrome, release | 224 MB and its bitcode | 53 MB without, taken as 75 with | behind it |
+| iPhone, release | 417 MB and its bitcode | 98 MB without, taken as 140 with | behind the simulator's |
+| Simulator, development and release | not measured | taken as 150 and 140 MB | the first `--ios` |
 
 Compressed is `zstd -19`, which unpacks the largest in 3.4 s at a load of 60, where `xz` saves 8% and takes 17.7 s.
-macOS's `tar` reads `xz` and not `zstd`. So `thrum-cli` fetches only the tool, as `xz`, with the system's `curl` and
-`tar`, and the tool fetches the rest. Metadata is 85 MB of the 153 and cannot be left out. Line tables for other
-people's crates are 118 MB of the 781 and can.
+macOS's `tar` reads `xz` and not `zstd`. So `thrum-cli` fetches the tool, as `xz`, with the system's `curl` and `tar`,
+and the tool fetches the rest. Of the 781 MB, 118 are line tables for other people's crates and can go. The Chrome
+download also holds `wasm-bindgen` and the sound mix, a module of its own: 0.43 MB and three scripts.
 
-- **A set is found by** engine version, target, `dev` or `ship` by Cargo's profile, and the whole text of `rustc -vV`.
-  The number is not enough: Homebrew's 1.99.1 refuses what rustup's 1.99.1 made. `CARGO_CFG_PANIC` counts too, because
-  objc2 needs `unwind`: a game with `panic = "abort"` gets the engine from source.
+- **A set is found by** engine version, target, `dev` or `ship` by Cargo's profile, `CARGO_CFG_PANIC`, and the whole
+  text of `rustc -vV`. The number is not enough: Homebrew's 1.99.1 refuses what rustup's 1.99.1 made.
+- **The wrapper.** The build script names itself as `RUSTC_WRAPPER` for the engine's own build and adds
+  `-C metadata=thrum-<version>` to every call that has `--crate-name`. If the maker has a wrapper, such as sccache, it
+  runs inside ours. The release compiles its sets with the same program.
+- **`thrum_set` is the hash of the engine's own `.rmeta`,** which holds the hashes of all crates beneath it.
 - **One set of features, with everything on.** The top-down game for Chrome is 3.25 MB with matches in it and 3.14 MB
   without, both after brotli. So the features leave the manifest, and `outdoors` in [the world's design](world.md)
-  should be reached through the calls a game makes, for the linker to drop. Measure it there. The `rules` set stays
-  apart, as a rule must not see the picture.
-- **Every compile of the engine adds `-C metadata=thrum-<version>`.** Without it a game that uses the same crate with
-  the same features fails: `found crates (serde_json and serde_json) with colliding StableCrateId values`. With it, it
-  builds.
-- **The engine's own crate becomes `thrum_engine`.** While two crates are called `thrum`, the compiler ends its errors
-  with "there are multiple different versions of crate `thrum`" and sends the maker to `cargo tree`. Renamed, they
-  read `thrum::Num`.
-- **`lto`** needs bitcode in the parts, 43 MB more for the Mac. Whole-program `lto` makes the game 23% smaller and
-  takes two minutes. The tool sees it in the manifest and compiles the engine from source for it. [Open](#still-open):
-  whether Chrome should have it always.
+  should be reached through the calls a game makes, for the linker to drop. `rules` stays apart from the picture.
+- **Bitcode in every release set.** Cargo does not tell a build script about `lto`, so a game that asks for it could
+  only fail in rustc, unexplained. Whole-program `lto` makes the Mac game 23% smaller and takes two minutes.
+- **The engine's own crate becomes `thrum_engine`.** While two crates are called `thrum`, the compiler blames "multiple
+  different versions of crate `thrum`". Renamed, its errors read `thrum::Num`.
 - **Chrome and the browser's own crates.** A game that adds `js-sys` or `wasm-bindgen`, often through another crate,
-  cannot link: the symbols are doubled, and `wasm-bindgen` refuses two copies even when the linker is told to allow
-  them. For such a game the tool builds the page in one graph, with the engine's source as a path dependency on a copy
-  of the game's manifest. That compiled and bound in 2.5 minutes at a load of 27, is needed once, and is what every
-  game does today. It names the crate that asked for it.
+  cannot link: the symbols are doubled, and `wasm-bindgen` refuses two copies. For such a game the tool names that crate
+  and builds the page in one graph, with the engine's source as a path dependency on a copy of the game's manifest.
+  That compiled and bound in 2.5 minutes at a load of 27, once, and is what every game does today.
 
-**Why Cargo cannot simply be given the parts.** Today's cache does that on one Mac. For another account Cargo compiles
-everything again: `Dirty syn: the path to the source changed`. It hashes the full path of each source file, which
-begins with the person's home.
+**Why Cargo cannot simply be given the parts.** It hashes the full path of each source file, which begins with the
+person's home, so for another account it compiles everything again: `Dirty syn: the path to the source changed`.
 
-**What a plain `cargo build` does.** The same as the tool: it finds the parts through the build script, and compiles
-from source, with a warning, if there are none. It never opens the network itself, because a build script that
-downloads is a surprise in a sandbox. The tool downloads.
+**From source, only when asked.** Cargo [hides a registry crate's
+warnings](https://doc.rust-lang.org/cargo/reference/build-scripts.html) unless its build fails, so a script that
+compiled for five minutes unasked would look hung. It stops instead, and Cargo shows its error, which names what does
+not fit and the command. `THRUM_BUILD=source` is that same command again, so the script knows the compiler, target and
+profile exactly. A checkout needs no asking. The script then runs a second Cargo on the engine's workspace, cut to what
+the engine needs, with a lock file made for that cut and `--target` always. A file lock makes two games compile it once.
+
+- **It uses the network once,** for 217 crates from others on the Mac, or not at all after `thrum get source`. A script
+  cannot see `--offline` on Cargo's command line. `CARGO_NET_OFFLINE` it passes on.
+- **It clears what Cargo sets for a build script and nothing else:** `CARGO`, `CARGO_MANIFEST_*`, `CARGO_PKG_*`,
+  `CARGO_CFG_*`, `CARGO_FEATURE_*`, `CARGO_MAKEFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `RUSTC` and its wrappers. The
+  maker's Cargo home, proxy, mirror and number of jobs stay.
 
 ### 4. One compiler for each engine version
 
-`release.txt` names it. The tool runs Cargo with that toolchain, installs it through rustup when it is missing (94 MB
-with Clippy; 23 MB more for Chrome and 59 for the iPhone and its simulator), and keeps `rust-toolchain.toml` in the
-game so that a plain `cargo` and an editor agree. A minor engine version takes the newest stable Rust. A patch version
-keeps the compiler.
+`release.txt` names it. The tool runs Cargo with that toolchain and installs it through rustup when it is missing,
+while the parts download. Most makers will need that, since Rust moves every six weeks and an engine version does not:
+94 MB with Clippy, 6 for Rust's source, which an editor needs, 23 for Chrome, 59 for the iPhone and its simulator. The
+tool keeps `rust-toolchain.toml` in the game so that a plain `cargo` and an editor agree. A minor engine version takes
+the newest stable Rust, and a patch version keeps the compiler.
 
-A range was turned down. Compiled crates do not fit a second compiler, so a range would mean a set for each, and new
-sets for old engines every six weeks. It would also break matches, whose build identity includes the compiler.
+A range was turned down. Compiled crates fit no second compiler, so it would mean a set for each, and new sets for old
+engines every six weeks. It would also break matches, whose build identity includes the compiler.
 
 ### 5. The registry is the only thing to trust
 
-1. The registry never changes a released crate, and gives Cargo its checksum.
-2. The game's `Cargo.lock` keeps that checksum, so a clone of the game gets the same crate or an error.
-3. The crate holds `release.txt`: the SHA-256 of every download, written before the crate is packed.
-4. The tool checks each file against it in a folder of its own, and moves the folder into place only when it is whole.
+The registry never changes a released crate and gives Cargo its checksum, and the game's `Cargo.lock` keeps that. The
+crate holds `release.txt`, with the SHA-256 of every download. The tool checks each file against it in a folder of its
+own, and moves the folder into place only when it is whole.
 
 There is no signing key to keep or lose, and the downloads can come from any server, a mirror or a USB stick
 (`THRUM_DOWNLOADS`). What is left to guard is the registry account. Files that `curl` fetches carry no quarantine
-mark, as the probe's did not, so the tool needs no Apple certificate. A maker's own game still does, to be sent to
-others.
+mark, so the tool needs no Apple certificate. A maker's own game still does, to be sent on.
 
 ### 6. A release is `./dev release 0.2.0`, and it stops
 
 1. **Refuse** unless `main` is clean and checked, the changelog has the section, and the number is the next one. A
    patch version is refused if the public surface lost anything since the last release, which
-   [`sdk_surface.py`](../../../scripts/sdk_surface.py) learns to compare, or if a save of the last release does not
-   load.
-2. **Pack** the `thrum` crate from a list of allowed folders, and from then on build only what was packed.
-3. **Compile** each set in `/private/tmp/thrum-release`, with a Cargo home there. `--remap-path-prefix` alone is not
-   enough. It does not reach C, and with `--target` Cargo keeps it from macro libraries too: the probe's Mac set still
-   held this Mac's home folder 103 times, mostly from `ring`, and the one for Chrome 721 times.
-4. **Inspect.** No home folder in any file, no file outside the list, a notice for each package, sizes beside the last
-   release's, and no known advisory in the lock file. A game's own audit no longer sees what the engine uses, so the
-   engine answers for it.
-5. **Try it** from an empty account against [the loopback registry](../../../scripts/sdk_publish_registry.py):
+   [`sdk_surface.py`](../../../scripts/sdk_surface.py) learns to compare, or if one of its saves does not load.
+2. **Freeze** the source: copy a list of allowed folders to `/private/tmp/thrum-release` and record each file's hash.
+   Nothing after this reads the repository.
+3. **Compile** each set from that copy, with a Cargo home beside it, so that no file can name a person's folder.
+   Remapping by flags misses C: the probe's Mac set still held this Mac's home folder 103 times.
+4. **Pack once.** Write `release.txt` from the sets, then make the two crates. Unpacked as on a maker's Mac, the source
+   must equal the frozen list, with `release.txt` the only addition.
+5. **Inspect.** No home folder in any file, no file outside the list, a notice for each package, sizes beside the last
+   release's, and no known advisory in the lock file, since a game's own audit no longer sees what the engine uses.
+6. **Try those very files** from an empty account and [a loopback registry](../../../scripts/sdk_publish_registry.py):
    install, every template, a shot, a saved rule, tests, offline, the last release's game moved here and back, Chrome,
-   the simulator, another compiler, and a damaged download.
-6. **Stop.** `release/0.2.0/` holds the files, a page of what was tried, and the commands the owner runs: the
-   downloads first, then `thrum`, then `thrum-cli`. A crate that is out never names a file that is not.
+   the simulator, another compiler, a damaged download.
+7. **Stop.** `release/0.2.0/` holds the files, a page of what was tried, and what the owner runs: which registry token
+   it takes, then the downloads, `thrum` and `thrum-cli`, so a crate never names a file that is not out.
 
-A version that is out cannot be changed. A bad one is yanked, which hides it from new games and leaves old ones
-working, and is followed by the next patch version. Until 1.0 the middle number is the one that may break a game.
+A bad version is yanked, which hides it from new games and leaves old ones working, and the next patch version follows.
+Until 1.0 the middle number is the one that may break a game.
 
 ### 7. What stays out
 
-- **The owner-only cloud volumes.** They are the 50 files in `examples/v1-game/assets/clouds/`: 12 shapes, 11 growth
-  keys, the library, its footprints and `LICENSE.txt`, under `LicenseRef-Broadsides-Original`. Nothing under `crates/`
-  holds or reads them. `crates/thrum-cloud-model/src/field/plume-profiles.bin` is Thrum's own, made by
-  `tools/bake_plumes.py`. Without a library `thrum-clouds` draws its own field, and `PlacedLibrary` waits for shapes a
-  game brings. They stay in this repository's history, so opening the repository would publish them. Publishing the
-  crates does not.
+- **The owner-only cloud volumes.** They are the 50 files in `examples/v1-game/assets/clouds/`, under
+  `LicenseRef-Broadsides-Original`. Nothing under `crates/` holds or reads them: `plume-profiles.bin` in
+  `thrum-cloud-model` is Thrum's own. Without a library `thrum-clouds` draws its own field, and `PlacedLibrary` waits
+  for shapes a game brings. The files stay in this repository's history, so opening the repository would publish them.
+  Publishing the crates does not.
 - **Games, examples, tests, evidence and captures.** The allowed list is `crates/` that the SDK and the tool reach,
   `vendor/wgpu-*`, `tools/thrum-cli`, `docs/sdk` and the lock file. `thrum-audio` compiles four sounds out of its own
   `tests/` folder into every game (`src/diagnostics.rs`). Move that behind a test feature.
-- **Notices.** The Mac, Chrome and iPhone sets use 204 packages from others, and the tool adds its own. All allow this
-  use, none is under the GPL, and almost all ask that their text go with the program. 26 ship no licence file, most of
-  them objc2's, so the release takes those texts from a checked-in table. With them go the texts of wgpu, Roboto, QOA
-  and the display code already in the tree. One `licences.txt` is in each download, and `thrum export` puts it in each
-  game, which today carries none.
+- **Notices.** The sets use 204 packages from others, and the tool adds its own. All allow this use, none is under the
+  GPL, and almost all ask that their text go with the program. 26 ship no licence file, so the release takes those texts
+  from a checked-in table. With them go the texts of wgpu, Roboto, QOA and the display code already in the tree. One
+  `licences.txt` is in each download, and `thrum export` puts it in each game, which today carries none.
+
+### 8. An editor reads the source through `rust-project.json`
+
+rust-analyzer reads source, so through Cargo it would see an empty package. It also takes
+[this file](https://rust-analyzer.github.io/book/non_cargo_based_projects.html), made for builds that are not Cargo's,
+and looks for it before `Cargo.toml`. The tool writes it, with:
+
+- the game's crates and what they use, from `cargo metadata`, with the macro libraries and build script settings that
+  Cargo's JSON messages name;
+- the engine's crates in `~/.thrum/0.2.0/source`, with `thrum` pointing at `thrum_engine`, and `thrum_derive` as the
+  compiled library in the parts. What the engine uses from others is left out, since no public item names it;
+- Rust's own source, and a `flycheck` command, without which nothing is checked on save. That command is the tool: it
+  rewrites the file if the lock file changed, then runs Cargo's check. It touches `Cargo.lock` last, because that is
+  what rust-analyzer reloads for. The file holds paths of one Mac, so `thrum new` has Git ignore it.
+
+**Not the source under `cfg(rust_analyzer)`,** which would leave Cargo in charge: rust-analyzer sets that for packages
+given by a path and never for one from a registry. Nor a list of signatures in the crate: the 13 derives a game puts on
+its own types would be errors, since only this file can name a compiled macro library.
 
 ## What becomes of what exists
 
@@ -306,90 +325,75 @@ working, and is followed by the next patch version. Until 1.0 the middle number 
 | `tools/thrum-cli/src/engine.rs`, the shared cache, 884 lines | Goes. The build script and `~/.thrum` do it |
 | `source.rs`: revisions, patches, wgpu; `metadata.rs`: the backend | Go. The lock file and `release.txt` say it |
 | `launch/profile.rs`: options for five packages | Goes. The engine is compiled for speed |
+| `launch.rs`, `sound_mix`: compiles `thrum-audio` found in the game's graph | Goes. A Chrome set holds the mix |
 | `compiler-wrapper.sh`: a shared library beside the engine | Keeps only the game's command |
-| `web_tool.rs`: looks for a matching `wasm-bindgen` | Goes. It is in the Chrome download |
-| `direct.rs`, `mac_reload.rs`: a saved rule goes to the compiler | Stay, and link the library from the parts |
-| `sdk_publish_registry.py` | Serves the two crates and the downloads |
-| `sdk_publish_ready.py`, `sdk_release_name.py`, the SDK's Cargo features | Go with slice 6 |
+| `web_tool.rs`: looks for a matching `wasm-bindgen` | Goes with slice 6. It is in the Chrome download |
+| `sdk_publish_ready.py`, `sdk_release_name.py`, the SDK's Cargo features | Go with slice 7 |
 
-The workspace's own examples go on using `thrum-engine` directly.
+`direct.rs` and `mac_reload.rs` stay, and link a save's library from the parts. `sdk_publish_registry.py` serves the
+two crates and the downloads. The workspace's own examples go on using `thrum-engine` directly.
 
 ## Slices
 
-1. **A game sees one crate.** `crates/sdk`, the name `thrum_engine`, no features, the salt, the build from source, and
-   a checkout as the source. Write what the script reads as `rerun-if-changed` only if it exists: Cargo runs a script
-   again at every build for a file that is missing. *Proof:* a game with the probe's six crates builds, tests and
-   draws. A second game compiles nothing of the engine. An edited engine file shows in both.
-2. **The tool works on it.** Reload, rules, shots, Chrome and the templates use the parts, and the first four rows of
-   the table above are done. *Proof:* [`iteration_bench.py`](../../../scripts/iteration_bench.py) is no slower than on
-   the roadmap in paired runs, and a template's tick is at least three times faster.
-3. **It arrives compiled.** The sets for the Mac, `release.txt`, `thrum-cli`, `~/.thrum`, macro libraries first, the
+1. **A game sees one crate.** `crates/sdk`, the name `thrum_engine`, no features, the wrapper, the build from source,
+   and a checkout as the source. Name a file in `rerun-if-changed` only if it exists, or Cargo runs the script at every
+   build. *Proof:* from another account a game with the probe's six crates, `serde` and its derive at the engine's exact
+   version among them, builds for the Mac, Chrome and the iPhone, and with `lto`. A second game compiles nothing of the
+   engine. An edited engine file shows in both. All of it with sccache off, as it hides the first fault, and again with
+   it on, as it causes the second.
+2. **The tool works on it.** Reload, rules, shots, Chrome, `--log` and the templates use the parts, and the first five
+   rows of the table above are done. *Proof:* [`iteration_bench.py`](../../../scripts/iteration_bench.py) is no slower
+   than on the roadmap in paired runs, and a template's tick is at least three times faster.
+3. **An editor knows the engine.** Start with half a day on a file written by hand. *Proof:* with nothing compiled of
+   the engine, `rust-analyzer diagnostics` finds nothing in any template, `rust-analyzer scip` gives `Sprite` its
+   documentation and its place in the source, and both hold after a `cargo add`.
+4. **It arrives compiled.** The sets for the Mac, `release.txt`, `thrum-cli`, `~/.thrum`, macro libraries first, the
    picture. *Proof:* on a quiet Mac, an empty account and the loopback server give the first picture within 30 seconds
-   of the download's last byte. Cargo names two crates. A damaged file, a full disk and a stopped download each leave
-   nothing half installed.
-4. **Versions.** Two side by side, the toolchain file, `thrum get`, and `--offline` tried before the network, because
+   of the download's last byte, once with the right Rust there and once with only another. A damaged file, a full disk
+   and a stopped download each leave nothing half installed. In the Linux container of `thrum export --server`,
+   `thrum check` and `cargo test` pass from source.
+5. **Versions.** Two side by side, the toolchain file, `thrum get`, and `--offline` tried before the network, because
    Cargo asks the registry about every new game. *Proof:* a game goes forward and back by its one line, the way back
    with no network, and keeps its save. A newer default Rust changes nothing.
-5. **Chrome and the iPhone.** Their sets, `wasm-bindgen` in the download, the one-graph build. *Proof:* a template
-   runs in both from an empty account with no engine crate compiled, and one that uses `js-sys` runs in Chrome.
-6. **One command makes a release.** *Proof:* it ends in a folder and three commands, and stops at each of these
+6. **Chrome and the iPhone.** Their sets, `wasm-bindgen` and the sound mix in the download, the one-graph build.
+   *Proof:* a template given a piece of music and the engine's own `serde` runs and sounds in both from an empty
+   account, with no engine crate compiled, and one that uses `js-sys` runs in Chrome.
+7. **One command makes a release.** *Proof:* it ends in a folder and three commands, and stops at each of these
    planted faults: a cloud volume, a home folder in a library, a package with no notice, a public function gone from a
-   patch version.
-7. **An editor knows the engine**, as [below](#still-open). *Proof:* in a new game rust-analyzer shows the
-   documentation of `Sprite` and goes to its source, with nothing compiled.
+   patch version, a source file changed after the freeze.
 
-The four outside games and River Gun move after slice 2, by their one line: a path or a Git revision until the first
-release, and with no patches. The first release waits for the owner after slice 6.
+The four outside games and River Gun move after slice 3, with a path or a Git revision in their one line until the first
+release, which waits for the owner after slice 7.
 
 ## Considered and dropped
 
-- **All the crates in a registry, each game compiling them.** It is how Rust libraries go out, and it is the 3 to 4
-  minutes.
-- **A compiler wrapper that hands out compiled crates**, as sccache does. The game still resolves, downloads and
-  unpacks 290 packages and runs their build scripts. One feature turned on by a game's own crate compiles everything
-  above it again.
-- **Cargo's coming cache shared between projects.** It is on nightly, leaves out build scripts and macros, and
-  compiles the first time. If it comes, it changes nothing here.
-- **A shared library in place of the compiled crates.** It saves a third of the download. Every program would then
-  need the paths of Rust's own library and ours, which a plain `cargo test` cannot give it.
-- **`curl ... | sh` to install.** It adds a server and a script to trust. `cargo install` has both already.
-- **A `source` feature on one published crate.** It would list the engine's crates as dependencies, and so publish
-  them.
+All the crates in a registry, for each game to compile, is how Rust libraries go out, and it is the 3 to 4 minutes.
+sccache, or Cargo's coming cache shared between projects, only helps the second time. A shared library in place of the
+compiled crates saves a third of the download, and every program would need the paths of Rust's own library and ours,
+which a plain `cargo test` cannot give it. `curl ... | sh` adds a server and a script to trust.
 
 ## What the owner decides
 
 1. **The names.** Recommended: `thrum` and `thrum-cli`, if they are free. Outside this repository, `cargo info
-   --registry crates-io thrum` and the same for `thrum-cli` say so with `could not find`. A name cannot be given back,
-   and changing it later is an edit in every game.
+   --registry crates-io thrum` and the same for `thrum-cli` say so with `could not find`. A name is for ever.
 2. **The licence.** Recommended: MIT or Apache-2.0, as the user chooses, which is what Rust, wgpu and most crates use.
    It adds a patent grant to today's MIT. What is released under it stays so for ever.
 3. **The home.** Recommended: crates.io, and GitHub Releases in a new public repository that holds only releases and
    their issues. Both are free. This repository can stay as it is, and should not be opened while the volumes are in
    its history. The engine's source is public all the same, inside the crate.
-4. **The keys.** Recommended: the owner's own accounts with a second factor, a registry token that can only update
-   these two crates and runs out after a release, and one more person as owner of both crates. The owner runs the last
-   commands.
+4. **The keys.** Recommended: the owner's own accounts with a second factor, and one more person who owns both crates.
+   The first release takes [a token](https://rust-lang.github.io/rfcs/2947-crates-io-token-scopes.html) with
+   `publish-new`, limited to the two names and revoked that day. Later ones take `publish-update`, for a few days.
 
 ## Still open
 
-- **The 30 seconds on a quiet Mac.** This one had a load of 25 or more throughout. By parts: unpacking `zstd` 3 s,
-  scans 2.4 s, compiling and drawing 7 s. If it misses, remove macro libraries first: `tokio`, `tracing` and
-  `thiserror` bring theirs by features.
-- **rust-analyzer** sees an empty package, because it reads source and not compiled crates. Try first: `thrum new`
-  writes a `rust-project.json` that lists the crates of `~/.thrum/0.2.0/source` and the compiled macro libraries.
-  Then: under `cfg(rust_analyzer)` the package includes the SDK's own source. `rust-analyzer diagnostics` judges both
-  without an editor.
-- **`lto` for Chrome.** Build the Chrome release set with bitcode once. If a template's page gets 10% smaller, carry
-  it.
-- **Paths in errors.** The compiler prints `crates/thrum/src/frame/look.rs` for the engine's code. The tool should
-  print the place in `~/.thrum/0.2.0/source`, and a backtrace the same.
-- **The same set twice.** Compile one in two folders and compare the hashes. If they match, anybody can check a
-  release against its source, and the page of a release should say how.
-- **Linux.** The match host is compiled from source in its container. A `rules` and matches set for it would save
-  minutes.
-
-## Sources
-
-- [Cargo's coming shared cache](https://rust-lang.github.io/rust-project-goals/2026/cargo-cross-workspace-cache.html)
-- [The registry's 10 MB, and why a version stays](https://doc.rust-lang.org/cargo/reference/publishing.html)
-- [GitHub's 2 GiB a file](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
+- **The 30 seconds on a quiet Mac.** This one had a load of 25 or more throughout. By parts: unpacking `zstd` 3 s, scans
+  2.4 s, compiling and drawing 7 s. Unpacking Rust and its first scan are not in that. If it misses, remove macro
+  libraries first: `tokio`, `tracing` and `thiserror` bring theirs by features.
+- **`rust-project.json` was not run.** It rests on rust-analyzer's source and book. rust-analyzer is not on this Mac;
+  rustup has it, 8 MB. If it fails, point the editor at the one-graph manifest of slice 6. That is plain Cargo, for one
+  setting in each editor and the 22 MB.
+- **Paths.** An engine error says `crates/thrum/src/...`. The tool should print the place in `~/.thrum/0.2.0/source`.
+- **The same set twice.** If two folders give the same files, anybody can check a release against its source. Try it.
+- **Linux** needs sets compiled there, for Chrome too, because macro libraries belong to the computer that compiles.
+  Measure what they would weigh and save before promising them.

@@ -77,7 +77,7 @@ Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step t
 
 - **A game names one crate and one version.** A registry holds that crate and the small command that fetches the rest. The
   engine's own crates and its patched wgpu travel inside, so a game patches nothing.
-- **The engine arrives compiled,** as Rust's own library does, with its source beside it for another compiler.
+- **The engine arrives compiled,** as Rust's own library does, with its source beside it for editors and other compilers.
 - **It is built and tried here first,** from a registry and a download server on this Mac. Nothing goes out before
   [its name, licence, home and keys are agreed](#waiting-for-the-owner).
 
