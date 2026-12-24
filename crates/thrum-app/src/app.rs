@@ -957,9 +957,7 @@ impl<G: WindowGame + 'static> App<G> {
             .as_ref()
             .is_some_and(|proof| proof.governor.is_some());
         let window = self.open_window(event_loop, governor_proof)?;
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = wgpu::Backends::METAL;
-        let instance = wgpu::Instance::new(descriptor);
+        let instance = thrum_render::capabilities::metal_instance();
         let surface = Arc::new(
             instance
                 .create_surface(Arc::clone(&window))

@@ -13,7 +13,7 @@ pub use apple::drawable_extent;
 pub use device::{
     DeviceProfile, DeviceRecipe, DeviceRestriction, DeviceWatch, FIRST_DEVICE_GENERATION,
     OpenedDevice, PORTABLE_TEXTURE_COMPRESSION, PREFERRED_SDR_FORMAT, SurfaceConfigError,
-    configure_surface, sdr_surface_config, sdr_surface_format,
+    configure_surface, metal_instance, sdr_surface_config, sdr_surface_format,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use device::{configure_surface_once, retry_surface_configuration};

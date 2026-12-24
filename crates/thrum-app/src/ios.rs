@@ -344,13 +344,11 @@ struct Shell<G: MobileGame> {
 
 impl<G: MobileGame> Shell<G> {
     fn new(game: G, options: MobileOptions) -> Self {
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = wgpu::Backends::METAL;
         Self {
             route: options.witness.is_some(),
             options,
             game: Some(game),
-            instance: wgpu::Instance::new(descriptor),
+            instance: thrum_render::capabilities::metal_instance(),
             lease: Arc::new(Lease::new()),
             signals: Arc::new(Signals::default()),
             force_headroom: false,

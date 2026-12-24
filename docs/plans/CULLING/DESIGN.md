@@ -103,12 +103,16 @@ field and the valley (`examples/v1-game/src/host.rs`). `THRUM_CULLING` overrides
 
 A 3D scene of the SDK uses Frustum (`crates/thrum/src/game/play/hosted/solids.rs`), so that its cost follows what the
 player sees: `solids_out_of_sight_are_not_drawn` holds the camera to what it sees and the Sun's layers to a fraction of
-what the scene holds. It has a price where everything is in view. On an M3 Max at 1920×1080 (24 December 2026, taken in
-turns with the machine busy) a small yard, a street and `examples/town`'s 5,000 solids each took 0.4 to 0.5 ms more of the
-graphics chip than with Direct. About 0.15 ms of that is the Sun's lists: three small dispatches for each of its layers,
-one after another. They also stand in front of the Sun's layers, which otherwise overlap the work before them. One dispatch
-for all the layers would take most of the 0.15 ms back. Occlusion needs a second pass over what is near, and was no faster
-in these scenes.
+what the scene holds. It has a price where everything is in view: the Sun's lists are three small dispatches for each of
+its layers, one after another, about 0.15 ms of an M3 Max. One dispatch for all the layers would take most of that back.
+Occlusion needs a second pass over what is near, and was no faster in the SDK's own scenes (24 December 2026).
+
+wgpu checks every indirect record on the graphics chip, in a compute pass of its own before each render pass that draws
+from one. That kept the Sun's layers and the forward pass from overlapping, and cost a small yard 0.4 ms and a street of
+12 lamps 0.8 ms, with 0.4 ms of the processor. `capabilities::metal_instance` leaves the checks out of a build without
+debug assertions, because every record is in range before it reaches the chip: the engine writes them all, from its own
+mesh table or from the ranges `MeshUpload::new` lays over a cooked mesh, which refuses a file that doesn't add up. A new
+source of records needs the same check on the processor. Tests keep wgpu's own.
 
 ### Opaque surfaces write a full sample mask
 
