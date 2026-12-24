@@ -1,0 +1,770 @@
+//! The engine as compiled crates, made once for every game on a computer.
+//!
+//! The engine is compiled with its own private copies of everything it uses, for one compiler, one
+//! target and one kind of build. The result is a set: a folder of crates in the person's `~/.thrum`.
+//! A set never changes. An edit in the engine's checkout makes another.
+//!
+//! The build script beside this file finds the set for a game's own Cargo. The `thrum` tool compiles
+//! this file too, and finds the same set without waiting for a script to be compiled. So it uses
+//! nothing but Rust's own library.
+
+use std::{
+    collections::BTreeSet,
+    env,
+    ffi::{OsStr, OsString},
+    fs::{self, File},
+    hash::{DefaultHasher, Hash, Hasher as _},
+    io::{self, Write as _},
+    path::{Path, PathBuf},
+    process::{Command, ExitCode, Stdio},
+    time::{Duration, SystemTime},
+};
+
+pub(crate) type Result<T> = std::result::Result<T, String>;
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Compiler options for every crate of the engine's own build, separated by unit separators.
+const OPTIONS: &str = "THRUM_ENGINE_OPTIONS";
+/// The person's own compiler wrapper, for a program that stands in its place.
+pub(crate) const NEXT_WRAPPER: &str = "THRUM_NEXT_WRAPPER";
+
+/// What the sets of other checkouts may add up to. The ones used longest ago go first.
+const LIMIT: u64 = 10 << 30;
+const UNUSED: Duration = Duration::from_hours(14 * 24);
+
+/// Compile one crate of the engine, when Cargo runs this program in place of the compiler.
+///
+/// Every crate gets a mark in its identity, so that the engine's `serde` and a game's are two crates
+/// even at one version. Cargo's own flags would miss macro libraries once a target is named.
+pub fn compile_one() -> Option<ExitCode> {
+    let options = env::var(OPTIONS).ok()?;
+    let mut arguments = env::args_os().skip(1);
+    let compiler = arguments.next()?;
+    let mut command = match env::var_os(NEXT_WRAPPER).filter(|wrapper| !wrapper.is_empty()) {
+        Some(wrapper) => {
+            let mut command = Command::new(wrapper);
+            command.arg(&compiler);
+            command
+        }
+        None => Command::new(&compiler),
+    };
+    let arguments: Vec<_> = arguments.collect();
+    command.args(&arguments);
+    // Cargo also asks the compiler about itself.
+    if arguments.iter().any(|argument| argument == "--crate-name") {
+        command.args(options.split('\x1f'));
+    }
+    Some(match command.status() {
+        Ok(status) if status.success() => ExitCode::SUCCESS,
+        Ok(_) => ExitCode::FAILURE,
+        Err(why) => {
+            say(format_args!("{}: {why}", compiler.display()));
+            ExitCode::FAILURE
+        }
+    })
+}
+
+fn say(what: std::fmt::Arguments<'_>) {
+    let _written = writeln!(io::stderr().lock(), "{what}");
+}
+
+fn is(file: &str, extension: &str) -> bool {
+    Path::new(file).extension() == Some(OsStr::new(extension))
+}
+
+/// What a set of compiled crates has to agree with a build about.
+#[derive(Clone)]
+pub(crate) struct Fit {
+    pub(crate) target: String,
+    /// Compiled to be sent to players, rather than for a game that is being made.
+    pub(crate) ship: bool,
+    /// A panic ends the program instead of unwinding.
+    pub(crate) abort: bool,
+    pub(crate) compiler: OsString,
+    /// All the compiler says about itself, since crates fit no other, even of the same number.
+    pub(crate) identity: String,
+    /// The Cargo that belongs to the compiler.
+    pub(crate) cargo: OsString,
+    /// The person's own compiler wrapper, such as sccache.
+    pub(crate) wrapper: Option<OsString>,
+    /// Where sets are kept.
+    pub(crate) home: PathBuf,
+    /// Show what Cargo says while it compiles. A build script has nobody to show it to.
+    pub(crate) shows: bool,
+}
+
+impl Fit {
+    /// The compiler's release and a mark of the rest, for a folder's name.
+    fn compiler_name(&self) -> String {
+        let mut lines = self.identity.lines();
+        let release = lines.find_map(|line| line.strip_prefix("release: "));
+        format!("{}-{}", release.unwrap_or("rust"), mark(&self.identity))
+    }
+
+    fn name(&self) -> String {
+        let kind = if self.ship { "ship" } else { "dev" };
+        let abort = if self.aborts() { "-abort" } else { "" };
+        format!("{}-{kind}{abort}", self.target)
+    }
+
+    /// Whether the engine has to be told. A page ends on every panic.
+    fn aborts(&self) -> bool {
+        self.abort && !self.for_a_page()
+    }
+
+    fn for_a_page(&self) -> bool {
+        self.target.starts_with("wasm32")
+    }
+
+    /// The engine's own Cargo profile.
+    fn profile(&self) -> &'static str {
+        match (self.ship, self.for_a_page()) {
+            (true, _) => "game-ship",
+            (false, true) => "game-dev-web",
+            (false, false) => "game-dev",
+        }
+    }
+
+    /// Everything the engine can do on this target. The linker leaves out what a game does not use.
+    pub(crate) fn features(&self) -> String {
+        let draws = ["apple-darwin", "apple-ios", "wasm32-unknown"];
+        let mut features = vec!["multiplayer"];
+        if draws.iter().any(|system| self.target.contains(system)) {
+            features.extend(["play", "ui", "sound", "pinned-metal"]);
+        }
+        if !self.ship {
+            features.push("dev");
+        }
+        features.join(",")
+    }
+}
+
+/// What a compiler says about itself.
+pub(crate) fn identity(compiler: &OsStr) -> Result<String> {
+    let said = Command::new(compiler).arg("-vV").output();
+    match said {
+        Ok(said) if said.status.success() => Ok(String::from_utf8_lossy(&said.stdout).into_owned()),
+        Ok(said) => Err(String::from_utf8_lossy(&said.stderr).into_owned()),
+        Err(why) => Err(format!("{}: {why}", compiler.display())),
+    }
+}
+
+fn mark(of: &(impl Hash + ?Sized)) -> String {
+    let mut hash = DefaultHasher::new();
+    of.hash(&mut hash);
+    format!("{:016x}", hash.finish())
+}
+
+/// Where sets are kept: `THRUM_HOME`, or `.thrum` in the person's folder.
+pub(crate) fn home(variable: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf> {
+    let named = |name: &str| variable(name).filter(|value| !value.is_empty());
+    let home = match named("THRUM_HOME") {
+        Some(home) => PathBuf::from(home),
+        None => named("HOME")
+            .or_else(|| named("USERPROFILE"))
+            .map(|home| Path::new(&home).join(".thrum"))
+            .ok_or("no home folder to keep the compiled engine in. Set THRUM_HOME to one")?,
+    };
+    if home.is_absolute() {
+        Ok(home)
+    } else {
+        let home = home.display();
+        Err(format!("THRUM_HOME is {home}, which is not a full path"))
+    }
+}
+
+/// The engine's source, in a checkout of its repository.
+pub(crate) struct Checkout {
+    root: PathBuf,
+    /// Cargo made it from a revision, and nobody edits it.
+    fixed: bool,
+}
+
+impl Checkout {
+    /// The checkout that holds a copy of this package.
+    pub(crate) fn around(package: &Path) -> Result<Self> {
+        let root = package.ancestors().nth(2).unwrap_or(package).to_owned();
+        if !root.join("crates/thrum/Cargo.toml").is_file() {
+            return Err(format!("the engine for {VERSION} is not here"));
+        }
+        Ok(Self {
+            fixed: root.join(".cargo-ok").is_file(),
+            root,
+        })
+    }
+
+    /// The set that fits, compiled as far as the source has changed since it was last made.
+    pub(crate) fn set(&self, fit: &Fit) -> Result<Set> {
+        let failed = |why: io::Error| format!("could not keep the compiled engine: {why}");
+        let checkouts = fit.home.join("checkouts");
+        let name = self.root.file_name().unwrap_or_default().display();
+        let own = checkouts.join(format!("{name}-{}", mark(&self.root)));
+        let work = own.join(fit.compiler_name());
+        let sets = work.join(fit.name());
+        if let Some(set) = Set::latest(&sets).filter(Set::holds) {
+            used(&own.join(SOURCE));
+            return Ok(set);
+        }
+        fs::create_dir_all(&work).map_err(failed)?;
+        fs::write(own.join(SOURCE), self.root.as_os_str().as_encoded_bytes()).map_err(failed)?;
+        // A second game that asks meanwhile waits, and finds the set made.
+        let lock = File::create(own.join("lock")).map_err(failed)?;
+        lock.lock().map_err(failed)?;
+        if let Some(set) = Set::latest(&sets).filter(Set::holds) {
+            return Ok(set);
+        }
+        // What is saved from here on may not be in it.
+        let started = SystemTime::now();
+        let folder = work.join("cargo");
+        if fit.shows {
+            say(format_args!(
+                "thrum: compiling the engine, once for every game on this computer"
+            ));
+        }
+        let set = self.compile(fit, &folder, &sets)?;
+        set.made(started).map_err(failed)?;
+        if self.fixed {
+            // The set links the files it needs. Macro libraries serve the other targets.
+            let _deleted = fs::remove_dir_all(folder.join(&fit.target).join(fit.profile()));
+        }
+        tidy(&checkouts, &own, &sets, &set);
+        Ok(set)
+    }
+
+    fn compile(&self, fit: &Fit, target: &Path, sets: &Path) -> Result<Set> {
+        let mut crates = Crates::default();
+        let library = [
+            "build",
+            "--package",
+            "thrum-engine",
+            "--lib",
+            "--no-default-features",
+        ];
+        let features = fit.features();
+        let options = ["--profile", fit.profile(), "--features", &features];
+        let messages = self.cargo(fit, target, library.iter().chain(&options))?;
+        crates.read(&messages, &target.join(&fit.target));
+        let front = crates
+            .engine()
+            .ok_or("Cargo did not report the engine's library")?;
+        let mut sound = None;
+        if fit.for_a_page() {
+            let folder = target.join("sound");
+            self.sound(fit, target, &folder)?;
+            sound = Some(folder);
+        }
+        let set = Set::make(sets, &front, &crates, sound.as_deref(), self);
+        set.map_err(|why| {
+            let sets = sets.display();
+            format!("could not put the compiled engine in {sets}: {why}")
+        })
+    }
+
+    /// Put the module that mixes a page's sound in a folder, with the scripts that load it. It runs
+    /// apart from the game, on the browser's sound thread. `target` is where Cargo compiles it.
+    pub(crate) fn sound(&self, fit: &Fit, target: &Path, folder: &Path) -> Result<()> {
+        let library = ["rustc", "--package", "thrum-audio", "--lib"];
+        let options = ["--crate-type", "cdylib", "--features", "mix-module"];
+        let profile = ["--profile", "game-ship"];
+        let arguments = library.iter().chain(&options).chain(&profile);
+        let messages = self.cargo(fit, target, arguments)?;
+        let module = files(&messages).find(|file| is(file, "wasm"));
+        let module = module.ok_or("Cargo did not report the sound mix")?;
+        let copied = fs::create_dir_all(folder).and_then(|()| {
+            fs::copy(module, folder.join("mix.wasm"))?;
+            for script in ["audio.mjs", "port.mjs", "worklet.mjs"] {
+                let from = self.root.join("crates/thrum-audio/web").join(script);
+                fs::copy(from, folder.join(script))?;
+            }
+            Ok(())
+        });
+        copied.map_err(|why| format!("could not write {}: {why}", folder.display()))
+    }
+
+    /// Run the engine's own Cargo, and return what it says it made.
+    fn cargo<'a>(
+        &self,
+        fit: &Fit,
+        folder: &Path,
+        arguments: impl Iterator<Item = &'a &'a str>,
+    ) -> Result<String> {
+        let failed = |why: io::Error| format!("could not run the engine's own build: {why}");
+        let mut cargo = Command::new(&fit.cargo);
+        // What Cargo tells this script is about the game's build. The person's Cargo folder, proxy,
+        // mirror and number of jobs stay.
+        for (name, _) in env::vars_os() {
+            let about_the_game = name.to_str().is_some_and(|name| {
+                let families = [
+                    "CARGO_MANIFEST_",
+                    "CARGO_PKG_",
+                    "CARGO_CFG_",
+                    "CARGO_FEATURE_",
+                ];
+                families.iter().any(|family| name.starts_with(family))
+                    || name.starts_with("CARGO_PROFILE_")
+                    || name.ends_with("RUSTFLAGS")
+                    || ABOUT_THE_GAME.contains(&name)
+            });
+            if about_the_game {
+                cargo.env_remove(name);
+            }
+        }
+        cargo
+            .current_dir(&self.root)
+            .args(arguments)
+            .args(["--locked", "--target", &fit.target])
+            .args(["--message-format", "json-render-diagnostics"])
+            .arg("--target-dir")
+            .arg(folder)
+            .env("CARGO_BUILD_BUILD_DIR", folder)
+            // Set and empty, it also turns off what a configuration file says.
+            .env("CARGO_ENCODED_RUSTFLAGS", "")
+            .env("RUSTC", &fit.compiler)
+            .env("RUSTC_WRAPPER", env::current_exe().map_err(failed)?)
+            .env(NEXT_WRAPPER, fit.wrapper.clone().unwrap_or_default())
+            .env(OPTIONS, self.options(fit).join("\x1f"));
+        if self.fixed || fit.ship {
+            // Nobody will edit it and build it again.
+            cargo.args(["--config", "build.incremental=false"]);
+        }
+        if fit.aborts() {
+            let profile = format!("profile.{}.panic=\"abort\"", fit.profile());
+            cargo.args(["--config", &profile]);
+        }
+        if fit.target.contains("apple-ios") {
+            cargo.env("IPHONEOS_DEPLOYMENT_TARGET", "18.0");
+        }
+        if fit.ship {
+            let folders = self.folders();
+            let folders: Vec<_> = folders
+                .iter()
+                .map(|to| format!("-ffile-prefix-map={to}"))
+                .collect();
+            let name = format!("CFLAGS_{}", fit.target.replace('-', "_"));
+            let own = env::var(&name).unwrap_or_default();
+            cargo.env(name, format!("{own} {}", folders.join(" ")));
+        }
+        if fit.shows {
+            cargo.stderr(Stdio::inherit());
+        }
+        let output = cargo.stdin(Stdio::null()).output().map_err(failed)?;
+        if output.status.success() {
+            Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+        } else {
+            let said = String::from_utf8_lossy(&output.stderr);
+            let root = self.root.display();
+            Err(format!("the engine in {root} did not compile\n{said}"))
+        }
+    }
+
+    fn options(&self, fit: &Fit) -> Vec<String> {
+        let mut options = vec![format!("-Cmetadata=thrum-{VERSION}")];
+        if fit.ship {
+            // A game that asks for link-time optimisation needs it, and Cargo does not say whether
+            // this one does.
+            options.push("-Cembed-bitcode=yes".to_owned());
+            let folders = self.folders();
+            options.extend(folders.iter().map(|to| format!("--remap-path-prefix={to}")));
+        }
+        options
+    }
+
+    /// The folders a shipped game must not name, as `folder=name`. The last that fits counts.
+    fn folders(&self) -> Vec<String> {
+        let home = env::home_dir();
+        let cargo = env::var_os("CARGO_HOME").map(PathBuf::from);
+        let cargo = cargo.or_else(|| Some(home.as_ref()?.join(".cargo")));
+        let mut folders = Vec::new();
+        for (folder, name) in [
+            (home, "home"),
+            (cargo, "cargo"),
+            (Some(self.root.clone()), "thrum"),
+        ] {
+            let Some(folder) = folder else { continue };
+            let real = folder.canonicalize().ok().filter(|real| *real != folder);
+            for folder in real.iter().chain([&folder]) {
+                folders.push(format!("{}={name}", folder.display()));
+            }
+        }
+        folders
+    }
+}
+
+/// Variables that describe the game's build, beside the families [`Checkout::cargo`] names.
+const ABOUT_THE_GAME: [&str; 17] = [
+    "CARGO",
+    "CARGO_MAKEFLAGS",
+    "CARGO_PRIMARY_PACKAGE",
+    "CARGO_TARGET_DIR",
+    "CARGO_BUILD_TARGET",
+    "CARGO_BUILD_TARGET_DIR",
+    "CLIPPY_ARGS",
+    "DEBUG",
+    "HOST",
+    "NUM_JOBS",
+    "OPT_LEVEL",
+    "OUT_DIR",
+    "PROFILE",
+    "RUSTC_LINKER",
+    "RUSTC_WORKSPACE_WRAPPER",
+    "RUSTDOC",
+    "TARGET",
+];
+
+/// The compiled crates that Cargo reported.
+#[derive(Default)]
+struct Crates {
+    /// Each file and the name it gets in a set. Cargo reports them in another order every time.
+    libraries: BTreeSet<(PathBuf, String)>,
+    /// The folders of the packages that are part of the checkout.
+    packages: BTreeSet<PathBuf>,
+}
+
+/// The value of a key that holds text, in one of Cargo's messages.
+fn value(line: &str, key: &str) -> Option<String> {
+    let (_, rest) = line.split_once(&format!("\"{key}\":\""))?;
+    text(rest).map(|(value, _)| value)
+}
+
+/// Read JSON text up to its closing quote, and return what follows it.
+fn text(rest: &str) -> Option<(String, &str)> {
+    let mut value = String::new();
+    let mut characters = rest.char_indices();
+    loop {
+        match characters.next()? {
+            (at, '"') => return Some((value, &rest[at + 1..])),
+            // Paths and names hold no other escapes than these.
+            (_, '\\') => value.push(characters.next()?.1),
+            (_, character) => value.push(character),
+        }
+    }
+}
+
+/// The files a build made, in the order Cargo names them.
+fn files(messages: &str) -> impl Iterator<Item = String> {
+    messages.lines().flat_map(|line| {
+        let mut files = Vec::new();
+        let Some((_, mut rest)) = line.split_once("\"filenames\":[") else {
+            return files;
+        };
+        while let Some(inside) = rest.trim_start_matches(',').strip_prefix('"') {
+            let Some((file, after)) = text(inside) else {
+                break;
+            };
+            files.push(file);
+            rest = after;
+        }
+        files
+    })
+}
+
+impl Crates {
+    /// Read what a build made in `compiled`, and the macro libraries, which run on this computer. What
+    /// only build scripts and macros use is left out.
+    fn read(&mut self, messages: &str, compiled: &Path) {
+        for line in messages.lines() {
+            if !line.starts_with("{\"reason\":\"compiler-artifact\"") {
+                continue;
+            }
+            let package = value(line, "package_id").unwrap_or_default();
+            if package.starts_with("path+")
+                && let Some(manifest) = value(line, "manifest_path")
+                && let Some(folder) = Path::new(&manifest).parent()
+            {
+                self.packages.insert(folder.to_owned());
+            }
+            let macros = line.contains("\"kind\":[\"proc-macro\"]");
+            let files = files(line).map(PathBuf::from);
+            let files: Vec<_> = files
+                .filter(|file| macros || file.starts_with(compiled))
+                .collect();
+            // Cargo names some libraries without the mark that the compiler looks for. A library's
+            // description always has it.
+            let marked = files
+                .iter()
+                .find(|file| file.extension() == Some("rmeta".as_ref()));
+            let marked = marked.and_then(|file| file.file_stem()?.to_str());
+            for file in &files {
+                let extension = file.extension().and_then(OsStr::to_str).unwrap_or_default();
+                let own = file.file_stem().and_then(OsStr::to_str).unwrap_or_default();
+                match extension {
+                    "rlib" | "rmeta" => {
+                        let name = format!("{}.{extension}", marked.unwrap_or(own));
+                        self.libraries.insert((file.clone(), name));
+                    }
+                    "dylib" | "so" | "dll" => {
+                        let name = format!("{own}.{extension}");
+                        self.libraries.insert((file.clone(), name));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// The name of the engine's own library, without its extension.
+    fn engine(&self) -> Option<String> {
+        let mut names = self.libraries.iter().map(|(_, name)| name);
+        names.find_map(|name| {
+            let name = name.strip_suffix(".rmeta")?;
+            name.starts_with("libthrum_engine-")
+                .then(|| name.to_owned())
+        })
+    }
+}
+
+/// One compiled engine: `front` holds the crate a game reaches, and `deps` that crate again with all
+/// those beneath it, because to the game it is a dependency of a dependency. Neither ever changes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Set {
+    pub(crate) folder: PathBuf,
+    /// Its name, which stands for all that is in it.
+    pub(crate) mark: String,
+}
+
+/// What a set says about itself, a line for each thing: a word and its value.
+pub(crate) const CONTENTS: &str = "set.txt";
+/// Its date says when the build that last gave this set began.
+const MADE: &str = "made";
+
+impl Set {
+    /// Put a finished build in a folder named after what is in it.
+    fn make(
+        sets: &Path,
+        front: &str,
+        crates: &Crates,
+        sound: Option<&Path>,
+        source: &Checkout,
+    ) -> io::Result<Self> {
+        let mut hash = DefaultHasher::new();
+        for (file, name) in &crates.libraries {
+            name.hash(&mut hash);
+            if name.starts_with(front) && is(name, "rmeta") {
+                // It names each crate beneath it by a mark of that crate's contents.
+                fs::read(file)?.hash(&mut hash);
+            } else {
+                fs::metadata(file)?.len().hash(&mut hash);
+            }
+        }
+        let mut sounds = Vec::new();
+        for file in sound.map(fs::read_dir).transpose()?.into_iter().flatten() {
+            sounds.push(file?.path());
+        }
+        sounds.sort();
+        for file in &sounds {
+            fs::read(file)?.hash(&mut hash);
+        }
+        let mark = format!("{:016x}", hash.finish());
+        let set = Self {
+            folder: sets.join(&mark),
+            mark,
+        };
+        if set.folder.is_dir() {
+            return Ok(set);
+        }
+        let staged = sets.join(format!(".{}", set.mark));
+        let _left_over = fs::remove_dir_all(&staged);
+        fs::create_dir_all(staged.join("front"))?;
+        fs::create_dir_all(staged.join("deps"))?;
+        for (file, name) in &crates.libraries {
+            link(file, &staged.join("deps").join(name))?;
+            if name.starts_with(front) {
+                link(file, &staged.join("front").join(name))?;
+            }
+        }
+        for file in sounds {
+            let folder = staged.join("sound");
+            fs::create_dir_all(&folder)?;
+            fs::copy(&file, folder.join(file.file_name().unwrap_or_default()))?;
+        }
+        let mut said = format!("engine {VERSION}\n").into_bytes();
+        for input in source.inputs(&crates.packages)? {
+            writeln!(said, "source {}", input.display())?;
+        }
+        let contents = staged.join(CONTENTS);
+        fs::write(&contents, said)?;
+        // Cargo asks again at the next build if a file it was told of is newer than the last asking.
+        File::options()
+            .append(true)
+            .open(contents)?
+            .set_modified(SystemTime::UNIX_EPOCH + Duration::from_hours(24))?;
+        fs::rename(staged, &set.folder)?;
+        Ok(set)
+    }
+
+    /// The set made last, of those in a folder.
+    fn latest(sets: &Path) -> Option<Self> {
+        let folder = by_age(sets).pop()?;
+        let mark = folder.file_name()?.to_str()?.to_owned();
+        Some(Self { folder, mark })
+    }
+
+    fn made(&self, started: SystemTime) -> io::Result<()> {
+        let made = File::create(self.folder.join(MADE))?;
+        made.set_modified(started)
+    }
+
+    /// Whether nothing the set was compiled from has changed since.
+    fn holds(&self) -> bool {
+        let made = fs::metadata(self.folder.join(MADE)).and_then(|file| file.modified());
+        made.is_ok_and(|made| {
+            let mut sources = self.lines("source").into_iter();
+            sources.all(|source| older(Path::new(&source), made))
+        })
+    }
+
+    /// What the set says about itself under one word.
+    pub(crate) fn lines(&self, word: &str) -> Vec<String> {
+        let contents = fs::read_to_string(self.folder.join(CONTENTS)).unwrap_or_default();
+        let lines = contents.lines().filter_map(|line| line.split_once(' '));
+        lines
+            .filter(|(first, _)| *first == word)
+            .map(|(_, rest)| rest.to_owned())
+            .collect()
+    }
+
+    /// The compiler's search paths: the engine for the game's one dependency to name, and what that
+    /// leads to.
+    pub(crate) fn searches(&self) -> [String; 2] {
+        let folder = self.folder.display();
+        [
+            format!("crate={folder}/front"),
+            format!("dependency={folder}/deps"),
+        ]
+    }
+}
+
+/// Whether a file, or everything in a folder, was last written before `then`.
+fn older(path: &Path, then: SystemTime) -> bool {
+    let Ok(data) = fs::metadata(path) else {
+        return false;
+    };
+    data.modified().is_ok_and(|modified| modified < then)
+        && (!data.is_dir()
+            || fs::read_dir(path)
+                .is_ok_and(|entries| entries.flatten().all(|entry| older(&entry.path(), then))))
+}
+
+impl Checkout {
+    /// What a build of these packages reads, when somebody may edit it. A path that is not there
+    /// would make Cargo ask at every build.
+    fn inputs(&self, packages: &BTreeSet<PathBuf>) -> io::Result<Vec<PathBuf>> {
+        if self.fixed {
+            return Ok(Vec::new());
+        }
+        let own = ["Cargo.toml", "Cargo.lock", "crates/sdk"];
+        let mut inputs: Vec<_> = own.iter().map(|name| self.root.join(name)).collect();
+        for package in packages {
+            for entry in fs::read_dir(package)? {
+                let name = entry?.file_name();
+                let beside = ["tests", "test-fixtures", "benches", "examples", "target"];
+                let path = package.join(&name);
+                // Another package's folder is an input only where that package is.
+                if !beside.iter().any(|other| name == *other)
+                    && !name.as_encoded_bytes().starts_with(b".")
+                    && !path.join("Cargo.toml").is_file()
+                {
+                    inputs.push(path);
+                }
+            }
+        }
+        Ok(inputs)
+    }
+}
+
+/// Holds where the checkout is, and its date says when a game last asked for its engine.
+const SOURCE: &str = "source";
+
+/// Say that a file was used, on another day than the one it says now.
+fn used(file: &Path) {
+    let said = fs::metadata(file).and_then(|file| file.modified());
+    if said.is_ok_and(|said| said.elapsed().is_ok_and(|age| age > UNUSED / 14)) {
+        let file = File::options().append(true).open(file);
+        let _dated = file.and_then(|file| file.set_modified(SystemTime::now()));
+    }
+}
+
+/// The finished sets in a folder, the one used longest ago first.
+fn by_age(sets: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<_> = fs::read_dir(sets)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let folder = entry.ok()?.path();
+            let hidden = folder.file_name()?.as_encoded_bytes().starts_with(b".");
+            let made = fs::metadata(folder.join(MADE)).ok()?.modified().ok()?;
+            (!hidden).then_some((made, folder))
+        })
+        .collect();
+    found.sort();
+    found.into_iter().map(|(_, folder)| folder).collect()
+}
+
+/// Put a file in another folder without copying it, where the volume allows that.
+fn link(from: &Path, to: &Path) -> io::Result<()> {
+    if fs::hard_link(from, to).is_err() && !to.exists() {
+        fs::copy(from, to)?;
+    }
+    Ok(())
+}
+
+/// Delete what nobody will ask for: old sets of the engine that was just compiled, and everything
+/// kept for checkouts that are gone, or unused for two weeks, or more than the limit.
+fn tidy(checkouts: &Path, own: &Path, sets: &Path, set: &Set) {
+    let mut old = by_age(sets);
+    old.retain(|folder| *folder != set.folder);
+    // Another game may still be compiling with the last one.
+    old.pop();
+    for folder in old {
+        let _deleted = fs::remove_dir_all(folder);
+    }
+    let mut others: Vec<_> = fs::read_dir(checkouts)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let folder = entry.ok()?.path();
+            let used = fs::metadata(folder.join(SOURCE)).ok()?.modified().ok()?;
+            (folder != own).then_some((used, folder))
+        })
+        .collect();
+    others.sort();
+    let mut total = 0;
+    for (used, folder) in others.into_iter().rev() {
+        let source = fs::read_to_string(folder.join(SOURCE)).unwrap_or_default();
+        let gone = !Path::new(&source).is_dir();
+        let unused = used.elapsed().is_ok_and(|age| age > UNUSED);
+        total += size(&folder);
+        if gone || unused || total > LIMIT {
+            // One that is being compiled holds its lock.
+            let lock = File::create(folder.join("lock"));
+            if lock.is_ok_and(|lock| lock.try_lock().is_ok()) {
+                let _deleted = fs::remove_dir_all(folder);
+            }
+        }
+    }
+}
+
+/// How much a folder holds. A set shares its files with the build that made it.
+fn size(folder: &Path) -> u64 {
+    fn add(folder: &Path, seen: &mut BTreeSet<u64>) -> u64 {
+        let mut total = 0;
+        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+            let Ok(data) = entry.metadata() else { continue };
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt as _;
+                if data.nlink() > 1 && !data.is_dir() && !seen.insert(data.ino()) {
+                    continue;
+                }
+            }
+            total += if data.is_dir() {
+                add(&entry.path(), seen)
+            } else {
+                data.len()
+            };
+        }
+        total
+    }
+    add(folder, &mut BTreeSet::new())
+}

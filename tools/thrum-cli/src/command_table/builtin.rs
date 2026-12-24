@@ -9,6 +9,11 @@ const SCENE: Flag = Flag::taking(
 );
 const RECORD: Flag = Flag::taking("--record", "<file>", "Record the session to a file");
 const REPLAY: Flag = Flag::taking("--replay", "<file>", "Play a recording");
+const LOG: Flag = Flag::taking(
+    "--log",
+    "<level>",
+    "Print what the engine logs, such as warn or wgpu=info",
+);
 const SLOTS: Flag = Flag::taking(
     "--slot-directory",
     "<folder>",
@@ -64,6 +69,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                         SCENE,
                         RECORD,
                         REPLAY,
+                        LOG,
                         Flag::taking(
                             "--replay-start",
                             "<tick>",
@@ -99,6 +105,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                         Flag::taking("--port", "<port>", "Listen on this local port"),
                         Flag::taking("--bind", "<address:port>", "Listen at this address"),
                         SLOTS,
+                        LOG,
                         Flag::taking("--match-trace", "<file>", "Record what the match did"),
                     ]
                 },
@@ -136,7 +143,7 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
             CliEntry::builtin(
                 BuiltinCli::Shot,
                 "Write one picture of the game to a PNG file.",
-                &[SCENE, RECORD, REPLAY, FORMAT],
+                &[SCENE, RECORD, REPLAY, LOG, FORMAT],
                 PROOF_FLAGS,
                 &[(8, "thrum shot <file> [--scene <name>|--replay <file>]")],
             ),

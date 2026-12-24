@@ -16,7 +16,7 @@ impl Drop for Scratch {
 }
 
 #[test]
-fn each_template_writes_a_game_and_pins_the_tool_revision() {
+fn each_template_writes_a_game_that_names_the_engine_in_one_line() {
     let path = std::env::temp_dir().join(format!(
         "thrum-templates-{}-{}",
         std::process::id(),
@@ -37,7 +37,14 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
         );
         let game = scratch.0.join("game");
         let text = |file: &str| fs::read_to_string(game.join(file)).expect("template file");
-        assert!(text("Cargo.toml").contains(env!("THRUM_TOOL_REVISION")));
+        // This tool was built in a checkout, whose engine its games use.
+        let root = fs::canonicalize(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).unwrap();
+        let engine = format!("thrum = {{ path = {:?} }}\n", root.join("crates/sdk"));
+        let manifest = text("Cargo.toml");
+        assert!(
+            manifest.ends_with(&format!("\n[dependencies]\n{engine}")),
+            "{manifest}"
+        );
         assert!(text("src/lib.rs").contains("pub fn game() -> Game"));
         assert!(text("tests/game.rs").contains("game().test()"));
         if name == "platformer" {

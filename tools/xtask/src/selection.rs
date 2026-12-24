@@ -54,6 +54,11 @@ pub(crate) struct Edge {
 // on main. Keep the edges for dependency reach and the undeclared-read guard.
 const SDK_FIXTURE_EDGES: &[Edge] = &[
     Edge {
+        path: "crates/sdk/",
+        package: "thrum-cli",
+        reader: "the tool compiles that crate's engine.rs, and the one_engine test builds games with it",
+    },
+    Edge {
         path: "crates/thrum/",
         package: "thrum-cli",
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",

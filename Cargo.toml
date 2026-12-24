@@ -52,9 +52,11 @@ overflow-checks = true
 
 # The engine as a game gets it, which `crates/sdk/build.rs` compiles once for every game on a computer. While a
 # game is being made it is optimised, so that only the game's own code runs slowly, and it still checks itself.
+# At level 2 a crate does not hand on the generic code it compiled. Then a new game compiles 8,000 functions at each
+# save where it compiles 3,400 with "s", which costs a saved rule 0.2 s (M3 Max, 24 December 2026).
 [profile.game-dev]
 inherits = "dev"
-opt-level = 2
+opt-level = "s"
 
 [profile.game-dev.package."*"]
 opt-level = 3
@@ -80,6 +82,10 @@ strip = "none"
 # The engine in a game that is sent to players.
 [profile.game-ship]
 inherits = "release"
+
+# The engine's own macros, which the setting for other people's crates leaves out.
+[profile.game-ship.build-override]
+strip = "none"
 
 # The river solve marches millions of cell updates; its tests run it optimised.
 [profile.dev.package.thrum-river-model]

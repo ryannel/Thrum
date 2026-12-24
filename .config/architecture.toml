@@ -618,6 +618,12 @@ license = "MIT OR Apache-2.0"
 purpose = "Decode authored scene recipes and controls; write opt-in native profiler evidence and read temporal witnesses; the contributor tool reads cargo metadata; SDK tests read structured compiler diagnostics"
 target_cost = "Cold scene/control parsing; native profiler evidence serializes only when explicitly requested, four times a second off the render path; host-only in tools/xtask and thrum-derive, and test-only in thrum"
 
+[external_dependencies.log]
+requirement = "=0.4.34"
+license = "MIT OR Apache-2.0"
+purpose = "Print what the engine and wgpu log when a maker asks with --thrum-log"
+target_cost = "None; wgpu and naga already log through it on every target"
+
 [external_dependencies.profiling]
 requirement = "=1.0.18"
 license = "MIT OR Apache-2.0"

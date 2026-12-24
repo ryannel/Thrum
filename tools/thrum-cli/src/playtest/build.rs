@@ -13,10 +13,8 @@ use thrum_playtest::{
 };
 
 use crate::{
-    Result, engine,
-    launch::profile,
+    Result,
     rules::{self, Cargo, probe, warm},
-    source,
 };
 
 const MAIN: &str = include_str!("../../support/playtest-entry.rs.in");
@@ -25,23 +23,26 @@ const MAIN: &str = include_str!("../../support/playtest-entry.rs.in");
 pub(super) fn worker(cargo: &Cargo<'_>, output: &Path) -> Result<PathBuf> {
     let work = output.join("playtest");
     std::fs::create_dir_all(&work)?;
-    let compile = |tuned| {
-        let mut options = vec!["--features".to_owned(), source::dev_feature(cargo.game)?];
-        if tuned {
-            options.extend(profile::for_trials(cargo)?);
-        }
-        let program = probe::Program {
-            name: "playtest-entry",
-            main: MAIN,
-            lane: engine::Lane::Playtest,
-            options,
-        };
-        probe::build(cargo, rules::target(cargo.game)?, &work, None, &program)
+    // A trial runs the game's rules far more often than they are compiled. Debug assertions and
+    // overflow checks stay, so a play breaks where the running game would.
+    let rules = cargo.rules_package()?.map(|(_, package)| package);
+    let own = [Some(cargo.game), rules].into_iter().flatten();
+    let options = own
+        .filter_map(|package| package["id"].as_str())
+        .flat_map(|id| {
+            let option = format!("profile.dev.package.{id:?}.opt-level=2");
+            ["--config".to_owned(), option]
+        })
+        .collect();
+    let program = probe::Program {
+        name: "playtest-entry",
+        main: MAIN,
+        options,
     };
     warm::start(
         cargo,
         output,
-        || profile::build(compile),
+        || probe::build(cargo, rules::target(cargo.game)?, &work, None, &program),
         |worker, pass| ask(cargo, worker, "check", &pass.to_string()).map(drop),
     )
 }

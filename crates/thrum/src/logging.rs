@@ -1,4 +1,4 @@
-//! What the engine's own parts log, for a maker who asks with `thrum run --log`.
+//! What the engine's own parts log, for a maker who asks with `thrum run --log warn`.
 //!
 //! The engine is compiled apart from a game, with its own copy of the `log` crate. A logger that a
 //! game installs hears the game's crates and never the engine, so the engine listens to itself. It

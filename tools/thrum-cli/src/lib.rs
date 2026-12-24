@@ -37,6 +37,8 @@ use args::{Action, ExportTarget, GameCommand, Mode};
 #[doc(hidden)]
 pub use catalog::asset_catalog;
 use command_table::{CliContext, CliRun, CommandTable, CommandTableError};
+#[doc(hidden)]
+pub use engine::compile_one;
 use refusal::Refusal;
 use serde_json::{Value, json};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -223,7 +225,6 @@ pub fn entry_with_table(
                 .registry
                 .as_deref()
                 .and_then(std::ffi::OsStr::to_str),
-            &environment.engine,
         )
         .map_err(Into::into)
         .and_then(|()| {
@@ -446,55 +447,48 @@ fn dispatch(
     environment: &ProcessEnvironment,
     stdout: &mut dyn Write,
 ) -> Result<()> {
-    prepared_game(
-        directory,
-        command,
-        legacy,
-        environment,
-        |cargo, output, backend| {
-            if command.mode == Mode::Check {
-                let digest = rules::check(cargo, output)?;
-                if command.json {
-                    let response = json!({
-                        "digest": digest,
-                        "success": true,
-                        "backend": backend,
-                        "sheet_slots": cargo.assets.sheet_slots_json(),
-                    });
-                    writeln!(stdout, "{response}")?;
-                } else {
-                    writeln!(
-                        stdout,
-                        "Checked rules {digest} ({backend} backend)\n{}",
-                        cargo.assets.sheet_slots_summary()
-                    )?;
-                }
-                Ok(())
-            } else if environment.schedule == BuildSchedule::WindowPrebuild
-                && cargo.launch_jobs.is_some()
-            {
-                launch::prebuild(cargo, command, output)
+    prepared_game(directory, command, legacy, environment, |cargo, output| {
+        if command.mode == Mode::Check {
+            let digest = rules::check(cargo, output)?;
+            if command.json {
+                let response = json!({
+                    "digest": digest,
+                    "success": true,
+                    "sheet_slots": cargo.assets.sheet_slots_json(),
+                });
+                writeln!(stdout, "{response}")?;
             } else {
-                launch::run(
-                    cargo,
-                    command,
-                    output,
-                    &environment.browser,
-                    &environment.ios,
+                writeln!(
+                    stdout,
+                    "Checked rules {digest}\n{}",
+                    cargo.assets.sheet_slots_summary()
                 )?;
-                if let Some(file) = &command.shot
-                    && command.json
-                {
-                    let (width, height) = image::image_dimensions(file)?;
-                    let shot = json!({
-                        "success": true, "file": file, "width": width, "height": height,
-                    });
-                    writeln!(stdout, "{shot}")?;
-                }
-                Ok(())
             }
-        },
-    )
+            Ok(())
+        } else if environment.schedule == BuildSchedule::WindowPrebuild
+            && cargo.launch_jobs.is_some()
+        {
+            launch::prebuild(cargo, command, output)
+        } else {
+            launch::run(
+                cargo,
+                command,
+                output,
+                &environment.browser,
+                &environment.ios,
+            )?;
+            if let Some(file) = &command.shot
+                && command.json
+            {
+                let (width, height) = image::image_dimensions(file)?;
+                let shot = json!({
+                    "success": true, "file": file, "width": width, "height": height,
+                });
+                writeln!(stdout, "{shot}")?;
+            }
+            Ok(())
+        }
+    })
 }
 
 fn prepared_game<T>(
@@ -502,19 +496,16 @@ fn prepared_game<T>(
     command: &GameCommand,
     legacy: Option<&Path>,
     environment: &ProcessEnvironment,
-    ready: impl FnOnce(&rules::Cargo<'_>, &Path, &str) -> Result<T>,
+    ready: impl FnOnce(&rules::Cargo<'_>, &Path) -> Result<T>,
 ) -> Result<T> {
-    environment.engine.report();
-    let (metadata, backend) = stages::time("resolve_ms", || {
-        metadata::matched(directory, legacy, command.mode)
-    })?;
+    let metadata = stages::time("resolve_ms", || metadata::matched(directory, legacy))?;
     let game = metadata::package(&metadata, directory)?;
     let compiler = rules::compiler(environment.rustc.clone());
     let path = prepared_path(&compiler, environment.path.as_ref());
     let web = if command.mode == Mode::Web {
         Some(web_tool::Tool::check(
             &compiler,
-            source::wasm_bindgen_version(&metadata, game)?,
+            &source::wasm_bindgen_version(&metadata, game)?,
             environment.cargo_home.as_deref(),
         )?)
     } else {
@@ -568,7 +559,7 @@ fn prepared_game<T>(
     if parallel {
         cargo.launch_jobs = launch::startup_jobs(&cargo, command);
     }
-    ready(&cargo, &output, backend)
+    ready(&cargo, &output)
 }
 
 /// The SDK's features as `thrum export` resolves them for the game in `directory` on `target`
@@ -588,8 +579,7 @@ pub fn export_features(
         "server" => ExportTarget::Server,
         other => return Err(format!("unknown export target {other}")),
     };
-    let (metadata, _) =
-        metadata::matched(directory, Some(checkout), Mode::Check).map_err(|e| e.to_string())?;
+    let metadata = metadata::matched(directory, Some(checkout)).map_err(|e| e.to_string())?;
     let game = metadata::package(&metadata, directory).map_err(|e| e.to_string())?;
     let assets = catalog::Assets::empty(directory);
     let compiler = rules::compiler(None);

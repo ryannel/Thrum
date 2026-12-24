@@ -88,8 +88,14 @@ fn main() -> io::Result<()> {
     let sdk = include_str!("support/sdk-package.txt").trim();
     println!("cargo:rustc-env=THRUM_SDK_PACKAGE={sdk}");
     println!("cargo:rerun-if-env-changed=THRUM_SOURCE_URL");
-    let source = std::env::var("THRUM_SOURCE_URL")
-        .unwrap_or_else(|_| "https://github.com/ryannel/Thrum.git".to_owned());
+    let source = std::env::var("THRUM_SOURCE_URL").ok();
+    // A tool built in a checkout somebody works in makes games that use that checkout. Its revision
+    // may be nowhere else, and it says nothing of an edit. Cargo marks the checkouts it makes itself.
+    let root = std::fs::canonicalize("../..")?;
+    let own = packaged.is_none() && source.is_none() && !root.join(".cargo-ok").is_file();
+    let checkout = if own { root } else { PathBuf::new() };
+    println!("cargo:rustc-env=THRUM_TOOL_CHECKOUT={}", checkout.display());
+    let source = source.unwrap_or_else(|| "https://github.com/ryannel/Thrum.git".to_owned());
     let revision = if let Some(info) = packaged {
         println!("cargo:rerun-if-changed=.cargo_vcs_info.json");
         serde_json::from_str::<serde_json::Value>(&info)?["git"]["sha1"]

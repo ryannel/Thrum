@@ -1,0 +1,19 @@
+[package]
+name = "thrum"
+description = "Thrum, a game engine for 2D and 3D games in Rust, as a game names it"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+publish = false
+readme = "README.md"
+repository = "https://github.com/ryannel/Thrum"
+# One engine in a game. The tool also answers Cargo by this name in place of the build script, once it
+# knows where the compiled engine is.
+links = "thrum"
+
+[lib]
+test = false
+doctest = false
+
+# A maker's own package names this one, so it is in nobody else's workspace.
+[workspace]

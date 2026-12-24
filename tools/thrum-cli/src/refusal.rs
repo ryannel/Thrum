@@ -65,7 +65,7 @@ impl From<Ending> for ExitCode {
 }
 
 /// The tool's own error codes and what each means. The SDK's are the book's T codes.
-pub(crate) const CODES: [(&str, &str); 25] = [
+pub(crate) const CODES: [(&str, &str); 26] = [
     (
         "refused",
         "The message says what was refused. It fits no other code.",
@@ -121,6 +121,10 @@ pub(crate) const CODES: [(&str, &str); 25] = [
     (
         "missing-tool",
         "Install the program, target or device that the message names.",
+    ),
+    (
+        "second-browser-binding",
+        "A crate of the game brings its own copy of what ties a page to the browser. The message names it.",
     ),
     (
         "reload-unavailable",

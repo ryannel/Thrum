@@ -312,6 +312,11 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
     reason = "the contributor CLI reports failures to stderr before exiting with a status code"
 )]
 fn main() -> std::process::ExitCode {
+    // A page's sound mix is compiled with this program in place of the compiler.
+    #[cfg(feature = "play")]
+    if let Some(done) = thrum_cli::compile_one() {
+        return done;
+    }
     match dispatch() {
         Ok(code) => std::process::ExitCode::from(code),
         Err(error) => {
