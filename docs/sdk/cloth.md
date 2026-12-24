@@ -55,8 +55,9 @@ and the running game shows the new cut.
 
 ## Good to know
 
-- **The same picture twice.** Played again or captured at a tick, a cloak hangs in the same folds. It
-  stands still in a pause, and goes along when `at.teleport(point)` puts its wearer elsewhere.
+- **The same picture twice.** Played again or captured at a tick, a cloak hangs in the same folds. On
+  another kind of device the body's pose is rounded another way, so after a few seconds the folds differ.
+- It stands still in a pause, and goes along when `at.teleport(point)` puts its wearer elsewhere.
 - **When the camera cuts** to somebody who runs, their cloak already streams.
 - It feels at most 1.2 g of a character's start, stop or turn, for characters in games turn faster than
   people can.

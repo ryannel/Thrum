@@ -7,7 +7,8 @@ cloth that rules can touch, which is another solver.
 
 General terms are in [the glossary](../GLOSSARY.md). It computes in
 [the rules profile](../SIM-2D/DESIGN.md#the-rules-profile), so one recorded run ends on one digest on every machine, though
-no rule sees cloth and no world holds it.
+no rule sees cloth and no world holds it. In a game the wearer's pose is each platform's own floating point: the same run
+shows other folds in Chrome than on the Mac after a few seconds.
 
 ## The shape
 
