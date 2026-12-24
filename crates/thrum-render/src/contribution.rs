@@ -279,7 +279,7 @@ pub fn material_hook_point(source: &str) -> Result<std::ops::Range<usize>, HookP
 
 pub use crate::synthetic::{
     ForwardIdentityDemand, ForwardIdentityGrant, ForwardIdentityPrimitiveKey,
-    ForwardIdentitySurface, ForwardObservationRefusal, HitRadianceProducts, RayNormals,
+    ForwardIdentitySurface, ForwardObservationRefusal, HitRadianceProducts, RayNormals, RayShape,
 };
 
 /// Ray instance mask bit 0: casts shadows (Sun and lamps).
@@ -296,11 +296,18 @@ pub const DEFAULT_REFLECTION_COLOUR: [f32; 3] = [0.5, 0.5, 0.5];
 
 /// Read-only description of a prepared scene's forward pass.
 #[derive(Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "what a prepared scene asks of its contributions, each on its own"
+)]
 pub struct SceneSurface<'a> {
     /// Pixel capacity of the prepared scene attachments, when preparing a frame host.
     pub render_capacity: Option<[u32; 2]>,
     /// Whether the prepared scene uses ray queries.
     pub ray_demand: bool,
+    /// Whether a shader traces the prepared scene's rays, and so asks for a contribution's meshes as
+    /// [`RayShape`]s. Never with [`Self::ray_demand`].
+    pub ray_shape_demand: bool,
     /// Whether the prepared scene resolved radiance at a hit and builds a hit table.
     pub ray_hit_radiance_demand: bool,
     pub(crate) hit_radiance: Option<HitRadianceProducts>,
@@ -877,8 +884,8 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
 
     /// Offer every opaque placement this contribution holds for this recording,
     /// including off-camera placements and geometry outside all shadow passes.
-    /// Called only with scene ray demand, after staged uploads and before the
-    /// scene structure is built. Offer the same mesh and transform the frame
+    /// Called only with one of the scene's two ray demands, after staged uploads and
+    /// before the scene structure is built. Offer the same mesh and transform the frame
     /// draws, including a tentative publication switch, in stable placement order.
     /// The mesh must belong to this device generation and have a build recorded
     /// by this point. The default offers no instances.
@@ -1245,8 +1252,25 @@ pub(crate) struct ContributedHit {
     pub(crate) normals: Option<RayNormals>,
 }
 
-/// Receives opaque placements for the current scene structure.
-pub struct RayInstances<'a> {
+pub(crate) struct ContributedShape {
+    pub(crate) shape: RayShape,
+    pub(crate) transform: [f32; 12],
+    pub(crate) mask: u8,
+    pub(crate) color: [f32; 3],
+}
+
+/// Receives opaque placements for the rays of the current scene.
+///
+/// A scene is traced by hardware or by a shader, as [`SceneSurface::ray_demand`] and
+/// [`SceneSurface::ray_shape_demand`] say. What is offered for the other of the two is ignored.
+pub struct RayInstances<'a>(pub(crate) RayReceiver<'a>);
+
+pub(crate) enum RayReceiver<'a> {
+    Structure(StructureInstances<'a>),
+    Shapes(&'a mut Vec<ContributedShape>),
+}
+
+pub(crate) struct StructureInstances<'a> {
     pub(crate) entries: &'a mut Vec<Option<wgpu::TlasInstance>>,
     pub(crate) hit_entries: Option<&'a mut Vec<ContributedHit>>,
     pub(crate) next_identity: u32,
@@ -1261,10 +1285,11 @@ impl RayInstances<'_> {
     /// In a scene with radiance at a hit enabled, this marks the instance reflected
     /// (bit 2) with the default mid-grey reflection colour.
     pub fn offer(&mut self, mesh: &wgpu::Blas, transform: [f32; 12], mask: u8) {
-        let reflected_mask = if self.hit_entries.is_some() {
-            (mask & 0b11) | RAY_MASK_REFLECTED
-        } else {
-            mask & 0b11
+        let reflected_mask = match &self.0 {
+            RayReceiver::Structure(structure) if structure.hit_entries.is_some() => {
+                (mask & 0b11) | RAY_MASK_REFLECTED
+            }
+            _ => mask & 0b11,
         };
         self.offer_reflected(mesh, transform, reflected_mask, None, None);
     }
@@ -1282,11 +1307,14 @@ impl RayInstances<'_> {
         reflection_colour: Option<[f32; 3]>,
         normals: Option<&RayNormals>,
     ) {
-        if self.entries.len() == self.limit {
-            self.overflowed = true;
+        let RayReceiver::Structure(structure) = &mut self.0 else {
+            return;
+        };
+        if structure.entries.len() == structure.limit {
+            structure.overflowed = true;
             return;
         }
-        let effective_mask = if let Some(hits) = &mut self.hit_entries {
+        let effective_mask = if let Some(hits) = &mut structure.hit_entries {
             hits.push(ContributedHit {
                 color: reflection_colour.unwrap_or(DEFAULT_REFLECTION_COLOUR),
                 normals: normals.cloned(),
@@ -1295,13 +1323,32 @@ impl RayInstances<'_> {
         } else {
             mask & 0b11
         };
-        self.entries.push(Some(wgpu::TlasInstance::new(
+        structure.entries.push(Some(wgpu::TlasInstance::new(
             mesh,
             transform,
-            self.next_identity,
+            structure.next_identity,
             effective_mask,
         )));
-        self.next_identity += 1;
+        structure.next_identity += 1;
+    }
+
+    /// Offer one placement of a mesh for a shader to trace, by its row-major affine world
+    /// transform, with the masks and the reflection colour of [`Self::offer_reflected`].
+    pub fn offer_shape(
+        &mut self,
+        shape: &RayShape,
+        transform: [f32; 12],
+        mask: u8,
+        reflection_colour: Option<[f32; 3]>,
+    ) {
+        if let RayReceiver::Shapes(shapes) = &mut self.0 {
+            shapes.push(ContributedShape {
+                shape: shape.clone(),
+                transform,
+                mask: mask & RAY_MASK_OPAQUE,
+                color: reflection_colour.unwrap_or(DEFAULT_REFLECTION_COLOUR),
+            });
+        }
     }
 }
 

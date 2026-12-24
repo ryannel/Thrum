@@ -27,7 +27,7 @@ use crate::visibility::casters::{CasterCulling, CasterInputs};
 use crate::visibility::{VisibilityPrepared, VisibilityTarget};
 pub use camera_culling::{CountedFrame, CullMode, CullingCounts, CullingReason, CullingSelection};
 use glam::Vec3;
-pub use raytrace::{HitRadianceProducts, RayNormals};
+pub use raytrace::{HitRadianceProducts, RayNormals, RayShape};
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
 
@@ -556,6 +556,8 @@ pub struct PreparedSynthetic {
     queue: wgpu::Queue,
     live_materials: Box<live_materials::LiveMaterials>,
     ray_structure: Option<raytrace::SceneStructure>,
+    /// What a shader traces instead, where the probes' rays have no hardware.
+    ray_tree: Option<raytrace::SceneTree>,
     hit_radiance: Option<raytrace::HitRadianceState>,
     hit_radiance_selection: HitRadianceSelection,
     traced_view: Option<Box<raytrace::TracedView>>,
@@ -564,7 +566,7 @@ pub struct PreparedSynthetic {
     shadow_selection: ShadowSelection,
     lamp_shadows: Option<lamp_shadows::LampShadows>,
     /// The forward light groups of a scene that adds nothing to them but drawn lamp maps.
-    lamp_light_groups: std::sync::OnceLock<[wgpu::BindGroup; 2]>,
+    still_light_groups: std::sync::OnceLock<[wgpu::BindGroup; 2]>,
     soft_sun: Option<raytrace::soft::SoftSun>,
     ambient: Option<raytrace::ambient::Ambient>,
     ambient_selection: crate::capabilities::AmbientOcclusionSelection,
@@ -1171,8 +1173,7 @@ impl PreparedSynthetic {
         selection: RayStructureSelection,
     ) -> Result<Self, RenderError> {
         capabilities.recipe().map_err(RenderError::Recipe)?;
-        // Boxed, because every preparation holds this future and a browser page's stack is small.
-        Box::pin(Self::prepare_candidate(
+        Box::pin(Self::prepare_admitted(
             capabilities,
             queue,
             scene,

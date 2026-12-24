@@ -432,7 +432,7 @@ impl super::SyntheticTargetInputs {
             })
             .transpose()?;
         let contribution_start = accesses.len();
-        let (effect_resources, ray_structure) = self.append_contribution(
+        let (effect_resources, rays) = self.append_contribution(
             &mut graph,
             &mut accesses,
             &mut prepared_keys,
@@ -441,6 +441,7 @@ impl super::SyntheticTargetInputs {
                 .as_ref()
                 .map_or(&[], |inputs| inputs.as_slice()),
         )?;
+        let ray_structure = rays.structure.clone();
         let contribution_reads = accesses[contribution_start..].to_vec();
         if let (Some(atmosphere), Some((_, uniform))) = (&self.atmosphere, &atmosphere_inputs)
             && atmosphere.has_overlay()
@@ -708,14 +709,12 @@ impl super::SyntheticTargetInputs {
                 )
             })
             .transpose()?;
-        if self.probe_volume
-            && let Some(structure) = &ray_structure
-        {
+        if self.probe_volume {
             super::probe_volume::ProbeVolume::append_graph(
                 &mut graph,
                 &mut prepared_keys,
                 self.key,
-                structure,
+                &rays,
                 &mut accesses,
             )?;
         }
@@ -2049,6 +2048,7 @@ impl super::SyntheticTargetInputs {
                 })
             }
             PassKey::RayStructureBuild => super::raytrace::binding(id),
+            PassKey::RayTree => super::raytrace::compute::binding(id),
             PassKey::RayReflectionView => B::new(id, PassKind::Render, |frame, pass| {
                 frame.traced_reflection_view(pass)
             }),

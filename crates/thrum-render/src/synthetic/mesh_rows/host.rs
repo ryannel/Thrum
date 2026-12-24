@@ -94,7 +94,7 @@ impl PreparedSynthetic {
                 &self.surface.material_layout,
             );
         }
-        if self.mesh_arena.ray_demand() != previous.mesh_arena.ray_demand() {
+        if !self.mesh_arena.traced_alike(&previous.mesh_arena) {
             return Ok(false);
         }
         Self::refresh_mesh_records(
@@ -141,8 +141,7 @@ impl PreparedSynthetic {
     /// route. A different route needs its own up-to-date geometry snapshot.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn can_refresh_mesh_rows(&self, previous: &Self) -> bool {
-        self.mesh_arena.ray_demand() == previous.mesh_arena.ray_demand()
-            || self.has_current_mesh_rows(previous)
+        self.mesh_arena.traced_alike(&previous.mesh_arena) || self.has_current_mesh_rows(previous)
     }
 
     pub(crate) fn mesh_row_publication(&self) -> Option<super::RowPublicationIdentity> {

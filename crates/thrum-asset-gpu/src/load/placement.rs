@@ -161,7 +161,7 @@ impl Loader {
                         self.stage_mesh(plan, &mesh)
                             .map_err(|error| error.to_string())?,
                     );
-                    if gpu.ray_mesh.is_some() {
+                    if gpu.ray_structure().is_some() {
                         plan.ray_mesh(Arc::clone(&gpu), &placement.mesh);
                     }
                     // A pinned publication opens each distinct mesh once, so later

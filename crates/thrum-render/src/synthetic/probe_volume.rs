@@ -4,8 +4,8 @@
 //! ray-request generation, blending, relocation and atlas writes. A picture takes one step, which
 //! updates every eighth probe. Where no light from before can be right it takes the rest of a fill
 //! as well, so that the first picture of a room is lit. Delegates ray
-//! tracing exclusively to `RAY-TRACING`'s batch provider (`raytrace::HardwareRayBatch`)
-//! and never names hardware ray queries itself.
+//! tracing exclusively to `RAY-TRACING`'s batch provider (`raytrace::RayBatch`), which the device's
+//! hardware or a shader answers.
 
 use std::collections::BTreeSet;
 
@@ -20,8 +20,9 @@ use crate::graph::{
 use crate::pass_key::{PassKey, PipelineRole};
 use crate::runtime::DeviceSite;
 use crate::shaders::{Shader, wgsl};
+use crate::synthetic::contributed::RayInputs;
 use crate::synthetic::raytrace::{
-    HardwareRayBatch, HitRadianceProducts, RayBatchConfig, RayBatchRequest, RayBatchResult,
+    HitRadianceProducts, RayBatch, RayBatchConfig, RayBatchRequest, RayBatchResult,
 };
 use crate::synthetic::{RenderError, SceneContext};
 
@@ -195,7 +196,7 @@ pub(in crate::synthetic) struct ProbeVolume {
     sampler: wgpu::Sampler,
     generate_pipeline: crate::runtime::ComputePipeline,
     generate_group: wgpu::BindGroup,
-    ray_batch: HardwareRayBatch,
+    ray_batch: RayBatch,
     ray_batch_group: wgpu::BindGroup,
     read_group: wgpu::BindGroup,
     blend_pipeline: crate::runtime::ComputePipeline,
@@ -240,7 +241,7 @@ impl ProbeVolume {
         });
         let batch_cfg = RayBatchConfig {
             ray_count: RAYS_PER_FRAME,
-            _pad: [0; 3],
+            ..Default::default()
         };
         queue.write_buffer(&batch_config_buffer, 0, bytemuck::bytes_of(&batch_cfg));
 
@@ -440,7 +441,7 @@ impl ProbeVolume {
         });
 
         // Pass 2: ray batch provider (delegated to RAY-TRACING's raytrace::batch).
-        let ray_batch = HardwareRayBatch::new(
+        let ray_batch = RayBatch::new(
             device,
             environment,
             hit_radiance,
@@ -667,9 +668,14 @@ impl ProbeVolume {
         graph: &mut FrameGraph,
         keys: &mut BTreeSet<PipelineKey>,
         base: PipelineKey,
-        ray_structure: &ResourceId,
+        rays: &RayInputs,
         forward_accesses: &mut Vec<Access>,
     ) -> Result<GraphResources, RenderError> {
+        let scene = match (&rays.tree, &rays.structure) {
+            (Some(tree), _) => Access::new(tree.clone(), 0..1, AccessKind::StorageRead),
+            (None, Some(structure)) => Access::new(structure.clone(), 0..1, AccessKind::RayQuery),
+            (None, None) => return Err(RenderError::GraphPassMismatch),
+        };
         let persistent = |owner| ResourceScope::History {
             owner,
             epoch: base.device_generation,
@@ -769,7 +775,7 @@ impl ProbeVolume {
         declare(
             Stage::Trace,
             vec![
-                Access::new(ray_structure.clone(), 0..1, AccessKind::RayQuery),
+                scene.clone(),
                 Access::new(requests.clone(), 0..1, AccessKind::StorageRead),
                 Access::new(irradiance_prev.clone(), 0..1, AccessKind::SampledRead),
                 Access::new(distance_prev.clone(), 0..1, AccessKind::SampledRead),
@@ -806,7 +812,7 @@ impl ProbeVolume {
         declare(
             Stage::Fill,
             vec![
-                Access::new(ray_structure.clone(), 0..1, AccessKind::RayQuery),
+                scene,
                 Access::new(states.clone(), 0..1, AccessKind::StorageRead),
                 Access::new(irradiance_next, 0..1, AccessKind::SampledRead),
                 Access::new(distance_next, 0..1, AccessKind::SampledRead),

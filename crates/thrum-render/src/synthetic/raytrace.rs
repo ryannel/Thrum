@@ -7,7 +7,10 @@ use std::sync::Mutex;
 use super::mesh_arena::{ArenaBuffers, MeshArena, MeshId, MeshRow, VERTEX_BYTES};
 use super::{PreparedSynthetic, RenderError, SceneFamily, mesh_rows::LiveRows};
 use crate::capabilities::{DeviceCapabilities, LampShadowMethod};
-use crate::contribution::{ContributedHit, RAY_MASK_OPAQUE, RayInstances, SceneContribution};
+use crate::contribution::{
+    ContributedHit, RAY_MASK_OPAQUE, RayInstances, RayReceiver, SceneContribution,
+    StructureInstances,
+};
 use crate::graph::{
     Access, AccessKind, FrameGraph, GraphError, PassKind, PassScope, ResourceDescriptor,
     ResourceId, ResourceScope,
@@ -16,11 +19,14 @@ use crate::graph_record::RecordBinding;
 
 pub(super) mod ambient;
 pub(crate) mod batch;
+pub(super) mod compute;
 pub(super) mod hit_radiance;
 pub(super) mod normals;
 pub(super) mod soft;
 mod view;
-pub(super) use batch::{HardwareRayBatch, RayBatchConfig, RayBatchRequest, RayBatchResult};
+pub(super) use batch::{RayBatch, RayBatchConfig, RayBatchRequest, RayBatchResult};
+pub use compute::RayShape;
+pub(super) use compute::SceneTree;
 pub use hit_radiance::HitRadianceProducts;
 pub(super) use hit_radiance::{HitRadianceState, TracedReflectionView};
 pub use normals::RayNormals;
@@ -322,15 +328,15 @@ impl SceneStructure {
             let device = scene.capabilities.device();
             let limit = (device.limits().max_tlas_instance_count as usize - entity_count)
                 .min((MAX_IDENTITIES - self.slots) as usize);
-            let mut instances = RayInstances {
+            let mut instances = RayInstances(RayReceiver::Structure(StructureInstances {
                 entries: contributed,
                 hit_entries: hit_table.is_some().then_some(contributed_hits),
                 next_identity: self.slots,
                 limit,
                 overflowed: false,
-            };
+            }));
             contribution.ray_instances(&mut instances);
-            if instances.overflowed {
+            if matches!(&instances.0, RayReceiver::Structure(offered) if offered.overflowed) {
                 contributed.clear();
                 contributed_hits.clear();
                 return Err(RenderError::RayInstanceLimit);
@@ -610,6 +616,9 @@ impl PreparedSynthetic {
     }
 
     pub(super) fn ray_hit_radiance_group(&self) -> Result<wgpu::BindGroup, RenderError> {
+        if let Some(tree) = &self.ray_tree {
+            return tree.group().ok_or(RenderError::GraphPassMismatch);
+        }
         self.ray_structure
             .as_ref()
             .ok_or(RenderError::GraphPassMismatch)?
@@ -693,9 +702,11 @@ impl PreparedSynthetic {
         {
             return reflections.light_group(self, None, side);
         }
-        if self.ray_structure.is_none() && self.lamp_shadows.is_some() {
+        if self.ray_structure.is_none()
+            && (self.lamp_shadows.is_some() || self.probe_volume.is_some())
+        {
             let groups = self
-                .lamp_light_groups
+                .still_light_groups
                 .get_or_init(|| self.create_ambient_light_groups(None, None, None, None, None));
             return Ok(groups[side].clone());
         }

@@ -2,7 +2,7 @@
 use std::borrow::Cow;
 
 use crate::{
-    capabilities::{LampShadowMethod, SunShadowMethod},
+    capabilities::{LampShadowMethod, RayProvider, SunShadowMethod},
     runtime::PipelineInput,
     synthetic::scene_source::SunShadows,
 };
@@ -771,6 +771,8 @@ shader_catalog! {
         "\n",
         wgsl!("synthetic/probe_volume/generate.wgsl")
     );
+    ProbeRays => probe_rays(RayProvider::Hardware);
+    ProbeRaysInCompute => probe_rays(RayProvider::Compute);
     ProbeVolumeBlend => concat!(
         wgsl!("synthetic/probe_volume/records.wgsl"),
         "\n",
@@ -879,19 +881,45 @@ pub(crate) fn compile_ray_reflection_view(
     compile(device, "traced reflection view", source.into())
 }
 
-pub(crate) fn compile_ray_batch(
-    device: &impl ShaderDevice,
+fn ray_batch_source(
+    provider: RayProvider,
     environment_source: &str,
     hit_radiance_source: &str,
-) -> PipelineInput<wgpu::ShaderModule> {
-    let source = format!(
+) -> String {
+    format!(
         "{}\n{}\n{}\n{}\n{}",
-        crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+        match provider {
+            RayProvider::Hardware => crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+            RayProvider::Compute => "",
+        },
         environment_source,
         hit_radiance_source,
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
         wgsl!("synthetic/raytrace/batch.wgsl"),
-    );
+    )
+}
+
+/// The probe volume's rays as `provider` traces them, in a scene without clouds.
+fn probe_rays(provider: RayProvider) -> String {
+    ray_batch_source(
+        provider,
+        &crate::atmosphere::products::library(false),
+        &crate::synthetic::HitRadianceProducts::shader_source_with_indirect(
+            provider,
+            1,
+            false,
+            &crate::synthetic::probe_volume::hit_indirect_wgsl(3),
+        ),
+    )
+}
+
+pub(crate) fn compile_ray_batch(
+    device: &impl ShaderDevice,
+    provider: RayProvider,
+    environment_source: &str,
+    hit_radiance_source: &str,
+) -> PipelineInput<wgpu::ShaderModule> {
+    let source = ray_batch_source(provider, environment_source, hit_radiance_source);
     compile(device, "ray batch compute", source.into())
 }
 

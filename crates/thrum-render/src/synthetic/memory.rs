@@ -64,6 +64,9 @@ impl PreparedSynthetic {
         if let Some(probes) = &self.probe_volume {
             lights.bytes("bounced light probes", probes.memory_bytes());
         }
+        if let Some(tree) = &self.ray_tree {
+            tree.tally(&mut lights);
+        }
         let traced = self
             .ray_structure
             .is_some()

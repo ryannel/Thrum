@@ -482,8 +482,8 @@ impl StagedUpload {
             .iter()
             .take_while(|(end, _)| *end <= recorded.end)
         {
-            if let Some(ray_mesh) = &mesh.mesh.ray_mesh {
-                let build = ray_mesh.build(&mesh.mesh);
+            if let Some(structure) = mesh.mesh.ray_structure() {
+                let build = structure.build(&mesh.mesh);
                 #[cfg(all(feature = "draw-probe", target_os = "macos"))]
                 if let Some(probe) = &self.stream.ray_probe {
                     probe.encode(encoder, mesh.name.clone(), &build);

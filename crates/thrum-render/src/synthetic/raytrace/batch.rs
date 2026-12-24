@@ -1,8 +1,8 @@
 //! Ray batch provider entry.
 //!
 //! Callers (such as `LIGHTING`'s probe volume) emit a buffer of [`RayBatchRequest`]
-//! records and receive [`RayBatchResult`] records without naming hardware ray queries.
-//! Hardware ray queries are the only provider. A device without them gets no probe volume.
+//! records and receive [`RayBatchResult`] records without naming what traces them: the device's
+//! hardware, or a shader where it has none ([`super::compute`]).
 
 use bytemuck::{Pod, Zeroable};
 
@@ -20,7 +20,9 @@ pub(crate) const TRACE_PASS: &str = "probe volume ray trace";
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct RayBatchConfig {
     pub ray_count: u32,
-    pub _pad: [u32; 3],
+    pub padding0: u32,
+    pub padding1: u32,
+    pub padding2: u32,
 }
 
 /// One ray in a batch request buffer (32 bytes).
@@ -46,15 +48,15 @@ pub(crate) struct RayBatchResult {
     pub padding2: u32,
 }
 
-/// Hardware ray-query batch provider backed by `ray_hit_radiance_raw`.
-pub(in crate::synthetic) struct HardwareRayBatch {
+/// Traces batches of rays through `ray_hit_radiance_raw`.
+pub(in crate::synthetic) struct RayBatch {
     environment: EnvironmentProducts,
     batch_layout: wgpu::BindGroupLayout,
     pipeline: crate::runtime::ComputePipeline,
 }
 
-impl HardwareRayBatch {
-    /// Prepare a hardware ray-batch compute pipeline.
+impl RayBatch {
+    /// Prepare a ray-batch compute pipeline for what traces the rays of `hit_radiance`.
     ///
     /// `indirect_layout` and `indirect_wgsl` supply the composed indirect-light query
     /// at `@group(3)` (e.g. `probe_irradiance`) and define `ray_hit_indirect_irradiance`.
@@ -89,13 +91,19 @@ impl HardwareRayBatch {
             immediate_size: 0,
         });
 
+        let provider = hit_radiance.provider();
         let hit_source = HitRadianceProducts::shader_source_with_indirect(
+            provider,
             1,
             hit_radiance.sun_optical_depth(),
             indirect_wgsl,
         );
-        let module =
-            crate::shaders::compile_ray_batch(device, &environment.shader_source, &hit_source);
+        let module = crate::shaders::compile_ray_batch(
+            device,
+            provider,
+            &environment.shader_source,
+            &hit_source,
+        );
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some("ray batch trace"),
             layout: Some(&pipeline_layout),

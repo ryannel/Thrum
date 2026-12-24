@@ -78,6 +78,10 @@ fn store_manifest(store: &AssetStore, head: &Head) -> Result<Manifest, String> {
 }
 
 impl GpuMesh {
+    pub(crate) fn ray_structure(&self) -> Option<&crate::ray_mesh::RayStructure> {
+        self.ray_mesh.as_ref()?.structure()
+    }
+
     /// The attributes a draw reads: a model wearing its `own` materials may use texture coordinates
     /// that textures named by a caller do not.
     pub(crate) fn attributes_for(&self, own: bool) -> &wgpu::Buffer {
@@ -472,8 +476,7 @@ pub(crate) struct Confirmed {
 }
 
 pub(crate) struct Loader {
-    pub(crate) ray_demand: bool,
-    pub(crate) ray_hit_radiance_demand: bool,
+    pub(crate) rays: crate::ray_mesh::RayDemand,
     #[cfg(all(feature = "draw-probe", target_os = "macos"))]
     pub(crate) ray_build_probe: Option<thrum_render::synthetic::RayBuildProbe>,
     pub(crate) indirect: bool,
@@ -998,7 +1001,7 @@ impl Loader {
                         .map_err(|error| named_failure("occlusion texture", name, error))
                 })
                 .transpose()?;
-            let mean_rgb = if self.ray_hit_radiance_demand {
+            let mean_rgb = if self.rays.colours() {
                 if let Some(existing) = confirmed.textures.get(&texture.product) {
                     existing.mean_linear_rgb
                 } else {
@@ -1491,8 +1494,7 @@ impl Loader {
                 "row base colour must be opaque sRGB",
             ));
         }
-        let mean_linear_rgb = self
-            .ray_hit_radiance_demand
+        let mean_linear_rgb = (self.rays.colours())
             .then(|| mean_linear_rgb_from_ktx(&rgba))
             .flatten();
         let texture = if let Some(texture) = textures
@@ -1609,21 +1611,16 @@ impl Loader {
             })
         });
         let index_count = u32::try_from(tables.indices().len()).unwrap_or(0);
-        let ray_mesh = if self.ray_demand {
-            crate::ray_mesh::RayMesh::new(
-                &self.device,
-                mesh.positions(),
-                tables.indices(),
-                self.ray_hit_radiance_demand,
-            )?
-        } else {
-            None
-        };
-        let ray_usage = if ray_mesh.is_some() {
+        let ray_mesh = crate::ray_mesh::RayMesh::new(
+            &self.device,
+            mesh.positions(),
+            tables.indices(),
+            self.rays,
+        )?;
+        let structure = ray_mesh.as_ref().and_then(|mesh| mesh.structure());
+        let ray_usage = structure.map_or(wgpu::BufferUsages::empty(), |_| {
             wgpu::BufferUsages::BLAS_INPUT
-        } else {
-            wgpu::BufferUsages::empty()
-        };
+        });
         let material_attributes = mesh.material_uvs().map(|uvs| {
             let attributes = mesh.attributes().iter().zip(uvs);
             let records: Vec<_> = attributes
@@ -1726,8 +1723,7 @@ impl Loader {
                 )
             })
             .sum();
-        let mean_linear_rgb = self
-            .ray_hit_radiance_demand
+        let mean_linear_rgb = (self.rays.colours())
             .then(|| mean_linear_rgb_from_ktx(&product))
             .flatten();
         plan.texture(product, texture.clone());
