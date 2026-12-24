@@ -31,6 +31,11 @@ const BRAKES: (N, N) = (N::literal(0.34), N::literal(0.16));
 const COASTS: (N, N) = (N::literal(0.3), N::literal(0.2));
 /// How much more the back tyres grip than the front, or a car spins in every bend.
 const REAR_GRIPS: N = N::literal(1.1);
+/// How far over the road the tyres push, in metres. The lower, the more a car leans out of a bend,
+/// and on the road itself they roll it over before they slide. So what would roll a car over is at
+/// least this many times what its tyres have, and a tall one is pushed higher up.
+const LIFT: N = N::literal(0.22);
+const STANDS: N = N::literal(1.3);
 /// Seconds on its roof before a car is rolled back, and before it gives up.
 const LIES: N = N::literal(2.0);
 pub(super) const GIVES_UP: N = N::literal(8.0);
@@ -236,6 +241,10 @@ fn ask(car: &Car, driven: &Driven<'_>, pedals: &Pedals) -> [Asked; 4] {
         Axle::Both => N::literal(0.25),
         Axle::Front | Axle::Rear => half,
     };
+    // How far the middle of the mass is over the road, and the most that may be over the push.
+    let high = car.clearance + centre.y - driven.lowest;
+    let over = car.track * half / (car.grip * REAR_GRIPS * STANDS).max(N::literal(0.1));
+    let lift = LIFT.max((high - over) * car.steady);
     [0, 1, 2, 3].map(|at| {
         let rear = at >= 2;
         let of = |(front, back): (N, N)| if rear { back } else { front };
@@ -286,6 +295,9 @@ fn ask(car: &Car, driven: &Driven<'_>, pedals: &Pedals) -> [Asked; 4] {
             } else {
                 (brakes + coasts) * car.radius
             },
+            lift,
+            // A handbrake locks its wheels.
+            steady: if locked { N::ZERO } else { car.steady },
         }
     })
 }

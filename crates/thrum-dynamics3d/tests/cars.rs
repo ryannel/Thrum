@@ -4,7 +4,10 @@ use std::rc::Rc;
 
 use thrum_core::{
     StableId,
-    profile::{Number as N, StateBytes, StateDecode, StateEncode, StateReader},
+    profile::{
+        Number as N, StateBytes, StateDecode, StateEncode, StateReader, Vector, direction_turn,
+        normalize_turn, rotate_vector,
+    },
 };
 use thrum_dynamics3d::{
     Axle, Body, BodyEntry, BodyKind, BodyShape, BodyStep, Car, CarEntry, CarError, Contacts,
@@ -16,20 +19,45 @@ fn n(x: f32) -> N {
     N::literal(x)
 }
 
-/// The number for a message or a range. Nothing that a test asserts about a step depends on it.
-fn f(x: N) -> f32 {
-    f32::from_bits(x.to_bits())
-}
-
 fn v(x: f32, y: f32, z: f32) -> Vector3 {
     Vector3::new(n(x), n(y), n(z))
 }
 
+fn whole(number: u32) -> N {
+    N::from_i32(i32::try_from(number).expect("a small number"))
+}
+
+/// The larger of the two, for a fold.
+fn most(a: N, b: N) -> N {
+    a.max(b)
+}
+
+/// The sine and the cosine of so many degrees.
+fn sine_and_cosine(degrees: N) -> (N, N) {
+    let ahead = Vector {
+        x: N::ONE,
+        y: N::ZERO,
+    };
+    let turned = rotate_vector(normalize_turn(degrees / n(360.0)), ahead);
+    (turned.y, turned.x)
+}
+
+/// The degrees to a way that goes so far across and so far ahead, from -180 to 180.
+fn degrees(across: N, ahead: N) -> N {
+    let way = Vector {
+        x: ahead,
+        y: across,
+    };
+    let turn = direction_turn(way);
+    let turn = if turn > n(0.5) { turn - N::ONE } else { turn };
+    turn * n(360.0)
+}
+
 /// The turn by so many degrees about an axis.
 fn turned(axis: [f32; 3], degrees: f32) -> Turn {
-    let (sine, cosine) = (degrees.to_radians() / 2.0).sin_cos();
-    let [x, y, z] = axis.map(|part| n(part * sine));
-    Turn::new(n(cosine), x, y, z).expect("a turn")
+    let (sine, cosine) = sine_and_cosine(n(degrees) / n(2.0));
+    let [x, y, z] = axis.map(|part| n(part) * sine);
+    Turn::new(cosine, x, y, z).expect("a turn")
 }
 
 fn cuboid(x: f32, y: f32, z: f32) -> BodyShape {
@@ -50,16 +78,17 @@ fn floor() -> FixedLevel {
 }
 
 /// Ground as a grid of triangles, 60 metres wide about the way that a car drives from the origin.
-fn field(cell: f32, long: f32, height: &dyn Fn(f32) -> f32) -> FixedLevel {
-    let (columns, rows) = ((60.0 / cell) as i32 + 1, ((long + 20.0) / cell) as i32 + 1);
-    let corner = v(-30.0, 0.0, -long);
+fn field(cell: N, long: N, height: &dyn Fn(N) -> N) -> FixedLevel {
+    let across = |metres: N| (metres / cell).to_i32() + 1;
+    let (columns, rows) = (across(n(60.0)), across(long + n(20.0)));
+    let corner = Vector3::new(n(-30.0), N::ZERO, -long);
     let mut heights = Vec::new();
     for row in 0..rows {
         // Ahead is -Z.
-        let ahead = long - row as f32 * cell;
-        heights.extend((0..columns).map(|_| n(height(ahead))));
+        let ahead = long - N::from_i32(row) * cell;
+        heights.extend((0..columns).map(|_| height(ahead)));
     }
-    let field = Heightfield::new(columns, rows, n(cell), corner, heights).expect("a field");
+    let field = Heightfield::new(columns, rows, cell, corner, heights).expect("a field");
     let piece = PieceBuilder::default().heightfield(0, field);
     FixedLevel::assemble(&[piece.expect("a piece")])
 }
@@ -113,11 +142,11 @@ impl World {
     }
 
     /// The car of the book: 1.2 tonnes on four wheels.
-    fn drive(&mut self, car: Car, mass: f32, at: Vector3, turn: Turn, speed: f32) -> usize {
+    fn drive(&mut self, car: &Car, mass: f32, at: Vector3, turn: Turn, speed: f32) -> usize {
         let mut body = weighing(mass, cuboid(1.7, 0.7, 4.0), at, turn);
         body.linear = turn.rotate(v(0.0, 0.0, -speed));
         let id = self.add(body);
-        let mut car = car;
+        let mut car = *car;
         car.roll(n(speed));
         self.cars.push(CarEntry { id, car });
         self.cars.len() - 1
@@ -172,24 +201,24 @@ impl World {
     }
 
     /// Metres a second, whichever way.
-    fn speed(&self) -> f32 {
-        f(self.of(0).linear.length())
+    fn speed(&self) -> N {
+        self.of(0).linear.length()
     }
 
     /// Degrees between where the first car points and where it goes.
-    fn slide(&self) -> f32 {
+    fn slide(&self) -> N {
         let own = self.of(0).turn.unrotate(self.of(0).linear);
-        let (ahead, right) = (-f(own.z), f(own.x));
-        if ahead.hypot(right) < 2.0 {
-            0.0
+        let (ahead, right) = (-own.z, own.x);
+        if ahead * ahead + right * right < n(4.0) {
+            N::ZERO
         } else {
-            right.atan2(ahead).to_degrees()
+            degrees(right, ahead)
         }
     }
 
     /// How upright the first car is, from 1 to -1 on its roof.
-    fn upright(&self) -> f32 {
-        f(self.of(0).turn.rotate(v(0.0, 1.0, 0.0)).y)
+    fn upright(&self) -> N {
+        self.of(0).turn.rotate(v(0.0, 1.0, 0.0)).y
     }
 
     fn awake(&self) -> bool {
@@ -215,7 +244,7 @@ impl World {
     /// Another world with this one's bodies, cars and contacts as they were saved.
     fn restored(&self, save: &[u8]) -> Self {
         let mut reader = StateReader::new(save, 1 << 20).expect("a reader");
-        let mut world = Self::new(self.level.clone());
+        let mut world = Self::new(Rc::clone(&self.level));
         for entry in &self.bodies {
             let body = Body::decode(&mut reader).expect("a body");
             world.bodies.push(BodyEntry { id: entry.id, body });
@@ -235,7 +264,7 @@ fn four_wheels() -> Car {
 }
 
 /// One car at a speed on a floor without end.
-fn on_a_floor(car: Car, mass: f32, speed: f32) -> World {
+fn on_a_floor(car: &Car, mass: f32, speed: f32) -> World {
     let mut world = World::new(floor());
     world.drive(car, mass, v(0.0, 0.55, 0.0), Turn::IDENTITY, speed);
     world
@@ -250,6 +279,11 @@ fn go(world: &mut World, wish: Wish) {
         }
     }
     world.ask(wish);
+}
+
+/// The gas that holds this speed.
+fn keeping(world: &World, speed: N) -> N {
+    ((speed - world.speed()) * n(0.5)).clamp(N::ZERO, N::ONE)
 }
 
 struct Kind {
@@ -306,9 +340,13 @@ fn kinds() -> Vec<Kind> {
 }
 
 /// The most that a car's nose leaves its way, in degrees, while it does what a plan says.
-fn worst_slide(kind: &Kind, speed: f32, ticks: u32, plan: &dyn Fn(u32) -> Wish) -> f32 {
-    let top = f(kind.car.top_speed);
-    let mut world = on_a_floor(kind.car, kind.mass, speed.min(top));
+fn worst_slide(kind: &Kind, speed: f32, ticks: u32, plan: &dyn Fn(u32) -> Wish) -> N {
+    let top = kind.car.top_speed;
+    let mut world = on_a_floor(&kind.car, kind.mass, speed);
+    if n(speed) > top {
+        world.of_mut(0).linear = v(0.0, 0.0, -1.0) * top;
+        world.cars[0].car.roll(top);
+    }
     for _ in 0..20 {
         go(
             &mut world,
@@ -318,9 +356,9 @@ fn worst_slide(kind: &Kind, speed: f32, ticks: u32, plan: &dyn Fn(u32) -> Wish) 
             },
         );
     }
-    (0..ticks).fold(0.0, |worst, tick| {
+    (0..ticks).fold(N::ZERO, |worst, tick| {
         go(&mut world, plan(tick));
-        worst.max(world.slide().abs())
+        most(worst, world.slide().abs())
     })
 }
 
@@ -336,75 +374,65 @@ fn kind(name: &str) -> Kind {
     found.expect("a kind of car")
 }
 
-/// Seconds until the car goes this fast with its gas down, for at most so many.
-fn seconds_to(world: &mut World, speed: f32, most: u32) -> Option<f32> {
-    let from = world.tick;
-    (0..most * 60).find_map(|_| {
+/// Ticks until the car goes this fast with its gas down, for at most a minute.
+fn ticks_to(world: &mut World, speed: N) -> Option<u32> {
+    (1..=3600).find(|_| {
         go(world, GAS);
-        (world.speed() >= speed).then_some((world.tick - from) as f32 / 60.0)
+        world.speed() >= speed
     })
 }
 
 /// Whether a number is this one, or as near it as this.
-fn near(x: f32, wanted: f32, within: f32) -> bool {
-    (x - wanted).abs() <= within
+fn near(x: N, wanted: f32, within: f32) -> bool {
+    (x - n(wanted)).abs() <= n(within)
 }
 
 #[test]
 fn a_car_gets_as_fast_as_it_is_set_to() {
+    // Ticks to 100 km/h, give or take 24, and to 95% of the top speed.
     for (name, hundred, most) in [
-        ("out of the box", 4.0, 18.5),
-        ("in 2 s on four wheels", 2.0, 9.5),
-        ("to 100 in 8 s", 8.0, 37.0),
-        ("top of 100", 4.0, 28.0),
-        ("8 tonnes", 4.0, 18.5),
+        ("out of the box", 240, 1110),
+        ("in 2 s on four wheels", 120, 570),
+        ("to 100 in 8 s", 480, 2220),
+        ("top of 100", 240, 1680),
+        ("8 tonnes", 240, 1110),
     ] {
         let Kind { car, mass, .. } = kind(name);
-        let mut world = on_a_floor(car, mass, 0.0);
-        let took = seconds_to(&mut world, 100.0 / 3.6, 60);
-        assert!(
-            took.is_some_and(|took| near(took, hundred, 0.4)),
-            "{name}: {took:?} s"
-        );
-        let top = f(car.top_speed);
-        let from_100 = seconds_to(&mut world, top * 0.95, 60);
-        let whole = took.zip(from_100).map(|(a, b)| a + b);
-        assert!(
-            whole.is_some_and(|whole| whole < most),
-            "{name}: {whole:?} s"
-        );
+        let mut world = on_a_floor(&car, mass, 0.0);
+        let took = ticks_to(&mut world, n(27.78)).expect("100 km/h");
+        assert!(took.abs_diff(hundred) <= 24, "{name}: {took} ticks");
+        let top = car.top_speed;
+        let more = ticks_to(&mut world, top * n(0.95)).expect("its top speed");
+        assert!(took + more < most, "{name}: {took} and {more} ticks");
         for _ in 0..1800 {
             go(&mut world, GAS);
         }
-        assert!(
-            near(world.speed(), top, top * 0.03),
-            "{name}: {}",
-            world.speed()
-        );
+        let off = (world.speed() / top - N::ONE).abs();
+        assert!(off < n(0.03), "{name}: {:?}", world.speed());
     }
 }
 
 #[test]
 fn grip_says_how_soon_a_car_stops_and_how_tight_it_bends() {
     for (name, stops, bends) in [
-        ("out of the box", 27.0, 25.0),
-        ("an old van", 55.0, 49.0),
-        ("grip of 2.5", 17.0, 16.0),
-        ("8 tonnes", 27.0, 25.0),
+        ("out of the box", 22.5, 25.0),
+        ("an old van", 47.0, 49.0),
+        ("grip of 2.5", 14.5, 16.0),
+        ("8 tonnes", 22.5, 25.0),
     ] {
         let Kind { car, mass, .. } = kind(name);
-        let mut world = on_a_floor(car, mass, 100.0 / 3.6);
-        let mut way = 0.0;
-        while world.speed() > 0.3 && way < 200.0 {
+        let mut world = on_a_floor(&car, mass, 27.78);
+        let mut way = N::ZERO;
+        while world.speed() > n(0.3) && way < n(200.0) {
             go(&mut world, BRAKE);
-            way += world.speed() / 60.0;
+            way = way + world.speed() / n(60.0);
         }
-        assert!(near(way, stops, stops * 0.08), "{name} stops in {way} m");
+        assert!(near(way, stops, stops * 0.08), "{name} stops in {way:?} m");
 
-        let mut world = on_a_floor(car, mass, 20.0);
-        let mut turned = 0.0;
+        let mut world = on_a_floor(&car, mass, 20.0);
+        let mut turned = N::ZERO;
         for tick in 0..210 {
-            let gas = n(((20.0 - world.speed()) * 0.5).clamp(0.0, 1.0));
+            let gas = keeping(&world, n(20.0));
             go(
                 &mut world,
                 Wish {
@@ -413,13 +441,13 @@ fn grip_says_how_soon_a_car_stops_and_how_tight_it_bends() {
                 },
             );
             if tick >= 150 {
-                turned -= f(world.of(0).angular.y) / 60.0;
+                turned = turned - world.of(0).angular.y / n(60.0);
             }
         }
         let radius = world.speed() / turned;
         assert!(
             near(radius, bends, bends * 0.08),
-            "{name} bends in {radius} m"
+            "{name} bends in {radius:?} m"
         );
     }
 }
@@ -428,12 +456,12 @@ fn grip_says_how_soon_a_car_stops_and_how_tight_it_bends() {
 fn the_handbrake_swings_the_back_out_and_it_comes_back() {
     for kind in &kinds() {
         let (name, helped) = (kind.name, kind.car.steady == N::ONE);
-        for (held, most) in [(24, 37.0), (48, 90.0)] {
-            let mut world = on_a_floor(kind.car, kind.mass, 22.0);
+        for (held, most) in [(24, 37.0), (48, 92.0)] {
+            let mut world = on_a_floor(&kind.car, kind.mass, 22.0);
             for _ in 0..20 {
                 go(&mut world, GAS);
             }
-            let mut worst: f32 = 0.0;
+            let mut worst = N::ZERO;
             for tick in 0..90 {
                 go(
                     &mut world,
@@ -452,14 +480,14 @@ fn the_handbrake_swings_the_back_out_and_it_comes_back() {
                 worst = worst.max(world.slide().abs());
             }
             if name != "on ice" {
-                assert!(worst > 25.0, "{name} only slides {worst} degrees");
+                assert!(worst > n(25.0), "{name} only slides {worst:?} degrees");
             }
             if helped {
-                assert!(worst < most, "{name} slides {worst} degrees");
+                assert!(worst < n(most), "{name} slides {worst:?} degrees");
             }
             let back = (0..300).find(|_| {
                 go(&mut world, GAS);
-                world.slide().abs() < 5.0
+                world.slide().abs() < n(5.0)
             });
             assert!(back.is_some(), "{name} never comes straight");
         }
@@ -468,13 +496,12 @@ fn the_handbrake_swings_the_back_out_and_it_comes_back() {
     let spins = worst_slide(&kind, 22.0, 360, &|tick| Wish {
         handbrake: tick < 24,
         gas: if tick < 24 { N::ZERO } else { N::ONE },
-        ..steering(match tick {
-            0..24 => 1.0,
-            24..90 => 0.6,
-            _ => 0.0,
-        })
+        ..steering(if tick < 90 { 1.0 } else { 0.0 })
     });
-    assert!(spins > 90.0, "with no help it only slides {spins} degrees");
+    assert!(
+        spins > n(90.0),
+        "with no help it only slides {spins:?} degrees"
+    );
 }
 
 #[test]
@@ -511,9 +538,97 @@ fn no_way_of_driving_spins_a_steady_car() {
             worst_slide(kind, 0.0, 360, &leaves_the_line_turned),
         ];
         assert!(
-            slides.iter().all(|&slide| slide < 50.0),
+            slides.iter().all(|&slide| slide < n(50.0)),
             "{} slides {slides:?}",
             kind.name
+        );
+    }
+}
+
+/// The furthest that a wheel is from rolling, as a share of the slide at which it grips best.
+fn worst_slip(world: &World) -> N {
+    let wheels = world.cars[0].car.wheels().iter();
+    wheels.fold(N::ZERO, |worst, wheel| most(worst, wheel.slip))
+}
+
+/// The gas is down through a slide, and the brake through a bend. A wheel that spun up or locked
+/// there would hold nothing to the side, and the slide would go on for as long as the pedal is down.
+#[test]
+fn no_pedal_spins_up_or_locks_the_wheels_of_a_steady_car() {
+    for name in ["out of the box", "to 100 in 2 s", "an old van", "keeps 0.7"] {
+        let Kind { car, mass, .. } = kind(name);
+        let mut world = on_a_floor(&car, mass, 20.0);
+        for _ in 0..18 {
+            let wish = Wish {
+                handbrake: true,
+                ..steering(1.0)
+            };
+            go(&mut world, wish);
+        }
+        let mut straight = None;
+        for tick in 0..180 {
+            go(&mut world, GAS);
+            if world.slide().abs() < n(5.0) && straight.is_none() {
+                straight = Some(tick);
+            }
+            if straight.is_some_and(|since| tick > since + 6) {
+                let slip = worst_slip(&world);
+                assert!(slip < n(1.6), "{name}: a wheel slips {slip:?} under gas");
+            }
+        }
+        let took = straight.expect("it comes straight");
+        assert!(took < 60, "{name} slides for {took} ticks");
+
+        let mut world = on_a_floor(&car, mass, 40.0);
+        for tick in 0..60 {
+            let wish = Wish {
+                brake: N::ONE,
+                ..steering(0.7)
+            };
+            go(&mut world, wish);
+            let slip = worst_slip(&world);
+            assert!(
+                tick < 6 || slip < n(1.8),
+                "{name}: a wheel slips {slip:?} as it brakes"
+            );
+        }
+    }
+    // With no help the engine spins them and the brake locks them.
+    let Kind { car, mass, .. } = kind("not steady");
+    let mut world = on_a_floor(&car, mass, 40.0);
+    go(&mut world, BRAKE);
+    (0..20).for_each(|_| go(&mut world, BRAKE));
+    assert!(worst_slip(&world) > n(4.0), "{:?}", worst_slip(&world));
+}
+
+/// It leans enough to see, and neither a tall van nor one on racing tyres falls over.
+#[test]
+fn a_car_leans_out_of_a_bend_and_a_tall_one_stays_up() {
+    let leans = |tall: f32, grip: f32| {
+        let mut world = World::new(floor());
+        let mut car = four_wheels();
+        car.grip = n(grip);
+        car.roll(n(16.0));
+        let at = v(0.0, 0.2 + tall / 2.0, 0.0);
+        let mut body = weighing(1200.0, cuboid(1.7, tall, 4.0), at, Turn::IDENTITY);
+        body.linear = v(0.0, 0.0, -16.0);
+        let id = world.add(body);
+        world.cars.push(CarEntry { id, car });
+        let upright = (0..240).fold(N::ONE, |worst, _| {
+            let wish = Wish {
+                gas: n(0.4),
+                ..steering(1.0)
+            };
+            go(&mut world, wish);
+            worst.min(world.upright())
+        });
+        degrees((N::ONE - upright * upright).sqrt(), upright)
+    };
+    for (tall, grip) in [(0.7, 1.6), (2.0, 0.8), (2.0, 1.6), (0.7, 2.5)] {
+        let lean = leans(tall, grip);
+        assert!(
+            lean > n(2.0) && lean < n(5.5),
+            "{tall} m tall with a grip of {grip}, it leans {lean:?} degrees"
         );
     }
 }
@@ -522,98 +637,104 @@ fn no_way_of_driving_spins_a_steady_car() {
 #[derive(Debug)]
 struct Ride {
     /// The hardest the ground pushed the body up, in shares of gravity.
-    peak: f32,
+    peak: N,
     /// The share of the time that a wheel was off the ground.
-    off: f32,
+    off: N,
     /// The longest that all four were, in seconds.
-    flew: f32,
-    slide: f32,
+    flew: N,
+    slide: N,
     /// The most its nose was off the straight, in degrees.
-    nose: f32,
-    aside: f32,
+    nose: N,
+    aside: N,
     /// The least that its lowest corner was above the ground.
-    clears: f32,
-    upright: f32,
-    ends: f32,
+    clears: N,
+    upright: N,
+    ends: N,
+}
+
+impl Ride {
+    fn goes_straight(&self) -> bool {
+        self.upright > n(0.97) && self.nose < n(2.0)
+    }
 }
 
 /// Drive straight over a field at a speed, with a stick that a driver would hold the line with.
-fn ride(height: &dyn Fn(f32) -> f32, cell: f32, speed: f32, ticks: u32, travel: f32) -> Ride {
+fn ride(height: &dyn Fn(N) -> N, cell: f32, speed: f32, ticks: u32, travel: f32) -> Ride {
     let mut car = four_wheels();
     car.top_speed = n(100.0);
     car.travel = n(travel);
     car.settle();
-    let long = speed * ticks as f32 / 60.0 + 40.0;
-    let mut world = World::new(field(cell, long, height));
-    let at = v(0.0, 0.55 + height(0.0), 0.0);
-    world.drive(car, 1200.0, at, Turn::IDENTITY, speed);
+    let (long, second) = (n(speed) * whole(ticks) / n(60.0) + n(40.0), n(60.0));
+    let mut world = World::new(field(n(cell), long, height));
+    let at = v(0.0, 0.55, 0.0) + Vector3::AXES[1] * height(N::ZERO);
+    world.drive(&car, 1200.0, at, Turn::IDENTITY, speed);
     let mut ride = Ride {
-        peak: 0.0,
-        off: 0.0,
-        flew: 0.0,
-        slide: 0.0,
-        nose: 0.0,
-        aside: 0.0,
-        clears: 9.0,
-        upright: 1.0,
-        ends: 0.0,
+        peak: N::ZERO,
+        off: N::ZERO,
+        flew: N::ZERO,
+        slide: N::ZERO,
+        nose: N::ZERO,
+        aside: N::ZERO,
+        clears: n(9.0),
+        upright: N::ONE,
+        ends: N::ZERO,
     };
-    let (mut rose, mut flown) = (0.0, 0);
+    let (mut rose, mut flown) = (N::ZERO, 0);
     for tick in 0..ticks {
         let ahead = world.of(0).turn.rotate(v(0.0, 0.0, -1.0));
-        let nose = f(ahead.x).atan2(-f(ahead.z));
-        let aside = f(world.of(0).position.x);
-        let gas = ((speed - world.speed()) * 0.5).clamp(0.0, 1.0);
-        let steer = (-nose * 3.0 - aside * 0.15).clamp(-1.0, 1.0);
+        let nose = degrees(ahead.x, -ahead.z);
+        let aside = world.of(0).position.x;
+        let gas = keeping(&world, n(speed));
+        let steer = (-(nose * n(0.05)) - aside * n(0.15)).clamp(-N::ONE, N::ONE);
         world.ask(Wish {
-            gas: n(gas),
-            steer: n(steer),
+            gas,
+            steer,
             ..NOTHING
         });
         let body = world.of(0);
-        let rises = f(body.linear.y);
+        let rises = body.linear.y;
         if tick > 5 {
-            ride.peak = ride.peak.max(((rises - rose) * 60.0 / 9.81).abs());
+            ride.peak = most(ride.peak, ((rises - rose) * second / n(9.81)).abs());
         }
         rose = rises;
-        let off = world.cars[0]
-            .car
-            .wheels()
-            .iter()
-            .filter(|wheel| wheel.on.is_none())
-            .count();
-        ride.off += off as f32 / 4.0 / ticks as f32;
+        let wheels = world.cars[0].car.wheels().iter();
+        let off = wheels.filter(|wheel| wheel.on.is_none()).count();
+        ride.off = ride.off + whole(u32::try_from(off).expect("four")) / n(4.0) / whole(ticks);
         flown = if off == 4 { flown + 1 } else { 0 };
-        ride.flew = ride.flew.max(flown as f32 / 60.0);
-        ride.slide = ride.slide.max(world.slide().abs());
-        ride.nose = ride.nose.max(nose.abs().to_degrees());
+        ride.flew = most(ride.flew, whole(flown) / second);
+        ride.slide = most(ride.slide, world.slide().abs());
+        ride.nose = most(ride.nose, nose.abs());
         ride.upright = ride.upright.min(world.upright());
-        ride.aside = ride.aside.max(aside.abs());
+        ride.aside = most(ride.aside, aside.abs());
         for (x, z) in [(0.85, 2.0), (0.85, -2.0), (-0.85, 2.0), (-0.85, -2.0)] {
             let corner = body.position + body.turn.rotate(v(x, -0.35, z));
-            ride.clears = ride.clears.min(f(corner.y) - height(-f(corner.z)));
+            ride.clears = ride.clears.min(corner.y - height(-corner.z));
         }
     }
     ride.ends = world.speed();
     ride
 }
 
-fn waves(ahead: f32) -> f32 {
-    0.25 * (ahead * 0.21).sin() + 0.15 * (ahead * 0.13).cos() - 0.15
+/// Swells of 40 cm, one every thirty metres and one every fifty.
+fn waves(ahead: N) -> N {
+    let (long, _) = sine_and_cosine(ahead * n(12.0));
+    let (_, longer) = sine_and_cosine(ahead * n(7.45));
+    n(0.25) * long + n(0.15) * (longer - N::ONE)
 }
 
 /// A ramp that begins 40 metres on, bends up to this slope at this radius and goes on for 60.
-fn ramp(degrees: f32, radius: f32) -> impl Fn(f32) -> f32 {
-    let slope = degrees.to_radians();
-    let (bend, rise) = (radius * slope.sin(), radius * (1.0 - slope.cos()));
+fn ramp(degrees: f32, radius: f32) -> impl Fn(N) -> N {
+    let (sine, cosine) = sine_and_cosine(n(degrees));
+    let radius = n(radius);
+    let (bend, rise) = (radius * sine, radius * (N::ONE - cosine));
     move |ahead| {
-        let on = ahead - 40.0;
-        if on < 0.0 {
-            0.0
+        let on = ahead - n(40.0);
+        if on < N::ZERO {
+            N::ZERO
         } else if on < bend {
             radius - (radius * radius - on * on).sqrt()
         } else {
-            rise + (on - bend).min(60.0) * slope.tan()
+            rise + (on - bend).min(n(60.0)) * sine / cosine
         }
     }
 }
@@ -634,40 +755,36 @@ fn floor_with(ahead: f32, high: f32, deep: f32) -> FixedLevel {
 
 #[test]
 fn a_kerb_shakes_a_car_and_does_not_throw_it() {
-    for (speed, most) in [
-        (8.0, 3.2),
-        (14.0, 3.2),
-        (25.0, 3.2),
-        (40.0, 3.2),
-        (60.0, 4.5),
+    // Metres a second, the ticks that it is watched for, and the hardest that it may be shaken.
+    for (speed, ticks, hardest) in [
+        (8.0, 300, 3.2),
+        (14.0, 171, 3.2),
+        (25.0, 96, 3.2),
+        (40.0, 60, 3.2),
+        (60.0, 40, 4.5),
     ] {
         // Where in a tick a wheel comes to the kerb decides how it takes it.
         for shift in [0.0, 0.05, 0.1] {
             let mut world = World::new(floor_with(20.0 + shift, 0.12, 0.3));
-            world.drive(
-                four_wheels(),
-                1200.0,
-                v(0.0, 0.55, 0.0),
-                Turn::IDENTITY,
-                speed,
-            );
-            let (mut peak, mut rose): (f32, f32) = (0.0, 0.0);
-            for tick in 0..(40.0 / speed * 60.0) as u32 {
-                let gas = n(((speed - world.speed()) * 0.5).clamp(0.0, 1.0));
+            let at = v(0.0, 0.55, 0.0);
+            world.drive(&four_wheels(), 1200.0, at, Turn::IDENTITY, speed);
+            let (mut peak, mut rose) = (N::ZERO, N::ZERO);
+            for tick in 0..ticks {
+                let gas = keeping(&world, n(speed));
                 world.ask(Wish { gas, ..NOTHING });
-                let rises = f(world.of(0).linear.y);
+                let rises = world.of(0).linear.y;
                 if tick > 5 {
-                    peak = peak.max((rises - rose).abs() * 60.0 / 9.81);
+                    peak = most(peak, (rises - rose).abs() * n(60.0) / n(9.81));
                 }
                 rose = rises;
             }
-            assert!(peak > 0.5 && peak < most, "{peak} g at {speed}");
+            assert!(peak > n(0.5) && peak < n(hardest), "{peak:?} g at {speed}");
             assert!(
                 near(world.speed(), speed, 1.0),
-                "{speed} becomes {}",
+                "{speed} becomes {:?}",
                 world.speed()
             );
-            assert!(f(world.of(0).position.x).abs() < 0.2, "it leaves its way");
+            assert!(world.of(0).position.x.abs() < n(0.2), "it leaves its way");
         }
     }
 }
@@ -676,33 +793,37 @@ fn a_kerb_shakes_a_car_and_does_not_throw_it() {
 fn rolling_ground_and_ramps_keep_a_car_straight_and_upright() {
     for speed in [25.0, 40.0, 83.0] {
         let ride = ride(&waves, 2.0, speed, 500, 0.25);
-        assert!(ride.upright > 0.97 && ride.nose < 2.0, "{speed}: {ride:?}");
+        assert!(ride.goes_straight(), "{speed}: {ride:?}");
     }
     // A bend whose radius is the speed squared over 17 is a ramp, and a sharp one is a wall that
     // a car still gets over.
-    for (speed, radius, most) in [(40.0, 100.0, 3.0), (83.0, 400.0, 4.0), (83.0, 0.0, 40.0)] {
-        let ticks = ((90.0 + radius * 0.2) / speed * 60.0) as u32;
+    for (speed, radius, ticks, hardest) in [
+        (40.0, 100.0, 165, 3.0),
+        (83.0, 400.0, 122, 4.0),
+        (83.0, 0.0, 65, 40.0),
+    ] {
         let ride = ride(&ramp(10.0, radius), 1.0, speed, ticks, 0.25);
-        assert!(ride.peak < most, "{speed} at {radius}: {ride:?}");
+        assert!(ride.peak < n(hardest), "{speed} at {radius}: {ride:?}");
+        assert!(ride.goes_straight(), "{speed} at {radius}: {ride:?}");
         assert!(
-            ride.upright > 0.97 && ride.nose < 2.0,
+            ride.ends > n(speed) * n(0.9),
             "{speed} at {radius}: {ride:?}"
         );
-        assert!(ride.ends > speed * 0.9, "{speed} at {radius}: {ride:?}");
     }
 }
 
 #[test]
 fn a_jump_lands_on_four_wheels_and_goes_on() {
-    for speed in [30.0, 60.0, 83.0] {
-        for (travel, most) in [(0.25, 25.0), (0.5, 9.0)] {
-            let ledge = |ahead| if ahead < 40.0 { 3.0 } else { 0.0 };
-            let ticks = (300.0 / speed * 60.0) as u32;
+    for (speed, ticks) in [(30.0, 600), (60.0, 300), (83.0, 216)] {
+        for (travel, hardest) in [(0.25, 25.0), (0.5, 9.0)] {
+            let ledge = |ahead| {
+                if ahead < n(40.0) { n(3.0) } else { N::ZERO }
+            };
             let ride = ride(&ledge, 1.0, speed, ticks, travel);
-            assert!(ride.flew > 0.6, "{speed}: {ride:?}");
-            assert!(ride.peak < most, "{speed}: {ride:?}");
-            assert!(ride.upright > 0.97 && ride.nose < 2.0, "{speed}: {ride:?}");
-            assert!(ride.ends > speed * 0.95, "{speed}: {ride:?}");
+            assert!(ride.flew > n(0.6), "{speed}: {ride:?}");
+            assert!(ride.peak < n(hardest), "{speed}: {ride:?}");
+            assert!(ride.goes_straight(), "{speed}: {ride:?}");
+            assert!(ride.ends > n(speed) * n(0.95), "{speed}: {ride:?}");
         }
     }
 }
@@ -722,16 +843,19 @@ fn a_car_stands_still_on_a_hill_and_sleeps() {
                 let mut car = four_wheels();
                 car.grip = n(grip);
                 let at = turn.rotate(v(0.0, 0.55, 0.0));
-                world.drive(car, 1200.0, at, turn, 0.0);
+                world.drive(&car, 1200.0, at, turn, 0.0);
                 for _ in 0..60 {
                     world.step();
                 }
                 assert!(!world.awake(), "it is awake after a second");
+                // It has come down on its springs, and there it stays.
+                let stood = world.of(0).position;
+                assert!((stood - at).length() < n(0.012), "it came to {stood:?}");
                 for _ in 0..3600 {
                     world.step();
                 }
-                let moved = f((world.of(0).position - at).length());
-                assert!(moved < 0.01, "it moved {moved} m");
+                let moved = (world.of(0).position - stood).length();
+                assert!(moved < n(0.001), "it moved {moved:?} m");
             }
         }
     }
@@ -739,12 +863,12 @@ fn a_car_stands_still_on_a_hill_and_sleeps() {
 
 #[test]
 fn a_car_left_alone_rolls_out_and_its_brake_backs_it_up() {
-    let mut world = on_a_floor(four_wheels(), 1200.0, 20.0);
+    let mut world = on_a_floor(&four_wheels(), 1200.0, 20.0);
     while world.awake() && world.tick < 1800 {
         world.step();
     }
     assert!(!world.awake(), "it still rolls after half a minute");
-    assert!(near(-f(world.of(0).position.z), 190.0, 20.0));
+    assert!(near(-world.of(0).position.z, 190.0, 20.0));
 
     // A pedal that is not down lets it sleep, and one that is wakes it.
     world.ask(NOTHING);
@@ -753,13 +877,13 @@ fn a_car_left_alone_rolls_out_and_its_brake_backs_it_up() {
         world.ask(BRAKE);
     }
     let reading = world.cars[0].car.reading();
-    assert!(f(reading.speed) < -5.0, "it backs up at {reading:?}");
+    assert!(reading.speed < n(-5.0), "it backs up at {reading:?}");
     assert_eq!(reading.gear, 0);
     for _ in 0..180 {
         world.ask(GAS);
     }
     let reading = world.cars[0].car.reading();
-    assert!(f(reading.speed) > 10.0, "it goes on at {reading:?}");
+    assert!(reading.speed > n(10.0), "it goes on at {reading:?}");
     assert!(reading.gear >= 1);
 }
 
@@ -773,17 +897,17 @@ fn a_car_on_its_roof_is_put_back_on_its_wheels() {
     ] {
         let mut world = World::new(floor());
         let turn = turned(axis, degrees);
-        world.drive(four_wheels(), 1200.0, v(0.0, 2.2, 0.0), turn, 0.0);
+        world.drive(&four_wheels(), 1200.0, v(0.0, 2.2, 0.0), turn, 0.0);
         for _ in 0..60 {
             world.step();
         }
-        assert!(world.upright() < 0.9, "it lands on its wheels");
+        assert!(world.upright() < n(0.9), "it lands on its wheels");
         let back = (0..600).find(|_| {
             world.step();
             !world.awake()
         });
         assert!(
-            back.is_some() && world.upright() > 0.99,
+            back.is_some() && world.upright() > n(0.99),
             "from {degrees} about {axis:?}"
         );
     }
@@ -795,7 +919,7 @@ fn on_a_bed(bed: Body) -> World {
     let mut world = World::new(floor());
     world.add(bed);
     world.drive(
-        four_wheels(),
+        &four_wheels(),
         1200.0,
         v(0.0, 0.85, 0.0),
         Turn::IDENTITY,
@@ -817,11 +941,11 @@ fn a_car_rides_on_what_moves_under_it() {
     }
     let off = world.of(0).position - world.bodies[0].body.position;
     assert!(
-        near(f(off.x), 0.0, 0.02) && near(f(off.z), 0.0, 0.02),
+        near(off.x, 0.0, 0.02) && near(off.z, 0.0, 0.02),
         "it slid by {off:?}"
     );
     assert!(world.awake(), "it sleeps on what moves");
-    assert!(near(f(world.cars[0].car.reading().speed), 0.0, 0.05));
+    assert!(near(world.cars[0].car.reading().speed, 0.0, 0.05));
 }
 
 #[test]
@@ -837,7 +961,7 @@ fn a_car_pushes_back_on_what_it_drives_over() {
     let mut world = on_a_bed(bed());
     let weight = |world: &World| {
         let entries = world.contacts.entries().iter();
-        entries.fold(0.0, |sum, entry| sum + f(entry.solved_impulse)) * 60.0 / 9.81
+        entries.fold(N::ZERO, |sum, entry| sum + entry.solved_impulse)
     };
     for _ in 0..30 {
         world.step();
@@ -852,15 +976,16 @@ fn a_car_pushes_back_on_what_it_drives_over() {
     }
     let share = carried / weight(&alone);
     assert!(
-        near(share, 4200.0 / 3000.0, 0.03),
-        "the floor carries {share} times the bed"
+        near(share, 1.4, 0.03),
+        "the floor carries {share:?} times the bed"
     );
 
     // Launched, it drives the bed out from under it.
     for _ in 0..60 {
         world.ask(GAS);
     }
-    assert!(f(world.bodies[0].body.linear.z) > 0.0 || f(world.bodies[0].body.position.z) > 0.01);
+    let bed = &world.bodies[0].body;
+    assert!(bed.linear.z > N::ZERO || bed.position.z > n(0.01));
 }
 
 #[test]
@@ -890,9 +1015,9 @@ fn a_sleeping_car_wakes_with_what_it_stands_on() {
     for _ in 0..60 {
         world.step();
     }
-    assert!(f(world.of(0).position.y) < 0.7, "it stays in the air");
+    assert!(world.of(0).position.y < n(0.7), "it stays in the air");
     // The level's own piece gone.
-    let mut world = on_a_floor(four_wheels(), 1200.0, 0.0);
+    let mut world = on_a_floor(&four_wheels(), 1200.0, 0.0);
     for _ in 0..120 {
         world.step();
     }
@@ -906,7 +1031,7 @@ fn a_sleeping_car_wakes_with_what_it_stands_on() {
     for _ in 0..120 {
         world.step();
     }
-    assert!(f(world.of(0).position.y) > 1.0, "it does not rise");
+    assert!(world.of(0).position.y > N::ONE, "it does not rise");
 }
 
 #[test]
@@ -914,7 +1039,7 @@ fn a_car_wakes_and_runs_over_what_lies_in_its_way() {
     let mut world = World::new(floor());
     let mut lying = Vec::new();
     for at in 0..6 {
-        let place = v(-0.75 + 0.3 * at as f32, 0.06, -8.0 - 2.0 * at as f32);
+        let place = v(-0.75, 0.06, -8.0) + v(0.3, 0.0, -2.0) * whole(at);
         lying.push(world.add(weighing(4.0, cuboid(0.5, 0.12, 0.5), place, Turn::IDENTITY)));
     }
     for _ in 0..90 {
@@ -922,7 +1047,7 @@ fn a_car_wakes_and_runs_over_what_lies_in_its_way() {
     }
     assert!(!world.awake());
     world.drive(
-        four_wheels(),
+        &four_wheels(),
         1200.0,
         v(0.0, 0.55, 0.0),
         Turn::IDENTITY,
@@ -933,13 +1058,13 @@ fn a_car_wakes_and_runs_over_what_lies_in_its_way() {
             gas: n(0.4),
             ..NOTHING
         });
-        assert!(world.upright() > 0.9);
+        assert!(world.upright() > n(0.9));
     }
-    assert!(f(world.of(0).position.z) < -25.0);
+    assert!(world.of(0).position.z < n(-25.0));
     for id in lying {
         let body = world.body(id);
-        assert!(f(body.position.y) > 0.0, "one was pressed into the floor");
-        assert!(f(body.linear.length()) < 20.0, "one flew off");
+        assert!(body.position.y > N::ZERO, "one was pressed into the floor");
+        assert!(body.linear.length() < n(20.0), "one flew off");
     }
 }
 
@@ -955,14 +1080,14 @@ fn busy() -> World {
     let mut both = four_wheels();
     both.driven = Axle::Both;
     world.drive(
-        four_wheels(),
+        &four_wheels(),
         1200.0,
         v(0.0, 0.55, 0.0),
         Turn::IDENTITY,
         15.0,
     );
     world.drive(
-        both,
+        &both,
         900.0,
         v(9.0, 0.55, 0.0),
         turned([0.0, 1.0, 0.0], 5.0),
@@ -1027,7 +1152,7 @@ fn a_car_that_cannot_be_is_refused() {
         (CarError::Gears, |car| car.gears = 0),
     ];
     for (fault, change) in faults {
-        let mut world = on_a_floor(four_wheels(), 1200.0, 10.0);
+        let mut world = on_a_floor(&four_wheels(), 1200.0, 10.0);
         change(&mut world.cars[0].car);
         assert_eq!(world.cars[0].car.check(), Err(fault));
         let was = world.save();

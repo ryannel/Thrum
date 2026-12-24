@@ -24,9 +24,10 @@ const PUSH_OUT: N = N::literal(6.0);
 const HARDEST: N = N::literal(8.0);
 /// The slide at which a tyre grips best, as a share of its speed: to the side and ahead.
 const PEAK: (N, N) = (N::literal(0.14), N::literal(0.12));
-/// How far over the road the tyre's push acts, in metres. On the road itself it rolls a car over
-/// before it slides.
-const LIFT: N = N::literal(0.35);
+/// How far from rolling the engine or the brake may turn the wheel of a car that helps its driver,
+/// as a share of the slide at which the tyre grips best, and as a share of its slide to the side.
+/// More would make no more push, and a wheel that spins or locks holds nothing to the side.
+const HELPED: (N, N) = (N::literal(1.05), N::literal(0.7));
 /// The least upright that ground can be and carry a wheel, against its suspension.
 const STEEP: N = N::literal(0.25);
 /// How far out from under its hub a wheel stands on an edge, as a share of its radius.
@@ -89,6 +90,24 @@ pub(super) struct Asked {
     /// What the engine turns it with and the most the brake holds it with, in newton metres.
     pub(super) drive: N,
     pub(super) brake: N,
+    /// How far over the road the tyre pushes the car, in metres.
+    pub(super) lift: N,
+    /// How much the car helps its driver, from 0 to 1.
+    pub(super) steady: N,
+}
+
+impl Asked {
+    /// The least and the most that the engine or the brake may have the wheel turn, in radians a
+    /// second, or none if nothing helps. The tyre slides this much to the side already, goes this
+    /// fast ahead, and grips best at this many metres a second from rolling.
+    fn helped(&self, side: N, along: N, best: N) -> Option<(N, N)> {
+        if self.steady <= N::ZERO {
+            return None;
+        }
+        let most = HELPED.0.max(HELPED.1 * side.abs()) * best / self.steady;
+        let radius = self.fitted.radius;
+        Some(((along - most) / radius, (along + most) / radius))
+    }
 }
 
 impl Fitted {
@@ -362,12 +381,13 @@ impl Turning {
         let axes = asked.fitted.axes(self.centre, &motions[self.rank]);
         let near = &near[self.near.clone()];
         let found = stand(&asked.fitted, &axes, near, motions);
-        wheel.spin = wheel.spin + asked.drive * h / asked.inertia;
         let brake = asked.brake * h;
         let Some(found) = found else {
+            let drive = asked.drive * (N::ONE - asked.steady);
+            let spin = wheel.spin + drive * h / asked.inertia;
             *wheel = Wheel {
                 drop: asked.fitted.travel,
-                spin: slowed(wheel.spin, brake / asked.inertia),
+                spin: slowed(spin, brake / asked.inertia),
                 rolled: wheel.rolled,
                 load: wheel.load,
                 ..Wheel::default()
@@ -461,12 +481,13 @@ impl Turning {
         let brake = asked.brake * h;
         let load = wheel.press + wheel.stop;
         wheel.load = wheel.load + load;
-        let anchors = [anchors[0], anchors[1] + normal * LIFT];
+        let anchors = [anchors[0], anchors[1] + normal * asked.lift];
         let ahead = axes.along - normal * axes.along.dot(normal);
         let size = ahead.length();
+        let drive = asked.drive * h;
         if load <= N::ZERO || size <= N::ZERO {
             (wheel.side, wheel.along, wheel.slip) = (N::ZERO, N::ZERO, N::ZERO);
-            wheel.spin = slowed(wheel.spin, brake / asked.inertia);
+            wheel.spin = slowed(wheel.spin + drive / asked.inertia, brake / asked.inertia);
             return;
         }
         let ahead = ahead / size;
@@ -481,6 +502,7 @@ impl Turning {
         let (side, along) = speeds(motions);
         let speed = (side * side + along * along).sqrt();
         let of = speed + N::ONE;
+        let helped = asked.helped(side / (of * PEAK.0), along, of * PEAK.1);
         let slides = (
             side / (of * PEAK.0),
             (along - wheel.spin * asked.fitted.radius) / (of * PEAK.1),
@@ -500,7 +522,7 @@ impl Turning {
         };
         if most <= N::ZERO {
             (wheel.side, wheel.along) = (N::ZERO, N::ZERO);
-            wheel.spin = slowed(wheel.spin, brake / asked.inertia);
+            wheel.spin = slowed(wheel.spin + drive / asked.inertia, brake / asked.inertia);
             return;
         }
         // The tyre gives: its push reaches the most it has when its slide reaches the best.
@@ -516,18 +538,39 @@ impl Turning {
         let give = |mass: N, soft: N| mass / (N::ONE + soft * mass);
         let pushed_side = was.0 - (side + gives.0 * was.0) * give(side_row.mass(), gives.0);
 
-        // Held by its brake the wheel is part of the car. If that takes more than the brake has, it
-        // turns with the brake at its most.
-        let held = within(
-            pushed_side,
-            was.1 - (along + gives.1 * was.1) * give(ahead_row.mass(), gives.1),
+        // What the tyre pushes, and what has to turn the wheel, for it to turn this fast.
+        let held = |wheel: &Wheel, spin: N| {
+            let along =
+                was.1 - (along - spin * radius + gives.1 * was.1) * give(ahead_row.mass(), gives.1);
+            let held = within(pushed_side, along);
+            let needs = (held.1 - was.1) * radius - (wheel.spin - spin) * asked.inertia;
+            (held, needs)
+        };
+        // The engine turns it no further from rolling than the help lets it.
+        let drive = match helped {
+            Some((_, most)) if drive > N::ZERO => held(wheel, most).1.clamp(N::ZERO, drive),
+            Some((least, _)) if drive < N::ZERO => held(wheel, least).1.clamp(drive, N::ZERO),
+            _ => drive,
+        };
+        wheel.spin = wheel.spin + drive * turns;
+        // Held by its brake the wheel is part of the car, or turns as slowly as the help lets it. If
+        // that takes more than the brake has, it turns with the brake at its most.
+        let slowest = match helped {
+            Some((least, _)) if along > N::ZERO => least.max(N::ZERO),
+            Some((_, most)) => most.min(N::ZERO),
+            None => N::ZERO,
+        };
+        let (held, needs) = held(wheel, slowest);
+        // A brake slows a wheel and never turns it faster.
+        let (least, most) = (
+            if slowest < N::ZERO { N::ZERO } else { -brake },
+            if slowest > N::ZERO { N::ZERO } else { brake },
         );
-        let needs = (held.1 - was.1) * radius - wheel.spin * asked.inertia;
-        let now = if needs.abs() <= brake {
-            wheel.spin = N::ZERO;
+        let now = if needs >= least && needs <= most {
+            wheel.spin = slowest;
             held
         } else {
-            let spin = wheel.spin + needs.clamp(-brake, brake) * turns;
+            let spin = wheel.spin + needs.clamp(least, most) * turns;
             let slides = along - spin * radius + gives.1 * was.1;
             let soft = gives.1 + radius * radius * turns;
             let now = within(pushed_side, was.1 - slides * give(ahead_row.mass(), soft));
