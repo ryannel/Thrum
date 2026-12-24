@@ -223,10 +223,6 @@ impl CasterVolume for Layer {
             .into_iter()
             .fold(f32::INFINITY, f32::min)
     }
-
-    fn main_camera_cascade(&self) -> bool {
-        false
-    }
 }
 
 fn layer_over(x: f32, z: f32, width: f32) -> Layer {
@@ -601,49 +597,15 @@ fn foliage_radial_canopy_casters_refuse_invalid_inputs_and_admit_the_eye_sphere_
     assert!(staged.iter().all(|&(n, _)| n == 0));
 }
 
-/// One of the main camera's own Sun cascades, over the same square as [`Layer`].
-struct MainLayer(Layer);
-
-impl CasterVolume for MainLayer {
-    fn overlaps(&self, bounds: ShadowBounds) -> bool {
-        self.0.overlaps(bounds)
-    }
-
-    fn lateral_width_m(&self) -> f32 {
-        self.0.lateral_width_m()
-    }
-
-    fn main_camera_cascade(&self) -> bool {
-        true
-    }
-}
-
 #[test]
-fn foliage_radial_canopy_casters_skip_only_main_cascades_their_shadow_cannot_reach() {
+fn foliage_radial_canopy_casters_draw_wherever_their_own_box_reaches() {
     let tree = |x: f32| ShadowBounds::new([x - 2.0, 0.0, -2.0], [x + 2.0, 20.0, 2.0]);
-    // Three staged casters in one run; the middle one's shadow misses the camera's receivers.
-    let mut casters = vec![
-        Caster::new(tree(-6.0), 20.0),
-        Caster::new(tree(0.0), 20.0),
-        Caster::new(tree(6.0), 20.0),
-    ];
-    casters[1].receives = false;
+    let casters = [-40.0, 0.0, 6.0].map(|x| Caster::new(tree(x), 20.0));
     let layer = layer_over(0.0, 0.0, 40.0);
+    assert_eq!(sun_pass_runs(&casters, 3, false, Some(&layer)), vec![1..3]);
+    // Without a fitted volume every staged caster is drawn.
     assert_eq!(
-        sun_pass_runs(&casters, 3, false, Some(&layer)),
-        vec![0..3],
-        "a shared or secondary layer keeps it"
-    );
-    let main = MainLayer(layer);
-    assert_eq!(
-        sun_pass_runs(&casters, 3, false, Some(&main)),
-        vec![0..1, 2..3],
-        "a main cascade skips it"
-    );
-    // Without a fitted volume every staged caster is drawn, and nothing is unstaged.
-    assert_eq!(
-        sun_pass_runs(&casters, 3, false, None::<&MainLayer>),
+        sun_pass_runs(&casters, 3, false, None::<&Layer>),
         vec![0..3]
     );
-    assert!(Caster::new(tree(0.0), 20.0).with_receivers(None).receives);
 }

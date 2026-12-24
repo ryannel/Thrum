@@ -636,6 +636,9 @@ impl DeviceCapabilities {
     /// Timing features every profile requests where offered.
     pub const TIMING_FEATURES: wgpu::Features =
         wgpu::Features::TIMESTAMP_QUERY.union(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS);
+    /// What every profile requests where offered so that the Sun's maps can store their depth in
+    /// half the memory: a caster above a map's range is held at its near end instead of cut off.
+    pub const SUN_MAP_FEATURES: wgpu::Features = wgpu::Features::DEPTH_CLIP_CONTROL;
     /// Compressed-texture families a native request asks for where offered.
     pub const CONTENT_FEATURES: wgpu::Features = wgpu::Features::TEXTURE_COMPRESSION_ASTC
         .union(wgpu::Features::TEXTURE_COMPRESSION_BC)

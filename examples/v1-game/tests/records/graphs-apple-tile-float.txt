@@ -1,5 +1,5 @@
 == grid resolved=Off
-passes declared 0-39 41, 7 transient slots
+passes declared 0-39 41, 5 transient slots
 atmosphere transmittance
   buffer 144 bytes, imported, to synthetic forward opaque
   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
@@ -33,51 +33,51 @@ synthetic Sun shadow near
   buffer 1920000 bytes, imported, to synthetic transform history
   buffer 1152 bytes, imported, to synthetic forward opaque
   buffer 288 bytes, imported, to synthetic forward opaque
-  texture 2048x2048 20 layers Depth32Float, transient slot 0 (transient descriptor requires one layer and mip), to synthetic forward opaque
+  texture 2304x2304 20 layers Depth16Unorm, persistent (transient descriptor requires one layer and mip), to synthetic forward opaque
   buffer 32 bytes, imported, to synthetic Sun horizon heights
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun shadow far
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 2
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 3
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 4
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 5
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 6
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 7
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 8
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 9
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 0 outline 1
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 0 outline 2
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 0 outline 3
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 1 outline 1
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 1 outline 2
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 1 outline 3
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 2 outline 1
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 2 outline 2
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun cascade 2 outline 3
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun horizon heights
-  buffer 80 bytes, imported, here only
+  buffer 96 bytes, imported, here only
 synthetic Sun air shadow heights
   buffer 64 bytes, imported, to synthetic forward opaque
   buffer 1008 bytes, imported, here only
-  texture 512x512 Rg32Float, transient slot 1 (sampled/copied/native/storage input), to synthetic forward opaque
+  texture 512x512 Rg32Float, persistent (retained/imported/history), to synthetic forward opaque
 synthetic cluster build
   buffer 73728 bytes, imported undefined on entry, to synthetic forward opaque
   buffer 147456 bytes, imported undefined on entry, to synthetic forward opaque
@@ -98,35 +98,35 @@ synthetic forward opaque
   texture 1x1 Rgba8Unorm, imported (retained/imported/history), here only
   texture 1x1 Rgba8Unorm, imported (retained/imported/history), here only
   texture 1x1 Rgba8UnormSrgb, imported (retained/imported/history), here only
-  texture 64x48 Depth32Float, transient slot 2 (eligible), here only
-  texture 64x48 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to V1 surface present
-  texture 64x48 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to V1 surface present
-  texture 64x48 R8Unorm, transient slot 5 (eligible), here only
+  texture 64x48 Depth32Float, transient slot 0 (eligible), here only
+  texture 64x48 Rgba16Float, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
+  texture 64x48 Rg16Float, transient slot 2 (sampled/copied/native/storage input), to V1 surface present
+  texture 64x48 R8Unorm, transient slot 3 (eligible), here only
 synthetic transform history
   buffer 800000 bytes, history, here only
 temporal exposure texture
-  texture 1x1 R16Float, transient slot 6 (explicit store), here only
+  texture 1x1 R16Float, transient slot 4 (explicit store), here only
 V1 surface present
   texture 64x48 Rgba16Float, imported undefined on entry (retained/imported/history), here only
 
 == grid temporal inputs resolved=Off: as grid resolved=Off, but
-- passes declared 0-39 41, 7 transient slots
-+ passes declared 0-40 42, 8 transient slots
+- passes declared 0-39 41, 5 transient slots
++ passes declared 0-40 42, 6 transient slots
 @ synthetic forward opaque
--   texture 64x48 Depth32Float, transient slot 2 (eligible), here only
--   texture 64x48 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to V1 surface present
-+   texture 64x48 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to temporal input witness
-+   texture 64x48 Rgba16Float, transient slot 3 (explicit store), here only
+-   texture 64x48 Depth32Float, transient slot 0 (eligible), here only
+-   texture 64x48 Rgba16Float, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
++   texture 64x48 Depth32Float, transient slot 0 (sampled/copied/native/storage input), to temporal input witness
++   texture 64x48 Rgba16Float, transient slot 1 (explicit store), here only
 @ synthetic forward opaque
--   texture 64x48 R8Unorm, transient slot 5 (eligible), here only
-+   texture 64x48 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to temporal input witness
+-   texture 64x48 R8Unorm, transient slot 3 (eligible), here only
++   texture 64x48 R8Unorm, transient slot 3 (sampled/copied/native/storage input), to temporal input witness
 @ temporal exposure texture
 + temporal input witness
-+   texture 64x48 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to V1 surface present
++   texture 64x48 Rgba16Float, transient slot 5 (sampled/copied/native/storage input), to V1 surface present
 
 == grid cloud shade resolved=Off: as grid resolved=Off, but
-- passes declared 0-39 41, 7 transient slots
-+ passes declared 0-47 49, 7 transient slots
+- passes declared 0-39 41, 5 transient slots
++ passes declared 0-47 49, 5 transient slots
 @ atmosphere reflection mip 6
 + contribution upload
 +   buffer 4 bytes, imported, to synthetic forward opaque
@@ -182,8 +182,8 @@ V1 surface present
 +   buffer 96 bytes, imported, here only
 
 == grid cloud sky resolved=Off: as grid cloud shade resolved=Off, but
-- passes declared 0-47 49, 7 transient slots
-+ passes declared 0-52 54, 7 transient slots
+- passes declared 0-47 49, 5 transient slots
++ passes declared 0-52 54, 5 transient slots
 @ atmosphere transmittance
 -   buffer 144 bytes, imported, to synthetic forward opaque
 -   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
@@ -252,11 +252,11 @@ V1 surface present
 +   buffer 96 bytes, imported, to effect before tone 4: cloud internal field
 +   buffer 208 bytes, imported, to effect before tone 4: cloud internal field
 @ synthetic forward opaque
--   texture 64x48 Depth32Float, transient slot 2 (eligible), here only
-+   texture 64x48 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to effect after 3: cloud compose
+-   texture 64x48 Depth32Float, transient slot 0 (eligible), here only
++   texture 64x48 Depth32Float, transient slot 0 (sampled/copied/native/storage input), to effect after 3: cloud compose
 @ synthetic forward opaque
--   texture 64x48 R8Unorm, transient slot 5 (eligible), here only
-+   texture 64x48 R8Unorm, transient slot 5 (explicit store), to effect after 3: cloud compose
+-   texture 64x48 R8Unorm, transient slot 3 (eligible), here only
++   texture 64x48 R8Unorm, transient slot 3 (explicit store), to effect after 3: cloud compose
 @ synthetic transform history
 + effect after 0: cloud hemisphere light
 +   buffer 32 bytes, persistent undefined on entry, to effect after 1: cloud trace
@@ -278,8 +278,8 @@ V1 surface present
 + effect before tone 4: cloud internal field
 
 == field cubes frustum resolved=Off: as grid resolved=Off, but
-- passes declared 0-39 41, 7 transient slots
-+ passes declared 0-40 42, 7 transient slots
+- passes declared 0-39 41, 5 transient slots
++ passes declared 0-40 42, 5 transient slots
 @ synthetic Sun shadow near
 -   buffer 1920000 bytes, imported, to synthetic transform history
 +   buffer 19298496 bytes, imported, to synthetic transform history
@@ -312,30 +312,30 @@ V1 surface present
 +   buffer 8041040 bytes, history, here only
 
 == field meshes occlusion resolved=Off: as field cubes frustum resolved=Off, but
-- passes declared 0-40 42, 7 transient slots
-+ passes declared 0-44 46, 8 transient slots
+- passes declared 0-40 42, 5 transient slots
++ passes declared 0-44 46, 6 transient slots
 @ atmosphere reflection mip 6
 - synthetic Sun shadow near
 + synthetic Sun caster cull
 @ atmosphere reflection mip 6
 -   buffer 1152 bytes, imported, to synthetic forward opaque
 -   buffer 288 bytes, imported, to synthetic forward opaque
--   texture 2048x2048 20 layers Depth32Float, transient slot 0 (transient descriptor requires one layer and mip), to synthetic forward opaque
+-   texture 2304x2304 20 layers Depth16Unorm, persistent (transient descriptor requires one layer and mip), to synthetic forward opaque
 +   buffer 816772 bytes, imported, to camera final cull
 +   buffer 49168 bytes, imported, to camera final cull
 @ atmosphere reflection mip 6
--   buffer 80 bytes, imported, here only
-+   buffer 80 bytes, imported, to synthetic Sun shadow near
-+   buffer 80 bytes, imported, to synthetic Sun shadow far
-+   buffer 80 bytes, imported, to synthetic Sun cascade 2
-+   buffer 80 bytes, imported, to synthetic Sun cascade 3
-+   buffer 80 bytes, imported, to synthetic Sun cascade 4
-+   buffer 80 bytes, imported, to synthetic Sun cascade 5
-+   buffer 80 bytes, imported, to synthetic Sun cascade 6
-+   buffer 80 bytes, imported, to synthetic Sun cascade 7
-+   buffer 80 bytes, imported, to synthetic Sun cascade 8
-+   buffer 80 bytes, imported, to synthetic Sun cascade 9
-+   buffer 80 bytes, imported, to synthetic Sun horizon heights
+-   buffer 96 bytes, imported, here only
++   buffer 96 bytes, imported, to synthetic Sun shadow near
++   buffer 96 bytes, imported, to synthetic Sun shadow far
++   buffer 96 bytes, imported, to synthetic Sun cascade 2
++   buffer 96 bytes, imported, to synthetic Sun cascade 3
++   buffer 96 bytes, imported, to synthetic Sun cascade 4
++   buffer 96 bytes, imported, to synthetic Sun cascade 5
++   buffer 96 bytes, imported, to synthetic Sun cascade 6
++   buffer 96 bytes, imported, to synthetic Sun cascade 7
++   buffer 96 bytes, imported, to synthetic Sun cascade 8
++   buffer 96 bytes, imported, to synthetic Sun cascade 9
++   buffer 96 bytes, imported, to synthetic Sun horizon heights
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 0 outline 3
 +   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 1 outline 3
@@ -361,27 +361,27 @@ V1 surface present
 + synthetic Sun shadow near
 +   buffer 353664 bytes, imported, to synthetic forward opaque
 +   buffer 29664 bytes, imported, to synthetic forward opaque
-+   texture 2048x2048 20 layers Depth32Float, transient slot 0 (transient descriptor requires one layer and mip), to synthetic forward opaque
++   texture 2304x2304 20 layers Depth16Unorm, persistent (transient descriptor requires one layer and mip), to synthetic forward opaque
 @ synthetic Sun shadow far
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 2
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 3
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 4
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 5
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 6
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 7
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 8
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 9
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun horizon heights
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun air shadow heights
 - camera visibility
 + camera prepass list
@@ -394,7 +394,7 @@ V1 surface present
 +   buffer 816772 bytes, imported undefined on entry, to camera depth prepass
 +   buffer 240 bytes, imported undefined on entry, to camera culling stats
 + camera depth prepass
-+   texture 64x48 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to camera depth pyramid
++   texture 64x48 Depth32Float, transient slot 0 (sampled/copied/native/storage input), to camera depth pyramid
 + camera depth pyramid
 +   texture 64x32 7 mips R32Float, imported undefined on entry (transient descriptor requires one layer and mip), to camera final cull
 + camera final cull
@@ -402,24 +402,24 @@ V1 surface present
 +   buffer 816772 bytes, imported undefined on entry, to synthetic forward opaque
 +   buffer 240 bytes, imported undefined on entry, to camera culling stats
 @ synthetic forward opaque
--   texture 64x48 Depth32Float, transient slot 2 (eligible), here only
--   texture 64x48 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to V1 surface present
--   texture 64x48 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to V1 surface present
--   texture 64x48 R8Unorm, transient slot 5 (eligible), here only
-+   texture 64x48 Depth32Float, transient slot 3 (eligible), here only
-+   texture 64x48 Rgba16Float, transient slot 4 (sampled/copied/native/storage input), to V1 surface present
-+   texture 64x48 Rg16Float, transient slot 5 (sampled/copied/native/storage input), to V1 surface present
-+   texture 64x48 R8Unorm, transient slot 6 (eligible), here only
+-   texture 64x48 Depth32Float, transient slot 0 (eligible), here only
+-   texture 64x48 Rgba16Float, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
+-   texture 64x48 Rg16Float, transient slot 2 (sampled/copied/native/storage input), to V1 surface present
+-   texture 64x48 R8Unorm, transient slot 3 (eligible), here only
++   texture 64x48 Depth32Float, transient slot 1 (eligible), here only
++   texture 64x48 Rgba16Float, transient slot 2 (sampled/copied/native/storage input), to V1 surface present
++   texture 64x48 Rg16Float, transient slot 3 (sampled/copied/native/storage input), to V1 surface present
++   texture 64x48 R8Unorm, transient slot 4 (eligible), here only
 @ camera culling stats
 -   buffer 20 bytes, imported undefined on entry, here only
 +   buffer 3120 bytes, imported undefined on entry, here only
 @ temporal exposure texture
--   texture 1x1 R16Float, transient slot 6 (explicit store), here only
-+   texture 1x1 R16Float, transient slot 7 (explicit store), here only
+-   texture 1x1 R16Float, transient slot 4 (explicit store), here only
++   texture 1x1 R16Float, transient slot 5 (explicit store), here only
 
 == valley day resolved=Off: as grid resolved=Off, but
-- passes declared 0-39 41, 7 transient slots
-+ passes declared 0-43 45, 7 transient slots
+- passes declared 0-39 41, 5 transient slots
++ passes declared 0-43 45, 5 transient slots
 @ atmosphere reflection mip 6
 + contribution upload
 +   buffer 4 bytes, imported, to synthetic forward opaque
@@ -438,38 +438,38 @@ V1 surface present
 +   buffer 20 bytes, imported undefined on entry, here only
 
 == valley stars resolved=Off: as valley day resolved=Off, but
-- passes declared 0-43 45, 7 transient slots
-+ passes declared 0-43 45-46, 7 transient slots
+- passes declared 0-43 45, 5 transient slots
++ passes declared 0-43 45-46, 5 transient slots
 @ atmosphere transmittance
 -   buffer 144 bytes, imported, to synthetic forward opaque
 -   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
 +   buffer 144 bytes, imported, to atmosphere stars
 +   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
 @ synthetic forward opaque
--   texture 64x48 Depth32Float, transient slot 2 (eligible), here only
-+   texture 64x48 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
+-   texture 64x48 Depth32Float, transient slot 0 (eligible), here only
++   texture 64x48 Depth32Float, transient slot 0 (sampled/copied/native/storage input), to atmosphere stars
 @ synthetic forward opaque
--   texture 64x48 R8Unorm, transient slot 5 (eligible), here only
-+   texture 64x48 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
+-   texture 64x48 R8Unorm, transient slot 3 (eligible), here only
++   texture 64x48 R8Unorm, transient slot 3 (later attachment use), to atmosphere stars
 @ temporal exposure texture
 + atmosphere stars
 +   buffer 106112 bytes, imported, here only
 +   buffer 176 bytes, imported, here only
 
 == valley taau resolved=Taau: as valley stars resolved=Off, but
-- passes declared 0-43 45-46, 7 transient slots
-+ passes declared 0-43 46 44 47, 8 transient slots
+- passes declared 0-43 45-46, 5 transient slots
++ passes declared 0-43 46 44 47, 6 transient slots
 @ synthetic forward opaque
--   texture 64x48 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
--   texture 64x48 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to V1 surface present
-+   texture 64x48 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
-+   texture 64x48 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+-   texture 64x48 Depth32Float, transient slot 0 (sampled/copied/native/storage input), to atmosphere stars
+-   texture 64x48 Rgba16Float, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
++   texture 64x48 Depth32Float, transient slot 0 (sampled/copied/native/storage input), to portable TAAU
++   texture 64x48 Rgba16Float, transient slot 1 (sampled/copied/native/storage input), to portable TAAU
 @ synthetic forward opaque
--   texture 64x48 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
-+   texture 64x48 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
+-   texture 64x48 R8Unorm, transient slot 3 (later attachment use), to atmosphere stars
++   texture 64x48 R8Unorm, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
 @ atmosphere stars
 + portable TAAU
-+   texture 64x48 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to V1 surface present
++   texture 64x48 Rgba16Float, transient slot 5 (sampled/copied/native/storage input), to V1 surface present
 +   texture 64x48 Rgba16Float, history (retained/imported/history), here only
 +   texture 64x48 Rgba16Float, history (retained/imported/history), here only
 +   texture 64x48 R32Float, history (retained/imported/history), here only
@@ -478,17 +478,17 @@ V1 surface present
 +   buffer 32 bytes, history, here only
 
 == valley reference resolved=Reference: as valley stars resolved=Off, but
-- passes declared 0-43 45-46, 7 transient slots
-+ passes declared 0-43 46 44 47, 8 transient slots
+- passes declared 0-43 45-46, 5 transient slots
++ passes declared 0-43 46 44 47, 6 transient slots
 @ synthetic forward opaque
--   texture 64x48 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to V1 surface present
-+   texture 64x48 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+-   texture 64x48 Rgba16Float, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
++   texture 64x48 Rgba16Float, transient slot 1 (sampled/copied/native/storage input), to portable TAAU
 @ synthetic forward opaque
--   texture 64x48 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
-+   texture 64x48 R8Unorm, transient slot 5 (explicit store), to atmosphere stars
+-   texture 64x48 R8Unorm, transient slot 3 (later attachment use), to atmosphere stars
++   texture 64x48 R8Unorm, transient slot 3 (explicit store), to atmosphere stars
 @ atmosphere stars
 + portable TAAU
-+   texture 64x48 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to V1 surface present
++   texture 64x48 Rgba16Float, transient slot 5 (sampled/copied/native/storage input), to V1 surface present
 +   texture 64x48 Rgba32Float, history (retained/imported/history), here only
 +   texture 64x48 Rgba32Float, history (retained/imported/history), here only
 +   buffer 240 bytes, imported, here only
@@ -502,22 +502,22 @@ V1 surface present
 @ contribution compute
 -   buffer 1152 bytes, imported, to synthetic forward opaque
 -   buffer 288 bytes, imported, to synthetic forward opaque
--   texture 2048x2048 20 layers Depth32Float, transient slot 0 (transient descriptor requires one layer and mip), to synthetic forward opaque
+-   texture 2304x2304 20 layers Depth16Unorm, persistent (transient descriptor requires one layer and mip), to synthetic forward opaque
 +   buffer 96320 bytes, imported, to camera visibility
 +   buffer 49168 bytes, imported, to camera visibility
 @ contribution compute
--   buffer 80 bytes, imported, here only
-+   buffer 80 bytes, imported, to synthetic Sun shadow near
-+   buffer 80 bytes, imported, to synthetic Sun shadow far
-+   buffer 80 bytes, imported, to synthetic Sun cascade 2
-+   buffer 80 bytes, imported, to synthetic Sun cascade 3
-+   buffer 80 bytes, imported, to synthetic Sun cascade 4
-+   buffer 80 bytes, imported, to synthetic Sun cascade 5
-+   buffer 80 bytes, imported, to synthetic Sun cascade 6
-+   buffer 80 bytes, imported, to synthetic Sun cascade 7
-+   buffer 80 bytes, imported, to synthetic Sun cascade 8
-+   buffer 80 bytes, imported, to synthetic Sun cascade 9
-+   buffer 80 bytes, imported, to synthetic Sun horizon heights
+-   buffer 96 bytes, imported, here only
++   buffer 96 bytes, imported, to synthetic Sun shadow near
++   buffer 96 bytes, imported, to synthetic Sun shadow far
++   buffer 96 bytes, imported, to synthetic Sun cascade 2
++   buffer 96 bytes, imported, to synthetic Sun cascade 3
++   buffer 96 bytes, imported, to synthetic Sun cascade 4
++   buffer 96 bytes, imported, to synthetic Sun cascade 5
++   buffer 96 bytes, imported, to synthetic Sun cascade 6
++   buffer 96 bytes, imported, to synthetic Sun cascade 7
++   buffer 96 bytes, imported, to synthetic Sun cascade 8
++   buffer 96 bytes, imported, to synthetic Sun cascade 9
++   buffer 96 bytes, imported, to synthetic Sun horizon heights
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 0 outline 3
 +   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 1 outline 3
@@ -543,27 +543,27 @@ V1 surface present
 + synthetic Sun shadow near
 +   buffer 16965072 bytes, imported, to synthetic forward opaque
 +   buffer 16812784 bytes, imported, to synthetic forward opaque
-+   texture 2048x2048 20 layers Depth32Float, transient slot 0 (transient descriptor requires one layer and mip), to synthetic forward opaque
++   texture 2304x2304 20 layers Depth16Unorm, persistent (transient descriptor requires one layer and mip), to synthetic forward opaque
 @ synthetic Sun shadow far
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 2
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 3
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 4
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 5
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 6
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 7
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 8
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun cascade 9
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun horizon heights
--   buffer 80 bytes, imported, here only
+-   buffer 96 bytes, imported, here only
 @ synthetic Sun air shadow heights
 - synthetic cluster build
 -   buffer 73728 bytes, imported undefined on entry, to synthetic forward opaque
@@ -587,21 +587,21 @@ V1 surface present
 +   buffer 3600 bytes, imported undefined on entry, here only
 
 == valley MetalFX resolved=MetalFx: as valley taau resolved=Taau, but
-- passes declared 0-43 46 44 47, 8 transient slots
-+ passes declared 0-43 46 44 47, 7 transient slots
+- passes declared 0-43 46 44 47, 6 transient slots
++ passes declared 0-43 46 44 47, 5 transient slots
 @ synthetic forward opaque
--   texture 64x48 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
--   texture 64x48 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
-+   texture 64x48 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to MetalFX temporal
-+   texture 64x48 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to MetalFX temporal
+-   texture 64x48 Depth32Float, transient slot 0 (sampled/copied/native/storage input), to portable TAAU
+-   texture 64x48 Rgba16Float, transient slot 1 (sampled/copied/native/storage input), to portable TAAU
++   texture 64x48 Depth32Float, transient slot 0 (sampled/copied/native/storage input), to MetalFX temporal
++   texture 64x48 Rgba16Float, transient slot 1 (sampled/copied/native/storage input), to MetalFX temporal
 @ synthetic forward opaque
--   texture 64x48 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
-+   texture 64x48 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to MetalFX temporal
+-   texture 64x48 R8Unorm, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
++   texture 64x48 R8Unorm, transient slot 3 (sampled/copied/native/storage input), to MetalFX temporal
 @ temporal exposure texture
--   texture 1x1 R16Float, transient slot 6 (explicit store), here only
-+   texture 1x1 R16Float, transient slot 6 (sampled/copied/native/storage input), to MetalFX temporal
+-   texture 1x1 R16Float, transient slot 4 (explicit store), here only
++   texture 1x1 R16Float, transient slot 4 (sampled/copied/native/storage input), to MetalFX temporal
 @ atmosphere stars
 - portable TAAU
--   texture 64x48 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to V1 surface present
+-   texture 64x48 Rgba16Float, transient slot 5 (sampled/copied/native/storage input), to V1 surface present
 + MetalFX temporal
 +   texture 64x48 Rgba16Float, imported (retained/imported/history), to V1 surface present

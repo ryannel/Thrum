@@ -15,7 +15,7 @@ use super::{
     input::ScreenInput,
     pad::{Device, LookSetting, Pad, source_device, source_label},
     seats::Seats,
-    ui::{Align, Glyph, Interface, Prompt, Size, Style, Ui},
+    ui::{Align, Glyph, Interface, Prompt, Size, Style, Ui, Works},
     window::Window,
 };
 use crate::{
@@ -147,6 +147,7 @@ pub struct Options<'a> {
     interface: &'a RefCell<Interface>,
     world: &'a Resources,
     offered: Offered<'a>,
+    has_menu: bool,
     /// The options of the world with what waits to go there, and what is changed in this picture.
     asked: &'a RefCell<Vec<ValueRef>>,
     window: &'a RefCell<Window>,
@@ -169,6 +170,7 @@ impl<'a> Options<'a> {
             interface: context.interface,
             world: &context.world.resources,
             offered: context.offered,
+            has_menu: context.has_menu,
             asked: context.asked_options,
             window: context.window,
             seconds: context.frame.seconds(),
@@ -184,6 +186,13 @@ impl<'a> Options<'a> {
     /// }
     /// ```
     pub fn open(&mut self) {
+        if !self.has_menu {
+            self.refuse(Error::invalid(
+                "Options::open",
+                "this scene has no menu to open. Give it one with scene.pause_menu(PauseMenu::new())",
+            ));
+            return;
+        }
         let focus = self.interface.borrow().focus;
         let mut standing = self.standing();
         if standing.open.is_none() {
@@ -205,7 +214,7 @@ impl<'a> Options<'a> {
     /// ```
     #[must_use]
     pub fn is_open(&self) -> bool {
-        self.standing().open.is_some()
+        self.has_menu && self.standing().open.is_some()
     }
 
     /// The volumes of a game with sound.
@@ -507,15 +516,19 @@ impl<'a> Options<'a> {
         }
         for row in rows.iter().filter(|row| row.rebinds()) {
             let waiting = catch.as_ref().filter(|catch| catch.key == row.key);
-            let (caps, note) = if let Some(catch) = waiting {
-                (Vec::new(), Some(catch.asks()))
+            let works = if let Some(catch) = waiting {
+                Works::Waits {
+                    asks: catch.asks(),
+                    takes_mouse: catch.takes_mouse(),
+                }
             } else {
                 let clashes = row.clashes(&rows);
                 let note =
                     (!clashes.is_empty()).then(|| format!("Shared with {}", clashes.join(", ")));
-                (caps(&row.sources), note)
+                Works::Binding(caps(&row.sources), note)
             };
-            if ui.binding(row.field.label.to_owned(), &row.key, caps, note) && catch.is_none() {
+            // Another action that is pressed meanwhile is the one that waits from then on.
+            if ui.binding(row.field.label.to_owned(), &row.key, works) {
                 *catch = Some(Catch::begin(row, self.seconds));
             }
         }

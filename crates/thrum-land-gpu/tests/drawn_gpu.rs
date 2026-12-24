@@ -55,7 +55,8 @@ impl FrameWorld for Still {
             projected_changes: 0,
             projection_lost_ticks: 0,
             skipped_publications: 0,
-            recovered_publication: false,
+            // So that a frame is drawn all the same.
+            recovered_publication: true,
             tick_cpu: Duration::ZERO,
         })
     }
@@ -83,12 +84,12 @@ impl FrameWorld for Still {
     }
 }
 
-/// What stands on the ground, seen by whatever camera the test holds, in one light.
-struct Camera(Arc<Mutex<SyntheticView>>, FrameLighting, Vec<RenderRow>);
+/// Whatever camera and Sun the test holds, and what stands on the ground.
+struct Camera(Arc<Mutex<(SyntheticView, FrameLighting)>>, Vec<RenderRow>);
 impl SceneSource<SourceTick> for Camera {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
         into.extract(*page, [0.0; 3], |rows| {
-            for row in &self.2 {
+            for row in &self.1 {
                 rows.push_row(*row);
             }
         })
@@ -100,18 +101,17 @@ impl SceneSource<SourceTick> for Camera {
         _: [u32; 2],
         _: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
-        Ok(SceneFrame {
-            view: *self.0.lock().expect("camera"),
-            lighting: self.1,
-        })
+        let (view, lighting) = *self.0.lock().expect("camera");
+        Ok(SceneFrame { view, lighting })
     }
 }
 
 struct Stage {
     host: FrameHost<Still, Camera>,
-    camera: Arc<Mutex<SyntheticView>>,
+    camera: Arc<Mutex<(SyntheticView, FrameLighting)>>,
     feed: Feed,
     extent: [u32; 2],
+    frames: u32,
 }
 
 /// So many metres of hills, of a soil that lies everywhere and one that lies where it is steep.
@@ -185,7 +185,7 @@ impl Stage {
         for instance in &mut scene.instances {
             instance.deactivate();
         }
-        let camera = Arc::new(Mutex::new(scene.view));
+        let camera = Arc::new(Mutex::new((scene.view, light)));
         let config = FrameConfig {
             render_extent: extent,
             surface: None,
@@ -195,7 +195,7 @@ impl Stage {
             queue,
             config,
             Still,
-            Camera(Arc::clone(&camera), light, rows),
+            Camera(Arc::clone(&camera), rows),
             scene,
             1.0 / 12_000.0,
         ))
@@ -207,19 +207,35 @@ impl Stage {
             camera,
             feed,
             extent,
+            frames: 0,
         }
     }
 
-    fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
+    fn look(&self, eye: [f32; 3], target: [f32; 3]) {
         #[expect(
             clippy::cast_precision_loss,
             reason = "a picture is a few hundred wide"
         )]
         let shape = self.extent[0] as f32 / self.extent[1] as f32;
-        *self.camera.lock().expect("camera") =
+        self.camera.lock().expect("camera").0 =
             SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 0.9, shape, 0.1, 4_000.0)
                 .expect("camera");
+    }
+
+    fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
+        self.look(eye, target);
         self.host.capture_pixels().expect("picture")
+    }
+
+    /// Draw a frame as a game does. What it kept from the last one it keeps for the next, and a
+    /// picture is made with that but leaves nothing kept itself.
+    fn frame(&mut self) {
+        self.frames += 1;
+        let now = Duration::from_millis(16) * self.frames;
+        assert!(self.host.drive(now, None).expect("frame").submitted);
+        while self.host.pending_frames() > 0 {
+            self.host.poll_completed().expect("frame");
+        }
     }
 }
 
@@ -382,4 +398,37 @@ fn a_hut_whose_floor_is_the_hills_is_dark() {
         println!("{rays:?}: inside {inside} of 255, outside {outside}");
         assert!(outside > 60 && inside < 6, "{rays:?}: {inside}, {outside}");
     }
+}
+
+#[test]
+fn the_ground_keeps_no_shade_from_where_it_lay_before() {
+    let grass = soil(Pictures::Made(MadeSoil::Grass), [1.0; 3]);
+    let rock = soil(Pictures::Made(MadeSoil::Rock), [1.0; 3]);
+    let open = || {
+        let stage = Stage::new("ground shade", [640, 360], [grass.clone(), rock.clone()])?;
+        stage.feed.wait(true);
+        // Eleven degrees up, so the hills shade one another and their own far sides.
+        let low = PhotometricEnvironment {
+            toward_sun: [0.8, 0.2, 0.55],
+            sun_lux: 60_000.0,
+            sun_colour: [1.0; 3],
+            ambient_lux: [9_000.0; 3],
+            background_radiance: [0.0, 30_000.0, 0.0],
+        };
+        stage.camera.lock().expect("camera").1 = FrameLighting::Photometric(low);
+        Some(stage)
+    };
+    let (Some(mut lived), Some(mut fresh)) = (open(), open()) else {
+        return;
+    };
+    // The camera stays, so its maps stay too while the ends of the rings go by under them.
+    let (eye, target) = ([0.0, 70.0, 0.0], [0.0, 10.0, -140.0]);
+    lived.look(eye, target);
+    for step in 0_u8..40 {
+        lived.feed.stand(Some([0.0, 30.0 - 2.0 * f32::from(step)]));
+        lived.frame();
+    }
+    fresh.feed.stand(Some([0.0, -48.0]));
+    let old = changed(&lived.picture(eye, target), &fresh.picture(eye, target), 12);
+    assert!(old <= 40, "{old} pixels of 230,400 after a walk");
 }

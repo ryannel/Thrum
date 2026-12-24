@@ -3,40 +3,14 @@ A person walks: [the book's page](../../sdk/figures.md) teaches the `Figure`, an
 says next. Part 2 is for the builder.
 
 # Part 1. What the page adds
-Facing: leave `at.face(go)` out and it walks sideways and backwards, which suits a character that aims. `Figure::new()` then stands on everything
-solid but other figures, entities' colliders among them.
-
-## Name the clips
-Beside the idle and the gaits, the tool finds these by name:
-
-| It becomes | Names it knows |
-|---|---|
-| Walking backwards | `Walk_Back`, `Walking_Backwards` |
-| Turning on the spot | `Turn_Left`, `Turn_Right` |
-| In the air | `Jump_Start`; then `Fall`, `Jump_Loop` or `Jump_Idle`; then `Land` or `Jump_Land` |
-| Climbing | `Climb` |
-| `art::person::CROUCHED` | `Crouch_Idle` with `Crouch_Walk` or `Crouch_Fwd` |
-
-Without them it does as now: it tucks its legs in the air and steps round to turn.
-
-When the names say something else, write `person.figure.ron` beside `person.glb`. Every field is optional.
+It says how a person walks, jumps, rides and climbs, how the tool names clips, what a `.figure.ron` may say and how motion is borrowed. Still to
+come in that file:
 ```ron
-Figure(idle: "Breathing", gaits: ["Stroll", "Hurry", "Dash"], back: "Retreat",
-    turns: ("Pivot_L", "Pivot_R"), jump: "Leap", fall: "Airborne", land: "Touchdown", climb: "Ladder",
-    stances: { "SNEAKING": (idle: "Lurk", gaits: ["Creep"]) }, sockets: { "BACK": "spine_03" })
+Figure(stances: { "SNEAKING": (idle: "Lurk", gaits: ["Creep"]) }, sockets: { "BACK": "spine_03" })
 ```
-`thrum figure person` prints what the tool found:
-```text
-person: 24 joints, 2 legs (thigh_l > calf_l > foot_l, thigh_r > calf_r > foot_r), looks with neck, head
-clip      used as    seconds  speed     feet slide    note
-Idle      idle       2.40     -         0 mm
-Walk      gait       1.05     1.4 m/s   3 mm
-Run       gait       0.66     4.3 m/s   41 mm         left foot slides at 0.12-0.18 s: it lands before the body reaches it
-Wave      own clip   1.60     -         -
-Not found: fall, land. The figure tucks its legs in the air and bends its knees as it lands.
-```
+`Crouch_Idle` with `Crouch_Walk` or `Crouch_Fwd` becomes `art::person::CROUCHED` by name.
 
-## Crouch, wave, roll and climb
+## Crouch, wave and roll
 ```rust
 fn act(mut people: Query<(&Player, &mut Figure)>, input: Inputs<Walk>, tick: Tick) {
     for (player, figure) in &mut people {
@@ -56,11 +30,10 @@ after the trip to the host and back. For a swing that must answer at once, say i
 | `figure.perform(clip, tick)` | Plays it once with the whole body, however the body moves. A roll, a lunge, a vault, getting up. |
 | `model.play(clip, tick)` | Plays it over and over with the whole body, until `model.rest()` gives the body back. Sitting, digging. |
 | `model.play(clip.once(), tick)` | Plays it once and stays in its last pose until `model.rest()`. Dead. |
-| `figure.climbing = true` | Plays the climb at the pace the body goes up or down, until you set it to `false`. |
 
 - One clip plays at a time, and a new one takes over smoothly. `figure.play` and `figure.perform` start again each time you call them, so a second
   shot kicks again. `model.play` may be called every tick, as without a figure. Each takes a clip's `.speed(1.5)`.
-- With the last four the figure does not place its feet on the ground, so a body that slides or lies on a lift stays as it is. The place, and
+- With the last three the figure does not place its feet on the ground, so a body that slides or lies on a lift stays as it is. The place, and
   every step of a roll, still come from your rule.
 - **A clip decides nothing in the rules.** When a blow must land 0.3 seconds into a swing, start a `Timer` with it. `art::person::SWING.length()` is a
   clip's length, for a rule that must wait for its end.
@@ -143,11 +116,8 @@ fn steps(steps: Footsteps, mut audio: Audio) {
 person. `Footsteps` has each foot that landed since the last picture, with `who`, `place` and the `speed` of the body.
 
 ## Get motion you may ship
-A model that comes with clips needs nothing more. **A model whose clips are in another file** borrows them. Both files need the same skeleton: the
-same bone names, in the same rest pose. The size may differ. `clips:` lists what to ship besides the ones the figure walks with.
-```ron
-Figure(motion: ["../motion/Rig_Medium_General.glb", "../motion/Rig_Medium_MovementBasic.glb"], clips: ["PickUp"])
-```
+A person whose clips are in another file [borrows them](../../sdk/figures.md#borrow-motion-from-another-file).
+
 | Set | Good for | Terms |
 |---|---|---|
 | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), free tiers | Everyday human movement, crouching, swords and pistols | CC0 |
@@ -162,40 +132,44 @@ WAVE = Poses(1.6, [(0.0, REST), (0.3, UP), (0.5, UP | OUT), (0.7, UP), (0.9, UP 
 For a realistic person use captured motion.
 
 ## When a step looks wrong
-1. **Look at the clip.** `thrum figure person` gives each clip's speed, and where a foot slides in the clip itself.
-2. **Look at the game.** In `thrum mcp`, `figure` with an entity answers for the shown tick: the clip, its pace, and for each foot whether it is
+1. **Look at the game.** In `thrum mcp`, `figure` with an entity answers for the shown tick: the clip, its pace, and for each foot whether it is
    planted, how far it has slid, how far it is off the ground and why it was last let go. With `worst: 5` it gives the five worst steps of the last
    eight seconds, each with its tick.
-3. **Go back to it.** Pause, give `time` the operation `rewind` with that tick, then step on and take pictures.
+2. **Go back to it.** Pause, give `time` the operation `rewind` with that tick, then step on and take pictures.
 
-A motion file with another skeleton is T0625 from `thrum check`, with the first bones that differ. Birds do not fly yet.
+Birds do not fly yet.
 
 # Part 2. Build notes
 
 ## What exists
 | Piece | Where |
 |---|---|
-| One gait at a time, phase by distance, inertialised change, bend and lean, foot lock, two-bone legs, stop settling, legs drawn up in the air | `crates/thrum-animation/src/body.rs`, `body/settle.rs`, `inertial.rs`, `leg.rs` |
+| One gait at a time, phase by distance, inertialised change, bend and lean, two-bone legs, stop settling | `crates/thrum-animation/src/body.rs`, `body/settle.rs`, `inertial.rs`, `leg.rs` |
+| A foot held by its heel or its ball, whichever is lower, on the plane that each has under it | `body/sole.rs` |
+| Longer and shorter steps, hips turned under the chest, backing and strafing | `body/stride.rs` |
+| Leaving the ground, falling, landing and climbing | `body/air.rs` |
+| A climb for a person whose files hold none, written from the idle | `crates/thrum-cook/src/figure/climb.rs` |
 | Feet to the ground, hip drop, pitch and roll; a look chain with limits | `ground.rs`, asked through `Ground::probe(x, z, top)`; `look.rs` |
 | The figure product: clips by name, legs, front, strides, contacts and matching phases from a glTF | `crates/thrum-cook/src/figure.rs`, over `locomotion.rs` and `rig.rs` |
+| Names, `.figure.ron`, heel and ball from the skin, when each is down, clips in the air, what `thrum figure` prints | `figure/names.rs`, `file.rs`, `sole.rs`, `step.rs`, `air.rs`, `report.rs` |
+| Motion from another file on the same skeleton | `crates/thrum-cook/src/rig/borrowed.rs` |
 | `Figure` and what a test reads of it | `crates/thrum/src/frame/figure.rs` |
 | The figure host, the queue of samples, the floor and the reader without a window | `crates/thrum/src/game/figures.rs` and `figures/host.rs` |
+| What a figure stands on: the level, and the colliders of entities where each was at the last ticks | `figures/stage.rs` |
 | Skinned copies in joints that the caller gives | `crates/thrum-asset-gpu/src/instances.rs`, `InstancePose::Joints` |
 | Children drawn where their parent is drawn | `crates/thrum/src/frame/standing.rs` |
-| The course the first slice passes, with no window | `tools/thrum-cli/tests/figures.rs` |
+| The course that three people walk, a lift, a deck, a ladder and jumps, with no window | `tools/thrum-cli/tests/figures.rs`, `figures/people.rs`, `figures/rides.rs`; the people are written by `tests/fixtures/people/people.py` |
 
 ## What is wrong or missing
-1. **The foot is one joint.** Contact is the ankle within 5 mm of its lowest height and under 5 cm/s (`locomotion.rs`), and the lock holds the
-   ankle's place and turn. A person's heel lifts in the last third of a step, so a captured walk loses contact early and the toe skates. Our own
-   scripts write clips that hide this. **This is the most important fix.** On steps it also lets a toe hang over an edge.
-2. **A body stands on the level alone.** On an entity's collider it is in the air, and on one that moves its distance would count against the world.
-3. **One leg solve rebuilds every joint twice** (`leg.rs`), and the look once for each joint (`look.rs`). Recompute only those below the one that
-   changed.
-4. **A clip played on the `Model` takes the whole body at once,** and gives it back at once: the body is posed by the renderer while it plays.
-5. **A code reload starts each body again,** because it builds a new `TestGame` and the host is not handed over. So does a saved model whose gaits
+1. **No file of a real pack has been walked yet.** [The two people in the tests](../../provenance/ANIMATION.md) have the traits of KayKit's and
+   Quaternius's, and the page says what only the real ones can show.
+2. **Clips that turn on the spot are found by name and nothing here has walked one.** `Turn_Left` and `Turn_Right` become `LoopRole::Turn`, as a
+   deer's do. No person in the repository has such a clip.
+3. **A clip played on the `Model` takes the whole body at once,** and gives it back at once: the body is posed by the renderer while it plays.
+4. **A code reload starts each body again,** because it builds a new `TestGame` and the host is not handed over. So does a saved model whose gaits
    changed.
 
-Take the next free error codes if T0625 or T0626 is gone.
+Take the next free error code if T0626 is gone.
 
 ## The shape
 ```text
@@ -212,7 +186,7 @@ renderer                 ModelInstance { pose: joints }        skinned draw, sha
   already keeps (`Played`).
 - **The figure finds its own floor.** At each new tick the host casts a short ray under the middle of the entity's collider, and sweeps the collider
   only where the ray finds nothing: at an edge and on a slope. A surface within 60 degrees of level is a floor. The walking rule, the network and
-  saves carry nothing. Slice 3 adds entities' colliders from the page, without sensors, the figure's own family or other figures. A floor that is an
+  saves carry nothing. Entities' colliders come from the page, without sensors, the figure's own family or other figures. A floor that is an
   entity is the deck; its two last places come from the page.
 - **An unseen figure advances only its phase** (`Playback`), so a footstep behind the camera is still heard. When seen, its body is seeded from that
   phase, speed and place. This replaces the catch-up loop.
@@ -220,23 +194,14 @@ renderer                 ModelInstance { pose: joints }        skinned draw, sha
   once the two have been opposed for 0.35 s. So neither an instant reversal nor an eased one plays a backward step, and a character that backs away
   from standing does so at once. Between the two, the hips turn up to 60 degrees under an upright chest and the strides are aimed along the travel for
   the rest.
-- **On a deck** the body runs in the deck's frame. `Body` gains one call that moves its state from one frame to another.
+- **On a deck** `Body::ride` moves the body's state by what the deck went, at every tick, and only the rest counts as walking.
 
 ## Work in the cook and `thrum-animation`
 - **Hands, head and look chain** come from names, then from shape, and join the figure product.
-- **Rebuild the foot.** Each foot has a heel point and a toe point: the lowest vertices weighted to the foot and toe joints, or the joint's end where
-  there is no skin. Contact is found for each from its height and speed, with hysteresis and thresholds that scale with the leg. The lock holds
-  whichever point is down and lets the ankle turn about it as the clip does. A hoof is one point.
-- **Air clips:** `jump` on take-off, `fall` while the height drops, and `land` only if the body then stands. The dip of the hips
-  stays in every case. **Climb** is a gait whose phase follows height and that locks no hands or feet.
 - **One clip layer.** For `play`, the lower body is the legs and every joint above them to the root, and it yields to a gait. The upper body is turned
   in body space, so a swaying hip does not tip the arm. `perform` and a clip on the `Model` take every joint and switch off foot locks and ground
   fitting. Look, aim and arm poses stay on over `play` and a looping clip, and are eased out for `perform` and a `once` clip. Every handover is
   inertialised. **Aim** is the look solver with a second chain, from the first spine joint to the chest.
-- **Longer steps, not only faster ones.** Off a gait's own speed, the square root of the ratio scales the stride about the hips, and the same again
-  scales the rate. Unreal calls this stride warping.
-- **Borrowed motion** takes the turns from the file and the places from the model's own rest pose, with the hips' path scaled by leg length. Refuse a
-  rest pose more than 5 degrees off. A file named under `motion:` is not made into a model.
 - **A socket** is the type `Socket`: a joint and its place in the idle's first frame, at the file's own size. It is a component, and spawning it also
   adds that place as the `Transform3d`, so rules, `Space3d`, `Family::world3d` and `keep_world` need no change. `stood` puts the drawn joint in its
   place. When an entity's socket changes, the picture eases the difference away over 0.15 s.
@@ -279,18 +244,20 @@ Records are from `git show c719b002b^:docs/plans/ANIMATION/LOG.md` (11 and 14 De
 | The template's near person, 22 joints, on open ground, release build on the Mac | 42 to 64 µs a picture, 5 to 12 of it finding the floor and 20 to 47 in 6 to 9 rays under the feet | Slice 1, 24 December, load 86 |
 | The same in headless Chrome, as `thrum mcp` builds it | 356 µs a picture, 44 of it the floor and 145 in 9.5 rays | Slice 1, 24 December, load near 60 |
 | The floor by sweeping the collider at every tick, before the ray | 42 to 89 µs on the Mac, 508 µs in Chrome | The same |
+| A crowd that walks in circles, release build on the Mac, with 1, 50 and 200 people of 67 joints | 14 µs, 0.65 ms and 2.6 ms a tick and picture | Slices 2 and 3, 24 December, processor time of the thread, load 20 to 40 |
+| The same with people of 24 joints | 16 µs, 0.43 ms and 1.8 ms | The same |
+| The same with the template's person and her cloak | 0.2 ms, 12 ms and 49 ms, nearly all of it the cloak | The same |
+| All processor work of a picture in headless Chrome, 1, 50 and 200 people of 67 joints | 1.4, 3.3 and 6.1 ms | The same day, `thrum mcp`'s `host.wall_ns`, load 56 to 65 |
+| The same with cloaks, which follow the bones on small figures | 1.7, 15.6 and 20.2 ms | The same day, load 45 to 55 |
 
-The rays are half the cost on both. Ask once for each foot as it lifts and keep the plane it lands on. The SDK builds no pose texture, so small
-figures use `MidPose` on the processor. Slice 2 records 50 and 200 people on both targets, and the book then says how many are fine. Mac, iPhone and
-Chrome run the same code and clips. The windowless match host carries `Figure` as data and loads no clips.
+A foot that stands asks for no ground, which is most of what a person cost before. The SDK builds no pose texture, so small figures use `MidPose` on
+the processor. Mac, iPhone and Chrome run the same code and clips. The windowless match host carries `Figure` as data and loads no clips.
 
 ## Slices, each judged on the Mac and in Chrome by somebody who did not build it
 1. **A person walks in the template.** Built.
-2. **Feet that hold on anyone's clips.** Heel and toe, longer steps, backing and strafing, cheaper solving, `thrum figure`, borrowed motion. *Proof:*
-   a KayKit person on its separate motion files and Quaternius's own mannequin walk the same course and pass the same test, and the cost of 1, 50 and
-   200 is recorded.
-3. **Jump, land, ride and climb.** *Proof:* a jump from a run and from standing, an idle person on a lift, a walking one on a moving deck, and a
-   ladder.
+2. **Feet that hold on anyone's clips.** Built, on people written with the traits of the packs. Left: a KayKit person on its separate motion files
+   and Quaternius's own mannequin walk the same course and pass the same test.
+3. **Jump, land, ride and climb.** Built.
 4. **Do and hold.** `play`, `perform` and clips on the `Model`, stances, sockets, arms, `look_at`, `aim_at`, `flinch`, `Footsteps`. *Proof:* a person
    takes a torch past a guard, waves, rolls, is hit, drops the torch and dies on a lift. The guard's head follows, the lamp stays on the torch, and
    nothing jumps.
@@ -308,11 +275,11 @@ Chrome run the same code and clips. The windowless match host carries `Figure` a
 - **KayKit.** CC0, with characters and motion in separate files on one skeleton, by [PlayCanvas's
   tutorial](https://github.com/playcanvas/developer-site/blob/main/docs/tutorials/importing-first-model-and-animation.md). Clips seen in a project
   that uses it: `Idle_A`, `Walking_A` to `_C`, `Running_A`, `Jump_Start`, `Jump_Idle`, `Jump_Land`, `Walking_Backwards`, `Dodge_Forward`, `Death_A`.
-  The name table fits them. Neither listing has a ladder climb, so `person.py` writes that one.
+  The name table fits them. Neither listing has a ladder climb, so the tool writes one, and `person.py` its own.
 - **Mesh2Motion.** MIT code and CC0 art by its README. It also carries licence notes for single variations, so check each file. The rest, and why each
   is or is not usable, is in `docs/plans/ANIMATION/DESIGN.md`, mechanism 10.
 
-No file was downloaded, so slice 2 starts by checking the table on the real ones. Downloading them needs the owner's leave, and one used in a test
+No file was downloaded, so the table has not been checked on the real ones. Downloading them needs the owner's leave, and one used in a test
 needs a line in `docs/provenance/ANIMATION.md`.
 
 ## Considered and dropped

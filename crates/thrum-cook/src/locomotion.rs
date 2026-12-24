@@ -9,11 +9,13 @@ use serde::Deserialize;
 use thrum_asset::animation::{
     ActivityRecord, Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet,
     LookJoint, LoopLink, LoopRecord, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, MAX_JOINTS,
-    MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, MAX_POSE_ROWS, NAME_BYTES, NO_LOOP, StanceRecord, pack_name,
+    MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, MAX_POSE_ROWS, NAME_BYTES, NO_LOOP, Sole, StanceRecord,
+    pack_name,
 };
 use thrum_asset::{ContentHash, ProductBytes};
 
 use crate::CookError;
+use crate::figure::step::{Step, reversed};
 
 /// Height above the set's lowest foot within which a foot counts as down, in metres.
 pub(crate) const CONTACT_HEIGHT: f32 = 0.005;
@@ -39,6 +41,9 @@ pub(crate) struct Source {
     pub(crate) idle: Option<String>,
     #[serde(default)]
     pub(crate) gaits: Vec<SourceGait>,
+    /// Gaits that go backwards. Only a figure has them.
+    #[serde(skip)]
+    pub(crate) back: Vec<SourceGait>,
     #[serde(default)]
     pub(crate) turns: Vec<String>,
     pub(crate) feet: Vec<SourceFoot>,
@@ -52,12 +57,21 @@ pub(crate) struct Source {
     pub(crate) stances: Vec<SourceStance>,
     #[serde(default)]
     pub(crate) activities: Vec<SourceActivity>,
+    /// How each clip of a figure stands on the points of its feet.
+    #[serde(skip)]
+    pub(crate) steps: BTreeMap<String, Step>,
+    #[serde(skip)]
+    pub(crate) soles: Vec<Sole>,
+    /// The joints that keep the chest facing ahead while the hips turn.
+    #[serde(skip)]
+    pub(crate) torso: Vec<String>,
 }
 
 /// One locomotion set: an idle, travelling gaits and turns on the spot.
 struct SourceSet {
     idle: Option<String>,
     gaits: Vec<SourceGait>,
+    back: Vec<SourceGait>,
     turns: Vec<String>,
 }
 
@@ -74,16 +88,16 @@ pub(crate) struct SourceStance {
     turns: Vec<String>,
 }
 
-/// An activity mapped to a clip, played as a loop or once, and the clip that follows one played
-/// once.
+/// An activity mapped to a clip, played as a loop, once or, in a figure, by the height climbed, and
+/// the clip that follows one played once.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SourceActivity {
-    name: String,
-    clip: String,
-    play: String,
+    pub(crate) name: String,
+    pub(crate) clip: String,
+    pub(crate) play: String,
     #[serde(default)]
-    then: Option<String>,
+    pub(crate) then: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -421,12 +435,14 @@ pub(crate) fn assemble(
     let default = SourceSet {
         idle: source.idle.clone(),
         gaits: source.gaits.clone(),
+        back: source.back.clone(),
         turns: source.turns.clone(),
     };
     let set_sources: Vec<SourceSet> = std::iter::once(default)
         .chain(source.stances.iter().map(|s| SourceSet {
             idle: s.idle.clone(),
             gaits: s.gaits.clone(),
+            back: Vec::new(),
             turns: s.turns.clone(),
         }))
         .collect();
@@ -439,6 +455,11 @@ pub(crate) fn assemble(
                 .iter()
                 .map(|g| clip(&g.clip, 1, g.band))
                 .collect::<Result<Vec<_>, _>>()?,
+            back: set
+                .back
+                .iter()
+                .map(|g| clip(&g.clip, 5, None))
+                .collect::<Result<Vec<_>, _>>()?,
             turns: set
                 .turns
                 .iter()
@@ -450,7 +471,7 @@ pub(crate) fn assemble(
     // Activities, and the clips they play: each activity's clip, then each clip that follows
     // one, once each in the order first named.
     let mut activity_names = HashSet::new();
-    let mut plays: Vec<(String, bool)> = Vec::new();
+    let mut plays: Vec<(String, u32)> = Vec::new();
     let mut follows: Vec<(usize, String)> = Vec::new();
     let mut activity_clips = Vec::with_capacity(source.activities.len());
     for activity in &source.activities {
@@ -466,9 +487,10 @@ pub(crate) fn assemble(
                 activity.name
             )));
         }
-        let once = match activity.play.as_str() {
-            "loop" => false,
-            "once" => true,
+        let role = match activity.play.as_str() {
+            "loop" => 3,
+            "once" => 4,
+            "climb" if !source.steps.is_empty() => 6,
             other => {
                 return Err(reject(format!(
                     "activity '{}' plays its clip as '{other}'; an activity plays its clip as \
@@ -478,7 +500,7 @@ pub(crate) fn assemble(
             }
         };
         if let Some(then) = &activity.then {
-            if !once {
+            if role != 4 {
                 return Err(reject(format!(
                     "activity '{}' names clip '{then}' to follow a loop; only a clip played \
                      once may name one",
@@ -494,7 +516,7 @@ pub(crate) fn assemble(
             }
         }
         let slot = match plays.iter().position(|(n, _)| n == &activity.clip) {
-            Some(slot) if plays[slot].1 == once => slot,
+            Some(slot) if plays[slot].1 == role => slot,
             Some(_) => {
                 return Err(reject(format!(
                     "clip '{}' is played both as a loop and once",
@@ -502,7 +524,7 @@ pub(crate) fn assemble(
                 )));
             }
             None => {
-                plays.push((activity.clip.clone(), once));
+                plays.push((activity.clip.clone(), role));
                 plays.len() - 1
             }
         };
@@ -516,7 +538,7 @@ pub(crate) fn assemble(
         let target = if let Some(target) = plays.iter().position(|(n, _)| n == then) {
             target
         } else {
-            plays.push((then.clone(), false));
+            plays.push((then.clone(), 3));
             plays.len() - 1
         };
         if links_then[*slot].is_some_and(|t| t != target) {
@@ -530,7 +552,7 @@ pub(crate) fn assemble(
     }
     let activity_loops = plays
         .iter()
-        .map(|(name, once)| clip(name, if *once { 4 } else { 3 }, None))
+        .map(|(name, role)| clip(name, *role, None))
         .collect::<Result<Vec<_>, _>>()?;
 
     // Model-space foot tracks. The floor the feet stand on is the lowest foot of every set's
@@ -575,6 +597,9 @@ pub(crate) fn assemble(
         Down::within(legs.iter().map(length).fold(0.0, f32::max))
     });
     let find_contacts = |l: &Loop, track: &[Vec<Vec3>]| -> Result<Vec<Contact>, CookError> {
+        if let Some(step) = source.steps.get(&l.name) {
+            return Ok(step.contacts.clone());
+        }
         let n = track.len();
         let once = l.role == 4;
         let dt = l.duration / n.saturating_sub(usize::from(once)).max(1) as f32;
@@ -704,11 +729,15 @@ pub(crate) fn assemble(
             let contacts = find_contacts(&idle, &tracks(&idle))?;
             cooked.push(Cooked::new(idle, set_index, 0.0, 0.0, [0.0; 2], contacts));
         }
+        let first_gait = cooked.len();
         let mut gaits = Vec::with_capacity(set.gaits.len());
         for l in set.gaits {
             let track = tracks(&l);
             let contacts = find_contacts(&l, &track)?;
-            let stride = -planted_sweep(&track, &contacts, &|a, b| (b - a).dot(rest_forward));
+            let stride = source.steps.get(&l.name).map_or_else(
+                || -planted_sweep(&track, &contacts, &|a, b| (b - a).dot(rest_forward)),
+                |step| step.cover,
+            );
             if !(stride.is_finite() && stride > 1e-4) {
                 return Err(reject(format!("gait '{}' covers no ground", l.name)));
             }
@@ -738,16 +767,25 @@ pub(crate) fn assemble(
             }
             cooked.push(Cooked::new(l, set_index, stride, 0.0, band, contacts));
         }
+        if !source.soles.is_empty() {
+            let ahead = first_gait..cooked.len();
+            backwards(set.back, source, &mut cooked, ahead);
+        }
         for l in set.turns {
             let track = tracks(&l);
             let contacts = find_contacts(&l, &track)?;
             // A point's yaw about up is atan2(-z, x), so a left turn (positive yaw) sweeps
             // planted feet backwards round the root.
-            let heading = -planted_sweep(&track, &contacts, &|a, b| {
-                let yaw = |p: Vec3| (-p.z).atan2(p.x);
-                let d = yaw(b) - yaw(a);
-                (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
-            });
+            let swept = || {
+                -planted_sweep(&track, &contacts, &|a, b| {
+                    let yaw = |p: Vec3| (-p.z).atan2(p.x);
+                    let d = yaw(b) - yaw(a);
+                    (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                        - std::f32::consts::PI
+                })
+            };
+            let step = source.steps.get(&l.name);
+            let heading = step.map_or_else(swept, |step| step.cover);
             if !(heading.is_finite() && heading.abs() >= MIN_TURN) {
                 return Err(reject(format!("turn '{}' covers no heading", l.name)));
             }
@@ -764,14 +802,19 @@ pub(crate) fn assemble(
     let first_activity = cooked.len();
     for l in activity_loops {
         let contacts = find_contacts(&l, &tracks(&l))?;
-        cooked.push(Cooked::new(l, 0, 0.0, 0.0, [0.0; 2], contacts));
+        let climbs = source.steps.get(&l.name).filter(|_| l.role == 6);
+        let cover = climbs.map_or(0.0, |step| step.cover);
+        cooked.push(Cooked::new(l, 0, cover, 0.0, [0.0; 2], contacts));
     }
     if cooked.is_empty() {
         return Err(reject("the rig plays no clip"));
     }
 
     // Matching phases between every ordered pair of travelling gaits, across the sets.
-    let travel: Vec<&Cooked> = cooked.iter().filter(|c| c.clip.role == 1).collect();
+    let travel: Vec<&Cooked> = cooked
+        .iter()
+        .filter(|c| matches!(c.clip.role, 1 | 5))
+        .collect();
     let mut matching = Vec::new();
     for (a, from) in travel.iter().enumerate() {
         for (b, to) in travel.iter().enumerate() {
@@ -817,15 +860,26 @@ pub(crate) fn assemble(
             })
             .collect(),
         forward: front.map(|front| front.to_array()),
+        soles: source.soles.clone(),
+        torso: source
+            .torso
+            .iter()
+            .filter_map(|name| u32::try_from(index(name)?).ok())
+            .collect(),
         ..LocomotionParts::default()
     };
     for (index, c) in cooked.iter().enumerate() {
         let first = (parts.poses.len() / count) as u32;
         parts.poses.extend(c.clip.frames.iter().flatten());
+        // A gait that another reverses has its frames.
+        let (first, frames) = c.of.map_or((first, c.clip.frames.len() as u32), |of| {
+            let of: &LoopRecord = &parts.loops[of];
+            (of.first, of.frames)
+        });
         parts.loops.push(LoopRecord {
             name: pack_name(&c.clip.name).unwrap_or([0; NAME_BYTES]),
             role: c.clip.role,
-            frames: c.clip.frames.len() as u32,
+            frames,
             first,
             duration: c.clip.duration,
             cover: c.cover,
@@ -875,6 +929,7 @@ fn bake(parts: &mut LocomotionParts, joints: &[Joint]) -> Result<(), CookError> 
 struct SetLoops {
     idle: Option<Loop>,
     gaits: Vec<Loop>,
+    back: Vec<Loop>,
     turns: Vec<Loop>,
 }
 
@@ -892,6 +947,8 @@ struct Cooked {
     side: f32,
     band: [f32; 2],
     contacts: Vec<Contact>,
+    /// The gait whose frames this one plays from the last to the first.
+    of: Option<usize>,
 }
 
 impl Cooked {
@@ -910,7 +967,59 @@ impl Cooked {
             side,
             band,
             contacts,
+            of: None,
         }
+    }
+}
+
+/// How many gaits a figure without a clip for it goes backwards by, played from their last frame to
+/// their first. Nobody sprints backwards.
+const BACKWARDS: usize = 2;
+
+/// The gaits of a set that go backwards, after those that go forwards: its own clips, or else its
+/// slowest gaits reversed.
+fn backwards(
+    own: Vec<Loop>,
+    source: &Source,
+    cooked: &mut Vec<Cooked>,
+    ahead: std::ops::Range<usize>,
+) {
+    let mut gaits: Vec<Cooked> = own
+        .into_iter()
+        .filter_map(|clip| {
+            let step = source.steps.get(&clip.name)?;
+            let contacts = step.contacts.clone();
+            Some(Cooked::new(clip, 0, step.cover, 0.0, [0.0; 2], contacts))
+        })
+        .collect();
+    if gaits.is_empty() {
+        for of in ahead.take(BACKWARDS) {
+            let gait = &cooked[of];
+            let Some(step) = source.steps.get(&gait.clip.name).map(reversed) else {
+                continue;
+            };
+            let clip = Loop {
+                name: gait.clip.name.clone(),
+                role: 5,
+                duration: gait.clip.duration,
+                frames: Vec::new(),
+                band: None,
+            };
+            let mut back = Cooked::new(clip, 0, gait.cover, -1.0, [0.0; 2], step.contacts);
+            back.of = Some(of);
+            gaits.push(back);
+        }
+    }
+    let pace = |gait: &Cooked| gait.cover / gait.clip.duration;
+    gaits.sort_by(|a, b| pace(a).total_cmp(&pace(b)));
+    let paces: Vec<f32> = gaits.iter().map(pace).collect();
+    for (index, mut gait) in gaits.into_iter().enumerate() {
+        let below = index.checked_sub(1).map(|below| paces[below]);
+        let low = below.map_or(0.25 * paces[0], |below| (below * paces[index]).sqrt());
+        let above = paces.get(index + 1);
+        let high = above.map_or(2.0 * paces[index], |above| (paces[index] * above).sqrt());
+        gait.band = [low, high];
+        cooked.push(gait);
     }
 }
 

@@ -57,6 +57,7 @@
 //! effect's shader responsibility; the diagnostic uses a world-addressed periodic integer field.
 
 mod after_opaque;
+mod casters;
 mod graph;
 mod list;
 mod quality;
@@ -64,6 +65,7 @@ mod state;
 mod sun;
 mod views;
 pub use after_opaque::{AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass};
+pub use casters::{CasterChanges, CasterTargets};
 pub(crate) use graph::EffectResources;
 pub use graph::{
     EffectAccess, EffectCadence, EffectDrawTarget, EffectGraph, EffectPass, SunPathResources,
@@ -381,6 +383,13 @@ pub struct SceneSurface<'a> {
     pub depth_format: wgpu::TextureFormat,
     /// The existing Sun depth pass, when shadows are enabled for the scene.
     pub shadow: Option<SceneShadowSurface<'a>>,
+    /// The Sun's near view under water, for the draws whose layer is
+    /// [`SunLayerKey::Refracted`], where it needs other pipelines than `shadow`. It cuts casters
+    /// off at both ends of its range, so that a treetop does not cover what lies on the bed below
+    /// it. [`CasterTargets`] chooses between them.
+    pub submerged_shadow: Option<SceneShadowSurface<'a>>,
+    /// The faces of the cube round a lamp, on a device that draws them.
+    pub lamp_shadow: Option<SceneShadowSurface<'a>>,
 }
 
 impl SceneSurface<'_> {
@@ -622,6 +631,10 @@ pub struct SceneShadowSurface<'a> {
     pub view_layout: &'a wgpu::BindGroupLayout,
     /// Reverse-Z depth format with the `Greater` comparison.
     pub depth_format: wgpu::TextureFormat,
+    /// Give it to [`wgpu::PrimitiveState::unclipped_depth`]. A cascade measures depth only near
+    /// its receivers, and a caster farther toward the Sun is held at the near end. A pipeline
+    /// that cuts it there instead loses its shadow.
+    pub unclipped_depth: bool,
 }
 
 /// Finite world-space bounds for the contribution's selected opaque casters.
@@ -638,6 +651,12 @@ impl ShadowBounds {
         (0..3)
             .all(|axis| min[axis].is_finite() && max[axis].is_finite() && min[axis] <= max[axis])
             .then_some(Self { min, max })
+    }
+
+    /// Its lowest corner and its highest.
+    #[must_use]
+    pub fn corners(self) -> [[f32; 3]; 2] {
+        [self.min, self.max]
     }
 
     /// Smallest box containing both inputs.
@@ -686,31 +705,61 @@ pub struct SecondaryShadowCascade {
     /// Identity of the matching layer at upload.
     pub key: SunLayerKey,
     planes: [glam::Vec4; 6],
+    /// A face of the cube round a lamp, which has the key of the Sun's nearest cascade.
+    lamp: bool,
+    /// What can shade something the camera sees, for a map that no later picture reads.
+    seen: Option<SunCasterVolume>,
 }
 
 impl SecondaryShadowCascade {
     pub(crate) fn new(matrix: glam::Mat4) -> Self {
-        Self::for_layer(matrix, SunLayerKey::Height)
+        let [x, y, z, w] = std::array::from_fn(|row| matrix.row(row));
+        Self {
+            key: SunLayerKey::Height,
+            planes: [w + x, w - x, w + y, w - y, z, w - z],
+            lamp: false,
+            seen: None,
+        }
     }
 
     pub(crate) fn for_layer(matrix: glam::Mat4, key: SunLayerKey) -> Self {
-        let [x, y, z, w] = std::array::from_fn(|row| matrix.row(row));
-        Self {
+        let mut layer = Self {
             key,
-            planes: [w + x, w - x, w + y, w - y, z, w - z],
+            ..Self::new(matrix)
+        };
+        // A caster above the range of a Sun map is held at its near end and still casts. Only the
+        // near view under water stops there.
+        if key != SunLayerKey::Refracted {
+            layer.planes[5] = glam::Vec4::ZERO;
         }
+        layer
+    }
+
+    /// The part of an orthographic volume between two corners of its clip space.
+    pub(crate) fn within(mut self, [left, bottom, right, top]: [f32; 4]) -> Self {
+        for (plane, inward) in self.planes.iter_mut().zip([left, -right, bottom, -top]) {
+            plane.w -= 1.0 + inward;
+        }
+        self
+    }
+
+    /// Leave out the casters whose shadow the camera cannot see.
+    pub(crate) fn seen_by(mut self, receivers: &SunCasterVolume) -> Self {
+        self.seen = Some(*receivers);
+        self
     }
 
     /// One face of the cube round a lamp that reaches `reach` metres.
     pub(crate) fn for_lamp(matrix: glam::Mat4, reach: f32) -> Self {
-        let mut face = Self::for_layer(
-            matrix,
-            SunLayerKey::Cascade {
+        let mut face = Self {
+            key: SunLayerKey::Cascade {
                 slot: None,
                 cascade: 0,
                 sample: 0,
             },
-        );
+            lamp: true,
+            ..Self::new(matrix)
+        };
         // The projection has no far plane, and a lamp lights nothing past its reach.
         let ahead = matrix.row(3);
         face.planes[4] = glam::Vec4::new(-ahead.x, -ahead.y, -ahead.z, reach - ahead.w);
@@ -729,7 +778,7 @@ impl SecondaryShadowCascade {
     /// Casters outside the camera frustum can still overlap this volume.
     #[must_use]
     pub fn overlaps(&self, bounds: ShadowBounds) -> bool {
-        bounds.overlaps_planes(&self.planes)
+        bounds.overlaps_planes(&self.planes) && self.seen.is_none_or(|seen| seen.overlaps(bounds))
     }
 }
 
@@ -936,7 +985,7 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     fn draw_secondary_shadow(
         &self,
         _index: usize,
-        _cascade: SecondaryShadowCascade,
+        _cascade: &SecondaryShadowCascade,
         _pass: &mut wgpu::RenderPass<'_>,
     ) {
     }
@@ -1206,21 +1255,33 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
         None
     }
 
+    /// Say which casters do not stand where the last [submitted](Self::submitted) picture drew
+    /// them. Asked once for each recording, after its uploads.
+    ///
+    /// The Sun's maps are kept between pictures and drawn again only where a caster moved, so a
+    /// contribution that answers this pays for its shadows only while something in it moves. The
+    /// default says that anything may have moved, which draws every map whole in every picture.
+    fn caster_changes(&self, changes: &mut CasterChanges) {
+        if self.shadow_bounds().is_some() {
+            changes.everything();
+        }
+    }
+
     /// Append the selected casters to a cascade pass with its view bound at group 0.
     fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>) {}
 
     /// Append main casters for this exact fitted Sun layer. Legacy casters
     /// keep the existing callback unless they opt into CPU layer culling.
-    fn draw_main_shadow(&self, _cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_main_shadow(&self, _cascade: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         self.draw_shadow(pass);
     }
 
     /// Append the casters one face of the cube round a lamp may see, with its view bound at
-    /// group 0. Draw with the pipelines of [`Self::draw_main_shadow`]: the view is a
+    /// group 0. Draw with pipelines made for [`SceneSurface::lamp_shadow`]: the view is a
     /// perspective, and `face` bounds what it sees. Only a device that traces no rays asks,
     /// for some forty faces a picture, and a contribution that leaves this empty lets the
     /// lamps shine through what it draws there.
-    fn draw_lamp_shadow(&self, _face: SecondaryShadowCascade, _pass: &mut wgpu::RenderPass<'_>) {}
+    fn draw_lamp_shadow(&self, _face: &SecondaryShadowCascade, _pass: &mut wgpu::RenderPass<'_>) {}
 
     /// Whether the last [`Self::draw_main_shadow`] call encoded any draw. A Sun layer
     /// that received no draw is timed as cleared: tile-based GPUs write no valid

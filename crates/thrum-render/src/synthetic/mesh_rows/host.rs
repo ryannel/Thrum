@@ -28,6 +28,15 @@ impl PreparedSynthetic {
     }
 
     fn refresh_mesh_rows(&mut self, queue: &wgpu::Queue) -> Result<(), RenderError> {
+        let mut reshaped = Vec::new();
+        if let (Some(shadow), Some(route)) = (&self.shadow, &self.bucket_route) {
+            reshaped = route.reshaped_slots(&self.mesh_arena)?;
+            let rows = self.caster_rows();
+            let mut kept = shadow.kept();
+            for &slot in &reshaped {
+                kept.note(slot, &rows, true);
+            }
+        }
         Self::refresh_mesh_records(
             &self.mesh_arena,
             queue,
@@ -39,6 +48,13 @@ impl PreparedSynthetic {
         )?;
         self.instance_upload
             .refresh_cast_widths(queue, self.caster_boxes.as_deref());
+        if let Some(shadow) = &self.shadow {
+            let rows = self.caster_rows();
+            let mut kept = shadow.kept();
+            for &slot in &reshaped {
+                kept.follow(slot, &rows);
+            }
+        }
         Ok(())
     }
 

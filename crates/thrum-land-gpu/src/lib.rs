@@ -7,9 +7,11 @@
 //! as farther away than it is, so what is there already stands in for it with no gap.
 //!
 //! It shades through the scene's own source, so it takes the scene's light, shadow and air. The maps
-//! of the Sun draw the same patches in the same shape, so the ground does not shade itself.
+//! of the Sun draw the same patches in the same shape and hear of each that slides (`casts.rs`), so
+//! the ground does not shade itself.
 #![forbid(unsafe_code)]
 
+mod casts;
 mod feed;
 mod gpu;
 mod maker;
@@ -21,8 +23,8 @@ pub use feed::{Feed, MadeSoil, Pictures, Shown, SoilLook, SoilPictures};
 
 use thrum_render::{
     contribution::{
-        ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
-        SecondaryShadowCascade, ShadowBounds, SunLayerKey,
+        CasterChanges, ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
+        SecondaryShadowCascade, ShadowBounds,
     },
     memory::{MemoryHeld, MemoryTally},
     runtime::{FrameError, RenderPipeline},
@@ -30,6 +32,7 @@ use thrum_render::{
 };
 use web_time::Instant;
 
+use casts::Cast;
 use gpu::{CORNERS, Frame, Kit, PaintPlace, Programs, Soils, Store, WALL};
 use maker::{Maker, Want, make_all};
 use pages::{Drawn, Pages, SHARP, float};
@@ -48,11 +51,16 @@ pub struct Ground {
     programs: Option<Programs>,
     live: Option<Live>,
     maker: Option<Maker>,
+    /// What the last submitted picture cast, for the maps of the Sun it left behind.
+    cast: Option<Cast>,
     /// When the last picture was begun, for ground that comes up in time.
     clock: Option<Instant>,
     /// What traces the scene's rays, for which the ground has to be there.
     tracer: Option<Tracer>,
 }
+
+/// Patches one after another among those written for a picture.
+type Run = std::ops::Range<u32>;
 
 /// One land on the device.
 struct Live {
@@ -63,8 +71,14 @@ struct Live {
     drawn: Drawn,
     /// The pages to paint in this frame: each one's layer and texels a cell.
     painting: Vec<(u32, i32)>,
-    /// Which patches each pass draws.
-    lists: Vec<(Option<SunLayerKey>, [std::ops::Range<u32>; 2])>,
+    /// The patches and the walls that the picture shows, and all of them for the maps of the Sun.
+    /// A map is kept when the camera turns away, so it holds what no picture shows too.
+    seen: [Run; 2],
+    casting: [Run; 2],
+    /// Round each patch and wall of `casting`.
+    boxes: Vec<ShadowBounds>,
+    /// What this picture casts, until it is submitted.
+    cast: Option<Cast>,
     /// The device has drawn this ground before.
     known: bool,
     rays: Option<Rays>,
@@ -80,6 +94,7 @@ impl Ground {
             programs: None,
             live: None,
             maker: None,
+            cast: None,
             clock: None,
             tracer: None,
         }
@@ -120,7 +135,10 @@ impl Ground {
                 shown,
                 drawn: Drawn::default(),
                 painting: Vec::new(),
-                lists: Vec::new(),
+                seen: [0..0, 0..0],
+                casting: [0..0, 0..0],
+                boxes: Vec::new(),
+                cast: None,
                 known: false,
                 rays: None,
             });
@@ -136,7 +154,7 @@ impl Ground {
 
     fn pass<'a>(
         &'a self,
-        key: Option<SunLayerKey>,
+        map: Option<&SecondaryShadowCascade>,
         pass: &mut wgpu::RenderPass<'_>,
         program: impl FnOnce(&'a Programs) -> Option<&'a RenderPipeline>,
         group: u32,
@@ -145,15 +163,19 @@ impl Ground {
         else {
             return;
         };
-        let list = live.lists.iter().find(|(known, _)| *known == key);
-        let Some((_, [ground, walls])) = list.filter(|(_, [ground, _])| !ground.is_empty()) else {
-            return;
+        let [ground, walls] = if map.is_none() {
+            &live.seen
+        } else {
+            &live.casting
         };
+        if ground.is_empty() {
+            return;
+        }
         let Some(program) = program(programs) else {
             return;
         };
         pass.set_pipeline(program);
-        let bound = if key.is_none() {
+        let bound = if map.is_none() {
             &live.store.whole
         } else {
             &live.store.shape
@@ -161,9 +183,16 @@ impl Ground {
         pass.set_bind_group(group, bound, &[]);
         pass.set_vertex_buffer(0, live.store.squares.slice(..));
         pass.set_index_buffer(kit.grid.slice(..), wgpu::IndexFormat::Uint16);
-        pass.draw_indexed(0..CORNERS, 0, ground.clone());
-        if !walls.is_empty() {
-            pass.draw_indexed(CORNERS..CORNERS + WALL, 0, walls.clone());
+        for (indices, run) in [(0..CORNERS, ground), (CORNERS..CORNERS + WALL, walls)] {
+            let Some(map) = map else {
+                if !run.is_empty() {
+                    pass.draw_indexed(indices, 0, run.clone());
+                }
+                continue;
+            };
+            for reached in live.reached(run, map) {
+                pass.draw_indexed(indices.clone(), 0, reached);
+            }
         }
     }
 }
@@ -238,32 +267,50 @@ impl Live {
         self.pages.draw(eye, seconds, &mut self.drawn);
     }
 
-    /// Write the patches of the picture and of each map of the Sun.
-    fn list(&mut self, kit: &Kit, frame: &ContributionFrame, eye: Eye) {
-        let mut squares = Vec::new();
-        self.lists.clear();
-        let mut list = |key, from: [&[_]; 2], wanted: &dyn Fn(ShadowBounds) -> bool| {
-            let ranges = from.map(|drawn| {
-                let count = |len: usize| u32::try_from(len).unwrap_or(0);
-                let first = count(squares.len());
-                let seen = drawn.iter().filter(|(_, bounds)| wanted(*bounds));
-                squares.extend(seen.map(|(square, _)| *square));
-                first..count(squares.len())
-            });
-            self.lists.push((key, ranges));
+    /// The runs of `casting` that a map of the Sun may show in the part it draws.
+    fn reached<'a>(
+        &'a self,
+        run: &Run,
+        map: &'a SecondaryShadowCascade,
+    ) -> impl Iterator<Item = Run> + use<'a> {
+        let (mut at, end) = (run.start, run.end);
+        let shows = |at: u32| {
+            let place = at.checked_sub(self.casting[0].start);
+            let bounds = place.and_then(|place| self.boxes.get(place as usize));
+            bounds.is_some_and(|bounds| map.overlaps(*bounds))
         };
+        std::iter::from_fn(move || {
+            let first = (at..end).find(|&at| shows(at))?;
+            at = (first..end).find(|&at| !shows(at)).unwrap_or(end);
+            Some(first..at)
+        })
+    }
+
+    /// Write the patches of the picture and of the maps of the Sun.
+    fn list(&mut self, kit: &Kit, frame: &ContributionFrame, eye: Eye) {
+        let count = |len: usize| u32::try_from(len).unwrap_or(0);
+        let mut squares = Vec::new();
         let drawn = [&*self.drawn.squares, &*self.drawn.walls];
-        list(None, drawn, &|bounds| bounds.overlaps_clip(frame.view_proj));
-        // What shades nothing in the picture is in none of the ten or so maps.
-        let casting = drawn.map(|drawn| -> Vec<_> {
-            let casts = |bounds| frame.sun_casters.is_none_or(|sun| sun.overlaps(bounds));
-            let casting = drawn.iter().filter(|(_, bounds)| casts(*bounds));
-            casting.copied().collect()
+        self.seen = drawn.map(|drawn| {
+            let first = count(squares.len());
+            let seen = |(_, bounds): &&(_, ShadowBounds)| bounds.overlaps_clip(frame.view_proj);
+            squares.extend(drawn.iter().filter(seen).map(|(square, _)| *square));
+            first..count(squares.len())
         });
-        for layer in frame.sun_layers.as_slice() {
-            let casting = [&*casting[0], &*casting[1]];
-            list(Some(layer.key), casting, &|bounds| layer.overlaps(bounds));
-        }
+        self.boxes.clear();
+        self.casting = drawn.map(|drawn| {
+            let first = count(squares.len());
+            squares.extend(drawn.iter().map(|(square, _)| *square));
+            self.boxes.extend(drawn.iter().map(|(_, bounds)| *bounds));
+            first..count(squares.len())
+        });
+        self.cast = self.pages.bounds().map(|bounds| Cast {
+            land: std::sync::Arc::clone(&self.shown.land),
+            eye,
+            bounds,
+            patches: self.drawn.lying.clone(),
+            cones: self.drawn.selection.cones.clone(),
+        });
         let land = &self.shown.land;
         #[expect(clippy::cast_precision_loss, reason = "cells are far fewer than 2^24")]
         let size = land.cells().map(|cells| cells as f32);
@@ -415,20 +462,27 @@ impl SceneContribution for Ground {
         self.live.as_ref()?.pages.bounds()
     }
 
-    fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn caster_changes(&self, changes: &mut CasterChanges) {
+        let now = self.live.as_ref().and_then(|live| live.cast.as_ref());
+        casts::changes(self.cast.as_ref(), now, changes);
+    }
+
+    fn draw_main_shadow(&self, cascade: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         self.pass(
-            Some(cascade.key),
+            Some(cascade),
             pass,
-            |programs| programs.caster.as_ref(),
+            |programs| programs.casters.get(Some(cascade)),
             1,
         );
     }
 
     fn submitted(&mut self, _: bool) {
+        self.cast = None;
         if let Some(live) = &mut self.live {
             live.pages.submitted();
             live.soils.submitted();
-            live.known = !live.lists.is_empty();
+            self.cast = live.cast.take();
+            live.known |= self.cast.is_some();
         }
     }
 }

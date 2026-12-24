@@ -14,7 +14,7 @@ use super::super::shadow::{self, CasterBox};
 use super::super::{InstanceRecord, RenderError, mesh_arena::MeshRow};
 use super::{FACES_OWNER, GROUP, MAPS, SIDE};
 use crate::binding;
-use crate::contribution::{SceneContribution, SecondaryShadowCascade};
+use crate::contribution::{SceneContribution, SceneShadowSurface, SecondaryShadowCascade};
 use crate::graph::{
     Access, AccessKind, CompiledPass, FrameGraph, GraphDepthAttachment, PassBody, PassScope,
     PipelineKey, ResourceDescriptor, ResourceId, ResourceScope,
@@ -243,6 +243,7 @@ pub(in crate::synthetic) struct Drawn {
     queue: wgpu::Queue,
     faces: wgpu::TextureView,
     views: wgpu::Buffer,
+    view_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     view_groups: Vec<wgpu::BindGroup>,
     refresh: wgpu::Buffer,
     entries_layout: wgpu::BindGroupLayout,
@@ -316,7 +317,7 @@ impl Drawn {
             // A wall may be a single plane, and stops the light from either side.
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(wgpu::DepthStencilState {
-                format: shadow::FORMAT,
+                format: FACES_FORMAT,
                 depth_write_enabled: Some(true),
                 depth_compare: Some(wgpu::CompareFunction::Greater),
                 stencil: wgpu::StencilState::default(),
@@ -343,7 +344,7 @@ impl Drawn {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: shadow::FORMAT,
+                format: FACES_FORMAT,
                 usage: FACES_USAGE,
                 view_formats: &[],
             })
@@ -405,6 +406,7 @@ impl Drawn {
             queue: queue.clone(),
             faces,
             views,
+            view_layout,
             view_groups,
             refresh: refresh.clone(),
             entries_layout: entries_layout.into_raw(),
@@ -413,6 +415,14 @@ impl Drawn {
             fold_group,
             fold,
             recorded: Mutex::new(Recorded::default()),
+        }
+    }
+
+    pub(super) fn surface(&self) -> SceneShadowSurface<'_> {
+        SceneShadowSurface {
+            view_layout: &self.view_layout,
+            depth_format: FACES_FORMAT,
+            unclipped_depth: false,
         }
     }
 
@@ -434,6 +444,7 @@ impl Drawn {
                 light_view_proj: face_matrix(lamp, tile % 6).to_cols_array_2d(),
                 // Every caster counts, and one that crosses the near plane is cut there.
                 minimum_cast_width: [0.0, 0.0, 1.0, 0.0],
+                drawn_part: shadow::kept::Patch::WHOLE.corners(),
             };
             view[..size_of::<ShadowView>()].copy_from_slice(bytemuck::bytes_of(&view_record));
         }
@@ -515,7 +526,7 @@ impl Drawn {
                 let lamp = &refresh.maps[(tile / 6) as usize];
                 let face = (tile % 6) as usize;
                 contribution.draw_lamp_shadow(
-                    SecondaryShadowCascade::for_lamp(face_matrix(lamp, face), lamp[0][3]),
+                    &SecondaryShadowCascade::for_lamp(face_matrix(lamp, face), lamp[0][3]),
                     pass,
                 );
             }
@@ -528,6 +539,10 @@ fn face_matrix(lamp: &[[f32; 4]; 4], face: usize) -> Mat4 {
     face_view(face, Vec3::new(x, y, z), lamp[2][3])
 }
 
+/// A face is a perspective, whose depth is finest beside the lamp: sixteen bits would leave
+/// centimetres between two casters across a room.
+pub(in crate::synthetic) const FACES_FORMAT: wgpu::TextureFormat =
+    wgpu::TextureFormat::Depth32Float;
 const FACES_USAGE: wgpu::TextureUsages =
     wgpu::TextureUsages::RENDER_ATTACHMENT.union(wgpu::TextureUsages::TEXTURE_BINDING);
 pub(super) const MAP_BYTES: u64 = size_of::<DrawnLampMaps>() as u64;
@@ -560,7 +575,7 @@ pub(super) fn append_graph(
             layers: 1,
             mips: 1,
             samples: 1,
-            format: shadow::FORMAT,
+            format: FACES_FORMAT,
             usage: FACES_USAGE,
         },
         owned(0),
@@ -654,6 +669,7 @@ impl super::super::SceneContext<'_> {
                     range: 0..1,
                     view: &drawn.faces,
                     clear: 0.0,
+                    renewed: false,
                 }),
                 self.generation,
                 timings,

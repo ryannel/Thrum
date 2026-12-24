@@ -336,6 +336,8 @@ pub struct FrameCallback {
     capture: Vec<(Option<InputContext>, bool)>,
     pub(crate) touch: Vec<(Option<InputContext>, &'static [touch::TouchBinding])>,
     pub(crate) actions: Vec<actions::ActionMap>,
+    /// Whether it is the scene's own [`PauseMenu`].
+    is_menu: bool,
 }
 
 #[doc(hidden)]
@@ -460,6 +462,8 @@ pub struct FrameContext<'a> {
     pub(crate) session: &'a crate::game::multiplayer::screen::ScreenSession,
     interface: &'a RefCell<ui::Interface>,
     offered: menu::Offered<'a>,
+    /// Whether the scene has a [`PauseMenu`].
+    has_menu: bool,
     asked_options: &'a RefCell<Vec<crate::runtime::ValueRef>>,
     window: &'a RefCell<window::Window>,
     requested_scene: &'a RefCell<Option<crate::runtime::ValueRef>>,
@@ -987,6 +991,7 @@ impl FrameCallback {
             capture: Vec::new(),
             touch: Vec::new(),
             actions: Vec::new(),
+            is_menu: false,
         }
     }
 }
@@ -1041,6 +1046,7 @@ macro_rules! functions {
                     capture,
                     touch,
                     actions,
+                    is_menu: false,
                 }
             }
         }
@@ -1444,6 +1450,7 @@ impl ScreenState {
         self.seats.own.set(false);
         let (kind, initialize) = input::context_value();
         self.values.entry(kind).or_insert_with(initialize);
+        let has_menu = callbacks.iter().any(|callback| callback.is_menu);
         for callback in callbacks {
             for &(kind, make) in &callback.screens {
                 self.values.entry(kind).or_insert_with(make);
@@ -1483,6 +1490,7 @@ impl ScreenState {
                 save_prefabs: saves.2,
                 interface: &self.interface,
                 offered,
+                has_menu,
                 asked_options: &self.asked_options,
                 window: &self.window,
                 player: self.player.unwrap_or(crate::Player::FIRST),

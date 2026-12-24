@@ -36,6 +36,11 @@ pub(crate) fn sample(locomotion: &Locomotion, index: usize, phase: f32, pose: &m
     let frames = set.frames(index);
     let count = frames.len() / joints;
     let once = set.loops()[index].role() == LoopRole::Once;
+    let phase = if set.loops()[index].reversed() {
+        -phase
+    } else {
+        phase
+    };
     let at = if once {
         phase.clamp(0.0, 1.0) * (count - 1) as f32
     } else {

@@ -85,6 +85,18 @@ impl Pose {
         }
     }
 
+    /// At least as far as any corner of the box moved from where it was, in metres.
+    pub(super) fn moved(&self, was: &Self) -> f32 {
+        let apart = |a: [f32; 4], b: [f32; 4], sign: f32| {
+            let by = a.iter().zip(b).map(|(a, b)| (a - sign * b).powi(2));
+            by.sum::<f32>().sqrt()
+        };
+        let [ax, ay, az, side] = self.base;
+        let [bx, by, bz, _] = was.base;
+        let turned = apart(self.turn, was.turn, 1.0).min(apart(self.turn, was.turn, -1.0));
+        apart([ax, ay, az, 0.0], [bx, by, bz, 0.0], 1.0) + turned * side * 3_f32.sqrt()
+    }
+
     fn blend(self, next: Self, alpha: f32) -> Self {
         let mix = |a: [f32; 4], b: [f32; 4]| std::array::from_fn(|i| a[i] + alpha * (b[i] - a[i]));
         let turn = mix(self.turn, next.turn);

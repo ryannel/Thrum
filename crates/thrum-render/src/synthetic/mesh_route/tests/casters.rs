@@ -95,15 +95,9 @@ impl Gpu {
         scene: &SyntheticScene,
         slots: Option<Vec<SyntheticMeshChoice>>,
         light: SyntheticLight,
-    ) -> (Vec<u8>, Option<u32>, usize) {
+    ) -> (Vec<u8>, Option<u32>) {
         let mut prepared = self.prepare_casters(scene, slots, light);
-        let clamped = prepared
-            .upload_instances(&self.queue, &scene.instances, &[])
-            .expect("steady upload")
-            .clamped_shadow_casters;
-        let (pixels, drawn) =
-            self.render_lit(&mut prepared, scene, FrameLighting::Diagnostic(light));
-        (pixels, drawn, clamped)
+        self.render_lit(&mut prepared, scene, FrameLighting::Diagnostic(light))
     }
 }
 
@@ -159,13 +153,13 @@ fn an_off_screen_pyramid_casts_its_own_shape_in_the_cascades() {
     let pyramid = vec![CUBE, PYRAMID];
     let cube = vec![CUBE; 2];
 
-    let (lit, _, _) = gpu.cast(&scene, Some(pyramid.clone()), light);
+    let (lit, _) = gpu.cast(&scene, Some(pyramid.clone()), light);
     scene.sun_shadows = true;
-    let (direct, _, clamped) = gpu.cast(&scene, Some(pyramid.clone()), light);
-    let (cube_route, _, _) = gpu.cast(&scene, Some(cube), light);
-    let (legacy, _, _) = gpu.cast(&scene, None, light);
+    let (direct, _) = gpu.cast(&scene, Some(pyramid.clone()), light);
+    let (cube_route, _) = gpu.cast(&scene, Some(cube), light);
+    let (legacy, _) = gpu.cast(&scene, None, light);
     scene.camera_culling = CullMode::Frustum;
-    let (frustum, drawn, _) = gpu.cast(&scene, Some(pyramid), light);
+    let (frustum, drawn) = gpu.cast(&scene, Some(pyramid), light);
 
     let pyramid_mask = shadow_mask(&lit, &direct, 25);
     let cube_mask = shadow_mask(&lit, &cube_route, 25);
@@ -186,7 +180,6 @@ fn an_off_screen_pyramid_casts_its_own_shape_in_the_cascades() {
         0,
         "cube casters match the legacy route"
     );
-    assert_eq!(clamped, 0, "the fit encloses the pyramid's extent");
     assert!(cube_rows > 5, "the cube casts a shadow");
     // The pyramid is three times the cube's height, and tapers.
     assert!(
@@ -194,22 +187,6 @@ fn an_off_screen_pyramid_casts_its_own_shape_in_the_cascades() {
         "pyramid {pyramid_rows} rows, cube {cube_rows}"
     );
     assert_ne!(pyramid_mask, cube_mask);
-
-    // Containment uses the mesh's bounds too. Raise the pyramid 1.7 m after
-    // the prepared fit: its apex (2.3 m) leaves the height layer's range (the
-    // receiver's 1.2 m top plus 1 m of padding), while a unit cube's top
-    // (1.9 m) would not.
-    let mut prepared = gpu.prepare_casters(&scene, Some(vec![CUBE, PYRAMID]), light);
-    let mut raised = scene.instances.clone();
-    raised[1].current[3][1] = 1.7;
-    raised[1].previous = raised[1].current;
-    let report = prepared
-        .upload_instances(&gpu.queue, &raised, &[1])
-        .expect("raised caster");
-    assert_eq!(
-        report.clamped_shadow_casters, 1,
-        "the raised apex is clamped"
-    );
 }
 
 #[test]
@@ -261,11 +238,11 @@ fn sun_cascades_gpu_a_distant_off_screen_pyramid_shades_through_the_height_layer
     let pyramid = vec![CUBE, PYRAMID];
     let cube = vec![CUBE; 2];
     scene.sun_shadows = true;
-    let (pyramid_direct, _, clamped) = gpu.cast(&scene, Some(pyramid.clone()), light);
-    let (cube_direct, _, _) = gpu.cast(&scene, Some(cube), light);
-    let (legacy, _, _) = gpu.cast(&scene, None, light);
+    let (pyramid_direct, _) = gpu.cast(&scene, Some(pyramid.clone()), light);
+    let (cube_direct, _) = gpu.cast(&scene, Some(cube), light);
+    let (legacy, _) = gpu.cast(&scene, None, light);
     scene.camera_culling = CullMode::Frustum;
-    let (pyramid_frustum, drawn, _) = gpu.cast(&scene, Some(pyramid), light);
+    let (pyramid_frustum, drawn) = gpu.cast(&scene, Some(pyramid), light);
 
     let center = ((EXTENT[1] / 2 * EXTENT[0] + EXTENT[0] / 2) * 4) as usize;
     let (pyramid_red, cube_red) = (pyramid_direct[center], cube_direct[center]);
@@ -275,7 +252,6 @@ fn sun_cascades_gpu_a_distant_off_screen_pyramid_shades_through_the_height_layer
     assert_eq!(drawn, Some(1), "Frustum draws only the plate");
     assert_eq!(differing(&pyramid_direct, &pyramid_frustum), 0);
     assert_eq!(differing(&legacy, &cube_direct), 0);
-    assert_eq!(clamped, 0, "the height fit encloses the pyramid's top");
     assert!(cube_red > 60, "the cube's top is below the plate: lit");
     assert!(
         u16::from(pyramid_red) + 25 < u16::from(cube_red),

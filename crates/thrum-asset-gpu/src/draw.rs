@@ -2,7 +2,8 @@
 
 use thrum_render::binding;
 use thrum_render::contribution::{
-    ContributionFrame, SceneShadowSurface, SceneSurface, SecondaryShadowCascade, ShadowBounds,
+    CasterTargets, ContributionFrame, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
+    ShadowBounds,
 };
 
 use std::cell::{Cell, RefCell};
@@ -19,6 +20,7 @@ const CULL_BYTES: usize = size_of::<crate::records::Cull>();
 const VOLUME_BYTES: usize = size_of::<crate::records::CookedVolume>();
 pub(crate) const DRAW_ARGS_BYTES: u64 = 20;
 
+mod casts;
 pub(crate) mod foliage;
 mod main_view;
 pub(crate) mod model;
@@ -53,8 +55,8 @@ pub(crate) struct Pipelines {
     stage_layout: Option<crate::mesh_stages::Layout>,
     stage_cull: bool,
     pub(crate) indexed_path: CookedDrawPath,
-    shadow: Option<thrum_render::runtime::RenderPipeline>,
-    stage_shadow: Option<thrum_render::runtime::RenderPipeline>,
+    shadow: CasterTargets<thrum_render::runtime::RenderPipeline>,
+    stage_shadow: Option<CasterTargets<thrum_render::runtime::RenderPipeline>>,
     secondary_shadows: Vec<Option<thrum_render::runtime::RenderPipeline>>,
     secondary_cull: Option<SecondaryCull>,
     /// Compiled only when the configuration places a volume.
@@ -596,7 +598,7 @@ impl Pipelines {
                     mesh.receiver_stages = prepared.receiver;
                     target.stages = Some(prepared.layout);
                     mesh.stages = Some(prepared.forward);
-                    stage_shadow = prepared.shadow;
+                    stage_shadow = Some(prepared.shadow);
                 }
                 Err(reason) => *fallback = Some(reason),
             }
@@ -774,10 +776,7 @@ impl Pipelines {
                 .collect(),
             secondary_cull,
             stage_shadow,
-            shadow: surface
-                .shadow
-                .as_ref()
-                .map(|shadow| shadow_pipeline(device, shadow)),
+            shadow: CasterTargets::new(surface, |shadow| shadow_pipeline(device, shadow)),
             volume,
             volume_layout: volume_layout.into_raw(),
             material_layout: surface.material_layout.clone(),
@@ -1086,7 +1085,7 @@ impl Pipelines {
                     .caster_box
                     .and_then(|(min, max)| world_box(model, min, max));
                 let caster_bounds = if placement.casts_shadows
-                    && self.shadow.is_some()
+                    && self.shadow.any()
                     && mesh.index_count != 0
                     && let Some((low, high)) = view_bounds
                     && let Some(bounds) = ShadowBounds::new(low.to_array(), high.to_array())
@@ -1328,7 +1327,7 @@ impl Pipelines {
             .then(cpu_time::ThreadTime::try_now)
             .and_then(Result::ok);
         let mut stats = crate::AnimationStats::default();
-        let casters = self.shadow.is_some() || views.iter().any(|view| view.shadow_count != 0);
+        let casters = self.shadow.any() || views.iter().any(|view| view.shadow_count != 0);
         for skin in &bound.skins {
             let before = thrum_animation::loop_poses_evaluated();
             let bytes = stats.palette_bytes;
@@ -1717,9 +1716,9 @@ impl Pipelines {
         &self,
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
-        plant_view: Option<SecondaryShadowCascade>,
+        plant_view: Option<&SecondaryShadowCascade>,
     ) -> usize {
-        let rigid = self.draw_casters(bound, pass, None, None);
+        let rigid = self.draw_casters(bound, pass, None, plant_view);
         rigid
             + self.foliage.as_ref().map_or(0, |pipeline| {
                 bound
@@ -1757,7 +1756,7 @@ impl Pipelines {
         &self,
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
-        face: SecondaryShadowCascade,
+        face: &SecondaryShadowCascade,
     ) {
         self.draw_casters(bound, pass, None, Some(face));
     }
@@ -1768,10 +1767,15 @@ impl Pipelines {
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
         index: Option<usize>,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
     ) -> usize {
         let (pipeline, stage_pipeline) = match index {
-            None => (self.shadow.as_ref(), self.stage_shadow.as_ref()),
+            None => (
+                self.shadow.get(cascade),
+                self.stage_shadow
+                    .as_ref()
+                    .and_then(|stages| stages.get(cascade)),
+            ),
             Some(index) => (self.secondary_shadows[index].as_ref(), None),
         };
         let Some(pipeline) = pipeline else { return 0 };
@@ -1785,7 +1789,7 @@ impl Pipelines {
         let view = self
             .models
             .as_ref()
-            .map(|models| models.caster(index, pipeline));
+            .map(|models| models.caster(index, cascade, pipeline));
         let mut draws = bound.draw_models(pass, view, casts, |_| None);
         let mut stages = None;
         for mesh in bound
@@ -2010,7 +2014,7 @@ fn shadow_pipeline(
                 }),
             ],
         },
-        primitive: caster_primitive(),
+        primitive: caster_primitive(surface),
         depth_stencil: Some(caster_depth(surface)),
         multisample: wgpu::MultisampleState::default(),
         fragment: None,
@@ -2019,11 +2023,12 @@ fn shadow_pipeline(
     })
 }
 
-pub(crate) fn caster_primitive() -> wgpu::PrimitiveState {
+pub(crate) fn caster_primitive(surface: &SceneShadowSurface<'_>) -> wgpu::PrimitiveState {
     // At low Sun the terrain's Sun-facing faces are grazing slivers. The
     // faces aimed away from the Sun must also rasterize to close the caster.
     wgpu::PrimitiveState {
         cull_mode: None,
+        unclipped_depth: surface.unclipped_depth,
         ..Default::default()
     }
 }

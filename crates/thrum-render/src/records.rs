@@ -169,7 +169,7 @@ records! {
         refracted_view_proj: Matrix,
         refracted_metrics: [f32; 4],
     }
-    ShadowView { light_view_proj: Matrix, minimum_cast_width: [f32; 4] }
+    ShadowView { light_view_proj: Matrix, minimum_cast_width: [f32; 4], drawn_part: [f32; 4] }
     SoftSunFrame {
         inverse: Matrix,
         previous: Matrix,

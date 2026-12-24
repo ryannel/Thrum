@@ -184,8 +184,9 @@ four. A part's row is what the picture saves without it.
 
 Chrome on the same Mac takes 8.1, 9.8 and 11.8 ms for everything.
 
-What nobody sees costs little: a solid outside the picture is not drawn, and the Sun's shadow maps draw only
-what can throw a shadow into it.
+What nobody sees costs little: a solid outside the picture is not drawn. The Sun's shadow maps are kept from one
+picture to the next, and only the part where something moved is drawn again. So a scene that mostly stands still
+pays little for its shadows, and one with thousands of moving bodies pays for each of them.
 
 ### When a device cannot keep up
 
