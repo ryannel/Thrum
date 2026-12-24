@@ -7,7 +7,7 @@ use thrum_nav::{
     level_tiles, tile_price,
 };
 use thrum_nav_fixtures::levels::{n, query_ground, ratio, solid, v, walker};
-use thrum_sim3d::{FixedLevel, PieceBuilder, Vector3};
+use thrum_sim3d::{FixedLevel, Piece, PieceBuilder, Vector3};
 
 fn mesh_and_ground() -> (NavMesh, Ground) {
     let fixed = query_ground();
@@ -59,7 +59,9 @@ fn a_shared_tree_leads_as_a_search_of_ones_own_does() {
                 .corners
                 .windows(2)
                 .fold(Number::ZERO, |sum, pair| sum + (pair[1] - pair[0]).length());
-            let shared = tree.walk(*from, goal.at).expect("the way is known");
+            let shared = tree
+                .walk(&ground, *from, goal.at)
+                .expect("the way is known");
             // Both guess where a way crosses a gap, so neither is always the shorter.
             assert!(
                 shared <= own * ratio(11, 10) + n(1),
@@ -113,7 +115,7 @@ fn a_lead_followed_on_the_ground_gets_there() {
         }
         let mut tree = Tree::new(&ground, goal.poly);
         assert!(tree.grow_to(&ground, from.poly, &mut u32::MAX.clone()));
-        let long = tree.walk(from, goal.at).expect("the way is known");
+        let long = tree.walk(&ground, from, goal.at).expect("the way is known");
         let mut at = from;
         let mut steps = 0;
         while across(at.at, goal.at) > ratio(1, 20) {
@@ -237,80 +239,114 @@ fn a_tile_put_in_again_joins_as_it_did() {
     }
 }
 
-/// Walkers of a game keep only their place, and find their polygon again each tick. The stalls stand
-/// so that the ground ends on the line between two tiles.
-#[test]
-fn somebody_who_finds_his_polygon_anew_at_each_step_gets_there_too() {
-    let agent = NavAgent::new(ratio(7, 20), ratio(9, 5), ratio(3, 10), ratio(7, 10), 1)
-        .expect("a valid nav agent");
-    let mut b = PieceBuilder::default();
-    let mut pieces = vec![solid(
-        &mut b,
-        v(n(-20), n(-1), n(-20)),
-        v(n(20), n(0), n(20)),
-    )];
-    for i in 0..12 {
-        let out = rotate_vector(ratio(i, 12), Vector { x: n(14), y: n(0) });
-        let half = v(ratio(3, 2), ratio(6, 5), n(1));
-        let middle = v(out.x, half.y, out.y);
-        pieces.push(solid(&mut b, middle - half, middle + half));
+/// Follow the lead from one place to another as a game does, which keeps only where its walkers are and
+/// finds their polygon again at each step. Gives where he stops short, if he does.
+fn stops_short(ground: &Ground, from: Spot, goal: Spot, step: Number) -> Option<Spot> {
+    let mut tree = Tree::new(ground, goal.poly);
+    assert!(tree.grow_to(ground, from.poly, &mut u32::MAX.clone()));
+    let mut left =
+        tree.walk(ground, from, goal.at).expect("the way is known") * ratio(11, 10) + n(1);
+    let mut at = from;
+    while across(at.at, goal.at) > step {
+        assert!(tree.grow_to(ground, at.poly, &mut u32::MAX.clone()));
+        let lead = tree.lead(ground, at, goal.at).expect("a way");
+        let to = lead.corner - at.at;
+        let length = across(lead.corner, at.at).max(ratio(1, 1000));
+        let to = at.at + v(to.x, n(0), to.z) * (step.min(length) / length);
+        let next = ground.slide(at, to).at;
+        at = ground
+            .nearest(next, [ratio(7, 20), ratio(2, 5)], |_| true)
+            .expect("ground underfoot");
+        left = left - step;
+        if left < n(0) {
+            return Some(at);
+        }
     }
-    let fixed = FixedLevel::assemble(&pieces);
-    let level = NavLevel::new(&fixed);
-    let mut builder = TileBuilder::default();
-    let tiles: Vec<_> = level_tiles(level, &agent)
-        .into_iter()
-        .map(|tile| MadeTile::new(&agent, builder.build(level, &agent, tile)))
-        .collect();
-    let mut ground = Ground::new(agent);
-    ground.put(&tiles);
-    let step = ratio(1, 40);
-    let mut stuck = Vec::new();
-    for i in 0..400 {
+    None
+}
+
+/// Send somebody between random places of a floor, one trip after another, and give where he stopped
+/// short and how many trips had a way.
+fn lone_trips(ground: &Ground, seed: u64, trips: u64, step: Number) -> (Vec<[Spot; 3]>, u32) {
+    let mut short = Vec::new();
+    let mut had_a_way = 0;
+    for i in 0..trips {
         let [from, goal] = [0, 1].map(|end| {
-            let [x, z] = [0, 1].map(|axis| (random(3, i, end, axis) - ratio(1, 2)) * n(36));
+            let [x, z] = [0, 1].map(|axis| (random(seed, i, end, axis) - ratio(1, 2)) * n(36));
             ground
                 .nearest(v(x, n(0), z), [n(3), n(1)], |_| true)
                 .expect("ground near every place")
         });
-        if ground.island(from.poly) != ground.island(goal.poly) {
-            continue;
-        }
-        let mut tree = Tree::new(&ground, goal.poly);
-        let mut at = from;
-        let mut left = 3_000;
-        while across(at.at, goal.at) > step && left > 0 {
-            left -= 1;
-            assert!(tree.grow_to(&ground, at.poly, &mut u32::MAX.clone()));
-            let lead = tree.lead(&ground, at, goal.at).expect("a way");
-            let to = lead.corner - at.at;
-            let length = across(lead.corner, at.at).max(ratio(1, 1000));
-            let to = at.at + v(to.x, n(0), to.z) * (step.min(length) / length);
-            let next = ground.slide(at, to).at;
-            at = ground
-                .nearest(next, [ratio(7, 20), ratio(2, 5)], |_| true)
-                .expect("ground underfoot");
-        }
-        if left == 0 {
-            stuck.push((at, goal, tree.lead(&ground, at, goal.at)));
+        if ground.island(from.poly) == ground.island(goal.poly) {
+            had_a_way += 1;
+            short.extend(stops_short(ground, from, goal, step).map(|at| [from, goal, at]));
         }
     }
-    assert!(stuck.is_empty(), "{} stuck: {stuck:#?}", stuck.len());
+    (short, had_a_way)
+}
+
+/// The stalls stand so that the ground ends on the line between two tiles.
+#[test]
+fn somebody_who_finds_his_polygon_anew_at_each_step_gets_there_too() {
+    let stalls: Vec<_> = (0..12)
+        .map(|i| {
+            let out = rotate_vector(ratio(i, 12), Vector { x: n(14), y: n(0) });
+            let half = v(ratio(3, 2), ratio(6, 5), n(1));
+            (v(out.x, half.y, out.y), half)
+        })
+        .collect();
+    let (short, trips) = lone_trips(&floor_with(&stalls), 3, 400, ratio(1, 40));
+    assert!(short.is_empty() && trips > 300, "{short:#?} of {trips}");
+}
+
+/// Blocks at every angle, so that polygons of all shapes meet, and nobody else about who could push him
+/// on. Before a way's length was one that he can walk, one trip in two hundred stopped for ever.
+#[test]
+fn nobody_stops_short_among_blocks_at_any_angle() {
+    let mut trips = 0;
+    for seed in 0..12 {
+        let mut b = PieceBuilder::default();
+        let blocks = (0..60).map(|i| {
+            let r = |axis| random(seed, i, 0, axis);
+            let place = [r(0), r(1)].map(|at| (at - ratio(1, 2)) * n(40));
+            let turn = rotate_vector(r(2), Vector { x: n(1), y: n(0) });
+            let half = (r(3) * n(5) + ratio(3, 10)) / n(2);
+            let edges = [
+                v(turn.x, n(0), turn.y) * half,
+                v(n(0), n(1), n(0)),
+                v(-turn.y, n(0), turn.x) * ratio(3, 10),
+            ];
+            b.solid_box(0, v(place[0], n(1), place[1]), edges)
+                .expect("a block")
+        });
+        let blocks: Vec<_> = blocks.collect();
+        let ground = floor_under(blocks, b);
+        let (short, had_a_way) = lone_trips(&ground, seed + 100, 40, ratio(1, 20));
+        assert!(short.is_empty(), "among the blocks of {seed}: {short:#?}");
+        trips += had_a_way;
+    }
+    assert!(trips > 400, "{trips}");
 }
 
 /// A flat floor of forty metres with solids on it, by their middle and half their size.
 fn floor_with(solids: &[(Vector3, Vector3)]) -> Ground {
+    let mut b = PieceBuilder::default();
+    let solids = solids
+        .iter()
+        .map(|&(middle, half)| solid(&mut b, middle - half, middle + half))
+        .collect();
+    floor_under(solids, b)
+}
+
+/// The floor under pieces that a builder has made.
+fn floor_under(mut pieces: Vec<Piece>, mut b: PieceBuilder) -> Ground {
     let agent = NavAgent::new(ratio(7, 20), ratio(9, 5), ratio(3, 10), ratio(7, 10), 1)
         .expect("a valid nav agent");
-    let mut b = PieceBuilder::default();
-    let mut pieces = vec![solid(
+    pieces.push(solid(
         &mut b,
         v(n(-20), n(-1), n(-20)),
         v(n(20), n(0), n(20)),
-    )];
-    for &(middle, half) in solids {
-        pieces.push(solid(&mut b, middle - half, middle + half));
-    }
+    ));
     let fixed = FixedLevel::assemble(&pieces);
     let level = NavLevel::new(&fixed);
     let mut builder = TileBuilder::default();
@@ -345,6 +381,28 @@ fn a_height_climbed_in_one_step_does_not_move_him_across() {
         highest = highest.max(spot.at.y);
     }
     assert!(highest > ratio(1, 10), "{highest:?}");
+}
+
+/// The place under the one on a bridge that he is sent to is as straight ahead, and is not his.
+#[test]
+fn whoever_is_sent_onto_a_bridge_does_not_stop_under_it() {
+    let steps = (0..9).map(|i| {
+        let half = v(ratio(1, 4), ratio(3 * (i + 1), 20), n(2));
+        (v(ratio(i, 2) - n(8), half.y, n(0)), half)
+    });
+    let deck = (v(n(2), ratio(51, 20), n(0)), v(n(6), ratio(3, 20), n(2)));
+    let ground = floor_with(&steps.chain([deck]).collect::<Vec<_>>());
+    let on = |x: i32, y: Number, z: i32| {
+        ground
+            .nearest(v(n(x), y, n(z)), [ratio(1, 10); 2], |_| true)
+            .expect("ground")
+    };
+    let (under, goal) = (on(2, n(0), 5), on(5, ratio(27, 10), 0));
+    assert_eq!(ground.island(under.poly), ground.island(goal.poly));
+    let mut tree = Tree::new(&ground, goal.poly);
+    assert!(tree.grow_to(&ground, under.poly, &mut u32::MAX.clone()));
+    let lead = tree.lead(&ground, under, goal.at).expect("a way");
+    assert!(lead.corner.x < n(-3), "{lead:?}");
 }
 
 /// A doorway of 1.2 m is narrow from both sides and not from beside it, and a wall ends a straight way.

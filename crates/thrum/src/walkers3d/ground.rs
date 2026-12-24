@@ -616,7 +616,7 @@ impl WalkersGround3d {
             .ground
             .toward(point(goal), |run| Some(run) == island)?;
         let tree = derived.trees.get(&goal.poly)?;
-        tree.corners(from, goal.at)
+        tree.corners(&derived.ground, from, goal.at)
     }
 
     fn derived(&self, sort: usize) -> &Derived {

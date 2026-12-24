@@ -32,8 +32,9 @@ wildlife (`examples/v1-game/src/navigation/`, `src/wildlife/`).
 - **`Ground`** is the polygons of made tiles joined flat, for whoever keeps only a place: `nearest` finds the polygon
   under him, `slide` takes a step that never leaves it, and `straight` says how far it goes on.
 - **`Tree`** grows from one goal over a `Ground` and gives everybody bound for it the next two corners. A way out of a
-  polygon keeps the part of its gap that is seen from the way's next corner, so ways over open ground are straight
-  whatever tiles they cross. It settles ways against a count, so that a tick pays the same on every machine.
+  polygon is for the part of a gap that is seen from the way's next corner, so ways over open ground are straight whatever
+  tiles they cross. Its length is always one that can be walked, so what is left falls with every step and nobody turns
+  back at a seam. It settles ways against a count, so that a tick pays the same on every machine.
 - **`RouteRequest`** is a standing wish to be somewhere, held under a character's id. `Next` is what it answers.
 
 ### A tick

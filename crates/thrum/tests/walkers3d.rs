@@ -180,6 +180,27 @@ fn a_wall_raised_and_dropped_changes_the_way() {
     assert!(again.abs_diff(free) < 10, "{free} and {again}");
 }
 
+/// On either side of the line between two tiles another box was the one to go round, and he stood there
+/// for ever, all alone.
+#[test]
+fn he_does_not_stop_on_the_line_between_two_tiles() {
+    let boxes = [
+        ([7.224_113_5, -11.676_901], 3.525_465),
+        ([3.742_385_9, -14.667_938], 0.902_706_9),
+        ([2.814_024, -9.512_537], 1.161_893_6),
+        ([0.947_225_6, -13.007_77], 0.471_278_16),
+        ([2.719_299_3, -9.999_919], 0.369_785_85),
+    ];
+    let boxes = boxes.map(|([x, z], width)| (vec3(x, 1, z), vec3(width, 2, 0.6)));
+    let goal = vec3(9.186_445, 0, -17.982_395);
+    for from in [(5.6, -10.5), (5.927_158_4, -6.411_791), (5.0, -9.5)] {
+        let mut game = started(&boxes);
+        let who = send(&mut game, vec3(from.0, 0, from.1), goal);
+        arrives(&mut game, who, 900);
+        assert!(at(&game, who).distance(goal) < 0.15);
+    }
+}
+
 /// Sent far over open ground that is not made yet, he waits for it and is never told there is no way.
 #[test]
 fn he_waits_for_ground_that_is_still_to_be_made() -> Result {

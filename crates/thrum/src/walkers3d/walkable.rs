@@ -177,7 +177,7 @@ impl Walkable3d<'_> {
             }
             let mut tree = thrum_nav::Tree::new(ground, to.poly);
             tree.grow_to(ground, from.poly, &mut u32::MAX.clone());
-            tree.walk(from, to.at).map(Num)
+            tree.walk(ground, from, to.at).map(Num)
         })
     }
 }

@@ -31,6 +31,9 @@ impl MadeTile {
     }
 }
 
+/// Somebody this near a place is at it.
+pub(crate) const NEAR: Number = Number::literal(1.0 / 1_024.0);
+
 /// A place on the ground.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Spot {
@@ -217,6 +220,17 @@ impl Part {
     }
 }
 
+/// Whether a place is on an edge.
+fn touches(edge: &Edge, at: Vector3) -> bool {
+    let near = NEAR * NEAR;
+    let off = cross2(edge.a, edge.b, at);
+    if off * off >= flat_distance_squared(edge.a, edge.b) * near {
+        return false;
+    }
+    let (_, on) = closest_on_segment(edge.a, edge.b, at);
+    flat_distance_squared(on, at) < near
+}
+
 /// The ground of one nav agent as far as its tiles are made: where a point stands, what is joined to
 /// what, and where a step ends. It holds no state of its own. The same tiles give the same answers.
 #[derive(Clone)]
@@ -368,6 +382,31 @@ impl Ground {
                 poly,
             }),
         }
+    }
+
+    /// The polygons a spot is in: its own, and at a side or a corner of it those that meet it there.
+    pub(crate) fn touching(&self, spot: Spot) -> impl Iterator<Item = PolyRef> {
+        let mut found = [spot.poly; 8];
+        let mut count = 1;
+        let mut next = 0;
+        while next < count {
+            let poly = found[next];
+            next += 1;
+            let edges = self.part(poly.tile).filter(|_| self.has(poly));
+            let edges = edges.map_or(&[][..], |part| part.edges(usize::from(poly.poly)));
+            for edge in edges {
+                if touches(edge, spot.at)
+                    && let Some(beyond) = Self::past(poly.tile, edge.to)
+                    && count < found.len()
+                    && !found[..count].contains(&beyond)
+                    && self.has(beyond)
+                {
+                    found[count] = beyond;
+                    count += 1;
+                }
+            }
+        }
+        found.into_iter().take(count)
     }
 
     /// The middle of a polygon's corners.
