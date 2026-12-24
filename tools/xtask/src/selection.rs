@@ -133,6 +133,16 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "the guide tests verify the operator's guide tables and prose",
     },
     Edge {
+        path: "tests/fixtures/people/",
+        package: "thrum-cli",
+        reader: "the figures test cooks these people and walks them by their clips",
+    },
+    Edge {
+        path: "tests/fixtures/people/brawler/",
+        package: "thrum-cook",
+        reader: "the figure tests cook a person that keeps its motion in other files",
+    },
+    Edge {
         path: "tests/fixtures/fauna/strip.thanim",
         package: "thrum-cook",
         reader: "the forest-skin tests cook and inspect the twelve-joint fauna fixture",
