@@ -56,6 +56,9 @@ pub(crate) enum Request {
         /// picture serves them.
         #[serde(default)]
         step: u32,
+        /// Draw what the walkers have in mind over the game: the ground they walk on and their ways.
+        #[serde(default)]
+        minds: bool,
     },
     FrameCosts {
         #[serde(default)]
@@ -256,6 +259,8 @@ pub(crate) struct Connection {
     pub(crate) picture: Option<u64>,
     /// Ticks to step once the outstanding picture's capture is armed.
     pub(crate) picture_steps: u32,
+    /// Whether the picture shows what the walkers have in mind.
+    pub(crate) picture_minds: bool,
     /// Solo sessions without a display sample the screen on each game tick.
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) offscreen_extent: Option<[u32; 2]>,
@@ -303,6 +308,7 @@ impl Connection {
             output: VecDeque::new(),
             picture: None,
             picture_steps: 0,
+            picture_minds: false,
             #[cfg(all(feature = "play", target_os = "macos"))]
             offscreen_extent: None,
             #[cfg(all(feature = "play", target_os = "macos"))]

@@ -14,6 +14,7 @@ use thrum_core::{
 };
 use thrum_render::{
     abi::MaterialRecord,
+    contribution::SceneContribution,
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource, SpriteSceneRequests},
     sprite::{
@@ -35,6 +36,8 @@ use crate::{
 mod level_models;
 mod look;
 mod meshes;
+#[cfg(feature = "dev")]
+mod minds;
 mod picture;
 pub(in crate::game) mod props;
 mod scene_state;
@@ -496,6 +499,8 @@ impl Hosted {
             dev_frames: self.dev_frames.clone(),
             #[cfg(feature = "dev")]
             next_dev_frame: None,
+            #[cfg(feature = "dev")]
+            minds: None,
             overload: None,
             pad: self.pad.take(),
         };
@@ -548,6 +553,10 @@ impl Hosted {
                     .map(thrum_asset_gpu::CookedAssets::lease);
             }
         }
+        let contribution =
+            contribution.map(|cooked| -> Box<dyn SceneContribution> { Box::new(cooked) });
+        #[cfg(feature = "dev")]
+        let contribution = minds::over(&game.borrow_mut(), contribution, &mut world);
         let solids = {
             let game = game.borrow_mut();
             game.is_3d()
@@ -614,7 +623,7 @@ impl Hosted {
             .await?
         };
         if let Some(contribution) = contribution {
-            host.set_scene_contribution(Box::new(contribution))?;
+            host.set_scene_contribution(contribution)?;
         }
         host.finish_preparation();
         Ok(Prepared::inline(host))
@@ -1243,6 +1252,9 @@ pub(super) struct World {
     dev_frames: Option<Arc<DevFrames>>,
     #[cfg(feature = "dev")]
     next_dev_frame: Option<Instant>,
+    /// Draws what walkers have in mind, in a game that has any.
+    #[cfg(feature = "dev")]
+    minds: Option<minds::Minds>,
     overload: Option<u64>,
     pad: Option<Box<dyn PadRoute>>,
 }
@@ -1700,7 +1712,18 @@ impl FrameWorld for World {
                 let mut pictures = frames.pictures.lock().expect("dev pictures");
                 pictures.publish(game);
                 game.__dev_pump();
-                pictures.request = game.dev_link.as_ref().and_then(|link| link.picture);
+                let request = game.dev_link.as_ref().and_then(|link| link.picture);
+                let link = game.dev_link.as_ref().filter(|link| link.picture.is_some());
+                let wanted = link.is_some_and(|link| link.picture_minds);
+                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+                if wanted {
+                    game.step_for_minds()
+                        .map_err(|error| FrameError::World(error.to_string()))?;
+                }
+                // The picture is taken of the first frame that draws them.
+                let minds = self.minds.as_ref();
+                let drawn = minds.is_none_or(|minds| minds.show(game, wanted));
+                pictures.request = request.filter(|_| drawn);
                 if pictures.request.is_none() {
                     pictures.endpoints.clear();
                 }

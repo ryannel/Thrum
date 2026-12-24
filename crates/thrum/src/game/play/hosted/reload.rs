@@ -5,7 +5,10 @@ use std::{cell::RefCell, num::NonZeroU32, time::Duration};
 
 use thrum_app::GameError;
 use thrum_core::{ClockConfig, TickClock};
-use thrum_render::runtime::{FrameError, FrameHost};
+use thrum_render::{
+    contribution::SceneContribution,
+    runtime::{FrameError, FrameHost},
+};
 
 use super::{
     super::super::assets::Assets, super::hosted_assets::AssetReader, Source, World, content,
@@ -198,8 +201,11 @@ pub(super) fn install_program(
     } else {
         pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
     }
+    let contribution =
+        contribution.map(|cooked| -> Box<dyn SceneContribution> { Box::new(cooked) });
+    let contribution = super::minds::over(&new_test_game, contribution, host.world_mut());
     if let Some(contribution) = contribution {
-        host.set_scene_contribution(Box::new(contribution))?;
+        host.set_scene_contribution(contribution)?;
     }
     {
         let source = host.source_mut();
