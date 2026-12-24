@@ -501,6 +501,11 @@ impl Game {
                 // Every scene of a 3D game has a view, so one with only an interface shows it
                 // over the sky, with no edge of the planet across it.
                 camera3d: scene.camera3d.or_else(|| deep.then(sky_alone)),
+                aimed: scene.camera3d.is_some()
+                    || scene
+                        .frames
+                        .iter()
+                        .any(|frame| frame.takes_screen(TypeId::of::<crate::Camera3d>())),
                 sky: scene.sky.unwrap_or_default(),
                 ground: scene.ground,
                 acoustics: scene.acoustics.clone().unwrap_or_default(),

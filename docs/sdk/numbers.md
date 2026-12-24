@@ -46,8 +46,11 @@ fn halfway(start: Num, end: Num) -> Num {
 
 Notice:
 
-- Arithmetic takes a `Num` or anything that becomes one, on either side: `fall.speed.max(-40)`,
-  `3 - fall.speed`, `fall.speed *= 0.5` and `body.position.y < 0`.
+- Arithmetic takes anything that becomes a `Num` on the right of one, and a written number or an `i32` on
+  the left too: `fall.speed.max(-40)`, `3 - fall.speed`, `fall.speed *= 0.5` and `body.position.y < 0`.
+  Any other count, such as a `u32`, goes on the right: `speed * count`.
+- A sum needs a `Num` in each step. In `for row in 0..5`, `row * 0.5` is a whole number times a decimal,
+  which Rust refuses: write `row * num(0.5)`.
 - `speeds.sum::<Num>()` adds an iterator of `Num`s up, and `Vec2` and `Vec3` add up the same way.
 - `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `clamp`, `lerp`, `sign` and `powi` are the
   portable operations. There is no `sin` or `cos` on `Num`; turn an `Angle` instead (below).

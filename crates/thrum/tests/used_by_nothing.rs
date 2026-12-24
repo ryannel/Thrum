@@ -276,6 +276,71 @@ fn an_entity_that_nothing_shows_is_told_of_once() {
 }
 
 #[test]
+fn a_model_or_a_lamp_in_a_flat_game_is_told_of_once() {
+    fn spawns(scene: &mut Scene, what: impl Spawn + Copy) {
+        scene.camera(flat());
+        scene.rules((tagged, |_: Query<'_, (&mut Model, &mut Light3d)>| {}));
+        scene.on_enter(move |mut entities: Entities<'_>| {
+            entities.spawn(what);
+            entities.spawn(what);
+        });
+    }
+    let place = Transform3d::at(0, 0, 0);
+    told(
+        &["Model: an entity with Tag", "a Shape2d", "Camera3d::"],
+        move |scene| spawns(scene, (Tag, place, Model::sphere(1))),
+    );
+    told(
+        &["Light3d: an entity with Tag", "a Light2d", "Camera3d::"],
+        move |scene| spawns(scene, (Tag, place, Light3d::point(Color::WHITE, 4))),
+    );
+}
+
+#[cfg(feature = "play")]
+#[test]
+fn a_level_that_no_camera_shows_asks_for_the_camera() {
+    fn build(mut level: LevelMut3d<'_>) {
+        level.add(Model::cuboid(10, 1, 10), Vec3::ZERO, Layer::new("ground"));
+        level.place(Model::sphere(1), Vec3::UP);
+    }
+    let line = [
+        "LevelMut3d: the game's one scene builds a 3D level",
+        "none of it is drawn",
+        "scene.camera(Camera3d::looking_at(",
+    ];
+    told(&line, |scene| scene.on_enter(build));
+    told(&line, |scene| {
+        scene.camera(flat());
+        scene.on_enter(build);
+    });
+    // A sky makes the scene 3D and points nothing at the level.
+    let up = ["Camera3d:", "a 3D level to show and no camera"];
+    told(&up, |scene| {
+        scene.sky(Sky::clear());
+        scene.on_enter(build);
+    });
+    told(&["Camera3d:", "a ground to show"], |scene| {
+        scene.ground(Ground::flat());
+    });
+    let shown = |scene: fn(&mut Scene)| assert_eq!(said(scene), [""; 0]);
+    shown(|scene| {
+        scene.camera(deep());
+        scene.on_enter(build);
+    });
+    shown(|scene| {
+        scene.sky(Sky::clear());
+        scene.on_enter(build);
+        scene.each_frame(|mut camera: Screen<'_, Camera3d>| *camera = deep());
+    });
+    // A wall that is only solid was never meant to be seen.
+    shown(|scene| {
+        scene.on_enter(|mut level: LevelMut3d<'_>| {
+            level.add_box(Vec3::ZERO, vec3(1, 1, 1), Layer::new("wall"));
+        });
+    });
+}
+
+#[test]
 fn a_body_in_a_scene_that_never_steps_is_told_of_once() {
     let bodies = |scene: &mut Scene, body: Body3d| {
         scene.camera(deep());

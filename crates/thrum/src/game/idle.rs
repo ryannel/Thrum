@@ -21,6 +21,9 @@ use crate::{
     },
 };
 
+/// The line that shows a 3D world.
+const CAMERA: &str = "Say scene.camera(Camera3d::looking_at([0.0, 8.0, 12.0], [0.0, 0.0, 0.0])) in the scene, in place of any Camera2d.";
+
 /// What the maker was told, and the page the world was last looked at.
 #[derive(Default)]
 pub(super) struct Idle {
@@ -47,7 +50,10 @@ struct Watch<'a> {
     columns: &'a [Column],
     scene: usize,
     label: &'static str,
+    /// Whether the game's scenes are 3D.
     deep: bool,
+    /// Whether something points this scene's pictures at its world.
+    aimed: bool,
     /// Whether the scene names the 2D step and the 3D one.
     steps: [bool; 2],
 }
@@ -57,7 +63,7 @@ impl<'a> Watch<'a> {
         program: &'a Program,
         runtime: &'a GameRuntime<Authority>,
         scene: usize,
-        deep: bool,
+        views: &[super::screen::SceneView],
     ) -> Self {
         Self {
             world: runtime.read(),
@@ -65,7 +71,8 @@ impl<'a> Watch<'a> {
             columns: &program.columns,
             scene,
             label: program.scene_label(scene),
-            deep,
+            deep: views.iter().any(|view| view.camera3d.is_some()),
+            aimed: views.get(scene).is_none_or(|view| view.aimed),
             steps: program.steps(scene),
         }
     }
@@ -117,14 +124,24 @@ impl<'a> Watch<'a> {
                 self.placeless(what, "Transform2d::at(x, y)", handle, idle, lines);
             }
         }
-        if self.deep && !self.has::<Transform3d>(handle) {
-            for (has, what) in [
-                (self.has::<Model>(handle), "Model"),
-                (self.has::<Light3d>(handle), "Light3d"),
-            ] {
-                if has {
-                    self.placeless(what, "Transform3d::at(x, y, z)", handle, idle, lines);
-                }
+        for (has, what, instead) in [
+            (self.has::<Model>(handle), "Model", "a Sprite or a Shape2d"),
+            (self.has::<Light3d>(handle), "Light3d", "a Light2d"),
+        ] {
+            if !has {
+                continue;
+            }
+            if !self.deep {
+                lines.extend(idle.once(what, self.scene, || {
+                    format!(
+                        "{what}: {} has one, and a 2D scene shows none. Give it {instead}, or make the scene 3D: {CAMERA}",
+                        self.who(handle)
+                    )
+                }));
+            } else if !self.has::<Transform3d>(handle) {
+                self.placeless(what, "Transform3d::at(x, y, z)", handle, idle, lines);
+            } else if !self.aimed {
+                self.unaimed("a model or a lamp", idle, lines);
             }
         }
         if self.has::<Collider3d>(handle) && !self.has::<Transform3d>(handle) {
@@ -141,6 +158,31 @@ impl<'a> Watch<'a> {
             && !self.has::<Transform3d>(handle)
         {
             self.placeless("Collider2d", "Transform2d::at(x, y)", handle, idle, lines);
+        }
+    }
+
+    /// Say that a 3D scene has something to show and no camera pointed at it.
+    fn unaimed(&self, what: &str, idle: &mut Idle, lines: &mut Vec<String>) {
+        lines.extend(idle.once("Camera3d", self.scene, || {
+            format!(
+                "Camera3d: {} has {what} to show and no camera, so its pictures look up at the sky. {CAMERA}",
+                named(self.label)
+            )
+        }));
+    }
+
+    /// Say that a level is built for pictures that cannot show it.
+    fn level(&self, shown: bool, ground: bool, idle: &mut Idle, lines: &mut Vec<String>) {
+        if !self.deep && shown {
+            lines.extend(idle.once("LevelMut3d", self.scene, || {
+                format!(
+                    "LevelMut3d: {} builds a 3D level, and no scene of the game is 3D, so none of it is drawn. {CAMERA}",
+                    named(self.label)
+                )
+            }));
+        } else if self.deep && !self.aimed && (shown || ground) {
+            let what = if shown { "a 3D level" } else { "a ground" };
+            self.unaimed(what, idle, lines);
         }
     }
 
@@ -218,13 +260,17 @@ impl TestGame {
             return lines;
         }
         let scene = self.authority.state.scene;
-        let watch = Watch::of(
-            &self.authority.program,
-            &self.runtime,
-            scene,
-            self.views.iter().any(|view| view.camera3d.is_some()),
-        );
+        let watch = Watch::of(&self.authority.program, &self.runtime, scene, &self.views);
         let idle = &mut self.idle;
+        // A program built without `play`, such as a match's own host, has no picture to miss.
+        if cfg!(feature = "play") && !(watch.deep && watch.aimed) {
+            let level = &self.authority.state.level3d.recipe;
+            let ground = self
+                .views
+                .get(scene)
+                .is_some_and(|view| view.ground.is_some());
+            watch.level(level.drawn().next().is_some(), ground, idle, &mut lines);
+        }
         let mut look = |handle| {
             watch.entity(handle, idle, &mut lines);
             watch.body(handle, idle, &mut lines);
@@ -265,7 +311,7 @@ impl TestGame {
         let mut lines = Vec::new();
         let state = &self.authority.state;
         let program = &self.authority.program;
-        let watch = Watch::of(program, &self.runtime, state.scene, false);
+        let watch = Watch::of(program, &self.runtime, state.scene, &self.views);
         let world = self.runtime.read();
         let looks = self.screen.looks.borrow();
         let speaker = self.screen.speaker.borrow();

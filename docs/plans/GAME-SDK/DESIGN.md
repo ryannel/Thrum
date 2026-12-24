@@ -39,7 +39,7 @@ can be found by `thrum check` without a window.
 these that can see it. `scene/check.rs` refuses at boot what no game means, such as a phase its scene never declares or
 a setting of the other kind of scene. `scene/check/unread.rs` lists what is right in some games, such as an event nobody
 hears yet, and `thrum check` prints it as notes. `game/idle.rs` says once, in the log of a game being made and in a test
-screen's `diagnostics`, what only the running world shows, such as an entity that no picture draws. A player's copy
+screen's `diagnostics`, what only the running world shows, such as an entity or a level that no picture draws. A player's copy
 looks for none of it.
 
 **There is one running game type.** `TestGame` is what a test steps, what the shells host (`RunningGame` in

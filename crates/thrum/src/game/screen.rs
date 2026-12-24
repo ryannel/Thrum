@@ -16,6 +16,9 @@ pub(super) struct SceneView {
     pub(super) shader: Option<crate::ShaderAsset>,
     pub(super) camera: crate::Camera2d,
     pub(super) camera3d: Option<crate::Camera3d>,
+    /// Whether the scene names its `Camera3d` or a frame function aims it. A 3D game shows any
+    /// other scene over the sky.
+    pub(super) aimed: bool,
     pub(super) sky: crate::Sky,
     pub(super) ground: Option<crate::Ground>,
     pub(super) acoustics: crate::Acoustics,

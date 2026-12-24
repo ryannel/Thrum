@@ -379,7 +379,7 @@ note: event Bump is sent, and no rule or frame function reads it. Read it with E
 
 What can never do anything is refused instead, such as a rule for a phase of another scene
 ([T0219](errors.md)) or a background colour in a 3D scene ([T0221](errors.md)). What only shows once the
-game runs is said once in its log and in a test screen's `diagnostics`: an entity that no picture shows, a
+game runs is said once in its log and in a test screen's `diagnostics`: an entity or a 3D level that no picture shows, a
 body in a scene that never steps, a dressing on an entity without the look it dresses, or a command that no
 rule reads.
 

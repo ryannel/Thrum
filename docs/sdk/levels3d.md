@@ -31,10 +31,14 @@ fn build(mut level: LevelMut3d) {
 }
 
 fn yard(scene: &mut Scene) {
+    scene.camera(Camera3d::looking_at([0.0, 8.0, 14.0], [0.0, 1.0, 0.0]));
     scene.ground(Ground::flat().on(GROUND));
     scene.on_enter(build);
 }
 ```
+
+Only a scene with a `Camera3d` shows its level. Without one, or in a 2D game, the level is solid and not
+drawn, and `thrum check` and the log say so.
 
 A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that

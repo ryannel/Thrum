@@ -926,7 +926,7 @@ note: event Bump is sent, and no rule or frame function reads it. Read it with E
 
 What can never do anything is refused instead, such as a rule for a phase of another scene
 ([T0219](errors.md)) or a background colour in a 3D scene ([T0221](errors.md)). What only shows once the
-game runs is said once in its log and in a test screen's `diagnostics`: an entity that no picture shows, a
+game runs is said once in its log and in a test screen's `diagnostics`: an entity or a 3D level that no picture shows, a
 body in a scene that never steps, a dressing on an entity without the look it dresses, or a command that no
 rule reads.
 
@@ -3874,10 +3874,14 @@ fn build(mut level: LevelMut3d) {
 }
 
 fn yard(scene: &mut Scene) {
+    scene.camera(Camera3d::looking_at([0.0, 8.0, 14.0], [0.0, 1.0, 0.0]));
     scene.ground(Ground::flat().on(GROUND));
     scene.on_enter(build);
 }
 ```
+
+Only a scene with a `Camera3d` shows its level. Without one, or in a 2D game, the level is solid and not
+drawn, and `thrum check` and the log say so.
 
 A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
@@ -5364,7 +5368,7 @@ fn animate(heroes: Query<'_, (Entity, &Hero)>, mut shown: Shown<'_, Sprite>) {
 
 A frame function sees where things are drawn as `Pose2d`: the place between the last two ticks that
 the picture shows, in plain `f32`. Ask for `&Pose2d` in a frame function's query where a rule would ask
-for `&Transform2d`. `cut` is true in the first picture after a jump, such as a teleport, when the
+for `&Transform2d`, which a frame function's query refuses. `cut` is true in the first picture after a jump, such as a teleport, when the
 picture didn't slide the thing across.
 
 ```rust
@@ -9008,8 +9012,11 @@ fn halfway(start: Num, end: Num) -> Num {
 
 Notice:
 
-- Arithmetic takes a `Num` or anything that becomes one, on either side: `fall.speed.max(-40)`,
-  `3 - fall.speed`, `fall.speed *= 0.5` and `body.position.y < 0`.
+- Arithmetic takes anything that becomes a `Num` on the right of one, and a written number or an `i32` on
+  the left too: `fall.speed.max(-40)`, `3 - fall.speed`, `fall.speed *= 0.5` and `body.position.y < 0`.
+  Any other count, such as a `u32`, goes on the right: `speed * count`.
+- A sum needs a `Num` in each step. In `for row in 0..5`, `row * 0.5` is a whole number times a decimal,
+  which Rust refuses: write `row * num(0.5)`.
 - `speeds.sum::<Num>()` adds an iterator of `Num`s up, and `Vec2` and `Vec3` add up the same way.
 - `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `clamp`, `lerp`, `sign` and `powi` are the
   portable operations. There is no `sin` or `cos` on `Num`; turn an `Angle` instead (below).
@@ -9495,7 +9502,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0218 | A frame function takes a screen value that nothing in the game shows or hears: `Screen<Acoustics>` in a scene that does not say its acoustics, or the camera or sky of the other kind of scene. | Add what the message names, such as `scene.acoustics(Acoustics::open())` ([sound](sound.md)), or take the value of this kind of scene. |
 | T0219 | A rule, a frame function or a move names a phase that its scene never declares, or the scene names a phase and no first one. | Name the first phase with `scene.phases(..)`, and declare a phase with fields with `scene.phase(..)` ([rules](rules.md#split-a-scene-into-phases)). |
 | T0220 | A phase says `.then(..)` or `.then_run(..)` and never how long it lasts. | Say its length first, with `.lasts(seconds(3))`, or leave the phase from a rule with `go_to`. |
-| T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader, particle limit or `Draw2d` in a 3D game, a `Look` or `Shown<Model>` in a 2D one, or physics settings with no step. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
+| T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader, particle limit or `Draw2d` in a 3D game, a `Look` or `Shown<Model>` in a 2D one, or physics settings that no step, rule or frame function reads. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
 | T0222 | A camera follows my character, or a control line steers one, and the scene gives no player a character. | Add `scene.players().spawn(..)` ([input](input.md)), or hand an entity over from a rule with `PlayersMut`. |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
 | T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
