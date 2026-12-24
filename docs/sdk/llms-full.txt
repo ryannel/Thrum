@@ -4419,7 +4419,10 @@ is refused with "store is locked by another cooker".
 `thrum shot frame.png` starts the game off the screen, plays three quarters of a second and saves that
 picture as `frame.png`. The path is read from the folder the command runs in, and the folders it
 names are made, so `thrum shot target/shots/title.png` works in a new game. A path it can't write
-fails with the whole path and the system's reason. It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene,
+fails with the whole path and the system's reason.
+`--size 1170x2532 --density 3` takes the picture a phone would show, so a menu can be looked at on every
+screen the game is played on; without them it is 960 by 540 pixels on a display of one pixel to a point.
+It takes `--scene` and `--replay` like `thrum run`, so a picture can show any scene,
 or a recording three quarters of a second in. A recording a test saved replays the same way as one
 `--record` made, so a test that walks the player somewhere and saves its run sets up the picture:
 `thrum shot frame.png --replay target/walk.run`. Like `thrum run`, it cooks new or changed art first. To picture a later tick of a recording, such as one a
@@ -4429,6 +4432,7 @@ test saved, use `thrum trace target/survival.run --tick 150 --pictures target/tr
 ```sh
 thrum shot frame.png
 thrum shot results.png --scene Results
+thrum shot phone.png --size 1170x2532 --density 3
 ```
 
 ## Keep saves in another folder
@@ -4962,14 +4966,80 @@ fn status(mut ui: Ui<'_>, run: Res<'_, Run>, frame: Frame) {
 }
 ```
 
+## Say what is there, and where
+
+A frame function describes groups in nine places: `ui.top_left`, `ui.top_center`, `ui.center`,
+`ui.bottom_right` and the others. The SDK sets them. You need to say nothing for these to hold:
+
+- A line takes the width it needs. Past about sixty letters it wraps, balanced where it is centred.
+- Nothing is cut or covered. Two groups in one place stand one under the other, a middle group moves
+  past one beside it, and groups too tall for one picture are set smaller.
+- Text keeps its share of the picture: 16 points of a wide picture's 720 from top to bottom, or of a
+  tall one's 420 across. It never falls below what reads on the display in hand.
+- Letters are drawn at the size they are shown, so a banner on a 4K screen is as sharp as a caption.
+
+`ui.text`, `ui.title` and `ui.banner` say how much a line matters. A `Style` can name a size from the
+same scale:
+
+| Size | Points | For |
+|---|---|---|
+| `Size::Small` | 13 | a credit, a footnote |
+| `Size::Text` | 16 | `ui.text`: hints, status, captions |
+| `Size::Large` | 20 | a score, a line to read first |
+| `Size::Title` | 28 | `ui.title`: a menu's name |
+| `Size::Banner` | 56 | `ui.banner`: a level's name, a win |
+| `Size::Poster` | 96 | a page's title: the name of the game |
+
+A group with a banner stands on the scene with no panel, and its letters cast a soft shadow. A banner
+too wide for a phone is drawn smaller before it wraps.
+
+To see a screen as another display shows it, ask for the picture:
+
+```sh
+thrum shot target/wide.png --size 1920x1080
+thrum shot target/phone.png --size 1170x2532 --density 3
+```
+
+## Choose how it all looks
+
+Every panel, button, prompt and bar takes its look from one `Theme`, set on the game. Name what should
+differ from the SDK's own look and leave the rest:
+
+```rust
+use thrum::prelude::*;
+
+fn game() -> Game {
+    Game::new("Lanterns")
+        .theme(
+            Theme::new()
+                .ink(Color::hex(0xfff3e0))
+                .accent(Color::hex(0xffb347))
+                .panel(Color::hex(0x24160f))
+                .border(2.0, Color::hex(0x8a5a34))
+                .corner(4.0),
+        )
+        .scene(|scene: &mut Scene| { scene.each_frame(status); })
+}
+
+fn status(mut ui: Ui<'_>) {
+    ui.top_left(|ui| ui.text("Lanterns 3 of 8"));
+}
+```
+
+`.padding(points)` sets the space inside a panel and `.scale(1.25)` draws the whole interface larger,
+which is worth offering as a setting. `.font(include_bytes!("../assets/Nunito.ttf"))` sets every text
+in your own TrueType or OpenType file, and `.heading_font(..)` gives titles, buttons and keys another.
+A picture drawn while you edit the theme takes it at the next reload.
+
 ## Style a line and fade it in
 
-`ui.text` and `ui.title` return a `TextView`. Call `.style(s)` on it to give that line a `Style` for
-this picture: `.color(c)`, `.alpha(a)` from 0 to 1, `.align(Align::Center)` or `Align::Right`,
-`.size(Size::Title)` or `Size::Text`, `.tabular()` for digits that keep their width, and
-`.panel(Panel::None)` or `.panel(Panel::Color(c))` in place of the default dark panel. A line with no
-style is drawn as before. `ui.styled(s, |ui| ..)` gives a style to every text and title described
-inside it; a control's label, a bar, a prompt and a modal's title keep their looks.
+`ui.text`, `ui.title` and `ui.banner` return a `TextView`. Call `.style(s)` on it to give that line a
+`Style` for this picture: `.color(c)`, `.alpha(a)` from 0 to 1, `.align(Align::Left)`, `Align::Center`
+or `Align::Right`, `.size(Size::Large)`, `.tabular()` for digits that keep their width, and
+`.panel(Panel::None)` or `.panel(Panel::Color(c))` in place of the theme's panel. Text is centred in
+the middle column, a modal and a page, and at the left elsewhere, unless a style says otherwise.
+`ui.styled(s, |ui| ..)` gives a style to every text and title described inside it; a control's label,
+a bar, a prompt and the title of a modal or page keep their looks.
 
 A style lasts one picture, so a line fades when a frame function sets its opacity from a clock the
 world already keeps. Start a `Timer` in a rule and read its fraction in the frame:
@@ -4997,13 +5067,12 @@ fn begin(tick: Tick, mut story: ResMut<'_, Story>) {
 
 fn title(mut ui: Ui<'_>) {
     ui.top_center(|ui| {
-        ui.title("The Long Tide")
-            .style(Style::new().color(GOLD).align(Align::Center).panel(Panel::None));
+        ui.banner("The Long Tide").style(Style::new().color(GOLD));
     });
 }
 
 fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame) {
-    let line = Style::new().align(Align::Center).panel(Panel::None);
+    let line = Style::new().panel(Panel::None);
     ui.bottom_center(|ui| {
         ui.text("The lamps went out one by one.")
             .style(line.alpha(frame.fraction(&story.shown)));
@@ -5017,12 +5086,33 @@ fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame) {
   opacity over black shows as 188 of 255, not 128, and a fading line keeps its hue.
 - Alignment places the line's advance box, so the ink of a centred line stands off its place by the
   side bearings of its first and last letters.
-- What is described later is drawn over what is described earlier, so a caption described after the
-  status display covers its panel where they overlap.
-- The SDK's font draws the Latin letters of Western and Central Europe and common punctuation, the
-  middle dot among them. A character it lacks draws as an empty box.
+- The SDK's font, Roboto, draws Latin with its accents, Greek, Cyrillic, Vietnamese, currency signs,
+  common punctuation and the arrows. A character it lacks draws as an empty box, so a game in another
+  script brings a font that has it.
 - `screen.texts()` in a test lists each text in the picture as a `ShownText`, with its colour,
   opacity, alignment, size, digits and panel; [Test a game](testing.md) shows the test screen.
+- `screen.cut_text([1170, 2532])?` names each text with a part outside a picture of that size, which
+  only happens when a screen says far too much at once. A game that runs says the same on the console.
+  Hold every screen to it at the sizes you ship:
+
+```rust
+use thrum::prelude::*;
+
+fn hint(mut ui: Ui<'_>) {
+    ui.bottom_center(|ui| ui.text("Push the weight onto the plate to open the gate"));
+}
+
+#[test]
+fn nothing_is_cut_on_any_screen() {
+    let mut game = Game::new("Rollaway")
+        .scene(|scene: &mut Scene| { scene.each_frame(hint); })
+        .test()
+        .unwrap();
+    for size in [[960, 540], [1920, 1080], [3840, 2160], [1170, 2532], [2532, 1170]] {
+        assert!(game.screen().cut_text(size).unwrap().is_empty());
+    }
+}
+```
 
 ## Pause and resume
 
@@ -5144,9 +5234,13 @@ follows the player's own bindings after a remap. See
 
 ## Make a title page and result page
 
-Use scenes for whole pages. Set `accepts` on a scene that lets its screen start or restart play.
-Rules end the run through `Scenes`, passing the score to the result scene. The result retains that
-value until Play again requests a new run.
+`ui.page` takes the whole screen for a title page, a result page or an ending. Its title is a poster,
+and what follows stands under it on the scene, which darkens a little so that everything reads. It
+holds the keys, the pad and the pointer as a modal does, so its buttons work with all three at once.
+
+Use a scene for each page. Set `accepts` on a scene that lets its screen start or restart play. Rules
+end the run through `Scenes`, passing the score to the result scene, which keeps it until Play again
+asks for a new run. This is the frame of a whole game, with the same island behind each page:
 
 ```rust
 use thrum::prelude::*;
@@ -5156,47 +5250,85 @@ struct Title;
 #[derive(Scene)]
 struct Play;
 #[derive(Scene)]
-struct Results { points: u32 }
+struct Results { embers: u32, time: Seconds }
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Pad::LEFT_STICK)]
+    step: Stick,
+    #[bind(Key::Space, Pad::SOUTH)]
+    jump: Button,
+}
+
+const FLAME: Color = Color::hex(0xffb347);
 
 fn game() -> Game {
-    Game::new("Courier").scene(title).scene(play).scene(results)
+    Game::new("Beacon")
+        .theme(Theme::new().accent(FLAME))
+        .scene(title)
+        .scene(play)
+        .scene(results)
 }
 
 fn title(scene: &mut Scene<Title>) {
     scene.accepts::<Play>();
-    scene.each_frame(start);
+    island(scene);
+    scene.each_frame(front);
 }
 
-fn start(mut ui: Ui<'_>, mut request: Request<'_>) {
-    ui.modal("Courier", |ui| {
+fn front(mut ui: Ui<'_>, mut request: Request<'_>) {
+    ui.page("Beacon", |ui| {
+        ui.text("Carry five embers up the ridge before the Sun goes down");
         if ui.button("Play").clicked() {
             request.scene(Play);
         }
+        ui.prompt(Walk::STEP).caption("Walk");
+        ui.prompt(Walk::JUMP).caption("Jump");
     });
 }
 
 fn play(scene: &mut Scene<Play>) {
+    island(scene);
     scene.rules(finish);
 }
 
 fn finish(tick: Tick, mut scenes: Scenes<'_>) {
     if tick.in_scene() >= seconds(10) {
-        scenes.go_to(Results { points: 12 });
+        scenes.go_to(Results { embers: 5, time: tick.in_scene() });
     }
 }
 
 fn results(scene: &mut Scene<Results>) {
     scene.accepts::<Play>();
+    island(scene);
     scene.each_frame(score);
 }
 
 fn score(mut ui: Ui<'_>, result: Res<'_, Results>, mut request: Request<'_>) {
-    ui.modal("Run complete", |ui| {
-        ui.text(format!("Points {}", result.points));
+    ui.page("Beacon lit", |ui| {
+        ui.time(result.time.num().f32()).style(Style::new().size(Size::Banner).color(FLAME));
+        ui.text(format!("{} embers carried", result.embers));
         if ui.button("Play again").clicked() {
             request.scene(Play);
         }
     });
+}
+
+/// The same place behind every page.
+fn island<S: thrum::SceneType>(scene: &mut Scene<S>) {
+    scene.sky(Sky::clear().sun(14.0, 120.0));
+    scene.ground(Ground::flat().material(Material::matte(Color::hex(0x0f4a57)).roughness(0.15)));
+    scene.camera(Camera3d::looking_at([5.0, 2.2, 11.0], [0.0, 2.8, 0.0]));
+    scene.on_enter(build);
+}
+
+fn build(mut entities: Entities<'_>) {
+    for (x, height, z) in [(-4, 3, -5), (0, 5, -8), (4, 2, -4)] {
+        entities.spawn((
+            Transform3d::at(x, Num::from(height) / 2, z),
+            Model::cuboid(3, height, 3).material(Material::matte(Color::hex(0xd8583a))),
+        ));
+    }
 }
 ```
 
@@ -13816,7 +13948,7 @@ Only if the structural edit pool is poisoned.
 pub fn insert<T: WritableComponent>(&mut self, entity: Entity, value: T)
 ```
 
-Insert or replace a component.
+Insert or replace a component. An entity spawned earlier in the same rule is born with it.
 ```rust
 use thrum::{Component, Entities, Entity};
 #[derive(Component)] struct Health(u32);
@@ -13829,7 +13961,8 @@ fn heal(mut entities: Entities, entity: Entity) { entities.insert(entity, Health
 pub fn remove<T: WritableComponent>(&mut self, entity: Entity)
 ```
 
-Remove a component from an entity when the rule finishes.
+Remove a component from an entity when the rule finishes. An entity spawned earlier in the
+same rule is born without it.
 ```rust
 use thrum::{Component, Entities, Entity};
 #[derive(Component)] struct Wounded;
@@ -15001,6 +15134,18 @@ Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, a
 
 ```rust
 let _builder = builder.look(Look::standard().reflections(false));
+```
+
+### `Game::theme`
+
+```rust
+pub fn theme(self, theme: Theme) -> Self
+```
+
+Choose how the interface looks: every panel, button, prompt, bar and line of text. It has `Theme::new()` unless set.
+
+```rust
+let _builder = builder.theme(Theme::new().corner(4.0));
 ```
 
 ### `Game::tick_rate`
@@ -17389,7 +17534,7 @@ Implements `Clone`, `Default`, `PartialEq`.
 pub struct Modal<'a>(_);
 ```
 
-Options for a modal declared by a frame function.
+Options for a modal or a page declared by a frame function.
 
 ```rust
 fn show(mut ui: thrum::Ui) { ui.modal("Choice", |_| {}).pausing(); }
@@ -18872,6 +19017,18 @@ Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, a
 let _builder = builder.look(Look::standard().reflections(false));
 ```
 
+### `NewGame::theme`
+
+```rust
+pub fn theme(self, theme: Theme) -> Self
+```
+
+Choose how the interface looks: every panel, button, prompt, bar and line of text. It has `Theme::new()` unless set.
+
+```rust
+let _builder = builder.theme(Theme::new().corner(4.0));
+```
+
 ### `NewGame::tick_rate`
 
 ```rust
@@ -19644,7 +19801,7 @@ pub enum Panel {
 }
 ```
 
-What is drawn behind a line of interface text in place of the default dark panel.
+What is drawn behind a line of interface text in place of the theme's panel.
 
 ```rust
 let over_the_scene = thrum::Style::new().panel(thrum::Panel::None);
@@ -24711,12 +24868,21 @@ fn find(hero: Single<(Entity, &Hero)>) -> Entity { hero.into_inner().0 }
 
 ```rust
 pub enum Size {
+    Small,
     Text,
+    Large,
     Title,
+    Banner,
+    Poster,
 }
 ```
 
-The size of a line of interface text: one of the SDK font's two cooked sizes.
+The size of a line of interface text, from a scale made to be used together.
+
+Sizes are in points, sixteen of which are the height of ordinary text. A point grows with the
+picture, so text takes the same share of a phone, a laptop and a television, and never falls
+below what reads on the display in hand. A banner or a poster too wide for the picture is drawn
+smaller, down to the size of a title, before it wraps.
 
 ```rust
 let heading = thrum::Style::new().size(thrum::Size::Title);
@@ -25916,7 +26082,7 @@ let score = thrum::Style::new().tabular();
 pub const fn panel(self, panel: Panel) -> Self
 ```
 
-Draw this behind the text in place of the default dark panel.
+Draw this behind the text in place of the theme's panel.
 
 ```rust
 let bare = thrum::Style::new().panel(thrum::Panel::None);
@@ -28557,6 +28723,33 @@ the last submitted interface.
 fn ready(screen: &mut thrum::TestScreen) -> bool { screen.has_text("Ready") }
 ```
 
+### `TestScreen::cut_text`
+
+```rust
+pub fn cut_text(&mut self, size: [u32; 2]) -> Result<Vec<String>>
+```
+
+The texts of the current interface with a part outside a picture of this size, in output
+pixels. A line wraps and a crowded column is set smaller before anything is cut, so a text
+is only here when the screen says far too much at once. Hold every screen of a game to
+this at the smallest size it is played at.
+
+```rust
+use thrum::{Game, Scene, Ui};
+fn hint(mut ui: Ui) {
+    ui.bottom_center(|ui| { ui.text("Roll with WASD to the chequered flag"); });
+}
+let mut game = Game::new("Room")
+    .scene(|scene: &mut Scene| { scene.each_frame(hint); })
+    .test()?;
+for size in [[960, 540], [1170, 2532], [3840, 2160]] {
+    assert!(game.screen().cut_text(size)?.is_empty());
+}
+```
+
+#### Errors
+Reports a frame function that fails, or a theme whose font cannot be read.
+
 ### `TestScreen::texts`
 
 ```rust
@@ -29021,6 +29214,159 @@ use thrum::prelude::*;
 fn title(mut ui: Ui) {
     ui.top_center(|ui| ui.title("Chapter One").style(Style::new().color(Color::rgb(1.0, 0.7, 0.2))));
 }
+```
+
+## `thrum::Theme`
+
+```rust
+pub struct Theme {
+    /* private fields */
+}
+```
+
+How every panel, button, prompt, bar and line of text in a game's interface looks.
+
+A game that sets no theme has [`Theme::new`]. Name only what should differ, once, on the game.
+Lengths are in points, sixteen of which are the height of ordinary text, so they keep their
+proportion on a phone, a laptop and a television.
+
+```rust
+use thrum::prelude::*;
+let game = Game::new("Rollaway")
+    .theme(Theme::new().accent(Color::hex(0xffb03a)).corner(4.0))
+    .scene(|_: &mut Scene| {});
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Theme::new`
+
+```rust
+pub const fn new() -> Self
+```
+
+The look a game has until it says otherwise: pale text on dark, slightly clear panels with
+round corners and a thin light border, and a sky-blue accent.
+
+```rust
+assert_eq!(thrum::Theme::new(), thrum::Theme::default());
+```
+
+### `Theme::ink`
+
+```rust
+pub const fn ink(self, color: Color) -> Self
+```
+
+The colour of text that names none. A card's second line is the same colour, fainter.
+
+```rust
+let theme = thrum::Theme::new().ink(thrum::Color::hex(0xfff6e6));
+```
+
+### `Theme::accent`
+
+```rust
+pub const fn accent(self, color: Color) -> Self
+```
+
+The colour of what is alive: the chosen button and the filled part of a bar. Text on it
+turns dark or pale, whichever reads.
+
+```rust
+let theme = thrum::Theme::new().accent(thrum::Color::hex(0xffb03a));
+```
+
+### `Theme::panel`
+
+```rust
+pub const fn panel(self, color: Color) -> Self
+```
+
+The colour of the panels behind text, its alpha their opacity. Text over play needs a panel
+that is nearly opaque to read against a bright sky.
+
+```rust
+let theme = thrum::Theme::new().panel(thrum::Color::hex(0x10233f));
+```
+
+### `Theme::border`
+
+```rust
+pub const fn border(self, width: f32, color: Color) -> Self
+```
+
+The line round panels and buttons, in points. A width of 0 draws none.
+
+```rust
+let theme = thrum::Theme::new().border(2.0, thrum::Color::hex(0xffd9a0));
+```
+
+### `Theme::corner`
+
+```rust
+pub const fn corner(self, points: f32) -> Self
+```
+
+How round the corners of panels and buttons are, in points. 0 is square, and more than half
+a button's height makes it a pill.
+
+```rust
+let square = thrum::Theme::new().corner(0.0);
+```
+
+### `Theme::padding`
+
+```rust
+pub const fn padding(self, points: f32) -> Self
+```
+
+The space between a panel's edge and its text, in points. A menu's panel has half as much again.
+
+```rust
+let roomy = thrum::Theme::new().padding(20.0);
+```
+
+### `Theme::scale`
+
+```rust
+pub const fn scale(self, times: f32) -> Self
+```
+
+Draw the whole interface this many times larger, from a half to three. Offer it as a setting
+for players who need larger text.
+
+```rust
+let large = thrum::Theme::new().scale(1.25);
+```
+
+### `Theme::font`
+
+```rust
+pub const fn font(self, file: &'static [u8]) -> Self
+```
+
+Set every text in this font, a TrueType or OpenType file kept with the game. Titles and
+button labels take it too, drawn a little heavier, unless [`Theme::heading_font`] names
+another. A file that is not a font is refused when the game starts, and a text with a
+character the font lacks is set in the SDK's own.
+
+```rust
+// const NUNITO: &[u8] = include_bytes!("../assets/Nunito.ttf");
+let theme = thrum::Theme::new().font(NUNITO);
+```
+
+### `Theme::heading_font`
+
+```rust
+pub const fn heading_font(self, file: &'static [u8]) -> Self
+```
+
+Set titles, banners, button labels and keys in this font, as it is drawn in the file.
+
+```rust
+// const BUNGEE: &[u8] = include_bytes!("../assets/Bungee.ttf");
+let theme = thrum::Theme::new().heading_font(BUNGEE);
 ```
 
 ## `thrum::Tick`
@@ -29982,6 +30328,26 @@ Describe an exclusive interface over play.
 fn show(mut ui: thrum::Ui) { ui.modal("Pause", |ui| ui.text("Paused")).pausing(); }
 ```
 
+### `Ui::page`
+
+```rust
+pub fn page<R>(&mut self, title: impl Into<String>, content: impl FnOnce(&mut Ui<'a>) -> R) -> Modal<'_>
+```
+
+Describe a whole screen over play: a title page, a result page, an ending. The title is a
+poster and what follows stands under it with no panel, over the scene a little darkened.
+It holds the controls as a modal does.
+
+```rust
+use thrum::prelude::*;
+fn title(mut ui: Ui) {
+    ui.page("Rollaway", |ui| {
+        ui.text("Roll to the chequered flag");
+        if ui.button("Play").clicked() { /* ask for the first level */ }
+    });
+}
+```
+
 ### `Ui::styled`
 
 ```rust
@@ -30026,6 +30392,24 @@ Place a heading in the current group.
 
 ```rust
 fn show(mut ui: thrum::Ui) { ui.title("Results"); }
+```
+
+### `Ui::banner`
+
+```rust
+pub fn banner(&mut self, text: impl Into<String>) -> TextView<'a>
+```
+
+Place words to read from across the room in the current group: a level's name, a win. A
+group with a banner stands on the scene with no panel, its other texts too.
+
+```rust
+fn show(mut ui: thrum::Ui) {
+    ui.top_center(|ui| {
+        ui.banner("Beacon lit");
+        ui.text("Every ember found");
+    });
+}
 ```
 
 ### `Ui::bar`

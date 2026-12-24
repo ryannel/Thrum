@@ -38,14 +38,80 @@ fn status(mut ui: Ui<'_>, run: Res<'_, Run>, frame: Frame) {
 }
 ```
 
+## Say what is there, and where
+
+A frame function describes groups in nine places: `ui.top_left`, `ui.top_center`, `ui.center`,
+`ui.bottom_right` and the others. The SDK sets them. You need to say nothing for these to hold:
+
+- A line takes the width it needs. Past about sixty letters it wraps, balanced where it is centred.
+- Nothing is cut or covered. Two groups in one place stand one under the other, a middle group moves
+  past one beside it, and groups too tall for one picture are set smaller.
+- Text keeps its share of the picture: 16 points of a wide picture's 720 from top to bottom, or of a
+  tall one's 420 across. It never falls below what reads on the display in hand.
+- Letters are drawn at the size they are shown, so a banner on a 4K screen is as sharp as a caption.
+
+`ui.text`, `ui.title` and `ui.banner` say how much a line matters. A `Style` can name a size from the
+same scale:
+
+| Size | Points | For |
+|---|---|---|
+| `Size::Small` | 13 | a credit, a footnote |
+| `Size::Text` | 16 | `ui.text`: hints, status, captions |
+| `Size::Large` | 20 | a score, a line to read first |
+| `Size::Title` | 28 | `ui.title`: a menu's name |
+| `Size::Banner` | 56 | `ui.banner`: a level's name, a win |
+| `Size::Poster` | 96 | a page's title: the name of the game |
+
+A group with a banner stands on the scene with no panel, and its letters cast a soft shadow. A banner
+too wide for a phone is drawn smaller before it wraps.
+
+To see a screen as another display shows it, ask for the picture:
+
+```sh
+thrum shot target/wide.png --size 1920x1080
+thrum shot target/phone.png --size 1170x2532 --density 3
+```
+
+## Choose how it all looks
+
+Every panel, button, prompt and bar takes its look from one `Theme`, set on the game. Name what should
+differ from the SDK's own look and leave the rest:
+
+```rust
+use thrum::prelude::*;
+
+fn game() -> Game {
+    Game::new("Lanterns")
+        .theme(
+            Theme::new()
+                .ink(Color::hex(0xfff3e0))
+                .accent(Color::hex(0xffb347))
+                .panel(Color::hex(0x24160f))
+                .border(2.0, Color::hex(0x8a5a34))
+                .corner(4.0),
+        )
+        .scene(|scene: &mut Scene| { scene.each_frame(status); })
+}
+
+fn status(mut ui: Ui<'_>) {
+    ui.top_left(|ui| ui.text("Lanterns 3 of 8"));
+}
+```
+
+`.padding(points)` sets the space inside a panel and `.scale(1.25)` draws the whole interface larger,
+which is worth offering as a setting. `.font(include_bytes!("../assets/Nunito.ttf"))` sets every text
+in your own TrueType or OpenType file, and `.heading_font(..)` gives titles, buttons and keys another.
+A picture drawn while you edit the theme takes it at the next reload.
+
 ## Style a line and fade it in
 
-`ui.text` and `ui.title` return a `TextView`. Call `.style(s)` on it to give that line a `Style` for
-this picture: `.color(c)`, `.alpha(a)` from 0 to 1, `.align(Align::Center)` or `Align::Right`,
-`.size(Size::Title)` or `Size::Text`, `.tabular()` for digits that keep their width, and
-`.panel(Panel::None)` or `.panel(Panel::Color(c))` in place of the default dark panel. A line with no
-style is drawn as before. `ui.styled(s, |ui| ..)` gives a style to every text and title described
-inside it; a control's label, a bar, a prompt and a modal's title keep their looks.
+`ui.text`, `ui.title` and `ui.banner` return a `TextView`. Call `.style(s)` on it to give that line a
+`Style` for this picture: `.color(c)`, `.alpha(a)` from 0 to 1, `.align(Align::Left)`, `Align::Center`
+or `Align::Right`, `.size(Size::Large)`, `.tabular()` for digits that keep their width, and
+`.panel(Panel::None)` or `.panel(Panel::Color(c))` in place of the theme's panel. Text is centred in
+the middle column, a modal and a page, and at the left elsewhere, unless a style says otherwise.
+`ui.styled(s, |ui| ..)` gives a style to every text and title described inside it; a control's label,
+a bar, a prompt and the title of a modal or page keep their looks.
 
 A style lasts one picture, so a line fades when a frame function sets its opacity from a clock the
 world already keeps. Start a `Timer` in a rule and read its fraction in the frame:
@@ -73,13 +139,12 @@ fn begin(tick: Tick, mut story: ResMut<'_, Story>) {
 
 fn title(mut ui: Ui<'_>) {
     ui.top_center(|ui| {
-        ui.title("The Long Tide")
-            .style(Style::new().color(GOLD).align(Align::Center).panel(Panel::None));
+        ui.banner("The Long Tide").style(Style::new().color(GOLD));
     });
 }
 
 fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame) {
-    let line = Style::new().align(Align::Center).panel(Panel::None);
+    let line = Style::new().panel(Panel::None);
     ui.bottom_center(|ui| {
         ui.text("The lamps went out one by one.")
             .style(line.alpha(frame.fraction(&story.shown)));
@@ -93,12 +158,33 @@ fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame) {
   opacity over black shows as 188 of 255, not 128, and a fading line keeps its hue.
 - Alignment places the line's advance box, so the ink of a centred line stands off its place by the
   side bearings of its first and last letters.
-- What is described later is drawn over what is described earlier, so a caption described after the
-  status display covers its panel where they overlap.
-- The SDK's font draws the Latin letters of Western and Central Europe and common punctuation, the
-  middle dot among them. A character it lacks draws as an empty box.
+- The SDK's font, Roboto, draws Latin with its accents, Greek, Cyrillic, Vietnamese, currency signs,
+  common punctuation and the arrows. A character it lacks draws as an empty box, so a game in another
+  script brings a font that has it.
 - `screen.texts()` in a test lists each text in the picture as a `ShownText`, with its colour,
   opacity, alignment, size, digits and panel; [Test a game](testing.md) shows the test screen.
+- `screen.cut_text([1170, 2532])?` names each text with a part outside a picture of that size, which
+  only happens when a screen says far too much at once. A game that runs says the same on the console.
+  Hold every screen to it at the sizes you ship:
+
+```rust
+use thrum::prelude::*;
+
+fn hint(mut ui: Ui<'_>) {
+    ui.bottom_center(|ui| ui.text("Push the weight onto the plate to open the gate"));
+}
+
+#[test]
+fn nothing_is_cut_on_any_screen() {
+    let mut game = Game::new("Rollaway")
+        .scene(|scene: &mut Scene| { scene.each_frame(hint); })
+        .test()
+        .unwrap();
+    for size in [[960, 540], [1920, 1080], [3840, 2160], [1170, 2532], [2532, 1170]] {
+        assert!(game.screen().cut_text(size).unwrap().is_empty());
+    }
+}
+```
 
 ## Pause and resume
 
@@ -220,9 +306,13 @@ follows the player's own bindings after a remap. See
 
 ## Make a title page and result page
 
-Use scenes for whole pages. Set `accepts` on a scene that lets its screen start or restart play.
-Rules end the run through `Scenes`, passing the score to the result scene. The result retains that
-value until Play again requests a new run.
+`ui.page` takes the whole screen for a title page, a result page or an ending. Its title is a poster,
+and what follows stands under it on the scene, which darkens a little so that everything reads. It
+holds the keys, the pad and the pointer as a modal does, so its buttons work with all three at once.
+
+Use a scene for each page. Set `accepts` on a scene that lets its screen start or restart play. Rules
+end the run through `Scenes`, passing the score to the result scene, which keeps it until Play again
+asks for a new run. This is the frame of a whole game, with the same island behind each page:
 
 ```rust
 use thrum::prelude::*;
@@ -232,47 +322,85 @@ struct Title;
 #[derive(Scene)]
 struct Play;
 #[derive(Scene)]
-struct Results { points: u32 }
+struct Results { embers: u32, time: Seconds }
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Pad::LEFT_STICK)]
+    step: Stick,
+    #[bind(Key::Space, Pad::SOUTH)]
+    jump: Button,
+}
+
+const FLAME: Color = Color::hex(0xffb347);
 
 fn game() -> Game {
-    Game::new("Courier").scene(title).scene(play).scene(results)
+    Game::new("Beacon")
+        .theme(Theme::new().accent(FLAME))
+        .scene(title)
+        .scene(play)
+        .scene(results)
 }
 
 fn title(scene: &mut Scene<Title>) {
     scene.accepts::<Play>();
-    scene.each_frame(start);
+    island(scene);
+    scene.each_frame(front);
 }
 
-fn start(mut ui: Ui<'_>, mut request: Request<'_>) {
-    ui.modal("Courier", |ui| {
+fn front(mut ui: Ui<'_>, mut request: Request<'_>) {
+    ui.page("Beacon", |ui| {
+        ui.text("Carry five embers up the ridge before the Sun goes down");
         if ui.button("Play").clicked() {
             request.scene(Play);
         }
+        ui.prompt(Walk::STEP).caption("Walk");
+        ui.prompt(Walk::JUMP).caption("Jump");
     });
 }
 
 fn play(scene: &mut Scene<Play>) {
+    island(scene);
     scene.rules(finish);
 }
 
 fn finish(tick: Tick, mut scenes: Scenes<'_>) {
     if tick.in_scene() >= seconds(10) {
-        scenes.go_to(Results { points: 12 });
+        scenes.go_to(Results { embers: 5, time: tick.in_scene() });
     }
 }
 
 fn results(scene: &mut Scene<Results>) {
     scene.accepts::<Play>();
+    island(scene);
     scene.each_frame(score);
 }
 
 fn score(mut ui: Ui<'_>, result: Res<'_, Results>, mut request: Request<'_>) {
-    ui.modal("Run complete", |ui| {
-        ui.text(format!("Points {}", result.points));
+    ui.page("Beacon lit", |ui| {
+        ui.time(result.time.num().f32()).style(Style::new().size(Size::Banner).color(FLAME));
+        ui.text(format!("{} embers carried", result.embers));
         if ui.button("Play again").clicked() {
             request.scene(Play);
         }
     });
+}
+
+/// The same place behind every page.
+fn island<S: thrum::SceneType>(scene: &mut Scene<S>) {
+    scene.sky(Sky::clear().sun(14.0, 120.0));
+    scene.ground(Ground::flat().material(Material::matte(Color::hex(0x0f4a57)).roughness(0.15)));
+    scene.camera(Camera3d::looking_at([5.0, 2.2, 11.0], [0.0, 2.8, 0.0]));
+    scene.on_enter(build);
+}
+
+fn build(mut entities: Entities<'_>) {
+    for (x, height, z) in [(-4, 3, -5), (0, 5, -8), (4, 2, -4)] {
+        entities.spawn((
+            Transform3d::at(x, Num::from(height) / 2, z),
+            Model::cuboid(3, height, 3).material(Material::matte(Color::hex(0xd8583a))),
+        ));
+    }
 }
 ```
 
