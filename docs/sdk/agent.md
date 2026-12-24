@@ -62,14 +62,15 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 | Tool | What to ask it for |
 |---|---|
-| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
-| `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
-| `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix, what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
+| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`; [what an off-screen run leaves alone](#leave-no-trace-on-the-player) is the player's), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
+| `check` | Validate the game in this folder. `cook` first cooks new and changed assets and writes their names into `src/art.rs`. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
+| `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix (`output` is `muted` in a run without a window), what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. A value outside the range is moved to its end, and the reply gives the `value` it stored. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
+| `screen` | [Play as a player does](#play-as-a-player-does): read the texts and controls on the screen, or click, press keys and a pad, and read the screen that came of it. |
 | `input` | Hold, press, release or steer a registered action on a seat. In a paused game, supply `ticks` and then step the ticks that consume it. A press takes 1. Without `ticks` a paused game refuses the action, and a running one holds it until release. |
 | `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
@@ -84,6 +85,43 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
 | `log` | Drain coded dev-link errors since the last log read. For an engine scene, also the saved files it refuses. |
+
+## Play as a player does
+
+`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt` or a `bar`, with
+the group it is `in`, its box `at` left, top, width and height in the picture's pixels, and for a control whether it is
+`enabled` and `focused`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
+paused. So a menu can be checked without a picture.
+
+Give it something to do and it answers with the screen that came of it:
+
+| Do | Call `screen` with |
+|---|---|
+| Click a button by its label | `{"click":"Roll again"}` |
+| Pick a card by the `key` it lists | `{"choose":"high"}` |
+| Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
+| Press a pad's button, or push its stick | `{"pad":["START"]}`, `{"left_stick":[0,1],"ticks":30}` |
+| Click a place in the picture | `{"pointer":[480,270],"key":["MouseLeft"]}` |
+| See it as well | add `"picture":true` |
+
+The press goes the way a player's own does: through the menu that is open, the bindings and the
+[input context](input.md#switch-what-the-keys-do-with-an-input-context), so a button under a menu, a disabled one or
+one that is not there is refused with the reason. `pressed` says what each press did: `sampled` with the `actions` it
+worked, `activated` for a control, `passed_to_game` for one that no rule's action takes, such as a menu key that the
+screen reads itself, or why it did nothing, such as `paused_screen_ignores_new_press`.
+
+`ticks` pass as they do for a player. The clock stands before and after, and a game that has paused itself stays
+paused, so `ticks` in the reply is how many the game's clock moved. The hold that `time` and `start` put on the clock
+is the tool's alone: the game's `Pause` does not see it, and starting a new scene does not end it. Use `input` to drive
+an action by its name past the screen, on any seat, and `time` to step even a game that is paused.
+
+## Leave no trace on the player
+
+An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
+in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
+`start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
+`"sound":true` to hear it. The mix runs all the same, so `status` counts what a player would have heard. A shot
+and a trace keep their saves in memory.
 
 ## See a save in the running game
 
@@ -126,8 +164,8 @@ After each save, send `experiment` with `{}` to check the save and see
 the new submission from the same start. To manage the steps separately,
 call `reload` with `{}`, then ask for `picture`.
 The same calls work with `mac-metal` and `chrome-webgpu`.
-Set `"auto_reload":true` on `start` to check for saves before each step and
-picture. A failed save returns an error. Fix it and call `reload` again.
+Set `"auto_reload":true` on `start` to check for saves before each step,
+screen and picture. A failed save returns an error. Fix it and call `reload` again.
 Keep automatic reload off when you want to inspect the last good picture
 while the file on disk still has an error.
 
@@ -644,6 +682,7 @@ list of nested field names.
 | `settings` | — | Control declarations and values with `owner` on each control |
 | `set_setting` | `key`, `value` | Acknowledgement at the admitting tick for shared values, immediate for local values |
 | `input` | `seat`, `map`, `field`, `edit`, `ticks?` | Acknowledgement that the input was queued |
+| `screen` | `click?`, `choose?`, `key?`, `pad?`, `left_stick?`, `right_stick?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
 | `pause` | — | Acknowledgement of pause |
 | `resume` | — | Acknowledgement that resume was queued |
 | `step` | `ticks` | Acknowledgement after stepping |

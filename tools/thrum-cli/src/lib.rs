@@ -33,7 +33,7 @@ mod template;
 mod tools_page;
 mod web_tool;
 
-use args::{Action, ExportTarget, GameCommand, Mode};
+use args::{Action, Cook, ExportTarget, GameCommand, Mode};
 #[doc(hidden)]
 pub use catalog::asset_catalog;
 use command_table::{CliContext, CliRun, CommandTable, CommandTableError};
@@ -531,16 +531,19 @@ fn prepared_game<T>(
     let output = if command.trace_size.is_some() {
         // A replay needs its own store lease and process directory while the owner is running.
         output.join("mcp-trace")
-    } else if command.mcp && command.mode == Mode::Check {
+    } else if command.mcp && command.mode == Mode::Check && command.cook != Cook::All {
         output.join("mcp-check")
     } else {
         output
     };
     let assets = stages::time("cook_ms", || {
+        if command.cook == Cook::Names {
+            return catalog::Assets::name_again(directory, output.clone(), command.json);
+        }
         catalog::Assets::prepare(
             directory,
             output.clone(),
-            command.mode == Mode::Check,
+            command.mode == Mode::Check && command.cook == Cook::Refuse,
             command.json,
             legacy.and(environment.fixture.clone()),
             // A trace's replay has a store of its own, which a second trace waits for.

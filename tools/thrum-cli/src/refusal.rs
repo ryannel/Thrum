@@ -65,7 +65,7 @@ impl From<Ending> for ExitCode {
 }
 
 /// The tool's own error codes and what each means. The SDK's are the book's T codes.
-pub(crate) const CODES: [(&str, &str); 25] = [
+pub(crate) const CODES: [(&str, &str); 26] = [
     (
         "refused",
         "The message says what was refused. It fits no other code.",
@@ -156,6 +156,10 @@ pub(crate) const CODES: [(&str, &str); 25] = [
         "The file is damaged or incomplete. `reason` says how.",
     ),
     ("io-error", "A file could not be read or written."),
+    (
+        "tool-fault",
+        "An MCP tool failed on a fault in thrum itself. The session and its game go on.",
+    ),
     ("internal-error", "The tool could not write its own reply."),
 ];
 

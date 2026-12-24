@@ -297,7 +297,7 @@ them inside.
 
 **Art** goes through [the cooker](../CONTENT-LOOP/DESIGN.md). The tool writes `src/art.rs`, a constant for every sheet,
 clip, sound, track and shader (`tools/thrum-cli/src/catalog.rs`), so a misspelt asset is a compile error. A stale
-catalogue is refused by `check` and `export` (`T0612`) and rewritten by `run`. Sheets of one kind and density are packed
+catalogue is refused by `check` and `export` (`T0612`) and rewritten by `run` and by `check --cook`. Sheets of one kind and density are packed
 together. A game has seven slots, because the renderer has eight and the SDK's own shapes take one.
 
 **A level is a recipe**, a list of maps, rectangles and segments with stable piece ids (`level.rs`). The recipe is in
@@ -392,10 +392,20 @@ and a code from one list (`refusal.rs`), whether a command or an MCP tool gives 
 ### The agent link
 
 `thrum mcp` starts a game with no window, in a Mac window or in Chrome, or attaches to one already running (`mcp.rs`).
-Its game starts paused and moves only when stepped, so an agent's pictures do not depend on how fast it thinks.
+Its game starts paused and moves only when stepped, so an agent's pictures do not depend on how fast it thinks. The
+hold is the game's own pause switch, but the screen is not shown it (`ScreenState::tool_hold`), so the game's `Pause`
+means the same as for a player.
 
 - **An answer is about what was submitted.** `reload` returns after the game has drawn the new generation, so the next
   picture shows the change. A picture is the submitted frame, never a second rendering.
+- **A tool has a player's hands** (`game/dev/hands.rs`). `screen` passes a press through the pictures a player's would:
+  one shows the control, the press is routed through the interface's own hit test, the next picture's frame functions
+  read it, ticks pass unless the game itself is paused, and the answer is the screen that came of it.
+- **A run without a window leaves nothing on the player's machine.** It opens no sound output and no pad, and keeps its
+  slots in the project. The mix is pulled by the screen's clock and dropped, so its counts are still true.
+- **A picture after a jump is built up again.** A 3D picture leans on the ones before it. After four or more ticks that
+  no picture showed, the history is cut and a waiting picture is taken once it has settled, unless its costs were asked
+  for.
 - **An experiment replays one approach.** It marks, steps up to 120 ticks with up to 32 actions, takes up to 12 stills
   and rewinds. After a save, the same moment is compared with the new code.
 - An attached agent can read, step and edit, but cannot reload: the session that started the game owns its build.

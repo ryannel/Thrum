@@ -236,6 +236,23 @@ fn launch_game(
     browser: &tools_page::Browser,
     editor: bool,
 ) -> Result<AgentGame> {
+    let own_slots;
+    let command = if command.mode == Mode::Offscreen
+        && command.replay.is_none()
+        && !(command.game_args.iter()).any(|arg| arg == "--thrum-slot-directory")
+    {
+        // A run without a window keeps what it saves from one start to the next, and apart from
+        // the player's own.
+        let mut with_slots = command.clone();
+        let slots = output.join("slots").display().to_string();
+        with_slots
+            .game_args
+            .extend(["--thrum-slot-directory".into(), slots]);
+        own_slots = with_slots;
+        &own_slots
+    } else {
+        command
+    };
     let is_web = command.mode == Mode::Web;
     // Keep the same edition from compilation through admission. Data
     // saves can remain pending when the first link comes up.

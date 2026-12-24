@@ -107,6 +107,8 @@ enum Identity {
 }
 
 #[cfg(feature = "dev")]
+pub(in crate::game::play) mod hands;
+#[cfg(feature = "dev")]
 pub(in crate::game) mod trace;
 pub(in crate::game) struct Display {
     #[cfg(feature = "dev")]

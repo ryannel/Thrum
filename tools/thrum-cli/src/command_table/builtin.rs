@@ -116,9 +116,17 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
             CliEntry::builtin(
                 BuiltinCli::Check,
                 "Check the game's rules and art without running it.",
-                &[FORMAT],
+                const {
+                    &[
+                        Flag::new(
+                            "--cook",
+                            "First cook new and changed assets and write their names into src/art.rs",
+                        ),
+                        FORMAT,
+                    ]
+                },
                 &[],
-                &[(6, "thrum check [--message-format text|json]")],
+                &[(6, "thrum check [--cook] [--message-format text|json]")],
             ),
         ),
         (

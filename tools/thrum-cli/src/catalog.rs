@@ -123,6 +123,21 @@ impl Assets {
         }
     }
 
+    /// Bring `src/art.rs` up to date, and leave the store to the running game that holds it.
+    pub(crate) fn name_again(
+        directory: &Path,
+        output: PathBuf,
+        json_mode: bool,
+    ) -> crate::Result<Self> {
+        Self::describe(
+            directory,
+            directory.join("assets"),
+            output,
+            false,
+            json_mode,
+        )
+    }
+
     pub(crate) fn refresh(&self, directory: &Path, json_mode: bool) -> crate::Result<Self> {
         // The live watcher still owns cooking and publishing this store.
         Self::describe(
@@ -211,8 +226,9 @@ impl Assets {
                 return Err(diagnostic(
                     &json!({
                         "file": art, "line": 1, "column": 1,
-                        "code": "T0612", "message": "the generated asset catalog is stale",
-                        "suggested_fix": "thrum run"
+                        "code": "T0612",
+                        "message": "the generated asset catalog is stale: src/art.rs does not name what assets/ holds now",
+                        "suggested_fix": "thrum check --cook"
                     }),
                     json_mode,
                 )

@@ -956,6 +956,13 @@ pub(crate) struct Speaker {
     next_event: u64,
     #[cfg(feature = "sound")]
     pub(crate) output: Option<output::Output>,
+    /// Who hears this screen, for an output that a later change of the game brings.
+    #[cfg(all(
+        feature = "sound",
+        feature = "play",
+        any(target_os = "macos", target_os = "ios")
+    ))]
+    pub(crate) hearer: output::Hearer,
 }
 
 impl Speaker {
@@ -1007,6 +1014,8 @@ impl Speaker {
     ))]
     pub(crate) fn carry_on(&mut self, from: &mut Self) {
         self.output = from.output.take();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.hearer.clone_from(&from.hearer);
         self.unanswered = std::mem::take(&mut from.unanswered);
         self.tally = std::mem::take(&mut from.tally);
         self.next_event = from.next_event;

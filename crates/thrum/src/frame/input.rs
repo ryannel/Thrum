@@ -187,7 +187,7 @@ pub(crate) struct ScreenInput {
     /// Whether Escape gave the pointer back while an aim held it, until a click takes it again.
     freed: bool,
     heading: Angle,
-    position: [f32; 2],
+    pub(crate) position: [f32; 2],
 }
 
 impl Default for ScreenInput {

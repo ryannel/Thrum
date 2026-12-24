@@ -23,7 +23,7 @@ pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::err
         if let Some(asked) = asked {
             asked.answer(&mut output, elapsed)?;
         }
-        if output.host().world().paused() {
+        if output.host().world().paused() && !output.host().world().tool_waits() {
             let waited = Instant::now();
             output
                 .host()

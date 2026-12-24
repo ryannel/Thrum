@@ -36,6 +36,8 @@ mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
+#[cfg(feature = "dev")]
+pub(crate) use dev::hands::{Hand, Hands};
 mod input;
 mod models;
 #[cfg(feature = "multiplayer")]
