@@ -16,6 +16,7 @@ mod cpu_tests;
 #[cfg(target_os = "macos")]
 mod cross_target;
 mod device_tests;
+mod doc_tests;
 mod gpu_slot;
 mod help;
 mod lane;
@@ -67,7 +68,22 @@ pub(crate) fn cargo_command() -> Command {
 }
 
 pub(crate) fn run(program: &str, args: &[&str]) -> TaskResult {
-    let status = lane::status(command(program).args(args))?;
+    finish(command(program).args(args), program, args)
+}
+
+/// `program` with no leave to open a GPU.
+pub(crate) fn cpu_only(program: &str, args: &[&str]) -> Command {
+    let mut command = command(program);
+    command
+        .args(args)
+        .env_remove("THRUM_REQUIRE_GPU")
+        .env("THRUM_FORBID_GPU", "1");
+    command
+}
+
+/// Runs `command`, whose program and arguments a failure names.
+pub(crate) fn finish(command: &mut Command, program: &str, args: &[&str]) -> TaskResult {
+    let status = lane::status(command)?;
     if !status.success() {
         return Err(format!("{program} {} failed ({status})", args.join(" ")).into());
     }
@@ -75,24 +91,11 @@ pub(crate) fn run(program: &str, args: &[&str]) -> TaskResult {
 }
 
 pub(crate) fn run_cpu_only(program: &str, args: &[&str]) -> TaskResult {
-    let status = lane::status(
-        command(program)
-            .args(args)
-            .env_remove("THRUM_REQUIRE_GPU")
-            .env("THRUM_FORBID_GPU", "1"),
-    )?;
-    if !status.success() {
-        return Err(format!("{program} {} failed ({status})", args.join(" ")).into());
-    }
-    Ok(())
+    finish(&mut cpu_only(program, args), program, args)
 }
 
 pub(crate) fn cargo(args: &[&str]) -> TaskResult {
     run(env!("CARGO"), args)
-}
-
-pub(crate) fn cargo_cpu_only(args: &[&str]) -> TaskResult {
-    run_cpu_only(env!("CARGO"), args)
 }
 
 pub(crate) fn python_executable() -> String {
@@ -314,7 +317,11 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
     reason = "the contributor CLI reports failures to stderr before exiting with a status code"
 )]
 fn main() -> std::process::ExitCode {
-    match dispatch() {
+    let ran = doc_tests::stand_in().map_or_else(dispatch, |rustdoc| {
+        let code = rustdoc?.code().and_then(|code| u8::try_from(code).ok());
+        Ok(code.unwrap_or(1))
+    });
+    match ran {
         Ok(code) => std::process::ExitCode::from(code),
         Err(error) => {
             eprintln!("error: {error}");

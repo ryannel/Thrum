@@ -401,42 +401,6 @@ pub(crate) fn run_feature_lines(
     record.nextest(root, &args, &env)
 }
 
-/// The doc tests of `names`, or of every package that has any, with the features the workspace build
-/// gives them and those their feature line adds.
-pub(crate) fn doc_tests(
-    root: &Path,
-    graph: &Graph,
-    names: Option<&BTreeSet<String>>,
-) -> TaskResult {
-    let with_docs: BTreeSet<String> = graph
-        .packages
-        .iter()
-        .filter(|package| package.doc_tests)
-        .map(|package| package.name.clone())
-        .filter(|name| names.is_none_or(|names| names.contains(name)))
-        .collect();
-    if with_docs.is_empty() {
-        writeln!(
-            std::io::stdout().lock(),
-            "the selected packages have no doc tests"
-        )?;
-        return Ok(());
-    }
-    let mut args: Vec<String> = ["test", "--locked", "--offline", "--doc"]
-        .map(Into::into)
-        .into();
-    args.extend(package_selection(&with_docs)?);
-    for line in &MainTierList::read(root)?.features {
-        if with_docs.contains(&line.package) && !line.cpu_later {
-            args.extend(
-                line.named_features()
-                    .flat_map(|name| ["--features".into(), name]),
-            );
-        }
-    }
-    crate::cargo_cpu_only(&args.iter().map(String::as_str).collect::<Vec<_>>())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
