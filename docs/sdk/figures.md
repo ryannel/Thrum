@@ -204,7 +204,8 @@ Figure(motion: ["../motion/General.glb", "../motion/Movement.glb"], clips: ["Pic
 ```
 
 The figure takes from them the clips it walks with. `clips` lists what to ship besides, for a rule to play.
-A file named under `motion` is not made into a model of its own.
+A file named under `motion` is not made into a model of its own. One that holds motion alone and that no
+figure names stops `thrum check`, which says where to name it.
 
 Both files need the same skeleton: the same bones' names, hanging from the same bones and resting in the same
 pose. The two people may differ in size. With another skeleton the check stops with T0625 and the
