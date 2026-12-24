@@ -601,23 +601,7 @@ impl Hosted {
             last_particles: std::rc::Rc::clone(&self.last_particles),
         };
         #[cfg(target_os = "macos")]
-        if let Some(mut file) = world.window_record.as_ref() {
-            use std::io::Write;
-            let capabilities = gpu.capabilities;
-            let admitted: Vec<_> = capabilities
-                .hardware()
-                .iter()
-                .filter(|selection| selection.declined.is_none())
-                .map(|selection| selection.request.feature.name())
-                .collect();
-            let record = serde_json::json!({
-                "generation": capabilities.generation(),
-                "adapter": capabilities.adapter().name,
-                "backend": format!("{:?}", capabilities.adapter().backend),
-                "admitted": admitted,
-            });
-            writeln!(file, "capabilities {record}").map_err(rejected)?;
-        }
+        world.record(gpu.capabilities)?;
         #[cfg(target_os = "macos")]
         let governed = !self.offscreen;
         #[cfg(not(any(target_os = "macos", thrum_flat)))]
@@ -1307,6 +1291,31 @@ pub(super) struct World {
 }
 
 impl World {
+    /// Write the device's capabilities to a run's record of its window, if it keeps one.
+    #[cfg(target_os = "macos")]
+    fn record(
+        &self,
+        capabilities: &thrum_render::capabilities::DeviceCapabilities,
+    ) -> Result<(), GameError> {
+        use std::io::Write;
+        let Some(mut file) = self.window_record.as_ref() else {
+            return Ok(());
+        };
+        let admitted: Vec<_> = capabilities
+            .hardware()
+            .iter()
+            .filter(|selection| selection.declined.is_none())
+            .map(|selection| selection.request.feature.name())
+            .collect();
+        let record = serde_json::json!({
+            "generation": capabilities.generation(),
+            "adapter": capabilities.adapter().name,
+            "backend": format!("{:?}", capabilities.adapter().backend),
+            "admitted": admitted,
+        });
+        writeln!(file, "capabilities {record}").map_err(rejected)
+    }
+
     /// Whether the game stands still because its scene cannot be shown yet.
     #[cfg(target_arch = "wasm32")]
     pub(super) const fn opens(&self) -> bool {
