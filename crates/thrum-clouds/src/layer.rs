@@ -2,7 +2,7 @@
 use crate::noise::{DETAIL_PERIOD, Noise, SHAPE_PERIOD};
 use crate::{Error, WeatherMap};
 use glam::{Mat4, Vec2, Vec3};
-use thrum_cloud_model::State;
+use thrum_cloud_model::{State, Type};
 use thrum_render::{
     atmosphere::EnvironmentProducts,
     contribution::{
@@ -141,7 +141,8 @@ pub(crate) struct Uniform {
     puff_noise: [f32; 4],
     /// The camera of the history's submission, for matching retained surface stops.
     previous_camera: [f32; 4],
-    /// The share of sunlight the clouds return, then the samples in which a step doubles.
+    /// The share of sunlight the clouds return, the samples in which a step doubles, then the
+    /// share of a clear day's light that the ground is expected to get.
     look: [f32; 4],
 }
 
@@ -223,6 +224,7 @@ pub(crate) struct Layer {
     stops: Stops,
     profile_extent: [u32; 2],
     follows_extent: bool,
+    deck_light: DeckLight,
     local_volumes: bool,
     render_extent: [u32; 2],
     overlay: Option<overlay::Overlay>,
@@ -667,12 +669,12 @@ impl Layer {
             previous_camera: Vec3::from_array(previous_camera)
                 .extend(self.land_arm())
                 .to_array(),
-            look: [
-                self.quality.sunlight as f32 / 100.0,
-                self.quality.lengthen as f32,
-                0.0,
-                0.0,
-            ],
+            look: self.look(
+                kind,
+                parameters.coverage,
+                f64::from(phase[2]),
+                f64::from(sun_direction[1]),
+            ),
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));
@@ -976,11 +978,57 @@ impl Layer {
             .then_some(self.light_record)
     }
 
+    fn look(&self, kind: Type, coverage: f64, mean_cosine: f64, sun_y: f64) -> [f32; 4] {
+        let ground = match self.deck_light {
+            DeckLight::Own => 1.0,
+            DeckLight::Shared => ground_share(kind, coverage, mean_cosine, sun_y),
+        };
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a percentage and a sample count fit a float"
+        )]
+        let [sunlight, lengthen] = [self.quality.sunlight, self.quality.lengthen].map(|n| n as f32);
+        [sunlight / 100.0, lengthen, ground, 0.0]
+    }
+
     pub(crate) fn set_overlay_cadence(&mut self, slices: u32) {
         if let Some(overlay) = &mut self.overlay {
             overlay.set_cadence(slices);
         }
     }
+}
+
+/// Which light a deck is drawn with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum DeckLight {
+    /// The view's own, tuned by eye.
+    #[default]
+    Own,
+    /// The one that the sky overlay integrates for all that the deck lights.
+    Shared,
+}
+
+impl DeckLight {
+    /// The line that tells a shader which light it has.
+    fn constant(self) -> String {
+        format!("const SHARED_LIGHT: bool = {};", self == Self::Shared)
+    }
+}
+
+/// The share of a clear day's light that the weather is expected to leave the ground: what crosses
+/// a deck as thick as this kind's cells, over the part of the sky that is covered. The sky overlay
+/// measures the real one, and this stands in until its first picture.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a share narrows to a shader float"
+)]
+fn ground_share(kind: Type, coverage: f64, mean_cosine: f64, sun_y: f64) -> f32 {
+    let [least, most] = kind.depth;
+    let depth =
+        f64::midpoint(least, most) * (1.0 - f64::midpoint(kind.profile[0], kind.profile[1]));
+    let turned = (1.0 - mean_cosine) * kind.extinction() * depth;
+    let through = (2.0 / 3.0 + sun_y.max(0.0)) / (4.0 / 3.0 + turned);
+    (1.0 - coverage.clamp(0.0, 1.0) * kind.deck * (1.0 - through.min(1.0))) as f32
 }
 
 #[expect(

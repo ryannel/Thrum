@@ -34,7 +34,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     let per_pixel = SURFACE_STOPS && !all_sky;
     let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), SURFACE_STOPS);
     let clip=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
-    let camera=atmosphere.camera_altitude.xyz;let ray=normalize(clip.xyz/clip.w-camera);
+    let camera=atmosphere.camera_altitude.xyz;let ray=cloud_march_ray(normalize(clip.xyz/clip.w-camera),camera);
     let uv_y = uv + vec2(0.0, 1.0 / f32(size.y));
     let clip_y = cloud.inverse_raster * vec4(uv_y * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
     let ray_y = normalize(clip_y.xyz / clip_y.w - camera);
@@ -69,7 +69,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
             textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, 1.0));
             textureStore(front, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, -1.0));
         } else if all(depths > vec4(0.0)) {
-            textureStore(front, vec2<i32>(texel), 0, vec4(0.0));
+            textureStore(front, vec2<i32>(texel), 0, vec4(-1.0, 0.0, 0.0, 0.0));
         } else {
             for (var slot = 0u; slot < 4u; slot++) {
                 textureStore(transport, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, 1.0));
@@ -101,7 +101,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
             textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, 1.0));
             textureStore(front, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, -1.0));
         } else if all(depths > vec4(0.0)) {
-            textureStore(front, vec2<i32>(texel), 0, vec4(0.0));
+            textureStore(front, vec2<i32>(texel), 0, vec4(-1.0, 0.0, 0.0, 0.0));
         } else {
             for (var slot = 0u; slot < 4u; slot++) {
                 let stop = select(distances[slot] * 0.001, 0.0, sky[slot]);
@@ -122,6 +122,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         }
         return;
     }
+    cloud_ground = cloud_ground_share();
     let phase=cloud_phases(ray,atmosphere.sun_lux.xyz);
     let ground_sky = ground_sky_limit(ray, atmosphere.sun_lux.xyz);
     let light_angles=cloud_light_angles(-ray);
@@ -133,7 +134,8 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     let covers_disc = dot(ray, atmosphere.sun_lux.xyz) >= cos(solar_margin);
     let transmission_floor = select(0.001, 1e-8, covers_disc);
     // How bright daylight makes the clouds. Low Sun keeps its own balance.
-    let sunlight = mix(1.0, cloud.look.x, smoothstep(0.10, 0.45, atmosphere.sun_lux.y));
+    let sunlight = select(mix(1.0, cloud.look.x, smoothstep(0.10, 0.45, atmosphere.sun_lux.y)),
+        cloud.look.x, SHARED_LIGHT);
     let sun_base=sun_irradiance(vec3(camera.x,cloud.heights.x,camera.z));
     let sun_top=sun_irradiance(vec3(camera.x,cloud.heights.y,camera.z));
     let ground_plume_path = WEATHER_SHARED_KEYS && per_pixel && !sparse_stops
@@ -302,8 +304,11 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                 if upper_sigma > 0.0 && cloud_march_removes(1u) {
                     radiance += detailed_sigma * (0.02 * sun_base + 0.4 * cloud_ambient[0].rgb);
                 } else if upper_sigma>0.0 {
-                    let deck_fraction = select(1.0, column.w / upper_sigma, WEATHER_SHARED_KEYS && sparse);
-                    let daylight = select(daylight_available * (1.0 - smoothstep(0.15, 0.85, deck_fraction)),
+                    let deck_fraction = cloud_deck_share(select(1.0, column.w / upper_sigma, WEATHER_SHARED_KEYS && sparse));
+                    // With a shared light the deck's share has its own, and the rest is lit as heaps are.
+                    let heaped = !SHARED_LIGHT || deck_fraction < 1.0;
+                    let daylight = select(daylight_available
+                            * (1.0 - select(smoothstep(0.15, 0.85, deck_fraction), 0.0, SHARED_LIGHT)),
                         0.0, placed.x > 0.0);
                     var solar=mix(sun_base,sun_top,clamp((point.y-cloud.heights.x)/(cloud.heights.y-cloud.heights.x),0.0,1.0));
                     var fog_depth = 0.0;
@@ -314,7 +319,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                     }
                     let ground_plume = ground_plume_path && placed.x == 0.0;
                     let valley_plume = valley_plume_path && placed.x == 0.0;
-                    let sunlit=any(solar>vec3(0.0));
+                    let sunlit=heaped && any(solar>vec3(0.0));
                     // Keep the expensive lighting probes in the view-visible
                     // part of the bank. The shared cache still lights the
                     // small residual contribution deeper on that ray.
@@ -324,7 +329,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                     // The valley's local light comes from the local light cache:
                     // one read at each cache level the sample blends. The tap
                     // path remains as the `cloud local light` knob's diagnostic.
-                    let low_source = valley_plume && (daylight < 1.0 || !sunlit) && low_sun_env > 0.0;
+                    let low_source = heaped && valley_plume && (daylight < 1.0 || !sunlit) && low_sun_env > 0.0;
                     let cached = LIGHT_CACHE_ENABLED && valley_plume && cloud_light_cache_selected();
                     var cache = cloud_light_cache_none();
                     if cached && ((sunlit && daylight < 1.0) || low_source || (daylight > 0.0 && sunlit)) {
@@ -394,7 +399,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                             upper_sigma, sun_depths.x, column.yz, sun_alignment, twilight, at,
                             horizon_light, ray_sky,
                         );
-                    } else if daylight < 1.0 || !sunlit {
+                    } else if heaped && (daylight < 1.0 || !sunlit) {
                         source = cloud_source_with_diffuse(low_solar,phase,sun_depths.x,diffuse.xy,
                             diffuse.z,vertical,light_angles,at,transmission);
                         if ground_plume && twilight > 0.0 {
@@ -426,6 +431,9 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                         let heaped_source = cloud_daylight_source(day_light, solar * sunlight, phase, upper_sigma, fog_depth);
                         source = mix(source, heaped_source, daylight);
                     }
+                    if SHARED_LIGHT && deck_fraction > 0.0 {
+                        source = mix(source, cloud_drawn_deck(sun_top, phase, column.yz, ray.y, transmission), deck_fraction);
+                    }
                     radiance += detailed_sigma * source;
                 }
             }
@@ -443,7 +451,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         if sigma>0.0 {
             let segment=cloud_beer(sigma,radiance,step);
             // A part spans at most 0.25 of the lent air's optical depth.
-            let air = environment_aerial(world, uv).transmission;
+            let air = cloud_air(world, uv).transmission;
             // Empty gaps require no composition; a distant occupied sample
             // starts a new part before it can be mixed with the nearer one.
             if part_mass > 0.0 && any(-log(max(air, vec3(1e-20)) / max(part_air, vec3(1e-20))) >= vec3(0.25)) {

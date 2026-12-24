@@ -668,15 +668,23 @@ struct AtmosphereStub {
     camera_altitude: vec4<f32>,
     sun_lux: vec4<f32>,
 }
-struct AerialStub {
+struct EnvironmentAerial {
     transmission: vec3<f32>,
     scatter: vec3<f32>,
 }
+struct DirectionalStub { direction_to_light: vec4<f32>, irradiance: vec4<f32> }
+struct EnvironmentStub { horizontal_irradiance: vec4<f32>, sky_diffuse: array<vec4<f32>, 9> }
 @group(0) @binding(0) var<uniform> atmosphere: AtmosphereStub;
+@group(0) @binding(3) var<uniform> environment_light: EnvironmentStub;
+@group(0) @binding(11) var<uniform> environment_directional: DirectionalStub;
+fn seen_brightness(air: AtmosphereStub, sky: vec3<f32>) -> f32 { return 1.0; }
 fn environment_storage_scale() -> f32 { return 1.0; }
 fn environment_sky_radiance(dir: vec3<f32>) -> vec3<f32> { return vec3(0.0); }
-fn environment_aerial(world: vec3<f32>, uv: vec2<f32>) -> AerialStub {
-    return AerialStub(vec3(1.0), vec3(0.0));
+fn environment_aerial(world: vec3<f32>, uv: vec2<f32>) -> EnvironmentAerial {
+    return EnvironmentAerial(vec3(1.0), vec3(0.0));
+}
+fn environment_aerial_to_cloud(world: vec3<f32>, uv: vec2<f32>, under: f32) -> EnvironmentAerial {
+    return environment_aerial(world, uv);
 }
 fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
 ";
@@ -690,6 +698,11 @@ fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
                 light_requests: cached.then_some(4),
                 local_volumes,
                 has_coarse,
+                deck_light: if cached {
+                    DeckLight::Shared
+                } else {
+                    DeckLight::Own
+                },
             }
         };
     for (shader, choices, expected) in [

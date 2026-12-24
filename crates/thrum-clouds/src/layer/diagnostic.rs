@@ -45,6 +45,7 @@ impl Probe {
                         light_requests: None,
                         local_volumes: layer.stops == super::Stops::SparseSky,
                         has_coarse,
+                        deck_light: super::DeckLight::Own,
                     }
                     .whole_trace(),
                     include_str!("diagnostic.wgsl")

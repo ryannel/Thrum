@@ -18,11 +18,20 @@ fn environment_sun_direction() -> vec3<f32> {
 // This scale is applied once by the caller after lighting and aerial composition.
 fn environment_storage_scale() -> f32 { return environment_exposure.x; }
 
-fn environment_clear_sky_radiance(direction: vec3<f32>) -> vec3<f32> {
+fn environment_clear_sky_texel(direction: vec3<f32>) -> vec4<f32> {
     let size=vec2<f32>(textureDimensions(environment_sky));
     let uv=clamp(sky_uv(normalize(direction),atmosphere.sun_lux.xyz),0.5/size,1.0-0.5/size);
-    let encoded=textureSampleLevel(environment_sky,aerial_sampler,uv,0.0);
+    return textureSampleLevel(environment_sky,aerial_sampler,uv,0.0);
+}
+
+fn environment_clear_sky_radiance(direction: vec3<f32>) -> vec3<f32> {
+    let encoded=environment_clear_sky_texel(direction);
     return decode_sky_light(encoded,atmosphere.sun_lux.w*atmosphere.colour_brightness.rgb*seen_brightness(atmosphere,encoded.rgb/SKY_LUT_GAIN));
+}
+
+// The light the clear sky gives, which is less than it is drawn with.
+fn environment_clear_sky_light(direction: vec3<f32>) -> vec3<f32> {
+    return decode_sky_light(environment_clear_sky_texel(direction),atmosphere.sun_lux.w*atmosphere.colour_brightness.rgb);
 }
 
 fn environment_diffuse(normal: vec3<f32>) -> vec3<f32> {

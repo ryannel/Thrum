@@ -228,6 +228,7 @@ impl Shade {
                     placed_map.map(|map| &map.texture),
                     profile,
                     self.sky_follows_extent,
+                    self.deck_light,
                     shapes,
                     accepted,
                     ground,

@@ -81,6 +81,7 @@ impl Layer {
         placed_map: Option<&wgpu::Texture>,
         profile: SkyProfile,
         follows_extent: bool,
+        deck_light: super::DeckLight,
         shapes: Option<&crate::shapes::Shapes>,
         accepted: Option<&Self>,
         ground: Option<(&GroundField, &LightTable, &Band, &wgpu::Buffer)>,
@@ -301,6 +302,7 @@ impl Layer {
                 local_volumes,
                 has_coarse,
                 use_textures,
+                deck_light,
             )
         });
         let recipe = super::programs::Recipe {
@@ -314,6 +316,7 @@ impl Layer {
                 light_requests: light_cache.enabled().then_some(light_cache.requests),
                 local_volumes,
                 has_coarse,
+                deck_light,
             },
         };
         let choices = accepted.is_some_and(|layer| layer.programs.choices);
@@ -394,6 +397,7 @@ impl Layer {
                 stops,
                 profile_extent: profile.extent,
                 follows_extent,
+                deck_light,
                 local_volumes,
                 render_extent: render_capacity,
                 overlay,
@@ -407,6 +411,7 @@ const OVERLAY_SHADER: &str = concat!(
     include_str!("../layer.wgsl"),
     include_str!("billow.wgsl"),
     include_str!("trace_library.wgsl"),
+    include_str!("shared_light.wgsl"),
     "fn cloud_placed(point: vec3<f32>, footprint: f32) -> vec4<f32> { return cloud_coarse_placed(point, footprint); }",
     include_str!("cube.wgsl"),
     include_str!("overlay.wgsl"),
@@ -491,15 +496,17 @@ pub(super) fn overlay_source(
     shapes: bool,
     ground: bool,
     use_textures: bool,
+    deck_light: super::DeckLight,
 ) -> String {
-    layer_shader(
+    let source = layer_shader(
         &environment.shader_source,
         OVERLAY_SHADER,
         shapes,
         ground,
         true,
         use_textures,
-    )
+    );
+    format!("{source}\n{}", deck_light.constant())
 }
 
 fn field_bindings(

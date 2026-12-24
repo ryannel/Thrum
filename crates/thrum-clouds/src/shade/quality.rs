@@ -263,6 +263,17 @@ impl Shade {
         Ok(self)
     }
 
+    /// Draw the clouds with the light that they give, so that things under a deck are as bright as
+    /// the deck above them makes them.
+    ///
+    /// A deck is lit through by the Sun and the sky, and the clouds take part in a sky that is
+    /// drawn brighter than it is. Without this a deck has the look of the light on heaps.
+    #[must_use]
+    pub fn with_shared_light(mut self) -> Self {
+        self.deck_light = crate::layer::DeckLight::Shared;
+        self
+    }
+
     /// Let the step of a ray lengthen with the samples it has spent, doubling after this many.
     ///
     /// A ray that crosses many clouds takes far longer than the rest, and the trace waits for it:

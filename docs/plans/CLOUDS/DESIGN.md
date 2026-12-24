@@ -175,6 +175,21 @@ and opens the back boundary at low Sun, and dims the sparse sky's ambient at hig
 They return about a third of the sunlight that a real cloud does, so with the Sun behind the viewer a heap is a middle
 grey. `Shade::with_sunlight` raises it by day; the SDK's sky uses 250%.
 
+**A deck lights the ground with the light it is drawn with.** `Shade::with_shared_light` (`layer/shared_light.wgsl`; the
+SDK's sky has it, V1 does not) gives a deck one light, and the trace and the sky overlay call the same function for it. It
+is diffusion between two open faces with nothing lost: Sun on the top, sky above and ground below. So the light that
+leaves the base is the light that reaches the ground, and a white card that lies under a deck is about as bright as the
+deck. Before, each reader had its own light, and a card got a fifth of what the deck showed. What makes it hold:
+
+- The view's march counts the depth it has passed, and not the column's own. The column leaves out what erosion cuts
+  away, so a view saw through the lower billows into the bright middle.
+- The sky above and the ground below are read at their true brightness, never at the brightness the sky is drawn with
+  (`environment_clear_sky_light`). The ground gives back only the share of daylight that this sky lets through.
+- The relief is thickness: billows make the deck thicker and thinner, so a deck has shape without a second light. A
+  storm's varies most, and a bank in a broken deck is brighter at its rim.
+- The deck comes down to the horizon, and under a closed one the haze has the deck's colour. The clear sky once showed
+  below the last clouds as a bright band.
+
 ### Local light is cached where it lies
 
 A valley sample needs depth toward the Sun and the sky through the cloud close by. `layer/light_cache.rs` holds that at
@@ -198,6 +213,9 @@ view over as many more frames.
   where optical depth changes quickly, with at most 72 extra samples. `Shade::with_lengthening_steps(n)` lengthens a
   ray's step with the samples it has spent, doubled after `n`. A dispatch waits for its longest rays, those that pass
   many distant clouds, and they cost the same at 320×180 as at 1280×720. The SDK's sky uses 8.
+- **Programs.** Each pass has a program of its own with one call of the march, because a compiler copies the whole march
+  out at each call. One program with every mode took a minute to compile. Constants that a sky never changes are fixed
+  when the program is made (`layer/programs.rs`), and the diagnostic knobs that need the rest ask for the larger program.
 - **Stop.** A ray ends at transmittance 0.001. Over the Sun's disc it goes on to 1e-8, because the disc shines through.
 - **Air.** Haze is composed in parts of at most 0.25 air optical depth. One part a ray tints far mist wrongly.
 - **Sparse refresh.** Stride 2 or 4 traces one texel a block and reprojects the rest along the cloud's motion.

@@ -79,6 +79,7 @@ impl Overlay {
         local_volumes: bool,
         has_coarse: bool,
         use_textures: bool,
+        deck_light: super::DeckLight,
     ) -> Self {
         let device = surface.device;
         let visibility = wgpu::ShaderStages::COMPUTE;
@@ -135,6 +136,7 @@ impl Overlay {
                         shapes.is_some(),
                         ground,
                         use_textures,
+                        deck_light,
                     ),
                     local_volumes,
                     has_coarse,

@@ -124,7 +124,8 @@ Shaders ask `seen_brightness` (`records/observer.wgsl`). A ray that gathers ligh
 `EnvironmentReflection.light`, which is the true sky.
 
 Two things are left as they are. The reflection cube of a sky with cloud is stored already lit, so it stays at its true
-brightness, and a cloud provider that reads `environment_sky_radiance` as light is given the brighter sky.
+brightness, and a cloud provider that reads `environment_sky_radiance` as light is given the brighter sky. One that lights
+its clouds asks `environment_clear_sky_light`, which is the true one.
 
 ### Night
 
@@ -146,10 +147,12 @@ Sun to a flat disc. Fixed exposure and failed readings keep 1/1024 (`synthetic/e
 With a sky overlay, the meter compares against the open sky, so a cloud crossing the Sun does not pump the exposure. A
 view-volume frame built by hand must declare `with_overlay_exposure_adaptation` to get this. `with_overcast_adaptation`
 follows broad cloud instead, in display gain only: it exposes for the light under the whole sky and leaves the picture
-darker by half the loss of daylight, in stops, and by 1.25 at most (`atmosphere/overlay_exposure.wgsl`). Where the
+darker by half the loss of daylight, in stops, and by 1.6 at most (`atmosphere/overlay_exposure.wgsl`). Where the
 low-light key darkens a dim scene too, the darker of the two counts, not both: at dusk their sum was a black picture.
-The camera's eye is held against that same light. A deck outshines the ground it lights by 2.5 stops or more in any
-view, so under one the eye goes half of the way to it (`seen_light` in `synthetic/exposure_light.wgsl`).
+The camera's eye is held against that same light. A deck outshines the ground it lights by 2.5 stops in any view, as it
+does in a photograph of such a day. The eye goes a tenth of the way to it, which keeps the deck's shape and leaves the
+ground softly lit. What outshines the deck itself is a lamp, and the eye follows that whole (`seen_light` in
+`synthetic/exposure_light.wgsl`).
 
 ## The air at the ground
 

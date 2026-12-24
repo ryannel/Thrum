@@ -5,7 +5,7 @@
 //! first start waited nearly a minute for it. So a sparse sky's programs hold what a game draws and
 //! nothing else, and the ones that can change what they do while they run are made when a
 //! diagnostic is first asked for.
-use super::{Stops, TRACE, prepare::layer_shader};
+use super::{DeckLight, Stops, TRACE, prepare::layer_shader};
 use std::sync::Arc;
 use thrum_render::runtime::{ComputePipeline, DeviceSite, PipelineInput};
 
@@ -24,6 +24,7 @@ const TRACE_SHADER: &str = concat!(
     include_str!("billow.wgsl"),
     "@group(1) @binding(0) var scene_depth:texture_depth_2d;\n",
     include_str!("trace_library.wgsl"),
+    include_str!("shared_light.wgsl"),
     include_str!("stop_pixels.wgsl"),
     include_str!("trace_stops.wgsl"),
     include_str!("trace.wgsl"),
@@ -59,6 +60,10 @@ const SURFACE_PASS: &str = concat!(
 );
 
 /// What a trace is composed from.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent shader composition switches"
+)]
 pub(super) struct Shader {
     pub(super) environment: String,
     pub(super) shapes: bool,
@@ -68,6 +73,7 @@ pub(super) struct Shader {
     pub(super) light_requests: Option<u32>,
     pub(super) local_volumes: bool,
     pub(super) has_coarse: bool,
+    pub(super) deck_light: DeckLight,
 }
 
 impl Shader {
@@ -104,7 +110,8 @@ impl Shader {
         let sparse = self.stops == Stops::SparseSky;
         self.keyed(
             format!(
-                "{light_cache}\n{source}\n{entries}\nconst SURFACE_STOPS: bool = {surface};\nconst SPARSE_STOPS: bool = {sparse};"
+                "{light_cache}\n{source}\n{entries}\nconst SURFACE_STOPS: bool = {surface};\nconst SPARSE_STOPS: bool = {sparse};\n{}",
+                self.deck_light.constant()
             ),
             choices,
         )

@@ -25,7 +25,7 @@ fn adapt_world_light_ev(raw_ev: f32, caught: f32) -> vec2<f32> {
             // the picture darker by half of it in stops. Where the low-light
             // key darkens it too, take the darker of the two, not both.
             open = clamp(diffuse + direct * (1.0 - cover), 1e-8, clear);
-            darker = min(0.5 * log2(clear / open), 1.25);
+            darker = min(0.5 * log2(clear / open), 1.6);
             if low_light { darker = max(0.0, darker - key_stops(open)); }
         }
         eye.ground_lux = open;
