@@ -73,10 +73,15 @@ fn by(by: &Change, goal: bool) -> String {
 fn judged(verdict: &Verdict, goal: bool) -> String {
     let Verdict { ahead, than, .. } = verdict;
     let shown = format!(
-        "{} {}, over {} seeds",
+        "{} {}, over {} seeds{}",
         verdict.measure,
         by(&verdict.by, goal),
-        verdict.by.pairs
+        verdict.by.pairs,
+        if verdict.at_worst.is_some() {
+            " that both finished"
+        } else {
+            ""
+        }
     );
     let mut text = match &verdict.better {
         Some(better) => format!("{better} is better than {than}: {shown}"),
@@ -99,6 +104,10 @@ fn judged(verdict: &Verdict, goal: bool) -> String {
             .map(|(name, plays)| format!("{plays} with {name}"))
             .collect();
         let _ = write!(text, ". Plays that broke: {}", told.join(", "));
+        if let Some(worst) = &verdict.at_worst {
+            let worst = by(worst, goal);
+            let _ = write!(text, ". Counting those against {ahead}: {worst}");
+        }
     }
     text
 }
@@ -227,6 +236,7 @@ mod tests {
                 low: 0.189,
                 high: 0.239,
             },
+            at_worst: None,
             broke: std::collections::BTreeMap::new(),
         };
         let shown = "cleared +21.4 points (95%: +18.9 to +23.9), over 299 seeds";
@@ -234,10 +244,18 @@ mod tests {
             judged(&verdict, true),
             format!("16 is better than 14: {shown}")
         );
+        let shown = format!("{shown} that both finished");
+        verdict.at_worst = Some(Change {
+            pairs: 300,
+            difference: 0.2,
+            low: 0.175,
+            high: 0.225,
+        });
         verdict.broke = [("14", 0), ("15", 2), ("16", 1), ("17", 0)]
             .map(|(name, plays)| (name.to_owned(), plays))
             .into();
-        let broke = "Plays that broke: 1 with 16, 0 with 14, 2 with 15";
+        let broke = "Plays that broke: 1 with 16, 0 with 14, 2 with 15. \
+                     Counting those against 16: +20 points (95%: +17.5 to +22.5)";
         assert_eq!(
             judged(&verdict, true),
             format!("16 is better than 14: {shown}. {broke}")

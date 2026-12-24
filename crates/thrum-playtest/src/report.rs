@@ -73,6 +73,10 @@ pub struct Verdict {
     /// The change from the other variant to the one ahead.
     #[serde(flatten)]
     pub by: Change,
+    /// The same change with every seed that broke under one of the two counted against the one
+    /// ahead, when any did. The change above leaves those seeds out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_worst: Option<Change>,
     /// How many plays of each variant broke, when any did.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub broke: BTreeMap<String, usize>,
@@ -313,7 +317,8 @@ impl Table {
         let mut found = compare(pairs.filter_map(|(from, to)| from.zip(*to)), self.better)?;
         if let Some(better) = found.better {
             let (ahead, behind) = if better { (to, from) } else { (from, to) };
-            if !self.stands(broke, ahead, behind) {
+            let worst = self.at_worst(broke, ahead, behind);
+            if worst.is_some_and(|worst| worst.better != Some(true)) {
                 found.better = None;
                 found.unsettled = Some("so many plays broke that it could be otherwise".to_owned());
             }
@@ -321,20 +326,26 @@ impl Table {
         Some(found)
     }
 
-    /// Whether one variant is still better when each seed that broke under one of the two went as
-    /// badly for that conclusion as any play did. A seed that broke under both says nothing of
-    /// either.
-    fn stands(&self, broke: &[Vec<bool>], ahead: usize, behind: usize) -> bool {
+    /// The change to the variant ahead when each seed that broke under one of the two went as badly
+    /// for it as any play did. `None` when none broke so. A seed that broke under both says nothing
+    /// of either.
+    fn at_worst(&self, broke: &[Vec<bool>], ahead: usize, behind: usize) -> Option<Comparison> {
         let (worst, best) = self.range();
-        let merit = |variant: usize, row: usize| self.values[variant][row].map(|v| self.merit(v));
-        let pairs = (0..self.values[ahead].len()).filter_map(|row| {
-            match (merit(behind, row), merit(ahead, row)) {
-                (Some(behind), None) if broke[ahead][row] => Some((behind, worst)),
-                (None, Some(ahead)) if broke[behind][row] => Some((best, ahead)),
-                (behind, ahead) => behind.zip(ahead),
-            }
-        });
-        compare(pairs, Some(Better::More)).is_some_and(|found| found.better == Some(true))
+        let value = |variant: usize, row: usize| self.values[variant][row];
+        let mut any = false;
+        let pairs: Vec<_> = (0..self.values[ahead].len())
+            .filter_map(|row| {
+                let (from, to) = (value(behind, row), value(ahead, row));
+                let filled = match (from, to) {
+                    (Some(from), None) if broke[ahead][row] => (from, self.merit(worst)),
+                    (None, Some(to)) if broke[behind][row] => (self.merit(best), to),
+                    _ => return from.zip(to),
+                };
+                any = true;
+                Some(filled)
+            })
+            .collect();
+        any.then(|| compare(pairs, self.better)).flatten()
     }
 
     /// The least and the most merit a play had, or could have had of a goal.
@@ -491,6 +502,7 @@ fn verdict(tables: &[Table], broke: &[Vec<bool>], names: &[String]) -> Option<Ve
     Some(Verdict {
         measure: table.name.clone(),
         better: (change.better == Some(true)).then(|| names[ahead].clone()),
+        at_worst: table.at_worst(broke, ahead, than).map(|worst| worst.by),
         unsettled: change.unsettled,
         ahead: names[ahead].clone(),
         than: names[than].clone(),
@@ -663,6 +675,9 @@ mod tests {
         assert_eq!(verdict.by.pairs, 200);
         assert!(verdict.unsettled.unwrap().contains("plays broke"));
         assert_eq!(verdict.broke, [("14".into(), 0), ("16".into(), 100)].into());
+        // It gained a third of the seeds and could have lost another third.
+        let worst = verdict.at_worst.unwrap();
+        assert_eq!((worst.pairs, worst.difference), (300, 0.0));
         assert_eq!(report.comparisons[0].change.better, None);
 
         // One crash among many changes nothing, and is still told.

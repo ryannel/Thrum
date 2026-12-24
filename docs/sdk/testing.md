@@ -646,8 +646,8 @@ named; `--stuck-after` changes the ten, down to one. Plays that broke are counte
 missed goal, so a bug doesn't look like a hard game.
 
 They don't make a variant look good either. A play often breaks when it is going badly, so the ones
-left over flatter it. The report says how many plays of each variant broke, and names a winner only if
-it would still win had those seeds gone against it.
+left over flatter it. The report says how many plays of each variant broke, and what the change would
+be had those seeds gone against the variant ahead. It names a winner only if that one still wins.
 
 A shipped game contains none of this. `.playtest(..)` does nothing in an exported build.
 
