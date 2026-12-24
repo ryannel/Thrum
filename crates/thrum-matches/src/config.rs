@@ -49,7 +49,7 @@ impl ProxyNetwork {
 
 /// Invalid match service configuration.
 #[derive(Debug)]
-pub struct ConfigError(pub(crate) &'static str);
+pub struct ConfigError(&'static str);
 
 impl std::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -62,8 +62,6 @@ impl std::error::Error for ConfigError {}
 /// Operator settings for the match service.
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// Use the loopback Google Cloud launcher instead of local child processes.
-    pub google_cloud: Option<crate::CloudConfig>,
     /// The HTTP listening socket.
     pub listen: SocketAddr,
     /// The IP address to bind each host to.
@@ -113,7 +111,6 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            google_cloud: None,
             listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 8080)),
             bind_ip: Ipv4Addr::LOCALHOST.into(),
             public_ip: Ipv4Addr::LOCALHOST.into(),
@@ -146,9 +143,6 @@ impl Config {
     /// # Errors
     /// The bounds, addresses, or proxy settings contradict the service contract.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        if let Some(cloud) = &self.google_cloud {
-            cloud.validate()?;
-        }
         if self.proxy_header.is_some() == self.proxies.is_empty() {
             return Err(ConfigError(
                 "a proxy header and trusted proxy addresses must be configured together",

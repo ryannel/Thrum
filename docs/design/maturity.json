@@ -240,7 +240,7 @@
 
 {"id": "game_sdk_matches", "name": "Friends join a game's match by invite code, and a dropped player returns to their seat", "responsibility": "N1", "reach": "sdk invites", "modules": ["GAME-SDK", "SESSION"], "implementation": "partial", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "function_only", "chrome-webgpu": "function_only", "ios-sim": "function_only"}, "rests_on": ["GAME-SDK:WP5, WP26, WP31", "SESSION:WP6, WP9"], "waits_on": ["GAME-SDK:WP54 leaves a player in their solo game when hosting fails"]},
 
-{"id": "match_hosting", "name": "A local match service hosts matches, in a Linux container too", "responsibility": "N1", "reach": "crate thrum-matches", "modules": ["MATCH-HOSTING"], "implementation": "feature_complete", "correctness": "passed", "visuals": "not_applicable", "device": {"mac-metal": "function_only", "chrome-webgpu": "function_only", "linux-host": "function_only"}, "rests_on": ["MATCH-HOSTING:WP1, WP2, WP3, WP6, WP7, WP8"], "note": "Google Cloud hosting (WP4, WP5) is parked; hosting is local only."}
+{"id": "match_hosting", "name": "A local match service hosts matches, in a Linux container too", "responsibility": "N1", "reach": "crate thrum-matches", "modules": ["MATCH-HOSTING"], "implementation": "feature_complete", "correctness": "passed", "visuals": "not_applicable", "device": {"mac-metal": "function_only", "chrome-webgpu": "function_only", "linux-host": "function_only"}, "rests_on": ["MATCH-HOSTING:WP1, WP2, WP3, WP6, WP7, WP8"], "note": "Hosting is local only; nothing hosted is planned."}
 ],
 
 "techniques": [
