@@ -442,11 +442,9 @@ fn check_flooded_waves(
     let mut height = row.row.level + long.height;
     for (band, cascade) in spectrum.cascades.iter().enumerate() {
         let expected = gains[band + 1]
-            * filtered_height(
-                cascade,
+            * Filtered::new(cascade, frame).height(
                 position,
                 0.5,
-                frame,
                 (time - frame).min(5.0 * step.as_secs_f64()),
             );
         let error = (f64::from(answer.wave_heights[band + 1]) - expected).abs();
@@ -531,6 +529,12 @@ fn check_waves(
     oracle: &LongWaves,
     step: Duration,
 ) {
+    // Every answer of one dispatch reads the bands of the same frame.
+    let frame = points[0].sources[1].expect("supported cascade");
+    let bands = spectrum
+        .cascades
+        .each_ref()
+        .map(|cascade| Filtered::new(cascade, frame));
     for point in points {
         let world = point.point.position.map(f64::from);
         let use_time = 2.0 * step.as_secs_f64();
@@ -542,14 +546,9 @@ fn check_waves(
         assert!(point.surface.wet && point.surface.depth.is_infinite());
         assert_eq!(point.surface.current, [0.0; 2]);
         for (band, cascade) in spectrum.cascades.iter().enumerate() {
-            let frame = point.sources[band + 1].expect("supported cascade");
-            let expected = filtered_height(
-                cascade,
-                world,
-                f64::from(point.point.radius),
-                frame,
-                use_time - frame,
-            );
+            assert_eq!(point.sources[band + 1], Some(frame));
+            let expected =
+                bands[band].height(world, f64::from(point.point.radius), use_time - frame);
             let error = (f64::from(point.wave_heights[band + 1]) - expected).abs();
             assert!(
                 error / cascade.variance().sqrt() < 0.0004,
@@ -559,39 +558,70 @@ fn check_waves(
     }
 }
 
-fn filtered_height(cascade: &Cascade, p: [f64; 2], radius: f64, time: f64, dt: f64) -> f64 {
-    let width = cascade.length() / 256.0;
-    let lod = (radius * 2.0 / width).max(1.0).log2();
-    let base = (2.0_f64).powf(lod.floor());
-    let at_mip = |span: f64| {
-        let coords = p.map(|value| value / (width * span) - 0.5);
-        let corner = coords.map(f64::floor);
-        let frac = std::array::from_fn::<_, 2, _>(|i| coords[i] - corner[i]);
-        let mut sum = [0.0; 4];
-        let n = (1..=256_u16).find(|n| f64::from(*n) >= span).expect("mip");
-        for (i, value) in sum.iter_mut().enumerate() {
-            let x = corner[0] + f64::from(u16::try_from(i % 2).expect("column"));
-            let z = corner[1] + f64::from(u16::try_from(i / 2).expect("row"));
-            for a in 0..n {
-                for b in 0..n {
-                    let sample = cascade.direct(
-                        [
-                            width * (x * span + f64::from(a) + 0.5),
-                            width * (z * span + f64::from(b) + 0.5),
-                        ],
-                        time,
-                    );
-                    *value += sample.displacement[1] + dt * sample.velocity[1];
-                }
-            }
-            *value /= span * span;
+/// One band's heights and their rates at an instant, averaged over blocks of 1, 2, 4 and so on texels a side, by the
+/// model's own transform.
+struct Filtered {
+    width: f64,
+    levels: Vec<Vec<[f64; 2]>>,
+}
+
+impl Filtered {
+    fn new(cascade: &Cascade, time: f64) -> Self {
+        let mut levels = vec![
+            cascade
+                .inverse_transform(time)
+                .iter()
+                .map(|texel| [texel.displacement[1], texel.velocity[1]])
+                .collect::<Vec<_>>(),
+        ];
+        for size in (0..8).map(|level| 256_usize >> level) {
+            let finer = &levels[levels.len() - 1];
+            let block = |at: usize| {
+                let corner = 2 * (at / (size / 2)) * size + 2 * (at % (size / 2));
+                [0, 1].map(|part| {
+                    [0, 1, size, size + 1]
+                        .map(|next| finer[corner + next][part])
+                        .iter()
+                        .sum::<f64>()
+                        / 4.0
+                })
+            };
+            let coarser = (0..size * size / 4).map(block).collect();
+            levels.push(coarser);
         }
-        let a = (sum[1] - sum[0]).mul_add(frac[0], sum[0]);
-        let b = (sum[3] - sum[2]).mul_add(frac[0], sum[2]);
-        (b - a).mul_add(frac[1], a)
-    };
-    let low = at_mip(base);
-    (at_mip(2.0 * base) - low).mul_add(lod.fract(), low)
+        Self {
+            width: cascade.length() / 256.0,
+            levels,
+        }
+    }
+
+    fn height(&self, p: [f64; 2], radius: f64, dt: f64) -> f64 {
+        let lod = (radius * 2.0 / self.width).max(1.0).log2();
+        let finer = (0..8_u8)
+            .rfind(|&level| f64::from(level) <= lod)
+            .expect("a mip for the footprint");
+        let at_mip = |level: u8| {
+            let size = 256_u16 >> level;
+            let texel = self.width * f64::from(1_u16 << level);
+            let coords = p.map(|value| value / texel - 0.5);
+            let corner = coords.map(f64::floor);
+            let [x, z] = std::array::from_fn(|i| coords[i] - corner[i]);
+            let value = |dx: f64, dz: f64| {
+                let [column, row] = [corner[0] + dx, corner[1] + dz].map(|at| {
+                    let at = at.rem_euclid(f64::from(size));
+                    (0..size).find(|&i| f64::from(i) >= at).expect("texel")
+                });
+                let [height, rate] =
+                    self.levels[usize::from(level)][usize::from(row * size + column)];
+                height + dt * rate
+            };
+            let near = (value(1.0, 0.0) - value(0.0, 0.0)).mul_add(x, value(0.0, 0.0));
+            let far = (value(1.0, 1.0) - value(0.0, 1.0)).mul_add(x, value(0.0, 1.0));
+            (far - near).mul_add(z, near)
+        };
+        let low = at_mip(finer);
+        (at_mip(finer + 1) - low).mul_add(lod.fract(), low)
+    }
 }
 
 fn tick_stage_gale() -> Spectrum {
@@ -709,7 +739,7 @@ fn tick_stage_carry_uses_the_last_submitted_gale_view() {
             assert!((answer.sources[band + 1].expect("cascade time") - display).abs() < 1e-8);
             assert_eq!(answer.supported[band + 1], carry <= 5.0, "carry {carry}");
             let expected =
-                filtered_height(model, world, 0.0, display, f64::min(carry, 5.0) * seconds);
+                Filtered::new(model, display).height(world, 0.0, f64::min(carry, 5.0) * seconds);
             let error = (f64::from(answer.wave_heights[band + 1]) - expected).abs();
             assert!(
                 error / model.variance().sqrt() < 0.0004,
@@ -809,10 +839,8 @@ fn tick_stage_world_waits_for_its_view_and_rejects_old_timeline_results() {
         let answer = &reply[0].points[0];
         assert_eq!(answer.sources[band + 1], Some(0.0));
         assert!(answer.supported[band + 1]);
-        let expected = filtered_height(
-            model,
+        let expected = Filtered::new(model, 0.0).height(
             offshore.map(f64::from),
-            0.0,
             0.0,
             4.0 * step.as_secs_f64(),
         );
