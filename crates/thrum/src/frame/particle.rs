@@ -16,8 +16,8 @@ mod spec;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use spec::load_effects_from_dir;
-use spec::{DeepSpec, EffectSprite, EmitFrom, EmitFrom3d, Range};
-pub(crate) use spec::{EffectSpec, Look3d};
+use spec::{DeepSpec, EmitFrom, EmitFrom3d, Range};
+pub(crate) use spec::{EffectSpec, EffectSprite, Look3d};
 
 /// Default maximum number of live particles in a scene.
 pub(crate) const DEFAULT_MAX_PARTICLES: usize = 4_096;
@@ -27,7 +27,19 @@ pub(crate) const DEFAULT_MAX_PARTICLES: usize = 4_096;
 #[derive(crate::Settings)]
 pub(crate) struct Particles {
     #[slider(0.25..=1.0, default = 1.0, label = "Particle amount")]
-    pub(crate) amount: f32,
+    amount: f32,
+}
+
+impl Particles {
+    /// The part of the asked particles that this screen's player wants.
+    pub(crate) fn share(set: Option<&Self>) -> f32 {
+        let amount = set.map_or(1.0, |set| set.amount);
+        if amount.is_finite() {
+            amount.clamp(0.25, 1.0)
+        } else {
+            1.0
+        }
+    }
 }
 
 /// One live particle as evaluated for the current picture, returned by [`crate::TestScreen::particles`].
@@ -389,11 +401,6 @@ fn factor(value: f32) -> f32 {
 
 /// How many particles a burst of `count` throws.
 fn thrown(count: u32, rate: f32, amount: f32) -> usize {
-    let amount = if amount.is_finite() {
-        amount.clamp(0.25, 1.0)
-    } else {
-        1.0
-    };
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -605,11 +612,6 @@ impl ScreenParticles {
         let pic = self.picture_counter;
 
         // 1. Gather each stream's births since it was last asked, beside the bursts'.
-        let amount = if amount.is_finite() {
-            amount.clamp(0.25, 1.0)
-        } else {
-            1.0
-        };
         let emits = std::mem::take(&mut self.pending_emits);
         for req in emits {
             if !req.at.iter().all(|part| part.is_finite()) {

@@ -34,8 +34,6 @@ pub(crate) struct Ribbon {
     /// In times the brightness of white paper. One that lies on the ground has none and is lit.
     pub(crate) glow: f32,
     pub(crate) flat: bool,
-    /// How much of the sky it is under.
-    pub(crate) open: f32,
 }
 
 impl Ribbon {
@@ -333,7 +331,11 @@ impl Drawings {
         let first = self.joints.len();
         self.joints.extend(joints);
         let count = self.joints.len() - first;
-        if count < 2 {
+        // One that ends beyond all numbers has no way to go.
+        let long = |pair: &[Joint]| {
+            Point::from_array(pair[0].at).distance_squared(pair[1].at.into()).is_finite()
+        };
+        if count < 2 || !self.joints[first..].windows(2).all(long) {
             self.joints.truncate(first);
             return;
         }
@@ -349,7 +351,6 @@ impl Drawings {
                 DrawnLineKind3d::Trail | DrawnLineKind3d::Line => LINE_GLOW,
             },
             flat,
-            open: 1.0,
         });
     }
 
@@ -373,7 +374,7 @@ impl Drawings {
             #[expect(clippy::cast_possible_truncation, reason = "a flight of a few seconds")]
             let flown = tracer.flight.age(picture.now) as f32 * tracer.speed;
             let far = from.distance(to);
-            if flown >= far {
+            if flown >= far || !far.is_finite() {
                 return false;
             }
             let way = (to - from) / far;

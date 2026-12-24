@@ -1,16 +1,5 @@
-// What both of Draw3d's shaders read of the scene: its view, its depth and its light.
-struct ViewRecord {
-    view_proj: mat4x4<f32>, previous_view_proj: mat4x4<f32>,
-    camera_xyz_time: vec4<f32>, pre_exposure_inv_exposure_jitter: vec4<f32>,
-    unjittered_view_proj: mat4x4<f32>, mip_bias: f32, jitter_phase: u32, padding: vec2<u32>,
-}
-struct ViewAuxRecord {
-    inverse_view_proj: mat4x4<f32>, viewport_inv_viewport: vec4<f32>,
-    near_far: vec4<f32>, time: vec4<f32>, flags: vec4<u32>, subrectangle: vec4<f32>,
-}
-@group(0) @binding(0) var<uniform> view: ViewRecord;
-@group(0) @binding(1) var<uniform> view_aux: ViewAuxRecord;
-@group(1) @binding(0) var scene_depth: texture_depth_2d;
+// What both of Draw3d's shaders read of the finished scene: its depth, and by it the light on its surfaces.
+@group(2) @binding(0) var scene_depth: texture_depth_2d;
 
 // How tall a pixel is as a part of the picture, and three spare numbers.
 @group(3) @binding(2) var<uniform> picture: vec4<f32>;
@@ -44,15 +33,24 @@ fn scene_place(pixel: vec2<i32>) -> vec4<f32> {
     return vec4(h.xyz * far, far);
 }
 
-// How bright a thing must be to show as white, at what the eye is used to in this picture.
-fn white() -> f32 {
-    return environment_exposure.y;
+// The step to a neighbour on the same surface: the nearer of the two sides.
+fn step_on(pixel: vec2<i32>, here: vec3<f32>, way: vec2<i32>) -> vec3<f32> {
+    let one = scene_place(pixel + way).xyz - here;
+    let other = here - scene_place(pixel - way).xyz;
+    return select(other, one, dot(one, one) < dot(other, other));
 }
 
-// The light that white paper with this normal gives here, from the sky and the Sun.
-// It sees no more of the sky than its look says.
-fn paper(at: vec3<f32>, normal: vec3<f32>, facing_sun: f32, look: u32) -> vec3<f32> {
-    let open = f32((look >> 16u) & 255u) / 255.0;
-    let sun = scene_sun(at) * (facing_sun * point_sun_visibility(at));
-    return (environment_diffuse(normal) * open + sun) / HALF_TURN;
+// As rough as the matte colours of a scene are, so that a mark in its ground's own colour does not show.
+const MATTE: f32 = 0.85;
+
+// How a mark of this colour looks on what a pixel shows, stored as the scene's own colour is. Its light is
+// that of the surface itself, which the mark may lie a little over or under.
+fn mark_colour(base: vec3<f32>, pixel: vec2<f32>, at: vec3<f32>, normal: vec3<f32>,
+    step_x: vec3<f32>, step_y: vec3<f32>) -> vec3<f32> {
+    return late_surface(base, MATTE, vec4(pixel, depth_at(vec2<i32>(pixel)), 1.0), at, normal, step_x, step_y);
+}
+
+// How bright a thing must be to show as white, at what the eye is used to in this picture.
+fn white() -> f32 {
+    return scene_exposure.y;
 }

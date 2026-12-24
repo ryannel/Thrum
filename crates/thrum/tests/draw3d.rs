@@ -369,6 +369,66 @@ fn a_stream_is_the_same_at_every_picture_rate_and_drifts_with_the_wind() -> Resu
     Ok(())
 }
 
+/// Where the oldest of the steam is.
+fn oldest(game: &mut TestGame) -> [f32; 3] {
+    let all = game.screen().particles3d();
+    let oldest = all.iter().max_by(|a, b| a.age.total_cmp(&b.age));
+    oldest.expect("some steam").at
+}
+
+#[test]
+fn a_wind_that_turns_takes_steam_from_where_it_is() -> Result {
+    let files = Files::new();
+    let mut game = range(&files)?;
+    game.step()?;
+    let blow = |game: &mut TestGame, x: f32, pictures: u32| -> Result<[f32; 3]> {
+        PLAN.set(Plan {
+            steam: true,
+            drift: [x, 0.0, 0.0],
+            ..Plan::NONE
+        });
+        for _ in 0..pictures {
+            game.screen().advance(seconds(DT))?;
+        }
+        Ok(oldest(game))
+    };
+    let mut last = blow(&mut game, 0.0, 31)?;
+    assert_eq!(last[0], 0.0);
+    // No gust moves it further in one picture than wind goes.
+    for gust in [8.0, -8.0, 0.0, 3.0] {
+        let at = blow(&mut game, gust, 1)?;
+        assert!((at[0] - last[0]).abs() < 8.0 / 60.0, "{last:?} to {at:?}");
+        last = at;
+    }
+    // After a calm start it goes with a wind as steam does that is born into it.
+    let mut game = range(&files)?;
+    game.step()?;
+    blow(&mut game, 0.0, 20)?;
+    let at = blow(&mut game, 2.0, 30)?;
+    let (time, drag) = (29.0_f32 / 60.0, 2.0);
+    let far = 2.0 * (time - (1.0 - (-drag * time).exp()) / drag);
+    assert!((at[0] - far).abs() < 2e-3, "{at:?}, not {far} along");
+    Ok(())
+}
+
+#[test]
+fn a_line_with_no_length_that_a_number_holds_is_not_drawn() -> Result {
+    let mut game = Game::new("Far")
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::default());
+            scene.each_frame(|mut draw: Draw3d<'_>| {
+                draw.tracer([f32::MAX; 3], [-f32::MAX; 3]);
+                draw.line([f32::MAX; 3], [0.0; 3]);
+                draw.line([1.0, 0.0, 0.0], [0.0; 3]);
+            });
+        })
+        .test()?;
+    game.screen().advance(seconds(DT))?;
+    let lines = game.screen().lines3d();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    Ok(())
+}
+
 #[test]
 fn a_scene_holds_its_most_particles_and_no_more() -> Result {
     let files = Files::new();

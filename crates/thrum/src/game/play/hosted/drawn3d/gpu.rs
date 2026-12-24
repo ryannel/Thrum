@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use thrum_render::{
-    atmosphere::EnvironmentProducts,
     binding,
     contribution::{
         AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass, ContributionFrame, ContributionPasses,
@@ -15,7 +14,7 @@ use thrum_render::{
     timing::{ContributedPass, PassOwners},
 };
 
-use super::{Batch, DECALS, Mark, Ordering, Picture, Quad, Shared};
+use super::{Batch, DECALS, DEEP, Mark, Ordering, Picture, Quad, Shared};
 
 pub(super) const PASS: &str = "particles and decals";
 /// The name of the control by which fewer particles are thrown, on a device that cannot keep up.
@@ -35,7 +34,6 @@ pub(super) struct Drawer {
 struct Gpu {
     queue: wgpu::Queue,
     device_generation: u64,
-    environment: EnvironmentProducts,
     draw_quads: RenderPipeline,
     draw_marks: RenderPipeline,
     layout: PipelineInput<wgpu::BindGroupLayout>,
@@ -55,7 +53,7 @@ struct Gpu {
 fn pass() -> AfterOpaquePass {
     AfterOpaquePass {
         name: PASS.into(),
-        kind: AfterOpaqueKind::Render,
+        kind: AfterOpaqueKind::LitRender,
         cadence: EffectCadence::Skippable,
         accesses: Vec::new(),
         depth: true,
@@ -81,17 +79,12 @@ fn entries() -> [wgpu::BindGroupLayoutEntry; 5] {
     ]
 }
 
-/// The shader of the quads and the decals. The `lent` parts are the scene's own.
-pub(super) fn source(environment: &str, sun_visibility: &str, clouds: bool) -> String {
-    let sun = if clouds {
-        "fn scene_sun(at: vec3<f32>) -> vec3<f32> { return sun_irradiance(at) * cloud_factor(at); }"
-    } else {
-        "fn scene_sun(at: vec3<f32>) -> vec3<f32> { return sun_irradiance(at); }"
-    };
+/// The shader of the quads and the decals. The `lent` part is the scene's own.
+pub(super) fn source(lent: &str) -> String {
+    let deep = format!("const DEEP: f32 = {DEEP:?};");
     [
-        environment,
-        sun_visibility,
-        sun,
+        lent,
+        &deep,
         include_str!("scene.wgsl"),
         include_str!("quads.wgsl"),
         include_str!("decals.wgsl"),
@@ -127,14 +120,10 @@ impl Drawer {
             entries: &own,
         });
         let pass = pass();
-        let environment = surface
-            .environment_products_for_receiver(&[&[&pass.input_entries(), &own]])
+        let light = surface
+            .late_light_source()
             .ok_or(FrameError::InvalidState("Draw3d needs a scene with a sky"))?;
-        let text = source(
-            &environment.shader_source_in(2),
-            surface.point_sun_visibility_shader(true),
-            surface.sun_optical_depth,
-        );
+        let text = source(&light);
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(text.into()),
@@ -143,8 +132,8 @@ impl Drawer {
             label: Some(PASS),
             bind_group_layouts: &[
                 Some(surface.view_layout),
+                Some(surface.light_layout),
                 Some(&pass.input_layout(device)),
-                Some(&environment.layout),
                 Some(&layout),
             ],
             immediate_size: 0,
@@ -263,7 +252,6 @@ impl Drawer {
             groups: Vec::new(),
             sheets: None,
             device: device.clone(),
-            environment,
             layout,
         };
         gpu.groups = vec![gpu.group(&gpu.blank)];
@@ -416,11 +404,9 @@ impl SceneContribution for Drawer {
         &self,
         _: usize,
         pass: &mut wgpu::RenderPass<'_>,
-        frame: &ContributionFrame,
+        _: &ContributionFrame,
     ) {
         let Some(gpu) = &self.gpu else { return };
-        let light = gpu.environment.group(frame.exposure_side);
-        pass.set_bind_group(2, light.expect("exposure side"), &[]);
         gpu.draw(pass, &gpu.draw_marks, 14, &self.marks);
         gpu.draw(pass, &gpu.draw_quads, 4, &self.quads);
     }

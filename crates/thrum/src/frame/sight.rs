@@ -1,7 +1,32 @@
 //! What a 3D picture can show, so that nothing is worked out for what is behind the camera.
+use std::collections::HashMap;
+
 use glam::Vec3 as Point;
 
-use super::camera3d::View;
+use super::{camera3d::View, particle::EffectSprite};
+use crate::data::schema_id;
+
+/// How tall the frames and clips of a game's sheets are, by the names that code gives them. The size of
+/// a sprite in a 3D picture is its width alone, and what is not known here is drawn square.
+#[derive(Debug, Default)]
+pub(crate) struct Shapes(pub(crate) HashMap<u128, f32>);
+
+impl Shapes {
+    /// The way from one corner of a sprite to the other, in widths.
+    pub(crate) fn across(&self, sprite: u128) -> f32 {
+        self.0.get(&sprite).copied().unwrap_or(1.0).hypot(1.0)
+    }
+
+    /// The same for the longest of an effect's sprites.
+    pub(crate) fn of_effect(&self, sprite: Option<&EffectSprite>) -> f32 {
+        let across = |name: &String| self.across(schema_id(name, &[]));
+        match sprite {
+            None => self.across(0),
+            Some(EffectSprite::Frame(name) | EffectSprite::Clip(name)) => across(name),
+            Some(EffectSprite::Frames(names)) => names.iter().map(across).fold(1.0, f32::max),
+        }
+    }
+}
 
 /// The four sides of a picture's view and its eye.
 #[derive(Clone, Copy, Debug)]

@@ -1,4 +1,4 @@
-use std::mem::offset_of;
+use std::{collections::BTreeMap, mem::offset_of};
 
 use super::*;
 use crate::{Camera3d, Draw3d, EffectAsset, Game, Light3d, Scene, Spot3d, TestGame};
@@ -12,22 +12,34 @@ fn what_is_drawn_lies_on_a_wall_and_hides_behind_it() -> metal::Outcome {
     metal::wall_and_things()
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn a_mark_in_the_floors_own_colour_vanishes_in_a_lamplit_room() -> metal::Outcome {
+    metal::room_and_marks()
+}
+
 /// What the scene lends, with nothing in it.
 const LENT: &str = "
-struct EnvironmentAerial { transmission: vec3<f32>, scatter: vec3<f32> }
-fn sun_irradiance(at: vec3<f32>) -> vec3<f32> { return at; }
-fn environment_sun_direction() -> vec3<f32> { return vec3(0.0, 1.0, 0.0); }
-@group(2) @binding(10) var<uniform> environment_exposure: vec4<f32>;
-fn environment_storage_scale() -> f32 { return 1.0; }
-fn environment_diffuse(normal: vec3<f32>) -> vec3<f32> { return normal; }
-fn environment_aerial(at: vec3<f32>, uv: vec2<f32>) -> EnvironmentAerial { return EnvironmentAerial(at, vec3(uv, 0.0)); }
+struct ViewRecord { view_proj: mat4x4<f32>, unjittered_view_proj: mat4x4<f32>, previous_view_proj: mat4x4<f32>, camera_xyz_time: vec4<f32> }
+struct ViewAuxRecord { inverse_view_proj: mat4x4<f32>, viewport_inv_viewport: vec4<f32> }
+struct DirectionalLight { direction_to_light: vec4<f32> }
+struct LateAir { transmission: vec3<f32>, scatter: vec3<f32> }
+@group(0) @binding(0) var<uniform> view: ViewRecord;
+@group(0) @binding(1) var<uniform> view_aux: ViewAuxRecord;
+@group(1) @binding(0) var<uniform> light: DirectionalLight;
+@group(1) @binding(12) var<uniform> scene_exposure: vec4<f32>;
+fn scene_storage_scale() -> f32 { return scene_exposure.x; }
+fn late_surface(base: vec3<f32>, roughness: f32, pixel: vec4<f32>, at: vec3<f32>, normal: vec3<f32>,
+    dx: vec3<f32>, dy: vec3<f32>) -> vec3<f32> { return base * roughness + pixel.xyz + at + normal + dx + dy; }
+fn late_ambient(at: vec3<f32>, normal: vec3<f32>, open: f32) -> vec3<f32> { return normal * open; }
+fn late_sunlight(at: vec3<f32>) -> vec3<f32> { return at; }
+fn late_air(at: vec3<f32>, pixel: vec4<f32>) -> LateAir { return LateAir(at, pixel.xyz); }
 ";
 
 #[test]
 fn the_shaders_read_the_records_as_they_are_written() {
     use wgpu::naga;
-    let sun = "fn point_sun_visibility(_at: vec3<f32>) -> f32 { return 1.0; }";
-    let module = naga::front::wgsl::parse_str(&gpu::source(LENT, sun, false)).expect("WGSL");
+    let module = naga::front::wgsl::parse_str(&gpu::source(LENT)).expect("WGSL");
     let mut checked = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::SHADER_FLOAT16_IN_FLOAT32,
@@ -66,13 +78,11 @@ fn the_shaders_read_the_records_as_they_are_written() {
             up,
             half_height,
             normal,
-            deep,
-            light,
             look,
             frame
         )
     );
-    assert_eq!(size_of::<Mark>(), 96);
+    assert_eq!(size_of::<Mark>(), 80);
 }
 
 #[test]
@@ -174,7 +184,7 @@ fn a_picture_is_written_from_far_to_near_with_nothing_from_behind_the_eye() {
     let picture = shared.picture();
     let far: Vec<_> = picture.quads.iter().map(|quad| -quad.a[2]).collect();
     assert_eq!(far, [6.0, 4.0, 3.0, 2.0]);
-    assert_eq!(picture.quads[2].look, look::RIBBON | look::sky(1.0));
+    assert_eq!(picture.quads[2].look, look::RIBBON);
     assert_eq!(
         picture.batches,
         [Batch {
@@ -189,18 +199,68 @@ fn a_picture_is_written_from_far_to_near_with_nothing_from_behind_the_eye() {
     assert!(uses(&game).is_some());
 }
 
+/// The effects of one file of this text, named `dust`.
+fn saved(text: &str) -> crate::Result<BTreeMap<u128, crate::frame::particle::EffectSpec>> {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let next = NEXT.fetch_add(1, Ordering::Relaxed);
+    let name = format!("thrum-saved-effect-{}-{next}", std::process::id());
+    let folder = std::env::temp_dir().join(name);
+    std::fs::create_dir_all(&folder).expect("a folder");
+    std::fs::write(folder.join("dust.effect.ron"), text).expect("a file");
+    let read = crate::frame::particle::load_effects_from_dir(&folder);
+    std::fs::remove_dir_all(&folder).expect("the folder goes");
+    read
+}
+
+#[test]
+fn a_tall_picture_is_drawn_while_any_of_it_shows() -> crate::Result<()> {
+    const TALL: crate::SpriteAsset = crate::SpriteAsset::new("marks/tall");
+    // Its middle is over the top of the picture, and its foot is in it.
+    const AT: [f32; 3] = [0.0, 3.7, -5.0];
+    let mut game = Game::new("Lab")
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::looking_at([0.0; 3], [0.0, 0.0, -1.0]).fov(60.0));
+            scene.each_frame(|mut draw: Draw3d<'_>| {
+                draw.decal(TALL, AT, [0.0, 0.0, 1.0])
+                    .size(0.5)
+                    .lasting(crate::seconds(0.001));
+                draw.burst(EffectAsset::new("dust"), AT);
+            });
+        })
+        .test()?;
+    game.hosted = true;
+    game.install_effects(saved(
+        "Effect3d(sprite: Frame(\"marks/tall\"), count: 1, life: 0.001, speed: 0.0, size: [(0.0, 0.5)])",
+    )?);
+    let sheet = r#"[{"sheet": "marks", "frames": ["tall"], "clips": {"go": {"frames": ["tall"], "fps": 1.0}}, "tiles": {}, "cells": {}}]"#;
+    let catalog = Assets::read(sheet, None)?;
+    let mut kept = Kept::default();
+    game.draw_sample(0.02, None, Some([320.0, 180.0]))?;
+    let mut shows = |kept: &Kept| -> crate::Result<[usize; 2]> {
+        let shapes = Arc::new(kept.shapes(&catalog));
+        game.screen.with_value::<UsesDraw3d, _>(|uses| {
+            uses.expect("Draw3d").shapes.replace(Arc::clone(&shapes));
+        });
+        game.draw_sample(0.02, None, Some([320.0, 180.0]))?;
+        let looks = game.screen.looks.borrow();
+        let decals = looks.drawn3d.as_ref().expect("drawings").shown_decals.len();
+        Ok([decals, looks.particles.as_ref().expect("particles").settled3d.len()])
+    };
+    assert_eq!(shows(&kept)?[0], 0, "a square one would be out of sight");
+    let mut frame = SheetFrame::zeroed();
+    frame.source_size = [32, 128];
+    kept.frames.insert((0, "tall".into()), Art { sheet: 0, frame });
+    assert_eq!(kept.shapes(&catalog).0.len(), 2, "a frame and a clip");
+    assert_eq!(shows(&kept)?, [1, 1]);
+    Ok(())
+}
+
 #[test]
 fn a_saved_effect_file_changes_the_particles_that_already_fly() -> crate::Result<()> {
-    let folder = std::env::temp_dir().join(format!("thrum-saved-effect-{}", std::process::id()));
     let save = |size: f32| {
-        std::fs::create_dir_all(&folder).expect("a folder");
-        let text = format!(
+        saved(&format!(
             "Effect3d(look: Puff, count: 3, life: (9.0, 9.0), speed: (0.0, 0.0), size: [(0.0, {size:?})])"
-        );
-        std::fs::write(folder.join("dust.effect.ron"), text).expect("a file");
-        let read = crate::frame::particle::load_effects_from_dir(&folder);
-        std::fs::remove_dir_all(&folder).expect("the folder goes");
-        read
+        ))
     };
     let mut game = Game::new("Lab")
         .scene(|scene: &mut Scene| {

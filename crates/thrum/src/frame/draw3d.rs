@@ -9,6 +9,7 @@ use std::{
     cell::{Cell, RefCell, RefMut},
     collections::BTreeMap,
     panic::Location,
+    sync::Arc,
 };
 
 use glam::{Quat, Vec3 as Point};
@@ -24,7 +25,7 @@ use super::{
         EffectSpec, PendingEmit, ScreenParticles,
         deep::{Aim, Burst3d, Scene},
     },
-    sight::Sight,
+    sight::{Shapes, Sight},
     spot::{Spot, Spotted},
     standing::Showing,
 };
@@ -485,6 +486,8 @@ pub(crate) struct Settling<'a> {
     pub(crate) effects: &'a BTreeMap<u128, EffectSpec>,
     /// What the picture shows, for a host that draws no more than that.
     pub(crate) sight: Option<Sight>,
+    /// How tall the sprites are, for a host that has read their sheets.
+    pub(crate) shapes: &'a Shapes,
     pub(crate) level: crate::Level3d<'a>,
     /// What hides the sky, for a host that lights what it draws.
     pub(crate) roofs: Option<roof::Roofs<'a>>,
@@ -555,8 +558,10 @@ impl Drawings {
         if let Some(sight) = picture.sight {
             let joints = &self.joints;
             self.ribbons.retain(|ribbon| ribbon.shows(joints, &sight));
-            self.shown_decals
-                .retain(|decal| sight.sees(decal.drawn.at, decal.drawn.size));
+            self.shown_decals.retain(|ShownDecal { drawn, .. }| {
+                let across = drawn.size * picture.shapes.across(drawn.sprite.id);
+                sight.sees(drawn.at, across * 0.5)
+            });
         }
     }
 
@@ -570,6 +575,7 @@ impl Drawings {
             effects: picture.effects,
             place: &place,
             sight: picture.sight,
+            shapes: picture.shapes,
             roofs: picture.roofs.as_ref(),
         };
         for (burst, caller) in std::mem::take(&mut self.bursts) {
@@ -647,6 +653,8 @@ pub(crate) struct UsesDraw3d {
     pub(crate) settle: Settle,
     /// The part of the asked particles that the device has room for, from its host.
     pub(crate) thrown: Cell<f32>,
+    /// How tall the sprites are, from its host once that has read their sheets.
+    pub(crate) shapes: RefCell<Arc<Shapes>>,
     #[cfg(all(
         feature = "play",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
@@ -659,6 +667,7 @@ fn uses_draw3d() -> MakeValue {
         RefCell::new(Box::new(UsesDraw3d {
             settle: Drawings::settle,
             thrown: Cell::new(1.0),
+            shapes: RefCell::default(),
             #[cfg(all(
                 feature = "play",
                 any(target_os = "macos", target_os = "ios", target_arch = "wasm32")

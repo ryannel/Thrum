@@ -636,9 +636,7 @@ impl TestGame {
             super::camera3d::finish_after_frame(settled3d, &mut self.screen, picture);
         }
         let max_particles = self.views[frame_scene].max_particles;
-        if space {
-            self.settle_drawn3d(&page, [alpha, dt], effective_viewport, max_particles);
-        }
+        self.settle_drawn3d(&page, [alpha, dt], effective_viewport, max_particles);
         settle_drawing(
             &mut self.screen,
             effective_viewport,
@@ -1971,9 +1969,9 @@ impl TestGame {
         };
         let mut particles = looks.particles.take().unwrap_or_default();
         let uses = screen.with_value::<draw3d::UsesDraw3d, _>(|uses| {
-            uses.map(|uses| (uses.settle, uses.thrown.get()))
+            uses.map(|uses| (uses.settle, uses.thrown.get(), uses.shapes.borrow().clone()))
         });
-        if let (Some((settle, thrown)), Some(view)) = (uses, screen.view3d) {
+        if let (Some((settle, thrown, shapes)), Some(view)) = (uses, screen.view3d) {
             let looks = screen.looks.borrow();
             let standing =
                 screen.standing(&self.authority.state, &self.runtime, Source::Page(page));
@@ -1988,14 +1986,13 @@ impl TestGame {
                     showing: standing.showing(alpha, Some(&looks)),
                     events: self.frames_events.as_ref(),
                     most_particles,
-                    amount: thrown
-                        * screen
-                            .with_value::<Particles, _>(|set| set.map_or(1.0, |set| set.amount)),
+                    amount: thrown * screen.with_value::<Particles, _>(Particles::share),
                     effects: &self.effects,
                     // A test reads all that there is, and a host draws what the picture shows.
                     sight: viewport
                         .filter(|_| self.hosted)
                         .map(|extent| draw3d::Settling::sight(view, extent)),
+                    shapes: &shapes,
                     level,
                     roofs: self.hosted.then(|| draw3d::roof::Roofs::new(level)),
                 },
@@ -2100,8 +2097,7 @@ fn settle_drawing(
 ) {
     let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
     let view = crate::frame::shape::ShapeView::from_camera(camera, viewport);
-    let amount =
-        screen.with_value::<crate::frame::particle::Particles, _>(|p| p.map_or(1.0, |p| p.amount));
+    let amount = screen.with_value(crate::frame::particle::Particles::share);
     let now = screen.seconds_f64;
     let looks = screen.looks.get_mut();
     let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());

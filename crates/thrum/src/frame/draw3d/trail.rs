@@ -14,7 +14,7 @@ use crate::{
 
 use super::{
     Caller, Draw3d, Drawings, DrawnLineKind3d, Joint, Looks, Settling, drawings, finite, length,
-    roof::{self, Sky},
+    roof,
 };
 
 /// The most points that the trails of a screen keep. The oldest gives way.
@@ -53,7 +53,6 @@ struct Trail {
     lasting: f64,
     color: Color,
     flat: bool,
-    sky: Sky,
     /// It was asked for in this picture.
     asked: bool,
 }
@@ -185,7 +184,6 @@ impl Trail {
             lasting: asked.lasting,
             color: asked.color,
             flat: asked.flat,
-            sky: Sky::default(),
             asked: true,
         }
     }
@@ -319,8 +317,7 @@ impl Drawings {
             trail.go_on(to);
         }
         trails.settle(picture.now);
-        for trail in &mut trails.all {
-            let before = self.ribbons.len();
+        for trail in &trails.all {
             self.add_ribbon(
                 DrawnLineKind3d::Trail,
                 trail.joints(picture.now),
@@ -328,13 +325,6 @@ impl Drawings {
                 trail.color,
                 trail.flat,
             );
-            if trail.flat
-                && let Some(ribbon) = self.ribbons.get_mut(before)
-            {
-                let at = trail.front.at.to_array();
-                trail.sky.follow(at, picture.dt, picture.roofs.as_ref());
-                ribbon.open = trail.sky.open;
-            }
         }
         self.trails = trails;
     }

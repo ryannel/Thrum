@@ -21,7 +21,7 @@ use thrum_render::{
     sprite::{SpriteSheetPublication, SpriteSheetSource},
 };
 
-use super::super::super::assets::Assets;
+use super::super::super::assets::{Assets, Frame};
 use crate::{
     TestGame,
     frame::{
@@ -30,6 +30,7 @@ use crate::{
         draw3d::{Drawings, Joint, ShownDecal, UsesDraw3d},
         light3d::LightLook3d,
         particle::{Look3d, ParticleArt, ScreenParticles, deep::Settled},
+        sight::Shapes,
     },
 };
 
@@ -43,8 +44,6 @@ const LINES: u32 = 3_072;
 const DECALS: usize = crate::frame::draw3d::MOST_DECALS;
 /// How far a decal reaches to each side of its surface, in metres.
 const DEEP: f32 = 0.05;
-/// The most lamps that light one burst.
-const LAMPS: usize = 8;
 
 /// What the host needs to draw what `Draw3d` asks for.
 #[derive(Clone, Copy)]
@@ -117,7 +116,8 @@ struct Quad {
     wide_b: f32,
     /// Its colour and opacity as half floats.
     colour: [u32; 2],
-    /// The light of the lamps on it, and the light it gives in times that of white paper.
+    /// The light of the lamps on it when it is in the air, and the light it gives in times that of
+    /// white paper.
     light: [u32; 2],
     /// Its kind, look and flags, above them how much of the sky it is under, and above that the
     /// page of its sheet.
@@ -140,11 +140,7 @@ struct Mark {
     up: [f32; 3],
     half_height: f32,
     normal: [f32; 3],
-    deep: f32,
-    /// The light of the lamps on it.
-    light: [f32; 3],
-    /// Whether it has a frame, how much of the sky it is under, and the page of its sheet, in the
-    /// places a quad has them.
+    /// Whether it has a frame, and the page of its sheet, in the places a quad has them.
     look: u32,
     /// The frame's place and size in the sheet, and the trimmed edge and size of its whole picture.
     frame: [u32; 4],
@@ -243,6 +239,8 @@ struct Kept {
     /// name that the cook gave them.
     frames: HashMap<(usize, String), Art>,
     offered: Option<Arc<SpriteSheetPublication>>,
+    /// How tall the frames and clips are, for the picture's settling.
+    shapes: Arc<Shapes>,
     order: Vec<(f32, Option<usize>, Quad)>,
     /// Sprites with no frame, each told once.
     told: Vec<u128>,
@@ -286,6 +284,23 @@ impl Kept {
             }
         }
         self.offered = offered;
+        self.shapes = Arc::new(self.shapes(catalog));
+    }
+
+    /// How tall the catalog's frames and clips are in the sheets that are here.
+    fn shapes(&self, catalog: &Assets) -> Shapes {
+        let tall = |frame: &Frame| {
+            let art = self.frames.get(&(frame.sheet, frame.cooked_name.clone()))?;
+            let whole = texels(art.frame.source_size).max(Vec2::ONE);
+            Some(whole.y / whole.x)
+        };
+        let frames = catalog.frames.iter();
+        let frames = frames.filter_map(|(id, frame)| Some((*id, tall(frame)?)));
+        let clips = catalog.clips.iter().filter_map(|(id, clip)| {
+            let tallest = clip.frames.iter().filter_map(tall).reduce(f32::max)?;
+            Some((*id, tallest))
+        });
+        Shapes(frames.chain(clips).collect())
     }
 
     fn art(&self, catalog: &Assets, art: ParticleArt, age: f32) -> Option<Art> {
@@ -309,6 +324,9 @@ impl Write for Writer {
     fn write(&self, game: &TestGame, catalog: &Assets) {
         let kept = &mut *self.kept.borrow_mut();
         kept.renew(self.lease.as_ref(), catalog);
+        game.screen.with_value::<UsesDraw3d, _>(|uses| {
+            uses.map(|uses| uses.shapes.replace(Arc::clone(&kept.shapes)))
+        });
         let mut picture = self.shared.picture();
         let picture = &mut *picture;
         picture.quads.clear();
@@ -326,7 +344,7 @@ impl Write for Writer {
         if let Some(particles) = looks.particles.as_deref() {
             kept.particles(particles, lamps, view, catalog, &mut order);
         }
-        lines(drawn, lamps, view, &mut order);
+        lines(drawn, view, &mut order);
         // What is far is drawn first, and what is near over it.
         order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
         let spare = order.len().saturating_sub(self.capacity);
@@ -335,7 +353,7 @@ impl Write for Writer {
             picture.quads.push(quad);
         }
         kept.order = order;
-        kept.marks(&drawn.shown_decals, lamps, catalog, picture);
+        kept.marks(&drawn.shown_decals, catalog, picture);
     }
 }
 
@@ -386,7 +404,6 @@ impl Kept {
     fn marks(
         &mut self,
         decals: &[ShownDecal],
-        lamps: &[LightLook3d],
         catalog: &Assets,
         picture: &mut Picture,
     ) {
@@ -407,7 +424,7 @@ impl Kept {
                 art.map(|art| art.sheet),
                 picture.marks.len(),
             );
-            picture.marks.push(mark(decal, art, lamps));
+            picture.marks.push(mark(decal, art));
         }
     }
 }
@@ -537,7 +554,6 @@ fn particle(settled: &Settled, art: Option<Art>, light: Vec3, view: View) -> Qua
 /// The straight pieces of a picture's tracers, trails and lines.
 fn lines(
     drawn: &Drawings,
-    lamps: &[LightLook3d],
     view: View,
     into: &mut Vec<(f32, Option<usize>, Quad)>,
 ) {
@@ -545,17 +561,8 @@ fn lines(
     for ribbon in &drawn.ribbons {
         let joints = ribbon.joints(&drawn.joints);
         let edges = edges(joints, eye);
-        // One light for a whole skid mark would jump as it grows, so each piece asks for its own.
-        let light = |at: Vec3| {
-            if ribbon.flat {
-                light_on(lamps, at, Vec3::Y)
-            } else {
-                Vec3::ZERO
-            }
-        };
         for (pair, sides) in joints.windows(2).zip(edges.windows(2)) {
             let (a, b) = (Vec3::from_array(pair[0].at), Vec3::from_array(pair[1].at));
-            let light = light((a + b) * 0.5);
             into.push((
                 ahead(view, a).midpoint(ahead(view, b)),
                 None,
@@ -565,13 +572,12 @@ fn lines(
                     b: pair[1].at,
                     wide_b: ribbon.width * sides[1].1,
                     colour: halves(ribbon.color.0.map(crate::Num::float)),
-                    light: halves([light.x, light.y, light.z, ribbon.glow]),
-                    look: look::sky(ribbon.open)
-                        | if ribbon.flat {
-                            look::LYING_RIBBON
-                        } else {
-                            look::RIBBON
-                        },
+                    light: halves([0.0, 0.0, 0.0, ribbon.glow]),
+                    look: if ribbon.flat {
+                        look::LYING_RIBBON
+                    } else {
+                        look::RIBBON
+                    },
                     seed: parts([pair[0].fade, pair[1].fade]),
                     extra: [way(sides[0].0), way(sides[1].0)],
                 },
@@ -612,11 +618,9 @@ fn edges(joints: &[Joint], eye: Vec3) -> Vec<(Vec3, f32)> {
     edges
 }
 
-fn mark(decal: &ShownDecal, art: Option<Art>, lamps: &[LightLook3d]) -> Mark {
+fn mark(decal: &ShownDecal, art: Option<Art>) -> Mark {
     let normal = Vec3::from_array(decal.drawn.normal);
     let right = Vec3::from_array(decal.right);
-    let at = Vec3::from_array(decal.drawn.at);
-    let light = light_on(lamps, at + normal * 0.02, normal);
     let mut mark = Mark {
         at: decal.drawn.at,
         alpha: decal.drawn.alpha,
@@ -625,9 +629,6 @@ fn mark(decal: &ShownDecal, art: Option<Art>, lamps: &[LightLook3d]) -> Mark {
         up: normal.cross(right).to_array(),
         half_height: decal.drawn.size * 0.5,
         normal: decal.drawn.normal,
-        deep: DEEP,
-        light: light.to_array(),
-        look: look::sky(decal.open),
         ..Mark::default()
     };
     if let Some(Art { frame, .. }) = art {
@@ -639,12 +640,6 @@ fn mark(decal: &ShownDecal, art: Option<Art>, lamps: &[LightLook3d]) -> Mark {
     mark
 }
 
-/// The light that the strongest lamps leave on a place, as the brightness of white paper there.
-fn light_on(lamps: &[LightLook3d], at: Vec3, normal: Vec3) -> Vec3 {
-    let strongest = strongest(lamps, |lamp| lamp_light(lamp, at, Meets::Surface(normal)));
-    strongest.iter().map(|(_, light, _)| *light).sum()
-}
-
 /// What the lamps give a cloud: the strongest two for each of its particles, and the others as one.
 #[derive(Clone, Copy)]
 struct CloudLight {
@@ -654,53 +649,34 @@ struct CloudLight {
 
 impl CloudLight {
     fn new(lamps: &[LightLook3d], middle: Vec3) -> Self {
-        let strongest = strongest(lamps, |lamp| lamp_light(lamp, middle, Meets::Cloud(0.0)));
-        let (near, rest) = strongest.split_at(2);
+        let mut near = [(0.0_f32, Vec3::ZERO, None); 2];
+        let mut all = Vec3::ZERO;
+        for (index, lamp) in lamps.iter().enumerate().filter(|(_, lamp)| lamp.lumens > 0.0) {
+            let light = cloud_light(lamp, middle, 0.0);
+            all += light;
+            let this = (light.element_sum(), light, Some(index));
+            if this.0 > near[0].0 {
+                near = [this, near[0]];
+            } else if this.0 > near[1].0 {
+                near[1] = this;
+            }
+        }
         Self {
-            near: [near[0], near[1]].map(|(strong, _, lamp)| (strong > 0.0).then_some(lamp)),
-            rest: rest.iter().map(|(_, light, _)| *light).sum(),
+            near: near.map(|(_, _, lamp)| lamp),
+            rest: (all - near[0].1 - near[1].1).max(Vec3::ZERO),
         }
     }
 
     fn on(&self, lamps: &[LightLook3d], at: Vec3, size: f32) -> Vec3 {
         let near = self.near.iter().flatten();
-        near.map(|&lamp| lamp_light(&lamps[lamp], at, Meets::Cloud(size)))
+        near.map(|&lamp| cloud_light(&lamps[lamp], at, size))
             .fold(self.rest, |sum, light| sum + light)
     }
 }
 
-/// The lamps that give most, the strongest first: how strong, the light and which lamp.
-fn strongest(
-    lamps: &[LightLook3d],
-    light: impl Fn(&LightLook3d) -> Vec3,
-) -> [(f32, Vec3, usize); LAMPS] {
-    let mut most = [(0.0_f32, Vec3::ZERO, 0); LAMPS];
-    for (index, lamp) in lamps
-        .iter()
-        .enumerate()
-        .filter(|(_, lamp)| lamp.lumens > 0.0)
-    {
-        let light = light(lamp);
-        let strong = light.element_sum();
-        let last = &mut most[LAMPS - 1];
-        if strong > last.0 {
-            *last = (strong, light, index);
-            most.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
-        }
-    }
-    most
-}
-
-/// What a lamp's light falls on.
-#[derive(Clone, Copy)]
-enum Meets {
-    /// A surface that faces this way.
-    Surface(Vec3),
-    /// A particle this wide, which light enters from every side.
-    Cloud(f32),
-}
-
-fn lamp_light(lamp: &LightLook3d, at: Vec3, meets: Meets) -> Vec3 {
+/// The light that a lamp leaves on a particle this wide, as the brightness of white paper there. It
+/// enters from every side.
+fn cloud_light(lamp: &LightLook3d, at: Vec3, size: f32) -> Vec3 {
     let to = Vec3::from_array(lamp.at) - at;
     let far = to.length_squared();
     if far >= lamp.reach * lamp.reach {
@@ -717,12 +693,8 @@ fn lamp_light(lamp: &LightLook3d, at: Vec3, meets: Meets) -> Vec3 {
             let along = (-toward).dot(Vec3::from_array(way).normalize_or(Vec3::NEG_Z));
             ((along - outer.cos()) / (inner.cos() - outer.cos()).max(1e-4)).clamp(0.0, 1.0)
         });
-    let (leaning, soft) = match meets {
-        Meets::Surface(normal) => (normal.dot(toward).max(0.0), 0.01),
-        // Half of it, for light that is thrown on in every direction.
-        Meets::Cloud(size) => (0.5, 0.25 + size * size),
-    };
     let [r, g, b, _] = lamp.color.0.map(crate::Num::float);
-    let light = lamp.candela() * (near * beam).powi(2) * leaning / (far + soft);
+    // Half of it, for light that is thrown on in every direction.
+    let light = 0.5 * lamp.candela() * (near * beam).powi(2) / (far + 0.25 + size * size);
     Vec3::new(r, g, b).max(Vec3::ZERO) * (light / std::f32::consts::PI)
 }

@@ -7,7 +7,7 @@ use crate::{Entity, Seconds, Spot3d, SpriteAsset};
 
 use super::{
     Caller, Draw3d, Drawings, Frame3d, Lasting, Looks, Settling, drawings, finite, length,
-    roof::Sky, unit,
+    unit,
 };
 
 /// The most decals that a screen keeps. The oldest gives way.
@@ -23,7 +23,6 @@ struct Decal {
     on: Option<Entity>,
     /// Where it is, once a picture has found that: in the frame of what it is on, or in the world.
     lies: Option<Lies>,
-    sky: Sky,
     caller: Caller,
 }
 
@@ -43,8 +42,6 @@ pub(crate) struct Shown {
     pub(crate) drawn: DrawnDecal,
     /// The way of its picture's right side, square to the normal.
     pub(crate) right: [f32; 3],
-    /// How much of the sky it is under.
-    pub(crate) open: f32,
 }
 
 /// A decal of the last 3D picture, returned by [`crate::TestScreen::decals`].
@@ -126,7 +123,6 @@ impl Draw3d<'_> {
             },
             on: None,
             lies: None,
-            sky: Sky::default(),
             caller: Location::caller(),
         });
         DecalDraw {
@@ -257,7 +253,6 @@ impl Decal {
                 on: self.on,
             },
             right: lies.right.to_array(),
-            open: 1.0,
         };
         if let Some(on) = self.on {
             // Hidden, it hides its decals too.
@@ -268,10 +263,6 @@ impl Decal {
             shown.drawn.normal = (frame.turn * lies.normal).to_array();
             shown.right = (frame.turn * lies.right).to_array();
         }
-        // A little out of the surface, which would hide the sky from itself.
-        let out = std::array::from_fn(|i| shown.drawn.at[i] + shown.drawn.normal[i] * 0.1);
-        self.sky.follow(out, picture.dt, picture.roofs.as_ref());
-        shown.open = self.sky.open;
         Ok(Some(shown))
     }
 

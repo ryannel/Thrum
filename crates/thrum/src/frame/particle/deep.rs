@@ -20,7 +20,7 @@ use crate::{
     frame::{
         draw3d::roof::{Roofs, Sky},
         look::opacity,
-        sight::Sight,
+        sight::{Shapes, Sight},
         spot::{Spot, Spot3d, Spotted},
     },
 };
@@ -120,6 +120,8 @@ pub(super) struct Deep {
     group: u32,
     /// The way it was thrown, of length one.
     way: [f32; 3],
+    /// What the wind has done to it.
+    wind: Blown,
     /// Where the last picture had it.
     before: Option<[f32; 3]>,
 }
@@ -128,8 +130,55 @@ impl Deep {
     pub(super) const NONE: Self = Self {
         group: 0,
         way: [0.0; 3],
+        wind: Blown::NONE,
         before: None,
     };
+}
+
+/// What the wind has done to one particle. Under one wind that has an exact answer at every age, so
+/// it is worked out anew only when the wind changes, from where the particle is then.
+#[derive(Clone, Copy)]
+struct Blown {
+    wind: [f32; 3],
+    since: f64,
+    /// How far the winds before this one had carried it, and how fast it went with them.
+    far: [f64; 3],
+    fast: [f64; 3],
+}
+
+impl Blown {
+    const NONE: Self = Self::new([0.0; 3], 0.0);
+
+    const fn new(wind: [f32; 3], since: f64) -> Self {
+        Self {
+            wind,
+            since,
+            far: [0.0; 3],
+            fast: [0.0; 3],
+        }
+    }
+
+    /// How far the wind has carried it by `now`, and how fast it goes with it. What drag wears off is
+    /// its speed against the air.
+    fn at(&self, now: f64, drag: f32) -> [[f64; 3]; 2] {
+        let time = (now - self.since).max(0.0);
+        let (a, _) = flown(time, drag);
+        let slowed = (-f64::from(drag.max(0.0)) * time).exp();
+        let against = |i: usize| self.fast[i] - f64::from(self.wind[i]);
+        let wind = |i: usize| f64::from(self.wind[i]);
+        [
+            std::array::from_fn(|i| self.far[i] + wind(i) * time + against(i) * a),
+            std::array::from_fn(|i| wind(i) + against(i) * slowed),
+        ]
+    }
+
+    /// Take another wind from here on.
+    fn turn(&mut self, wind: [f32; 3], now: f64, drag: f32) {
+        if wind.map(f32::to_bits) != self.wind.map(f32::to_bits) {
+            [self.far, self.fast] = self.at(now, drag);
+            (self.wind, self.since) = (wind, now);
+        }
+    }
 }
 
 /// Where a burst or stream is asked for in this picture, and which way its particles go.
@@ -168,6 +217,8 @@ pub(crate) struct Group {
     /// It throws once, and is no stream.
     pub(crate) burst: bool,
     drift: [f32; 3],
+    /// The strongest wind that its particles can have felt.
+    strongest: f32,
     /// It has no effect file, so it is one plain mark.
     mark: bool,
     /// How many of its particles live.
@@ -190,6 +241,7 @@ impl Group {
             place: aim.place,
             burst,
             drift: aim.drift,
+            strongest: Point::from_array(aim.drift).length(),
             mark: false,
             alive: 0,
             born: [Point::ZERO; 2],
@@ -210,6 +262,12 @@ impl Group {
         if let Some(index) = known {
             let group = &mut groups[index as usize];
             (group.spot, group.place, group.drift) = (aim.spot, aim.place, aim.drift);
+            let wind = Point::from_array(aim.drift).length();
+            group.strongest = if group.alive == 0 {
+                wind
+            } else {
+                group.strongest.max(wind)
+            };
             return index;
         }
         groups.push(Self::new(effect, aim, false));
@@ -217,17 +275,21 @@ impl Group {
     }
 
     /// Whether the picture can show any of its particles, from the furthest one can have flown.
-    fn seen(&self, sight: &Sight, now: f64, spec: &EffectSpec, deep: &DeepSpec) -> bool {
+    fn seen(&self, sight: &Sight, scene: &Scene<'_>, spec: &EffectSpec, deep: &DeepSpec) -> bool {
         let life = f64::from(spec.life.min.max(spec.life.max)) + CLOCK_ROUNDING;
-        let age = (now - self.since).clamp(0.0, life);
+        let age = (scene.now - self.since).clamp(0.0, life);
         let (a, b) = flown(age, spec.drag);
         let long = |[x, y, z]: [f32; 3]| f64::from(Point::new(x, y, z).length());
         let (x, y, z) = deep.gravity;
         let flown = f64::from(spec.speed.min.abs().max(spec.speed.max.abs())) * a
             + long([x, y, z]) * b
-            + long(self.drift) * age;
-        let fastest = f64::from(spec.speed.max.abs()) + long([x, y, z]) * a + long(self.drift);
-        let widest = spec.size.iter().map(|key| key.1).fold(0.0, f32::max) * self.scale;
+            + f64::from(self.strongest) * age;
+        let fastest =
+            f64::from(spec.speed.max.abs()) + long([x, y, z]) * a + f64::from(self.strongest);
+        // From one corner of its picture to the other, for one that turns about a corner.
+        let widest = spec.size.iter().map(|key| key.1).fold(0.0, f32::max)
+            * self.scale
+            * scene.shapes.of_effect(spec.sprite.as_ref());
         #[expect(
             clippy::cast_possible_truncation,
             reason = "metres in a world of f32 places"
@@ -328,6 +390,7 @@ impl Birth {
             deep: Deep {
                 group: self.group,
                 way: way.to_array(),
+                wind: Blown::new(aim.drift, self.time),
                 before: None,
             },
         }
@@ -372,6 +435,8 @@ pub(crate) struct Scene<'a> {
     pub(crate) place: &'a dyn Fn(Spot3d) -> Option<Spotted>,
     /// What the picture shows, for a host that draws no more than that.
     pub(crate) sight: Option<Sight>,
+    /// How tall the sprites are, for a host that has read their sheets.
+    pub(crate) shapes: &'a Shapes,
     /// What hides the sky, for a host that lights what it draws.
     pub(crate) roofs: Option<&'a Roofs<'a>>,
 }
@@ -496,7 +561,7 @@ impl ScreenParticles {
             }
             let seen = scene
                 .sight
-                .is_none_or(|sight| group.seen(&sight, scene.now, spec, deep));
+                .is_none_or(|sight| group.seen(&sight, scene, spec, deep));
             shown.push(seen.then_some((spec, deep)));
         }
         let mut middles = vec![(Point::ZERO, 0.0_f32); self.groups.len()];
@@ -552,19 +617,18 @@ impl LiveParticle {
         };
         let gravity = [deep.gravity.0, deep.gravity.1, deep.gravity.2].map(f64::from);
         let slowed = (-f64::from(spec.drag.max(0.0)) * age).exp();
-        // In air that moves, what drag wears off is the speed against the air.
+        self.deep.wind.turn(group.drift, scene.now, spec.drag);
+        let [carried, blown] = self.deep.wind.at(scene.now, spec.drag);
         #[expect(
             clippy::cast_possible_truncation,
             reason = "a place and a speed in f32"
         )]
         let [at, speed]: [[f32; 3]; 2] = [
             std::array::from_fn(|i| {
-                let (air, own) = (f64::from(group.drift[i]), f64::from(thrown[i]));
-                (f64::from(from[i]) + air * age + (own - air) * a + gravity[i] * b) as f32
+                (f64::from(from[i]) + f64::from(thrown[i]) * a + gravity[i] * b + carried[i]) as f32
             }),
             std::array::from_fn(|i| {
-                let (air, own) = (f64::from(group.drift[i]), f64::from(thrown[i]));
-                (air + (own - air) * slowed + gravity[i] * a) as f32
+                (f64::from(thrown[i]) * slowed + gravity[i] * a + blown[i]) as f32
             }),
         ];
         let behind = |seconds: f32| std::array::from_fn(|i| at[i] - speed[i] * seconds);

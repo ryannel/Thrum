@@ -34,6 +34,9 @@ struct Drawn {
     @location(9) @interpolate(flat) frame: vec4<f32>,
     // How far it moved since the last picture.
     @location(10) moved: vec3<f32>,
+    // The light of the sky, and of all that sends it on, on a thing in the air: from above and from below.
+    @location(11) @interpolate(flat) above: vec3<f32>,
+    @location(12) @interpolate(flat) below: vec3<f32>,
 }
 
 fn unpack_way(packed: u32) -> vec3<f32> {
@@ -126,6 +129,11 @@ fn at_least_a_pixel(at: vec3<f32>, wide: f32) -> vec2<f32> {
     drawn.far = drawn.clip.w;
     drawn.colour = vec4(unpack2x16float(quad.colour.x), unpack2x16float(quad.colour.y));
     drawn.light = vec4(unpack2x16float(quad.light.x), unpack2x16float(quad.light.y));
+    if (kind == FACING || kind == STREAK) && drawn.light.w < 1.0 {
+        let open = f32((quad.look >> 16u) & 255u) / 255.0;
+        drawn.above = late_ambient(quad.a, vec3(0.0, 1.0, 0.0), open);
+        drawn.below = late_ambient(quad.a, vec3(0.0, -1.0, 0.0), open);
+    }
     return drawn;
 }
 
@@ -198,13 +206,20 @@ fn shape(look: u32, local: vec2<f32>, seed: u32, life: f32) -> vec2<f32> {
         tint = vec4(own.x);
         hot = own.y;
     }
-    let scene = scene_place(vec2<i32>(drawn.clip.xy));
+    let pixel = vec2<i32>(drawn.clip.xy);
+    let scene = scene_place(pixel);
     var show = drawn.opacity * drawn.colour.a;
+    var step_x = vec3(0.0);
+    var step_y = vec3(0.0);
     if kind == LYING || kind == LYING_RIBBON {
         // It lies on whatever is there: a bump that stands out of it by a few centimetres wears it,
         // and it does not hang over an edge.
+        step_x = step_on(pixel, scene.xyz, vec2(1, 0));
+        step_y = step_on(pixel, scene.xyz, vec2(0, 1));
         let above = dot(scene.xyz - drawn.world, drawn.middle.xyz);
         show *= (1.0 - smoothstep(0.04, 0.05, above)) * smoothstep(-0.25, -0.1, above);
+        // Nor does it climb what stands up from the ground.
+        show *= smoothstep(0.5, 0.6, abs(dot(normalize(cross(step_x, step_y)), drawn.middle.xyz)));
     } else {
         let size = max(drawn.middle.w, 0.01);
         show *= clamp((scene.w - drawn.far) / (0.1 * size), 0.0, 1.0);
@@ -221,37 +236,35 @@ fn shape(look: u32, local: vec2<f32>, seed: u32, life: f32) -> vec2<f32> {
     // what is behind them.
     let hides = select(dull, max(dull, 0.9), look == FLAME || kind == RIBBON);
     let base = drawn.colour.rgb * tint.rgb;
-    let uv = drawn.clip.xy * view_aux.viewport_inv_viewport.zw;
-    let air = environment_aerial(drawn.world, uv);
-    var light = vec3(0.0);
-    if dull > 0.0 {
+    let air = late_air(drawn.world, drawn.clip);
+    var lit = vec3(0.0);
+    var marked = vec3(0.0);
+    if dull > 0.0 && (kind == LYING || kind == LYING_RIBBON) {
+        marked = mark_colour(base / tint.a, drawn.clip.xy, scene.xyz, drawn.middle.xyz, step_x, step_y) * tint.a;
+    } else if dull > 0.0 {
         let to_eye = normalize(view.camera_xyz_time.xyz - drawn.world);
-        let sun = environment_sun_direction();
-        var lit: vec3<f32>;
-        if kind == LYING || kind == LYING_RIBBON {
-            lit = paper(drawn.world, drawn.middle.xyz, max(dot(drawn.middle.xyz, sun), 0.0), drawn.look.x);
-        } else {
-            // A cloud of it is round, and light goes some way through it.
-            var normal = to_eye;
-            if kind == FACING {
-                let out = (drawn.world - drawn.middle.xyz) / max(0.5 * drawn.middle.w, 1e-4);
-                normal = normalize(out + to_eye * sqrt(max(0.05, 1.0 - dot(out, out))));
-            }
-            let round = 0.5 + 0.5 * dot(normal, sun);
-            lit = paper(drawn.world, normalize(normal + vec3(0.0, 1.0, 0.0)), 0.12 + 0.6 * round * round, drawn.look.x);
+        // A cloud of it is round, and light goes some way through it.
+        var normal = to_eye;
+        if kind == FACING {
+            let out = (drawn.world - drawn.middle.xyz) / max(0.5 * drawn.middle.w, 1e-4);
+            normal = normalize(out + to_eye * sqrt(max(0.05, 1.0 - dot(out, out))));
         }
-        light = base * (lit + drawn.light.rgb) * air.transmission + air.scatter * tint.a;
+        let round = 0.5 + 0.5 * dot(normal, light.direction_to_light.xyz);
+        let around = mix(drawn.below, drawn.above, 0.5 + 0.5 * normalize(normal + vec3(0.0, 1.0, 0.0)).y);
+        let falls = (around + late_sunlight(drawn.world) * (0.12 + 0.6 * round * round)) / HALF_TURN;
+        lit = base * (falls + drawn.light.rgb) * air.transmission + air.scatter * tint.a;
     }
     // The hottest part of a flame is whiter than its colour, and its folds are dark.
     let bright = select(1.0, 0.1 + 0.9 * hot * hot, look == FLAME);
     let own = mix(base, vec3(max(base.r, max(base.g, base.b))) * tint.a, hot * hot * 0.3) * bright;
-    let colour = (light * dull + own * (glow * white()) * air.transmission) * show;
+    let colour = ((lit * dull + own * (glow * white()) * air.transmission) * scene_storage_scale()
+        + marked * dull) * show;
 
     let now = view.unjittered_view_proj * vec4(drawn.world, 1.0);
     let before = view.previous_view_proj * vec4(drawn.world - drawn.moved, 1.0);
     let motion = (before.xy / max(before.w, 1e-3) - now.xy / now.w)
         * view_aux.viewport_inv_viewport.xy * vec2(0.5, -0.5);
     let moves = select(0.0, cover, (drawn.look.x & 512u) != 0u);
-    return Output(vec4(colour * environment_storage_scale(), cover * hides),
+    return Output(vec4(colour, cover * hides),
         vec4(motion * moves, 0.0, moves), vec4(cover, 0.0, 0.0, cover));
 }
