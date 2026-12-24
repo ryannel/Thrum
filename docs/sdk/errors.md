@@ -83,6 +83,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0220 | A phase says `.then(..)` or `.then_run(..)` and never how long it lasts. | Say its length first, with `.lasts(seconds(3))`, or leave the phase from a rule with `go_to`. |
 | T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader, particle limit or `Draw2d` in a 3D game, a `Look` or `Shown<Model>` in a 2D one, or physics settings that no step, rule or frame function reads. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
 | T0222 | A camera follows my character, or a control line steers one, and the scene gives no player a character. | Add `scene.players().spawn(..)` ([input](input.md)), or hand an entity over from a rule with `PlayersMut`. |
+| T0223 | The game seats people at one machine in a way its scenes don't bear out: more than four or none, with no scene that says what a player is, or a scene that shares its picture while the game seats one. | Correct the number in `LocalPlayers::up_to(..)`, add `scene.players()`, or add `.local_players(..)` to the game ([play together](together.md)). |
+| T0224 | A game with `.halves_of_the_keyboard()` has an action that somebody at one half can't do: it has no key there, or it is a look. The message names the action and the half. | Bind a key in each half, or leave the halves out ([two on one keyboard](together.md#two-on-one-keyboard)). |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
 | T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
 | T0232 | A rule writes a component only the SDK may write, such as `Player`. | Store the player's identity in a component of the game's own. |
@@ -150,7 +152,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0608 | A level mark that must appear once appears more or less often. | Place exactly one. |
 | T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
-| T0611 | A sheet, sound or music file under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)). |
+| T0611 | A sheet, sound, music file, soil or map under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)), or do what it says of the picture ([soils](worlds.md)). |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum check --cook`, or give an agent's `check` tool `cook`. Neither opens a window. |
 | T0613 | The game has no cooked assets yet. | Run `thrum check --cook`, which opens no window, or `thrum run`. |
 | T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
@@ -165,6 +167,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0627 | A scene has a `Walker3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters who find their way](minds.md)). |
 | T0628 | A `Walker3d` has no upright capsule to say how big it is, a body that only forces move, or more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
 | T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one, and a size asked of `Walkable3d` counts too. |
+| T0631 | A `Terrain::shaped` has a size it cannot have. | Make it the size the message names, or change the size of its cells ([worlds](worlds.md)). |
+| T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
 
 ### Matches: T08
 

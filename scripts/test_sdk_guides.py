@@ -115,7 +115,7 @@ class Book(unittest.TestCase):
         # The effects chapter tells a reader to copy landing_dust into a platformer game.
         chapter = (BOOK / "effects.md").read_text()
         copied = chapter[chapter.index("fn landing_dust("):].split("\n}\n", 1)[0]
-        rules = (ROOT / "tools/thrum-cli/templates/platformer/rules.rs.in").read_text()
+        rules = (ROOT / "tools/thrum-cli/templates/platformer/src/rules.rs").read_text()
         landed = re.search(r"pub struct Landed \{\n(.*?)^\}", rules, re.M | re.S)[1]
         read = set(re.findall(r"\bevent\.(\w+)", copied))
         self.assertTrue(read)
@@ -123,7 +123,7 @@ class Book(unittest.TestCase):
 
     def test_interface_and_sound_chapters(self):
         interface = (BOOK / "interface.md").read_text()
-        self.assertEqual(len([1 for language, _ in BLOCK.findall(interface) if language == "rust"]), 7)
+        self.assertEqual(len([1 for language, _ in BLOCK.findall(interface) if language == "rust"]), 11)
         self.assertIn("sound.md", sdk_book.chapter_files())
 
 
@@ -328,8 +328,10 @@ def engine_crates():
 
 
 def crate_errors(name, text, crates):
+    """An example can be called by a plain word, such as "town", which names it only as code."""
+    code = code_text(text)
     return [f"docs/sdk/{name} names the engine crate {crate}: a chapter names only the SDK and the tool"
-            for crate in crates if taught(text, crate)]
+            for crate in crates if taught(code if crate.isalnum() else text, crate)]
 
 
 class Coverage(unittest.TestCase):
@@ -421,6 +423,8 @@ class Coverage(unittest.TestCase):
                          ['docs/sdk/planted.md: `{"target":"offscreen","planted":1}`: start has unknown argument planted'])
         # An engine crate named in a chapter.
         self.assertTrue(crate_errors("planted.md", "use thrum_sim2d::Body;", engine_crates()))
+        self.assertTrue(crate_errors("planted.md", "Read `town` first.", ["town"]))
+        self.assertFalse(crate_errors("planted.md", "They walk through a town.", ["town"]))
 
 
 # ---------------------------------------------------------------------------

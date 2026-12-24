@@ -140,6 +140,7 @@ impl Selection {
             check_syntax(&source_path(&self.root, name), source)?;
         }
         if let Some(art) = self.art {
+            let art = crate::catalog::ground::placed(&art, cargo.directory);
             self.sources.insert("art.rs".to_owned(), art);
             self.sources
                 .get_mut("lib.rs")

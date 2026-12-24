@@ -9,7 +9,6 @@ use std::{
 };
 
 use super::{Graph, PackageSpec, git, matches, nul_paths};
-use crate::script_suites::GAME_RULES;
 
 /// Inputs outside scripts/ of suites whose repository reads are established. A folder ends in '/'.
 /// Workspace packages name their folders and their transitive workspace dependencies. A suite with
@@ -20,22 +19,6 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         Inputs {
             paths: &["examples/v1-game/assets/forest-terrain/"],
             packages: &[],
-        },
-    ),
-    (
-        "test_game_rules.py",
-        Inputs {
-            paths: &[
-                ".config/architecture.toml",
-                ".config/sim2d-profile/clippy.toml",
-                "tools/thrum-cli/support/rules-rustc.rs",
-                "tools/thrum-cli/support/rules-rustdoc.rs",
-            ],
-            packages: &[PackageSpec {
-                package: "thrum-engine",
-                default_features: false,
-                features: &[],
-            }],
         },
     ),
     (
@@ -298,10 +281,6 @@ pub(crate) enum Selection {
     Suites(BTreeSet<String>),
 }
 
-pub(crate) fn main_only(name: &str) -> bool {
-    name == GAME_RULES
-}
-
 impl Selection {
     pub(crate) fn includes(&self, name: &str) -> bool {
         match self {
@@ -314,15 +293,11 @@ impl Selection {
         match self {
             Self::All(why) => format!("script suites: all in this tier ({why})"),
             Self::Suites(names) => {
-                let chosen = names
-                    .iter()
-                    .map(String::as_str)
-                    .filter(|name| !main_only(name))
-                    .collect::<Vec<_>>();
-                if chosen.is_empty() {
+                if names.is_empty() {
                     "script suites: none".to_owned()
                 } else {
-                    format!("script suites: {}", chosen.join(" "))
+                    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                    format!("script suites: {}", names.join(" "))
                 }
             }
         }

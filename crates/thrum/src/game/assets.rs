@@ -52,11 +52,18 @@ pub(super) struct Assets {
 /// One catalog record, told apart by its key: a serde untagged enum would lose a sheet's numbered cells.
 enum Record {
     Sheet(SheetDescription),
-    Sound { sound: String },
+    Sound {
+        sound: String,
+    },
     Shader(ShaderRecord),
     Effect(EffectRecord),
-    Music { music: String, layers: Vec<String> },
+    Music {
+        music: String,
+        layers: Vec<String>,
+    },
     Model(ModelRecord),
+    /// The renderer finds a soil by its name, and a map is compiled into the game.
+    Ground,
 }
 
 #[derive(Deserialize)]
@@ -167,6 +174,8 @@ impl Record {
         } else if value.get("music").is_some() {
             let MusicRecord { music, layers } = serde_json::from_value(value)?;
             Ok(Self::Music { music, layers })
+        } else if value.get("soil").is_some() || value.get("map").is_some() {
+            Ok(Self::Ground)
         } else if value.get("model").is_some() {
             serde_json::from_value(value).map(Self::Model)
         } else {
@@ -318,6 +327,7 @@ impl Assets {
                     assets.effects.insert(schema_id(&effect, &[]), spec);
                     continue;
                 }
+                Record::Ground => continue,
                 Record::Sound { sound } => {
                     assets.sounds.push(sound);
                     continue;

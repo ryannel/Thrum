@@ -55,6 +55,20 @@ pub(super) fn validate(game: Game) -> Result {
     Ok(())
 }
 
+/// What this browser keeps for the game. A page whose storage does not open, as in some private
+/// windows, still plays: its saves last as long as the page.
+async fn open_storage(package: &str) -> Option<crate::save::browser::Browser> {
+    match crate::save::browser::Browser::open(package.into()).await {
+        Ok(browser) => Some(browser),
+        Err(error) => {
+            crate::notice::say(&format!(
+                "T0316: this browser keeps nothing for the game: {error}"
+            ));
+            None
+        }
+    }
+}
+
 /// A browser tells a panic as "unreachable". The page shows what this keeps instead.
 fn tell_panics() {
     std::panic::set_hook(Box::new(|panic| {
@@ -92,22 +106,22 @@ pub(super) fn launch(game: Game) -> Result {
             let mut game = game;
             // The browser's saves keep the player's bindings for every game, and its save slots
             // for a game that persists them. A replay keeps nothing.
-            let mut bindings = None;
-            if replay.is_none() {
-                // A page whose storage does not open, as in some private windows, still plays: its saves last
-                // as long as the page.
-                match crate::save::browser::Browser::open(module.package().into()).await {
-                    Ok(browser) => bindings = Some(browser),
-                    Err(error) => crate::notice::say(&format!(
-                        "T0316: this browser keeps nothing for the game: {error}"
-                    )),
-                }
-            }
+            let bindings = if replay.is_none() {
+                open_storage(module.package()).await
+            } else {
+                None
+            };
             if let Some(browser) = &bindings
                 && (!game.description.persisted.is_empty() || !game.description.captures.is_empty())
             {
                 game.description.save_setup.backend =
                     crate::save::Backend::Browser(browser.clone());
+            }
+            if let Some(browser) = &bindings {
+                game.begin_with(&crate::save::file::KeptFile::browser(
+                    crate::settings::SLOT,
+                    browser.clone(),
+                ));
             }
             #[cfg(feature = "multiplayer")]
             let match_join = canvas
@@ -210,7 +224,7 @@ pub(super) fn launch(game: Game) -> Result {
             let mut hosted = Hosted::new(game, assets, source).map_err(js)?;
             #[cfg(feature = "dev")]
             hosted.tools_url(tools_url);
-            hosted.use_pad(Box::new(WebPad));
+            hosted.use_pad(Box::new(WebPad::default()));
             if let Some(entry) = entry {
                 hosted.report_entries(super::scene_entry::Report::new(Box::new(move |record| {
                     let _reported = entry.call2(
@@ -611,25 +625,9 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         move |visible, now| PageRuntime::set_visible(&mut *state.borrow_mut(), visible, now),
     );
     set(&api, "visible", &visible.into_js_value());
-    let state = Rc::clone(&page);
-    let controls =
-        Closure::<dyn FnMut() -> String>::new(move || state.borrow_mut().controls_json());
-    set(&api, "controls_json", &controls.into_js_value());
-    let state = Rc::clone(&page);
-    let changes =
-        Closure::<dyn FnMut() -> Option<String>>::new(move || state.borrow_mut().control_changes());
-    set(&api, "control_changes", &changes.into_js_value());
-    let state = Rc::clone(&page);
-    let edit =
-        Closure::<dyn FnMut(String, JsValue, f64) -> std::result::Result<bool, JsValue>>::new(
-            move |key: String, value, now| state.borrow_mut().edit_control(&key, &value, now),
-        );
-    set(&api, "edit_control", &edit.into_js_value());
-    set(
-        &api,
-        "controlsView",
-        &JsValue::from_str(thrum_controls::WEB_VIEW_JS),
-    );
+    publish_window(&api, &page);
+    #[cfg(feature = "dev")]
+    publish_controls(&api, &page);
     publish_capture(&api, &page);
     #[cfg(feature = "dev")]
     {
@@ -653,6 +651,58 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         set(&api, "exchangeDev", &exchange.into_js_value());
     }
     set(window, "thrum", &api);
+}
+
+/// What the player's menu wants of the page, how the page stands, and the wheel over it.
+fn publish_window(api: &Object, page: &Rc<RefCell<PageGame<Hosted>>>) {
+    let state = Rc::clone(page);
+    let wants = Closure::<dyn FnMut() -> Option<bool>>::new(move || {
+        thrum_app::Game::window_ask(&state.borrow().game).full_screen
+    });
+    set(api, "wantsFullScreen", &wants.into_js_value());
+    let state = Rc::clone(page);
+    let is = Closure::<dyn FnMut(Option<bool>)>::new(move |full_screen| {
+        let stands = thrum_app::WindowState {
+            full_screen,
+            ..thrum_app::WindowState::default()
+        };
+        thrum_app::Game::window_is(&mut state.borrow_mut().game, stands);
+    });
+    set(api, "fullScreen", &is.into_js_value());
+    #[cfg(feature = "ui")]
+    {
+        let state = Rc::clone(page);
+        let wheel = Closure::<dyn FnMut(f64, f64, f64, f64)>::new(move |x, y, right, down| {
+            let event = thrum_ui::Event::Scroll([x, y], [right, down]);
+            let game = &mut state.borrow_mut().game;
+            drop(game.interface_input(event, std::time::Duration::ZERO));
+        });
+        set(api, "wheel", &wheel.into_js_value());
+    }
+}
+
+/// The controls of a page that the tools opened, for its maker.
+#[cfg(feature = "dev")]
+fn publish_controls(api: &Object, page: &Rc<RefCell<PageGame<Hosted>>>) {
+    let state = Rc::clone(page);
+    let controls =
+        Closure::<dyn FnMut() -> String>::new(move || state.borrow_mut().controls_json());
+    set(api, "controls_json", &controls.into_js_value());
+    let state = Rc::clone(page);
+    let changes =
+        Closure::<dyn FnMut() -> Option<String>>::new(move || state.borrow_mut().control_changes());
+    set(api, "control_changes", &changes.into_js_value());
+    let state = Rc::clone(page);
+    let edit =
+        Closure::<dyn FnMut(String, JsValue, f64) -> std::result::Result<bool, JsValue>>::new(
+            move |key: String, value, now| state.borrow_mut().edit_control(&key, &value, now),
+        );
+    set(api, "edit_control", &edit.into_js_value());
+    set(
+        api,
+        "controlsView",
+        &JsValue::from_str(thrum_controls::WEB_VIEW_JS),
+    );
 }
 
 #[expect(
@@ -709,14 +759,21 @@ fn publish_capture(api: &Object, page: &Rc<RefCell<PageGame<Hosted>>>) {
     set(api, "poll", &poll.into_js_value());
 }
 
-/// The browser's pad route: the first standard-mapped pad `navigator.getGamepads()` lists, read
-/// each frame, and rumble through its `vibrationActuator`.
-struct WebPad;
+/// The browser's pad route: every pad `navigator.getGamepads()` lists with the standard mapping,
+/// read each frame, and rumble through its `vibrationActuator`.
+#[derive(Default)]
+struct WebPad {
+    /// The number of the pad at each index of the browser's list, while it is plugged in. A browser
+    /// gives an index again to the next pad that comes.
+    known: std::collections::BTreeMap<u32, u64>,
+    made: u64,
+}
 
 /// The standard mapping's button index for each SDK button bit, in `PadReading` order.
 const STANDARD_BUTTONS: [u32; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 8, 12, 13, 14, 15];
 
-fn first_gamepad() -> Option<JsValue> {
+/// The browser's list, in which a pad that has gone leaves its place empty.
+fn gamepads() -> Option<js_sys::Array> {
     let navigator = Reflect::get(&web_sys::window()?.into(), &"navigator".into()).ok()?;
     let list = Reflect::get(&navigator, &"getGamepads".into())
         .ok()?
@@ -724,11 +781,16 @@ fn first_gamepad() -> Option<JsValue> {
         .ok()?
         .call0(&navigator)
         .ok()?;
-    js_sys::Array::from(&list).iter().find(|pad| {
-        !pad.is_null()
-            && !pad.is_undefined()
-            && Reflect::get(pad, &"connected".into()).is_ok_and(|connected| connected.is_truthy())
-    })
+    Some(js_sys::Array::from(&list))
+}
+
+/// Whether this place of the list has a pad whose buttons are where the SDK takes them to be.
+fn is_played(pad: &JsValue) -> bool {
+    let says = |key: &str| Reflect::get(pad, &key.into()).ok();
+    !pad.is_null()
+        && !pad.is_undefined()
+        && says("connected").is_some_and(|connected| connected.is_truthy())
+        && says("mapping").and_then(|name| name.as_string()).as_deref() == Some("standard")
 }
 
 #[expect(
@@ -742,44 +804,62 @@ fn number(value: &JsValue, key: &str) -> f32 {
         .unwrap_or_default() as f32
 }
 
+fn read_gamepad(pad: &JsValue) -> crate::__derive::PadReading {
+    let mut reading = crate::__derive::PadReading {
+        connected: true,
+        ..Default::default()
+    };
+    let buttons = Reflect::get(pad, &"buttons".into())
+        .map_or_default(|buttons| js_sys::Array::from(&buttons));
+    for (bit, index) in STANDARD_BUTTONS.into_iter().enumerate() {
+        let button = buttons.get(index);
+        let pressed = Reflect::get(&button, &"pressed".into()).is_ok_and(|held| held.is_truthy());
+        reading.set(bit, pressed);
+    }
+    let axes = Reflect::get(pad, &"axes".into()).map_or_default(|axes| js_sys::Array::from(&axes));
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "pad axes lie between -1 and 1"
+    )]
+    let axis = |index: u32| axes.get(index).as_f64().unwrap_or_default() as f32;
+    // The standard mapping's stick y grows downward; the SDK's grows upward.
+    reading.axes = [
+        axis(0),
+        -axis(1),
+        axis(2),
+        -axis(3),
+        number(&buttons.get(6), "value"),
+        number(&buttons.get(7), "value"),
+    ];
+    reading
+}
+
 impl super::hosted::PadRoute for WebPad {
-    fn read(&mut self) -> crate::__derive::PadReading {
-        let mut reading = crate::__derive::PadReading::default();
-        let Some(pad) = first_gamepad() else {
-            return reading;
-        };
-        reading.connected = true;
-        let buttons = Reflect::get(&pad, &"buttons".into())
-            .map_or_default(|buttons| js_sys::Array::from(&buttons));
-        for (bit, index) in STANDARD_BUTTONS.into_iter().enumerate() {
-            let button = buttons.get(index);
-            let pressed =
-                Reflect::get(&button, &"pressed".into()).is_ok_and(|held| held.is_truthy());
-            reading.set(bit, pressed);
-        }
-        let axes =
-            Reflect::get(&pad, &"axes".into()).map_or_default(|axes| js_sys::Array::from(&axes));
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "pad axes lie between -1 and 1"
-        )]
-        let axis = |index: u32| axes.get(index).as_f64().unwrap_or_default() as f32;
-        // The standard mapping's stick y grows downward; the SDK's grows upward.
-        reading.axes = [
-            axis(0),
-            -axis(1),
-            axis(2),
-            -axis(3),
-            number(&buttons.get(6), "value"),
-            number(&buttons.get(7), "value"),
-        ];
-        reading
+    fn read(&mut self) -> Vec<(crate::PadId, crate::__derive::PadReading)> {
+        let list = gamepads().unwrap_or_default();
+        let here: Vec<_> = (0..list.length())
+            .map(|index| (index, list.get(index)))
+            .filter(|(_, pad)| is_played(pad))
+            .collect();
+        self.known
+            .retain(|known, _| here.iter().any(|(index, _)| index == known));
+        here.into_iter()
+            .map(|(index, pad)| {
+                let id = *self.known.entry(index).or_insert_with(|| {
+                    self.made += 1;
+                    self.made
+                });
+                (crate::PadId::new(id), read_gamepad(&pad))
+            })
+            .collect()
     }
 
-    fn rumble(&mut self, pulse: crate::frame::RumblePulse) {
-        let Some(pad) = first_gamepad() else {
+    fn rumble(&mut self, pad: crate::PadId, pulse: crate::frame::RumblePulse) {
+        let index = self.known.iter().find(|(_, id)| **id == pad.number());
+        let Some((index, list)) = index.map(|(index, _)| *index).zip(gamepads()) else {
             return;
         };
+        let pad = list.get(index);
         let Ok(actuator) = Reflect::get(&pad, &"vibrationActuator".into()) else {
             return;
         };

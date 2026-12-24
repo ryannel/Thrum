@@ -145,7 +145,9 @@ pub(super) fn install_program(
         && source.assets.pending_shader.is_none()
         && source.assets.catalog.matches_prepared(&new_assets)
         && source.solids.as_ref().is_none_or(|solids| {
-            solids.holds_levels_of(&new_test_game) && solids.draws(&new_test_game)
+            solids.holds_levels_of(&new_test_game)
+                && solids.holds_lands_of(&new_test_game)
+                && solids.draws(&new_test_game)
         })
         && source.clouds.is_some() == (source.solids.is_some() && new_test_game.has_weather())
         && u32::try_from(source.game.borrow_mut().runtime.read().capacity()) == Ok(new_capacity)
@@ -167,7 +169,8 @@ pub(super) fn install_program(
         .map(|_| interface::Display::config());
     #[cfg(not(feature = "ui"))]
     let new_interface_config = None;
-    let cooked = new_assets.store.clone().map(Into::into);
+    let cooked: Option<thrum_asset_gpu::CookedSource> = new_assets.store.clone().map(Into::into);
+    let soils = cooked.clone();
     let sprite_capacity = if new_assets.frames.is_empty() {
         0
     } else {
@@ -193,10 +196,16 @@ pub(super) fn install_program(
     let stats = contribution
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);
+    let still = {
+        let game = host.source().game.borrow_mut();
+        let link = game.dev_link.as_ref();
+        link.is_some_and(|link| link.offscreen_extent.is_some())
+    };
     let solids = host.source().solids.as_ref();
     let solids = solids.map(|solids| Solid::new(solids.reloaded(&new_test_game, new_capacity)));
     let (mut clouds, mut sky) = (None, None);
     if let Some(solids) = &solids {
+        solids.read_soils(&new_test_game, soils);
         let mut scene = solids.scene().map_err(FrameError::Render)?;
         (clouds, sky) = outdoors::prepare(&new_test_game, &mut scene)?.unzip();
         pollster::block_on(host.replace_scene(scene, new_interface_config))
@@ -205,7 +214,8 @@ pub(super) fn install_program(
         pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
     }
     let minds = super::minds::over(&new_test_game, host.world_mut());
-    outdoors::attach(host, contribution, sky, minds)?;
+    let hills = super::lands::ground(solids.as_deref(), still);
+    outdoors::attach(host, contribution, hills, sky, minds)?;
     {
         let source = host.source_mut();
         {

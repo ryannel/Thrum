@@ -71,14 +71,25 @@ A per-screen name selecting which action maps currently receive input (e.g., pla
 A one-shot ordered player message (such as a menu choice) delivered at most once in order to rules.
 
 ### Setting
-A named control shown on the tuning panel (slider, toggle, text, readout). Shared settings are world state changed via
-commands; local settings belong to one screen.
+A named value the maker tunes on the panel (slider, toggle, choice, text, readout). Shared settings are world state
+changed via commands; local settings belong to one screen. A finished game carries no panel for them.
+
+### Option
+A named value the player chooses, declared as a setting is and registered with `Game::options` or
+`Game::local_options`. It is kept on the player's machine and offered in the options menu.
 
 ### Look
 A renderable component on an entity: sprite, shape, model, or light.
 
 ### Placement
 A static 3D model placed directly in a scene without an entity (such as terrain or buildings).
+
+### Soil
+What ground is made of and where on a **terrain** it lies: grass, rock, a folder of pictures, one colour. A later soil lies
+over earlier ones.
+
+### Terrain
+Ground with one height at each point, from a function or rows of heights, and the soils that lie on it.
 
 ### Prefab
 A named, reusable Rust blueprint of components, defaults, children, and variants spawned by a game.

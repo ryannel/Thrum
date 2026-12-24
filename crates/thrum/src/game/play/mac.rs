@@ -108,6 +108,27 @@ fn use_trace_content(game: &mut Game, records: Option<&Path>) -> Result {
     Ok(())
 }
 
+/// Start from a recording: to play it again, or to go on from its start as a turn of this game.
+#[cfg_attr(
+    not(feature = "dev"),
+    expect(
+        unused_mut,
+        reason = "only a development build reads a trace's content"
+    )
+)]
+fn recorded(mut game: Game, options: &mut LaunchOptions) -> Result<crate::TestGame> {
+    #[cfg(feature = "dev")]
+    use_trace_content(&mut game, options.trace_content.as_deref())?;
+    #[cfg(feature = "dev")]
+    if let Some(turn) = options.turn.take() {
+        return game.carry(crate::Recording::read(turn)?);
+    }
+    match options.replay.clone() {
+        Some(replay) => game.open_recording(crate::Recording::read(replay)?),
+        None => game.test(),
+    }
+}
+
 fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
     let name = game.description.name.clone();
     #[cfg_attr(
@@ -139,6 +160,9 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         Some(home.join("Library/Application Support/Thrum").join(package))
     });
     let choices = folder.clone();
+    if let Some(folder) = &folder {
+        game.begin_with_choices_in(folder);
+    }
     game.description.save_setup.backend =
         folder.map_or(crate::save::Backend::Memory, crate::save::Backend::native);
     #[cfg(feature = "multiplayer")]
@@ -168,10 +192,8 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         start_match(game, true)?
     } else if live_local == Some(false) {
         game.test()?
-    } else if let Some(replay) = options.replay.clone() {
-        #[cfg(feature = "dev")]
-        use_trace_content(&mut game, options.trace_content.as_deref())?;
-        game.open_recording(crate::Recording::read(replay)?)?
+    } else if options.has_recording() {
+        recorded(game, &mut options)?
     } else if output.is_some() {
         let resume = options
             .entry_input
@@ -220,7 +242,11 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         {
             game.retain_inputs()?;
         }
-        if options.dev_paused && live_local.is_none() && !game.replay_finished {
+        if options.dev_paused
+            && live_local.is_none()
+            && !game.replay_finished
+            && !game.is_carrying()
+        {
             game.screen.tool_hold = Some(false);
             game.pause();
             game.step()?;
@@ -318,7 +344,8 @@ fn offscreen(
     #[cfg(feature = "dev")]
     if options.dev_offscreen {
         return ControlFlow::Break(
-            dev_session::run(hosted, options.offscreen_extent()).map_err(|error| error.to_string()),
+            dev_session::run(hosted, options.offscreen_extent(), options.shot_density)
+                .map_err(|error| error.to_string()),
         );
     }
     if let Some(costs) = options.costs.take() {
@@ -415,6 +442,9 @@ struct LaunchOptions {
     dev_paused: bool,
     #[cfg(feature = "dev")]
     dev_offscreen: bool,
+    /// A recording to play as a turn of this game, whatever its rules are.
+    #[cfg(feature = "dev")]
+    turn: Option<std::path::PathBuf>,
     #[cfg(feature = "ui")]
     interface_script: Option<std::path::PathBuf>,
     proof_window: Option<std::path::PathBuf>,
@@ -448,6 +478,15 @@ struct LaunchOptions {
 }
 
 impl LaunchOptions {
+    /// Whether this run starts from a recording.
+    fn has_recording(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.turn.is_some() {
+            return true;
+        }
+        self.replay.is_some()
+    }
+
     #[cfg(feature = "dev")]
     fn offscreen_extent(&self) -> [u32; 2] {
         self.shot_size.unwrap_or([960, 540])
@@ -524,6 +563,8 @@ impl LaunchOptions {
                 #[cfg(feature = "dev")]
                 "--thrum-trace-content" => options.trace_content = Some(value.into()),
                 "--thrum-replay" => options.replay = Some(value.into()),
+                #[cfg(feature = "dev")]
+                "--thrum-turn" => options.turn = Some(value.into()),
                 "--thrum-replay-start" => {
                     options.replay_start = Some(value.to_string_lossy().parse().map_err(
                         |why: std::num::ParseIntError| {
@@ -610,6 +651,31 @@ impl LaunchOptions {
 /// Pictures in which smooth edges, bounced light and the eye settle after a cut.
 const SETTLED: u64 = 32;
 
+/// Lay the interface out as a window on a display of this density does.
+#[cfg_attr(
+    not(feature = "ui"),
+    expect(
+        unused_variables,
+        clippy::unnecessary_wraps,
+        reason = "a game without an interface looks the same at any density"
+    )
+)]
+fn at_density(
+    offscreen: &mut Offscreen<Hosted>,
+    extent: [u32; 2],
+    density: Option<f64>,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    #[cfg(feature = "ui")]
+    if let Some(density) = density {
+        offscreen.interface_output(thrum_app::OutputMetrics {
+            extent,
+            density,
+            insets: [0.0; 4],
+        })?;
+    }
+    Ok(())
+}
+
 fn shot(
     game: Hosted,
     file: &Path,
@@ -624,18 +690,8 @@ fn shot(
         ..
     } = pollster::block_on(open_device(&game))?;
     let target = u64::from(game.rate()) * 3 / 4;
-    let mut offscreen = Offscreen::new(game.offscreen(), &device, &capabilities, &queue, extent)?;
-    // A proof's display density: the interface lays out at it, as a window on such a display does.
-    #[cfg(feature = "ui")]
-    if let Some(density) = density {
-        offscreen.interface_output(thrum_app::OutputMetrics {
-            extent,
-            density,
-            insets: [0.0; 4],
-        })?;
-    }
-    #[cfg(not(feature = "ui"))]
-    let _ = density;
+    let mut offscreen = Offscreen::new(game.still(), &device, &capabilities, &queue, extent)?;
+    at_density(&mut offscreen, extent, density)?;
     // The camera takes its place for the shot. A 3D picture builds up over the frames after a cut.
     let snap = if offscreen.host().world().is_3d() {
         45 - SETTLED

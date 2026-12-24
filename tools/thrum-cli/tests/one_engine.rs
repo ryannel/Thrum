@@ -128,6 +128,7 @@ impl Scratch {
             "README.md",
             "build.rs",
             "engine.rs",
+            "objects.rs",
             "src/lib.rs",
         ] {
             let ours = checkout().join("crates/sdk");

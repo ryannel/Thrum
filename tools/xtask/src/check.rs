@@ -331,10 +331,6 @@ fn run_step(
             Ok(())
         }
         Step::ScriptSuites => script_suites::run(&chosen.suites, all),
-        Step::GameRulesSuite if chosen.suites.includes(script_suites::GAME_RULES) => {
-            script_suites::python(script_suites::GAME_RULES)
-        }
-        Step::GameRulesSuite => Ok(()),
         Step::Format => cargo(&["fmt", "--all", "--", "--check"]),
         Step::ClippyWorkspace => clippy(&["--workspace", "--all-targets"]),
         Step::ClippyWasm => check_web(),
@@ -388,21 +384,15 @@ pub(crate) fn feature_lint(
     Ok((!features.is_empty()).then_some(args))
 }
 
-/// What a guard step runs: its check, and in `./dev check-all` the controls that prove it still
-/// refuses. The 2D profile guard's whole check runs there too.
+/// What a guard step runs: its check, and in `./dev check-all` the controls that prove it still refuses.
 fn guard_actions(
     steps: &steps::Selection,
     check: Part,
     controls: Part,
     all: bool,
-) -> Vec<(Part, &'static str, bool)> {
-    let action = if check == Part::Profile2dCheck && !all {
-        "check-merge"
-    } else {
-        "check"
-    };
-    vec![
-        (check, action, steps.runs(check)),
+) -> [(Part, &'static str, bool); 2] {
+    [
+        (check, "check", steps.runs(check)),
         (controls, "controls", all && steps.runs(controls)),
     ]
 }
@@ -452,13 +442,12 @@ mod tests {
     #[test]
     fn guard_controls_wait_for_check_all() {
         let every = steps::Selection::All(String::new());
-        for (all, action, controls) in [(false, "check-merge", false), (true, "check", true)] {
-            let actions = guard_actions(&every, Part::Profile2dCheck, Part::Profile2dControls, all);
+        for all in [false, true] {
             assert_eq!(
-                actions,
+                guard_actions(&every, Part::Profile2dCheck, Part::Profile2dControls, all),
                 [
-                    (Part::Profile2dCheck, action, true),
-                    (Part::Profile2dControls, "controls", controls)
+                    (Part::Profile2dCheck, "check", true),
+                    (Part::Profile2dControls, "controls", all)
                 ]
             );
         }

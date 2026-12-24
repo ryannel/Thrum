@@ -1719,13 +1719,44 @@ Notice:
   felt.
 - A test connects a pad, holds its buttons and reads each `RumblePulse`, with its `strength` and
   `seconds`, from `game.screen().rumbles()`.
+- In a browser a pad is read if the browser knows its layout (its `mapping` is `standard`). Any other
+  does nothing, as its buttons could be anywhere.
+- One person plays, whichever pad they press, unless the game says
+  [`.local_players(..)`](together.md). Then each pad has its player, and `rumble.of(player)` shakes theirs.
 - An open modal also answers to the pad: the D-pad or left stick moves the focus, `Pad::SOUTH`
   activates and `Pad::EAST` cancels.
 
 ## Let the player remap controls
 
-A controls screen lets the player choose their own keys and buttons. `Bindings` is a frame-function
-argument for that. Each field of a map has a typed name: the field's name in capitals, such as
+[The options menu](interface.md#give-the-game-its-options-menu) has a page for this. One line on the scene lists
+every look and action of the game with its key and button, takes the new one the player presses, and names a clash:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Key::Space, Pad::SOUTH)]
+    jump: Button,
+    #[bind(Key::R, Pad::LEFT_TRIGGER)]
+    #[label("Run")]
+    #[hold]
+    sprint: Button,
+}
+
+fn arena(scene: &mut Scene) {
+    scene.pause_menu(PauseMenu::new());
+}
+```
+
+- `#[label("Run")]` names the action in the menu. Without it the field's own name does.
+- `#[hold]` marks a button that works for as long as it is held. A player who chose "Press once" presses it to
+  start and again to end, and `held` reads the same in your rules.
+- A stick takes four keys, one after the other, or a stick of the pad pushed any way. Escape or the pad's menu button
+  leaves things as they were.
+
+For a controls screen of your own, `Bindings` is a frame-function argument. Each field of a map has a typed name: the
+field's name in capitals, such as
 `Walk::JUMP`, an `Action` naming that field of that map. Pass it to `Bindings` to say which action you
 mean.
 
@@ -1757,8 +1788,9 @@ fn remap(mut ui: Ui<'_>, mut bindings: Bindings<'_>, mut listening: Screen<'_, b
             *listening = false;
         }
         let inverted = bindings.inverted_x(Walk::LOOK);
-        if ui.button(if inverted { "Look: inverted" } else { "Look: normal" }).clicked() {
-            bindings.invert_x(Walk::LOOK, !inverted);
+        let mut other_way = inverted;
+        if ui.toggle("Look the other way", &mut other_way).changed() {
+            bindings.invert_x(Walk::LOOK, other_way);
         }
         if ui.button("Faster look").clicked() {
             let scale = bindings.sensitivity_of(Walk::LOOK);
@@ -1785,7 +1817,7 @@ Notice:
 - An `Aim` can move to `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`. `rebind` ignores a key or another pad
   button for it, so a player cannot leave the look with nothing to turn it. `listen` hears no stick, so
   offer the two sticks as buttons. Move whatever uses the other stick as well, or one stick does both.
-- The bindings and look settings belong to this machine. They are kept across restarts with the
+- The bindings and look settings belong to this machine, and to everybody who plays at it. They are kept across restarts with the
   player's settings and never travel to a match, so each player has their own.
 - The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
   [Test a game with no window](testing.md).
@@ -3691,6 +3723,7 @@ to be on the thing needs none: give each the entity.
 | Camera | What it does |
 | --- | --- |
 | `Camera3d::looking_at(eye, target)` | Stands at one point. |
+| `Camera3d::looking_at(eye, target).keeping_us_in_view(30.0)` | Looks from the same side at everybody who [plays at this screen](together.md), further back while they are apart. |
 | `Camera3d::following_my_character()` | Stays at `.offset(x, y, z)` from your character. |
 | `Camera3d::following(entity)` | The same, for any entity. |
 | `Camera3d::orbiting_my_character()` | Stays behind your character, at `.distance(m)` and `.height(m)`. |
@@ -4145,6 +4178,9 @@ fn dunes(mut level: LevelMut3d) {
 }
 ```
 
+For a whole valley, shape the scene's own ground with a function and lay grass, rock and snow on it: see
+[Hills with soils](worlds.md).
+
 A `Terrain` can also be a field of a content record, written as `(cell: 1.0, heights: [[0.0, 1.0], [1.0, 2.0]])`.
 
 ## Move a character
@@ -4391,6 +4427,167 @@ A character with a rigged model walks with its feet on this level when it has a
 A move or a question that makes no sense refuses the tick and names the argument at fault, such as
 `Space3d::move_shape, step`: [T0310](errors.md). A level with too many pieces is T0607, a mark that is
 missing or repeated is T0608, and a shape with no size or outside the world is T0609.
+
+# Hills with soils
+
+A 3D scene can stand on hills: a grassy valley between cliffs, with snow on the tops and a muddy track along its floor.
+You say how high the ground is at a point and where each soil lies. The ground is solid, a rule can ask what lies
+underfoot, and it is drawn from the grass at your feet to the far end. Lengths are metres, `y` is up and `-z` is ahead.
+
+## Shape the ground
+
+`scene.ground` takes a `Terrain` as well as `Ground::flat()`. This one is a kilometre across with a height for every
+metre:
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const LAND: Noise = Noise::new(44);
+
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 300) * 30 + LAND.ridges(x, z, 700) * 80
+}
+
+fn valley(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(55.0, 150.0));
+    let land = Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::ROCK).steep(31, 41).repeats(4))
+        .soil(Soil::new(SoilAsset::SNOW).above(80, 100));
+    scene.ground(land.on(GROUND));
+    scene.camera(Camera3d::looking_at([0.0, 90.0, 60.0], [0.0, 40.0, 0.0]));
+}
+```
+
+- `Terrain::shaped(1_024, 1, height)` is 1,024 m across, with a height every metre, and the middle of the world is its
+  middle. `height` is asked for each of those points, when the ground there is first needed.
+- `height` must give the same answer to the same question, so it may use its arguments and constants and nothing else.
+  Every player's machine makes the same ground from it.
+- `hills` are round and `ridges` have crests. Both give -1 to 1, as wide as you say, with smaller shapes upon them.
+  Another `Noise::new(seed)` is another country.
+- A side is a multiple of 64 cells, up to 2,048 of them, and a cell is any size: `Terrain::shaped(2_048, 2, height)` is
+  two kilometres at half the detail. Ground of another size is refused with [T0631](errors.md), which names the nearest
+  that fits.
+- The ground ends at its edge, and beyond it lies flat land in the first soil's colour. Raise hills along the edge if
+  nobody should see that.
+
+The ground goes on under everything [a level](levels3d.md) adds, and characters walk on it as on any other. To set
+something down on it, ask `level.ground_height(x, z)`.
+
+`level.load(&terrain, GROUND)` takes a shaped `Terrain` too, and one with soils from rows of heights. It is drawn the same
+way as the scene's own.
+
+## Say what it is made of
+
+A soil is what the ground is made of. Six come with Thrum: `SoilAsset::GRASS`, `ROCK`, `MUD`, `SNOW`, `SAND` and
+`GRAVEL`. A `Color` or a `Material` is a soil too, the same all over.
+
+`.material(..)` is the first soil and lies everywhere. A later soil lies over the earlier ones where all this is true:
+
+| Call | Where it lies |
+|---|---|
+| `.steep(24, 34)` | None on slopes under 24 degrees, more and more up to 34, and all above |
+| `.above(220, 260)`, `.below(4, 2)` | By height, in the same way |
+| `.painted(art::MUD_MAP)` | Where a grey picture laid over the whole ground is white |
+| `.patchy(40, 0.3)` | On three tenths of the ground, in patches some 40 m wide |
+| `.repeats(4)` | Changes no place: its picture covers 4 m, and 2.5 m unless you say |
+
+Where a soil begins it lies in tongues and islands, not along a line. Where two meet they mix as they do outdoors, by how
+high each stands: stones stay clear of the mud that fills the gaps. Where more than two would meet, the two with most of
+it stay. A ground has at most 128 soils. At most 32 of them may have pictures of their own, which take 11 MB each of the
+device's memory.
+
+`.steep(SoilAsset::ROCK)` and `.shore(SoilAsset::SAND)` on the `Terrain` itself are short for the usual cliff and
+waterside: rock from 30 to 42 degrees, and sand from 1.5 m down to 0.5 m.
+
+A rule asks for the soil there is most of at a point, for a footstep's sound or a tyre's grip:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component, Default)]
+struct Tyre {
+    grip: Num,
+}
+
+fn grip(at: &Transform3d, tyre: &mut Tyre, level: Level3d) {
+    tyre.grip = match level.soil_at(at.position) {
+        Some(soil) if soil == SoilAsset::MUD => num(0.4),
+        Some(_) => num(1.0),
+        None => Num::ZERO,
+    };
+}
+```
+
+## Bring your own soils
+
+Put a folder with a soil's pictures in a folder named `soils`, with the names the free libraries give them: a colour, and
+any of a normal, a roughness, an occlusion and a height or displacement. `assets/soils/rock/Rock030_Color.png` and the
+pictures beside it become `art::soils::ROCK`. PNG and JPEG files of any size do. Each soil is cooked to 1,024 pixels a side.
+
+| In the name | What it is |
+|---|---|
+| `color`, `albedo`, `diff`, `basecolor` | The colour, which a soil must have |
+| `normal`, `nor`, with `dx` for one whose green points down | How the surface leans |
+| `roughness`, `rough` | How rough it is |
+| `ao`, `ambientocclusion` | Where the sky does not reach |
+| `height`, `displacement`, `disp` | How high it stands where soils meet |
+| `arm`, `orm` | Occlusion, roughness and metal in one picture |
+
+A picture with none of these in its name is left out. Without a height, what is lighter stands higher.
+
+## Paint a map
+
+A grey PNG in `assets/` whose name ends in `.map.png` is a map: `assets/mud.map.png` becomes `art::MUD_MAP`, a
+`MapAsset`. It is laid over the whole ground with north, which is `-z`, at its top. White is all of the soil and black is
+none, and a few metres of grey between them make a soft edge. Its size is up to you: 512 pixels over a kilometre are one
+every two metres.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const LAND: Noise = Noise::new(44);
+
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 300) * 30
+}
+
+fn land() -> Terrain {
+    Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(art::soils::ROCK).steep(31, 41))
+        .soil(Soil::new(art::soils::PEAT).painted(art::MUD_MAP))
+}
+```
+
+A map is part of the rules, because `soil_at` reads it. It is compiled into the game, so keep it small.
+
+## See it change
+
+Save a soil's picture, the function, a soil's line or a map, and the running game shows it where you stand. A picture is
+only cooked, so it is there in well under a second. The others are part of the program and take as long as any
+[saved rule](run.md).
+
+Near by, each pixel mixes the soils that lie at its corners. Far off, whole pages of ground are painted once and drawn like a
+photograph. Ground that has just come into view may be coarse for a moment and then sharpens; nothing jumps, and there is
+never a hole. A [still picture](run.md#take-a-picture-of-the-game) waits for all of it.
+
+A long lens keeps the ground fine farther out: up to four times as far on 1,024 cells, and a third farther on 2,048, where
+there is room for no more. Beyond that a scope shows soft ground.
+
+Stand in a new valley at noon and again with the Sun low, `Sky::clear().sun(9.0, 230.0)`: a low Sun shows every bump and
+every place where a picture repeats. If one soil looks like a printed carpet, let its picture cover more with `.repeats(4)`,
+or lay a second soil over it with `.patchy(30, 0.4)`.
+
+## What it leaves out
+
+- It has one height at each point. A cave or an overhang is [a model](models.md) that you add to the level.
+- Light that comes back from the ground, and a reflection of ground outside the picture, have the first soil's colour all
+  over.
+- A `Terrain` in one plain material that a rule loads is drawn whole, as one mesh in that material.
 
 # Make a person walk
 
@@ -5971,7 +6168,10 @@ fn the_menu_resumes() -> Result {
 ```
 
 Notice that `click` names the button by its label and refuses one that is missing, disabled or behind
-a modal, just as a player couldn't press it. `choose` picks a card by its key. `key` offers a raw key
+a modal, just as a player couldn't press it. `set("Music volume", "40%")` gives a slider, a toggle or a choice a value by
+the words a player reads, and `shown("Music volume")` reads them back, so a test can open
+[the options menu](interface.md#give-the-game-its-options-menu) with `key(Key::Escape, true)` and change what a
+player would. `choose` picks a card by its key. `key` offers a raw key
 press, `pad` a pad button and `touch_down` a touch. `sounds`, `sounding` and `music` report what the
 picture played ([Give a game sound](sound.md)), `bursts` the effects it drew
 ([Add effects](effects.md)), `sprite_look` an entity's sprite as a `SpriteLook` with the turn,
@@ -6343,9 +6543,11 @@ A frame function describes groups in nine places: `ui.top_left`, `ui.top_center`
 
 - A line takes the width it needs. Past about sixty letters it wraps, balanced where it is centred.
 - Groups make room for each other. Two in one place stand one under the other, one that would cover
-  another moves up or down past it, and a screen too full for that is set smaller, to about half
-  size. Text that is still cut or covered then is named on the console and
+  another moves up or down past it, and status that is too much for the screen is set smaller, to about
+  half size. Text that is still cut or covered then is named on the console and
   [in your tests](#style-a-line-and-fade-it-in).
+- A menu, a page or a list of buttons too tall for the picture keeps its size and scrolls: by a wheel, a
+  finger, the keys and a pad. Its title stays, and the control with the focus is always in sight.
 - Text keeps its share of the picture: 16 points of a wide picture's 720 from top to bottom, or of a
   tall one's 420 across. It never falls below what reads on the display in hand.
 - Letters are drawn at the size they are shown, so a banner on a 4K screen is as sharp as a caption.
@@ -6398,10 +6600,11 @@ fn status(mut ui: Ui<'_>) {
 }
 ```
 
-`.padding(points)` sets the space inside a panel and `.scale(1.25)` draws the whole interface larger,
-which is worth offering as a setting. `.font(include_bytes!("../assets/Nunito.ttf"))` sets every text
-in your own TrueType or OpenType file, and `.heading_font(..)` gives titles, buttons and keys another.
-A picture drawn while you edit the theme takes it at the next reload.
+`.padding(points)` sets the space inside a panel and `.scale(1.25)` draws the whole interface larger.
+A player who needs larger words has [their own option](#give-the-game-its-options-menu) for it.
+`.font(include_bytes!("../assets/Nunito.ttf"))` sets every text in your own TrueType or OpenType file,
+and `.heading_font(..)` gives titles, buttons and keys another. A picture drawn while you edit the
+theme takes it at the next reload.
 
 ## Style a line and fade it in
 
@@ -6490,7 +6693,179 @@ fn nothing_is_cut_on_any_screen() {
 }
 ```
 
-## Pause and resume
+## Give the game its options menu
+
+A player expects Escape, the menu button of a pad and a button on a phone to stop the game and offer its
+options. One line on the scene gives them all of it:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Pad::LEFT_STICK, Touch::stick())]
+    go: Stick,
+    #[bind(Key::Space, Pad::SOUTH, Touch::button("Jump"))]
+    jump: Button,
+    #[bind(Key::R, Pad::LEFT_TRIGGER)]
+    #[label("Run")]
+    #[hold]
+    sprint: Button,
+}
+
+fn island(scene: &mut Scene) {
+    scene.pause_menu(PauseMenu::new());
+}
+```
+
+The pause has **Resume**, **Options** and, in a window of its own, **Quit**. Where several [play
+together](together.md) it has a way home for each friend. The options have a page for each part that this game
+and this device can really offer:
+
+| Page | What is on it |
+|---|---|
+| Sound | The three volumes of [`Mix`](sound.md#let-the-player-set-the-volume), in a game with sound |
+| Controls | How fast each look turns and which way, then every action with its key and its button. The player chooses one and presses the new one; a clash names the other action |
+| Picture | Full screen, brightness in a lit scene, how many particles, and on a Mac with a fast display 60 pictures a second to save power |
+| Accessibility | The size of the words, how much shakes and flashes, and pressing once instead of holding |
+| Game | [The game's own options](#offer-the-games-own-options) |
+
+Every page ends with **Reset to defaults**. What the player chooses is kept on their machine. A page with nothing
+to change is left out, so a phone has no key to choose.
+
+- An action is named by its field, `jump` as "Jump", unless `#[label("..")]` gives other words. `#[hold]` marks
+  a button that is held for as long as it works, such as a sprint or an aim. A player who can't hold a button
+  presses it once to start and again to end, and the rules see no difference.
+- The camera's `shake` and a look's `flash` are scaled by the player's choice before they are drawn. A shake or a
+  flash of your own making, such as one in a shader, reads `Screen<Accessibility>`: its `shake` and `flashes` run
+  from none to all, `text_size` is a `TextSize` and `hold` a `Holding`.
+- `.without(OptionsPart::Picture)` leaves a part out. `.page("Credits", credits)` adds a page of your own after
+  the others, and `.button("Give up", give_up)` a button to the pause. Both take an ordinary frame function.
+
+On a title page there is nothing to pause. Put the same line on its scene and open the options from a button:
+
+```rust
+use thrum::prelude::*;
+
+fn title(scene: &mut Scene) {
+    scene.each_frame(front);
+    scene.pause_menu(PauseMenu::new().page("Credits", credits));
+}
+
+fn front(mut ui: Ui<'_>, mut options: Options<'_>) {
+    ui.page("Skylark", |ui| {
+        if ui.button("Options").clicked() {
+            options.open();
+        }
+    });
+}
+
+fn credits(mut ui: Ui<'_>) {
+    ui.text("Made by two people and a dog");
+}
+```
+
+The menu stands alone: while it is open, no page, status or prompt of yours is drawn. `options.is_open()` says so to a
+frame function that draws something else over the scene, such as a crosshair of its own.
+
+For a menu of your own, `Options` draws each part where you want it: `options.sound(ui)`, `controls`, `picture`,
+`accessibility`, `game`, and `options.show::<Rules>(ui)` for one type.
+
+## Offer the game's own options
+
+An option is a value the player chooses, such as subtitles or the difficulty. Declare the values together as
+`#[derive(Settings)]` and register the type: `.local_options` for what changes this screen, `.options` for what
+changes the world.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Data, Default, Copy)]
+enum Difficulty {
+    Gentle,
+    #[default]
+    Fair,
+    #[label("Without mercy")]
+    Hard,
+}
+
+#[derive(Settings)]
+struct Rules {
+    #[choice]
+    difficulty: Difficulty,
+    #[slider(1..=9, step = 1, default = 3)]
+    lives: Num,
+}
+
+#[derive(Settings)]
+#[label("Words")]
+struct Subtitles {
+    #[toggle(default = true, label = "Show subtitles")]
+    shown: bool,
+    #[slider(0.0..=1.0, step = 0.1, default = 0.6)]
+    backdrop: f32,
+}
+
+fn game() -> Game {
+    Game::new("Skylark")
+        .options::<Rules>()
+        .local_options::<Subtitles>()
+        .scene(play)
+}
+
+fn play(scene: &mut Scene) {
+    scene.pause_menu(PauseMenu::new());
+    scene.each_frame(speech);
+}
+
+fn speech(mut ui: Ui<'_>, subtitles: Screen<'_, Subtitles>) {
+    if subtitles.shown {
+        ui.bottom_center(|ui| ui.text("Mind the third stone").style(
+            Style::new().panel(Panel::Color(Color::rgba(0.0, 0.0, 0.0, subtitles.backdrop))),
+        ));
+    }
+}
+```
+
+- A rule reads the world's options as `Res<Rules>`, and a frame function reads the screen's as
+  `Screen<Subtitles>`. In a match everybody plays by the host's `Rules`, and only the host can change them.
+- They are read back before the first tick, so a game starts as its player left it. A stored value outside today's
+  range moves to the nearest one in it.
+- `.settings` and `.local_settings` are for you: [values you tune](tools.md#tune-the-controls-already-in-your-game)
+  while the game runs. A player never sees them, they are not kept, and an exported game has no panel for them.
+
+`Ui` has the three controls themselves. Each takes the value it changes:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Data, Default, Copy)]
+enum Ship { #[default] Kestrel, Heron }
+
+struct Hangar { ship: Ship, fuel: f32, lights: bool }
+
+impl Default for Hangar {
+    fn default() -> Self { Self { ship: Ship::Kestrel, fuel: 60.0, lights: true } }
+}
+
+fn hangar(mut ui: Ui<'_>, mut hangar: Screen<'_, Hangar>) {
+    ui.modal("Hangar", |ui| {
+        ui.choice("Ship", &mut hangar.ship);
+        ui.slider("Fuel", &mut hangar.fuel, 0.0..=100.0).step(5.0).unit("%");
+        ui.toggle("Lights", &mut hangar.lights);
+    });
+}
+```
+
+A pointer or a finger drags a slider and presses the rest. With keys or a pad, up and down move the focus, left and
+right change the value, and `Pad::SOUTH` turns a toggle or takes the next choice. `ui.slider`, `ui.toggle` and
+`ui.choice` return a `SliderView`, a `ToggleView` and a `ChoiceView`. Each has `.enabled(false)`, a `.key(..)` of its
+own as a button has, and `.changed()`.
+
+An enum without fields that derives `Data` is a `Choice`. A player reads its variants as words, `VeryFast` as "Very
+fast", unless `#[label("..")]` gives others. With `use thrum::Choice`, `Ship::LABELS` has them all.
+
+## Make a menu of your own
 
 Use a context-free local action so Escape works both in play and in the menu. A modal keeps direction
 and activation with the menu. Add `.pausing()` when play should stand still as well.
@@ -8789,10 +9164,12 @@ an empty one for a fresh start. A run without a window keeps its own in the proj
 An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
 the slots in the page's storage for that address. A test keeps them in memory and writes nothing.
 
-The player's settings and changed controls are kept beside the slots, in `settings.json` and
-`bindings.json`, and written the same way. If one can't be read, the game opens on its defaults, prints
-`T0315`, and keeps the old file as `settings.unreadable.json` or `bindings.unreadable.json`. A stored
-setting outside today's range moves to the nearest value in it.
+The player's options and changed controls are kept beside the slots, in `settings.json` and
+`bindings.json`, and written the same way. The next start has them before its first tick. If one can't
+be read, the game opens on its defaults, prints `T0315`, and keeps the old file as
+`settings.unreadable.json` or `bindings.unreadable.json`. A stored option outside today's range moves to
+the nearest value in it. The values you tune, which `Game::settings` and `Game::local_settings`
+register, are not kept: they start as your source says.
 
 ## Record a run and replay it
 
@@ -9023,12 +9400,20 @@ move made by a rule.
 Open **Settings** to see your game's controls and their ranges. A control
 marked **World · shared** reaches the rules at a committed tick. A control
 marked **This screen · local** changes this game screen, without changing
-the world. The tools page and your game's own settings panel show the same
+the world. The tools page and the panel beside the game show the same
 values.
 
 In the example, drag **Crowd speed** to zero to stop the drift, then
 raise it to see the crowd move again. This control is shared, so the
 rule reads the new value once the world admits it.
+
+These values are yours. `Game::settings` and `Game::local_settings` register
+what you tune, and every start takes the values in your source, so write a
+good one there when you have found it. An exported page or app has no
+panel, no profiler and no way to change them. What a player should be able
+to change is an option: `Game::options` and `Game::local_options` take the
+same `#[derive(Settings)]`, keep the player's choice on their machine and put
+it in [the options menu](interface.md#offer-the-games-own-options).
 
 # Look into a running game with an agent
 
@@ -9094,7 +9479,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 | Tool | What to ask it for |
 |---|---|
-| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`; [what an off-screen run leaves alone](#leave-no-trace-on-the-player) is the player's), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
+| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`; [what an off-screen run leaves alone](#leave-no-trace-on-the-player) is the player's), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. `beside` [runs a second version](#play-two-versions-side-by-side) with it. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. `cook` first cooks new and changed assets and writes their names into `src/art.rs`. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device, and what [gave way](light3d.md#when-a-device-cannot-keep-up) to hold the screen's rate. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix (`output` is `muted` in a run without a window), what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
@@ -9120,7 +9505,8 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 ## Play as a player does
 
-`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt` or a `bar`, with
+`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt`, a `bar`, or a
+`slider`, a `toggle` or a `choice` with the `value` it shows, with
 the group it is `in`, its box `at` left, top, width and height in the picture's pixels, and for a control whether it is
 `enabled` and `focused`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
 paused. So a menu can be checked without a picture.
@@ -9131,8 +9517,11 @@ Give it something to do and it answers with the screen that came of it:
 |---|---|
 | Click a button by its label | `{"click":"Roll again"}` |
 | Pick a card by the `key` it lists | `{"choose":"high"}` |
+| Set a slider, a toggle or a choice by its words | `{"choose":"Music volume=40%"}`, `{"choose":"Subtitles=Off"}` |
+| Turn to a page of the options menu | `{"click":"Controls"}` |
 | Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
 | Press a pad's button, or push its stick | `{"pad":["START"]}`, `{"left_stick":[0,1],"ticks":30}` |
+| Play a second person's pad, where the game [seats several](together.md) | `{"with_pad":2,"pad":["START"]}`, then `{"with_pad":2,"pad":["SOUTH"]}` |
 | Click a place in the picture | `{"pointer":[480,270],"key":["MouseLeft"]}` |
 | See it as well | add `"picture":true` |
 
@@ -9142,6 +9531,9 @@ one that is not there is refused with the reason. Of two buttons with one name, 
 `pressed` says what each press did: `sampled` with the `actions` it worked, `activated` for a control, also one clicked
 by its place, `passed_to_game` for one that the screen may read itself, such as a menu key, or why it did nothing:
 `paused_screen_ignores_new_press` is for a press that only play reads.
+
+Where several people may play at one screen, `here` lists who does and with what. A press of a pad says in `did` what it
+did at the seats: `asked_to_join`, `joined`, `came_back`, or `passed_to_game` with the `player` it belongs to.
 
 `ticks` pass as they do for a player. The clock stands before and after, and a game that has paused itself stays
 paused, so `ticks` in the reply is how many the game's clock moved. The hold that `time` and `start` put on the clock
@@ -9384,7 +9776,8 @@ the recording, your readings, and a new picture's path. A paused game always dra
 fraction 1, so a frame caught between two ticks comes back with
 `exact_fraction: false` beside what it recorded. Its own picture is still in
 the take. If the rules have changed since, restore refuses before it steps and
-names both rule sets. Check out the source the take was made from to restore it.
+names both rule sets. To see that turn under the rules it was made with, [play it beside your
+game](#play-two-versions-side-by-side).
 
 The designer sees all of this on the tools page's **Review** tab. It plays,
 pauses and scrubs a turn, puts two turns side by side and says whether they are paired, copies markers
@@ -9448,6 +9841,81 @@ stack frames and the project's normal compiler settings.
   and live persistent storage cannot run a rewind trial. The trial's
   speculative ticks leave the live trace when it rewinds. Use an ordinary
   step to keep a tick for `trace_input`.
+
+## Play two versions side by side
+
+`start` with `beside` runs your game twice, and every tool then moves both. Look at one picture of the two, and ask
+at which tick they parted:
+
+```json
+{"beside":{"set":{"feel.jump_speed":16}},"watch":[{"resource":"Climb"}]}
+```
+
+| `beside` of `start` | What the second side is |
+|---|---|
+| `{"set":{"feel.jump_speed":16}}` | The same game with other settings |
+| `{"source":"HEAD"}` | The game as it was at that commit, beside the files as they are now |
+| `{"take":"baseline"}` | [A turn you recorded](#record-a-turn-as-motion), played again by the rules it was made with |
+
+`set` also goes with `source`, and a number outside a setting's range is refused. The first side is `a`, your files as they are now, and the second is `b`.
+
+- **`time` steps both,** and neither side starts a tick before the other has finished the last. `resume` is refused,
+  because nothing would hold them together. `mark` and `rewind` take both.
+- **`picture` is one image,** `a` on the left and `b` on the right, with their names in `left` and `right`.
+- **`input` and `screen` go to both.** Ticks that they play themselves go first to `a` and then to `b`, and what you
+  watch is read once they are over. A difference found then has `after_offset`: they parted somewhere after it.
+- **`watch` names what matters,** up to 4 things: a `resource`, a `component` on everything that has it, or one `entity`
+  by its ID with the `components` to read. It is read on both sides after every tick. `first_difference` in the answer
+  of `time`, `picture` and `status` has the `tick`, how many ticks that is after the start as `offset`, and each field
+  that differs with its value in `a` and `b` and the `entity` that has it. It keeps the first one it finds.
+- **`null` there means that all you watch reads the same on both.** What that leaves out is said beside it:
+  `only_on_one_side` lists the fields that one version alone declares, which have nothing to be compared with, and
+  `not_compared` what was not read or not all of it, with why.
+- **The same thing may have another ID on either side,** when one version spawns something before it. A `component` finds
+  it all the same: things pair in the order they came. An `entity` is the one with that ID on each side.
+- **`side` picks one,** as `"side":"b"`. `status`, `entities`, `entity`, `resource`, `settings`, `edit`, `picture`,
+  `pixel` and `log` take it. Without it, all but `status` and `picture` mean `a`.
+- **`reload` brings a saved edit to every side that runs your files.** A commit and a take stay as they were.
+
+Both run off-screen, each with its own copy of your saves. `stop` ends both and removes the files of a commit or a take.
+
+**To see what an edit did to a turn you recorded,** first record it with `takes`:
+
+```json
+{"operation":"record","mode":"fixed","ticks":60,"label":"baseline","read":[{"resource":"Climb"}],
+ "actions":[{"map":"Steer","field":"jump","edit":{"kind":"press"},"at":10}]}
+```
+
+Then change the rule and `start` with the take beside:
+
+```json
+{"beside":{"take":"baseline"},"watch":[{"resource":"Climb"}]}
+```
+
+Now `time` `{"operation":"step","ticks":60}` says where the two part. The first side
+begins in the take's world and is given the take's inputs by their names, under the rules as you have them now.
+`beside.a.turn` says how that went:
+
+| Field of `turn` | Meaning |
+|---|---|
+| `same_rules` | Whether these are the rules it was recorded under. It is `true` for `b` |
+| `world` | `kept`, or why the scene was entered again: your edit changed what a component or a resource holds. Then `a` starts where the scene does, and `b` where the turn does |
+| `left_out` | What your rules could not take over, with the first tick it came up at, such as an action that has gone |
+| `settings` | Each setting that did not begin the turn where your rules start it: its value `recorded`, that of the `rules`, and the one it `starts` with now |
+| `played`, `ticks` | How far into the turn it is, and how long the turn is |
+| `parted_from_recording` | The tick at which this side's world first was not the recorded one. This is every value, watched or not |
+
+A setting whose starting value you edited starts with the new one. One that was moved before the turn stays where the
+turn has it. Your own `input` goes to `a` alone, on top of the turn's, and a value you set or edit comes in with the
+turn's next tick. Save another edit and `reload`, and both play from the turn's start again.
+
+A take keeps the files of the game it was made from, up to 64 MB, if the saved rules are those the game was built from.
+A screen function, a model or a sound that you edited since is kept as it is saved. `take.files` in the reply of `takes`
+says `kept`, or why not. An older take has its pictures and readings instead. `b` shows those, and you can watch only
+what the take read. To see two takes, `start` with `{"take":"lighter","beside":{"take":"baseline"}}`.
+
+On the tools page's **Review** tab, *Play beside* does the same with the turn that is open, and compares what the turn
+read.
 
 ## Read the controls for a turn
 
@@ -9697,7 +10165,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why`. A game that goes on from a take adds [`turn`](#play-two-versions-side-by-side) |
 | `picture` | `step?`, `minds?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
@@ -9725,7 +10193,7 @@ list of nested field names.
 | `settings` | — | Control declarations and values with `owner` on each control |
 | `set_setting` | `key`, `value` | Acknowledgement at the admitting tick for shared values, immediate for local values |
 | `input` | `seat`, `map`, `field`, `edit`, `ticks?` | Acknowledgement that the input was queued |
-| `screen` | `click?`, `choose?`, `key?`, `pad?`, `left_stick?`, `right_stick?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
+| `screen` | `click?`, `choose?`, `key?`, `pad?`, `with_pad?`, `left_stick?`, `right_stick?`, `pointer?`, `ticks?` | What the screen says after the act, with what each press did |
 | `pause` | — | Acknowledgement of pause |
 | `resume` | — | Acknowledgement that resume was queued |
 | `step` | `ticks` | Acknowledgement after stepping |
@@ -9776,7 +10244,8 @@ thrum check
 thrum run --mac
 ```
 
-Choose **Play alone** in the lobby. Step out of the crowd with WASD or the arrow keys.
+Choose **Play alone** in the lobby. Step out of the crowd with WASD, the arrow keys or a pad's stick.
+Somebody else can press **Start** on a second pad and [play at the same screen](together.md).
 
 ## Start a match
 
@@ -10236,7 +10705,7 @@ it do not play together.
   who the match is waiting for.
 - **A modal shown because the game is paused must not be `.pausing()`.** It would hold the pause it
   shows, on every screen, and the match could never resume. Keep whether your pause menu is open in a
-  `Screen<bool>`, as [the interface chapter's](interface.md#pause-and-resume) does, or show an ordinary
+  `Screen<bool>`, as [the interface chapter's](interface.md#make-a-menu-of-your-own) does, or show an ordinary
   modal while `pause.is_on()`.
 
 ## What rules may not use
@@ -10333,7 +10802,246 @@ fn predicted(table: &mut TestMatch, peer: Peer) -> Result {
 }
 ```
 
-[Invite friends to a match](invites.md)
+[Play together at one screen](together.md)
+
+# Play together at one screen
+
+Up to four people play at one Mac or page. Each has a device of their own and a player in your world, by
+the same rules as [a match](multiplayer.md), and all of them look at one picture.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Runner;
+
+#[derive(Actions)]
+struct Run {
+    #[bind(Keys::WASD, Keys::ARROWS, Pad::LEFT_STICK)]
+    go: Stick,
+    #[bind(Key::Space, Pad::SOUTH)]
+    dash: Button,
+}
+
+fn game() -> Game {
+    Game::new("Tag").local_players(LocalPlayers::up_to(4)).scene(yard)
+}
+
+fn yard(scene: &mut Scene) {
+    scene.camera(Camera2d::fit(24.0, 14.0).keeping_us_in_view(40.0));
+    scene.split(Split::shared());
+    scene.players().spawn(runner).control(run);
+}
+
+fn runner(joined: Joined) -> impl Spawn {
+    let place = Transform2d::at(joined.player.index() * 2, 0);
+    (Runner, place, Shape2d::circle(0.5).color(Color::rgb(0.9, 0.6, 0.2)))
+}
+
+fn run(at: &mut Transform2d, run: &Run, tick: Tick) {
+    let speed = if run.dash.held { 12 } else { 5 };
+    at.position += run.go * (tick.dt() * speed);
+}
+```
+
+Start it, press a key, and then press **Start** on a pad. A card asks whether that is one more player.
+**A** says yes: `runner` runs for them, as for anyone who joins, and their pad drives their own character.
+
+Notice:
+
+- **Nothing else in the game changes.** A person at this machine is a `Player` like any other: `Players`
+  lists them, `Joined` and `PlayerLeft` tell of them, and a recording holds what each of them did.
+- `LocalPlayers::up_to(4)` is how many may play here. Without the line one person plays, whatever is
+  plugged in, and Start is an ordinary button.
+- `scene.split(Split::shared())` says that everybody shares the picture, from one camera. The window
+  cannot be split into a part for each yet.
+- **A game with `.multiplayer(..)` needs no line of its own** when an action takes a pad and no camera
+  turns with a player's look: as many can sit here as its match has seats. `.local_players(..)` says
+  otherwise. While a machine is in a match with others it has one seat.
+
+## Who holds what
+
+The first device pressed is the first player's. After that, a pad on which nobody has pressed anything
+yet is **free**.
+
+| Moment | What happens |
+| --- | --- |
+| **Start** is pressed on a free pad | A card asks for five seconds. **A** joins as the next player. **B** says it is your own pad, and that Start then does what it does in your game |
+| Anything else is pressed on a free pad | Whoever was at the keyboard has changed to that pad |
+| A second has joined | Each has the devices they used last. Keyboard and mouse stay together |
+| A pad is unplugged, or its battery dies | Its player keeps the seat and the game pauses. The next free pad that is pressed is theirs |
+| Somebody goes home | They choose **Player 2 goes home** in [the pause menu](interface.md#give-the-game-its-options-menu), and the seat is free. In a menu of your own it is `LocalPlayer::leave` |
+
+A saved edit changes none of this: everybody plays on with the device they have. When you rewind to before somebody went
+home, the next pad that joins takes up their character.
+
+So somebody alone at the keyboard who picks up a pad and presses Start to pause stays one person: the
+card asks, they press **B**, and the game pauses. A scene without `scene.players()`, such as a title, is
+all menus, and any pad works it.
+
+## Keep everybody in the picture
+
+`Camera2d::fit(24.0, 14.0).keeping_us_in_view(40.0)` follows everybody at this machine. It shows 24
+units across while they are together and up to 40 while they are apart, and somebody who runs further
+than that leaves the picture. `Camera3d::looking_at(eye, target).keeping_us_in_view(30.0)` does the same
+in 3D: it looks from the same side and stands back until it shows 30 metres where they are. With one
+person here both follow them alone.
+
+In the picture they share:
+
+- **Frame functions run once**, as for one player. `frame.my_character()` and `MyInput` are the first
+  player's. Loop over `Players` to show something for each.
+- **Menus are everybody's.** A key of a `LocalActions` map, and the arrows and buttons that work a modal,
+  are heard from whoever presses them.
+- `rumble.of(player)` shakes that player's pad. `rumble.pulse(..)` alone is the first player's.
+- `MyOffer` holds one question at a time: the first player's, then the next's. `offer.player()` says
+  whose it is, for the title of your cards.
+- `scene.pause_menu(PauseMenu::new())` is everybody's too. Any of them opens it and works it, and the controls and
+  options they change are this machine's.
+
+## Two on one keyboard
+
+`LocalPlayers::up_to(2).halves_of_the_keyboard()` seats a second person at the keyboard, in a game
+without a look. **Enter** joins. They have the arrows, Enter and the letters right of T, G and B, and the
+first player the rest with the mouse. Bind each action for both hands.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Paddle {
+    #[bind(Keys::W_S, Keys::UP_DOWN, Pad::LEFT_STICK_Y)]
+    slide: Axis,
+    #[bind(Key::Space, Key::Enter, Pad::SOUTH)]
+    serve: Button,
+}
+
+#[derive(Component)]
+struct Bat {
+    served: u32,
+}
+
+fn game() -> Game {
+    let two = LocalPlayers::up_to(2).halves_of_the_keyboard();
+    Game::new("Bats").local_players(two).scene(|scene: &mut Scene| {
+        scene.players().spawn(bat).control(slide);
+    })
+}
+
+fn bat(joined: Joined) -> impl Spawn {
+    (Bat { served: 0 }, Transform2d::at(joined.player.index() * 20, 0))
+}
+
+fn slide(bat: &mut Bat, at: &mut Transform2d, paddle: &Paddle, tick: Tick) {
+    at.position.y += paddle.slide * (tick.dt() * 10);
+    if paddle.serve.pressed {
+        bat.served += 1;
+    }
+}
+```
+
+`thrum check` refuses an action that lacks a key in either half and names it
+([T0224](errors.md)). A key that one of them chooses in the options replaces the one on their own half. A pad that one of the two picks up is the second player's, and the keyboard is then
+the first's alone.
+
+## Draw your own lobby
+
+The [standard lobby](multiplayer.md) lists who sits here and asks for pads. A lobby or a pause menu of
+your own takes `LocalSeats`.
+
+```rust
+use thrum::prelude::*;
+
+fn couch(mut ui: Ui, mut seats: LocalSeats) {
+    ui.left(|ui| {
+        for here in seats.iter() {
+            let who = here.player().index() + 1;
+            let with = match here.device() {
+                _ if here.needs_a_pad() => "no pad",
+                Device::Pad => "a pad",
+                _ => "the keyboard",
+            };
+            ui.text(format!("Player {who} has {with}"));
+            if who > 1 && ui.button(format!("Player {who} goes home")).clicked() {
+                here.leave();
+            }
+        }
+        if !seats.are_full() && seats.have_a_free_pad() {
+            ui.text("Press Start to join");
+        }
+    });
+    if let Some(pad) = seats.waiting() {
+        seats.join(pad);
+    }
+}
+```
+
+- `iter()` is who sits here, the first player first, each a `LocalPlayer`. `leave()` frees their seat from
+  the next tick on. When the first goes, the next has their place. The last one here stays.
+- `waiting()` is the `PadId` of the pad that asks. **In a picture that reads it the question is yours, and no card is
+  drawn**: the lobby above seats people as soon as they press Start. `join(pad)` seats them, and does
+  nothing once the pad has a player or every seat is taken.
+
+## Test it
+
+A test plugs pads in and works each by itself. Nobody has a pad until something on it is pressed.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Runner;
+
+#[derive(Actions)]
+struct Run {
+    #[bind(Keys::A_D, Pad::LEFT_STICK_X)]
+    go: Axis,
+}
+
+fn game() -> Game {
+    Game::new("Two").local_players(LocalPlayers::up_to(2)).scene(|scene: &mut Scene| {
+        scene.players().spawn(runner).control(run);
+    })
+}
+
+fn runner() -> impl Spawn {
+    (Runner, Transform2d::at(0, 0))
+}
+
+fn run(at: &mut Transform2d, run: &Run) {
+    at.position.x += *run.go;
+}
+
+#[test]
+fn a_friend_joins_and_runs_the_other_way() -> Result {
+    let mut game = game().test()?;
+    game.screen().key(Key::D, true);
+    game.step()?;
+
+    let pad = game.plug_in_pad();
+    for button in [Pad::START, Pad::SOUTH] {
+        game.pad(pad).press(button);
+        game.step()?;
+    }
+    let friend = game.players().iter().nth(1).expect("a second player");
+    game.pad(pad).stick(Pad::LEFT_STICK, -1.0, 0.0);
+    game.step_ticks(10)?;
+    let theirs = game.get::<Transform2d>(game.character(friend)?)?;
+    let mine = game.get::<Transform2d>(game.character(Player::FIRST)?)?;
+    assert!(theirs.position.x < 0 && mine.position.x > 0);
+
+    game.unplug(pad);
+    game.screen().advance(seconds(0.02))?;
+    assert!(game.screen().has_text("Player 2 has no pad"));
+    Ok(())
+}
+```
+
+`plug_in_pad` gives the pad's `PadId`, and `game.pad(pad)` is a `TestPad`: `press`, `hold`, `stick`, and `rumbles` for the pulses that pad was sent.
+The keys of `game.screen()` are the keyboard's, whoever sits at it. An agent plays a second pad with
+`"with_pad": 2` in [the `screen` tool](agent.md#play-as-a-player-does).
+
+Next: [Invite friends to a match](invites.md)
 
 # Invite friends to a match
 
@@ -10741,20 +11449,20 @@ Say `music.track = MusicAsset::SILENCE` to fade the music out.
 
 ## Let the player set the volume
 
-The volumes are a local setting, `Mix`, kept on this machine across a restart and never part of the world.
-It has `master`, `music` and `effects`, from 0 to 1, and starts at 1, 0.8 and 1. It is on the tools page's
-settings panel. An options menu sets it through `Screen<Mix>`, and the change is heard in the same picture.
+The volumes are an option of the player's, `Mix`, kept on this machine across a restart and never part of the
+world. It has `master`, `music` and `effects`, from 0 to 1, and starts at 1, 0.8 and 1.
+[The options menu](interface.md#give-the-game-its-options-menu) has a page for it, and it is on the tools page.
+A menu of your own draws the page with `options.sound(ui)` or sets a volume through `Screen<Mix>`. A change is
+heard in the same picture.
 
 ```rust
 use thrum::prelude::*;
 
-fn options(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
-    ui.modal("Options", |ui| {
-        if ui.button("Quieter music").clicked() {
-            mix.music = (mix.music - 0.1).max(0.0);
-        }
-        if ui.button("Louder music").clicked() {
-            mix.music = (mix.music + 0.1).min(1.0);
+fn quiet(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
+    ui.modal("Radio", |ui| {
+        ui.slider("Music", &mut mix.music, 0.0..=1.0).step(0.1);
+        if ui.button("Silence").clicked() {
+            mix.master = 0.0;
         }
     });
 }
@@ -10899,6 +11607,10 @@ out of Git.
 | `thrum export --web` | `index.html`, the game's `.wasm` and script, the cooked store as plain files, and the sound mix when the game has sound | Put the folder on any static web host, under any path, and send the link |
 | `thrum export --ios` | An Xcode project with the game built for iPhones and for the simulator | Open it in Xcode, or build it with `xcodebuild` |
 | `thrum export --server` | A `host/` folder with the game's windowless match host for Linux, `host/game`, and the `host/host` a match service starts | Put the `host/` folder in a match service's package |
+
+A player never sees the panel of values you tune, the profiler or the tools page: an export has no way to open
+them. What a player can change is in [the game's options menu](interface.md#give-the-game-its-options-menu).
+Put it on your scenes before you ship.
 
 The folder also holds `.thrum-export.json`: what was built, by which tool, with which of the SDK's
 features, and the size of each part.
@@ -11413,7 +12125,9 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Run rules only in one part of a round | Declare phases with the `Phase` derive | [Write your first rule](rules.md) |
 | Roll dice the same way on every machine | Take `Random` in a named rule | [Write your first rule](rules.md) |
 | Read keys, the mouse, a pad or touch | An action map with `#[derive(Actions)]` and `#[bind(..)]` | [Read the player's controls](input.md) |
-| Let the player remap a key | `Bindings` | [Read the player's controls](input.md) |
+| Give the game a pause and an options menu | `Scene::pause_menu` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| Offer the player a difficulty or another choice of the game's own | `Game::options`, `#[choice]` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| Let the player remap a key | `Scene::pause_menu`, or `Bindings` in a menu of your own | [Read the player's controls](input.md#let-the-player-remap-controls) |
 | Send a choice from a menu to the rules | `#[derive(Command)]`, `Outbox` on the screen and `Commands` in a rule | [Read the player's controls](input.md) |
 | Make many things of one kind | A `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md) |
 | Attach a thing to another | `Attach` and `Detach`; read the hierarchy with `Family` | [Make things from prefabs](prefabs.md) |
@@ -11421,6 +12135,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
 | Make a small whole 3D game | A level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
+| Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
+| Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
 | Walk the way the player looks | `Aim::walk` with the stick | [Make a 3D scene](scenes3d.md) |
 | Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |
 | Send a guard or a crowd somewhere, round walls and one another | `Walker3d` and `walkers3d::step` | [Characters who find their own way](minds.md) |
@@ -11483,6 +12199,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | I want to | Do this | Chapter |
 |---|---|---|
 | Let several players play one match | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
+| Let a second person join with another pad | `.local_players(LocalPlayers::up_to(2))` | [Play together at one screen](together.md) |
 | Host a match on my Mac | `thrum run --host`, then join with `thrum run --join <ticket>` | [Play the same game alone or together](multiplayer.md) |
 | Invite a friend with a code | A match service and its invite codes | [Invite friends to a match](invites.md) |
 | Run a match host with no window | `thrum serve --port 47000` | [Ship a game and host its matches](ship.md) |
@@ -11513,7 +12230,11 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | delta time, deltatime, frame time | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | quaternion, euler, rotation | `Angle`, `Turn` | [Numbers, time and space](numbers.md#turn-with-angle) |
 | gamepad, controller, joystick | `Pad` | [Read the player's controls](input.md#support-game-pads) |
+| couch co-op, local multiplayer, drop-in, second controller | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
 | hud, canvas, widget, menu | `Ui` | [Show a game's interface](interface.md) |
+| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility | `PauseMenu`, `Options` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
+| checkbox, switch, dropdown, combo box, spinner, volume slider | `ui.toggle`, `ui.choice`, `ui.slider` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| scroll view, scroll rect, list view | A menu too tall for the picture scrolls by itself | [Show a game's interface](interface.md#say-what-is-there-and-where) |
 | directional light, skybox, ambient | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
 | point light, spot light, spotlight | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
 | mesh, material, primitive | `Model` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
@@ -11606,6 +12327,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0220 | A phase says `.then(..)` or `.then_run(..)` and never how long it lasts. | Say its length first, with `.lasts(seconds(3))`, or leave the phase from a rule with `go_to`. |
 | T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader, particle limit or `Draw2d` in a 3D game, a `Look` or `Shown<Model>` in a 2D one, or physics settings that no step, rule or frame function reads. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
 | T0222 | A camera follows my character, or a control line steers one, and the scene gives no player a character. | Add `scene.players().spawn(..)` ([input](input.md)), or hand an entity over from a rule with `PlayersMut`. |
+| T0223 | The game seats people at one machine in a way its scenes don't bear out: more than four or none, with no scene that says what a player is, or a scene that shares its picture while the game seats one. | Correct the number in `LocalPlayers::up_to(..)`, add `scene.players()`, or add `.local_players(..)` to the game ([play together](together.md)). |
+| T0224 | A game with `.halves_of_the_keyboard()` has an action that somebody at one half can't do: it has no key there, or it is a look. The message names the action and the half. | Bind a key in each half, or leave the halves out ([two on one keyboard](together.md#two-on-one-keyboard)). |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
 | T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
 | T0232 | A rule writes a component only the SDK may write, such as `Player`. | Store the player's identity in a component of the game's own. |
@@ -11673,7 +12396,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0608 | A level mark that must appear once appears more or less often. | Place exactly one. |
 | T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
-| T0611 | A sheet, sound or music file under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)). |
+| T0611 | A sheet, sound, music file, soil or map under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)), or do what it says of the picture ([soils](worlds.md)). |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum check --cook`, or give an agent's `check` tool `cook`. Neither opens a window. |
 | T0613 | The game has no cooked assets yet. | Run `thrum check --cook`, which opens no window, or `thrum run`. |
 | T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
@@ -11688,6 +12411,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0627 | A scene has a `Walker3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters who find their way](minds.md)). |
 | T0628 | A `Walker3d` has no upright capsule to say how big it is, a body that only forces move, or more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
 | T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one, and a size asked of `Walkable3d` counts too. |
+| T0631 | A `Terrain::shaped` has a size it cannot have. | Make it the size the message names, or change the size of its cells ([worlds](worlds.md)). |
+| T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
 
 ### Matches: T08
 
@@ -11775,6 +12500,31 @@ install the tool that fits ([manifest](manifest.md)).
 # Reference
 
 Every public item of the `thrum` SDK with the features play, ui, sound, multiplayer, dev, by name, with its signature and documentation.
+
+## `thrum::Accessibility`
+
+```rust
+pub struct Accessibility {
+    pub text_size: TextSize,
+    pub shake: f32,
+    pub flashes: f32,
+    pub hold: Holding,
+}
+```
+
+What a player needs of the engine to play in comfort: the size of the words, how much shakes and
+flashes, and whether a button is held.
+
+The engine carries all of it out in a game that has a [`PauseMenu`](crate::PauseMenu) or takes
+[`Options`](crate::Options). A game that shakes or flashes by a way of its own, such as a shader,
+reads it here.
+
+```rust
+use thrum::prelude::*;
+fn storm(comfort: Screen<Accessibility>) -> f32 { 0.6 * comfort.flashes }
+```
+
+Implements `Clone`, `Default`, `PartialEq`.
 
 ## `thrum::Acoustics`
 
@@ -11872,6 +12622,19 @@ const ACTION_BYTES: usize
 
 ```rust
 fn bytes<A: ::thrum::Actions>() -> usize { A::ACTION_BYTES }
+```
+
+### `Actions::SLOTS`
+
+```rust
+const SLOTS: &'static [(&'static str, u128, usize, usize)]
+```
+
+Each shared field in the order a frame holds them: its name, the identity of its value, and
+the axis bits and action bytes it takes.
+
+```rust
+fn fields<A: ::thrum::Actions>() -> usize { A::SLOTS.len() }
 ```
 
 ### `Actions::dev_kinds`
@@ -12404,7 +13167,7 @@ What a scene does with a character while its player is away.
 assert!(thrum::Away::default() == thrum::Away::Idle);
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Eq`, `PartialEq`.
+Implements `Choice`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Eq`, `PartialEq`.
 
 ## `thrum::Axis`
 
@@ -13877,6 +14640,24 @@ Follow this screen's character, holding the view while it has none.
 let _camera = thrum::Camera2d::fit_height(14.0).following_my_character();
 ```
 
+### `Camera2d::keeping_us_in_view`
+
+```rust
+pub const fn keeping_us_in_view(self, widest: f32) -> Self
+```
+
+Follow everybody who plays at this machine, and show more of the world while they are far
+apart: up to this many units across. For a picture that several people share. One person
+alone is followed as [`following_my_character`](Self::following_my_character) does.
+
+```rust
+use thrum::prelude::*;
+fn arena(scene: &mut Scene) {
+    scene.camera(Camera2d::fit(24.0, 14.0).keeping_us_in_view(40.0));
+    scene.split(Split::shared());
+}
+```
+
 ### `Camera2d::following`
 
 ```rust
@@ -14150,6 +14931,27 @@ use thrum::prelude::*;
 let _camera = Camera3d::looking_at([4.0, 3.0, 8.0], [0.0, 1.0, 0.0]);
 fn fly_by(mut camera: Screen<Camera3d>, frame: Frame) {
     *camera = Camera3d::looking_at([frame.in_scene(), 3.0, 8.0], [0.0, 1.0, 0.0]);
+}
+```
+
+### `Camera3d::keeping_us_in_view`
+
+```rust
+pub const fn keeping_us_in_view(self, widest: f32) -> Self
+```
+
+Look at everybody who plays at this machine from the side that
+[`looking_at`](Self::looking_at) gave, and stand further back while they are far apart:
+until the view is this many metres across where they are. For a picture that several people
+share.
+
+```rust
+use thrum::prelude::*;
+fn arena(scene: &mut Scene) {
+    scene.camera(
+        Camera3d::looking_at([0.0, 9.0, 9.0], [0.0, 0.0, 0.0]).keeping_us_in_view(30.0),
+    );
+    scene.split(Split::shared());
 }
 ```
 
@@ -14540,6 +15342,159 @@ fn character(event: CharacterSpawned) -> (Player, Entity) { (event.player, event
 ```
 
 Implements `Clone`, `Copy`, `Data`, `Debug`, `Event`, `PartialEq`.
+
+## `thrum::Choice`
+
+```rust
+pub trait Choice: Data
+```
+
+One of several that a player chooses between: a difficulty, a language, colours for eyes that
+see fewer of them. Every enum of plain names that derives [`Data`] is one.
+
+```rust
+use thrum::prelude::*;
+use thrum::Choice;
+#[derive(Data, Default, Copy)]
+enum Difficulty {
+    Easy,
+    #[default]
+    Normal,
+    #[label("As hard as it gets")]
+    VeryHard,
+}
+assert_eq!(Difficulty::LABELS, ["Easy", "Normal", "As hard as it gets"]);
+assert_eq!(Difficulty::default().index(), 1);
+```
+
+### `Choice::NAMES`
+
+```rust
+const NAMES: &'static [&'static str]
+```
+
+The names in the code, which a player's machine keeps.
+
+```rust
+use thrum::{Choice, Data};
+#[derive(Data)] enum Pace { Slow, VeryFast }
+assert_eq!(Pace::NAMES, ["Slow", "VeryFast"]);
+```
+
+### `Choice::LABELS`
+
+```rust
+const LABELS: &'static [&'static str]
+```
+
+What a player reads for each, in the same order.
+
+```rust
+use thrum::{Choice, Data};
+#[derive(Data)] enum Pace { Slow, VeryFast }
+assert_eq!(Pace::LABELS, ["Slow", "Very fast"]);
+```
+
+### `Choice::index`
+
+```rust
+fn index(&self) -> usize
+```
+
+The place of this one among them, from zero.
+
+```rust
+use thrum::{Choice, Data};
+#[derive(Data)] enum Pace { Slow, Fast }
+assert_eq!(Pace::Fast.index(), 1);
+```
+
+### `Choice::at`
+
+```rust
+fn at(index: usize) -> Self
+```
+
+The one at a place, or the last where there is none.
+
+```rust
+use thrum::{Choice, Data};
+#[derive(Data)] enum Pace { Slow, Fast }
+assert_eq!(Pace::at(0), Pace::Slow);
+```
+
+## `thrum::ChoiceView`
+
+```rust
+pub struct ChoiceView<'a, 'v, T: Choice> {
+    /* private fields */
+}
+```
+
+A choice just described. It changes its value when it is dropped, at the end of the statement.
+
+```rust
+use thrum::prelude::*;
+#[derive(Data, Default, Copy)] enum Speed { #[default] Slow, Fast }
+fn show(mut ui: Ui, mut speed: Screen<Speed>) {
+    let choice: thrum::ChoiceView<'_, '_, Speed> = ui.choice("Speed", &mut speed);
+    drop(choice);
+}
+```
+
+Implements `Drop`.
+
+### `ChoiceView::key`
+
+```rust
+pub fn key(self, key: impl Debug) -> Self
+```
+
+Give a control a stable identity within its group.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<Row>) { ui.choice("Kind", &mut mix.kind).key("row"); }
+```
+
+### `ChoiceView::enabled`
+
+```rust
+pub fn enabled(self, enabled: bool) -> Self
+```
+
+Set whether the control accepts input.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<Row>) { ui.choice("Kind", &mut mix.kind).enabled(false); }
+```
+
+### `ChoiceView::changed`
+
+```rust
+pub fn changed(self) -> bool
+```
+
+Take what the player did and say whether the value is another one now.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<Row>) { if ui.choice("Kind", &mut mix.kind).changed() { /* tell somebody */ } }
+```
+
+### `ChoiceView::labels`
+
+```rust
+pub fn labels<L: Into<String>>(self, labels: impl IntoIterator<Item = L>) -> Self
+```
+
+Other labels for the choices, in the order they are declared, as for a translation.
+
+```rust
+use thrum::prelude::*;
+#[derive(Data, Default, Copy)] enum Speed { #[default] Slow, Fast }
+fn show(mut ui: Ui, mut speed: Screen<Speed>) {
+    ui.choice("Tempo", &mut *speed).labels(["Langsam", "Schnell"]);
+}
+```
 
 ## `thrum::ClipAsset`
 
@@ -15270,7 +16225,7 @@ What happened to a pair in a tick.
 fn touching(kind: thrum::ContactKind) -> bool { kind != thrum::ContactKind::Ended }
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
+Implements `Choice`, `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
 
 ## `thrum::Content`
 
@@ -17446,6 +18401,23 @@ Capacity of a game that does not set `max_entities`.
 let _default_slots = thrum::Game::DEFAULT_MAX_ENTITIES;
 ```
 
+### `Game::local_players`
+
+```rust
+pub fn local_players(self, players: LocalPlayers) -> Self
+```
+
+Say how many people may play at one machine. A game with `multiplayer` seats as many as its
+matches do unless it says otherwise, and any other game seats one.
+
+Somebody presses Start on a second pad and says yes to the card that asks. They are then one
+more player: the scene's `spawn` runs for them, and their pad drives its `control`.
+
+```rust
+use thrum::prelude::*;
+let _duel = Game::new("Duel").local_players(LocalPlayers::up_to(2)).scene(|_: &mut Scene| {});
+```
+
 ### `Game::new`
 
 ```rust
@@ -17533,7 +18505,7 @@ let _builder = builder.add(rules_module!(crate::rules));
 pub fn settings<T: Settings>(self) -> Self
 ```
 
-Register a shared setting resource at its defaults.
+Register world values you tune in the tools, a resource at its defaults. A player never sees them: the ones a player chooses are `options`.
 
 ```rust
 let _builder = builder.settings::<Feel>();
@@ -17545,10 +18517,34 @@ let _builder = builder.settings::<Feel>();
 pub fn local_settings<T: SettingFields>(self) -> Self
 ```
 
-Register a setting owned by this screen.
+Register values of one screen you tune in the tools. A player never sees them: the ones a player chooses are `local_options`.
 
 ```rust
 let _builder = builder.local_settings::<Sun>();
+```
+
+### `Game::options`
+
+```rust
+pub fn options<T: Settings>(self) -> Self
+```
+
+Register options of the world a player chooses, such as its difficulty. The options menu offers them, their machine keeps them, and rules read them as a resource from the first tick.
+
+```rust
+let _builder = builder.options::<Rules>();
+```
+
+### `Game::local_options`
+
+```rust
+pub fn local_options<T: SettingFields>(self) -> Self
+```
+
+Register options of one player's own screen, such as subtitles. The options menu offers them and their machine keeps them.
+
+```rust
+let _builder = builder.local_options::<View>();
 ```
 
 ### `Game::content`
@@ -17718,7 +18714,7 @@ use thrum::prelude::*;
 fn stuck(walker: &Walker3d) -> bool { matches!(walker.going(), Going::Waiting | Going::NoWay) }
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Eq`, `PartialEq`.
+Implements `Choice`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Eq`, `PartialEq`.
 
 ## `thrum::Ground`
 
@@ -17728,7 +18724,7 @@ pub struct Ground {
 }
 ```
 
-The ground of a 3D scene.
+The ground of a 3D scene: level to the horizon, or a [`Terrain`].
 
 ```rust
 use thrum::prelude::*;
@@ -17737,7 +18733,7 @@ fn meadow(scene: &mut Scene) {
 }
 ```
 
-Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+Implements `Clone`, `Debug`, `From<Terrain>`, `PartialEq`, `StructuralPartialEq`.
 
 ### `Ground::flat`
 
@@ -17768,7 +18764,7 @@ let _ice = Ground::flat().material(Material::matte(Color::hex(0xcfe3ee)).roughne
 ### `Ground::on`
 
 ```rust
-pub const fn on(self, layer: Layer) -> Self
+pub fn on(self, layer: Layer) -> Self
 ```
 
 Make the ground solid on this layer. Without a layer it is only drawn.
@@ -18218,6 +19214,24 @@ fn impact(space: Space3d, shot: Entity) -> Option<Hit3d> { space.motion_of(shot)
 ```
 
 Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+## `thrum::Holding`
+
+```rust
+pub enum Holding {
+    Hold,
+    PressOnce,
+}
+```
+
+How a player works a button that a game reads as held, such as a sprint.
+
+```rust
+use thrum::Choice;
+assert_eq!(thrum::Holding::LABELS, ["Hold", "Press once"]);
+```
+
+Implements `Choice`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
 
 ## `thrum::Id`
 
@@ -19148,6 +20162,22 @@ Find the first solid layer at a point in recipe order. Under a terrain is solid.
 ```rust
 use thrum::prelude::*;
 fn buried(level: Level3d, at: Vec3) -> bool { level.solid_at(at).is_some() }
+```
+
+### `Level3d::soil_at`
+
+```rust
+pub fn soil_at(&self, point: Vec3) -> Option<SoilAsset>
+```
+
+What the ground is made of at a point, whatever its height: the soil there is most of. Nothing
+off the [`Terrain`], or where the scene has none.
+
+```rust
+use thrum::prelude::*;
+fn grip(level: Level3d, wheel: Vec3) -> Num {
+    if level.soil_at(wheel) == Some(SoilAsset::MUD) { num(0.5) } else { num(1.0) }
+}
 ```
 
 ### `Level3d::ground_height`
@@ -20305,6 +21335,230 @@ use thrum::{Button, LocalActions};
 assert!(!Menu::default().close.held);
 ```
 
+## `thrum::LocalPlayer`
+
+```rust
+pub struct LocalPlayer<'a> {
+    /* private fields */
+}
+```
+
+One person who plays at this machine.
+
+```rust
+fn others(seats: thrum::LocalSeats) -> usize {
+    seats.iter().filter(|here: &thrum::LocalPlayer| here.player().index() > 0).count()
+}
+```
+
+Implements `Clone`, `Copy`, `TrivialClone`.
+
+### `LocalPlayer::player`
+
+```rust
+pub fn player(self) -> Player
+```
+
+Which player of the game they are.
+
+```rust
+fn seat(here: thrum::LocalPlayer) -> u32 { here.player().index() }
+```
+
+### `LocalPlayer::device`
+
+```rust
+pub fn device(self) -> Device
+```
+
+The device they used last.
+
+```rust
+fn on_a_pad(here: thrum::LocalPlayer) -> bool { here.device() == thrum::Device::Pad }
+```
+
+### `LocalPlayer::needs_a_pad`
+
+```rust
+pub fn needs_a_pad(self) -> bool
+```
+
+Whether their pad has gone and they have taken up no other device.
+
+```rust
+fn waits(here: thrum::LocalPlayer) -> bool { here.needs_a_pad() }
+```
+
+### `LocalPlayer::leave`
+
+```rust
+pub fn leave(self)
+```
+
+Let them go home. Their seat is free from the next tick. The last person here stays.
+
+```rust
+use thrum::prelude::*;
+fn go_home(mut ui: Ui, seats: LocalSeats) {
+    for here in seats.iter().skip(1) {
+        if ui.button(format!("Player {} leaves", here.player().index() + 1)).clicked() {
+            here.leave();
+        }
+    }
+}
+```
+
+## `thrum::LocalPlayers`
+
+```rust
+pub struct LocalPlayers {
+    /* private fields */
+}
+```
+
+How many people may play at one machine, for [`Game::local_players`](crate::Game::local_players).
+
+```rust
+use thrum::prelude::*;
+let _game = Game::new("Duel").local_players(LocalPlayers::up_to(4)).scene(|_: &mut Scene| {});
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `LocalPlayers::one`
+
+```rust
+pub const fn one() -> Self
+```
+
+One person plays at a machine, whatever devices it has. A game that says nothing, and has no
+matches, is for one.
+
+```rust
+assert_eq!(thrum::LocalPlayers::one(), thrum::LocalPlayers::up_to(1));
+```
+
+### `LocalPlayers::up_to`
+
+```rust
+pub const fn up_to(most: usize) -> Self
+```
+
+As many as this may play at one machine, from one to four. More than that are held to four,
+and `thrum check` says so.
+
+```rust
+let _four = thrum::LocalPlayers::up_to(4);
+```
+
+### `LocalPlayers::halves_of_the_keyboard`
+
+```rust
+pub const fn halves_of_the_keyboard(self) -> Self
+```
+
+Seat a second person on the right half of the keyboard. They join with Enter, and have the
+arrows, Enter and the letters right of T, G and B. Bind each action for both hands.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Keys::ARROWS)] go: Stick,
+    #[bind(Key::Space, Key::Enter)] jump: Button,
+}
+let _two = LocalPlayers::up_to(2).halves_of_the_keyboard();
+```
+
+## `thrum::LocalSeats`
+
+```rust
+pub struct LocalSeats<'a>(_);
+```
+
+Who plays at this machine, for a lobby or a menu of your own.
+
+```rust
+use thrum::prelude::*;
+fn couch(mut ui: Ui, mut seats: LocalSeats) {
+    ui.top_right(|ui| {
+        for here in seats.iter() {
+            ui.text(format!("Player {}", here.player().index() + 1));
+        }
+    });
+    if let Some(pad) = seats.waiting() {
+        seats.join(pad);
+    }
+}
+```
+
+Implements `Clone`, `Copy`, `TrivialClone`.
+
+### `LocalSeats::iter`
+
+```rust
+pub fn iter(self) -> impl Iterator<Item = LocalPlayer<'a>> + use<{'lifetime': "'a"}>
+```
+
+Everybody who plays at this machine, the first of them first.
+
+```rust
+fn together(seats: thrum::LocalSeats) -> bool { seats.iter().count() > 1 }
+```
+
+### `LocalSeats::are_full`
+
+```rust
+pub fn are_full(self) -> bool
+```
+
+Whether as many play here as the game allows.
+
+```rust
+fn hint(seats: thrum::LocalSeats) -> &'static str {
+    if seats.are_full() { "" } else { "Press Start on a pad to join" }
+}
+```
+
+### `LocalSeats::have_a_free_pad`
+
+```rust
+pub fn have_a_free_pad(self) -> bool
+```
+
+Whether a pad is plugged in that nobody plays with.
+
+```rust
+fn hint(seats: thrum::LocalSeats) -> bool { seats.have_a_free_pad() && !seats.are_full() }
+```
+
+### `LocalSeats::waiting`
+
+```rust
+pub fn waiting(self) -> Option<PadId>
+```
+
+The pad on which somebody asks to play, for five seconds after they pressed Start. In a
+picture that reads this, the question is yours and no card is drawn.
+
+```rust
+fn anybody(seats: thrum::LocalSeats) -> bool { seats.waiting().is_some() }
+```
+
+### `LocalSeats::join`
+
+```rust
+pub fn join(&mut self, pad: PadId)
+```
+
+Seat one more person with this pad. Nothing happens if somebody has it or no seat is free.
+
+```rust
+fn at_once(mut seats: thrum::LocalSeats) {
+    if let Some(pad) = seats.waiting() { seats.join(pad); }
+}
+```
+
 ## `thrum::Look`
 
 ```rust
@@ -20489,6 +21743,37 @@ either way. One stop up is twice the light.
 let _gloomy = thrum::Look::standard().exposure(-1.0);
 ```
 
+## `thrum::MapAsset`
+
+```rust
+pub struct MapAsset {
+    /* private fields */
+}
+```
+
+A grey picture that says where a [`Soil`] lies, such as `art::MUD_MAP`, from
+`assets/mud.map.png`. It covers the whole ground, with north at its top.
+
+```rust
+use thrum::{MapAsset, prelude::*};
+fn path(map: MapAsset) -> Soil { Soil::new(SoilAsset::MUD).painted(map) }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `TrivialClone`.
+
+### `MapAsset::new`
+
+```rust
+pub const fn new(name: &'static str, id: u128, file: &'static [u8]) -> Self
+```
+
+Name a map of the asset catalog, with the hash of its file and the file itself, a PNG. The
+catalog writes this.
+
+```rust
+const PATH: thrum::MapAsset = thrum::MapAsset::new("path", 0x1c5e, b"the bytes of path.map.png");
+```
+
 ## `thrum::Mark`
 
 ```rust
@@ -20564,7 +21849,7 @@ use thrum::prelude::*;
 let _wet_stone = Material::matte(Color::hex(0x55585c)).roughness(0.3);
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `PartialEq`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `From<Material>`, `PartialEq`.
 
 ### `Material::matte`
 
@@ -21949,7 +23234,8 @@ pub struct MyOffer<'a, T> {
 }
 ```
 
-The local player's current question of this kind.
+The local player's current question of this kind. In a picture that several people share, it is
+that of the first of them who has one, and then the next's.
 
 ```rust
 fn cards(offer: thrum::MyOffer<u32>) { let _ = offer.open(); }
@@ -21965,6 +23251,23 @@ Get an owned view of the current hand.
 
 ```rust
 fn cards(offer: thrum::MyOffer<u32>) { let _ = offer.open(); }
+```
+
+### `MyOffer::player`
+
+```rust
+pub const fn player(&self) -> Player
+```
+
+Whose question it is.
+
+```rust
+use thrum::prelude::*;
+fn cards(offer: MyOffer<u32>, mut ui: Ui) {
+    if offer.open().is_some() {
+        ui.text(format!("Player {}, choose", offer.player().index() + 1));
+    }
+}
 ```
 
 ### `MyOffer::choose`
@@ -22129,6 +23432,19 @@ fn allowed() -> bool { true }
 let _game = Game::new("Ship").save_if(capture, allowed);
 ```
 
+### `NewGame::local_players`
+
+```rust
+pub fn local_players(self, players: LocalPlayers) -> Self
+```
+
+Say how many people may play at one machine, as [`Game::local_players`] does.
+
+```rust
+use thrum::prelude::*;
+let _duel = Game::new("Duel").local_players(LocalPlayers::up_to(2)).scene(|_: &mut Scene| {});
+```
+
 ### `NewGame::scene`
 
 ```rust
@@ -22161,7 +23477,7 @@ let _builder = builder.add(rules_module!(crate::rules));
 pub fn settings<T: Settings>(self) -> Self
 ```
 
-Register a shared setting resource at its defaults.
+Register world values you tune in the tools, a resource at its defaults. A player never sees them: the ones a player chooses are `options`.
 
 ```rust
 let _builder = builder.settings::<Feel>();
@@ -22173,10 +23489,34 @@ let _builder = builder.settings::<Feel>();
 pub fn local_settings<T: SettingFields>(self) -> Self
 ```
 
-Register a setting owned by this screen.
+Register values of one screen you tune in the tools. A player never sees them: the ones a player chooses are `local_options`.
 
 ```rust
 let _builder = builder.local_settings::<Sun>();
+```
+
+### `NewGame::options`
+
+```rust
+pub fn options<T: Settings>(self) -> Self
+```
+
+Register options of the world a player chooses, such as its difficulty. The options menu offers them, their machine keeps them, and rules read them as a resource from the first tick.
+
+```rust
+let _builder = builder.options::<Rules>();
+```
+
+### `NewGame::local_options`
+
+```rust
+pub fn local_options<T: SettingFields>(self) -> Self
+```
+
+Register options of one player's own screen, such as subtitles. The options menu offers them and their machine keeps them.
+
+```rust
+let _builder = builder.local_options::<View>();
 ```
 
 ### `NewGame::content`
@@ -22275,6 +23615,66 @@ Set the number of ticks per simulated second.
 let _builder = builder.tick_rate(30);
 ```
 
+## `thrum::Noise`
+
+```rust
+pub struct Noise(_);
+```
+
+Round hills and sharp ridges from a seed, for the height of a [`Terrain`](crate::Terrain). The
+same seed gives the same land on every machine.
+
+```rust
+use thrum::prelude::*;
+const LAND: Noise = Noise::new(44);
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 900) * 120 + LAND.ridges(x, z, 3_000) * 300
+}
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Noise::new`
+
+```rust
+pub const fn new(seed: u32) -> Self
+```
+
+The noise of a seed.
+
+```rust
+const LAND: thrum::Noise = thrum::Noise::new(44);
+```
+
+### `Noise::hills`
+
+```rust
+pub fn hills(self, x: impl Into<Num>, z: impl Into<Num>, wide: impl Into<Num>) -> Num
+```
+
+Round hills about `wide` metres apart, from -1 in the deepest hollow to 1 on the highest top,
+with smaller ones upon them.
+
+```rust
+use thrum::prelude::*;
+const LAND: Noise = Noise::new(7);
+fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 300) * 25 }
+```
+
+### `Noise::ridges`
+
+```rust
+pub fn ridges(self, x: impl Into<Num>, z: impl Into<Num>, wide: impl Into<Num>) -> Num
+```
+
+Ridges with crests about `wide` metres apart, from -1 in the valleys to 1 on the crests.
+
+```rust
+use thrum::prelude::*;
+const LAND: Noise = Noise::new(7);
+fn height(x: Num, z: Num) -> Num { LAND.ridges(x, z, 1_500) * 200 }
+```
+
 ## `thrum::Num`
 
 ```rust
@@ -22295,7 +23695,7 @@ let (column, row) = (num(2.5), num(1.0));
 assert_eq!(column * 0.5 - (4 - row) * 0.25, 0.5);
 ```
 
-Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
+Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Num>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
 
 ### `Num::ZERO`
 
@@ -22707,6 +24107,162 @@ Count votes for each offered choice and report who still needs to answer.
 fn lead(offers: thrum::Offers<u32>, vote: thrum::OfferId) -> Option<u32> { offers.tally(vote).leading() }
 ```
 
+## `thrum::Options`
+
+```rust
+pub struct Options<'a> {
+    /* private fields */
+}
+```
+
+The options of this screen's player: each part of them for a menu of your own, and a way to open
+the game's.
+
+Each part draws its rows, their values and a way back to the defaults in the `ui` it is given.
+What the player changes is kept on their machine. A scene with a [`PauseMenu`] has all of it
+without this.
+
+```rust
+use thrum::prelude::*;
+fn title(mut ui: Ui, mut options: Options) {
+    ui.page("Skylark", |ui| {
+        if ui.button("Options").clicked() { options.open(); }
+    });
+}
+fn sound_page(mut ui: Ui, mut options: Options) {
+    ui.modal("Sound", |ui| options.sound(ui));
+}
+```
+
+### `Options::open`
+
+```rust
+pub fn open(&mut self)
+```
+
+Open the options in this scene's [`PauseMenu`], which goes back to what the scene shows.
+
+```rust
+use thrum::prelude::*;
+fn title(mut ui: Ui, mut options: Options) {
+    if ui.button("Options").clicked() { options.open(); }
+}
+```
+
+### `Options::is_open`
+
+```rust
+pub fn is_open(&self) -> bool
+```
+
+Whether the scene's [`PauseMenu`] is open, its options or the pause itself.
+
+```rust
+use thrum::prelude::*;
+fn hint(mut ui: Ui, options: Options) {
+    if !options.is_open() { ui.top_left(|ui| ui.text("Find the bell")); }
+}
+```
+
+### `Options::sound`
+
+```rust
+pub fn sound(&mut self, ui: &mut Ui<'_>)
+```
+
+The volumes of a game with sound.
+
+```rust
+fn menu(mut ui: thrum::Ui, mut options: thrum::Options) { ui.modal("Sound", |ui| options.sound(ui)); }
+```
+
+### `Options::controls`
+
+```rust
+pub fn controls(&mut self, ui: &mut Ui<'_>)
+```
+
+How each look turns, and every action of the game with its key and its button. A player
+changes one by choosing it and pressing the new one.
+
+```rust
+fn menu(mut ui: thrum::Ui, mut options: thrum::Options) { ui.modal("Controls", |ui| options.controls(ui)); }
+```
+
+### `Options::picture`
+
+```rust
+pub fn picture(&mut self, ui: &mut Ui<'_>)
+```
+
+What this device can change about the picture.
+
+```rust
+fn menu(mut ui: thrum::Ui, mut options: thrum::Options) { ui.modal("Picture", |ui| options.picture(ui)); }
+```
+
+### `Options::accessibility`
+
+```rust
+pub fn accessibility(&mut self, ui: &mut Ui<'_>)
+```
+
+The size of the words, how much shakes and flashes, and holding or pressing once.
+
+```rust
+fn menu(mut ui: thrum::Ui, mut options: thrum::Options) { ui.modal("Accessibility", |ui| options.accessibility(ui)); }
+```
+
+### `Options::game`
+
+```rust
+pub fn game(&mut self, ui: &mut Ui<'_>)
+```
+
+The game's own options, each type of them under its name.
+
+```rust
+fn menu(mut ui: thrum::Ui, mut options: thrum::Options) { ui.modal("Game", |ui| options.game(ui)); }
+```
+
+### `Options::show`
+
+```rust
+pub fn show<T: SettingFields>(&mut self, ui: &mut Ui<'_>)
+```
+
+One type of the game's own options, of this screen or of the world.
+
+In a match, only the host changes the world's.
+
+```rust
+use thrum::prelude::*;
+#[derive(Settings)] struct Rules { #[slider(1..=9, step = 1, default = 3)] lives: Num }
+fn new_game(mut ui: Ui, mut options: Options) { ui.modal("New game", |ui| options.show::<Rules>(ui)); }
+let _game = Game::new("Skylark").options::<Rules>();
+```
+
+## `thrum::OptionsPart`
+
+```rust
+pub enum OptionsPart {
+    Sound,
+    Controls,
+    Picture,
+    Accessibility,
+    Game,
+}
+```
+
+A part of the options a finished game offers, for [`PauseMenu::without`].
+
+```rust
+use thrum::{OptionsPart, PauseMenu};
+let _menu = PauseMenu::new().without(OptionsPart::Picture);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Outbox`
 
 ```rust
@@ -23034,6 +24590,36 @@ The glyph a prompt shows for this control: the face letter of the common layout,
 assert_eq!(thrum::Pad::SOUTH.glyph(), "A");
 ```
 
+## `thrum::PadId`
+
+```rust
+pub struct PadId(_);
+```
+
+One pad, from when it is plugged in until it goes. A pad that comes back is another one, because
+neither a Mac nor a browser says which it was.
+
+```rust
+use thrum::prelude::*;
+fn sit_down(mut seats: LocalSeats) {
+    if let Some(pad) = seats.waiting() { seats.join(pad); }
+}
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `PadId::is_keys`
+
+```rust
+pub fn is_keys(self) -> bool
+```
+
+Whether this is the right half of the keyboard and not a pad.
+
+```rust
+fn asks(pad: thrum::PadId) -> &'static str { if pad.is_keys() { "Enter" } else { "A" } }
+```
+
 ## `thrum::Panel`
 
 ```rust
@@ -23172,6 +24758,97 @@ modal has held longest.
 
 ```rust
 fn who(pause: thrum::Pause) -> Option<thrum::Player> { pause.by() }
+```
+
+## `thrum::PauseMenu`
+
+```rust
+pub struct PauseMenu {
+    /* private fields */
+}
+```
+
+The menu a player opens with Escape or the pad's menu button, and on a phone with a button at
+the top right. It holds the game while it is open, and offers the whole of the player's options:
+sound, controls, picture, accessibility and the game's own.
+
+```rust
+use thrum::prelude::*;
+fn play(scene: &mut Scene) { scene.pause_menu(PauseMenu::new()); }
+```
+
+A scene can add to it and leave parts of it out:
+
+```rust
+use thrum::prelude::*;
+#[derive(Scene)] struct Title;
+fn give_up(mut request: Request) { request.scene(Title); }
+fn credits(mut ui: Ui) { ui.text("Made by two people and a dog"); }
+fn play(scene: &mut Scene) {
+    scene.pause_menu(
+        PauseMenu::new()
+            .button("Give up", give_up)
+            .page("Credits", credits)
+            .without(OptionsPart::Picture),
+    );
+    scene.accepts::<Title>();
+}
+```
+
+Implements `Default`.
+
+### `PauseMenu::new`
+
+```rust
+pub fn new() -> Self
+```
+
+The menu that a player expects, with everything this game and this device can offer.
+
+```rust
+let _menu = thrum::PauseMenu::new();
+```
+
+### `PauseMenu::without`
+
+```rust
+pub fn without(self, part: OptionsPart) -> Self
+```
+
+Leave a part of the options out.
+
+```rust
+let _menu = thrum::PauseMenu::new().without(thrum::OptionsPart::Controls);
+```
+
+### `PauseMenu::page`
+
+```rust
+pub fn page<M>(self, name: impl Into<String>, page: impl FrameShape<Function<M>> + FrameFunction<M>) -> Self
+```
+
+Add a page to the options, after the others. The function describes its rows to the `Ui` it
+takes, and runs while its page is open.
+
+```rust
+use thrum::prelude::*;
+fn credits(mut ui: Ui) { ui.text("Made by two people and a dog"); }
+let _menu = PauseMenu::new().page("Credits", credits);
+```
+
+### `PauseMenu::button`
+
+```rust
+pub fn button<M>(self, label: impl Into<String>, run: impl FrameShape<Function<M>> + FrameFunction<M>) -> Self
+```
+
+Add a button to the pause, before the options. It closes the menu and runs the function once.
+
+```rust
+use thrum::prelude::*;
+#[derive(Scene)] struct Title;
+fn give_up(mut request: Request) { request.scene(Title); }
+let _menu = PauseMenu::new().button("Give up", give_up);
 ```
 
 ## `thrum::Pausing`
@@ -26241,10 +27918,27 @@ pub struct Rumble<'a> {
 }
 ```
 
-Rumble on this screen's pad. A pulse is nothing where no pad is connected.
+Rumble on a player's pad. A pulse is nothing where no pad is connected.
 
 ```rust
 fn landed(mut rumble: thrum::Rumble) { rumble.pulse(0.6, 0.15); }
+```
+
+### `Rumble::of`
+
+```rust
+pub fn of(&mut self, player: Player) -> Rumble<'_>
+```
+
+The rumble of one player's pad, for a picture that several people share. For somebody who
+plays at another machine it does nothing.
+
+```rust
+use thrum::prelude::*;
+#[derive(Event)] struct Hit { player: Player }
+fn hits(hits: Events<Hit>, mut rumble: Rumble) {
+    for hit in hits.read() { rumble.of(hit.player).pulse(0.8, 0.2); }
+}
 ```
 
 ### `Rumble::pulse`
@@ -26265,7 +27959,7 @@ fn bump(mut rumble: thrum::Rumble) { rumble.pulse(0.6, 0.15); }
 pub fn connected(&self) -> bool
 ```
 
-Whether a pad on this screen will feel a pulse.
+Whether the player's pad will feel a pulse.
 
 ```rust
 fn felt(rumble: thrum::Rumble) -> bool { rumble.connected() }
@@ -26595,6 +28289,20 @@ fn change(_: PlayersMut) {}
 Scene::<()>::default().each_frame(change);
 ```
 
+### `Scene::pause_menu`
+
+```rust
+pub fn pause_menu(&mut self, menu: PauseMenu)
+```
+
+Give this scene the menu its players expect: Escape, the pad's menu button or a button on a
+phone holds the game and offers their options.
+
+```rust
+use thrum::prelude::*;
+fn play(scene: &mut Scene) { scene.pause_menu(PauseMenu::new()); }
+```
+
 ### `Scene::accepts`
 
 ```rust
@@ -26686,15 +28394,20 @@ scene.sky(thrum::Sky::clear().sun(22.0, 235.0));
 ### `Scene::ground`
 
 ```rust
-pub fn ground(&mut self, ground: Ground)
+pub fn ground(&mut self, ground: impl Into<Ground>)
 ```
 
-Lay the ground a 3D scene stands on.
+Lay the ground a 3D scene stands on: level to the horizon, or a [`Terrain`](crate::Terrain).
 
 ```rust
 use thrum::prelude::*;
-let mut scene = thrum::Scene::<()>::default();
-scene.ground(Ground::flat().material(Color::GREEN).on(Layer::new("ground")));
+const GROUND: Layer = Layer::new("ground");
+const LAND: Noise = Noise::new(3);
+fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 200) * 20 }
+let mut yard = thrum::Scene::<()>::default();
+yard.ground(Ground::flat().material(Color::GREEN).on(GROUND));
+let mut valley = thrum::Scene::<()>::default();
+valley.ground(Terrain::shaped(1_024, 1, height).material(SoilAsset::GRASS).on(GROUND));
 ```
 
 ### `Scene::acoustics`
@@ -26796,6 +28509,22 @@ Describe how this scene provides and controls player characters.
 use thrum::prelude::*;
 let mut scene = Scene::<()>::default();
 scene.players().spawn(|| (Transform2d::at(0, 0),));
+```
+
+### `Scene::split`
+
+```rust
+pub fn split(&mut self, split: Split)
+```
+
+Choose how people at one machine share this scene's picture.
+
+```rust
+use thrum::prelude::*;
+fn arena(scene: &mut Scene) {
+    scene.camera(Camera2d::fit(24.0, 14.0).keeping_us_in_view(40.0));
+    scene.split(Split::shared());
+}
 ```
 
 ### `Scene::space2d`
@@ -27234,7 +28963,7 @@ use thrum::seconds;
 assert_eq!(seconds(0.5) + seconds(0.5), seconds(1));
 ```
 
-Implements `Add`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div`, `Eq`, `From<f64>`, `From<i32>`, `Mul<Num>`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `Sub`, `TrivialClone`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div`, `Eq`, `From<f64>`, `From<i32>`, `Mul<Num>`, `MulAssign<Num>`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `Sub`, `SubAssign`, `TrivialClone`.
 
 ### `Seconds::ZERO`
 
@@ -28465,7 +30194,7 @@ use thrum::prelude::*;
 assert_ne!(Side::Left, Side::Right);
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
+Implements `Choice`, `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
 
 ## `thrum::Single`
 
@@ -28871,6 +30600,91 @@ How far it is from where it stood when it was made, in metres along its axis.
 fn arrived(lift: &thrum::Slide3d) -> bool { lift.metres() > 2.95 }
 ```
 
+## `thrum::SliderView`
+
+```rust
+pub struct SliderView<'a, 'v> {
+    /* private fields */
+}
+```
+
+A slider just described. It changes its value when it is dropped, at the end of the statement.
+
+```rust
+fn show(mut ui: thrum::Ui, mut volume: thrum::Screen<f32>) {
+    let slider: thrum::SliderView<'_, '_> = ui.slider("Volume", &mut volume, 0.0..=1.0);
+    drop(slider);
+}
+```
+
+Implements `Drop`.
+
+### `SliderView::key`
+
+```rust
+pub fn key(self, key: impl Debug) -> Self
+```
+
+Give a control a stable identity within its group.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<Row>) { ui.slider("Volume", &mut mix.level, 0.0..=1.0).key("row"); }
+```
+
+### `SliderView::enabled`
+
+```rust
+pub fn enabled(self, enabled: bool) -> Self
+```
+
+Set whether the control accepts input.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<Row>) { ui.slider("Volume", &mut mix.level, 0.0..=1.0).enabled(false); }
+```
+
+### `SliderView::changed`
+
+```rust
+pub fn changed(self) -> bool
+```
+
+Take what the player did and say whether the value is another one now.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<Row>) { if ui.slider("Volume", &mut mix.level, 0.0..=1.0).changed() { /* tell somebody */ } }
+```
+
+### `SliderView::step`
+
+```rust
+pub fn step(self, step: f32) -> Self
+```
+
+How far one press of a key or a pad's direction moves it, and the values between which a
+pointer stops. Without it a press moves a twentieth of the way.
+
+```rust
+fn show(mut ui: thrum::Ui, mut lives: thrum::Screen<f32>) {
+    ui.slider("Lives", &mut lives, 1.0..=9.0).step(1.0);
+}
+```
+
+### `SliderView::unit`
+
+```rust
+pub fn unit(self, unit: &'static str) -> Self
+```
+
+The unit written after the number. A slider from zero to one without a unit reads in
+percent.
+
+```rust
+fn show(mut ui: thrum::Ui, mut angle: thrum::Screen<f32>) {
+    ui.slider("Field of view", &mut angle, 60.0..=100.0).step(5.0).unit("°");
+}
+```
+
 ## `thrum::Slot`
 
 ```rust
@@ -28908,6 +30722,238 @@ Name a slot using one portable file-name segment.
 
 ```rust
 let _slot = thrum::Slot::new("progress");
+```
+
+## `thrum::Soil`
+
+```rust
+pub struct Soil {
+    /* private fields */
+}
+```
+
+One soil of a [`Terrain`](crate::Terrain), and where it lies over the soils before it: wherever
+all that is asked of it is true.
+
+```rust
+use thrum::prelude::*;
+fn height(x: Num, z: Num) -> Num { x * z / 100 }
+fn hill() -> Terrain {
+    Terrain::shaped(256, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::MUD).patchy(40, 0.3))
+        .soil(Soil::new(SoilAsset::ROCK).steep(24, 34))
+        .soil(Soil::new(SoilAsset::SNOW).above(120, 150))
+}
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+### `Soil::new`
+
+```rust
+pub fn new(made_of: impl Into<SoilAsset>) -> Self
+```
+
+A soil that lies everywhere, until it is told where.
+
+```rust
+use thrum::prelude::*;
+let _snow = Soil::new(SoilAsset::SNOW).above(220, 260);
+```
+
+### `Soil::steep`
+
+```rust
+pub fn steep(self, from: impl Into<Num>, to: impl Into<Num>) -> Self
+```
+
+Lay it on slopes: none under `from` degrees, more and more up to `to`, and all above.
+
+```rust
+use thrum::prelude::*;
+let _rock = Soil::new(SoilAsset::ROCK).steep(24, 34);
+```
+
+### `Soil::above`
+
+```rust
+pub fn above(self, from: impl Into<Num>, to: impl Into<Num>) -> Self
+```
+
+Lay it on high ground: none under a height of `from` metres, more and more up to `to`, and
+all above.
+
+```rust
+use thrum::prelude::*;
+let _snow = Soil::new(SoilAsset::SNOW).above(220, 260);
+```
+
+### `Soil::below`
+
+```rust
+pub fn below(self, from: impl Into<Num>, to: impl Into<Num>) -> Self
+```
+
+Lay it on low ground: none over a height of `from` metres, more and more down to `to`, and
+all below.
+
+```rust
+use thrum::prelude::*;
+let _shingle = Soil::new(SoilAsset::GRAVEL).below(4, 2);
+```
+
+### `Soil::painted`
+
+```rust
+pub fn painted(self, map: MapAsset) -> Self
+```
+
+Lay it where a grey picture over the whole ground is white. North is at the picture's top.
+
+```rust
+use thrum::{MapAsset, prelude::*};
+fn path(map: MapAsset) -> Soil { Soil::new(SoilAsset::MUD).painted(map) }
+```
+
+### `Soil::patchy`
+
+```rust
+pub fn patchy(self, wide: impl Into<Num>, share: impl Into<Num>) -> Self
+```
+
+Lay it in patches some `wide` metres across, over a `share` of the ground from 0 to 1.
+
+```rust
+use thrum::prelude::*;
+let _bare = Soil::new(SoilAsset::MUD).patchy(40, 0.3);
+```
+
+### `Soil::repeats`
+
+```rust
+pub fn repeats(self, metres: impl Into<Num>) -> Self
+```
+
+Say how many metres of ground its picture covers. It is 2.5 m until then.
+
+```rust
+use thrum::prelude::*;
+let _coarse = Soil::new(SoilAsset::ROCK).repeats(4);
+```
+
+## `thrum::SoilAsset`
+
+```rust
+pub struct SoilAsset(_);
+```
+
+What ground is made of: a soil from the game's asset catalog, one that Thrum makes itself, a
+colour or a [`Material`].
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn height(x: Num, z: Num) -> Num { (x + z) / 8 }
+fn slope(scene: &mut Scene) {
+    scene.ground(Terrain::shaped(256, 1, height).material(SoilAsset::GRASS).on(GROUND));
+}
+fn footstep(level: Level3d, walker: Single<&Transform3d, With<Player>>) -> bool {
+    level.soil_at(walker.position) == Some(SoilAsset::GRASS)
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Display`, `From<Color>`, `From<Material>`, `PartialEq`.
+
+### `SoilAsset::GRASS`
+
+```rust
+pub const GRASS: Self
+```
+
+Meadow grass, short and a little dry.
+
+```rust
+use thrum::prelude::*;
+fn height(x: Num, _z: Num) -> Num { x / 8 }
+fn meadow() -> Terrain { Terrain::shaped(256, 1, height).material(SoilAsset::GRASS) }
+```
+
+### `SoilAsset::ROCK`
+
+```rust
+pub const ROCK: Self
+```
+
+Grey rock, split and weathered.
+
+```rust
+use thrum::prelude::*;
+let _cliffs = Soil::new(SoilAsset::ROCK).steep(24, 34);
+```
+
+### `SoilAsset::MUD`
+
+```rust
+pub const MUD: Self
+```
+
+Wet brown mud with stones in it.
+
+```rust
+use thrum::prelude::*;
+let _bare = Soil::new(SoilAsset::MUD).patchy(40, 0.3);
+```
+
+### `SoilAsset::SNOW`
+
+```rust
+pub const SNOW: Self
+```
+
+Wind-packed snow.
+
+```rust
+use thrum::prelude::*;
+let _tops = Soil::new(SoilAsset::SNOW).above(220, 260);
+```
+
+### `SoilAsset::SAND`
+
+```rust
+pub const SAND: Self
+```
+
+Rippled sand.
+
+```rust
+use thrum::prelude::*;
+let _beach = Soil::new(SoilAsset::SAND).below(3, 1);
+```
+
+### `SoilAsset::GRAVEL`
+
+```rust
+pub const GRAVEL: Self
+```
+
+Loose grey stones.
+
+```rust
+use thrum::prelude::*;
+let _shingle = Soil::new(SoilAsset::GRAVEL).below(4, 2);
+```
+
+### `SoilAsset::new`
+
+```rust
+pub const fn new(name: &'static str) -> Self
+```
+
+Name a soil of the asset catalog. The catalog writes this.
+
+```rust
+const MOSS: thrum::SoilAsset = thrum::SoilAsset::new("soils/moss");
 ```
 
 ## `thrum::Sound`
@@ -29340,6 +31386,38 @@ use thrum::{Component, Entities, Spawn};
 #[derive(Component)] struct Health(u32);
 fn actor() -> impl Spawn { (Health(3),) }
 fn start(mut entities: Entities) { entities.spawn(actor()); }
+```
+
+## `thrum::Split`
+
+```rust
+pub struct Split(_);
+```
+
+How people at one machine share a scene's picture, for [`Scene::split`](crate::Scene::split).
+
+```rust
+use thrum::prelude::*;
+fn arena(scene: &mut Scene) { scene.split(Split::shared()); }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Split::shared`
+
+```rust
+pub const fn shared() -> Self
+```
+
+One picture for everyone, from one camera. Frame functions run once, for the first player.
+Give the scene a camera that keeps everybody in view, or one that stands still.
+
+```rust
+use thrum::prelude::*;
+fn arena(scene: &mut Scene) {
+    scene.camera(Camera2d::fit(24.0, 14.0).keeping_us_in_view(40.0));
+    scene.split(Split::shared());
+}
 ```
 
 ## `thrum::Spot3d`
@@ -30076,7 +32154,7 @@ use thrum::Surface;
 fn landed_on(hit: Hit3d) -> bool { hit.surface == Surface::Floor }
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
+Implements `Choice`, `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
 
 ## `thrum::Swept`
 
@@ -30287,10 +32365,13 @@ pub struct Terrain {
 }
 ```
 
-The ground of a 3D level, as a grid of heights. What is drawn and what is stood on both come
-from it.
+The ground of a 3D scene: a grid of heights, and the soils that lie on it. What is drawn and
+what is stood on both come from it.
 
-A record holds one as `(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
+[`Self::shaped`] makes hills from a function, and [`Scene::ground`](crate::Scene::ground) takes
+them. [`Self::from_heights`] takes a small grid, which a rule may also put in a level with
+[`LevelMut3d::load`](crate::LevelMut3d::load). A record holds such a grid as
+`(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
 
 ```rust
 use thrum::prelude::*;
@@ -30302,7 +32383,7 @@ fn enter(valleys: Content<Valley>, mut level: LevelMut3d) {
 }
 ```
 
-Implements `Clone`, `Debug`, `PartialEq`.
+Implements `Clone`, `Debug`, `From<Terrain>`, `PartialEq`.
 
 ### `Terrain::from_heights`
 
@@ -30322,17 +32403,105 @@ use thrum::prelude::*;
 let _hill = Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 2);
 ```
 
+### `Terrain::shaped`
+
+```rust
+pub fn shaped(across: impl Into<Num>, cell: impl Into<Num>, height: fn(_: Num, _: Num) -> Num) -> Self
+```
+
+Ground `across` metres on each side with its middle at the origin, whose height at a point is
+what `height` gives for its x and z. It has a height every `cell` metres.
+
+`height` is asked only for ground that somebody is near or sees, and may be asked again. It
+must give the same answer to the same question, so it uses its arguments and constants and
+nothing else. There are up to 2,048 cells on a side, in a multiple of 64.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+const LAND: Noise = Noise::new(44);
+fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 300) * 25 }
+fn country(scene: &mut Scene) {
+    let land = Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::ROCK).steep(24, 34));
+    scene.ground(land.on(GROUND));
+}
+```
+
 ### `Terrain::material`
 
 ```rust
-pub fn material(self, material: impl Into<Material>) -> Self
+pub fn material(self, made_of: impl Into<SoilAsset>) -> Self
 ```
 
-Make the ground of a material, or of a colour for a matte one.
+Say what the ground is made of: a soil, a colour or a [`Material`]. It lies wherever no
+later soil does.
 
 ```rust
 use thrum::prelude::*;
 let _sand = Terrain::from_heights([[0, 0], [0, 1]], 4).material(Color::hex(0xd8c08a));
+let _meadow = Terrain::from_heights([[0, 0], [0, 1]], 4).material(SoilAsset::GRASS);
+```
+
+### `Terrain::soil`
+
+```rust
+pub fn soil(self, soil: Soil) -> Self
+```
+
+Lay a soil over the ones there are, wherever all that is asked of it is true.
+
+```rust
+use thrum::prelude::*;
+fn height(x: Num, z: Num) -> Num { x * z / 100 }
+let _hill = Terrain::shaped(256, 1, height)
+    .material(SoilAsset::GRASS)
+    .soil(Soil::new(SoilAsset::ROCK).steep(24, 34));
+```
+
+### `Terrain::steep`
+
+```rust
+pub fn steep(self, made_of: impl Into<SoilAsset>) -> Self
+```
+
+Lay a soil on every cliff: short for `.soil(Soil::new(made_of).steep(30, 42))`.
+
+```rust
+use thrum::prelude::*;
+let _crag = Terrain::from_heights([[0, 0], [0, 9]], 4).steep(SoilAsset::ROCK);
+```
+
+### `Terrain::shore`
+
+```rust
+pub fn shore(self, made_of: impl Into<SoilAsset>) -> Self
+```
+
+Lay a soil along water that stands at height zero, and under it: short for
+`.soil(Soil::new(made_of).below(1.5, 0.5))`.
+
+```rust
+use thrum::prelude::*;
+let _beach = Terrain::from_heights([[-2, 0], [0, 9]], 8).shore(SoilAsset::SAND);
+```
+
+### `Terrain::on`
+
+```rust
+pub fn on(self, layer: Layer) -> Ground
+```
+
+Make this a scene's ground, solid on a layer.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn height(x: Num, z: Num) -> Num { (x + z) / 10 }
+fn slope(scene: &mut Scene) {
+    scene.ground(Terrain::shaped(256, 1, height).on(GROUND));
+}
 ```
 
 ## `thrum::TestGame`
@@ -30713,6 +32882,58 @@ Get the first player's screen in this test.
 use thrum::prelude::*;
 let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 game.screen().advance(seconds(0.02)).unwrap();
+```
+
+### `TestGame::plug_in_pad`
+
+```rust
+pub fn plug_in_pad(&mut self) -> PadId
+```
+
+Plug one more pad into this machine. Nobody plays with it until something on it is pressed.
+
+```rust
+use thrum::prelude::*;
+fn two_play(game: fn() -> Game) -> Result {
+    let mut game = game().test()?;
+    let pad = game.plug_in_pad();
+    for button in [Pad::START, Pad::SOUTH] {
+        game.pad(pad).press(button);
+        game.step()?;
+    }
+    assert_eq!(game.players().count(), 2);
+    Ok(())
+}
+```
+
+### `TestGame::unplug`
+
+```rust
+pub fn unplug(&mut self, pad: PadId)
+```
+
+Pull a pad out, or let its battery die.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+let pad = game.plug_in_pad();
+game.unplug(pad);
+```
+
+### `TestGame::pad`
+
+```rust
+pub fn pad(&mut self, pad: PadId) -> TestPad<'_>
+```
+
+Work a pad that [`plug_in_pad`](Self::plug_in_pad) plugged in.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+let pad = game.plug_in_pad();
+game.pad(pad).press(Pad::SOUTH);
 ```
 
 ### `TestGame::level2d`
@@ -31849,6 +34070,75 @@ fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplay
 let _table = TestMatch::setup(game).start_match_with_no_window().unwrap();
 ```
 
+## `thrum::TestPad`
+
+```rust
+pub struct TestPad<'t> {
+    /* private fields */
+}
+```
+
+One pad of a windowless game. A pad that was pulled out does nothing.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+let pad = game.plug_in_pad();
+let _pad: thrum::TestPad = game.pad(pad);
+```
+
+### `TestPad::press`
+
+```rust
+pub fn press(&mut self, button: Pad)
+```
+
+Press a button and let it go.
+
+```rust
+use thrum::prelude::*;
+fn join(game: &mut thrum::TestGame, pad: PadId) { game.pad(pad).press(Pad::START); }
+```
+
+### `TestPad::hold`
+
+```rust
+pub fn hold(&mut self, button: Pad, held: bool)
+```
+
+Hold a button or let it go. A trigger held is pressed all the way.
+
+```rust
+use thrum::prelude::*;
+fn run(game: &mut thrum::TestGame, pad: PadId) { game.pad(pad).hold(Pad::WEST, true); }
+```
+
+### `TestPad::stick`
+
+```rust
+pub fn stick(&mut self, stick: Pad, x: f32, y: f32)
+```
+
+Push `Pad::LEFT_STICK` or `Pad::RIGHT_STICK` to `x` and `y` from −1 to 1, up positive.
+
+```rust
+use thrum::prelude::*;
+fn right(game: &mut thrum::TestGame, pad: PadId) { game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0); }
+```
+
+### `TestPad::rumbles`
+
+```rust
+pub fn rumbles(&mut self) -> Vec<RumblePulse>
+```
+
+Take the pulses this pad was sent since the last call.
+
+```rust
+use thrum::prelude::*;
+fn felt(game: &mut thrum::TestGame, pad: PadId) -> bool { !game.pad(pad).rumbles().is_empty() }
+```
+
 ## `thrum::TestPlayer`
 
 ```rust
@@ -32764,6 +35054,41 @@ fn select(screen: &mut thrum::TestScreen) -> thrum::Result { screen.choose("heal
 #### Errors
 The keyed control is absent, blocked by a modal, ambiguous, or disabled, or the picture could not be drawn.
 
+### `TestScreen::set`
+
+```rust
+pub fn set(&mut self, label: &str, value: &str) -> Result
+```
+
+Give a slider, a toggle or a choice a value by the words a player reads: `"40%"`, `"Off"`,
+`"Very hard"`. A slider also takes its number, `"0.4"`.
+
+```rust
+use thrum::prelude::*;
+fn menu(mut ui: Ui, mut mix: Screen<Mix>) { ui.slider("Music", &mut mix.music, 0.0..=1.0); }
+let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(menu)).test().unwrap();
+game.screen().set("Music", "40%").unwrap();
+assert_eq!(game.screen().shown("Music").as_deref(), Some("40%"));
+```
+#### Errors
+The control is absent, blocked by a modal, ambiguous, or disabled, it cannot have that value,
+or the picture could not be drawn.
+
+### `TestScreen::shown`
+
+```rust
+pub fn shown(&mut self, label: &str) -> Option<String>
+```
+
+The value a slider, a toggle or a choice shows, as a player reads it.
+
+```rust
+use thrum::prelude::*;
+fn menu(mut ui: Ui, mut on: Screen<bool>) { ui.toggle("Subtitles", &mut on); }
+let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(menu)).test().unwrap();
+assert_eq!(game.screen().shown("Subtitles").as_deref(), Some("Off"));
+```
+
 ### `TestScreen::has_text`
 
 ```rust
@@ -33422,6 +35747,25 @@ Whether the text has any bytes.
 ```rust
 assert!(thrum::Text::<8>::default().is_empty());
 ```
+
+## `thrum::TextSize`
+
+```rust
+pub enum TextSize {
+    Standard,
+    Large,
+    Largest,
+}
+```
+
+How large a player wants the interface.
+
+```rust
+use thrum::Choice;
+assert_eq!(thrum::TextSize::LABELS, ["Standard", "Large", "Largest"]);
+```
+
+Implements `Choice`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
 
 ## `thrum::TextView`
 
@@ -34173,6 +36517,61 @@ use thrum::{Num, Tick, Timer};
 fn elapsed(tick: Tick) -> Num { Timer::IDLE.fraction(tick) }
 ```
 
+## `thrum::ToggleView`
+
+```rust
+pub struct ToggleView<'a, 'v> {
+    /* private fields */
+}
+```
+
+A toggle just described. It changes its value when it is dropped, at the end of the statement.
+
+```rust
+fn show(mut ui: thrum::Ui, mut subtitles: thrum::Screen<bool>) {
+    let toggle: thrum::ToggleView<'_, '_> = ui.toggle("Subtitles", &mut subtitles);
+    drop(toggle);
+}
+```
+
+Implements `Drop`.
+
+### `ToggleView::key`
+
+```rust
+pub fn key(self, key: impl Debug) -> Self
+```
+
+Give a control a stable identity within its group.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<Row>) { ui.toggle("Subtitles", &mut mix.on).key("row"); }
+```
+
+### `ToggleView::enabled`
+
+```rust
+pub fn enabled(self, enabled: bool) -> Self
+```
+
+Set whether the control accepts input.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<Row>) { ui.toggle("Subtitles", &mut mix.on).enabled(false); }
+```
+
+### `ToggleView::changed`
+
+```rust
+pub fn changed(self) -> bool
+```
+
+Take what the player did and say whether the value is another one now.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<Row>) { if ui.toggle("Subtitles", &mut mix.on).changed() { /* tell somebody */ } }
+```
+
 ## `thrum::Touched3d`
 
 ```rust
@@ -34468,6 +36867,75 @@ Describe the interface in a frame function.
 ```rust
 use thrum::Ui;
 fn show(mut ui: Ui) { ui.top_left(|ui| ui.text("Ready")); }
+```
+
+### `Ui::settings`
+
+```rust
+pub fn settings<T: SettingFields>(&mut self, value: &mut T)
+```
+
+Draw a settings type: a row for each of its values in the order it declares them, and a way
+back to the defaults.
+
+The value can be one of the game's options, or any that a frame function holds.
+
+```rust
+use thrum::prelude::*;
+#[derive(Settings)]
+struct Subtitles {
+    #[toggle(default = true)] shown: bool,
+    #[slider(0.0..=1.0, default = 0.5)] backdrop: f32,
+}
+fn menu(mut ui: Ui, mut subtitles: Screen<Subtitles>) {
+    ui.modal("Subtitles", |ui| ui.settings(&mut *subtitles));
+}
+```
+
+### `Ui::slider`
+
+```rust
+pub fn slider<'v>(&mut self, label: impl Into<String>, value: &'v mut f32, range: RangeInclusive<f32>) -> SliderView<'a, 'v>
+```
+
+Describe a slider and have the player change its value. Left and right move it, and a
+pointer or a finger slides it. From zero to one it reads in percent.
+
+```rust
+fn show(mut ui: thrum::Ui, mut mix: thrum::Screen<thrum::Mix>) {
+    ui.slider("Music", &mut mix.music, 0.0..=1.0);
+}
+```
+
+### `Ui::toggle`
+
+```rust
+pub fn toggle<'v>(&mut self, label: impl Into<String>, value: &'v mut bool) -> ToggleView<'a, 'v>
+```
+
+Describe a toggle and have the player change its value. A press turns it over.
+
+```rust
+fn show(mut ui: thrum::Ui, mut subtitles: thrum::Screen<bool>) {
+    ui.toggle("Subtitles", &mut subtitles);
+}
+```
+
+### `Ui::choice`
+
+```rust
+pub fn choice<'v, T: Choice>(&mut self, label: impl Into<String>, value: &'v mut T) -> ChoiceView<'a, 'v, T>
+```
+
+Describe a choice of several and have the player change its value. Left and right go
+through them, and a press takes the next. The choices are an enum's plain names.
+
+```rust
+use thrum::prelude::*;
+#[derive(Data, Default, Copy)] enum Speed { #[default] Slow, Fast }
+fn show(mut ui: Ui, mut speed: Screen<Speed>) {
+    ui.choice("Speed", &mut *speed);
+}
 ```
 
 ### `Ui::top_left`

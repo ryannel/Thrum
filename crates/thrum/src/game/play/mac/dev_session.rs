@@ -5,7 +5,11 @@ use thrum_render::capabilities::OpenedDevice;
 
 use super::{Hosted, wait_frames};
 
-pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::error::Error>> {
+pub(super) fn run(
+    game: Hosted,
+    extent: [u32; 2],
+    density: Option<f64>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let OpenedDevice {
         device,
         queue,
@@ -13,7 +17,8 @@ pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::err
         ..
     } = pollster::block_on(open_device(&game))?;
     let rate = u64::from(game.rate());
-    let mut output = Offscreen::new(game.offscreen(), &device, &capabilities, &queue, extent)?;
+    let mut output = Offscreen::new(game.still(), &device, &capabilities, &queue, extent)?;
+    super::at_density(&mut output, extent, density)?;
     let step = Duration::from_nanos(1_000_000_000_u64.div_ceil(rate));
     let mut elapsed = Duration::ZERO;
     while output.host().world().dev_attached() {

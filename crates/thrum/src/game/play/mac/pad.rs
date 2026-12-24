@@ -1,19 +1,22 @@
-//! The Mac shell's pad route: the first connected gamepad through GameController, rumble through
-//! its haptics, neither of them in a run without a window, and for proof a scripted pad and a trace
-//! of what the route read and played.
+//! The Mac shell's pad route: every connected gamepad through GameController, rumble through
+//! their haptics, neither of them in a run without a window, and for proof scripted pads and a
+//! trace of what the route read and played.
 //!
-//! `thrum run --mac --pad-script FILE` names a JSON file of steps, each `{"frame": N, "connected": true,
-//! "buttons": ["SOUTH"], "axes": {"RIGHT_STICK_X": 1.0}}`; from a step's frame onward the route
-//! reads that state in place of the device. `--pad-trace FILE` names a JSON-lines file that records
-//! each change of reading and each rumble pulse with the frame it happened on.
+//! `thrum run --mac --pad-script FILE` names a JSON file of steps, each `{"frame": N, "pad": 1,
+//! "connected": true, "buttons": ["SOUTH"], "axes": {"RIGHT_STICK_X": 1.0}}`; from a step's frame
+//! onward that pad, the first unless it says, reads so, and no device does. `--pad-trace FILE` names
+//! a JSON-lines file that records each change of reading and each rumble pulse with the frame it
+//! happened on.
 
 use std::{fs::File, io::Write as _, path::PathBuf};
 
-use crate::{__derive::PadReading, Pad, frame::RumblePulse, game::play::hosted::PadRoute};
+use crate::{__derive::PadReading, Pad, PadId, frame::RumblePulse, game::play::hosted::PadRoute};
 
 #[derive(serde::Deserialize)]
 struct Step {
     frame: u64,
+    #[serde(default = "first")]
+    pad: u64,
     #[serde(default = "connected")]
     connected: bool,
     #[serde(default)]
@@ -24,6 +27,17 @@ struct Step {
 
 const fn connected() -> bool {
     true
+}
+
+const fn first() -> u64 {
+    1
+}
+
+/// What one pad reads from a frame onward.
+struct Scripted {
+    frame: u64,
+    pad: PadId,
+    reading: PadReading,
 }
 
 #[derive(serde::Deserialize)]
@@ -41,10 +55,10 @@ pub(super) struct PadProof {
 pub(super) struct MacPad {
     /// The pads on this Mac, for a game with a window.
     device: Option<thrum_app::gamepad::Gamepads>,
-    script: Vec<(u64, PadReading)>,
+    script: Vec<Scripted>,
     trace: Option<File>,
     frame: u64,
-    last: Option<PadReading>,
+    last: Vec<(PadId, PadReading)>,
 }
 
 #[expect(
@@ -73,16 +87,22 @@ impl MacPad {
             script,
             trace,
             frame: 0,
-            last: None,
+            last: Vec::new(),
         }
     }
 
-    fn scripted(&self) -> Option<PadReading> {
-        self.script
-            .iter()
-            .rev()
-            .find(|(frame, _)| *frame <= self.frame)
-            .map(|(_, reading)| *reading)
+    /// What the script says of its pads now, once it has begun.
+    fn scripted(&self) -> Option<Vec<(PadId, PadReading)>> {
+        let begun = self.script.iter().filter(|step| step.frame <= self.frame);
+        let mut pads = std::collections::BTreeMap::new();
+        for step in begun {
+            pads.insert(step.pad.number(), (step.pad, step.reading));
+        }
+        (!pads.is_empty()).then(|| {
+            pads.into_values()
+                .filter(|(_, reading)| reading.connected)
+                .collect()
+        })
     }
 
     fn record(&mut self, row: &serde_json::Value) {
@@ -95,7 +115,7 @@ impl MacPad {
     }
 }
 
-fn load(path: &std::path::Path) -> Result<Vec<(u64, PadReading)>, String> {
+fn load(path: &std::path::Path) -> Result<Vec<Scripted>, String> {
     let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
     let script: Script = serde_json::from_str(&text).map_err(|error| error.to_string())?;
     script
@@ -118,56 +138,74 @@ fn load(path: &std::path::Path) -> Result<Vec<(u64, PadReading)>, String> {
                     .ok_or_else(|| format!("unknown pad axis {name}"))?;
                 reading.axes[axis] = *value;
             }
-            Ok((step.frame, reading))
+            Ok(Scripted {
+                frame: step.frame,
+                pad: PadId::new(step.pad),
+                reading,
+            })
         })
         .collect()
 }
 
 impl PadRoute for MacPad {
-    fn read(&mut self) -> PadReading {
+    fn read(&mut self) -> Vec<(PadId, PadReading)> {
         self.frame += 1;
-        let reading = self.scripted().unwrap_or_else(|| {
-            if let Some(device) = self
-                .device
-                .as_mut()
-                .and_then(thrum_app::gamepad::Gamepads::read)
-            {
-                return PadReading {
+        let pads = self.scripted().unwrap_or_else(|| {
+            let read = self.device.as_mut().map(thrum_app::gamepad::Gamepads::read);
+            let read = read.unwrap_or_default().into_iter();
+            read.map(|(id, device)| {
+                let reading = PadReading {
                     connected: true,
                     buttons: device.buttons,
                     axes: device.axes,
                 };
-            }
-            PadReading::default()
+                (PadId::new(id), reading)
+            })
+            .collect()
         });
-        if self.last != Some(reading) {
-            self.last = Some(reading);
-            let row = serde_json::json!({
-                "frame": self.frame,
-                "connected": reading.connected,
-                "buttons": crate::frame::pad::BUTTONS
-                    .iter()
-                    .enumerate()
-                    .filter(|(index, _)| reading.held(*index))
-                    .map(|(_, pad)| pad.name())
-                    .collect::<Vec<_>>(),
-                "axes": reading.axes,
-            });
-            self.record(&row);
+        if self.trace.is_some() {
+            let last = std::mem::replace(&mut self.last, pads.clone());
+            for (id, reading) in &pads {
+                if !last.contains(&(*id, *reading)) {
+                    self.record(&row(self.frame, *id, *reading));
+                }
+            }
+            for (id, _) in last {
+                if !pads.iter().any(|(here, _)| *here == id) {
+                    self.record(&row(self.frame, id, PadReading::default()));
+                }
+            }
         }
-        reading
+        pads
     }
 
-    fn rumble(&mut self, pulse: RumblePulse) {
+    fn rumble(&mut self, pad: PadId, pulse: RumblePulse) {
         let scripted = self.scripted().is_some();
         let device = self.device.as_mut().filter(|_| !scripted);
-        let played = device.is_some_and(|pads| pads.rumble(pulse.strength, pulse.seconds));
+        let played =
+            device.is_some_and(|pads| pads.rumble(pad.number(), pulse.strength, pulse.seconds));
         let row = serde_json::json!({
             "frame": self.frame,
+            "pad": pad.number(),
             "rumble": { "strength": pulse.strength, "seconds": pulse.seconds },
             "sink": if scripted { "script" } else { "device" },
             "played": played,
         });
         self.record(&row);
     }
+}
+
+fn row(frame: u64, pad: PadId, reading: PadReading) -> serde_json::Value {
+    serde_json::json!({
+        "frame": frame,
+        "pad": pad.number(),
+        "connected": reading.connected,
+        "buttons": crate::frame::pad::BUTTONS
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| reading.held(*index))
+            .map(|(_, pad)| pad.name())
+            .collect::<Vec<_>>(),
+        "axes": reading.axes,
+    })
 }

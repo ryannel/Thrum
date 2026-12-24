@@ -6,7 +6,18 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct Observation {
     pub time: f64,
+    /// Whose device it was, by their place at the machine. The window's own is 0.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub place: usize,
     pub event: ScreenEvent,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde lends the field it asks about"
+)]
+const fn is_first(place: &usize) -> bool {
+    *place == 0
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -37,6 +48,7 @@ pub(super) enum ScreenEvent {
     Up(Contact, Option<[f64; 2]>),
     Cancel(Contact),
     Hover([f64; 2]),
+    Scroll([f64; 2], [f64; 2]),
     Motion([f32; 2]),
     Captured(bool),
     Interrupted,
@@ -44,6 +56,8 @@ pub(super) enum ScreenEvent {
     Activate(u64),
     ClickLabel(String),
     ChooseKey(String),
+    /// A control given a value by its label and the words for it.
+    SetValue(String, String),
     Viewport([f32; 2], [f32; 4]),
     Draw {
         dt: f32,
@@ -128,6 +142,11 @@ impl TestGame {
     }
 
     pub(super) fn observe_input(&mut self, event: impl FnOnce() -> ScreenEvent) {
+        self.observe_input_at(0, event);
+    }
+
+    /// Keep an event of the device of one person at this machine.
+    pub(super) fn observe_input_at(&mut self, place: usize, event: impl FnOnce() -> ScreenEvent) {
         if self.recording.is_some() {
             let time = f64::from(self.screen.seconds);
             #[cfg(all(
@@ -148,6 +167,7 @@ impl TestGame {
             }
             self.screen_events.push(Observation {
                 time,
+                place,
                 event: event(),
             });
         }
@@ -171,9 +191,9 @@ impl TestGame {
         }
     }
 
-    pub(super) fn observe_pad(&mut self, reading: PadReading) {
-        if self.screen.input.pad.raw != reading {
-            self.observe_input(|| ScreenEvent::Pad {
+    pub(super) fn observe_pad(&mut self, place: usize, reading: PadReading) {
+        if self.screen.input.at(place).pad.raw != reading {
+            self.observe_input_at(place, || ScreenEvent::Pad {
                 connected: reading.connected,
                 buttons: reading.buttons,
                 axes: reading.axes,
@@ -214,6 +234,7 @@ impl ScreenEvent {
             E::Release(contact, at) => Self::Up(spatial(contact)?, *at),
             E::Cancel(contact) => Self::Cancel(spatial(contact)?),
             E::Hover(at) => Self::Hover(*at),
+            E::Scroll(at, by) => Self::Scroll(*at, *by),
             E::Interrupted => Self::Interrupted,
             E::Text(..) | E::Repeat(_) | E::Press { .. } => return None,
         })

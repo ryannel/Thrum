@@ -201,7 +201,7 @@ impl Screen {
                 });
                 items[format!("sprite/{id}")] = json!({"entity":id,"prefab":prefab,"position":pose.position,"turn":pose.turn,"scale":pose.scale,
                     "asset":format!("{:?}",sprite.asset),"frame":frame.map(|f|&f.name),"bounds":bounds.map(|b|b.1),"world_bounds":bounds.map(|b|b.0), "flip":flip,
-                    "flash":dressing.and_then(|d| d.flash_until).is_some_and(|end|end>game.screen.seconds), "layer":sprite.layer,
+                    "flash":dressing.and_then(|d| d.flash).is_some_and(|flash|flash.plays(game.screen.seconds)), "layer":sprite.layer,
                     "tint":dressing.and_then(|d|d.tint).unwrap_or(sprite.tint).dev_read()});
             }
         }
