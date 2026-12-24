@@ -4318,7 +4318,7 @@ only cooked, so it is there in well under a second. The others are part of the p
 
 Near by, each pixel mixes the soils that lie at its corners. Far off, whole pages of ground are painted once and drawn like a
 photograph. Ground that has just come into view may be coarse for a moment and then sharpens; nothing jumps, and there is
-never a hole. A [picture](run.md#take-a-picture-of-the-game) from `thrum shot` waits for all of it.
+never a hole. A [still picture](run.md#take-a-picture-of-the-game) waits for all of it.
 
 Stand in a new valley at noon and again with the Sun low, `Sky::clear().sun(9.0, 230.0)`: a low Sun shows every bump and
 every place where a picture repeats. If one soil looks like a printed carpet, let its picture cover more with `.repeats(4)`,
