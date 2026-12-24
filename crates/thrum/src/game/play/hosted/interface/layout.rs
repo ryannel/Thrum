@@ -4,7 +4,7 @@
 //! how large a point is on this picture, how wide a column has to be, where a line breaks, what
 //! stands on a panel and what on the scene, and what moves aside when two places meet. A line takes
 //! the width it needs up to [`MEASURE`], and nothing is ever shortened: a column that is too tall
-//! is set smaller, and what still does not fit is named in [`Placed::cut`].
+//! is set smaller, and what still does not fit or stands under another is named in [`Placed::cut`].
 
 use std::{collections::HashMap, sync::Arc};
 
@@ -94,6 +94,19 @@ pub(super) enum Draw {
     Button { enabled: bool },
 }
 
+impl Draw {
+    /// Rows of the sprite table it takes.
+    fn rows(&self) -> usize {
+        match self {
+            Self::Plate(_, shadow) => 1 + usize::from(shadow.is_some()),
+            Self::Marks(marks) => {
+                marks.glyphs.len() + marks.shade.as_ref().map_or(0, |shade| shade.0.len())
+            }
+            Self::Button { .. } => 0,
+        }
+    }
+}
+
 /// One node: its box in output pixels, left, top, width and height.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Item {
@@ -105,10 +118,13 @@ pub(super) struct Item {
 /// One text as it was placed, for a report.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Line {
+    pub(super) key: Identity,
     pub(super) text: String,
     pub(super) place: Place,
     pub(super) pixels: u32,
     pub(super) rect: [f64; 4],
+    /// Whether something else of the interface stands on it, or it on a touch button.
+    covered: bool,
 }
 
 /// A whole interface, placed.
@@ -119,8 +135,9 @@ pub(super) struct Placed {
     /// The scrim and what stands on it, while a modal or a page is open.
     pub(super) over: Vec<Item>,
     pub(super) lines: Vec<Line>,
-    /// The texts with a part outside the picture, however small they were set.
-    pub(super) cut: Vec<String>,
+    /// The texts a player cannot read however small they were set: with a part outside the safe
+    /// area, under another group, or past the last row an interface may draw.
+    pub(super) cut: Vec<Line>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -248,7 +265,8 @@ impl Type {
     }
 
     /// Set text no wider than `width`, its lines of one length where they are centred: a last word
-    /// alone on its line is what makes a title look unset.
+    /// alone on its line is what makes a title look unset. Nobody sees it at the end of a wall of
+    /// text, which is dear to set again and again.
     fn balanced(
         &mut self,
         text: &str,
@@ -259,7 +277,8 @@ impl Type {
     ) -> Set {
         let set = self.set(text, voice, width, Align::Left, tabular);
         let [mut widest, height] = set.size();
-        if align == Align::Center && height > 1.6 * f64::from(voice.pixels) {
+        let lines = height / f64::from(voice.pixels);
+        if align == Align::Center && lines > 1.6 && lines < 16.0 {
             let mut narrowest = widest / 2.0;
             while widest - narrowest > f64::from(voice.pixels) / 4.0 {
                 let middle = f64::midpoint(narrowest, widest).round();
@@ -277,14 +296,18 @@ impl Type {
     fn marks(&mut self, set: &Set, tint: [f32; 4], shade: bool) -> Marks {
         let light = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2] > 0.2;
         Marks {
-            glyphs: self.atlas.marks(set.face, set.pixels, &set.run, false),
+            glyphs: self.atlas.marks(set.face, set.pixels, &set.run, None),
             tint,
             // Dark letters are for a bright scene, which a dark shadow would only muddy.
             shade: (shade && light).then(|| {
                 // Thin strokes need more under them than a banner's.
-                let depth = if set.face % 2 == HEADING { 0.7 } else { 0.9 };
+                let (depth, gain) = if set.face % 2 == HEADING {
+                    (0.7, 3)
+                } else {
+                    (0.9, 6)
+                };
                 (
-                    self.atlas.marks(set.face, set.pixels, &set.run, true),
+                    self.atlas.marks(set.face, set.pixels, &set.run, Some(gain)),
                     [0.0, 0.004, 0.012, depth * tint[3]],
                     (f64::from(set.pixels) / 24.0).round(),
                 )
@@ -309,6 +332,18 @@ struct Block {
 impl Block {
     fn push(&mut self, key: Identity, rect: [f64; 4], draw: Draw) {
         self.items.push(Item { key, rect, draw });
+    }
+
+    /// Note a text that was pushed, for a report.
+    fn say(&mut self, key: Identity, text: &str, place: Place, pixels: u32, rect: [f64; 4]) {
+        self.lines.push(Line {
+            key,
+            text: text.to_owned(),
+            place,
+            pixels,
+            rect,
+            covered: false,
+        });
     }
 
     fn absorb(&mut self, other: Self, [x, y]: [f64; 2]) {
@@ -559,12 +594,7 @@ impl Column<'_> {
                 rect,
                 Draw::Marks(kind.marks(&set, ink, self.bare)),
             );
-            block.lines.push(Line {
-                text: caption.clone(),
-                place: self.place,
-                pixels: set.pixels,
-                rect,
-            });
+            block.say(key(part), caption, self.place, set.pixels, rect);
             block.size = [start + wide, caps.max(tall)];
         }
         block
@@ -701,17 +731,9 @@ impl Column<'_> {
                 ((width - wide) / 2.0).round()
             };
             let rect = [x, y, wide, high];
-            block.push(
-                key(2 + u8::try_from(part).unwrap_or(0)),
-                rect,
-                Draw::Marks(kind.marks(&set, tint, false)),
-            );
-            block.lines.push(Line {
-                text: value.to_owned(),
-                place: self.place,
-                pixels: set.pixels,
-                rect,
-            });
+            let key = key(2 + u8::try_from(part).unwrap_or(0));
+            block.push(key, rect, Draw::Marks(kind.marks(&set, tint, false)));
+            block.say(key, value, self.place, set.pixels, rect);
             y += high + gap;
         }
         block.size = [width, height];
@@ -748,12 +770,7 @@ impl Column<'_> {
                     let marks = kind.marks(&set, look.tint(), self.bare || look.panel.is_none());
                     let key = Identity::Element(self.group, *element, 0);
                     block.push(key, rect, Draw::Marks(marks));
-                    block.lines.push(Line {
-                        text: (*text).to_owned(),
-                        place: self.place,
-                        pixels: set.pixels,
-                        rect,
-                    });
+                    block.say(key, text, self.place, set.pixels, rect);
                 }
                 block.size = [width, tall];
             }
@@ -975,12 +992,14 @@ fn seen(group: &Group, theme: &Theme) -> bool {
     })
 }
 
-/// The groups of one place, one under another in the order they were described.
+/// The groups of one place, one under another in the order they were described, at the first size
+/// from `REDUCED[from]` that fits.
 fn stack(
     kind: &mut Type,
     scene: &Scene<'_>,
     place: Place,
     [most, tall]: [f64; 2],
+    from: usize,
 ) -> Option<Block> {
     let groups: Vec<_> = scene
         .groups
@@ -992,7 +1011,7 @@ fn stack(
         return None;
     }
     let mut whole = Block::default();
-    for reduced in REDUCED {
+    for reduced in &REDUCED[from..] {
         let unit = scene.canvas.unit * reduced;
         let blocks: Vec<_> = groups
             .iter()
@@ -1078,21 +1097,15 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
     let [left, top, right, bottom] = canvas.safe();
     let room = [(right - left).max(1.0), (bottom - top).max(1.0)];
     let buttons = touch(kind, scene, &mut placed);
-    let (mut play, crowded) = around(kind, scene, &buttons);
-    if crowded {
-        // Groups that would cover each other are all set smaller, unless none of it is enough.
-        for reduced in &REDUCED[1..] {
-            let canvas = Canvas {
-                unit: canvas.unit * reduced,
-                ..canvas
-            };
-            let (smaller, crowded) = around(kind, &Scene { canvas, ..*scene }, &buttons);
-            if !crowded {
-                play = smaller;
-                break;
-            }
+    // Groups that would cover each other are all set smaller, together.
+    let mut play = around(kind, scene, &buttons, 0);
+    for from in 1..REDUCED.len() {
+        if !play.1 {
+            break;
         }
+        play = around(kind, scene, &buttons, from);
     }
+    let play = play.0;
     placed.items.extend(play.items);
     placed.lines.extend(play.lines);
     let page = scene.groups.iter().any(|group| group.place == Place::Page);
@@ -1109,7 +1122,7 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
             ),
         });
         for place in [Place::Page, Place::Modal] {
-            let Some(block) = stack(kind, scene, place, room) else {
+            let Some(block) = stack(kind, scene, place, room, 0) else {
                 continue;
             };
             let [wide, tall] = block.size;
@@ -1125,100 +1138,150 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
             placed.lines.extend(set.lines);
         }
     }
+    let mut rows = 0;
+    let past: Vec<_> = placed
+        .items
+        .iter()
+        .chain(&placed.over)
+        .filter(|item| {
+            rows += item.draw.rows();
+            rows > super::ROWS as usize
+        })
+        .map(|item| item.key)
+        .collect();
+    let [left, top, right, bottom] = canvas.insets;
+    let clear = [
+        left,
+        top,
+        canvas.extent[0] - right,
+        canvas.extent[1] - bottom,
+    ];
     placed.cut = placed
         .lines
         .iter()
         .filter(|line| {
             let [x, y, wide, tall] = line.rect;
-            x < 0.0 || y < 0.0 || x + wide > canvas.extent[0] || y + tall > canvas.extent[1]
+            let outside =
+                x < clear[0] || y < clear[1] || x + wide > clear[2] || y + tall > clear[3];
+            outside || line.covered || past.contains(&line.key)
         })
-        .map(|line| line.text.clone())
+        .cloned()
         .collect();
     placed
 }
 
-/// The groups at the edges and in the middle of the picture, and whether one covers another.
-fn around(kind: &mut Type, scene: &Scene<'_>, buttons: &[[f64; 4]]) -> (Block, bool) {
-    let mut whole = Block::default();
-    let mut taken = Vec::new();
-    let mut crowded = false;
-    let [left, top, right, bottom] = scene.canvas.safe();
+const PLACES: [Place; 9] = [
+    Place::TopLeft,
+    Place::TopCenter,
+    Place::TopRight,
+    Place::Left,
+    Place::Center,
+    Place::Right,
+    Place::BottomLeft,
+    Place::BottomCenter,
+    Place::BottomRight,
+];
+/// The order in which `PLACES` find room: a corner stays where it is, and what stands between
+/// others moves out of their way.
+const SETTLED: [usize; 9] = [0, 2, 6, 8, 1, 7, 3, 5, 4];
+
+/// Whether two boxes, left, top, width and height, share a part.
+fn meet(a: [f64; 4], b: [f64; 4]) -> bool {
+    (0..2).all(|axis| a[axis] < b[axis] + b[axis + 2] && b[axis] < a[axis] + a[axis + 2])
+}
+
+/// The groups at the edges and in the middle of the picture, each in its place or moved up or down
+/// from it past what is there already, and whether one found no room at this size.
+fn around(kind: &mut Type, scene: &Scene<'_>, buttons: &[[f64; 4]], from: usize) -> (Block, bool) {
+    let canvas = Canvas {
+        unit: scene.canvas.unit * REDUCED[from],
+        ..scene.canvas
+    };
+    let [left, top, right, bottom] = canvas.safe();
     let room = [(right - left).max(1.0), (bottom - top).max(1.0)];
-    let between = (BETWEEN * scene.canvas.unit).round();
-    let rows = [
-        [Place::TopLeft, Place::TopCenter, Place::TopRight],
-        [Place::Left, Place::Center, Place::Right],
-        [Place::BottomLeft, Place::BottomCenter, Place::BottomRight],
-    ];
-    for (row, places) in rows.into_iter().enumerate() {
-        // Two groups in one row share its width between them.
-        let wanted = |place: Place| scene.groups.iter().any(|group| group.place == place);
-        let shared = wanted(places[0]) && wanted(places[2]);
-        let most = [
-            if shared {
-                (room[0] - between) / 2.0
-            } else {
-                room[0]
-            },
-            room[0],
-        ];
-        let mut blocks = places.map(|place| {
-            let middle = across(place) == Across::Centre;
-            stack(kind, scene, place, [most[usize::from(middle)], room[1]])
-        });
-        let sides = [&blocks[0], &blocks[2]].map(|side| side.as_ref().map(|block| block.size));
-        // A middle group that would touch one at the side moves past it, toward the centre.
-        let aside = blocks[1].as_ref().map_or(0.0, |middle| {
-            let start = left + (room[0] - middle.size[0]) / 2.0;
-            let mut clear: f64 = 0.0;
-            if row != 1 {
-                if let Some([wide, tall]) = sides[0]
-                    && left + wide + between > start
-                {
-                    clear = clear.max(tall + between);
-                }
-                if let Some([wide, tall]) = sides[1]
-                    && right - wide - between < start + middle.size[0]
-                {
-                    clear = clear.max(tall + between);
-                }
-            }
-            clear
-        });
-        for (column, block) in blocks.iter_mut().enumerate() {
-            let Some(block) = block.take() else { continue };
-            let [wide, tall] = block.size;
-            let x = match column {
-                0 => left,
-                1 => left + ((room[0] - wide) / 2.0).round(),
-                _ => right - wide,
-            };
-            let aside = if column == 1 { aside } else { 0.0 };
-            let mut y = match row {
-                0 => top + aside,
-                1 => top + ((room[1] - tall) / 2.0).round(),
-                _ => bottom - tall - aside,
-            };
-            if row == 2 {
-                // A thumb's buttons stay free.
-                for [from, over, to, under] in buttons {
-                    if x < *to && x + wide > *from && y < *under && y + tall > *over {
-                        y = (over - between - tall).round();
-                    }
-                }
-            }
-            let [x, y] = [x.round(), y.round()];
-            crowded |= taken.iter().any(|[from, over, to, under]: &[f64; 4]| {
-                x < *to && x + wide > *from && y < *under && y + tall > *over
+    let between = (BETWEEN * canvas.unit).round();
+    let wanted = |place: Place| scene.groups.iter().any(|group| group.place == place);
+    // A thumb's buttons stay free.
+    let mut taken = buttons.to_vec();
+    let mut crowded = false;
+    let mut settled: [Option<(Block, [f64; 2])>; 9] = Default::default();
+    for at in SETTLED {
+        let row = at / 3 * 3;
+        // Groups at both sides share the width between them.
+        let shared = at % 3 != 1 && wanted(PLACES[row]) && wanted(PLACES[row + 2]);
+        let most = if shared {
+            (room[0] - between) / 2.0
+        } else {
+            room[0]
+        };
+        let Some(block) = stack(kind, scene, PLACES[at], [most, room[1]], from) else {
+            continue;
+        };
+        let [wide, tall] = block.size;
+        let x = match at % 3 {
+            0 => left,
+            1 => left + ((room[0] - wide) / 2.0).round(),
+            _ => right - wide,
+        }
+        .round();
+        let own = match at / 3 {
+            0 => top,
+            1 => top + ((room[1] - tall) / 2.0).round(),
+            _ => bottom - tall,
+        }
+        .round();
+        let free = |y: f64| {
+            // Two halves of a width may round toward each other by a pixel.
+            let side = (between - 1.0).max(0.0);
+            let around = [
+                x - side,
+                y - between,
+                wide + 2.0 * side,
+                tall + 2.0 * between,
+            ];
+            !taken.iter().any(|other| meet(around, *other))
+        };
+        let past = taken
+            .iter()
+            .flat_map(|[_, y, _, height]| {
+                [(y - between - tall).floor(), (y + height + between).ceil()]
+            })
+            .filter(|y| *y >= top && y + tall <= bottom);
+        let y = std::iter::once(own)
+            .chain(past)
+            .filter(|y| free(*y))
+            // Below where there is room, so a message does not jump about as what is beside it
+            // grows, and above only where there is none.
+            .min_by(|a, b| {
+                let far = |y: f64| (y - own).abs();
+                (*a < own)
+                    .cmp(&(*b < own))
+                    .then(far(*a).total_cmp(&far(*b)))
             });
-            taken.push([x, y, x + wide, y + tall]);
-            whole.absorb(block, [x, y]);
+        crowded |= y.is_none();
+        let y = y.unwrap_or(own);
+        taken.push([x, y, wide, tall]);
+        settled[at] = Some((block, [x, y]));
+    }
+    let mut whole = Block::default();
+    for (block, at) in settled.into_iter().flatten() {
+        let before = whole.lines.len();
+        let drawn = whole.items.len();
+        whole.absorb(block, at);
+        let (under, new) = whole.lines.split_at_mut(before);
+        for line in under {
+            line.covered |= whole.items[drawn..]
+                .iter()
+                .any(|item| meet(item.rect, line.rect));
+        }
+        for line in new {
+            line.covered = buttons.iter().any(|button| meet(*button, line.rect));
         }
     }
     (whole, crowded)
 }
 
-/// The virtual stick and buttons, and the boxes the buttons keep, left, top, right and bottom.
+/// The virtual stick and buttons, and the boxes the buttons keep.
 fn touch(kind: &mut Type, scene: &Scene<'_>, placed: &mut Placed) -> Vec<[f64; 4]> {
     let Some(overlay) = scene.touch else {
         return Vec::new();
@@ -1279,7 +1342,7 @@ fn touch(kind: &mut Type, scene: &Scene<'_>, placed: &mut Placed) -> Vec<[f64; 4
         );
         let [x, y] = button.center.map(|at| f64::from(at) * point);
         let reach = radius * point;
-        boxes.push([x - reach, y - reach, x + reach, y + reach]);
+        boxes.push([x - reach, y - reach, 2.0 * reach, 2.0 * reach]);
     }
     for (index, button) in overlay.buttons.iter().enumerate() {
         let [x, y] = button.center.map(|at| f64::from(at) * point);

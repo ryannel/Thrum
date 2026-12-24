@@ -114,7 +114,8 @@ fn text_that_cannot_fit_is_named_instead_of_vanishing() {
         PICTURES[1],
         &Theme::new(),
     );
-    assert_eq!(placed.cut, [wall]);
+    assert_eq!(placed.cut.len(), 1);
+    assert_eq!(placed.cut[0].text, wall);
 }
 
 #[test]
@@ -350,6 +351,147 @@ fn reload_keeps_window_points_and_insets_even_after_a_ui_free_game() {
         .expect("reload")
         .expect("with UI");
     assert_eq!(offscreen.touch_metrics(extent), ([1600.0, 900.0], [0.0; 4]));
+}
+
+/// Every pair of a text and a later one of another group whose boxes meet, by position in the list.
+fn covering(placed: &Placed) -> Vec<(usize, usize)> {
+    let meet = |a: [f64; 4], b: [f64; 4]| {
+        (0..2).all(|axis| a[axis] < b[axis] + b[axis + 2] && b[axis] < a[axis] + a[axis + 2])
+    };
+    let lines = &placed.lines;
+    (0..lines.len())
+        .flat_map(|a| (a + 1..lines.len()).map(move |b| (a, b)))
+        .filter(|&(a, b)| lines[a].place != lines[b].place && meet(lines[a].rect, lines[b].rect))
+        .collect()
+}
+
+#[test]
+fn a_sentence_in_each_place_of_a_row_stands_clear_of_the_others() {
+    let sentence =
+        "The tide is coming in over the lamps, so carry every ember up the ridge tonight";
+    for picture in PICTURES {
+        for row in [
+            [Place::TopLeft, Place::TopCenter, Place::TopRight],
+            [Place::Left, Place::Center, Place::Right],
+            [Place::BottomLeft, Place::BottomCenter, Place::BottomRight],
+        ] {
+            let set = placed(
+                &row.map(|place| group(place, vec![line(sentence)])),
+                picture,
+                &Theme::new(),
+            );
+            assert_eq!(covering(&set), [], "{picture:?} {row:?}");
+            assert!(set.cut.is_empty(), "{picture:?} {row:?}");
+            // None of it had to be set smaller for that.
+            let alone = placed(
+                &[group(row[0], vec![line(sentence)])],
+                picture,
+                &Theme::new(),
+            );
+            assert_eq!(set.lines[0].pixels, alone.lines[0].pixels, "{picture:?}");
+        }
+    }
+}
+
+#[test]
+fn a_text_under_another_group_is_named() {
+    let columns = [
+        [Place::TopLeft, Place::Left, Place::BottomLeft],
+        [Place::TopCenter, Place::Center, Place::BottomCenter],
+    ];
+    let mut named = 0;
+    for picture in PICTURES {
+        for (column, count) in columns
+            .iter()
+            .flat_map(|at| [10, 18].map(|count| (at, count)))
+        {
+            let lines: Vec<_> = (0..count)
+                .map(|at| line(&format!("Line {at} of this panel")))
+                .collect();
+            let groups = column.map(|place| group(place, lines.clone()));
+            let set = placed(&groups, picture, &Theme::new());
+            for (under, _) in covering(&set) {
+                assert!(
+                    set.cut.contains(&set.lines[under]),
+                    "{picture:?} {column:?} {count}: {:?}",
+                    set.lines[under]
+                );
+                named += 1;
+            }
+        }
+    }
+    assert!(named > 0, "no case is crowded enough to prove anything");
+}
+
+#[test]
+fn a_menu_is_cut_in_a_test_where_it_is_cut_on_the_phone() {
+    let theme = Theme::new();
+    let menu = |count: u64| {
+        let mut menu = vec![Element::Text("Settings".into(), Rank::Title, None)];
+        menu.extend((0..count).map(|at| button(at, &format!("Option {at}"), None)));
+        [group(Place::Modal, menu)]
+    };
+    let phone = ([2532, 1170], 3.0);
+    let mut cut = Vec::new();
+    for count in [6, 15] {
+        let menu = menu(count);
+        let named = Display::cut_text(&theme, phone, &menu, None).expect("the check");
+        let shown = placed(&menu, phone, &theme).cut;
+        assert_eq!(
+            named,
+            shown.into_iter().map(|line| line.text).collect::<Vec<_>>()
+        );
+        cut.push(named.len());
+    }
+    assert!(cut[0] == 0 && cut[1] > 0, "{cut:?}");
+}
+
+#[test]
+fn text_past_the_safe_area_or_the_last_row_is_named() {
+    let theme = Theme::new();
+    let mut kind = Type::new(&theme).expect("the SDK's font");
+    let mut cut = |extent, insets, groups: &[Group]| {
+        let scene = Scene {
+            canvas: Canvas::new(extent, insets, 1.0, 1.0),
+            theme: &theme,
+            groups,
+            touch: None,
+            held: &[State::Idle; 16],
+        };
+        place(&mut kind, &scene).cut
+    };
+    // It would just reach under the notch and the home bar.
+    let wall = [group(
+        Place::Center,
+        vec![line(&"All work and no play. ".repeat(100))],
+    )];
+    assert!(cut([960, 540], [0.0; 4], &wall).is_empty());
+    assert_eq!(cut([960, 540], [0.0, 100.0, 0.0, 100.0], &wall).len(), 1);
+    // Two walls of bare small text are more letters than one interface draws.
+    let small = Style::new().size(Size::Small).panel(Panel::None);
+    let wall = "the quick brown fox jumps over ".repeat(150);
+    let walls = [Place::TopLeft, Place::TopRight].map(|at| group(at, vec![styled(&wall, small)]));
+    assert_eq!(cut([3840, 2160], [0.0; 4], &walls).len(), 1);
+}
+
+#[test]
+fn a_running_clock_in_a_cut_text_is_said_once() {
+    let mut display = Display::new(&Theme::new()).expect("interface");
+    let wall = "All work and no play. ".repeat(150);
+    for hundredths in [998, 999, 1000] {
+        let clock = format!("{}.{:02} {wall}", hundredths / 100, hundredths % 100);
+        display
+            .paint(
+                [960, 540],
+                &[group(Place::Center, vec![line(&clock)])],
+                None,
+                |_| {},
+            )
+            .expect("paint");
+    }
+    assert_eq!(display.said.len(), 1);
+    let said = display.said.iter().next().expect("one");
+    assert!(said.1.chars().count() < 60, "{said:?}");
 }
 
 mod touch {

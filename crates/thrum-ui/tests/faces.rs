@@ -71,7 +71,7 @@ fn a_heavier_face_has_more_ink_and_nearly_the_same_width() {
     let ink = |face: Face| {
         let run = TextRun::of_face(&face, "Beacon", text(100, 9000));
         let mut atlas = Atlas::new(vec![face]);
-        atlas.marks(0, 100, &run, false);
+        atlas.marks(0, 100, &run, None);
         let coverage = |byte: &u8| u64::from(*byte);
         let sheet = atlas.sheet();
         let tiles = sheet.tiles.iter();
@@ -91,7 +91,7 @@ fn arrows_are_drawn_and_an_unknown_letter_is_an_empty_box() {
     assert!(!face.has('漢'));
     let run = TextRun::of_face(&face, "←漢", text(30, 900));
     let mut atlas = Atlas::new(vec![face]);
-    assert_eq!(atlas.marks(0, 30, &run, false).len(), 2);
+    assert_eq!(atlas.marks(0, 30, &run, None).len(), 2);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_letter_is_drawn_once_and_a_full_page_starts_again() {
     let mut atlas = Atlas::new(vec![face()]);
     let set = |atlas: &mut Atlas, value: &str, pixels| {
         let run = TextRun::of_face(atlas.face(0), value, text(pixels, 1 << 20));
-        atlas.marks(0, pixels, &run, false);
+        atlas.marks(0, pixels, &run, None);
         atlas.sheet().tiles.len()
     };
     assert_eq!(set(&mut atlas, "banana", 20), 3);

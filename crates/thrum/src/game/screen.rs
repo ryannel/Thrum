@@ -1500,10 +1500,12 @@ impl TestScreen<'_> {
             })
     }
 
-    /// The texts of the current interface with a part outside a picture of this size, in output
-    /// pixels. A line wraps and a crowded column is set smaller before anything is cut, so a text
-    /// is only here when the screen says far too much at once. Hold every screen of a game to
-    /// this at the smallest size it is played at.
+    /// The texts of the current interface that a player could not read in a picture of `size`
+    /// output pixels on a display with `density` pixels to a point: with a part outside the
+    /// picture or under something else. A line wraps, a group moves and a crowded screen is set
+    /// smaller first, so a text is only here when the screen says far too much at once. A game
+    /// with touch buttons is held to a screen that shows them. Hold every screen of a game to this
+    /// on the displays it is played on.
     ///
     /// ```
     /// use thrum::{Game, Scene, Ui};
@@ -1513,22 +1515,41 @@ impl TestScreen<'_> {
     /// let mut game = Game::new("Room")
     ///     .scene(|scene: &mut Scene| { scene.each_frame(hint); })
     ///     .test()?;
-    /// for size in [[960, 540], [1170, 2532], [3840, 2160]] {
-    ///     assert!(game.screen().cut_text(size)?.is_empty());
+    /// for (size, density) in [([960, 540], 1.0), ([3840, 2160], 2.0), ([1170, 2532], 3.0)] {
+    ///     assert!(game.screen().cut_text(size, density)?.is_empty());
     /// }
     /// # thrum::Result::Ok(())
     /// ```
     ///
     /// # Errors
-    /// Reports a frame function that fails, or a theme whose font cannot be read.
+    /// Reports a density that is not a positive number, a frame function that fails, or a theme
+    /// whose font cannot be read.
     #[cfg(all(
         feature = "ui",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
-    pub fn cut_text(&mut self, size: [u32; 2]) -> Result<Vec<String>> {
+    pub fn cut_text(&mut self, size: [u32; 2], density: f64) -> Result<Vec<String>> {
+        use super::play::hosted::interface::{Display, whole_density};
+        if !(density.is_finite() && density > 0.0) {
+            return Err(crate::Error::invalid(
+                "density",
+                "expected a positive number",
+            ));
+        }
         self.observe_interface()?;
+        self.0.sync_touch_bindings();
         let interface = self.0.screen.interface.borrow();
-        super::play::hosted::interface::Display::cut_text(&self.0.theme, size, &interface.submitted)
+        let groups = &interface.submitted;
+        let modal = groups.iter().any(|group| group.place.exclusive());
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a picture's points fit the touch controls' f32"
+        )]
+        let points = size.map(|side| (f64::from(side) / f64::from(whole_density(density))) as f32);
+        let touch = (!modal)
+            .then(|| self.0.screen.input.touch.buttons_on(points))
+            .flatten();
+        Display::cut_text(&self.0.theme, (size, density), groups, touch.as_ref())
     }
 
     /// Each text, title and control's label in the current picture, with the look it is drawn in,

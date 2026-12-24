@@ -14,7 +14,7 @@ struct Key {
     face: usize,
     frame: u32,
     pixels: u32,
-    shade: bool,
+    shade: Option<u32>,
 }
 
 /// One glyph of a run in its place: a frame of the page, its top left from the run's origin, and
@@ -95,8 +95,15 @@ impl Atlas {
         self.full = false;
     }
 
-    /// The marks that draw a run laid out in `face` at `pixels`, or its soft shadow's.
-    pub fn marks(&mut self, face: usize, pixels: u32, run: &TextRun, shade: bool) -> Arc<[Mark]> {
+    /// The marks that draw a run laid out in `face` at `pixels`, or its soft shadow's. A thin
+    /// stroke's shadow spreads out to little, so it is made `shade` times as dark.
+    pub fn marks(
+        &mut self,
+        face: usize,
+        pixels: u32,
+        run: &TextRun,
+        shade: Option<u32>,
+    ) -> Arc<[Mark]> {
         run.glyphs()
             .iter()
             .filter_map(|glyph| {
@@ -131,8 +138,8 @@ impl Atlas {
             self.placed.insert(key, None);
             return None;
         };
-        let (coverage, size, offset, stretch) = if key.shade {
-            shade(&coverage, size, offset, key.pixels)
+        let (coverage, size, offset, stretch) = if let Some(gain) = key.shade {
+            shade(&coverage, size, offset, key.pixels, gain)
         } else {
             (coverage, size, offset, 1)
         };
@@ -192,6 +199,7 @@ fn shade(
     [width, height]: [u32; 2],
     [left, top]: [i32; 2],
     pixels: u32,
+    gain: u32,
 ) -> (Vec<u8>, [u32; 2], [i32; 2], u32) {
     let stretch = pixels.div_ceil(SHADE_PIXELS);
     let radius = (pixels / stretch).div_ceil(12).max(1);
@@ -225,8 +233,7 @@ fn shade(
     }
     let coverage = soft
         .into_iter()
-        // Thin strokes spread out to little, so what remains is brought back up.
-        .map(|value| u8::try_from((value * 3 / 16).min(255)).unwrap_or(u8::MAX))
+        .map(|value| u8::try_from((value * gain / 16).min(255)).unwrap_or(u8::MAX))
         .collect();
     let margin = margin.cast_signed();
     (

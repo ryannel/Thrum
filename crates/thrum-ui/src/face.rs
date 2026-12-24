@@ -26,7 +26,10 @@ pub struct FaceError;
 
 impl fmt::Display for FaceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the font is not a TrueType or OpenType file with outlines")
+        f.write_str(
+            "the font is not a TrueType or OpenType file with outlines for Latin letters; from a \
+             collection (.ttc), save the one font out",
+        )
     }
 }
 

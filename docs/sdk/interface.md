@@ -44,8 +44,10 @@ A frame function describes groups in nine places: `ui.top_left`, `ui.top_center`
 `ui.bottom_right` and the others. The SDK sets them. You need to say nothing for these to hold:
 
 - A line takes the width it needs. Past about sixty letters it wraps, balanced where it is centred.
-- Nothing is cut or covered. Two groups in one place stand one under the other, a middle group moves
-  past one beside it, and groups too tall for one picture are set smaller.
+- Groups make room for each other. Two in one place stand one under the other, one that would cover
+  another moves up or down past it, and a screen too full for that is set smaller, to about half
+  size. Text that is still cut or covered then is named on the console and
+  [in your tests](#style-a-line-and-fade-it-in).
 - Text keeps its share of the picture: 16 points of a wide picture's 720 from top to bottom, or of a
   tall one's 420 across. It never falls below what reads on the display in hand.
 - Letters are drawn at the size they are shown, so a banner on a 4K screen is as sharp as a caption.
@@ -163,9 +165,11 @@ fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame) {
   script brings a font that has it.
 - `screen.texts()` in a test lists each text in the picture as a `ShownText`, with its colour,
   opacity, alignment, size, digits and panel; [Test a game](testing.md) shows the test screen.
-- `screen.cut_text([1170, 2532])?` names each text with a part outside a picture of that size, which
-  only happens when a screen says far too much at once. A game that runs says the same on the console.
-  Hold every screen to it at the sizes you ship:
+- `screen.cut_text([1170, 2532], 3.0)?` names each text that is cut or covered in a picture of that
+  size on a display of that density, the numbers a shot's `--size` and `--density` give. This only
+  happens when a screen says far too much at once. A game that runs says the same on the console.
+  Hold every screen to it on the displays you ship to, with a phone's own density, since a phone sets
+  text larger for its size:
 
 ```rust
 use thrum::prelude::*;
@@ -180,8 +184,10 @@ fn nothing_is_cut_on_any_screen() {
         .scene(|scene: &mut Scene| { scene.each_frame(hint); })
         .test()
         .unwrap();
-    for size in [[960, 540], [1920, 1080], [3840, 2160], [1170, 2532], [2532, 1170]] {
-        assert!(game.screen().cut_text(size).unwrap().is_empty());
+    let laptop = [([960, 540], 1.0), ([1920, 1080], 1.0), ([3840, 2160], 2.0)];
+    let phone = [([1170, 2532], 3.0), ([2532, 1170], 3.0)];
+    for (size, density) in laptop.into_iter().chain(phone) {
+        assert!(game.screen().cut_text(size, density).unwrap().is_empty());
     }
 }
 ```

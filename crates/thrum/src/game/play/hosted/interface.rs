@@ -104,8 +104,8 @@ pub(in crate::game) struct Display {
     scale: u32,
     open: bool,
     activation: Option<NodeId>,
-    /// Texts already said to be cut, so each is said once.
-    said: HashSet<String>,
+    /// The start of each text already said to be cut and where it stood, so each is said once.
+    said: HashSet<(Identity, String)>,
     pub(super) error: Option<String>,
 }
 
@@ -237,13 +237,7 @@ impl Display {
     /// The display's density as touch controls and recordings know it, and the insets in its points.
     fn scale_and_insets(&self) -> (u32, [f64; 4]) {
         self.output.map_or((1, [0.0; 4]), |output| {
-            let scale = if output.density < 1.5 {
-                1
-            } else if output.density < 2.5 {
-                2
-            } else {
-                3
-            };
+            let scale = whole_density(output.density);
             (
                 scale,
                 output
@@ -405,35 +399,50 @@ impl Display {
         Ok(())
     }
 
-    /// Tell the game's maker about text with a part outside the picture, once for each.
+    /// Tell the game's maker about text a player cannot read, once for each.
     fn say_cut(&mut self, [width, height]: [u32; 2]) {
-        for text in &self.placed.cut {
-            if self.said.insert(text.clone()) {
-                crate::notice::say(&format!(
-                    "Ui: {text:?} does not fit a {width}x{height} picture, however small it is set. \
-                     Say less at once, or divide it between pages."
-                ));
+        for line in &self.placed.cut {
+            // A clock or a score that counts is still the same text.
+            let letters = line.text.chars().filter(|ch| !ch.is_ascii_digit());
+            if !self.said.insert((line.key, letters.take(48).collect())) {
+                continue;
             }
+            let mut start: String = line.text.chars().take(48).collect();
+            if start.len() < line.text.len() {
+                start.push('…');
+            }
+            crate::notice::say(&format!(
+                "Ui: a {width}x{height} picture has no room for {start:?}, however small it is \
+                 set: part of it is cut or covered. Say less at once, or divide it between pages."
+            ));
         }
     }
 
-    /// The texts of an interface that a picture of this size would cut.
+    /// The texts of an interface that a player could not read in a picture of this size and
+    /// density.
     pub(in crate::game) fn cut_text(
         theme: &Theme,
-        extent: [u32; 2],
+        (extent, density): ([u32; 2], f64),
         description: &[Group],
+        touch: Option<&TouchOverlay>,
     ) -> crate::Result<Vec<String>> {
         let mut kind = Type::new(theme)
             .map_err(|(name, error)| crate::Error::invalid(name, error.to_string()))?;
         let held = vec![State::Idle; description.iter().map(|group| group.elements.len()).sum()];
         let scene = layout::Scene {
-            canvas: Canvas::new(extent, [0.0; 4], 1.0, theme.scale),
+            canvas: Canvas::new(
+                extent,
+                [0.0; 4],
+                f64::from(whole_density(density)),
+                theme.scale,
+            ),
             theme,
             groups: description,
-            touch: None,
+            touch,
             held: &held,
         };
-        Ok(layout::place(&mut kind, &scene).cut)
+        let cut = layout::place(&mut kind, &scene).cut;
+        Ok(cut.into_iter().map(|line| line.text).collect())
     }
 
     pub(super) fn submitted(&mut self, now: Duration) {
@@ -519,7 +528,7 @@ impl Display {
                 serde_json::json!({"node": node, "key": key.to_string(), "origin": at.origin.map(|v| v * pixel), "size": at.size.map(|v| v * pixel)})
             }).collect::<Vec<_>>(),
             "texts": self.text_witness(),
-            "cut": self.placed.cut,
+            "cut": self.placed.cut.iter().map(|line| &line.text).collect::<Vec<_>>(),
             "layouts_built": stats.map(|stats| stats.layouts),
             "paint_lists": stats.map(|stats| stats.lists),
         })
@@ -655,6 +664,17 @@ impl Draw {
                 ..Button::default()
             }),
         }
+    }
+}
+
+/// A display's density as the interface is laid out at it.
+pub(in crate::game) fn whole_density(density: f64) -> u32 {
+    if density < 1.5 {
+        1
+    } else if density < 2.5 {
+        2
+    } else {
+        3
     }
 }
 
