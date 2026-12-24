@@ -33,7 +33,7 @@ def main():
         cwd=REPO, check=True, capture_output=True, text=True,
     ).stdout
     (stores / "fixture.json").write_text(json.dumps(json.loads(fixture), indent=2) + "\n")
-    # The page script picks the Wasm-capable stable toolchain itself.
+    # The page script picks the compiler that has the Wasm target itself.
     env = dict(os.environ)
     env.pop("RUSTC", None)
     subprocess.run(["sh", "examples/v1-game/web/build.sh", "--proving"], cwd=REPO, env=env, check=True)

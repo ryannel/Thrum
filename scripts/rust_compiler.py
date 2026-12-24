@@ -10,6 +10,7 @@ downloaded. On a Mac the copy shares its blocks with the original, so it takes n
 
 It asks rustup by name instead of trusting the `cargo` on PATH, which may be Homebrew's.
 """
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import re
@@ -50,17 +51,20 @@ def rustc(root=ROOT):
 # Whether the tools agree.
 
 # A file that names a compiler of its own: `rustup run stable`, `['rustup', 'run', 'stable'`, `--toolchain 1.99.1`,
-# `toolchain install stable`, `cargo +stable`, `CHANNEL = "stable"`.
-NAME = r"(?:stable|beta|nightly|\d+\.\d+(?:\.\d+)?)(?![\w.]*[-\w])"
+# `toolchain install stable`, `rustup default stable`, `cargo +stable`, `CHANNEL = "stable"`, and the variable that
+# overrides the file, `RUSTUP_TOOLCHAIN=stable`, as a shell, YAML, Python, Rust or JavaScript sets it.
+NAME = r"(?:stable|beta|nightly|\d+\.\d+(?:\.\d+)?)(?:-[\w.-]*\w)?(?![\w.]*\w)"
 BETWEEN = r"[\"'\s,\[(]+"
+SET = r"(?:[\"']\s*,|[\"'\]]*[ \t]*(?::?=|:-?))[ \t]*[\"']?"
 NAMED = re.compile(
-    rf"rustup{BETWEEN}run{BETWEEN}{NAME}|--toolchain(?:=|{BETWEEN}){NAME}|toolchain{BETWEEN}install{BETWEEN}{NAME}"
-    rf"|\b(?:cargo|rustc|clippy|fmt){BETWEEN}\+{NAME}|(?i:\b\w*(?:channel|toolchain)\s*=\s*[\"']){NAME}")
+    rf"rustup{BETWEEN}(?:run|default|install|override{BETWEEN}set){BETWEEN}{NAME}|--toolchain(?:=|{BETWEEN}){NAME}"
+    rf"|toolchain{BETWEEN}install{BETWEEN}{NAME}|\b(?:cargo|rust)[\w-]*{BETWEEN}\+{NAME}"
+    rf"|(?i:toolchain){SET}{NAME}|(?i:channel\s*=\s*[\"']){NAME}")
 READ = {"", ".py", ".sh", ".mjs", ".js", ".ps1", ".yml", ".yaml", ".rs", ".md", ".toml"}
 # These name one on purpose: this script's own examples and tests, and records of what a past run used.
 OWN = {FILE, "scripts/rust_compiler.py", "scripts/test_rust_compiler.py"}
 REMEDY = ("import CHANNEL from scripts/rust_compiler.py or .mjs, run ./dev cargo, or give rustup no name inside the "
-          "checkout, where it reads that file")
+          "checkout, where it reads that file. OWN in scripts/rust_compiler.py lists the files that may name one")
 RECORDS = ("docs/provenance/", "docs/plans/", "docs/design/", "tests/fixtures/", "vendor/")
 
 
@@ -86,10 +90,13 @@ def disagreements(root, paths):
             text = (root / path).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        if "toolchain" not in text and "rustup" not in text and " +" not in text and "channel" not in text.lower():
+        # The pattern is slow and few files hold a word it needs.
+        words = text.lower()
+        if not any(word in words for word in ("toolchain", "rustup", "channel")) \
+                and not ("+" in words and ("cargo" in words or "rust" in words)):
             continue
-        errors += [f"{path}:{text.count(chr(10), 0, found.start()) + 1}: `{' '.join(found[0].split())}` names a compiler "
-                   f"of its own beside {FILE}: {REMEDY}" for found in NAMED.finditer(text)]
+        errors += [f"{path}:{text.count(chr(10), 0, found.start()) + 1}: `{' '.join(found[0].split())}` names a "
+                   f"compiler of its own beside {FILE}: {REMEDY}" for found in NAMED.finditer(text)]
     return errors
 
 
@@ -120,9 +127,30 @@ def installed(home):
                   if path.is_dir() and not path.is_symlink()) if folder.is_dir() else []
 
 
+@contextmanager
+def alone(home):
+    """Hold rustup's folder, so that checkouts which find the compiler missing at the same moment install it once."""
+    if os.name == "nt":
+        yield
+        return
+    import fcntl
+    folder = os.open(home, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(folder)
+
+
 def install(version):
     """Put `version` on this computer, from a copy of it that is here, or else from the network."""
     home = Path(ask("rustup", "show", "home").stdout.strip())
+    home.mkdir(parents=True, exist_ok=True)
+    with alone(home):
+        put(version, home)
+
+
+def put(version, home):
     host = re.search(r"(?m)^Default host: (\S+)", ask("rustup", "show", cwd=home).stdout)[1]
     there = home / "toolchains" / f"{version}-{host}"
     if there.is_dir():
@@ -141,7 +169,12 @@ def install(version):
                 subprocess.run(["cp", "-c", "-R", "-p", other, staged], check=True)
                 if ask(staged / "bin/rustc", "-V").stdout.split()[1:2] != [version]:
                     raise SystemExit(f"{other.name} changed while it was copied; run this again")
-                staged.rename(there)
+                try:
+                    staged.rename(there)
+                except OSError:
+                    # A plain `cargo` in a folder that names this compiler has rustup put it there meanwhile.
+                    if not there.is_dir():
+                        raise
             finally:
                 shutil.rmtree(staged, ignore_errors=True)
             return
