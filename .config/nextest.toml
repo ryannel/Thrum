@@ -183,7 +183,7 @@ fauna-gpu = { max-threads = 1 }
 
 [[profile.default.overrides]]
 # ShoreTransform prepares the eight directional sectors in scoped workers.
-filter = 'package(=water-scene) & kind(lib) & test(/^shore::tests::(each_walk_builds_with_the_shipping_water_profile|shoaling_opens_an_air_column_and_support_stays_on_the_roof)$/)'
+filter = 'package(=water-scene) & kind(lib) & test(/^shore::tests::(the_(lake|reef|sea)_walk_builds_with_the_shipping_water_profile|shoaling_opens_an_air_column_and_support_stays_on_the_roof)$/)'
 threads-required = 8
 
 [[profile.default.overrides]]
