@@ -3,6 +3,7 @@ pub(crate) mod hands;
 #[cfg(test)]
 #[cfg(feature = "play")]
 mod held_tests;
+mod world;
 
 use super::recording::DevEdit;
 use std::collections::{BTreeMap, HashMap};
@@ -133,7 +134,7 @@ impl TestGame {
             return false;
         };
         for Envelope { id, request } in link.receive() {
-            if let Request::Picture { step, minds } = request
+            if let Request::Picture { step, minds, fresh } = request
                 && self.hosted
                 && self
                     .dev_link
@@ -152,6 +153,15 @@ impl TestGame {
                 link.picture = Some(id);
                 link.picture_steps = step;
                 link.picture_minds = minds;
+                #[cfg(all(feature = "play", target_os = "macos"))]
+                {
+                    link.walking = false;
+                    if fresh {
+                        link.unseen_ticks = super::screen::MOST_UNSEEN;
+                    }
+                }
+                #[cfg(not(all(feature = "play", target_os = "macos")))]
+                let _ = fresh;
                 continue;
             }
             if let Request::CodeReload { library, pass } = request {
@@ -298,6 +308,12 @@ impl TestGame {
         let Some(link) = &mut self.dev_link else {
             return Ok(());
         };
+        #[cfg(target_os = "macos")]
+        if link.walking && link.picture.is_some() {
+            link.picture_steps -= 1;
+            link.walking = link.picture_steps > 0;
+            return self.dev_step(1);
+        }
         if link.picture_steps == 0 || link.picture.is_none() || link.picture != armed {
             return Ok(());
         }
@@ -934,6 +950,7 @@ impl TestGame {
                     json!({"prefabs": prefabs, "unassigned": unassigned}),
                 ))
             }
+            Request::World => self.dev_world().map(Reply::Now),
             Request::Catalog => self.dev_catalog().map(Reply::Now),
             Request::Settings => self.dev_settings_value().map(Reply::Now),
             Request::WatchEntity {

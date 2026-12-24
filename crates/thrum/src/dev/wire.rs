@@ -50,6 +50,10 @@ pub(crate) enum Request {
         /// Draw what the walkers have in mind over the game: the ground they walk on and their ways.
         #[serde(default)]
         minds: bool,
+        /// Build a 3D picture up from nothing, so that it owes nothing to what was drawn before
+        /// it and can be compared with another.
+        #[serde(default)]
+        fresh: bool,
     },
     /// Why one pixel of a 3D picture looks as it does.
     Pixel {
@@ -133,6 +137,8 @@ pub(crate) enum Request {
     TraceCommit,
     Catalog,
     Census,
+    /// The digest with every resource and entity, which a tool compares with another.
+    World,
     Entities {
         group: Group,
         #[serde(default)]
@@ -286,6 +292,9 @@ pub(crate) struct Connection {
     /// Pictures still to draw before one that builds up over frames is whole again.
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) settling: u32,
+    /// Whether the outstanding picture's ticks are drawn one by one.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(crate) walking: bool,
     /// The size of the last picture, in points of the output.
     #[cfg(feature = "play")]
     pub(crate) viewport: Option<[f32; 2]>,
@@ -358,6 +367,8 @@ impl Connection {
             #[cfg(all(feature = "play", target_os = "macos"))]
             settling: 0,
             #[cfg(all(feature = "play", target_os = "macos"))]
+            walking: false,
+            #[cfg(all(feature = "play", target_os = "macos"))]
             pixel: None,
             costs: super::costs::Recorder::default(),
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -385,9 +396,9 @@ impl Connection {
         self.link.closed()
     }
 
-    /// Only the paused offscreen loop waits here, for at most the usual frame interval.
+    /// Only the paused offscreen loop waits here. Returns whether there is something to receive.
     #[cfg(all(feature = "play", target_os = "macos"))]
-    pub(crate) fn wait_for_input(&self, interval: std::time::Duration) -> std::io::Result<()> {
+    pub(crate) fn wait_for_input(&self, interval: std::time::Duration) -> std::io::Result<bool> {
         self.link.wait_for_input(interval)
     }
 
@@ -409,8 +420,37 @@ impl Connection {
         self.link.take_output()
     }
 
+    /// Write what is queued. A window has its own rate to keep, and leaves to its next frame what the
+    /// socket has no room for. With no display there is nothing better to do than to finish.
     pub(crate) fn flush(&mut self) {
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        if self.has_no_display() {
+            return self.link.flush_all(std::time::Duration::from_secs(2));
+        }
         self.link.flush();
+    }
+
+    /// Whether the outstanding picture needs more than one frame more, so that the next one only
+    /// builds it up.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(crate) fn still_builds_up(&self) -> bool {
+        let left = if self.walking {
+            self.picture_steps
+        } else {
+            self.settling
+        };
+        self.picture.is_some() && left > 1
+    }
+
+    /// Whether a request can be answered only after another frame.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(crate) const fn waits_for_a_frame(&self) -> bool {
+        self.picture.is_some()
+            || self.hands.is_some()
+            || self.pixel.is_some()
+            || self.pending_content.is_some()
+            || self.pending_shader.is_some()
+            || self.pending_code_reload.is_some()
     }
 }
 

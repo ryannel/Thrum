@@ -36,7 +36,15 @@ pub(super) struct SceneView {
 
 /// The ticks between two pictures of a display that shows fifteen a second.
 #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-const MOST_UNSEEN: u32 = 4;
+pub(super) const MOST_UNSEEN: u32 = 4;
+
+/// The pictures that build one up after a jump, for an agent that waits for it. Of the pixels of the
+/// `3d` and `first-person` templates and of `examples/dale`, 1.1%, 0.9% and 0.1% are then more than 12
+/// display codes from the same view after 300 pictures; 80 pictures leave 0.2%, 0.1% and none, and
+/// take ten times as long (M3 Max, 24 December 2026). A paused game goes on building meanwhile, so
+/// asking again later shows it finished.
+#[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+const BUILT_UP: u32 = 8;
 
 impl SceneView {
     /// How high level ground lies, or none where there are hills or nothing.
@@ -244,22 +252,26 @@ impl TestGame {
 
     /// A 3D picture is built up from the ones before it. After more ticks than a slow display skips,
     /// what the last picture showed says nothing about this one, so start the build again, and
-    /// keep a waiting picture until it is whole.
+    /// keep a waiting picture until it is whole. A picture a few ticks on is drawn tick by tick
+    /// instead, as a player sees it.
     #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
     pub(super) fn cut_after_unseen_ticks(&mut self) -> Result {
         if !self.jumps_restart_pictures() {
             return Ok(());
         }
+        let builds_up = self.look.drawn().builds_up_over_frames();
         let link = self.dev_link.as_mut().expect("attached tool");
-        if link.picture.is_some() && link.picture_steps >= MOST_UNSEEN {
-            let steps = std::mem::take(&mut link.picture_steps);
-            self.dev_step(steps)?;
+        if link.picture.is_some() && link.picture_steps >= MOST_UNSEEN && !link.walking {
+            link.walking = builds_up && link.picture_steps <= BUILT_UP && link.unseen_ticks == 0;
+            if !link.walking {
+                let steps = std::mem::take(&mut link.picture_steps);
+                self.dev_step(steps)?;
+            }
         }
-        let frames = thrum_app::offscreen::pixel::settle_frames(&self.look.drawn());
         let link = self.dev_link.as_mut().expect("attached tool");
         if link.unseen_ticks >= MOST_UNSEEN {
             self.screen.view3d_cuts += 1;
-            link.settling = frames;
+            link.settling = if builds_up { BUILT_UP } else { 0 };
         }
         link.unseen_ticks = 0;
         Ok(())

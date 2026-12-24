@@ -91,6 +91,11 @@ pub(super) fn replace(
     )))]
     let _ = assets;
     next.dev_link = current.dev_link.take();
+    // What it draws next owes nothing to the last game's pictures.
+    #[cfg(target_os = "macos")]
+    if let Some(link) = &mut next.dev_link {
+        link.unseen_ticks = crate::game::screen::MOST_UNSEEN;
+    }
     next.screen.tool_hold = current.screen.tool_hold;
     next.screen.input.aims.carry_on(&current.screen.input.aims);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;

@@ -62,3 +62,56 @@ fn the_players_own_pause_leaves_the_screen_running() {
     display(&mut game);
     assert_eq!(seen(), [1.0 / 60.0; 2]);
 }
+
+/// Draw as the off-screen host does until the picture that was asked for is taken. Returns how many
+/// were drawn, and the ticks the game had run at each.
+#[cfg(target_os = "macos")]
+fn until_taken(game: &mut TestGame, step: u32) -> Vec<u64> {
+    let asked = Some(7);
+    let link = game.dev_link.as_mut().unwrap();
+    (link.picture, link.picture_steps) = (asked, step);
+    let mut ticks = Vec::new();
+    loop {
+        // What the last frame learned is what this one is armed with.
+        let link = game.dev_link.as_ref().unwrap();
+        let armed = asked.filter(|_| !ticks.is_empty() && !link.still_builds_up());
+        game.cut_after_unseen_ticks().unwrap();
+        game.run_picture_steps(armed).unwrap();
+        display(game);
+        ticks.push(game.runtime.tick());
+        let link = game.dev_link.as_mut().unwrap();
+        link.settling = link.settling.saturating_sub(1);
+        if armed.is_some() {
+            link.picture = None;
+            return ticks;
+        }
+        assert!(ticks.len() < 100, "the picture was never taken");
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_picture_a_few_ticks_on_shows_each_and_one_after_a_jump_is_built_anew() {
+    let mut game = Game::new("Held")
+        .scene(|scene: &mut Scene| {
+            scene.camera(crate::Camera3d::looking_at([0.0, 1.0, 12.0], [0.0; 3]));
+        })
+        .test()
+        .unwrap();
+    let tool = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    game.__dev_connect(tool.local_addr().unwrap()).unwrap();
+    game.dev_link.as_mut().unwrap().offscreen_extent = Some([320, 180]);
+    game.dev_pause().unwrap();
+    display(&mut game);
+    let (from, cuts) = (game.runtime.tick(), game.screen.view3d_cuts);
+    // Six ticks are six pictures, as a player sees them.
+    let ticks = until_taken(&mut game, 6);
+    assert_eq!(ticks, (from + 1..=from + 6).collect::<Vec<_>>());
+    assert_eq!(game.screen.view3d_cuts, cuts);
+    // Thirty are a jump. What was there says nothing about what is.
+    let ticks = until_taken(&mut game, 30);
+    assert_eq!(ticks, [from + 36; 8]);
+    assert_eq!(game.screen.view3d_cuts, cuts + 1);
+    // Asked again, it is there.
+    assert!(until_taken(&mut game, 0).len() <= 2);
+}

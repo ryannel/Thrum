@@ -247,7 +247,7 @@ impl<G: LinkedScene> Session<G> {
                 }),
             });
         }
-        self.link.flush();
+        self.link.flush_all(Duration::from_secs(2));
         if !self.paused {
             self.advance()?;
         }
