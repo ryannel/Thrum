@@ -188,7 +188,10 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
         surface.varies = look.varies;
         if look.grown > 0.0 {
             // Near by it lies in the shade of the blades on it. Farther off it takes over from them.
-            let far = grass_fills(distance(input.world_position, grass.eye), grass);
+            let thinned = grass_fills(distance(input.world_position, ground.grass_eye),
+                ground.grass_near, ground.grass_thins);
+            // So does it from blades that a picture leaves out, as far as wider ones do not hide it.
+            let far = 1.0 - (1.0 - thinned) * pow(max(ground.grass_wider, 1.0), -0.67);
             // The lower the Sun, the less of it comes down between them.
             let shade = mix(0.16, 0.62, saturate(light.direction_to_light.y * 1.3));
             surface.grown = look.grown;

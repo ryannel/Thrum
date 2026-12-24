@@ -304,6 +304,7 @@ impl Live {
             start: START,
             floor: self.pages.floor(),
             padding: [0.0; 3],
+            grass: self.store.grass.seen,
         };
         let cones = bytemuck::cast_slice(&self.drawn.selection.cones);
         self.store
@@ -446,10 +447,10 @@ impl SceneContribution for Ground {
         let eye = eye(frame, asked.stands, live);
         live.choose(kit, eye, passed, patient);
         maker.ask(&live.shown.land, &live.pages.wants);
-        live.list(kit, frame, eye);
         let blades = self.quality.knobs()[0].value;
         let settle = if patient { f32::INFINITY } else { passed };
         live.grow(kit, frame, eye, &asked, (blades, settle));
+        live.list(kit, frame, eye);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(rays) = &mut live.rays {
             rays.build(kit, &live.shown.land, encoder, patient);

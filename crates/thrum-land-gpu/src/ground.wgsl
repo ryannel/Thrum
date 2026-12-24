@@ -16,6 +16,17 @@ struct GroundFrame {
     start: f32,
     // A height under all of it, where the walls along its edge end.
     floor: f32,
+    // What a picture's grass is drawn by, and the ground between it. A stage may bind twelve records
+    // like this one in Chrome and a scene has the rest, so grass has none of its own there.
+    // For whose eye it was picked, and the metres that a pixel covers one metre off.
+    grass_eye: vec3<f32>,
+    grass_pixel: f32,
+    // From how far off blades thin and by what power of it, and how much wider each is where there
+    // are fewer of them than there might be.
+    grass_near: f32,
+    grass_thins: f32,
+    grass_wider: f32,
+    a: f32,
 }
 struct GroundCone { low: vec2<f32>, high: vec2<f32>, reach: f32, a: f32, b: f32, c: f32 }
 @group(GROUND) @binding(0) var<uniform> ground: GroundFrame;

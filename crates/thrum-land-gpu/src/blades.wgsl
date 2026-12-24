@@ -66,7 +66,7 @@ fn grass_out(row: GrassRow, world: vec4<f32>, was: vec3<f32>) -> GrassOutput {
     // Broad below and pointed above. One of a single stretch is a triangle of the same area.
     let tapers = select(sqrt(1.0 - along) * (0.72 + 0.28 * min(along * 4.0, 1.0)), 1.36, parts == 1u);
     // No part of it is much thinner than a pixel, or it would break into dots.
-    let least = 0.7 * grass.pixel * distance(view.camera_xyz_time.xyz, middle);
+    let least = 0.7 * ground.grass_pixel * distance(view.camera_xyz_time.xyz, middle);
     let half = 0.5 * max(row.size.y * tapers, least * step(along, 0.99)) * side;
     let world = vec4(middle + across * half, 1.0);
     var output = grass_out(row, world, grass_curve(row.leant, row.size.x, along).at - curve.at);
@@ -82,7 +82,7 @@ fn grass_out(row: GrassRow, world: vec4<f32>, was: vec3<f32>) -> GrassOutput {
     let middle = row.root + curve.at;
     let v = normalize(view.camera_xyz_time.xyz - middle);
     let away = distance(view.camera_xyz_time.xyz, middle);
-    let small = row.size.y < 2.2 * grass.pixel * away;
+    let small = row.size.y < 2.2 * ground.grass_pixel * away;
     let petal = index / 6u;
     let corner = array<u32, 6>(0u, 1u, 2u, 0u, 2u, 3u)[index % 6u];
     let up = normalize(mix(normalize(curve.along + vec3(0.0, 0.6, 0.0)), v, select(0.25, 1.0, small)));

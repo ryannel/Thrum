@@ -71,8 +71,8 @@ fn grass_far(away: f32, reach: f32) -> f32 { return smoothstep(0.08, 0.70, away 
 
 // How much of what is seen between the blades is meadow like them, and not the shade under them:
 // nothing where they stand as thick as there is, and nearly all where few of them are left.
-fn grass_fills(away: f32, frame: GrassFrame) -> f32 {
-    return 1.0 - pow(max(away / (1.4 * frame.near), 1.0), -0.9 * frame.thins);
+fn grass_fills(away: f32, near: f32, thins: f32) -> f32 {
+    return 1.0 - pow(max(away / (1.4 * near), 1.0), -0.9 * thins);
 }
 
 // Blades a square metre so far from the eye.

@@ -91,6 +91,18 @@ pub(crate) struct Frame {
     padding: [f32; 3],
 }
 
+/// The end of `GroundFrame` in `ground.wgsl`: what grass is drawn by once it is picked.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct Seen {
+    eye: [f32; 3],
+    pixel: f32,
+    near: f32,
+    thins: f32,
+    wider: f32,
+    padding: f32,
+}
+
 /// `GrassBlock` of `grow.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -337,7 +349,7 @@ fn drawer(
 
 /// The grass of one land on the device.
 pub(crate) struct Grass {
-    pub(crate) frame: wgpu::Buffer,
+    frame: wgpu::Buffer,
     blocks: wgpu::Buffer,
     walks: wgpu::Buffer,
     jobs: wgpu::Buffer,
@@ -353,6 +365,8 @@ pub(crate) struct Grass {
     /// Of the blades of a full picture, how many there are. It goes to where it should be slowly,
     /// so that no blade comes or goes at once.
     share: f32,
+    /// What this picture's grass is drawn by, for the ground's own record.
+    pub(crate) seen: Seen,
     /// What blew in this picture, and in the last one that the device drew.
     blows: Blows,
     blew: Option<Blows>,
@@ -438,6 +452,7 @@ impl Grass {
             count: 0,
             blooms: false,
             share: f32::NAN,
+            seen: Seen::default(),
             blows: Blows::default(),
             blew: None,
         }
@@ -556,7 +571,8 @@ impl Grass {
             before: self.blew.unwrap_or(self.blows),
             gusts: field.air.gusts.map(|[x, z, share]| [x, z, share, 0.0]),
             dense: DENSE * self.share,
-            wider: self.share.sqrt().recip(),
+            // Wide enough to hide nearly as much. They are never so wide that one looks like a leaf.
+            wider: self.share.powf(-0.6),
             near: NEAR / lens,
             thins: THINS,
             reach: (reach / lens).min(field.finest),
@@ -565,6 +581,14 @@ impl Grass {
             parted: u32::try_from(walks.len()).unwrap_or(0),
             history: u32::from(field.history && self.blew.is_some()),
             padding: [0.0; 3],
+        };
+        self.seen = Seen {
+            eye: written.eye,
+            pixel,
+            near: written.near,
+            thins: written.thins,
+            wider: written.wider,
+            padding: 0.0,
         };
         let queue = &kit.queue;
         queue.write_buffer(&self.frame, 0, bytemuck::bytes_of(&written));

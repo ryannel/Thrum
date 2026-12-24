@@ -8,7 +8,7 @@ use thrum_render::{
 
 use crate::{
     feed::{MadeSoil, Pictures, SoilLook, SoilPictures},
-    grass::{Drawers, Grass, Growers, Under},
+    grass::{Drawers, Grass, Growers, Seen, Under},
     pages::{SHARP, Square, sizes},
     select::PATCH,
 };
@@ -38,6 +38,7 @@ pub(crate) struct Frame {
     pub(crate) start: f32,
     pub(crate) floor: f32,
     pub(crate) padding: [f32; 3],
+    pub(crate) grass: Seen,
 }
 
 #[repr(C)]
@@ -220,7 +221,6 @@ impl Bindings {
             texture(6, S::FRAGMENT, wgpu::TextureSampleType::Uint),
             texture(7, S::FRAGMENT, FILTERED),
             sampler(8, S::FRAGMENT),
-            buffer(9, S::VERTEX_FRAGMENT, true),
         ];
         let mut written_heights = buffer(2, S::COMPUTE, false);
         written_heights.ty = wgpu::BindingType::Buffer {
@@ -310,7 +310,6 @@ pub(crate) fn forward_source(scene: &str) -> String {
         include_str!("ground.wgsl"),
         include_str!("soils.wgsl"),
         include_str!("grass.wgsl"),
-        "@group(2) @binding(9) var<uniform> grass: GrassFrame;",
         include_str!("canopy.wgsl"),
         if traced {
             include_str!("traced.wgsl")
@@ -1148,7 +1147,6 @@ fn groups(
         bound(6, wgpu::BindingResource::TextureView(&near)),
         bound(7, wgpu::BindingResource::TextureView(&painted)),
         bound(8, wgpu::BindingResource::Sampler(&kit.painted)),
-        bound(9, grass.frame.as_entire_binding()),
     ];
     let group = |label, layout, entries: &[wgpu::BindGroupEntry<'_>]| {
         kit.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1214,8 +1212,15 @@ mod tests {
     }
 
     #[test]
+    fn ground_adds_two_records_to_what_the_scene_binds() {
+        // Chrome lets a stage bind twelve, and a scene with everything on has ten of them. One more
+        // draws a black page there and nothing amiss on a Mac.
+        assert_eq!(forward_source("").matches("var<uniform>").count(), 2);
+    }
+
+    #[test]
     fn records_have_the_layout_the_programs_read() {
-        assert_eq!(size_of::<Frame>(), 64);
+        assert_eq!(size_of::<Frame>(), 96);
         assert_eq!(size_of::<Square>(), 48);
         assert_eq!(size_of::<Soil>(), 96);
         assert_eq!(size_of::<PaintPlace>(), 16);
