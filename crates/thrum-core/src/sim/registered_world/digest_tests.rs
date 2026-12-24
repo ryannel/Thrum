@@ -63,6 +63,36 @@ fn every_covered_metadata_kind_changes_the_digest_independently() {
     assert_ne!(digest(&world, 0), digest(&world, 1));
 }
 
+/// An engine component that a game never uses leaves its recorded runs as they are.
+#[test]
+fn an_unused_component_is_left_out_of_the_digest_when_told_so() {
+    let world = |seldom: Option<bool>| {
+        let mut registry = ComponentRegistry::default();
+        let known = registry.register_profile::<u32>(ComponentSchemaId(7));
+        known.expect("schema");
+        if let Some(seldom) = seldom {
+            let key = registry
+                .register_profile::<u64>(ComponentSchemaId(3))
+                .expect("schema");
+            if seldom {
+                registry.leave_out_while_unused(key);
+            }
+        }
+        RegisteredWorld::new(WorldEpoch(1), 5, registry).expect("world")
+    };
+    let alone = digest(&world(None), 0);
+    assert_ne!(digest(&world(Some(false)), 0), alone);
+    let mut beside = world(Some(true));
+    assert_eq!(digest(&beside, 0), alone);
+    beside.column_mut_index::<u64>(1).insert(2, 9);
+    let held = digest(&beside, 0);
+    assert_ne!(held, alone);
+    beside.column_mut_index::<u64>(1).insert(2, 8);
+    assert_ne!(digest(&beside, 0), held);
+    beside.column_mut_index::<u64>(1).remove(2);
+    assert_eq!(digest(&beside, 0), alone);
+}
+
 #[test]
 fn integer_mixer_has_published_fnv1a_vectors() {
     let mut empty = Digest::default();

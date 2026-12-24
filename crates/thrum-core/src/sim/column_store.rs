@@ -11,6 +11,10 @@ pub(super) trait StorageColumn: Send + Sync {
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn active_presence(&self) -> Option<&[u64]>;
     fn present(&self, row: usize) -> bool;
+    /// Whether no row holds a value.
+    fn is_empty(&self) -> bool;
+    /// Make the rows now, for a reader of the whole column.
+    fn make_rows(&mut self);
     fn swap_rows(&mut self, first: usize, second: usize);
     fn clear_slot(&mut self, slot: usize);
     fn clear_all(&mut self);
@@ -18,7 +22,9 @@ pub(super) trait StorageColumn: Send + Sync {
 }
 
 pub(super) struct TypedStore<T> {
+    /// No rows until the first value: most games register components that they never spawn.
     values: Vec<Option<T>>,
+    capacity: usize,
     presence: Vec<u64>,
     active: Option<ActiveIndex<T>>,
 }
@@ -49,7 +55,8 @@ impl<T> TypedStore<T> {
 
     pub(super) fn new(capacity: usize) -> Self {
         Self {
-            values: std::iter::repeat_with(|| None).take(capacity).collect(),
+            values: Vec::new(),
+            capacity,
             presence: vec![0; capacity.div_ceil(64)],
             active: None,
         }
@@ -66,12 +73,24 @@ impl<T> TypedStore<T> {
     }
 
     pub(super) fn get(&self, slot: usize) -> Option<&T> {
+        if self.values.is_empty() {
+            return None;
+        }
         self.values[slot].as_ref()
+    }
+
+    fn make_rows(&mut self) {
+        if self.values.is_empty() {
+            self.values.resize_with(self.capacity, || None);
+        }
     }
 
     /// Reevaluate an indexed value after direct mutable access, before any
     /// active-presence query can observe the store. Ordinary columns do no work.
     pub(super) fn refresh_active(&mut self, slot: usize) {
+        if self.values.is_empty() {
+            return;
+        }
         if let Some(active) = &mut self.active {
             let bit = 1_u64 << (slot % 64);
             let word = &mut active.words[slot / 64];
@@ -84,6 +103,9 @@ impl<T> TypedStore<T> {
     }
 
     pub(super) fn swap_rows(&mut self, first: usize, second: usize) {
+        if self.values.is_empty() {
+            return;
+        }
         self.values.swap(first, second);
         for row in [first, second] {
             let bit = 1_u64 << (row % 64);
@@ -104,6 +126,7 @@ impl<T> TypedStore<T> {
     }
 
     pub(super) fn insert(&mut self, slot: usize, value: T) -> Option<T> {
+        self.make_rows();
         let prior = self.values[slot].replace(value);
         self.presence[slot / 64] |= 1_u64 << (slot % 64);
         self.refresh_active(slot);
@@ -111,6 +134,9 @@ impl<T> TypedStore<T> {
     }
 
     pub(super) fn remove(&mut self, slot: usize) -> Option<T> {
+        if self.values.is_empty() {
+            return None;
+        }
         let prior = self.values[slot].take();
         if prior.is_some() {
             self.presence[slot / 64] &= !(1_u64 << (slot % 64));
@@ -124,6 +150,7 @@ impl<T> TypedStore<T> {
     /// Split values, presence and any active index for word-aligned chunked
     /// kernels. Callers must refresh the active words of every visited row.
     pub(super) fn split_for_chunks(&mut self) -> StoreParts<'_, T> {
+        self.make_rows();
         StoreParts {
             values: &mut self.values,
             presence: &self.presence,
@@ -134,13 +161,15 @@ impl<T> TypedStore<T> {
         }
     }
 
+    /// The addresses of a column's rows and presence. The rows are only there to read where the
+    /// presence says so, and no value is added while a rule holds the addresses.
     pub(super) fn rule_addresses(
         &mut self,
     ) -> (std::ptr::NonNull<()>, std::ptr::NonNull<u64>, usize) {
         let values = std::ptr::NonNull::new(self.values.as_mut_ptr())
             .expect("Vec storage has a non-null address");
         let presence = std::ptr::NonNull::from(self.presence.as_slice()).cast();
-        (values.cast(), presence, self.values.len())
+        (values.cast(), presence, self.capacity)
     }
 
     pub(super) fn values(&self) -> &[Option<T>] {
@@ -155,6 +184,14 @@ impl<T> TypedStore<T> {
 impl<T: Send + Sync + 'static> StorageColumn for TypedStore<T> {
     fn present(&self, row: usize) -> bool {
         self.get(row).is_some()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.presence.iter().all(|&word| word == 0)
+    }
+
+    fn make_rows(&mut self) {
+        Self::make_rows(self);
     }
 
     fn as_any(&self) -> &dyn Any {

@@ -253,6 +253,7 @@ impl ComponentRegistry {
             key,
             schema,
             indexed,
+            seldom: false,
             publication_copy: Box::new(super::publication::PublicationCopy {
                 snapshot,
                 nested_bytes,
@@ -330,6 +331,14 @@ impl ComponentRegistry {
             ))
         }));
         Ok(())
+    }
+
+    /// Leave a registered component out of a world's digest while no entity holds it. An engine
+    /// component that few games use then changes no recorded run of the others.
+    pub fn leave_out_while_unused(&mut self, key: ComponentKey) {
+        for entry in self.entries.iter_mut().filter(|entry| entry.key == key) {
+            entry.seldom = true;
+        }
     }
 
     /// Stable schema identity for a registered process-local component key.
@@ -669,6 +678,17 @@ pub(super) struct ProfileComponent {
     pub(super) validate: fn(&RegisteredWorld, usize) -> Option<u32>,
 }
 
+impl ComponentEntry {
+    /// An empty column. A published one has its rows, because a page copies all of them.
+    pub(super) fn column(&self, capacity: usize) -> Box<dyn StorageColumn> {
+        let mut column = (self.storage)(capacity);
+        if self.publication.is_some() {
+            column.make_rows();
+        }
+        column
+    }
+}
+
 type DecodeProfileValue = fn(
     &mut dyn StorageColumn,
     usize,
@@ -680,6 +700,8 @@ pub(super) struct ComponentEntry {
     pub(super) key: ComponentKey,
     pub(super) schema: ComponentSchemaId,
     pub(super) indexed: bool,
+    /// Left out of a world's digest while nothing holds it.
+    pub(super) seldom: bool,
     publication_copy: Box<dyn Any + Send + Sync>,
     pub(super) publication: Option<super::publication::PublicationFactory>,
     pub(super) capture: CaptureColumn,
