@@ -15,15 +15,22 @@ const PROBE_STATE_INACTIVE: u32 = 2u;
 // and would otherwise show a new 64-ray sample every update.
 const RESTARTING_MOVES: u32 = 4u;
 // How the light a probe's rays see tells that something changed. Each sample is measured in the
-// probe's own noise, never taken for less than NOISE_FLOOR of what it sees, and what keeps to one
-// side past SLACK adds up. A lasting shift of two deviations is found in a few updates, and one as
-// large as an opened door in the first.
+// spread of the probe's samples, with itself among them and never less than NOISE_FLOOR of what it
+// sees. What keeps to one side of the mean past SLACK adds up as evidence. A change is found where a
+// probe and the four beside it have more than CHANGED between them. An opened door shows in all of
+// them at once. A ray that happens on a small bright place shows in one, which is not enough, and
+// widens that probe's spread for the next.
 const NOISE_FLOOR: f32 = 0.025;
 const SLACK: f32 = 0.75;
-const CHANGED: f32 = 6.0;
-// Updates for which a probe follows a change. It drops most of its old mean at the first and less
-// at each after it.
-const FOLLOWING_UPDATES: u32 = 8u;
+const CHANGED: f32 = 11.0;
+const OWN_EVIDENCE: f32 = 1.0;
+// Updates for which a probe then follows the change, and how much of each new sample it takes: from
+// the first share down to the last. Light goes on from wall to wall for longer than the change.
+const FOLLOWING_UPDATES: f32 = 12.0;
+const FOLLOWING_FIRST: f32 = 0.65;
+const FOLLOWING_STEP: f32 = 0.05;
+const FOLLOWING_LAST: f32 = 0.3;
+const FOLLOWING_AGE: u32 = 3u;
 const IRR_INTERIOR: u32 = 6u;
 const IRR_TILE: u32 = 8u;
 const DIST_INTERIOR: u32 = 10u;
@@ -67,6 +74,33 @@ fn tile_corner(probe_idx: u32, side: u32) -> vec3<i32> {
     let per_cascade = dims.x * dims.y * dims.z;
     let local = probe_idx % per_cascade;
     return vec3<i32>(i32((local % dims.x) * side), i32((local / dims.x) * side), i32(probe_idx / per_cascade));
+}
+
+fn rem_euclid_i32(a: i32, b: i32) -> i32 {
+    let r = a % b;
+    return select(r + b, r, r >= 0);
+}
+
+// The evidence of the four probes beside one at its own height, a rise above nothing and a fall
+// below. A step updates none of the four with the one, so this never depends on which runs first.
+fn evidence_beside(cascade_idx: u32, storage: vec3<u32>) -> f32 {
+    let dims = vec3<i32>(probe_config.dims_frame.xyz);
+    let at = vec3<i32>(storage);
+    let origin = probe_config.cascades[cascade_idx].origin_cell;
+    let cell = vec2<i32>(rem_euclid_i32(at.x - origin.x, dims.x), rem_euclid_i32(at.z - origin.z, dims.z));
+    var sum = 0.0;
+    for (var i = 0; i < 4; i = i + 1) {
+        let one = 1 - 2 * (i & 1);
+        let step = select(vec2<i32>(0, one), vec2<i32>(one, 0), i < 2);
+        if any(cell + step < vec2<i32>(0)) || any(cell + step >= dims.xz) {
+            continue;
+        }
+        let x = (at.x + step.x + dims.x) % dims.x;
+        let z = (at.z + step.y + dims.z) % dims.z;
+        let beside = probe_states[((i32(cascade_idx) * dims.y + at.y) * dims.z + z) * dims.x + x];
+        sum += select(0.0, beside.seen.z, (beside.state & 0xffu) == PROBE_STATE_ACTIVE);
+    }
+    return sum;
 }
 
 // Hand a settled probe's own light to the write pass, which writes every probe of the step.
@@ -131,7 +165,6 @@ fn main(
         let was_new = prev_kind == PROBE_STATE_NEW;
         let prev_age = select((st.state >> 8u) & 0xffu, 0u, was_new);
         let prev_moves = select((st.state >> 16u) & 0xffu, 0u, was_new);
-        var following = select(st.state >> 24u, 0u, was_new);
 
         var backfaces = 0u;
         var sheets = 0u;
@@ -210,42 +243,38 @@ fn main(
         // Follow a change: a door opened, a lamp lit, a crowd gone by. The light is averaged before it
         // is encoded, so the two rays that see out through a door count for what they bring.
         let sample = encoded_light(light / max(lit_rays, 1.0));
-        if !inside {
-            if age == 0u {
-                st.seen = vec4<f32>(sample, 0.01 * sample * sample, 0.0, 0.0);
-                following = 0u;
-            } else {
-                let away = sample - st.seen.x;
-                let noise = sqrt(st.seen.y) + NOISE_FLOOR * max(st.seen.x, sample) + 1e-5;
-                let deviations = clamp(away / noise, -8.0, 8.0);
-                let rise = max(st.seen.z + deviations - SLACK, 0.0);
-                let fall = max(st.seen.w - deviations - SLACK, 0.0);
-                if max(rise, fall) > CHANGED {
-                    following = FOLLOWING_UPDATES;
-                    st.seen = vec4<f32>(sample, st.seen.y, 0.0, 0.0);
-                } else {
-                    let kept = min(f32(age) / f32(age + 1u), 0.95);
-                    st.seen = vec4<f32>(mix(sample, st.seen.x, kept),
-                        mix(away * away, st.seen.y, 0.9), rise, fall);
-                }
+        var averaged = age + 1u;
+        if age == 0u {
+            st.seen = vec4<f32>(sample, 0.01 * sample * sample, 0.0, 0.0);
+        } else if !inside {
+            let mean = st.seen.x;
+            let away = sample - mean;
+            let variance = mix(away * away, st.seen.y, min(f32(age) / f32(age + 1u), 0.95));
+            let noise = sqrt(variance) + NOISE_FLOOR * max(mean, sample) + 1e-5;
+            let side = select(sign(st.seen.z), sign(away), st.seen.z == 0.0);
+            let evidence = max(abs(st.seen.z) + side * away / noise - SLACK, 0.0);
+            var following = st.seen.w;
+            if evidence > OWN_EVIDENCE
+                && evidence + side * evidence_beside(cascade_idx, vec3<u32>(sx, sy, sz)) > CHANGED {
+                following = select(max(following, 0.5 * FOLLOWING_UPDATES), FOLLOWING_UPDATES, following == 0.0);
             }
-        }
-        if following > 0u {
-            let since = f32(FOLLOWING_UPDATES - following);
-            keeps = min(keeps, (since + 0.5) / (since + 1.5));
-            following -= 1u;
+            if following > 0.0 {
+                let since = FOLLOWING_UPDATES - following;
+                keeps = 1.0 - max(FOLLOWING_FIRST - FOLLOWING_STEP * since, FOLLOWING_LAST);
+                following -= 1.0;
+                averaged = min(age, FOLLOWING_AGE);
+            }
+            st.seen = vec4<f32>(mix(sample, mean, keeps), variance, side * evidence, following);
         }
         shared_hysteresis = select(keeps, 1.0, inside);
 
         // The mean describes one place, so a probe that moves starts another. One that followed a
         // change goes on from the few samples its mean then holds.
         let restart = moved && prev_moves < RESTARTING_MOVES;
-        let held = select(age, 1u, following > 0u && age > 1u);
-        let averaged = select(min(held + 1u, 32u), prev_age, inside);
-        let next_age = select(averaged, 0u, restart);
+        let next_age = select(select(min(averaged, 32u), prev_age, inside), 0u, restart);
         let next_moves = min(prev_moves + u32(moved), RESTARTING_MOVES);
         let next_kind = select(PROBE_STATE_ACTIVE, PROBE_STATE_INACTIVE, inside);
-        st.state = next_kind | (next_age << 8u) | (next_moves << 16u) | (following << 24u);
+        st.state = next_kind | (next_age << 8u) | (next_moves << 16u);
         probe_states[probe_idx] = st;
     }
     workgroupBarrier();

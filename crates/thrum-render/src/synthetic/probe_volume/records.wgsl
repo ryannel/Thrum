@@ -24,6 +24,6 @@ struct ProbeVolumeConfig {
 struct ProbeState {
     offset: vec3<f32>,
     state: u32,
-    // [mean, variance, rise, fall] of the light its rays see.
+    // [mean, variance, evidence of a change, updates left to follow it] of the light its rays see.
     seen: vec4<f32>,
 }

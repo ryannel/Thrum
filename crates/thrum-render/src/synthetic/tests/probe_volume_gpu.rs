@@ -420,6 +420,74 @@ fn a_room_is_lit_at_once_follows_its_door_and_may_be_made_of_planes_gpu() {
     }
 }
 
+/// A lamp just off a wall lights a small bright spot on it, which one ray in some hundred meets. No
+/// probe may take such a ray for a change: a room where nothing moves stays as it is.
+#[test]
+fn a_still_room_with_a_lamp_close_to_a_wall_never_flashes_gpu() {
+    let Some(base) = portable_device("a still room with a lamp by its wall") else {
+        return;
+    };
+    let gpu = ray_device(&base.gpu, 10);
+    if gpu.capabilities.resolve_ray_structure(true) != RayStructureSelection::Enabled {
+        return;
+    }
+    // Eight metres by six, and 2.7 m high.
+    let mut scene = base_scene([-3.2, 1.7, 2.6], [1.0, 1.2, -1.5], true);
+    // Neither has a part in this, and 1000 pictures have to be quick.
+    scene.sun_shadows = false;
+    scene.ambient_occlusion = AmbientOcclusionRequest::Off;
+    scene.materials = vec![MaterialRecord {
+        base_rgba: [0.5, 0.5, 0.5, 1.0],
+        ..Default::default()
+    }];
+    scene.instances = [
+        ([0.0, -0.1, 0.0], [4.4, 0.1, 3.4]),
+        ([0.0, 2.8, 0.0], [4.4, 0.1, 3.4]),
+        ([0.0, 1.35, -3.1], [4.2, 1.35, 0.1]),
+        ([0.0, 1.35, 3.1], [4.2, 1.35, 0.1]),
+        ([-4.1, 1.35, 0.0], [0.1, 1.35, 3.0]),
+        ([4.1, 1.35, 0.0], [0.1, 1.35, 3.0]),
+    ]
+    .into_iter()
+    .zip(0..)
+    .map(|((middle, half), slot)| cube(slot, 0, middle.into(), half.into()))
+    .collect();
+    scene.local_lights = [[-1.0, 1.8, -2.9], [3.9, 1.8, 0.5]]
+        .map(|position| SyntheticPointLight {
+            position,
+            radius: 8.0,
+            candela: [20_000.0; 3],
+            ..SyntheticPointLight::DARK
+        })
+        .to_vec();
+    let mut room = Draw::new(&gpu, scene, sky_light(Vec3::new(0.3, -0.9, 0.2), 1.7));
+    assert!(room.prepared.probe_volume_stats().is_some());
+    // The means of 16 by 16 parts of the picture, so that one pixel's edge does not count.
+    let parts = |bytes: &[u8]| {
+        let side = EXTENT as usize / 16;
+        let mut parts = [0_u32; 256];
+        for (pixel, rgba) in bytes.as_chunks::<4>().0.iter().enumerate() {
+            let (x, y) = (pixel % EXTENT as usize, pixel / EXTENT as usize);
+            parts[y / side * 16 + x / side] += u32::from(rgba[1]);
+        }
+        parts.map(|sum| sum as f32 / (side * side) as f32)
+    };
+    let mut before = parts(&room.settle(60));
+    let brightest = before.iter().copied().fold(0.0, f32::max);
+    assert!(brightest > 60.0, "the room is lit: {brightest}");
+    let mut worst = 0.0_f32;
+    // 1000 pictures, and every fourth is read: a flash takes far longer to die away.
+    for _ in 0..250 {
+        let now = parts(&room.settle(3));
+        worst = now.iter().zip(before).fold(worst, |worst, (now, before)| {
+            worst.max((now - before).abs())
+        });
+        before = now;
+    }
+    println!("the largest step of a part between two readings: {worst:.2}");
+    assert!(worst < 4.0, "a part jumped by {worst}");
+}
+
 /// Open ground with a white floor at y = 0 under open sky.
 fn open_ground_scene(probes: bool) -> SyntheticScene {
     let mut scene = base_scene([-1.3, 1.8, 1.2], [0.0, 0.0, -0.3], probes);

@@ -182,9 +182,10 @@ it leaves out textures, normal maps and roughness. The sixteen lamps that matter
 one ray. A cooked mesh shows one mean colour and no emission, and an instance that offers no colour shows mid-grey.
 
 Indirect light at a hit comes from the probes when the scene has them, else from the sky. `HardwareRayBatch`
-(`raytrace/batch.rs`) sends a buffer of rays and returns light and distance. The probe volume is its only user. A miss
-returns the sky, or the land below the horizon. A back face returns black and says so, which is how a probe learns that
-it is inside a wall. Shader code that contributions write may ask for the same function by returning `true` from
+(`raytrace/batch.rs`) sends a buffer of rays and returns light and distance. The probe volume is its only user, and each
+ray's lamp light is spread over [the patch it stands for](../LIGHTING/DESIGN.md#the-probe-volume). A miss returns the
+sky, or the land below the horizon. A back face returns black and says so, which is how a probe learns that it is inside
+a wall. Shader code that contributions write may ask for the same function by returning `true` from
 `requests_ray_hit_radiance`; only tests do.
 
 ## Rules that must hold

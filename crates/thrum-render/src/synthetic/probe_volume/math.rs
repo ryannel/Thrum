@@ -92,8 +92,9 @@ pub(crate) struct ProbeVolumeConfig {
 pub(crate) struct ProbeState {
     pub offset: [f32; 3],
     pub state: u32,
-    /// `[mean, variance, rise, fall]` of the light its rays see, in the atlas's encoding. The last
-    /// two sum how far the samples since keep to one side of the mean.
+    /// `[mean, variance, evidence, following]` of the light its rays see, in the atlas's encoding.
+    /// The evidence sums how far the samples keep to one side of the mean, below nothing where they
+    /// are darker. The last counts the updates for which the probe still follows a change.
     pub seen: [f32; 4],
 }
 
@@ -801,6 +802,15 @@ mod tests {
         let jump = Vec3::X * 12.0;
         assert_eq!(steps(jump, false, noon).len(), MAX_STEPS as usize, "a jump");
         assert_eq!(steps(jump, false, noon).len(), 1);
+    }
+
+    #[test]
+    fn a_step_updates_no_probe_with_the_four_beside_it() {
+        // `evidence_beside` in blend.wgsl reads those while the step writes its own.
+        let [x, _, z] = GRID_DIMS;
+        for beside in [1, x - 1, x, x * (z - 1)] {
+            assert_ne!(beside % UPDATE_STRIDE, 0);
+        }
     }
 
     #[test]
