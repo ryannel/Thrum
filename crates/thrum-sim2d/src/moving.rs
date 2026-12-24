@@ -204,22 +204,23 @@ impl MovingCircles {
         self.index.each(visit);
     }
 
-    /// Visit every circle that touches a shape.
+    /// Visit every circle that touches a shape, and answer how many circles were looked at to
+    /// find them.
     ///
     /// # Errors
     /// A shape coordinate or radius is outside the domain, or box bounds are reversed.
-    pub fn query(&self, shape: Shape, mut visit: impl FnMut(&Circle)) -> Result<(), QueryError> {
-        self.index.query(shape, &mut visit)?;
+    pub fn query(&self, shape: Shape, mut visit: impl FnMut(&Circle)) -> Result<usize, QueryError> {
+        let looked = self.index.query_counted(shape, &mut visit)?;
         for circle in &self.beside {
             if shape.intersects(circle) {
                 visit(circle);
             }
         }
-        Ok(())
+        Ok(looked + self.beside.len())
     }
 
     /// Visit every circle that may touch a shape, and few that do not. The caller owns the exact
-    /// predicate, whose rounding these visits allow for.
+    /// predicate, whose rounding these visits allow for. The answer is as [`query`](Self::query)'s.
     ///
     /// # Errors
     /// A shape coordinate or radius is outside the domain, or box bounds are reversed.
@@ -227,7 +228,7 @@ impl MovingCircles {
         &self,
         shape: Shape,
         mut visit: impl FnMut(&Circle),
-    ) -> Result<(), QueryError> {
+    ) -> Result<usize, QueryError> {
         if !shape.valid() {
             return Err(QueryError::Query);
         }
@@ -244,8 +245,8 @@ impl MovingCircles {
                 visit(circle);
             }
         };
-        self.index.query_candidates(shape, &mut near)?;
+        let looked = self.index.query_matching(shape, |_| true, &mut near)?;
         self.beside.iter().for_each(near);
-        Ok(())
+        Ok(looked + self.beside.len())
     }
 }

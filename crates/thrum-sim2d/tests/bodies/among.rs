@@ -41,6 +41,7 @@ fn level(gap: std::ops::Range<i32>) -> Vec<BodyEntry> {
         .collect()
 }
 
+/// Balls, boxes and capsules that spin, one that is carried and one that is shot along the floor.
 fn falling() -> Vec<BodyEntry> {
     (0..60_u32)
         .map(|index| {
@@ -52,11 +53,23 @@ fn falling() -> Vec<BodyEntry> {
                 BodyKind::Dynamic
             };
             let radius = N::from_i32(1) / N::from_i32(2);
-            let mut body = Body::try_new(kind, BodyShape::Circle { radius }, N::ONE)
-                .expect("a ball")
+            let shape = match index % 3 {
+                0 => BodyShape::Box {
+                    half: at(radius, radius / N::from_i32(2)),
+                },
+                1 => BodyShape::Circle { radius },
+                _ => BodyShape::Capsule {
+                    half_length: radius,
+                    radius: radius / N::from_i32(2),
+                },
+            };
+            let mut body = Body::try_new(kind, shape, N::ONE)
+                .expect("a body")
                 .at(at(along, height));
-            if index == 7 {
-                body.linear = at(N::ONE, N::ZERO);
+            match index {
+                7 => body.linear = at(N::ONE, N::ZERO),
+                11 => body.linear = at(N::from_i32(200), N::from_i32(-40)),
+                _ => body.angular = random(3, 0, u128::from(index), 2) * N::from_i32(12),
             }
             BodyEntry::new(StableId(u128::from(index) + 1), body)
         })
@@ -106,6 +119,8 @@ fn a_level_that_stays_changes_no_result() {
             assert_eq!(steps[0].stats(), steps[1].stats());
         }
         asleep = asleep.max(steps[1].stats().asleep);
+        // A step pays for the pieces near a moving body.
+        assert!(fixed.given() < 100, "{} pieces", fixed.given());
     }
     assert!(asleep > 5, "{asleep} bodies slept");
 }

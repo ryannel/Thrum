@@ -22,6 +22,7 @@ pub struct FixedBodies {
     faulty: bool,
     index: Option<(N, CircleIndex)>,
     chosen: Vec<usize>,
+    given: usize,
 }
 
 impl FixedBodies {
@@ -53,6 +54,7 @@ impl FixedBodies {
             faulty,
             index: None,
             chosen: Vec::new(),
+            given: 0,
         }
     }
 
@@ -64,6 +66,11 @@ impl FixedBodies {
     /// Whether there are none.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
+    }
+
+    /// How many the last step was given.
+    pub fn given(&self) -> usize {
+        self.given
     }
 
     pub(super) fn ids(&self) -> &[StableId] {
@@ -86,11 +93,13 @@ impl FixedBodies {
             || self.choose(settings, bodies, contacts).is_none()
         {
             bodies.extend_from_slice(&self.entries);
+            self.given = self.len();
             return;
         }
         self.chosen.sort_unstable();
         self.chosen.dedup();
         bodies.extend(self.chosen.iter().map(|&at| self.entries[at]));
+        self.given = self.chosen.len();
     }
 
     fn choose(

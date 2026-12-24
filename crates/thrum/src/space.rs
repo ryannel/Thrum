@@ -16,6 +16,7 @@ use crate::{
     entity::family::{Climb, Tree},
     rule::{
         access::{Bindings, Parameter},
+        looked::Looked,
         params::{Context, Param, ParameterList, ReadContext, ReadOnly},
     },
     runtime::Requests,
@@ -639,6 +640,15 @@ pub(crate) fn spatial_error(error: thrum_sim2d::QueryError) -> Error {
     )
 }
 
+fn collider_error(entity: Entity) -> Error {
+    Error::refused(
+        "T0310",
+        format!("Collider2d of {entity:?}"),
+        "its place or its size is outside what Space2d covers",
+        "Use finite numbers up to 16,777,216 units, and no negative size.",
+    )
+}
+
 #[doc(hidden)]
 /// ```
 /// use thrum::prelude::*;
@@ -655,6 +665,8 @@ pub struct SpaceLoan {
     level: Arc<crate::level::Built>,
     level_count: usize,
     requests: Option<Arc<Mutex<Requests>>>,
+    /// The colliders that queries looked at.
+    looked: Looked,
 }
 
 /// Read-only spatial queries at a rule's entry.
@@ -728,7 +740,8 @@ unsafe impl Param for Space2d<'_> {
         }
     }
 
-    fn journal(state: &mut Self::State, _: &mut Context<'_, '_>) -> Result {
+    fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+        state.looked.tell(context);
         // Leave the reusable snapshots in the shared store when the rule ends.
         state.current = Arc::clone(&EMPTY_SNAPSHOT);
         state.motion = Arc::clone(&EMPTY_MOTION);
@@ -754,6 +767,7 @@ impl Default for SpaceLoan {
             level: Arc::clone(&crate::level::EMPTY_LEVEL),
             level_count: 0,
             requests: None,
+            looked: Looked::default(),
         }
     }
 }

@@ -96,6 +96,8 @@ impl Trail {
 pub(super) struct DigestParts {
     /// By component: the revision a column was digested at, and what that gave.
     pub(super) columns: Mutex<Vec<Option<(u64, u64)>>>,
+    /// How often a kept part was taken, for [`RegisteredWorld::check_kept`].
+    pub(super) reused: AtomicU64,
     /// The metadata of a slot that no entity ever had.
     pub(super) unused_slot: Repeated,
     /// The free list of a world that never had an entity.
@@ -108,6 +110,7 @@ impl DigestParts {
         unused.record(|digest| Slot::UNUSED.encode(digest));
         Self {
             columns: Mutex::new(vec![None; components]),
+            reused: AtomicU64::new(0),
             unused_slot: Repeated::new(&unused.into_bytes().expect("a slot is small"), capacity),
             unused_free: Countdown::new(capacity),
         }
@@ -129,6 +132,21 @@ impl Looked {
 }
 
 impl RegisteredWorld {
+    /// In a build with debug assertions, work out every 64th kept part of a digest again. It
+    /// differs when something wrote to a column and did not say so.
+    pub(super) fn check_kept(&self, component: usize, kept: u64) {
+        if cfg!(debug_assertions)
+            && self.digest_parts.reused.fetch_add(1, Ordering::Relaxed) % 64 == 63
+        {
+            let schema = self.registry.entries[component].schema;
+            assert_eq!(
+                self.digest_column(component),
+                Ok(kept),
+                "{schema:?} was written past its Trail, so its digest and Space2d are stale"
+            );
+        }
+    }
+
     /// The slots that ever held an entity. No slot from here on does: each is as the world was
     /// made with it, and they are the last ones the free list gives out, from the lowest up.
     pub(in crate::sim) fn used(&self) -> usize {

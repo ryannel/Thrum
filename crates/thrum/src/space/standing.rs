@@ -6,12 +6,16 @@ use std::{
 };
 
 use thrum_core::sim::{ChangePoint, WorldRead};
-use thrum_sim2d::MovingCircles;
+use thrum_sim2d::{Circle, MovingCircles, QueryError, Shape};
 
-use super::{Body, CellSize, Collider2d, Geometry, Layer, SpaceColumns, spatial_error};
+use super::{
+    Body, CellSize, Collider2d, Geometry, Layer, SpaceColumns, collider_error, spatial_error,
+};
 use crate::{
-    Entity, Num, Result, Transform2d, Transform3d, entity::family::Tree,
-    frame::look::IdentityHasher, rule::access::Bindings,
+    Entity, Num, Result, Transform2d, Transform3d,
+    entity::family::Tree,
+    frame::look::IdentityHasher,
+    rule::{access::Bindings, looked::Looked},
 };
 
 /// The world that a [`Standing`] was last brought up to.
@@ -42,7 +46,8 @@ pub(super) struct Standing {
 }
 
 pub(super) struct LayerRows {
-    pub(super) grid: MovingCircles,
+    /// Read through the methods below, which count what they look at.
+    grid: MovingCircles,
     /// How many of its colliders are not circles.
     others: usize,
     /// No collider of the layer is further than this from where it stood when the tick began.
@@ -54,6 +59,43 @@ pub(super) struct LayerRows {
 impl LayerRows {
     pub(super) fn has_non_circles(&self) -> bool {
         self.others != 0
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.grid.len()
+    }
+
+    /// The radius that none in the grid's cells is above.
+    pub(super) fn largest(&self) -> Num {
+        Num(self.grid.largest())
+    }
+
+    /// Visit every collider of the layer.
+    pub(super) fn each(&self, looked: &Looked, visit: impl FnMut(&Circle)) {
+        looked.at(self.grid.len());
+        self.grid.each(visit);
+    }
+
+    /// Visit those whose circle touches a shape.
+    pub(super) fn touching(
+        &self,
+        looked: &Looked,
+        shape: Shape,
+        visit: impl FnMut(&Circle),
+    ) -> std::result::Result<(), QueryError> {
+        looked.at(self.grid.query(shape, visit)?);
+        Ok(())
+    }
+
+    /// Visit those that may touch a shape, for a caller with a predicate of its own.
+    pub(super) fn near(
+        &self,
+        looked: &Looked,
+        shape: Shape,
+        visit: impl FnMut(&Circle),
+    ) -> std::result::Result<(), QueryError> {
+        looked.at(self.grid.query_candidates(shape, visit)?);
+        Ok(())
     }
 }
 
@@ -80,7 +122,13 @@ impl Standing {
     /// The first collider that the grid cannot hold, if there is one.
     pub(super) fn check(&self) -> Result {
         for rows in self.layers.values() {
-            rows.grid.check().map_err(spatial_error)?;
+            rows.grid.check().map_err(|error| {
+                let QueryError::Body(slot) = error else {
+                    return spatial_error(error);
+                };
+                let entity = self.at(slot).expect("a grid's body").entity;
+                collider_error(entity)
+            })?;
         }
         Ok(())
     }

@@ -415,8 +415,9 @@ mod sealed {
         fn describe(projection: &mut Projection);
         fn presence<'a>(world: &'a WorldRead<'_>, bindings: &'a Bindings) -> Self::Presence<'a>;
         fn matches(presence: &Self::Presence<'_>, slot: u32) -> bool;
-        /// Count the components whose membership decides a match.
-        fn members<'a>(_: &'a Self::Presence<'_>, _: &mut Members<'a>) {}
+        /// Count the components whose membership decides a match. A query keeps its rows until one
+        /// of these counts changes, so a match that hangs on anything else needs another way to say so.
+        fn members<'a>(presence: &'a Self::Presence<'_>, members: &mut Members<'a>);
         fn bind(loans: &Loans) -> Self::Columns;
         fn read<'a>(
             columns: &Self::Columns,
@@ -449,7 +450,8 @@ mod sealed {
         fn describe(projection: &mut Projection);
         fn bind<'a>(world: &'a WorldRead<'_>, bindings: &'a Bindings) -> Self::Columns<'a>;
         fn matches(columns: &Self::Columns<'_>, slot: u32) -> bool;
-        fn members<'a>(_: &'a Self::Columns<'_>, _: &mut Members<'a>) {}
+        /// As [`Data::members`].
+        fn members<'a>(columns: &'a Self::Columns<'_>, members: &mut Members<'a>);
         fn published(_: &super::PublicationPage, _: super::Handle) -> bool {
             true
         }
@@ -472,6 +474,7 @@ macro_rules! visibility_filter {
             fn matches((): &(), _: u32) -> bool {
                 true
             }
+            fn members<'a>((): &'a (), _: &mut Members<'a>) {}
         }
     };
 }
@@ -520,6 +523,7 @@ impl sealed::Filter for () {
     fn matches((): &(), _: u32) -> bool {
         true
     }
+    fn members<'a>((): &'a (), _: &mut Members<'a>) {}
 }
 
 // These adapters are private to monomorphised QueryData. Rows are prepared
@@ -732,6 +736,7 @@ macro_rules! row_value {
             fn matches((): &(), _: u32) -> bool {
                 true
             }
+            fn members<'a>((): &'a (), _: &mut Members<'a>) {}
             fn bind(_: &Loans) {}
             fn read((): &(), entity: Entity, _: usize, (): &()) -> Self {
                 $value(entity)
@@ -1267,6 +1272,7 @@ macro_rules! screen_pose {
             fn matches((): &(), _: u32) -> bool {
                 unreachable!("a screen pose has no world row")
             }
+            fn members<'a>((): &'a (), _: &mut Members<'a>) {}
             fn bind(_: &Loans) {}
             fn read<'a>(
                 (): &Self::Columns,

@@ -13,7 +13,10 @@ use crate::{
     Collider2d, Data, Error, Hit, Layer, Layers, Move2d, Num, Rect, Result, Swept, Vec2,
     content::Catalog,
     data::DataWriter,
-    rule::params::{Context, Param, ParameterList, ReadContext, ReadOnly},
+    rule::{
+        looked::Looked,
+        params::{Context, Param, ParameterList, ReadContext, ReadOnly},
+    },
     runtime::Requests,
     space::{BodyPath, Filter, Geometry, planar},
     vec2,
@@ -476,9 +479,17 @@ pub struct Level2d<'t> {
     count: usize,
     requests: Option<&'t Mutex<Requests>>,
     dt: Num,
+    looked: Option<&'t Looked>,
 }
 
 impl<'t> Level2d<'t> {
+    /// Say that a rule looked at this many pieces one by one.
+    pub(crate) fn look_at(&self, pieces: usize) {
+        if let Some(looked) = self.looked {
+            looked.at(pieces);
+        }
+    }
+
     /// Every solid piece on every layer, in the level's built order, with whether it is
     /// one-way: what the rigid-body step meets as static shapes. Each span's identity
     /// combines its authoritative `LevelPiece` ID from the world's recipe with its local
@@ -516,6 +527,7 @@ impl<'t> Level2d<'t> {
             count,
             requests,
             dt,
+            looked: None,
         }
     }
 
@@ -828,6 +840,7 @@ pub struct LevelLoan {
     count: usize,
     requests: Option<Arc<Mutex<Requests>>>,
     dt: Num,
+    looked: Looked,
 }
 
 pub(crate) static EMPTY_LEVEL: std::sync::LazyLock<Arc<Built>> =
@@ -841,6 +854,7 @@ impl Default for LevelLoan {
             count: 0,
             requests: None,
             dt: Num::ZERO,
+            looked: Looked::default(),
         }
     }
 }
@@ -866,15 +880,19 @@ unsafe impl Param for Level2d<'_> {
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
-        Level2d::view(
-            &state.built,
-            &state.piece_ids,
-            state.count,
-            state.requests.as_deref(),
-            state.dt,
-        )
+        Level2d {
+            looked: Some(&state.looked),
+            ..Level2d::view(
+                &state.built,
+                &state.piece_ids,
+                state.count,
+                state.requests.as_deref(),
+                state.dt,
+            )
+        }
     }
-    fn journal(state: &mut Self::State, _: &mut Context<'_, '_>) -> Result {
+    fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+        state.looked.tell(context);
         state.built = Arc::clone(&EMPTY_LEVEL);
         state.piece_ids.clear();
         state.count = 0;

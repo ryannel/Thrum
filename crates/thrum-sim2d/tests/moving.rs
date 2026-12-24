@@ -116,6 +116,51 @@ fn one_circle_that_moves_among_many_never_builds_the_grid_again() {
     }
 }
 
+/// Counts, because a time would say how busy the machine is.
+#[test]
+fn a_question_looks_at_the_circles_near_it() {
+    let mut grid = MovingCircles::new(N::from_i32(2));
+    for slot in 0..3_000_u16 {
+        let place = |along: u16| N::from_i32(i32::from(along) * 2);
+        let centre = Vector {
+            x: place(slot % 100),
+            y: place(slot / 100),
+        };
+        grid.put(Circle {
+            slot: slot.into(),
+            centre,
+            radius: N::ONE / N::from_i32(2),
+        });
+    }
+    grid.settle();
+    let about = Vector {
+        x: N::from_i32(100),
+        y: N::from_i32(30),
+    };
+    let circle = Shape::Circle {
+        centre: about,
+        radius: N::from_i32(3),
+    };
+    let square = Shape::Box {
+        minimum: about,
+        maximum: Vector {
+            x: about.x + N::from_i32(6),
+            y: about.y + N::ONE,
+        },
+    };
+    for shape in [circle, square] {
+        let mut found = 0;
+        let looked = grid.query(shape, |_| found += 1).expect("a valid query");
+        assert!((found..64).contains(&looked), "{looked} for {found}");
+        let mut near = 0;
+        let looked = grid
+            .query_candidates(shape, |_| near += 1)
+            .expect("a valid query");
+        assert!((near..64).contains(&looked), "{looked} for {near}");
+        assert!(near >= found && found > 1);
+    }
+}
+
 #[test]
 fn a_circle_outside_the_domain_is_told_of_and_kept_until_it_returns() {
     let mut grid = MovingCircles::new(N::from_i32(2));

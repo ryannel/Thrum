@@ -226,6 +226,7 @@ impl Found<'_> {
         // The nearest so far, squared.
         let mut nearest: Option<Num> = None;
         let standing = self.space.standing();
+        let looked = &self.space.view.looked;
         for (&layer, rows) in &standing.layers {
             if !self.filter.includes_layer(layer) {
                 continue;
@@ -233,7 +234,8 @@ impl Found<'_> {
             let mut reach = Num::ONE;
             loop {
                 let mut seen = 0;
-                let visited = rows.grid.query_candidates(
+                let visited = rows.near(
+                    looked,
                     Shape::Circle {
                         centre: planar(self.centre),
                         radius: reach.0,
@@ -250,7 +252,7 @@ impl Found<'_> {
                 );
                 if visited.is_err() {
                     // The circle has outgrown what a grid answers.
-                    rows.grid.each(|circle| {
+                    rows.each(looked, |circle| {
                         let body = standing.at(circle.slot).expect("a grid's body");
                         if self.wants(body) {
                             visitor(body);
@@ -259,7 +261,7 @@ impl Found<'_> {
                     break;
                 }
                 // Every centre that was not visited is further away than the circle reaches.
-                if seen == rows.grid.len() || nearest.is_some_and(|found| found < reach * reach) {
+                if seen == rows.len() || nearest.is_some_and(|found| found < reach * reach) {
                     break;
                 }
                 reach *= 4;
@@ -374,6 +376,7 @@ impl Found<'_> {
             }),
         };
         let standing = self.space.standing();
+        let looked = &self.space.view.looked;
         for (&layer, rows) in &standing.layers {
             if !self.filter.includes_layer(layer) {
                 continue;
@@ -383,15 +386,15 @@ impl Found<'_> {
             };
             if let Some(shape) = broad {
                 let result = if self.space.at_start || rows.has_non_circles() {
-                    rows.grid.query_candidates(shape, &mut visit)
+                    rows.near(looked, shape, &mut visit)
                 } else {
-                    rows.grid.query(shape, &mut visit)
+                    rows.touching(looked, shape, &mut visit)
                 };
                 if let Err(error) = result {
                     self.space.refuse(spatial_error(error));
                 }
             } else {
-                rows.grid.each(visit);
+                rows.each(looked, visit);
             }
         }
     }
@@ -924,8 +927,7 @@ impl Space2d<'_> {
                 Num::ZERO
             };
             // With room for the rounding of a sweep and for what it counts as touching.
-            let reach = travel
-                + (far + travel + Num(rows.grid.largest()) + 1) * Num(CONTACT_TOLERANCE) * 16;
+            let reach = travel + (far + travel + rows.largest() + 1) * Num(CONTACT_TOLERANCE) * 16;
             let first = found.len();
             let mut visit = |circle: &Circle| {
                 found.push(*standing.at(circle.slot).expect("a grid's body"));
@@ -934,9 +936,9 @@ impl Space2d<'_> {
                 minimum: planar(low - vec2(reach, reach)),
                 maximum: planar(high + vec2(reach, reach)),
             };
-            if rows.grid.query_candidates(area, &mut visit).is_err() {
+            if rows.near(&self.view.looked, area, &mut visit).is_err() {
                 // The path leaves what a grid answers for, and the sweep says so.
-                rows.grid.each(visit);
+                rows.each(&self.view.looked, visit);
             }
             found[first..].sort_unstable_by_key(|body| body.entity);
         }
@@ -1251,8 +1253,9 @@ mod tests {
             let mut all = SmallVec::<[Body; 8]>::new();
             for rows in standing.layers.values() {
                 let first = all.len();
-                rows.grid
-                    .each(|circle| all.push(*standing.at(circle.slot).expect("a grid's body")));
+                rows.each(&space.view.looked, |circle| {
+                    all.push(*standing.at(circle.slot).expect("a grid's body"))
+                });
                 all[first..].sort_unstable_by_key(|body| body.entity);
             }
             let near = space.near_path(path, &self.filter, moving);

@@ -1,7 +1,9 @@
 //! What a reader that keeps something worked out from the world asks to learn whether it still
 //! holds, and which slots to work out again.
 
-use super::{ColumnRead, GameRuntime, ReadPermit, RegisteredWorldError, TickGame, WorldRead};
+use super::{
+    ColumnRead, GameRuntime, ReadPermit, RegisteredWorldError, TickGame, WorldRead, WorldTxn,
+};
 use crate::sim::{ChangePoint, ChangedSlots};
 
 impl<G: TickGame> GameRuntime<G> {
@@ -68,6 +70,13 @@ impl WorldRead<'_> {
             return Err(RegisteredWorldError::WrongSystem);
         }
         Ok(())
+    }
+}
+
+impl WorldTxn<'_> {
+    /// As [`WorldRead::look_at`], for what a system finds that it looked at when it ends.
+    pub fn look_at(&self, slots: usize) {
+        self.world.look_at(slots);
     }
 }
 

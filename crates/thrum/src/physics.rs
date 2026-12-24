@@ -1176,6 +1176,7 @@ impl LevelBodies {
         if (self.of.0, self.of.1.as_slice()) != (made, pieces) {
             let mut entries = Vec::new();
             level_bodies(level, &mut entries);
+            level.look_at(entries.len());
             self.bodies = FixedBodies::new(entries);
             self.of = (made, pieces.to_vec());
         }
@@ -1421,6 +1422,7 @@ fn run(
         &mut contacts.contacts,
         &mut scratch.events,
     );
+    level.look_at(scratch.level.bodies.given());
     stepped.map_err(|error| refusal(error, &scratch.entries))?;
     contacts.last = scratch.step.stats();
     if let Some(lost) = scratch.entries.iter().find(|entry| !entry.body.is_finite()) {

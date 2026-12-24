@@ -741,7 +741,7 @@ impl RegisteredWorld {
         digest: &mut crate::profile::Digest<'_>,
         partial: &mut impl FnMut(ComponentSchemaId, u64),
     ) -> Result<(), ComponentSchemaId> {
-        use crate::profile::{Digest, StateEncode};
+        use crate::profile::StateEncode;
         self.encode_metadata(digest);
         let mut known = self.digest_parts.columns.lock().expect("column digests");
         for &component in &self.schema_order {
@@ -751,11 +751,13 @@ impl RegisteredWorld {
             }
             let revision = self.trails[component].revision() + self.columns[component].revision();
             let digest_value = match known[component] {
-                Some((at, value)) if at == revision => value,
+                Some((at, value)) if at == revision => {
+                    self.check_kept(component, value);
+                    value
+                }
                 _ => {
-                    let mut column = Digest::default();
-                    self.encode_column(component, &mut column)?;
-                    column.finish()
+                    self.looked.at(self.used);
+                    self.digest_column(component)?
                 }
             };
             known[component] = Some((revision, digest_value));
@@ -812,6 +814,12 @@ impl RegisteredWorld {
         }
     }
 
+    fn digest_column(&self, component: usize) -> Result<u64, ComponentSchemaId> {
+        let mut digest = crate::profile::Digest::default();
+        self.encode_column(component, &mut digest)?;
+        Ok(digest.finish())
+    }
+
     fn encode_column(
         &self,
         component: usize,
@@ -822,7 +830,6 @@ impl RegisteredWorld {
         let profile = entry.profile.as_ref().ok_or(entry.schema)?;
         entry.schema.0.encode(sink);
         let first = tick_index(component, 0, self.capacity());
-        self.looked.at(self.used);
         for tick in &self.change_ticks[first..first + self.used] {
             tick.encode(sink);
         }
@@ -830,6 +837,7 @@ impl RegisteredWorld {
         (profile.encode)(self, component, sink);
         Ok(())
     }
+
     pub(super) fn capacity(&self) -> usize {
         self.slots.len()
     }
@@ -1158,6 +1166,8 @@ impl RegisteredWorld {
             .expect("registered storage column type")
     }
 
+    /// Whoever writes a column says which slots to its [`Trail`], or the kept digest of the column
+    /// and the readers that follow it go stale.
     fn column_mut_index<T: Send + Sync + 'static>(&mut self, index: usize) -> &mut TypedStore<T> {
         self.columns[index]
             .as_any_mut()
