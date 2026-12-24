@@ -18,9 +18,10 @@ use super::{
 const NEARER: f32 = 0.25;
 /// The nearest a held thing can come and still show, in metres of its own.
 const NEAR: f32 = 0.02;
-/// How far from the eye a held thing is drawn at most, in metres, and a held lamp stands. A game
-/// keeps its walls further off than that.
-pub(crate) const LAMP: f32 = 0.3;
+/// What is closer to the eye than this, in metres, counts as in the hand, and a held lamp stands no
+/// further off. A thing that ends 1.2 metres away is drawn within it, and a game that follows the
+/// page keeps its walls outside.
+pub(crate) const REACH: f32 = 0.3;
 
 /// What a frame function said of a thing it holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -214,7 +215,7 @@ impl Shrink {
     /// of it is lit and not passed.
     pub(crate) fn lamp(&self, point: [f32; 3]) -> [f32; 3] {
         let away = Point::from_array(self.seen(point)) - self.eye;
-        (self.eye + away.clamp_length_max(LAMP)).to_array()
+        (self.eye + away.clamp_length_max(REACH)).to_array()
     }
 
     /// How much smaller it is drawn along the way it is looked at.

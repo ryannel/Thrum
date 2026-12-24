@@ -718,7 +718,7 @@ impl Solids {
         .with_history_epoch(game.screen.view3d_cuts);
         let holds = shown && game.screen.looks.borrow().models.held().next().is_some();
         let seen = if holds {
-            seen.with_hand(crate::frame::held::LAMP)
+            seen.with_hand(crate::frame::held::REACH)
         } else {
             seen
         };
