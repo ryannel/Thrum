@@ -3926,6 +3926,9 @@ fn dunes(mut level: LevelMut3d) {
 }
 ```
 
+For a whole valley, shape the scene's own ground with a function and lay grass, rock and snow on it: see
+[Hills with soils](worlds.md).
+
 A `Terrain` can also be a field of a content record, written as `(cell: 1.0, heights: [[0.0, 1.0], [1.0, 2.0]])`.
 
 ## Move a character
@@ -4171,6 +4174,165 @@ A character with a rigged model walks with its feet on this level when it has a
 A move or a question that makes no sense refuses the tick and names the argument at fault, such as
 `Space3d::move_shape, step`: [T0310](errors.md). A level with too many pieces is T0607, a mark that is
 missing or repeated is T0608, and a shape with no size or outside the world is T0609.
+
+# Hills with soils
+
+A 3D scene can stand on hills: a grassy valley between cliffs, with snow on the tops and a muddy track along its floor.
+You say how high the ground is at a point and where each soil lies. The ground is solid, a rule can ask what lies
+underfoot, and it is drawn from the grass at your feet to the far end. Lengths are metres, `y` is up and `-z` is ahead.
+
+## Shape the ground
+
+`scene.ground` takes a `Terrain` as well as `Ground::flat()`. This one is a kilometre across with a height for every
+metre:
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const LAND: Noise = Noise::new(44);
+
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 300) * 30 + LAND.ridges(x, z, 700) * 80
+}
+
+fn valley(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(55.0, 150.0));
+    let land = Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::ROCK).steep(31, 41).repeats(4))
+        .soil(Soil::new(SoilAsset::SNOW).above(80, 100));
+    scene.ground(land.on(GROUND));
+    scene.camera(Camera3d::looking_at([0.0, 90.0, 60.0], [0.0, 40.0, 0.0]));
+}
+```
+
+- `Terrain::shaped(1_024, 1, height)` is 1,024 m across, with a height every metre, and the middle of the world is its
+  middle. `height` is asked for each of those points, when the ground there is first needed.
+- `height` must give the same answer to the same question, so it may use its arguments and constants and nothing else.
+  Every player's machine makes the same ground from it.
+- `hills` are round and `ridges` have crests. Both give -1 to 1, as wide as you say, with smaller shapes upon them.
+  Another `Noise::new(seed)` is another country.
+- A side is a multiple of 64 cells, up to 2,048 of them, and a cell is any size: `Terrain::shaped(2_048, 2, height)` is
+  two kilometres at half the detail. Ground of another size is refused with [T0631](errors.md), which names the nearest
+  that fits.
+- The ground ends at its edge, and beyond it lies flat land in the first soil's colour. Raise hills along the edge if
+  nobody should see that.
+
+The ground goes on under everything [a level](levels3d.md) adds, and characters walk on it as on any other. To set
+something down on it, ask `level.ground_height(x, z)`.
+
+`level.load(&terrain, GROUND)` takes a shaped `Terrain` too, and one with soils from rows of heights. It is drawn the same
+way as the scene's own.
+
+## Say what it is made of
+
+A soil is what the ground is made of. Six come with Thrum: `SoilAsset::GRASS`, `ROCK`, `MUD`, `SNOW`, `SAND` and
+`GRAVEL`. A `Color` or a `Material` is a soil too, the same all over.
+
+`.material(..)` is the first soil and lies everywhere. A later soil lies over the earlier ones where all this is true:
+
+| Call | Where it lies |
+|---|---|
+| `.steep(24, 34)` | None on slopes under 24 degrees, more and more up to 34, and all above |
+| `.above(220, 260)`, `.below(4, 2)` | By height, in the same way |
+| `.painted(art::MUD_MAP)` | Where a grey picture laid over the whole ground is white |
+| `.patchy(40, 0.3)` | On three tenths of the ground, in patches some 40 m wide |
+| `.repeats(4)` | Changes no place: its picture covers 4 m, and 2.5 m unless you say |
+
+Where a soil begins it lies in tongues and islands, not along a line. Where two meet they mix as they do outdoors, by how
+high each stands: stones stay clear of the mud that fills the gaps. Where more than two would meet, the two with most of
+it stay. A ground has at most 128 soils.
+
+`.steep(SoilAsset::ROCK)` and `.shore(SoilAsset::SAND)` on the `Terrain` itself are short for the usual cliff and
+waterside: rock from 30 to 42 degrees, and sand from 1.5 m down to 0.5 m.
+
+A rule asks for the soil there is most of at a point, for a footstep's sound or a tyre's grip:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component, Default)]
+struct Tyre {
+    grip: Num,
+}
+
+fn grip(at: &Transform3d, tyre: &mut Tyre, level: Level3d) {
+    tyre.grip = match level.soil_at(at.position) {
+        Some(soil) if soil == SoilAsset::MUD => num(0.4),
+        Some(_) => num(1.0),
+        None => Num::ZERO,
+    };
+}
+```
+
+## Bring your own soils
+
+Put a folder with a soil's pictures in a folder named `soils`, with the names the free libraries give them: a colour, and
+any of a normal, a roughness, an occlusion and a height or displacement. `assets/soils/rock/Rock030_Color.png` and the
+pictures beside it become `art::soils::ROCK`. PNG and JPEG files of any size do. Each soil is cooked to 1,024 pixels a side.
+
+| In the name | What it is |
+|---|---|
+| `color`, `albedo`, `diff`, `basecolor` | The colour, which a soil must have |
+| `normal`, `nor`, with `dx` for one whose green points down | How the surface leans |
+| `roughness`, `rough` | How rough it is |
+| `ao`, `ambientocclusion` | Where the sky does not reach |
+| `height`, `displacement`, `disp` | How high it stands where soils meet |
+| `arm`, `orm` | Occlusion, roughness and metal in one picture |
+
+A picture with none of these in its name is left out. Without a height, what is lighter stands higher.
+
+## Paint a map
+
+A grey PNG in `assets/` whose name ends in `.map.png` is a map: `assets/mud.map.png` becomes `art::MUD_MAP`. It is laid over
+the whole ground with north, which is `-z`, at its top. White is all of the soil and black is none, and a few metres of
+grey between them make a soft edge. Its size is up to you: 512 pixels over a kilometre are one every two metres.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+const LAND: Noise = Noise::new(44);
+
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 300) * 30
+}
+
+fn land() -> Terrain {
+    Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(art::soils::ROCK).steep(31, 41))
+        .soil(Soil::new(art::soils::PEAT).painted(art::MUD_MAP))
+}
+```
+
+A map is part of the rules, because `soil_at` reads it. It is compiled into the game, so keep it small.
+
+## See it change
+
+Save a soil's picture, the function, a soil's line or a map, and the running game shows it where you stand. A picture is
+only cooked, so it is there in well under a second. The others are part of the program and take as long as any
+[saved rule](run.md).
+
+Near by, each pixel mixes the soils that lie at its corners. Far off, whole pages of ground are painted once and drawn like a
+photograph. Ground that has just come into view may be coarse for a moment and then sharpens; nothing jumps, and there is
+never a hole. A [picture](run.md#take-a-picture-of-the-game) from `thrum shot` waits for all of it.
+
+Stand in a new valley at noon and again with the Sun low, `Sky::clear().sun(9.0, 230.0)`: a low Sun shows every bump and
+every place where a picture repeats. If one soil looks like a printed carpet, let its picture cover more with `.repeats(4)`,
+or lay a second soil over it with `.patchy(30, 0.4)`.
+
+`examples/dale` is a whole one: a dale a kilometre long with four soils and a painted track, seen on foot, from behind a
+runner and from the air.
+
+## What it leaves out
+
+- It has one height at each point. A cave or an overhang is [a model](models.md) that you add to the level.
+- Light that comes back from the ground, and a reflection of ground outside the picture, have the first soil's colour all
+  over.
+- A `Terrain` in one plain material that a rule loads is drawn whole, as one mesh in that material.
 
 # Make a person walk
 
@@ -10452,6 +10614,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
 | Make a small whole 3D game | A level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
+| Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
+| Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
 | Walk the way the player looks | `Aim::walk` with the stick | [Make a 3D scene](scenes3d.md) |
 | Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |
 | Find what is near a point or hit by a shot | `Near`, `Found` and `Swept` | [Levels and character moves in 2D](levels.md) |
@@ -10654,7 +10818,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0608 | A level mark that must appear once appears more or less often. | Place exactly one. |
 | T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
-| T0611 | A sheet, sound or music file under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)). |
+| T0611 | A sheet, sound, music file, soil or map under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)), or do what it says of the picture ([soils](worlds.md)). |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
 | T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
 | T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
@@ -10664,6 +10828,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Do what the message says: most often, export it again as a `.glb` with triangles, PNG or JPEG images and no mesh compression, or rename one ([models](models.md)). |
 | T0624 | An entity has a `Figure` and a model that cannot walk. The model stands still. | Give it a rigged glTF with legs, a clip named `Idle` and one named `Walk` or `Run` ([figures](figures.md)). |
+| T0631 | A `Terrain::shaped` has a size it cannot have. | Make it the size the message names, or change the size of its cells ([worlds](worlds.md)). |
+| T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
 
 ### Matches: T08
 
@@ -16550,7 +16716,7 @@ pub struct Ground {
 }
 ```
 
-The ground of a 3D scene.
+The ground of a 3D scene: level to the horizon, or a [`Terrain`].
 
 ```rust
 use thrum::prelude::*;
@@ -16559,7 +16725,7 @@ fn meadow(scene: &mut Scene) {
 }
 ```
 
-Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+Implements `Clone`, `Debug`, `From<Terrain>`, `PartialEq`, `StructuralPartialEq`.
 
 ### `Ground::flat`
 
@@ -16590,7 +16756,7 @@ let _ice = Ground::flat().material(Material::matte(Color::hex(0xcfe3ee)).roughne
 ### `Ground::on`
 
 ```rust
-pub const fn on(self, layer: Layer) -> Self
+pub fn on(self, layer: Layer) -> Self
 ```
 
 Make the ground solid on this layer. Without a layer it is only drawn.
@@ -17972,6 +18138,22 @@ use thrum::prelude::*;
 fn buried(level: Level3d, at: Vec3) -> bool { level.solid_at(at).is_some() }
 ```
 
+### `Level3d::soil_at`
+
+```rust
+pub fn soil_at(&self, point: Vec3) -> Option<SoilAsset>
+```
+
+What the ground is made of at a point, whatever its height: the soil there is most of. Nothing
+off the [`Terrain`], or where the scene has none.
+
+```rust
+use thrum::prelude::*;
+fn grip(level: Level3d, wheel: Vec3) -> Num {
+    if level.soil_at(wheel) == Some(SoilAsset::MUD) { num(0.5) } else { num(1) }
+}
+```
+
 ### `Level3d::ground_height`
 
 ```rust
@@ -19285,6 +19467,28 @@ either way. One stop up is twice the light.
 let _gloomy = thrum::Look::standard().exposure(-1.0);
 ```
 
+## `thrum::MapAsset`
+
+```rust
+pub struct MapAsset {
+    /* private fields */
+}
+```
+
+A grey picture that says where a [`Soil`] lies, such as `art::MUD_MAP`, from
+`assets/mud.map.png`. It covers the whole ground, with north at its top.
+
+Implements `Clone`, `Copy`, `Debug`, `TrivialClone`.
+
+### `MapAsset::new`
+
+```rust
+pub const fn new(name: &'static str, id: u128, file: &'static [u8]) -> Self
+```
+
+Name a map of the asset catalog, with the hash of its file and the file itself, a PNG. The
+catalog writes this.
+
 ## `thrum::Mark`
 
 ```rust
@@ -19360,7 +19564,7 @@ use thrum::prelude::*;
 let _wet_stone = Material::matte(Color::hex(0x55585c)).roughness(0.3);
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `PartialEq`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `From<Material>`, `PartialEq`.
 
 ### `Material::matte`
 
@@ -21049,6 +21253,66 @@ Set the number of ticks per simulated second.
 
 ```rust
 let _builder = builder.tick_rate(30);
+```
+
+## `thrum::Noise`
+
+```rust
+pub struct Noise(_);
+```
+
+Round hills and sharp ridges from a seed, for the height of a [`Terrain`](crate::Terrain). The
+same seed gives the same land on every machine.
+
+```rust
+use thrum::prelude::*;
+const LAND: Noise = Noise::new(44);
+fn height(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 900) * 120 + LAND.ridges(x, z, 3_000) * 300
+}
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Noise::new`
+
+```rust
+pub const fn new(seed: u32) -> Self
+```
+
+The noise of a seed.
+
+```rust
+const LAND: thrum::Noise = thrum::Noise::new(44);
+```
+
+### `Noise::hills`
+
+```rust
+pub fn hills(self, x: impl Into<Num>, z: impl Into<Num>, wide: impl Into<Num>) -> Num
+```
+
+Round hills about `wide` metres apart, from -1 in the deepest hollow to 1 on the highest top,
+with smaller ones upon them.
+
+```rust
+use thrum::prelude::*;
+const LAND: Noise = Noise::new(7);
+fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 300) * 25 }
+```
+
+### `Noise::ridges`
+
+```rust
+pub fn ridges(self, x: impl Into<Num>, z: impl Into<Num>, wide: impl Into<Num>) -> Num
+```
+
+Ridges with crests about `wide` metres apart, from -1 in the valleys to 1 on the crests.
+
+```rust
+use thrum::prelude::*;
+const LAND: Noise = Noise::new(7);
+fn height(x: Num, z: Num) -> Num { LAND.ridges(x, z, 1_500) * 200 }
 ```
 
 ## `thrum::Num`
@@ -25445,15 +25709,20 @@ scene.sky(thrum::Sky::clear().sun(22.0, 235.0));
 ### `Scene::ground`
 
 ```rust
-pub fn ground(&mut self, ground: Ground)
+pub fn ground(&mut self, ground: impl Into<Ground>)
 ```
 
-Lay the ground a 3D scene stands on.
+Lay the ground a 3D scene stands on: level to the horizon, or a [`Terrain`](crate::Terrain).
 
 ```rust
 use thrum::prelude::*;
-let mut scene = thrum::Scene::<()>::default();
-scene.ground(Ground::flat().material(Color::GREEN).on(Layer::new("ground")));
+const GROUND: Layer = Layer::new("ground");
+const LAND: Noise = Noise::new(3);
+fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 200) * 20 }
+let mut yard = thrum::Scene::<()>::default();
+yard.ground(Ground::flat().material(Color::GREEN).on(GROUND));
+let mut valley = thrum::Scene::<()>::default();
+valley.ground(Terrain::shaped(1_024, 1, height).material(SoilAsset::GRASS).on(GROUND));
 ```
 
 ### `Scene::acoustics`
@@ -27628,6 +27897,207 @@ Name a slot using one portable file-name segment.
 let _slot = thrum::Slot::new("progress");
 ```
 
+## `thrum::Soil`
+
+```rust
+pub struct Soil {
+    /* private fields */
+}
+```
+
+One soil of a [`Terrain`](crate::Terrain), and where it lies over the soils before it: wherever
+all that is asked of it is true.
+
+```rust
+use thrum::prelude::*;
+fn height(x: Num, z: Num) -> Num { x * z / 100 }
+fn hill() -> Terrain {
+    Terrain::shaped(256, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::MUD).patchy(40, 0.3))
+        .soil(Soil::new(SoilAsset::ROCK).steep(24, 34))
+        .soil(Soil::new(SoilAsset::SNOW).above(120, 150))
+}
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+### `Soil::new`
+
+```rust
+pub fn new(made_of: impl Into<SoilAsset>) -> Self
+```
+
+A soil that lies everywhere, until it is told where.
+
+```rust
+use thrum::prelude::*;
+let _snow = Soil::new(SoilAsset::SNOW).above(220, 260);
+```
+
+### `Soil::steep`
+
+```rust
+pub fn steep(self, from: impl Into<Num>, to: impl Into<Num>) -> Self
+```
+
+Lay it on slopes: none under `from` degrees, more and more up to `to`, and all above.
+
+```rust
+use thrum::prelude::*;
+let _rock = Soil::new(SoilAsset::ROCK).steep(24, 34);
+```
+
+### `Soil::above`
+
+```rust
+pub fn above(self, from: impl Into<Num>, to: impl Into<Num>) -> Self
+```
+
+Lay it on high ground: none under a height of `from` metres, more and more up to `to`, and
+all above.
+
+```rust
+use thrum::prelude::*;
+let _snow = Soil::new(SoilAsset::SNOW).above(220, 260);
+```
+
+### `Soil::below`
+
+```rust
+pub fn below(self, from: impl Into<Num>, to: impl Into<Num>) -> Self
+```
+
+Lay it on low ground: none over a height of `from` metres, more and more down to `to`, and
+all below.
+
+```rust
+use thrum::prelude::*;
+let _shingle = Soil::new(SoilAsset::GRAVEL).below(4, 2);
+```
+
+### `Soil::painted`
+
+```rust
+pub fn painted(self, map: MapAsset) -> Self
+```
+
+Lay it where a grey picture over the whole ground is white. North is at the picture's top.
+
+```rust
+use thrum::{MapAsset, prelude::*};
+fn path(map: MapAsset) -> Soil { Soil::new(SoilAsset::MUD).painted(map) }
+```
+
+### `Soil::patchy`
+
+```rust
+pub fn patchy(self, wide: impl Into<Num>, share: impl Into<Num>) -> Self
+```
+
+Lay it in patches some `wide` metres across, over a `share` of the ground from 0 to 1.
+
+```rust
+use thrum::prelude::*;
+let _bare = Soil::new(SoilAsset::MUD).patchy(40, 0.3);
+```
+
+### `Soil::repeats`
+
+```rust
+pub fn repeats(self, metres: impl Into<Num>) -> Self
+```
+
+Say how many metres of ground its picture covers. It is 2.5 m until then.
+
+```rust
+use thrum::prelude::*;
+let _coarse = Soil::new(SoilAsset::ROCK).repeats(4);
+```
+
+## `thrum::SoilAsset`
+
+```rust
+pub struct SoilAsset(_);
+```
+
+What ground is made of: a soil from the game's asset catalog, one that Thrum makes itself, a
+colour or a [`Material`].
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn height(x: Num, z: Num) -> Num { (x + z) / 8 }
+fn slope(scene: &mut Scene) {
+    scene.ground(Terrain::shaped(256, 1, height).material(SoilAsset::GRASS).on(GROUND));
+}
+fn footstep(level: Level3d, walker: Single<&Transform3d, With<Player>>) -> bool {
+    level.soil_at(walker.position) == Some(SoilAsset::GRASS)
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Display`, `From<Color>`, `From<Material>`, `PartialEq`.
+
+### `SoilAsset::GRASS`
+
+```rust
+pub const GRASS: Self
+```
+
+Meadow grass, short and a little dry.
+
+### `SoilAsset::ROCK`
+
+```rust
+pub const ROCK: Self
+```
+
+Grey rock, split and weathered.
+
+### `SoilAsset::MUD`
+
+```rust
+pub const MUD: Self
+```
+
+Wet brown mud with stones in it.
+
+### `SoilAsset::SNOW`
+
+```rust
+pub const SNOW: Self
+```
+
+Wind-packed snow.
+
+### `SoilAsset::SAND`
+
+```rust
+pub const SAND: Self
+```
+
+Rippled sand.
+
+### `SoilAsset::GRAVEL`
+
+```rust
+pub const GRAVEL: Self
+```
+
+Loose grey stones.
+
+### `SoilAsset::new`
+
+```rust
+pub const fn new(name: &'static str) -> Self
+```
+
+Name a soil of the asset catalog. The catalog writes this.
+
+```rust
+const MOSS: thrum::SoilAsset = thrum::SoilAsset::new("soils/moss");
+```
+
 ## `thrum::Sound`
 
 ```rust
@@ -29005,10 +29475,13 @@ pub struct Terrain {
 }
 ```
 
-The ground of a 3D level, as a grid of heights. What is drawn and what is stood on both come
-from it.
+The ground of a 3D scene: a grid of heights, and the soils that lie on it. What is drawn and
+what is stood on both come from it.
 
-A record holds one as `(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
+[`Self::shaped`] makes hills from a function, and [`Scene::ground`](crate::Scene::ground) takes
+them. [`Self::from_heights`] takes a small grid, which a rule may also put in a level with
+[`LevelMut3d::load`](crate::LevelMut3d::load). A record holds such a grid as
+`(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
 
 ```rust
 use thrum::prelude::*;
@@ -29020,7 +29493,7 @@ fn enter(valleys: Content<Valley>, mut level: LevelMut3d) {
 }
 ```
 
-Implements `Clone`, `Debug`, `PartialEq`.
+Implements `Clone`, `Debug`, `From<Terrain>`, `PartialEq`.
 
 ### `Terrain::from_heights`
 
@@ -29040,17 +29513,105 @@ use thrum::prelude::*;
 let _hill = Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 2);
 ```
 
+### `Terrain::shaped`
+
+```rust
+pub fn shaped(across: impl Into<Num>, cell: impl Into<Num>, height: fn(_: Num, _: Num) -> Num) -> Self
+```
+
+Ground `across` metres on each side with its middle at the origin, whose height at a point is
+what `height` gives for its x and z. It has a height every `cell` metres.
+
+`height` is asked only for ground that somebody is near or sees, and may be asked again. It
+must give the same answer to the same question, so it uses its arguments and constants and
+nothing else. There are up to 2,048 cells on a side, in a multiple of 64.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+const LAND: Noise = Noise::new(44);
+fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 300) * 25 }
+fn country(scene: &mut Scene) {
+    let land = Terrain::shaped(1_024, 1, height)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::ROCK).steep(24, 34));
+    scene.ground(land.on(GROUND));
+}
+```
+
 ### `Terrain::material`
 
 ```rust
-pub fn material(self, material: impl Into<Material>) -> Self
+pub fn material(self, made_of: impl Into<SoilAsset>) -> Self
 ```
 
-Make the ground of a material, or of a colour for a matte one.
+Say what the ground is made of: a soil, a colour or a [`Material`]. It lies wherever no
+later soil does.
 
 ```rust
 use thrum::prelude::*;
 let _sand = Terrain::from_heights([[0, 0], [0, 1]], 4).material(Color::hex(0xd8c08a));
+let _meadow = Terrain::from_heights([[0, 0], [0, 1]], 4).material(SoilAsset::GRASS);
+```
+
+### `Terrain::soil`
+
+```rust
+pub fn soil(self, soil: Soil) -> Self
+```
+
+Lay a soil over the ones there are, wherever all that is asked of it is true.
+
+```rust
+use thrum::prelude::*;
+fn height(x: Num, z: Num) -> Num { x * z / 100 }
+let _hill = Terrain::shaped(256, 1, height)
+    .material(SoilAsset::GRASS)
+    .soil(Soil::new(SoilAsset::ROCK).steep(24, 34));
+```
+
+### `Terrain::steep`
+
+```rust
+pub fn steep(self, made_of: impl Into<SoilAsset>) -> Self
+```
+
+Lay a soil on every cliff: short for `.soil(Soil::new(made_of).steep(30, 42))`.
+
+```rust
+use thrum::prelude::*;
+let _crag = Terrain::from_heights([[0, 0], [0, 9]], 4).steep(SoilAsset::ROCK);
+```
+
+### `Terrain::shore`
+
+```rust
+pub fn shore(self, made_of: impl Into<SoilAsset>) -> Self
+```
+
+Lay a soil along water that stands at height zero, and under it: short for
+`.soil(Soil::new(made_of).below(1.5, 0.5))`.
+
+```rust
+use thrum::prelude::*;
+let _beach = Terrain::from_heights([[-2, 0], [0, 9]], 8).shore(SoilAsset::SAND);
+```
+
+### `Terrain::on`
+
+```rust
+pub fn on(self, layer: Layer) -> Ground
+```
+
+Make this a scene's ground, solid on a layer.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn height(x: Num, z: Num) -> Num { (x + z) / 10 }
+fn slope(scene: &mut Scene) {
+    scene.ground(Terrain::shaped(256, 1, height).on(GROUND));
+}
 ```
 
 ## `thrum::TestGame`
