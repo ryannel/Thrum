@@ -262,8 +262,8 @@ impl Live {
     fn list(&mut self, kit: &Kit, frame: &ContributionFrame, eye: Eye) {
         let mut squares = Vec::new();
         self.lists.clear();
-        let mut list = |key, wanted: &dyn Fn(ShadowBounds) -> bool| {
-            let ranges = [&self.drawn.squares, &self.drawn.walls].map(|drawn| {
+        let mut list = |key, from: [&[_]; 2], wanted: &dyn Fn(ShadowBounds) -> bool| {
+            let ranges = from.map(|drawn| {
                 let count = |len: usize| u32::try_from(len).unwrap_or(0);
                 let first = count(squares.len());
                 let seen = drawn.iter().filter(|(_, bounds)| wanted(*bounds));
@@ -272,14 +272,17 @@ impl Live {
             });
             self.lists.push((key, ranges));
         };
-        list(None, &|bounds| bounds.overlaps_clip(frame.view_proj));
+        let drawn = [&*self.drawn.squares, &*self.drawn.walls];
+        list(None, drawn, &|bounds| bounds.overlaps_clip(frame.view_proj));
+        // What shades nothing in the picture is in none of the ten or so maps.
+        let casting = drawn.map(|drawn| -> Vec<_> {
+            let casts = |bounds| frame.sun_casters.is_none_or(|sun| sun.overlaps(bounds));
+            let casting = drawn.iter().filter(|(_, bounds)| casts(*bounds));
+            casting.copied().collect()
+        });
         for layer in frame.sun_layers.as_slice() {
-            list(Some(layer.key), &|bounds| {
-                layer.overlaps(bounds)
-                    && frame
-                        .sun_casters
-                        .is_none_or(|volume| volume.overlaps(bounds))
-            });
+            let casting = [&*casting[0], &*casting[1]];
+            list(Some(layer.key), casting, &|bounds| layer.overlaps(bounds));
         }
         let land = &self.shown.land;
         #[expect(clippy::cast_precision_loss, reason = "cells are far fewer than 2^24")]
