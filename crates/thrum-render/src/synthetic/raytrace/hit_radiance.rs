@@ -276,7 +276,7 @@ impl HitTable {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        (color, emission): ([f32; 3], [f32; 3]),
+        (color, (emission, lamp)): ([f32; 3], ([f32; 3], bool)),
         normals: Option<&RayNormals>,
     ) {
         let normal_offset = normals.map_or(NO_NORMALS, |n| self.intern_normals(device, queue, n));
@@ -284,7 +284,7 @@ impl HitTable {
             color,
             normal_offset,
             emission,
-            sheet: u32::from(normals.is_some_and(RayNormals::is_sheet)),
+            flags: u32::from(normals.is_some_and(RayNormals::is_sheet)) | u32::from(lamp) << 1,
         });
     }
 
@@ -549,6 +549,7 @@ mod layout_tests {
                 ("color", offset_of!(RayHitRecord, color)),
                 ("normal_offset", offset_of!(RayHitRecord, normal_offset)),
                 ("emission", offset_of!(RayHitRecord, emission)),
+                ("flags", offset_of!(RayHitRecord, flags)),
             ],
         );
         check(

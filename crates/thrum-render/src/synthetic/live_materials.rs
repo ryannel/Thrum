@@ -64,13 +64,14 @@ impl LiveMaterials {
         )
     }
 
-    /// Radiance a ray hit gives off by itself.
-    pub(super) fn emission(&self, material: u32) -> [f32; 3] {
+    /// Radiance a ray hit gives off by itself, and whether that is a lamp's light.
+    pub(super) fn emission(&self, material: u32) -> ([f32; 3], bool) {
         self.uploaded
             .get(material as usize)
-            .map_or([0.0; 3], |material| {
+            .map_or(([0.0; 3], false), |material| {
                 let [red, green, blue, _] = material.emissive_cutoff;
-                [red, green, blue]
+                let lamp = material.flags[0] & MaterialRecord::LAMP != 0;
+                ([red, green, blue], lamp)
             })
     }
 
@@ -111,12 +112,13 @@ impl LiveMaterials {
     }
 }
 
-/// Encode a row this single opaque closure can shade: no flags, no images.
+/// Encode a row this single opaque closure can shade: no flags but a lamp's, no images.
 fn pack(
     material: &MaterialRecord,
     classes: &TextureClasses,
 ) -> Result<[u8; MATERIAL_BYTES], RenderError> {
-    if material.flags != [0; 4] || material.texture_layers != [0; 4] {
+    let [flags, rest @ ..] = material.flags;
+    if flags & !MaterialRecord::LAMP != 0 || rest != [0; 3] || material.texture_layers != [0; 4] {
         return Err(RenderError::UnsupportedSyntheticMaterial);
     }
     Ok(material.pack(classes)?)

@@ -8,7 +8,7 @@ use crate::capabilities::{
     GlobalIlluminationFallback, GlobalIlluminationMethod, GlobalIlluminationRequest, RayProvider,
     RayStructureSelection,
 };
-use glam::{Mat4, Vec3};
+use glam::{Mat3, Mat4, Vec3};
 
 const EXTENT: u32 = 128;
 const RADIUS: f32 = 2.0;
@@ -482,25 +482,58 @@ fn lit_by_its_door(provider: RayProvider, gpu: &crate::test_device::Opened) -> [
     settled
 }
 
-/// A lamp just off a wall lights a small bright spot on it, which one ray in some hundred meets. No
-/// probe may take such a ray for a change: a room where nothing moves stays as it is.
+/// A lamp just off a wall lights a small bright spot on it, and a lamp's own body is as small and as
+/// bright. One ray in some hundred meets either, and no probe may take it for a change: a room where
+/// nothing moves stays as it is.
 #[test]
-fn a_still_room_with_a_lamp_close_to_a_wall_never_flashes_gpu() {
-    for (provider, gpu) in both_ways("a still room with a lamp by its wall") {
-        stays_still(provider, &gpu);
+fn a_still_room_with_lamps_close_to_its_walls_never_flashes_gpu() {
+    for (provider, gpu) in both_ways("a still room with lamps by its walls") {
+        let lamp = |position, radius, candela| SyntheticPointLight {
+            position,
+            radius,
+            candela: [candela; 3],
+            ..SyntheticPointLight::DARK
+        };
+        let two = [[-1.0, 1.8, -2.9], [3.9, 1.8, 0.5]].map(|at| lamp(at, 8.0, 20_000.0));
+        // A flash takes far longer to die away than the four pictures from one reading to the next.
+        stays_still(provider, &gpu, two.to_vec(), 120);
+        // More of them than light what a ray meets, and each has a body.
+        let under_the_ceiling = (0..35_u8).map(|nth| {
+            let [x, z] = [nth % 7, nth / 7].map(f32::from);
+            SyntheticPointLight {
+                body: Mat3::from_diagonal(Vec3::splat(0.04)).to_cols_array_2d(),
+                ..lamp([1.2 * x - 3.6, 2.6, 1.3 * z - 2.6], 3.0, 600.0)
+            }
+        });
+        stays_still(provider, &gpu, under_the_ceiling.collect(), 50);
     }
 }
 
-fn stays_still(provider: RayProvider, gpu: &crate::test_device::Opened) {
+fn stays_still(
+    provider: RayProvider,
+    gpu: &crate::test_device::Opened,
+    lamps: Vec<SyntheticPointLight>,
+    readings: u32,
+) {
     // Eight metres by six, and 2.7 m high.
     let mut scene = base_scene([-3.2, 1.7, 2.6], [1.0, 1.2, -1.5], true);
-    // Neither has a part in this, and 1000 pictures have to be quick.
+    // Neither has a part in this, and hundreds of pictures have to be quick.
     scene.sun_shadows = false;
     scene.ambient_occlusion = AmbientOcclusionRequest::Off;
-    scene.materials = vec![MaterialRecord {
+    let grey = MaterialRecord {
         base_rgba: [0.5, 0.5, 0.5, 1.0],
         ..Default::default()
-    }];
+    };
+    // A body gives the lamp's light evenly from its six faces, and shows a quarter of them.
+    let shine = lamps[0].candela[0] / (6.0 * 0.08 * 0.08 / 4.0);
+    let shining = MaterialRecord {
+        emissive_cutoff: [shine, shine, shine, 0.0],
+        flags: [MaterialRecord::LAMP, 0, 0, 0],
+        ..grey
+    };
+    scene.materials = vec![grey, shining];
+    let bodies = lamps.iter().filter(|lamp| lamp.body != [[0.0; 3]; 3]);
+    let bodies = bodies.map(|lamp| (lamp.position, [0.04; 3], 1));
     scene.instances = [
         ([0.0, -0.1, 0.0], [4.4, 0.1, 3.4]),
         ([0.0, 2.8, 0.0], [4.4, 0.1, 3.4]),
@@ -510,17 +543,12 @@ fn stays_still(provider: RayProvider, gpu: &crate::test_device::Opened) {
         ([4.1, 1.35, 0.0], [0.1, 1.35, 3.0]),
     ]
     .into_iter()
+    .map(|(middle, half)| (middle, half, 0))
+    .chain(bodies)
     .zip(0..)
-    .map(|((middle, half), slot)| cube(slot, 0, middle.into(), half.into()))
+    .map(|((middle, half, material), slot)| cube(slot, material, middle.into(), half.into()))
     .collect();
-    scene.local_lights = [[-1.0, 1.8, -2.9], [3.9, 1.8, 0.5]]
-        .map(|position| SyntheticPointLight {
-            position,
-            radius: 8.0,
-            candela: [20_000.0; 3],
-            ..SyntheticPointLight::DARK
-        })
-        .to_vec();
+    scene.local_lights = lamps;
     let mut room =
         Draw::new(gpu, scene, sky_light(Vec3::new(0.3, -0.9, 0.2), 1.7)).lit_by(provider);
     assert!(room.prepared.probe_volume_stats().is_some());
@@ -538,8 +566,7 @@ fn stays_still(provider: RayProvider, gpu: &crate::test_device::Opened) {
     let brightest = before.iter().copied().fold(0.0, f32::max);
     assert!(brightest > 60.0, "the room is lit: {brightest}");
     let mut worst = 0.0_f32;
-    // 1000 pictures, and every fourth is read: a flash takes far longer to die away.
-    for _ in 0..250 {
+    for _ in 0..readings {
         let now = parts(&room.settle(3));
         worst = now.iter().zip(before).fold(worst, |worst, (now, before)| {
             worst.max((now - before).abs())

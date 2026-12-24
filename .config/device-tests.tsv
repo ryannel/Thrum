@@ -315,7 +315,7 @@ thrum-render	synthetic::tests::motion::metal_perspective_geometry_sky_and_stars_
 thrum-render	synthetic::tests::motion::metal_sky_pan_and_solar_sidereal_phase_match_independent_projection	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::motion::metal_static_jitter_is_zero_at_every_texel_and_motion_control_is_nonzero	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::probe_volume_gpu::a_room_is_lit_at_once_follows_its_door_and_may_be_made_of_planes_gpu	feature:thrum-render:creation-counters, workspace
-thrum-render	synthetic::tests::probe_volume_gpu::a_still_room_with_a_lamp_close_to_a_wall_never_flashes_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::probe_volume_gpu::a_still_room_with_lamps_close_to_its_walls_never_flashes_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::probe_volume_gpu::a_wall_over_stacked_crates_has_no_black_wedge_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_candidate_fallback_draws_on_both_recipes_with_probe_volume_lifecycle_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_does_not_fill_the_depth_behind_a_thin_post	feature:thrum-render:creation-counters, workspace

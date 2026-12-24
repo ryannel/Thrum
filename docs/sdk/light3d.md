@@ -141,6 +141,8 @@ that comes in at its door and is dark once the door is shut. There is nothing to
   cut to another place is lit from its first picture.
 - **Solids, levels, terrain and models stop and colour it.** Walking people, plants and water take it, and
   what is behind them is lit as if they were not there.
+- **The light of sixteen lamps bounces**, the ones that matter most from the camera. Any other lamp lights only
+  what it shines on.
 - **It reaches 80 m from the camera to each side, and 40 m up and down.** Past that the sky lights the shade.
 
 It is the same on every device. Where the hardware traces rays it finds what each lights, and elsewhere, as in

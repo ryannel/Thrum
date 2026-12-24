@@ -25,6 +25,8 @@ struct RayMet {
     front_face: bool,
     // The mesh closes no volume, so its back is no sign of being inside it.
     sheet: bool,
+    // What it gives off is the light of a lamp in there.
+    lamp: bool,
     distance: f32,
     // Of the face, on the side the ray came from.
     normal: vec3<f32>,
@@ -84,16 +86,6 @@ fn ray_hit_lamp_body(lamp: u32) -> mat3x3<f32> {
     );
 }
 
-// Whether a hit is on a lamp's own body, whose light the lamp already gives.
-fn ray_hit_on_lamp(hit_point: vec3<f32>) -> bool {
-    for (var i = 0u; i < ray_hit_config.flags.y; i += 1u) {
-        let offset = hit_point - ray_hit_config.lamps[i * 6u].xyz;
-        let depth = lamp_body_depth(ray_hit_lamp_body(i), offset);
-        if depth > 0.0 && depth <= 1.02 { return true; }
-    }
-    return false;
-}
-
 // The light of the scene's lamps on a hit. Each one in reach costs a shadow ray. `patch_radius` is
 // that of the surface round the hit that the ray stands for. A lamp just off a wall lights a small
 // bright spot, which few rays would find, so its light is spread over the patch: a lamp further
@@ -126,8 +118,9 @@ fn ray_hit_lamp_irradiance(hit_point: vec3<f32>, world_normal: vec3<f32>, patch_
 
 // Trace one closest-hit ray against reflected instances and return the lit
 // physical radiance (unscaled by environment_storage_scale) plus front-face flag,
-// hazed by the air along the ray. A gather of diffuse light does not see the lamps' own bodies,
-// whose light it takes at each hit instead.
+// hazed by the air along the ray. A gather of diffuse light leaves out what a lamp's own body gives
+// off: that light reaches every surface from the lamp itself, and a ray in some hundred that met so
+// small and bright a thing would flash.
 fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, gather: bool) -> RayHitRaw {
     let met = ray_first(origin, direction, reach);
     if !met.hit {
@@ -153,7 +146,7 @@ fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, gat
     let patch_radius = select(0.0, met.distance * RAY_HIT_GATHER_SPREAD, gather);
     let lamps = ray_hit_lamp_irradiance(hit_point, world_normal, patch_radius);
     let surface = met.color * RAY_HIT_INV_PI * (direct + lamps + indirect)
-        + select(vec3<f32>(0.0), met.emission, !gather || !ray_hit_on_lamp(hit_point));
+        + select(met.emission, vec3<f32>(0.0), gather && met.lamp);
     let clip = ray_hit_config.view_proj * vec4<f32>(hit_point, 1.0);
     let aerial_uv = select(
         vec2<f32>(0.5, 0.5),

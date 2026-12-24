@@ -199,8 +199,9 @@ The view is cut into 32 × 18 × 16 cells, and a fragment reads only the lamps o
 reach a cell the strongest stay and the rest are counted as dropped. Up to 4 lamps are sorted on the GPU, more on the
 CPU, with a limit of 4,096 (`synthetic/cluster.rs`). `local_radiance` in `synthetic.wgsl` shades them, and the traced
 and translucent variants edit its text. The 32 that matter most cast shadows from
-[a small map each](../RAY-TRACING/DESIGN.md#lamps-a-small-map-each), which the standard look asks for. A probe's ray is lit
-by sixteen lamps at most. The screen bounce leaves out a lamp's own glowing body, whose light the lamp already gives.
+[a small map each](../RAY-TRACING/DESIGN.md#lamps-a-small-map-each), which the standard look asks for. What a probe's ray
+meets is lit by sixteen lamps at most. Neither such a ray nor the screen bounce takes light from a lamp's own glowing body,
+because the lamp already gives it. A material that is one with its lamp says so (`MaterialRecord::LAMP`).
 
 ### The thin translucent closure
 

@@ -26,7 +26,7 @@ struct RayThing {
     // The mesh's first node.
     shape: u32,
     emission: vec3<f32>,
-    // The rays that see it, then its kind and whether it is a sheet.
+    // The rays that see it, then its kind, whether it is a sheet and whether it is a lamp's body.
     flags: u32,
     // How far out a turned solid is at each height: x² + z² is at most profile · (1, y, y²).
     profile: vec3<f32>,
@@ -39,6 +39,7 @@ const RAY_ITEM: u32 = 0x0fffffffu;
 const RAY_THING_TURNED: u32 = 0x100u;
 const RAY_THING_MESH: u32 = 0x200u;
 const RAY_THING_SHEET: u32 = 0x400u;
+const RAY_THING_LAMP: u32 = 0x800u;
 // On the stack where a ray leaves a mesh. It leads to no node or leaf.
 const RAY_OUT: u32 = 0x7fffffffu;
 const RAY_NOTHING: u32 = 0xffffffffu;
@@ -239,13 +240,14 @@ fn ray_walk(origin: vec3<f32>, direction: vec3<f32>, reach: f32, rays: u32, any:
 fn ray_first(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayMet {
     let path = ray_walk(origin, direction, reach, RAY_HIT_REFLECTED_MASK, false);
     if path.thing == RAY_NOTHING {
-        return RayMet(false, true, false, reach, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
+        return RayMet(false, true, false, false, reach, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
     }
     let rows = ray_things[path.thing].to_shape;
     let facing = path.normal.x * rows[0].xyz + path.normal.y * rows[1].xyz + path.normal.z * rows[2].xyz;
     let normal = normalize(select(facing, -facing, dot(facing, direction) > 0.0));
     let sheet = (ray_things[path.thing].flags & RAY_THING_SHEET) != 0u;
-    return RayMet(true, path.front_face, sheet, path.distance, normal,
+    let lamp = (ray_things[path.thing].flags & RAY_THING_LAMP) != 0u;
+    return RayMet(true, path.front_face, sheet, lamp, path.distance, normal,
         ray_things[path.thing].color, ray_things[path.thing].emission);
 }
 

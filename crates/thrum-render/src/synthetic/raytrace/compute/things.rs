@@ -17,18 +17,28 @@ use crate::records::{RayNode, RayThing};
 const SETTLED: u32 = 60;
 /// The least change that what rests is worth a new tree for, beside an eighth of all there is.
 const MANY: usize = 64;
-/// A thing's kind and whether it is a sheet, in its flags above the rays that see it.
+/// A thing's kind, whether it is a sheet and whether it is a lamp's body, in its flags above the rays
+/// that see it.
 const TURNED: u32 = 1 << 8;
 const MESH: u32 = 2 << 8;
 const SHEET: u32 = 1 << 10;
+const LAMP: u32 = 1 << 11;
 
 /// What a ray that meets a thing learns of its surface.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Look {
     pub(super) color: [f32; 3],
     pub(super) emission: [f32; 3],
+    /// What it gives off is the light of a lamp in there.
+    pub(super) lamp: bool,
     /// Which rays see it, as the instance masks of a hardware structure say.
     pub(super) mask: u8,
+}
+
+impl Look {
+    fn flags(self) -> u32 {
+        u32::from(self.mask) | if self.lamp { LAMP } else { 0 }
+    }
 }
 
 /// What a ray finds in one place.
@@ -52,7 +62,7 @@ impl Thing {
             color: self.look.color,
             shape: address[0],
             emission: self.look.emission,
-            flags: u32::from(self.look.mask) | kind | if shape.sheet { SHEET } else { 0 },
+            flags: self.look.flags() | kind | if shape.sheet { SHEET } else { 0 },
             profile,
             triangles: address[1],
         }
@@ -291,7 +301,7 @@ impl Things {
                 if let Some(leaf) = leaf {
                     let record = &mut self.resting.things[leaf as usize];
                     (record.color, record.emission) = (look.color, look.emission);
-                    record.flags = record.flags & !0xff | u32::from(look.mask);
+                    record.flags = record.flags & !(0xff | LAMP) | look.flags();
                     self.changes.patched.push(leaf);
                 }
             }
@@ -715,6 +725,7 @@ mod tests {
                     let look = Look {
                         color: piece.color,
                         emission: [0.0; 3],
+                        lamp: false,
                         mask: RAY_MASK_OPAQUE,
                     };
                     things.offer(key, &piece.shape, piece.to_world, look);
@@ -775,6 +786,7 @@ mod tests {
         let look = Look {
             color: [1.0; 3],
             emission: [0.0; 3],
+            lamp: false,
             mask: RAY_MASK_OPAQUE,
         };
         let Form::Mesh(vase) = &shapes[0].shape().form else {

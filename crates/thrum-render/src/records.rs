@@ -269,7 +269,7 @@ records! {
     // `count.x` maps, each a place and reach, then the three axes of the lamp's own body, the first
     // with the map's layer beside it.
     LampMapRefresh { count: [u32; 4], maps: [[[f32; 4]; 4]; 32] }
-    RayHitRecord { color: [f32; 3], normal_offset: u32, emission: [f32; 3], sheet: u32 }
+    RayHitRecord { color: [f32; 3], normal_offset: u32, emission: [f32; 3], flags: u32 }
     // `flags.y` counts the lamps, each the three lanes of a `LocalSource` and the three axes of its
     // body.
     RayHitConfig { view_proj: Matrix, flags: [u32; 4], lamps: [[f32; 4]; 96] }

@@ -132,6 +132,7 @@ impl SceneTree {
             if !drawn || !row.casts_shadow() {
                 continue;
             }
+            let (emission, lamp) = scene.live_materials.emission(row.material());
             // Where the last tick put it. Between two ticks nothing in the trees changes then, and
             // no light shows a part of one tick's step.
             things.offer(
@@ -140,7 +141,8 @@ impl SceneTree {
                 Affine3A::from_mat4(Mat4::from_cols_array_2d(&row.current)),
                 Look {
                     color: scene.entity_reflection_color(mesh, row.material()),
-                    emission: scene.live_materials.emission(row.material()),
+                    emission,
+                    lamp,
                     mask: RAY_MASK_OPAQUE,
                 },
             );
@@ -155,6 +157,7 @@ impl SceneTree {
                     Look {
                         color: offered.color,
                         emission: [0.0; 3],
+                        lamp: false,
                         mask: offered.mask,
                     },
                 );

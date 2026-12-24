@@ -456,7 +456,12 @@ impl SceneStructure {
         retired.fill(None);
         if let Some(table) = hit_table.as_mut() {
             for hit in contributed_hits.drain(..) {
-                table.push_instance(device, queue, (hit.color, [0.0; 3]), hit.normals.as_ref());
+                table.push_instance(
+                    device,
+                    queue,
+                    (hit.color, ([0.0; 3], false)),
+                    hit.normals.as_ref(),
+                );
             }
             if let Some(hr) = &scene.hit_radiance {
                 let view = scene.pending_view.as_ref().unwrap_or(&scene.view_sample);

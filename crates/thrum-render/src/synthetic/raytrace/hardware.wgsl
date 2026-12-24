@@ -7,11 +7,13 @@ struct RayHitRecord {
     color: vec3<f32>,
     normal_offset: u32,
     emission: vec3<f32>,
-    // One where the mesh closes no volume, so its back is no sign of being inside it.
-    sheet: u32,
+    // RAY_HIT_SHEET and RAY_HIT_LAMP.
+    flags: u32,
 }
 
 const RAY_HIT_NO_NORMALS: u32 = 0xffffffffu;
+const RAY_HIT_SHEET: u32 = 1u;
+const RAY_HIT_LAMP: u32 = 2u;
 
 fn ray_hit_unpack_normal(packed: u32) -> vec3<f32> {
     let oct = unpack2x16snorm(packed);
@@ -61,11 +63,13 @@ fn ray_first(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayMet {
     while rayQueryProceed(&query) {}
     let hit = rayQueryGetCommittedIntersection(&query);
     if hit.kind == RAY_QUERY_INTERSECTION_NONE {
-        return RayMet(false, true, false, reach, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
+        return RayMet(false, true, false, false, reach, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
     }
     let record = ray_hit_records[hit.instance_index];
     let surface = ray_hit_surface(hit, record.normal_offset, direction);
-    return RayMet(true, surface.front_face, record.sheet != 0u, hit.t, surface.normal, record.color, record.emission);
+    let sheet = (record.flags & RAY_HIT_SHEET) != 0u;
+    let lamp = (record.flags & RAY_HIT_LAMP) != 0u;
+    return RayMet(true, surface.front_face, sheet, lamp, hit.t, surface.normal, record.color, record.emission);
 }
 
 // Metal cannot assign a ray query again, so each ray has a call of its own.
