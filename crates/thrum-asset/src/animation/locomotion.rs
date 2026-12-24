@@ -383,6 +383,9 @@ pub struct LocomotionParts {
     pub stances: Vec<StanceRecord>,
     /// The named activities.
     pub activities: Vec<ActivityRecord>,
+    /// The way the body faces and its gaits travel, level and of unit length. Without one it is
+    /// joint 0's rest turn of `+X`.
+    pub forward: Option<[f32; 3]>,
 }
 
 /// An admitted locomotion set.
@@ -403,6 +406,7 @@ pub struct LocomotionSet {
     links: Vec<LoopLink>,
     stances: Option<Range<usize>>,
     activities: Option<Range<usize>>,
+    forward: Option<[f32; 3]>,
     /// Each set's idle and travelling gaits, slowest first; the default set first.
     sets: Vec<SetLoops>,
     /// Every travelling gait of every set, in loop order: the matching table's order.
@@ -513,6 +517,10 @@ impl LocomotionSet {
         {
             return Err(bad("locomotion look chain"));
         }
+        let forward = c.slice_or_empty::<[f32; 3]>(*b"FRWD")?.first().copied();
+        if forward.is_some_and(|[x, y, z]| y != 0.0 || !((x.hypot(z) - 1.0).abs() < 1e-3)) {
+            return Err(bad("locomotion forward"));
+        }
         let texture = c
             .range_or_empty::<[[f32; 4]; 4]>(*b"PTEX")?
             .filter(|r| !r.is_empty());
@@ -554,6 +562,7 @@ impl LocomotionSet {
             links,
             stances,
             activities,
+            forward,
             sets,
             travel,
         })
@@ -636,24 +645,31 @@ impl LocomotionSet {
             feet: u32::try_from(parts.legs.len()).unwrap_or(u32::MAX),
             idle: parts.idle.unwrap_or(u32::MAX),
         };
-        write(
-            LOCOMOTION_MAGIC,
-            &[
-                section(*b"BIND", &[parts.binding]),
-                section(*b"META", &[meta]),
-                section(*b"LOOP", &parts.loops),
-                section(*b"POSE", &parts.poses),
-                section(*b"CNTC", &parts.contacts),
-                section(*b"MTCH", &parts.matching),
-                section(*b"LEGS", &parts.legs),
-                section(*b"BEND", &parts.bends),
-                section(*b"LOOK", &parts.look),
-                section(*b"LINK", &parts.links),
-                section(*b"STAN", &parts.stances),
-                section(*b"ACTV", &parts.activities),
-                section(*b"PTEX", &parts.matrices),
-            ],
-        )
+        let mut sections = vec![
+            section(*b"BIND", &[parts.binding]),
+            section(*b"META", &[meta]),
+            section(*b"LOOP", &parts.loops),
+            section(*b"POSE", &parts.poses),
+            section(*b"CNTC", &parts.contacts),
+            section(*b"MTCH", &parts.matching),
+            section(*b"LEGS", &parts.legs),
+            section(*b"BEND", &parts.bends),
+            section(*b"LOOK", &parts.look),
+            section(*b"LINK", &parts.links),
+            section(*b"STAN", &parts.stances),
+            section(*b"ACTV", &parts.activities),
+            section(*b"PTEX", &parts.matrices),
+        ];
+        if let Some(forward) = &parts.forward {
+            sections.push(section(*b"FRWD", std::slice::from_ref(forward)));
+        }
+        write(LOCOMOTION_MAGIC, &sections)
+    }
+
+    /// The way the body faces and its gaits travel, if the set says.
+    #[must_use]
+    pub fn forward(&self) -> Option<[f32; 3]> {
+        self.forward
     }
 
     /// Skin matrices in row order. Each loop starts at its first frame and wraps

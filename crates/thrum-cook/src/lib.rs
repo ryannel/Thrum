@@ -19,6 +19,7 @@ mod cooker;
 pub mod demo;
 mod document;
 mod face;
+mod figure;
 mod font;
 pub mod inspect;
 pub mod lightmap;

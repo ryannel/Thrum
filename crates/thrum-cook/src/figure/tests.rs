@@ -1,0 +1,203 @@
+//! What is found in a model by its clips' names and its skeleton's shape.
+
+use std::path::Path;
+
+use glam::{Quat, Vec3};
+use thrum_asset::animation::LoopRole;
+use thrum_test_support::Scratch;
+
+use super::{Use, chosen, used_for};
+use crate::demo::{Keys, ModelWriter, Node, Part};
+use crate::material::Model;
+use crate::rig::Gaits;
+
+#[test]
+fn a_clip_is_known_by_its_name_however_a_tool_writes_it() {
+    let known = [
+        ("Idle", Use::Idle),
+        ("idle_loop", Use::Idle),
+        ("Armature|Walk", Use::Gait(0)),
+        ("Walking_A", Use::Gait(0)),
+        ("WalkFwd_Loop", Use::Gait(0)),
+        ("Jog Fwd Loop", Use::Gait(1)),
+        ("Running_A", Use::Gait(2)),
+        ("SPRINT", Use::Gait(3)),
+        ("Gallop", Use::Gait(6)),
+    ];
+    for (name, kind) in known {
+        assert_eq!(used_for(name).map(|(kind, _)| kind), Some(kind), "{name}");
+    }
+    for name in [
+        "Walk_Formal",
+        "Walk_Back",
+        "Crouch_Idle",
+        "Idle_Sad",
+        "Turn_Left",
+        "",
+    ] {
+        assert_eq!(used_for(name), None, "{name}");
+    }
+    let names = ["Walk_B", "Wave", "Idle", "Walk_A", "Run"];
+    assert_eq!(
+        chosen(names.into_iter()).expect("an idle and gaits"),
+        [(2, Use::Idle), (3, Use::Gait(0)), (4, Use::Gait(2))]
+    );
+    assert_eq!(chosen(["Idle", "Wave"].into_iter()), None);
+    assert_eq!(chosen(["Walk", "Run"].into_iter()), None);
+}
+
+/// Two legs of straight bones under hips. The walk swings them from the hip, and bends the knee
+/// of the one in the air. The model's front
+/// is `front`, its feet are called `foot`, and `travel` of its walk's stride is in the hips.
+fn walker(front: Vec3, foot: &str, travel: f32) -> ModelWriter {
+    const TOP: f32 = 0.9;
+    let mut model = ModelWriter::default();
+    let hips = model.node(Node::new("hips", None, [0.0, TOP, 0.0]));
+    model.part(Part::cuboid([0.0, 0.3, 0.0], [0.2, 0.3, 0.1]), None);
+    let side = Vec3::Y.cross(front);
+    let mut thighs = Vec::new();
+    for (end, sign) in [("l", 1.0), ("r", -1.0)] {
+        let at = side * 0.1 * sign;
+        let thigh = model.node(Node::new(&format!("a_{end}"), Some(hips), at.to_array()));
+        let shin = model.node(Node::new(
+            &format!("b_{end}"),
+            Some(thigh),
+            [0.0, -0.45, 0.0],
+        ));
+        let foot = Node::new(&format!("{foot}_{end}"), Some(shin), [0.0, -0.45, 0.0]);
+        let foot = model.node(foot);
+        model.part(Part::cuboid([0.0; 3], [0.05, 0.02, 0.05]), None);
+        // A part is a bone once a clip moves it.
+        let still = || Keys::Turn(vec![Quat::IDENTITY.to_array(); 2]);
+        model.animate("Walk", foot, &[0.0, 1.0], still());
+        thighs.push((thigh, shin, sign));
+    }
+    // On the ground a straight leg goes back evenly, and through the air it comes forward.
+    let across = front.cross(Vec3::Y);
+    let steps = 24_u8;
+    let times: Vec<f32> = (0..=steps).map(|step| f32::from(step) / 24.0).collect();
+    let reach = 0.3_f32;
+    let angle = |at: f32| {
+        let at = at.rem_euclid(1.0);
+        let along = if at < 0.5 {
+            1.0 - 4.0 * at
+        } else {
+            4.0 * at - 3.0
+        };
+        (along * reach / TOP).asin()
+    };
+    for (thigh, shin, sign) in &thighs {
+        let phase = if *sign > 0.0 { 0.0 } else { 0.5 };
+        let turns = |scale: f32| {
+            let turn = |time: &f32| {
+                let turn = Quat::from_axis_angle(across, scale * angle(time + phase));
+                turn.to_array()
+            };
+            Keys::Turn(times.iter().map(turn).collect())
+        };
+        let bend = |time: &f32| {
+            let air = (time + phase).rem_euclid(1.0) * 2.0 - 1.0;
+            let bent = (air.max(0.0) * std::f32::consts::PI).sin().max(0.0);
+            Quat::from_axis_angle(across, -bent).to_array()
+        };
+        model.animate(
+            "Walk",
+            *shin,
+            &times,
+            Keys::Turn(times.iter().map(bend).collect()),
+        );
+        model.animate("Walk", *thigh, &times, turns(1.0));
+        model.animate("Idle", *thigh, &times, turns(0.0));
+    }
+    let stride = 4.0 * reach;
+    let carried = times.iter().map(|time| {
+        let along = front * stride * travel * *time;
+        (Vec3::Y * TOP + along).to_array()
+    });
+    model.animate("Walk", hips, &times, Keys::Move(carried.collect()));
+    model
+}
+
+fn gaits(model: &ModelWriter) -> Option<Gaits> {
+    let root = Scratch::new("figure");
+    let path = root.join("person.glb");
+    model.write_glb(&path).expect("write");
+    let bytes = std::fs::read(&path).expect("read");
+    let model = Model::read(Path::new(""), &path, &bytes).expect("glTF");
+    crate::rig::gaits(&path, &model.clips).expect("cooks")
+}
+
+#[test]
+fn legs_stride_and_front_are_found_whatever_the_model_calls_them_and_faces() {
+    for (front, foot, travel) in [
+        (Vec3::Z, "foot", 0.0),
+        (Vec3::NEG_Z, "foot", 0.0),
+        (Vec3::X, "c", 0.0),
+        // A walk that goes somewhere is played on the spot.
+        (Vec3::Z, "c", 1.0),
+    ] {
+        let found = gaits(&walker(front, foot, travel)).expect("an idle and a walk");
+        assert_eq!(found.missing, None, "{front} {foot} {travel}");
+        let set = &found.set;
+        assert_eq!(set.forward, Some(front.to_array()), "{foot} {travel}");
+        let legs: Vec<_> = set.legs.iter().map(|leg| leg.name().to_owned()).collect();
+        assert_eq!(legs, [format!("{foot}_l"), format!("{foot}_r")]);
+        let walk = set.loops.iter().find(|l| l.role() == LoopRole::Travel);
+        let walk = walk.expect("a gait");
+        assert!((walk.cover - 1.2).abs() < 0.05, "{front}: {}", walk.cover);
+        let pace = found.pace("Walk").expect("the gait's pace");
+        assert!((pace - 1.2).abs() < 0.05, "{pace}");
+        assert_eq!(found.pace("Idle"), None);
+    }
+}
+
+#[test]
+fn a_model_without_legs_says_so_and_still_stands() {
+    let mut snake = ModelWriter::default();
+    let body = snake.node(Node::new("body", None, [0.0, 0.1, 0.0]));
+    snake.part(Part::cuboid([0.0; 3], [0.1, 0.1, 0.5]), None);
+    let still = || Keys::Move(vec![[0.0, 0.1, 0.0], [0.0, 0.2, 0.0]]);
+    snake.animate("Idle", body, &[0.0, 1.0], still());
+    snake.animate("Walk", body, &[0.0, 1.0], still());
+    let found = gaits(&snake).expect("named like a figure");
+    assert!(
+        found
+            .missing
+            .expect("a reason")
+            .contains("no legs were found")
+    );
+    assert!(found.set.legs.is_empty());
+}
+
+/// The third-person template's hero, which `person.py` writes.
+#[test]
+fn the_template_s_person_walks_and_runs_with_her_feet_still_on_the_ground() {
+    let assets = "../../tools/thrum-cli/templates/3d/assets/person.glb";
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(assets);
+    let bytes = std::fs::read(&path).expect("person.glb");
+    let model = Model::read(Path::new(""), &path, &bytes).expect("glTF");
+    let found = crate::rig::gaits(&path, &model.clips)
+        .expect("cooks")
+        .expect("gaits");
+    assert_eq!(found.missing, None);
+    assert_eq!(found.set.forward, Some([0.0, 0.0, 1.0]));
+    let near = |name, pace: f32| {
+        let found = found.pace(name).expect(name);
+        assert!(
+            (found - pace).abs() < 0.03 * pace,
+            "{name}: {found}, not {pace}"
+        );
+    };
+    near("Walk", 1.45 / 1.02);
+    near("Run", 5.0);
+    for (index, record) in found.set.loops.iter().enumerate() {
+        for contact in &found.set.contacts[2 * index..][..2] {
+            let least = match record.name() {
+                "Idle" => 1.0,
+                "Walk" => 0.24,
+                _ => 0.1,
+            };
+            assert!(contact.duty() >= least, "{}: {contact:?}", record.name());
+        }
+    }
+}

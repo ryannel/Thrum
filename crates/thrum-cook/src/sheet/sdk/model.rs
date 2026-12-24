@@ -1,4 +1,5 @@
-//! A game's models in the catalog: each glTF file with the box it fills at rest and its clips.
+//! A game's models in the catalog: each glTF file with the box it fills at rest, its clips, and
+//! how fast its gaits go.
 
 use std::{
     collections::BTreeMap,
@@ -96,23 +97,33 @@ pub(crate) fn listed(
 
 fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookError> {
     let bytes = std::fs::read(path)?;
-    let (model, size) = guarded(|| {
+    let (model, size, gaits) = guarded(|| {
         let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
         let size = crate::mesh::measure(path, &model)?;
-        Ok((model, size))
+        let gaits = crate::rig::gaits(path, &model.clips)?;
+        Ok((model, size, gaits))
     })?;
     let clips: Vec<Value> = model
         .clips
         .iter()
         .zip(size.seconds)
-        .map(|(clip, seconds)| json!({"name": clip.name, "seconds": short(seconds)}))
+        .map(|(clip, seconds)| {
+            let mut record = json!({"name": clip.name, "seconds": short(seconds)});
+            if let Some(pace) = gaits.as_ref().and_then(|gaits| gaits.pace(&clip.name)) {
+                record["pace"] = json!(short(pace));
+            }
+            record
+        })
         .collect();
-    let record = json!({
+    let mut record = json!({
         "model": name,
         "low": size.low.map(short),
         "high": size.high.map(short),
         "clips": clips,
     });
+    if let Some(reason) = gaits.and_then(|gaits| gaits.missing) {
+        record["no_figure"] = json!(reason);
+    }
     Ok((record, model))
 }
 
