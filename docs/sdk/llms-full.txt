@@ -18925,7 +18925,7 @@ off the [`Terrain`], or where the scene has none.
 ```rust
 use thrum::prelude::*;
 fn grip(level: Level3d, wheel: Vec3) -> Num {
-    if level.soil_at(wheel) == Some(SoilAsset::MUD) { num(0.5) } else { num(1) }
+    if level.soil_at(wheel) == Some(SoilAsset::MUD) { num(0.5) } else { num(1.0) }
 }
 ```
 

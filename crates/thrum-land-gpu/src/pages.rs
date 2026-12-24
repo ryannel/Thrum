@@ -123,8 +123,8 @@ pub(crate) fn sizes(land: &Land) -> [usize; 2] {
 
 /// The most pages of one level nearer to an eye than so many of their sides, wherever it stands.
 fn most_within(sides: f32) -> usize {
-    // It stands in one of eight by eight parts of a page, half a part's diagonal from its middle at
-    // most. The parts of one quarter are those of the others, turned over.
+    // It stands in one of eight by eight parts of a page, at most half a part's diagonal from the
+    // part's middle. The parts of one quarter are those of the others, turned over.
     const PART: f32 = 1.0 / 8.0;
     /// Pages along a line to count, for the longest lens.
     const FAR: i32 = 12;
@@ -674,7 +674,6 @@ mod tests {
     fn a_kilometre_is_held_whole_and_a_larger_land_as_far_as_there_is_room() {
         let through = |cells| Pages::new(flat([cells; 2])).longest;
         assert!((through(1_024) - LONGEST).abs() < f32::EPSILON);
-        println!("{} {}", through(1_536), through(2_048));
         // Two kilometres are drawn as finely through a lens of 47 degrees as through a longer one.
         assert!((0.7..0.8).contains(&through(2_048)));
     }
