@@ -754,3 +754,28 @@ fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
         }
     }
 }
+
+#[test]
+fn only_a_sky_of_banks_closes_far_off() {
+    let sky = |deck| Type {
+        base: 1600.0,
+        depth: [700.0, 1900.0],
+        liquid_water: 0.000_33,
+        droplet_radius: 0.000_011,
+        deck,
+        profile: [0.45, 0.33],
+    };
+    assert_eq!(
+        far_banks(sky(0.0), 1.0),
+        0.0,
+        "heaps keep blue sky between them"
+    );
+    assert_eq!(
+        far_banks(sky(0.82), 0.3),
+        0.0,
+        "a few banks leave the horizon open"
+    );
+    assert_eq!(far_banks(sky(0.82), 0.9), 1.0, "broken banks close it");
+    let closing = [0.6, 0.65, 0.7].map(|deck| far_banks(sky(deck), 1.0));
+    assert!(closing.is_sorted() && closing[0] > 0.0 && closing[2] < 1.0);
+}

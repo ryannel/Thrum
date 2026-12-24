@@ -142,7 +142,8 @@ pub(crate) struct Uniform {
     /// The camera of the history's submission, for matching retained surface stops.
     previous_camera: [f32; 4],
     /// The share of sunlight the clouds return, the samples in which a step doubles, then the
-    /// share of a clear day's light that the ground is expected to get.
+    /// share of a clear day's light that the ground is expected to get, and the share of a far sky's
+    /// gaps that banks close.
     look: [f32; 4],
 }
 
@@ -979,16 +980,19 @@ impl Layer {
     }
 
     fn look(&self, kind: Type, coverage: f64, mean_cosine: f64, sun_y: f64) -> [f32; 4] {
-        let ground = match self.deck_light {
-            DeckLight::Own => 1.0,
-            DeckLight::Shared => ground_share(kind, coverage, mean_cosine, sun_y),
+        let (ground, banks) = match self.deck_light {
+            DeckLight::Own => (1.0, 0.0),
+            DeckLight::Shared => (
+                ground_share(kind, coverage, mean_cosine, sun_y),
+                far_banks(kind, coverage),
+            ),
         };
         #[expect(
             clippy::cast_precision_loss,
             reason = "a percentage and a sample count fit a float"
         )]
         let [sunlight, lengthen] = [self.quality.sunlight, self.quality.lengthen].map(|n| n as f32);
-        [sunlight / 100.0, lengthen, ground, 0.0]
+        [sunlight / 100.0, lengthen, ground, banks]
     }
 
     pub(crate) fn set_overlay_cadence(&mut self, slices: u32) {
@@ -1029,6 +1033,20 @@ fn ground_share(kind: Type, coverage: f64, mean_cosine: f64, sun_y: f64) -> f32 
     let turned = (1.0 - mean_cosine) * kind.extinction() * depth;
     let through = (2.0 / 3.0 + sun_y.max(0.0)) / (4.0 / 3.0 + turned);
     (1.0 - coverage.clamp(0.0, 1.0) * kind.deck * (1.0 - through.min(1.0))) as f32
+}
+
+/// How far the banks of this sky close the gaps between them where a view passes many: not at all for
+/// heaps, or where little of the sky is cloud.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a share narrows to a shader float"
+)]
+fn far_banks(kind: Type, coverage: f64) -> f32 {
+    let ease = |low: f64, high: f64, at: f64| {
+        let share = ((at - low) / (high - low)).clamp(0.0, 1.0);
+        share * share * (3.0 - 2.0 * share)
+    };
+    (ease(0.55, 0.75, kind.deck) * ease(0.4, 0.8, coverage)) as f32
 }
 
 #[expect(

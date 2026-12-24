@@ -87,9 +87,13 @@ fn cloud_heap_source(point: vec3<f32>, world: vec3<f32>, solar: vec3<f32>, phase
 }
 
 // How far this sky's cloud is a deck. The last heaps of a sky that closes into banks are lit with them.
+// A low Sun shines under a broken deck and in at its gaps, so its banks have a heap's light too.
 fn cloud_deck_share(share: f32) -> f32 {
     if !SHARED_LIGHT { return share; }
-    return mix(share, 1.0, smoothstep(0.7, 0.8, cloud.physical.z));
+    let deck = mix(share, 1.0, smoothstep(0.7, 0.8, cloud.physical.z));
+    let low = 1.0 - smoothstep(0.05, 0.25, atmosphere.sun_lux.y);
+    let gaps = 1.0 - smoothstep(0.88, 0.95, cloud.physical.z);
+    return deck * (1.0 - 0.6 * low * gaps);
 }
 
 // A deck as it is drawn. Its thickness varies over the billows, a storm's the most, and thin parts
@@ -97,12 +101,13 @@ fn cloud_deck_share(share: f32) -> f32 {
 fn cloud_drawn_deck(solar: vec3<f32>, phases: vec3<f32>, column: vec2<f32>, up: f32, transmission: f32) -> vec3<f32> {
     let total = column.x + column.y;
     let banks = 1.0 - smoothstep(0.85, 0.95, cloud.physical.z);
-    let relief = max(mix(0.5, 0.95, smoothstep(4.0, 20.0, (1.0 - cloud.erosion.z) * total)), banks);
+    let relief = max(mix(0.6, 0.95, smoothstep(4.0, 20.0, (1.0 - cloud.erosion.z) * total)), banks);
     let lobe = 0.44 * cloud_sample_billow.x + 0.38 * cloud_sample_billow.y + 0.18 * cloud_sample_billow.z;
     let rim = mix(1.0, clamp(total / 12.0, 0.2, 2.5), banks);
-    let thickness = rim * exp(relief * (0.5 - smoothstep(0.14, 0.86, lobe)));
-    let depths = cloud_deck_depths(column * thickness, up, transmission);
-    return cloud_deck_source(solar, phases, depths, cloud_ground, up);
+    let height = smoothstep(0.14, 0.86, lobe) - 0.5;
+    let depths = cloud_deck_depths(column * rim * exp(-relief * height), up, transmission);
+    // Under a high Sun a thin deck gives the same light at every thickness, and its folds still show.
+    return cloud_deck_source(solar, phases, depths, cloud_ground, up) * (1.0 + 0.3 * height);
 }
 
 // The air before a cloud. Under a closed deck it has no light of its own but the deck's and the
@@ -115,6 +120,15 @@ fn cloud_air(world: vec3<f32>, uv: vec2<f32>) -> EnvironmentAerial {
     let under = 0.54 / PI * environment_light.horizontal_irradiance.rgb * (1.0 - air.transmission);
     air.scatter = mix(air.scatter, under, smoothstep(0.8, 1.0, cover));
     return air;
+}
+
+// Far off, one bank of a broken deck stands behind the gap in another. The coarse levels that a far
+// view reads leave the gaps open, and a low Sun shows them as rows of bright dashes. This is what
+// closes them: a bank with this share of the view at this distance, and none near by.
+fn cloud_far_banks(camera: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
+    if !SHARED_LIGHT || cloud.look.w == 0.0 || ray.y <= 0.0 || camera.y >= cloud.heights.x { return vec2(0.0); }
+    let distance = (mix(cloud.heights.x, cloud.heights.y, 0.3) - camera.y) / ray.y;
+    return vec2(distance, 0.98 * cloud.look.w * smoothstep(10000.0, 26000.0, distance));
 }
 
 // The world of a march is flat, and a round one brings its deck down to the horizon. A view just

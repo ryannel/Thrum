@@ -35,6 +35,8 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), SURFACE_STOPS);
     let clip=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
     let camera=atmosphere.camera_altitude.xyz;let ray=cloud_march_ray(normalize(clip.xyz/clip.w-camera),camera);
+    // A sky pixel below the horizon shows land in clear daylight, which this sky does not give it.
+    let beyond_land = select(1.0, cloud_ground_share(), ray.y < 0.0);
     let uv_y = uv + vec2(0.0, 1.0 / f32(size.y));
     let clip_y = cloud.inverse_raster * vec4(uv_y * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
     let ray_y = normalize(clip_y.xyz / clip_y.w - camera);
@@ -52,6 +54,9 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     if SURFACE_STOPS && !sparse_stops {
         begin = max(begin, GROUND_RAMP_START_M);
     }
+    let banks = cloud_far_banks(camera, ray);
+    // Nothing shows behind the banks that close the view, and these are the longest rays.
+    if banks.y > 0.9 { end = min(end, banks.x); }
     let cloud_interval=vec2(begin,end);
     let fog = ground_interval(camera,ray,cloud.heights.w);
     let fog_interval = vec2(max(fog.x, GROUND_RAMP_START_M), fog.y);
@@ -66,13 +71,14 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     var stops: array<CloudStop, 4>;
     if begin >= end && sparse_stops {
         if all_sky {
-            textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, 1.0));
+            textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, beyond_land));
             textureStore(front, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, -1.0));
         } else if all(depths > vec4(0.0)) {
             textureStore(front, vec2<i32>(texel), 0, vec4(-1.0, 0.0, 0.0, 0.0));
         } else {
             for (var slot = 0u; slot < 4u; slot++) {
-                textureStore(transport, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, 1.0));
+                let open = select(1.0, beyond_land, depths[slot] == 0.0);
+                textureStore(transport, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, open));
                 textureStore(front, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, 0.0));
             }
         }
@@ -98,14 +104,14 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     }
     if begin >= end && sparse_stops {
         if all_sky {
-            textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, 1.0));
+            textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, beyond_land));
             textureStore(front, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, -1.0));
         } else if all(depths > vec4(0.0)) {
             textureStore(front, vec2<i32>(texel), 0, vec4(-1.0, 0.0, 0.0, 0.0));
         } else {
             for (var slot = 0u; slot < 4u; slot++) {
                 let stop = select(distances[slot] * 0.001, 0.0, sky[slot]);
-                textureStore(transport, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, 1.0));
+                textureStore(transport, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, select(1.0, beyond_land, sky[slot])));
                 textureStore(front, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, stop));
             }
         }
@@ -484,19 +490,29 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
         }
         distance = select(distance + step, fine_end, fine && remaining == 0u);
     }
+    let front_distance = weighted / max(opacity, 1e-10);
+    total = cloud_then(total, cloud_air_part(part, part_weighted, part_mass, camera, ray, uv));
+    var beyond = CloudStop(total, front_distance, opacity);
+    if banks.y > 0.0 {
+        cloud_sample_billow = vec3(0.5);
+        let source = cloud_drawn_deck(sun_top, phase, vec2(12.0), ray.y, 1.0);
+        let bank = CloudTransport(source * banks.y, 1.0 - banks.y, -log(1.0 - banks.y));
+        let amount = total.transmittance * banks.y;
+        beyond.front = (weighted + amount * banks.x) / max(opacity + amount, 1e-10);
+        beyond.opacity += amount;
+        beyond.transport = cloud_then(total, cloud_air_part(bank, banks.x, 1.0, camera, ray, uv));
+    }
+    beyond.transport.transmittance *= beyond_land;
     if per_pixel {
-        let final_stop = cloud_stop(CloudTracePart(total, part, weighted, opacity, part_weighted, part_mass),
-                                    camera, ray, uv);
         for (var slot = 0u; slot < 4u; slot++) {
-            var stop = final_stop;
+            var stop = CloudStop(total, front_distance, opacity);
+            if sky[slot] { stop = beyond; }
             if stored[slot] { stop = stops[slot]; }
             cloud_write_stop(vec2<i32>(texel), i32(slot), stop, samples, select(distances[slot] * 0.001, 0.0, sky[slot]));
         }
     } else {
-        let front_distance = weighted / max(opacity, 1e-10);
-        total = cloud_then(total, cloud_air_part(part, part_weighted, part_mass, camera, ray, uv));
-        let value = vec4(total.scattering * environment_storage_scale(), total.transmittance);
+        let value = vec4(beyond.transport.scattering * environment_storage_scale(), beyond.transport.transmittance);
         textureStore(transport, vec2<i32>(texel), 0, value);
-        textureStore(front, vec2<i32>(texel), 0, vec4(front_distance * 0.001, opacity, f32(samples), select(1.0, -1.0, all_sky)));
+        textureStore(front, vec2<i32>(texel), 0, vec4(beyond.front * 0.001, beyond.opacity, f32(samples), select(1.0, -1.0, all_sky)));
     }
 }

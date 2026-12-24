@@ -187,8 +187,14 @@ deck. Before, each reader had its own light, and a card got a fifth of what the 
   (`environment_clear_sky_light`). The ground gives back only the share of daylight that this sky lets through.
 - The relief is thickness: billows make the deck thicker and thinner, so a deck has shape without a second light. A
   storm's varies most, and a bank in a broken deck is brighter at its rim.
+- A low Sun shines under a broken deck and in at its gaps, so there its banks take part of a heap's light
+  (`cloud_deck_share`).
 - The deck comes down to the horizon, and under a closed one the haze has the deck's colour. The clear sky once showed
   below the last clouds as a bright band.
+- Past 10 km a broken deck closes, because one bank stands behind the gap in another (`cloud_far_banks`). The coarse
+  levels leave those gaps open, and a low Sun showed them as rows of bright dashes. The rays there are the longest of a
+  picture, and they now end at the banks that close them.
+- Land below the horizon is drawn in clear daylight, and the view gives it the share that this sky lets through.
 
 ### Local light is cached where it lies
 
