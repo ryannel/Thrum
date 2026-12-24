@@ -22,6 +22,7 @@
 //! offsets the entity's committed transform.
 
 mod body;
+pub mod cloth;
 mod face;
 mod ground;
 mod inertial;

@@ -201,7 +201,9 @@ impl Cooker {
     }
 
     /// The jobs of a model that has clips: `<name>#skeleton`, `<name>#skin`, one
-    /// `<name>#clip.<clip>` for each, and `<name>#figure` when they are named for walking. They publish together, so their names are returned.
+    /// `<name>#clip.<clip>` for each, `<name>#figure` when they are named for walking and one
+    /// `<name>#cloth.<mesh>` for each mesh named for cloth on such a model. They publish together,
+    /// so their names are returned.
     pub(super) fn plan_rig(
         &self,
         name: &str,
@@ -237,7 +239,14 @@ impl Cooker {
                     ModelPart::Rig,
                 )
             }),
-        );
+        )
+        .chain(model.cloths.iter().enumerate().map(|(index, cloth)| {
+            (
+                format!("#cloth.{cloth}"),
+                ProductKind::ClothRig,
+                ModelPart::Cloth(index),
+            )
+        }));
         let quality = self.config.quality;
         let mut family = Vec::with_capacity(3 + model.clips.len());
         for (suffix, kind, part) in parts {
@@ -246,6 +255,10 @@ impl Cooker {
             let mut which = format!("rig {}{suffix}", crate::rig::VERSION);
             if kind == ProductKind::LocomotionSet {
                 which = format!("{which} {}", crate::figure::VERSION);
+            }
+            if kind == ProductKind::ClothRig {
+                let gaits = crate::figure::VERSION;
+                which = format!("{which} {gaits} {}", crate::cloth::VERSION);
             }
             let which = PathBuf::from(which);
             inputs.push((which, inputs[0].1));

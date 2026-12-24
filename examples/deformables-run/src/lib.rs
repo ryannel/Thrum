@@ -1,306 +1,220 @@
-//! Cross-target conformance and cost runner for `thrum-deformables`.
+//! Replays the template's cloak on one recorded run of poses, for a digest that is the same on every
+//! machine, and times it.
+//!
+//! `tests/fixtures/deformables/cloak.bin` has the two nets and, for each tick, where the limbs and
+//! the held points were. `thrum-animation`'s test `cloak::record` writes it in the order [`Reader`]
+//! reads it here: places in 8,192ths of a metre, numbers of things in `u32` or `u16`, the rest `f32`.
+
+mod costs;
 
 use std::fmt::Write;
-use std::hint::black_box;
-#[cfg(not(target_arch = "wasm32"))]
-use std::time::Instant;
 
-use serde_json::{Value, json};
-use thrum_core::WorldEpoch;
-use thrum_core::profile::Number as N;
+use thrum_core::profile::{Digest, Number, StateEncode as _};
 use thrum_deformables::{
-    ConstraintKind, DEFAULT_SUBSTEPS, DeformableGame, DeformableWorld, FixtureTick, ParticleId,
-    StepConfig,
-    fixtures::{
-        BLOCK_CELLS, BLOCK_PRESS_TICKS, FIXTURE_TICKS, STRAND_PARTICLES, block_config,
-        block_level_for_tick, block_thickness, build_block, build_block_sized, build_patch,
-        build_patch_sized, build_strand, build_strand_sized, patch_config, strand_config,
-        total_volume,
-    },
+    COARSE_PACE, Cloth, FULL_PACE, Fabric, Length, Limb, Net, NetParts, Wearer, Went,
 };
-use thrum_sim3d::{FixedLevel, FixedPrimitive, Vector3 as V};
+use thrum_sim3d::Vector3;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::wasm_bindgen;
-#[cfg(target_arch = "wasm32")]
-use web_time::Instant;
 
-fn step_fixture(
-    name: &str,
-    world: DeformableWorld,
-    config: StepConfig,
-    static_level: Option<FixedLevel>,
-    stage_builder: Option<fn(u32) -> FixedLevel>,
-    output: &mut String,
-) {
-    let (mut runtime, mut game, mut candidate) =
-        DeformableGame::new_runtime(WorldEpoch(1), world, config, static_level, stage_builder)
-            .expect("fixture runtime");
-    runtime.publish_initial(&mut game, &mut candidate);
+pub use costs::costs;
 
-    for tick in 1..=FIXTURE_TICKS {
-        game.current_tick = FixtureTick {
-            dt: config.dt,
-            level_stage: tick,
-        };
-        game.sync_level(tick);
-        runtime
-            .step(&mut game, &mut candidate)
-            .expect("fixture step");
-        let digest = runtime
-            .world_digest(&game.world, |_, _| {})
-            .expect("fixture digest");
-        writeln!(output, "{name} {tick} {digest:016x}").expect("writing to String");
+const RECORDING: &[u8] = include_bytes!("../../../tests/fixtures/deformables/cloak.bin");
+const RATE: i32 = 60;
+
+struct Reader<'a>(&'a [u8]);
+
+impl Reader<'_> {
+    fn take<const N: usize>(&mut self) -> [u8; N] {
+        let (first, rest) = self.0.split_first_chunk().expect("a whole recording");
+        self.0 = rest;
+        *first
+    }
+
+    fn count(&mut self) -> usize {
+        u32::from_le_bytes(self.take()) as usize
+    }
+
+    fn index(&mut self) -> u32 {
+        u16::from_le_bytes(self.take()).into()
+    }
+
+    fn number(&mut self) -> Number {
+        Number::literal(f32::from_le_bytes(self.take()))
+    }
+
+    fn short(&mut self) -> Number {
+        Number::from_i32(i16::from_le_bytes(self.take()).into()) / Number::from_i32(8_192)
+    }
+
+    fn point(&mut self) -> Vector3 {
+        Vector3::new(self.number(), self.number(), self.number())
+    }
+
+    fn place(&mut self) -> Vector3 {
+        Vector3::new(self.short(), self.short(), self.short())
+    }
+
+    fn many<T>(&mut self, count: usize, mut read: impl FnMut(&mut Self) -> T) -> Vec<T> {
+        (0..count).map(|_| read(self)).collect()
     }
 }
 
-/// Step all three WP1 authoritative fixtures for 600 ticks and return one digest line per tick.
+/// What the wearer did in one tick.
+struct Tick {
+    went: Went,
+    limbs: Vec<Limb>,
+    held: Vec<Vector3>,
+    floor: Option<Number>,
+}
+
+/// A cloak and what its wearer did.
+struct Recording {
+    /// The coarse net and the full one, with the pace of each.
+    nets: [(Net, i32); 2],
+    start: Vec<Vector3>,
+    reach: Number,
+    ticks: Vec<Tick>,
+}
+
+impl Recording {
+    fn read() -> Self {
+        let mut from = Reader(RECORDING);
+        let points = [from.count(), from.count()];
+        let [limbs, held, ticks] = [from.count(), from.count(), from.count()];
+        let (unit, reach) = (from.number(), from.number());
+        let rest = from.many(points[1], Reader::point);
+        let start = from.many(points[1], Reader::place);
+        let radii = from.many(limbs, |from| [from.number(), from.number()]);
+        let held_points = from.many(held, Reader::index);
+        let room = from.many(limbs * points[1], Reader::short);
+        let paces = [COARSE_PACE, FULL_PACE];
+        let nets = [0, 1].map(|level| {
+            let own = points[level];
+            let counts = [(); 4].map(|()| from.count());
+            let mut lengths = |count, bends| {
+                from.many(count, |from| Length {
+                    points: [from.index(), from.index()],
+                    rest: from.number(),
+                    bends,
+                })
+            };
+            let mut both = lengths(counts[0], false);
+            both.extend(lengths(counts[1], true));
+            let leashes = lengths(counts[2], false);
+            let parts = NetParts {
+                rest: rest[..own].to_vec(),
+                lengths: both,
+                leashes,
+                faces: from.many(counts[3], |from| [from.index(), from.index(), from.index()]),
+                held: held_points
+                    .iter()
+                    .copied()
+                    .filter(|&point| (point as usize) < own)
+                    .collect(),
+                room: room
+                    .chunks_exact(points[1])
+                    .flat_map(|limb| &limb[..own])
+                    .copied()
+                    .collect(),
+            };
+            (Net::new(parts, unit).expect("a recorded net"), paces[level])
+        });
+        let ticks = from.many(ticks, |from| Tick {
+            went: Went {
+                by: from.place(),
+                turned: [from.short(), from.short()],
+                put: false,
+            },
+            floor: (from.short() > Number::ZERO).then_some(Number::ZERO),
+            limbs: radii
+                .iter()
+                .map(|&radii| Limb {
+                    ends: [from.place(), from.place()],
+                    radii,
+                })
+                .collect(),
+            held: from.many(held, Reader::place),
+        });
+        assert!(from.0.is_empty(), "a recording and no more");
+        Self {
+            nets,
+            start,
+            reach,
+            ticks,
+        }
+    }
+
+    fn wearer<'a>(&'a self, net: &Net, tick: &'a Tick) -> Wearer<'a> {
+        Wearer {
+            went: tick.went,
+            limbs: &tick.limbs,
+            held: &tick.held[..net.held().len()],
+            reach: self.reach,
+            wind: Vector3::ZERO,
+            floor: tick.floor,
+        }
+    }
+
+    /// Wear one of the nets through the run, and tell `each` of the cloth after every tick.
+    fn wear(&self, (net, pace): &(Net, i32), mut each: impl FnMut(usize, &Cloth)) {
+        let dt = Number::ONE / Number::from_i32(RATE);
+        let first = self.wearer(net, &self.ticks[0]);
+        let mut cloth = Cloth::new(net, &self.start[..net.points()], Vector3::ZERO, &first);
+        for (index, tick) in self.ticks.iter().enumerate() {
+            cloth.step(net, &Fabric::WOOL, &self.wearer(net, tick), dt, *pace);
+            each(index + 1, &cloth);
+        }
+    }
+}
+
+/// Wear both nets through the recorded run, and give one digest of each at every tick: of its
+/// points, their speeds and the frames of a picture halfway to them.
 ///
 /// # Panics
-/// If any fixture fails to construct or step.
+/// The recording is not whole.
 #[must_use]
-pub fn run_wp1_fixtures() -> String {
-    let mut output = String::with_capacity(64 * 1024);
-
-    let (strand_world, strand_level) = build_strand(false).expect("strand fixture");
-    step_fixture(
-        "strand",
-        strand_world,
-        strand_config(DEFAULT_SUBSTEPS),
-        Some(strand_level),
-        None,
-        &mut output,
-    );
-
-    let (patch_world, patch_level) = build_patch(false).expect("patch fixture");
-    step_fixture(
-        "patch",
-        patch_world,
-        patch_config(DEFAULT_SUBSTEPS),
-        Some(patch_level),
-        None,
-        &mut output,
-    );
-
-    let block_world = build_block(false).expect("block fixture");
-    step_fixture(
-        "block",
-        block_world,
-        block_config(DEFAULT_SUBSTEPS),
-        None,
-        Some(block_level_for_tick),
-        &mut output,
-    );
-
+pub fn digests() -> String {
+    let recording = Recording::read();
+    let mut output = String::new();
+    for (name, net) in ["coarse", "full"].into_iter().zip(&recording.nets) {
+        let half = Number::ONE / Number::from_i32(2);
+        let mut frames = Vec::new();
+        recording.wear(net, |tick, cloth| {
+            let mut digest = Digest::default();
+            cloth.digest(&mut digest);
+            cloth.frames(&net.0, half, &mut frames);
+            for number in frames.iter().flatten().flatten() {
+                number.encode(&mut digest);
+            }
+            let digest = digest.finish();
+            writeln!(output, "{name} {tick} {digest:016x}").expect("writing to String");
+        });
+    }
     output
 }
 
-fn measure_one(
-    fixture: &str,
-    target_particles: usize,
-    mut world: DeformableWorld,
-    config: StepConfig,
-    warmup_ticks: u32,
-    level_for_tick: impl Fn(u32) -> FixedLevel,
-) -> Value {
-    let particles = world.particles().len();
-    let constraints = world.constraints().len();
-
-    // Warm up into active motion / contact so scratch buffers are sized and contacts are exercised.
-    for tick in 1..=warmup_ticks {
-        let level = level_for_tick(tick);
-        let _ = black_box(world.step(config, Some(&level)).expect("warmup step"));
-    }
-
-    // Time one representative tick at default sub-steps.
-    let timed_level = level_for_tick(warmup_ticks + 1);
-    let start = Instant::now();
-    let metrics = black_box(world.step(config, Some(&timed_level)).expect("timed step"));
-    let tick_ms = start.elapsed().as_secs_f64() * 1000.0;
-
-    json!({
-        "fixture": fixture,
-        "target_particles": target_particles,
-        "particles": particles,
-        "constraints": constraints,
-        "substeps": config.substeps,
-        "particles_visited": metrics.particles_visited,
-        "constraints_visited": metrics.constraints_visited,
-        "contacts_visited": metrics.contacts_visited,
-        "tick_ms": tick_ms,
-    })
-}
-
-/// Measure tick cost at ~1,000 and ~10,000 particles for all three fixture kinds at `DEFAULT_SUBSTEPS`.
+/// [`digests`] in Chrome, as a string in JSON.
 ///
 /// # Panics
-/// If any fixture fails to construct or step.
-#[must_use]
-pub fn run_wp1_costs() -> String {
-    let mut rows = Vec::with_capacity(6);
-
-    for target in [1_000_usize, 10_000] {
-        let (world, level) = build_strand_sized(target, false).expect("sized strand");
-        rows.push(measure_one(
-            "strand",
-            target,
-            world,
-            strand_config(DEFAULT_SUBSTEPS),
-            1,
-            |_| FixedLevel::assemble(level.pieces()),
-        ));
-    }
-
-    for (target, side) in [(1_000_usize, 32_usize), (10_000, 100)] {
-        let (world, level) = build_patch_sized(side, false).expect("sized patch");
-        rows.push(measure_one(
-            "patch",
-            target,
-            world,
-            patch_config(DEFAULT_SUBSTEPS),
-            40,
-            |_| FixedLevel::assemble(level.pieces()),
-        ));
-    }
-
-    for (target, cells) in [(1_000_usize, 9_usize), (10_000, 21)] {
-        let world = build_block_sized(cells, false).expect("sized block");
-        rows.push(measure_one(
-            "block",
-            target,
-            world,
-            block_config(DEFAULT_SUBSTEPS),
-            1,
-            block_level_for_tick,
-        ));
-    }
-
-    json!(rows).to_string()
-}
-
-/// Print the 15-row WP1.1 sub-step tick-end peak error table across `1, 2, 4, 8, 16` sub-steps.
-///
-/// # Panics
-/// If any fixture fails to construct or step.
-#[must_use]
-pub fn run_wp1_table() -> String {
-    let mut out = String::new();
-    let rest_len = N::from_i32(31) / N::from_i32(4);
-    for substeps in [1_u32, 2, 4, 8, 16] {
-        let (mut w, level) = build_strand(false).expect("strand");
-        let cfg = strand_config(substeps);
-        let (mut ps, mut mbc, mut pp) = (N::ZERO, N::ONE, N::ZERO);
-        for _ in 0..FIXTURE_TICKS {
-            let m = w.step(cfg, Some(&level)).expect("step");
-            ps = ps.max(m.max_stretch_error);
-            mbc = mbc.min(m.min_bend_cos);
-            pp = pp.max(m.max_penetration);
-        }
-        let mut end_len = N::ZERO;
-        for i in 1..u64::try_from(STRAND_PARTICLES).expect("fits") {
-            let a = w.particle(ParticleId(i)).expect("a").position;
-            let b = w.particle(ParticleId(i + 1)).expect("b").position;
-            end_len = end_len + (b - a).length();
-        }
-        let len_err = (end_len - rest_len).abs() / rest_len;
-        writeln!(
-            out,
-            "strand substeps={substeps} peak_stretch={ps:?} min_bend_cos={mbc:?} peak_pen={pp:?} end_len_err={len_err:?}"
-        )
-        .expect("write");
-    }
-
-    let sphere_center = V::new(N::literal(1.7), N::literal(2.7), N::literal(-0.7));
-    for substeps in [1_u32, 2, 4, 8, 16] {
-        let (mut w, level) = build_patch(false).expect("patch");
-        let mut planes = Vec::new();
-        let big = V::new(N::from_i32(100), N::from_i32(100), N::from_i32(100));
-        level.visit_primitives(-big, big, 1, |id, prim| {
-            if id.piece == 0
-                && let FixedPrimitive::Triangle([a, b, c]) = prim
-            {
-                let raw = (b - a).cross(c - a);
-                let len = raw.length();
-                if len > N::ZERO {
-                    let mut nrm = raw / len;
-                    if nrm.dot(a - sphere_center) < N::ZERO {
-                        nrm = -nrm;
-                    }
-                    planes.push((nrm, nrm.dot(a)));
-                }
-            }
-        });
-        let cfg = patch_config(substeps);
-        let (mut ps, mut mbc, mut pp, mut psp) = (N::ZERO, N::ONE, N::ZERO, N::ZERO);
-        for _ in 0..FIXTURE_TICKS {
-            let m = w.step(cfg, Some(&level)).expect("step");
-            ps = ps.max(m.max_stretch_error);
-            mbc = mbc.min(m.min_bend_cos);
-            pp = pp.max(m.max_penetration);
-            for p in w.particles() {
-                let mut so = N::from_i32(-1_000_000);
-                for &(nrm, off) in &planes {
-                    so = so.max(nrm.dot(p.position) - off);
-                }
-                psp = psp.max((p.radius - so).max(N::ZERO));
-            }
-        }
-        let mut end_ratio = N::ZERO;
-        for c in w.constraints() {
-            if let ConstraintKind::Distance {
-                particles,
-                rest_length,
-                ..
-            } = c.kind
-            {
-                let a = w.particle(particles[0]).expect("a").position;
-                let b = w.particle(particles[1]).expect("b").position;
-                end_ratio = end_ratio.max((b - a).length() / rest_length);
-            }
-        }
-        writeln!(
-            out,
-            "patch substeps={substeps} peak_stretch={ps:?} min_bend_cos={mbc:?} peak_pen={pp:?} peak_sphere_pen={psp:?} end_max_ratio={end_ratio:?}"
-        )
-        .expect("write");
-    }
-
-    for substeps in [1_u32, 2, 4, 8, 16] {
-        let mut w = build_block(false).expect("block");
-        let cfg = block_config(substeps);
-        let (mut ps, mut pv, mut pp, mut t120, mut cx120) =
-            (N::ZERO, N::ZERO, N::ZERO, N::ZERO, N::ZERO);
-        for tick in 1..=FIXTURE_TICKS {
-            let level = block_level_for_tick(tick);
-            let m = w.step(cfg, Some(&level)).expect("step");
-            ps = ps.max(m.max_stretch_error);
-            pv = pv.max(m.max_volume_error);
-            pp = pp.max(m.max_penetration);
-            if tick == BLOCK_PRESS_TICKS {
-                t120 = block_thickness(&w, BLOCK_CELLS);
-                cx120 = w.particle(ParticleId(5)).expect("corner").position.x;
-            }
-        }
-        let t600 = block_thickness(&w, BLOCK_CELLS);
-        let v600 = total_volume(&w);
-        writeln!(
-            out,
-            "block substeps={substeps} peak_stretch={ps:?} peak_vol_err={pv:?} peak_pen={pp:?} thick120={t120:?} corner_x120={cx120:?} thick600={t600:?} vol600={v600:?}"
-        )
-        .expect("write");
-    }
-    out
-}
-
-/// Execute the WP1 conformance run in Chrome and return a JSON-encoded string.
+/// The recording is not whole.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
+#[must_use]
 pub fn run() -> String {
-    serde_json::to_string(&run_wp1_fixtures()).expect("string encodes to JSON")
+    serde_json::to_string(&digests()).expect("string encodes to JSON")
 }
 
-/// Execute the WP1 cost baseline in Chrome and return a JSON array string.
+/// [`costs`] in Chrome, of the person whose bytes are written in hexadecimal.
+///
+/// # Panics
+/// `person` is not one that the recorder wrote.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn costs() -> String {
-    run_wp1_costs()
+#[must_use]
+pub fn timed(person: &str) -> String {
+    let digits = person.as_bytes().chunks_exact(2);
+    let byte = |pair: &[u8]| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok();
+    let person: Option<Vec<u8>> = digits.map(byte).collect();
+    costs(&person.expect("bytes in hexadecimal"))
 }

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-description = "Native, browser and simulator runner for DEFORMABLES conformance and cost baselines"
+description = "Replays a recorded cloak on the Mac, in Chrome and on the simulator for one digest, and times it"
 autotests = false
 
 [lib]
@@ -16,7 +16,10 @@ doctest = false
 workspace = true
 
 [dependencies]
+glam = { version = "0.33.12", default-features = false, features = ["std"] }
 serde_json = "=1.0.154"
+thrum-animation = { path = "../../crates/thrum-animation" }
+thrum-asset = { version = "=0.1.0", path = "../../crates/thrum-asset" }
 thrum-core = { path = "../../crates/thrum-core" }
 thrum-deformables = { path = "../../crates/thrum-deformables" }
 thrum-sim3d = { path = "../../crates/thrum-sim3d" }

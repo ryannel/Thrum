@@ -125,7 +125,8 @@ allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-test-suppo
 
 [packages.deformables-run]
 manifest = "examples/deformables-run/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-deformables"]
+# thrum-animation and thrum-asset only to time the pose of a body that wears a cloak.
+allowed_workspace_dependencies = ["thrum-animation", "thrum-asset", "thrum-core", "thrum-sim3d", "thrum-deformables"]
 
 [packages.dynamics3d-run]
 manifest = "examples/dynamics3d-run/Cargo.toml"
@@ -385,8 +386,9 @@ allowed_workspace_dependencies = ["thrum-audio-format"]
 [packages.thrum-animation]
 manifest = "crates/thrum-animation/Cargo.toml"
 # ANIMATION's pose from committed motion. Reads cooked skeletons and locomotion sets; no GPU.
+# thrum-deformables moves the clothes a body wears, in thrum-core's and thrum-sim3d's numbers.
 # thrum-cook only for dev-dependencies (tests cooking the clearing's native human rig).
-allowed_workspace_dependencies = ["thrum-asset", "thrum-cook"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-cook", "thrum-core", "thrum-deformables", "thrum-sim3d"]
 
 [packages.thrum-asset-gpu]
 manifest = "crates/thrum-asset-gpu/Cargo.toml"
@@ -405,7 +407,8 @@ manifest = "crates/thrum-cook/Cargo.toml"
 # The edit-to-visible test and bench host the shipping loader through engine APIs only.
 # thrum-nav for the nav cook (NAVIGATION mechanism 8); thrum-sim3d and thrum-nav-fixtures only for its tests.
 # thrum-audio only for its tests, which play a cooked track through AUDIO's buffer mix.
-allowed_workspace_dependencies = ["thrum-app-web", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
+# thrum-animation hangs a model's cloak on its idle and its gaits, as a game then does.
+allowed_workspace_dependencies = ["thrum-app-web", "thrum-animation", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
 
 [packages.thrum-lightbake]
 manifest = "crates/thrum-lightbake/Cargo.toml"

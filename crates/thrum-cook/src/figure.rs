@@ -46,7 +46,7 @@ const GAITS: [&[&str]; 7] = [
 ];
 
 /// The words of a clip's name in small letters, without the exporter's prefix or `loop`.
-fn words(name: &str) -> Vec<String> {
+pub(crate) fn words(name: &str) -> Vec<String> {
     let name = name.rsplit('|').next().unwrap_or(name);
     let mut words = vec![String::new()];
     let mut before = ' ';

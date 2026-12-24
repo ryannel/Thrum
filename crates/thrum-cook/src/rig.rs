@@ -44,6 +44,10 @@ pub(crate) struct Rig {
     pub(crate) clips: Vec<Vec<u8>>,
     /// The gaits a figure walks by, of a model whose clips are named for them.
     pub(crate) figure: Option<Vec<u8>>,
+    /// One product for each of [`Model::cloths`].
+    pub(crate) cloths: Vec<Vec<u8>>,
+    /// The joints' names.
+    pub(crate) names: Vec<String>,
     /// What the file asks for that is drawn another way, one sentence each.
     pub(crate) notes: Vec<String>,
 }
@@ -285,6 +289,50 @@ pub(crate) fn clips(document: &gltf::Gltf, notes: &mut Vec<String>) -> Vec<ClipN
     clips
 }
 
+/// The name a node's mesh is cloth by: the node's own, or else its mesh's.
+fn cloth_name<'n>(node: &gltf::Node<'n>) -> Option<&'n str> {
+    let names = [node.name(), node.mesh().and_then(|mesh| mesh.name())];
+    let named = |name: &&str| crate::cloth::fabric(name).is_some();
+    names.into_iter().flatten().map(str::trim).find(named)
+}
+
+/// The names of the meshes of `document` that are cloth, of a model whose clips are named for
+/// walking: it hangs on the idle and streams at each gait.
+pub(crate) fn cloths(document: &gltf::Gltf, clips: &[ClipName]) -> Vec<String> {
+    let mut found = Vec::<String>::new();
+    if crate::figure::chosen(clips.iter().map(|clip| &*clip.name)).is_none() {
+        return found;
+    }
+    for (node, ..) in Layout::read(document, clips).meshes {
+        if let Some(name) = document
+            .nodes()
+            .nth(node)
+            .and_then(|node| cloth_name(&node))
+        {
+            let name = crate::figure::title(name);
+            if !found.contains(&name) {
+                found.push(name);
+            }
+        }
+    }
+    found
+}
+
+/// What the cook makes of each cloth of the model at `path`.
+pub(crate) fn found_cloths(
+    path: &Path,
+    model: &Model,
+) -> Result<Vec<crate::ClothFound>, CookError> {
+    if model.cloths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rig = cook(path, model)?;
+    rig.cloths
+        .iter()
+        .map(|cloth| crate::ClothFound::new(cloth, &rig.names))
+        .collect()
+}
+
 /// Cook the rig of the model at `path`, whose clips are `model.clips`.
 pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
     let (document, buffers) = crate::mesh::open(path)?;
@@ -294,15 +342,18 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
     let skeleton = Skeleton::encode(&joints);
     let rig = Skeleton::open(ProductBytes::copy_from(&skeleton))?;
     let binding = [*rig.binding().as_bytes()];
-    let skin = skin(
+    let (skin, drawn_by) = skin(
         &document, &buffers, model, &layout, &bound, &binding, &mut notes,
     )?;
     let sampled = sampled(&document, &buffers, &layout, &model.clips);
-    let figure = match figure(&document, &layout, &joints, &model.clips, &sampled) {
+    let names = names(&document, &layout);
+    let gaits = figure(&names, &joints, &model.clips, &sampled);
+    let figure = match &gaits {
         None => None,
         Some(Gaits { set, missing, .. }) => {
-            notes.extend(missing.map(|reason| format!("a Figure cannot walk it: {reason}")));
-            Some(crate::figure::encode(&set)?)
+            let reason = missing.iter();
+            notes.extend(reason.map(|reason| format!("a Figure cannot walk it: {reason}")));
+            Some(crate::figure::encode(set)?)
         }
     };
     let clips = sampled
@@ -316,7 +367,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
                 .finish()
         })
         .collect::<Vec<_>>();
-    SkinnedProduct::with_clips(
+    let moving = SkinnedProduct::with_clips(
         rig,
         Skin::open(ProductBytes::copy_from(&skin))?,
         clips
@@ -324,11 +375,35 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
             .map(|clip| Clip::open(ProductBytes::copy_from(clip)))
             .collect::<Result<_, _>>()?,
     )?;
+    let parts: Vec<_> = drawn_by
+        .into_iter()
+        .map(|node| {
+            let name = document
+                .nodes()
+                .nth(node)
+                .and_then(|node| cloth_name(&node));
+            let name = crate::figure::title(name?);
+            model.cloths.iter().position(|cloth| *cloth == name)
+        })
+        .collect();
+    let cloths = gaits.iter().flat_map(|gaits| {
+        let wearer = crate::cloth::Wearer {
+            skeleton: moving.skeleton(),
+            skin: moving.skin(),
+            names: &names,
+            parts: &parts,
+            gaits: &gaits.set,
+        };
+        let cloths = model.cloths.iter().enumerate();
+        cloths.map(move |(part, name)| wearer.cook(part, name))
+    });
     Ok(Rig {
+        cloths: cloths.collect::<Result<_, _>>()?,
         skeleton,
         skin,
         clips,
         figure,
+        names,
         notes,
     })
 }
@@ -372,18 +447,12 @@ pub(crate) fn gaits(path: &Path, clips: &[ClipName]) -> Result<Option<Gaits>, Co
     let layout = Layout::read(&document, clips);
     let (joints, _) = joints(&document, &buffers, &layout, &mut Vec::new())?;
     let sampled = sampled(&document, &buffers, &layout, clips);
-    Ok(figure(&document, &layout, &joints, clips, &sampled))
+    let names = names(&document, &layout);
+    Ok(figure(&names, &joints, clips, &sampled))
 }
 
-fn figure(
-    document: &gltf::Gltf,
-    layout: &Layout,
-    joints: &[Joint],
-    clips: &[ClipName],
-    sampled: &[(f32, Vec<JointTransform>)],
-) -> Option<Gaits> {
-    use crate::figure::{Motion, Use, chosen, find, standing, title};
-    let chosen = chosen(clips.iter().map(|clip| &*clip.name))?;
+/// Each joint's name in the file, or one of its own where the file has none that can be kept.
+fn names(document: &gltf::Gltf, layout: &Layout) -> Vec<String> {
     let nodes: Vec<_> = document.nodes().collect();
     let mut names = vec!["origin".to_owned()];
     for bone in &layout.bones {
@@ -395,8 +464,19 @@ fn figure(
             format!("joint {}", names.len())
         });
     }
+    names
+}
+
+fn figure(
+    names: &[String],
+    joints: &[Joint],
+    clips: &[ClipName],
+    sampled: &[(f32, Vec<JointTransform>)],
+) -> Option<Gaits> {
+    use crate::figure::{Motion, Use, chosen, find, standing, title};
+    let chosen = chosen(clips.iter().map(|clip| &*clip.name))?;
     let skeleton = crate::locomotion::Skeleton {
-        names,
+        names: names.to_vec(),
         joints: joints.to_vec(),
     };
     let motions: Vec<_> = clips
@@ -639,6 +719,7 @@ struct Corner {
     material_uv: [f32; 2],
 }
 
+/// The skin's product, and the node that each of its submeshes is drawn by.
 fn skin(
     document: &gltf::Gltf,
     buffers: &[gltf::buffer::Data],
@@ -647,7 +728,7 @@ fn skin(
     bound: &Bound,
     binding: &[[u8; 32]; 1],
     notes: &mut Vec<String>,
-) -> Result<Vec<u8>, CookError> {
+) -> Result<(Vec<u8>, Vec<usize>), CookError> {
     let nodes: Vec<_> = document.nodes().collect();
     let palette = bound.worlds.len();
     let mut report = AnimationCookReport::default();
@@ -655,6 +736,7 @@ fn skin(
     let mut indices = Vec::<u32>::new();
     let mut submeshes = Vec::new();
     let mut worn = Vec::new();
+    let mut drawn_by = Vec::new();
     for &(node, joint, offset) in &layout.meshes {
         let node = &nodes[node];
         let skin = node.skin();
@@ -729,6 +811,7 @@ fn skin(
                 ..Submesh::default()
             });
             worn.push(part.material);
+            drawn_by.push(node.index());
         }
     }
     if report.max_dropped_skin_weight > 0.05 {
@@ -750,13 +833,14 @@ fn skin(
         vertices.iter().map(|vertex| vertex.uv),
         corners.iter().map(|corner| corner.material_uv).collect(),
     );
-    Ok(ContainerWriter::new(SKIN_MAGIC)
+    let bytes = ContainerWriter::new(SKIN_MAGIC)
         .section(*b"BIND", binding)
         .section(*b"VERT", &vertices)
         .section(*b"INDX", &indices)
         .section(mesh_tag::SUBMESHES, &submeshes)
         .materials(model.table(worn)?.as_ref(), &material_uvs)
-        .finish())
+        .finish();
+    Ok((bytes, drawn_by))
 }
 
 /// One channel's keys.
