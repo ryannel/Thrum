@@ -2,7 +2,7 @@
 
 `thrum-deformables` steps things made of particles held together: a strand that hangs, a patch that drapes, a block that
 squashes and springs back. It is a small, proved kernel that nothing in a game uses yet. It has no SDK calls and draws
-nothing, and [the roadmap](../ROADMAP.md) starts more of it only when a game needs it.
+nothing. [The design for cloth](../next/cloth.md) puts another kernel in its place, made for cloaks on people.
 
 General terms are in [the glossary](../GLOSSARY.md). It computes in
 [the rules profile](../SIM-2D/DESIGN.md#the-rules-profile) and collides with
