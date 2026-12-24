@@ -34,8 +34,8 @@
         "scripts/apple_tile_m2.py",
         "scripts/compare_v1_pixels.py"
       ],
-      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
-      "pin": "ba392cdfd92ec9781de07c4fa4ff5804b75bc541281deeb19aa90ba71a4b65aa"
+      "refresh": {"why": "lamps with cones and bodies round one exposure differently in its last bit (8cbcdfacb); on Metal 51 of 921600 pixels of one checkpoint move by one step, and in Chrome only pictures whose exposure moved by a bit or two changed"},
+      "pin": "1c1fceb7826e238eae93d24cde5fa5ae72f7f72ae8c36b3834c1def991a0f370"
     },
     {
       "id": "chrome-day-sdr",
@@ -50,8 +50,8 @@
         "scripts/exact_baselines.py",
         "scripts/apple_tile_m1_compare_browser.py"
       ],
-      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
-      "pin": "7cbdde93f98fee2bf40eede051aa37d433ad765b7835ca45360f577daf6bbac3"
+      "refresh": {"why": "lamps with cones and bodies round one exposure differently in its last bit (8cbcdfacb); on Metal 51 of 921600 pixels of one checkpoint move by one step, and in Chrome only pictures whose exposure moved by a bit or two changed"},
+      "pin": "85a085c82a48949706f812a4493a0b1954547acd5ad0db57c73ac5363e832a44"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -66,8 +66,8 @@
         "scripts/exact_baselines.py",
         "scripts/apple_tile_m1_compare_browser.py"
       ],
-      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
-      "pin": "ff13efcd5b34fc51ab64fd1257d30873c5e907b7bce189a77b4f04c255893508"
+      "refresh": {"why": "lamps with cones and bodies round one exposure differently in its last bit (8cbcdfacb); on Metal 51 of 921600 pixels of one checkpoint move by one step, and in Chrome only pictures whose exposure moved by a bit or two changed"},
+      "pin": "d1cc91d5ededf898d5b5cc0dbc621b7a7340f50b3045010a9b3bae092d433e20"
     },
     {
       "id": "chrome-night-sdr",
@@ -82,8 +82,8 @@
         "scripts/exact_baselines.py",
         "scripts/apple_tile_m1_compare_browser.py"
       ],
-      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
-      "pin": "cf33d9dccca7ead4b6a2054c038d9701a24bf08b9f282fe023993427f7e1d3e6"
+      "refresh": {"why": "lamps with cones and bodies round one exposure differently in its last bit (8cbcdfacb); on Metal 51 of 921600 pixels of one checkpoint move by one step, and in Chrome only pictures whose exposure moved by a bit or two changed"},
+      "pin": "8410e48269e561b37faf98958f2c7fb259e0c0640b4c45366c180ce4634e1748"
     },
     {
       "id": "chrome-night-scene-linear",
@@ -98,8 +98,8 @@
         "scripts/exact_baselines.py",
         "scripts/apple_tile_m1_compare_browser.py"
       ],
-      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
-      "pin": "2209758a25a8be414052bbc17b89b50540ff35b13e4e8def095ab22f2e0b7e93"
+      "refresh": {"why": "lamps with cones and bodies round one exposure differently in its last bit (8cbcdfacb); on Metal 51 of 921600 pixels of one checkpoint move by one step, and in Chrome only pictures whose exposure moved by a bit or two changed"},
+      "pin": "ebf5efb6130945159284c70e00bc45e3189dc1f07de3b01a6980f1f704989d1b"
     }
   ],
   "retired": []
