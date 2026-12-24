@@ -408,6 +408,12 @@ fn placed_rows_still_refill_on_lease_sun_jump_moved_window_reset_and_capture() {
 
 #[test]
 fn the_ground_goes_evenly_from_step_to_step_of_a_turning_sky() {
+    for sun_moves in [false, true] {
+        ground_goes_evenly(sun_moves);
+    }
+}
+
+fn ground_goes_evenly(sun_moves: bool) {
     let mut schedule = SunSchedule::new(schedule_profile());
     let mut light: f32 = 1.0;
     let mut darkest_step: f32 = 0.0;
@@ -432,7 +438,13 @@ fn the_ground_goes_evenly_from_step_to_step_of_a_turning_sky() {
             time,
             state: &state,
             camera: [0.0; 2],
-            sun: [0.0, 1.0, 0.0],
+            // A tenth of a degree in a tick is a day of a minute, and refills every row.
+            sun: if sun_moves {
+                let height = 1.0 - f32::from(tick) * 0.001_7;
+                [height.cos(), height.sin(), 0.0]
+            } else {
+                [0.0, 1.0, 0.0]
+            },
             cut: false,
             deck: 1.0,
             local_volumes: false,

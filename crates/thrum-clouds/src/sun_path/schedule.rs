@@ -4,6 +4,8 @@ use thrum_render::contribution::{EffectState, EffectStep, EffectTime};
 
 /// A change of the weather's controls this small is a step of a turning sky, and not a new sky.
 const TURN_STEP: f64 = 0.01;
+/// A change of the Sun's direction this small is a step of its way over the sky, and not a new hour.
+const SUN_STEP: f32 = 0.02;
 /// The longest that the light on the ground takes to reach a step, in weather seconds.
 const LONGEST_BLEND: f64 = 0.25;
 
@@ -29,6 +31,13 @@ impl Blend {
 
     #[expect(clippy::cast_possible_truncation, reason = "a share from 0 to 1")]
     fn next(self, change: f64, elapsed: f64) -> Self {
+        // While the weather stands still, what is written is what is there.
+        if elapsed <= 0.0 {
+            return Self {
+                since: self.since,
+                ..Self::DONE
+            };
+        }
         let since = (self.since + elapsed).min(LONGEST_BLEND);
         let left = match change {
             0.0 => self.left,
@@ -43,7 +52,7 @@ impl Blend {
             } else {
                 1.0
             },
-            runs: left > 0.0 && elapsed > 0.0,
+            runs: left > 0.0,
         }
     }
 }
@@ -174,11 +183,13 @@ impl SunSchedule {
         } else {
             0.0005
         };
-        let jumped = self
+        let sun_step = self
             .pending_direction
             .iter()
             .zip(self.direction)
-            .any(|(a, b)| (*a - b).abs() > tolerance);
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        let jumped = sun_step > tolerance;
         self.pending_origins = std::array::from_fn(|i| {
             let width = self.profile.levels[i].texel * f64::from(self.profile.size);
             let block = width / 4.0;
@@ -227,8 +238,9 @@ impl SunSchedule {
             let ramp_age = crate::weather::ramp_row_age(previous, stamp, elapsed);
             let change = crate::weather::control_change(previous, stamp);
             self.pending_blend = self.blend.next(change, elapsed);
-            // What the field held before a refill belongs to another place, Sun or time.
-            if step == EffectStep::Reset || input.time.capture || jumped || moved.contains(&true) {
+            // What the field held then belongs to another place, hour or time.
+            let elsewhere = sun_step > SUN_STEP || moved.contains(&true);
+            if step == EffectStep::Reset || input.time.capture || elsewhere {
                 self.pending_blend = Blend::DONE;
             }
             self.pending_stamp = Some(stamp);
