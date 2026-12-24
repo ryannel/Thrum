@@ -54,10 +54,7 @@ fn pair(
         bind_group_layouts: &[Some(bindings)],
         immediate_size: 0,
     });
-    let (_, source) = thrum_render::composed_sources()
-        .into_iter()
-        .find(|(name, _)| *name == source)
-        .expect("the route's own composed shader");
+    let source = thrum_render::composed_source(source);
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(entry_point),
         source: wgpu::ShaderSource::Wgsl(source),
