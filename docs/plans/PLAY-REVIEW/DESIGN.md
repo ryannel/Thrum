@@ -36,6 +36,8 @@ tick for its picture. Restore stops at one marked frame.
 and they must give the take's rule set. `mcp/beside.rs` starts that game, starts the current files in the take's world
 with the take's inputs, and steps the two together. The second of those is a new turn: it is never called a replay, and
 its status says which inputs these rules cannot take. The Review tab's *Play beside* asks for the same thing.
+`beside/compare.rs` finds the first tick at which a watched value differs. An ID, or a field that one version alone
+declares, is no difference, and what could not be compared is said.
 
 **Changing what a take holds** changes its manifest, and so its format number (`MANIFEST_FORMAT` in `store.rs`). The
 store still reads the two formats before. Keep that up, or every pinned take and pasted marker is lost.

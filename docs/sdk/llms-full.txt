@@ -1655,6 +1655,8 @@ Notice:
   felt.
 - A test connects a pad, holds its buttons and reads each `RumblePulse`, with its `strength` and
   `seconds`, from `game.screen().rumbles()`.
+- In a browser a pad is read if the browser knows its layout (its `mapping` is `standard`). Any other
+  does nothing, as its buttons could be anywhere.
 - One person plays, whichever pad they press, unless the game says
   [`.local_players(..)`](together.md). Then each pad has its player, and `rumble.of(player)` shakes theirs.
 - An open modal also answers to the pad: the D-pad or left stick moves the focus, `Pad::SOUTH`
@@ -8599,16 +8601,22 @@ at which tick they parted:
 | `{"source":"HEAD"}` | The game as it was at that commit, beside the files as they are now |
 | `{"take":"baseline"}` | [A turn you recorded](#record-a-turn-as-motion), played again by the rules it was made with |
 
-`set` also goes with `source`. The first side is `a`, your files as they are now, and the second is `b`.
+`set` also goes with `source`, and a number outside a setting's range is refused. The first side is `a`, your files as they are now, and the second is `b`.
 
 - **`time` steps both,** and neither side starts a tick before the other has finished the last. `resume` is refused,
   because nothing would hold them together. `mark` and `rewind` take both.
 - **`picture` is one image,** `a` on the left and `b` on the right, with their names in `left` and `right`.
-- **`input` and `screen` go to both.**
+- **`input` and `screen` go to both.** Ticks that they play themselves go first to `a` and then to `b`, and what you
+  watch is read once they are over. A difference found then has `after_offset`: they parted somewhere after it.
 - **`watch` names what matters,** up to 4 things: a `resource`, a `component` on everything that has it, or one `entity`
-  by its ID with the `components` to read. It is read on both sides after every tick. `first_difference` in the answer of `time`, `picture` and
-  `status` has the `tick`, how many ticks that is after the start as `offset`, and each field that differs with its
-  value in `a` and `b`. It keeps the first one it finds.
+  by its ID with the `components` to read. It is read on both sides after every tick. `first_difference` in the answer
+  of `time`, `picture` and `status` has the `tick`, how many ticks that is after the start as `offset`, and each field
+  that differs with its value in `a` and `b` and the `entity` that has it. It keeps the first one it finds.
+- **`null` there means that all you watch reads the same on both.** What that leaves out is said beside it:
+  `only_on_one_side` lists the fields that one version alone declares, which have nothing to be compared with, and
+  `not_compared` what was not read or not all of it, with why.
+- **The same thing may have another ID on either side,** when one version spawns something before it. A `component` finds
+  it all the same: things pair in the order they came. An `entity` is the one with that ID on each side.
 - **`side` picks one,** as `"side":"b"`. `status`, `entities`, `entity`, `resource`, `settings`, `edit`, `picture`,
   `pixel` and `log` take it. Without it, all but `status` and `picture` mean `a`.
 - **`reload` brings a saved edit to every side that runs your files.** A commit and a take stay as they were.
@@ -8635,7 +8643,7 @@ begins in the take's world and is given the take's inputs by their names, under 
 | Field of `turn` | Meaning |
 |---|---|
 | `same_rules` | Whether these are the rules it was recorded under. It is `true` for `b` |
-| `world` | `kept`, or why the scene was entered again: your edit changed what a component or a resource holds |
+| `world` | `kept`, or why the scene was entered again: your edit changed what a component or a resource holds. Then `a` starts where the scene does, and `b` where the turn does |
 | `left_out` | What your rules could not take over, with the first tick it came up at, such as an action that has gone |
 | `settings` | Each setting that did not begin the turn where your rules start it: its value `recorded`, that of the `rules`, and the one it `starts` with now |
 | `played`, `ticks` | How far into the turn it is, and how long the turn is |
@@ -8645,9 +8653,10 @@ A setting whose starting value you edited starts with the new one. One that was 
 turn has it. Your own `input` goes to `a` alone, on top of the turn's, and a value you set or edit comes in with the
 turn's next tick. Save another edit and `reload`, and both play from the turn's start again.
 
-A take keeps the files of the game it was made from, up to 64 MB, if the game was built from them as they stood.
-`take.files` in the reply of `takes` says so, or why not. An older take has its pictures and readings instead, and `b` shows
-those. To see two takes, `start` with `{"take":"lighter","beside":{"take":"baseline"}}`.
+A take keeps the files of the game it was made from, up to 64 MB, if the saved rules are those the game was built from.
+A screen function, a model or a sound that you edited since is kept as it is saved. `take.files` in the reply of `takes`
+says `kept`, or why not. An older take has its pictures and readings instead. `b` shows those, and you can watch only
+what the take read. To see two takes, `start` with `{"take":"lighter","beside":{"take":"baseline"}}`.
 
 On the tools page's **Review** tab, *Play beside* does the same with the turn that is open, and compares what the turn
 read.
@@ -9605,6 +9614,9 @@ yet is **free**.
 | A second has joined | Each has the devices they used last. Keyboard and mouse stay together |
 | A pad is unplugged, or its battery dies | Its player keeps the seat and the game pauses. The next free pad that is pressed is theirs |
 | Somebody goes home | `LocalPlayer::leave` in your menu. The seat is free, and the first player's place goes to the next |
+
+A saved edit changes none of this: everybody plays on with the device they have. When you rewind to before somebody went
+home, the next pad that joins takes up their character.
 
 So somebody alone at the keyboard who picks up a pad and presses Start to pause stays one person: the
 card asks, they press **B**, and the game pauses. A scene without `scene.players()`, such as a title, is

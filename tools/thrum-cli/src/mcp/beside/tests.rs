@@ -109,14 +109,16 @@ fn two_versions_step_together_and_say_where_they_part() {
     let mut both = Beside {
         other: Other::Game(Box::new(other)),
         names: ["now".to_owned(), "before".to_owned()],
-        watch: vec![json!({"request": "resource", "name": "Climb", "field": []})],
+        watch: Watch::new(vec![
+            json!({"request": "resource", "name": "Climb", "field": []}),
+        ]),
         from: [0; 2],
         now: [0; 2],
-        difference: None,
         marks: None,
         turn: None,
     };
     both.begin(&mut session).expect("both ticks");
+    both.learn(&mut session).expect("both catalogues");
     both.look(&mut session).expect("the first look");
     session.beside = Some(Box::new(both));
     heard.lock().expect("the list").clear();
@@ -195,25 +197,6 @@ fn a_watched_thing_is_told_as_its_caller_wrote_it() {
         assert_eq!(asked(&request), ask);
     }
     assert!(watched(&json!({"component": "Hero", "entity": "1"})).is_err());
-}
-
-#[test]
-fn values_that_part_are_named_by_their_place() {
-    let mut found = Vec::new();
-    let left = json!({"height": 3, "place": {"x": 1, "y": 2}, "path": [1, 2]});
-    let right = json!({"height": 3, "place": {"x": 1, "y": 5}, "path": [1, 3], "new": true});
-    apart(&left, &right, "", &mut found);
-    assert_eq!(
-        json!(found),
-        json!([
-            {"at": "path.1", "a": 2, "b": 3},
-            {"at": "place.y", "a": 2, "b": 5},
-            {"at": "new", "a": null, "b": true},
-        ])
-    );
-    found.clear();
-    apart(&json!([1]), &json!([1, 2]), "", &mut found);
-    assert_eq!(found, [json!({"at": "", "a": [1], "b": [1, 2]})]);
 }
 
 #[test]

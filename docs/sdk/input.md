@@ -494,6 +494,8 @@ Notice:
   felt.
 - A test connects a pad, holds its buttons and reads each `RumblePulse`, with its `strength` and
   `seconds`, from `game.screen().rumbles()`.
+- In a browser a pad is read if the browser knows its layout (its `mapping` is `standard`). Any other
+  does nothing, as its buttons could be anywhere.
 - One person plays, whichever pad they press, unless the game says
   [`.local_players(..)`](together.md). Then each pad has its player, and `rumble.of(player)` shakes theirs.
 - An open modal also answers to the pad: the D-pad or left stick moves the focus, `Pad::SOUTH`

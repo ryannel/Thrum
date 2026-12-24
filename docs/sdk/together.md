@@ -66,6 +66,9 @@ yet is **free**.
 | A pad is unplugged, or its battery dies | Its player keeps the seat and the game pauses. The next free pad that is pressed is theirs |
 | Somebody goes home | `LocalPlayer::leave` in your menu. The seat is free, and the first player's place goes to the next |
 
+A saved edit changes none of this: everybody plays on with the device they have. When you rewind to before somebody went
+home, the next pad that joins takes up their character.
+
 So somebody alone at the keyboard who picks up a pad and presses Start to pause stays one person: the
 card asks, they press **B**, and the game pauses. A scene without `scene.players()`, such as a title, is
 all menus, and any pad works it.

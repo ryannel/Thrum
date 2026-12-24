@@ -5,6 +5,7 @@
 //! dev link, a build and saves apart from the other. A call that moves the game goes to both, a
 //! tick at a time, and what is watched is compared after each.
 
+mod compare;
 mod page;
 
 use std::{
@@ -20,12 +21,9 @@ use thrum_review::Take;
 use super::{Connection, Purpose, Session};
 use crate::{Result, catalog, edition, refusal::Refusal, review};
 
+use compare::{MOST_WATCHED, Watch, asked};
 pub(crate) use page::Stage;
 
-/// The most that one answer lists of what differs in a watched value.
-const MOST_FIELDS: usize = 8;
-/// The most entities with a watched component that are compared.
-const MOST_WATCHED: usize = 64;
 /// What stands between the two halves of a joined picture, in pixels.
 const DIVIDER: u32 = 4;
 const SIDES: [&str; 2] = ["a", "b"];
@@ -34,11 +32,10 @@ pub(super) struct Beside<'a> {
     other: Other<'a>,
     names: [String; 2],
     /// What is read of both sides after each tick.
-    watch: Vec<Value>,
+    watch: Watch,
     /// The tick each side began at.
     from: [u64; 2],
     now: [u64; 2],
-    difference: Option<Value>,
     marks: Option<Value>,
     /// The call that started a recorded turn. The caller's own hands play the first side alone, and
     /// a saved edit plays it from its start again.
@@ -195,6 +192,35 @@ fn sides(game: &Path, own: Option<&str>, beside: Option<&Value>) -> Result<(Side
     Ok((first, Some(second)))
 }
 
+/// Hold what is to be watched against what a take read. Without the files of its game that is all
+/// there is to compare with.
+fn watch_readings(take: &Take, watch: &mut Watch) -> Result<()> {
+    for nth in 0..watch.asks.len() {
+        let readings = take.readings.iter();
+        let same = readings.filter(|read| read.query == watch.asks[nth]);
+        let offsets: Vec<_> = same.map(|read| read.offset).collect();
+        if offsets.is_empty() {
+            let mut read: Vec<_> = take
+                .readings
+                .iter()
+                .map(|read| asked(&read.query).to_string())
+                .collect();
+            read.dedup();
+            let instead = if read.is_empty() {
+                "it read nothing. Leave out `watch` and look with `picture`".to_owned()
+            } else {
+                format!("only what it read can be watched: {}", read.join(", "))
+            };
+            return Err(refused(
+                "watch",
+                format!("this take keeps no files of its game, and {instead}"),
+            ));
+        }
+        watch.read_only_at(nth, &offsets);
+    }
+    Ok(())
+}
+
 impl Session<'_> {
     /// Start the game, and another version of it where the call asks for one.
     pub(super) fn start(&mut self, mut input: Value) -> Result<Value> {
@@ -269,6 +295,11 @@ impl Session<'_> {
     ) -> Result<Value> {
         let own = take.and_then(Value::as_str);
         let (first, second) = sides(self.game, own, beside)?;
+        let mut watch = Watch::new(watch);
+        let bare = second.as_ref().filter(|side| side.has_no_files());
+        if let Some(turn) = bare.and_then(|side| side.turn.as_ref()) {
+            watch_readings(&turn.take, &mut watch)?;
+        }
         let mut names = [first.name.clone(), String::new()];
         let mut answer = self.start_side(input, &first, &mut names[0])?;
         let Some(second) = second else {
@@ -309,11 +340,11 @@ impl Session<'_> {
             watch,
             from: [0; 2],
             now: [0; 2],
-            difference: None,
             marks: None,
             turn: first.turn.is_some().then_some(again),
         };
         both.begin(self)?;
+        both.learn(self)?;
         both.look(self)?;
         answer["status"] = both.call(self, "status", None, json!({}))?;
         answer["beside"] = answer["status"]["beside"].take();
@@ -369,6 +400,7 @@ impl Session<'_> {
             }
         }
         for (key, value) in &side.set {
+            self.refuse_out_of_range(key, value)?;
             let reply = self.wire("set_setting", json!({"key": key, "value": value}))?;
             if let Some(error) = reply.get("error") {
                 let told = format!("`beside.set` cannot set `{key}`: {}", said(error));
@@ -376,6 +408,21 @@ impl Session<'_> {
             }
         }
         Ok(answer)
+    }
+
+    /// A slider holds a number to its range, and the side would be named by a value it does not have.
+    fn refuse_out_of_range(&mut self, key: &str, value: &Value) -> Result<()> {
+        let settings = self.wire("settings", json!({}))?;
+        let rows = settings["result"]["controls"].as_array();
+        let row = rows.into_iter().flatten().find(|row| row["key"] == key);
+        let end = |name: &str| row.and_then(|row| row[name].as_f64());
+        if let (Some(value), Some(min), Some(max)) = (value.as_f64(), end("min"), end("max"))
+            && !(min..=max).contains(&value)
+        {
+            let told = format!("`beside.set`: `{key}` goes from {min} to {max}");
+            return Err(refused("beside.set", told));
+        }
+        Ok(())
     }
 
     /// The saves that the first side started with, copied for the second to start with too.
@@ -450,36 +497,6 @@ fn refusal_in(replies: &[Value; 2]) -> Option<Value> {
     let mut refusal = replies[nth].clone();
     refusal["side"] = SIDES[nth].into();
     Some(refusal)
-}
-
-/// Where two values part, each place with the value on either side.
-fn apart(a: &Value, b: &Value, path: &str, found: &mut Vec<Value>) {
-    if a == b || found.len() == MOST_FIELDS {
-        return;
-    }
-    let inside = |name: &str| {
-        if path.is_empty() {
-            name.to_owned()
-        } else {
-            format!("{path}.{name}")
-        }
-    };
-    match (a, b) {
-        (Value::Object(left), Value::Object(right)) => {
-            let names = left
-                .keys()
-                .chain(right.keys().filter(|key| !left.contains_key(*key)));
-            for name in names {
-                apart(&a[name], &b[name], &inside(name), found);
-            }
-        }
-        (Value::Array(left), Value::Array(right)) if left.len() == right.len() => {
-            for (nth, (a, b)) in left.iter().zip(right).enumerate() {
-                apart(a, b, &inside(&nth.to_string()), found);
-            }
-        }
-        _ => found.push(json!({"at": path, "a": a, "b": b})),
-    }
 }
 
 /// One picture with `left` and `right` in it, at their own sizes, and its size.
@@ -584,12 +601,25 @@ impl Beside<'_> {
         self.now[side].saturating_sub(self.from[side])
     }
 
-    /// Read what is watched on both sides, and note it where it first differs.
-    fn look(&mut self, first: &mut Session<'_>) -> Result<()> {
-        if self.watch.is_empty() {
+    /// Ask both what their things hold, before anything is compared.
+    fn learn(&mut self, first: &mut Session<'_>) -> Result<()> {
+        if self.watch.asks.is_empty() {
             return Ok(());
         }
-        let replies = self.send(first, &self.watch.clone())?;
+        let replies = self.send(first, &[json!({"request": "catalog"})])?;
+        let result =
+            |side: usize| Some(&replies[side].first()?["result"]).filter(|told| told.is_object());
+        self.watch
+            .learn(result(0).zip(result(1)).map(<[_; 2]>::from));
+        Ok(())
+    }
+
+    /// Read what is watched on both sides, and note it where it first differs.
+    fn look(&mut self, first: &mut Session<'_>) -> Result<()> {
+        if self.watch.asks.is_empty() {
+            return Ok(());
+        }
+        let replies = self.send(first, &self.watch.asks.clone())?;
         if let Some((side, error)) = refused_read(&replies) {
             let told = format!("cannot watch that on side {side}: {}", said(error));
             return Err(refused("watch", told));
@@ -599,35 +629,13 @@ impl Beside<'_> {
     }
 
     fn compare(&mut self, left: &[Value], right: &[Value]) {
-        if self.difference.is_some() {
-            return;
-        }
-        let kept = self.kept_readings();
-        for (nth, (query, left)) in self.watch.iter().zip(left).enumerate() {
-            // A thing that has gone from one side reads as its refusal.
-            let value = |reply: &Value| match reply.get("error") {
-                Some(error) => json!({"missing": said(error)}),
-                None => reply["result"].clone(),
-            };
-            let Some(other) = right
-                .get(nth)
-                .map(value)
-                .or_else(|| kept.get(nth).cloned()?)
-            else {
-                continue;
-            };
-            let (mut fields, value) = (Vec::new(), value(left));
-            apart(&value, &other, "", &mut fields);
-            if !fields.is_empty() {
-                self.difference = Some(json!({
-                    "tick": self.now[0],
-                    "offset": self.offset(0),
-                    "watch": asked(query),
-                    "fields": fields,
-                }));
-                return;
-            }
-        }
+        let answered = |replies: &[Value]| replies.iter().cloned().map(Some).collect::<Vec<_>>();
+        let right = match &self.other {
+            Other::Game(_) => answered(right),
+            Other::Pictures(_) => self.kept_readings(),
+        };
+        let at = [self.now[0], self.offset(0)];
+        self.watch.compare(at, [&answered(left), &right]);
     }
 
     /// What a take without its files read at this tick, for each thing that is watched.
@@ -636,21 +644,20 @@ impl Beside<'_> {
             return Vec::new();
         };
         let at = self.offset(0);
-        self.watch
-            .iter()
-            .map(|query| {
-                let mut readings = kept.take.readings.iter();
-                let read = readings.find(|read| read.offset == at && read.query == *query)?;
-                Some(read.value.clone())
-            })
-            .collect()
+        let asks = self.watch.asks.iter();
+        asks.map(|query| {
+            let mut readings = kept.take.readings.iter();
+            let read = readings.find(|read| read.offset == at && read.query == *query)?;
+            Some(json!({"result": read.value}))
+        })
+        .collect()
     }
 
     /// Step both by one tick after another. Neither starts one before the other has finished the
     /// last. Returns the first refusal.
     fn step(&mut self, first: &mut Session<'_>, ticks: u64) -> Result<Option<Value>> {
         let mut requests = vec![json!({"request": "step", "ticks": 1})];
-        requests.extend(self.watch.iter().cloned());
+        requests.extend(self.watch.asks.iter().cloned());
         for _ in 0..ticks {
             let [left, right] = self.send(first, &requests)?;
             let step = |replies: &[Value]| replies.first().cloned().unwrap_or_default();
@@ -713,11 +720,9 @@ impl Beside<'_> {
         let mark = |reply: &Value| reply["result"]["mark"].clone();
         if operation == "mark" {
             self.marks = Some(json!({"a": mark(&replies[0]), "b": mark(&replies[1])}));
-        }
-        let behind = |difference: &Value| difference["offset"].as_u64() > Some(self.offset(0));
-        if operation == "rewind" && self.difference.as_ref().is_some_and(behind) {
-            // They have not parted yet.
-            self.difference = None;
+            self.watch.mark();
+        } else if operation == "rewind" {
+            self.watch.rewind(self.offset(0));
         }
         let mut answer = self.answer(first)?;
         if operation == "mark" {
@@ -754,11 +759,7 @@ impl Beside<'_> {
         if let Other::Pictures(kept) = &self.other {
             rows["b"]["pictures_only"] = kept.why.as_str().into();
         }
-        let watched: Vec<_> = self.watch.iter().map(asked).collect();
-        if !watched.is_empty() {
-            rows["watch"] = watched.into();
-            rows["first_difference"] = self.difference.clone().unwrap_or_default();
-        }
+        self.watch.tell(&mut rows);
         if !replies[1].is_empty() && self.offset(0) != self.offset(1) {
             rows["apart_by"] = (self.offset(0).abs_diff(self.offset(1))).into();
         }
@@ -785,14 +786,11 @@ impl Beside<'_> {
             return Ok(refusal);
         }
         self.begin_from_here(first)?;
-        let parted = self.difference.is_some();
+        let parted = self.watch.has_parted();
         self.look(first)?;
-        if !parted
-            && self.offset(0) > before + 1
-            && let Some(difference) = &mut self.difference
-        {
+        if !parted && self.offset(0) > before + 1 {
             // The screen's own ticks are not looked at one by one.
-            difference["after_offset"] = before.into();
+            self.watch.found_after(before);
         }
         let [left, right] = replies;
         let mut answer = left;
@@ -921,6 +919,7 @@ impl Beside<'_> {
             *from = from.saturating_sub(played);
         }
         self.marks = None;
+        self.learn(first)?;
         receipt["beside"] = self.summary(first)?;
         Ok(receipt)
     }
@@ -937,26 +936,11 @@ fn watched(value: &Value) -> Result<Value> {
             "request": "entities",
             "group": {"by": "component", "name": name},
             "components": [name],
-            "limit": MOST_WATCHED,
+            // One more, to know that there are more.
+            "limit": MOST_WATCHED + 1,
         }));
     }
     super::experiment::one_read(value).map_err(|why| refused("watch", why))
-}
-
-/// A read as its caller wrote it.
-fn asked(request: &Value) -> Value {
-    let mut asked = request.clone();
-    if let Some(fields) = asked.as_object_mut() {
-        if let Some(group) = fields.remove("group") {
-            return json!({"component": group["name"]});
-        }
-        fields.remove("request");
-        if let Some(name) = fields.remove("name") {
-            fields.insert("resource".to_owned(), name);
-        }
-        fields.retain(|_, value| value.as_array().is_none_or(|list| !list.is_empty()));
-    }
-    asked
 }
 
 #[cfg(test)]

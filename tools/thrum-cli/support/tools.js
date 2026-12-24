@@ -1070,20 +1070,24 @@ function showBeside() {
     for (const name of ["step", "steps", "again"]) $(`beside-${name}`).disabled = working || !picture;
     $("beside").querySelector(".pairing").classList.toggle("unpaired", Boolean(answer?.error || parted || apart));
     $("beside-name").textContent = answer?.error ? "Refused" : !picture ? "Starting"
-        : parted ? `They part at ${after(parted.offset)}` : apart ? `Their worlds part at ${after(apart)}` : "The same so far";
+        : parted ? `They part at ${after(parted.offset)}` : apart ? `Their worlds part at ${after(apart)}`
+        : sides?.not_compared ? "The same where the turn was read" : "The same so far";
+    const place = ({ resource }, at) => resource ? [short(resource), at].filter(Boolean).join(".") : at;
+    // What cannot be compared is no difference, and says so.
+    const unlike = (sides?.only_on_one_side ?? []).map(({ watch, at, side }) => `Only ${side === "a" ? "your files have" : "the turn's rules had"} ${place(watch, at)}. `)
+        .concat((sides?.not_compared ?? []).map(({ watch, why }) => `${short(watch.resource ?? watch.component ?? "The entity")}: ${why}. `)).join("");
     const left = (turn?.left_out?.length ? `Not taken over: ${turn.left_out.join("; ")}. ` : "")
         + Object.entries(turn?.settings ?? {}).filter(([, { recorded, starts }]) => recorded !== starts)
             .map(([key, { recorded, starts }]) => `${key} starts at ${shown(round(starts))}, and was ${shown(round(recorded))}. `).join("");
     $("beside-why").textContent = answer?.error ?? (!picture ? "Building the game of the turn, and the one of your files. The first time takes longest."
-        : left + (parted || !apart ? "" : !sides.watch ? "The turn kept no reading that says in what." : "What the turn read is still the same."));
+        : left + unlike + (parted || !apart ? "" : !sides.watch ? "The turn kept no reading that says in what." : "What the turn read is still the same."));
     $("beside-left").textContent = pictures ? pictures.left : "";
     $("beside-right").textContent = pictures ? pictures.right : "";
     $("beside-place").textContent = working ? "Working…" : sides ? `+${sides.a.ticks_played ?? 0} ticks${turn && turn.played >= turn.ticks ? " · the turn has ended" : ""}` : "";
     $("beside-facts").parentElement.hidden = !parted;
     $("beside-facts").replaceChildren(...(parted?.fields ?? []).map(({ at, a, b }) => {
-        const row = el("tr"), { resource } = parted.watch;
-        const name = resource ? [short(resource), at].filter(Boolean).join(".") : at.replace(/^components\./, "");
-        row.append(el("td", name), ...[a, b].map(value => el("td", shown(round(value)))));
+        const row = el("tr");
+        row.append(el("td", place(parted.watch, at)), ...[a, b].map(value => el("td", shown(round(value)))));
         return row;
     }));
     const shot = $("beside-shot");

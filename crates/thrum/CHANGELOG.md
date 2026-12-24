@@ -10,6 +10,8 @@
 - `Game::local_players` seats up to four people at one Mac or page. Start on a second pad asks, **A** joins, and
   `Split::shared` with `keeping_us_in_view` keeps everybody in one picture. `LocalSeats` is for a lobby or a menu of your
   own, and `TestGame::plug_in_pad` for a test. See [the chapter on playing together](../../docs/sdk/together.md).
+- In a browser every pad with the standard mapping is read, not the first pad alone. A pad with another mapping, which
+  was read as if it had the standard one, does nothing.
 - `start` in `thrum mcp` takes `beside`: the same game with other settings, as it was at a commit, or a recorded turn by
   the rules it was made with. Both step together, `picture` joins them, and `watch` finds the first tick at which they
   differ. *Play beside* on the tools page's Review tab does it with an open turn. See
