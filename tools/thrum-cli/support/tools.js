@@ -828,24 +828,30 @@ function show(at, place = turn.timeline.at[at]) {
     $("moment").hidden = !moment;
     if (!moment) return;
     const paired = Boolean(pair?.paired);
-    const after = pair?.after && other.captures.findIndex(frame => frame.frame_index === pair.after.frame_index);
+    // A turn that ended sooner stays on its last picture. Two turns through different cameras still
+    // stand side by side, marked as no matched pair.
+    const last = other?.captures.length - 1;
+    const over = Boolean(other) && !pair.after && moment.offset > other.captures[last]?.offset;
+    const after = over ? last : pair?.after
+        ? other.captures.findIndex(frame => frame.frame_index === pair.after.frame_index) : -1;
+    const both = after >= 0;
     put("shot", "shot-gone", turn.images[at]);
     $("moment-title").textContent = other ? `Before · ${nameOf(turn)}` : nameOf(turn);
     $("moment-frame").textContent = about(moment);
-    $("panes").classList.toggle("pair", paired);
-    $("pane-after").hidden = !paired;
-    if (paired) {
+    $("panes").classList.toggle("pair", both);
+    $("pane-after").hidden = !both;
+    if (both) {
         put("shot-after", "after-gone", other.images[after]);
         $("after-title").textContent = `After · ${nameOf(other)}`;
-        $("after-frame").textContent = about(other.captures[after]);
+        $("after-frame").textContent = `${about(other.captures[after])}${over ? ` · ended at +${other.captures[after].offset}` : ""}`;
     }
     $("pairing").hidden = !other;
     $("moment").classList.toggle("solo", !other);
-    $("open-other").hidden = paired;
+    $("open-other").hidden = both;
     $("pairing").classList.toggle("unpaired", !paired);
     if (other) {
         $("pairing-name").textContent = paired ? "Paired" : "Unpaired";
-        $("pairing-why").textContent = !paired ? `Not shown side by side: ${pair.reason}`
+        $("pairing-why").textContent = !paired ? `${both ? "Same moment, not one view" : "Not shown side by side"}: ${pair.reason}`
             : `Same offset, camera and size${pair.pixels_changed === null ? "" : pair.pixels_changed ? " · the pictures differ" : " · the pictures are identical"}`;
     }
     $("take-frame").value = at;
@@ -855,7 +861,7 @@ function show(at, place = turn.timeline.at[at]) {
     $("frame-marks").children[at].classList.add("on");
     $("back").disabled = at === 0;
     $("next").disabled = at === turn.captures.length - 1;
-    facts(pair?.after ? other.captures[after] : undefined);
+    facts(both ? other.captures[after] : undefined);
     wholeFrame();
     if (!playing) remember();
 }
@@ -878,7 +884,12 @@ function facts(after) {
             sampled: () => "paused",
         })[take.sequence.mode](),
         Captured: (take, frame) => `${modes[take.sequence.mode]} · session ${frame.capture.session} · submission ${frame.capture.submission}`,
-        Camera: (_, frame) => frame.camera ? `centre (${frame.camera.centre.map(round).join(", ")}) · ${round(frame.camera.pixels_per_unit)} px per unit` : "not recorded",
+        Camera: (_, { camera }) => {
+            const at = point => `(${point.map(round).join(", ")})`;
+            if (!camera) return "not recorded";
+            return camera.kind === "3d" ? `at ${at(camera.eye)} · looking ${at(camera.forward)} · ${round(camera.fov)}°`
+                : `centre ${at(camera.centre)} · ${round(camera.pixels_per_unit)} px per unit`;
+        },
     };
     const readings = (take, frame) => take.readings.filter(reading => reading.tick === frame.newer_tick);
     const subject = query => [short(query.name ?? query.entity ?? "World"), ...(query.field ?? [])].join(".");
@@ -1030,10 +1041,7 @@ addEventListener("keydown", event => {
 });
 $("clear-spot").onclick = wholeFrame;
 $("pane-before").onclick = event => markSpot(event, "spot", turn, moment);
-$("pane-after").onclick = event => {
-    const frame = other.captures.find(frame => frame.frame_index === pairs[index].after.frame_index);
-    markSpot(event, "spot-after", other, frame);
-};
+$("pane-after").onclick = event => markSpot(event, "spot-after", other, $("shot-after").frame);
 $("copy-marker").onclick = async () => {
     try {
         await navigator.clipboard.writeText($("marker").value);

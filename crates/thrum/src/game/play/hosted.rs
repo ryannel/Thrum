@@ -1085,7 +1085,13 @@ impl Game for Hosted {
                     frame_costs::declared(host),
                     mail.sheets(),
                     frame_costs::row_storage(host),
-                    source.picture.as_ref().map(|picture| picture.view),
+                    game.seen_solid().or_else(|| {
+                        let view = source.picture.as_ref()?.view;
+                        Some(crate::dev::costs::Seen::Flat(
+                            view.centre,
+                            view.pixels_per_unit,
+                        ))
+                    }),
                 );
                 let link = game.dev_link.as_mut().expect("attached tool");
                 link.costs.bind(bound);
@@ -1413,6 +1419,10 @@ impl World {
             let view = camera.view();
             [view.min.x, view.min.y, view.max.x, view.max.y].map(crate::Num::float)
         };
+        #[cfg(feature = "dev")]
+        let view3d = game.seen_solid().map(crate::dev::costs::Seen::told);
+        #[cfg(not(feature = "dev"))]
+        let view3d: Option<()> = None;
         let mut scene_references = Vec::new();
         let content = &game.authority.program.content;
         let scene_type = state.scene_value.as_ref().map(|value| {
@@ -1506,6 +1516,7 @@ impl World {
             "camera": camera.centre,
             "damping": camera.damping.num().float(),
             "view": shown_view,
+            "view3d": view3d,
             "bursts": looks.bursts.len(),
             "burst_effects": looks.bursts.iter().map(|burst| burst.effect.label).collect::<Vec<_>>(),
             "tile_sheets": tile_sheets,

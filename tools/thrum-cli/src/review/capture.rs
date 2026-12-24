@@ -85,7 +85,8 @@ pub(crate) struct Run<'a> {
     pub(crate) start_tick: u64,
     /// The recording's last tick.
     pub(crate) end_tick: u64,
-    pub(crate) flat_camera: bool,
+    /// The camera the turn starts with. A scene that has none is never given one.
+    pub(crate) camera: Option<CameraDescriptor>,
     pub(crate) limits: Limits,
     /// Settings the turn's start state doesn't hold, because they belong to a screen.
     pub(crate) local_settings: Vec<(String, Value)>,
@@ -312,7 +313,7 @@ impl Run<'_> {
         Ok(Captured { frames, sequence })
     }
 
-    /// The 2D camera of a tick's pictures, when some chances to submit were missed.
+    /// The camera of a tick's pictures, when some chances to submit were missed.
     ///
     /// The record has a world for each chance, and says which tick it drew but not which picture.
     /// A camera that moved while a tick was on screen leaves its pictures' cameras unknown.
@@ -325,11 +326,12 @@ impl Run<'_> {
         cameras.all(|other| other == Some(camera)).then_some(camera)
     }
 
-    /// The 2D camera a world's witness says its picture showed.
+    /// The camera a world's witness says its picture showed.
     fn camera(&self, world: &Value) -> Option<CameraDescriptor> {
-        if !self.flat_camera {
-            return None;
+        if world["view3d"].is_object() {
+            return camera(&world["view3d"]);
         }
+        self.camera?;
         let view = |side: usize| world["view"][side].as_f64();
         let [left, bottom, right, top] = [view(0)?, view(1)?, view(2)?, view(3)?];
         Some(CameraDescriptor::Flat {
@@ -337,6 +339,30 @@ impl Run<'_> {
             pixels_per_unit: f64::from(self.extent[1]) / (top - bottom),
         })
     }
+}
+
+/// A camera as the engine reports one: a 2D view's centre and scale, or where a 3D one stands and
+/// looks.
+pub(crate) fn camera(view: &Value) -> Option<CameraDescriptor> {
+    let point = |key: &str| -> Option<[f64; 3]> {
+        Some([
+            view[key][0].as_f64()?,
+            view[key][1].as_f64()?,
+            view[key][2].as_f64()?,
+        ])
+    };
+    if view["eye"].is_array() {
+        return Some(CameraDescriptor::Solid {
+            eye: point("eye")?,
+            forward: point("forward")?,
+            up: point("up")?,
+            fov: view["fov"].as_f64()?,
+        });
+    }
+    Some(CameraDescriptor::Flat {
+        centre: [view["centre"][0].as_f64()?, view["centre"][1].as_f64()?],
+        pixels_per_unit: view["pixels_per_unit"].as_f64()?,
+    })
 }
 
 fn whole(row: &Value, key: &str) -> Result<u64> {

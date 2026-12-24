@@ -442,16 +442,15 @@ mod clock_control {
         let prepared = Prepared::new(
             &mut replay,
             input,
-            Assets::default(),
+            super::super::trace::Screen::new([640, 480], Assets::default())?,
             78,
             None,
-            [640, 480],
             &mut |_| {},
             None,
         )?;
         assert_eq!(replay.committed_tick(), 77);
         assert_eq!(replay.authority.profile.as_ref().unwrap().work(), 0);
-        let observed = prepared.finish(&mut replay)?;
+        let (observed, _) = prepared.finish(&mut replay)?;
         assert_eq!(observed["rules"][0]["ran"], true);
         assert_eq!(replay.authority.profile.as_ref().unwrap().work(), 0);
         assert_eq!(game.digest(), replay.digest());
@@ -759,6 +758,24 @@ mod retention {
         assert_eq!(digests(&mut replay, 6)?, 3);
         replay.commit_trace()?;
         assert_eq!(replay.digest(), game.digest());
+        assert!(replay.prepare_trace(0, 6, None, [64, 48], true).is_err());
+
+        // One session goes on from tick to tick, and never back.
+        let mut replay =
+            room().open_recording(export(&mut game, 3, 6)?.__starting_from(&start)?)?;
+        let run: std::collections::BTreeMap<_, _> = export(&mut game, 3, 6)?
+            .__starting_from(&start)?
+            .digests()
+            .collect();
+        assert_eq!(digests(&mut replay, 4)?, 1);
+        replay.commit_trace()?;
+        for tick in [5, 6] {
+            replay.prepare_trace(0, tick, None, [64, 48], true)?;
+            replay.commit_trace()?;
+            assert_eq!(replay.digest(), run[&tick]);
+        }
+        let back = replay.prepare_trace(0, 5, None, [64, 48], true);
+        assert!(back.is_err_and(|why| why.code() == "T0901"));
         assert!(export(&mut game, 1, 6).is_err());
         assert!(export(&mut game, 3, 7).is_err());
         Ok(())

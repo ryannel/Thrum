@@ -12,6 +12,12 @@ const FLAT: CameraDescriptor = CameraDescriptor::Flat {
     centre: [0.0, 0.5],
     pixels_per_unit: 120.0,
 };
+const SOLID: CameraDescriptor = CameraDescriptor::Solid {
+    eye: [0.0, 1.5, 6.0],
+    forward: [0.0, 0.0, -1.0],
+    up: [0.0, 1.0, 0.0],
+    fov: 50.0,
+};
 const FIXED: Sequence = Sequence::Fixed { tick_hz: 60 };
 
 /// A turn of `offsets` drawn paused, one picture each, its pixels named by `byte`.
@@ -266,6 +272,11 @@ fn two_takes_pair_only_at_a_moment_both_drew_through_one_camera() {
         ),
         (edited(&|f| f.camera = None), "camera-missing", "after"),
         (
+            edited(&|f| f.camera = Some(SOLID)),
+            "camera-kind-differs",
+            "3D",
+        ),
+        (
             edited(&|f| f.view = "map".to_owned()),
             "view-differs",
             "map",
@@ -289,6 +300,59 @@ fn two_takes_pair_only_at_a_moment_both_drew_through_one_camera() {
         assert_eq!(found.pixels_changed, None);
         // The rest of the turn is untouched and still pairs.
         assert_eq!(compare(&before, &take, 11, 1.0).unpaired, None);
+    }
+    // A 3D scene pairs the same way, by where its camera is and what it shows.
+    let through = |take: &Take, camera| {
+        let mut take = take.clone();
+        take.captures[12].camera = Some(camera);
+        take
+    };
+    let CameraDescriptor::Solid {
+        eye, forward, up, ..
+    } = SOLID
+    else {
+        unreachable!("a 3D camera");
+    };
+    let solid = through(&before, SOLID);
+    let with = |eye, forward, up, fov| {
+        let after = through(
+            &later,
+            CameraDescriptor::Solid {
+                eye,
+                forward,
+                up,
+                fov,
+            },
+        );
+        let why = compare(&solid, &after, 12, 1.0).unpaired?;
+        Some((why.code(), why.to_string()))
+    };
+    assert_eq!(with(eye, forward, up, 50.0), None);
+    for (found, code, named) in [
+        (
+            with([0.0, 2.5, 6.0], forward, up, 50.0),
+            "camera-place-differs",
+            "(0, 2.5, 6)",
+        ),
+        (
+            with(eye, [0.6, 0.0, -0.8], up, 50.0),
+            "camera-direction-differs",
+            "(0.6, 0, -0.8)",
+        ),
+        (
+            with(eye, forward, [1.0, 0.0, 0.0], 50.0),
+            "camera-direction-differs",
+            "(1, 0, 0)",
+        ),
+        (
+            with(eye, forward, up, 60.0),
+            "camera-fov-differs",
+            "50 degrees before, 60",
+        ),
+    ] {
+        let (found, told) = found.expect("unpaired");
+        assert_eq!(found, code);
+        assert!(told.contains(named), "{told}");
     }
     let past = compare(&before, &later, 13, 1.0);
     assert_eq!(past.unpaired.expect("past the end").code(), "missing-frame");
