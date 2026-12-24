@@ -13,6 +13,7 @@ mod window;
 pub(crate) use window::ProfileWindow;
 
 /// Whether this program carries the profiler.
+#[cfg(any(target_os = "macos", target_arch = "wasm32", test))]
 const CARRIED: bool = cfg!(feature = "panel");
 const TOGGLE: &str = "profiler.enabled";
 const TABLE: &str = "profiler.rows";
