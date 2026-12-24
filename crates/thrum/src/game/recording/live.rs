@@ -673,7 +673,9 @@ mod retention {
         replay.commit_trace()?;
         let after = tints(&replay);
         assert_eq!(before.len(), after.len());
-        assert_eq!(before.iter().zip(&after).filter(|(a, b)| a != b).count(), 1);
+        // The plate of the button in focus, and each letter on it.
+        let changed = before.iter().zip(&after).filter(|(a, b)| a != b);
+        assert_eq!(changed.count(), 1 + "Pick".len());
         Ok(())
     }
 

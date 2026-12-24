@@ -465,7 +465,7 @@ fn text_past_the_safe_area_or_the_last_row_is_named() {
         Place::Center,
         vec![line(&"All work and no play. ".repeat(100))],
     )];
-    assert!(cut([960, 540], [0.0; 4], &wall).is_empty());
+    assert_eq!(cut([960, 540], [0.0; 4], &wall).len(), 0);
     assert_eq!(cut([960, 540], [0.0, 100.0, 0.0, 100.0], &wall).len(), 1);
     // Two walls of bare small text are more letters than one interface draws.
     let small = Style::new().size(Size::Small).panel(Panel::None);
@@ -509,6 +509,10 @@ mod touch {
         step: Stick,
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "rules take their parameters by value"
+    )]
     fn read(inputs: Inputs<'_, Walk>) {
         let _ = inputs.of(Player::FIRST).jump.pressed;
     }

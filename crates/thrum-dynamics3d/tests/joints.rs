@@ -33,7 +33,7 @@ fn most(a: N, b: N) -> N {
 
 fn cuboid(x: f32, y: f32, z: f32) -> BodyShape {
     BodyShape::Cuboid {
-        half_extents: v(x / 2.0, y / 2.0, z / 2.0),
+        half_extents: v(x, y, z) * n(0.5),
     }
 }
 
@@ -57,7 +57,7 @@ fn turned(axis: Vector3, degrees: f32) -> Turn {
         x: N::ONE,
         y: N::ZERO,
     };
-    let half = rotate_vector(normalize_turn(n(degrees / 720.0)), ahead);
+    let half = rotate_vector(normalize_turn(n(degrees) / n(720.0)), ahead);
     let axis = axis * half.y;
     Turn::new(half.x, axis.x, axis.y, axis.z).expect("a turn")
 }
@@ -293,13 +293,13 @@ fn chain(load: f32, side: f32) -> World {
     let mut world = World::new();
     let level = turned(v(0.0, 0.0, 1.0), -90.0);
     let mut last = None;
-    for at in 0..30_u8 {
-        let x = 0.2 * f32::from(at);
-        let next = world.add(weighing(1.0, link(), v(x + 0.1, 10.0, 0.0), level));
-        world.hang(last, next, v(x, 10.0, 0.0));
+    for at in 0..30 {
+        let from = v(0.0, 10.0, 0.0) + v(0.2, 0.0, 0.0) * N::from_i32(at);
+        let next = world.add(weighing(1.0, link(), from + v(0.1, 0.0, 0.0), level));
+        world.hang(last, next, from);
         last = Some(next);
     }
-    let middle = v(6.0 + side / 2.0, 10.0, 0.0);
+    let middle = v(6.0, 10.0, 0.0) + v(side, 0.0, 0.0) * n(0.5);
     let body = world.add(weighing(
         load,
         cuboid(side, side, side),
@@ -538,35 +538,34 @@ fn crates_on_a_hinged_platform_come_to_rest() {
 
 /// An arm of so many links of a metre and 50 kg, each with a motor that stands still, and half a
 /// tonne at its end. Returns the load.
-fn arm(count: u8, most: f32) -> (World, StableId) {
+fn arm(count: i32, most: f32) -> (World, StableId) {
     let mut world = World::new();
     let mut last = None;
     for at in 0..count {
-        let x = f32::from(at);
-        let shape = cuboid(1.0, 0.2, 0.2);
-        let next = world.add(weighing(50.0, shape, v(x + 0.5, 0.0, 0.0), Turn::IDENTITY));
-        let hinge = world.join(JointKind::Hinge, last, next, v(x, 0.0, 0.0), aside());
+        let from = v(1.0, 0.0, 0.0) * N::from_i32(at);
+        let middle = from + v(0.5, 0.0, 0.0);
+        let next = world.add(weighing(
+            50.0,
+            cuboid(1.0, 0.2, 0.2),
+            middle,
+            Turn::IDENTITY,
+        ));
+        let hinge = world.join(JointKind::Hinge, last, next, from, aside());
         world.joint(hinge).motor = Some(Motor {
             most: n(most),
             aim: Some(Aim::Speed(N::ZERO)),
         });
         last = Some(next);
     }
-    let end = f32::from(count);
+    let end = v(1.0, 0.0, 0.0) * N::from_i32(count);
     let load = weighing(
         500.0,
         cuboid(0.5, 0.5, 0.5),
-        v(end + 0.25, 0.0, 0.0),
+        end + v(0.25, 0.0, 0.0),
         Turn::IDENTITY,
     );
     let load = world.add(load);
-    world.join(
-        JointKind::Weld,
-        last,
-        load,
-        v(end, 0.0, 0.0),
-        Turn::IDENTITY,
-    );
+    world.join(JointKind::Weld, last, load, end, Turn::IDENTITY);
     (world, load)
 }
 

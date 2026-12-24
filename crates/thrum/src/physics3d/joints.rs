@@ -260,6 +260,11 @@ trait Jointed: crate::data::WritableComponent + Copy {
 }
 
 /// The joints of a scene, for its one step.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn yard(scene: &mut Scene) { scene.rules(physics3d::step); }
+/// ```
 #[doc(hidden)]
 #[derive(crate::Params)]
 pub struct Joints<'t> {
