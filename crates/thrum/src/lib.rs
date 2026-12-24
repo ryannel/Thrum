@@ -62,6 +62,7 @@ mod space;
 mod space3d;
 mod time;
 mod transform;
+pub mod walkers3d;
 mod weather;
 
 pub use content::{Content, ContentType, Id, test_id};
@@ -154,6 +155,7 @@ pub use space3d::{
 pub use thrum_derive::Command;
 pub use time::{Cooldown, PhaseClock, Seconds, Tick, TickNumber, Timer, seconds};
 pub use transform::{Angle, Rot3, Transform2d, Transform3d, Vec3, vec3};
+pub use walkers3d::{Goal3d, Going, Walkable3d, Walker3d, Walkers3d};
 pub use weather::Weather;
 
 /// Declare data attached to an entity.
@@ -319,6 +321,7 @@ pub mod prelude {
         Level3d, LevelMut3d, Me, Physics3d, Slide3d, Space3d, Spot3d, Spring, Terrain, Tether3d,
         Weld3d, physics3d,
     };
+    pub use crate::{Goal3d, Going, Walkable3d, Walker3d, Walkers3d, walkers3d};
     #[cfg(feature = "multiplayer")]
     pub use crate::{
         Invite, Link, Lobby, Multiplayer, Pausing, Peer, Session, SessionState, StandardLobby,

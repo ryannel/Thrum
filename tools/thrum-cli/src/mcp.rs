@@ -592,7 +592,7 @@ impl<'a> Session<'a> {
             let gpu = input["gpu"].as_bool().unwrap_or(true);
             pending.push(json!({"request":"frame_costs","operation":"start","gpu":gpu}));
         }
-        pending.push(json!({"request":"picture","step":step}));
+        pending.push(json!({"request":"picture","step":step,"minds":input["minds"] == true}));
         let mut replies = self.batch(pending)?;
         let mut picture = replies.pop().expect("a picture reply");
         if let Some(started) = replies.pop()

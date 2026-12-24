@@ -1379,13 +1379,13 @@ pub(crate) fn cross2(a: Vector3, b: Vector3, c: Vector3) -> Number {
     (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)
 }
 
-fn flat_distance_squared(a: Vector3, b: Vector3) -> Number {
+pub(crate) fn flat_distance_squared(a: Vector3, b: Vector3) -> Number {
     let (dx, dz) = (a.x - b.x, a.z - b.z);
     dx * dx + dz * dz
 }
 
 /// Closest point to `p` on the ground projection of a segment, lifted onto it.
-fn closest_on_segment(a: Vector3, b: Vector3, p: Vector3) -> (Number, Vector3) {
+pub(crate) fn closest_on_segment(a: Vector3, b: Vector3, p: Vector3) -> (Number, Vector3) {
     let (dx, dz) = (b.x - a.x, b.z - a.z);
     let length = dx * dx + dz * dz;
     let t = if length > Number::ZERO {

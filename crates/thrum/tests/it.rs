@@ -115,6 +115,7 @@ mod save_restore;
 mod touch_controls;
 mod unheard_names;
 mod used_by_nothing;
+mod walkers3d;
 
 mod demo_traps;
 #[cfg(all(feature = "dev", feature = "ui"))]

@@ -10,6 +10,7 @@ mod coarse;
 mod contour;
 mod field;
 mod filter;
+mod ground;
 mod input;
 mod mesh;
 mod overlay;
@@ -19,14 +20,17 @@ mod raster;
 mod region;
 mod route;
 mod state;
+mod table;
 mod tile;
+mod tree;
 
 pub use agent::{
     AgentError, BORDER_CELLS, CELL_DIVISIONS, HEIGHT_DIVISIONS, MAX_AREA, NavAgent, TILE_CELLS,
 };
 pub use filter::NavFilter;
+pub use ground::{Ground, MadeTile, Spot};
 pub use input::{
-    AreaBox, NavBox, NavGate, NavLevel, NavLink, TileId, TilePrice, tile_price,
+    AreaBox, NavBox, NavGate, NavLevel, NavLink, NavSolid, TileId, TilePrice, tile_price,
     tile_price_for_version,
 };
 pub use mesh::{
@@ -48,6 +52,7 @@ pub use state::{GateState, LinkState, NavState, Queued, TileSlot, TileStatus};
 pub use tile::{
     BUILDER_VERSION, BuildCounts, BuildStep, MAX_VERTS, NavTile, Polygon, TileBuilder, TileError,
 };
+pub use tree::{Lead, Tree};
 
 use thrum_core::profile::Number;
 

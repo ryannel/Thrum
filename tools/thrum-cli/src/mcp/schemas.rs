@@ -674,6 +674,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             "Picture what the game shows, with the ticks it was drawn from.",
             vec![
                 ("step", whole("First step a paused solo game this many ticks.", 0, Some(120)), false),
+                ("minds", flag("Draw what the walkers of a 3D game have in mind: their ground and ways."), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
             ],

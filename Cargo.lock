@@ -3911,7 +3911,10 @@ dependencies = [
  "thrum-dynamics3d",
  "thrum-link",
  "thrum-named",
+ "thrum-nav",
+ "thrum-nav-overlay",
  "thrum-network",
+ "thrum-npc",
  "thrum-playtest",
  "thrum-render",
  "thrum-sim2d",
@@ -4596,6 +4599,24 @@ checksum = "29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "walkers3d-sdk"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
+name = "walkers3d-sdk-run"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "thrum-engine",
+ "walkers3d-sdk",
+ "wasm-bindgen",
+ "web-time",
 ]
 
 [[package]]

@@ -204,7 +204,8 @@ pub(super) fn install_program(
     } else {
         pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
     }
-    outdoors::attach(host, contribution, sky)?;
+    let minds = super::minds::over(&new_test_game, host.world_mut());
+    outdoors::attach(host, contribution, sky, minds)?;
     {
         let source = host.source_mut();
         {

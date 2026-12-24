@@ -30,7 +30,7 @@ dev = ["dep:thrum-link", "dep:thrum-playtest", "dep:web-time", "thrum-transport?
 # Draw the clouds of a scene's weather. Its rules need no feature.
 outdoors = ["play", "dep:thrum-cloud-model", "dep:thrum-clouds"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
-play = ["thrum-link?/picture", "dep:thrum-animation", "dep:thrum-app", "thrum-app/gamepad", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
+play = ["thrum-link?/picture", "dep:thrum-animation", "dep:thrum-app", "thrum-app/gamepad", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-nav-overlay", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
 
 [dependencies]
 thrum-animation = { version = "=0.1.0", path = "../thrum-animation", optional = true }
@@ -44,6 +44,8 @@ thrum-network = { version = "=0.1.0", path = "../thrum-network", optional = true
 thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-features = false, optional = true }
 sha2 = { version = "0.10.9", optional = true }
 getrandom = { version = "0.4.3", optional = true, features = ["wasm_js"] }
+thrum-nav = { version = "=0.1.0", path = "../thrum-nav" }
+thrum-npc = { version = "=0.1.0", path = "../thrum-npc" }
 thrum-sim2d = { version = "=0.1.0", path = "../thrum-sim2d" }
 thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 thrum-audio = { version = "=0.1.0", path = "../thrum-audio", optional = true }
@@ -57,6 +59,7 @@ serde_json = "1.0.154"
 [target.'cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))'.dependencies]
 thrum-app = { version = "=0.1.0", path = "../thrum-app", optional = true, default-features = false, features = ["browser-capture"] }
 thrum-asset-gpu = { version = "=0.1.0", path = "../thrum-asset-gpu", optional = true }
+thrum-nav-overlay = { version = "=0.1.0", path = "../thrum-nav-overlay", optional = true }
 thrum-render = { version = "=0.1.0", path = "../thrum-render", optional = true }
 thrum-cloud-model = { version = "=0.1.0", path = "../thrum-cloud-model", optional = true }
 thrum-clouds = { version = "=0.1.0", path = "../thrum-clouds", optional = true }

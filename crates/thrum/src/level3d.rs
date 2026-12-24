@@ -867,6 +867,54 @@ impl<'t> Level3d<'t> {
         (&self.built.index, self.built.mask(filter))
     }
 
+    /// Whether the scene's own ground is on these layers, and the bounds of every other solid
+    /// piece that is.
+    pub(crate) fn stands(
+        &self,
+        filter: &Filter,
+    ) -> (bool, impl Iterator<Item = [Vector3; 2]> + 't) {
+        let mask = self.built.mask(filter);
+        let on = move |source: &&Source| mask & (1 << source.bit) != 0;
+        let mut own = self
+            .built
+            .sources
+            .iter()
+            .filter(|source| source.entry.is_none());
+        let pieces = self.built.sources.iter().filter(on);
+        (
+            own.any(|source| on(&source)),
+            pieces
+                .filter(|source| source.entry.is_some())
+                .map(|source| {
+                    let (min, max) = source.fixed.world_bounds();
+                    [min, max]
+                }),
+        )
+    }
+
+    /// Every mark's place, whatever its name.
+    pub(crate) fn all_marks(&self) -> Vec<Vec3> {
+        self.recipe.marks.iter().map(|&(_, place)| place).collect()
+    }
+
+    /// The bounds of every solid piece that stands in only one of two levels.
+    pub(crate) fn changed_places(&self, after: &Level3d<'_>) -> Vec<[Vector3; 2]> {
+        if std::ptr::eq(self.built, after.built) {
+            return Vec::new();
+        }
+        let named = |level: &Level3d<'_>| -> BTreeMap<u64, [Vector3; 2]> {
+            let pieces = level.built.sources.iter().filter_map(|source| {
+                let (min, max) = source.fixed.world_bounds();
+                Some((level.recipe.pieces[source.entry?].id.0, [min, max]))
+            });
+            pieces.collect()
+        };
+        let [before, after] = [named(self), named(after)];
+        let gone = before.iter().filter(|(name, _)| !after.contains_key(name));
+        let new = after.iter().filter(|(name, _)| !before.contains_key(name));
+        gone.chain(new).map(|(_, &bounds)| bounds).collect()
+    }
+
     /// The level's collision, and the name of each of its pieces, zero for the scene's own
     /// ground. A piece that changes is another piece with another name.
     pub(crate) fn pieces(&self) -> (&'t FixedLevel, impl Iterator<Item = u64> + 't) {
@@ -1454,7 +1502,16 @@ unsafe impl Param for LevelMut3d<'_> {
             }
             cache.retain_tick(state.tick, &recipe, &built);
         }
-        candidate.state.level3d = Held { recipe, built };
+        let after = Held { recipe, built };
+        if !Arc::ptr_eq(&after.built, &prior) {
+            let before = Held {
+                recipe: held,
+                built: prior,
+            };
+            let [before, after] = [&before, &after].map(|held| held.view(None, Num::ZERO));
+            candidate.state.resources.level3d_changed(&before, &after);
+        }
+        candidate.state.level3d = after;
         Ok(())
     }
 }

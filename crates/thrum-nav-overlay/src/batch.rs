@@ -325,13 +325,23 @@ fn points_close(a: [f32; 3], b: [f32; 3]) -> bool {
     dx * dx + dy * dy + dz * dz <= 0.15 * 0.15
 }
 
-/// The path's ribbon segments and nav link arcs/arrows, then markers at each
+/// The paths' ribbon segments and nav link arcs/arrows, then markers at each
 /// path corner and nav link end.
-pub(crate) fn path(corners: &[Vector3], links: &[OverlayLink], style: &OverlayStyle) -> Payload {
-    let points: Vec<[f32; 3]> = corners
+pub(crate) fn paths(
+    paths: &[Vec<Vector3>],
+    links: &[OverlayLink],
+    style: &OverlayStyle,
+) -> Payload {
+    let paths: Vec<Vec<[f32; 3]>> = paths
         .iter()
-        .filter_map(|&corner| point(corner, style.path_lift_m))
+        .map(|corners| {
+            let points = corners.iter();
+            points
+                .filter_map(|&corner| point(corner, style.path_lift_m))
+                .collect()
+        })
         .collect();
+    let corners: usize = paths.iter().map(Vec::len).sum();
     let lifted_links: Vec<([f32; 3], [f32; 3], &OverlayLink)> = links
         .iter()
         .filter_map(|link| {
@@ -342,9 +352,9 @@ pub(crate) fn path(corners: &[Vector3], links: &[OverlayLink], style: &OverlaySt
         .collect();
     let ribbon = rgba(style.path);
     let ribbon_widths = widths(style.path_half_px, style.path_half_m);
-    let mut instances: Vec<LineInstance> = Vec::with_capacity(points.len() + links.len() * 20);
+    let mut instances: Vec<LineInstance> = Vec::with_capacity(corners * 2 + links.len() * 20);
     let arc_steps = 12usize;
-    for pair in points.windows(2) {
+    for pair in paths.iter().flat_map(|points| points.windows(2)) {
         if pair[0].map(f32::to_bits) == pair[1].map(f32::to_bits) {
             continue;
         }
@@ -484,20 +494,22 @@ pub(crate) fn path(corners: &[Vector3], links: &[OverlayLink], style: &OverlaySt
     }
     let segments = instances.len();
     let corner = rgba(style.corner);
-    let last = points.len().saturating_sub(1);
-    instances.extend(points.iter().enumerate().map(|(index, &a)| {
-        let scale = if index == 0 || index == last {
-            1.4
-        } else {
-            1.0
-        };
-        LineInstance {
-            a,
-            colour: corner,
-            b: a,
-            widths: widths(style.corner_px * scale, style.corner_m * scale),
-        }
-    }));
+    for points in &paths {
+        let last = points.len().saturating_sub(1);
+        instances.extend(points.iter().enumerate().map(|(index, &a)| {
+            let scale = if index == 0 || index == last {
+                1.4
+            } else {
+                1.0
+            };
+            LineInstance {
+                a,
+                colour: corner,
+                b: a,
+                widths: widths(style.corner_px * scale, style.corner_m * scale),
+            }
+        }));
+    }
     instances.extend(link_markers);
     let count = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
     Payload {

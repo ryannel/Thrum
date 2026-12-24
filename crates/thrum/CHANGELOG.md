@@ -52,9 +52,14 @@
   start of that is a cut, and not every picture of it.
 - `scene.weather(Weather::fair())` gives a 3D scene clouds that drift and a wind that rules read with
   `wind_at`. `turn_to` changes the weather over a time. It is part of the world, so a rewind and a late
-  joiner see the same clouds, and a save that holds the `Weather` brings them back. Drawing
-  it takes the new `outdoors` feature, which the 3D templates turn on. See
+  joiner see the same clouds, and a save that holds the `Weather` brings them back. See
   [the outdoors chapter](../../docs/sdk/outdoors.md).
+- `Walker3d` finds its own way in 3D. `walk_to` and `run_to` send it to a place or after somebody, `walkers3d::step`
+  among the scene's rules moves it round walls and other walkers, and `Walkable3d` tells a rule where one can walk. The
+  ground is made from the level's solid pieces and follows every edit. See
+  [the chapter](../../docs/sdk/minds.md).
+- `thrum mcp`'s `picture` with `minds` draws the walkers' ground and ways over the game.
+- A tuple of up to eight components can be spawned.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,

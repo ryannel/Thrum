@@ -47,6 +47,8 @@ pub(crate) trait Value: Send + Sync {
     fn visit_content_ids(&self, visit: &mut dyn FnMut(TypeId, u128));
     fn equals(&self, other: &dyn Value) -> bool;
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool);
+    fn level3d_changed(&mut self, before: &crate::Level3d<'_>, after: &crate::Level3d<'_>);
+    fn hand_over(&self, level: &crate::Level3d<'_>) -> Vec<Vec<u8>>;
 }
 
 impl<T: Data> Value for T {
@@ -123,6 +125,12 @@ impl<T: Data> Value for T {
     }
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
         Data::update_players(self, players, new_tick);
+    }
+    fn level3d_changed(&mut self, before: &crate::Level3d<'_>, after: &crate::Level3d<'_>) {
+        Data::level3d_changed(self, before, after);
+    }
+    fn hand_over(&self, level: &crate::Level3d<'_>) -> Vec<Vec<u8>> {
+        Data::hand_over(self, level)
     }
     fn encode_value(&self, digest: &mut Digest<'_>) {
         self.write(&mut DataWriter::new(digest));
@@ -222,6 +230,25 @@ impl Resources {
                 slot.value.update_players(crate::Players(roster), new_tick);
             }
         }
+    }
+
+    /// Tell the resources that follow the 3D level what a rule has done to it.
+    pub(crate) fn level3d_changed(
+        &mut self,
+        before: &crate::Level3d<'_>,
+        after: &crate::Level3d<'_>,
+    ) {
+        for slot in self.0.iter_mut().filter(|slot| slot.active) {
+            slot.value.level3d_changed(before, after);
+        }
+    }
+
+    /// What a reload of the code hands over besides the world.
+    pub(crate) fn hand_over(&self, level: &crate::Level3d<'_>) -> Vec<Vec<u8>> {
+        let active = self.active();
+        active
+            .flat_map(|slot| slot.value.hand_over(level))
+            .collect()
     }
 
     pub(crate) fn active(&self) -> impl Iterator<Item = &ResourceSlot> {

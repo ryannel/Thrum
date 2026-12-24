@@ -33,10 +33,16 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+mod keys;
 mod level_models;
 pub(super) mod loading;
 mod look;
 mod meshes;
+#[cfg(feature = "dev")]
+mod minds;
+// Only tools ask for it, and Cargo cannot tie a dependency to two features at once.
+#[cfg(not(feature = "dev"))]
+use thrum_nav_overlay as _;
 mod outdoors;
 mod picture;
 #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -45,6 +51,9 @@ pub(in crate::game) mod props;
 pub(super) mod scene_state;
 mod shapes;
 mod solids;
+#[cfg(feature = "ui")]
+use keys::key_code;
+use keys::{key, mouse_key};
 use scene_state::SceneState;
 use shapes::{push_drawn_shapes, push_particles, shape_row, shape_sprite_scene};
 
@@ -177,12 +186,6 @@ struct ClipboardExchange {
 struct WindowWitness {
     file: std::fs::File,
     taps_remaining: u8,
-}
-
-fn mouse_key(button: usize) -> Option<Key> {
-    [Key::MouseLeft, Key::MouseRight, Key::MouseMiddle]
-        .get(button)
-        .copied()
 }
 
 pub(super) type SharedInput = Arc<Mutex<Vec<DeviceEvent>>>;
@@ -494,6 +497,8 @@ impl Hosted {
             dev_frames: self.dev_frames.clone(),
             #[cfg(feature = "dev")]
             next_dev_frame: None,
+            #[cfg(feature = "dev")]
+            minds: None,
             overload: None,
             pad: self.pad.take(),
             loading: None,
@@ -549,6 +554,10 @@ impl Hosted {
                     .map(thrum_asset_gpu::CookedAssets::lease);
             }
         }
+        #[cfg(feature = "dev")]
+        let minds = minds::over(&game.borrow_mut(), &mut world);
+        #[cfg(not(feature = "dev"))]
+        let minds = None;
         let solids = {
             let game = game.borrow_mut();
             game.is_3d()
@@ -580,22 +589,8 @@ impl Hosted {
             last_particles: std::rc::Rc::clone(&self.last_particles),
         };
         #[cfg(target_os = "macos")]
-        if let Some(mut file) = world.window_record.as_ref() {
-            use std::io::Write;
-            let capabilities = gpu.capabilities;
-            let admitted: Vec<_> = capabilities
-                .hardware()
-                .iter()
-                .filter(|selection| selection.declined.is_none())
-                .map(|selection| selection.request.feature.name())
-                .collect();
-            let record = serde_json::json!({
-                "generation": capabilities.generation(),
-                "adapter": capabilities.adapter().name,
-                "backend": format!("{:?}", capabilities.adapter().backend),
-                "admitted": admitted,
-            });
-            writeln!(file, "capabilities {record}").map_err(rejected)?;
+        if let Some(file) = world.window_record.as_ref() {
+            record_device(file, &gpu)?;
         }
         #[cfg(target_os = "macos")]
         let governed = !self.offscreen;
@@ -619,7 +614,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, sky)?;
+        outdoors::attach(&mut host, contribution, sky, minds)?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }
@@ -1250,6 +1245,26 @@ fn opens(loading: Option<&SceneState<loading::Loading>>, game: &TestGame) -> boo
     })
 }
 
+/// Say which device draws, and with what, in a run's record of its window.
+#[cfg(target_os = "macos")]
+fn record_device(mut record: &std::fs::File, gpu: &Gpu<'_>) -> Result<(), GameError> {
+    use std::io::Write;
+    let capabilities = gpu.capabilities;
+    let admitted: Vec<_> = capabilities
+        .hardware()
+        .iter()
+        .filter(|selection| selection.declined.is_none())
+        .map(|selection| selection.request.feature.name())
+        .collect();
+    let device = serde_json::json!({
+        "generation": capabilities.generation(),
+        "adapter": capabilities.adapter().name,
+        "backend": format!("{:?}", capabilities.adapter().backend),
+        "admitted": admitted,
+    });
+    writeln!(record, "capabilities {device}").map_err(rejected)
+}
+
 pub(super) struct World {
     #[cfg(feature = "ui")]
     interface: Option<SceneState<interface::Display>>,
@@ -1272,6 +1287,9 @@ pub(super) struct World {
     dev_frames: Option<Arc<DevFrames>>,
     #[cfg(feature = "dev")]
     next_dev_frame: Option<Instant>,
+    /// Draws what walkers have in mind, in a game that has any.
+    #[cfg(feature = "dev")]
+    minds: Option<minds::Minds>,
     overload: Option<u64>,
     pad: Option<Box<dyn PadRoute>>,
     /// What the pictures wait for, shared with the scene source.
@@ -1771,9 +1789,20 @@ impl FrameWorld for World {
                 #[cfg(target_os = "macos")]
                 game.cut_after_unseen_ticks()
                     .map_err(|error| FrameError::World(error.to_string()))?;
+                let link = game.dev_link.as_ref().filter(|link| link.picture.is_some());
+                let wanted = link.is_some_and(|link| link.picture_minds);
+                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+                if wanted {
+                    game.step_for_minds()
+                        .map_err(|error| FrameError::World(error.to_string()))?;
+                }
+                // The picture is taken of the first frame that draws them.
+                let minds = self.minds.as_ref();
+                let drawn = minds.is_none_or(|minds| minds.show(game, wanted));
                 let missing = self.loading.as_ref().map(SceneState::borrow_mut);
                 let missing = missing.filter(|loading| loading.waits());
-                let request = game.dev_link.as_ref().and_then(|link| {
+                let link = game.dev_link.as_ref().filter(|_| drawn);
+                let request = link.and_then(|link| {
                     #[cfg(target_os = "macos")]
                     if link.settling > 0 {
                         return None;
@@ -2565,113 +2594,6 @@ fn rectangle(centre: [f32; 2], size: [f32; 2], color: Color, layer: i32) -> Spri
             ],
         )
     }
-}
-
-fn key(code: thrum_app::KeyCode) -> Option<Key> {
-    use thrum_app::KeyCode as K;
-    Some(match code {
-        K::KeyA => Key::A,
-        K::KeyB => Key::B,
-        K::KeyC => Key::C,
-        K::KeyD => Key::D,
-        K::KeyE => Key::E,
-        K::KeyF => Key::F,
-        K::KeyG => Key::G,
-        K::KeyH => Key::H,
-        K::KeyI => Key::I,
-        K::KeyJ => Key::J,
-        K::KeyK => Key::K,
-        K::KeyL => Key::L,
-        K::KeyM => Key::M,
-        K::KeyN => Key::N,
-        K::KeyO => Key::O,
-        K::KeyP => Key::P,
-        K::KeyQ => Key::Q,
-        K::KeyR => Key::R,
-        K::KeyS => Key::S,
-        K::KeyT => Key::T,
-        K::KeyU => Key::U,
-        K::KeyV => Key::V,
-        K::KeyW => Key::W,
-        K::KeyX => Key::X,
-        K::KeyY => Key::Y,
-        K::KeyZ => Key::Z,
-        K::Space => Key::Space,
-        K::Enter => Key::Enter,
-        K::ArrowLeft => Key::Left,
-        K::ArrowRight => Key::Right,
-        K::ArrowUp => Key::Up,
-        K::ArrowDown => Key::Down,
-        K::Escape => Key::Escape,
-        K::Tab => Key::Tab,
-        K::F1 => Key::F1,
-        K::F2 => Key::F2,
-        K::F3 => Key::F3,
-        K::F4 => Key::F4,
-        K::F5 => Key::F5,
-        K::F6 => Key::F6,
-        K::F7 => Key::F7,
-        K::F8 => Key::F8,
-        K::F9 => Key::F9,
-        K::F10 => Key::F10,
-        K::F11 => Key::F11,
-        K::F12 => Key::F12,
-        _ => return None,
-    })
-}
-
-#[cfg(feature = "ui")]
-fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
-    use thrum_app::KeyCode as K;
-    Some(match key {
-        Key::A => K::KeyA,
-        Key::B => K::KeyB,
-        Key::C => K::KeyC,
-        Key::D => K::KeyD,
-        Key::E => K::KeyE,
-        Key::F => K::KeyF,
-        Key::G => K::KeyG,
-        Key::H => K::KeyH,
-        Key::I => K::KeyI,
-        Key::J => K::KeyJ,
-        Key::K => K::KeyK,
-        Key::L => K::KeyL,
-        Key::M => K::KeyM,
-        Key::N => K::KeyN,
-        Key::O => K::KeyO,
-        Key::P => K::KeyP,
-        Key::Q => K::KeyQ,
-        Key::R => K::KeyR,
-        Key::S => K::KeyS,
-        Key::T => K::KeyT,
-        Key::U => K::KeyU,
-        Key::V => K::KeyV,
-        Key::W => K::KeyW,
-        Key::X => K::KeyX,
-        Key::Y => K::KeyY,
-        Key::Z => K::KeyZ,
-        Key::Space => K::Space,
-        Key::Enter => K::Enter,
-        Key::Left => K::ArrowLeft,
-        Key::Right => K::ArrowRight,
-        Key::Up => K::ArrowUp,
-        Key::Down => K::ArrowDown,
-        Key::Escape => K::Escape,
-        Key::Tab => K::Tab,
-        Key::F1 => K::F1,
-        Key::F2 => K::F2,
-        Key::F3 => K::F3,
-        Key::F4 => K::F4,
-        Key::F5 => K::F5,
-        Key::F6 => K::F6,
-        Key::F7 => K::F7,
-        Key::F8 => K::F8,
-        Key::F9 => K::F9,
-        Key::F10 => K::F10,
-        Key::F11 => K::F11,
-        Key::F12 => K::F12,
-        _ => return None,
-    })
 }
 
 #[cfg(test)]
