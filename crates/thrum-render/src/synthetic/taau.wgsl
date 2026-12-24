@@ -268,6 +268,46 @@ fn surface_history(p: vec2<f32>, expected: f32, extent: vec2<u32>) -> vec4<f32> 
     return select(sum,vec4(centre.rgb+cubic,1.0),complete);
 }
 
+// The stored luminance that shows as white.
+fn white_luminance() -> f32 { return max(exposure.values.x*exposure.values.y,1e-20); }
+// `share` of the second colour in the first, as the display will show it. An average of light itself
+// lets a tenth of a pixel of sky or lamp fill the whole of it, and the edge is drawn in steps.
+fn blend_shown(first: vec3<f32>, second: vec3<f32>, share: f32) -> vec3<f32> {
+    let a = (1.0-share)/(1.0+max(0.0,ycocg(first).x/white_luminance()));
+    let b = share/(1.0+max(0.0,ycocg(second).x/white_luminance()));
+    return max(vec3(0.0),first+(second-first)*(b/max(a+b,1e-20)));
+}
+fn stored(colour: vec3<f32>, id: vec2<u32>, width: u32) -> vec3<f32> {
+    let seed = id.x+id.y*width+bitcast<u32>(params.jitter.x)*1664525u+bitcast<u32>(params.jitter.y)*1013904223u;
+    return vec3(history_round(colour.r,seed),history_round(colour.g,seed+374761393u),history_round(colour.b,seed+668265263u));
+}
+// What a silhouette showed one frame ago: colour that already holds a share of both surfaces, or of
+// either one. Only a tap that stood in front of the nearer surface is refused, as something that has
+// moved away. A quarter is slack for ground seen edge on, whose depth runs far within one pixel.
+// A held skyline keeps shares instead of colour, which this picture's two colours give back.
+fn silhouette_history(p: vec2<f32>, front: f32, extent: vec2<u32>, near: vec3<f32>, far: vec3<f32>) -> vec4<f32> {
+    let base = vec2<i32>(floor(p));
+    let f = fract(p);
+    var sum = vec4(0.0);
+    var cubic = vec4(0.0);
+    var complete = true;
+    for (var y = -1; y <= 2; y++) {
+        let wy = history_filter(f32(y)-f.y);
+        for (var x = -1; x <= 2; x++) {
+            var tap = textureLoad(history,bounded(base+vec2(x,y),extent),0);
+            if VOLUME_RECONSTRUCTION && is_skyline(tap.a) {
+                tap = vec4(blend_shown(far,near,skyline_fraction(tap)),0.0);
+            }
+            if tap.a == 0.0 || (tap.a > 0.0 && tag_depth(tap.a) >= 0.75*front) {
+                cubic += vec4(tap.rgb,1.0)*(history_filter(f32(x)-f.x)*wy);
+                let linear = max(0.0,1.0-abs(f32(x)-f.x))*max(0.0,1.0-abs(f32(y)-f.y));
+                sum += linear*vec4(tap.rgb,1.0);
+            } else { complete = false; }
+        }
+    }
+    return select(sum,vec4(max(vec3(0.0),cubic.rgb/cubic.a),1.0),complete);
+}
+
 // Interior columns of flattened four- and five-wide footprints.
 const INNER_COLUMNS_4: u32 = 0x00006666u;
 const INNER_COLUMNS_5: u32 = 0x00e739ceu;
@@ -568,7 +608,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let same_depth_grid = same_grid && all(params.previous_extent.xy == vec2<f32>(extent));
     let old_depth = depth_at(select(depth_pixel,native_depth_pixel,same_depth_grid),expected,vec2<u32>(params.previous_extent.xy));
     let sky = source_depth == 0.0;
-    let luminance_scale = max(exposure.values.x*exposure.values.y,1e-20);
+    let luminance_scale = white_luminance();
     // Negative spatial lobes around an unoccluded solar sample can cancel
     // the sky radiance entirely. Use the original sky sample when a
     // high-contrast highlight drives the interpolant below its support.
@@ -595,7 +635,25 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                 output_pixel,render_per_output,output_extent,velocity,prior,anchor,disocclusion,local_colour,local_depth);
         }
     }
-    if guided.state.a < 0.0 {
+    let storage_ratio = exposure.values.x/max(previous_exposure.values.x,1e-20);
+    let silhouette = same_grid && front > 0.0 && (has_sky_tap || opaque_edge);
+    if silhouette {
+        // The pixel holds both surfaces, so its history is the whole mixture, carried with the nearer
+        // surface. The jitter shows it one side at a time, and each is in reach of the current taps.
+        let near_world = world_at(nearest,front);
+        var old = vec4(0.0);
+        if history_valid {
+            old = silhouette_history(previous,abs((params.previous_view*near_world).z),output_extent,
+                textureLoad(colour,nearest,0).rgb,textureLoad(colour,furthest,0).rgb);
+        }
+        let mask = max(disocclusion,textureLoad(reactive,nearest,0).r);
+        // Each picture of movement resamples the history, and a long one would blur the edge it holds.
+        let keep = mix(nominal_history_weight,0.88,smoothstep(0.0,0.05,length(velocity)));
+        weight = keep*old.a*(1.0-mask);
+        let clipped = rgb(clamp(ycocg(old.rgb/max(old.a,1e-20)*storage_ratio),low,high));
+        resolved = blend_shown(mix(bounded_spatial,centre,weight/keep),clipped,weight);
+        retained = vec4(stored(resolved,id.xy,output_extent.x),depth_tag(abs((params.view*near_world).z)));
+    } else if guided.state.a < 0.0 {
         resolved = guided.colour;
         retained = guided.state;
     } else if opaque_edge {
@@ -603,14 +661,13 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         // the weights across the split. Rereading this small neighbourhood
         // avoids a private array of 25 RGBA taps and 25 probe depths per
         // invocation, even in groups with just one silhouette pixel.
-        let widen = params.state.y != 0.0 || undersampled;
         var edge_near = nearest;
         var edge_far = furthest;
         var edge_front = front;
         var edge_back = back;
         var tap_weights: array<f32,25>;
         let phase = params.jitter.xy+phase_offset;
-        let native_lo = select(vec2(-1),vec2<i32>(floor(phase))-1,widen);
+        let native_lo = select(vec2(-1),vec2<i32>(floor(phase))-1,undersampled);
         let reduced_lo = vec2<i32>(floor(phase+0.5))-2;
         var front_probe = 0u;
         var back_probe = 0u;
@@ -632,7 +689,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         let wide_filter = undersampled && bracketed(front_probe,back_probe,5u);
         let lo = select(native_lo,reduced_lo,wide_filter);
-        let side = select(select(3,4,widen),5,wide_filter);
+        let side = select(select(3,4,undersampled),5,wide_filter);
         var edge_sky = false;
         for (var y = 0; y < side; y++) {
             for (var x = 0; x < side; x++) {
@@ -645,10 +702,10 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                     let broad = coverage_filter(distance.x,true)*coverage_filter(distance.y,true);
                     held_weight = 0.75*narrow+0.25*broad*(1.0/12.0);
                 }
-                let w = select(0.0,held_weight,widen);
+                let w = select(0.0,held_weight,undersampled);
                 if all(r >= vec2(-1)) && all(r <= vec2(1)) {
                     let k = (r.y+1)*3+r.x+1;
-                    tap_weights[i] = mix(local_weights[k],w,select(select(0.0,slow,undersampled),1.0,params.state.y != 0.0));
+                    tap_weights[i] = mix(local_weights[k],w,select(0.0,slow,undersampled));
                 } else if w > 0.0 {
                     let at = bounded(p+r,extent);
                     let z = textureLoad(depth,at,0);
@@ -657,7 +714,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                     // Mask it rather than switching both layers back to the
                     // signed spatial kernel as the jitter approaches the ridge.
                     if wide_filter && z == 0.0 { continue; }
-                    tap_weights[i] = w*select(slow,1.0,params.state.y != 0.0);
+                    tap_weights[i] = w*slow;
                     edge_sky = edge_sky || z == 0.0;
                     if z > edge_front { edge_front = z; edge_near = at; }
                     if z < edge_back { edge_back = z; edge_far = at; }
@@ -718,7 +775,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             let coherence = 1.0-smoothstep(0.125,0.5,max(disagreement.x,disagreement.y));
             let invalid = max(disocclusion,max(textureLoad(reactive,edge_near,0).r,textureLoad(reactive,edge_far,0).r));
             var old = vec4(0.0);
-            if history_valid && widen && coherence > 0.0 && invalid < 1.0 {
+            if history_valid && undersampled && coherence > 0.0 && invalid < 1.0 {
                 let predecessor = abs(vec2((params.previous_view*near_world).z,
                     (params.previous_view*far_world).z));
                 old = layer_history(output_pixel+mix(background_velocity,foreground_velocity,current_fraction),
@@ -731,7 +788,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
                     }
                 }
                 let temporal = mix(current_fraction,old.x/max(old.y,1e-20),
-                    nominal_history_weight*old.y*coherence*(1.0-invalid)*select(slow,1.0,params.state.y != 0.0));
+                    nominal_history_weight*old.y*coherence*(1.0-invalid)*slow);
                 // A weak tail cannot give a broad receiver a former layer's
                 // coverage. A bracketed thin silhouette still has both
                 // layers present, so accumulate the jittered fraction.
@@ -770,7 +827,6 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
         retained = vec4(depth_tag(depths.x),depth_tag(depths.y),pack_ratio(ratio),tag);
     } else {
         var rescaled = vec3(0.0);
-        let storage_ratio = exposure.values.x/max(previous_exposure.values.x,1e-20);
         if STATIONARY_COVERAGE == 0u {
             rescaled = history_at(previous).rgb*storage_ratio;
         } else if weight > 0.0 {
@@ -796,12 +852,8 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             weight *= 1.0-smoothstep(0.0,max(0.001*luminance_scale,0.15*abs(ycocg(current).x)),deviation);
         }
         let clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
-        let a = (1.0-weight)/(1.0+max(0.0,ycocg(current).x/luminance_scale));
-        let b = weight/(1.0+max(0.0,ycocg(clipped).x/luminance_scale));
-        resolved = max(vec3(0.0),current+(clipped-current)*(b/max(a+b,1e-20)));
-        let seed = id.x+id.y*output_extent.x+bitcast<u32>(params.jitter.x)*1664525u+bitcast<u32>(params.jitter.y)*1013904223u;
-        let rounded = vec3(history_round(resolved.r,seed),history_round(resolved.g,seed+374761393u),history_round(resolved.b,seed+668265263u));
-        retained = vec4(rounded,select(exposure.values.x,depth_tag(select(abs((params.view*world).z),0.0,sky)),
+        resolved = blend_shown(current,clipped,weight);
+        retained = vec4(stored(resolved,id.xy,output_extent.x),select(exposure.values.x,depth_tag(select(abs((params.view*world).z),0.0,sky)),
             STATIONARY_COVERAGE != 0u));
     }
     textureStore(output,vec2<i32>(id.xy),vec4(resolved,1.0));

@@ -89,9 +89,15 @@ current samples with Mitchell, reads history with Catmull-Rom, clips history to 
 nominal history weight of 0.97. These choices exist for reasons that are easy to undo by accident:
 
 - **Catmull-Rom history.** Bilinear history blurs a little more on every frame of slow camera motion.
-- **Two layers at an edge.** A history texel holds either colour and a depth, or two depths and how much the nearer covers.
-  The sign of its alpha says which, so never filter it as plain colour. A thin post at half scale is missed by most jitters,
-  and the pair lets it survive those frames.
+- **Colour is averaged as it will be shown.** Each sample is weighted by `1 / (1 + luminance / white)`. Averaged as light, a
+  tenth of a pixel of sky or lamp fills the whole pixel, and the edge is drawn in steps.
+- **At full scale an edge keeps the whole mixture.** The jitter shows a silhouette one side at a time, so a history texel
+  there may hold any share of both surfaces. Only a surface in front of both, which has moved away, is refused. Matching the
+  history to this frame's one sample threw it away on every other frame. History weighs 0.88 there once the picture moves,
+  because each frame of movement resamples it.
+- **Below full scale an edge keeps two layers.** A history texel holds either colour and a depth, or two depths and how much
+  the nearer covers. The sign of its alpha says which, so never filter it as plain colour. A thin post at half scale is
+  missed by most jitters, and the pair lets it survive those frames.
 - **Old depth only suggests where to look.** A layer is kept only when the current frame has samples of it. From one frame,
   a foreground that was not sampled looks the same as one that has left, and keeping it left ghosts.
 - **The nearer face wins.** When a closer surface covers the pixel's centre, stored coverage is refused. A looser test let a
@@ -109,9 +115,11 @@ stall and the frame report says why. It costs the twin's histories in memory.
 The scaler takes one input range for its life, 1× to 2×, which covers every render scale. It is created with
 `requiresSynchronousInitialization`, so its first frame is already the final quality.
 
-Exposure goes in two parts: a constant pre-exposure of 428 and a one-texel exposure texture holding a quarter of the gain.
-Both biases are constant, so MetalFX still sees the true exposure ratio between frames. Passing only a scalar pre-exposure
-overflowed on very bright texels and flattened the core of a setting Sun to one value.
+Exposure goes in a one-texel texture holding a quarter of the gain, with a pre-exposure of 1. The quarter is constant, so
+MetalFX still sees the true exposure ratio between frames. It averages and clips after a curve of its own that bends at
+white. The quarter keeps highlights apart up to about a thousand times white, and the glow takes little more than that from
+any texel. Do not raise the pre-exposure to reach brighter ones: at 428 the picture sat in the straight part of the curve,
+edges were twice as far from a supersampled picture, and a still one shimmered.
 
 ### History is accepted when the frame is submitted
 

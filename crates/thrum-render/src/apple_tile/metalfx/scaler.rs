@@ -10,12 +10,11 @@ use objc2::{
 use objc2_metal::MTLPixelFormat;
 use std::time::Duration;
 
-// MetalFX uses this divisor in its working exposure, then writes colour back
-// in the input's stored domain. Use it with the quarter-gain texture prepared
-// in temporal.wgsl. The gain reduction avoids overflow on bright stored
-// texels that scalar pre-exposure alone did not prevent. Keep both constant
-// biases across frames so the GPU sample still supplies the history ratio.
-const WORKING_PRE_EXPOSURE: f32 = 428.0;
+// MetalFX averages and clips colour after a curve that bends at white, which keeps edges as smooth
+// as they are shown. A divisor above one moves the picture down into the straight part of the curve,
+// where one bright sample outweighs the rest and every edge steps and shimmers. The quarter gain of
+// temporal.wgsl already holds highlights up to thousands of times white.
+const WORKING_PRE_EXPOSURE: f32 = 1.0;
 
 // The iOS Simulator SDK omits MetalFX. Keep the prepared TAAU path linkable.
 #[cfg(not(target_abi = "sim"))]
