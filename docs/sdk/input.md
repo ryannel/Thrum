@@ -591,7 +591,8 @@ fn hint(mut ui: Ui<'_>) {
 Notice:
 
 - The prompt shows `E` until the player touches the pad, then the pad's face glyph, `X` for
-  `Pad::WEST`. After a remap it shows the new binding.
+  `Pad::WEST`. After a remap it shows the new binding. On a touch screen it names the touch control from the
+  first picture on, so give an action with a prompt a `Touch::` binding too: one without shows its key.
 - `Pad::WEST.glyph()` reads a pad control's glyph yourself. A test reads every prompt on screen, with
   the `Device` it was drawn for, from `game.screen().prompts()`.
 

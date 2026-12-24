@@ -53,6 +53,15 @@ pub(super) fn validate(game: Game) -> Result {
     Ok(())
 }
 
+/// A browser tells a panic as "unreachable". The page shows what this keeps instead.
+fn tell_panics() {
+    std::panic::set_hook(Box::new(|panic| {
+        if let Some(window) = web_sys::window() {
+            set(&window, "thrumPanic", &panic.to_string().into());
+        }
+    }));
+}
+
 pub(super) fn launch(game: Game) -> Result {
     let module = game.description.rules_module.expect("checked digest");
     let assets = super::super::assets::Assets::load(module)?;
@@ -70,6 +79,7 @@ pub(super) fn launch(game: Game) -> Result {
     let replay = Reflect::get(&window, &"thrumReplay".into())
         .ok()
         .and_then(|value| value.dyn_into::<Uint8Array>().ok());
+    tell_panics();
     wasm_bindgen_futures::spawn_local(async move {
         // Starting the game takes hundreds of kilobytes of stack, and so does preparing its picture.
         // The first is a call of its own, so that they never lie on a page's small stack together.
@@ -158,7 +168,7 @@ pub(super) fn launch(game: Game) -> Result {
                 game.test().map_err(js)?
             };
             if is_touch_viewport(&window) {
-                game.screen.input.touch.visible = true;
+                game.screen.input.show_touch();
             }
             #[cfg(feature = "multiplayer")]
             if !live {
@@ -302,7 +312,11 @@ impl ExportedStore {
         let first = client
             .poll()
             .await
-            .map_err(js)?
+            .map_err(|error| match error {
+                // It says which file, and no development server was asked for it.
+                thrum_asset::AssetError::Transport(why) => js(why),
+                error => js(error),
+            })?
             .ok_or_else(|| js("the exported page's cooked store has no publication"))?;
         Ok(CookedSource::Remote(RemoteFeed::new(first)))
     }
@@ -314,8 +328,32 @@ impl thrum_asset::Fetch for ExportedStore {
         url: &str,
     ) -> impl Future<Output = std::result::Result<thrum_asset::FetchReply, thrum_asset::AssetError>>
     + use<> {
-        let path = url.strip_prefix(Self::ORIGIN).unwrap_or(url);
-        BrowserFetch.get(&format!("{}{path}", self.base.trim_end_matches('/')))
+        let path = url.strip_prefix(Self::ORIGIN).unwrap_or(url).to_owned();
+        let reply = BrowserFetch.get(&format!("{}{path}", self.base.trim_end_matches('/')));
+        async move {
+            let reply = reply.await?;
+            if reply.status != 200 {
+                return Err(thrum_asset::AssetError::Transport(format!(
+                    "store{path} is missing: the server answered {}. Serve the whole folder that the export wrote, with this page in it.",
+                    reply.status
+                )));
+            }
+            tell_page("thrumArrived", reply.body.len());
+            Ok(reply)
+        }
+    }
+
+    fn expect(&self, bytes: u64) {
+        tell_page("thrumExpect", usize::try_from(bytes).unwrap_or_default());
+    }
+}
+
+/// Tell an exported page, which shows how far its game's loading is.
+#[expect(clippy::cast_precision_loss, reason = "a page counts bytes for a bar")]
+fn tell_page(name: &str, bytes: usize) {
+    let told = web_sys::window().and_then(|window| Reflect::get(&window, &name.into()).ok());
+    if let Some(told) = told.and_then(|told| told.dyn_into::<js_sys::Function>().ok()) {
+        drop(told.call1(&JsValue::UNDEFINED, &(bytes as f64).into()));
     }
 }
 
@@ -423,6 +461,12 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         Ok(game.shell.presented() != before)
     });
     set(&api, "frame", &frame.into_js_value());
+    let state = Rc::clone(&page);
+    let opens = Closure::<dyn FnMut() -> bool>::new(move || {
+        // An exported page keeps its own cover until the scene can be shown.
+        state.borrow().shell.host().world().opens()
+    });
+    set(&api, "opens", &opens.into_js_value());
     let state = Rc::clone(&page);
     let key = Closure::<dyn FnMut(String, bool, f64) -> std::result::Result<bool, JsValue>>::new(
         move |code: String, pressed, now| {

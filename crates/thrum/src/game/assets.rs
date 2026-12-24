@@ -407,6 +407,12 @@ impl Assets {
         Ok(assets)
     }
 
+    /// Whether pictures wait for the store: it has sheets or models, and not only sounds.
+    #[cfg(feature = "play")]
+    pub(super) fn has_pictures(&self) -> bool {
+        !(self.sheets.is_empty() && self.models.is_empty())
+    }
+
     pub(super) fn verify_shaders(&self, game: &TestGame) -> Result {
         for view in &game.views {
             if let Some(shader) = view.shader
@@ -425,6 +431,11 @@ impl Assets {
 
     pub(super) fn verify(&self, game: &TestGame) -> Result {
         self.verify_shaders(game)?;
+        for view in &game.views {
+            for model in &view.models {
+                self.model(&Model::new(*model), &format!("scene {}", view.label))?;
+            }
+        }
         for prefab in game.authority.program.prefabs.entries() {
             self.prefab(prefab)?;
         }

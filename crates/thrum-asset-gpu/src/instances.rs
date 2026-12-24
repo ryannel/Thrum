@@ -131,6 +131,12 @@ pub(crate) struct Shared {
     stats: Mutex<InstanceStats>,
     /// The gaits of each model in the resident set, admitted for its skeleton.
     gaits: Mutex<Vec<Option<Arc<thrum_animation::Locomotion>>>>,
+    /// The models to hold, by index, in order.
+    kept: Mutex<Arc<[usize]>>,
+    /// The models a submitted frame holds, or `None` before the first.
+    resident: Mutex<Option<Arc<[usize]>>>,
+    /// The models whose last preparation failed.
+    refused: Mutex<Option<Arc<[usize]>>>,
 }
 
 type Open = fn(&SceneSurface<'_>, &crate::material::Target) -> Box<dyn Stage>;
@@ -169,12 +175,16 @@ impl ModelInstances {
     /// ```
     #[must_use]
     pub fn new(models: Vec<InstancedModel>) -> Self {
+        let all = (0..models.len()).collect();
         Self {
             models: models.into(),
             shared: Arc::new(Shared {
                 list: Mutex::default(),
                 stats: Mutex::default(),
                 gaits: Mutex::default(),
+                kept: Mutex::new(all),
+                resident: Mutex::default(),
+                refused: Mutex::default(),
             }),
             open: draw::open,
         }
@@ -184,6 +194,61 @@ impl ModelInstances {
     #[must_use]
     pub fn models(&self) -> &[InstancedModel] {
         &self.models
+    }
+
+    /// Hold these models, by index, and give back the memory of the others. A new list holds all
+    /// of its models. The models that are wanted and not here load behind the running scene, and
+    /// the ones that are here stay while they do.
+    pub fn keep(&self, models: impl IntoIterator<Item = usize>) {
+        let kept: std::collections::BTreeSet<_> = models
+            .into_iter()
+            .filter(|model| *model < self.models.len())
+            .collect();
+        *self
+            .shared
+            .kept
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = kept.into_iter().collect();
+    }
+
+    pub(crate) fn kept(&self) -> Arc<[usize]> {
+        let kept = self.shared.kept.lock();
+        Arc::clone(&kept.unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// The models held by the frames submitted now, by index, in order. `None` until the first
+    /// publication is drawn on this device.
+    #[must_use]
+    pub fn resident(&self) -> Option<Arc<[usize]>> {
+        let resident = self.shared.resident.lock();
+        resident.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Whether the store refused the models that are wanted now. [`crate::CookedStats::errors`]
+    /// says why, and a newer publication may mend it.
+    #[must_use]
+    pub fn stuck(&self) -> bool {
+        let refused = self.shared.refused.lock();
+        let refused = refused.unwrap_or_else(PoisonError::into_inner);
+        refused
+            .as_ref()
+            .is_some_and(|models| *models == self.kept())
+    }
+
+    pub(crate) fn refuse(&self, models: Option<Arc<[usize]>>) {
+        *self
+            .shared
+            .refused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = models;
+    }
+
+    pub(crate) fn landed(&self, models: Option<Arc<[usize]>>) {
+        *self
+            .shared
+            .resident
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = models;
     }
 
     /// Show exactly these copies from the next frame on. The list that was shown is returned
@@ -258,7 +323,7 @@ impl ModelInstances {
     }
 
     /// The models with clips, in the order of their skins.
-    fn moving(&self) -> impl Iterator<Item = (usize, &InstancedModel)> {
+    pub(crate) fn moving(&self) -> impl Iterator<Item = (usize, &InstancedModel)> {
         self.models
             .iter()
             .enumerate()

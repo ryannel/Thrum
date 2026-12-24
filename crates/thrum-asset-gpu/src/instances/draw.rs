@@ -269,13 +269,19 @@ impl Stage for Arc<Opened> {
                 geometry,
             }
         };
-        let mut meshes = set.meshes[set.meshes.len() - list.models.len()..].iter();
-        let moving = list.moving().count();
+        let kept = &set.demand.models;
+        let mut meshes = set.meshes[set.meshes.len() - kept.len()..].iter();
+        let moving = list.moving().filter(|(model, _)| kept.contains(model));
+        let moving = moving.count();
         let mut skins = set.skins[set.skins.len() - moving..].iter();
         let shapes: Vec<[Option<Shape>; 2]> = list
             .models
             .iter()
-            .map(|model| {
+            .enumerate()
+            .map(|(index, model)| {
+                if !kept.contains(&index) {
+                    return [None, None];
+                }
                 let still = meshes
                     .next()
                     .map(|placed| shape(Geometry::Still(Arc::clone(&placed.mesh)), &placed.look));

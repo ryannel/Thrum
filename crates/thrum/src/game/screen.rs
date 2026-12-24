@@ -29,6 +29,9 @@ pub(super) struct SceneView {
     pub(super) max_particles: usize,
     pub(super) has_max_particles: bool,
     pub(super) label: &'static str,
+    /// The models it names, and the scenes its screen may ask for.
+    pub(super) models: Vec<crate::ModelAsset>,
+    pub(super) leads: Vec<usize>,
 }
 
 /// The ticks between two pictures of a display that shows fifteen a second.
@@ -69,7 +72,7 @@ impl SceneView {
 impl TestGame {
     /// Whether this game's scenes show a 3D world.
     pub(super) fn is_3d(&self) -> bool {
-        self.views.iter().any(|view| view.camera3d.is_some())
+        !cfg!(thrum_flat) && self.views.iter().any(|view| view.camera3d.is_some())
     }
 
     /// The 3D camera the last picture was drawn through, in a scene that has one.
@@ -816,6 +819,18 @@ impl TestScreen<'_> {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Make this screen one to touch, as a phone's is: it shows the touch controls, and its prompts
+    /// say how to touch until the player uses something else.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().touch_screen();
+    /// ```
+    pub fn touch_screen(&mut self) {
+        self.0.screen.input.show_touch();
     }
 
     /// Set the virtual touch viewport size and safe-area insets `[left, top, right, bottom]` in points.

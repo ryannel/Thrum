@@ -636,6 +636,7 @@ fn group_rows<'a>(
         Place::BottomRight => "bottom right",
         Place::Modal => "modal",
         Place::Page => "page",
+        Place::Cover => "loading",
     };
     group
         .elements

@@ -235,7 +235,7 @@ impl Source {
 
     fn solids(&self) -> Result<&Solids, FrameError> {
         self.solids
-            .as_ref()
+            .as_deref()
             .ok_or(FrameError::InvalidState("the game has a 2D camera"))
     }
 

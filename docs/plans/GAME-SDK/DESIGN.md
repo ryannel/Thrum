@@ -362,7 +362,7 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   entities', and a terrain a mesh of its own, so an edit writes the pieces that changed and nothing else.
   `hosted/props.rs` shows a piece that is a file's model with the entities' models.
 
-Limits: every entity is visited for every page, and every model under `assets/` is loaded when the game starts.
+Limits: every entity is visited for every page. A scene's models are resident while it runs, with those of the scenes that may follow it (`game/play/hosted/loading.rs`), and a page still fetches every model's file at its start.
 [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
 says what 3D games need next.
 
@@ -424,6 +424,10 @@ means the same as for a player. A recording keeps `tool_hold` beside each commit
 `export.rs` builds in release from the locked graph, with content and the rules pass compiled in, into a staging folder
 that replaces the old export only when it is complete. The Mac gives an app, Chrome a folder with relative addresses,
 the iPhone an app, and the server a Linux host built without default features. Paths of this machine are removed.
+A player fetches Chrome's program each time, so a game whose scenes are all 2D is compiled for it with
+`--cfg thrum_flat`: `thrum_render::solid::Solid`, which boxes each part that draws 3D, then has no value, and the
+linker leaves out what only those parts reach. A 2D game's program falls from 9.7 to 6.2 MB, and from 3.6 to 2.4 MB
+with gzip. A shader that 2D scenes come to need is named in `Shader::draws_2d`, and a debug build refuses one that is not.
 
 ## Decisions
 

@@ -120,10 +120,16 @@ fn pieces(level: &Recipe, time: (u64, f32, u32)) -> impl Iterator<Item = Shown<'
 
 /// Where a model's own file coordinates are in the world.
 fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> Mat4 {
-    let axis = |x, y, z| Vec3::from_array(shown.pose.rotation.rotate(crate::vec3(x, y, z)).f32());
+    // A figure is turned from the front of its own file, which its feet give away, to the way an
+    // entity faces. Any other model says so itself.
+    let (own_turn, front) = shown.figure.map_or_else(
+        || (shown.model.facing(), 0.0),
+        |figure| (crate::Rot3::IDENTITY, figure.front),
+    );
+    let rotation = shown.pose.rotation * own_turn;
+    let axis = |x, y, z| Vec3::from_array(rotation.rotate(crate::vec3(x, y, z)).f32());
     let axes = [axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1)];
-    // A figure is turned from the front of its own file to the way an entity faces.
-    let front = Mat3::from_rotation_y(shown.figure.map_or(0.0, |figure| figure.front));
+    let front = Mat3::from_rotation_y(front);
     let axes = Mat3::from_cols_array_2d(&axes.map(|axis| axis.to_array())) * front;
     let axes = [axes.x_axis, axes.y_axis, axes.z_axis];
     let by = Vec3::from_array(shown.model.stretch(own).f32()) * Vec3::from_array(shown.scale);
@@ -230,7 +236,7 @@ impl Props {
         });
     }
 
-    /// Write the list of one picture.
+    /// Write the list of one picture, and say which models it shows.
     fn show(
         &self,
         models: &[CatalogModel],
@@ -238,13 +244,13 @@ impl Props {
         game: &TestGame,
         source: SourceTick,
         alpha: f32,
-    ) {
+    ) -> BTreeSet<usize> {
         let Some(page) = game
             .runtime
             .latest()
             .filter(|page| page.id().tick == source.tick && page.timeline() == source.timeline)
         else {
-            return;
+            return BTreeSet::new();
         };
         let looks = game.screen.looks.borrow();
         let showing = game.standing(&page).showing(alpha, Some(&looks));
@@ -296,7 +302,9 @@ impl Props {
         for piece in pieces(&state.level3d.recipe, time) {
             self.add((&mut list, &mut joints), models, &piece);
         }
+        let shown = list.iter().map(|copy| copy.model).collect();
         self.spare.replace(self.list.show_posed(list, joints));
+        shown
     }
 }
 
@@ -319,7 +327,10 @@ impl Source {
     pub(super) fn show_props(&self, source: SourceTick, alpha: f32) {
         if let (Some(props), Some(solids)) = (&self.assets.props, &self.solids) {
             let models = &self.assets.catalog.models;
-            props.show(models, solids, &self.game.borrow_mut(), source, alpha);
+            let shown = props.show(models, solids, &self.game.borrow_mut(), source, alpha);
+            if let Some(loading) = &self.assets.loading {
+                loading.borrow_mut().shown(&shown);
+            }
         }
     }
 }
@@ -367,6 +378,15 @@ mod tests {
         near(at(tall, foot + Vec3::Z), [8.0, 0.0, 0.0]);
         let wide = model.size(6, 1, 4);
         near(at(wide, Vec3::X), [5.0, 0.0, -3.0]);
+        // The entity faces -x. A file that faces +z shows its back until it is turned, and its
+        // collider turns with it.
+        let front = Vec3::new(1.0, 1.0, 4.0);
+        near(at(model, front), [9.0, 1.0, -1.0]);
+        let turned = model.turned_y(crate::Angle::degrees(180));
+        near(at(turned, front), [1.0, 1.0, 1.0]);
+        near(at(turned.standing(), front), [3.0, 0.0, 0.0]);
+        near(turned.centre().f32().into(), [-1.0, 1.5, -2.0]);
+        assert_eq!(turned.collider().parts()[0].offset, turned.centre());
     }
 
     #[test]

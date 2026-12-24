@@ -235,6 +235,29 @@ impl Game {
         self.description.rules_module.map(RulesModule::path)
     }
 
+    /// The game's name, the colours of its interface as a page writes them, and whether it has a 3D
+    /// scene, in JSON.
+    ///
+    /// ```
+    /// use thrum::{Color, Game, Scene, Theme};
+    /// let game = Game::new("Sketch").theme(Theme::new().accent(Color::hex(0x12ab9f)));
+    /// let face = game.scene(|_: &mut Scene| {}).__face();
+    /// assert!(face.contains("\"Sketch\"") && face.contains("\"#12ab9f\""));
+    /// assert!(face.contains("\"is_3d\":false"));
+    /// ```
+    #[doc(hidden)]
+    pub fn __face(&self) -> String {
+        let theme = &self.description.theme;
+        serde_json::json!({
+            "name": self.description.name,
+            "panel": theme.panel.css(),
+            "ink": theme.ink.css(),
+            "accent": theme.accent.css(),
+            "is_3d": self.description.scenes.iter().flatten().any(|(_, scene)| scene.is_3d()),
+        })
+        .to_string()
+    }
+
     /// Return the portable rules digest captured when the game compiled.
     ///
     /// ```
@@ -542,6 +565,13 @@ impl Game {
                     .unwrap_or(crate::frame::particle::DEFAULT_MAX_PARTICLES),
                 has_max_particles: scene.max_particles.is_some(),
                 label: scene.label,
+                models: scene.models.clone(),
+                leads: names
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, known)| scene.accepts.contains_key(&known.id))
+                    .map(|(index, _)| index)
+                    .collect(),
             })
             .collect();
         let visible = scenes
@@ -650,7 +680,7 @@ impl Game {
         .map_err(|error| {
             Error::refused(
                 "T0200",
-                name,
+                name.as_str(),
                 error.to_string(),
                 "Correct the game description and retry.",
             )
@@ -801,6 +831,7 @@ impl Game {
             sampler.resume(&authority.state.input);
         }
         let mut game = TestGame {
+            name,
             restart_warning: if installed_image {
                 None
             } else {
@@ -1232,6 +1263,7 @@ impl TestSetup {
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
 pub struct TestGame {
+    name: String,
     pub(crate) restart_warning: Option<String>,
     #[cfg(feature = "dev")]
     trace_live: Option<Box<recording::live::Live>>,

@@ -119,15 +119,20 @@ pub(crate) fn run(
         std::env::current_dir()?.join(out)
     };
     let staging = Staging::new(&out)?;
+    let face = match target {
+        ExportTarget::Web => Some(rules::face(&cargo, &output)?),
+        _ => None,
+    };
     let plan = Plan {
         cargo: &cargo,
         digest: &digest,
+        flat: face.as_ref().is_some_and(|face| face["is_3d"] == false),
         remaps: remaps(&cargo, environment)?,
         catalog: output.join("catalog.json"),
     };
     let mut record = match target {
         ExportTarget::Mac => mac(&plan, &staging.0)?,
-        ExportTarget::Web => web::export(&plan, &staging.0)?,
+        ExportTarget::Web => web::export(&plan, &staging.0, &face.expect("a page's face"))?,
         ExportTarget::Ios => ios::export(&plan, &staging.0)?,
         ExportTarget::Server => server::export(&plan, &staging.0, environment)?,
     };
@@ -149,6 +154,9 @@ pub(crate) fn run(
 pub(super) struct Plan<'a> {
     pub(super) cargo: &'a Cargo<'a>,
     pub(super) digest: &'a str,
+    /// The game has 2D scenes alone and players fetch it, so its program leaves out what draws 3D
+    /// ones (`thrum_render::solid`).
+    pub(super) flat: bool,
     /// Compiler options that rewrite this machine's paths in what the build embeds.
     pub(super) remaps: Vec<String>,
     /// The catalog the engine finds beside its cooked store.
@@ -187,6 +195,9 @@ impl Plan<'_> {
         let mut flags = self.remaps.clone();
         if target == ExportTarget::Web {
             flags.extend(["-C".into(), crate::launch::WEB_STACK.into()]);
+        }
+        if self.flat {
+            flags.extend(["--cfg".into(), "thrum_flat".into()]);
         }
         build
             .args(["--locked", "--release", "--message-format=json"])

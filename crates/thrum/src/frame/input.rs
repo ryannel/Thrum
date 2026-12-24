@@ -245,7 +245,11 @@ impl Default for ScreenInput {
             keys: [KeyState::default(); Key::COUNT],
             pad_buttons: [KeyState::default(); super::pad::BUTTONS.len()],
             pad: super::pad::PadState::default(),
-            device: super::pad::Device::Keys,
+            device: if cfg!(target_os = "ios") {
+                super::pad::Device::Touch
+            } else {
+                super::pad::Device::Keys
+            },
             remap: std::cell::RefCell::default(),
             look_raw: 0.0,
             aims: Aims::default(),
@@ -484,6 +488,15 @@ impl ScreenInput {
         bindings: impl Iterator<Item = (Option<InputContext>, &'a [super::touch::TouchBinding])>,
     ) {
         self.touch.sync_bindings(self.context, bindings);
+    }
+
+    /// This screen is one to touch: show the controls on it, and say how to touch in every prompt
+    /// until the player uses something else.
+    pub(crate) fn show_touch(&mut self) {
+        if !self.touch.visible {
+            self.touch.visible = true;
+            self.device = super::pad::Device::Touch;
+        }
     }
 
     pub(crate) fn touch_down(&mut self, id: u64, pos: [f32; 2]) {

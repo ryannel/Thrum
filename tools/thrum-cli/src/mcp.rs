@@ -30,6 +30,9 @@ pub(super) mod trace;
 const PROTOCOL: &str = "2025-11-25";
 const POLL: Duration = Duration::from_millis(12);
 const DEADLINE: Duration = Duration::from_secs(15);
+/// How long to go on asking a game that is away. A page in Chrome is, from its reload until the new
+/// one has started.
+const REJOIN: Duration = Duration::from_secs(10);
 /// How long a trace's replay may commit no tick before the tool gives up on it. A replay of any
 /// length succeeds while it keeps committing ticks.
 const TRACE_SILENCE: Duration = Duration::from_secs(15);
@@ -669,6 +672,7 @@ impl<'a> Session<'a> {
             self.serial += 1;
             request["id"] = self.serial.into();
         }
+        let asked_for = pending.clone();
         let mut answers = vec![Value::Null; pending.len()];
         let requests = pending
             .iter()
@@ -696,13 +700,19 @@ impl<'a> Session<'a> {
                     continue;
                 }
                 message["session"] = self.generation.into();
-                if message["event"] == "disconnected" && requests == "status" {
-                    self.remember(message);
-                    return Err(Refusal::new(
-                        "no-answer",
-                        "the game disconnected before answering status",
-                    )
-                    .into());
+                let index = message["id"]
+                    .as_u64()
+                    .filter(|_| message.get("event").is_none())
+                    .and_then(|id| id.checked_sub(first))
+                    .and_then(|index| usize::try_from(index).ok());
+                let missed = message["error_code"] == "not-attached"
+                    || message["error_code"] == "no-answer" && requests == "status";
+                if missed
+                    && start.elapsed() < REJOIN.min(deadline)
+                    && let Some(request) = index.and_then(|index| asked_for.get(index))
+                {
+                    pending.push(request.clone());
+                    continue;
                 }
                 if message.get("error_code").is_some() {
                     if self.errors.len() == MAX_EVENTS {
@@ -710,9 +720,7 @@ impl<'a> Session<'a> {
                     }
                     self.errors.push_back(message.clone());
                 }
-                if message.get("event").is_none()
-                    && let Some(id) = message["id"].as_u64()
-                    && let Some(index) = id.checked_sub(first).and_then(|i| usize::try_from(i).ok())
+                if let Some(index) = index
                     && let Some(slot) = answers.get_mut(index)
                 {
                     *slot = message;
@@ -751,6 +759,7 @@ impl<'a> Session<'a> {
                 .into());
             }
             match &self.running {
+                _ if !pending.is_empty() => thread::sleep(POLL * 4),
                 Some(Connection::Owned(game)) => game
                     .tools
                     .bridge
@@ -1248,7 +1257,81 @@ fn poll_attached(
 
 #[cfg(test)]
 mod tests {
+    use std::{thread, time::Duration};
+
+    use serde_json::Value;
+
     use super::{CommandTable, Path, ProcessEnvironment, Session, json, tool_result};
+    use crate::tools_page;
+
+    /// A page in Chrome is away while it reloads. The agent's next request waits for it, and an
+    /// agent that asks for the status hears it although the old page took the question along.
+    #[test]
+    fn the_first_request_after_a_reload_reaches_the_new_page() -> crate::Result<()> {
+        let folder = std::env::temp_dir().join(format!("thrum-mcp-reload-{}", std::process::id()));
+        let tools = tools_page::Server::start(&folder, true, &tools_page::Browser::default())?;
+        let table = CommandTable::builtin_table()?;
+        let environment = ProcessEnvironment::default();
+        let mut session = Session::new(&table, &folder, &environment);
+        let bridge = tools.bridge.clone();
+        // One page's life: it says hello, answers so many requests by its name, and is gone.
+        let page = move |name: &'static str, wait: u64, answers: usize| {
+            let bridge = bridge.clone();
+            thread::spawn(move || {
+                thread::sleep(Duration::from_millis(wait));
+                bridge.joined();
+                let mut told = String::new();
+                for _ in 0..answers {
+                    let asked = loop {
+                        let asked = bridge.exchange(told.as_bytes());
+                        told.clear();
+                        if !asked.is_empty() {
+                            break asked;
+                        }
+                        thread::sleep(Duration::from_millis(5));
+                    };
+                    let asked: Value = serde_json::from_str(&asked).expect("one request");
+                    told =
+                        json!({"id":asked["id"],"result":{"page":name,"asked":asked["request"]}})
+                            .to_string();
+                }
+                bridge.exchange(told.as_bytes())
+            })
+        };
+        let first = page("first", 0, 1);
+        first_exchange(&tools.bridge);
+        let attached = session.attach(&json!({"tools_url": tools.address}))?;
+        assert_eq!(attached["status"]["result"]["page"], "first");
+        first.join().expect("the first page");
+
+        // `thrum run` replaced the page, and the next one starts a while later.
+        tools.bridge.reset();
+        let second = page("second", 150, 1);
+        let answer = session.wire("status", json!({}))?;
+        assert_eq!(answer["result"]["page"], "second", "{answer}");
+        second.join().expect("the second page");
+
+        // The player reloaded it by hand, and the page that went took a question along.
+        let third = page("third", 150, 2);
+        let bridge = tools.bridge.clone();
+        let taken = thread::spawn(move || while bridge.exchange(&[]).is_empty() {});
+        let answer = session.wire("status", json!({}))?;
+        assert_eq!(answer["result"]["page"], "third", "{answer}");
+        taken.join().expect("the page that went");
+        let answer = session.wire("census", json!({}))?;
+        assert_eq!(answer["result"]["asked"], "census", "{answer}");
+        third.join().expect("the third page");
+        drop(session);
+        drop(tools);
+        std::fs::remove_dir_all(folder)?;
+        Ok(())
+    }
+
+    fn first_exchange(bridge: &tools_page::Bridge) {
+        while !bridge.ready() {
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
 
     #[test]
     fn only_a_picture_moves_png_bytes_to_image_content() {

@@ -74,6 +74,8 @@ trivial_casts = "warn"
 trivial_numeric_casts = "warn"
 unused_lifetimes = "warn"
 unused_qualifications = "warn"
+# Set by the export of a game that has no 3D scene (crates/thrum-render/src/runtime/solid.rs).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(thrum_flat)"] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

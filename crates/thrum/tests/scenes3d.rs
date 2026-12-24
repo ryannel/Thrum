@@ -509,6 +509,80 @@ fn an_orbiting_camera_keeps_the_character_in_view_through_a_jump_under_a_roof() 
     Ok(())
 }
 
+/// A ledge up to the hero's middle hides its legs from behind until the camera comes nearer, which
+/// it does gently, and it stands back again when the hero walks on.
+#[test]
+fn an_orbiting_camera_comes_over_a_ledge_to_show_the_legs() -> Result {
+    for pitch in [-6.0, -8.0] {
+        let camera = Camera3d::orbiting_my_character().pitch(pitch);
+        let hero = || {
+            (
+                Transform3d::ORIGIN,
+                Collider3d::capsule(0.3, 1.8).standing(),
+            )
+        };
+        let mut game = Game::new("Ledge")
+            .scene(move |scene: &mut Scene| {
+                scene.camera(camera);
+                scene.ground(Ground::flat().on(WALL));
+                scene.on_enter(|mut level: LevelMut3d<'_>| {
+                    level.add(Model::cuboid(9, 1.5, 0.4), vec3(0, 0.75, 2.4), WALL);
+                });
+                scene.players().spawn(hero).control(|_: &Walk| {});
+            })
+            .test()?;
+        game.step()?;
+        let hero = game.character(Player::FIRST)?;
+        let away = |game: &mut TestGame, x: f32| -> Result<(f32, bool)> {
+            game.set(hero, Transform3d::at(x, 0, 0))?;
+            game.step()?;
+            game.screen().advance(seconds(1.0 / 60.0))?;
+            let [ex, ey, ez] = game.screen().camera3d().eye();
+            let shins = vec3(x, 0.36, 0);
+            let eye = vec3(ex, ey, ez);
+            let sight = game.level3d().ray(shins, eye);
+            let away = (eye - vec3(x, 1.6, 0)).length().f32();
+            Ok((away, sight.on(WALL).first_hit().is_none()))
+        };
+        // It runs up from beside the ledge.
+        let (mut last, _) = away(&mut game, 6.0)?;
+        assert!(last > 4.5, "{last}");
+        for picture in 0..180 {
+            let (now, sees) = away(&mut game, 0.0)?;
+            assert!((now - last).abs() < 0.1, "{last} then {now}");
+            assert!(sees || picture < 150, "from {now} at {pitch}");
+            last = now;
+        }
+        assert!(last > 2.4 && last < 4.5, "{last}");
+        for _ in 0..240 {
+            last = away(&mut game, 9.0)?.0;
+        }
+        assert!(last > 4.9, "{last}");
+    }
+    Ok(())
+}
+
+/// A sweep stops anywhere within its tolerance of the roof, and the camera must not show it.
+#[test]
+fn an_orbiting_camera_is_steady_under_a_level_roof() -> Result {
+    for roof in [1.3, 1.6, 1.9, 2.0, 2.1, 2.3] {
+        let mut game = under_a_roof(roof, 1.6)?;
+        let hero = game.character(Player::FIRST)?;
+        seen(&mut game)?;
+        let mut last: Option<Vec3> = None;
+        for tick in 0..120 {
+            let along = (tick as f32 / 60.0).mul_add(1.0, -1.0);
+            game.set(hero, Transform3d::at(along, 0, along * 0.3))?;
+            let (eye, middle) = seen(&mut game)?;
+            let off = eye - middle;
+            let moved = last.map_or(0.0, |last| off.distance(last).f32());
+            assert!(moved < 0.01, "under {roof} it moved {moved} m at {along}");
+            last = Some(off);
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn a_part_moves_and_grows_with_its_parent_on_the_screen() -> Result {
     /// How far the picture stretches it.

@@ -23,6 +23,7 @@ path = "tests/it.rs"
 
 [dependencies]
 base64 = "0.22.1"
+flate2 = "1.1.11"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 syn = { version = "2.0.119", features = ["full", "visit"] }

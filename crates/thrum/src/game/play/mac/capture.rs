@@ -13,7 +13,7 @@ use thrum_render::capabilities::OpenedDevice;
 use crate::Key;
 
 use super::super::hosted::{DeviceEvent, ScreenEdits};
-use super::{Hosted, wait_frames};
+use super::{Hosted, settle, wait_frames};
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -170,6 +170,8 @@ pub(super) fn record(
     } = pollster::block_on(open_device(&hosted))?;
     let arm = hosted.input();
     let mut offscreen = Offscreen::new(hosted.offscreen(), &device, &capabilities, &queue, extent)?;
+    settle(&mut offscreen, Duration::ZERO)?;
+    let first = offscreen.last_submission().map_or(0, |index| index + 1);
     // Six readbacks in flight, as the engine's other Mac realtime captures keep, so a loaded
     // machine that is late with one readback does not lose a picture.
     offscreen.enable_capture_with_limits(
@@ -239,7 +241,7 @@ pub(super) fn record(
     }
     wait_frames(&mut offscreen)?;
     let deadline = Instant::now() + Duration::from_secs(8);
-    let submitted = offscreen.last_submission().map_or(0, |index| index + 1);
+    let submitted = offscreen.last_submission().map_or(0, |index| index + 1) - first;
     while pictures.len() < usize::try_from(submitted)? && Instant::now() < deadline {
         offscreen.completed()?;
         drain(&mut offscreen, &mut pictures, output, &writer)?;

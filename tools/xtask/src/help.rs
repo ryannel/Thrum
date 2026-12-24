@@ -152,7 +152,8 @@ Builds the thrum tool and passes it the rest of the line, such as ./dev play doc
 check-web
 
 Runs Clippy for wasm32-unknown-unknown on the SDK, AudioWorklet, transport, V1 game, app and
-starter. ./dev check runs it when Rust changes.",
+starter, and compiles the SDK as the export of a 2D game does. ./dev check runs it when Rust
+changes.",
     },
     Entry {
         usage: "check-windows",

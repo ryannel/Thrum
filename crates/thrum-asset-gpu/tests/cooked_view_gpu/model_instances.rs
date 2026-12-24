@@ -95,6 +95,16 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     let source = scratch.join("source");
     fs::create_dir_all(&source).expect("source folder");
     gate().write_glb(&source.join("gate.glb")).expect("gate");
+    let mut wall = ModelWriter::default();
+    let blue =
+        r#"{"pbrMetallicRoughness":{"baseColorFactor":[0.03,0.03,0.8,1],"metallicFactor":0}}"#;
+    let blue = wall.material(blue).expect("material");
+    wall.node(Node::new("wall", None, [0.0; 3]));
+    wall.part(
+        Part::panel([0.0; 3], [3.0, 0.0, 0.0], [0.0, 3.0, 0.0]),
+        Some(blue),
+    );
+    wall.write_glb(&source.join("wall.glb")).expect("wall");
     let store = AssetStore::new(scratch.join("store"));
     let mut cooker = Cooker::open(CookConfig {
         source,
@@ -106,11 +116,19 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     .expect("cooker");
     assert_eq!(cooker.cook_all().expect("cook").failed, []);
 
-    let list = ModelInstances::new(vec![InstancedModel {
-        name: "gate".into(),
-        clips: vec!["Open".into(), "Away".into()],
-        walks: false,
-    }]);
+    let list = ModelInstances::new(vec![
+        InstancedModel {
+            name: "gate".into(),
+            clips: vec!["Open".into(), "Away".into()],
+            walks: false,
+        },
+        InstancedModel {
+            name: "wall".into(),
+            clips: Vec::new(),
+            walks: false,
+        },
+    ]);
+    list.keep([0]);
     let mut config = CookedConfig::new(store.root().to_path_buf(), Vec::new());
     config.instances = Some(list.clone());
     let mut models = Models::open(&queue, &capabilities, [EXPOSURE, SUN_LUX], config);
@@ -214,4 +232,32 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
         stats.draws.is_multiple_of(4) && stats.draws >= 8,
         "each pass takes as many: {stats:?}"
     );
+
+    // Only the gate has been loaded. The wall comes when it is asked for, beside the gate, and the
+    // gate's memory is given back once it is not.
+    let wall = ModelInstance {
+        model: 1,
+        key: 2,
+        ..copy([0.0, 0.0, -0.5], OWN, None)
+    };
+    list.show(vec![copy(here, OWN, None), wall]);
+    let kept = |models: &mut Models, wanted: &[usize]| {
+        let started = std::time::Instant::now();
+        while list.resident().as_deref() != Some(wanted) {
+            assert!(started.elapsed().as_secs() < 30, "{:?}", list.resident());
+            models.picture(here, 14.0);
+        }
+        let picture = models.picture(here, 14.0);
+        let bytes = models.stats.lock().expect("stats").mesh_buffer_bytes;
+        (hue(&picture, post), hue(&picture, [0.0, 2.0, 0.0]), bytes)
+    };
+    let (gate, none, one) = kept(&mut models, &[0]);
+    assert_eq!((gate, none), ("green", "none"));
+    list.keep([1, 0, 7]);
+    let (_, wall, both) = kept(&mut models, &[0, 1]);
+    assert_eq!(wall, "blue");
+    list.keep([1]);
+    let (gate, wall, other) = kept(&mut models, &[1]);
+    assert_eq!((gate, wall), ("blue", "blue"));
+    assert_eq!(one + other, both, "each gives back what it took");
 }

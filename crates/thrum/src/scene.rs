@@ -104,6 +104,7 @@ pub(crate) struct Definition {
     pub(crate) accepts: std::collections::BTreeMap<TypeId, &'static str>,
     pub(crate) deals: Vec<crate::__derive::Deal>,
     pub(crate) shader: Option<ShaderAsset>,
+    pub(crate) models: Vec<crate::ModelAsset>,
     pub(crate) camera: Option<crate::Camera2d>,
     pub(crate) camera3d: Option<crate::Camera3d>,
     pub(crate) sky: Option<crate::Sky>,
@@ -383,6 +384,19 @@ impl<S: SceneType> Scene<S> {
 
     pub(crate) fn accepts_kind(&mut self, kind: TypeId, name: &'static str) {
         self.definition.accepts.insert(kind, name);
+    }
+
+    /// Name models that this scene shows after it has begun, such as what a rule spawns. The models
+    /// that stand in a scene as it begins need no naming, and neither do those of a prefab. The
+    /// scene waits for the models it names, and they are fetched while the scene before it runs.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const CRATE: ModelAsset = ModelAsset::new("props/crate", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+    /// Scene::<()>::default().models([CRATE]);
+    /// ```
+    pub fn models(&mut self, models: impl IntoIterator<Item = crate::ModelAsset>) {
+        self.definition.models.extend(models);
     }
 
     /// Register the named functions that deal this scene's offers.
