@@ -132,12 +132,7 @@ with `HOME` and `CARGO_HOME` empty, from a loopback registry and download folder
 | Parts from one folder serve another account's game | Yes: two crates compiled, 6 to 14 s, load 27 to 61 |
 | `cargo install`, then the first picture | 1.1 s, then 40 s at a load of 53, 28 s at 25, 138 s at 29 to 38 |
 | A second new game; the version line forward and back | 7 to 9 s, load 44 to 57; back with the server stopped |
-| The shared library, host and game library of a save | Linked from the parts in 1.4, 0.27 and 0.28 s, load 32 |
-| The game adds `serde`, `glam`, `rand`, `ring`, `image`, `wgpu` | Builds and draws. `ld` warned of one doubled class |
-| A tick of the top-down template, in a game being made | 19 to 25 µs, where today's takes 100, load 27 |
-| `cargo test`, `clippy`, doc tests | Pass. `cargo doc` needs the folders in `RUSTDOCFLAGS` |
 | Homebrew's Rust 1.99.1 | Compiles the engine once, 6 minutes at a load of 34 to 99, then 6.5 s a game |
-| Chrome, and the iPhone's release set | The game compiled in 5 s and bound; compiled in 4 s. Neither was run |
 
 The right Rust was there each time, and the launcher did not check the rules. The pictures compared were the same byte
 for byte. **The slow runs waited for macOS**, which scans each program and library when it is first loaded, one at a
@@ -155,6 +150,17 @@ Then a small engine of the same shape, to find what breaks. Each of these did, a
 - **`lto = true`** fails with `failed to get bitcode from object file`. So release sets carry bitcode.
 - **Guessing where Cargo puts its libraries.** Cargo 1.100 makes no `deps` folder, and names the engine's own `.rlib`
   without the hash its `.rmeta` has. Read both from `--message-format=json`, and give both the name with the hash.
+
+Then slices 1 and 2 on the whole engine, on 24 December at loads of 25 to 82, each build with sccache off and again with
+it on:
+
+- **From another account, by a Git revision,** a game with `serde` and its derive at the engine's version, `glam`,
+  `rand`, `ring`, `image` and `wgpu` ran on the Mac in a development, a release and an `lto` build. It compiled for the
+  iPhone and its simulator, and without wgpu for Chrome. A second game then compiled no engine in any of the six sets.
+- **A set takes 2 to 6 minutes.** An edit in the engine's own crate then shows in a game after 8 to 10 s, one in
+  `thrum-core` after 11 to 14 s, and either in the next game after 1 s.
+- **A tick** in a game being made takes 23 µs in the top-down template, where it took 87, 42 in the platformer (145),
+  49 in the 3D one (219) and 116 in the multiplayer one (230).
 
 ## Decisions
 

@@ -59,13 +59,13 @@ built. Its first part is the book page, which moves to `docs/sdk/` as its slices
 
 ### 2. See every change in under a second
 
-*Ambition 3. Measured on 23 December 2026 with `scripts/iteration_bench.py`, on a 14-core Mac that other builds held at
-a load of 90, as medians: 3.5 s to a new game's first picture, 0.6 s from a saved rule or frame function to the picture
-and 0.2 s from a saved look. With 12 more compilers running: 3.9 s, 0.8 to 0.9 s and 0.3 s. The first game on an engine
-revision builds the engine, in 3 to 4 minutes. At a load of 11 a new game takes 2.1 s and a saved rule 0.3 s. At 130 to
-180 they take 5 to 7 s and 0.7 to 1.6 s. For the engine, `./dev quick` takes 26 to 52 s after a one-function renderer edit
-at a load of 31 to 42. The whole of `./dev check` takes 2 to 4 minutes at a load of 17 to 27, where it took 47, and the long
-tests take 7 to 12, where they took 45.*
+*Ambition 3. Measured with `scripts/iteration_bench.py` on a 14-core Mac, as medians. On 24 December 2026, beside builds
+that held it at a load of 22 to 36: 1.7 s to a new game's first picture, 0.5 s from a saved rule or frame function to
+the picture and 0.1 s from a saved look. The day before, at a load of 90: 3.5 s, 0.6 s and 0.2 s. At 130 to 180 they
+took 5 to 7 s and 0.7 to 1.6 s. The first game on an engine revision builds the engine, in 3 to 5 minutes. For the
+engine, `./dev quick` takes 26 to 52 s after a one-function renderer edit at a load of 31 to 42. The whole of
+`./dev check` takes 2 to 4 minutes at a load of 17 to 27, where it took 47, and the long tests take 7 to 12, where they
+took 45.*
 
 - **A game:** done for the Mac. New games share one engine build, and a saved rule goes straight to the compiler and loads
   from memory. Chrome still takes the slower path.

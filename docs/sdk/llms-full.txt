@@ -103,7 +103,7 @@ thrum = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
 
 That is all a game says about Thrum. There are no features to choose: sound,
 matches, the interface and 3D are always there, and a release build leaves out
-what the game does not use. Commit the game's `Cargo.lock`. It holds this one
+most of what the game does not use. Commit the game's `Cargo.lock`. It holds this one
 crate and the ones you add, and none of the crates the engine uses itself.
 
 To move to another version, change the revision and install the
