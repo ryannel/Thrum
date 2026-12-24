@@ -28,6 +28,9 @@ const PEAK: (N, N) = (N::literal(0.14), N::literal(0.12));
 /// as a share of the slide at which the tyre grips best, and as a share of its slide to the side.
 /// More would make no more push, and a wheel that spins or locks holds nothing to the side.
 const HELPED: (N, N) = (N::literal(1.05), N::literal(0.7));
+/// How hard a tyre may be pressed before it holds no better, as a share of what it carries at rest.
+/// A landing presses it ten times as hard, and one with the wheel over would snap the car round.
+const PRESSED: N = N::literal(2.5);
 /// The least upright that ground can be and carry a wheel, against its suspension.
 const STEEP: N = N::literal(0.25);
 /// How far out from under its hub a wheel stands on an edge, as a share of its radius.
@@ -510,7 +513,7 @@ impl Turning {
         wheel.slip = (slides.0 * slides.0 + slides.1 * slides.1).sqrt();
         let past = (wheel.slip - N::ONE).max(N::ZERO);
         let holds = asked.keeps + (N::ONE - asked.keeps) / (N::ONE + past * past);
-        let most = asked.grip * holds * load;
+        let most = asked.grip * holds * load.min(asked.carries * h * PRESSED);
         let within = |side: N, along: N| {
             let square = side * side + along * along;
             if square > most * most {

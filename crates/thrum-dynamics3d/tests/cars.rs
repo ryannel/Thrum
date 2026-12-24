@@ -739,6 +739,31 @@ fn ramp(degrees: f32, radius: f32) -> impl Fn(N) -> N {
     }
 }
 
+#[test]
+fn a_car_that_lands_with_its_wheel_over_does_not_snap_round() {
+    for (steer, slides, turns) in [(0.3, 5.0, 40.0), (0.6, 9.0, 65.0), (1.0, 32.0, 100.0)] {
+        let mut world = World::new(floor());
+        let at = v(0.0, 2.0, 0.0);
+        world.drive(&four_wheels(), 1200.0, at, Turn::IDENTITY, 38.0);
+        let (mut slide, mut turn) = (N::ZERO, N::ZERO);
+        for _ in 0..150 {
+            let steer = n(steer);
+            go(&mut world, Wish { steer, ..GAS });
+            slide = most(slide, world.slide().abs());
+            turn = most(turn, world.of(0).angular.y.abs() * n(57.3));
+        }
+        assert!(
+            slide < n(slides) && turn < n(turns),
+            "{steer}: {slide:?} degrees, {turn:?} a second"
+        );
+        // Straight again, it comes back.
+        for _ in 0..45 {
+            go(&mut world, GAS);
+        }
+        assert!(world.slide().abs() < n(5.0), "{steer}: {:?}", world.slide());
+    }
+}
+
 /// The floor with one box on it, across the way that a car drives.
 fn floor_with(ahead: f32, high: f32, deep: f32) -> FixedLevel {
     let mut pieces = PieceBuilder::default();
