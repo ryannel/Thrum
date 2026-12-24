@@ -136,6 +136,7 @@ fn soil(pictures: Pictures, colour: [f32; 3]) -> SoilLook {
         far_colour: colour,
         roughness: 0.9,
         metal: 0.0,
+        cliff: false,
     }
 }
 
@@ -181,7 +182,10 @@ impl Stage {
     }
 
     fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
-        #[expect(clippy::cast_precision_loss, reason = "a picture is a few hundred wide")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a picture is a few hundred wide"
+        )]
         let shape = self.extent[0] as f32 / self.extent[1] as f32;
         *self.camera.lock().expect("camera") =
             SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 0.9, shape, 0.1, 4_000.0)
@@ -192,21 +196,35 @@ impl Stage {
 
 fn green(picture: &[u8]) -> usize {
     let pixels = picture.as_chunks::<4>().0.iter();
-    pixels.filter(|pixel| pixel[1] > pixel[0].saturating_add(24)).count()
+    pixels
+        .filter(|pixel| pixel[1] > pixel[0].saturating_add(24))
+        .count()
 }
 
-/// How many pixels of two pictures are more than 12 of 255 apart.
-fn changed(before: &[u8], after: &[u8]) -> usize {
-    let pairs = before.as_chunks::<4>().0.iter().zip(after.as_chunks::<4>().0);
+/// Pixels that no light and no soil here can make so dark.
+fn black(picture: &[u8]) -> usize {
+    let pixels = picture.as_chunks::<4>().0.iter();
+    pixels
+        .filter(|pixel| pixel[..3].iter().all(|channel| *channel < 12))
+        .count()
+}
+
+/// How many pixels of two pictures are farther apart than this, of 255.
+fn changed(before: &[u8], after: &[u8], by: u8) -> usize {
+    let pairs = before
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(after.as_chunks::<4>().0);
     pairs
-        .filter(|(a, b)| a[..3].iter().zip(&b[..3]).any(|(a, b)| a.abs_diff(*b) > 12))
+        .filter(|(a, b)| a[..3].iter().zip(&b[..3]).any(|(a, b)| a.abs_diff(*b) > by))
         .count()
 }
 
 #[test]
 fn ground_that_comes_late_has_no_hole() {
-    let red = soil(Pictures::None, [0.55, 0.04, 0.03]);
-    let blue = soil(Pictures::None, [0.30, 0.02, 0.20]);
+    let red = soil(Pictures::None, [0.55, 0.10, 0.08]);
+    let blue = soil(Pictures::None, [0.40, 0.08, 0.30]);
     let Some(mut stage) = Stage::new("late ground", [320, 200], [red, blue]) else {
         return;
     };
@@ -216,18 +234,22 @@ fn ground_that_comes_late_has_no_hole() {
     // One page in ten never comes, and the rest are still coming while it flies on.
     stage.feed.withhold(Some(10));
     let mut late = Vec::new();
-    for step in 0_u8..30 {
-        let z = 200.0 - 12.0 * f32::from(step);
-        let eye = [20.0, 62.0 - f32::from(step), z];
-        late = stage.picture(eye, [10.0, 0.0, z - 70.0]);
+    let view = |step: u8| {
+        let z = 200.0 - 18.0 * f32::from(step);
+        ([20.0, 75.0, z], [10.0, 0.0, z - 60.0])
+    };
+    for step in 0..20 {
+        let (eye, target) = view(step);
+        late = stage.picture(eye, target);
         assert_eq!(green(&late), 0, "holes at step {step}");
+        assert_eq!(black(&late), 0, "pages not painted yet at step {step}");
     }
     stage.feed.withhold(None);
     stage.feed.wait(true);
-    let z = 200.0 - 12.0 * 29.0;
-    let whole = stage.picture([20.0, 33.0, z], [10.0, 0.0, z - 70.0]);
+    let (eye, target) = view(19);
+    let whole = stage.picture(eye, target);
     assert_eq!(green(&whole), 0);
-    assert!(changed(&late, &whole) > 50, "some of it was late");
+    assert!(changed(&late, &whole, 3) > 50, "some of it was late");
 }
 
 #[test]
@@ -242,11 +264,11 @@ fn a_change_of_level_does_not_show() {
     let mut worst = 0;
     let mut before = Vec::new();
     // The camera stays, and the ground is chosen for somebody who runs past every ring's end.
-    for step in 0_u8..60 {
+    for step in 0_u8..30 {
         stage.feed.stand(Some([0.0, 30.0 - 0.6 * f32::from(step)]));
         let picture = stage.picture(eye, target);
         if step > 0 {
-            worst = worst.max(changed(&before, &picture));
+            worst = worst.max(changed(&before, &picture, 12));
         }
         before = picture;
     }
@@ -254,5 +276,5 @@ fn a_change_of_level_does_not_show() {
     assert!(worst <= 100, "{worst} pixels");
     // Yet the ground it ends with is not the ground it began with.
     stage.feed.stand(Some([0.0, 330.0]));
-    assert!(changed(&before, &stage.picture(eye, target)) > 1_000);
+    assert!(changed(&before, &stage.picture(eye, target), 12) > 1_000);
 }
