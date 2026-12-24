@@ -71,6 +71,20 @@ mod tests {
     }
 
     #[test]
+    fn a_throw_makes_the_lighter_and_the_view_jump() -> Result {
+        let mut game = game().test()?;
+        game.step()?;
+        game.screen().advance(seconds(0.02))?;
+        assert_eq!(game.screen().camera3d().direction()[1], 0.0);
+        game.press(Walk::THROW);
+        game.step()?;
+        game.screen().advance(seconds(0.02))?;
+        game.screen().advance(seconds(0.03))?;
+        assert!(game.screen().camera3d().direction()[1] > 0.005);
+        Ok(())
+    }
+
+    #[test]
     fn a_walk_goes_where_the_player_looks_and_climbs_the_steps() -> Result {
         let mut game = game().test()?;
         game.step()?;
