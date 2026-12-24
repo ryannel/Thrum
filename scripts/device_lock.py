@@ -78,12 +78,9 @@ def lock(file, how):
 
 
 def taken(file):
-    """Whether somebody holds this file. Another run that only looks, as this one does, is gone a moment later."""
-    for _ in range(3):
-        if lock(file, fcntl.LOCK_EX):
-            fcntl.flock(file, fcntl.LOCK_UN)
-            return False
-        time.sleep(0.01)
+    if lock(file, fcntl.LOCK_EX):
+        fcntl.flock(file, fcntl.LOCK_UN)
+        return False
     return True
 
 
@@ -161,13 +158,11 @@ class Waiting:
                 else:
                     fcntl.flock(self.quiet, fcntl.LOCK_SH)
                     asks = True
-            else:
-                idle = not taken(self.draw) and lock(self.device, fcntl.LOCK_EX)
-                if idle or now - others_since >= turn:
-                    fcntl.flock(self.quiet, fcntl.LOCK_SH)
-                    self.quiet.truncate(0)
-                    asks = True
-                return idle
+            elif not taken(self.draw) or now - others_since >= turn:
+                fcntl.flock(self.quiet, fcntl.LOCK_SH)
+                self.quiet.truncate(0)
+                asks = True
+                return ready()
             return False
 
         if not self.until(ready):
