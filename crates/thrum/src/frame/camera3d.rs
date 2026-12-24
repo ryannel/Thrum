@@ -204,7 +204,7 @@ impl View {
     }
 
     /// Where a world point shows, in pixels from the top left. `None` behind the view.
-    #[cfg(any(feature = "dev", test))]
+    #[cfg(any(all(feature = "dev", feature = "ui"), test))]
     pub(crate) fn pixel(self, point: [f32; 3], extent: [f32; 2]) -> Option<[f32; 2]> {
         let away = Point::from_array(point) - Point::from_array(self.eye);
         let seen = self.rotation.conjugate() * away;

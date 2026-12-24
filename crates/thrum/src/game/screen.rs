@@ -1747,10 +1747,6 @@ impl TestGame {
     }
 
     /// Where the world's entities stand in a picture of `page`, on this screen.
-    #[cfg_attr(
-        not(feature = "play"),
-        expect(dead_code, reason = "a windowless picture asks its screen")
-    )]
     pub(super) fn standing<'a>(
         &'a self,
         page: &'a thrum_core::sim::PublicationPage,

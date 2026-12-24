@@ -906,6 +906,10 @@ pub(crate) struct EntityVoice {
 #[derive(Clone, Copy)]
 pub(crate) struct Surroundings<'a> {
     pub(crate) place: Place<'a>,
+    #[cfg_attr(
+        all(feature = "play", not(feature = "sound")),
+        expect(dead_code, reason = "only a sound output sets its volumes")
+    )]
     pub(crate) volumes: [f32; 3],
     /// The screen's clock, and how far it came since the last picture.
     pub(crate) seconds: f64,
