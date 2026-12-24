@@ -168,6 +168,12 @@ fn checked_game() -> ExitCode {
          static BONUS: std::sync::Mutex = std::sync::Mutex(50);",
         None,
     );
+    game.check(
+        "pub fn tilt(x: thrum::Num) -> thrum::Num {
+             thrum::num(5.0 / 7.0) * 2.0 - (4 - x) * (1.0 / 3.0) + 0.5 * x
+         }",
+        None,
+    );
     for &(source, name, advice) in CASES {
         game.check(source, Some((name, advice)));
     }
@@ -267,6 +273,11 @@ const CASES: &[(&str, &str, &str)] = &[
         "pub fn sum(x:f32) -> f32 { x + 1.0 }",
         "float_arithmetic",
         "Use thrum::Num",
+    ),
+    (
+        "#[derive(thrum::Data, PartialEq)] pub struct Deck(u32);",
+        "PartialEq",
+        "Take that trait out of the derive",
     ),
     (
         "pub fn round(x:f32) -> f32 { x.floor() }",

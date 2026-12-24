@@ -1,0 +1,167 @@
+//! Arithmetic between written numbers, such as `num(5.0 / 7.0)`, which is the same on every machine.
+//!
+//! Clippy's lint against float arithmetic refuses it with the rest. The copy of the rules that
+//! Clippy reads has one number in its place, so every other finding keeps its line and column.
+use std::ops::Range;
+
+use proc_macro2::{Delimiter, TokenStream, TokenTree};
+use syn::{spanned::Spanned as _, visit::Visit};
+
+/// The source with one number wherever only written numbers are worked out together.
+pub(super) fn worked_out(source: &str) -> String {
+    let (Ok(file), Ok(tokens)) = (syn::parse_file(source), source.parse::<TokenStream>()) else {
+        return source.to_owned();
+    };
+    let mut constants = Constants(Vec::new());
+    constants.visit_file(&file);
+    let mut found = Vec::new();
+    search(tokens, &mut found);
+    let mut text = source.to_owned();
+    for range in found {
+        let constant = |known: &Range<usize>| known.start <= range.start && range.end <= known.end;
+        if constants.0.iter().any(constant) {
+            continue;
+        }
+        let written = &source[range.clone()];
+        // The shortest arithmetic there is, `1./2.`, still has room for a number.
+        let mut number = "1.0".chars();
+        let mut blank = String::with_capacity(written.len());
+        for byte in written.bytes() {
+            // A line break stays where it is, and the number never spans one.
+            blank.push(match (byte, number.as_str().is_empty()) {
+                (b'\n', _) => '\n',
+                (_, false) => number.next().unwrap_or(' '),
+                _ => ' ',
+            });
+        }
+        if number.as_str().is_empty() && !blank.trim().contains('\n') {
+            text.replace_range(range, &blank);
+        }
+    }
+    text
+}
+
+/// Where a value is worked out while the game compiles. Clippy leaves it alone, and it may be the
+/// length of an array.
+struct Constants(Vec<Range<usize>>);
+
+impl<'ast> Visit<'ast> for Constants {
+    fn visit_item_const(&mut self, item: &'ast syn::ItemConst) {
+        self.0.push(item.span().byte_range());
+    }
+
+    fn visit_impl_item_const(&mut self, item: &'ast syn::ImplItemConst) {
+        self.0.push(item.span().byte_range());
+    }
+
+    fn visit_item_static(&mut self, item: &'ast syn::ItemStatic) {
+        self.0.push(item.span().byte_range());
+    }
+
+    fn visit_expr_const(&mut self, block: &'ast syn::ExprConst) {
+        self.0.push(block.span().byte_range());
+    }
+
+    fn visit_type_array(&mut self, array: &'ast syn::TypeArray) {
+        self.0.push(array.len.span().byte_range());
+        syn::visit::visit_type_array(self, array);
+    }
+
+    fn visit_expr_repeat(&mut self, array: &'ast syn::ExprRepeat) {
+        self.0.push(array.len.span().byte_range());
+        self.visit_expr(&array.expr);
+    }
+}
+
+fn search(tokens: TokenStream, found: &mut Vec<Range<usize>>) {
+    let tokens: Vec<_> = tokens.into_iter().collect();
+    let mut at = 0;
+    while at < tokens.len() {
+        // `pair.0.5` names a field of a field, and not a number.
+        let field = at > 0 && punct(&tokens[at - 1]) == Some('.');
+        if !field && let Some(end) = sum(&tokens, at) {
+            let last = tokens[end - 1].span().byte_range();
+            found.push(tokens[at].span().byte_range().start..last.end);
+            at = end;
+            continue;
+        }
+        if let TokenTree::Group(group) = &tokens[at] {
+            search(group.stream(), found);
+        }
+        at += 1;
+    }
+}
+
+fn punct(token: &TokenTree) -> Option<char> {
+    match token {
+        TokenTree::Punct(mark) => Some(mark.as_char()),
+        _ => None,
+    }
+}
+
+/// The end of the arithmetic that starts here between written numbers alone.
+fn sum(tokens: &[TokenTree], start: usize) -> Option<usize> {
+    let mut ends = vec![number(tokens, start)?];
+    while let Some(&end) = ends.last()
+        && let Some(operator) = tokens.get(end)
+        && matches!(punct(operator), Some('+' | '-' | '*' | '/'))
+    {
+        let minus = tokens.get(end + 1).and_then(punct) == Some('-');
+        let Some(next) = number(tokens, end + 1 + usize::from(minus)) else {
+            break;
+        };
+        ends.push(next);
+    }
+    // A call or a cast takes the last number for itself.
+    let after = tokens.get(*ends.last()?);
+    if after.is_some_and(|token| {
+        punct(token) == Some('.') || matches!(token, TokenTree::Ident(word) if word == "as")
+    }) {
+        ends.pop();
+    }
+    (ends.len() > 1).then(|| ends.last().copied())?
+}
+
+/// The end of one written number, or of a parenthesis that holds nothing else.
+fn number(tokens: &[TokenTree], at: usize) -> Option<usize> {
+    let written = match tokens.get(at)? {
+        TokenTree::Literal(literal) => matches!(
+            syn::Lit::new(literal.clone()),
+            syn::Lit::Float(float) if matches!(float.suffix(), "" | "f32")
+        ),
+        TokenTree::Group(group) if group.delimiter() == Delimiter::Parenthesis => {
+            let inside: Vec<_> = group.stream().into_iter().collect();
+            sum(&inside, 0) == Some(inside.len())
+        }
+        _ => false,
+    };
+    written.then_some(at + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::worked_out;
+
+    #[test]
+    fn written_numbers_are_worked_out_in_place_and_nothing_else_is() {
+        for (source, read) in [
+            ("num(5.0 / 7.0)", "num(1.0      )"),
+            ("num(-(5.0 / 7.0) * x)", "num(-(1.0      ) * x)"),
+            ("a(2.0*(1.0 - 0.5), y)", "a(1.0            , y)"),
+            ("vec![num(1.0 / -3.0_f32)]", "vec![num(1.0           )]"),
+        ] {
+            let of = |body: &str| format!("fn f() {{ {body}; }}");
+            assert_eq!(worked_out(&of(source)), of(read));
+        }
+        for kept in [
+            "fn f(x: f32) { x * 5.0; 5.0 * x; pair.0.5 * 2.0; }",
+            "fn f() { 5.0 / 7.0_f64; 5 / 7; 5.0 / 7.0.max(x); 5.0 / 7.0 as f32; }",
+            "const N: [u8; (8.0 / 2.0) as usize] = [0; 4]; fn f() -> [u8; (8.0 / 2.0) as usize] {}",
+            "impl A { const N: f32 = 8.0 / 2.0; }",
+        ] {
+            assert_eq!(worked_out(kept), kept);
+        }
+        let split = "fn f() { num(5.0\n / 7.0); }";
+        assert_eq!(worked_out(split), "fn f() { num(1.0\n      ); }");
+    }
+}

@@ -1033,6 +1033,32 @@ fn lasting(ty: Tokens) -> Option<proc_macro2::Span> {
     None
 }
 
+/// A parameter for a struct that was refused already, so that its rules are not refused as well.
+fn refused_params(name: &Ident, frame: bool) -> Tokens {
+    if frame {
+        return quote! {
+            impl ::thrum::__derive::FrameArgument for #name<'_> {
+                type Scratch = ();
+                type Item<'__thrum> = #name<'__thrum>;
+                fn item<'__thrum>(
+                    _: &'__thrum mut (),
+                    _: &'__thrum ::thrum::__derive::FrameContext<'_>,
+                    _: &::thrum::__derive::EventCursor,
+                ) -> ::thrum::Result<Self::Item<'__thrum>> { loop {} }
+            }
+        };
+    }
+    quote! {
+        unsafe impl ::thrum::__derive::Param for #name<'_> {
+            type State = ();
+            type Item<'__thrum> = #name<'__thrum>;
+            fn describe(_: &str, _: &mut ::thrum::__derive::ParameterList) {}
+            fn read(_: &mut (), _: &::thrum::__derive::ReadContext<'_>) -> ::thrum::Result { Ok(()) }
+            fn item<'__thrum>(_: &'__thrum mut (), _: &::thrum::__derive::ReadContext<'_>) -> Self::Item<'__thrum> { loop {} }
+        }
+    }
+}
+
 fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
     let name = &input.ident;
     let Data::Struct(data) = &input.data else {
@@ -1058,17 +1084,6 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
             "T0102: Params takes one rule lifetime",
         ));
     }
-    if let Some(span) = types(&data.fields)
-        .into_iter()
-        .find_map(|ty| lasting(quote!(#ty)))
-    {
-        return Err(syn::Error::new(
-            span,
-            format!(
-                "T0102: Params lends its fields for one run of the rule, so write `{lifetime}` here in place of `'static`"
-            ),
-        ));
-    }
     let members = members(&data.fields);
     let indices: Vec<_> = (0..members.len()).map(syn::Index::from).collect();
     let field_types = types(&data.fields);
@@ -1086,6 +1101,14 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
                 Err(meta.error("expected `frame` in #[params(frame)]"))
             }
         })?;
+    }
+    if let Some(span) = field_types.iter().find_map(|ty| lasting(quote!(#ty))) {
+        let message = format!(
+            "T0102: Params lends its fields for one run of the rule, so write `{lifetime}` here in place of `'static`"
+        );
+        let refusal = syn::Error::new(span, message).into_compile_error();
+        let stub = refused_params(name, frame);
+        return Ok(quote!(#refusal #stub));
     }
     if frame {
         let construct = construct(quote!(#name), &data.fields, &members, field_types.iter().zip(&indices).map(|(ty, index)| {

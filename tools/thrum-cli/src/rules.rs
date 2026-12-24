@@ -1,4 +1,5 @@
 mod check;
+mod literals;
 pub(crate) mod package;
 pub(crate) mod probe;
 pub(crate) mod warm;
@@ -27,6 +28,7 @@ const STATE: &str =
 const SAFE: &str = "Use safe Rust and pass state into the rule.";
 const FLOAT: &str =
     "a rule keeps a Num; call .f32() only in a frame function. Use thrum::Num for portable maths.";
+const BRINGS: &str = "Take that trait out of the derive. Component, Resource, Event, Scene, Phase, Command, Save and Data each bring Clone, PartialEq and Debug, and Component brings Copy.";
 const ATTR: &str = "build choices and lint suppressions do not belong in rules. Use the same rule source on every target.";
 
 #[derive(Clone)]
@@ -607,7 +609,15 @@ fn advice(code: &str, message: &str) -> Option<&'static str> {
     match code {
         "unsafe_code" => Some(SAFE),
         "clippy::float_arithmetic" => {
-            Some("Use thrum::Num (or a typed unit built on it) for arithmetic in rules.")
+            Some("Use thrum::Num for arithmetic in rules: num(speed) * 0.5, not speed * 0.5.")
+        }
+        "E0119"
+            // The trait's path is `std::cmp::PartialEq`, or its name alone.
+            if ["Clone`", "Copy`", "PartialEq`", "Debug`"]
+                .iter()
+                .any(|own| message.contains(own)) =>
+        {
+            Some(BRINGS)
         }
         "clippy::disallowed_methods" | "clippy::disallowed_types" | "clippy::disallowed_macros" => {
             Some(
@@ -754,7 +764,7 @@ fn check_isolated(
     for (name, source) in files {
         let path = source_dir.join(name);
         fs::create_dir_all(path.parent().ok_or("no directory for rules source")?)?;
-        write_changed(&path, source.as_bytes())?;
+        write_changed(&path, literals::worked_out(&source).as_bytes())?;
     }
     write_changed(
         &project.join("Cargo.toml"),

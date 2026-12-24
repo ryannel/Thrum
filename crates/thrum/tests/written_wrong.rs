@@ -63,7 +63,9 @@ fn params_with_a_static_query_says_which_lifetime_to_write() {
     let errors = errors(
         "
 #[derive(Component)] struct Deck;
-#[derive(Params)] struct Decks<'t> { decks: Query<'t, &'static Deck> }",
+#[derive(Params)] struct Decks<'t> { decks: Query<'t, &'static Deck> }
+fn ride(_: Decks) {}
+fn describe(scene: &mut Scene) { scene.rules(ride); }",
     );
     let [error] = &errors[..] else {
         panic!("{}", errors.join("\n"));
