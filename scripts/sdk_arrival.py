@@ -270,10 +270,16 @@ def in_an_editor(account, version, game):
     (game / "src/lib.rs").write_text(whole_game + "\npub fn wrong() -> u32 {\n    \"word\"\n}\n")
     assert "expected u32" in account.type(f"{analyzer()} diagnostics .", game, fails=True)
     (game / "src/lib.rs").write_text(whole_game)
+    # Not every crate of a game uses the engine.
+    lib, rules, tables = "src/lib.rs", "src/rules.rs", "tables/src/lib.rs"
+    (game / tables).parent.mkdir(parents=True)
+    (game / tables).write_text("pub fn springs() -> u8 {\n    7\n}\n")
+    (game / "tables/Cargo.toml").write_text('[package]\nname = "tables"\nversion = "0.1.0"\nedition = "2024"\n')
+    account.type("cargo add --path tables", game)
+    account.type("thrum check", game)
     with rust_analyzer.Editor(analyzer(), game, account.env) as open_game:
-        lib, rules = "src/lib.rs", "src/rules.rs"
-        open_game.open(lib)
-        open_game.open(rules)
+        for name in (lib, rules, tables):
+            open_game.open(name)
         open_game.wait(lambda: open_game.settled, 120, "a game that is read")
 
         def knows_the_engine():
@@ -283,13 +289,16 @@ def in_an_editor(account, version, game):
             return explained.split("---")[-1].strip().splitlines()[0], place
         say("Sprite is explained and opened: {}  {}".format(*knows_the_engine()))
 
+        for name, right, wrong in [(lib, "Color::", "Colour::"), (tables, "7", '"seven"')]:
+            text = (game / name).read_text()
+            started = time.time()
+            open_game.save(name, text.replace(right, wrong))
+            open_game.wait(lambda: open_game.mistakes(name, "rustc"), 120, "the compiler's words")
+            say(f"a mistake saved in {name} shows after {time.time() - started:.1f} s: "
+                f"{open_game.mistakes(name, 'rustc')[0]!r}")
+            open_game.save(name, text)
+            open_game.wait(lambda: not open_game.mistakes(name, "rustc"), 120, "no mistake")
         text = (game / lib).read_text()
-        started = time.time()
-        open_game.save(lib, text.replace("Color::", "Colour::"))
-        open_game.wait(lambda: open_game.mistakes(lib, "rustc"), 120, "the compiler's words")
-        say(f"a saved mistake shows after {time.time() - started:.1f} s: {open_game.mistakes(lib, 'rustc')[0]!r}")
-        open_game.save(lib, text)
-        open_game.wait(lambda: not open_game.mistakes(lib, "rustc"), 120, "no mistake")
 
         account.type("cargo add serde --features derive", game)
         account.type("cargo add rand", game)
