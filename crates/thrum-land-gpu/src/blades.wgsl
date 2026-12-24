@@ -11,7 +11,8 @@ struct GrassRow {
 }
 struct GrassOutput {
     @builtin(position) position: vec4<f32>,
-    // Across it from -1 to 1, along it from 0 to 1, and how much of the light there is a meadow's.
+    // Across it from -1 to 1 or 2 for a petal, along it from 0 to 1, and how much of the light there
+    // is a meadow's.
     @location(0) place: vec3<f32>,
     @location(1) @interpolate(flat) colour: vec3<f32>,
     @location(2) normal: vec3<f32>,
@@ -102,8 +103,25 @@ fn grass_out(row: GrassRow, world: vec4<f32>, was: vec3<f32>) -> GrassOutput {
     let world = vec4(middle + (east * out.x + south * out.y + up * lift) * row.size.y, 1.0);
     var output = grass_out(row, world, grass_curve(row.leant, row.size.x, 1.0).at - curve.at);
     output.normal = up - (east * out.x + south * out.y) * 0.6;
-    output.place = vec3(0.0, 0.85, row.colour.a);
+    output.place = vec3(2.0, 0.85, row.colour.a);
     return output;
+}
+
+// The scene's light on a blade. Blades are a pixel or two wide, so most pixels of them are worked
+// out for two or three at once. What only shows on a broad surface is left out: reflections found on
+// the screen, contact and the light of what lies beside it. The sky's gloss is a fit to the scene's
+// own, with the light that arrives there for its colour.
+fn grass_radiance(input: GrassOutput, colour: vec3<f32>, rough: f32, normal: vec3<f32>,
+    v: vec3<f32>, open: f32, lit: vec3<f32>) -> vec4<f32> {
+    let faces = max(dot(normal, v), 0.0);
+    let fit = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    let bent = min(fit.x * fit.x, exp2(-9.28 * faces)) * fit.x + fit.y;
+    let gloss = 0.04 * (fit.z - 1.04 * bent) + fit.w + 1.04 * bent;
+    let sky = ambient_irradiance(normal, input.world_position, input.position) * open / 3.14159265;
+    let all = lit + mix(colour, vec3(1.0), gloss) * sky
+        + grass_lamps(colour, rough, normal, v, input.world_position, input.position, input.ground.xyz);
+    let seen = aerial_colour(select(vec3(0.0), all, all >= vec3(0.0)), input.world_position, input.position);
+    return vec4(clamp(seen * scene_storage_scale(), vec3(0.0), vec3(MAX_FINITE_HALF)), 1.0);
 }
 
 fn grass_shade(input: GrassOutput, shadowed: bool) -> FragmentOutput {
@@ -143,10 +161,11 @@ fn grass_shade(input: GrassOutput, shadowed: bool) -> FragmentOutput {
     let fresnel = pow(clamp(1.0 - dot(v, h), 0.0, 1.0), 5.0) * 0.5 * reached * (1.0 - far);
     var lit = direct_brdf(colour, 0.0, rough, normal, sun, v, arrives * mix(reached, 1.0, far), h, fresnel);
     // What comes through a blade from the Sun on its other side is yellower than what it throws back.
-    let through = max(-dot(n, sun), 0.0) * (1.0 - far) * mix(1.0, 0.6, input.ground.w);
+    // Petals lie over one another and let less of it through.
+    let through = max(-dot(n, sun), 0.0) * (1.0 - far) * mix(1.0, 0.6, input.ground.w)
+        * select(1.0, 0.35, input.place.x > 1.5);
     lit += input.colour * vec3(1.9, 1.75, 0.45) * through * arrives * reached / 3.14159265;
-    let radiance = opaque_radiance(plain, colour, 0.0, rough, normal, v,
-        mix(open, canopy.occlusion, far), lit, vec3(0.0), false);
+    let radiance = grass_radiance(input, colour, rough, normal, v, mix(open, canopy.occlusion, far), lit);
     return FragmentOutput(radiance, motion_vector(plain), select(0.0, 1.0, plain.history_valid == 0u));
 }
 

@@ -285,15 +285,27 @@ pub(crate) fn group(at: u32) -> String {
 pub(crate) fn forward_source(scene: &str) -> String {
     // A scene whose Sun is traced by rays takes the triangle that each pixel lies on as well.
     let traced = scene.contains("fn shadow_tangent_surface(");
-    // One with no clouds has no name for their shade.
+    // One with no clouds has no name for their shade, and one whose lamps throw shadows wants the
+    // surface's own normal for them.
     let clouds = if scene.contains("fn cloud_factor(") {
         "cloud_factor(point)"
     } else {
         "1.0"
     };
+    let lamps = if scene.contains("screen_position: vec4<f32>, geometric_normal: vec3<f32>)") {
+        ", slope"
+    } else {
+        ""
+    };
     [
         scene,
-        &format!("fn grass_clouds(point: vec3<f32>) -> f32 {{ return {clouds}; }}"),
+        &format!(
+            "fn grass_clouds(point: vec3<f32>) -> f32 {{ return {clouds}; }}
+            fn grass_lamps(colour: vec3<f32>, rough: f32, normal: vec3<f32>, v: vec3<f32>,
+                point: vec3<f32>, pixel: vec4<f32>, slope: vec3<f32>) -> vec3<f32> {{
+                return local_radiance(colour, 0.0, rough, normal, v, point, pixel{lamps});
+            }}"
+        ),
         &group(2),
         include_str!("ground.wgsl"),
         include_str!("soils.wgsl"),

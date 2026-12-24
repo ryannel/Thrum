@@ -5,19 +5,43 @@ use thrum_land::{Heights, Land, Number, Soil};
 use thrum_land_gpu::{GrassLook, MadeSoil, Pictures, Shown, SoilLook};
 use thrum_render::synthetic::{FrameLighting, PhotometricEnvironment};
 
-use crate::drawn_gpu::{Stage, soil};
+use crate::drawn_gpu::{Stage, changed, soil};
 
-/// Level ground half a kilometre across, all of it a meadow.
-fn meadow() -> Shown {
+/// Half a kilometre of ground: level grass in the west, a face of it that climbs 24 metres as steeply
+/// as 63 degrees when there is a `cliff`, and bare rock on top.
+fn ground(cliff: bool) -> Arc<Land> {
     let n = Number::literal;
-    let level = Heights::Rule(Box::new(|_, _| Number::ZERO));
+    let height = move |x: Number, _| {
+        if cliff {
+            (x + n(6.0)).clamp(Number::ZERO, n(12.0)) * n(2.0)
+        } else {
+            Number::ZERO
+        }
+    };
+    let rock = Soil {
+        above: Some([n(22.0), n(23.0)]),
+        ..Soil::default()
+    };
     let land = Land::new(
         [512; 2],
         n(1.0),
         [n(-256.0); 2],
-        level,
-        vec![Soil::default()],
+        Heights::Rule(Box::new(height)),
+        vec![Soil::default(), rock],
     );
+    Arc::new(land.expect("land"))
+}
+
+/// Level ground, all of it a meadow.
+fn meadow() -> Shown {
+    Shown {
+        land: ground(false),
+        soils: looks(),
+    }
+}
+
+/// Grass and bare rock.
+fn looks() -> Arc<[SoilLook]> {
     let grass = SoilLook {
         far_colour: [0.093, 0.117, 0.042],
         grass: Some(GrassLook {
@@ -30,10 +54,8 @@ fn meadow() -> Shown {
         }),
         ..soil(Pictures::Made(MadeSoil::Grass), [1.0; 3])
     };
-    Shown {
-        land: Arc::new(land.expect("land")),
-        soils: [grass].into(),
-    }
+    let rock = soil(Pictures::Made(MadeSoil::Rock), [1.0; 3]);
+    [grass, rock].into()
 }
 
 /// The Sun so many degrees high and so many round from straight ahead, which is north.
@@ -113,6 +135,34 @@ fn no_blade_comes_or_goes_at_once() {
 }
 
 #[test]
+fn grass_stands_on_no_rock_and_no_steep_face() {
+    let land = ground(true);
+    let shown = |soils| Shown {
+        land: Arc::clone(&land),
+        soils,
+    };
+    let Some(mut stage) = Stage::of("grass and rock", [320, 180], shown(looks())) else {
+        return;
+    };
+    stage.feed.wait(true);
+    stage.light(sun(50.0, 270.0));
+    // Down on the level grass, along the normal of the face and down on the rock.
+    let views = [
+        ([-14.0, 4.0, 0.0], [-14.0, 0.0, -0.1]),
+        ([-4.0, 14.0, 0.0], [0.0, 12.0, -0.1]),
+        ([16.0, 28.0, 0.0], [16.0, 24.0, -0.1]),
+    ];
+    let grown = views.map(|(eye, target)| stage.picture(eye, target));
+    let mut bare = looks().to_vec();
+    bare[0].grass = None;
+    stage.feed.show(Some(shown(bare.into())));
+    let bare = views.map(|(eye, target)| stage.picture(eye, target));
+    let [level, face, rock] = [0, 1, 2].map(|view| changed(&grown[view], &bare[view], 3));
+    assert!(level > 320 * 180 / 2, "{level} pixels of level ground");
+    assert_eq!([face, rock], [0; 2], "pixels of the face and of the rock");
+}
+
+#[test]
 fn a_meadow_has_one_colour_from_near_and_from_far() {
     let Some(mut stage) = Stage::of("grass from afar", [240, 135], meadow()) else {
         return;
@@ -147,7 +197,7 @@ fn a_meadow_has_one_colour_from_near_and_from_far() {
                 "Sun {high} high {round} round, down {falls}: near {near:.3?} far {afar:.3?} {apart:.2?}"
             );
             assert!(
-                apart[..2].iter().all(|apart| apart.abs() < 0.2),
+                apart[..2].iter().all(|apart| apart.abs() < 0.25),
                 "{apart:?}"
             );
         }

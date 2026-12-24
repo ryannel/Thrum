@@ -9,7 +9,7 @@ fn grass_canopy(colour: vec3<f32>, slope: vec3<f32>, v: vec3<f32>, sun: vec3<f32
     let falls = max(dot(slope, sun), 0.0);
     let seen = max(dot(slope, v), 0.02);
     // Of light that is caught on its way in and again on its way out, this much is seen.
-    let caught = falls / (1.22 * falls + 0.465 * seen + 0.01);
+    let caught = falls / (1.22 * falls + 0.50 * seen + 0.01);
     let wanted = min(caught, 0.97);
     // Lean the normal toward the Sun until it is lit as much.
     var normal = slope;

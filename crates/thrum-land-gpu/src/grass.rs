@@ -727,8 +727,11 @@ mod tests {
             now: Blows::from(air),
             ..Frame::default()
         };
-        let places: Vec<[f32; 2]> = (0_i16..1_024)
-            .map(|step| [step * 37 % 4_001 - 2_000, step * 91 % 3_989 - 1_990].map(f32::from))
+        let places: Vec<[f32; 2]> = (0_i32..1_024)
+            .map(|step| [step * 37 % 4_001 - 2_000, step * 91 % 3_989 - 1_990])
+            .map(|place| {
+                place.map(|metres| f32::from(i16::try_from(metres).expect("a small number")))
+            })
             .collect();
         let source = [
             include_str!("grass.wgsl"),

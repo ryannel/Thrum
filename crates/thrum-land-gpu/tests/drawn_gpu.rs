@@ -220,7 +220,7 @@ fn black(picture: &[u8]) -> usize {
 }
 
 /// How many pixels of two pictures are farther apart than this, of 255.
-fn changed(before: &[u8], after: &[u8], by: u8) -> usize {
+pub(crate) fn changed(before: &[u8], after: &[u8], by: u8) -> usize {
     let pairs = before
         .as_chunks::<4>()
         .0
