@@ -149,6 +149,17 @@ struct KeyState {
     released: bool,
 }
 
+impl KeyState {
+    /// This key together with the same one of somebody else.
+    fn with(mut self, other: Self) -> Self {
+        self.held |= other.held;
+        self.frames = self.frames.saturating_add(other.frames);
+        self.ticks = self.ticks.saturating_add(other.ticks);
+        self.released |= other.released;
+        self
+    }
+}
+
 /// A captured pointer's transition requested by the active context.
 ///
 /// ```
@@ -242,6 +253,15 @@ pub(crate) struct ScreenInput {
     pub(crate) position: [f32; 2],
     #[cfg(feature = "dev")]
     pub(crate) reads: ScreenReads,
+    /// The hands of everybody else who shares this picture, in the order they sat down. What this
+    /// screen does to its own devices, such as opening a menu over play, it does to theirs.
+    pub(crate) friends: Vec<Friend>,
+}
+
+/// Somebody else who plays in this picture, with devices of their own.
+pub(crate) struct Friend {
+    pub(crate) player: crate::Player,
+    pub(crate) input: ScreenInput,
 }
 
 impl Default for ScreenInput {
@@ -269,11 +289,59 @@ impl Default for ScreenInput {
             position: [0.0; 2],
             #[cfg(feature = "dev")]
             reads: ScreenReads::default(),
+            friends: Vec::new(),
         }
     }
 }
 
 impl ScreenInput {
+    /// New hands for somebody who sits down at this screen.
+    pub(crate) fn for_a_friend(&self) -> Self {
+        Self {
+            context: self.context,
+            paused: self.paused,
+            aims: self.aims.at_rest(),
+            remap: std::cell::RefCell::new(self.remap.borrow().shared()),
+            ..Self::default()
+        }
+    }
+
+    /// The devices of the first person here, or of a friend by their place in the list of people.
+    pub(crate) fn at(&mut self, place: usize) -> &mut Self {
+        match place.checked_sub(1) {
+            None => self,
+            Some(friend) => &mut self.friends[friend].input,
+        }
+    }
+
+    /// The first person goes home, and the next has this screen: its mouse, its touches and the
+    /// controls that this machine keeps.
+    pub(crate) fn pass_on(&mut self) -> crate::Player {
+        let mut next = self.friends.remove(0);
+        next.input.friends = std::mem::take(&mut self.friends);
+        std::mem::swap(&mut next.input.remap, &mut self.remap);
+        std::mem::swap(&mut next.input.touch, &mut self.touch);
+        next.input.position = self.position;
+        (next.input.captured, next.input.freed) = (self.captured, self.freed);
+        *self = next.input;
+        next.player
+    }
+
+    /// The devices of somebody who plays in this picture. `first` has the screen's own.
+    pub(crate) fn hands_of(&self, first: crate::Player, player: crate::Player) -> Option<&Self> {
+        if player == first {
+            return Some(self);
+        }
+        let friend = self.friends.iter().find(|friend| friend.player == player);
+        friend.map(|friend| &friend.input)
+    }
+
+    /// Whether anybody who plays in this picture has touched a device. Nobody has yet in a build
+    /// that a saved edit has just made.
+    pub(crate) fn anybody_played(&self) -> bool {
+        self.physical || self.friends.iter().any(|friend| friend.input.physical)
+    }
+
     pub(crate) fn key(&mut self, key: Key, pressed: bool) -> bool {
         self.physical = true;
         if pressed {
@@ -348,6 +416,9 @@ impl ScreenInput {
             self.context,
             &self.remap.borrow(),
         );
+        for friend in &mut self.friends {
+            friend.input.turn_sticks(dt);
+        }
     }
 
     /// Whether an aim in the active context turns with the mouse, from its raw movement.
@@ -453,6 +524,9 @@ impl ScreenInput {
             }
             self.touch.context_changed();
         }
+        for friend in &mut self.friends {
+            friend.input.context(context);
+        }
     }
 
     pub(crate) fn binding_epoch(&self, context: Option<InputContext>) -> Option<u64> {
@@ -469,6 +543,9 @@ impl ScreenInput {
 
     pub(crate) fn paused(&mut self, paused: bool) {
         self.paused = paused;
+        for friend in &mut self.friends {
+            friend.input.paused(paused);
+        }
     }
 
     pub(crate) fn finish_frame(&mut self) {
@@ -479,6 +556,9 @@ impl ScreenInput {
             key.released = false;
         }
         self.touch.finish_frame();
+        for friend in &mut self.friends {
+            friend.input.finish_frame();
+        }
     }
 
     pub(crate) fn finish_tick(&mut self) {
@@ -486,6 +566,9 @@ impl ScreenInput {
             key.ticks = 0;
         }
         self.touch.finish_tick();
+        for friend in &mut self.friends {
+            friend.input.finish_tick();
+        }
     }
 
     pub(crate) fn sync_touch_bindings<'a>(
@@ -577,6 +660,9 @@ impl ScreenInput {
         self.pad_buttons.fill(KeyState::default());
         self.pad.reading.buttons = 0;
         self.touch.release_all();
+        for friend in &mut self.friends {
+            friend.input.release_all();
+        }
     }
 
     pub(crate) fn captured(&mut self, captured: bool) {
@@ -695,14 +781,14 @@ impl<'a> DeviceInput<'a> {
         if self.local && self.active() {
             self.screen.reads.note_key(key);
         }
-        self.button_state(self.screen.keys[key as usize])
+        self.everybody(|screen| screen.keys[key as usize])
     }
 
     fn pad_button(&self, pad: super::pad::Pad) -> KeyState {
         #[cfg(feature = "dev")]
         self.note_pad(pad);
         pad.button().map_or_else(KeyState::default, |button| {
-            self.button_state(self.screen.pad_buttons[button])
+            self.everybody(|screen| screen.pad_buttons[button])
         })
     }
 
@@ -713,7 +799,21 @@ impl<'a> DeviceInput<'a> {
         }
     }
 
-    fn button_state(&self, mut state: KeyState) -> KeyState {
+    /// Everybody whose devices this map hears: a menu in a picture that several people share hears
+    /// them all, and an action of play only the person it is read for.
+    fn heard(&self) -> impl Iterator<Item = &'a ScreenInput> {
+        let friends = self.screen.friends.iter().filter(|_| self.local);
+        std::iter::once(self.screen).chain(friends.map(|friend| &friend.input))
+    }
+
+    fn everybody(&self, read: impl Fn(&ScreenInput) -> KeyState) -> KeyState {
+        self.heard()
+            .map(|screen| self.button_state(screen, read(screen)))
+            .reduce(KeyState::with)
+            .unwrap_or_default()
+    }
+
+    fn button_state(&self, screen: &ScreenInput, mut state: KeyState) -> KeyState {
         if !self.active() {
             return KeyState::default();
         }
@@ -724,8 +824,7 @@ impl<'a> DeviceInput<'a> {
         } else {
             state.frames
         };
-        if (self.context.is_some() && state.epoch != self.screen.epoch)
-            || (!self.local && !state.shared)
+        if (self.context.is_some() && state.epoch != screen.epoch) || (!self.local && !state.shared)
         {
             state.held = false;
             state.released = false;
@@ -804,12 +903,12 @@ impl<'a> DeviceInput<'a> {
         }
         #[cfg(feature = "dev")]
         self.note_pad(pad);
-        let value = match pad.name() {
-            "DPAD_X" => self.screen.pad.dpad()[0],
-            "DPAD_Y" => self.screen.pad.dpad()[1],
-            _ => pad.axis().map_or(0.0, |axis| self.screen.pad.axis(axis)),
+        let read = |screen: &ScreenInput| match pad.name() {
+            "DPAD_X" => screen.pad.dpad()[0],
+            "DPAD_Y" => screen.pad.dpad()[1],
+            _ => pad.axis().map_or(0.0, |axis| screen.pad.axis(axis)),
         };
-        num_or_zero(value)
+        num_or_zero(self.heard().map(read).sum())
     }
 
     /// A pad control read as a stick.
@@ -819,12 +918,16 @@ impl<'a> DeviceInput<'a> {
         }
         #[cfg(feature = "dev")]
         self.note_pad(pad);
-        let [x, y] = match pad.name() {
-            "LEFT_STICK" => [self.screen.pad.axis(0), self.screen.pad.axis(1)],
-            "RIGHT_STICK" => [self.screen.pad.axis(2), self.screen.pad.axis(3)],
-            "DPAD" => self.screen.pad.dpad(),
-            _ => return crate::Vec2::ZERO,
+        let read = |screen: &ScreenInput| match pad.name() {
+            "LEFT_STICK" => [screen.pad.axis(0), screen.pad.axis(1)],
+            "RIGHT_STICK" => [screen.pad.axis(2), screen.pad.axis(3)],
+            "DPAD" => screen.pad.dpad(),
+            _ => [0.0; 2],
         };
+        let [x, y] = self
+            .heard()
+            .map(read)
+            .fold([0.0; 2], |sum, one| [sum[0] + one[0], sum[1] + one[1]]);
         crate::vec2(num_or_zero(x), num_or_zero(y))
     }
 

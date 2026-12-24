@@ -115,7 +115,8 @@ mod tests {
     #[test]
     fn a_place_changes_its_member_alone_and_can_be_empty() {
         let staged = Arc::new(Mutex::new(Vec::new()));
-        let member = |name| -> Box<dyn SceneContribution> { Box::new(Lake(Arc::clone(&staged), name)) };
+        let member =
+            |name| -> Box<dyn SceneContribution> { Box::new(Lake(Arc::clone(&staged), name)) };
         let place = ScenePlace::default();
         let mut list = SceneContributions::new(vec![member("sky")]);
         list.push_place(place.clone());

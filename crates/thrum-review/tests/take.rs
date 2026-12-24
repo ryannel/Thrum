@@ -1,6 +1,7 @@
 mod fixture_rules;
 
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -161,6 +162,7 @@ pub(crate) fn sample_take_input(
             elapsed_ms: None,
             picture_png: Some(png),
         }],
+        source: BTreeMap::new(),
     }
 }
 
@@ -577,6 +579,51 @@ fn sessions_adding_at_once_keep_every_take_and_a_damaged_part_is_written_back() 
     assert_eq!(store.add_take(&inputs[0]).expect("record it again"), id);
     store.open_take(id).expect("part written back");
     assert_eq!(store.list_takes().expect("list").len(), inputs.len());
+}
+
+#[test]
+fn a_take_keeps_the_games_files_once_and_gives_each_back() {
+    let scratch = Scratch::new("source");
+    let store = TakeStore::open(scratch.path().join("store")).expect("open store");
+    let bare = sample_take_input(scratch.path(), "bare", true, 1, 1, 128, true);
+    let without = store.add_take(&bare).expect("a take without files");
+    let empty = store.stored_bytes().expect("bytes");
+    let art = vec![7_u8; 5000];
+    let take = |label: &str, rules: &str| {
+        let mut input = sample_take_input(scratch.path(), label, true, 1, 1, 128, true);
+        input.source = BTreeMap::from([
+            ("assets/hero.png".to_owned(), art.clone()),
+            ("assets/hero-again.png".to_owned(), art.clone()),
+            ("src/rules.rs".to_owned(), rules.as_bytes().to_vec()),
+        ]);
+        input
+    };
+    let (before, after) = (take("before", "jump(2)"), take("after", "jump(3)"));
+    let first = store.add_take(&before).expect("a take with files");
+    let one = store.stored_bytes().expect("bytes") - empty;
+    assert!(
+        one > 5000 && one < 8000,
+        "{one} bytes for one picture and one rule"
+    );
+    let second = store.add_take(&after).expect("another edition");
+    let two = store.stored_bytes().expect("bytes") - empty - one;
+    assert!(two < 3000, "{two} more bytes for one changed rule");
+
+    for (id, input) in [(first, &before), (second, &after)] {
+        let take = store.open_take(id).expect("open");
+        assert_eq!(store.read_source(&take).expect("its files"), input.source);
+    }
+    let bare = store.open_take(without).expect("open");
+    assert!(store.read_source(&bare).expect("no files").is_empty());
+
+    let take = store.open_take(second).expect("open");
+    let rules = ContentHash::from_hex(&take.manifest.source["src/rules.rs"]).expect("hash");
+    fs::write(store.object_path(rules), "jump(9)").expect("damage a file");
+    let refused = store
+        .read_source(&take)
+        .expect_err("a damaged file")
+        .to_string();
+    assert!(refused.contains("src/rules.rs"), "{refused}");
 }
 
 // WP1.1 (4): Removing a picture leaves its take readable with that reference unavailable.

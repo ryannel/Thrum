@@ -7,10 +7,10 @@ use crate::art;
 #[derive(Actions)]
 /// Actions used by the platforming rules.
 pub struct Controls {
-    #[bind(Keys::A_D, Keys::LEFT_RIGHT, Touch::stick_x())]
+    #[bind(Keys::A_D, Keys::LEFT_RIGHT, Pad::LEFT_STICK_X, Touch::stick_x())]
     /// Left and right movement.
     pub run: Axis,
-    #[bind(Key::Space, Touch::button("Jump"))]
+    #[bind(Key::Space, Pad::SOUTH, Touch::button("Jump"))]
     /// Jump press and release.
     pub jump: Button,
     #[bind(Key::R)]

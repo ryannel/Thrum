@@ -555,12 +555,6 @@ impl Display {
     }
 
     pub(super) fn route(&mut self, event: Event<KeyCode>, now: Duration, game: &mut TestGame) {
-        if game.recording.is_some()
-            && let Some(raw) =
-                crate::game::screen_events::ScreenEvent::from_interface(&event, super::key)
-        {
-            game.observe_input(|| raw);
-        }
         let raw_key = match &event {
             Event::Press {
                 contact: Contact::Key(code),
@@ -572,8 +566,18 @@ impl Display {
             _ => None,
         };
         // InputContext separates game actions from context-free local keys while a modal is open.
+        let mut place = 0;
         if let Some((key, down)) = raw_key {
-            game.screen.input.key(key, down);
+            let Some((whose, _)) = game.hand_key(key, down) else {
+                return;
+            };
+            place = whose;
+        }
+        if game.recording.is_some()
+            && let Some(raw) =
+                crate::game::screen_events::ScreenEvent::from_interface(&event, super::key)
+        {
+            game.observe_input_at(place, || raw);
         }
         self.router.advance(now);
         let pointer_position = match &event {

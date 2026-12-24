@@ -144,7 +144,11 @@ pub fn drift(
         let Some(water) = level.water(here) else {
             continue;
         };
-        let flow = |to: Vec3| level.water(here + to).map_or(water.flow, |beside| beside.flow);
+        let flow = |to: Vec3| {
+            level
+                .water(here + to)
+                .map_or(water.flow, |beside| beside.flow)
+        };
         let turn = flow(Vec3::Z).x - flow(-Vec3::Z).x - flow(Vec3::X).z + flow(-Vec3::X).z;
         at.rotation = Rot3::about_y(Angle::degrees(turn * 14 * tick.dt())) * at.rotation;
         at.position += (water.flow + weather.wind_at(here) / 50) * tick.dt();
