@@ -371,7 +371,12 @@ fn failed_layer_rebuild_does_not_leak_positions_into_a_retry() -> Result {
     let before = game.digest();
     let refused = game.step().unwrap_err();
     assert_eq!(refused.code(), "T0310");
-    assert!(refused.to_string().contains(&format!("Collider2d of {prop:?}")), "{refused}");
+    assert!(
+        refused
+            .to_string()
+            .contains(&format!("Collider2d of {prop:?}")),
+        "{refused}"
+    );
     assert_eq!(game.digest(), before);
     assert_eq!(game.get::<Transform2d>(actor)?.position, Vec2::ZERO);
 

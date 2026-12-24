@@ -1254,7 +1254,7 @@ mod tests {
             for rows in standing.layers.values() {
                 let first = all.len();
                 rows.each(&space.view.looked, |circle| {
-                    all.push(*standing.at(circle.slot).expect("a grid's body"))
+                    all.push(*standing.at(circle.slot).expect("a grid's body"));
                 });
                 all[first..].sort_unstable_by_key(|body| body.entity);
             }

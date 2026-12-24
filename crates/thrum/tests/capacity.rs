@@ -139,10 +139,6 @@ fn a_game_looks_at_as_much_with_room_for_many_as_with_room_for_few() {
 }
 
 /// Needs to know where everything stands, and asks about none of it.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "SDK rule parameters are passed by value"
-)]
 fn stand(space: Space2d<'_>) {
     std::hint::black_box(&space);
 }
