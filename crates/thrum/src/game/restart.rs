@@ -80,7 +80,7 @@ pub(super) enum Entry {
     },
     Fresh,
     Resume(Restart),
-    Reload(super::reload::ReloadHandoff),
+    Reload(Box<super::reload::ReloadHandoff>),
     Replay {
         start: Restart,
         restore_counts: bool,
@@ -172,6 +172,9 @@ pub(crate) struct Restart {
     schema: String,
     bytes: Vec<u8>,
     pub(super) counts: EntryCounts,
+    /// The counts at which the running scene was entered, where `counts` are those it has reached.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    entered: Option<EntryCounts>,
 }
 
 impl Restart {
@@ -183,7 +186,19 @@ impl Restart {
 
     pub(super) fn record_struct(game: &TestGame) -> Option<Self> {
         let state = &game.authority.state;
-        Self::at_start(state, EntryCounts::at_entry(state))
+        let restart = Self::at_start(state, EntryCounts::at_entry(state))?;
+        Some(Self {
+            entered: state.entry_counts,
+            ..restart
+        })
+    }
+
+    /// The same entry with the identities that the scene gave out when it was entered, for a game
+    /// of its own. In the running game they are taken.
+    #[cfg(feature = "dev")]
+    pub(super) fn from_its_first(mut self) -> Self {
+        self.counts = self.entered.unwrap_or(self.counts);
+        self
     }
 
     pub(super) fn record(game: &TestGame) -> Option<String> {
@@ -200,6 +215,7 @@ impl Restart {
             schema: format!("{:032x}", value.0.saved()),
             bytes,
             counts,
+            entered: None,
         })
     }
 

@@ -101,8 +101,15 @@ impl Game {
         let (mut game, world) = match (run.start, run.image) {
             (None, Some(image)) if !same_rules => {
                 let handoff = ReloadHandoff::of_turn(image, run.restart);
-                let (game, outcome) = self.start_for_reload(handoff)?;
+                let (mut game, outcome) = self.start_for_reload(handoff)?;
                 let why = outcome.diagnostic.unwrap_or_default();
+                let stepped = run.ticks.first().is_some_and(|tick| tick.input.time_step);
+                if !outcome.kept_world && stepped {
+                    // The turn's world stood paused and was stepped, and a scene begins unpaused.
+                    // It would take a tick of its own to pause once the turn has ended.
+                    game.pause();
+                    game.step()?;
+                }
                 (game, (!outcome.kept_world).then_some(why))
             }
             (start, image) => (

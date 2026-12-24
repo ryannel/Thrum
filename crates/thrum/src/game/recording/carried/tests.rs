@@ -28,7 +28,7 @@ struct Feel {
 
 /// The rules a turn was recorded under.
 mod first {
-    use super::Climb;
+    use super::{Climb, Post};
     use crate::prelude::*;
 
     #[derive(Actions)]
@@ -51,6 +51,12 @@ mod first {
         climb.jumps += i32::from(steer.jump.pressed);
         climb.held += i32::from(steer.jump.held);
         climb.turned += *steer.turn;
+    }
+
+    pub(super) fn fence(mut entities: Entities<'_>) {
+        for height in 0..3 {
+            entities.spawn((Post(height),));
+        }
     }
 }
 
@@ -272,5 +278,75 @@ fn a_starting_value_that_was_edited_since_starts_the_turn_too() -> Result {
     assert_eq!(game.committed_tick(), 1);
     game.dev_step(1)?;
     assert_eq!(feel(&game)?, [num(4.0), num(7.0)]);
+    Ok(())
+}
+
+#[derive(Component)]
+struct Post(i32);
+
+/// What an edit keeps with the world, so that the world of a turn from before it does not fit.
+#[derive(Resource, Default)]
+struct Added(u32);
+
+fn fenced(added: bool) -> Game {
+    let module = "crate::game::recording::carried::tests::first";
+    let digest = if added { "added" } else { "first" };
+    let game = Game::new("Climb")
+        .add(declared(module, digest))
+        .component::<Post>()
+        .resource(Climb::default())
+        .scene(|scene: &mut Scene| {
+            scene.on_enter(first::fence);
+            scene.rules(first::climb);
+        });
+    if added {
+        game.resource(Added::default())
+    } else {
+        game
+    }
+}
+
+#[test]
+fn a_scene_entered_again_gives_out_the_same_identities_and_ends_on_the_same_tick() -> Result {
+    let posts = |game: &TestGame| -> Vec<_> {
+        let mut found = Vec::new();
+        crate::runtime::collect_entities(&game.runtime.read(), &mut found);
+        let height = |entity| game.get::<Post>(entity).expect("a post").0;
+        let posts = found.into_iter().map(|(entity, _)| entity);
+        posts.map(|entity| (entity, height(entity))).collect()
+    };
+    // As a tool records one: the world stands paused, and each tick is stepped.
+    let mut played = fenced(false).start_for_tool(None, None)?;
+    let stood = posts(&played);
+    played.pause();
+    played.step()?;
+    let start = played.__take_reload_handoff()?;
+    played.start_recording()?;
+    played.dev_step(6)?;
+    let run = played.finish_recording().expect("a turn");
+    let run = || super::Recording(run.0.clone()).__starting_from(&start);
+
+    let mut kept = fenced(false).carry(run()?)?;
+    let mut again = fenced(true).carry(run()?)?;
+    let world = again.carried_status().expect("a turn")["world"].clone();
+    assert!(
+        world
+            .as_str()
+            .is_some_and(|world| world.starts_with("entered again")),
+        "{world}"
+    );
+    assert_eq!((posts(&kept), posts(&again)), (stood.clone(), stood));
+    let from = [kept.committed_tick(), again.committed_tick()];
+    for ticks in 1..=8 {
+        kept.dev_step(1)?;
+        again.dev_step(1)?;
+        let played = [
+            kept.committed_tick() - from[0],
+            again.committed_tick() - from[1],
+        ];
+        assert_eq!(played, [ticks; 2]);
+    }
+    assert!(!kept.is_carrying() && !again.is_carrying());
+    assert!(kept.authority.state.paused() && again.authority.state.paused());
     Ok(())
 }

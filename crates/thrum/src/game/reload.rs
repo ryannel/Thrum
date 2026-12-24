@@ -343,10 +343,10 @@ pub(crate) struct ReloadHandoff {
 impl ReloadHandoff {
     /// The world a recorded turn starts from, for rules that may not be the recording's.
     #[cfg(feature = "dev")]
-    pub(super) const fn of_turn(image: ReloadImage, restart: Option<restart::Restart>) -> Self {
+    pub(super) fn of_turn(image: ReloadImage, restart: Option<restart::Restart>) -> Self {
         Self {
             image,
-            restart,
+            restart: restart.map(restart::Restart::from_its_first),
             level: None,
             level_refused: None,
         }
@@ -753,7 +753,7 @@ impl Game {
             first,
             0,
             super::DEFAULT_HISTORY,
-            &restart::Entry::Reload(handoff),
+            &restart::Entry::Reload(Box::new(handoff)),
         )?;
         #[cfg_attr(
             not(feature = "dev"),
