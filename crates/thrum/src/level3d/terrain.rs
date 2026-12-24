@@ -515,7 +515,12 @@ impl Terrain {
 
     /// Whether both are of one shape. Two clones answer at once.
     pub(super) fn same_shape(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.grid, &other.grid) || self.id() == other.id()
+        Arc::ptr_eq(&self.grid, &other.grid)
+            || match (&self.grid.heights, &other.grid.heights) {
+                // Every height is asked for only where the first few agree.
+                (Shape::Function(_), Shape::Function(_)) => self.land().same_heights(other.land()),
+                _ => self.id() == other.id(),
+            }
     }
 }
 

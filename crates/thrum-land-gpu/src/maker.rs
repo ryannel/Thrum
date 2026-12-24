@@ -2,7 +2,7 @@
 //! web has one thread.
 use std::sync::Arc;
 
-use thrum_land::{Land, Page, PageKey};
+use thrum_land::{Land, Page, PageKey, spread};
 
 /// A page to make: which, and how many texels a cell its picture has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,39 +12,10 @@ pub(crate) struct Want {
 }
 
 /// Make pages and wait for them.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn make_all(land: &Land, wants: &[Want]) -> Vec<(Want, Page)> {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    let next = AtomicUsize::new(0);
-    let threads = std::thread::available_parallelism().map_or(2, std::num::NonZero::get);
-    let threads = threads.min(wants.len()).clamp(1, 8);
-    let work = || {
-        let mut made = Vec::new();
-        while let Some(&want) = wants.get(next.fetch_add(1, Ordering::Relaxed)) {
-            made.push((want, land.page(want.key, want.density)));
-        }
-        made
-    };
-    std::thread::scope(|scope| {
-        let others: Vec<_> = (1..threads).map(|_| scope.spawn(work)).collect();
-        let mut made = work();
-        for other in others {
-            match other.join() {
-                Ok(pages) => made.extend(pages),
-                // A game's own function of heights may panic. It does so here as it would in a rule.
-                Err(panic) => std::panic::resume_unwind(panic),
-            }
-        }
-        made
+    spread(wants.len(), |at| {
+        (wants[at], land.page(wants[at].key, wants[at].density))
     })
-}
-
-/// Make pages one after another.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn make_all(land: &Land, wants: &[Want]) -> Vec<(Want, Page)> {
-    let made = |&want: &Want| (want, land.page(want.key, want.density));
-    wants.iter().map(made).collect()
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -10,6 +10,7 @@ use thrum_core::profile::Number;
 use crate::{
     TILE_CELLS, TILE_SIDE, index, n,
     soil::{Mix, SOILS, Soil, Spot},
+    spread::spread,
 };
 
 /// A function that gives the height of the ground at a point, from its x and z. It must give the same
@@ -237,13 +238,57 @@ impl Land {
                 .iter()
                 .fold([grid[0]; 2], |all, &one| join(all, [one; 2])),
             Heights::Rule(_) => {
-                let [wide, deep] = self.cells.map(|side| (side - 1).div_euclid(TILE_CELLS) + 1);
-                let tiles = (0..deep).flat_map(|z| (0..wide).map(move |x| (x, z)));
-                tiles.fold(self.tile(0, 0).range, |all, (x, z)| {
+                self.make_tiles();
+                self.places().fold(self.tile(0, 0).range, |all, [x, z]| {
                     join(all, self.tile(x, z).range)
                 })
             }
         }
+    }
+
+    /// Where the tiles of a land from a function lie.
+    fn places(&self) -> impl Iterator<Item = [i32; 2]> + use<> {
+        let [wide, deep] = self.cells.map(|side| (side - 1).div_euclid(TILE_CELLS) + 1);
+        (0..deep).flat_map(move |z| (0..wide).map(move |x| [x, z]))
+    }
+
+    /// Make every tile there is not yet, on a few threads.
+    fn make_tiles(&self) {
+        let wide = self.cells[0].div_euclid(TILE_CELLS) + 1;
+        let made = |&[x, z]: &[i32; 2]| self.tiles[index(z) * index(wide) + index(x)].get();
+        let missing: Vec<_> = self.places().filter(|at| made(at).is_none()).collect();
+        if !missing.is_empty() {
+            let _made = spread(missing.len(), |at| {
+                let [x, z] = missing[at];
+                self.tile(x, z).range
+            });
+        }
+    }
+
+    /// Whether another land from a function has the same height at every point. Two that differ are
+    /// often told apart by a few of them, and then no more are asked for.
+    pub fn same_heights(&self, other: &Self) -> bool {
+        let stands = |land: &Self| (land.cells, land.cell, land.origin);
+        if stands(self) != stands(other) {
+            return false;
+        }
+        let step = self.cells.map(|side| (side / 16).max(1));
+        let few = (0..=16).flat_map(|z| (0..=16).map(move |x| [x * step[0], z * step[1]]));
+        for [x, z] in few {
+            if self.height(x, z).to_bits() != other.height(x, z).to_bits() {
+                return false;
+            }
+        }
+        self.make_tiles();
+        other.make_tiles();
+        self.places().all(|[x, z]| {
+            let pair = self
+                .tile(x, z)
+                .heights
+                .iter()
+                .zip(&other.tile(x, z).heights);
+            pair.into_iter().all(|(a, b)| a.to_bits() == b.to_bits())
+        })
     }
 
     /// The height at a corner of the grid. Past an edge, the edge goes on. A tile that is not made
@@ -400,6 +445,26 @@ mod tests {
             vec![Soil::default(), rock],
         )
         .unwrap()
+    }
+
+    #[test]
+    fn two_lands_are_told_apart_by_a_few_heights_or_by_one() {
+        let asked = Arc::new(AtomicI32::new(0));
+        let slope = |bump: i32, asked: &Arc<AtomicI32>| {
+            let asked = Arc::clone(asked);
+            shaped(256, move |x, z| {
+                asked.fetch_add(1, Ordering::Relaxed);
+                // One height of all of them, on none of the few.
+                let here = x == n(-3) && z == n(5);
+                x * Number::literal(0.5) + if here { n(bump) } else { Number::ZERO }
+            })
+        };
+        assert!(slope(0, &asked).same_heights(&slope(0, &asked)));
+        assert!(!slope(0, &asked).same_heights(&slope(1, &asked)));
+        asked.store(0, Ordering::Relaxed);
+        let level = shaped(256, |_, _| n(400));
+        assert!(!slope(0, &asked).same_heights(&level));
+        assert_eq!(asked.load(Ordering::Relaxed), 1);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Developer bundles repeatedly compress and transport submitted frames, and a debug `objc2`
-//! compares the type signature of every Metal call, which is most of a 3D frame's time.
+//! compares the type signature of every Metal call, which is most of a 3D frame's time. The ground
+//! of a 3D game asks its function for a height at every metre.
 //! Set options only on the resolved SDK dependencies, never the game or a
 //! workspace package with a matching name.
 
@@ -63,6 +64,13 @@ fn settings<'a>(info: &'a Value, sdk: &'a Value, web: bool) -> Vec<(&'a str, &'s
             settings.push((id, "opt-level=1"));
         }
     }
+    // It makes a million heights for a new valley. Of a checkout, its own manifest says so.
+    let published = |id: &&str| id.starts_with("git+") || id.starts_with("registry+");
+    if let Some(land) = dependency(sdk, "thrum-land")
+        && let Some(id) = land["id"].as_str().filter(published)
+    {
+        settings.push((id, "opt-level=3"));
+    }
     let metal = ["wgpu", "wgpu-hal", "objc2"]
         .into_iter()
         .try_fold(sdk, dependency);
@@ -76,8 +84,7 @@ fn settings<'a>(info: &'a Value, sdk: &'a Value, web: bool) -> Vec<(&'a str, &'s
         // The generated launcher links and binds this code on every save.
         for name in ["thrum-app", "thrum-asset-gpu", "thrum-render"] {
             if let Some(package) = dependency(sdk, name)
-                && let Some(id) = package["id"].as_str()
-                && (id.starts_with("git+") || id.starts_with("registry+"))
+                && let Some(id) = package["id"].as_str().filter(published)
             {
                 settings.push((id, r#"opt-level="s""#));
             }
@@ -115,7 +122,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn only_the_encoder_the_metal_calls_and_web_sdk_edges_are_tuned() {
+    fn only_the_encoder_the_ground_the_metal_calls_and_web_sdk_edges_are_tuned() {
         let mut packages = Vec::new();
         let mut nodes = Vec::new();
         let sdk = json!({"id":"game-sdk"});
@@ -123,7 +130,7 @@ mod tests {
             (
                 "thrum-engine",
                 "game-sdk",
-                vec!["i", "git+renderer", "path+app", "w"],
+                vec!["i", "git+renderer", "path+app", "w", "git+land"],
             ),
             ("image", "i", vec!["p"]),
             ("png", "p", vec!["registry+miniz-old", "f"]),
@@ -137,6 +144,7 @@ mod tests {
             ("objc2", "registry+objc2-old", vec![]),
             ("thrum-app", "path+app", vec![]),
             ("thrum-render", "git+renderer", vec![]),
+            ("thrum-land", "git+land", vec![]),
             ("thrum-asset-gpu", "git+unrelated", vec![]),
         ] {
             packages.push(json!({"name":name, "id":id}));
@@ -147,6 +155,7 @@ mod tests {
         let encoder = [
             ("registry+miniz", "opt-level=1"),
             ("registry+adler", "opt-level=1"),
+            ("git+land", "opt-level=3"),
         ];
         let metal = [("registry+objc2", "debug-assertions=false")];
         assert_eq!(

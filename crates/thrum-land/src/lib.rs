@@ -14,12 +14,14 @@ mod map;
 mod noise;
 mod page;
 mod soil;
+mod spread;
 
 pub use land::{Fault, HeightRule, Heights, Land, Tile};
 pub use map::{Map, MapError};
 pub use noise::Noise;
 pub use page::{Page, PageKey, PageWork, Paint, Texel};
 pub use soil::{Mix, Patches, Soil};
+pub use spread::spread;
 pub use thrum_core::profile::Number;
 
 /// Fingerprint of this crate's sources, for a match to compare machines by.

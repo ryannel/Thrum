@@ -117,16 +117,6 @@ pub(crate) struct Recipe {
 /// One thing a level shows.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Drawn<'t> {
-    #[cfg_attr(
-        not(any(
-            test,
-            all(
-                feature = "play",
-                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-            )
-        )),
-        expect(dead_code, reason = "the play host draws the level's pieces from here")
-    )]
     Terrain(&'t Terrain),
     Model(&'t Model, Transform3d),
 }
