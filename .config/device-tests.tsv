@@ -541,6 +541,7 @@ thrum-water::it	interaction_gpu::endpoint_clock_keeps_discarded_and_capture_fram
 thrum-water::it	interaction_gpu::impact_is_applied_once_at_the_named_tick_and_scales_with_impulse	workspace
 thrum-water::it	interaction_gpu::moving_pressure_answers_from_its_submitted_endpoints	workspace
 thrum-water::it	map_gpu::continuous_map_matches_the_cpu_at_scattered_points_and_shores_and_stage_ramp	workspace
+thrum-water::it	prepared_in_place_gpu::effects_prepared_in_place_leave_a_scene_its_rays_and_bounced_light	workspace
 thrum-water::it	query_gpu::chart_queries_keep_both_tick_pages_and_sample_their_own_stage	workspace
 thrum-water::it	query_gpu::mailbox_samples_the_gale_at_its_use_tick	workspace
 thrum-water::it	query_gpu::tick_stage_carry_uses_the_last_submitted_gale_view	workspace

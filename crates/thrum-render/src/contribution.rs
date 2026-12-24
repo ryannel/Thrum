@@ -809,9 +809,11 @@ pub struct SpriteContributionSurface<'a> {
 /// - [`Self::encode_compute`] is called only in a frame where [`Self::computes`] returned true,
 ///   and [`Self::submitted`] is where the work [`Self::encode_upload`] staged is committed.
 pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
-    /// What a tool calls this effect when it has to name one.
+    /// What a tool calls this effect when it has to name one: its type, without what it is generic
+    /// over.
     fn name(&self) -> &'static str {
-        std::any::type_name::<Self>()
+        let whole = std::any::type_name::<Self>();
+        whole.split_once('<').map_or(whole, |(name, _)| name)
     }
 
     /// Whether this member can prepare beside its accepted state, which stays on screen if the new
