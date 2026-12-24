@@ -225,6 +225,10 @@ def start(release, other):
         # The engine for players came by itself meanwhile, or comes now.
         account.type("thrum get", game)
         account.type("cargo build --release --quiet", game)
+        account.type("thrum export --mac", game)
+        for file in (game / "export").rglob("*"):
+            named = file.is_file() and re.search(rb"/(Users|private/tmp)/[^/\0]+/[^\0]{0,80}", file.read_bytes())
+            assert not named, f"{file} names a folder of this Mac: {named[0]}"
         no_engine_compiled(account, version, game)
         if analyzer().is_file():
             nothing_wrong(account, game)

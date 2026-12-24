@@ -166,7 +166,7 @@ fn write(cargo: &Cargo<'_>, set: &Set, messages: &[Value]) -> Result<bool> {
 }
 
 /// The folder of the compiler and Rust's own source.
-fn sysroot(compiler: &OsStr) -> Result<PathBuf> {
+pub(crate) fn sysroot(compiler: &OsStr) -> Result<PathBuf> {
     let compiler = Path::new(compiler);
     if compiler.is_absolute()
         && let Some(folder) = compiler.ancestors().nth(2)

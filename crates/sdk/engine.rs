@@ -554,7 +554,7 @@ impl Checkout {
             cargo.env("IPHONEOS_DEPLOYMENT_TARGET", "18.0");
         }
         if fit.ships() {
-            let folders = self.folders();
+            let folders = self.folders(fit);
             let folders: Vec<_> = folders
                 .iter()
                 .map(|to| format!("-ffile-prefix-map={to}"))
@@ -578,17 +578,20 @@ impl Checkout {
             // A game that asks for link-time optimisation needs it, and Cargo does not say whether
             // this one does.
             options.push("-Cembed-bitcode=yes".to_owned());
-            let folders = self.folders();
+            let folders = self.folders(fit);
             options.extend(folders.iter().map(|to| format!("--remap-path-prefix={to}")));
         }
         options
     }
 
     /// The folders a shipped game must not name, as `folder=name`. The last that fits counts.
-    fn folders(&self) -> Vec<String> {
+    fn folders(&self, fit: &Fit) -> Vec<String> {
         let mut folders = Vec::new();
+        // With Rust's source there, the compiler names that by where it is.
+        let rust = Path::new(&fit.compiler).ancestors().nth(2);
         for (folder, name) in [
             (env::home_dir(), "home"),
+            (rust.map(Path::to_owned), "rust"),
             (cargo_home(), "cargo"),
             (Some(self.root.clone()), "thrum"),
         ] {
