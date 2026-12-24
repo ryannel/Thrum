@@ -51,12 +51,8 @@ impl Sampler {
         frames
     }
 
-    pub(super) fn poll_devices(&mut self, input: &crate::frame::input::ScreenInput) {
-        self.maps.poll_devices(Player::FIRST, input, &self.controls);
-    }
-
-    #[cfg(feature = "multiplayer")]
-    pub(super) fn poll_match_devices(
+    /// Sample one player's devices.
+    pub(super) fn poll_devices(
         &mut self,
         player: Player,
         input: &crate::frame::input::ScreenInput,
@@ -133,6 +129,20 @@ impl Sampler {
 }
 
 impl TestGame {
+    /// Sample the devices of everybody who plays at this machine, which is in no match.
+    pub(super) fn poll_devices(&mut self) {
+        let first = self.first_here();
+        let input = &self.screen.input;
+        if input.physical {
+            self.sampler.poll_devices(first, input);
+        }
+        for friend in &input.friends {
+            if friend.input.physical {
+                self.sampler.poll_devices(friend.player, &friend.input);
+            }
+        }
+    }
+
     #[cfg_attr(
         not(feature = "multiplayer"),
         expect(
@@ -159,7 +169,7 @@ impl TestGame {
                 },
             };
         }
-        self.player(Player::FIRST)
+        self.player(self.first_here())
     }
 
     /// Where this screen's player looks now, ahead of the tick that will admit it. A camera reads
@@ -183,7 +193,7 @@ impl TestGame {
         linked
             .or_else(|| self.sampler.steered(player, look))
             .or_else(|| {
-                (!self.screen.input.physical || self.playback.is_some())
+                (!self.screen.input.physical || self.is_playing_back())
                     .then(|| {
                         self.authority
                             .state

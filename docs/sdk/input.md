@@ -494,6 +494,8 @@ Notice:
   felt.
 - A test connects a pad, holds its buttons and reads each `RumblePulse`, with its `strength` and
   `seconds`, from `game.screen().rumbles()`.
+- One person plays, whichever pad they press, unless the game says
+  [`.local_players(..)`](together.md). Then each pad has its player, and `rumble.of(player)` shakes theirs.
 - An open modal also answers to the pad: the D-pad or left stick moves the focus, `Pad::SOUTH`
   activates and `Pad::EAST` cancels.
 
@@ -560,7 +562,7 @@ Notice:
 - An `Aim` can move to `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`. `rebind` ignores a key or another pad
   button for it, so a player cannot leave the look with nothing to turn it. `listen` hears no stick, so
   offer the two sticks as buttons. Move whatever uses the other stick as well, or one stick does both.
-- The bindings and look settings belong to this machine. They are kept across restarts with the
+- The bindings and look settings belong to this machine, and to everybody who plays at it. They are kept across restarts with the
   player's settings and never travel to a match, so each player has their own.
 - The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
   [Test a game with no window](testing.md).

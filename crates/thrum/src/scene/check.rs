@@ -10,6 +10,7 @@ use super::{Definition, Duration, Expiry, PhaseDefinition, SceneNames};
 use crate::rule::access::Signature;
 
 pub(crate) mod kind;
+pub(crate) mod together;
 pub(crate) mod unread;
 
 /// What a phase name says that no scene can hear.

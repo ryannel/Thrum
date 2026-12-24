@@ -558,6 +558,32 @@ impl<'a> Ui<'a> {
     /// ```
     pub fn prompt<A: ScreenActions, T>(&mut self, action: Action<A, T>) -> PromptView<'_> {
         let (label, device, pad) = self.input.prompt_glyph(action);
+        self.glyph(label, device, pad)
+    }
+
+    /// Show one button of a pad, whatever device was used last.
+    pub(super) fn pad_prompt(&mut self, pad: crate::Pad) -> PromptView<'_> {
+        self.glyph(pad.glyph().to_owned(), crate::Device::Pad, Some(pad))
+    }
+
+    /// Show one key, whatever device was used last.
+    pub(super) fn key_prompt(&mut self, key: crate::Key) -> PromptView<'_> {
+        let label = super::pad::Binding::Key(key).label();
+        self.glyph(label, crate::Device::Keys, None)
+    }
+
+    /// Whether this picture already describes a menu over play.
+    pub(super) fn has_a_modal(&self) -> bool {
+        let state = self.state.borrow();
+        state.draft.iter().any(|group| group.place.exclusive())
+    }
+
+    fn glyph(
+        &mut self,
+        label: String,
+        device: super::pad::Device,
+        pad: Option<crate::Pad>,
+    ) -> PromptView<'_> {
         let glyph = match pad.map(super::pad::Pad::name) {
             None => Glyph::Key,
             Some("SOUTH") => Glyph::Face(0),

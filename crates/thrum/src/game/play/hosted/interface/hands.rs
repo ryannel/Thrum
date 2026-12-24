@@ -6,6 +6,7 @@ use thrum_ui::Box2;
 use super::{Display, Duration, Identity, TestGame};
 use crate::{
     Result,
+    frame::pad::PadIntent,
     game::{
         dev::hands::{Fingers, Spot},
         screen_events::ScreenEvent as Raw,
@@ -21,12 +22,16 @@ pub(in crate::game::play) struct Reach<'a> {
 impl Fingers for Reach<'_> {
     fn offer(&mut self, game: &mut TestGame, event: &Raw) -> Result<Option<Value>> {
         if let Some(reading) = event.pad_reading() {
-            game.observe_pad(reading);
+            game.observe_pad(0, reading);
         }
         let routes = self
             .display
             .route_recorded(game, event, self.now, true, None)?;
         Ok(told(event, &routes))
+    }
+
+    fn work(&mut self, game: &mut TestGame, intent: PadIntent, down: bool) {
+        self.display.route_pad(intent, down, self.now, game);
     }
 
     fn place(&self, spot: Spot) -> Option<[f64; 4]> {

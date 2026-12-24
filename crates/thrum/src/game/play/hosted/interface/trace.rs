@@ -158,10 +158,11 @@ impl Display {
         observe: bool,
         selected: Option<u16>,
     ) -> Result<Vec<Value>> {
+        let place = game.screen.seats.replayed.unwrap_or(0);
         let pad = if observe {
             raw.pad_reading().map(|reading| {
                 PadChange::new(
-                    game.screen.input.pad.reading,
+                    game.screen.input.at(place).pad.reading,
                     reading.conditioned(),
                     selected,
                 )
@@ -195,7 +196,7 @@ impl Display {
             }
             Raw::Pad { .. } => {
                 let reading = raw.pad_reading().expect("pad event");
-                for (intent, down) in game.screen.input.pad(reading) {
+                for (intent, down) in game.screen.input.at(place).pad(reading) {
                     if pad.as_ref().is_none_or(|p| p.follows(intent)) {
                         self.route_pad(intent, down, now, game);
                     } else {

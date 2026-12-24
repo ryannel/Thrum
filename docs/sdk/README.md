@@ -33,9 +33,10 @@ chapter with the SDK reference.
 24. [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
 25. [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
 26. [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
-27. [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
-28. [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
-29. [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
-30. [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
-31. [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
-32. [When something goes wrong](errors.md): What each refusal and error code means and what to do.
+27. [Play together at one screen](together.md): Several people at one Mac or page: who holds which pad, the picture they share and a lobby of your own.
+28. [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
+29. [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
+30. [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
+31. [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
+32. [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
+33. [When something goes wrong](errors.md): What each refusal and error code means and what to do.

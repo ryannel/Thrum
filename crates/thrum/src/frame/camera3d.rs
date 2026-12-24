@@ -9,7 +9,7 @@ use crate::{Data, Entity, Level3d, Num, Seconds, Vec3, num, vec3};
 
 use super::{
     aim::LiveLook,
-    camera::{Target, tremor},
+    camera::{DRAW_IN, Target, WELL_INSIDE, WIDEN, tremor},
     kick::{Kick, Kicks},
 };
 
@@ -166,6 +166,8 @@ struct Track {
     /// How far an orbiting camera's pivot is brought from its height toward the middle of the
     /// body, in metres, for what is over or under it.
     lowered: f32,
+    /// How far a camera that keeps several people in view stands from their middle.
+    back: Option<f32>,
 }
 
 #[derive(Clone, Copy)]
@@ -243,6 +245,8 @@ pub(crate) struct Followed {
     pub(crate) pose: crate::Pose3d,
     /// The middle of its collider, from its transform. Nothing solid is there.
     pub(crate) middle: Option<[f32; 3]>,
+    /// How far from the point the furthest of several characters is, along each axis.
+    pub(crate) reach: [f32; 3],
     /// Land on it with no ease: it was teleported, or it is a new character.
     pub(crate) snap: bool,
 }
@@ -366,6 +370,26 @@ impl Camera3d {
         let mut camera = Self::new(Rig::Fixed { eye, target }, Target::Point);
         camera.shown = camera.view_from(Point::ZERO, 0.0, None, 0.0);
         camera
+    }
+
+    /// Look at everybody who plays at this machine from the side that
+    /// [`looking_at`](Self::looking_at) gave, and stand further back while they are far apart:
+    /// until the view is this many metres across where they are. For a picture that several people
+    /// share.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn arena(scene: &mut Scene) {
+    ///     scene.camera(
+    ///         Camera3d::looking_at([0.0, 9.0, 9.0], [0.0, 0.0, 0.0]).keeping_us_in_view(30.0),
+    ///     );
+    ///     scene.split(Split::shared());
+    /// }
+    /// ```
+    #[must_use]
+    pub const fn keeping_us_in_view(mut self, widest: f32) -> Self {
+        self.target = Target::Us(super::camera::Us::until(widest));
+        self
     }
 
     /// Follow this screen's character from a fixed side, and hold the view while it has none.
@@ -713,7 +737,7 @@ impl Camera3d {
     }
 
     pub(crate) const fn follows_my_character(self) -> bool {
-        matches!(self.target, Target::Character)
+        matches!(self.target, Target::Character | Target::Us(_))
     }
 
     pub(crate) const fn has_cut(&self) -> bool {
@@ -810,10 +834,42 @@ impl Camera3d {
             view = self.view_in(&mut track, view, body, room, kept);
             self.track = Some(track);
         }
+        if let (Rig::Fixed { eye, target }, Target::Us(us)) = (self.rig, self.target) {
+            let arm = Point::from_array(eye) - Point::from_array(target);
+            let reach = followed.map_or([0.0; 3], |followed| followed.reach);
+            let wanted = self.far_enough(view, reach, arm.length(), us.widest);
+            let last = track.back.filter(|_| !(snap || jumped));
+            let back = last.map_or(wanted, |last| {
+                // Somebody who runs off is kept in the picture, and nobody waits for it to draw in.
+                let time = if wanted > last { WIDEN } else { DRAW_IN };
+                last + (wanted - last) * (1.0 - (-dt.max(0.0) / time).exp())
+            });
+            track.back = Some(back);
+            view.eye = (point + arm.normalize_or(Point::Z) * back).to_array();
+            self.track = Some(track);
+        }
         self.shown = self
             .ease
             .map_or(view, |ease| ease.from.between(view, ease.progress()));
         self.ease.is_none() && (jumped || (fresh && before.jumps(view)))
+    }
+
+    /// How far from the middle of several people a view shows them all, with room about them: no
+    /// nearer than it stands for one, and no further than where it is this wide.
+    fn far_enough(&self, view: View, reach: [f32; 3], nearest: f32, widest: f32) -> f32 {
+        let [wide, high] = self.viewport.unwrap_or(DEFAULT_EXTENT);
+        let up = (view.fov.to_radians() * 0.5).tan();
+        let across = up * wide / high;
+        let furthest = (widest / 2.0 / across).max(nearest);
+        let into = view.rotation.conjugate();
+        let corner = |corner: u8| {
+            let part = |axis: usize| if corner >> axis & 1 == 0 { -1.0 } else { 1.0 };
+            let at = into * Point::from_array(std::array::from_fn(|a| reach[a] * part(a)));
+            let sides = (at.x.abs() / across).max(at.y.abs() / up);
+            sides / WELL_INSIDE + at.z
+        };
+        let wanted = (0..8).map(corner).fold(nearest, f32::max);
+        wanted.min(furthest)
     }
 
     /// An orbiting camera's view with everything between it and its character clear.
@@ -877,14 +933,19 @@ impl Camera3d {
     /// pictures, so it comes to the same place however many pictures the way is cut into.
     fn follow_on(&mut self, followed: Option<Followed>, snap: bool, dt: f32) -> Track {
         let Some(Followed { pose, middle, .. }) = followed else {
+            let still = match self.rig {
+                Rig::Fixed { target, .. } => target,
+                _ => [0.0; 3],
+            };
             let held = self.track.unwrap_or(Track {
-                point: [0.0; 3],
+                point: still,
                 wish: [0.0; 3],
                 yaw: 0.0,
                 yaw_wish: 0.0,
                 drawn_in: 0.0,
                 middle: None,
                 lowered: 0.0,
+                back: None,
             });
             self.track = Some(held);
             return held;
@@ -893,9 +954,9 @@ impl Camera3d {
         let heading = pose.rotation.heading().turns_f32() * std::f32::consts::TAU;
         let damping = self.damping.num().float();
         // What holds an orbiting camera is let go in its own time, with damping or without.
-        let (drawn_in, lowered) = self
-            .track
-            .map_or((0.0, 0.0), |last| (last.drawn_in, last.lowered));
+        let (drawn_in, lowered, back) = self.track.map_or((0.0, 0.0, None), |last| {
+            (last.drawn_in, last.lowered, last.back)
+        });
         let track = match self.track.filter(|_| !snap && damping > 0.0) {
             None => Track {
                 point: wish,
@@ -905,6 +966,7 @@ impl Camera3d {
                 drawn_in,
                 middle,
                 lowered,
+                back,
             },
             Some(last) => {
                 let yaw_wish = last.yaw_wish + shortest(heading - last.yaw_wish);
@@ -918,6 +980,7 @@ impl Camera3d {
                     drawn_in,
                     middle,
                     lowered,
+                    back,
                 }
             }
         };

@@ -13,10 +13,13 @@ use crate::{
     __derive::PadReading,
     Key, Pad,
     frame::{
-        pad::Device,
+        pad::{Device, PadId, PadIntent},
         ui::{Control, Element, Group, Place, Rank, TestTarget},
     },
-    game::screen_events::{Contact, ScreenEvent as Raw},
+    game::{
+        screen_events::{Contact, ScreenEvent as Raw},
+        seating::{At, Person, Told},
+    },
 };
 
 /// The most pictures an act may wait for the game to take in what it asked for.
@@ -30,6 +33,8 @@ pub(crate) struct Hand {
     choose: Option<String>,
     key: Vec<String>,
     pad: Vec<String>,
+    /// Which of the tool's pads, where more than one person may play. The first is 1.
+    with_pad: Option<u32>,
     left_stick: Option<[f32; 2]>,
     right_stick: Option<[f32; 2]>,
     pointer: Option<[f64; 2]>,
@@ -49,6 +54,8 @@ pub(crate) struct Hands {
     held: bool,
     from: u64,
     pressed: Vec<Value>,
+    /// Which of the tool's pads it works.
+    pad: PadId,
 }
 
 #[derive(Clone, Copy)]
@@ -82,6 +89,10 @@ pub(in crate::game) enum Spot {
 pub(in crate::game) trait Fingers {
     /// Offer one event, and say what a press did.
     fn offer(&mut self, game: &mut TestGame, event: &Raw) -> Result<Option<Value>>;
+    /// Work a menu with a pad's control.
+    fn work(&mut self, game: &mut TestGame, intent: PadIntent, down: bool) {
+        crate::game::seating::hands::bare(game, intent, down);
+    }
     /// Where the last picture shows this, as left, top, width and height in its pixels.
     fn place(&self, _: Spot) -> Option<[f64; 4]> {
         None
@@ -227,6 +238,11 @@ const fn raw_pad(reading: PadReading) -> Raw {
     }
 }
 
+/// One of a tool's pads, which count from 1.
+const fn tool_pad(number: u32) -> PadId {
+    PadId::new(PadId::PRETENDED + number as u64)
+}
+
 impl TestGame {
     /// Whether the game itself is paused, as its player sees it.
     fn own_pause(&self) -> bool {
@@ -245,19 +261,24 @@ impl TestGame {
             .is_some_and(|hands| hands.held)
     }
 
-    /// The pad of this screen: a tool's while its request runs, and after that until the machine
-    /// has one of its own.
+    /// The pads of this machine and those a tool plugged in. Where one person plays, the tool's is
+    /// the only one while its request runs, and after that until the machine has one of its own.
     #[cfg(all(
         feature = "play",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
-    pub(in crate::game) fn tool_pad(&self, device: PadReading) -> PadReading {
-        let Some(link) = &self.dev_link else {
-            return device;
-        };
-        link.pad
-            .filter(|_| link.hands.is_some() || !device.connected)
-            .unwrap_or(device)
+    pub(in crate::game) fn with_tool_pads(
+        &self,
+        mut pads: Vec<(PadId, PadReading)>,
+    ) -> Vec<(PadId, PadReading)> {
+        if let Some(link) = &self.dev_link
+            && let Some(reading) = link.pad
+            && (link.hands.is_some() || pads.is_empty())
+        {
+            return vec![(tool_pad(1), reading)];
+        }
+        pads.extend(&self.pretended);
+        pads
     }
 
     /// Let one tick pass while a tool holds the clock, as it would for a player: the game's own
@@ -346,7 +367,22 @@ impl TestGame {
             ));
         }
         let rest = self.screen.input.position.map(f64::from);
-        let (downs, ups) = hand.events(self.screen.input.pad.raw, rest)?;
+        let number = hand.with_pad.unwrap_or(1);
+        if number == 0 || number > 1 && !self.seats_several() {
+            return Err(Error::invalid(
+                "dev screen",
+                "with_pad counts from 1, and only a game that seats several people at one machine \
+                 has a second",
+            ));
+        }
+        let pad = tool_pad(number);
+        let raw = if self.seats_several() {
+            let known = self.pretended.iter().find(|(id, _)| *id == pad);
+            known.map_or_else(PadReading::default, |(_, reading)| *reading)
+        } else {
+            self.screen.input.pad.raw
+        };
+        let (downs, ups) = hand.events(raw, rest)?;
         let ticks = if reads { 0 } else { ticks };
         let hands = Hands {
             id,
@@ -359,6 +395,7 @@ impl TestGame {
             held: self.screen.tool_hold.is_some() || !self.hosted,
             from: self.game_tick(),
             pressed: Vec::new(),
+            pad,
         };
         self.dev_link.as_mut().expect("attached tool").hands = Some(Box::new(hands));
         if self.hosted {
@@ -423,7 +460,7 @@ impl TestGame {
             }
             Err(error) => {
                 for event in std::mem::take(&mut hands.ups) {
-                    let _released = self.offer_named(event, fingers, &mut Vec::new());
+                    let _released = self.offer_named(event, hands.pad, fingers, &mut Vec::new());
                 }
                 Err(error)
             }
@@ -446,7 +483,7 @@ impl TestGame {
                 self.screen.input.paused(self.own_pause());
                 let mut pressed = Ok(());
                 for event in std::mem::take(&mut hands.downs) {
-                    pressed = self.offer_named(event, fingers, &mut hands.pressed);
+                    pressed = self.offer_named(event, hands.pad, fingers, &mut hands.pressed);
                     if pressed.is_err() {
                         break;
                     }
@@ -490,6 +527,7 @@ impl TestGame {
     fn offer_named(
         &mut self,
         mut event: Raw,
+        pad: PadId,
         fingers: &mut dyn Fingers,
         pressed: &mut Vec<Value>,
     ) -> Result {
@@ -539,6 +577,10 @@ impl TestGame {
         }
         drop(interface);
         if let Some(reading) = event.pad_reading() {
+            if self.seats_several() {
+                pressed.extend(self.offer_pad(pad, reading, fingers));
+                return Ok(());
+            }
             self.dev_link.as_mut().expect("attached tool").pad = Some(reading);
         }
         pressed.extend(fingers.offer(self, &event)?);
@@ -547,10 +589,39 @@ impl TestGame {
 
     fn let_go(&mut self, hands: &mut Hands, fingers: &mut dyn Fingers) -> Result {
         for event in std::mem::take(&mut hands.ups) {
-            self.offer_named(event, fingers, &mut Vec::new())?;
+            self.offer_named(event, hands.pad, fingers, &mut Vec::new())?;
         }
         hands.stage = Stage::Settle(0);
         Ok(())
+    }
+
+    /// Press one of a tool's pads where several people may play, and say what that did at the seats.
+    fn offer_pad(
+        &mut self,
+        pad: PadId,
+        reading: PadReading,
+        fingers: &mut dyn Fingers,
+    ) -> Option<Value> {
+        let told = self.press_pad(pad, reading, &mut |game, intent, down| {
+            fingers.work(game, intent, down);
+        });
+        if reading.buttons == 0 && !reading.pushed() {
+            return None;
+        }
+        let seating = &self.screen.seats.seating;
+        let did = match told.last() {
+            Some(Told::Ask(_)) => "asked_to_join",
+            Some(Told::Join(_)) => "joined",
+            Some(Told::Back(_)) => "came_back",
+            _ if seating.asking().is_some_and(|ask| ask.pad == pad) => "waits_for_an_answer",
+            _ => "passed_to_game",
+        };
+        let mut row = json!({"press": "pad", "did": did});
+        let holder = |one: &&Person| one.at == At::Pad(pad);
+        if let Some(person) = seating.people().iter().find(holder) {
+            row["player"] = person.player.index().into();
+        }
+        Some(row)
     }
 
     /// What the screen says: each text and control with its words, its state and its place.
@@ -567,13 +638,28 @@ impl TestGame {
                 }
             }
         }
-        json!({
+        let mut value = json!({
             "scene": self.authority.program.dev_place(self.authority.state.scene, self.authority.state.phase),
             "modal": interface.modal_title(),
             "paused": self.own_pause(),
             "size": fingers.extent(),
             "rows": rows,
-        })
+        });
+        if self.seats_several() {
+            let people = self.screen.seats.seating.people().iter();
+            value["here"] = people
+                .map(|person| {
+                    let device = match person.at {
+                        _ if person.without.is_some() => "needs a pad",
+                        At::Nothing => "none yet",
+                        At::Keys => "keys",
+                        At::Pad(_) => "pad",
+                    };
+                    json!({"player": person.player.index(), "device": device})
+                })
+                .collect();
+        }
+        value
     }
 }
 

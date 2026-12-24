@@ -479,10 +479,11 @@ impl TestGame {
     pub(super) fn sample_dev_actions(&mut self, poll: bool) -> Result {
         let Some(link) = &mut self.dev_link else {
             if poll {
-                self.sampler.poll_devices(&self.screen.input);
+                self.poll_devices();
             }
             return Ok(());
         };
+        let first = self.screen.seats.seating.people()[0].player;
         let screen = &self.screen.input;
         let roster = &self.authority.state.roster;
         link.actions.retain_mut(|hold| {
@@ -500,7 +501,14 @@ impl TestGame {
             true
         });
         if poll {
-            self.sampler.poll_devices(screen);
+            if screen.physical {
+                self.sampler.poll_devices(first, screen);
+            }
+            for friend in &screen.friends {
+                if friend.input.physical {
+                    self.sampler.poll_devices(friend.player, &friend.input);
+                }
+            }
         }
         if self.authority.state.paused_after(&self.inputs.pause) && !self.inputs.time_step {
             return Ok(());

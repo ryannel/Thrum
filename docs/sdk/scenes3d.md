@@ -118,6 +118,7 @@ the parent. A lamp or a sound on it is there too, and a camera can follow it.
 | Camera | What it does |
 | --- | --- |
 | `Camera3d::looking_at(eye, target)` | Stands at one point. |
+| `Camera3d::looking_at(eye, target).keeping_us_in_view(30.0)` | Looks from the same side at everybody who [plays at this screen](together.md), further back while they are apart. |
 | `Camera3d::following_my_character()` | Stays at `.offset(x, y, z)` from your character. |
 | `Camera3d::following(entity)` | The same, for any entity. |
 | `Camera3d::orbiting_my_character()` | Stays behind your character, at `.distance(m)` and `.height(m)`. |

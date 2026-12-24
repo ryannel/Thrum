@@ -1,4 +1,7 @@
-use crate::frame::input::{DeviceInput, InputContext, ScreenInput};
+use crate::frame::{
+    input::{DeviceInput, InputContext, ScreenInput},
+    pad::FieldBinding,
+};
 
 use std::{
     any::{Any, TypeId, type_name},
@@ -373,6 +376,13 @@ impl Maps {
         self.maps.iter().map(|(map, _)| map.touch)
     }
 
+    /// Every action map's name, with its bound fields.
+    pub(crate) fn fields(&self) -> impl Iterator<Item = (&'static str, &'static [FieldBinding])> {
+        self.maps
+            .iter()
+            .map(|(map, values)| (map.name, values.bound()))
+    }
+
     pub(crate) fn aims(&self) -> impl Iterator<Item = crate::frame::aim::AimMap> {
         self.maps.iter().filter_map(|(map, _)| map.aims)
     }
@@ -508,7 +518,7 @@ impl Maps {
             seat,
             &action.field,
             edit,
-            sampled.filter(|_| player == Player::FIRST),
+            sampled.and_then(|screen| screen.hands_of(Player::FIRST, player)),
         )?;
         Ok((map.name, map.capture.0, edit))
     }
@@ -647,6 +657,7 @@ trait MapValues: Send + Sync {
         sampled: Option<&ScreenInput>,
     ) -> Result<crate::dev::ActionEdit>;
 
+    fn bound(&self) -> &'static [FieldBinding];
     fn look(&self, seat: usize, field: &str) -> Option<crate::Aim>;
     fn poll_devices(&mut self, seat: usize, input: &ScreenInput, controls: Option<&dyn MapValues>);
     fn any(&self) -> &dyn Any;
@@ -685,6 +696,10 @@ impl<A: Actions> Default for Values<A> {
 }
 
 impl<A: Actions> MapValues for Values<A> {
+    fn bound(&self) -> &'static [FieldBinding] {
+        A::FIELDS
+    }
+
     #[cfg(all(
         feature = "dev",
         feature = "ui",
