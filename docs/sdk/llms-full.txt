@@ -1284,7 +1284,7 @@ The sources a binding can name:
 
 | Source | Fills | Meaning |
 | --- | --- | --- |
-| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button` | One key. |
+| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button` | One key. |
 | `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button` | A mouse button. |
 | `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
 | `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis` | Two keys as an axis; right and up are positive. |
@@ -5407,14 +5407,25 @@ const POST: Mark = Mark::new("post");
 pub struct Guard;
 
 fn post_a_guard(mut level: LevelMut3d, mut entities: Entities) {
-    let posts = [vec3(-5, 0, -9), vec3(4, 0, -7), vec3(10, 1.5, -1), vec3(-5, 0, 8)];
-    posts.into_iter().for_each(|post| level.set_mark(POST, post));
+    let posts = [
+        vec3(-5, 0, -9),
+        vec3(4, 0, -7),
+        vec3(10, 1.5, -1),
+        vec3(-5, 0, 8),
+    ];
+    for post in posts {
+        level.set_mark(POST, post);
+    }
     entities.spawn((
         Transform3d::at(-5, 0, -9),
         Collider3d::capsule(0.35, 1.8).standing(),
-        Model::capsule(0.25, 1.8).standing().material(Color::hex(0x6d5078)),
+        Model::capsule(0.25, 1.8)
+            .standing()
+            .material(Color::hex(0x6d5078)),
         Walker3d::new().walks(1.4).runs(4),
-        Senses3d::of(PEOPLE).sight(18, Angle::degrees(110)).remembers(seconds(12)),
+        Senses3d::of(PEOPLE)
+            .sight(18, Angle::degrees(110))
+            .remembers(seconds(12)),
         Guard,
     ));
 }
@@ -19642,6 +19653,7 @@ pub enum Key {
     F10,
     F11,
     F12,
+    Shift,
 }
 ```
 
