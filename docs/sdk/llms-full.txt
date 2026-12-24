@@ -13816,7 +13816,7 @@ Only if the structural edit pool is poisoned.
 pub fn insert<T: WritableComponent>(&mut self, entity: Entity, value: T)
 ```
 
-Insert or replace a component.
+Insert or replace a component. An entity spawned earlier in the same rule is born with it.
 ```rust
 use thrum::{Component, Entities, Entity};
 #[derive(Component)] struct Health(u32);
@@ -13829,7 +13829,8 @@ fn heal(mut entities: Entities, entity: Entity) { entities.insert(entity, Health
 pub fn remove<T: WritableComponent>(&mut self, entity: Entity)
 ```
 
-Remove a component from an entity when the rule finishes.
+Remove a component from an entity when the rule finishes. An entity spawned earlier in the
+same rule is born without it.
 ```rust
 use thrum::{Component, Entities, Entity};
 #[derive(Component)] struct Wounded;
