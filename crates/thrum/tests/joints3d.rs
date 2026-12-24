@@ -202,6 +202,15 @@ mod works {
 }
 
 fn worked() -> Game {
+    works_in(|scene| {
+        scene.ground(Ground::flat().on(STONE));
+        scene.on_enter(works::build);
+        let work = (works::hand, works::work, works::raise);
+        scene.rules((work, physics3d::step, listen));
+    })
+}
+
+fn works_in(scene: fn(&mut Scene)) -> Game {
     Game::new("Works")
         .add(RulesModule::declared(
             module_path!(),
@@ -213,12 +222,7 @@ fn worked() -> Game {
         .resource(Snapped::default())
         .resource(works::Works::default())
         .component::<works::Link>()
-        .scene(|scene: &mut Scene| {
-            scene.ground(Ground::flat().on(STONE));
-            scene.on_enter(works::build);
-            let work = (works::hand, works::work, works::raise);
-            scene.rules((work, physics3d::step, listen));
-        })
+        .scene(scene)
 }
 
 #[test]
@@ -262,6 +266,38 @@ fn a_crane_and_a_bridge_are_worked_and_nothing_breaks() -> Result {
         most = most.max(game.get::<Ball3d>(link)?.load());
     }
     assert!((most - num(12.0 * 2.0 * 9.81)).abs() < 1, "{most:?} N");
+    Ok(())
+}
+
+/// However long the winch ran, a crane that is let be comes to rest with what hangs on it.
+#[test]
+fn a_crane_that_is_let_be_sleeps() -> Result {
+    let mut game = works_in(|scene| {
+        scene.on_enter(works::build);
+        scene.rules((works::work, works::raise, physics3d::step, listen));
+    })
+    .test()?;
+    game.step()?;
+    let jib = game.find::<With<works::Jib>>()[0];
+    let hook = game.find::<With<Tether3d>>()[0];
+    // Out for a second and a half, then out and back in, and in and back out.
+    for levers in [&[(1, 90)][..], &[(1, 75), (-1, 30)], &[(-1, 95), (1, 30)]] {
+        for &(winch, ticks) in levers {
+            let winch = Num::from(winch);
+            game.set_resource(works::Works {
+                winch,
+                ..Default::default()
+            })?;
+            game.step_ticks(ticks)?;
+        }
+        game.set_resource(works::Works::default())?;
+        let mut waited = 0;
+        while !(asleep(&game, jib) && asleep(&game, hook)) {
+            game.step()?;
+            waited += 1;
+            assert!(waited < 600, "awake ten seconds after {levers:?}");
+        }
+    }
     Ok(())
 }
 

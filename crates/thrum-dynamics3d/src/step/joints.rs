@@ -638,9 +638,9 @@ impl BodyStep {
                     N::ZERO
                 }
             };
-            let winds = joint.wound != joint.kind.length();
-            // A motor that turns slower than sleep looks for is still at work, unless it stalls.
-            if winds || asked > N::ZERO && reading.speed.abs() > asked * STALLED {
+            // A motor that turns slower than sleep looks for is still at work, unless it stalls, and
+            // so is a winch.
+            if live.is_wound() || asked > N::ZERO && reading.speed.abs() > asked * STALLED {
                 wake(a);
                 wake(b);
             }

@@ -729,6 +729,65 @@ fn a_winch_lets_its_load_down_without_a_jerk() {
     assert!(world.opened < n(1.0e-3), "over by {:?} m", world.opened);
 }
 
+/// A jib of 900 kg that its motor holds still, and a hook of 80 kg on its line. Returns the line.
+fn crane() -> (World, usize) {
+    let mut world = World::new();
+    let shape = cuboid(10.0, 0.4, 0.4);
+    let jib = world.add(weighing(900.0, shape, v(0.0, 8.0, 0.0), Turn::IDENTITY));
+    let turning = world.join(JointKind::Hinge, None, jib, v(-4.0, 8.0, 0.0), up());
+    world.joint(turning).motor = Some(Motor {
+        most: n(20_000.0),
+        aim: Some(Aim::Speed(N::ZERO)),
+    });
+    let ball = BodyShape::Sphere { radius: n(0.25) };
+    let hook = world.add(weighing(80.0, ball, v(5.0, 3.75, 0.0), Turn::IDENTITY));
+    let kind = JointKind::Tether { length: n(4.0) };
+    let line = world.join(kind, Some(jib), hook, v(5.0, 4.0, 0.0), Turn::IDENTITY);
+    world.joint(line).frames[0].at = v(5.0, 0.0, 0.0);
+    world.joint(line).friction = n(0.01);
+    (world, line)
+}
+
+/// Wind a line by so much in each of so many ticks.
+fn winch(world: &mut World, line: usize, by: f32, ticks: u32) {
+    for _ in 0..ticks {
+        let length = world.joint(line).kind;
+        let JointKind::Tether { length } = length else {
+            panic!("a line")
+        };
+        world.joint(line).kind = JointKind::Tether {
+            length: length + n(by),
+        };
+        world.step();
+    }
+}
+
+#[test]
+fn a_hook_sleeps_wherever_the_winch_leaves_it() {
+    // Out or in at a metre a second, or drawn in faster than a line closes.
+    for by in [1.0 / 60.0, -1.0 / 60.0, -0.5] {
+        for ticks in (1..60).step_by(if by < -0.1 { 60 } else { 1 }) {
+            let (mut world, line) = crane();
+            winch(&mut world, line, by, ticks);
+            let slept = world.settle(300);
+            assert!(slept.is_some(), "awake after {ticks} ticks of {by} m");
+        }
+    }
+}
+
+#[test]
+fn a_slow_winch_does_not_let_its_load_sleep() {
+    let (mut world, line) = crane();
+    let hook = world.joints[line].id.owner;
+    let was = world.body(hook).position.y;
+    for tick in 0..300 {
+        winch(&mut world, line, 0.002 / 60.0, 1);
+        assert!(!world.body(hook).is_asleep(), "asleep at tick {tick}");
+    }
+    let sank = was - world.body(hook).position.y;
+    assert!(near(sank, 0.01, 0.001), "it sank {sank:?} m");
+}
+
 #[test]
 fn a_table_welded_twice_over_stands_still() {
     let mut world = World::on_a_floor();

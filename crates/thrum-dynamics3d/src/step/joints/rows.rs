@@ -105,8 +105,9 @@ pub(super) struct Live {
     friction: [Row; 5],
     /// How many of the first three there are, and whether there are the last two.
     rubs: (usize, bool),
-    /// How fast a tether is let out.
+    /// How fast a tether is let out, and how far it is when the tick ends.
     winds: N,
+    out: N,
     /// What it pulled and bore in the sub-steps so far.
     sums: [Vector3; 2],
     /// What its motor or spring gave in them.
@@ -195,6 +196,7 @@ impl Live {
             friction: [Row::default(); 5],
             rubs: (0, false),
             winds: N::ZERO,
+            out: N::ZERO,
             sums: [Vector3::ZERO; 2],
             driven: N::ZERO,
         }
@@ -276,7 +278,18 @@ impl Live {
 
     /// Set how fast a tether is let out in this tick: at any speed, and pulled in at a limited one.
     pub(super) fn wind(&mut self, joint: &Joint, tick: N) {
-        self.winds = ((joint.kind.length() - joint.wound) / tick).max(-CLOSING);
+        let length = joint.kind.length();
+        self.winds = (length - joint.wound) / tick;
+        self.out = length;
+        if self.winds < -CLOSING {
+            self.winds = -CLOSING;
+            self.out = joint.wound - CLOSING * tick;
+        }
+    }
+
+    /// Whether a tether is let out or pulled in, in this tick.
+    pub(super) fn is_wound(&self) -> bool {
+        self.winds != N::ZERO
     }
 
     /// Let it out for a sub-step.
@@ -524,6 +537,8 @@ impl Live {
 
     /// Leave in the joint where it is, how fast it moves and what it carried over the tick.
     pub(super) fn read(&self, joint: &mut Joint, motions: &[Motion], tick: N) {
+        // The sub-steps' shares round, and could leave it a hair from its length for good.
+        joint.wound = self.out;
         let pose = self.pose(joint, motions);
         let sides = [&motions[self.ranks.0], &motions[self.ranks.1]];
         let axis = pose.axes[0];

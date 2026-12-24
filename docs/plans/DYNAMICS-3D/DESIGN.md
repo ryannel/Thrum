@@ -162,7 +162,8 @@ contacts. What makes it hold, each found by leaving it out:
 - **Nothing gives what it does not have.** A stop that presses, a motor and a spring are held with the rest. A stop that
   would have to pull lets go, a motor asked for more than it has gives all of it, and the sub-step is solved again.
 - **A tether is let out evenly** through the tick. Let out at the start of each, what hangs on a winch dropped and
-  caught sixty times a second, with a jerk of five times its weight.
+  caught sixty times a second, with a jerk of five times its weight. The tick ends on the length exactly: a hair from it,
+  the winch never seemed done and its crane never slept.
 - **A pin rubs** by a share of the pull that it carries, and a tether against swinging too. Without that a chain hums
   for ever, and a crane's hook still swings after two minutes. What it rubs with starts warm like the other pushes: a leak
   of a tenth each sub-step let a chain creep, and a heavy load part it.
