@@ -3,7 +3,10 @@
 //!
 //! Both are 1024 pixels a side whatever the sources are, because a land keeps the pictures of all
 //! its soils in one array.
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 use image::{DynamicImage, RgbaImage, imageops::FilterType};
 use thrum_asset::ContentHash;
@@ -36,10 +39,37 @@ impl Part {
         }
     }
 
+    /// Whether it is made from a picture of this kind, in a folder that has `others`.
+    fn reads(self, role: Role, others: &[Role]) -> bool {
+        match role {
+            Role::Colour => self == Self::Colour,
+            Role::Height => {
+                let leans = [Role::Normal, Role::NormalDown];
+                self == Self::Colour || !others.iter().any(|other| leans.contains(other))
+            }
+            _ => self == Self::Shape,
+        }
+    }
+
+    /// The pictures of a folder that it is made from, so that a save of one cooks no more than it
+    /// must. A folder that is no soil keeps them all, for [`cook`] to say why.
+    pub(crate) fn sources<T: Clone>(self, folder: &[(PathBuf, T)]) -> Vec<(PathBuf, T)> {
+        let Ok(roles) = sort(folder.iter().map(|(path, _)| path.as_path())) else {
+            return folder.to_vec();
+        };
+        let all: Vec<Role> = roles.iter().map(|(_, role)| *role).collect();
+        let read = |path: &Path| {
+            let role = roles.iter().find(|(known, _)| *known == path);
+            role.is_some_and(|(_, role)| self.reads(*role, &all))
+        };
+        let read = folder.iter().filter(|(path, _)| read(path));
+        read.cloned().collect()
+    }
+
     /// Its own action for the same sources.
     pub(crate) fn key(self, sources: ContentHash) -> ContentHash {
         let mut hasher = blake3::Hasher::new();
-        hasher.update(b"thrum-cook soil v1");
+        hasher.update(b"thrum-cook soil v2");
         hasher.update(self.suffix().as_bytes());
         hasher.update(sources.as_bytes());
         ContentHash::from_bytes(*hasher.finalize().as_bytes())
@@ -126,6 +156,14 @@ fn role(path: &Path) -> Option<Role> {
 pub(crate) fn sort<'a>(
     pictures: impl Iterator<Item = &'a Path>,
 ) -> Result<Vec<(&'a Path, Role)>, String> {
+    let found = roles(pictures)?;
+    if !found.contains_key(&Role::Colour) {
+        return Err("a soil needs a picture of its colour, named as rock_color.png is".into());
+    }
+    Ok(found.into_iter().map(|(role, path)| (path, role)).collect())
+}
+
+fn roles<'a>(pictures: impl Iterator<Item = &'a Path>) -> Result<BTreeMap<Role, &'a Path>, String> {
     let mut found = BTreeMap::new();
     for path in pictures {
         // A library's own preview of the soil on a ball says nothing about it.
@@ -139,16 +177,7 @@ pub(crate) fn sort<'a>(
             ));
         }
     }
-    if !found.contains_key(&Role::Colour) {
-        return Err("a soil needs a picture of its colour, named as rock_color.png is".into());
-    }
-    Ok(found.into_iter().map(|(role, path)| (path, role)).collect())
-}
-
-/// The two pictures of a soil.
-pub(crate) struct Soil {
-    colour: TextureMips,
-    shape: TextureMips,
+    Ok(found)
 }
 
 fn square(image: &DynamicImage) -> RgbaImage {
@@ -174,70 +203,108 @@ fn raised(height: &RgbaImage) -> RgbaImage {
     })
 }
 
-/// Cook the pictures of one folder.
+/// Cook one of a soil's two pictures from the pictures it is made from.
 ///
 /// # Errors
-/// Refuses a folder with no colour, with two pictures of one kind, or with one that cannot be read.
-pub(crate) fn cook(pictures: &[(&Path, Vec<u8>)]) -> Result<Soil, CookError> {
-    let named = sort(pictures.iter().map(|(path, _)| *path)).map_err(CookError::Source)?;
-    let mut found = BTreeMap::new();
-    for (path, bytes) in pictures {
-        let Some((_, role)) = named.iter().find(|(named, _)| named == path) else {
-            continue;
-        };
-        let image = image::load_from_memory(bytes)
-            .map_err(|error| CookError::Source(format!("{}: {error}", path.display())))?;
-        found.insert(*role, square(&image));
-    }
-    let image = |role: Role| found.get(&role);
-    let Some(colour) = image(Role::Colour) else {
-        return Err(CookError::SourceChanged);
+/// Refuses a colour that is missing, two pictures of one kind, or one that cannot be read.
+pub(crate) fn cook(part: Part, pictures: &[(&Path, Vec<u8>)]) -> Result<TextureMips, CookError> {
+    let named = roles(pictures.iter().map(|(path, _)| *path)).map_err(CookError::Source)?;
+    let all: Vec<Role> = named.keys().copied().collect();
+    let read = |role: &Role| {
+        let path = *named.get(role)?;
+        let (_, bytes) = pictures.iter().find(|(known, _)| *known == path)?;
+        let image = image::load_from_memory(bytes);
+        let image = image.map(|image| square(&image));
+        Some(image.map_err(|error| CookError::Source(format!("{}: {error}", path.display()))))
     };
+    let wanted: Vec<Role> = all
+        .iter()
+        .copied()
+        .filter(|role| part.reads(*role, &all))
+        .collect();
+    // Each is a file to unpack and to make smaller, which takes the most of a soil's time.
+    let read: Vec<_> = std::thread::scope(|scope| {
+        let reading: Vec<_> = wanted
+            .iter()
+            .map(|role| scope.spawn(|| read(role)))
+            .collect();
+        let done = |thread: std::thread::ScopedJoinHandle<'_, _>| match thread.join() {
+            Ok(read) => read,
+            Err(panic) => std::panic::resume_unwind(panic),
+        };
+        reading.into_iter().map(done).collect()
+    });
+    let mut found = BTreeMap::new();
+    for (role, image) in wanted.into_iter().zip(read) {
+        if let Some(image) = image {
+            found.insert(role, image?);
+        }
+    }
+    Ok(plain(
+        SIDE,
+        match part {
+            Part::Colour => colour(&found)?,
+            Part::Shape => shape(&found),
+        },
+    ))
+}
+
+/// The square root of the light in each texel, and its height.
+fn colour(found: &BTreeMap<Role, RgbaImage>) -> Result<Vec<u8>, CookError> {
+    let Some(colour) = found.get(&Role::Colour) else {
+        let why = "a soil needs a picture of its colour, named as rock_color.png is";
+        return Err(CookError::Source(why.into()));
+    };
+    let height = found.get(&Role::Height);
+    let light: Vec<f32> = (0..=255).map(srgb_to_linear).collect();
+    let code: Vec<u8> = light.iter().map(|light| to_u8(light.sqrt())).collect();
+    let mut face = Vec::with_capacity((SIDE * SIDE * 4) as usize);
+    for (at, texel) in colour.pixels().enumerate() {
+        let parts = [texel[0], texel[1], texel[2]].map(usize::from);
+        // Without a height, what is lighter stands higher.
+        let height = height.map_or_else(
+            || {
+                let light = glam::Vec3::from(parts.map(|part| light[part]));
+                to_u8(light.dot(glam::vec3(0.2126, 0.7152, 0.0722)).sqrt())
+            },
+            |height| height.as_raw()[at * 4],
+        );
+        face.extend(parts.map(|part| code[part]));
+        face.push(height);
+    }
+    Ok(face)
+}
+
+/// How each texel leans, how rough it is and how open to the sky.
+fn shape(found: &BTreeMap<Role, RgbaImage>) -> Vec<u8> {
+    let image = |role: Role| found.get(&role);
     let packed = image(Role::Packed);
-    let from_height = image(Role::Height)
-        .filter(|_| image(Role::Normal).or(image(Role::NormalDown)).is_none())
-        .map(raised);
-    let normal = image(Role::Normal).map(|image| (image, 1.0));
-    let normal = normal
+    let from_height = image(Role::Height).map(raised);
+    let normal = image(Role::Normal)
+        .map(|image| (image, 1.0))
         .or_else(|| image(Role::NormalDown).map(|image| (image, -1.0)))
         .or_else(|| from_height.as_ref().map(|image| (image, 1.0)));
-    let mut faces = [Vec::new(), Vec::new()];
-    for (x, y, texel) in colour.enumerate_pixels() {
-        let light = [texel[0], texel[1], texel[2]].map(srgb_to_linear);
-        let bright = glam::Vec3::from(light).dot(glam::vec3(0.2126, 0.7152, 0.0722));
-        let grey = |role: Role| image(role).map(|image| image.get_pixel(x, y)[0]);
-        // Without a height, what is lighter stands higher.
-        let height = grey(Role::Height).unwrap_or_else(|| to_u8(bright.sqrt()));
-        faces[0].extend(light.map(|part| to_u8(part.sqrt())));
-        faces[0].push(height);
+    let of = |image: Option<&RgbaImage>, at: usize, part: usize| {
+        image.map(|image| image.as_raw()[at * 4 + part])
+    };
+    let mut face = Vec::with_capacity((SIDE * SIDE * 4) as usize);
+    for at in 0..(SIDE * SIDE) as usize {
         let [east, north] = normal.map_or([0.0; 2], |(image, up)| {
-            let texel = image.get_pixel(x, y);
-            let axis = |code: u8| (f32::from(code) - 128.0) / 127.0;
-            [axis(texel[0]), axis(texel[1]) * up]
+            let axis = |part: usize| (f32::from(image.as_raw()[at * 4 + part]) - 128.0) / 127.0;
+            [axis(0), axis(1) * up]
         });
-        let packed = packed.map(|image| image.get_pixel(x, y));
-        faces[1].extend([
+        face.extend([
             to_u8(east * 0.5 + 0.5),
             to_u8(-north * 0.5 + 0.5),
-            grey(Role::Roughness)
-                .or(packed.map(|texel| texel[1]))
+            of(image(Role::Roughness), at, 0)
+                .or_else(|| of(packed, at, 1))
                 .unwrap_or(230),
-            grey(Role::Occlusion)
-                .or(packed.map(|texel| texel[0]))
+            of(image(Role::Occlusion), at, 0)
+                .or_else(|| of(packed, at, 0))
                 .unwrap_or(255),
         ]);
     }
-    let [colour, shape] = faces.map(|face| plain(SIDE, face));
-    Ok(Soil { colour, shape })
-}
-
-impl Soil {
-    pub(crate) const fn picture(&self, part: Part) -> &TextureMips {
-        match part {
-            Part::Colour => &self.colour,
-            Part::Shape => &self.shape,
-        }
-    }
+    face
 }
 
 #[cfg(test)]
@@ -287,12 +354,12 @@ mod tests {
                 (Path::new("color.png"), colour.clone()),
                 (Path::new(name), normal),
             ];
-            let soil = cook(&pictures).expect("soil");
-            let first = |part| &soil.picture(part).levels[0].2[..4];
-            assert_eq!(first(Part::Colour), [255, 0, 0, 118]);
-            let [east, south, rough, open] = *first(Part::Shape) else {
-                panic!("four parts");
+            let first = |part| {
+                let cooked = cook(part, &pictures).expect("soil");
+                <[u8; 4]>::try_from(&cooked.levels[0].2[..4]).expect("four parts")
             };
+            assert_eq!(first(Part::Colour), [255, 0, 0, 118]);
+            let [east, south, rough, open] = first(Part::Shape);
             assert!(
                 east.abs_diff(128) <= 1 && south < 40,
                 "{name} {east} {south}"
@@ -302,14 +369,42 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_picture_cooks_only_what_is_made_from_it() {
+        let folder = |names: &[&str]| -> Vec<(PathBuf, ())> {
+            names.iter().map(|name| (name.into(), ())).collect()
+        };
+        let sources = |part: Part, names: &[&str]| -> Vec<String> {
+            let read = part.sources(&folder(names));
+            read.iter()
+                .map(|(path, ())| path.display().to_string())
+                .collect()
+        };
+        let whole = [
+            "color.png",
+            "height.png",
+            "normal.png",
+            "readme.png",
+            "rough.png",
+        ];
+        assert_eq!(sources(Part::Colour, &whole), ["color.png", "height.png"]);
+        assert_eq!(sources(Part::Shape, &whole), ["normal.png", "rough.png"]);
+        // A height stands in for a normal, and then both are made from it.
+        let bare = ["color.png", "height.png"];
+        assert_eq!(sources(Part::Colour, &bare), bare);
+        assert_eq!(sources(Part::Shape, &bare), ["height.png"]);
+        assert_eq!(sources(Part::Shape, &["rough.png"]), ["rough.png"]);
+    }
+
+    #[test]
     fn a_folder_without_a_colour_or_with_two_is_refused_by_name() {
         let grey = png(|_, _| [90; 3]);
-        let none = cook(&[(Path::new("rough.png"), grey.clone())]);
+        let none = cook(Part::Colour, &[(Path::new("rough.png"), grey.clone())]);
         assert!(none.is_err_and(|error| error.to_string().contains("of its colour")));
-        let two = cook(&[
+        let two = [
             (Path::new("a_color.png"), grey.clone()),
             (Path::new("b_albedo.png"), grey),
-        ]);
+        ];
+        let two = cook(Part::Colour, &two);
         let message = two.err().expect("refused").to_string();
         assert!(
             message.contains("a_color.png") && message.contains("b_albedo.png"),

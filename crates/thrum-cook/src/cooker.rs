@@ -388,7 +388,6 @@ enum PreparedSource {
     Rig(crate::rig::Rig),
     Mesh(Vec<u8>),
     Texture(texture::TextureMips),
-    Soil(soil::Soil),
     Volume(texture::VolumeMips),
     Sheet(sheet::PreparedSheet),
     Font(Vec<u8>),
@@ -1312,16 +1311,19 @@ impl Cooker {
     fn plan_soils(&self, soils: BTreeMap<&Path, Vec<(PathBuf, ContentHash)>>, jobs: &mut Vec<Job>) {
         for (folder, inputs) in soils {
             let kind = ProductKind::Texture;
-            let sources = action_key(kind, Profile::Portable, self.config.quality, true, &inputs);
-            jobs.extend(soil::Part::ALL.map(|part| Job {
-                name: logical_name(folder) + part.suffix(),
-                kind,
-                profile: Profile::Portable,
-                key: part.key(sources),
-                source: self.config.source.join(folder),
-                inputs: inputs.clone(),
-                model: None,
-                soil: Some(part),
+            jobs.extend(soil::Part::ALL.map(|part| {
+                let inputs = part.sources(&inputs);
+                let quality = self.config.quality;
+                Job {
+                    name: logical_name(folder) + part.suffix(),
+                    kind,
+                    profile: Profile::Portable,
+                    key: part.key(action_key(kind, Profile::Portable, quality, true, &inputs)),
+                    source: self.config.source.join(folder),
+                    inputs,
+                    model: None,
+                    soil: Some(part),
+                }
             }));
         }
     }
@@ -1479,7 +1481,7 @@ impl Cooker {
                 }
             };
         }
-        if job.soil.is_some() {
+        if let Some(part) = job.soil {
             let pictures = job
                 .inputs
                 .iter()
@@ -1491,7 +1493,7 @@ impl Cooker {
                     Ok((path.as_path(), bytes))
                 })
                 .collect::<Result<Vec<_>, CookError>>()?;
-            return soil::cook(&pictures).map(PreparedSource::Soil);
+            return soil::cook(part, &pictures).map(PreparedSource::Texture);
         }
         match job.kind {
             ProductKind::NavTile => Err(CookError::Source(
@@ -1621,13 +1623,6 @@ impl Cooker {
             | PreparedSource::Audio(bytes) => bytes.as_slice(),
             PreparedSource::Texture(texture) => {
                 encoded = texture.encode(job.profile, self.config.quality)?;
-                &encoded
-            }
-            PreparedSource::Soil(soil) => {
-                let part = job.soil.unwrap_or(soil::Part::Colour);
-                encoded = soil
-                    .picture(part)
-                    .encode(job.profile, self.config.quality)?;
                 &encoded
             }
             PreparedSource::Sheet(sheet) => {
