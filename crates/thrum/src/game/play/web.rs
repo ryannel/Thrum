@@ -5,7 +5,9 @@ use thrum_app::{
     Game as _, PointerEvent,
     web::{ControlTiming, PageGame, PageRuntime},
 };
-use thrum_asset::{BrowserFetch, DevClient};
+use thrum_asset::{
+    AssetError, BrowserFetch, BrowserTransportError, DevClient, FetchReply, ProductBytes,
+};
 use thrum_asset_gpu::{CookedSource, RemoteFeed};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::HtmlCanvasElement;
@@ -288,21 +290,23 @@ async fn cooked_source(
         poll_assets(window, client, feed.clone())?;
         return Ok(Some(CookedSource::Remote(feed)));
     }
-    match Reflect::get(window, &JsValue::from_str("thrumExportedStore"))?.as_string() {
-        Some(base) => Ok(Some(ExportedStore { base }.read().await?)),
-        None => Ok(None),
+    let exported = Reflect::get(window, &JsValue::from_str("thrumExportedStore"))?;
+    match exported.dyn_into::<js_sys::Function>() {
+        Ok(take) => Ok(Some(ExportedStore { take }.read().await?)),
+        Err(_) => Ok(None),
     }
 }
 
 /// The cooked store of an exported web game: `store/head` and `store/cas/<hash>`, static files in
-/// the folder beside the page, at whatever address the folder is served from.
+/// the folder beside the page. The page fetches them, because it shows how far they are and says
+/// which one is missing.
 struct ExportedStore {
-    /// The store folder's whole address, resolved by the page against its own.
-    base: String,
+    /// Gives the bytes of the file at a path in the store.
+    take: js_sys::Function,
 }
 
 impl ExportedStore {
-    /// The origin the store client is given; each request it makes is moved under `base`.
+    /// The origin the store client is given. The page knows where the folder is served.
     const ORIGIN: &str = "http://exported.store";
 
     /// An exported page's cooked store, a folder beside it that never changes, read once.
@@ -312,8 +316,8 @@ impl ExportedStore {
             .poll()
             .await
             .map_err(|error| match error {
-                // It says which file, and no development server was asked for it.
-                thrum_asset::AssetError::Transport(why) => js(why),
+                // The page's own words for a file it could not have.
+                AssetError::BrowserTransport(BrowserTransportError::Rejected(why)) => why,
                 error => js(error),
             })?
             .ok_or_else(|| js("the exported page's cooked store has no publication"))?;
@@ -325,34 +329,20 @@ impl thrum_asset::Fetch for ExportedStore {
     fn get(
         &self,
         url: &str,
-    ) -> impl Future<Output = std::result::Result<thrum_asset::FetchReply, thrum_asset::AssetError>>
-    + use<> {
-        let path = url.strip_prefix(Self::ORIGIN).unwrap_or(url).to_owned();
-        let reply = BrowserFetch.get(&format!("{}{path}", self.base.trim_end_matches('/')));
+    ) -> impl Future<Output = std::result::Result<FetchReply, AssetError>> + use<> {
+        let path = url.strip_prefix(Self::ORIGIN).unwrap_or(url);
+        // The page starts the request now; the future only waits for it.
+        let started = self.take.call1(&JsValue::UNDEFINED, &path.into());
         async move {
-            let reply = reply.await?;
-            if reply.status != 200 {
-                return Err(thrum_asset::AssetError::Transport(format!(
-                    "store{path} is missing: the server answered {}. Serve the whole folder that the export wrote, with this page in it.",
-                    reply.status
-                )));
-            }
-            tell_page("thrumArrived", reply.body.len());
-            Ok(reply)
+            let refused = |why| AssetError::BrowserTransport(BrowserTransportError::Rejected(why));
+            let started: js_sys::Promise = started.map_err(refused)?.unchecked_into();
+            let buffer = wasm_bindgen_futures::JsFuture::from(started)
+                .await
+                .map_err(refused)?;
+            let bytes = Uint8Array::new(&buffer);
+            let body = ProductBytes::fill(bytes.length() as usize, |body| bytes.copy_to(body));
+            Ok(FetchReply { status: 200, body })
         }
-    }
-
-    fn expect(&self, bytes: u64) {
-        tell_page("thrumExpect", usize::try_from(bytes).unwrap_or_default());
-    }
-}
-
-/// Tell an exported page, which shows how far its game's loading is.
-#[expect(clippy::cast_precision_loss, reason = "a page counts bytes for a bar")]
-fn tell_page(name: &str, bytes: usize) {
-    let told = web_sys::window().and_then(|window| Reflect::get(&window, &name.into()).ok());
-    if let Some(told) = told.and_then(|told| told.dyn_into::<js_sys::Function>().ok()) {
-        drop(told.call1(&JsValue::UNDEFINED, &(bytes as f64).into()));
     }
 }
 
