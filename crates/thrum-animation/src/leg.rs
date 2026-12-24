@@ -19,6 +19,25 @@ pub(crate) fn reach(pose: &Pose, leg: &Leg) -> f32 {
     a.distance(b) + b.distance(c)
 }
 
+/// From this share of its reach on a swinging leg gives, so that it nears straight without a stop.
+const GIVES: f32 = 0.94;
+
+/// `target` brought nearer to the top of `leg` where that is about to be out of reach, as far as
+/// `share` says: a knee that a leg pulls straight and lets go again snaps, however smoothly the foot
+/// goes.
+pub(crate) fn eased(pose: &Pose, leg: &Leg, target: Vec3, share: f32) -> Vec3 {
+    let top = pose.model_position(leg.chain()[0] as usize);
+    let whole = reach(pose, leg);
+    let (from, over) = (whole * GIVES, whole * (STRAIGHT_SHARE - GIVES));
+    let away = target - top;
+    let far = away.length();
+    if share <= 0.0 || far <= from || over <= 0.0 {
+        return target;
+    }
+    let eased = from + over * (1.0 - (-(far - from) / over).exp());
+    top + away * ((far + (eased - far) * share.min(1.0)) / far)
+}
+
 /// Below this sine of the angle between its two bones a leg is too straight for its pose to say
 /// which way its knee bends: rounding sets the direction, and can turn it from one frame to the
 /// next.
@@ -61,15 +80,19 @@ pub fn solve(pose: &mut Pose, parents: &[Option<usize>], leg: &Leg, target: Vec3
     {
         return;
     }
-    solve_about(pose, parents, leg, target, rotation, None, false);
+    let lasts = crate::lasts(parents);
+    solve_about(pose, (parents, &lasts), leg, target, rotation, None, false);
 }
 
 /// [`solve`], with a leg posed too straight to say which way its knee bends bending about
 /// `hinge`, an axis in its top joint's frame. A two-legged transition can
 /// overshoot straight. In that case recover the knee on the rig's side.
+///
+/// `skeleton` is each joint's parent and the last joint that hangs from it: only what hangs from the
+/// leg moves.
 pub(crate) fn solve_about(
     pose: &mut Pose,
-    parents: &[Option<usize>],
+    (parents, lasts): (&[Option<usize>], &[usize]),
     leg: &Leg,
     target: Vec3,
     rotation: Quat,
@@ -139,7 +162,7 @@ pub(crate) fn solve_about(
     }
     pose.rotations[top] = upper;
     pose.rotations[knee] = lower;
-    pose.globals(parents);
+    pose.globals_of(parents, top..=lasts[top]);
     if let Some(parent) = parents[foot] {
         let above = pose.model_rotation(parent);
         let local = (above.inverse() * rotation).normalize();
@@ -147,7 +170,7 @@ pub(crate) fn solve_about(
             return;
         }
         pose.rotations[foot] = local;
-        pose.globals(parents);
+        pose.globals_of(parents, foot..=lasts[foot]);
     }
 }
 
@@ -192,7 +215,7 @@ mod tests {
                 let (mut pose, parents, leg) = straight(axis);
                 solve_about(
                     &mut pose,
-                    &parents,
+                    (&parents, &[2; 3]),
                     &leg,
                     target,
                     Quat::IDENTITY,
@@ -219,7 +242,7 @@ mod tests {
         let mut plain = pose.clone();
         solve_about(
             &mut pose,
-            &parents,
+            (&parents, &[2; 3]),
             &leg,
             target,
             Quat::IDENTITY,

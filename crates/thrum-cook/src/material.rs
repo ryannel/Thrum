@@ -272,7 +272,8 @@ fn image_bytes(
 /// What a glTF file says about its materials, read once for each version of the file.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Model {
-    /// External buffers, relative to the source root.
+    /// The files it is made of besides its own, relative to the source root: buffers, what says how
+    /// it walks and the motion it borrows.
     pub(crate) buffers: Vec<PathBuf>,
     /// Maps in table order.
     pub(crate) maps: Vec<Map>,
@@ -280,6 +281,10 @@ pub(crate) struct Model {
     pub(crate) notes: Vec<String>,
     /// What it can play, in file order.
     pub(crate) clips: Vec<crate::rig::ClipName>,
+    /// What its `.figure.ron` says, when it has one.
+    pub(crate) figure: Option<crate::figure::file::FigureFile>,
+    /// The files that it borrows clips from.
+    pub(crate) motion: Vec<PathBuf>,
     /// The names of its meshes that are cloth, each once.
     pub(crate) cloths: Vec<String>,
     /// Names of maps left out because an image is missing or cannot be read.
@@ -321,9 +326,15 @@ impl Model {
         reader.extensions();
         if !crate::face::is_source(path) {
             model.clips = crate::rig::clips(&document, &mut model.notes);
+            crate::rig::borrowed::borrow(root, path, &document, &mut model)?;
             model.cloths = crate::rig::cloths(&document, &model.clips);
         }
         Ok(model)
+    }
+
+    /// The names of its clips.
+    pub(crate) fn clip_names(&self) -> Vec<&str> {
+        self.clips.iter().map(|clip| &*clip.name).collect()
     }
 
     /// This model without the maps `lost` gives a reason for, each reported.
@@ -804,7 +815,7 @@ fn sampling(texture: &gltf::Texture<'_>) -> Sampling {
 
 /// The file a glTF URI names from `directory`, relative to the source root, or `None` when it
 /// leaves the root.
-fn beside(directory: &Path, uri: &str) -> Option<PathBuf> {
+pub(crate) fn beside(directory: &Path, uri: &str) -> Option<PathBuf> {
     let mut path = directory.to_path_buf();
     for component in Path::new(&decoded(uri)).components() {
         match component {
