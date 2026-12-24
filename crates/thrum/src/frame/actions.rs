@@ -219,6 +219,8 @@ impl Catch {
                     4 if ways => Pad::DPAD,
                     2 if ways && across => Pad::DPAD_X,
                     2 if ways => Pad::DPAD_Y,
+                    // B is no way to go, so it leaves the wait as it leaves a page.
+                    _ if pad == Pad::EAST => return Caught::LetBe,
                     _ => return Caught::Waits,
                 };
                 return Caught::Bound(Device::Pad, Binding::Pad(source).source());

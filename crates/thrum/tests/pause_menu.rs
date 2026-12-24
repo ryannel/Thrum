@@ -204,7 +204,18 @@ fn a_pad_alone_goes_all_the_way_through_the_menu() {
     press(&mut game, Pad::NORTH);
     assert_eq!(game.screen().shown("Jump").as_deref(), Some("Space, Y"));
 
-    // B goes back a step at a time, to where the focus was.
+    // B lets a wait for a stick be. Then it goes back a step at a time, to where the focus was.
+    press(&mut game, Pad::DPAD_UP);
+    press(&mut game, Pad::SOUTH);
+    assert!(
+        game.screen()
+            .has_text("Press a key for up, or push a stick")
+    );
+    press(&mut game, Pad::EAST);
+    assert_eq!(
+        game.screen().shown("Go").as_deref(),
+        Some("WASD, Left stick")
+    );
     press(&mut game, Pad::EAST);
     assert!(game.screen().has_text("Paused"));
     press(&mut game, Pad::SOUTH);
