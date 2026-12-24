@@ -1,0 +1,35 @@
+[package]
+name = "thrum-land-gpu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Layered ground on the scene contribution seam: patches that slide, painted pages and soils"
+autotests = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[dev-dependencies]
+thrum-core = { path = "../thrum-core" }
+thrum-test-support = { path = "../thrum-test-support", features = ["render"] }
+pollster = "1.0.1"
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dev-dependencies]
+wgpu = { version = "=30.0.1", default-features = false, features = ["metal"] }
+
+[dependencies]
+bytemuck = { version = "1.25.2", features = ["derive"] }
+glam = { version = "0.33.12", default-features = false, features = ["std", "u32", "f64"] }
+thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
+thrum-land = { version = "=0.1.0", path = "../thrum-land" }
+thrum-render = { version = "=0.1.0", path = "../thrum-render" }
+web-time = "1.1.0"
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }

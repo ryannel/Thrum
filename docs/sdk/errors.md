@@ -150,7 +150,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0608 | A level mark that must appear once appears more or less often. | Place exactly one. |
 | T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
-| T0611 | A sheet, sound or music file under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)). |
+| T0611 | A sheet, sound, music file, soil or map under `assets/` says something it cannot mean, at the line it names. | Correct the value it names ([sprites](sprites.md), [sound](sound.md)), or do what it says of the picture ([soils](worlds.md)). |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum check --cook`, or give an agent's `check` tool `cook`. Neither opens a window. |
 | T0613 | The game has no cooked assets yet. | Run `thrum check --cook`, which opens no window, or `thrum run`. |
 | T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
@@ -164,6 +164,8 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0627 | A scene has a `Walker3d` and its rules do not name the walkers' step. | Add `walkers3d::step` after the rules that give orders ([characters who find their way](minds.md)). |
 | T0628 | A `Walker3d` has no upright capsule to say how big it is, a body that only forces move, or more than four layers. | Give it `Collider3d::capsule(radius, height).standing()`, and a body that is `Body3d::kinematic()` or none. |
 | T0629 | A scene has a fifth sort of walker. | Give walkers one of four sizes and sets of layers. Sizes within a tenth of each other are one, and a size asked of `Walkable3d` counts too. |
+| T0631 | A `Terrain::shaped` has a size it cannot have. | Make it the size the message names, or change the size of its cells ([worlds](worlds.md)). |
+| T0632 | The height function of a `Terrain` gave two heights at one point. | Use its arguments and constants alone: no counter, clock or other value that changes ([worlds](worlds.md)). |
 
 ### Matches: T08
 

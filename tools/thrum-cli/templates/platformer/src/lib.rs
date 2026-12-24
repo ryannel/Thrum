@@ -1,4 +1,4 @@
-//! Skylark's windowless platformer rules.
+// A hero who runs and jumps over the roofs of two levels.
 
 /// The generated sprite, animation and tile catalog.
 pub mod art;
@@ -57,9 +57,15 @@ mod tests {
             game.step()?;
             game.screen().advance(seconds(1.0 / 60.0))?;
             let view = game.screen().camera2d().view();
-            assert!(keeps_to(view, level), "picture {picture} shows {view:?} outside {level:?}");
+            assert!(
+                keeps_to(view, level),
+                "picture {picture} shows {view:?} outside {level:?}"
+            );
         }
-        assert!(left && right, "the hero reached the left end: {left}, the right end: {right}");
+        assert!(
+            left && right,
+            "the hero reached the left end: {left}, the right end: {right}"
+        );
         Ok(())
     }
 }

@@ -784,7 +784,7 @@ impl Scratch {
                 follow(walker, row, moved, gone / dt, place);
             }
             if walker.stands() {
-                walker.stood = walker.stood + tick;
+                walker.stood += tick;
             }
             walker.velocity = gone / dt;
             walker.turns = Num(moved.turns);

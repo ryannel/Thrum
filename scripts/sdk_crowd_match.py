@@ -327,11 +327,34 @@ def newer_save(data):
     return header + digest.to_bytes(8, "little") + data[36:]
 
 
+# A match a player has begun and saved, written by the game itself.
+SAVED = """
+#[cfg(test)]
+mod saved {
+    use thrum::prelude::*;
+
+    #[test]
+    fn a_match_that_was_begun() -> Result {
+        let mut game = crate::game().test()?;
+        game.screen().click("Play alone")?;
+        game.step_for(seconds(10))?;
+        let bytes = game.save_bytes(Slot::AUTO)?.expect("the wave saved its checkpoint");
+        std::fs::write(std::env::var("THRUM_MATCH_TEST_SAVE").unwrap(), bytes).unwrap();
+        Ok(())
+    }
+}
+"""
+
+
 def serve(tool, game, work, env, output, url):
     log = output / "serve-build.log"
     save = work / "source.save"
-    run(log, ["cargo", "test", "--locked", "--lib", "save_fixture_when_requested"], game,
+    source = game / "src/lib.rs"
+    written = source.read_text()
+    source.write_text(written + SAVED)
+    run(log, ["cargo", "test", "--locked", "--lib", "a_match_that_was_begun"], game,
         dict(env, THRUM_MATCH_TEST_SAVE=str(save)))
+    source.write_text(written)
     wake_display(log)
     builds = output / "lease-builds.jsonl"
     builds.unlink(missing_ok=True)

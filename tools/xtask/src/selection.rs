@@ -896,7 +896,7 @@ pub(crate) struct CheckSelection {
     pub(crate) lines: Vec<String>,
 }
 
-const LATER: &str = "left for ./dev check-all: the tests of packages that depend on these, SDK \
+const LATER: &str = "left for ./dev check-all: the tests of other packages that depend on these, SDK \
      fixture cases, guard controls, the external game rules and the display-host drills";
 
 impl CheckSelection {
@@ -952,6 +952,7 @@ impl CheckSelection {
     ) -> Self {
         let packages = crate::cpu_tests::packages(graph, paths).map(|mut packages| {
             packages.extend(unlisted);
+            packages.extend(steps::rules_reached(dir, graph, paths));
             packages
         });
         let whole = paths.iter().find_map(|path| match rule(graph, path) {

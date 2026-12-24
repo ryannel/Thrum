@@ -18,128 +18,77 @@ pub(crate) const NAMES: [&str; 7] = [
     "multiplayer",
 ];
 
+/// A file of a template, which lies where a game has it.
 macro_rules! file {
-    ($template:literal, $source:literal, $target:literal) => {
+    ($template:literal, $path:literal) => {
         (
-            $target,
-            include_bytes!(concat!("../templates/", $template, "/", $source)),
+            $path,
+            include_bytes!(concat!("../templates/", $template, "/", $path)),
         )
     };
 }
 
 const TWO_D: &[TemplateFile] = &[
-    file!("2d", "lib.rs.in", "src/lib.rs"),
-    file!("2d", "rules.rs.in", "src/rules.rs"),
-    file!(
-        "2d",
-        "assets/ship/ship.sheet.ron",
-        "assets/ship/ship.sheet.ron"
-    ),
-    file!("2d", "assets/ship/ship.png", "assets/ship/ship.png"),
+    file!("2d", "src/lib.rs"),
+    file!("2d", "src/rules.rs"),
+    file!("2d", "assets/ship/ship.sheet.ron"),
+    file!("2d", "assets/ship/ship.png"),
 ];
 
 const PLATFORMER: &[TemplateFile] = &[
-    file!("platformer", "lib.rs.in", "src/lib.rs"),
-    file!("platformer", "rules.rs.in", "src/rules.rs"),
-    file!("platformer", "playtests.rs.in", "src/playtests.rs"),
-    file!("platformer", "screen.rs.in", "src/screen.rs"),
-    file!(
-        "platformer",
-        "assets/content/levels/foundry.ron",
-        "assets/content/levels/foundry.ron"
-    ),
-    file!(
-        "platformer",
-        "assets/content/levels/rooftops.ron",
-        "assets/content/levels/rooftops.ron"
-    ),
-    file!("platformer", "assets/dusk/dusk.png", "assets/dusk/dusk.png"),
-    file!(
-        "platformer",
-        "assets/dusk/dusk.sheet.ron",
-        "assets/dusk/dusk.sheet.ron"
-    ),
-    file!("platformer", "assets/hero/hero.png", "assets/hero/hero.png"),
-    file!(
-        "platformer",
-        "assets/hero/hero.sheet.ron",
-        "assets/hero/hero.sheet.ron"
-    ),
-    file!(
-        "platformer",
-        "assets/roofs/roofs.png",
-        "assets/roofs/roofs.png"
-    ),
-    file!(
-        "platformer",
-        "assets/roofs/roofs.sheet.ron",
-        "assets/roofs/roofs.sheet.ron"
-    ),
+    file!("platformer", "src/lib.rs"),
+    file!("platformer", "src/rules.rs"),
+    file!("platformer", "src/playtests.rs"),
+    file!("platformer", "src/screen.rs"),
+    file!("platformer", "assets/content/levels/foundry.ron"),
+    file!("platformer", "assets/content/levels/rooftops.ron"),
+    file!("platformer", "assets/dusk/dusk.png"),
+    file!("platformer", "assets/dusk/dusk.sheet.ron"),
+    file!("platformer", "assets/hero/hero.png"),
+    file!("platformer", "assets/hero/hero.sheet.ron"),
+    file!("platformer", "assets/roofs/roofs.png"),
+    file!("platformer", "assets/roofs/roofs.sheet.ron"),
 ];
 
 const TOP_DOWN: &[TemplateFile] = &[
-    file!("top-down", "lib.rs.in", "src/lib.rs"),
-    file!("top-down", "rules.rs.in", "src/rules.rs"),
+    file!("top-down", "src/lib.rs"),
+    file!("top-down", "src/rules.rs"),
 ];
 
 const THREE_D: &[TemplateFile] = &[
-    file!("3d", "src/lib.rs", "src/lib.rs"),
-    file!("3d", "src/rules.rs", "src/rules.rs"),
-    file!("3d", "src/playtests.rs", "src/playtests.rs"),
-    file!("3d", "src/screen.rs", "src/screen.rs"),
-    file!("3d", "assets/person.glb", "assets/person.glb"),
-    file!("3d", "assets/person.py", "assets/person.py"),
-    file!("3d", "assets/sounds/beacon.wav", "assets/sounds/beacon.wav"),
-    file!("3d", "assets/sounds/ember.wav", "assets/sounds/ember.wav"),
-    file!("3d", "assets/sounds/jump.wav", "assets/sounds/jump.wav"),
-    file!("3d", "assets/sounds/splash.wav", "assets/sounds/splash.wav"),
+    file!("3d", "src/lib.rs"),
+    file!("3d", "src/rules.rs"),
+    file!("3d", "src/playtests.rs"),
+    file!("3d", "src/screen.rs"),
+    file!("3d", "assets/person.glb"),
+    file!("3d", "assets/person.py"),
+    file!("3d", "assets/sounds/beacon.wav"),
+    file!("3d", "assets/sounds/ember.wav"),
+    file!("3d", "assets/sounds/jump.wav"),
+    file!("3d", "assets/sounds/splash.wav"),
 ];
 
 const THREE_D_EMPTY: &[TemplateFile] = &[
-    file!("3d-empty", "src/lib.rs", "src/lib.rs"),
-    file!("3d-empty", "src/rules.rs", "src/rules.rs"),
+    file!("3d-empty", "src/lib.rs"),
+    file!("3d-empty", "src/rules.rs"),
 ];
 
 const FIRST_PERSON: &[TemplateFile] = &[
-    file!("first-person", "src/lib.rs", "src/lib.rs"),
-    file!("first-person", "src/rules.rs", "src/rules.rs"),
-    file!("first-person", "src/screen.rs", "src/screen.rs"),
-    file!(
-        "first-person",
-        "assets/sounds/bounce.wav",
-        "assets/sounds/bounce.wav"
-    ),
-    file!(
-        "first-person",
-        "assets/sounds/evening.wav",
-        "assets/sounds/evening.wav"
-    ),
-    file!(
-        "first-person",
-        "assets/sounds/jump.wav",
-        "assets/sounds/jump.wav"
-    ),
-    file!(
-        "first-person",
-        "assets/sounds/light.wav",
-        "assets/sounds/light.wav"
-    ),
-    file!(
-        "first-person",
-        "assets/sounds/throw.wav",
-        "assets/sounds/throw.wav"
-    ),
+    file!("first-person", "src/lib.rs"),
+    file!("first-person", "src/rules.rs"),
+    file!("first-person", "src/screen.rs"),
+    file!("first-person", "assets/sounds/bounce.wav"),
+    file!("first-person", "assets/sounds/evening.wav"),
+    file!("first-person", "assets/sounds/jump.wav"),
+    file!("first-person", "assets/sounds/light.wav"),
+    file!("first-person", "assets/sounds/throw.wav"),
 ];
 
 const MULTIPLAYER: &[TemplateFile] = &[
-    file!("multiplayer", "lib.rs.in", "src/lib.rs"),
-    file!("multiplayer", "rules.rs.in", "src/rules.rs"),
-    file!(
-        "2d",
-        "assets/ship/ship.sheet.ron",
-        "assets/ship/ship.sheet.ron"
-    ),
-    file!("2d", "assets/ship/ship.png", "assets/ship/ship.png"),
+    file!("multiplayer", "src/lib.rs"),
+    file!("multiplayer", "src/rules.rs"),
+    file!("2d", "assets/ship/ship.sheet.ron"),
+    file!("2d", "assets/ship/ship.png"),
 ];
 
 pub(crate) fn create(folder: &Path, template: &str) -> Result<(), String> {

@@ -1,0 +1,458 @@
+//! Layered ground on the scene contribution seam.
+//!
+//! A [`Ground`] draws the land that a [`Feed`] shows it. Patches of one grid double in size with
+//! distance and slide into one another (`select.rs`, `ground.wgsl`). Near by a pixel reads the soils
+//! of its triangle's three corners, and their height maps decide which shows (`soils.wgsl`). Far off
+//! a page is painted once and read as a picture (`paint.wgsl`). A page that has not come yet counts
+//! as farther away than it is, so what is there already stands in for it with no gap.
+//!
+//! It shades through the scene's own source, so it takes the scene's light, shadow and air. The maps
+//! of the Sun draw the same patches in the same shape, so the ground does not shade itself.
+#![forbid(unsafe_code)]
+
+mod feed;
+mod gpu;
+mod maker;
+mod pages;
+#[cfg(not(target_arch = "wasm32"))]
+mod rays;
+mod select;
+
+pub use feed::{Feed, MadeSoil, Pictures, Shown, SoilLook, SoilPictures};
+
+use thrum_render::{
+    contribution::{
+        ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
+        SecondaryShadowCascade, ShadowBounds, SunLayerKey,
+    },
+    memory::{MemoryHeld, MemoryTally},
+    runtime::{FrameError, RenderPipeline},
+    timing::{ContributedPass, PassOwners},
+};
+use web_time::Instant;
+
+use gpu::{CORNERS, Frame, Kit, PaintPlace, Programs, Soils, Store, WALL};
+use maker::{Maker, Want, make_all};
+use pages::{Drawn, Pages, SHARP, float};
+use select::{Eye, RING, START};
+
+/// Texels a frame paints beside pages with nothing yet: four whole ones.
+const PAINTED: usize = 4 * 272 * 272;
+/// Who the ground's memory and time belong to.
+const OWNER: &str = "ground";
+
+/// The ground of a scene, drawn from pages.
+pub struct Ground {
+    feed: Feed,
+    kit: Option<(u64, Kit)>,
+    programs: Option<Programs>,
+    live: Option<Live>,
+    maker: Option<Maker>,
+    /// When the last picture was begun, for ground that comes up in time.
+    clock: Option<Instant>,
+    /// The scene traces rays, so the ground has to be there for them.
+    #[cfg(not(target_arch = "wasm32"))]
+    wants_rays: bool,
+}
+
+/// One land on the device.
+struct Live {
+    shown: Shown,
+    pages: Pages,
+    soils: Soils,
+    store: Store,
+    drawn: Drawn,
+    /// The pages to paint in this frame: each one's layer and texels a cell.
+    painting: Vec<(u32, i32)>,
+    /// Which patches each pass draws.
+    lists: Vec<(Option<SunLayerKey>, [std::ops::Range<u32>; 2])>,
+    /// The device has drawn this ground before.
+    known: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    rays: Option<rays::Rays>,
+}
+
+impl Ground {
+    /// Ground that draws what the feed shows.
+    #[must_use]
+    pub const fn new(feed: Feed) -> Self {
+        Self {
+            feed,
+            kit: None,
+            programs: None,
+            live: None,
+            maker: None,
+            clock: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            wants_rays: false,
+        }
+    }
+
+    /// What it is told to draw by.
+    #[must_use]
+    pub const fn feed(&self) -> &Feed {
+        &self.feed
+    }
+
+    /// Whether to wait for all of the ground, and where somebody stands who is not the camera.
+    fn follow(&mut self) -> Option<(bool, Option<[f32; 2]>)> {
+        let asked = self.feed.asked();
+        let Some(shown) = asked.shown else {
+            self.live = None;
+            return None;
+        };
+        let (_, kit) = self.kit.as_ref()?;
+        let same_land = |live: &Live| std::sync::Arc::ptr_eq(&live.shown.land, &shown.land);
+        if !self
+            .live
+            .as_ref()
+            .is_some_and(|live| live.shown.same(&shown))
+        {
+            let kept = self
+                .live
+                .take()
+                .filter(|live| live.soils.looks() == &*shown.soils);
+            let soils = match kept {
+                Some(live) if !same_land(&live) => live.soils,
+                _ => Soils::new(kit, &shown.soils),
+            };
+            self.live = Some(Live {
+                store: Store::new(kit, &shown.land, &soils),
+                pages: Pages::new(std::sync::Arc::clone(&shown.land)),
+                soils,
+                shown,
+                drawn: Drawn::default(),
+                painting: Vec::new(),
+                lists: Vec::new(),
+                known: false,
+                #[cfg(not(target_arch = "wasm32"))]
+                rays: None,
+            });
+        }
+        if let Some(live) = &mut self.live {
+            live.pages.lose(asked.withheld);
+            #[cfg(not(target_arch = "wasm32"))]
+            if self.wants_rays != live.rays.is_some() {
+                live.rays = self.wants_rays.then(rays::Rays::new);
+            }
+        }
+        Some((asked.patient, asked.stands))
+    }
+
+    fn pass<'a>(
+        &'a self,
+        key: Option<SunLayerKey>,
+        pass: &mut wgpu::RenderPass<'_>,
+        program: impl FnOnce(&'a Programs) -> Option<&'a RenderPipeline>,
+        group: u32,
+    ) {
+        let (Some((_, kit)), Some(programs), Some(live)) = (&self.kit, &self.programs, &self.live)
+        else {
+            return;
+        };
+        let list = live.lists.iter().find(|(known, _)| *known == key);
+        let Some((_, [ground, walls])) = list.filter(|(_, [ground, _])| !ground.is_empty()) else {
+            return;
+        };
+        let Some(program) = program(programs) else {
+            return;
+        };
+        pass.set_pipeline(program);
+        let bound = if key.is_none() {
+            &live.store.whole
+        } else {
+            &live.store.shape
+        };
+        pass.set_bind_group(group, bound, &[]);
+        pass.set_vertex_buffer(0, live.store.squares.slice(..));
+        pass.set_index_buffer(kit.grid.slice(..), wgpu::IndexFormat::Uint16);
+        pass.draw_indexed(0..CORNERS, 0, ground.clone());
+        if !walls.is_empty() {
+            pass.draw_indexed(CORNERS..CORNERS + WALL, 0, walls.clone());
+        }
+    }
+}
+
+/// Where a picture is seen from. A long lens brings far ground near.
+fn eye(frame: &ContributionFrame, stands: Option<[f32; 2]>, live: &Live) -> Eye {
+    let land = &live.shown.land;
+    let (origin, cell) = (land.origin().map(float), float(land.cell()));
+    let matrix = glam::Mat4::from_cols_array_2d(&frame.unjittered_view_proj);
+    let tall = matrix.row(1).truncate().length();
+    // A lens of 60 degrees counts as it is.
+    let lens = 3.0_f32.sqrt() / tall.max(1e-3);
+    let [x, z] = stands.unwrap_or([frame.camera[0], frame.camera[2]]);
+    let at = [(x - origin[0]) / cell, (z - origin[1]) / cell];
+    live.pages.eye(at, lens)
+}
+
+impl Live {
+    /// Take pages that were made, and send their heights and near soils.
+    fn take(&mut self, kit: &Kit, made: Vec<(Want, thrum_land::Page)>) {
+        for (want, page) in made {
+            if let Some(sent) = self.pages.accept(want, page) {
+                self.store.write_page(kit, &sent);
+            }
+        }
+    }
+
+    /// Choose the picture's patches, having made whatever it cannot go without.
+    fn choose(&mut self, kit: &Kit, eye: Eye, seconds: f32, patient: bool) {
+        let first = self.pages.fresh();
+        if first || patient {
+            // Nothing stands in for ground that was never there. A still waits for all of it.
+            self.pages.draw(eye, None, &mut self.drawn);
+            let mut wants = self.pages.wants.clone();
+            if patient {
+                for want in &mut wants {
+                    want.density = SHARP;
+                }
+            }
+            self.take(kit, make_all(&self.shown.land, &wants));
+        }
+        let budget = if patient { usize::MAX } else { PAINTED };
+        let painting = self.pages.paint(budget);
+        let origin = self.shown.land.origin().map(float);
+        let cell = float(self.shown.land.cell());
+        let places: Vec<_> = painting
+            .iter()
+            .filter_map(|page| {
+                let paint = self.pages.source(page.key)?;
+                let stride = page.key.stride();
+                #[expect(clippy::cast_precision_loss, reason = "cells are far fewer than 2^24")]
+                let corner = page
+                    .key
+                    .corner()
+                    .map(|at| (at - thrum_land::Paint::EDGE * stride) as f32 * cell);
+                #[expect(clippy::cast_precision_loss, reason = "both are small powers of two")]
+                let metres = cell * stride as f32 / page.density as f32;
+                let place = PaintPlace {
+                    corner: [origin[0] + corner[0], origin[1] + corner[1]],
+                    metres,
+                    side: paint.side.cast_unsigned(),
+                };
+                Some((place, paint))
+            })
+            .collect();
+        self.store.write_paint(kit, &places);
+        self.painting = painting
+            .iter()
+            .map(|page| (page.layer, page.density))
+            .collect();
+        let seconds = (!(first || patient)).then_some(seconds);
+        self.pages.draw(eye, seconds, &mut self.drawn);
+    }
+
+    /// Write the patches of the picture and of each map of the Sun.
+    fn list(&mut self, kit: &Kit, frame: &ContributionFrame, eye: Eye) {
+        let mut squares = Vec::new();
+        self.lists.clear();
+        let mut list = |key, from: [&[_]; 2], wanted: &dyn Fn(ShadowBounds) -> bool| {
+            let ranges = from.map(|drawn| {
+                let count = |len: usize| u32::try_from(len).unwrap_or(0);
+                let first = count(squares.len());
+                let seen = drawn.iter().filter(|(_, bounds)| wanted(*bounds));
+                squares.extend(seen.map(|(square, _)| *square));
+                first..count(squares.len())
+            });
+            self.lists.push((key, ranges));
+        };
+        let drawn = [&*self.drawn.squares, &*self.drawn.walls];
+        list(None, drawn, &|bounds| bounds.overlaps_clip(frame.view_proj));
+        // What shades nothing in the picture is in none of the ten or so maps.
+        let casting = drawn.map(|drawn| -> Vec<_> {
+            let casts = |bounds| frame.sun_casters.is_none_or(|sun| sun.overlaps(bounds));
+            let casting = drawn.iter().filter(|(_, bounds)| casts(*bounds));
+            casting.copied().collect()
+        });
+        for layer in frame.sun_layers.as_slice() {
+            let casting = [&*casting[0], &*casting[1]];
+            list(Some(layer.key), casting, &|bounds| layer.overlaps(bounds));
+        }
+        let land = &self.shown.land;
+        #[expect(clippy::cast_precision_loss, reason = "cells are far fewer than 2^24")]
+        let size = land.cells().map(|cells| cells as f32);
+        let written = Frame {
+            origin: land.origin().map(float),
+            cell: float(land.cell()),
+            ring: RING,
+            eye: eye.at,
+            lens: eye.lens,
+            history: u32::from(self.known && !frame.history_reset),
+            size,
+            top: u32::from(land.top()),
+            start: START,
+            floor: self.pages.floor(),
+            padding: [0.0; 3],
+        };
+        let cones = bytemuck::cast_slice(&self.drawn.selection.cones);
+        self.store
+            .write_frame(kit, &self.soils, &written, cones, &squares);
+    }
+}
+
+impl SceneContribution for Ground {
+    fn pass_owners(&self, _: ContributedPass) -> PassOwners {
+        PassOwners::system(OWNER)
+    }
+
+    fn memory(&self) -> Vec<MemoryHeld> {
+        let mut held = MemoryTally::default();
+        if let Some(live) = &self.live {
+            live.store.memory(&live.soils, &mut held);
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(rays) = &live.rays {
+                held.bytes("shape for rays", rays.bytes());
+            }
+        }
+        vec![held.finish(OWNER, None)]
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn supports_candidate_preparation(&self) -> bool {
+        // The programs of another picture are compiled while this one is still drawn.
+        true
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn prepare_candidate(
+        &self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<thrum_render::contribution::ContributionCandidate, FrameError> {
+        let same = self
+            .kit
+            .as_ref()
+            .filter(|(generation, _)| *generation == surface.generation);
+        let fresh = same
+            .is_none()
+            .then(|| Kit::new(surface.device, surface.queue));
+        let Some(kit) = fresh.as_ref().or(same.map(|(_, kit)| kit)) else {
+            return Err(FrameError::InvalidState("the ground has no device"));
+        };
+        let programs = Programs::new(surface, &kit.bindings);
+        let (generation, rays) = (surface.generation, surface.ray_demand);
+        Ok(thrum_render::contribution::ContributionCandidate::new(
+            self.passes(),
+            self.effect_graph(),
+            move |owner: &mut Self| owner.install(generation, fresh, programs, rays),
+        ))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn ray_instances(&self, instances: &mut thrum_render::contribution::RayInstances<'_>) {
+        if let Some(live) = &self.live
+            && let Some(rays) = &live.rays
+        {
+            rays.offer(instances, live.soils.looks());
+        }
+    }
+
+    fn passes(&self) -> ContributionPasses {
+        ContributionPasses {
+            upload: true,
+            compute: true,
+        }
+    }
+
+    fn rebuild(&mut self, surface: &SceneSurface<'_>) -> Result<(), FrameError> {
+        let same = |(generation, _): &(u64, Kit)| *generation == surface.generation;
+        let fresh =
+            (!self.kit.as_ref().is_some_and(same)).then(|| Kit::new(surface.device, surface.queue));
+        let Some(kit) = fresh.as_ref().or(self.kit.as_ref().map(|(_, kit)| kit)) else {
+            return Ok(());
+        };
+        let programs = Programs::new(surface, &kit.bindings);
+        self.install(surface.generation, fresh, programs, surface.ray_demand);
+        Ok(())
+    }
+
+    fn encode_upload(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
+        let now = Instant::now();
+        let passed = self.clock.map_or(0.0, |before| {
+            now.duration_since(before).as_secs_f32().min(0.1)
+        });
+        self.clock = Some(now);
+        let Some((patient, stands)) = self.follow() else {
+            return;
+        };
+        let (Some((generation, kit)), Some(live)) = (&self.kit, &mut self.live) else {
+            return;
+        };
+        if *generation != frame.generation {
+            return;
+        }
+        let maker = self.maker.get_or_insert_with(Maker::new);
+        live.take(kit, maker.take());
+        let eye = eye(frame, stands, live);
+        live.choose(kit, eye, passed, patient);
+        maker.ask(&live.shown.land, &live.pages.wants);
+        live.list(kit, frame, eye);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(rays) = &mut live.rays {
+            rays.build(kit, &live.shown.land, encoder, patient);
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = encoder;
+    }
+
+    fn computes(&self, _: &ContributionFrame) -> bool {
+        self.live
+            .as_ref()
+            .is_some_and(|live| live.soils.waits() || !live.painting.is_empty())
+    }
+
+    fn encode_compute(&mut self, pass: &mut wgpu::ComputePass<'_>, _: &ContributionFrame) {
+        if let (Some((_, kit)), Some(live)) = (&self.kit, &self.live) {
+            if live.soils.waits() {
+                live.soils.encode(kit, pass);
+            }
+            live.store
+                .encode_paint(kit, &live.soils, &live.painting, pass);
+        }
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        self.pass(None, pass, |programs| Some(&programs.forward), 2);
+    }
+
+    fn draw_ambient_receivers(&self, pass: &mut wgpu::RenderPass<'_>) {
+        self.pass(None, pass, |programs| programs.receiver.as_ref(), 2);
+    }
+
+    fn shadow_bounds(&self) -> Option<ShadowBounds> {
+        self.live.as_ref()?.pages.bounds()
+    }
+
+    fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.pass(
+            Some(cascade.key),
+            pass,
+            |programs| programs.caster.as_ref(),
+            1,
+        );
+    }
+
+    fn submitted(&mut self, _: bool) {
+        if let Some(live) = &mut self.live {
+            live.pages.submitted();
+            live.soils.submitted();
+            live.known = !live.lists.is_empty();
+        }
+    }
+}
+
+impl Ground {
+    fn install(&mut self, generation: u64, kit: Option<Kit>, programs: Programs, rays: bool) {
+        if let Some(kit) = kit {
+            self.kit = Some((generation, kit));
+            self.live = None;
+        }
+        self.programs = Some(programs);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.wants_rays = rays;
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = rays;
+    }
+}

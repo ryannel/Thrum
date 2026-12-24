@@ -75,24 +75,40 @@ pub(super) fn arena(scene: &mut Scene<Arena>) {
     scene.players().spawn(hero).control(steer);
     scene.on_enter(resume);
     scene.phases(Stage::Wave);
-    scene.phase(Stage::Wave)
+    scene
+        .phase(Stage::Wave)
         .on_enter(populate)
-        .rules((follow, fire_at_nearest, move_bodies, shots_hit, enemies_die, collect_gems))
+        .rules((
+            follow,
+            fire_at_nearest,
+            move_bodies,
+            shots_hit,
+            enemies_die,
+            collect_gems,
+        ))
         .rules(enemies_hurt_heroes.every(seconds(0.35)))
         .rules(heroes_fall)
         .on_exit(clear_wave)
         .lasts(seconds(5))
         .then(Stage::Intermission);
-    scene.phase(Stage::Intermission)
+    scene
+        .phase(Stage::Intermission)
         .on_enter(offer_upgrades)
         .rules(take_upgrades)
         .lasts(seconds(4))
         .then(Stage::Wave);
 }
 
-fn heroes_fall(heroes: Query<'_, &Health, With<Hero>>, wave: Res<'_, Wave>, mut scenes: Scenes<'_>) {
+fn heroes_fall(
+    heroes: Query<'_, &Health, With<Hero>>,
+    wave: Res<'_, Wave>,
+    mut scenes: Scenes<'_>,
+) {
     if !heroes.is_empty() && heroes.iter().all(|health| health.0 == 0) {
-        scenes.go_to(Ended { wave: wave.number, kills: wave.kills });
+        scenes.go_to(Ended {
+            wave: wave.number,
+            kills: wave.kills,
+        });
     }
 }
 
@@ -102,7 +118,11 @@ fn hero(joined: Joined) -> impl Spawn {
         Transform2d::at(x, 0),
         Sprite::new(art::ship::SHIP),
         Collider2d::circle(0.5).on(HEROES),
-        Hero { fire: Cooldown::READY, interval: seconds(0.24), damage: 1 },
+        Hero {
+            fire: Cooldown::READY,
+            interval: seconds(0.24),
+            damage: 1,
+        },
         Health(100),
     )
 }
@@ -113,14 +133,18 @@ fn steer(at: &mut Transform2d, walk: &Walk, tick: Tick) {
 }
 
 #[derive(Save)]
-pub(super) struct Journey { wave: u16 }
+pub(super) struct Journey {
+    wave: u16,
+}
 
 pub(super) fn capture(wave: Res<'_, Wave>) -> Journey {
     Journey { wave: wave.number }
 }
 
 fn resume(save: Restored<'_, Journey>, mut wave: ResMut<'_, Wave>) {
-    if let Some(save) = save.get() { wave.number = save.wave; }
+    if let Some(save) = save.get() {
+        wave.number = save.wave;
+    }
 }
 
 fn populate(mut entities: Entities<'_>, mut wave: ResMut<'_, Wave>, mut saving: Saving<'_>) {
@@ -143,12 +167,22 @@ fn populate(mut entities: Entities<'_>, mut wave: ResMut<'_, Wave>, mut saving: 
     saving.request::<Journey>(Slot::AUTO);
 }
 
-fn follow(mut enemies: Query<'_, (Entity, &Transform2d, &mut Velocity), With<Enemy>>, space: Space2d<'_>) {
+fn follow(
+    mut enemies: Query<'_, (Entity, &Transform2d, &mut Velocity), With<Enemy>>,
+    space: Space2d<'_>,
+) {
     enemies.par_each(|(enemy, at, speed)| {
-        let Some(hero) = space.nearest(at.position).on(HEROES).first() else { return };
+        let Some(hero) = space.nearest(at.position).on(HEROES).first() else {
+            return;
+        };
         let chase = (hero.position - at.position).normalized_or_zero();
         let mut apart = Vec2::ZERO;
-        for other in space.within(at.position, 0.75).on(ENEMIES).except(enemy).iter() {
+        for other in space
+            .within(at.position, 0.75)
+            .on(ENEMIES)
+            .except(enemy)
+            .iter()
+        {
             apart += (at.position - other.position).normalized_or_zero();
         }
         speed.0 = (chase * num(2.4) + apart * num(0.6)).clamp_length(3);
@@ -170,7 +204,10 @@ fn fire_at_nearest(
             entities.spawn((
                 Transform2d::at(at.position.x, at.position.y),
                 Velocity(aim * 22),
-                Shot { damage: hero.damage, lifetime: Timer::after(tick, seconds(0.6)) },
+                Shot {
+                    damage: hero.damage,
+                    lifetime: Timer::after(tick, seconds(0.6)),
+                },
                 Collider2d::circle(0.12),
                 Shape2d::circle(0.14).color(Color::rgb(1.0, 0.79, 0.24)),
             ));
@@ -237,7 +274,10 @@ fn collect_gems(
     }
 }
 
-fn enemies_hurt_heroes(mut heroes: Query<'_, (Entity, &mut Health), With<Hero>>, space: Space2d<'_>) {
+fn enemies_hurt_heroes(
+    mut heroes: Query<'_, (Entity, &mut Health), With<Hero>>,
+    space: Space2d<'_>,
+) {
     for (entity, health) in &mut heroes {
         let hits = space.touching(entity).on(ENEMIES).iter().count() as u32;
         health.0 = health.0.saturating_sub(hits);
@@ -258,9 +298,11 @@ fn clear_wave(
 }
 
 fn offer_upgrades(mut offers: Offers<'_, Upgrade>) {
-    offers.open(Offer::to_each_player()
-        .choices([Upgrade::FasterFire, Upgrade::MoreDamage, Upgrade::Heal])
-        .until_phase_ends());
+    offers.open(
+        Offer::to_each_player()
+            .choices([Upgrade::FasterFire, Upgrade::MoreDamage, Upgrade::Heal])
+            .until_phase_ends(),
+    );
 }
 
 fn take_upgrades(
@@ -270,8 +312,12 @@ fn take_upgrades(
     mut wave: ResMut<'_, Wave>,
 ) {
     for answer in offers.accept() {
-        let Some(entity) = players.character(answer.player) else { continue };
-        let Some((hero, health)) = heroes.get_mut(entity) else { continue };
+        let Some(entity) = players.character(answer.player) else {
+            continue;
+        };
+        let Some((hero, health)) = heroes.get_mut(entity) else {
+            continue;
+        };
         match answer.choice {
             Upgrade::FasterFire => hero.interval *= num(0.85),
             Upgrade::MoreDamage => hero.damage += 1,
