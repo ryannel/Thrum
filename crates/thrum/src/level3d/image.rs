@@ -233,7 +233,8 @@ mod tests {
         old.record(|digest| plain.write_image(&mut DataWriter::new(digest)));
         assert_eq!(read(&old.into_bytes().unwrap(), 1).unwrap(), plain);
 
-        let floor = Floor::flat(Layer::new("floor"));
+        let flat = crate::Ground::flat().on(Layer::new("floor"));
+        let floor = Floor::of(Some(&flat)).unwrap();
         let (here, there) = (level.clone().hold(floor.clone()), read(&bytes, 4).unwrap());
         let (here, there) = (
             here.unwrap().built,

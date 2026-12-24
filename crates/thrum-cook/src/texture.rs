@@ -30,7 +30,7 @@ const VOLUME_HEADER: usize = 16;
 pub(crate) struct TextureMips {
     linear: bool,
     has_alpha: bool,
-    levels: Vec<(u32, u32, Vec<u8>)>,
+    pub(crate) levels: Vec<(u32, u32, Vec<u8>)>,
 }
 
 pub(crate) fn prepare_texture(
@@ -145,12 +145,6 @@ pub(crate) fn normal_mips(image: &image::RgbaImage) -> TextureMips {
 }
 
 impl TextureMips {
-    /// The texels of the largest mip.
-    #[cfg(test)]
-    pub(crate) fn first(&self) -> &[u8] {
-        &self.levels[0].2
-    }
-
     fn new(linear: bool, levels: Vec<(u32, u32, Vec<u8>)>) -> Self {
         let has_alpha = levels.iter().any(|level| {
             level

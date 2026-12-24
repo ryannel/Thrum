@@ -288,7 +288,7 @@ mod tests {
                 (Path::new(name), normal),
             ];
             let soil = cook(&pictures).expect("soil");
-            let first = |part| &soil.picture(part).first()[..4];
+            let first = |part| &soil.picture(part).levels[0].2[..4];
             assert_eq!(first(Part::Colour), [255, 0, 0, 118]);
             let [east, south, rough, open] = *first(Part::Shape) else {
                 panic!("four parts");

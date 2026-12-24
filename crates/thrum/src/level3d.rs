@@ -316,14 +316,6 @@ impl Floor {
         Ok(Self { land, layer })
     }
 
-    #[cfg(test)]
-    pub(crate) const fn flat(layer: Layer) -> Self {
-        Self {
-            land: None,
-            layer: Some(layer),
-        }
-    }
-
     /// Its collision, and what that is made from.
     fn solid(&self) -> Option<Solid> {
         let layer = self.layer?;
