@@ -14,11 +14,13 @@ and nothing in it. A new game draws a picture, for which this takes its turn on 
 import argparse
 from contextlib import contextmanager
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -75,15 +77,19 @@ class Account:
 
 
 @contextmanager
-def drawing():
-    """Hold the GPU for commands that draw, beside others that do."""
-    held = [] if "gpu" in device_lock.held() else device_lock.take("gpu", 3600)
-    if held is None:
-        sys.exit(device_lock.UNJUDGED)
+def drawing(timed=False):
+    """Hold the GPU for commands that draw, beside others that do, or alone for one that is timed."""
+    files = []
     try:
+        for name in device_lock.DEVICES if timed else ["gpu"]:
+            if name not in device_lock.held():
+                taken = device_lock.take(name, 3600, timed, 0 if files else device_lock.PATIENCE)
+                if taken is None:
+                    sys.exit(device_lock.UNJUDGED)
+                files += taken
         yield
     finally:
-        for file in held:
+        for file in files:
             file.close()
 
 
@@ -143,7 +149,7 @@ def rust_mirror(folder, address):
                     def text(path, value):
                         entry = tarfile.TarInfo(f"{name}/{path}")
                         entry.size = len(value)
-                        tar.addfile(entry, __import__("io").BytesIO(value.encode()))
+                        tar.addfile(entry, io.BytesIO(value.encode()))
                     listed = (rust / f"lib/rustlib/manifest-{component}").read_text()
                     text("rust-installer-version", "3")
                     text("components", inner + "\n")
@@ -196,7 +202,7 @@ def start(release, other):
     """From nothing to a picture, and what a person does next."""
     with person(release, other) as (account, downloads, version):
         account.type("cargo install thrum-cli")
-        with drawing():
+        with drawing(timed=True):
             started = time.time()
             print(account.type("thrum new starboard"))
         game = account.home / "starboard"
@@ -382,6 +388,8 @@ def main():
     parser.add_argument("case", choices=["start", "editor", "faults", "source"])
     parser.add_argument("--other", action="store_true", help=f"the account has only Rust {OTHER}")
     options = parser.parse_args()
+    # Stopped, it still deletes the account.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     release = options.release.resolve()
     if options.case in ("editor", "faults"):
         {"editor": editor, "faults": faults}[options.case](release)
