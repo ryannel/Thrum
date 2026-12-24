@@ -9,7 +9,7 @@ use serde::Deserialize;
 use thrum_asset::animation::{
     ActivityRecord, Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet,
     LookJoint, LoopLink, LoopRecord, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, MAX_JOINTS,
-    MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, MAX_POSE_ROWS, NAME_BYTES, NO_LOOP, Roll, Sole, StanceRecord,
+    MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, MAX_POSE_ROWS, NAME_BYTES, NO_LOOP, Sole, StanceRecord,
     pack_name,
 };
 use thrum_asset::{ContentHash, ProductBytes};
@@ -888,15 +888,6 @@ pub(crate) fn assemble(
             band_high: c.band[1],
         });
         parts.contacts.extend_from_slice(&c.contacts);
-        if !source.soles.is_empty() {
-            let step = source.steps.get(&c.clip.name);
-            let step = step.map(|step| match c.of {
-                Some(_) => reversed(step),
-                None => step.clone(),
-            });
-            let still = vec![Roll::default(); source.soles.len()];
-            parts.rolls.extend(step.map_or(still, |step| step.rolls));
-        }
         if rig {
             let then = index
                 .checked_sub(first_activity)

@@ -126,13 +126,16 @@ impl Stage {
                     && !state.tree.ancestors(*entity).any(walks)
             })
             .map(|(handle, entity, collider)| {
-                let ends = standing.ends::<Transform3d>(*handle, *entity);
+                let id = identity(*entity);
+                let now = standing.ends::<Transform3d>(*handle, *entity).now;
+                let cut = standing.cut(*entity);
                 let solid = Solid {
-                    id: identity(*entity),
+                    id,
                     layer: collider.layer(),
-                    now: ends.now,
-                    from: ends.from,
-                    cut: standing.cut(*entity),
+                    now,
+                    // The commit is over, so where it came from is known only here.
+                    from: last.solid(id).filter(|_| !cut).map_or(now, |last| last.now),
+                    cut,
                 };
                 (solid, collider)
             })

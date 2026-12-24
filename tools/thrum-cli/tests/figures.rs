@@ -1,5 +1,5 @@
-//! The template's person walks: cooked from its glTF, moved by a rule and read as a test reads it,
-//! with no window.
+//! People walk: cooked from their glTF, moved by a rule and read as a test reads them, with no
+//! window. They are the template's person and two with the traits of common free packs.
 use std::{collections::BTreeSet, sync::LazyLock};
 
 use thrum::{FigureLook, RulesModule, TestGame, prelude::*};
@@ -8,6 +8,9 @@ use thrum_cook::{CookConfig, Cooker, Durability, Quality};
 use thrum_test_support::Scratch;
 
 use rules::{Walk, Walker, yard};
+
+mod people;
+mod rides;
 
 pub(super) mod rules {
     use thrum::prelude::*;
@@ -27,6 +30,9 @@ pub(super) mod rules {
         /// Be elsewhere at once.
         #[bind(Key::H)]
         pub(crate) hop: Button,
+        /// Look ahead whichever way it goes.
+        #[bind(Key::G)]
+        pub(crate) aim: Button,
     }
 
     #[derive(Component, Default)]
@@ -69,7 +75,7 @@ pub(super) mod rules {
         tick: Tick,
     ) {
         let go = vec3(walk.go.x, 0, -walk.go.y);
-        if go != Vec3::ZERO {
+        if go != Vec3::ZERO && !walk.aim.held {
             at.face(go);
         }
         let run = vec3(walker.velocity.x, 0, walker.velocity.z);
@@ -89,7 +95,8 @@ pub(super) mod rules {
     }
 }
 
-/// The person that the third-person template brings, cooked once for every test.
+/// The person that the third-person template brings and those of `tests/fixtures/people`, cooked
+/// once for every test.
 struct Cooked {
     catalog: &'static str,
     store: &'static str,
@@ -100,11 +107,18 @@ static COOKED: LazyLock<Cooked> = LazyLock::new(|| {
     let scratch = Scratch::new("figures");
     let source = scratch.join("assets");
     std::fs::create_dir_all(&source).expect("an asset folder");
-    let person = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/templates/3d/assets/person.glb"
-    );
-    std::fs::copy(person, source.join("person.glb")).expect("the person");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let people = root.join("../../tests/fixtures/people");
+    for (from, to) in [
+        (root.join("templates/3d/assets"), "person.glb"),
+        (people.clone(), "mannequin.glb"),
+        (people.join("brawler"), "Brawler.glb"),
+        (people.join("brawler"), "Brawler.figure.ron"),
+        (people.join("brawler"), "Rig_Medium_General.glb"),
+        (people.join("brawler"), "Rig_Medium_MovementBasic.glb"),
+    ] {
+        std::fs::copy(from.join(to), source.join(to)).expect("a person");
+    }
     let store = scratch.join("store");
     let mut cooker = Cooker::open(CookConfig {
         source: source.clone(),
@@ -126,10 +140,14 @@ static COOKED: LazyLock<Cooked> = LazyLock::new(|| {
     }
 });
 
-pub(super) fn game() -> Game {
+/// The rules of a module of this program, with the people cooked.
+fn with_people(module: &'static str, path: &'static str) -> RulesModule {
     let build = (Some(COOKED.catalog), None, "figures", Some(COOKED.store));
-    let module = module_path!();
-    let rules = RulesModule::declared(module, "crate::figures::rules", None, None, build);
+    RulesModule::declared(module, path, None, None, build)
+}
+
+pub(super) fn game() -> Game {
+    let rules = with_people(module_path!(), "crate::figures::rules");
     Game::new("Yard").add(rules).scene(yard)
 }
 

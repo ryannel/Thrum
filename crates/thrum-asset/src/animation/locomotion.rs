@@ -273,17 +273,6 @@ pub struct Sole {
     pub toe_joint: u32,
 }
 
-/// When each point of a foot is on the ground in one loop. A point that never is has the same start
-/// and end.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
-pub struct Roll {
-    /// The heel's part of the cycle.
-    pub heel: Contact,
-    /// The ball's.
-    pub ball: Contact,
-}
-
 /// A joint that bends into a turn: its share of the body's bend and its limit in radians.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -433,8 +422,6 @@ pub struct LocomotionParts {
     pub forward: Option<[f32; 3]>,
     /// The points each leg's foot stands on, in leg order, or none when a foot is its joint.
     pub soles: Vec<Sole>,
-    /// For each loop, when those points are down, in leg order.
-    pub rolls: Vec<Roll>,
     /// The joints that keep the chest facing ahead while the hips turn under it, from the lowest.
     pub torso: Vec<u32>,
 }
@@ -459,7 +446,6 @@ pub struct LocomotionSet {
     activities: Option<Range<usize>>,
     forward: Option<[f32; 3]>,
     soles: Vec<Sole>,
-    rolls: Vec<Roll>,
     torso: Vec<u32>,
     /// Each set's idle and travelling gaits, slowest first; the default set first.
     sets: Vec<SetLoops>,
@@ -580,16 +566,12 @@ impl LocomotionSet {
             return Err(bad("locomotion forward"));
         }
         let soles = c.slice_or_empty::<Sole>(*b"SOLE")?.to_vec();
-        let rolls = c.slice_or_empty::<Roll>(*b"ROLL")?.to_vec();
         let torso = c.slice_or_empty::<u32>(*b"TRSO")?.to_vec();
         let finite = |point: &[f32; 3]| point.iter().all(|axis| axis.is_finite());
-        let within = |c: &Contact| (0.0..=1.0).contains(&c.start) && (0.0..=1.0).contains(&c.end);
         if !(soles.is_empty() || soles.len() == legs.len())
-            || rolls.len() != soles.len() * loops.len()
             || soles.iter().any(|sole| {
                 sole.toe_joint as usize >= joints || !finite(&sole.heel) || !finite(&sole.ball)
             })
-            || rolls.iter().any(|r| !within(&r.heel) || !within(&r.ball))
         {
             return Err(bad("locomotion soles"));
         }
@@ -639,7 +621,6 @@ impl LocomotionSet {
             activities,
             forward,
             soles,
-            rolls,
             torso,
             sets,
             travel,
@@ -742,7 +723,6 @@ impl LocomotionSet {
         ];
         if !parts.soles.is_empty() {
             sections.push(section(*b"SOLE", &parts.soles));
-            sections.push(section(*b"ROLL", &parts.rolls));
             sections.push(section(*b"TRSO", &parts.torso));
         }
         if let Some(forward) = &parts.forward {
@@ -762,13 +742,6 @@ impl LocomotionSet {
     #[must_use]
     pub fn soles(&self) -> &[Sole] {
         &self.soles
-    }
-
-    /// When the points of `leg`'s foot are down in loop `index`, for a set that has [`Self::soles`].
-    #[must_use]
-    pub fn roll(&self, index: usize, leg: usize) -> Roll {
-        let at = index * self.legs().len() + leg;
-        self.rolls.get(at).copied().unwrap_or_default()
     }
 
     /// The joints that keep the chest facing ahead while the hips turn under it, from the lowest.

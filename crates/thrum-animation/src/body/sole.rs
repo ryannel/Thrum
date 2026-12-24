@@ -12,6 +12,30 @@ use glam::Mat4;
 const SINK_SECONDS: f32 = 0.08;
 /// A foot goes over to its other point once that is this much lower, in metres at unit scale.
 const TIPS: f32 = 0.002;
+/// Ground this near a point of a foot is what it stands on, in metres at unit scale.
+pub(super) const MEETS: f32 = 0.02;
+
+/// The toes reach this far past the ball, as a share of the way from the heel to it.
+const TOES: f32 = 0.45;
+/// A foot that lands across the edge of a step moves up to this far along itself to stand better,
+/// as a share of the same.
+const SHIFTS: f32 = 0.6;
+/// Its ball is this far past the edge then, or its toes this far before it, as shares of the same.
+const PAST: f32 = 0.2;
+const BEFORE: f32 = 0.05;
+/// How much of it is on a step that it goes down from.
+const HANGS: f32 = 0.55;
+
+/// Where a swinging foot is going to land.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Landing {
+    /// Where the clip has the ankle land, over the world's floor.
+    pub(super) clip: Vec3,
+    /// How far from there it lands, to stand well on the ground's steps.
+    pub(super) shift: Vec3,
+    /// The ankle's height there.
+    pub(super) height: f32,
+}
 
 /// How a clip has one foot about its ankle.
 #[derive(Clone, Copy, Debug, Default)]
@@ -57,6 +81,69 @@ impl Body {
             _ => 0.0,
         };
         self.joint_over(locomotion, leg, floor.hit) - spare * self.scale
+    }
+
+    /// How far along itself `leg`'s foot, about to land with its ankle over `place`, has to move so
+    /// that it neither tips off the edge of a step nor has its toes in one.
+    pub(super) fn shift(
+        &self,
+        locomotion: &Locomotion,
+        leg: usize,
+        (place, turned): (Vec3, Quat),
+        top: f32,
+        ground: &Shared,
+    ) -> Vec3 {
+        let Some(points) = locomotion.sole(leg) else {
+            return Vec3::ZERO;
+        };
+        let [heel, ball] = points.map(|point| place + turned * (point * self.scale));
+        let along = (ball - heel).with_y(0.0);
+        let long = along.length();
+        if long < 1e-3 * self.scale {
+            return Vec3::ZERO;
+        }
+        let along = along / long;
+        // Shares of the way from the heel to the ball.
+        let height = |share: f32| {
+            let at = heel + along * (long * share);
+            ground.probe(at.x, at.z, top).map(|hit| hit.height)
+        };
+        let steep = |from: f32, to: f32, share: f32| {
+            (to - from).abs() > ground::FOOT_TILT_LIMIT.tan() * share * long
+        };
+        let (Some(back), Some(middle), Some(front)) =
+            (height(0.0), height(1.0), height(1.0 + TOES))
+        else {
+            return Vec3::ZERO;
+        };
+        let (mut near, mut far) = if steep(back, middle, 1.0) {
+            ((0.0, back), (1.0, middle))
+        } else if front > middle && steep(middle, front, TOES) {
+            ((1.0, middle), (1.0 + TOES, front))
+        } else {
+            return Vec3::ZERO;
+        };
+        let rises = far.1 > near.1;
+        for _ in 0..4 {
+            let share = 0.5 * (near.0 + far.0);
+            let Some(there) = height(share) else { break };
+            if (there - near.1).abs() < (there - far.1).abs() {
+                near = (share, there);
+            } else {
+                far = (share, there);
+            }
+        }
+        let edge = 0.5 * (near.0 + far.0);
+        let (ahead, behind) = if rises {
+            (edge + PAST - 1.0, 1.0 + TOES + BEFORE - edge)
+        } else {
+            (edge + BEFORE, HANGS - edge)
+        };
+        if ahead <= 0.0 || behind <= 0.0 {
+            return Vec3::ZERO;
+        }
+        let share = if ahead <= behind { ahead } else { -behind };
+        along * (long * share.clamp(-SHIFTS, SHIFTS))
     }
 
     /// The ground under the whole of `leg`'s foot whose ankle is over `place` on a body turned by
@@ -280,6 +367,11 @@ impl Plant {
                 ..Self::new(ankle, rolled, under, scale, tick)
             }
         })
+    }
+
+    /// Whether neither point is over an edge.
+    pub(super) fn whole(&self) -> bool {
+        self.bears == [true; 2]
     }
 
     pub(super) fn since(&self) -> u64 {

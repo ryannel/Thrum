@@ -6,7 +6,7 @@
 //! count as standing, and then stands until it is clearly away.
 
 use glam::Vec3;
-use thrum_asset::animation::{Contact, Roll};
+use thrum_asset::animation::Contact;
 
 /// The heel and the ball of one foot.
 pub(crate) type Points = [Vec3; 2];
@@ -29,11 +29,12 @@ pub(crate) enum Way {
 pub(crate) struct Step {
     /// When each foot is down on either of its points.
     pub(crate) contacts: Vec<Contact>,
-    pub(crate) rolls: Vec<Roll>,
     /// How far the ground goes by in one cycle: metres, or radians for a turn to the left.
     pub(crate) cover: f32,
     /// How far above the floor its feet stand.
     pub(crate) stands: f32,
+    /// The part of the cycle from one frame to the next.
+    pub(crate) frame: f32,
 }
 
 /// A point this near the floor may have come to stand, as a share of the leg's length.
@@ -154,6 +155,21 @@ impl Track<'_> {
                 }
             }
         }
+        // It comes down when it is near the floor, and has left it when it no longer is: what it
+        // wanders in between is the take's own trembling.
+        for back in [false, true] {
+            for step in 1..2 * count {
+                let frame = if back { 2 * count - 1 - step } else { step };
+                let from = if back { frame + 1 } else { frame - 1 };
+                let wraps = frame / count != from / count;
+                let alone = !down[from % count] || (wraps && self.once());
+                if alone
+                    && self.points[frame % count][leg][point].y > floor + NEAR * eased * self.leg
+                {
+                    down[frame % count] = false;
+                }
+            }
+        }
         down
     }
 }
@@ -244,12 +260,14 @@ pub(crate) fn find(points: &[Vec<Points>], way: Way, dt: f32, leg: f32) -> Resul
     let count = points.len();
     let legs = points.first().map_or(0, Vec::len);
     let once = track.once();
-    let mut step = Step::default();
+    let mut step = Step {
+        frame: share(1, count),
+        ..Step::default()
+    };
     let mut pace = track.pace(legs);
     // The ground's speed is known better once it is known who stands.
     for _ in 0..2 {
         step.contacts.clear();
-        step.rolls.clear();
         let mut speeds = Vec::new();
         let mut heights = Vec::new();
         for leg in 0..legs {
@@ -268,10 +286,6 @@ pub(crate) fn find(points: &[Vec<Points>], way: Way, dt: f32, leg: f32) -> Resul
                 return Err(leg);
             }
             step.contacts.push(contact(both, count, once));
-            step.rolls.push(Roll {
-                heel: contact(runs[0], count, once),
-                ball: contact(runs[1], count, once),
-            });
             for (point, run) in runs.into_iter().enumerate() {
                 for (step, frame) in run.into_iter().flat_map(|(first, length)| {
                     (first..first + length)
@@ -305,26 +319,19 @@ pub(crate) fn find(points: &[Vec<Points>], way: Way, dt: f32, leg: f32) -> Resul
 
 /// The same clip from its last frame to its first.
 pub(crate) fn reversed(step: &Step) -> Step {
+    // A foot that lifts has stood until the frame after its last, and backwards comes down on that.
     let back = |contact: Contact| {
         if contact.duty() >= 1.0 || contact.duty() <= 0.0 {
             contact
         } else {
             Contact {
-                start: (1.0 - contact.end).rem_euclid(1.0),
+                start: (1.0 - contact.end + step.frame).rem_euclid(1.0),
                 end: (1.0 - contact.start).rem_euclid(1.0),
             }
         }
     };
     Step {
         contacts: step.contacts.iter().copied().map(back).collect(),
-        rolls: step
-            .rolls
-            .iter()
-            .map(|roll| Roll {
-                heel: back(roll.heel),
-                ball: back(roll.ball),
-            })
-            .collect(),
         ..step.clone()
     }
 }
@@ -343,6 +350,7 @@ pub(crate) struct Slide {
 }
 
 /// How far each foot of a clip slides by itself, before anything holds it still: the worst of them.
+/// It stands on its lower point, as a body's foot does.
 pub(crate) fn slides(points: &[Vec<Points>], way: Way, dt: f32, step: &Step) -> Option<Slide> {
     let count = points.len();
     let track = Track {
@@ -352,58 +360,50 @@ pub(crate) fn slides(points: &[Vec<Points>], way: Way, dt: f32, step: &Step) -> 
         leg: 1.0,
     };
     let pace = step.cover / (dt * share(count, 1));
-    let phase = |frame: usize| (share(frame % count, count) + 1e-4) % 1.0;
     let mut worst: Option<Slide> = None;
-    for (leg, roll) in step.rolls.iter().enumerate() {
-        for (point, contact) in [roll.heel, roll.ball].into_iter().enumerate() {
-            // The ball bears it only once the heel is up.
-            let bears = |frame: usize| {
-                contact.down(phase(frame)) && (point == 0 || !roll.heel.down(phase(frame)))
-            };
-            let Some(up) = (0..count).find(|frame| !bears(*frame)) else {
-                continue;
-            };
-            let run: Vec<usize> = (up..up + count).filter(|frame| bears(*frame)).collect();
-            let mut off = vec![Vec3::ZERO];
-            for pair in run.windows(2) {
-                let ground = track.ground(points[pair[0] % count][leg][point]) * pace;
-                let after = track.velocities(pair[0] % count, leg, point)[1];
-                let drift = after.unwrap_or(ground) - ground;
-                off.push(off[off.len() - 1] + drift.with_y(0.0) * dt);
-            }
-            // Where it is for longest is where it stands.
-            let home = off[off.len() / 2];
-            let (index, far) =
-                off.iter()
-                    .map(|at| at.distance(home))
-                    .enumerate()
-                    .fold(
-                        (0, 0.0),
-                        |best, next| if next.1 > best.1 { next } else { best },
-                    );
-            if run.is_empty() || worst.is_some_and(|worst| worst.far >= far) {
-                continue;
-            }
-            let landing = index < off.len() / 2;
-            let settled = |at: &Vec3| at.distance(home) < far * 0.3;
-            let ends = if landing {
-                [0, off.iter().position(settled).unwrap_or(1)]
-            } else {
-                let last = off.iter().rposition(settled).unwrap_or(0);
-                [last, off.len() - 1]
-            };
-            let second = |index: usize| {
-                let frame = run[index.min(run.len() - 1)];
-                share(frame % count, 1) * dt
-            };
-            worst = Some(Slide {
-                leg,
-                far,
-                from: second(ends[0]),
-                to: second(ends[1]),
-                landing,
-            });
+    for (leg, contact) in step.contacts.iter().enumerate() {
+        let down = |frame: &usize| contact.down((share(frame % count, count) + 1e-4) % 1.0);
+        let up = (0..count).find(|frame| !down(frame)).unwrap_or(0);
+        let run: Vec<usize> = (up..up + count).filter(down).collect();
+        let mut off = vec![Vec3::ZERO];
+        for pair in run.windows(2) {
+            let frame = pair[0] % count;
+            let [heel, ball] = points[frame][leg];
+            let point = usize::from(ball.y < heel.y);
+            let ground = track.ground(points[frame][leg][point]) * pace;
+            let after = track.velocities(frame, leg, point)[1];
+            let drift = after.unwrap_or(ground) - ground;
+            off.push(off[off.len() - 1] + drift.with_y(0.0) * dt);
         }
+        // Where it is for longest is where it stands.
+        let home = off[off.len() / 2];
+        let (index, far) =
+            off.iter()
+                .map(|at| at.distance(home))
+                .enumerate()
+                .fold(
+                    (0, 0.0),
+                    |best, next| if next.1 > best.1 { next } else { best },
+                );
+        if run.is_empty() || worst.is_some_and(|worst| worst.far >= far) {
+            continue;
+        }
+        let landing = index < off.len() / 2;
+        let settled = |at: &Vec3| at.distance(home) < far * 0.3;
+        let ends = if landing {
+            [0, off.iter().position(settled).unwrap_or(1)]
+        } else {
+            let last = off.iter().rposition(settled).unwrap_or(0);
+            [last, off.len() - 1]
+        };
+        let second = |index: usize| share(run[index.min(run.len() - 1)] % count, 1) * dt;
+        worst = Some(Slide {
+            leg,
+            far,
+            from: second(ends[0]),
+            to: second(ends[1]),
+            landing,
+        });
     }
     worst
 }
