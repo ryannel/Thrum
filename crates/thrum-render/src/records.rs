@@ -256,6 +256,8 @@ records! {
     ReconstructionParams { inverse: Matrix, previous_view: Matrix, view: Matrix, state: [f32; 4], jitter: [f32; 4], previous_extent: [f32; 4] }
     // One lane for each local light: where its map was traced from, and the map, or -1 for none.
     LampMaps { lamps: [[f32; 4]; 256] }
+    // The same with the maps behind them, each texel the distance to what the lamp meets there.
+    DrawnLampMaps { lamps: [[f32; 4]; 256], distances: [[f32; 65536]; 32] }
     // `count.x` maps, each a place and reach, then the three axes of the lamp's own body, the first
     // with the map's layer beside it.
     LampMapRefresh { count: [u32; 4], maps: [[[f32; 4]; 4]; 32] }
@@ -314,7 +316,7 @@ pub fn layouts() -> Vec<RecordLayout> {
         layout!(crate::atmosphere::overlay::ReflectionTags, "ReflectionTags", tags),
         layout!(crate::synthetic::probe_volume::math::CascadeGpu, "ProbeCascade", origin_cell, spacing, prev_origin_cell, reset),
         layout!(crate::synthetic::probe_volume::math::ProbeVolumeConfig, "ProbeVolumeConfig", cascades, dims_frame, schedule, params, ray_rot_x, ray_rot_y, ray_rot_z),
-        layout!(crate::synthetic::probe_volume::math::ProbeState, "ProbeState", offset, state),
+        layout!(crate::synthetic::probe_volume::math::ProbeState, "ProbeState", offset, state, seen),
         layout!(crate::synthetic::raytrace::batch::RayBatchRequest, "RayBatchRequest", origin, reach, direction, flags),
         layout!(crate::synthetic::raytrace::batch::RayBatchResult, "RayBatchResult", radiance, distance, hit_kind, padding0 as "_pad0", padding1 as "_pad1", padding2 as "_pad2"),
         layout!(crate::synthetic::screen_reflection::ScreenReflectionFrame, "ScreenReflectionFrame", kept_view_proj, kept_inv_view_proj, current_to_previous, extent_phase_valid, drawn_tile_row, params, pixel),

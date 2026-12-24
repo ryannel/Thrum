@@ -43,5 +43,5 @@ fn fold(@builtin(global_invocation_id) id: vec3<u32>) {
     let corner = vec2<i32>(vec2(tile%columns,tile/columns))*side;
     let near = nearness(corner,side,vec2(across.x*0.5+0.5,0.5-across.y*0.5)*f32(side));
     let away = select(LAMP_CLEAR,row[2].w/max(near*ahead,1e-12),near > 0.0);
-    maps.distances[(u32(row[1].w)*LAMP_MAP_TEXELS+id.y)*LAMP_MAP_TEXELS+id.x] = away;
+    maps.distances[u32(row[1].w)][id.y*LAMP_MAP_TEXELS+id.x] = away;
 }

@@ -12,7 +12,7 @@ struct LampMapRefresh {
 // device has no uniform or image left for them.
 struct DrawnLampMaps {
     lamps: array<vec4<f32>,256>,
-    distances: array<f32>,
+    distances: array<array<f32,65536>,32>,
 }
 
 // The octahedral map round a lamp: every direction from it on one square, with a gutter that

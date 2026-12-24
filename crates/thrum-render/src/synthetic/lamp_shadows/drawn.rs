@@ -20,7 +20,7 @@ use crate::graph::{
     PipelineKey, ResourceDescriptor, ResourceId, ResourceScope,
 };
 use crate::pass_key::{PassKey, PipelineRole};
-use crate::records::{LampMapRefresh, LampMaps, ShadowView};
+use crate::records::{DrawnLampMaps, LampMapRefresh, ShadowView};
 use crate::runtime::{ComputePipeline, DeviceSite, RenderPipeline};
 
 /// The image all the faces are drawn in. It holds the faces of eight lamps at the size that makes
@@ -518,8 +518,7 @@ fn face_matrix(lamp: &[[f32; 4]; 4], face: usize) -> Mat4 {
 
 const FACES_USAGE: wgpu::TextureUsages =
     wgpu::TextureUsages::RENDER_ATTACHMENT.union(wgpu::TextureUsages::TEXTURE_BINDING);
-pub(super) const MAP_BYTES: u64 =
-    size_of::<LampMaps>() as u64 + MAPS as u64 * SIDE as u64 * SIDE as u64 * 4;
+pub(super) const MAP_BYTES: u64 = size_of::<DrawnLampMaps>() as u64;
 
 /// The graph's names for the faces and what draws them.
 pub(in crate::synthetic) struct DrawnReads<'a> {

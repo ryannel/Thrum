@@ -483,7 +483,7 @@ impl fmt::Display for ResolvedLook {
         let bounce = self.global_illumination;
         match bounce.method {
             None if bounce.fallback.is_some() => {
-                write!(f, ", bounced light off ({NO_IMAGE_LEFT})")?
+                write!(f, ", bounced light off ({NO_IMAGE_LEFT})")?;
             }
             None => f.write_str(", bounced light off")?,
             Some(method) => {
