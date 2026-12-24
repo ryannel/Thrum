@@ -21,6 +21,8 @@ pub fn court(scene: &mut Scene) {
     scene.each_frame(cloaks);
     scene.each_frame(display);
     scene.each_frame(sounds);
+    // Escape, a pad's menu button or the button on a phone pauses, with the player's options.
+    scene.pause_menu(PauseMenu::new());
 }
 
 /// The thief wears the night, and the guards their coats.
