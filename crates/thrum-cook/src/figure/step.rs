@@ -107,8 +107,7 @@ impl Track<'_> {
         for leg in 0..legs {
             let floor = self.floor(leg);
             for (frame, feet) in self.points.iter().enumerate() {
-                for point in 0..2 {
-                    let at = feet[leg][point];
+                for (point, &at) in feet[leg].iter().enumerate() {
                     let along = self.ground(at);
                     if at.y > floor + FAR * self.leg || along.length_squared() < 1e-8 {
                         continue;
@@ -265,6 +264,7 @@ pub(crate) fn find(points: &[Vec<Points>], way: Way, dt: f32, leg: f32) -> Resul
         ..Step::default()
     };
     let mut pace = track.pace(legs);
+    let place = |frame: usize, leg: usize, point: usize| points[frame][leg][point];
     // The ground's speed is known better once it is known who stands.
     for _ in 0..2 {
         step.contacts.clear();
@@ -293,7 +293,7 @@ pub(crate) fn find(points: &[Vec<Points>], way: Way, dt: f32, leg: f32) -> Resul
                         .map(move |(step, frame)| (length - step, frame))
                 }) {
                     let frame = frame % count;
-                    let at = points[frame][leg][point];
+                    let at = place(frame, leg, point);
                     let along = track.ground(at);
                     heights.push(at.y);
                     // What it does after its last frame is no standing.

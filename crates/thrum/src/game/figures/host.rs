@@ -628,7 +628,7 @@ impl Walker {
             };
             // What it stands on is on its way too.
             let to_go = self.stage.still_to_go(on, alpha);
-            let points = self.body.soles(&self.rig, leg, &self.pose);
+            let points = Body::soles(&self.rig, leg, &self.pose);
             let points = points.map(|at| to_go.transform_point3(turned.transform_point3(at)));
             self.soles.push(Some(points));
             let own = self.stage.frame(on).inverse();

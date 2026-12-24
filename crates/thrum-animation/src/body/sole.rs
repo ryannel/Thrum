@@ -128,7 +128,7 @@ impl Body {
         };
         let rises = far.1 > near.1;
         for _ in 0..4 {
-            let share = 0.5 * (near.0 + far.0);
+            let share = f32::midpoint(near.0, far.0);
             let Some(there) = height(share) else { break };
             if (there - near.1).abs() < (there - far.1).abs() {
                 near = (share, there);
@@ -136,7 +136,7 @@ impl Body {
                 far = (share, there);
             }
         }
-        let edge = 0.5 * (near.0 + far.0);
+        let edge = f32::midpoint(near.0, far.0);
         let (ahead, behind) = if rises {
             (edge + PAST - 1.0, 1.0 + TOES + BEFORE - edge)
         } else {
@@ -196,7 +196,7 @@ impl Body {
         }
         let side = along.cross(Vec3::Y);
         let across = |hit: GroundHit| hit.normal.dot(side) / hit.normal.y.max(0.2);
-        let across = 0.5 * (across(low) + across(high));
+        let across = f32::midpoint(across(low), across(high));
         Some(Floor::whole(GroundHit {
             height: low.height + slope * (place - heel).dot(along),
             normal: (Vec3::Y - along * slope + side * across).normalize(),

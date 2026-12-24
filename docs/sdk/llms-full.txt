@@ -4477,6 +4477,8 @@ The walking rule says nothing to the figure. It sees where the body went and wha
   the same in a match, in a replay and in a test, and none of its steps are saved or sent.
 - **Say what it stands on.** `Figure::new()` stands on the level and on every entity's collider except
   sensors and other figures. `.on((GROUND, BRIDGE))` names up to four layers instead.
+- **Have a crowd if you want one.** A figure costs about 15 microseconds a picture on an M3 Max, and 200 of
+  them 3 milliseconds. In Chrome it is about twice that. A [cloak](cloth.md) costs more than ten figures.
 - **Change its size while it stands.** A new `scale` on the entity, or a new `Figure`, starts the body
   again from its idle. One that grows at every tick glides with its legs still.
 

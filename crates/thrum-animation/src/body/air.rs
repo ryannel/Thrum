@@ -37,12 +37,11 @@ impl Flight {
             return (Self::Down, next);
         }
         let flight = match (next.support, self) {
-            (Support::Held, _) => Self::Down,
             (Support::Air, _) if rise > 0.0 => Self::Rises,
             (Support::Air, _) => Self::Falls,
             (Support::Ground, Self::Rises | Self::Falls) if slow => Self::Lands,
             (Support::Ground, Self::Lands) if slow && !done => Self::Lands,
-            (Support::Ground, _) => Self::Down,
+            (Support::Ground | Support::Held, _) => Self::Down,
         };
         let has = |label: &Label| locomotion.activity_for(Some(*label)).is_some();
         let clip = match flight {
@@ -82,7 +81,10 @@ impl Body {
             }
             sample(locomotion, to, phase, new);
             new.globals(locomotion.parents());
-            let joints = set.legs().iter().flat_map(|leg| leg.chain());
+            let joints = set
+                .legs()
+                .iter()
+                .flat_map(thrum_asset::animation::Leg::chain);
             let apart = joints.map(|&joint| {
                 let joint = joint as usize;
                 old.model_position(joint)

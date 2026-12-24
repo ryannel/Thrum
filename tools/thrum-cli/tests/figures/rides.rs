@@ -88,21 +88,23 @@ pub(super) mod works {
         }
     }
 
+    type Mounted<'w> = (
+        Entity,
+        &'w mut Transform3d,
+        &'w mut Rider,
+        &'w mut Order,
+        &'w mut Figure,
+        &'w Collider3d,
+    );
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "a rule takes its parameters so"
+    )]
     fn ride(
         space: Space3d<'_>,
         decks: Query<'_, (&Transform3d, &Deck)>,
-        mut riders: Query<
-            '_,
-            (
-                Entity,
-                &mut Transform3d,
-                &mut Rider,
-                &mut Order,
-                &mut Figure,
-                &Collider3d,
-            ),
-            Without<Deck>,
-        >,
+        mut riders: Query<'_, Mounted<'_>, Without<Deck>>,
         tick: Tick,
     ) {
         for (me, at, rider, order, figure, shape) in &mut riders {

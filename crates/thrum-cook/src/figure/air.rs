@@ -18,20 +18,20 @@ const TOUCH: f32 = 0.05;
 const LEAST: usize = 3;
 
 /// The names that a body asks for these by.
-pub(super) const NAMES: [(fn(Use) -> bool, &str, &str); 4] = [
-    (|kind| matches!(kind, Use::Jump), "jump", "once"),
-    (|kind| matches!(kind, Use::Fall), "fall", "loop"),
-    (|kind| matches!(kind, Use::Land), "land", "once"),
-    (|kind| matches!(kind, Use::Climb), "climb", "climb"),
+const NAMES: [(Use, &str, &str); 4] = [
+    (Use::Jump, "jump", "once"),
+    (Use::Fall, "fall", "loop"),
+    (Use::Land, "land", "once"),
+    (Use::Climb, "climb", "climb"),
 ];
 
 /// What a set has of them.
 pub(super) fn activities(used: &[Used<'_, '_>]) -> Vec<SourceActivity> {
-    let clip = |wanted: fn(Use) -> bool| {
-        let clip = used.iter().find(|used| wanted(used.kind));
+    let clip = |wanted: Use| {
+        let clip = used.iter().find(|used| used.kind == wanted);
         clip.map(Used::name)
     };
-    let falls = clip(NAMES[1].0);
+    let falls = clip(Use::Fall);
     NAMES
         .iter()
         .filter_map(|(wanted, name, play)| {

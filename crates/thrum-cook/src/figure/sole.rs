@@ -99,7 +99,7 @@ pub(crate) fn find(
                 (least.min(*at), most.max(*at))
             });
         let middle = if least <= most {
-            0.5 * (least + most)
+            f32::midpoint(least, most)
         } else {
             0.0
         };
@@ -111,7 +111,7 @@ pub(crate) fn find(
         toe_joint: u32::try_from(toe).unwrap_or(0),
     };
     if one || fore - back < HOOF * length {
-        let point = under(0.5 * (back + fore));
+        let point = under(f32::midpoint(back, fore));
         return whole(point, point, foot);
     }
     let heel = under(back);

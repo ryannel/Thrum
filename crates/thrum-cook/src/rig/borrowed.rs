@@ -5,7 +5,7 @@
 //! more or less as the model's legs are longer or shorter.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use glam::{Mat4, Quat, Vec3};
 
@@ -138,7 +138,7 @@ pub(crate) fn borrow(
         })?;
         let (lender, _) = crate::mesh::open(&root.join(&found))?;
         for animation in lender.animations() {
-            let name = animation.name().map(str::trim).unwrap_or_default();
+            let name = animation.name().map_or("", str::trim);
             let known = clips.iter().any(|clip: &ClipName| clip.name == name);
             if !name.is_empty() && !known {
                 clips.push(ClipName {
@@ -224,7 +224,7 @@ pub(super) fn lenders(
 impl Lender {
     /// The file at `path` for the model of `document`, or how their skeletons differ.
     fn open(
-        path: &PathBuf,
+        path: &Path,
         document: &gltf::Gltf,
         layout: &Layout,
     ) -> Result<Result<Self, Vec<String>>, CookError> {

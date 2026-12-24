@@ -247,6 +247,8 @@ Records are from `git show c719b002b^:docs/plans/ANIMATION/LOG.md` (11 and 14 De
 | A crowd that walks in circles, release build on the Mac, with 1, 50 and 200 people of 67 joints | 14 µs, 0.65 ms and 2.6 ms a tick and picture | Slices 2 and 3, 24 December, processor time of the thread, load 20 to 40 |
 | The same with people of 24 joints | 16 µs, 0.43 ms and 1.8 ms | The same |
 | The same with the template's person and her cloak | 0.2 ms, 12 ms and 49 ms, nearly all of it the cloak | The same |
+| All processor work of a picture in headless Chrome, 1, 50 and 200 people of 67 joints | 1.4, 3.3 and 6.1 ms | The same day, `thrum mcp`'s `host.wall_ns`, load 56 to 65 |
+| The same with cloaks, which follow the bones on small figures | 1.7, 15.6 and 20.2 ms | The same day, load 45 to 55 |
 
 A foot that stands asks for no ground, which is most of what a person cost before. The SDK builds no pose texture, so small figures use `MidPose` on
 the processor. Mac, iPhone and Chrome run the same code and clips. The windowless match host carries `Figure` as data and loads no clips.
