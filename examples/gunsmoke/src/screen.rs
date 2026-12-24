@@ -37,14 +37,14 @@ pub(crate) fn shots(shots: Events<'_, Shot>, mut draw: Draw3d<'_>) {
     }
 }
 
-/// The scrapes that the crate's two far corners leave on the floor.
+/// Two scrapes along the floor, a little before the crate, that go to and fro with it.
 pub(crate) fn scrapes(crates: Query<'_, Entity, With<Crate>>, mut draw: Draw3d<'_>) {
     for slid in &crates {
         for (key, side) in [(0, -0.5), (1, 0.5)] {
-            draw.trail(Spot3d::on(slid, [side, -0.6, 0.5]))
+            draw.trail(Spot3d::on(slid, [side, -0.6, 1.6]))
                 .key(key)
                 .flat()
-                .width(0.16)
+                .width(0.2)
                 .lasting(seconds(5))
                 .color(Color::rgba(0.75, 0.7, 0.6, 0.9));
         }
