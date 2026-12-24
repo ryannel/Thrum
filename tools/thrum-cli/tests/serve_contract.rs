@@ -471,15 +471,16 @@ fn contract_hosts_keep_saves_in_memory_beside_a_hand_run_folder() {
     peer.seated();
     assert!(!peer.offers_continue(), "an empty folder has no checkpoint");
     assert_eq!(peer.start(), (1, 1));
+    // A save is written beside its name and then given it.
+    let names = |files: &[(String, _)]| files.iter().map(|(name, _)| name.clone()).collect();
     thrum_test_support::wait::until("the hand-run host saves", STOP, || {
-        // A save is written beside its name and then given it.
-        let written = |(name, _): &(String, _)| name.ends_with(".save");
-        (folder.files().iter().filter(|file| written(file)).count() == 2).then_some(())
+        let names: Vec<_> = names(&folder.files());
+        (names == ["auto.save", "tally.save"]).then_some(())
     });
     drop(peer);
     drop(by_hand);
     let saved = folder.files();
-    let names: Vec<_> = saved.iter().map(|(name, _)| name.as_str()).collect();
+    let names: Vec<_> = names(&saved);
     assert_eq!(names, ["auto.save", "tally.save"]);
 
     // Two contract hosts at once, then a third on the port the first held. Each offers Start
