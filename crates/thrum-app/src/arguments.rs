@@ -5,7 +5,10 @@
 //! opens a window, a device or a sound: one it does not take is refused by name, and `--help`
 //! prints the list.
 
-use std::{ffi::OsString, fmt::Write as _};
+use std::{
+    ffi::{OsStr, OsString},
+    fmt::Write as _,
+};
 
 /// One argument a program takes after its own name.
 #[derive(Clone, Copy, Debug)]
@@ -64,7 +67,7 @@ pub fn read(
         if name == "--" {
             break;
         }
-        if matches!(name.as_ref(), "--help" | "-h") {
+        if asks_for_help(&word) {
             return Err(Stop::Help(help(program, takes, notes)));
         }
         // Finder, Xcode and `open` hand a program settings of AppKit's own.
@@ -87,26 +90,47 @@ pub fn read(
                 cause: format!("it needs its value, {}", argument.value),
             });
         };
+        // Somebody who wonders what goes there, and not a file of that name.
+        if asks_for_help(&value) {
+            return Err(Stop::Help(help(program, takes, notes)));
+        }
         read.push((argument.name, value));
     }
     Ok(read)
 }
 
+fn asks_for_help(word: &OsStr) -> bool {
+    word == "--help" || word == "-h"
+}
+
+/// How much of the names every argument of a program begins with, such as `--thrum-`.
+fn shared(takes: &[Argument]) -> usize {
+    let Some((first, rest)) = takes.split_first().filter(|(_, rest)| !rest.is_empty()) else {
+        return 0;
+    };
+    let same = rest.iter().map(|argument| alike(first.name, argument.name));
+    let same = same.min().unwrap_or(0);
+    first.name[..same].rfind('-').map_or(0, |dash| dash + 1)
+}
+
+/// How many bytes two names begin with alike.
+fn alike(a: &str, b: &str) -> usize {
+    a.bytes().zip(b.bytes()).take_while(|(a, b)| a == b).count()
+}
+
 fn unknown(program: &str, takes: &[Argument], name: &str) -> String {
-    // `--scene` for `--thrum-scene`, or else the one that starts most alike.
+    // `--scene` for `--thrum-scene`, or else the one that goes on most alike after what they share.
     let stem = name.trim_start_matches('-');
     let ending = |argument: &&Argument| {
         let before = argument.name.strip_suffix(stem);
         !stem.is_empty() && before.is_some_and(|before| before.ends_with('-'))
     };
-    let alike = |argument: &&Argument| {
-        let same = argument.name.bytes().zip(name.bytes());
-        same.take_while(|(a, b)| a == b).count()
-    };
+    let shared = shared(takes);
+    let own = name.get(shared..).unwrap_or_default();
+    let same = |argument: &&Argument| alike(&argument.name[shared..], own);
     let nearest = takes.iter().find(ending).or_else(|| {
-        let nearest = takes.iter().max_by_key(alike);
-        // `--` alone says nothing.
-        nearest.filter(|argument| alike(argument) > 2 && alike(argument) * 2 > name.len())
+        let nearest = takes.iter().rev().max_by_key(same);
+        nearest.filter(|argument| same(argument) >= 2 && same(argument) * 3 > own.len())
     });
     let mut cause = format!("{program} takes no such argument, so it was not started. ");
     if let Some(nearest) = nearest {
@@ -136,14 +160,24 @@ fn help(program: &str, takes: &[Argument], notes: &[&str]) -> String {
     text
 }
 
-/// Go on only if this process was started with what the program takes. Otherwise print the help and
-/// end well, or name what was refused and end with 2.
+/// End this process as `stop` says: with the help and well, or with what was refused and 2.
 #[cfg(target_os = "macos")]
 #[expect(
     clippy::print_stdout,
     clippy::print_stderr,
     reason = "the program answers whoever started it"
 )]
+pub fn end(program: &str, stop: &Stop) -> ! {
+    if let Stop::Help(text) = stop {
+        print!("{text}");
+        std::process::exit(0);
+    }
+    eprintln!("{program}: {stop}");
+    std::process::exit(2);
+}
+
+/// Go on only if this process was started with what the program takes.
+#[cfg(target_os = "macos")]
 pub(crate) fn admit(config: &crate::Config, notes: &[&str]) {
     let Some(takes) = config.arguments else {
         return;
@@ -155,16 +189,8 @@ pub(crate) fn admit(config: &crate::Config, notes: &[&str]) {
     let notes: Vec<_> = std::iter::once(frames.as_str())
         .chain(notes.iter().copied())
         .collect();
-    match read(config.name, takes, &notes, std::env::args_os().skip(1)) {
-        Ok(_) => {}
-        Err(Stop::Help(text)) => {
-            print!("{text}");
-            std::process::exit(0);
-        }
-        Err(refused @ Stop::Refused { .. }) => {
-            eprintln!("{}: {refused}", config.name);
-            std::process::exit(2);
-        }
+    if let Err(stop) = read(config.name, takes, &notes, std::env::args_os().skip(1)) {
+        end(config.name, &stop);
     }
 }
 
@@ -218,10 +244,44 @@ mod tests {
     }
 
     #[test]
+    fn a_shared_start_is_not_what_makes_two_arguments_alike() {
+        let takes = [
+            "--thrum-scene",
+            "--thrum-shot-size",
+            "--thrum-window-witness",
+        ]
+        .map(|name| Argument {
+            name,
+            value: "<value>",
+            says: "",
+        });
+        let told = |word: &str| {
+            let refused = read("yard", &takes, &[], [OsString::from(word)]);
+            refused.expect_err(word).to_string()
+        };
+        for word in ["--thrum-nope", "--thrum-host", "--thrum-"] {
+            assert!(!told(word).contains("nearest"), "{}", told(word));
+        }
+        for (word, nearest) in [
+            ("--thrum-scnee", "--thrum-scene"),
+            ("--scene", "--thrum-scene"),
+            ("--thrum-shot-siez", "--thrum-shot-size"),
+            ("--thrum-window", "--thrum-window-witness"),
+        ] {
+            let told = told(word);
+            assert!(told.contains(&format!("nearest is {nearest}.")), "{told}");
+        }
+    }
+
+    #[test]
     fn help_lists_what_the_program_takes() {
-        for word in ["--help", "-h"] {
-            let Err(Stop::Help(text)) = given(&["--scene", "Room", word]) else {
-                panic!("{word} is not help");
+        for words in [
+            &["--scene", "Room", "--help"][..],
+            &["-h"],
+            &["--record", "--help"],
+        ] {
+            let Err(Stop::Help(text)) = given(words) else {
+                panic!("{words:?} is not help");
             };
             for part in [
                 "yard opens its window",

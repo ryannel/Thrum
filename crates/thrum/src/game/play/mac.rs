@@ -5,7 +5,7 @@ use std::{
 };
 
 use thrum_app::{
-    arguments::{self, Given, Stop},
+    arguments::{self, Given},
     offscreen::{Offscreen, open_device},
 };
 use thrum_render::capabilities::OpenedDevice;
@@ -21,7 +21,7 @@ pub(super) mod host_dylib;
 mod launch_arguments;
 mod pad;
 use crate::{Error, Result};
-use launch_arguments::{ARGUMENTS, TOOL};
+use launch_arguments::{ARGUMENTS, TOOL, left_out};
 
 pub(super) fn measure(
     game: Game,
@@ -84,9 +84,7 @@ pub(super) fn measure(
 
 /// Play a checked game, once what its program was started with is something it takes.
 pub(super) fn launch(game: Game) -> Result {
-    let Some(options) = LaunchOptions::read()? else {
-        return Ok(());
-    };
+    let options = LaunchOptions::read()?;
     game.__require_rules_pass()?;
     launch_with_options(game, options)
 }
@@ -428,24 +426,16 @@ impl LaunchOptions {
         self.shot_size.unwrap_or([960, 540])
     }
 
-    /// Read what the program was started with, before it opens anything. `None` is a program that
-    /// was asked what it takes and has said it.
-    #[expect(
-        clippy::print_stdout,
-        reason = "the program answers whoever asked for its arguments"
-    )]
-    fn read() -> Result<Option<Self>> {
+    /// Read what the program was started with, before it opens anything. One that was asked what it
+    /// takes, or given what it doesn't, says so and ends here.
+    fn read() -> Result<Self> {
         let program = std::env::current_exe().ok();
         let program = program.as_deref().and_then(Path::file_name);
         let program = program.map_or("this game".into(), |name| name.to_string_lossy());
-        match arguments::read(&program, ARGUMENTS, &[TOOL], std::env::args_os().skip(1)) {
-            Ok(given) => Self::of(given).map(Some),
-            Err(Stop::Help(text)) => {
-                print!("{text}");
-                Ok(None)
-            }
-            Err(Stop::Refused { argument, cause }) => Err(Error::invalid(argument, cause)),
-        }
+        let given = std::env::args_os().skip(1);
+        let given = arguments::read(&program, ARGUMENTS, &[TOOL], given)
+            .unwrap_or_else(|stop| arguments::end(&program, &left_out(stop)));
+        Self::of(given)
     }
 
     fn of(given: Vec<Given>) -> Result<Self> {
@@ -698,7 +688,9 @@ pub(super) fn wait_frames<G: thrum_app::Game>(
 
 #[cfg(test)]
 mod tests {
-    use super::{ARGUMENTS, LaunchOptions};
+    use thrum_app::arguments::{self, Stop};
+
+    use super::{ARGUMENTS, LaunchOptions, left_out};
 
     #[test]
     fn a_game_reads_every_argument_that_its_help_lists() {
@@ -722,5 +714,29 @@ mod tests {
                 assert_eq!(refused, None, "{}", argument.name);
             }
         }
+    }
+
+    #[test]
+    fn an_argument_that_this_build_left_out_names_the_feature_it_needs() {
+        let refused = |name: &str| {
+            let read = arguments::read("yard", ARGUMENTS, &[], [name.into(), "x".into()]);
+            read.err().map(|stop| left_out(stop).to_string())
+        };
+        assert!(!refused("--thrum-hots").unwrap().contains("feature"));
+        for (name, feature, has) in [
+            ("--thrum-host", "multiplayer", cfg!(feature = "multiplayer")),
+            ("--thrum-sound-tap", "sound", cfg!(feature = "sound")),
+        ] {
+            let said = refused(name);
+            assert_eq!(said.is_none(), has, "{said:?}");
+            if let Some(said) = said {
+                assert!(
+                    said.contains(&format!("without its {feature} feature")),
+                    "{said}"
+                );
+            }
+        }
+        let help = Stop::Help("text".into());
+        assert_eq!(left_out(help), Stop::Help("text".into()));
     }
 }

@@ -1,17 +1,20 @@
 //! Every argument that a game's own program takes. The tool passes them; `--help` lists them.
 
-use thrum_app::arguments::Argument;
+use thrum_app::arguments::{Argument, Stop};
 
 /// What `--help` says after the list.
 pub(super) const TOOL: &str = "`thrum run` builds the game and passes these for you. `thrum shot picture.png` draws a picture and \
 opens no window. What follows a lone -- is left for the game's own code to read.";
 
 macro_rules! arguments {
-    ($($(#[$when:meta])* $name:literal $value:literal: $says:literal;)+) => {
+    ($($([$feature:literal])? $name:literal $value:literal: $says:literal;)+) => {
         pub(super) const ARGUMENTS: &[Argument] = &[$(
-            $(#[$when])*
+            $(#[cfg(feature = $feature)])?
             Argument { name: $name, value: $value, says: $says },
         )+];
+
+        /// The arguments of the parts of the engine that a build can leave out, with the part.
+        const PARTS: &[(&str, &str)] = &[$($(($name, $feature),)?)+];
     };
 }
 
@@ -29,29 +32,38 @@ arguments! {
     "--thrum-replay-start" "<tick>": "Start a kept run at this tick.";
     "--thrum-slot-directory" "<folder>": "Keep saves, settings and controls here.";
     "--thrum-costs" "<file.json>": "Record what each picture cost. Opens no window.";
-    #[cfg(feature = "multiplayer")]
-    "--thrum-host" "<address>": "Host a match on this address, such as 127.0.0.1:0.";
-    #[cfg(feature = "multiplayer")]
-    "--thrum-join" "<ticket>": "Join a match.";
-    #[cfg(feature = "sound")]
-    "--thrum-sound-tap" "<file.wav>": "Write the mix there and play nothing.";
-    #[cfg(feature = "sound")]
-    "--thrum-sound-tap-seconds" "<seconds>": "How much of the mix to write.";
+    ["multiplayer"] "--thrum-host" "<address>": "Host a match on this address, such as 127.0.0.1:0.";
+    ["multiplayer"] "--thrum-join" "<ticket>": "Join a match.";
+    ["sound"] "--thrum-sound-tap" "<file.wav>": "Write the mix there and play nothing.";
+    ["sound"] "--thrum-sound-tap-seconds" "<seconds>": "How much of the mix to write.";
     "--thrum-entry-in" "<file>": "Enter the scene a stopped game was in.";
     "--thrum-entry-out" "<file>": "Keep the scene being played for the next start.";
-    #[cfg(feature = "dev")]
-    "--thrum-dev-session" "<offscreen|mac-metal>": "Start paused for a tool.";
-    #[cfg(feature = "dev")]
-    "--thrum-dev-link" "<address>": "Answer the tools that listen there.";
-    #[cfg(feature = "dev")]
-    "--thrum-check-candidate" "<receipt>": "Start without a device, check and end.";
-    #[cfg(feature = "dev")]
-    "--thrum-trace-content" "<file>": "Read the content records a run was kept with.";
+    ["dev"] "--thrum-dev-session" "<offscreen|mac-metal>": "Start paused for a tool.";
+    ["dev"] "--thrum-dev-link" "<address>": "Answer the tools that listen there.";
+    ["dev"] "--thrum-check-candidate" "<receipt>": "Start without a device, check and end.";
+    ["dev"] "--thrum-trace-content" "<file>": "Read the content records a run was kept with.";
     "--thrum-pad-script" "<file>": "Play a scripted pad.";
     "--thrum-pad-trace" "<file>": "Write what the pad gave.";
-    #[cfg(feature = "ui")]
-    "--thrum-window-interface-proof" "<file>": "Play a scripted interface in the window.";
+    ["ui"] "--thrum-window-interface-proof" "<file>": "Play a scripted interface in the window.";
     "--thrum-proof-window" "<folder>": "Film the window on request.";
     "--thrum-window-witness" "<file>": "Write what the window showed.";
     "--thrum-window-pointer-proof" "<file>": "Write what the window showed, with a moving pointer.";
+}
+
+/// Name the part of the engine that this build left out, where that is why an argument is unknown.
+pub(super) fn left_out(stop: Stop) -> Stop {
+    match stop {
+        Stop::Refused { argument, cause } => {
+            let part = PARTS.iter().find(|(name, _)| *name == argument);
+            let known = ARGUMENTS.iter().any(|known| known.name == argument);
+            let cause = match part.filter(|_| !known) {
+                Some((_, feature)) => format!(
+                    "this game is built without its {feature} feature, which takes that argument, so it was not started"
+                ),
+                None => cause,
+            };
+            Stop::Refused { argument, cause }
+        }
+        help @ Stop::Help(_) => help,
+    }
 }
