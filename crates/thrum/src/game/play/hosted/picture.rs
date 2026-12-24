@@ -49,14 +49,14 @@ pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
     mut source: Source,
     governed: bool,
     map_source: impl FnOnce(Source) -> V,
-) -> Result<(FrameHost<World, V>, Option<outdoors::Sky>), GameError> {
+) -> Result<(FrameHost<World, V>, Option<outdoors::Parts>), GameError> {
     let solids = source.solids()?;
     let (look, reconstruction) = solids.look();
     let limit = solids.limit();
     let mut scene = solids.scene().map_err(FrameError::Render)?;
-    let clouds = outdoors::prepare(&source.game.borrow_mut(), &mut scene)?;
-    let (clouds, sky) = clouds.unzip();
-    source.clouds = clouds;
+    let outdoors = outdoors::prepare(&source.game.borrow_mut(), &mut scene)?;
+    let (outdoors, parts) = outdoors.unzip();
+    source.outdoors = outdoors;
     let mut host = FrameHost::new_preparing(
         gpu.capabilities,
         gpu.queue,
@@ -71,7 +71,7 @@ pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
     if governed {
         device_picture::govern(&look, reconstruction, &mut host)?;
     }
-    Ok((host, sky))
+    Ok((host, parts))
 }
 
 /// The governor's answers that an agent reads.
@@ -257,8 +257,8 @@ impl Source {
             .draw(source, alpha, extent)
             .map_err(FrameError::Scene)?;
         self.show_props(source, alpha);
-        if let Some(clouds) = &self.clouds {
-            clouds.show(&self.game.borrow_mut(), source.tick)?;
+        if let Some(outdoors) = &self.outdoors {
+            outdoors.show(&self.game.borrow_mut(), source.tick)?;
         }
         let mut frame = solids.frame(&self.game.borrow_mut(), extent)?;
         frame.view = frame.view.with_picture_seconds(seconds);

@@ -257,8 +257,8 @@ moving block. It names each feature itself on top of the reference look.
 
 ## Known limits
 
-- **Skinned characters, plants and water stop no probe's ray**, on any device. They receive probe light but do not change
-  it.
+- **Skinned characters, plants and water stop no probe's ray**, on any device. Characters and plants receive probe light
+  but do not change it. Water receives only the sky's and the Sun's.
 - **Some contributions turn probes off for the whole scene**, the navigation overlay among them
   ([why](../RAY-TRACING/DESIGN.md#scene-preparation-and-fallback)). Read the resolved look when a scene suddenly looks
   flat.

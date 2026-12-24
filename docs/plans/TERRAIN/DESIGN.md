@@ -28,7 +28,7 @@ A bad grid is refused when it is loaded, not when it is made: uneven rows, fewer
 not finite, or a cell size that is not a distance.
 
 A hosted game draws a terrain of one plain material as one mesh, whole and at one level of detail, beside the models added to
-the level (`Recipe::drawn`, read by `crates/thrum/src/game/play/hosted/level_models.rs`). A new terrain gets a mesh in the
+the level (`Held::drawn`, read by `crates/thrum/src/game/play/hosted/level_models.rs`). A new terrain gets a mesh in the
 running scene, and the last eight are kept, so a level that goes back to one it had shows it at once.
 
 `Terrain::shaped(size, cell, function)` asks a function instead, one tile of 64 cells at a time and no earlier than
@@ -39,7 +39,8 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
 `examples/dale` is a valley a kilometre long of four soils, one of them painted, to judge all of this in.
 
 - **`Land`** (`crates/thrum-land/src/land.rs`) is heights by tiles and the soils that lie on them. The same heights and the
-  same rules answer the game's questions (`Level3d::soil_at`), what characters stand on and the picture.
+  same rules answer the game's questions (`Level3d::soil_at`), what characters stand on and the picture. Where a rule pours
+  water, a `Land` with the cut heights takes its place, and the shore's soil is painted with a map of where the water is.
   A game that is being written has this crate and the next optimised and the rest of the engine not, so whatever goes
   through all of a valley's million heights is here.
 - **`Ground`** (`crates/thrum-land-gpu/src/lib.rs`) draws it on the scene contribution seam. It follows a **`Feed`**, which
@@ -58,6 +59,8 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
   takes no light. It has at most 512 squares a side for the hardware, and 256 where
   [a shader traces them](../RAY-TRACING/DESIGN.md#without-the-hardware-two-trees-in-a-shader), because a page of the web
   makes that tree within one frame.
+- **One uniform buffer in the fragment.** A page in Chrome gives a stage twelve, and a scene with water and clouds has
+  eleven before its ground. A thirteenth leaves the page black, and a Mac says nothing.
 
 ### Pages of cooked ground
 

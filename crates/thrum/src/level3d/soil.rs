@@ -217,6 +217,9 @@ struct Painted {
     map: Result<Arc<Map>, String>,
 }
 
+/// The name of the map that water makes as it is poured.
+const SHORE: u128 = 0x73_686f_7265;
+
 impl PartialEq for Painted {
     fn eq(&self, other: &Self) -> bool {
         self.id == other.id
@@ -237,7 +240,11 @@ impl fmt::Debug for Soil {
             }
         }
         if let Some(painted) = &self.painted {
-            write!(f, " painted({:032x})", painted.id)?;
+            if painted.id == SHORE {
+                write!(f, " beside water")?;
+            } else {
+                write!(f, " painted({:032x})", painted.id)?;
+            }
         }
         Ok(())
     }
@@ -263,6 +270,18 @@ impl Soil {
             below: None,
             patchy: None,
             painted: None,
+        }
+    }
+
+    /// A soil that lies beside water and under it, and so nowhere until some is poured.
+    pub(super) fn beside_water(made_of: impl Into<SoilAsset>) -> Self {
+        let nowhere = Map::from_grey(1, 1, vec![0]).expect("one pixel is a map");
+        Self {
+            painted: Some(Painted {
+                id: SHORE,
+                map: Ok(Arc::new(nowhere)),
+            }),
+            ..Self::new(made_of)
         }
     }
 
@@ -378,8 +397,13 @@ impl Soil {
         map.err().map(|error| format!("{soil}: {error}"))
     }
 
-    /// Where it lies, as the ground works it out.
-    pub(super) fn lies(&self) -> thrum_land::Soil {
+    /// Where it lies, as the ground works it out, beside water that has this `shore`.
+    pub(super) fn lies(&self, shore: Option<&Arc<Map>>) -> thrum_land::Soil {
+        let beside = self
+            .painted
+            .as_ref()
+            .is_some_and(|painted| painted.id == SHORE);
+        let near = shore.filter(|_| beside).map(Arc::clone);
         let raw = |[a, b]: [Num; 2]| [a.0, b.0];
         let sorted = |range: Option<[Num; 2]>| range.map(|[a, b]| raw([a.min(b), a.max(b)]));
         thrum_land::Soil {
@@ -389,10 +413,12 @@ impl Soil {
             painted: self
                 .painted
                 .as_ref()
+                .filter(|_| near.is_none())
                 .and_then(|painted| painted.map.as_ref().ok().map(Arc::clone)),
             patches: self
                 .patchy
                 .map(|[wide, share]| Patches::new(wide.0, share.0)),
+            near,
         }
     }
 

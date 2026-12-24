@@ -125,8 +125,8 @@ pub use level::{
     Tileset,
 };
 pub use level3d::{
-    Bounds3d, FoundPieces3d, Level3d, LevelMut3d, MapAsset, Noise, Soil, SoilAsset, Terrain,
-    Touched3d,
+    Bounds3d, FoundPieces3d, GroundPoint, Level3d, LevelMut3d, MapAsset, Noise, Soil, SoilAsset,
+    Terrain, Touched3d, Water, WaterAt,
 };
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
@@ -325,8 +325,8 @@ pub mod prelude {
         ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn,
         Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset,
         Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3,
-        Weather, With, WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds,
-        test_id, vec2, vec3,
+        Water, WaterAt, Weather, With, WithDisabled, Without, ids, num, physics, prefabs,
+        rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
         Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,

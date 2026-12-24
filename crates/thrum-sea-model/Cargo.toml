@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 autotests = false
+description = "Deterministic ocean spectra and wave fields"
+readme = "README.md"
+repository = "https://github.com/ryannel/Thrum"
+exclude = ["/tests/", "/benches/", "/examples/"]
 
 [lib]
 test = false
