@@ -134,7 +134,7 @@ fn schema() -> Value {
             "settings": {"type": "object", "additionalProperties": true,
                 "description": "With record, setting keys from `catalog` and the values to use."},
             "actions": actions("With record, input to play."),
-            "read": reads("With record or restore, what to read beside each frame: one thing, or a list of up to 8."),
+            "read": reads("With record or restore, what to read beside each frame."),
             "pin": flag("With record, keep the take when the store is full."),
             "with": text("With compare, the other take's ID or label."),
             "offset": whole("With compare, ticks from each take's start.", 0, None),

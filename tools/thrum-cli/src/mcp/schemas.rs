@@ -83,13 +83,9 @@ pub(crate) fn read(about: &str) -> Value {
     )
 }
 
-/// As `read`, for one thing or a list of them.
+/// As `read`, for a list of them.
 pub(crate) fn reads(about: &str) -> Value {
-    let mut shape = read(about);
-    shape["type"] = json!(["object", "array"]);
-    shape["items"] = read("One thing to read.");
-    shape["maxItems"] = 8.into();
-    shape
+    json!({"type": "array", "maxItems": 8, "description": about, "items": read("One thing to read.")})
 }
 
 fn edit() -> Value {

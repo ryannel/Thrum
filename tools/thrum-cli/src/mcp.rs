@@ -282,7 +282,7 @@ impl<'a> Session<'a> {
         if arguments.is_null() {
             arguments = json!({});
         }
-        arguments::drop_nulls(&tool.input_schema, &mut arguments);
+        arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
         match tool.run {
             McpRun::Builtin => self.call(name, arguments),

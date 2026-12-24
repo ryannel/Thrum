@@ -38,20 +38,23 @@ pub(crate) fn check(tool: &str, entry: &McpEntry, given: &Value) -> Result<(), R
     Ok(())
 }
 
-/// Take out each null that stands for an argument left out, which some clients send. A value that
-/// may be anything keeps its null.
-pub(crate) fn drop_nulls(schema: &Value, given: &mut Value) {
+/// Read the arguments as they are meant. A null stands for an argument left out, as some clients send
+/// it, unless the value may be anything. One thing where a list is asked for is a list of one.
+pub(crate) fn settle(schema: &Value, given: &mut Value) {
+    if schema["type"] == "array" && !given.is_array() {
+        *given = Value::Array(vec![given.take()]);
+    }
     match given {
         Value::Object(fields) => {
             let shapes = &schema["properties"];
             fields.retain(|name, value| !value.is_null() || shapes[name]["type"].is_null());
             for (name, value) in fields {
-                drop_nulls(&shapes[name.as_str()], value);
+                settle(&shapes[name.as_str()], value);
             }
         }
         Value::Array(items) => {
             for item in items {
-                drop_nulls(&schema["items"], item);
+                settle(&schema["items"], item);
             }
         }
         _ => {}
@@ -258,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn a_null_is_an_argument_left_out_at_any_depth() {
+    fn a_null_is_left_out_and_one_thing_is_a_list_of_one_at_any_depth() {
         let table = crate::command_table::CommandTable::default_table().unwrap();
         for (tool, mut given, kept) in [
             (
@@ -272,12 +275,17 @@ mod tests {
                 json!({"read": [{"resource": "Run"}]}),
             ),
             (
+                "takes",
+                json!({"read": {"entity": "7", "components": "Health"}}),
+                json!({"read": [{"entity": "7", "components": ["Health"]}]}),
+            ),
+            (
                 "edit",
                 json!({"value": null, "nmae": null}),
                 json!({"value": null, "nmae": null}),
             ),
         ] {
-            drop_nulls(&table.find_mcp(tool).unwrap().input_schema, &mut given);
+            settle(&table.find_mcp(tool).unwrap().input_schema, &mut given);
             assert_eq!(given, kept);
         }
     }

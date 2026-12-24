@@ -256,6 +256,10 @@ impl TestGame {
     }
 
     #[cfg(not(all(feature = "play", target_os = "macos")))]
+    #[expect(
+        clippy::unused_self,
+        reason = "the call is the one the off-screen host answers"
+    )]
     fn ask_pixel(&mut self, _: u64, _: [u32; 2], _: bool) -> Result<Reply> {
         Err(Error::invalid(
             "dev pixel",
