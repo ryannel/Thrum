@@ -4,12 +4,15 @@
 //! the two points is down, and the foot turns about that point as its clip has it turn, so the
 //! ankle rises over a still ball. It keeps the way it pointed as it landed: what the clip turns it
 //! about the up axis, and what the body turns meanwhile, does not reach it.
-use super::{Body, GroundHit, Pose, Quat, Shared, Vec3, ground, smooth};
+use super::{Body, Decay, GroundHit, Pose, Quat, Shared, Vec3, ground};
 use crate::Locomotion;
 use glam::Mat4;
 
-/// A point that lands a little over the ground, as a clip's may, comes down over this many seconds.
-const SINK_SECONDS: f32 = 0.08;
+/// A point that lands a little over the ground, as a clip's may, comes down over this many seconds,
+/// and over more the higher it is: the seconds for each metre, and the most.
+const SINK_SECONDS: (f32, f32, f32) = (0.06, 0.6, 0.14);
+/// A foot this near the ground is down on it, in metres at unit scale.
+pub(super) const DOWN: f32 = 0.01;
 /// A foot goes over to its other point once that is this much lower, in metres at unit scale.
 const TIPS: f32 = 0.002;
 /// Ground this near a point of a foot is what it stands on, in metres at unit scale.
@@ -267,8 +270,8 @@ pub(super) struct Plant {
     /// The foot's turn in the world is this, how it has rolled since it landed and `start`.
     frame: Quat,
     start: Quat,
-    /// How far over the ground the point landed, and when.
-    sink: f32,
+    /// How far over the ground the point is since it landed.
+    sink: Decay,
     since: u64,
 }
 
@@ -313,12 +316,32 @@ impl Plant {
             on: 0,
             frame: (ankle.1 * rolled.turn.inverse()).normalize(),
             start: rolled.turn,
-            sink: 0.0,
+            sink: Decay::default(),
             since: tick,
         };
         plant.anchor = at.with_y(plant.height(at));
-        plant.sink = (at.y - plant.anchor.y).max(0.0);
+        plant.sink = Self::sink(at.y - plant.anchor.y, 0.0, scale);
         plant
+    }
+
+    fn sink(over: f32, rate: f32, scale: f32) -> Decay {
+        let (least, each, most) = SINK_SECONDS;
+        let over = over.max(0.0);
+        let seconds = (least + each * over / scale).min(most);
+        // No faster than it can stop, and never up again.
+        let rate = rate.clamp(-3.0 * over / seconds, 0.0);
+        Decay::new(Vec3::Y * over, Vec3::Y * rate, seconds)
+    }
+
+    /// Come down from `over` metres above where it landed, rising at `rate` as it does.
+    pub(super) fn sinks(&mut self, (over, rate): (f32, f32), scale: f32) {
+        let over = self.sink.at(0.0).y + over.max(0.0);
+        self.sink = Self::sink(over, rate, scale);
+    }
+
+    /// How far it still is over where it stands.
+    pub(super) fn over(&self, seconds: f32) -> f32 {
+        self.sink.at(seconds).y.max(0.0)
     }
 
     /// How high the ground it stands on is at `at`.
@@ -330,8 +353,7 @@ impl Plant {
     pub(super) fn at(&self, rolled: &Rolled, seconds: f32, scale: f32) -> (Vec3, Quat) {
         let turn = self.frame * upright(rolled.turn * self.start.inverse()) * self.start;
         let turn = turn.normalize();
-        let over = self.sink * (1.0 - smooth(seconds / SINK_SECONDS));
-        let point = self.anchor + Vec3::Y * over;
+        let point = self.anchor + Vec3::Y * self.over(seconds);
         let ankle = point - turn * (rolled.points[self.point] * scale);
         // Neither point goes into the ground.
         let other = ankle + turn * (rolled.points[1 - self.point] * scale);
@@ -348,6 +370,7 @@ impl Plant {
         &self,
         ankle: (Vec3, Quat),
         rolled: &Rolled,
+        (seconds, dt): (f32, f32),
         scale: f32,
         tick: u64,
     ) -> Option<Self> {
@@ -362,10 +385,13 @@ impl Plant {
                 normal: self.normal,
                 bears: self.bears,
             };
-            Self {
-                on: self.on,
-                ..Self::new(ankle, rolled, under, scale, tick)
-            }
+            let mut next = Self::new(ankle, rolled, under, scale, tick);
+            next.on = self.on;
+            next.sinks(
+                (0.0, (self.over(seconds) - self.over(seconds - dt)) / dt),
+                scale,
+            );
+            next
         })
     }
 

@@ -19,6 +19,25 @@ pub(crate) fn reach(pose: &Pose, leg: &Leg) -> f32 {
     a.distance(b) + b.distance(c)
 }
 
+/// From this share of its reach on a swinging leg gives, so that it nears straight without a stop.
+const GIVES: f32 = 0.94;
+
+/// `target` brought nearer to the top of `leg` where that is about to be out of reach, as far as
+/// `share` says: a knee that a leg pulls straight and lets go again snaps, however smoothly the foot
+/// goes.
+pub(crate) fn eased(pose: &Pose, leg: &Leg, target: Vec3, share: f32) -> Vec3 {
+    let top = pose.model_position(leg.chain()[0] as usize);
+    let whole = reach(pose, leg);
+    let (from, over) = (whole * GIVES, whole * (STRAIGHT_SHARE - GIVES));
+    let away = target - top;
+    let far = away.length();
+    if share <= 0.0 || far <= from || over <= 0.0 {
+        return target;
+    }
+    let eased = from + over * (1.0 - (-(far - from) / over).exp());
+    top + away * ((far + (eased - far) * share.min(1.0)) / far)
+}
+
 /// Below this sine of the angle between its two bones a leg is too straight for its pose to say
 /// which way its knee bends: rounding sets the direction, and can turn it from one frame to the
 /// next.
