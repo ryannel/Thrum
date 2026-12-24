@@ -79,6 +79,9 @@ fn dunes(mut level: LevelMut3d) {
 }
 ```
 
+For a whole valley, shape the scene's own ground with a function and lay grass, rock and snow on it: see
+[Hills with soils](worlds.md).
+
 A `Terrain` can also be a field of a content record, written as `(cell: 1.0, heights: [[0.0, 1.0], [1.0, 2.0]])`.
 
 ## Move a character
