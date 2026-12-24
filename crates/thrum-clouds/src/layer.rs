@@ -510,7 +510,7 @@ impl Layer {
             || shapes.is_some_and(crate::shapes::Shapes::history_invalid)
             || self
                 .committed
-                .is_none_or(|old| old.environment != environment.epoch);
+                .is_none_or(|old| !environment.epoch.follows(old.environment));
         let previous = self.committed.map_or(travel, |old| old.travel);
         let previous_raster = self.committed.map_or(frame.view_proj, |old| old.raster);
         let previous_camera = self.committed.map_or(frame.camera, |old| old.camera);

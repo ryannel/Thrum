@@ -38,9 +38,10 @@ fn cloud_deck_source(solar: vec3<f32>, phases: vec3<f32>, depths: vec2<f32>, gro
     // Scattering turns light round by this much of its depth.
     let turned = (1.0 - cloud.erosion.z) * depths;
     let span = turned.x + turned.y + 4.0 / 3.0;
-    let mu = max(atmosphere.sun_lux.y, 0.0);
+    // A cloud still has the Sun for a degree after the land has lost it, and `solar` fades with it.
+    let mu = max(atmosphere.sun_lux.y, 0.01);
     var sun = 0.0;
-    if mu > 0.0 {
+    if any(solar > vec3(0.0)) {
         let k = 0.75 * mu / PI;
         let through = exp(-(turned.x + turned.y) / mu);
         let here = exp(-turned.x / mu);

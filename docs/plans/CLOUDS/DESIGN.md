@@ -161,7 +161,8 @@ reference light is `Light::coefficients` in `model/src/medium.rs`:
 - **The diffuse field** is a two-stream solution between the cloud's Sun side and its far side. It returns the energy
   the beam lost.
 - **Ambient** is one value for the sky hemisphere and one for the ground, each dimmed by `1 / (1 + 0.75 (1 − g) τ)`. It
-  comes from the *cloud-free* sky, so cloud light never feeds back into itself.
+  comes from the *cloud-free* sky, so cloud light never feeds back into itself. It is worked out again for each fiftieth
+  of a degree that the Sun moves, because at dusk half a degree takes a fifth of the light away and a deck flickered.
 
 The lit plane that orients the diffuse field is one direction for the whole cloud, set by type. A segment is integrated
 with the energy-conserving step in `layer/transport.wgsl`, with a series for tiny depths so thin edges hold.
