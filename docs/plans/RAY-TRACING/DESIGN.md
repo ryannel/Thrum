@@ -231,7 +231,8 @@ A field's rays cost the same whatever the scene holds, where a tree's grow with 
 decide for the field in a forest of millions of triangles. The scenes here hold thousands of things. In Chrome on an M3
 Max, a picture's 128,000 rays take 0.2 ms in a room or a yard, 0.45 ms among 5,000 pieces and 0.6 ms among 2,000 bodies
 that all move, and the whole of the bounced light adds 0.9 to 1.3 ms and 2.2 ms with those bodies (1920 by 1080, 24
-December 2026). The first time a page opens, Chrome compiles the tracer for 0.5 s beside its other pipelines.
+December 2026). A page opens as soon as without it, in 2.0 s the first time: the tracer takes Chrome 0.5 s to compile,
+beside its other pipelines.
 
 ## Rules that must hold
 
