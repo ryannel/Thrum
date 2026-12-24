@@ -15,7 +15,7 @@ use super::{
     input::ScreenInput,
     pad::{Device, LookSetting, Pad, source_device, source_label},
     seats::Seats,
-    ui::{Align, Glyph, Interface, Prompt, Size, Style, Ui},
+    ui::{Align, Glyph, Interface, Prompt, Size, Style, Ui, Works},
     window::Window,
 };
 use crate::{
@@ -507,15 +507,19 @@ impl<'a> Options<'a> {
         }
         for row in rows.iter().filter(|row| row.rebinds()) {
             let waiting = catch.as_ref().filter(|catch| catch.key == row.key);
-            let (caps, note) = if let Some(catch) = waiting {
-                (Vec::new(), Some(catch.asks()))
+            let works = if let Some(catch) = waiting {
+                Works::Waits {
+                    asks: catch.asks(),
+                    takes_mouse: catch.takes_mouse(),
+                }
             } else {
                 let clashes = row.clashes(&rows);
                 let note =
                     (!clashes.is_empty()).then(|| format!("Shared with {}", clashes.join(", ")));
-                (caps(&row.sources), note)
+                Works::Binding(caps(&row.sources), note)
             };
-            if ui.binding(row.field.label.to_owned(), &row.key, caps, note) && catch.is_none() {
+            // Another action that is pressed meanwhile is the one that waits from then on.
+            if ui.binding(row.field.label.to_owned(), &row.key, works) {
                 *catch = Some(Catch::begin(row, self.seconds));
             }
         }

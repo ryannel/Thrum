@@ -11,7 +11,7 @@ use thrum_ui::{
 };
 
 use crate::{
-    Key, TestGame, Theme,
+    TestGame, Theme,
     frame::{
         pad::PadIntent,
         touch::TouchOverlay,
@@ -675,6 +675,13 @@ impl Display {
         now: Duration,
         game: &mut TestGame,
     ) {
+        if reach::answer(&event, game) {
+            #[cfg(feature = "dev")]
+            if let Some(routes) = &mut self.routes {
+                routes.push(serde_json::json!({"disposition": "handled"}));
+            }
+            return;
+        }
         #[cfg(feature = "dev")]
         if self.routes.is_some() {
             self.note_route(&event, now, game);
@@ -822,9 +829,7 @@ fn forward_pointer(event: &Event<UiKey>, density: f64, game: &mut TestGame) {
         }
         | Event::Release(Contact::Pointer(button), _)
         | Event::Cancel(Contact::Pointer(button)) => {
-            if let Some(&key) =
-                [Key::MouseLeft, Key::MouseRight, Key::MouseMiddle].get(usize::from(*button))
-            {
+            if let Some(key) = super::mouse_key(usize::from(*button)) {
                 game.screen
                     .input
                     .key(key, matches!(event, Event::Press { .. }));

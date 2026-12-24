@@ -264,10 +264,9 @@ impl PauseMenu {
             standing.page = standing.page.min(last);
             if pages.len() > 1 {
                 let input = options.input;
-                let by_pad = match (
-                    input.pad_went_down(Pad::LEFT_SHOULDER),
-                    input.pad_went_down(Pad::RIGHT_SHOULDER),
-                ) {
+                // While an action waits for its new button, these are an answer like any other.
+                let turns = |pad| input.pad_went_down(pad) && standing.catch.is_none();
+                let by_pad = match (turns(Pad::LEFT_SHOULDER), turns(Pad::RIGHT_SHOULDER)) {
                     (true, false) => standing.page.saturating_sub(1),
                     (false, true) => (standing.page + 1).min(last),
                     _ => standing.page,

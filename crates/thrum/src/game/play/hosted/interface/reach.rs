@@ -5,6 +5,7 @@ use std::{collections::HashMap, time::Duration};
 
 use thrum_ui::{Contact, Direction, Event, Intent};
 
+use super::super::mouse_key;
 use super::{
     Display, TestGame, UiKey,
     layout::{Band, BandKey, Part},
@@ -435,6 +436,31 @@ impl Display {
             })
         })
     }
+}
+
+/// Give a button of the mouse to the action that waits for one, and not to what is under it. The
+/// focus stays on the action meanwhile.
+pub(super) fn answer(event: &Event<UiKey>, game: &mut TestGame) -> bool {
+    let pressed = match event {
+        Event::Hover(_) => None,
+        Event::Press {
+            contact: Contact::Pointer(button),
+            ..
+        } => mouse_key(usize::from(*button)),
+        _ => return false,
+    };
+    if !game.screen.interface.borrow().waits_for_mouse() {
+        return false;
+    }
+    let Some(key) = pressed else {
+        return true;
+    };
+    // The menu is all that hears it. So it is let go at once, and holds nothing in the play
+    // that goes on.
+    for down in [true, false] {
+        game.screen.input.key(key, down);
+    }
+    true
 }
 
 fn enabled(id: u64, game: &TestGame) -> bool {
