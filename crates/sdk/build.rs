@@ -134,13 +134,13 @@ impl Game {
     /// It would not link with the engine it was given.
     fn comes_with(&self, abort: bool) {
         let variable = engine::panic_variable(&self.profile);
-        let files = self.settings.iter().map(|(file, _)| file);
-        let manifest = files.last().filter(|file| file.ends_with("Cargo.toml"));
+        let last = self.settings.last();
+        let manifest = last.filter(|(file, _)| file.ends_with("Cargo.toml"));
         let (lacks, why) = if abort {
             let why = "Cargo's tests unwind on a panic, and this game has the engine that ends on one, as its profile says. Put";
             ("unwind", why.to_owned())
         } else {
-            let because = if let Some(file) = manifest {
+            let because = if let Some((file, _)) = manifest {
                 format!(
                     "{} does not say so. Write it there, as panic = \"abort\" under [profile.{}], or put",
                     file.display(),
