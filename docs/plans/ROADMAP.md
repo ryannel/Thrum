@@ -105,7 +105,8 @@ Known by: a second newcomer makes another game and meets none of the faults that
 ### 5. Make a new scene look good with nothing set
 
 *Ambition 7.* `Look::standard()` gives reconstruction, contact shading, bounced light, reflections, gentle bloom and one tone
-curve. What is left is its cost, and faults a player would notice in motion.
+curve. What is left is its cost, and faults a player would notice in motion. One is the exposure over a valley in shade: from
+60 m up in `examples/dale` with a low Sun, the sunlit rock and snow above it burn out to one cream and a mud track looks pale.
 
 Known by: `examples/starter`, built only on defaults, passes a look review at noon, low Sun and night on both targets.
 
