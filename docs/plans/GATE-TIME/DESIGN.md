@@ -20,6 +20,7 @@ the checks themselves: `tools/xtask`, the shape rules, the test kit and the exac
 | `nextest.rs`, `load_verdict.rs`, `load.rs` | The time limit, the second run and the measure of load |
 | `cpu_tests.rs`, `device_tests.rs` | Which tests need a device, from `.config/device-tests.tsv` |
 | `gpu_slot.rs` | The device locks, shared with `scripts/device_lock.py` |
+| `shader_cache.rs` | The compiled Metal shaders that all GPU tests share |
 
 `./dev check` runs its steps in lanes, all side by side. One lane holds the three guards that build nothing: the exact
 images' references, the repository rules, and reads of undeclared files. If one fails, no lane starts another step.
@@ -44,7 +45,8 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
   packages that depend on yours, nor runs the cases that first build a game with the SDK, such as those of `thrum-cli`
   for the dev link and matches. `check-all` does both, with each guard's own controls.
 - **One process a test.** cargo-nextest runs the tests (`.config/nextest.toml`), so one test that hangs or crashes takes
-  nothing else with it.
+  nothing else with it. macOS gives programs that run side by side a shader cache each, so a GPU test starts with a copy
+  of everything another one compiled (`shader_cache.rs`), and a changed shader is compiled once instead of in each.
 - **Thirty seconds, then once more alone.** A test stopped at thirty seconds runs again by itself, while xtask
   samples the Mac's load every 250 ms. If it is stopped again, the answer is 75, unjudged, when more threads outside the
   test were running or waiting to run than the Mac has processors, and a failure otherwise. A failed assertion is always a failure.

@@ -1,13 +1,9 @@
 #!/bin/sh
-# Run one GPU test with its package's own cache of compiled Metal shaders.
+# Run one GPU test with a cache of its own that starts with every shader another test has compiled.
 #
 #     scripts/shader_cache.sh <test program> <arguments>
 #
-# macOS keeps the shaders of programs that are not apps in numbered files, one for each such program
-# that runs at the same moment, whatever the program is. A test therefore finds the shaders of whichever
-# program had that number last, and compiles its own again. DIRHELPER_USER_DIR_SUFFIX is the system
-# library's name for a program's private cache folder: with one for each package, a test finds what the
-# last test of its package compiled. A macOS that ignores the name only makes the tests slower.
-DIRHELPER_USER_DIR_SUFFIX="thrum-gpu-tests.${CARGO_PKG_NAME:-unnamed}"
-export DIRHELPER_USER_DIR_SUFFIX
+# cargo-nextest wraps each GPU test in this (.config/nextest.toml). `./dev` names the program that keeps the
+# cache, tools/xtask/src/shader_cache.rs, which says how. Without it a test runs the same, only slower.
+if [ -x "${THRUM_XTASK:-}" ]; then exec "$THRUM_XTASK" shader-cache "$@"; fi
 exec "$@"

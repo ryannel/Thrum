@@ -138,7 +138,7 @@ retries = 0
 # eight at a time and 209 s fourteen at a time, with two tests stopped at the limit.
 test-threads = 8
 
-# Each package's GPU tests share a cache of compiled shaders.
+# Each GPU test starts with every shader that another one compiled.
 [scripts.wrapper.shader-cache]
 command = { command-line = ["scripts/shader_cache.sh"], relative-to = "workspace-root" }
 

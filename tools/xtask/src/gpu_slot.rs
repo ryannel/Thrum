@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::device_tests::EXIT_UNJUDGED;
+use crate::{device_tests::EXIT_UNJUDGED, shader_cache};
 
 /// `take` (the default) waits for the GPU lock; `none` runs without it.
 const SLOT_ENV: &str = "THRUM_GPU_SLOT";
@@ -24,10 +24,6 @@ const WAIT_ENV: &str = "THRUM_GPU_SLOT_WAIT_SECS";
 const DEFAULT_WAIT: Duration = Duration::from_mins(15);
 const HELD_ENV: &str = "THRUM_LOCKS_HELD";
 const DIRECTORY_ENV: &str = "THRUM_LOCK_DIR";
-/// What `scripts/shader_cache.sh` calls each package's cache of compiled shaders.
-const SHADER_CACHE_PREFIX: &str = "thrum-gpu-tests.";
-/// The largest cache a package keeps. Shaders that have since changed stay in it until then.
-const SHADER_CACHE_BYTES: u64 = 1 << 30;
 
 /// The GPU lock, or leave to run without it. Dropping it gives the GPU back.
 pub(crate) struct Slot {
@@ -101,38 +97,6 @@ fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
     Ok(Some(file))
 }
 
-fn bytes_in(folder: &Path) -> io::Result<u64> {
-    let mut bytes = 0;
-    for entry in std::fs::read_dir(folder)? {
-        let entry = entry?;
-        let kind = entry.file_type()?;
-        bytes += if kind.is_dir() {
-            bytes_in(&entry.path())?
-        } else {
-            entry.metadata()?.len()
-        };
-    }
-    Ok(bytes)
-}
-
-/// Removes the shader caches in `caches` that hold more than `limit` bytes. The caller holds the
-/// GPU, so no test is using one.
-fn trim_shader_caches(caches: &Path, limit: u64) -> io::Result<()> {
-    let Ok(entries) = std::fs::read_dir(caches) else {
-        return Ok(());
-    };
-    for entry in entries {
-        let entry = entry?;
-        let name = entry.file_name();
-        if name.to_string_lossy().starts_with(SHADER_CACHE_PREFIX)
-            && bytes_in(&entry.path())? > limit
-        {
-            std::fs::remove_dir_all(entry.path())?;
-        }
-    }
-    Ok(())
-}
-
 /// Takes the GPU for `what`. An error is a broken setup; `Err(code)` inside is the exit code of a
 /// run that was not granted the GPU, which judges nothing.
 pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
@@ -144,9 +108,8 @@ pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
     }
     let wait = wait_setting(env::var(WAIT_ENV).ok().as_deref())?;
     if let Some(file) = lock(&directory()?.join("gpu.lock"), wait)? {
-        // macOS keeps a user's caches in `C`, beside their temporary folder `T`.
-        if let Some(user) = env::temp_dir().parent() {
-            trim_shader_caches(&user.join("C"), SHADER_CACHE_BYTES)?;
+        if let Some(told) = shader_cache::tidy(shader_cache::LIMIT)? {
+            writeln!(io::stdout().lock(), "{told}")?;
         }
         return Ok(Ok(Slot { _held: Some(file) }));
     }
@@ -197,26 +160,6 @@ mod tests {
         assert!(lock(&path, Duration::ZERO).unwrap().is_none());
         drop(waiting.join().unwrap());
         std::fs::remove_dir_all(folder).unwrap();
-    }
-
-    #[test]
-    fn only_an_overgrown_shader_cache_is_removed() {
-        let caches = env::temp_dir().join(format!("thrum-shader-caches-{}", std::process::id()));
-        for (name, bytes) in [
-            ("thrum-gpu-tests.small", 10),
-            ("thrum-gpu-tests.large", 11),
-            ("another-program", 99),
-        ] {
-            let folder = caches.join(name).join("com.apple.metal");
-            std::fs::create_dir_all(&folder).unwrap();
-            std::fs::write(folder.join("functions.data"), vec![0; bytes]).unwrap();
-        }
-        trim_shader_caches(&caches, 10).unwrap();
-        assert!(caches.join("thrum-gpu-tests.small").exists());
-        assert!(!caches.join("thrum-gpu-tests.large").exists());
-        assert!(caches.join("another-program").exists());
-        std::fs::remove_dir_all(&caches).unwrap();
-        trim_shader_caches(&caches, 10).unwrap();
     }
 
     #[test]
