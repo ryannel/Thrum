@@ -243,7 +243,7 @@ impl Plan<'_> {
         let destination = folder.join("sdk").join(text(self.cargo.game, "name")?);
         let copied = store::copy(store, &destination.join("store"), store::Layout::Native)?;
         fs::create_dir_all(&destination)?;
-        Ok(copied.bytes + fs::copy(&self.catalog, destination.join("catalog.json"))?)
+        Ok(copied + fs::copy(&self.catalog, destination.join("catalog.json"))?)
     }
 
     /// The path of the one binary or library Cargo reported for the game's package.
