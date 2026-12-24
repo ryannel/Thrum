@@ -180,29 +180,39 @@ impl TestGame {
         }
     }
 
-    // With no display each tick supplies one interval. Reading the same
-    // tick again advances neither effects nor shader clocks.
-    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-    pub(super) fn picture_dt(&mut self, display: f32) -> f32 {
-        if let Some(link) = &mut self.dev_link
-            && link.offscreen_extent.is_some()
-        {
-            return std::mem::take(&mut link.pending_screen_dt);
+    /// The screen time of the next picture. With no display, and while a tool holds the game
+    /// paused, each tick supplies one interval, and reading the same tick again advances neither
+    /// effects nor shader clocks.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(super) fn picture_dt(&mut self, display: f32, viewport: [f32; 2]) -> f32 {
+        let paused = self.authority.state.paused();
+        let Some(link) = &mut self.dev_link else {
+            return display;
+        };
+        link.viewport = Some(viewport);
+        let ticked = std::mem::take(&mut link.pending_screen_dt);
+        if ticked > 0.0 || link.has_no_display() || link.held && paused {
+            ticked
+        } else {
+            display
         }
-        display
     }
 
     /// The host draws the last tick of a batch. If another tick comes first,
     /// consume the previous tick's events and start its effect lifetimes here.
-    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
-    pub(super) fn finish_offscreen_tick(&mut self) -> Result {
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(super) fn finish_unseen_tick(&mut self) -> Result {
         let Some(link) = &mut self.dev_link else {
             return Ok(());
         };
-        let Some(extent) = link.offscreen_extent else {
-            return Ok(());
-        };
         let dt = std::mem::take(&mut link.pending_screen_dt);
+        #[cfg(target_os = "macos")]
+        let viewport = link
+            .offscreen_extent
+            .map(|extent| extent.map(|v| v as f32))
+            .or(link.viewport);
+        #[cfg(not(target_os = "macos"))]
+        let viewport = link.viewport;
         if dt > 0.0 {
             if !self.publish_screen_page() {
                 return Err(crate::Error::invalid(
@@ -210,7 +220,7 @@ impl TestGame {
                     "no current publication is available",
                 ));
             }
-            self.draw_sample(dt, Some(1.0), Some(extent.map(|v| v as f32)))?;
+            self.draw_sample(dt, Some(1.0), viewport)?;
             self.submit_screen_picture();
         }
         Ok(())

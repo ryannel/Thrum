@@ -1,4 +1,6 @@
 mod catalog;
+#[cfg(all(test, feature = "play"))]
+mod held_tests;
 
 use super::recording::DevEdit;
 use std::collections::{BTreeMap, HashMap};
@@ -1046,6 +1048,7 @@ impl TestGame {
             }
             return Ok(());
         }
+        self.hold_screen(true);
         if self.authority.state.paused() {
             self.inputs
                 .pause
@@ -1066,10 +1069,27 @@ impl TestGame {
             }
             return Ok(());
         }
+        self.hold_screen(false);
         if self.authority.state.paused() {
             self.unpause();
         }
         Ok(())
+    }
+
+    /// Say whether the tool holds the game, and so its screen, in a pause.
+    #[cfg_attr(
+        not(feature = "play"),
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "no display runs its screen"
+        )
+    )]
+    pub(super) fn hold_screen(&mut self, held: bool) {
+        #[cfg(feature = "play")]
+        if let Some(link) = &mut self.dev_link {
+            link.held = held;
+        }
     }
 
     fn dev_step(&mut self, ticks: u32) -> Result {

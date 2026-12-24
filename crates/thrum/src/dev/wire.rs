@@ -265,8 +265,17 @@ pub(crate) struct Connection {
     /// Solo sessions without a display sample the screen on each game tick.
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) offscreen_extent: Option<[u32; 2]>,
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    /// Whether the tool paused the game. Its screen then stands as still as its world, and moves
+    /// with each tick the tool steps. A pause of the player's own leaves the screen running.
+    #[cfg(feature = "play")]
+    pub(crate) held: bool,
+    /// Screen time of the last tick that was stepped with no display, or by the tool in a pause,
+    /// and that no picture has shown yet.
+    #[cfg(feature = "play")]
     pub(crate) pending_screen_dt: f32,
+    /// The size of the last picture, in points of the output.
+    #[cfg(feature = "play")]
+    pub(crate) viewport: Option<[f32; 2]>,
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) pixel: Option<PixelAsk>,
     /// Frame costs of pictured submissions, while an agent asks for them.
@@ -291,6 +300,15 @@ pub(crate) struct Connection {
 }
 
 impl Connection {
+    /// Whether the screen's time comes from ticks alone, because no display gives it any.
+    #[cfg(feature = "play")]
+    pub(crate) fn has_no_display(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.offscreen_extent.is_some();
+        #[cfg(not(target_os = "macos"))]
+        false
+    }
+
     pub(crate) fn open(address: Address) -> std::io::Result<Self> {
         Ok(Self::new(Link::open(address.0)?))
     }
@@ -307,8 +325,12 @@ impl Connection {
             picture_steps: 0,
             #[cfg(all(feature = "play", target_os = "macos"))]
             offscreen_extent: None,
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(feature = "play")]
+            held: false,
+            #[cfg(feature = "play")]
             pending_screen_dt: 0.0,
+            #[cfg(feature = "play")]
+            viewport: None,
             #[cfg(all(feature = "play", target_os = "macos"))]
             pixel: None,
             costs: super::costs::Recorder::default(),

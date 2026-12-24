@@ -100,8 +100,11 @@ In an offscreen solo session the screen's clock advances one tick at a time.
 Each tick runs the frame functions with one tick's `Frame::dt()`, whether
 you step with `time`, step with `picture`, or resume. A burst can finish
 between pictures. Waiting while paused takes no screen time, so another
-picture at the same tick has zero `dt`. A window keeps display time during
-a pause.
+picture at the same tick has zero `dt`. A Mac window and a browser tab do the
+same while you hold the game paused, so a kick or a flash is still there in
+the next picture and `step` moves it on tick by tick. They go back to the
+display's time when you resume. A pause of the player's own, such as an open
+menu, leaves the screen's clock running in a window or a tab.
 `thrum run --mac` watches the windowed game and `thrum run --web` watches
 the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 

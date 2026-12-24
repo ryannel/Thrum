@@ -206,6 +206,10 @@ pub(super) fn launch(game: Game) -> Result {
                         )?;
                     }
                     game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
+                    // The tool asked for the pause, unless a player's own menu holds it.
+                    game.hold_screen(
+                        paused && !game.authority.state.holds_pause(crate::Player::FIRST),
+                    );
                 }
                 (game, tools_url)
             };
