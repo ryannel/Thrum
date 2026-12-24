@@ -21,10 +21,31 @@ use crate::{
 };
 
 mod image;
+mod land;
 mod shapes;
+mod shown;
+mod survey;
 mod terrain;
+mod water;
 
+pub(crate) use land::Land;
 pub use terrain::Terrain;
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) use terrain::Dress;
+pub use water::{GroundPoint, Water, WaterAt};
+
+// The byte that says what a piece is, in a world's digest and in its image.
+const TERRAIN: u8 = 0;
+const MODEL: u8 = 1;
+const BOX: u8 = 2;
+/// A terrain with a material.
+const MADE_TERRAIN: u8 = 3;
+const WATER: u8 = 4;
+/// A terrain with a material and others for its shore and its slopes.
+const DRESSED_TERRAIN: u8 = 5;
 
 #[expect(
     clippy::large_enum_variant,
@@ -37,6 +58,8 @@ enum Solid {
     Model(Model, Transform3d, Option<Layer>),
     /// A box that is not drawn, by its centre and full size.
     Box(Vec3, Vec3, Layer),
+    /// A lake or a river, which cuts the terrain.
+    Water(Water),
 }
 
 impl Solid {
@@ -44,6 +67,7 @@ impl Solid {
         match self {
             Self::Terrain(_, layer) | Self::Box(_, _, layer) => Some(*layer),
             Self::Model(_, _, layer) => *layer,
+            Self::Water(_) => None,
         }
     }
 
@@ -66,26 +90,38 @@ impl Solid {
             Self::Terrain(terrain, layer) => {
                 // A plain terrain is written as it was before a terrain had a material, so the
                 // worlds and saves that hold one keep their digests.
-                let material = terrain.shown();
-                let plain = material == Terrain::plain();
-                if plain { 0_u8 } else { 3 }.write(writer);
+                let look = terrain.shown();
+                let kind = if look == Terrain::plain().into() {
+                    TERRAIN
+                } else if look == look.material.into() {
+                    MADE_TERRAIN
+                } else {
+                    DRESSED_TERRAIN
+                };
+                kind.write(writer);
                 terrain.id().write(writer);
-                if !plain {
-                    material.write(writer);
+                match kind {
+                    TERRAIN => {}
+                    MADE_TERRAIN => look.material.write(writer),
+                    _ => look.write(writer),
                 }
                 layer.write(writer);
             }
             Self::Model(model, pose, layer) => {
-                1_u8.write(writer);
+                MODEL.write(writer);
                 model.write(writer);
                 pose.write(writer);
                 layer.write(writer);
             }
             Self::Box(centre, size, layer) => {
-                2_u8.write(writer);
+                BOX.write(writer);
                 centre.write(writer);
                 size.write(writer);
                 layer.write(writer);
+            }
+            Self::Water(water) => {
+                WATER.write(writer);
+                water.write(writer);
             }
         }
     }
@@ -118,49 +154,17 @@ pub(crate) enum Drawn<'t> {
         )),
         expect(dead_code, reason = "the play host draws the level's pieces from here")
     )]
-    Terrain(&'t Terrain),
+    /// The ground as it stands, and what its water did to it.
+    Terrain(&'t Terrain, Option<&'t Land>),
     Model(&'t Model, Transform3d),
 }
 
 impl Recipe {
-    /// What the level shows, in recipe order. A piece keeps its name for as long as it stands, and
-    /// changes only when a reload changes the rule that made it.
-    pub(crate) fn drawn(&self) -> impl Iterator<Item = (LevelPiece, Drawn<'_>)> {
-        self.pieces.iter().filter_map(|piece| {
-            let drawn = match &piece.solid {
-                Solid::Terrain(terrain, _) => Drawn::Terrain(terrain),
-                Solid::Model(model, pose, _) => Drawn::Model(model, *pose),
-                Solid::Box(..) => return None,
-            };
-            Some((piece.id, drawn))
+    fn waters(&self) -> impl Iterator<Item = &Water> + Clone {
+        self.pieces.iter().filter_map(|piece| match &piece.solid {
+            Solid::Water(water) => Some(water),
+            _ => None,
         })
-    }
-
-    #[cfg(feature = "dev")]
-    pub(crate) fn trace_pieces(&self) -> serde_json::Value {
-        self.pieces
-            .iter()
-            .map(|piece| {
-                let value = match &piece.solid {
-                    Solid::Terrain(terrain, layer) => {
-                        serde_json::json!({
-                        "terrain": format!("{terrain:?}"), "material": terrain.shown().dev_read(),
-                        "layer": layer.dev_read(),
-                    })
-                    }
-                    Solid::Model(model, pose, layer) => serde_json::json!({
-                        "model": model.dev_read(), "pose": pose.dev_read(), "layer": layer.dev_read(),
-                    }),
-                    Solid::Box(centre, size, layer) => serde_json::json!({
-                        "box": centre.dev_read(), "size": size.dev_read(), "layer": layer.dev_read(),
-                    }),
-                };
-                (piece.id.0.to_string(), value)
-            })
-            .chain(self.marks.iter().enumerate().map(|(index, (mark, at))| {
-                (format!("mark {index}"), serde_json::json!({"mark": mark.dev_read(), "at": at.dev_read()}))
-            }))
-            .collect()
     }
 
     /// This level with the change that new code makes: `before` and `after` are what the old and
@@ -309,6 +313,8 @@ pub(crate) struct Built {
     sources: Vec<Source>,
     layers: Vec<Layer>,
     bounds: Bounds3d,
+    /// The terrain as its water cut it, for a level that has any.
+    land: Option<Arc<Land>>,
 }
 
 impl Built {
@@ -318,6 +324,7 @@ impl Built {
             floor,
             ..Self::default()
         };
+        out.land = land(recipe, floor, earlier.land.as_ref())?;
         let mut bounds: Option<Bounds3d> = None;
         let mut next = 0;
         if let Some(layer) = floor.0 {
@@ -347,9 +354,15 @@ impl Built {
                 Solid::Model(model, pose, _) => Some(shapes::Placed::new(model, *pose)),
                 _ => None,
             };
-            let fixed = match earlier.kept(&piece.solid, bit, &mut next) {
+            // What water cut is what is stood on, so a level whose water goes builds the ground
+            // it had before.
+            let solid = match (&piece.solid, &out.land) {
+                (Solid::Terrain(..), Some(land)) => Solid::Terrain(land.ground().clone(), layer),
+                (solid, _) => solid.clone(),
+            };
+            let fixed = match earlier.kept(&solid, bit, &mut next) {
                 Some(fixed) => fixed,
-                None => build(&piece.solid, bit, inside.as_ref())?,
+                None => build(&solid, bit, inside.as_ref())?,
             };
             let (min, max) = fixed.world_bounds();
             let reach = Bounds3d::new(
@@ -358,7 +371,7 @@ impl Built {
             );
             bounds = Some(bounds.map_or(reach, |bounds| bounds.joined(reach)));
             out.sources.push(Source {
-                solid: piece.solid.clone(),
+                solid,
                 bit,
                 fixed,
                 entry: Some(entry),
@@ -432,13 +445,50 @@ pub(crate) fn full(limit: usize, what: &str) -> Error {
 /// How deep the scene's own ground reaches, in metres, as half its thickness.
 const FLOOR_DEPTH: i32 = 64;
 
+/// The most heights of a terrain in a multiplayer game. A player who joins is sent every one, in an
+/// image of the world that a link closes on when it passes 4 MiB.
+const SHARED_HEIGHTS: usize = 1_000_000;
+
 fn refused(object: &str, reason: String) -> Error {
-    Error::refused(
-        "T0609",
-        format!("level collision, {object}"),
+    refused_with(
+        object,
         reason,
         "Use finite shapes with a size, within 32,768 m of the origin on each axis.",
     )
+}
+
+fn refused_with(object: &str, reason: String, fix: &'static str) -> Error {
+    Error::refused("T0609", format!("level collision, {object}"), reason, fix)
+}
+
+/// The ground of a level that has water, or none where nothing was poured.
+fn land(recipe: &Recipe, floor: Floor, earlier: Option<&Arc<Land>>) -> Result<Option<Arc<Land>>> {
+    if recipe.waters().next().is_none() {
+        return Ok(None);
+    }
+    let missing = |reason: &str, fix: &'static str| {
+        Err(Error::refused("T0622", "level water", reason.to_owned(), fix))
+    };
+    let terrain = recipe.pieces.iter().find_map(|piece| match &piece.solid {
+        Solid::Terrain(terrain, _) => Some(terrain),
+        _ => None,
+    });
+    let Some(terrain) = terrain else {
+        return missing(
+            "the level has no terrain for its water to lie on",
+            "Load one first: level.load(&Terrain::flat(128), GROUND).",
+        );
+    };
+    if floor.0.is_some() {
+        return missing(
+            "the scene's own ground is level, and lies across every hollow that holds water",
+            "Take scene.ground(..) out, and load Terrain::flat(128) in its place.",
+        );
+    }
+    if let Some(fault) = terrain.fault() {
+        return Err(refused("terrain", fault.to_owned()));
+    }
+    land::of(terrain, recipe.waters(), earlier).map(Some)
 }
 
 fn build(solid: &Solid, bit: u8, inside: Option<&shapes::Placed>) -> Result<Fixed> {
@@ -477,6 +527,7 @@ fn build(solid: &Solid, bit: u8, inside: Option<&shapes::Placed>) -> Result<Fixe
                 .solid_box(bit, point(*centre), edges.map(point))
                 .map_err(invalid("box"))
         }
+        Solid::Water(_) => Err(refused("water", "it is not solid".to_owned())),
         Solid::Model(..) => {
             let placed = inside.expect("a model has an inside");
             if let Some(fault) = placed.fault() {
@@ -902,10 +953,16 @@ impl<'t> Level3d<'t> {
         if std::ptr::eq(self.built, after.built) {
             return Vec::new();
         }
-        let named = |level: &Level3d<'_>| -> BTreeMap<u64, [Vector3; 2]> {
+        // Ground that water cut is other ground, whose piece keeps its handle.
+        let named = |level: &Level3d<'_>| -> BTreeMap<(u64, u128), [Vector3; 2]> {
             let pieces = level.built.sources.iter().filter_map(|source| {
                 let (min, max) = source.fixed.world_bounds();
-                Some((level.recipe.pieces[source.entry?].id.0, [min, max]))
+                let ground = match &source.solid {
+                    Solid::Terrain(terrain, _) => terrain.id(),
+                    _ => 0,
+                };
+                let id = level.recipe.pieces[source.entry?].id.0;
+                Some(((id, ground), [min, max]))
             });
             pieces.collect()
         };
@@ -919,7 +976,13 @@ impl<'t> Level3d<'t> {
     /// ground. A piece that changes is another piece with another name.
     pub(crate) fn pieces(&self) -> (&'t FixedLevel, impl Iterator<Item = u64> + 't) {
         let names = &self.recipe.pieces;
-        let name = |source: &Source| source.entry.map_or(0, |entry| names[entry].id.0);
+        let cut = self.built.land.is_some();
+        let name = move |source: &Source| match (&source.solid, source.entry) {
+            (_, None) => 0,
+            // No handle is so high, because they are given from the first.
+            (Solid::Terrain(terrain, _), _) if cut => terrain.low_id() | 1 << 63,
+            (_, Some(entry)) => names[entry].id.0,
+        };
         (&self.built.index, self.built.sources.iter().map(name))
     }
 
@@ -1282,6 +1345,7 @@ pub struct Level3dEditLoan {
     prior: Arc<Recipe>,
     limit: usize,
     tick: u64,
+    shared: bool,
     requests: Arc<Mutex<Requests>>,
 }
 
@@ -1300,6 +1364,8 @@ pub struct LevelMut3d<'t> {
     edits: &'t mut Level3dEdits,
     prior: &'t Recipe,
     limit: usize,
+    /// Whether other machines may join the world.
+    shared: bool,
     requests: &'t Mutex<Requests>,
 }
 
@@ -1387,7 +1453,7 @@ impl LevelMut3d<'_> {
         self.push(Solid::Box(center, size, layer))
     }
 
-    /// Replace the level with a terrain, drawn and solid.
+    /// Replace the level with a terrain, drawn and solid. Pour water after it.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1397,6 +1463,26 @@ impl LevelMut3d<'_> {
     /// }
     /// ```
     pub fn load(&mut self, terrain: &Terrain, layer: Layer) -> LevelPiece {
+        let prior = self.prior.next;
+        let poured = |piece: &Piece| piece.id.0 > prior && matches!(piece.solid, Solid::Water(_));
+        if self.recipe().pieces.iter().any(poured) {
+            self.refuse(Error::refused(
+                "T0622",
+                "level water",
+                "load clears the level, and this rule has already poured water into it",
+                "Load the terrain first, and pour after it.",
+            ));
+            return LevelPiece(0);
+        }
+        let (width, depth) = terrain.size();
+        if self.shared && width * depth > SHARED_HEIGHTS {
+            self.refuse(refused_with(
+                "terrain",
+                format!("heights: {width} by {depth} are too many to send to a player who joins"),
+                "Use at most 1,000 by 1,000 heights in a multiplayer game, further apart.",
+            ));
+            return LevelPiece(0);
+        }
         self.clear();
         self.push(Solid::Terrain(terrain.clone(), layer))
     }
@@ -1466,6 +1552,7 @@ unsafe impl Param for LevelMut3d<'_> {
         state.prior.clone_from(&candidate.state.level3d.recipe);
         state.limit = candidate.level_limit;
         state.tick = context.tick.number().0;
+        state.shared = candidate.seat_limit.is_some();
         state.requests.clone_from(&candidate.requests);
         Ok(())
     }
@@ -1474,6 +1561,7 @@ unsafe impl Param for LevelMut3d<'_> {
             edits: &mut state.edits,
             prior: &state.prior,
             limit: state.limit,
+            shared: state.shared,
             requests: &state.requests,
         }
     }

@@ -34,6 +34,7 @@ use crate::{
     Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
     data::Stored,
     frame::model::{Material, Solid},
+    level3d::Dress,
 };
 
 use super::{level_models::LevelModels, meshes::Mesh};
@@ -220,6 +221,26 @@ fn record(material: Material, light: f32) -> MaterialRecord {
     }
 }
 
+/// What the ground's record says of its shore and its slopes, for `read_surface_material`: which of
+/// the two are given, and the colour and roughness of each in a byte a channel.
+fn dressed(dress: Dress) -> [u32; 4] {
+    let packed = |material: Option<Material>| {
+        material.map_or(0, |material| {
+            let [r, g, b, _] = material.color.0.map(crate::Num::float);
+            let byte = |part: f32| (part.clamp(0.0, 1.0) * 255.0).round() as u8;
+            // A root spends the byte's steps where an eye sees them.
+            u32::from_le_bytes([
+                byte(r.max(0.0).sqrt()),
+                byte(g.max(0.0).sqrt()),
+                byte(b.max(0.0).sqrt()),
+                byte(material.roughness.float()),
+            ])
+        })
+    };
+    let given = u32::from(dress.shore.is_some()) << 1 | u32::from(dress.steep.is_some()) << 2;
+    [given, packed(dress.shore), packed(dress.steep), 0]
+}
+
 /// The luminance of a white surface lying in this sky's light, in steps of a quarter stop so
 /// that a slow sunset does not write every glowing row in every picture.
 fn white_in(sky: Sky) -> f32 {
@@ -340,7 +361,7 @@ impl Solids {
         let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding);
         let places = level.places() as usize;
         let mut materials = vec![Material::matte(crate::Color::WHITE); slots + places];
-        level.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
+        level.follow(&game.authority.state.level3d, &mut materials, |_| ());
         if let Some(page) = game.runtime.latest() {
             page.visit(|handle, _| {
                 if let Some(model) = page.component::<Stored<Model>>(handle)
@@ -473,7 +494,7 @@ impl Solids {
         let changed = &mut retained.changed;
         retained
             .level
-            .follow(&state.level3d.recipe, &mut retained.materials, |material| {
+            .follow(&state.level3d, &mut retained.materials, |material| {
                 changed.push(material);
             });
         into.extract(source, [0.0; 3], |sink| {
@@ -549,9 +570,13 @@ impl Solids {
         if let (Some(ground), Some(row)) = (game.views[state.scene].ground, table.first_mut()) {
             *row = record(ground.material, light);
         }
+        let dress = retained.level.dress();
         let mut write = |slot: u32, material: Material| {
             if let Some(row) = table.get_mut(slot as usize + 1) {
                 *row = record(material, light);
+                if let Some((_, dress)) = dress.filter(|(at, _)| *at == slot) {
+                    row.flags = dressed(dress);
+                }
             }
         };
         let relit = retained.light.to_bits() != light.to_bits();

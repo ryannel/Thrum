@@ -2,7 +2,10 @@ use std::mem::size_of;
 
 use thrum_core::profile::{StateDecodeError, StateReader};
 
-use super::{Floor, Held, Piece, Recipe, Solid, Terrain};
+use super::{
+    BOX, DRESSED_TERRAIN, Floor, Held, MADE_TERRAIN, MODEL, Piece, Recipe, Solid, TERRAIN, Terrain,
+    WATER, Water, terrain::Dress,
+};
 use crate::{
     Data, LevelPiece, Num,
     data::{DataReader, DataWriter},
@@ -75,12 +78,12 @@ impl Recipe {
 impl Solid {
     fn read(input: &mut DataReader<'_, '_>) -> Result<Self, StateDecodeError> {
         Ok(match value::<u8>(input)? {
-            kind @ (0 | 3) => {
+            kind @ (TERRAIN | MADE_TERRAIN | DRESSED_TERRAIN) => {
                 let id: u128 = value(input)?;
-                let material = if kind == 0 {
-                    Terrain::plain()
-                } else {
-                    value(input)?
+                let look = match kind {
+                    TERRAIN => Terrain::plain().into(),
+                    MADE_TERRAIN => value::<crate::Material>(input)?.into(),
+                    _ => Dress::read(input).map_err(|_| StateDecodeError::Invalid)?,
                 };
                 let layer = value(input)?;
                 let cell = value(input)?;
@@ -92,10 +95,11 @@ impl Solid {
                 let terrain = Terrain::read(cell, width, heights)
                     .filter(|terrain| terrain.id() == id)
                     .ok_or(StateDecodeError::Invalid)?;
-                Self::Terrain(terrain.material(material), layer)
+                Self::Terrain(terrain.dressed(look), layer)
             }
-            1 => Self::Model(value(input)?, value(input)?, value(input)?),
-            2 => Self::Box(value(input)?, value(input)?, value(input)?),
+            MODEL => Self::Model(value(input)?, value(input)?, value(input)?),
+            BOX => Self::Box(value(input)?, value(input)?, value(input)?),
+            WATER => Self::Water(Water::read(input)?),
             _ => return Err(StateDecodeError::Invalid),
         })
     }
@@ -183,10 +187,11 @@ mod tests {
         let (here, there) = (here.unwrap().built, there.hold(floor).unwrap().built);
         assert_eq!(here.bounds, there.bounds);
         assert_eq!(here.sources.len(), 4, "the ground and three solid pieces");
-        let drawn: Vec<_> = level
+        let held = level.clone().hold(floor).unwrap();
+        let drawn: Vec<_> = held
             .drawn()
             .map(|(piece, drawn)| match drawn {
-                Drawn::Terrain(terrain) => (piece.0, terrain.origin()),
+                Drawn::Terrain(terrain, _) => (piece.0, terrain.origin()),
                 Drawn::Model(model, pose) => {
                     assert!(model.size.x > 0);
                     (piece.0, pose.position)

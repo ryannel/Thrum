@@ -19,7 +19,7 @@ use thrum_render::{
 use crate::{
     Pose3d, Terrain, TestGame,
     frame::model::Material,
-    level3d::{Drawn, Recipe},
+    level3d::{Drawn, Dress, Held, Land, Recipe},
 };
 
 use super::{
@@ -45,6 +45,8 @@ pub(super) struct LevelModels {
     /// A terrain has to be asked for again, once the one before it is drawn.
     waits: bool,
     ground: Ground,
+    /// What the terrain is made of, and the material that shows it.
+    dress: Option<(u32, Dress)>,
 }
 
 impl LevelModels {
@@ -65,7 +67,8 @@ impl LevelModels {
             recipe: None,
             rows: Vec::new(),
             waits: false,
-            ground: Ground::new(&game.authority.state.level3d.recipe, binding),
+            ground: Ground::new(&game.authority.state.level3d, binding),
+            dress: None,
         }
     }
 
@@ -101,6 +104,11 @@ impl LevelModels {
         self.ground.notice.take()
     }
 
+    /// The material that shows the terrain, and what the terrain's shore and slopes are made of.
+    pub(super) const fn dress(&self) -> Option<(u32, Dress)> {
+        self.dress
+    }
+
     /// The rows of what stands now.
     pub(super) fn standing(&self) -> &[RenderRow] {
         &self.rows
@@ -110,7 +118,7 @@ impl LevelModels {
     /// `materials`, and named to `changed`.
     pub(super) fn follow(
         &mut self,
-        level: &Arc<Recipe>,
+        level: &Held,
         materials: &mut [Material],
         mut changed: impl FnMut(u32),
     ) {
@@ -118,14 +126,15 @@ impl LevelModels {
             && self
                 .recipe
                 .as_ref()
-                .is_some_and(|known| Arc::ptr_eq(known, level));
+                .is_some_and(|known| Arc::ptr_eq(known, &level.recipe));
         if same {
             return;
         }
-        self.recipe = Some(Arc::clone(level));
+        self.recipe = Some(Arc::clone(&level.recipe));
         self.waits = false;
         let before = std::mem::take(&mut self.held);
         self.places.fill(false);
+        let dressed = self.dress.take();
         for (piece, _) in level.drawn() {
             if let Some(&place) = before.get(&piece.0) {
                 self.held.insert(piece.0, place);
@@ -145,10 +154,15 @@ impl LevelModels {
             let slot = self.first[1] + place;
             let material = match drawn {
                 Drawn::Model(model, _) => model.material,
-                Drawn::Terrain(terrain) => terrain.shown(),
+                Drawn::Terrain(terrain, _) => {
+                    self.dress = Some((slot, terrain.shown()));
+                    terrain.shown().material
+                }
             };
+            let undressed = self.dress.filter(|(at, _)| *at == slot) != dressed;
+            let redressed = undressed && matches!(drawn, Drawn::Terrain(..));
             if let Some(row) = materials.get_mut(slot as usize)
-                && *row != material
+                && (*row != material || redressed)
             {
                 *row = material;
                 changed(slot);
@@ -172,9 +186,9 @@ impl LevelModels {
                             .with_mesh(part.mesh())
                     }));
                 }
-                Drawn::Terrain(terrain) => {
+                Drawn::Terrain(terrain, land) => {
                     let [x, y, z] = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| axis.to_array());
-                    if let Some(mesh) = self.ground.mesh(terrain) {
+                    if let Some(mesh) = self.ground.mesh(terrain, land) {
                         self.rows
                             .push(row(0, [0.0; 3]).with_basis([x, y, z]).with_mesh(mesh));
                     } else {
@@ -203,13 +217,14 @@ struct Ground {
 }
 
 impl Ground {
-    fn new(level: &Recipe, binding: u64) -> Self {
+    fn new(level: &Held, binding: u64) -> Self {
         let mut prepared: Vec<_> = Mesh::ALL.map(Mesh::build).into();
         let mut held = BTreeMap::new();
         for (_, drawn) in level.drawn() {
-            if let Drawn::Terrain(terrain) = drawn {
-                held.insert(terrain.id(), (mesh_index(prepared.len()), 0));
-                prepared.push(surface(terrain));
+            if let Drawn::Terrain(terrain, land) = drawn {
+                let id = land.map_or(terrain.id(), Land::id);
+                held.insert(id, (mesh_index(prepared.len()), 0));
+                prepared.push(surface(terrain, land));
             }
         }
         let spare = TERRAINS.saturating_sub(held.len());
@@ -227,17 +242,18 @@ impl Ground {
 
     /// The mesh of a terrain, made when no mesh holds it. `None` for a terrain that is too large to
     /// draw, or while the device takes the ones before it.
-    fn mesh(&mut self, terrain: &Terrain) -> Option<u32> {
+    fn mesh(&mut self, terrain: &Terrain, land: Option<&Land>) -> Option<u32> {
+        let id = land.map_or(terrain.id(), Land::id);
         self.asked += 1;
         self.busy = self.writing.is_some();
-        if let Some((mesh, asked)) = self.held.get_mut(&terrain.id()) {
+        if let Some((mesh, asked)) = self.held.get_mut(&id) {
             *asked = self.asked;
             return Some(*mesh);
         }
         if self.busy {
             return None;
         }
-        let made = MeshRowGeometry::new(surface(terrain), self.binding).and_then(|geometry| {
+        let made = MeshRowGeometry::new(surface(terrain, land), self.binding).and_then(|geometry| {
             if let Ok(mesh) = self.meshes.add(geometry.clone()) {
                 return Ok(mesh);
             }
@@ -251,7 +267,7 @@ impl Ground {
         });
         match made {
             Ok(mesh) => {
-                self.held.insert(terrain.id(), (mesh, self.asked));
+                self.held.insert(id, (mesh, self.asked));
                 Some(mesh)
             }
             // The mesh to replace has not reached the device yet.
@@ -300,6 +316,14 @@ impl Ground {
     }
 }
 
+/// How much of the ground is steep, by the rise in its unnormalised normal: from none at 30
+/// degrees to all of it at 40.
+fn steep(normal: Vec3) -> f32 {
+    let rise = normal.x.hypot(normal.z);
+    let part = ((rise - 0.577) / (0.839 - 0.577)).clamp(0.0, 1.0);
+    part * part * (3.0 - 2.0 * part)
+}
+
 fn mesh_index(count: usize) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
@@ -307,8 +331,10 @@ fn mesh_index(count: usize) -> u32 {
 /// How far a terrain's edge goes down below its lowest height, so that it has a thickness.
 const DEPTH: f32 = 1.0;
 
-/// The closed solid under a terrain's heights. Each cell is the two triangles it is stood on.
-fn surface(terrain: &Terrain) -> SyntheticMesh {
+/// The closed solid under a terrain's heights. Each cell is the two triangles it is stood on. A
+/// height's texture coordinates say how much of the ground there is shore, and how much is steep.
+fn surface(terrain: &Terrain, land: Option<&Land>) -> SyntheticMesh {
+    let water = land.map(Land::lattice);
     let (width, depth) = terrain.size();
     let cell = terrain.cell().float();
     let origin = Vec3::from_array(terrain.origin().f32());
@@ -340,11 +366,10 @@ fn surface(terrain: &Terrain) -> SyntheticMesh {
                 1.0,
                 slope(height(x, north), height(x, south), south - north),
             );
-            mesh.vertices.push(vertex(
-                place(x, z, height(x, z)),
-                normal.normalize(),
-                [0.0; 2],
-            ));
+            let shore = water.map_or(0.0, |water| water.shore_at(x, z));
+            let made = [shore, steep(normal)];
+            mesh.vertices
+                .push(vertex(place(x, z, height(x, z)), normal.normalize(), made));
         }
     }
     for z in 0..depth - 1 {
@@ -419,7 +444,7 @@ mod tests {
     #[test]
     fn a_terrain_is_drawn_as_the_closed_ground_it_is_stood_on() {
         let terrain = hill(3);
-        let built = surface(&terrain);
+        let built = surface(&terrain, None);
         assert_eq!(super::super::meshes::tests::open_edges(&built), 0);
         let (min, max) = built.vertices.iter().fold(
             [Vec3::MAX, Vec3::MIN].into(),
@@ -458,7 +483,7 @@ mod tests {
         })?;
         let mut follow = |game: &TestGame, models: &mut LevelModels| {
             let mut changed = Vec::new();
-            let level = &game.authority.state.level3d.recipe;
+            let level = &game.authority.state.level3d;
             models.follow(level, &mut materials, |material| changed.push(material));
             let rows: Vec<_> = models
                 .standing()
@@ -500,7 +525,7 @@ mod tests {
             game.run(move |mut level: LevelMut3d<'_>| {
                 level.load(&hill(height).material(Color::GREEN), SOLID);
             })?;
-            models.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
+            models.follow(&game.authority.state.level3d, &mut materials, |_| ());
             assert_eq!(materials[0], Material::matte(Color::GREEN));
             let drawn = models.standing().first().and_then(|row| row.mesh);
             // Nothing has reached a device here, so the ninth has nothing to take the place of.

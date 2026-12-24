@@ -80,6 +80,7 @@ mod carried_rider;
 mod content_fields;
 mod followed_moves;
 mod level3d;
+mod water3d;
 mod level_contacts;
 mod level_content;
 mod level_depth;

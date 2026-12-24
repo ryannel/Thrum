@@ -848,7 +848,6 @@ mod level_tests {
             .authority
             .state
             .level3d
-            .recipe
             .drawn()
             .map(|(id, _)| id)
             .collect();
@@ -884,7 +883,7 @@ mod level_tests {
         assert_eq!(height(&next, 8, 0), Some(num(3.0)));
         assert_eq!(height(&next, 12, 0), Some(num(6.0)), "a new one stands");
         assert_eq!(height(&next, 0, 8), Some(num(9.0)), "and what play put in");
-        let shown: Vec<_> = next.authority.state.level3d.recipe.drawn().collect();
+        let shown: Vec<_> = next.authority.state.level3d.drawn().collect();
         let red = |index: usize| {
             matches!(shown[index].1, crate::level3d::Drawn::Model(model, _)
                 if model.material == Color::RED.into())
@@ -947,8 +946,8 @@ mod level_tests {
             let handoff = game.take_code_handoff()?;
             game = posts(color, balls).start_for_reload(handoff)?.0;
             let solids = |game: &crate::TestGame| {
-                let recipe = &game.authority.state.level3d.recipe;
-                let drawn = recipe.drawn().map(|(_, drawn)| format!("{drawn:?}"));
+                let level = &game.authority.state.level3d;
+                let drawn = level.drawn().map(|(_, drawn)| format!("{drawn:?}"));
                 let mut drawn: Vec<_> = drawn.collect();
                 drawn.sort();
                 drawn

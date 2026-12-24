@@ -566,7 +566,7 @@ impl Hosted {
         let source = Source {
             game,
             solids,
-            clouds: None,
+            outdoors: None,
             clock: Cell::new(Duration::ZERO),
             drawn: Cell::new(false),
             picture: None,
@@ -596,7 +596,7 @@ impl Hosted {
         let governed = !self.offscreen;
         #[cfg(not(any(target_os = "macos", thrum_flat)))]
         let governed = true;
-        let (mut host, sky) = if source.solids.is_some() {
+        let (mut host, parts) = if source.solids.is_some() {
             #[cfg(thrum_flat)]
             return Err(FrameError::InvalidState("this program holds 2D scenes only").into());
             #[cfg(not(thrum_flat))]
@@ -614,7 +614,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, sky, minds)?;
+        outdoors::attach(&mut host, contribution, parts, minds)?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }
@@ -2047,7 +2047,7 @@ pub(super) struct Source {
     game: SceneState<RunningGame>,
     solids: Option<Solid<solids::Solids>>,
     /// Where the weather of a 3D game's pictures is posted, when any of its scenes has some.
-    clouds: Option<outdoors::Clouds>,
+    outdoors: Option<outdoors::Outdoors>,
     /// The screen's clock at the last picture.
     clock: Cell<Duration>,
     /// This host frame has drawn a picture.
@@ -2214,7 +2214,8 @@ impl SceneSource<Arc<PublicationPage>> for Source {
             .map_or_else(ExtractReport::default, |solids| {
                 let mut game = self.game.borrow_mut();
                 let report = solids.extract(into, page, &game);
-                game.storage.notices.extend(solids.take_notice());
+                let water = self.outdoors.as_ref().and_then(outdoors::Outdoors::take_notice);
+                game.storage.notices.extend(solids.take_notice().into_iter().chain(water));
                 report
             })
     }

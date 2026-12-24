@@ -21,7 +21,7 @@ use crate::{
         model::{Material, PlayedPose, Solid},
     },
     game::{assets::CatalogModel, figures},
-    level3d::{Drawn, Recipe},
+    level3d::{Drawn, Held},
 };
 
 /// Sets the pieces' keys apart from the entities', which are 32 bits long.
@@ -99,7 +99,7 @@ pub(super) struct Shown<'a> {
 }
 
 /// The level's pieces that show an asset, where the level holds them.
-fn pieces(level: &Recipe, time: (u64, f32, u32)) -> impl Iterator<Item = Shown<'_>> {
+fn pieces(level: &Held, time: (u64, f32, u32)) -> impl Iterator<Item = Shown<'_>> {
     let (tick, alpha, rate) = time;
     level.drawn().filter_map(move |(piece, drawn)| {
         let Drawn::Model(model, at) = drawn else {
@@ -304,7 +304,7 @@ impl Props {
             alpha,
             game.authority.program.rate(),
         );
-        for piece in pieces(&state.level3d.recipe, time) {
+        for piece in pieces(&state.level3d, time) {
             self.add((&mut list, &mut joints), models, &piece);
         }
         // One by one: collected at once, a set first lists and sorts every copy.
@@ -418,7 +418,7 @@ mod tests {
                 scene.on_enter(build);
             })
             .test()?;
-        let level = &game.authority.state.level3d.recipe;
+        let level = &game.authority.state.level3d;
         let shown: Vec<_> = pieces(level, (30, 1.0, 60)).collect();
         assert_eq!(shown.len(), 2);
         assert_eq!(shown[0].pose.position, [1.0, 2.0, 3.0]);

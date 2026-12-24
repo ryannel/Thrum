@@ -4,9 +4,9 @@ use thrum_core::profile::{Number, StateEncode};
 use thrum_sim3d::{Heightfield, SourceError};
 
 use crate::{
-    Ground, Material, Num, Result, Vec3,
+    Data, Ground, Material, Num, Result, Vec3,
     content::{ContentField, ContentInput, ContentShape},
-    data::schema_hash,
+    data::{DataReader, DataWriter, InvalidData, schema_hash},
     vec3,
 };
 
@@ -27,8 +27,47 @@ use crate::{
 #[derive(Clone)]
 pub struct Terrain {
     grid: Arc<Grid>,
-    material: Material,
+    look: Dress,
 }
+
+/// What a terrain is made of, and where.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Dress {
+    pub(crate) material: Material,
+    /// The ground beside water and under it.
+    pub(crate) shore: Option<Material>,
+    /// Slopes over 35 degrees.
+    pub(crate) steep: Option<Material>,
+}
+
+impl Dress {
+    pub(super) fn write(self, writer: &mut DataWriter<'_, '_>) {
+        self.material.write(writer);
+        self.shore.write(writer);
+        self.steep.write(writer);
+    }
+
+    pub(super) fn read(input: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
+        Ok(Self {
+            material: Data::read(input)?,
+            shore: Data::read(input)?,
+            steep: Data::read(input)?,
+        })
+    }
+}
+
+impl From<Material> for Dress {
+    fn from(material: Material) -> Self {
+        Self {
+            material,
+            shore: None,
+            steep: None,
+        }
+    }
+}
+
+/// The most heights a side of a terrain that a function shapes may have.
+const SHAPED_LIMIT: usize = 4_096;
 
 struct Grid {
     /// Hash of the grid. Two terrains of the same heights are one ground, whatever it is made of.
@@ -91,6 +130,49 @@ impl Terrain {
         Self::new(cell, width, depth, heights, fault)
     }
 
+    /// Level ground so many metres across, at height zero, for water to lie in.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _meadow = Terrain::flat(128).material(Color::hex(0x6f8f4a));
+    /// ```
+    pub fn flat(size: impl Into<Num>) -> Self {
+        let size = size.into();
+        Self::shaped(size, (size / 512).max(1), |_, _| Num::ZERO)
+    }
+
+    /// Ground so many metres across whose height at each `x` and `z` a function gives. It has a
+    /// height every `cell` metres, and is centred on the origin.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// // A bowl whose edge is 4 m above its middle.
+    /// let _bowl = Terrain::shaped(40, 1, |x, z| (x * x + z * z) / 100);
+    /// ```
+    pub fn shaped(
+        size: impl Into<Num>,
+        cell: impl Into<Num>,
+        height: impl Fn(Num, Num) -> Num,
+    ) -> Self {
+        let (size, cell) = (size.into(), cell.into());
+        let cells = (size / cell).round();
+        // Written so that a size that is no number is refused.
+        if !(cells >= 1 && cells < Num::from(SHAPED_LIMIT)) {
+            let fault = format!(
+                "size: {size:?} m in cells of {cell:?} is not 1 to {} cells a side",
+                SHAPED_LIMIT - 1
+            );
+            return Self::new(cell, 0, 0, Vec::new(), Some(fault));
+        }
+        let side = usize::try_from(cells.to_i32()).unwrap_or(0) + 1;
+        let at = |index: usize| cell * (Num::from(index) - cells / 2);
+        let height = &height;
+        Self::from_heights(
+            (0..side).map(|row| (0..side).map(move |column| height(at(column), at(row)))),
+            cell,
+        )
+    }
+
     /// What a terrain is made of until it is given a material: the same as flat ground.
     pub(crate) fn plain() -> Material {
         Ground::flat().material
@@ -120,7 +202,7 @@ impl Terrain {
                 heights,
                 fault,
             }),
-            material: Self::plain(),
+            look: Self::plain().into(),
         }
     }
 
@@ -132,13 +214,48 @@ impl Terrain {
     /// ```
     #[must_use]
     pub fn material(mut self, material: impl Into<Material>) -> Self {
-        self.material = material.into();
+        self.look.material = material.into();
+        self
+    }
+
+    /// Make the ground beside water, and under it, of another material.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _sandy = Terrain::flat(128).shore(Color::hex(0xcbb98a));
+    /// ```
+    #[must_use]
+    pub fn shore(mut self, material: impl Into<Material>) -> Self {
+        self.look.shore = Some(material.into());
+        self
+    }
+
+    /// Make slopes of more than 35 degrees of another material.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _rocky = Terrain::shaped(64, 1, |x, _| x * x / 40).steep(Color::hex(0x7d776c));
+    /// ```
+    #[must_use]
+    pub fn steep(mut self, material: impl Into<Material>) -> Self {
+        self.look.steep = Some(material.into());
         self
     }
 
     /// What the ground is drawn with.
-    pub(crate) const fn shown(&self) -> Material {
-        self.material
+    pub(crate) const fn shown(&self) -> Dress {
+        self.look
+    }
+
+    pub(super) const fn dressed(mut self, look: Dress) -> Self {
+        self.look = look;
+        self
+    }
+
+    /// This ground at other heights, as many as it has.
+    pub(super) fn with_heights(&self, heights: Vec<Num>) -> Self {
+        let (width, depth) = self.size();
+        Self::new(self.cell(), width, depth, heights, None).dressed(self.look)
     }
 
     pub(super) fn read(cell: Num, width: usize, heights: Vec<Num>) -> Option<Self> {
@@ -159,6 +276,12 @@ impl Terrain {
     /// The name of the ground's shape.
     pub(crate) fn id(&self) -> u128 {
         self.grid.id
+    }
+
+    /// Half of that name, for what has only so much room.
+    #[expect(clippy::cast_possible_truncation, reason = "half of a hash is a hash")]
+    pub(super) fn low_id(&self) -> u64 {
+        self.grid.id as u64
     }
 
     /// Distance between neighbouring heights.
@@ -201,7 +324,7 @@ impl Terrain {
 
 impl PartialEq for Terrain {
     fn eq(&self, other: &Self) -> bool {
-        self.grid.id == other.grid.id && self.material == other.material
+        self.grid.id == other.grid.id && self.look == other.look
     }
 }
 

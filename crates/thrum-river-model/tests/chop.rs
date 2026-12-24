@@ -35,7 +35,7 @@ fn the_chop_follows_the_friction_slope_and_is_far_rougher_in_the_riffle_than_the
     let (grid, declaration) = valley(0.5);
     let profile = Profile::default();
     let s = solve(&grid, &declaration, &profile).unwrap();
-    let rms = profile.band_rms;
+    let rms = profile.chop.band_rms;
     let z = grid.heights();
     let (mut worst, mut most_share, mut checked) = (0.0f64, 0.0f64, 0);
     let (mut riffle, mut pool) = (Vec::new(), Vec::new());
@@ -107,12 +107,12 @@ fn the_chop_follows_the_friction_slope_and_is_far_rougher_in_the_riffle_than_the
 fn the_law_s_edges_rest_the_cap_and_the_bands() {
     let profile = Profile::default();
     // None at rest, nor with no depth.
-    assert_eq!(profile.chop_heights(0.5, 0.0, MANNING), [0.0; 2]);
-    assert_eq!(profile.chop_heights(0.0, 1.0, MANNING), [0.0; 2]);
+    assert_eq!(profile.chop.heights(0.5, 0.0, MANNING), [0.0; 2]);
+    assert_eq!(profile.chop.heights(0.0, 1.0, MANNING), [0.0; 2]);
     // All in the short band at 0.15 m, all in the long at 1 m, and the variance shared by the
     // logarithm of the depth between.
     for speed in [0.3, 1.0, 3.0] {
-        let at = |d: f64| profile.chop_heights(d, speed, MANNING);
+        let at = |d: f64| profile.chop.heights(d, speed, MANNING);
         assert_eq!(at(SHALLOW)[1], 0.0);
         assert_eq!(at(DEEP)[0], 0.0);
         for d in [0.05, 0.15, 0.3, 0.5, 1.0, 2.0] {
@@ -123,7 +123,7 @@ fn the_law_s_edges_rest_the_cap_and_the_bands() {
         }
     }
     // Over the cap it holds at the depth limit: four times the rms is 0.6 of the depth.
-    let fast = profile.chop_heights(0.2, 6.0, MANNING);
+    let fast = profile.chop.heights(0.2, 6.0, MANNING);
     let eta = fast[0].hypot(fast[1]);
     println!(
         "a 0.2 m chute at 6 m/s: chop {:.1} mm rms, {:.3} of the depth",
@@ -132,9 +132,9 @@ fn the_law_s_edges_rest_the_cap_and_the_bands() {
     );
     assert!((4.0 * eta / 0.2 - 0.6).abs() < 1e-12);
     // The gains are the heights over each band's own rms.
-    let g = profile.chop_gains(0.4, 1.2, MANNING);
-    let h = profile.chop_heights(0.4, 1.2, MANNING);
-    assert_eq!(g, [h[0] / profile.band_rms[0], h[1] / profile.band_rms[1]]);
+    let g = profile.chop.gains(0.4, 1.2, MANNING);
+    let h = profile.chop.heights(0.4, 1.2, MANNING);
+    assert_eq!(g, [h[0] / profile.chop.band_rms[0], h[1] / profile.chop.band_rms[1]]);
 }
 
 #[test]

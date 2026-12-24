@@ -69,7 +69,7 @@ pub use graph::{
     EffectAccess, EffectCadence, EffectDrawTarget, EffectGraph, EffectPass, SunPathResources,
     TickPass, ViewVolumeResources,
 };
-pub use list::SceneContributions;
+pub use list::{SceneContributions, ScenePlace};
 pub use quality::{QualityError, QualityInvalidation, QualityKnob, QualitySettings};
 pub use state::{EffectState, EffectStep, EffectTime, HistoryBinding};
 pub use sun::{SunCasterVolume, SunLayer, SunLayerKey, SunLayers};

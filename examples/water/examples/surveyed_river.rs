@@ -11,7 +11,7 @@ use std::{
 };
 #[cfg(target_os = "macos")]
 use thrum_water_model::{
-    Bed, Body, BodyKind, Chart, ChartSamples, FlowBands, FlowBandsProfile, FlowSample, Gauge, Map,
+    Bed, Body, BodyKind, Chart, ChartSamples, Chop, FlowBands, FlowBandsProfile, FlowSample, Gauge, Map,
     River, Stage,
 };
 
@@ -95,7 +95,7 @@ fn map(survey: &Survey, registered: bool) -> Result<Map, thrum_water_model::Wate
         survey.bed.clone(),
     )?;
     let bands = FlowBands::new(FlowBandsProfile::default())?;
-    let chop = thrum_river_model::Profile {
+    let chop = Chop {
         band_rms: bands.variances().map(f64::sqrt),
         ..Default::default()
     };
@@ -108,7 +108,7 @@ fn map(survey: &Survey, registered: bool) -> Result<Map, thrum_water_model::Wate
         gains: (0..count)
             .map(|i| {
                 let [x, z] = survey.currents[i];
-                chop.chop_gains(depth(i), x.hypot(z), survey.manning)
+                chop.gains(depth(i), x.hypot(z), survey.manning)
                     .map(|gain| gain * survey.boulders[i])
             })
             .collect(),

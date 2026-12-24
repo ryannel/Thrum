@@ -116,7 +116,9 @@ pub use level::{
     Cell, FoundTiles, Level2d, LevelMut2d, LevelPiece, Mark, Placed, Tile, TileLoad, Tilemap,
     Tileset,
 };
-pub use level3d::{Bounds3d, FoundPieces3d, Level3d, LevelMut3d, Terrain, Touched3d};
+pub use level3d::{
+    Bounds3d, FoundPieces3d, Level3d, GroundPoint, LevelMut3d, Terrain, Touched3d, Water, WaterAt,
+};
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
 pub use physics::{Body2d, Contact2d, ContactKind, Physics2d};
@@ -312,7 +314,7 @@ pub mod prelude {
         Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d,
         Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset,
         Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
-        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Weather, With,
+        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather, With,
         WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2,
         vec3,
     };
