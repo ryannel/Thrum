@@ -1,5 +1,6 @@
+use crate::fs;
 use std::{
-    fs::{self, File},
+    fs::File,
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
@@ -129,6 +130,14 @@ fn each_kind_of_build_has_an_engine_of_its_own() {
     let page = engine.set("wasm32-unknown-unknown", Stage::Shipping);
     let flat = engine.set("wasm32-unknown-unknown", Stage::ShippingFlat);
     assert_ne!(page.folder, flat.folder);
+    // Cargo is not told what leaves the 3D renderer out, so it must not find the crates of the other.
+    let own = page.folder.ancestors().nth(2).unwrap();
+    for work in ["cargo", "cargo-flat"] {
+        assert!(
+            own.join(work).join("wasm32-unknown-unknown").is_dir(),
+            "{work}"
+        );
+    }
 }
 
 #[test]
@@ -157,7 +166,7 @@ fn the_engine_of_a_compiler_that_nobody_uses_is_deleted() {
     assert!(first.is_dir() && second.is_dir());
     // It says of itself when a game last asked for it.
     let used = first.ancestors().nth(2).unwrap().join("source");
-    let used = File::options().append(true).open(used).unwrap();
+    let used = fs::open_as(used, File::options().append(true)).unwrap();
     let month = Duration::from_hours(30 * 24);
     used.set_modified(SystemTime::now() - month).unwrap();
     let third = mac("1.2.0");
@@ -239,7 +248,7 @@ fn only_the_last_builds_object_files_stay() {
     let out = "debug/build/game/0123/out";
     let object = |name: &str, made: u64| {
         root.write(&format!("{out}/{name}"), name);
-        let file = File::open(root.0.join(out).join(name)).unwrap();
+        let file = fs::open(root.0.join(out).join(name)).unwrap();
         let made = SystemTime::UNIX_EPOCH + Duration::from_secs(made);
         file.set_modified(made).unwrap();
     };
