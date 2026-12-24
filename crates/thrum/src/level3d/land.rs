@@ -38,7 +38,7 @@ pub(crate) struct Lattice {
     pub(crate) slope: Vec<f32>,
     /// The most metres of open water the wind has.
     pub(crate) breadth: f32,
-    /// How much of the ground there is shore, from 0 to 1.
+    /// How much of the ground there is shore: from 0 to 1 at the water's edge, and more under it.
     pub(crate) shore: Vec<f32>,
 }
 
@@ -205,15 +205,17 @@ impl Lattice {
         let wet: Vec<bool> = (0..count)
             .map(|at| survey.level[index(at)].is_some_and(|level| level > survey.ground[index(at)]))
             .collect();
-        // The surface next to the water goes on under its bank, so that the ground meets it there.
+        // The surface next to the water goes on under its bank, so that the ground meets it there. It
+        // reaches every height of a cell that has water, whichever way the cell is cut in two.
         let level: Vec<Option<f64>> = (0..count)
             .map(|at| {
                 let here = index(at);
                 let level = survey.level[here].filter(|_| wet[at]).or_else(|| {
-                    let levels = survey.beside(here).filter_map(|beside| {
+                    let levels = survey.around_one(here).filter_map(|beside| {
                         survey.level[beside].filter(|level| *level > survey.ground[beside])
                     });
-                    levels.reduce(f64::max)
+                    let level = levels.reduce(f64::max)?;
+                    Some(survey.bank[here].unwrap_or(level))
                 })?;
                 Some(if wet[at] {
                     level
@@ -238,8 +240,9 @@ impl Lattice {
     }
 }
 
-/// How much of the ground is shore: all of it under water and at its edge, and less further up and
-/// further away.
+/// How much of the ground is shore: all of it at the water's edge, and less further up and further
+/// away. Under water it goes on rising with the depth, so that between two heights the part is 1
+/// where the water's edge is.
 fn shore(
     survey: &Survey,
     level: &[Option<f64>],
@@ -280,13 +283,14 @@ fn shore(
     near.into_iter()
         .enumerate()
         .map(|(at, (far, level))| {
-            if wet[at] {
-                return 1.0;
-            }
             let up = (survey.ground[index(at)] - level) / SHORE_RISE;
+            if wet[at] {
+                return narrow((1.0 - up).min(4.0));
+            }
+            // Ground that falls away again behind a bank is dry however low it lies.
+            let up = if up < 0.0 { 0.3 } else { up };
             let away = far / SHORE_REACH;
-            let left = (1.0 - up.max(0.0)).min(1.5 - 1.5 * away).clamp(0.0, 1.0);
-            narrow(left)
+            narrow((1.0 - up).min(1.5 - 1.5 * away).max(0.0))
         })
         .collect()
 }

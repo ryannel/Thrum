@@ -601,15 +601,21 @@ fn read_surface_material(input: VertexOutput) -> MaterialRecord {
 
 // Ground is up to three materials: its record's own, and two more that its first flags name, of
 // which each vertex says how much it has in its texture coordinates. A record holds the two as the
-// root of their colour and their roughness, a byte each.
-fn dressed(record: MaterialRecord, part: vec2<f32>) -> MaterialRecord {
+// root of their colour and their roughness, a byte each. The first is what lies beside water. Its part
+// is 1 at the water's edge and more under it, and near the edge the water has wet it: it is darker.
+fn dressed(record: MaterialRecord, parts: vec2<f32>) -> MaterialRecord {
     var material = record;
     if (record.flags.x & 6u) == 0u { return material; }
+    let part = saturate(parts);
     for (var index = 0u; index < 2u; index += 1u) {
         if (record.flags.x & (2u << index)) == 0u { continue; }
         let made = unpack4x8unorm(record.flags[1u + index]);
         material.base = vec4(mix(material.base.rgb, made.rgb * made.rgb, part[index]), material.base.a);
         material.surface.y = mix(material.surface.y, made.a, part[index]);
+    }
+    if (record.flags.x & 2u) != 0u {
+        let wet = smoothstep(0.84, 0.97, part.x);
+        material.base = vec4(material.base.rgb * mix(1.0, 0.5, wet), material.base.a);
     }
     return material;
 }

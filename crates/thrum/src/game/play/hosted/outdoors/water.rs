@@ -151,9 +151,9 @@ impl Shown {
         let steepness =
             thrum_sea_model::contraction_bound(&spectrum.long, 1.0).unwrap_or(f64::INFINITY);
         let mut profile = thrum_water::Profile {
-            deep_scatter: [0.008, 0.046, 0.045],
+            deep_scatter: [0.010, 0.038, 0.030],
             optics: Some(Optics {
-                extinction: [0.56, 0.22, 0.24],
+                extinction: [0.52, 0.24, 0.32],
                 reflection_reach: 145.0,
                 ..Optics::default()
             }),
@@ -242,8 +242,8 @@ impl Waves {
 
 /// The level's water as one chart on the lattice of its terrain.
 fn chart(land: &Land) -> Result<Map, String> {
-    /// Cells of wall round the lattice: a chart may not lie on its bed's edge, and water that runs
-    /// off the terrain has to end there.
+    /// Cells of bank round the lattice: a chart may not lie on its bed's edge, and water that runs
+    /// off the terrain has to end there. It stands a little above what is beside it.
     const WALL: usize = 2;
     let lattice = land.lattice();
     let ground = land.ground();
@@ -253,15 +253,9 @@ fn chart(land: &Land) -> Result<Map, String> {
     let [width, depth] = [lattice.width, lattice.depth].map(|count| count + 2 * WALL);
     let count = width * depth;
     let heights = ground.heights();
-    let highest = heights.iter().fold(0.0, |most: f32, height| most.max(height.float().abs()));
-    let wall = f64::from(highest) + 100.0;
-    let inner = |index: usize| {
-        let column = (index % width).checked_sub(WALL).filter(|x| *x < lattice.width)?;
-        let row = (index / width).checked_sub(WALL).filter(|z| *z < lattice.depth)?;
-        Some((column, row))
-    };
-    let mut bed = vec![wall; count];
-    let mut levels = vec![wall - 1.0; count];
+    let nearest = |at: usize, last: usize| at.saturating_sub(WALL).min(last);
+    let mut bed = vec![0.0; count];
+    let mut levels = vec![0.0; count];
     let mut currents = vec![[0.0; 2]; count];
     let mut footprint = vec![false; count];
     let mut gains = vec![[0.0; 2]; count];
@@ -273,13 +267,17 @@ fn chart(land: &Land) -> Result<Map, String> {
     };
     let mut runs = false;
     for index in 0..count {
-        let Some((column, row)) = inner(index) else {
-            continue;
-        };
+        let column = nearest(index % width, lattice.width - 1);
+        let row = nearest(index / width, lattice.depth - 1);
         let here = row * lattice.width + column;
         let height = heights[(row + lattice.first[1]) * across + column + lattice.first[0]];
         bed[index] = f64::from(height.float());
         let level = f64::from(lattice.level[here]);
+        if (row + WALL) * width + column + WALL != index {
+            bed[index] = bed[index].max(level) + 1.0;
+            levels[index] = if level.is_nan() { bed[index] - 1.0 } else { level };
+            continue;
+        }
         footprint[index] = !level.is_nan();
         levels[index] = if level.is_nan() { bed[index] - 1.0 } else { level };
         if !lattice.wet[here] {
@@ -296,7 +294,7 @@ fn chart(land: &Land) -> Result<Map, String> {
         gains[index] = ripples.gains(deep, speed, MANNING);
         let slope = f64::from(lattice.slope[here]);
         if slope > WHITE {
-            loss[index] = 0.1 * 9_810.0 * deep * speed * slope;
+            loss[index] = 0.4 * 9_810.0 * deep * speed * slope;
         }
     }
     // Ground just past the shore may fall away again, as behind a narrow bank. The map asks that
@@ -363,4 +361,81 @@ fn chart(land: &Land) -> Result<Map, String> {
     .map_err(|error| said(&error))?;
     map.set_flow_bands_enabled(runs);
     Ok(map)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        Game, Layer, Level3d, LevelMut3d, Num, Result, Scene, Terrain, Water, WaterAt,
+    };
+
+
+    /// A pond in level ground, a stream that ends in a tarn, and a steep one that leaves the terrain.
+    fn poured(level: &mut LevelMut3d<'_>, which: usize) {
+        let ground = Layer::new("ground");
+        if which == 0 {
+            level.load(&Terrain::flat(96), ground);
+            level.pour(Water::lake((4, -6)).dug(20, 3));
+            return;
+        }
+        let (size, along, across) = [(192, 100, 200), (128, 14, 80)][which - 1];
+        let shape = move |x: Num, z: Num| x * x / across + (Num::from(size / 2) - z) / along;
+        level.load(&Terrain::shaped(size, 1, shape), ground);
+        let end = if which == 1 {
+            level.pour(Water::lake((0, 48)).dug(18, 4));
+            48
+        } else {
+            size / 2
+        };
+        level.pour(Water::river([(5, -size / 2 + 6), (-7, -size / 4), (0, end)]));
+    }
+
+    #[test]
+    fn the_water_that_is_drawn_is_the_water_that_rules_read() -> Result {
+        for which in 0..3 {
+            let mut game = Game::new("Water")
+                .scene(move |scene: &mut Scene| {
+                    scene.on_enter(move |mut level: LevelMut3d<'_>| poured(&mut level, which));
+                })
+                .test()?;
+            let land = game.authority.state.level3d.land().expect("water").clone();
+            let map = super::chart(&land).expect("a map");
+            let lattice = land.lattice();
+            let (origin, cell) = (land.ground().origin(), land.ground().cell());
+            let mut places = Vec::new();
+            for row in 0..(lattice.depth - 1) * 3 {
+                for column in 0..(lattice.width - 1) * 3 {
+                    let at = |first: usize, step: usize| (first as f32) + (step as f32 + 0.37) / 3.0;
+                    places.push([
+                        origin.x + cell * Num::from(at(lattice.first[0], column)),
+                        origin.z + cell * Num::from(at(lattice.first[1], row)),
+                    ]);
+                }
+            }
+            let asked = places.clone();
+            let read: Vec<Option<WaterAt>> = game.run(move |level: Level3d<'_>| {
+                asked.iter().map(|&[x, z]| level.water((x, z))).collect()
+            })?;
+            let mut wet = 0;
+            for (at, read) in places.iter().zip(read) {
+                let at = at.map(|axis| f64::from(axis.float()));
+                let drawn = map.wet_sample(at);
+                wet += usize::from(read.is_some());
+                let (height, depth) = drawn.map_or((f64::NAN, 0.0), |water| (water.row.level, water.depth));
+                match read {
+                    // The map's ground is curved within a cell, where the level's is two triangles.
+                    None => assert!(depth < 0.1, "{which}: only drawn at {at:?}, {depth} deep"),
+                    Some(read) if drawn.is_none() => {
+                        assert!(read.depth < 0.1, "{which}: not drawn at {at:?}, {read:?}");
+                    }
+                    Some(read) => {
+                        let off = (height - f64::from(read.height.float())).abs();
+                        assert!(off < 0.05, "{which}: {off} m apart at {at:?}");
+                    }
+                }
+            }
+            assert!(wet > 1000, "{which}: {wet}");
+        }
+        Ok(())
+    }
 }

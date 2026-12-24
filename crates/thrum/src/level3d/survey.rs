@@ -80,6 +80,8 @@ pub(super) struct Survey {
     origin: [f64; 2],
     pub(super) ground: Vec<f64>,
     pub(super) level: Vec<Option<f64>>,
+    /// The surface that a river's bank stands beside, where it falls from height to height.
+    pub(super) bank: Vec<Option<f64>>,
     pub(super) flow: Vec<[f64; 2]>,
     /// The slope of the surface, which is what makes white water.
     pub(super) slope: Vec<f64>,
@@ -107,6 +109,7 @@ impl Survey {
                 .map(|height| metres(*height))
                 .collect(),
             level: vec![None; count],
+            bank: vec![None; count],
             flow: vec![[0.0; 2]; count],
             slope: vec![0.0; count],
             breadth: 0.0,
@@ -167,15 +170,28 @@ impl Survey {
 
     /// The heights that share a triangle's edge with one.
     pub(super) fn beside(&self, index: usize) -> impl Iterator<Item = usize> + use<> {
+        const EDGES: &[(isize, isize)] = &[(-1, 0), (1, 0), (0, -1), (0, 1), (1, 1), (-1, -1)];
+        self.at_steps(index, EDGES)
+    }
+
+    /// The heights that share a cell with one.
+    pub(super) fn around_one(&self, index: usize) -> impl Iterator<Item = usize> + use<> {
+        const CORNERS: &[(isize, isize)] = &[(1, -1), (-1, 1)];
+        self.beside(index).chain(self.at_steps(index, CORNERS))
+    }
+
+    fn at_steps(
+        &self,
+        index: usize,
+        steps: &'static [(isize, isize)],
+    ) -> impl Iterator<Item = usize> + use<> {
         let (width, depth) = (self.width, self.depth);
         let (x, z) = (index % width, index / width);
-        [(-1, 0), (1, 0), (0, -1), (0, 1), (1, 1), (-1, -1)]
-            .into_iter()
-            .filter_map(move |(dx, dz)| {
-                let x = x.checked_add_signed(dx).filter(|x| *x < width)?;
-                let z = z.checked_add_signed(dz).filter(|z| *z < depth)?;
-                Some(z * width + x)
-            })
+        steps.iter().filter_map(move |&(dx, dz)| {
+            let x = x.checked_add_signed(dx).filter(|x| *x < width)?;
+            let z = z.checked_add_signed(dz).filter(|z| *z < depth)?;
+            Some(z * width + x)
+        })
     }
 
     fn edge(&self, index: usize) -> bool {
@@ -211,11 +227,16 @@ impl Survey {
             return self.nearest(at).map_or(0.0, |index| self.ground[index]);
         }
         let highest = self.ground.iter().copied().fold(rim, f64::max);
+        // The ground is one even beach from the rim to well under the water, so that the waterline
+        // crosses every cell where the shore does, and no cell's corners show in it.
+        let beach = (3.0 * self.cell).min(radius / 2.0);
+        let fall = (2.0 * FREEBOARD / beach).min(depth / radius);
         for index in self.around(at, radius + (highest - rim) / BANK + self.cell) {
             let (far, shore) = shape.at(self.place(index));
             let most = if far < shore {
-                let out = far / shore;
-                rim - depth * (1.0 - out * out)
+                let inward = shore - far;
+                let under = eased((inward - beach) / (shore - beach));
+                rim - fall * inward - (depth - fall * shore) * under
             } else {
                 rim + (far - shore) * BANK
             };
@@ -676,6 +697,9 @@ impl Survey {
                 self.slope[index] = mix(a.slope, b.slope);
             } else {
                 let out = far - bank;
+                if out < crest {
+                    self.bank[index] = Some(level);
+                }
                 let most = level + out * BANK;
                 let least = if out < crest {
                     level + (out * BANK).min(FREEBOARD)
