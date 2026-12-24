@@ -54,7 +54,8 @@ class Mcp:
             return None
         with selectors.DefaultSelector() as ready:
             ready.register(self.process.stdout, selectors.EVENT_READ)
-            end = time.monotonic() + (720 if params and params.get("name") == "start" else 45)
+            # These two compile.
+            end = time.monotonic() + (720 if params and params.get("name") in ("start", "check") else 45)
             while b"\n" not in self.buffer:
                 remaining = end - time.monotonic()
                 if remaining <= 0 or not ready.select(remaining):
