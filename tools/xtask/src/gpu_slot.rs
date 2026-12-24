@@ -116,9 +116,10 @@ fn lock(path: &Path, wait: Duration, with: With) -> Result<Option<File>, Box<dyn
 pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
     let locks = [("gpu-tests", With::Nobody), ("gpu", With::Others)];
     let slot = take_device("gpu", &locks, what)?;
+    // No other run of tests is using the shaders that the last one compiled.
     if let Ok(slot) = &slot
         && !slot.held.is_empty()
-        && let Some(told) = shader_cache::tidy(shader_cache::LIMIT)?
+        && let Some(told) = shader_cache::tidy(shader_cache::LIMIT)
     {
         writeln!(io::stdout().lock(), "{told}")?;
     }

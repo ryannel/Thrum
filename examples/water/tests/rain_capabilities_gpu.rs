@@ -18,9 +18,16 @@ enum Omit {
 // after the full profile is restored.
 thrum_test_support::macos_gpu_test! {
 fn a_wet_receiver_replaces_its_bands_fine_rings_and_film() {
-    let name = "rain_capabilities_gpu::a_wet_receiver_replaces_its_bands_fine_rings_and_film";
+    check_replacement("rain on a wet receiver", &[Omit::None, Omit::Bands, Omit::Fine, Omit::Film, Omit::None]);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn quality_changes_the_impacts_drawn_and_no_physical_rain() {
+    let name = "rain_capabilities_gpu::quality_changes_the_impacts_drawn_and_no_physical_rain";
     support::island::with_cooked_island(name, || {
-        check_replacement(name, &[Omit::None, Omit::Bands, Omit::Fine, Omit::Film, Omit::None]);
+        let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else { return };
+        rain_impacts_quality(&gpu);
     });
 }
 }
@@ -66,10 +73,6 @@ fn check_replacement(name: &str, profiles: &[Omit]) {
     );
     for &omit in profiles {
         inspect_profile(&mut rig, omit, wet.is_some());
-    }
-    drop(rig);
-    if wet.is_some() {
-        rain_impacts_quality(&gpu);
     }
 }
 

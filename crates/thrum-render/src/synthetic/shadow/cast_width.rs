@@ -47,12 +47,7 @@ pub(in crate::synthetic) fn measure(
             .iter()
             .any(|&p| normal.dot(p - first[0]).abs() > 1e-10 * span.max_element())
         {
-            let rim: Vec<_> = edges
-                .iter()
-                .filter(|edge| edge.net != 0)
-                .map(|edge| (edge.ends, f64::from(edge.net)))
-                .collect();
-            return inward(open_diameter(&surface, &rim, centre, span));
+            return inward(open_diameter(&surface, centre, span));
         }
         // An open flat surface is as wide as the disc it holds.
         edges
@@ -74,7 +69,7 @@ pub(in crate::synthetic) fn measure(
         };
         if closed {
             if let Some(radius_squared) = surface.clearance_squared(point, best * best)
-                && !surface.crossings(point).0.is_multiple_of(2)
+                && !surface.crossings(point).is_multiple_of(2)
             {
                 best = best.max(radius_squared.sqrt());
             }
@@ -100,13 +95,11 @@ fn inward(width: f64) -> f32 {
     ((1.0 - f64::from(f32::EPSILON)) * width) as f32
 }
 
-/// One edge of a mesh whose equal corners count as one, as its first triangle runs along it.
+/// One edge of a mesh whose equal corners count as one.
 struct Edge {
     ends: [DVec3; 2],
     /// How many triangles share it.
     sides: u32,
-    /// Those that run along it, less those that run back.
-    net: i32,
 }
 
 /// The sides of a mesh's triangles. Sorted, those of one edge stand together, which costs far less than looking
@@ -114,7 +107,7 @@ struct Edge {
 struct Edges {
     /// Each vertex's place in the order of positions. Vertices in one position share it.
     corners: Vec<u32>,
-    /// The two corners, then where in the index list the side starts, then whether it runs from the lower corner.
+    /// The two corners, then where in the index list the side starts.
     sides: Vec<u128>,
 }
 
@@ -151,8 +144,7 @@ impl Edges {
             let start = 3 * triangle + side;
             let [a, b] = ends(start).map(|at| self.corners[indices[at] as usize]);
             let edge = u128::from(a.min(b)) << 96 | u128::from(a.max(b)) << 64;
-            self.sides
-                .push(edge | u128::from(start) << 1 | u128::from(a < b));
+            self.sides.push(edge | u128::from(start));
         }
     }
 
@@ -165,21 +157,19 @@ impl Edges {
         let mut edges: Vec<Edge> = Vec::with_capacity(self.sides.len() / 2);
         let mut last = None;
         for side in self.sides {
-            let forward = side & 1 == 1;
-            if let (Some((edge, along)), Some(shared)) = (last, edges.last_mut())
-                && edge == side >> 64
+            let edge = side >> 64;
+            if let Some(shared) = edges.last_mut()
+                && last == Some(edge)
             {
                 shared.sides += 1;
-                shared.net += if along == forward { 1 } else { -1 };
                 continue;
             }
-            let start = (side >> 1 & u128::from(u32::MAX)) as u32;
+            let start = (side & u128::from(u32::MAX)) as u32;
             edges.push(Edge {
                 ends: ends(start).map(|at| points[indices[at] as usize]),
                 sides: 1,
-                net: 1,
             });
-            last = Some((side >> 64, forward));
+            last = Some(edge);
         }
         edges
     }
@@ -279,10 +269,10 @@ impl<'a> Surface<'a> {
             })
     }
 
-    /// How many triangles a ray from `point` meets, and how many more it leaves by their front than enters.
-    fn crossings(&self, point: DVec3) -> (u32, i32) {
+    /// How many triangles a ray from `point` meets.
+    fn crossings(&self, point: DVec3) -> u32 {
         let axis = RAY.normalize();
-        let (mut met, mut net) = (0, 0);
+        let mut met = 0;
         for (index, &(centre, radius)) in self.runs.iter().enumerate() {
             let to = centre - point;
             let ahead = to.dot(axis);
@@ -293,28 +283,21 @@ impl<'a> Surface<'a> {
                 continue;
             }
             for &triangle in self.run(index) {
-                let side = crossing(point, axis, triangle);
-                met += side.unsigned_abs();
-                net += side;
+                met += u32::from(meets(point, axis, triangle));
             }
         }
-        (met, net)
+        met
     }
 }
 
-/// 1 where the ray from `point` along `axis` leaves by the triangle's front, -1 where it enters by it, and 0 where
-/// it misses.
-fn crossing(point: DVec3, axis: DVec3, ([a, b, c], normal): Triangle) -> i32 {
+/// Whether the ray from `point` along `axis` meets a triangle.
+fn meets(point: DVec3, axis: DVec3, ([a, b, c], normal): Triangle) -> bool {
     let divisor = normal.dot(axis);
     if divisor.abs() <= 1e-10 {
-        return 0;
+        return false;
     }
     let ray = normal.dot(a - point) / divisor;
-    if ray > 0.0 && inside_triangle(point + ray * axis, [a, b, c], normal) {
-        if divisor > 0.0 { 1 } else { -1 }
-    } else {
-        0
-    }
+    ray > 0.0 && inside_triangle(point + ray * axis, [a, b, c], normal)
 }
 
 fn samples(centre: DVec3, span: DVec3) -> impl Iterator<Item = DVec3> {
@@ -334,17 +317,12 @@ const OPEN_SEARCH: usize = 4_000_000;
 /// tube end changes nothing. A surface that wraps around nothing that closely,
 /// like a cup or a bent sheet, is as wide as the middle side of its box: it
 /// casts by its face, not by its thickness.
-fn open_diameter(
-    surface: &Surface<'_>,
-    rim: &[([DVec3; 2], f64)],
-    centre: DVec3,
-    span: DVec3,
-) -> f64 {
+fn open_diameter(surface: &Surface<'_>, centre: DVec3, span: DVec3) -> f64 {
     let (mut best, mut best_cover) = (0.0_f64, 0.0);
     let searched = OPEN_SEARCH / surface.triangles.len().max(1);
     for point in samples(centre, span).take(searched.max(1)) {
         if let Some(radius_squared) = surface.clearance_squared(point, best * best) {
-            let cover = coverage(point, surface, rim);
+            let cover = coverage(point, surface.triangles);
             if cover > 0.5 {
                 (best, best_cover) = (radius_squared.sqrt(), cover);
             }
@@ -359,46 +337,22 @@ fn open_diameter(
     }
 }
 
-/// How much of the sphere around `point` the surface covers, counting each triangle by its facing: one inside a
-/// closed surface, and nothing outside it.
+/// How much of the sphere around `point` the triangles cover, counting each by its facing (van Oosterom and
+/// Strackee's solid angle): one inside a closed surface, and nothing outside it.
 ///
-/// A surface covers what any other with its rim covers, but for whole spheres. So a fan over the rim gives the
-/// fraction from a few edges, and a ray counts the whole spheres. Loose cards have more rim than surface, and are
-/// added up one by one.
-fn coverage(point: DVec3, surface: &Surface<'_>, rim: &[([DVec3; 2], f64)]) -> f64 {
-    let sphere = 2.0 * std::f64::consts::TAU;
-    let Some(&([apex, _], _)) = rim
-        .first()
-        .filter(|_| 2 * rim.len() < surface.triangles.len())
-    else {
-        let mut angle = 0.0;
-        for &(triangle, _) in surface.triangles {
-            angle += solid_angle(point, triangle);
-        }
-        return angle.abs() / sphere;
-    };
-    let axis = RAY.normalize();
+/// Every triangle is added up. A fan over the open edges would cover the same but for whole spheres, from far fewer
+/// triangles. But a sample often lies in the plane of an opening, where rounding decides which side of the fan it is
+/// on, and the count of whole spheres is then wrong.
+fn coverage(point: DVec3, triangles: &[Triangle]) -> f64 {
     let mut angle = 0.0;
-    let mut through = 0.0;
-    for &([a, b], times) in rim {
-        let normal = (a - apex).cross(b - apex);
-        if normal.length_squared() == 0.0 {
-            continue;
-        }
-        angle += times * solid_angle(point, [apex, a, b]);
-        through += times * f64::from(crossing(point, axis, ([apex, a, b], normal.normalize())));
+    for &(triangle, _) in triangles {
+        let [a, b, c] = triangle.map(|corner| corner - point);
+        let (la, lb, lc) = (a.length(), b.length(), c.length());
+        let volume = a.dot(b.cross(c));
+        let base = la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
+        angle += 2.0 * volume.atan2(base);
     }
-    (angle / sphere + f64::from(surface.crossings(point).1) - through).abs()
-}
-
-/// The part of the sphere around `point` a triangle covers, less than nothing when it shows its front (van Oosterom
-/// and Strackee).
-fn solid_angle(point: DVec3, [a, b, c]: [DVec3; 3]) -> f64 {
-    let (a, b, c) = (a - point, b - point, c - point);
-    let (la, lb, lc) = (a.length(), b.length(), c.length());
-    let volume = a.dot(b.cross(c));
-    let base = la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
-    2.0 * volume.atan2(base)
+    angle.abs() / (2.0 * std::f64::consts::TAU)
 }
 
 fn inside_triangle(p: DVec3, [a, b, c]: [DVec3; 3], n: DVec3) -> bool {

@@ -13,8 +13,15 @@
 //! shaders that were there when it was last rewritten, then a journal of what was added and removed since. Each
 //! record holds a shader's size, its place in the data file and a key, and each shader in the data repeats its
 //! key under a checksum. Only one that agrees with both is copied: Metal gives up adding to a file in which it
-//! meets a broken one. When macOS changes the form, nothing agrees, and every package's tests go back to a
-//! folder that they share.
+//! meets a broken one.
+//!
+//! A test that is killed can leave a file half written, so files that cannot be read go with their folder and the
+//! rest are shared as before. When macOS changes the form no test leaves files that can be read. So after
+//! [`CHANGED`] such tests, each package's tests go back to a folder that they share, until the next run tries again.
+//!
+//! One thing is not explained. Twice, in the middle of a run, macOS began to look compiled libraries up under other
+//! keys for the same source, and compiled them all once more. Pipelines kept theirs. Later runs were quick, with both
+//! sets stored. If a run that should be warm waits for the compiler, look first at whether `libraries.list` grew.
 
 use sha2::{Digest, Sha256};
 use std::{
@@ -31,8 +38,10 @@ const SHARED: &str = "thrum-gpu-tests.shared";
 /// Held while the shared cache is read or added to. Not named with [`PREFIX`]: the tool of an older checkout
 /// takes everything so named for a folder, and stops at a file.
 const LOCK: &str = "thrum-shared-shaders.lock";
-/// In the shared cache when a test left files that could not be read.
+/// In the shared cache, with a byte for each test since the last run began that left files nobody could read.
 const UNREADABLE: &str = "unreadable";
+/// This many such tests mean that the files have a new form. A killed test leaves one now and then.
+const CHANGED: u64 = 3;
 /// Metal's folder in a program's cache folder. It holds a folder for each compiler, with the files.
 const METAL: &str = "com.apple.metal";
 /// The system library's name for a program's private cache folder.
@@ -95,13 +104,17 @@ fn alive(_process: u32) -> bool {
     true
 }
 
-/// Take in what ended tests compiled and give `own` a copy of the whole. False when the files cannot be
-/// read, so the cache cannot be shared.
+/// Whether the files have a form this cannot read, so the cache cannot be shared.
+fn form_changed(shared: &Path) -> bool {
+    fs::metadata(shared.join(UNREADABLE)).is_ok_and(|told| told.len() >= CHANGED)
+}
+
+/// Take in what ended tests compiled and give `own` a copy of the whole. False when the cache cannot be shared.
 fn prepare(caches: &Path, own: &str, alive: &dyn Fn(u32) -> bool) -> io::Result<bool> {
     let _held = lock(caches)?;
     let shared = caches.join(SHARED);
     collect(caches, alive)?;
-    if shared.join(UNREADABLE).exists() {
+    if form_changed(&shared) {
         return Ok(false);
     }
     let own = caches.join(own);
@@ -135,22 +148,34 @@ fn collect(caches: &Path, alive: &dyn Fn(u32) -> bool) -> io::Result<()> {
         if !ended {
             continue;
         }
-        for compiler in folders(&folder.join(METAL)).unwrap_or_default() {
-            let to = shared.join(compiler.file_name().unwrap_or_default());
-            for entry in fs::read_dir(&compiler)? {
-                let list = entry?.path();
-                if list
-                    .extension()
-                    .is_some_and(|extension| extension == "list")
-                    && !add(&list, &to)?
-                {
-                    File::create(shared.join(UNREADABLE))?;
-                }
-            }
+        if !add_folder(&folder, &shared).unwrap_or(false) {
+            File::options()
+                .append(true)
+                .create(true)
+                .open(shared.join(UNREADABLE))?
+                .write_all(b".")?;
         }
         fs::remove_dir_all(&folder)?;
     }
     Ok(())
+}
+
+/// Add every list in a test's cache folder to the shared cache. False when one cannot be read.
+fn add_folder(folder: &Path, shared: &Path) -> io::Result<bool> {
+    let mut read = true;
+    for compiler in folders(&folder.join(METAL)).unwrap_or_default() {
+        let to = shared.join(compiler.file_name().unwrap_or_default());
+        for entry in fs::read_dir(&compiler)? {
+            let list = entry?.path();
+            if list
+                .extension()
+                .is_some_and(|extension| extension == "list")
+            {
+                read &= add(&list, &to).unwrap_or(false);
+            }
+        }
+    }
+    Ok(read)
 }
 
 fn folders(of: &Path) -> io::Result<Vec<PathBuf>> {
@@ -327,12 +352,15 @@ fn bytes_in(folder: &Path) -> io::Result<u64> {
 }
 
 /// Before a run: take in what the last one's tests left, and remove each cache over `limit` bytes. Says
-/// so when the tests cannot share one.
-pub(crate) fn tidy(limit: u64) -> io::Result<Option<String>> {
-    match caches() {
-        Some(caches) if caches.is_dir() => tidy_in(&caches, limit, &alive_here),
-        _ => Ok(None),
-    }
+/// what kept the tests from sharing one. That never stops the run, which is only slower.
+pub(crate) fn tidy(limit: u64) -> Option<String> {
+    let caches = caches().filter(|caches| caches.is_dir())?;
+    tidy_in(&caches, limit, &alive_here).unwrap_or_else(|error| {
+        Some(format!(
+            "the GPU tests' compiled shaders in {} were not tidied: {error}",
+            caches.display()
+        ))
+    })
 }
 
 #[cfg(unix)]
@@ -357,12 +385,17 @@ fn tidy_in(caches: &Path, limit: u64, alive: &dyn Fn(u32) -> bool) -> io::Result
         }
     }
     let shared = caches.join(SHARED);
-    Ok(shared.join(UNREADABLE).exists().then(|| {
-        format!(
-            "Metal's shader cache has a form tools/xtask/src/shader_cache.rs cannot read, so GPU tests compile more \
-             than they need to; delete {} to try again",
-            shared.display()
-        )
+    let changed = form_changed(&shared);
+    // This run judges the form anew.
+    if let Err(error) = fs::remove_file(shared.join(UNREADABLE))
+        && error.kind() != io::ErrorKind::NotFound
+    {
+        return Err(error);
+    }
+    Ok(changed.then(|| {
+        "the last GPU tests left compiled shaders in a form tools/xtask/src/shader_cache.rs cannot read, so they \
+         compiled more than they need to; this run tries again"
+            .to_owned()
     }))
 }
 
@@ -529,17 +562,60 @@ mod tests {
         fs::remove_dir_all(caches).unwrap();
     }
 
+    /// Leave `list` as the libraries of a test that ended, with an empty data file.
+    fn leave(caches: &Path, process: u32, list: &[u8]) {
+        let files = Files::new(caches, process, "libraries");
+        fs::write(files.path("list"), list).unwrap();
+        fs::write(files.path("data"), []).unwrap();
+    }
+
+    /// What Metal left of a new list when a test was killed while it made one.
+    const UNFINISHED: [u8; HEADER] = [
+        0x54, 0x63, 0x72, 0x81, 0x8a, 0x6c, 0x15, 0x77, 0x95, 0x14, 0x9b, 0x75, 0xab, 0x21, 0xd0,
+        0x0f, 0xc3, 0x91, 0xec, 0xd9, 0x17, 0xc4, 0x0e, 0x73, 0x00, 0x99, 0x0c, 0xb3, 0xdb, 0x39,
+        0x30, 0x36, 0x33, 0xee, 0xfd, 0x66, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
+
     #[test]
-    fn files_of_another_form_are_not_shared_and_the_run_says_so() {
+    fn what_a_killed_test_left_unfinished_goes_and_the_rest_is_shared() {
+        let caches = scratch("shader-cache-killed");
+        Files::new(&caches, 1, "libraries").write(COMPILER, &[(1, b"one")]);
+        leave(&caches, 2, &UNFINISHED);
+        // Cut short in the middle of a record, and without its data file.
+        for (process, short, data) in [(3, 1, true), (4, 0, false)] {
+            // One a run, as `tidy` then forgets the ones before.
+            assert_eq!(tidy_in(&caches, LIMIT, &|_| false).unwrap(), None);
+            let files = Files::new(&caches, process, "libraries");
+            files.write(COMPILER, &[(2, b"two")]);
+            let list = fs::read(files.path("list")).unwrap();
+            fs::write(files.path("list"), &list[..list.len() - short]).unwrap();
+            if !data {
+                fs::remove_file(files.path("data")).unwrap();
+            }
+        }
+        let found = started(&caches, 5, &[]).read();
+        assert_eq!(found, [(1, b"one".to_vec())]);
+        for process in 1..5 {
+            assert!(!caches.join(format!("{PREFIX}{process}")).exists());
+        }
+        fs::remove_dir_all(caches).unwrap();
+    }
+
+    #[test]
+    fn files_of_another_form_are_not_shared_until_the_next_run_and_it_says_so() {
         let caches = scratch("shader-cache-form");
-        let folder = caches.join(format!("{PREFIX}1/{METAL}/32024"));
-        fs::create_dir_all(&folder).unwrap();
-        fs::write(folder.join("libraries.list"), [5; 100]).unwrap();
-        fs::write(folder.join("libraries.data"), [5; 100]).unwrap();
-        assert!(!prepare(&caches, &format!("{PREFIX}2"), &|_| false).unwrap());
-        assert!(!caches.join(format!("{PREFIX}2")).exists());
-        let told = tidy_in(&caches, 1000, &|_| false).unwrap();
+        Files::new(&caches, 1, "libraries").write(COMPILER, &[(1, b"one")]);
+        started(&caches, 2, &[]);
+        for process in 3..6 {
+            leave(&caches, process, &[5; 100]);
+        }
+        assert!(!prepare(&caches, &format!("{PREFIX}6"), &|_| false).unwrap());
+        assert!(!caches.join(format!("{PREFIX}6")).exists());
+        let told = tidy_in(&caches, LIMIT, &|_| false).unwrap();
         assert!(told.is_some_and(|told| told.contains("cannot read")));
+        // What was shared before is still there.
+        assert_eq!(started(&caches, 7, &[]).read(), [(1, b"one".to_vec())]);
+        assert_eq!(tidy_in(&caches, LIMIT, &|_| false).unwrap(), None);
         fs::remove_dir_all(caches).unwrap();
     }
 
