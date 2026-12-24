@@ -213,9 +213,9 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
             game.retain_inputs()?;
         }
         if options.dev_paused && live_local.is_none() && !game.replay_finished {
+            game.screen.tool_hold = Some(false);
             game.pause();
             game.step()?;
-            game.screen.tool_hold = Some(false);
         }
         if let Some(address) = options.dev_link.take() {
             game.__dev_connect(address)?;

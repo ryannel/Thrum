@@ -2618,6 +2618,8 @@ mod attached_tests;
 mod culling_tests;
 #[cfg(test)]
 mod draw_shapes_tests;
+#[cfg(all(test, feature = "dev", feature = "ui"))]
+mod hands_tests;
 #[cfg(all(test, feature = "dev"))]
 mod kept_tests;
 #[cfg(test)]

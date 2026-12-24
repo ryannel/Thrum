@@ -471,6 +471,8 @@ impl TestGame {
         self.record_pending_command_waits();
         self.prepare_save_picture();
         self.screen.input.turn_sticks(dt);
+        #[cfg(feature = "dev")]
+        self.screen.input.reads.clear();
         #[cfg(feature = "multiplayer")]
         self.prepare_lobby_picture();
         let state = &self.authority.state;

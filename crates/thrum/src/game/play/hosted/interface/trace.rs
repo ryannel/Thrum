@@ -300,10 +300,15 @@ fn sampling(
     });
     let pressed =
         matches!(raw, Raw::Key(_, true) | Raw::Down(..)) || pad.is_some_and(|p| p.presses != 0);
-    row["sampling"] = if pressed && !input.accepts_play_presses() {
-        json!("paused_screen_ignores_new_press")
-    } else if bindings.is_empty() && pressed {
+    let read = key.is_some_and(|key| input.reads.key(key))
+        || pad.is_some_and(|change| input.reads.buttons(change.presses));
+    if pressed && read {
+        row["read_by_screen"] = true.into();
+    }
+    row["sampling"] = if bindings.is_empty() && pressed {
         json!("unbound_input")
+    } else if pressed && !input.accepts_play_presses() {
+        json!("paused_screen_ignores_new_press")
     } else if !bindings.is_empty() && !bindings.iter().any(|v| v["enabled"] == true) {
         row["active"] = bindings[0]["active"].clone();
         row["required"] = bindings[0]["required"].clone();

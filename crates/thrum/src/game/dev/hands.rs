@@ -138,9 +138,16 @@ fn key(name: &str) -> Result<Key> {
         .filter_map(Key::from_index)
         .map(|key| (key, format!("{key:?}")))
         .collect();
+    // And so are the names that other keyboards and engines print.
+    let lower = name.to_ascii_lowercase();
+    let meant = match lower.as_str() {
+        "esc" => "escape",
+        "return" => "enter",
+        other => other.strip_prefix("arrow").unwrap_or(other),
+    };
     let found = known
         .iter()
-        .find(|(_, known)| known.eq_ignore_ascii_case(name));
+        .find(|(_, known)| known.eq_ignore_ascii_case(meant));
     Key::named(name)
         .or(found.map(|(key, _)| *key))
         .ok_or_else(|| {
@@ -234,6 +241,22 @@ impl TestGame {
         pause.is_some_and(|pause| pause.shown(self.screen.tool_hold).is_some())
     }
 
+    /// Take a press as the player's own. A tool's hold is nothing the player sees, so a press under
+    /// it is play.
+    pub(in crate::game) fn pressed_by_player<T>(
+        &mut self,
+        press: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        if self.screen.tool_hold.is_none() {
+            return press(self);
+        }
+        let paused = !self.screen.input.accepts_play_presses();
+        self.screen.input.paused(self.own_pause());
+        let done = press(self);
+        self.screen.input.paused(paused);
+        done
+    }
+
     /// Whether a tool's request moves the clock itself, so that the host leaves it alone.
     #[cfg(all(
         feature = "play",
@@ -284,7 +307,12 @@ impl TestGame {
             self.screen.tool_hold = None;
         }
         let switch = self.authority.state.pause.as_ref();
-        if self.screen.tool_hold.is_none() || switch.is_some_and(|pause| pause.by.is_some()) {
+        // What a recording commits is all it commits.
+        let replays = self.playback.is_some() || self.replay_finished;
+        if replays
+            || self.screen.tool_hold.is_none()
+            || switch.is_some_and(|pause| pause.by.is_some())
+        {
             return Ok(());
         }
         if !self.authority.state.paused() {
@@ -423,7 +451,7 @@ impl TestGame {
             }
             Err(error) => {
                 for event in std::mem::take(&mut hands.ups) {
-                    let _released = self.offer_named(event, fingers, &mut Vec::new());
+                    let _released = self.offer_named(event, fingers);
                 }
                 Err(error)
             }
@@ -441,18 +469,14 @@ impl TestGame {
                 if hands.asked == 0 {
                     return Ok(true);
                 }
-                let paused = self.authority.state.paused();
-                // The tool's hold is nothing the player sees, so a press under it is play.
-                self.screen.input.paused(self.own_pause());
-                let mut pressed = Ok(());
-                for event in std::mem::take(&mut hands.downs) {
-                    pressed = self.offer_named(event, fingers, &mut hands.pressed);
-                    if pressed.is_err() {
-                        break;
-                    }
-                }
-                self.screen.input.paused(paused);
-                pressed?;
+                self.pressed_by_player(|game| {
+                    let mut downs = std::mem::take(&mut hands.downs).into_iter();
+                    downs.try_for_each(|event| {
+                        let row = game.offer_named(event, fingers)?;
+                        hands.pressed.extend(row);
+                        Ok::<_, Error>(())
+                    })
+                })?;
                 hands.stage = Stage::Pass { until: None };
             }
             Stage::Pass { until } if !hands.held => {
@@ -473,10 +497,12 @@ impl TestGame {
             }
             Stage::Settle(rounds) => {
                 let waits = !self.inputs.pause.is_empty() || self.screen_waits();
-                if rounds >= SETTLING || !waits {
+                // The first picture's frame functions read the release after they described the
+                // screen as it was. The next shows what they made of it.
+                if rounds >= SETTLING || (rounds > 0 && !waits) {
                     return Ok(true);
                 }
-                if hands.held {
+                if waits && hands.held {
                     self.player_tick()?;
                 }
                 hands.stage = Stage::Settle(rounds + 1);
@@ -487,15 +513,21 @@ impl TestGame {
     }
 
     /// Offer one press, by the words on the screen where it names a control.
-    fn offer_named(
-        &mut self,
-        mut event: Raw,
-        fingers: &mut dyn Fingers,
-        pressed: &mut Vec<Value>,
-    ) -> Result {
+    fn offer_named(&mut self, mut event: Raw, fingers: &mut dyn Fingers) -> Result<Option<Value>> {
         let interface = self.screen.interface.borrow();
         let known = match &mut event {
-            Raw::ClickLabel(label) => interface.controls().any(|control| control.label == *label),
+            Raw::ClickLabel(label) => {
+                let alike = |control: &&Control| control.label == *label;
+                let count = interface.controls().filter(alike).count();
+                if count > 1 {
+                    let why = format!(
+                        "{count} controls have that name. Click one by a point in the `at` of its \
+                         row, with `pointer` and a `key` of MouseLeft"
+                    );
+                    return Err(Error::invalid(label.clone(), why));
+                }
+                count == 1
+            }
             Raw::ChooseKey(name) => {
                 let named = |control: &&Control| {
                     key_name(control).as_ref() == Some(name)
@@ -530,7 +562,7 @@ impl TestGame {
                 })
                 .collect();
             let there = if names.is_empty() {
-                "none".to_owned()
+                format!("no {kind}s")
             } else {
                 names.join(", ")
             };
@@ -541,13 +573,20 @@ impl TestGame {
         if let Some(reading) = event.pad_reading() {
             self.dev_link.as_mut().expect("attached tool").pad = Some(reading);
         }
-        pressed.extend(fingers.offer(self, &event)?);
-        Ok(())
+        fingers.offer(self, &event)
     }
 
     fn let_go(&mut self, hands: &mut Hands, fingers: &mut dyn Fingers) -> Result {
         for event in std::mem::take(&mut hands.ups) {
-            self.offer_named(event, fingers, &mut Vec::new())?;
+            // A control under the pointer acts on the release, which then says what the press did.
+            if let Some(row) = self.offer_named(event, fingers)?
+                && let Some(press) = hands
+                    .pressed
+                    .iter_mut()
+                    .find(|press| press["press"] == row["press"])
+            {
+                *press = row;
+            }
         }
         hands.stage = Stage::Settle(0);
         Ok(())
