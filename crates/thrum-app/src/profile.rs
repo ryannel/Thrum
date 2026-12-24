@@ -40,6 +40,9 @@ pub(crate) fn enabled(controls: &Controls) -> Option<bool> {
 
 #[cfg(target_os = "macos")]
 pub(crate) fn revision(controls: &Controls) -> u64 {
+    if !CARRIED {
+        return 0;
+    }
     controls
         .find(TOGGLE)
         .map_or(0, |id| controls.revision_of(id))
