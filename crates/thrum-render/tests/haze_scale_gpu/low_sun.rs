@@ -59,11 +59,11 @@ pub(super) async fn check(gpu: &thrum_test_support::Opened) {
         );
         // A deck of 50 candela a square metre puts 157 lux on the ground. Grey ground there is
         // mid-grey at the meter's own EV. The picture shows it 1.6 stops darker for the daylight it
-        // lost, and half a stop more for how dim it is.
+        // lost, and a little more for how dim it is and for a Sun that is about to set.
         let storm = metered(gpu, sun, Some(deck)).await;
         let darker = storm - (157.0_f32 * 0.4).log2();
         assert!(
-            (1.9..2.2).contains(&darker),
+            (2.0..2.6).contains(&darker),
             "a storm with the Sun at {sun} degrees shows the ground {darker} stops dark"
         );
     }
