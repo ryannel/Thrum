@@ -134,7 +134,8 @@ keys!(
     F9,
     F10,
     F11,
-    F12
+    F12,
+    Shift
 );
 
 #[derive(Clone, Copy, Default)]
