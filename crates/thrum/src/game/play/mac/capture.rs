@@ -240,6 +240,8 @@ pub(super) fn record(hosted: Hosted, film: Film<'_>) -> Result<(), Failure> {
             insets: [0.0; 4],
         })?;
     }
+    #[cfg(not(feature = "ui"))]
+    let _ = film.density;
     // Six readbacks in flight, as the engine's other Mac realtime captures keep, so a loaded
     // machine that is late with one readback does not lose a picture.
     offscreen.enable_capture_with_limits(
