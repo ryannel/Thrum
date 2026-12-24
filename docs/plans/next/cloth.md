@@ -173,7 +173,7 @@ is pressed and carries what lies on it.
 - It feels at most 1.2 g of a character's start, stop or turn, for characters in games turn faster than people can. For
   a whip or a comet's tail, `.lively()` lets it feel everything.
 - **How many.** The four largest in the picture get every point and the next sixteen a third of them. The rest follow
-  the bones. That is 1 to 2 milliseconds a tick, and `thrum mcp` says who got what.
+  the bones. That is about 2 milliseconds a tick, and `thrum mcp` says who got what.
 - Cloth passes through itself and through other cloth. Give a cloak over a skirt a larger `reach`.
 
 ## When it looks wrong
@@ -234,8 +234,8 @@ It goes in `thrum-deformables` in place of the kernel and fixtures there, in the
 `scripts/deformables_conformance.py` to go on proving. Each tick, in order:
 1. **Carry.** What the wearer did beyond 12 m/s² and one turn a second is not felt: move all free points along by the
    rest. Without this a hard turn throws a cloak out level, over the shoulders.
-2. **Gather** the pairs of a point and a limb that can meet in this tick, by both their speeds. About 280 for 19 limbs
-   and 320 points, so the sub-steps test 5% of them.
+2. **Gather** the pairs of a point and a limb that can meet in this tick, by both their speeds. About 360 for 19 limbs
+   and 320 points, so the sub-steps test 6% of them.
 3. **Sub-steps** of 1/480 s, 8 in a tick of 1/60. In each: gravity, damping 0.4 a second, and air along each point's
    normal, `(wind - v)·n`, at `0.17 / weight`, held to half of what would stop it; held points between their places at
    the two ticks; each length once, in cooked order; leashes; limbs, moved to this sub-step; then speeds from places.
@@ -260,14 +260,15 @@ through at all, in 200 pictures of the course and in each of three nets of 225 t
 **On the processor.** The same cloak on the M3 Max's GPU took 112 dispatches a tick:
 | Every point, 8 sub-steps | Processor, Mac | Processor, V8 | GPU, Metal |
 | --- | --- | --- | --- |
-| 1 cloak of 320 points | 0.15 to 0.23 ms | 0.15 to 0.25 ms | 0.19 ms, and 0.04 to encode |
-| 20 of them | 3 to 5 ms | 3 to 5 ms | 0.23 ms |
-| 20 of 99 points, 6 sub-steps | 0.7 to 0.9 ms | 0.7 to 1.1 ms | |
+| 1 cloak of 320 points | 0.15 to 0.28 ms | 0.15 to 0.29 ms | 0.19 ms, and 0.04 to encode |
+| 20 of them | 3 to 6 ms | 3 to 6 ms | 0.23 ms |
+| 20 of 99 points, 6 sub-steps | 0.7 to 1.1 ms | 0.7 to 1.5 ms | |
 
-The lower figure is without the middles at a load of 38, the higher with them at 70. For a hero the GPU gains nothing.
-For twenty at full size it wins by ten times, but coarse nets make the crowd cheap enough here, and on the processor the
-pose is at hand, a windowless test sees the cloak, and a rewind can start again. Turn to the GPU when a game shows a
-hundred. The browser's SIMD flag alone changed nothing: sort the lengths by colour if a tick must get cheaper.
+The lower figure is for points alone at a load of 38, the higher for all of this at 66. For a hero the GPU gains
+nothing. For twenty at full size it wins by ten times, but coarse nets make the crowd cheap enough here, and on the
+processor the pose is at hand, a windowless test sees the cloak, and a rewind can start again. Turn to the GPU when a
+game shows a hundred. The browser's SIMD flag alone changed nothing: sort the lengths by colour if a tick must get
+cheaper.
 
 ## A picture that comes out the same
 - **Ticks move it, never pictures.** The host already notes each figure's place at each tick. Each near body with cloth
@@ -357,7 +358,7 @@ Judged on the Mac and in Chrome, in motion, by somebody who did not build it, th
    run of poses on the Mac, in Chrome and on the simulator; two runs captured at one tick are the same picture.
 2. **Anybody's clothes.** Joint chains, `Cloth` with parts and fabrics, `.cloth.ron`, `_hold`, a skirt, hair and a
    strap, and coarse nets. *Proof:* three models from different tools, one with a skirt and one with joints in its cape,
-   need no file beside them; twenty people run for under 2.5 ms a tick in Chrome; an iPhone is timed.
+   need no file beside them; twenty people run for under 3 ms a tick in Chrome; an iPhone is timed.
 3. **See it, and go back to it.** `cloth` and `show` in `thrum mcp`; bodies and cloths kept for a rewind. *Proof:* with
    the tools alone an agent finds a limb made too thin, and a rewind of 200 ticks shows the same picture, bit for bit.
 4. **Flags, sails and curtains.** After the weather. `Model::sheet`, `held`, the wind, `meets`, `gust`. *Proof:* a flag,
