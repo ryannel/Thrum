@@ -489,7 +489,7 @@ fn shine(mood: Mood) -> Light3d {
         Mood::After => Color::hex(0xff2a14),
     };
     let (far, wide) = SIGHT;
-    Light3d::cone(color, far, Angle::degrees(wide)).lumens(700)
+    Light3d::cone(color, far, Angle::degrees(wide)).lumens(350)
 }
 
 /// A guard who sees somebody within his reach has caught him.
