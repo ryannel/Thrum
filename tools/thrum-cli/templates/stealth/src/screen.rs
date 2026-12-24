@@ -30,10 +30,10 @@ fn cloaks(
     mut shown: Shown<Model>,
 ) {
     for thief in &thieves {
-        shown.of(thief).tint(Color::hex(0x6f7fae));
+        shown.of(thief).tint(Color::hex(0x93a4d8));
     }
     for guard in &guards {
-        shown.of(guard).tint(Color::hex(0xc98a6a));
+        shown.of(guard).tint(Color::hex(0xe0a07c));
     }
 }
 

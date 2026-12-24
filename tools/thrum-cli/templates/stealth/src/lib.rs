@@ -12,6 +12,8 @@ use thrum::prelude::*;
 pub fn game() -> Game {
     Game::new("Night")
         .add(rules_module!(crate::rules))
+        // Bright enough to see where one goes, and dark enough to hide.
+        .look(Look::standard().exposure(0.8))
         .scene((rules::court, screen::court))
         .add(rules::prefabs)
 }
