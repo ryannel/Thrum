@@ -2,6 +2,7 @@
 use std::time::Duration;
 
 use thrum_app::offscreen::Offscreen;
+use thrum_render::runtime::SubmittedImage;
 
 use super::{
     super::{super::super::assets::Assets, Hosted, sprite_looks_tests::readback},
@@ -74,8 +75,9 @@ fn field(weather: Weather, sun: f32, bounce: bool) -> Game {
         })
 }
 
-fn seen(weather: Weather, sun: f32, bounce: bool) -> Outcome<Seen> {
-    let hosted = Hosted::new(field(weather, sun, bounce).test()?, Assets::default(), None)?;
+/// Draw this many pictures of a game, and look at each in the light that it holds.
+fn pictures(game: Game, count: u32, mut look: impl FnMut(u32, &SubmittedImage)) -> Outcome {
+    let hosted = Hosted::new(game.test()?, Assets::default(), None)?;
     let device = pollster::block_on(thrum_app::offscreen::open_device(&hosted))?;
     let (caps, queue) = (&device.capabilities, &device.queue);
     let mut host = Offscreen::new(hosted, &device.device, caps, queue, [SIDE; 2])?;
@@ -84,14 +86,20 @@ fn seen(weather: Weather, sun: f32, bounce: bool) -> Outcome<Seen> {
         thrum_render::runtime::CaptureLimits::default(),
         thrum_render::synthetic::CaptureSource::SceneLinear,
     )?;
-    let mut seen = [[0.0; 3]; 5];
-    let mut rows = [0.0; SIDE as usize];
-    for frame in 1..=5 * FRAMES {
+    for frame in 1..=count {
         let at = Duration::from_micros(u64::from(frame) * 16_667 - 200);
         assert!(host.step_at(at)?.submitted);
-        let image = readback(&mut host)?;
+        look(frame, &readback(&mut host)?);
+    }
+    Ok(())
+}
+
+fn seen(weather: Weather, sun: f32, bounce: bool) -> Outcome<Seen> {
+    let mut seen = [[0.0; 3]; 5];
+    let mut rows = [0.0; SIDE as usize];
+    pictures(field(weather, sun, bounce), 5 * FRAMES, |frame, image| {
         if frame % FRAMES != FRAMES - 1 {
-            continue;
+            return;
         }
         let view = (frame / FRAMES) as usize;
         let (mut sum, mut weights) = ([0.0; 3], 0.0);
@@ -113,7 +121,7 @@ fn seen(weather: Weather, sun: f32, bounce: bool) -> Outcome<Seen> {
             }
         }
         seen[view] = sum.map(|channel| channel / weights);
-    }
+    })?;
     let [sky, lying, standing, roofed, _] = seen;
     // The horizon is in the middle. The sky six lines above it is well clear of the ground.
     let middle = SIDE as usize / 2;
@@ -128,6 +136,44 @@ fn seen(weather: Weather, sun: f32, bounce: bool) -> Outcome<Seen> {
         roofed,
         line,
     })
+}
+
+/// The clouds are drawn with the light of the Sun as it stands in each picture, so a deck that the Sun
+/// sets behind loses its light evenly.
+fn dusk_falls_evenly() -> Outcome {
+    let game = Game::new("Dusk")
+        .look(Look::standard().gives_way(&[]).bounce(false))
+        .scene(|scene: &mut Scene| {
+            scene.sky(Sky::clear().sun(0.0, 160.0));
+            scene.ground(Ground::flat());
+            scene.camera(Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 30.0, -20.0]));
+            scene.weather(Weather::overcast());
+            scene.each_frame(|mut sky: Screen<'_, Sky>, frame: Frame| {
+                sky.sun_height = -0.6 * frame.seconds();
+            });
+        });
+    let mut before = 0.0_f32;
+    let mut first = 0.0;
+    pictures(game, 150, |frame, image| {
+        let light: f32 = (0..SIDE * SIDE)
+            .step_by(7)
+            .map(|at| luminance(image.light_at([at % SIDE, at / SIDE]).expect("light")))
+            .sum();
+        // The clouds fill in over the first pictures.
+        if frame > 40 {
+            assert!(
+                (0.95..1.01).contains(&(light / before)),
+                "picture {frame} has {} of the light of the one before",
+                light / before
+            );
+        }
+        if frame == 40 {
+            first = light;
+        }
+        before = light;
+    })?;
+    assert!(before < 0.8 * first, "the Sun set: {first} became {before}");
+    Ok(())
 }
 
 /// A closed sky is one large lamp. A white card that lies under it is nearly as bright as the sky,
@@ -159,5 +205,5 @@ pub(super) fn check() -> Outcome {
             );
         }
     }
-    Ok(())
+    dusk_falls_evenly()
 }
