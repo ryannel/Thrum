@@ -5332,7 +5332,7 @@ fn build(mut entities: Entities<'_>) {
 }
 ```
 
-Put named rules such as `ask`, `award` and `finish` inside your declared rules module when
+Put named rules such as `ask`, `award`, `finish` and `build` inside your declared rules module when
 running the game from the tool. See [Write your first rule](rules.md) for the module declaration.
 Use [Run on the Mac and in Chrome](run.md) to play both versions.
 
