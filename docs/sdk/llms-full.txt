@@ -4,16 +4,13 @@
 
 # Install Thrum
 
-Install stable Rust with Cargo and Clippy. For a release available in your
-registry, install the same version your game uses.
+You need a Mac with Apple silicon, Xcode's command line tools
+(`xcode-select --install`), and stable Rust with Clippy from
+[rustup](https://rustup.rs). You do not need a copy of the engine.
 
-```sh
-cargo install thrum-cli --version 0.1.0
-```
-
-The registry release has not been published yet. To use the checkout workflow,
-choose a full commit ID from the Thrum repository in place of `REVISION`. If you
-already have a Git-based game, use the revision in its manifest.
+Thrum has no release in a registry yet, so you install the tool from its
+repository. Choose a full commit ID in place of `REVISION`. If you already have a
+game, use the revision its `Cargo.toml` names.
 
 ```sh
 cargo install --locked --git https://github.com/ryannel/Thrum.git --rev REVISION thrum-cli
@@ -21,7 +18,9 @@ thrum --version
 ```
 
 Cargo installs the command as `thrum`. Its version display identifies the engine
-revision the tool is built for. No Python or engine checkout is needed.
+revision the tool is built for. The first game you build compiles the engine,
+which takes a few minutes. Every game after it uses
+[that same engine](manifest.md#the-engine-is-compiled-once).
 
 ## Read this book from the tool
 
@@ -95,67 +94,81 @@ Each game has the same layout:
 
 # Pin the SDK in your game
 
-A game depends on one engine package. For a version available in your registry,
-this is enough to use the released GPU backend:
+One line in `Cargo.toml` names the engine. Every new game has it:
 
 ```toml
 [dependencies]
-thrum-engine = "0.1.0"
+thrum = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
 ```
 
-Rust code imports `thrum` with either source. A registry template turns on
-`pinned-metal` and adds the two patch lines below. Remove the feature and the
-patch table together to use the released backend on Mac and Chrome.
+That is all a game says about Thrum. There are no features to choose: sound,
+matches, the interface and 3D are always there, and a release build leaves out
+what the game does not use. Commit the game's `Cargo.lock`. It holds this one
+crate and the ones you add, and none of the crates the engine uses itself.
 
-For a Git-based SDK, use this dependency line and its patches. Replace each
-`REVISION` with the full ID printed by `thrum --version`. The Git tool's
-templates fill these lines in.
+To move to another version, change the revision and install the
+[tool](install.md) of that revision. The tool refuses a game that names another
+one, and prints the command that installs the right tool.
 
-```toml
-[dependencies]
-thrum = { package = "thrum-engine", git = "https://github.com/ryannel/Thrum.git", rev = "REVISION", features = ["pinned-metal"] }
+## The engine is compiled once
 
-[patch.crates-io]
-wgpu-core = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
-wgpu-hal = { git = "https://github.com/ryannel/Thrum.git", rev = "REVISION" }
-```
+The first game you build on a Mac compiles the engine, which takes a few minutes.
+`thrum` shows how far it is. A plain `cargo build` says only `Compiling thrum`
+meanwhile. Every other game on this Mac that names the same revision uses that
+engine and compiles only its own code. While you make a game the engine is
+optimised and your code is not, so a build is quick and the game still runs well.
 
-Commit the game's `Cargo.lock` once Cargo resolves it. To update a Git-based
-game, move all three revision values together. To update a registry game,
-update the dependency version and, if enabled, the patches for that version.
-Install the matching [tool](install.md). `thrum check` reports the resolved
-backend and refuses an opt-in without its patches. When moving a game from the
-released backend to the pinned Mac backend, add the feature and both patches.
-If Cargo reports a wgpu version conflict, keep the game's lockfile and update
-only wgpu's core selection:
+The engine is compiled again for Chrome, for the iPhone and for a release build,
+each the first time you ask for it, and when Rust itself changes. A game that sets
+`panic = "abort"` gets an engine that fits too.
+
+It all lives in `~/.thrum`, or in the folder that `THRUM_HOME` names. You can
+delete it when nothing is building. Thrum itself removes engines that no game has
+used for two weeks, and the oldest ones once the others add up to more than
+10 GiB. If you use a compiler cache such as `sccache`, through `RUSTC_WRAPPER` or
+Cargo's configuration, the engine is compiled through it as well.
+
+## Use Cargo as you always do
+
+`cargo test`, `cargo clippy` and `cargo build` work in the game's folder and use
+the same compiled engine. Only `cargo doc` needs telling where it is: put the two
+`-L` options that `cargo build -v` shows for your game into `RUSTDOCFLAGS`.
+
+Add any crate you like. If it needs something the engine also uses, your game gets
+its own copy, and nothing in the engine is compiled again. The two copies never
+meet, because Thrum's functions take only Thrum's types and Rust's own. So a
+logger your game installs hears your own crates and not the engine. This prints
+what the engine logs:
 
 ```sh
-cargo update -p wgpu-core --precise 30.0.1
-thrum check
+thrum run --log warn
+thrum run --log wgpu=info,error
 ```
 
-The Chrome runner never needs the Metal patches, even if the feature is present.
+Name a level, or a part of the engine and its level: `error`, `warn`, `info`,
+`debug` or `trace`.
 
-## Choose the SDK's features
+There is one exception. A page has room for one copy of `wasm-bindgen`, which ties
+a program to its browser, and the engine brings it. `thrum run --web` refuses a
+game with a crate that brings another, such as `js-sys`, and names that crate.
 
-The SDK's Cargo features choose what a game build carries. A game's own rules
-and tests need none of them, so a headless test build stays small.
+An editor does not know Thrum's items yet, because it reads a crate's source and
+this crate holds none. `thrum docs Query` prints what an item is for, its
+signature and an example.
 
-| Feature | What it adds |
-|---|---|
-| `play` | The window, drawing, cooked assets and game pads: what `thrum run` needs. |
-| `ui` | Frame functions that draw an interface with `Ui`. Turns on `play`. |
-| `sound` | Sounds and music. |
-| `multiplayer` | Matches: hosting, joining, the lobby and match services. |
-| `dev` | The development link that `thrum run`, `thrum tools` and `thrum mcp` use. |
-| `pinned-metal` | The Mac's pinned Metal backend, which gets a scene's shaders ready several at a time. Turns on `play` and needs the patches above. |
+## Try a change to the engine
 
-`default` is `play`, `ui` and `sound`. A template turns the SDK's defaults off,
-names `pinned-metal` (or `multiplayer`) on the dependency, and gathers `play`,
-`ui` and `sound` in a `play` feature of the game's own, which is on by default.
-Leave `dev` out of the game's manifest: `thrum run` turns it on for development,
-and `thrum export --mac` refuses a game that turns it on itself, because an export
-would then carry the development link.
+Point the game at a checkout of the engine's repository:
+
+```toml
+[dependencies]
+thrum = { path = "../thrum/crates/sdk" }
+```
+
+An edit there shows in the next build of every game that names it, by `thrum` or
+by Cargo. Use the tool of the same checkout, which `cargo install --locked --path
+../thrum/tools/thrum-cli` installs. The games it makes name the checkout by
+themselves.
 
 [Add your first sprite](sprites.md)
 
@@ -4514,18 +4527,11 @@ thrum run --mac
 In the template's ship game use A/D or the left and right arrow keys. F1 opens the tools page, which
 [Tune a running game](tools.md) describes.
 
-The first game you build on a Mac compiles the engine, which takes a few minutes. Thrum keeps that
-build in `~/Library/Caches/thrum/engine`, and every other game on the same Thrum revision starts from
-it. The folder holds up to 10 GiB and drops builds nobody has used for two weeks. You can delete it at
-any time. Set these variables to change it:
+The first game you build on a Mac compiles the engine, which takes a few minutes. Every other game
+[uses that same engine](manifest.md#the-engine-is-compiled-once).
 
-| Variable | What it does |
-|---|---|
-| `THRUM_ENGINE_CACHE` | Keeps the builds in this folder instead. `off` makes each game build its own engine. |
-| `THRUM_ENGINE_CACHE_GIB` | Sets how large the folder may grow. |
-
-If you use a compiler cache such as `sccache` through `RUSTC_WRAPPER` or Cargo's configuration, Thrum
-still calls it.
+When something in the engine misbehaves, `thrum run --log warn` prints what it logs.
+[Its other forms](manifest.md#use-cargo-as-you-always-do) name a part of the engine and a level.
 
 ## Run in Chrome
 
@@ -4537,7 +4543,7 @@ address the tool prints.
 thrum run --web
 ```
 
-Two games can need different versions of `wasm-bindgen`. Thrum checks the one on `PATH` first. If it
+Two versions of Thrum can need different versions of `wasm-bindgen`. Thrum checks the one on `PATH` first. If it
 doesn't match the game, Thrum looks for the exact version under
 `$CARGO_HOME/thrum/web/<version>/bin`. Cargo home defaults to `$HOME/.cargo`. Run the printed
 `cargo install` command once for a missing version, then retry the same launch. You can keep the other
@@ -5321,8 +5327,8 @@ improved. [When something goes wrong](errors.md) lists every code.
 # Show a game's interface
 
 A rule changes the world. A frame function reads the latest world and describes what this player sees.
-Put the frame function on the scene with `scene.each_frame`. The default SDK features draw its `Ui`
-on the Mac and in Chrome. The same description runs without a window in tests.
+Put the frame function on the scene with `scene.each_frame`. Its `Ui` is drawn on the Mac, in Chrome
+and on the iPhone. The same description runs without a window in tests.
 
 Start with a crowd and status display, or add the following functions to a game you already have.
 
@@ -8120,8 +8126,8 @@ the code `invalid-request`. Only a line with no `id` gets an unaddressed `error`
 
 # Play the same game alone or together
 
-Start with a crowd whose rules already work for each player. The game declaration adds the
-`multiplayer` feature, a seat limit and the standard lobby. The arena uses the same registered rules in
+Start with a crowd whose rules already work for each player. The game declaration adds a
+seat limit and the standard lobby. The arena uses the same registered rules in
 solo play and in a match.
 
 ```sh
@@ -9227,8 +9233,6 @@ fn heard_once() -> Result {
 Notice that the sound is read after `advance`: a rule's event is heard only once a picture's frame
 function plays it.
 
-A game built without the `sound` feature keeps these types and plays nothing, and links no sound code.
-
 [Ship a game and host its matches](ship.md)
 
 # Ship a game and host its matches
@@ -9265,9 +9269,7 @@ An export never ships a game you could not run. Before it builds anything it ref
 
 - a game whose art or sound changed since the last `thrum run`. Run `thrum run` once, which cooks the
   change and rewrites `src/art.rs`, then export again;
-- a game whose rules fail their check. Run `thrum check` and fix what it names;
-- a game that turns on the SDK's `dev` feature itself in `Cargo.toml`. Remove `dev` from the SDK's
-  features: `thrum run` turns it on while you work, and an export leaves it off.
+- a game whose rules fail their check. Run `thrum check` and fix what it names.
 
 Nothing is written when an export is refused.
 
@@ -9306,9 +9308,8 @@ iPhone or send it to the App Store from there.
 ## Try a host with no window
 
 A match host does not need a window or a graphics device: it steps the rules and keeps the match. Run one
-on this Mac with `thrum serve`. It builds the game without its default features, so the renderer is left
-out, checks the rules, and prints the match's ticket once players can join. Players join with that ticket,
-and the first seated player presses **Start**.
+on this Mac with `thrum serve`. It builds the game, checks the rules, and prints the match's ticket once
+players can join. Players join with that ticket, and the first seated player presses **Start**.
 
 ```sh
 thrum serve
@@ -9742,7 +9743,6 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
 | Start a 3D game | `--template 3d`, seen from behind, or `--template first-person` | [Make a game from a template](new.md) |
-| Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
 | Run in Chrome or on the iPhone simulator | `thrum run --web` or `thrum run --ios` | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Run without a window and still see pictures | `thrum run --offscreen`, or `thrum shot target/shot.png` for one picture | [Run on the Mac, in Chrome and on the simulator](run.md) |
 | Check the game without opening a window | `thrum check`, then `cargo test` | [Write your first rule](rules.md), [Test a game with no window](testing.md) |
@@ -10030,6 +10030,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `not-attached` | The game has not connected to its tools server, or has too many requests waiting. |
 | `no-answer` | The game did not answer in time, exited or closed its link. |
 | `missing-tool` | Install the program, target or device that the message names. |
+| `second-browser-binding` | A crate of the game brings its own copy of what ties a page to the browser. The message names it. |
 | `reload-unavailable` | Only a solo game that this server started can reload. |
 | `reload-refused` | The saved edit was refused, and the game keeps what it had. |
 | `experiment-refused` | The experiment stopped, and the game went back to where it began. |
@@ -10042,9 +10043,8 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `io-error` | A file could not be read or written. |
 | `internal-error` | The tool could not write its own reply. |
 
-Export refuses a game whose manifest turns on the SDK's `dev`
-feature ([ship](ship.md)), and `thrum check` refuses `pinned-metal` without its
-patches ([manifest](manifest.md)).
+`thrum check` refuses a game that names another revision of Thrum than the tool's own, and prints how to
+install the tool that fits ([manifest](manifest.md)).
 
 [Back to the contents](README.md)
 

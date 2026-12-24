@@ -24,6 +24,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   checkpoints, a saved best time and seven tests, on a Mac that other builds kept busy.
 - **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
   glTF model is drawn with its own materials.
+- **A game names one crate, and the engine is compiled once for every game on a Mac.** One line in `Cargo.toml` names a
+  revision, or a checkout whose edits then show in every game that names it. There are no features to choose and nothing to
+  patch, a game may add any crate beside the engine, and a page is refused only a second `wasm-bindgen`
+  ([the manifest](../sdk/manifest.md)).
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
 - **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
   name or a question, and a wrong request is refused with the field at fault and what it may be.
@@ -64,7 +68,7 @@ at a load of 31 to 42. The whole of `./dev check` takes 2 to 4 minutes at a load
 tests take 7 to 12, where they took 45.*
 
 - **A game:** done for the Mac. New games share one engine build, and a saved rule goes straight to the compiler and loads
-  from memory. Chrome still takes the slower path. The first `thrum check` on a revision builds the engine a second time.
+  from memory. Chrome still takes the slower path.
 - **An engine shader:** done for a Mac scene or game that runs from a checkout. A save shows in 0.2 to 0.7 s beside other
   builds, an error names its line and the last picture stays
   ([how](CONTENT-LOOP/DESIGN.md#saved-engine-shaders)). The two largest shaders, the starter's lit surfaces and the sea under
@@ -80,8 +84,8 @@ Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step t
 812 MB of history, and the first game on an engine revision compiles the engine for 3 to 4 minutes.
 [Design](next/deliver.md).*
 
-- **A game names one crate and one version.** A registry holds that crate and the small command that fetches the rest. The
-  engine's own crates and its patched wgpu travel inside, so a game patches nothing.
+- **A game names a version.** A registry holds the one crate that a game names today by a revision, and the small command
+  that fetches the rest.
 - **The engine arrives compiled,** as Rust's own library does, with its source beside it for editors and other compilers.
 - **It is built and tried here first,** from a registry and a download server on this Mac. Nothing goes out before
   [its name, licence, home and keys are agreed](#waiting-for-the-owner).

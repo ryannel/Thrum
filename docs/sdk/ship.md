@@ -32,9 +32,7 @@ An export never ships a game you could not run. Before it builds anything it ref
 
 - a game whose art or sound changed since the last `thrum run`. Run `thrum run` once, which cooks the
   change and rewrites `src/art.rs`, then export again;
-- a game whose rules fail their check. Run `thrum check` and fix what it names;
-- a game that turns on the SDK's `dev` feature itself in `Cargo.toml`. Remove `dev` from the SDK's
-  features: `thrum run` turns it on while you work, and an export leaves it off.
+- a game whose rules fail their check. Run `thrum check` and fix what it names.
 
 Nothing is written when an export is refused.
 
@@ -73,9 +71,8 @@ iPhone or send it to the App Store from there.
 ## Try a host with no window
 
 A match host does not need a window or a graphics device: it steps the rules and keeps the match. Run one
-on this Mac with `thrum serve`. It builds the game without its default features, so the renderer is left
-out, checks the rules, and prints the match's ticket once players can join. Players join with that ticket,
-and the first seated player presses **Start**.
+on this Mac with `thrum serve`. It builds the game, checks the rules, and prints the match's ticket once
+players can join. Players join with that ticket, and the first seated player presses **Start**.
 
 ```sh
 thrum serve

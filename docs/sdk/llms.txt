@@ -6,7 +6,7 @@
 
 - [Install Thrum](install.md): Install the `thrum` command with Cargo and read this book from it.
 - [Make a game from a template](new.md): Make a game folder from one of six templates and learn its layout.
-- [Pin the SDK in your game](manifest.md): The game's Cargo manifest, the SDK's features and how a game names one revision of the SDK.
+- [Pin the SDK in your game](manifest.md): The one line that names the engine, where the compiled engine is kept, and how a game uses Cargo, other crates and a changed engine.
 - [Add your first sprite](sprites.md): Cook a sprite sheet and draw sprites in a scene.
 - [Write your first rule](rules.md): Components, resources, scenes, phases and the rules that change the world each tick.
 - [Read the player's controls](input.md): Actions bound to keys, the pointer, game pads and touch, and how rules read them.

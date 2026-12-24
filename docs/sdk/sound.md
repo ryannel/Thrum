@@ -348,6 +348,4 @@ fn heard_once() -> Result {
 Notice that the sound is read after `advance`: a rule's event is heard only once a picture's frame
 function plays it.
 
-A game built without the `sound` feature keeps these types and plays nothing, and links no sound code.
-
 [Ship a game and host its matches](ship.md)

@@ -1,8 +1,8 @@
 # Show a game's interface
 
 A rule changes the world. A frame function reads the latest world and describes what this player sees.
-Put the frame function on the scene with `scene.each_frame`. The default SDK features draw its `Ui`
-on the Mac and in Chrome. The same description runs without a window in tests.
+Put the frame function on the scene with `scene.each_frame`. Its `Ui` is drawn on the Mac, in Chrome
+and on the iPhone. The same description runs without a window in tests.
 
 Start with a crowd and status display, or add the following functions to a game you already have.
 

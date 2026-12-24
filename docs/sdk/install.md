@@ -1,15 +1,12 @@
 # Install Thrum
 
-Install stable Rust with Cargo and Clippy. For a release available in your
-registry, install the same version your game uses.
+You need a Mac with Apple silicon, Xcode's command line tools
+(`xcode-select --install`), and stable Rust with Clippy from
+[rustup](https://rustup.rs). You do not need a copy of the engine.
 
-```sh
-cargo install thrum-cli --version 0.1.0
-```
-
-The registry release has not been published yet. To use the checkout workflow,
-choose a full commit ID from the Thrum repository in place of `REVISION`. If you
-already have a Git-based game, use the revision in its manifest.
+Thrum has no release in a registry yet, so you install the tool from its
+repository. Choose a full commit ID in place of `REVISION`. If you already have a
+game, use the revision its `Cargo.toml` names.
 
 ```sh
 cargo install --locked --git https://github.com/ryannel/Thrum.git --rev REVISION thrum-cli
@@ -17,7 +14,9 @@ thrum --version
 ```
 
 Cargo installs the command as `thrum`. Its version display identifies the engine
-revision the tool is built for. No Python or engine checkout is needed.
+revision the tool is built for. The first game you build compiles the engine,
+which takes a few minutes. Every game after it uses
+[that same engine](manifest.md#the-engine-is-compiled-once).
 
 ## Read this book from the tool
 
