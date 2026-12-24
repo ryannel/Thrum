@@ -111,6 +111,8 @@ const GAMES: [(&str, Option<&str>, &str); 5] = [
         "template-first-person",
     ),
 ];
+/// The games of these that show models, and the folder that holds them.
+const MODELS: [(&str, &str); 1] = [("picture-template-3d", "tools/thrum-cli/templates/3d/assets")];
 const ANIMALS: &str = "clearing";
 
 /// Every picture's name, in the order of the table.
@@ -279,7 +281,7 @@ fn cook(root: &Path, folder: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
 }
 
 /// A program of the engine on `by`'s recipe, with none of the caller's own settings.
-fn program(root: &Path, path: &str, by: By) -> Command {
+fn program(root: &Path, path: impl AsRef<Path>, by: By) -> Command {
     let mut command = crate::command(root.join(path));
     command.current_dir(root);
     for (name, _) in std::env::vars_os() {
@@ -378,8 +380,12 @@ fn takes(
         });
     }
     for (game, scene, name) in GAMES.iter().filter(|(_, _, name)| wanted(name)) {
+        let mut path = root.join("target/release/examples").join(game);
+        if let Some((_, assets)) = MODELS.iter().find(|(with, _)| with == game) {
+            path = beside_its_assets(root, folder, &path, assets)?;
+        }
         for by in [By::Mac, By::Portable] {
-            takes.push(game_shot(root, &drawn, game, *scene, name, by));
+            takes.push(game_shot(root, &drawn, &path, *scene, name, by));
         }
     }
     if wanted(ANIMALS) {
@@ -430,18 +436,50 @@ fn letterboxed(root: &Path, valley: &Path, by: By, drawn: &Path, route: &Path) -
     }
 }
 
+/// The game at `path` in a folder of its own, with the assets it is drawn with cooked beside it: a game
+/// looks for them in `sdk/<its package>` there, where `thrum run` leaves them.
+fn beside_its_assets(
+    root: &Path,
+    folder: &Path,
+    path: &Path,
+    assets: &str,
+) -> Result<PathBuf, Box<dyn Error>> {
+    let name = path.file_name().expect("a program's name");
+    let home = folder.join("games").join(name);
+    let kept = home.join("sdk/thrum-templates");
+    fs::create_dir_all(&kept)?;
+    let cooker = root.join("target/release/thrum-cook");
+    let listed = crate::command(&cooker)
+        .current_dir(root)
+        .args(["sdk-catalog", assets])
+        .output()?;
+    let cooked = crate::command(&cooker)
+        .current_dir(root)
+        .args(["cook", assets])
+        .arg(kept.join("store"))
+        .stdout(Stdio::null())
+        .status()?;
+    if !listed.status.success() || !cooked.success() {
+        return Err(format!("{assets} did not cook").into());
+    }
+    fs::write(kept.join("catalog.json"), listed.stdout)?;
+    let program = home.join(name);
+    fs::hard_link(path, &program)?;
+    Ok(program)
+}
+
 /// What `thrum shot` gives for a game: three quarters of a second in, with the camera and people moving.
 fn game_shot(
     root: &Path,
     drawn: &Path,
-    game: &str,
+    game: &Path,
     scene: Option<&str>,
     name: &str,
     by: By,
 ) -> Take {
     let take = format!("{name}-{}", by.name());
     let file = drawn.join(format!("{take}.shot.png"));
-    let mut command = program(root, &format!("target/release/examples/{game}"), by);
+    let mut command = program(root, game, by);
     command.arg("--thrum-shot").arg(&file).args([
         "--thrum-shot-size".to_owned(),
         format!("{}x{}", EXTENT[0], EXTENT[1]),
