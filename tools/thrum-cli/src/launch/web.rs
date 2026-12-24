@@ -9,7 +9,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde_json::Value;
@@ -345,9 +345,11 @@ impl Server {
         let thread = thread::Builder::new()
             .name("game web server".into())
             .spawn(move || {
+                let mut served = Instant::now();
                 while !stopping.load(Ordering::Relaxed) {
                     match listener.accept() {
                         Ok((socket, _)) => {
+                            served = Instant::now();
                             if let Err(error) = respond(socket, &current, &address, tools.as_ref())
                                 && !matches!(
                                     error.kind(),
@@ -358,7 +360,9 @@ impl Server {
                             }
                         }
                         Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                            thread::sleep(Duration::from_millis(5));
+                            // One request seldom comes alone, and a tool waits for each of them.
+                            let busy = served.elapsed() < Duration::from_millis(100);
+                            thread::sleep(Duration::from_millis(if busy { 2 } else { 5 }));
                         }
                         Err(error) => return Err(error),
                     }

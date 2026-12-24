@@ -95,31 +95,46 @@ fn a_turn_keeps_its_events_when_the_session_buffer_is_already_full() -> Result<(
     Ok(())
 }
 
-fn result(tick: u64, label: &str) -> Result<Comparison> {
+/// A small picture of one shade, and what it was sampled with.
+fn result(tick: u64, label: &str, shade: u8) -> Result<Comparison> {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(16, 16, image::Rgb([shade; 3]))
+        .write_to(&mut png, image::ImageFormat::Png)?;
+    let png = STANDARD.encode(png.into_inner());
     Ok(Comparison {
         label: label.into(),
         plan: Plan::parse(&json!({"frames":[1],"read":{"entity":"7"}}), None)?,
         start: json!({"tick":tick,"digest":"a"}),
-        samples: vec![json!({"sha256":label,"state":label,"frame":{"png":label}})],
+        samples: vec![json!({"offset":1,"state":label,"world":{"digest":label},
+            "frame":{"png":png}})],
+        seen: true,
     })
 }
 
 #[test]
 fn pairs_and_pin_keep_a_chosen_result_until_replaced_or_the_start_changes() -> Result<()> {
+    let picture = |result: &Comparison| result.samples[0]["frame"]["png"].clone();
     let mut history = History::default();
-    let reply = history.compare(result(2, "stock")?, &json!({"pin":true}));
-    assert_eq!(reply["images"], json!(["stock"]));
+    let stock = result(2, "stock", 0)?;
+    let dark = picture(&stock);
+    let reply = history.compare(stock, &json!({"pin":true}))?;
+    assert_eq!(reply["images"], json!([dark]));
     assert!(reply["comparison"].is_null());
-    let reply = history.compare(result(2, "sharp")?, &json!({"pairs":true}));
-    let sent = tool_result("experiment", reply);
+    let sharp = result(2, "sharp", 90)?;
+    let light = picture(&sharp);
+    let sent = tool_result(
+        "experiment",
+        history.compare(sharp, &json!({"pairs":true}))?,
+    );
     assert!(sent["structuredContent"].get("images").is_none());
     let sample = &sent["structuredContent"]["samples"][0];
     assert_eq!(sample["previous_image"], 0);
     assert_eq!(sample["previous_state"], "stock");
     assert_eq!(sample["image"], 1);
-    assert_eq!(sample["png_changed"], true);
-    assert_eq!(sent["content"][1]["data"], "stock");
-    assert_eq!(sent["content"][2]["data"], "sharp");
+    assert_eq!(sample["picture"]["changed"], 1.0);
+    assert_eq!(sent["content"][1]["data"], dark);
+    assert_eq!(sent["content"][2]["data"], light);
     let refused = tool_result(
         "experiment",
         json!({
@@ -132,11 +147,14 @@ fn pairs_and_pin_keep_a_chosen_result_until_replaced_or_the_start_changes() -> R
         refused["structuredContent"]["running"]["frame"],
         json!({"submission":12})
     );
-    let winner = history.compare(result(2, "brake")?, &json!({"pin":false}));
+    let winner = history.compare(result(2, "brake", 40)?, &json!({"pin":false}))?;
     assert_eq!(winner["comparison"]["label"], "stock");
-    let again = history.compare(result(2, "brake")?, &json!({}));
+    let again = history.compare(result(2, "brake", 40)?, &json!({}))?;
     assert_eq!(again["comparison"]["label"], "brake");
-    assert_eq!(again["samples"][0]["png_changed"], false);
-    assert!(history.compare(result(3, "next")?, &json!({}))["comparison"].is_null());
+    assert_eq!(again["samples"][0]["picture"]["changed"], 0);
+    assert_eq!(again["images"], json!([]));
+    assert!(again["next"].is_string());
+    let elsewhere = history.compare(result(3, "next", 0)?, &json!({}))?;
+    assert!(elsewhere["comparison"].is_null());
     Ok(())
 }

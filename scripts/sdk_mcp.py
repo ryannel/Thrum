@@ -155,7 +155,9 @@ def drive(mcp, game, output, target):
     def verify(record, at_least):
         nonlocal baseline
         frame = record["reply"]["result"]
-        newer, older, fraction = frame["newer_tick"], frame["older_tick"], frame["fraction"]
+        newer = frame["newer_tick"]
+        # A picture of one tick names no other.
+        older, fraction = frame.get("older_tick", newer), frame.get("fraction", 1)
         assert newer >= at_least, (frame, at_least)
         assert newer in reads and older in reads, (frame, sorted(reads))
         new = position(reads[newer])
@@ -231,7 +233,7 @@ def drive(mcp, game, output, target):
             drain()
             frame = candidate["reply"]["result"]
             verify(candidate, setting_reply["tick"])
-            if frame["fraction"] < 1 and frame["older_tick"] < frame["newer_tick"]:
+            if frame.get("fraction", 1) < 1 and frame["older_tick"] < frame["newer_tick"]:
                 if position(reads[frame["older_tick"]]) != position(reads[frame["newer_tick"]]):
                     resumed = True
                     break

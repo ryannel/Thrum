@@ -69,12 +69,12 @@ pub(crate) fn actions(about: &str) -> Value {
     "type": "object", "required": ["map", "field", "edit"], "additionalProperties": false,
     "properties": {
         "at": {"type": "integer", "minimum": 0, "maximum": 119,
-            "description": "The tick it starts at, from 0."},
+            "description": "When it starts, from 0."},
         "seat": {"type": "integer", "minimum": 0, "maximum": 255, "default": 0,
             "description": "The player's seat."},
         "map": text(MAP), "field": text(ACTION), "edit": edit(),
         "ticks": {"type": "integer", "minimum": 1, "maximum": 120,
-            "description": "How long a hold or steer lasts. Default 1."},
+            "description": "How long it lasts. Default 1."},
     }}})
 }
 
@@ -101,10 +101,10 @@ fn edit() -> Value {
     object(
         "The change.",
         &json!({
-            "kind": choice("Buttons press or hold. Others steer, by x and y. release ends both.",
+            "kind": choice("Press or hold a button, steer by x and y, or release either.",
                 &["press", "hold", "release", "steer"]),
-            "x": {"type": "number", "description": "An axis from -1 to 1, or a heading or yaw in turns."},
-            "y": {"type": "number", "description": "A stick's second axis, or a pitch in turns."},
+            "x": {"type": "number", "description": "From -1 to 1, or a heading or yaw in turns."},
+            "y": {"type": "number", "description": "The second axis, or a pitch in turns."},
         }),
         &["kind"],
     )
@@ -114,7 +114,8 @@ const MAP: &str = "An action map from `catalog`.";
 const ACTION: &str = "An action of that map.";
 const PATH: &str = "The field's path, such as [\"position\", \"x\"].";
 const ENTITY: &str = "An entity's ID from `entities`.";
-const GPU: &str = "Time the GPU passes too. Default true.";
+const SMALL: &str = "Half the width and height: a quarter of the tokens.";
+const GPU: &str = "Time GPU passes. Default true.";
 
 fn tool(
     name: &'static str,
@@ -242,7 +243,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "experiment",
-            "Bring in saved edits, play timed input from the paused tick, picture it and go back. Send {} after each save to repeat and compare. Solo games only.",
+            "See what a save changed: brings it in, shows the picture before and after and names the fields that differ. `frames` and `actions` play on from the paused tick, and it goes back. Send {} after each save. Solo games only.",
             vec![
                 (
                     "frames",
@@ -264,9 +265,10 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "pairs",
-                    flag("Return the compared result's pictures too."),
+                    flag("Earlier pictures whole, or none. Default: the part that changed."),
                     false,
                 ),
+                ("small", flag(SMALL), false),
                 ("pin", flag("Compare later results with this one."), false),
             ],
             &[],
@@ -524,7 +526,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "ticks",
                     whole(
-                        "How many ticks a hold or steer lasts; 1 for a press. Needed while paused. A running game else holds until release.",
+                        "How many ticks a hold or steer lasts. Needed while paused: a running game holds until release.",
                         1,
                         Some(120),
                     ),
@@ -662,8 +664,8 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
                 ("input", text("Try one input at that tick: key:Space, pad:South, click:420,260 or touch:180,640."), false),
                 ("pictures", flag("Add pictures from before and after the tick."), false),
                 ("costs", flag("Add the frame's costs."), false),
-                ("width", whole("The replay's width in pixels. Default 960.", 1, Some(16384)), false),
-                ("height", whole("The replay's height in pixels. Default 540.", 1, Some(16384)), false),
+                ("width", whole("In pixels. Default 960.", 1, Some(16384)), false),
+                ("height", whole("In pixels. Default 540.", 1, Some(16384)), false),
                 ("target", choice("Where the replay runs. Default: as the running game.",
                     &["offscreen", "mac-metal", "chrome-webgpu"]), false),
             ],
@@ -671,10 +673,11 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "picture",
-            "Picture what the game shows, with the ticks it was drawn from.",
+            "Picture what the game shows.",
             vec![
                 ("step", whole("First step a paused solo game this many ticks.", 0, Some(120)), false),
                 ("minds", flag("Draw what the walkers of a 3D game have in mind: their ground and ways."), false),
+                ("small", flag(SMALL), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
             ],
@@ -682,9 +685,9 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "frame_costs",
-            "What one pictured frame cost: rule and host times, GPU passes, sprites and sheet memory. In 3D, time by system, what culling kept, what the renderer chose and why, and memory by owner.",
+            "What one pictured frame cost: the times of rules, host and GPU passes, what was drawn or culled, what the renderer chose and why, and memory by owner.",
             vec![
-                ("operation", choice("read (default) gives one picture's report, by session and submission. start keeps costs for later pictures. stop ends that.",
+                ("operation", choice("read gives one picture's report. start keeps costs for later pictures. stop ends that.",
                     &["read", "start", "stop"]).with_default("read"), false),
                 ("session", whole("The picture's `session`.", 0, None), false),
                 ("submission", whole("The picture's `submission`.", 0, None), false),

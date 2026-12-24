@@ -22,7 +22,9 @@ use crate::{
 };
 
 pub(crate) mod arguments;
+mod brief;
 mod experiment;
+use experiment::small;
 pub(crate) use experiment::{motion, retain};
 pub(crate) mod schemas;
 pub(super) mod trace;
@@ -140,6 +142,8 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     let failed = result.get("error").is_some() || result["success"] == false;
     if failed {
         result = refusal::shaped(result);
+    } else {
+        brief::answer(name, &mut result);
     }
     let png = match name {
         "picture" => result.get_mut("result"),
@@ -431,7 +435,8 @@ impl<'a> Session<'a> {
             "picture"
                 if input.get("costs").is_some_and(|v| v != false)
                     || input.get("step").is_some_and(|v| v != 0)
-                    || input.get("gpu").is_some() =>
+                    || input.get("gpu").is_some()
+                    || input["small"] == true =>
             {
                 return self.picture(&input);
             }
@@ -609,6 +614,11 @@ impl<'a> Session<'a> {
             };
             let report = self.read_costs(session, submission, Duration::from_secs(2))?;
             picture["costs"] = report.get("result").cloned().unwrap_or(report);
+        }
+        if input["small"] == true
+            && let Some(png) = picture["result"]["png"].as_str()
+        {
+            picture["result"]["png"] = small(png)?.into();
         }
         Ok(picture)
     }

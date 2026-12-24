@@ -127,7 +127,7 @@ fn schema() -> Value {
             "label": text("A take's label. With record, the new take's name."),
             "target": choice("Default offscreen. attach records a paused `thrum run`, fixed mode only.",
                 &["offscreen", "chrome-webgpu", "attach"]),
-            "frame": whole("With mark or restore, the frame's index.", 0, Some(u64::from(u32::MAX))),
+            "frame": whole("With mark or restore, the frame's index.", 0, None),
             "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
                 "description": "With mark, a point [x, y] as shares of the picture."},
             "marker": text("The marker line to resolve or restore."),
