@@ -223,6 +223,9 @@ impl Props {
             else {
                 return;
             };
+            if game.screen.figures.waits(entity) {
+                return;
+            }
             let own = shown.model.material;
             let material = looks
                 .models
@@ -251,8 +254,9 @@ impl Source {
             return;
         };
         for (index, model) in self.assets.catalog.models.iter().enumerate() {
-            if model.no_figure.is_none() {
-                let gaits = props.list.gaits(index);
+            if model.no_figure.is_none()
+                && let Some(gaits) = props.list.gaits(index)
+            {
                 game.screen.figures.take_gaits(model.id, gaits);
             }
         }

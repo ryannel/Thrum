@@ -69,7 +69,7 @@ impl Figures {
     pub(super) fn take_gaits(
         &mut self,
         model: u128,
-        gaits: Option<std::sync::Arc<thrum_animation::Locomotion>>,
+        gaits: std::sync::Arc<thrum_animation::Locomotion>,
     ) {
         if let Some(host) = &mut self.host {
             host.gaits(model, gaits);
@@ -83,6 +83,17 @@ impl Figures {
     ))]
     pub(super) fn drawn(&self, entity: Entity) -> Option<host::Drawn<'_>> {
         self.host.as_ref()?.drawn(entity)
+    }
+
+    /// Whether a figure's gaits have yet to load. Until then it is not drawn, as its model was not
+    /// before it loaded: at rest it would face the way its file does.
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(super) fn waits(&self, entity: Entity) -> bool {
+        let model = self.host.as_ref().and_then(|host| host.waits(entity));
+        model.is_some_and(|model| self.models.known.get(&model).is_some_and(Result::is_ok))
     }
 
     /// T0624: a figure whose model cannot walk, each model once.

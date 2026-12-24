@@ -64,9 +64,15 @@ pub(super) trait Host: Send {
         not(any(target_os = "macos", target_os = "ios", target_arch = "wasm32")),
         expect(dead_code, reason = "a window's renderer holds the gaits")
     )]
-    fn gaits(&mut self, model: u128, gaits: Option<Arc<Locomotion>>);
-    /// The gaits a windowless game reads from its cooked store.
-    fn read_gaits(&mut self, models: &Models);
+    fn gaits(&mut self, model: u128, gaits: Arc<Locomotion>);
+    /// Read the gaits that nobody lent from the cooked store, once. `tell` says what cannot be.
+    fn read_gaits(&mut self, models: &Models, tell: bool);
+    /// The model whose gaits a figure still waits for.
+    #[cfg_attr(
+        not(any(target_os = "macos", target_os = "ios", target_arch = "wasm32")),
+        expect(dead_code, reason = "a window asks")
+    )]
+    fn waits(&self, entity: Entity) -> Option<u128>;
     /// How the last picture has a figure.
     fn drawn(&self, entity: Entity) -> Option<Drawn<'_>>;
     /// What the last picture showed of a figure.
@@ -669,19 +675,11 @@ impl Host for People {
         }
     }
 
-    fn gaits(&mut self, model: u128, gaits: Option<Arc<Locomotion>>) {
-        self.read = true;
-        match gaits {
-            Some(gaits) => {
-                self.gaits.insert(model, gaits);
-            }
-            None => {
-                self.gaits.remove(&model);
-            }
-        }
+    fn gaits(&mut self, model: u128, gaits: Arc<Locomotion>) {
+        self.gaits.insert(model, gaits);
     }
 
-    fn read_gaits(&mut self, models: &Models) {
+    fn read_gaits(&mut self, models: &Models, tell: bool) {
         if std::mem::replace(&mut self.read, true) {
             return;
         }
@@ -692,10 +690,14 @@ impl Host for People {
             let Ok(name) = name else {
                 continue;
             };
+            if self.gaits.contains_key(id) {
+                continue;
+            }
             match open(store, name) {
                 Ok(gaits) => {
                     self.gaits.insert(*id, Arc::new(gaits));
                 }
+                Err(_) if !tell => {}
                 Err(why) => crate::notice::say(&format!(
                     "Figure: the gaits of model {name:?} cannot be read from the cooked store: {why}. Run thrum check."
                 )),
@@ -709,6 +711,13 @@ impl Host for People {
             front: walker.front,
             joints: &walker.joints,
         })
+    }
+
+    fn waits(&self, entity: Entity) -> Option<u128> {
+        let person = self.bodies.get(&entity)?;
+        let sample = person.samples.front()?;
+        let model = sample.build.model;
+        (person.walker.is_none() && !self.gaits.contains_key(&model)).then_some(model)
     }
 
     fn look(&self, entity: Entity) -> Option<FigureLook> {
@@ -889,9 +898,9 @@ impl TestGame {
         let Some(mut host) = self.screen.figures.host.take() else {
             return;
         };
-        if !self.hosted {
-            host.read_gaits(&self.screen.figures.models);
-        }
+        // The renderer lends its gaits from its second picture on. Until then, and in a test, they
+        // come from the store.
+        host.read_gaits(&self.screen.figures.models, !self.hosted);
         let mut turning = std::mem::take(&mut self.screen.looks.get_mut().turning);
         let seen = self.screen.view3d.zip(viewport.map(|[_, height]| height));
         let picture = Picture {
