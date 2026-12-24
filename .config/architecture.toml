@@ -58,6 +58,11 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-core"]
 profile_base = true
 profile_exemptions = { build_script = "build.rs", environment_source = "src/lib.rs", environment_declaration = 'pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");', build_dependency = "thrum-build-id", reason = "The build script, env! declaration and build dependency fingerprint the crate for match identity." }
 
+[packages.thrum-land]
+manifest = "crates/thrum-land/Cargo.toml"
+# The ground as numbers: noise, heights and soils by tiles, and what a picture of them is painted from; no GPU.
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-core"]
+
 [packages.thrum-deformables]
 manifest = "crates/thrum-deformables/Cargo.toml"
 rule_package = true

@@ -1,0 +1,21 @@
+[package]
+name = "thrum-land"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "The ground of a 3D world as numbers: its heights, its soils and the pages a picture is made from"
+autotests = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+png = "=0.18.1"
+thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+
+[build-dependencies]
+thrum-build-id = { version = "=0.1.0", path = "../thrum-build-id" }

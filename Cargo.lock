@@ -3921,6 +3921,15 @@ name = "thrum-fixtures"
 version = "0.1.0"
 
 [[package]]
+name = "thrum-land"
+version = "0.1.0"
+dependencies = [
+ "png",
+ "thrum-build-id",
+ "thrum-core",
+]
+
+[[package]]
 name = "thrum-lightbake"
 version = "0.1.0"
 dependencies = [

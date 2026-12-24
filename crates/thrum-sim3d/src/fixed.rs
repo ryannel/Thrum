@@ -2,7 +2,7 @@ mod heightfield;
 mod piece;
 mod source;
 
-pub use heightfield::Heightfield;
+pub use heightfield::{HeightTiles, Heightfield, TILE_CELLS};
 pub use piece::{MeshPlacement, Piece, PieceBuilder};
 pub use source::{MeshSource, SourceError};
 
