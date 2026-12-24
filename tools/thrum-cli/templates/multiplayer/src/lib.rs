@@ -64,11 +64,7 @@ struct UpgradeKeys {
     more_damage: Button,
 }
 
-fn upgrade_cards(
-    mut ui: Ui<'_>,
-    mut offer: MyOffer<'_, rules::Upgrade>,
-    players: Players<'_>,
-) {
+fn upgrade_cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, rules::Upgrade>, players: Players<'_>) {
     let Some(open) = offer.open() else { return };
     let title = if players.count() > 1 {
         format!("Player {}, choose an upgrade", offer.player().index() + 1)
