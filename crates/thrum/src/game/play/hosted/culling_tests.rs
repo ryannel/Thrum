@@ -1,19 +1,26 @@
 //! What a 3D scene draws follows what the player sees, not what the scene holds: the solids and
 //! the Sun's casters of submitted Metal frames, counted by the graphics chip itself.
+#[cfg(target_os = "macos")]
 use std::time::Duration;
 
+#[cfg(target_os = "macos")]
 use thrum_app::offscreen::Offscreen;
+#[cfg(target_os = "macos")]
 use thrum_render::{
     capabilities::{DeviceRecipe, OpenedDevice},
     synthetic::{CullMode, CullingCounts},
 };
 
+#[cfg(target_os = "macos")]
 use super::{super::super::assets::Assets, super::mac::wait_frames, Hosted};
+#[cfg(target_os = "macos")]
 use crate::prelude::*;
 
+#[cfg(target_os = "macos")]
 type Outcome<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 /// Rows of solids before the camera, and as many of them again behind it as asked.
+#[cfg(target_os = "macos")]
 fn rows(behind: i32) -> Game {
     Game::new("Rows")
         .max_entities(2_100)
@@ -41,6 +48,7 @@ fn rows(behind: i32) -> Game {
 }
 
 /// The counts of the first frames that carry them.
+#[cfg(target_os = "macos")]
 fn counts(device: &OpenedDevice, behind: i32) -> Outcome<CullingCounts> {
     let mut host = Offscreen::new(
         Hosted::new(rows(behind).test()?, Assets::default(), None)?,
@@ -63,6 +71,7 @@ fn counts(device: &OpenedDevice, behind: i32) -> Outcome<CullingCounts> {
     last.ok_or_else(|| "no frame carried its counts: the scene draws all it holds".into())
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn solids_out_of_sight_are_not_drawn() -> Outcome {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();

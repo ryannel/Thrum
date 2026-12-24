@@ -2550,7 +2550,7 @@ fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
 
 #[cfg(test)]
 mod appearance_tests;
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod culling_tests;
 #[cfg(test)]
 mod draw_shapes_tests;
