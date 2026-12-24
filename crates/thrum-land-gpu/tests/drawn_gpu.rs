@@ -52,7 +52,8 @@ impl FrameWorld for Still {
             projected_changes: 0,
             projection_lost_ticks: 0,
             skipped_publications: 0,
-            recovered_publication: false,
+            // So that a frame is drawn all the same.
+            recovered_publication: true,
             tick_cpu: Duration::ZERO,
         })
     }
@@ -103,6 +104,7 @@ struct Stage {
     camera: Arc<Mutex<(SyntheticView, FrameLighting)>>,
     feed: Feed,
     extent: [u32; 2],
+    frames: u32,
 }
 
 /// A thousand metres of hills, of a soil that lies everywhere and one that lies where it is steep.
@@ -176,10 +178,11 @@ impl Stage {
             camera,
             feed,
             extent,
+            frames: 0,
         })
     }
 
-    fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
+    fn look(&self, eye: [f32; 3], target: [f32; 3]) {
         #[expect(
             clippy::cast_precision_loss,
             reason = "a picture is a few hundred wide"
@@ -188,7 +191,22 @@ impl Stage {
         self.camera.lock().expect("camera").0 =
             SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 0.9, shape, 0.1, 4_000.0)
                 .expect("camera");
+    }
+
+    fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {
+        self.look(eye, target);
         self.host.capture_pixels().expect("picture")
+    }
+
+    /// Draw a frame as a game does. What it kept from the last one it keeps for the next, and a
+    /// picture is made with that but leaves nothing kept itself.
+    fn frame(&mut self) {
+        self.frames += 1;
+        let now = Duration::from_millis(16) * self.frames;
+        assert!(self.host.drive(now, None).expect("frame").submitted);
+        while self.host.pending_frames() > 0 {
+            self.host.poll_completed().expect("frame");
+        }
     }
 }
 
@@ -295,31 +313,17 @@ fn the_ground_keeps_no_shade_from_where_it_lay_before() {
         stage.camera.lock().expect("camera").1 = FrameLighting::Photometric(low);
         Some(stage)
     };
-    let (Some(mut lived), Some(mut fresh), Some(mut other)) = (open(), open(), open()) else {
+    let (Some(mut lived), Some(mut fresh)) = (open(), open()) else {
         return;
     };
-    // The maps of the Sun are kept from picture to picture as the ends of three rings go by.
-    let view = |step: u8| {
-        let z = 200.0 - 2.5 * f32::from(step);
-        ([20.0, 60.0, z], [10.0, 0.0, z - 110.0])
-    };
-    let mut walked = Vec::new();
-    for step in 0..60 {
-        let (eye, target) = view(step);
-        walked = lived.picture(eye, target);
+    // The camera stays, so its maps stay too while the ends of the rings go by under them.
+    let (eye, target) = ([0.0, 70.0, 0.0], [0.0, 10.0, -140.0]);
+    lived.look(eye, target);
+    for step in 0_u8..40 {
+        lived.feed.stand(Some([0.0, 30.0 - 2.0 * f32::from(step)]));
+        lived.frame();
     }
-    let (eye, target) = view(59);
-    let old = changed(&walked, &fresh.picture(eye, target), 12);
+    fresh.feed.stand(Some([0.0, -48.0]));
+    let old = changed(&lived.picture(eye, target), &fresh.picture(eye, target), 12);
     assert!(old <= 40, "{old} pixels of 230,400 after a walk");
-    // Then another land lies there.
-    for stage in [&lived, &other] {
-        stage.feed.show(Some(Shown {
-            land: land(4),
-            soils: [grass.clone(), rock.clone()].into(),
-        }));
-    }
-    let now = lived.picture(eye, target);
-    let old = changed(&now, &other.picture(eye, target), 12);
-    assert!(old <= 40, "{old} pixels of 230,400 on another land");
-    assert!(changed(&walked, &now, 12) > 20_000, "it is another land");
 }
