@@ -564,7 +564,7 @@ unsafe impl<T: crate::Resource> Param for ResMut<'_, T> {
         } else if let Some(weather) = any.downcast_mut::<crate::Weather>()
             && let Some(current) = resources.get::<crate::Weather>()
         {
-            weather.keep_air(current.air());
+            weather.join(current.air());
         }
         context.candidate.state.resources.replace(value);
         Ok(())

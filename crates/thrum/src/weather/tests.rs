@@ -17,7 +17,7 @@ fn a_turn_keeps_its_first_length_and_lands_exactly() {
         weather.step();
     }
     assert_eq!(weather.now(), Weather::storm().to);
-    assert_eq!((weather.length, weather.gone), (0, 0));
+    assert_eq!((weather.length, weather.gone), (Seconds::ZERO, 0));
 }
 
 #[test]
@@ -193,4 +193,152 @@ fn weather_in_no_scene_is_refused_with_the_line_to_write() {
         .expect("no weather");
     assert_eq!(refused.code(), "T0201");
     assert!(refused.to_string().contains("scene.weather("), "{refused}");
+}
+
+/// How a turn of ten seconds is asked for.
+#[derive(Clone, Copy, Debug)]
+enum Asked {
+    OfTheScene,
+    OfAReplacement,
+    BeforeTheScene,
+}
+
+#[derive(Resource)]
+struct Go(bool);
+
+/// The wind of a turn from 4 to 16 metres a second, just before and just after it should end.
+fn around_ten_seconds(asked: Asked, rate: u32) -> [Num; 2] {
+    let turned = || {
+        let mut weather = Weather::fair();
+        weather.turn_to(Weather::storm(), seconds(10));
+        weather
+    };
+    let rule = move |mut weather: ResMut<'_, Weather>, mut go: ResMut<'_, Go>| {
+        if !std::mem::take(&mut go.0) {
+            return;
+        }
+        match asked {
+            Asked::OfTheScene => weather.turn_to(Weather::storm(), seconds(10)),
+            Asked::OfAReplacement => {
+                *weather = Weather::fair();
+                weather.turn_to(Weather::storm(), seconds(10));
+            }
+            Asked::BeforeTheScene => {}
+        }
+    };
+    let mut game = Game::new("Rate")
+        .tick_rate(rate)
+        .resource(Go(true))
+        .scene(move |scene: &mut Scene| {
+            scene.weather(match asked {
+                Asked::BeforeTheScene => turned(),
+                Asked::OfTheScene | Asked::OfAReplacement => Weather::fair(),
+            });
+            scene.rules(rule);
+        })
+        .test()
+        .unwrap();
+    [9.9, 0.2].map(|time| {
+        game.step_for(seconds(time)).unwrap();
+        game.resource::<Weather>().unwrap().wind_now().x
+    })
+}
+
+#[test]
+fn a_turn_takes_its_seconds_at_every_tick_rate() {
+    for asked in [
+        Asked::OfTheScene,
+        Asked::OfAReplacement,
+        Asked::BeforeTheScene,
+    ] {
+        for rate in [30, 60, 120] {
+            let [before, after] = around_ten_seconds(asked, rate);
+            assert!(
+                before > 15.8 && before < 16,
+                "{asked:?} at {rate}: {before:?}"
+            );
+            assert_eq!(after, 16, "{asked:?} at {rate}");
+        }
+    }
+}
+
+#[derive(Save)]
+struct Point {
+    weather: Weather,
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are lent by value"
+)]
+fn resume(save: Restored<'_, Point>, mut weather: ResMut<'_, Weather>) {
+    if let Some(save) = save.get() {
+        *weather = save.weather;
+    }
+}
+
+fn saved(rate: u32) -> TestGame {
+    Game::new("Saved")
+        .tick_rate(rate)
+        .save(|weather: Res<'_, Weather>| Point { weather: *weather })
+        .scene(|scene: &mut Scene<Cabin>| {
+            scene.weather(Weather::fair());
+            scene.accepts::<Cabin>();
+            scene.on_enter(resume);
+        })
+        .test()
+        .unwrap()
+}
+
+#[test]
+fn a_save_brings_back_its_clouds_gusts_and_wet_ground() -> Result {
+    let mut game = saved(60);
+    game.set_resource(Weather::storm())?;
+    game.step_for(seconds(120))?;
+    let mut turning = game.resource::<Weather>()?;
+    turning.turn_to(Weather::fair(), seconds(40));
+    game.set_resource(turning)?;
+    game.step_for(seconds(10))?;
+    let was = game.resource::<Weather>()?;
+    let point = game.save::<Point>()?;
+    assert!(was.wetness_now() > 0.9 && was.length > Seconds::ZERO);
+
+    let mut fresh = saved(60);
+    fresh.restore(Cabin, point.clone())?;
+    // The run that goes on is older than its own save, and must go back to it too.
+    game.step_for(seconds(20))?;
+    game.restore(Cabin, point.clone())?;
+    let mut faster = saved(120);
+    faster.restore(Cabin, point)?;
+    for restored in [&fresh, &game] {
+        let now = restored.resource::<Weather>()?;
+        assert_eq!(now, was);
+        assert_eq!(now.wind_at(vec3(5, 0, 5)), was.wind_at(vec3(5, 0, 5)));
+        #[cfg(feature = "outdoors")]
+        assert_eq!(now.shown(false), was.shown(false));
+    }
+    fresh.step_for(seconds(1))?;
+    faster.step_for(seconds(1))?;
+    let [slow, fast] = [&fresh, &faster].map(|game| game.resource::<Weather>().unwrap());
+    let apart = |of: fn(&Weather) -> Num| (of(&slow) - of(&fast)).abs();
+    assert!(apart(Weather::wetness_now) < 0.001);
+    assert!(apart(Weather::cover_now) < 0.001);
+    assert!(apart(|weather| weather.wind_at(vec3(5, 0, 5)).x) < 0.02);
+    Ok(())
+}
+
+#[test]
+fn an_older_weather_of_the_same_run_moves_no_cloud() -> Result {
+    let mut game = saved(60);
+    let calm = game.resource::<Weather>()?;
+    game.set_resource(Weather::storm())?;
+    game.step_for(seconds(60))?;
+    let stormy = game.resource::<Weather>()?;
+    game.set_resource(calm)?;
+    let after = game.resource::<Weather>()?;
+    assert_eq!(after.now(), calm.now());
+    assert!(after.air.age >= stormy.air.age);
+    assert!(after.air.travel[0] >= stormy.air.travel[0]);
+    assert!(after.wetness_now() > 0.9);
+    Ok(())
 }

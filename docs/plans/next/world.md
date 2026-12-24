@@ -264,7 +264,7 @@ Agree this with kit3d before slice 2. Today collision reuse compares the raw gri
 
 Built in `thrum/src/weather.rs`. What the later slices need to know, and where the code proved this design wrong:
 
-- **The air** is one engine value in the world state. It starts with the first scene that has weather, outlives scenes, and only the step writes it. Its travel is counted in 1/65,536 m: at 1/1024 a light wind lost a fifth of its speed to rounding.
+- **The air** is one engine value in the world state. It starts with the first scene that has weather, outlives scenes, and only the step moves it on. A `Weather` carries a copy, so a save that holds one holds the air, and a scene restored from a save starts with new air and takes that copy. Its travel is counted in 1/65,536 m: at 1/1024 a light wind lost a fifth of its speed to rounding.
 - **`turn_to`** compares with the weather last *asked* for, not with where the turn ends. A setter moves the end, and a rule that says `turn_to` every tick would otherwise start the turn again.
 - **Gusts** are three sines with fixed wave vectors in `weather.rs`, at `point - travel`, and repeat every 1,024 m. Plants need the same function in WGSL: slice 4 writes it, with a test that compares the two at 1,000 points to 1 %.
 - **The turn is not even.** From fair to storm in 40 s, most of the sky closes between 24 and 28 s, and it brightens a little as the deep heaps give way to a thinner deck. An easing of cover and kind in `outdoors/clouds.rs` is the place to spread it.

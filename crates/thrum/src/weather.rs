@@ -3,8 +3,9 @@
 //! [`Weather`] holds where a turn comes from, where it goes and how far it is, and its present
 //! value is worked out from those, so nothing drifts and a turn lands exactly. What must not jump
 //! when a rule replaces the whole value is in [`Air`]: how far the wind has carried the clouds and
-//! how wet the ground is. The world keeps one `Air` across its scenes. Only the step writes it,
-//! and every `Weather` a rule reads holds a copy.
+//! how wet the ground is. The world keeps one `Air` across its scenes. Only the step moves it on,
+//! and every `Weather` a rule reads holds a copy. So a game that saves its weather saves the air
+//! too, and [`Weather::join`] takes it back when that save is restored.
 
 use crate::{Angle, Data, Num, Seconds, Vec3, num, vec3};
 
@@ -57,6 +58,13 @@ impl Air {
         };
     }
 
+    /// The same air in a world that ticks at another rate.
+    fn at(mut self, rate: u32) -> Self {
+        self.age = in_rate(self.age, self.rate, rate);
+        self.rate = rate;
+        self
+    }
+
     /// The share of the mean wind that blows at a point, from 0.6 to 1.4.
     fn gust(&self, point: Vec3) -> Num {
         let at = [point.x, point.z].map(|axis| {
@@ -72,6 +80,15 @@ impl Air {
                 let phase = (along_x * x + along_z * z).rem_euclid(tile);
                 gust + Angle::turns(Num::from(phase) / Num::from(tile)).sin() * share
             })
+    }
+}
+
+/// How many ticks of another rate take as long as these.
+fn in_rate(ticks: u64, from: u32, to: u32) -> u64 {
+    if from == to {
+        ticks
+    } else {
+        Seconds::from_ticks(ticks, from).ticks(to)
     }
 }
 
@@ -191,8 +208,9 @@ pub struct Weather {
     /// What the last turn was asked for. A setter moves `from` and `to` away from it, and asking
     /// for the same weather again must still change nothing.
     asked: Conditions,
-    /// The turn's length and how much of it has gone, in ticks. Both are zero between turns.
-    length: u64,
+    /// The turn's length, and how many ticks of it have gone. Both are zero between turns. A weather
+    /// that is in no world yet cannot know how long a tick is, so the length is a time.
+    length: Seconds,
     gone: u64,
     air: Air,
 }
@@ -204,8 +222,9 @@ impl Weather {
             from: now,
             to: now,
             asked: now,
-            length: 0,
+            length: Seconds::ZERO,
             gone: 0,
+            // The rate of the world replaces this one in `join`.
             air: Air::new(60),
         }
     }
@@ -311,7 +330,7 @@ impl Weather {
             from,
             to: next.to,
             asked: next.asked,
-            length: over.ticks(self.air.rate),
+            length: over,
             gone: 0,
             air: self.air,
         };
@@ -401,25 +420,30 @@ impl Weather {
     }
 
     fn now(&self) -> Conditions {
-        if self.gone >= self.length {
+        let length = self.ticks();
+        if self.gone >= length {
             self.to
         } else {
-            self.from
-                .turned(&self.to, Num::ratio(self.gone, self.length))
+            self.from.turned(&self.to, Num::ratio(self.gone, length))
         }
+    }
+
+    /// The turn's length in ticks of the world.
+    fn ticks(&self) -> u64 {
+        self.length.ticks(self.air.rate)
     }
 
     /// Forget a turn that has ended, so that two weathers that are the same compare the same.
     fn settle(&mut self) {
-        if self.gone >= self.length {
+        if self.gone >= self.ticks() {
             self.from = self.to;
-            self.length = 0;
+            self.length = Seconds::ZERO;
             self.gone = 0;
         }
     }
 
     fn step(&mut self) {
-        if self.length > 0 {
+        if self.length > Seconds::ZERO {
             self.gone += 1;
             self.settle();
         }
@@ -452,9 +476,15 @@ impl Weather {
         }
     }
 
-    /// Keep the air that the world has, when a rule or a scene brings a whole new weather.
-    pub(crate) fn keep_air(&mut self, air: Air) {
-        self.air = air;
+    /// Take on the air of the world that a rule or a scene brings this weather to.
+    ///
+    /// The air that has blown for longer stays. A weather just made, or one that a rule kept from
+    /// earlier, takes the world's, so no cloud jumps. A world that a save is restored to starts with
+    /// new air, so the weather from the save brings its own.
+    pub(crate) fn join(&mut self, world: Air) {
+        self.gone = in_rate(self.gone, self.air.rate, world.rate);
+        let own = self.air.at(world.rate);
+        self.air = if own.age > world.age { own } else { world };
     }
 
     pub(crate) fn air(&self) -> Air {
@@ -464,6 +494,7 @@ impl Weather {
 
 /// The clouds of one tick, in the numbers that draw them.
 #[cfg(feature = "outdoors")]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 pub(crate) struct Shown {
     pub(crate) cover: f64,
     pub(crate) kind: f64,
@@ -488,11 +519,14 @@ impl crate::TestGame {
     }
 }
 
-/// Give the weather of a scene that opens the world's air.
-pub(crate) fn enter(state: &mut crate::runtime::State, rate: u32) {
+/// Give the weather of a scene that opens the world's air. A restored world starts with new air.
+pub(crate) fn enter(state: &mut crate::runtime::State, rate: u32, restored: bool) {
+    if restored {
+        state.air = None;
+    }
     if let Some(weather) = state.resources.get_mut::<Weather>() {
         let air = *state.air.get_or_insert_with(|| Air::new(rate));
-        weather.keep_air(air);
+        weather.join(air);
     }
 }
 

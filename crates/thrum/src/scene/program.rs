@@ -1384,7 +1384,7 @@ impl Program {
                     candidate.state.resources.install(resource.as_ref(), true);
                 }
                 let state = &mut candidate.state;
-                crate::weather::enter(state, self.rate);
+                crate::weather::enter(state, self.rate, candidate.restored.is_some());
                 for player in crate::Players(&state.roster).iter() {
                     let entry = state.roster.get_mut(player).expect("current player");
                     entry.character = None;
@@ -1414,7 +1414,10 @@ impl Program {
         use crate::dev::WorldEdit;
 
         if let WorldEdit::Resource(value) = edit {
-            return call.candidate.state.resources.admit_setting(value.as_ref());
+            let state = &mut call.candidate.state;
+            state.resources.admit_setting(value.as_ref())?;
+            crate::weather::enter(state, self.rate, false);
+            return Ok(());
         }
         let world = call.world.read();
         if !call.candidate.entities_valid {

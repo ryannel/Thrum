@@ -108,8 +108,31 @@ fn resume(mut weather: ResMut<Weather>, outside: Res<Outside>) {
 }
 ```
 
-The weather is part of the world. A save, a recording, a rewind and a player who joins a match late all have
-the same clouds in the same places, and a saved rule leaves the sky as it is.
+The weather is part of the world. A recording, a rewind and a player who joins a match late all have the same
+clouds in the same places, and a rule you edit and save leaves the sky as it is.
+
+A [run save](saves.md) holds what you put in it. Put the `Weather` in, and write it back as the scene
+opens: the clouds, the gusts and the wet ground come back with it, and so does a turn that was under way. A
+save without it opens under the scene's own weather, with new clouds and dry ground.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Save)]
+struct Checkpoint {
+    weather: Weather,
+}
+
+fn capture(weather: Res<Weather>) -> Checkpoint {
+    Checkpoint { weather: *weather }
+}
+
+fn go_on(save: Restored<Checkpoint>, mut weather: ResMut<Weather>) {
+    if let Some(save) = save.get() {
+        *weather = save.weather;
+    }
+}
+```
 
 ## Test it
 
