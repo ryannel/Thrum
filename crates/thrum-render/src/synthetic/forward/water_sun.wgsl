@@ -3,7 +3,7 @@
     if shadowed {
         if path.submerged {
             sun_factor *= submerged_sun_visibility(receiver.position, path.exit, receiver.dx, receiver.dy);
-        } else {
+        } else if dot(n, light.direction_to_light.xyz) > 0.0 {
             sun_factor *= sun_visibility(input,receiver);
         }
     }
