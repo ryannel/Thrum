@@ -7,7 +7,8 @@ with their own volumes, so an object behind the player still casts a shadow into
 
 This page is about **instances**: the entities a scene draws from its instance page. Cooked placements are culled in
 `thrum-asset-gpu`, one meshlet at a time ([COOKED-DRAW](../COOKED-DRAW/DESIGN.md),
-[MESH-SHADING](../MESH-SHADING/DESIGN.md)). Nothing is in both. Terms are in [the glossary](../GLOSSARY.md). Paths are
+[MESH-SHADING](../MESH-SHADING/DESIGN.md)). A model from a file casts its solid parts into a Sun layer as one draw, and
+its cutout parts each with their own. Nothing is in both. Terms are in [the glossary](../GLOSSARY.md). Paths are
 inside `crates/thrum-render/src/` unless they start with `crates/` or `examples/`.
 
 ## The shape
@@ -53,7 +54,8 @@ are fifty draws. A scene with no meshes draws one shared cube.
 
 The scene's prepared resources own the lists, arguments, pyramid and bits. The world owns which slots are active. The
 view record owns the camera. `CullingCounts` (`synthetic/camera_culling/stats.rs`) gives active, drawn and prepass
-counts. It is read back without holding up a frame, so it is absent when it isn't ready. Direct reports none.
+counts, and how many casters the Sun's layers were given in all. It is read back without holding up a frame, so it is
+absent when it isn't ready. Direct reports none.
 
 ## Decisions that bind
 
@@ -88,7 +90,8 @@ rasteriser's own interpolation. With no bound, a mesh face lying on its own boun
 
 On the bucket route, in a culled mode, each Sun pass has its own list, tested against the volume that pass covers
 (`visibility/casters.rs`). Using the camera's list would delete the shadows of everything off screen
-(`offscreen_sun_casters_still_shadow_visible_receivers`).
+(`offscreen_sun_casters_still_shadow_visible_receivers`). A lamp's shadow map is traced with rays, which find what is
+near them by themselves, so it draws no casters.
 
 ### The mode is chosen per scene by measurement
 
@@ -97,6 +100,12 @@ field at 1080p, paired runs on the Mac (13 November 2026, the machine busy) gave
 Frustum and 52.2 ms for Occlusion behind cover, and nearly the same time for both in the open. On 12-triangle cubes
 Occlusion is about 0.3 ms dearer. So the proving ground uses Occlusion for its mixed-mesh field and Frustum for the cube
 field and the valley (`examples/v1-game/src/host.rs`). `THRUM_CULLING` overrides it at launch.
+
+A 3D scene of the SDK uses Frustum (`crates/thrum/src/game/play/hosted/solids.rs`). In `examples/town`, whose 5,000
+solids are nearly all boxes, the three modes cost the graphics chip the same within what a busy machine lets one see
+(24 December 2026), and Occlusion alone needs a second pass over what is near. What culling saves there is the work that
+grows with the scene: `solids_out_of_sight_are_not_drawn` holds the camera to what it sees and the Sun's layers to a
+fraction of what the scene holds.
 
 ### Opaque surfaces write a full sample mask
 
@@ -138,9 +147,6 @@ interpolating per sample (still wrong by a pixel), and writing depth (stable, bu
 
 ## Known limits
 
-- **Solids drawn through the SDK are not culled.** `crates/thrum/src/game/play/hosted/solids.rs` and
-  `crates/thrum-app/src/sky.rs` never set a mode, so those scenes run Direct and every Sun pass draws every caster.
-  Setting `camera_culling` where each builds its `SyntheticScene` turns on both culls. Pictures should not move.
 - A scene without selected meshes draws every caster in every Sun pass, whatever its mode.
 - Culling doesn't pick a level of detail or cull parts of an instanced mesh. Cooked placements and instances don't hide
   each other.

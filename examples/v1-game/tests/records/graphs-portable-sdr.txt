@@ -93,7 +93,7 @@ synthetic forward opaque
   buffer 144 bytes, imported, here only
   buffer 208 bytes, imported, here only
   buffer 1008 bytes, imported, here only
-  buffer 128 bytes, imported, here only
+  buffer 192 bytes, imported, here only
   texture 1x1 Rgba8UnormSrgb, imported (retained/imported/history), here only
   texture 1x1 Rgba8Unorm, imported (retained/imported/history), here only
   texture 1x1 Rgba8Unorm, imported (retained/imported/history), here only
@@ -305,8 +305,8 @@ V1 surface present
 +   buffer 480 bytes, imported, here only
 +   buffer 8041040 bytes, history, here only
 @ synthetic forward opaque
--   buffer 128 bytes, imported, here only
-+   buffer 32 bytes, imported, here only
+-   buffer 192 bytes, imported, here only
++   buffer 48 bytes, imported, here only
 +   buffer 8 bytes, imported, here only
 +   buffer 4 bytes, imported, here only
 @ synthetic forward opaque
@@ -342,27 +342,27 @@ V1 surface present
 +   buffer 80 bytes, imported, to synthetic Sun cascade 9
 +   buffer 80 bytes, imported, to synthetic Sun horizon heights
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 0 outline 3
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 0 outline 3
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 1 outline 3
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 1 outline 3
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 2 outline 3
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 2 outline 3
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 3
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 3
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 4
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 4
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 5
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 5
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 6
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 6
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 7
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 7
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 8
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 8
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun cascade 9
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun cascade 9
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 +   buffer 816772 bytes, imported undefined on entry, to synthetic Sun horizon heights
-+   buffer 240 bytes, imported undefined on entry, to synthetic Sun horizon heights
++   buffer 240 bytes, imported undefined on entry, to camera culling stats
 + synthetic Sun shadow near
 +   buffer 353664 bytes, imported, to synthetic forward opaque
 +   buffer 29664 bytes, imported, to synthetic forward opaque
@@ -417,7 +417,7 @@ V1 surface present
 +   texture 64x48 R8Unorm, transient slot 6 (eligible), here only
 @ camera culling stats
 -   buffer 20 bytes, imported undefined on entry, here only
-+   buffer 480 bytes, imported undefined on entry, here only
++   buffer 3120 bytes, imported undefined on entry, here only
 @ temporal exposure texture
 -   texture 1x1 R16Float, transient slot 6 (explicit store), here only
 +   texture 1x1 R16Float, transient slot 7 (explicit store), here only
@@ -531,27 +531,27 @@ V1 surface present
 +   buffer 80 bytes, imported, to synthetic Sun cascade 9
 +   buffer 80 bytes, imported, to synthetic Sun horizon heights
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 0 outline 3
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 0 outline 3
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 1 outline 3
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 1 outline 3
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 2 outline 3
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 2 outline 3
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 3
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 3
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 4
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 4
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 5
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 5
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 6
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 6
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 7
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 7
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 8
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 8
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun cascade 9
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun cascade 9
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 +   buffer 96320 bytes, imported undefined on entry, to synthetic Sun horizon heights
-+   buffer 300 bytes, imported undefined on entry, to synthetic Sun horizon heights
++   buffer 300 bytes, imported undefined on entry, to camera culling stats
 + synthetic Sun shadow near
 +   buffer 16965072 bytes, imported, to synthetic forward opaque
 +   buffer 16812784 bytes, imported, to synthetic forward opaque
@@ -590,13 +590,13 @@ V1 surface present
 -   buffer 288 bytes, imported, here only
 +   buffer 1920 bytes, imported, here only
 @ synthetic forward opaque
--   buffer 128 bytes, imported, here only
-+   buffer 32 bytes, imported, here only
+-   buffer 192 bytes, imported, here only
++   buffer 48 bytes, imported, here only
 +   buffer 8 bytes, imported, here only
 +   buffer 4 bytes, imported, here only
 @ camera culling stats
 -   buffer 20 bytes, imported undefined on entry, here only
-+   buffer 300 bytes, imported undefined on entry, here only
++   buffer 3600 bytes, imported undefined on entry, here only
 
 == valley MetalFX resolved=Taau: as valley taau resolved=Taau, but
 - passes declared 0-43 46 44-45 47, 9 transient slots

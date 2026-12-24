@@ -21,6 +21,11 @@ pub(super) fn row(frame: &FrameSample) -> serde_json::Value {
         "upload_cpu_ns": frame.upload_cpu.as_nanos(),
         "encode_cpu_ns": frame.encode_cpu.as_nanos(),
         "frame_cpu_ns": frame.wall.as_nanos(),
+        "tick_cpu_ns": frame.tick_cpu.as_nanos(),
+        "solids": frame.camera_culling.map(|counts| serde_json::json!({
+            "held": counts.active, "drawn": counts.drawn,
+            "casters": counts.casters, "sun_layers": counts.sun_layers,
+        })),
         "sprite_gpu_ns": timing.and_then(|timing| timing.get("sprites")),
         "light_gpu_ns": timing.and_then(|timing| timing.get("sprite lights")),
         "frame_gpu_ns": timing.and_then(SceneGpuTimings::timed_pass_span_nanoseconds),

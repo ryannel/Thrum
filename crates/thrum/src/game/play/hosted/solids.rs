@@ -24,8 +24,9 @@ use thrum_render::{
     look::Look,
     runtime::{FrameError, SceneFrame},
     synthetic::{
-        FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, PictureRows, Reconstruction,
-        SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight, SyntheticScene, SyntheticView,
+        CullMode, FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, PictureRows,
+        Reconstruction, SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight, SyntheticScene,
+        SyntheticView,
     },
 };
 
@@ -405,6 +406,9 @@ impl Solids {
         scene.star_catalogue = Some(&STARS);
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
+        // What the camera or a layer of the Sun's shadows cannot see is not drawn, so a picture costs
+        // what it shows and not what the scene holds.
+        scene.camera_culling = CullMode::Frustum;
         scene.materials = std::iter::once(Ground::flat().material)
             .chain(retained.materials.iter().copied())
             .map(|material| record(material, 0.0))

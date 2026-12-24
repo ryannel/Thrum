@@ -1,5 +1,6 @@
 //! Drawing a list of model copies: rows for every copy a camera or the Sun can see, one list of
-//! rows for each pass, and one instanced draw for each part.
+//! rows for each pass, and one instanced draw for each part, or for a model's solid parts together
+//! in a Sun layer.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -845,8 +846,8 @@ impl Bound {
             }
             pass.set_bind_group(rows_group, &state.group, &[]);
             let copies = u32::try_from((range.end - range.start) / 4).unwrap_or(0);
-            view.draw(&wear.parts, pass, |pass, _, part| {
-                pass.draw_indexed(part.indices.clone(), 0, 0..copies);
+            view.draw(&wear.parts, pass, |pass, piece| {
+                pass.draw_indexed(piece.indices.clone(), 0, 0..copies);
                 draws += 1;
             });
         }

@@ -90,8 +90,8 @@ impl CullingSelection {
 use crate::visibility::{
     MeshRecord, OcclusionTarget, VisibilityIds, VisibilityPrepared, VisibilityTarget,
 };
-pub(super) use stats::CullingStats;
 pub use stats::{CountedFrame, CullingCounts};
+pub(super) use stats::{CountedSun, CullingStats};
 
 /// Forward view-group binding of the camera's visible slot list.
 pub(super) const VISIBLE_BINDING: u32 = 5;

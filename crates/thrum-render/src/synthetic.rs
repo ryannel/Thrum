@@ -2667,6 +2667,7 @@ impl OffscreenTarget {
                     crate::visibility::ARGS_BYTES,
                     VisibilityPrepared::args_bytes,
                 ),
+                prepared.counted_suns(),
             ),
             stars,
             depth,

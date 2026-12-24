@@ -1,6 +1,6 @@
 //! Per-slot culling counts beside the completion path. An untimed graph copy
-//! moves each culling list's GPU-written instance count into the slot's own
-//! map buffer; the host maps it when it submits the slot and takes it if the
+//! moves the GPU-written instance count of each culling list, the camera's and
+//! each Sun layer's, into the slot's own map buffer; the host maps it when it submits the slot and takes it if the
 //! mapping has settled by the time the slot retires. Slot retirement never
 //! waits on the mapping: a frame whose count is not ready reports none, and a
 //! slot whose buffer is still mapping skips the copy and the map on its next
@@ -21,7 +21,7 @@ use crate::graph::{
     ResourceScope,
 };
 use crate::timing::GpuTimings;
-use crate::visibility::ARGS_BYTES;
+use crate::visibility::{ARGS_BYTES, VisibilityTarget};
 
 /// Word index of `instance_count` in an indexed indirect argument record.
 const COUNT_WORD: usize = 1;
@@ -45,6 +45,12 @@ pub struct CullingCounts {
     /// Occlusion's depth prepass list (last frame's visible set in view).
     /// Zero for Frustum.
     pub prepass: u32,
+    /// Instances listed for the Sun's depth layers, each layer's added up. A
+    /// scene that culls no casters draws `active` into every one of
+    /// `sun_layers`.
+    pub casters: u32,
+    /// The Sun's depth layers that have a list of their own.
+    pub sun_layers: u32,
 }
 
 impl CullingCounts {
@@ -66,10 +72,20 @@ struct CountedDraws {
     records: u32,
 }
 
+/// One Sun list that is counted, and how many depth layers are drawn from it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::synthetic) struct CountedSun {
+    /// Its place among the caster lists.
+    pub(in crate::synthetic) list: usize,
+    pub(in crate::synthetic) layers: u32,
+}
+
 /// One frame slot's count buffer and its mapping state.
 pub(in crate::synthetic) struct CullingStats {
     buffer: wgpu::Buffer,
+    /// The camera's lists, which the Sun's follow.
     lists: u64,
+    suns: Vec<CountedSun>,
     /// Bytes of each list's argument records: one per bucket on the bucket
     /// route, whose drawn count is their sum.
     args_bytes: u64,
@@ -84,6 +100,7 @@ impl CullingStats {
         device: &wgpu::Device,
         mode: CullMode,
         args_bytes: u64,
+        suns: Vec<CountedSun>,
     ) -> Option<Self> {
         let lists = match mode {
             CullMode::Direct => return None,
@@ -93,11 +110,12 @@ impl CullingStats {
         Some(Self {
             buffer: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("camera culling counts"),
-                size: lists * args_bytes,
+                size: (lists + suns.len() as u64) * args_bytes,
                 usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                 mapped_at_creation: false,
             }),
             lists,
+            suns,
             args_bytes,
             mapping: Arc::new(AtomicU8::new(IDLE)),
             frame: None,
@@ -214,10 +232,24 @@ impl SceneContext<'_> {
             .occlusion
             .as_ref()
             .map(|prepass| prepass.target.prepass());
-        let lists = std::iter::once(drawn).chain(prepass);
-        for (index, list) in (0..stats.lists).zip(lists) {
+        let suns = self
+            .prepared
+            .caster_culling
+            .iter()
+            .flat_map(|(culling, _)| {
+                let lists: Vec<_> = culling.lists().map(|(_, args)| args).collect();
+                stats
+                    .suns
+                    .iter()
+                    .filter_map(move |sun| lists.get(sun.list).copied())
+            });
+        let lists = std::iter::once(drawn)
+            .chain(prepass)
+            .map(VisibilityTarget::args)
+            .chain(suns);
+        for (index, args) in (0..).zip(lists) {
             self.encoder.copy_buffer_to_buffer(
-                list.args(),
+                args,
                 0,
                 &stats.buffer,
                 index * stats.args_bytes,
@@ -328,7 +360,14 @@ impl OffscreenTarget {
                         mode: frame.mode,
                         active: frame.active,
                         drawn: count(0),
-                        prepass: count(1),
+                        prepass: if stats.lists > 1 { count(1) } else { 0 },
+                        casters: (stats.lists..)
+                            .zip(&stats.suns)
+                            .map(|(at, sun)| {
+                                count(usize::try_from(at).unwrap_or(0)).saturating_mul(sun.layers)
+                            })
+                            .fold(0, u32::saturating_add),
+                        sun_layers: stats.suns.iter().map(|sun| sun.layers).sum(),
                     }
                 })
             });

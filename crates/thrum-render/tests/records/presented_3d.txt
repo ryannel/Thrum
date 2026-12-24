@@ -1,6 +1,6 @@
 == portable Bgra8UnormSrgb Taau
 passes declared 0-43, 8 transient slots
-69 live buffers
+70 live buffers
 atmosphere transmittance
   buffer 144 bytes, imported, to synthetic forward opaque
   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
@@ -94,7 +94,7 @@ synthetic forward opaque
   buffer 144 bytes, imported, here only
   buffer 208 bytes, imported, here only
   buffer 1008 bytes, imported, here only
-  buffer 32 bytes, imported, here only
+  buffer 48 bytes, imported, here only
   buffer 8 bytes, imported, here only
   buffer 4 bytes, imported, here only
   texture 1x1 Rgba8UnormSrgb, imported (retained/imported/history), here only
