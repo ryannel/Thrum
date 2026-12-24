@@ -14,7 +14,7 @@ struct GroundSoil {
     leaf: vec4<f32>,
     petals: vec4<f32>,
 }
-@group(GROUND) @binding(3) var<uniform> ground_soils: array<GroundSoil, 128>;
+@group(GROUND) @binding(3) var<storage, read> ground_soils: array<GroundSoil, 128>;
 // Two pictures a soil: the colour's square root and the height, then the normal along x and z, the
 // roughness and the occlusion. The first two say how all ground varies: earth's light, warmth and
 // the tufts of a meadow and rock's light, then the steepness of earth's lumps and of rock's blocks.

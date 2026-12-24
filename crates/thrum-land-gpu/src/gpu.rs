@@ -212,7 +212,7 @@ impl Bindings {
         ];
         let soils = |stages| {
             [
-                buffer(3, stages, true),
+                buffer(3, stages, false),
                 texture(4, stages, FILTERED),
                 sampler(5, stages),
             ]
@@ -584,7 +584,8 @@ pub(crate) struct Soils {
     /// Each picture there is, whose first layer is twice its place.
     pictures: Vec<Pictures>,
     texture: wgpu::Texture,
-    uniform: wgpu::Buffer,
+    /// A `Soil` for each of them.
+    table: wgpu::Buffer,
     group: wgpu::BindGroup,
     /// The pictures are not on the device yet.
     waits: bool,
@@ -639,14 +640,14 @@ impl Soils {
                 | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        let uniform = kit.device.create_buffer(&wgpu::BufferDescriptor {
+        let table_buffer = kit.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ground soils"),
             size: size_of_val(&table) as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         kit.queue
-            .write_buffer(&uniform, 0, bytemuck::cast_slice(&table));
+            .write_buffer(&table_buffer, 0, bytemuck::cast_slice(&table));
         let mut soils = Self {
             looks: looks.to_vec(),
             waits: !pictures.is_empty(),
@@ -654,10 +655,10 @@ impl Soils {
             group: kit.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("ground soils"),
                 layout: &kit.bindings.soils,
-                entries: &soil_entries(&uniform, &whole_view(&texture), &kit.pictured),
+                entries: &soil_entries(&table_buffer, &whole_view(&texture), &kit.pictured),
             }),
             texture,
-            uniform,
+            table: table_buffer,
         };
         soils.send(kit);
         soils
@@ -772,12 +773,12 @@ pub(crate) const fn bound(
 }
 
 fn soil_entries<'a>(
-    uniform: &'a wgpu::Buffer,
+    table: &'a wgpu::Buffer,
     pictures: &'a wgpu::TextureView,
     sampler: &'a wgpu::Sampler,
 ) -> [wgpu::BindGroupEntry<'a>; 3] {
     [
-        bound(3, uniform.as_entire_binding()),
+        bound(3, table.as_entire_binding()),
         bound(4, wgpu::BindingResource::TextureView(pictures)),
         bound(5, wgpu::BindingResource::Sampler(sampler)),
     ]
@@ -1083,7 +1084,7 @@ impl Store {
             &self.squares,
             &self.sources,
             &self.places,
-            &soils.uniform,
+            &soils.table,
         ] {
             held.buffer("patches and paint", buffer);
         }
@@ -1131,7 +1132,7 @@ fn groups(
             frame,
             cones,
             heights: &heights,
-            soils: &soils.uniform,
+            soils: &soils.table,
             pictures: &pictures,
             sampler: &kit.pictured,
             near: &near,
@@ -1142,7 +1143,7 @@ fn groups(
         bound(1, cones.as_entire_binding()),
         bound(2, wgpu::BindingResource::TextureView(&heights)),
     ];
-    let soils = soil_entries(&soils.uniform, &pictures, &kit.pictured);
+    let soils = soil_entries(&soils.table, &pictures, &kit.pictured);
     let ground = [
         bound(6, wgpu::BindingResource::TextureView(&near)),
         bound(7, wgpu::BindingResource::TextureView(&painted)),
@@ -1212,10 +1213,10 @@ mod tests {
     }
 
     #[test]
-    fn ground_adds_two_records_to_what_the_scene_binds() {
-        // Chrome lets a stage bind twelve, and a scene with everything on has ten of them. One more
-        // draws a black page there and nothing amiss on a Mac.
-        assert_eq!(forward_source("").matches("var<uniform>").count(), 2);
+    fn ground_adds_one_record_to_what_the_scene_binds() {
+        // Chrome lets a stage bind twelve uniform buffers, and a scene under clouds has eleven. One
+        // more draws a black page there and nothing amiss on a Mac.
+        assert_eq!(forward_source("").matches("var<uniform>").count(), 1);
     }
 
     #[test]

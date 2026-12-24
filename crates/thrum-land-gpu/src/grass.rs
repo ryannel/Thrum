@@ -193,7 +193,7 @@ impl Growers {
                 buffer(0, own, true),
                 buffer(1, own, false),
                 texture(2, own, plain),
-                buffer(3, own, true),
+                buffer(3, own, false),
                 texture(4, own, filtered),
                 sampler(5, own),
                 texture(6, own, wgpu::TextureSampleType::Uint),
