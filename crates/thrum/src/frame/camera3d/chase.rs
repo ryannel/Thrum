@@ -21,7 +21,7 @@ const TIPS: f32 = 0.3;
 const STEEPEST: f32 = 0.7;
 /// The most of the way from where the car points to where it goes that the frame turns, and the
 /// speeds between which it begins to, in metres a second.
-const TOWARD: f32 = 0.45;
+const TOWARD: f32 = 0.6;
 const MOVES: [f32; 2] = [4.0, 12.0];
 /// How long the measured speed takes to settle, and how long the picture remembers the one before.
 const MEASURES: f32 = 0.06;
