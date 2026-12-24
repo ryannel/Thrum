@@ -23,6 +23,10 @@ fn kite(joined: Joined) -> impl Spawn {
     (Transform2d::at(joined.player.index(), 0),)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are lent by value"
+)]
 fn blow(at: &mut Transform2d, fly: &Fly, weather: Res<'_, Weather>, tick: Tick) {
     if !fly.hold.held {
         let wind = weather.wind_at(vec3(at.position.x, 0, at.position.y));
@@ -64,7 +68,7 @@ fn a_late_joiner_flies_in_the_hosts_wind_through_a_turn_without_a_correction() -
     let peer = table.join(Link::delayed(seconds(0.06)))?;
     table.step_for(seconds(1))?;
     let host = table.host().resource::<Weather>()?;
-    assert!(host.wind_now() == vec3(4, 0, 0));
+    assert_eq!(host.wind_now(), vec3(4, 0, 0));
     assert_eq!(table.host().send(CallStorm), Delivery::Queued);
     // Until the host's order arrives, the kite is predicted in the old wind.
     table.step_for(seconds(0.5))?;

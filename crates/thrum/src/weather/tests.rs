@@ -85,7 +85,8 @@ fn a_gust_stays_in_its_range_and_rides_with_the_air() {
         least = least.min(gust);
         most = most.max(gust);
     }
-    assert!(least >= 0.6 && least < 0.75, "{least:?}");
+    assert!(least >= 0.6, "{least:?}");
+    assert!(least < 0.75, "{least:?}");
     assert!(most <= 1.4 && most > 1.25, "{most:?}");
     let before = weather.air.gust(vec3(100, 0, 100));
     run(&mut weather, 600);
@@ -111,6 +112,10 @@ struct Alarm(bool);
 #[derive(Resource)]
 struct Felt(Vec3);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are lent by value"
+)]
 fn mood(mut weather: ResMut<'_, Weather>, alarm: Res<'_, Alarm>) {
     let next = if alarm.0 {
         Weather::storm()
@@ -120,6 +125,10 @@ fn mood(mut weather: ResMut<'_, Weather>, alarm: Res<'_, Alarm>) {
     weather.turn_to(next, seconds(4));
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are lent by value"
+)]
 fn feel(weather: Res<'_, Weather>, mut felt: ResMut<'_, Felt>) {
     felt.0 = weather.wind_at(vec3(12, 0, 5));
 }
