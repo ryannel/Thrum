@@ -2,7 +2,9 @@ use std::mem::size_of;
 
 use thrum_core::profile::{StateDecodeError, StateReader};
 
-use super::{Floor, Held, Piece, Recipe, Solid, Terrain};
+use thrum_land::Map;
+
+use super::{Floor, Held, Piece, Recipe, Soil, SoilAsset, Solid, Terrain};
 use crate::{
     Data, LevelPiece, Num,
     data::{DataReader, DataWriter},
@@ -21,9 +23,12 @@ impl Recipe {
             if let Solid::Terrain(terrain, _) = &piece.solid {
                 terrain.cell().write(writer);
                 (terrain.size().0 as u64).write(writer);
-                (terrain.heights().len() as u64).write(writer);
+                (terrain.count() as u64).write(writer);
                 for height in terrain.heights() {
                     height.write(writer);
+                }
+                if terrain.whole().is_none() {
+                    write_soils(terrain.soils(), writer);
                 }
             }
         }
@@ -75,13 +80,14 @@ impl Recipe {
 impl Solid {
     fn read(input: &mut DataReader<'_, '_>) -> Result<Self, StateDecodeError> {
         Ok(match value::<u8>(input)? {
-            kind @ (0 | 3) => {
+            kind @ (0 | 3 | 4) => {
                 let id: u128 = value(input)?;
-                let material = if kind == 0 {
-                    Terrain::plain()
-                } else {
+                let material = if kind == 3 {
                     value(input)?
+                } else {
+                    Terrain::plain()
                 };
+                let soils: u64 = if kind == 4 { value(input)? } else { 0 };
                 let layer = value(input)?;
                 let cell = value(input)?;
                 let width = usize::try_from(word(input)?).map_err(|_| StateDecodeError::Limit)?;
@@ -92,13 +98,62 @@ impl Solid {
                 let terrain = Terrain::read(cell, width, heights)
                     .filter(|terrain| terrain.id() == id)
                     .ok_or(StateDecodeError::Invalid)?;
-                Self::Terrain(terrain.material(material), layer)
+                if kind != 4 {
+                    return Ok(Self::Terrain(terrain.material(material), layer));
+                }
+                let terrain = read_soils(input)?
+                    .into_iter()
+                    .fold(terrain.bare(), Terrain::soil);
+                if terrain.soils_name() != soils || terrain.check().is_err() {
+                    return Err(StateDecodeError::Invalid);
+                }
+                Self::Terrain(terrain, layer)
             }
             1 => Self::Model(value(input)?, value(input)?, value(input)?),
             2 => Self::Box(value(input)?, value(input)?, value(input)?),
             _ => return Err(StateDecodeError::Invalid),
         })
     }
+}
+
+/// Write each soil, and the picture of one that is painted.
+fn write_soils(soils: &[Soil], writer: &mut DataWriter<'_, '_>) {
+    (soils.len() as u64).write(writer);
+    for soil in soils {
+        soil.write(writer);
+        if let Some(map) = soil.map() {
+            map.size().write(writer);
+            for grey in map.grey() {
+                grey.write(writer);
+            }
+        }
+    }
+}
+
+fn read_soils(input: &mut DataReader<'_, '_>) -> Result<Vec<Soil>, StateDecodeError> {
+    let held = count::<Soil>(input, 128)?;
+    let mut soils = Vec::with_capacity(held);
+    for _ in 0..held {
+        let made_of: SoilAsset = value(input)?;
+        let covers: Num = value(input)?;
+        let ranges: [Option<[Num; 2]>; 4] = value(input)?;
+        let painted = match value::<Option<u128>>(input)? {
+            Some(id) => {
+                let [width, height]: [u32; 2] = value(input)?;
+                let pixels = usize::try_from(u64::from(width) * u64::from(height));
+                let pixels = pixels.map_err(|_| StateDecodeError::Limit)?;
+                input.0.charge_allocation(pixels)?;
+                let grey = (0..pixels)
+                    .map(|_| value(input))
+                    .collect::<Result<Vec<u8>, _>>()?;
+                let map = Map::from_grey(width, height, grey).ok_or(StateDecodeError::Invalid)?;
+                Some((id, map))
+            }
+            None => None,
+        };
+        soils.push(Soil::from_parts(made_of, covers, ranges, painted));
+    }
+    Ok(soils)
 }
 
 fn value<T: Data>(input: &mut DataReader<'_, '_>) -> Result<T, StateDecodeError> {
@@ -178,9 +233,9 @@ mod tests {
         old.record(|digest| plain.write_image(&mut DataWriter::new(digest)));
         assert_eq!(read(&old.into_bytes().unwrap(), 1).unwrap(), plain);
 
-        let floor = Floor(Some(Layer::new("floor")));
-        let (here, there) = (level.clone().hold(floor), read(&bytes, 4).unwrap());
-        let (here, there) = (here.unwrap().built, there.hold(floor).unwrap().built);
+        let floor = Floor::flat(Layer::new("floor"));
+        let (here, there) = (level.clone().hold(floor.clone()), read(&bytes, 4).unwrap());
+        let (here, there) = (here.unwrap().built, there.hold(floor.clone()).unwrap().built);
         assert_eq!(here.bounds, there.bounds);
         assert_eq!(here.sources.len(), 4, "the ground and three solid pieces");
         let drawn: Vec<_> = level
@@ -207,5 +262,46 @@ mod tests {
             assert_eq!(kept.world_bounds(), source.fixed.world_bounds());
         }
         assert_eq!(next.sources.len(), 3);
+    }
+
+    #[test]
+    fn a_level_image_carries_the_soils_and_the_map_one_is_painted_by() {
+        use crate::MapAsset;
+
+        /// Two pixels: white in the west and black in the east.
+        const FILE: [u8; 68] = [
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 1, 8, 0, 0, 0, 0, 209, 73, 32, 86, 0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 248, 207, 0, 0, 2, 1, 1, 0, 161, 30, 92, 117, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+        ];
+        let map = MapAsset::new("mud", 7, &FILE);
+        let hill = Terrain::from_heights([[0, 0, 3], [0, 0, 3], [0, 0, 3]], 2)
+            .material(SoilAsset::GRASS)
+            .steep(SoilAsset::ROCK)
+            .soil(Soil::new(SoilAsset::MUD).painted(map).repeats(4));
+        let mut level = Recipe {
+            next: 1,
+            pieces: vec![Piece {
+                id: LevelPiece(1),
+                solid: Solid::Terrain(hill, Layer::new("rock")),
+            }],
+            marks: Vec::new(),
+        };
+        let write = |level: &Recipe| {
+            let mut bytes = StateBytes::new(4_096);
+            bytes.record(|digest| level.write_image(&mut DataWriter::new(digest)));
+            bytes.into_bytes().unwrap()
+        };
+        let read = |bytes: &[u8]| Recipe::read_image(&mut StateReader::new(bytes, 4_096)?, 1);
+        let there = read(&write(&level)).unwrap();
+        assert_eq!(there, level);
+        let held = there.clone().hold(Floor::default()).unwrap();
+        let soil = |x: i32| held.view(None, Num::ZERO).soil_at(vec3(x, 0, 0));
+        assert_eq!([soil(-2), soil(2)], [SoilAsset::MUD, SoilAsset::ROCK].map(Some));
+
+        // Another soil is another ground.
+        let Solid::Terrain(hill, _) = &mut level.pieces[0].solid else {
+            panic!("a hill");
+        };
+        *hill = hill.clone().shore(SoilAsset::SAND);
+        assert_ne!(read(&write(&level)).unwrap(), there);
     }
 }

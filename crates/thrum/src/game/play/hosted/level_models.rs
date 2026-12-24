@@ -135,6 +135,10 @@ impl LevelModels {
         self.rows.clear();
         let mut free = (0..).zip(&self.places).filter(|(_, taken)| !**taken);
         for (piece, drawn) in level.drawn() {
+            // Ground with soils is drawn by its own pages.
+            if matches!(drawn, Drawn::Terrain(terrain) if terrain.whole().is_none()) {
+                continue;
+            }
             let known = self.held.get(&piece.0).copied();
             // A level never holds more than its scene's limit, which these places are.
             let Some(place) = known.or_else(|| free.next().map(|(place, _)| place)) else {
@@ -145,7 +149,7 @@ impl LevelModels {
             let slot = self.first[1] + place;
             let material = match drawn {
                 Drawn::Model(model, _) => model.material,
-                Drawn::Terrain(terrain) => terrain.shown(),
+                Drawn::Terrain(terrain) => terrain.whole().unwrap_or_else(Terrain::plain),
             };
             if let Some(row) = materials.get_mut(slot as usize)
                 && *row != material
@@ -207,7 +211,9 @@ impl Ground {
         let mut prepared: Vec<_> = Mesh::ALL.map(Mesh::build).into();
         let mut held = BTreeMap::new();
         for (_, drawn) in level.drawn() {
-            if let Drawn::Terrain(terrain) = drawn {
+            if let Drawn::Terrain(terrain) = drawn
+                && terrain.whole().is_some()
+            {
                 held.insert(terrain.id(), (mesh_index(prepared.len()), 0));
                 prepared.push(surface(terrain));
             }
@@ -314,8 +320,7 @@ fn surface(terrain: &Terrain) -> SyntheticMesh {
     let origin = Vec3::from_array(terrain.origin().f32());
     let heights: Vec<f32> = terrain
         .heights()
-        .iter()
-        .map(|height| height.float())
+        .map(crate::Num::float)
         .collect();
     let floor = heights.iter().copied().fold(f32::INFINITY, f32::min) - DEPTH;
     let height = |x: usize, z: usize| heights[z.min(depth - 1) * width + x.min(width - 1)];

@@ -240,3 +240,123 @@ fn an_edit_that_cannot_be_kept_is_refused_whole() -> Result {
     }
     Ok(())
 }
+
+const LAND: Noise = Noise::new(44);
+
+/// Hills with a cliff along x = 40.
+fn hills(x: Num, z: Num) -> Num {
+    LAND.hills(x, z, 120) * 6 + if x > 40 { num(20.0) } else { num(0.0) }
+}
+
+fn valley() -> Terrain {
+    Terrain::shaped(256, 1, hills)
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::ROCK).steep(40, 50))
+        .soil(Soil::new(SoilAsset::SNOW).above(18, 20))
+}
+
+fn standing_on(ground: impl Into<Ground> + Clone + Send + Sync + 'static) -> Result<TestGame> {
+    Game::new("Valley")
+        .scene(move |scene: &mut Scene| {
+            scene.ground(ground.clone());
+            scene.rules(|_: Level3d<'_>| {});
+        })
+        .test()
+}
+
+#[test]
+fn a_scene_stands_on_ground_from_a_function() -> Result {
+    let mut game = standing_on(valley().on(GROUND))?;
+    game.step()?;
+    let level = game.level3d();
+    for (x, z) in [(0, 0), (-128, 128), (63, 64), (100, -90)] {
+        let height = level.ground_height(x, z).expect("ground");
+        assert!((height - hills(x.into(), z.into())).abs() < 0.001, "{x} {z}");
+    }
+    assert_eq!(level.ground_height(129, 0), None);
+    let wall = level.ray(vec3(0, 12, 5), vec3(60, 12, 5)).first_hit();
+    assert!((wall.expect("the cliff").point.x - 40).abs() < 1);
+    assert_eq!(level.solid_at(vec3(0, -20, 0)), Some(GROUND));
+    assert_eq!(level.solid_at(vec3(0, 20, 0)), None);
+    // It is the scene's own, so no rule added it.
+    assert_eq!((level.piece_count(), level.bounds()), (0, Bounds3d::default()));
+
+    assert_eq!(level.soil_at(vec3(-20, 0, 7)), Some(SoilAsset::GRASS));
+    assert_eq!(level.soil_at(vec3(40.5, 9, 7)), Some(SoilAsset::ROCK));
+    assert_eq!(level.soil_at(vec3(400, 0, 0)), None);
+    Ok(())
+}
+
+#[test]
+fn a_loaded_terrain_has_its_soils_in_the_digest() -> Result {
+    fn enter(mut level: LevelMut3d<'_>) {
+        level.load(
+            &hill()
+                .material(Color::GREEN)
+                .soil(Soil::new(SoilAsset::ROCK).above(2, 3)),
+            GROUND,
+        );
+    }
+    let game = || Game::new("Field").scene(|scene: &mut Scene| scene.on_enter(enter));
+    let mut played = game().test()?;
+    let rock = |game: &TestGame| game.level3d().soil_at(vec3(4, 0, 0));
+    assert_eq!(rock(&played), Some(SoilAsset::ROCK), "high on the hill");
+    assert_eq!(
+        played.level3d().soil_at(vec3(-4, 0, 4)),
+        Some(Color::GREEN.into())
+    );
+    played.step()?;
+    let digest = played.digest();
+    let plain = field()?.digest();
+    assert_ne!(digest, plain);
+    Ok(())
+}
+
+#[test]
+fn a_scene_has_one_terrain() {
+    fn load(mut level: LevelMut3d<'_>) {
+        level.load(&hill(), GROUND);
+    }
+    let refused = Game::new("Two")
+        .scene(|scene: &mut Scene| {
+            scene.ground(valley().on(GROUND));
+            scene.on_enter(load);
+        })
+        .test()
+        .err()
+        .expect("two grounds");
+    assert!(refused.to_string().contains("T0609"), "{refused}");
+}
+
+#[test]
+fn ground_of_no_size_is_refused_with_the_nearest_one() {
+    let refused = |across: i32, cell: Num| {
+        standing_on(Terrain::shaped(across, cell, hills))
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default()
+    };
+    let odd = refused(1_000, num(1.0));
+    assert!(odd.contains("T0631") && odd.contains("1024"), "{odd}");
+    let vast = refused(20_000, num(1.0));
+    assert!(vast.contains("T0631") && vast.contains("2048"), "{vast}");
+    assert!(refused(0, num(1.0)).contains("T0631"));
+    assert_eq!(refused(2_048, num(2.0)), "");
+}
+
+#[test]
+fn a_height_that_changes_is_named_at_the_next_tick() -> Result {
+    static ASKED: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+    fn fickle(x: Num, _: Num) -> Num {
+        x / 100 + ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) / 5_000
+    }
+    let mut game = standing_on(Terrain::shaped(256, 1, fickle).on(GROUND))?;
+    game.step()?;
+    // Along a line that crosses a tile which is asked twice.
+    for x in -120..120 {
+        let _found = game.level3d().ground_height(x, -60);
+    }
+    let fault = game.step().expect_err("two answers").to_string();
+    assert!(fault.contains("T0632") && fault.contains("at x "), "{fault}");
+    Ok(())
+}

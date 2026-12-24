@@ -43,6 +43,7 @@ thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-fea
 sha2 = { version = "0.10.9", optional = true }
 getrandom = { version = "0.4.3", optional = true, features = ["wasm_js"] }
 thrum-sim2d = { version = "=0.1.0", path = "../thrum-sim2d" }
+thrum-land = { version = "=0.1.0", path = "../thrum-land" }
 thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 thrum-audio = { version = "=0.1.0", path = "../thrum-audio", optional = true }
 glam = { version = "0.33.12", default-features = false, features = ["std"] }

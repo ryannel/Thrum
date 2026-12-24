@@ -406,7 +406,7 @@ impl Solids {
         scene.star_catalogue = Some(&STARS);
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
-        scene.materials = std::iter::once(Ground::flat().material)
+        scene.materials = std::iter::once(Ground::plain())
             .chain(retained.materials.iter().copied())
             .map(|material| record(material, 0.0))
             .collect();
@@ -460,7 +460,7 @@ impl Solids {
                 changed.push(material);
             });
         into.extract(source, [0.0; 3], |sink| {
-            if game.views[state.scene].ground.is_some() {
+            if level_ground(game).is_some() {
                 sink.push_row(retained.ground[0].row());
             }
             for row in retained.level.standing() {
@@ -523,14 +523,13 @@ impl Solids {
 
     /// Write the table rows whose material or light changed: the world's, then this screen's.
     pub(super) fn materials(&self, game: &TestGame, table: &mut [MaterialRecord]) {
-        let state = &game.authority.state;
         let sky = game.screen.value::<Sky>().unwrap_or_default();
         let light = white_in(sky);
         let mut retained = self.retained.borrow_mut();
         let retained = &mut *retained;
         retained.level.settle();
-        if let (Some(ground), Some(row)) = (game.views[state.scene].ground, table.first_mut()) {
-            *row = record(ground.material, light);
+        if let (Some(ground), Some(row)) = (level_ground(game), table.first_mut()) {
+            *row = record(ground, light);
         }
         let mut write = |slot: u32, material: Material| {
             if let Some(row) = table.get_mut(slot as usize + 1) {
@@ -611,7 +610,7 @@ impl Solids {
         };
         let retained = &*self.retained.borrow();
         let [laid, ground] = retained.ground;
-        if ground != laid && game.views[game.authority.state.scene].ground.is_some() {
+        if ground != laid && level_ground(game).is_some() {
             rows.place(ground.row());
         }
         let cuts = &retained.cuts;
@@ -697,7 +696,10 @@ impl Solids {
             .unwrap_or(start.sky);
         let eye = Vec3::from_array(view.eye);
         let mut far = device_picture::FAR_M;
-        if start.ground.is_some() {
+        if let Some(land) = state.level3d.land() {
+            far = far.max(land.farthest(view.eye));
+        }
+        if level_ground(game).is_some() {
             let mut retained = self.retained.borrow_mut();
             let slab = retained.ground[1].under(view.eye);
             retained.ground[1] = slab;
@@ -729,7 +731,7 @@ impl Solids {
                 .with_celestial_basis(stars(sky))?
                 .with_celestial_epoch(game.screen.view3d_cuts);
         }
-        let air = air(sky, start.ground, eye.y)?;
+        let air = air(sky, start.ground.as_ref(), eye.y)?;
         Ok(SceneFrame {
             view: self.look.dress(&seen, self.reconstruction, extent)?,
             lighting: FrameLighting::Atmosphere(self.look.light(air)?),
@@ -737,10 +739,18 @@ impl Solids {
     }
 }
 
+/// What the scene's ground is made of, where it is level to the horizon.
+fn level_ground(game: &TestGame) -> Option<Material> {
+    game.views[game.authority.state.scene]
+        .ground
+        .as_ref()?
+        .level()
+}
+
 /// The light of a sky: the Sun's by day and the Moon's, which stands opposite it, by night.
 fn air(
     sky: Sky,
-    ground: Option<Ground>,
+    ground: Option<&Ground>,
     height: f32,
 ) -> Result<AtmosphereFrame, thrum_render::error::RenderError> {
     let sun = sky.toward_sun();
@@ -761,7 +771,7 @@ fn air(
     } else {
         frame
     };
-    match sky.land.or(ground.map(|ground| ground.material.color)) {
+    match sky.land.or(ground.map(Ground::colour)) {
         Some(land) => {
             let [r, g, b, _] = land.0.map(|channel| channel.float().clamp(0.0, 1.0));
             frame.with_ground_colour([r, g, b])

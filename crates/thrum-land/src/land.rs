@@ -1,6 +1,9 @@
 //! Heights, a tile at a time.
 
-use std::{fmt, sync::OnceLock};
+use std::{
+    fmt,
+    sync::{Arc, OnceLock},
+};
 
 use thrum_core::profile::Number;
 
@@ -16,7 +19,7 @@ pub type HeightRule = Box<dyn Fn(Number, Number) -> Number + Send + Sync>;
 /// Where a land's heights come from.
 pub enum Heights {
     /// Every height, with x varying fastest: one more than there are cells along each side.
-    Grid(Vec<Number>),
+    Grid(Arc<Vec<Number>>),
     /// A function, asked where somebody needs an answer.
     Rule(HeightRule),
 }
@@ -221,6 +224,21 @@ impl Land {
         })
     }
 
+    /// The lowest and the highest height of the whole land. It makes every tile.
+    pub fn range(&self) -> [Number; 2] {
+        let join = |[low, high]: [Number; 2], [other, higher]: [Number; 2]| {
+            [low.min(other), high.max(higher)]
+        };
+        match &self.heights {
+            Heights::Grid(grid) => grid.iter().fold([grid[0]; 2], |all, &one| join(all, [one; 2])),
+            Heights::Rule(_) => {
+                let [wide, deep] = self.cells.map(|side| (side - 1).div_euclid(TILE_CELLS) + 1);
+                let tiles = (0..deep).flat_map(|z| (0..wide).map(move |x| (x, z)));
+                tiles.fold(self.tile(0, 0).range, |all, (x, z)| join(all, self.tile(x, z).range))
+            }
+        }
+    }
+
     /// The height at a corner of the grid. Past an edge, the edge goes on. A tile that is not made
     /// yet stays so, and one point of it is asked.
     pub fn height(&self, x: i32, z: i32) -> Number {
@@ -272,11 +290,9 @@ impl Land {
         )
     }
 
-    /// The soil there is most of at a point of the world, by its number, or none off the land.
-    ///
-    /// It is found as the picture finds it, from the three corners of the triangle the point is in.
-    #[must_use]
-    pub fn soil_at(&self, x: Number, z: Number) -> Option<usize> {
+    /// The three corners of the triangle a point of the world is in, and how much of the point each
+    /// is, or none off the land.
+    fn triangle(&self, x: Number, z: Number) -> Option<[([i32; 2], Number); 3]> {
         let along = |at: Number, axis: usize| {
             let cells = (at - self.origin[axis]) / self.cell;
             // A comparison with a point that is not a number is false.
@@ -293,7 +309,23 @@ impl Land {
         } else {
             ([x, z + 1], [one - v, v - u, u])
         };
-        let corners = [[x, z], middle, [x + 1, z + 1]];
+        let [first, between, last] = weights;
+        Some([([x, z], first), (middle, between), ([x + 1, z + 1], last)])
+    }
+
+    /// The height of the ground at a point of the world, or none off the land.
+    pub fn surface(&self, x: Number, z: Number) -> Option<Number> {
+        let corners = self.triangle(x, z)?;
+        Some(corners.iter().fold(Number::ZERO, |height, &([x, z], weight)| {
+            height + self.height(x, z) * weight
+        }))
+    }
+
+    /// The soil there is most of at a point of the world, by its number, or none off the land.
+    ///
+    /// It is found as the picture finds it, from the three corners of the triangle the point is in.
+    #[must_use]
+    pub fn soil_at(&self, x: Number, z: Number) -> Option<usize> {
         let mut lies = [(0_u8, Number::ZERO); 6];
         let mut add = |soil: u8, weight: Number| {
             let place = lies
@@ -304,10 +336,10 @@ impl Land {
                 lies[place] = (soil, lies[place].1 + weight);
             }
         };
-        for ([x, z], weight) in corners.into_iter().zip(weights) {
+        for ([x, z], weight) in self.triangle(x, z)? {
             let mix = self.mix(x, z);
             let less = n(i32::from(mix.share)) / n(255);
-            add(mix.most, weight * (one - less));
+            add(mix.most, weight * (Number::ONE - less));
             add(mix.less, weight * less);
         }
         let mut most = lies[0];
@@ -416,13 +448,15 @@ mod tests {
             [at(-20.0), at(-2.4), at(1.6), at(30.0)],
             [Some(0), Some(0), Some(1), Some(1)]
         );
+        let height = |x: f32| land.surface(Number::literal(x), n(5));
+        assert_eq!([height(-3.0), height(2.5), height(64.5)], [Some(n(0)), Some(n(5) / n(2)), None]);
         assert_eq!([at(-64.5), at(64.5), at(f32::NAN)], [None; 3]);
     }
 
     #[test]
     fn a_grid_needs_a_height_for_every_corner() {
         let land = |cells, heights: usize| {
-            let grid = Heights::Grid(vec![n(1); heights]);
+            let grid = Heights::Grid(Arc::new(vec![n(1); heights]));
             Land::new([cells, 2], n(2), [n(0); 2], grid, vec![Soil::default()])
         };
         assert!(land(3, 11).is_none() && land(0, 3).is_none());

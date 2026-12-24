@@ -1,19 +1,27 @@
-use std::{fmt, sync::Arc};
+use std::{
+    fmt,
+    sync::{Arc, OnceLock},
+};
 
 use thrum_core::profile::{Number, StateEncode};
-use thrum_sim3d::{Heightfield, SourceError};
+use thrum_land::{Heights, Land, TILE_CELLS};
+use thrum_sim3d::{HeightTiles, Heightfield, SourceError};
 
+use super::soil::{Soil, SoilAsset, name};
 use crate::{
-    Ground, Material, Num, Result, Vec3,
+    Error, Ground, Layer, Material, Num, Result, Vec3,
     content::{ContentField, ContentInput, ContentShape},
     data::schema_hash,
     vec3,
 };
 
-/// The ground of a 3D level, as a grid of heights. What is drawn and what is stood on both come
-/// from it.
+/// The ground of a 3D scene: a grid of heights, and the soils that lie on it. What is drawn and
+/// what is stood on both come from it.
 ///
-/// A record holds one as `(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
+/// [`Self::shaped`] makes hills from a function, and [`Scene::ground`](crate::Scene::ground) takes
+/// them. [`Self::from_heights`] takes a small grid, which a rule may also put in a level with
+/// [`LevelMut3d::load`](crate::LevelMut3d::load). A record holds such a grid as
+/// `(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
 ///
 /// ```
 /// use thrum::prelude::*;
@@ -27,18 +35,54 @@ use crate::{
 #[derive(Clone)]
 pub struct Terrain {
     grid: Arc<Grid>,
-    material: Material,
+    /// The first lies everywhere.
+    soils: Arc<Vec<Soil>>,
+    /// The ground made of both, once somebody asks. Every clone shares its tiles.
+    land: Arc<OnceLock<Arc<Land>>>,
 }
 
 struct Grid {
-    /// Hash of the grid. Two terrains of the same heights are one ground, whatever it is made of.
-    id: u128,
+    /// Hash of the grid. Two terrains of the same heights are one ground, whatever lies on it.
+    id: OnceLock<u128>,
     cell: Num,
     width: usize,
     depth: usize,
-    heights: Vec<Num>,
-    fault: Option<String>,
+    heights: Shape,
+    fault: Option<Fault>,
 }
+
+enum Shape {
+    Heights(Arc<Vec<Number>>),
+    Function(fn(Num, Num) -> Num),
+}
+
+/// Why no level can stand on a grid.
+enum Fault {
+    /// A field of a grid of heights.
+    Field(String),
+    /// How large the ground is, and the nearest size it may have in metres.
+    Size(String, Num),
+}
+
+/// The heights of a land from a function, as collision reads them.
+struct Tiles(Arc<Land>);
+
+impl HeightTiles for Tiles {
+    fn heights(&self, x: i32, z: i32) -> &[Number] {
+        self.0.tile(x, z).heights()
+    }
+
+    fn range(&self, x: i32, z: i32) -> [Number; 2] {
+        self.0.tile(x, z).range()
+    }
+}
+
+/// Higher than ground is seen to go, in metres, up or down.
+const HIGHEST: f32 = 4_000.0;
+/// Cells along a side a function's ground may have.
+const LARGEST: i32 = 2_048;
+/// How far a function's ground may reach from the middle of the world.
+const FARTHEST: i32 = 8_192;
 
 impl Terrain {
     /// Make a terrain from rows of heights in metres, `cell` metres apart, centred on the origin.
@@ -57,7 +101,7 @@ impl Terrain {
         R: IntoIterator<Item: Into<Num>>,
     {
         let cell = cell.into();
-        let mut heights = Vec::new();
+        let mut heights = Vec::<Num>::new();
         let (mut width, mut depth) = (0, 0);
         let mut fault = None;
         for row in rows {
@@ -88,12 +132,65 @@ impl Terrain {
         if fault.is_none() && !(cell.0.is_finite() && cell > 0) {
             fault = Some(format!("cell: {cell:?} is not a distance"));
         }
-        Self::new(cell, width, depth, heights, fault)
+        Self::new(cell, width, depth, heights, fault.map(Fault::Field))
+    }
+
+    /// Ground `across` metres on each side with its middle at the origin, whose height at a point is
+    /// what `height` gives for its x and z. It has a height every `cell` metres.
+    ///
+    /// `height` is asked only for ground that somebody is near or sees, and may be asked again. It
+    /// must give the same answer to the same question, so it uses its arguments and constants and
+    /// nothing else. There are up to 2,048 cells on a side, in a multiple of 64.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const GROUND: Layer = Layer::new("ground");
+    /// const LAND: Noise = Noise::new(44);
+    /// fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 300) * 25 }
+    /// fn country(scene: &mut Scene) {
+    ///     let land = Terrain::shaped(1_024, 1, height)
+    ///         .material(SoilAsset::GRASS)
+    ///         .soil(Soil::new(SoilAsset::ROCK).steep(24, 34));
+    ///     scene.ground(land.on(GROUND));
+    /// }
+    /// ```
+    pub fn shaped(
+        across: impl Into<Num>,
+        cell: impl Into<Num>,
+        height: fn(Num, Num) -> Num,
+    ) -> Self {
+        let (across, cell) = (across.into(), cell.into());
+        let sound = across.0.is_finite() && cell.0.is_finite() && cell > 0 && across > 0;
+        let (cells, fault) = if sound {
+            let largest = Num::from(LARGEST).min(Num::from(2 * FARTHEST) / cell);
+            let squares = (across / cell).min(largest) / Num::from(TILE_CELLS);
+            let nearest = squares.round().max(Num::ONE) * Num::from(TILE_CELLS);
+            let fault = (nearest * cell != across).then(|| {
+                let size = format!(
+                    "{across:?} m of {cell:?} m cells is {:?} cells a side",
+                    across / cell
+                );
+                Fault::Size(size, nearest * cell)
+            });
+            (nearest.0.to_i32(), fault)
+        } else {
+            let size = format!("{across:?} m of {cell:?} m cells is no ground");
+            (TILE_CELLS, Some(Fault::Size(size, Num::from(1_024))))
+        };
+        let side = usize::try_from(cells).unwrap_or(0) + 1;
+        Self::of(Grid {
+            id: OnceLock::new(),
+            cell,
+            width: side,
+            depth: side,
+            heights: Shape::Function(height),
+            fault,
+        })
     }
 
     /// What a terrain is made of until it is given a material: the same as flat ground.
     pub(crate) fn plain() -> Material {
-        Ground::flat().material
+        Ground::plain()
     }
 
     fn new(
@@ -101,44 +198,136 @@ impl Terrain {
         width: usize,
         depth: usize,
         heights: Vec<Num>,
-        fault: Option<String>,
+        fault: Option<Fault>,
     ) -> Self {
-        let hash = |hash, value: Num| schema_hash(hash, &value.0.to_bits().to_le_bytes());
-        let size = [width, depth].map(|side| side as u64);
-        let seed = size
-            .iter()
-            .fold(crate::data::schema_id("thrum::Terrain", &[]), |id, side| {
-                schema_hash(id, &side.to_le_bytes())
-            });
-        let id = heights.iter().copied().fold(hash(seed, cell), hash);
+        Self::of(Grid {
+            id: OnceLock::new(),
+            cell,
+            width,
+            depth,
+            heights: Shape::Heights(Arc::new(heights.into_iter().map(|num| num.0).collect())),
+            fault,
+        })
+    }
+
+    fn of(grid: Grid) -> Self {
         Self {
-            grid: Arc::new(Grid {
-                id,
-                cell,
-                width,
-                depth,
-                heights,
-                fault,
-            }),
-            material: Self::plain(),
+            grid: Arc::new(grid),
+            soils: Arc::new(vec![Soil::new(Self::plain())]),
+            land: Arc::default(),
         }
     }
 
-    /// Make the ground of a material, or of a colour for a matte one.
+    fn laid(self, soils: impl FnOnce(&mut Vec<Soil>)) -> Self {
+        let mut laid = self.soils;
+        soils(Arc::make_mut(&mut laid));
+        Self {
+            grid: self.grid,
+            soils: laid,
+            // The tiles know their soils.
+            land: Arc::default(),
+        }
+    }
+
+    /// Say what the ground is made of: a soil, a colour or a [`Material`]. It lies wherever no
+    /// later soil does.
     ///
     /// ```
     /// use thrum::prelude::*;
     /// let _sand = Terrain::from_heights([[0, 0], [0, 1]], 4).material(Color::hex(0xd8c08a));
+    /// let _meadow = Terrain::from_heights([[0, 0], [0, 1]], 4).material(SoilAsset::GRASS);
     /// ```
     #[must_use]
-    pub fn material(mut self, material: impl Into<Material>) -> Self {
-        self.material = material.into();
-        self
+    pub fn material(self, made_of: impl Into<SoilAsset>) -> Self {
+        let made_of = made_of.into();
+        self.laid(|soils| soils[0].made_of = made_of)
     }
 
-    /// What the ground is drawn with.
-    pub(crate) const fn shown(&self) -> Material {
-        self.material
+    /// Lay a soil over the ones there are, wherever all that is asked of it is true.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn height(x: Num, z: Num) -> Num { x * z / 100 }
+    /// let _hill = Terrain::shaped(256, 1, height)
+    ///     .material(SoilAsset::GRASS)
+    ///     .soil(Soil::new(SoilAsset::ROCK).steep(24, 34));
+    /// ```
+    #[must_use]
+    pub fn soil(self, soil: Soil) -> Self {
+        self.laid(|soils| soils.push(soil))
+    }
+
+    /// Lay a soil on every cliff: short for `.soil(Soil::new(made_of).steep(30, 42))`.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _crag = Terrain::from_heights([[0, 0], [0, 9]], 4).steep(SoilAsset::ROCK);
+    /// ```
+    #[must_use]
+    pub fn steep(self, made_of: impl Into<SoilAsset>) -> Self {
+        self.soil(Soil::new(made_of).steep(30, 42))
+    }
+
+    /// Lay a soil along water that stands at height zero, and under it: short for
+    /// `.soil(Soil::new(made_of).below(1.5, 0.5))`.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _beach = Terrain::from_heights([[-2, 0], [0, 9]], 8).shore(SoilAsset::SAND);
+    /// ```
+    #[must_use]
+    pub fn shore(self, made_of: impl Into<SoilAsset>) -> Self {
+        self.soil(Soil::new(made_of).below(1.5, 0.5))
+    }
+
+    /// Make this a scene's ground, solid on a layer.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const GROUND: Layer = Layer::new("ground");
+    /// fn height(x: Num, z: Num) -> Num { (x + z) / 10 }
+    /// fn slope(scene: &mut Scene) {
+    ///     scene.ground(Terrain::shaped(256, 1, height).on(GROUND));
+    /// }
+    /// ```
+    #[must_use]
+    pub fn on(self, layer: Layer) -> Ground {
+        Ground::from(self).on(layer)
+    }
+
+    /// The same heights with nothing on them.
+    pub(super) fn bare(self) -> Self {
+        self.laid(Vec::clear)
+    }
+
+    /// The one material that is all it is made of, or none for one with soils.
+    pub(crate) fn whole(&self) -> Option<Material> {
+        let [soil] = self.soils.as_slice() else {
+            return None;
+        };
+        soil.plain()
+    }
+
+    /// The colour of what lies wherever nothing else does.
+    pub(crate) fn colour(&self) -> crate::Color {
+        self.soils[0].made_of.colour()
+    }
+
+    /// How far its farthest corner is from an eye, as high as the world goes there.
+    pub(crate) fn farthest(&self, eye: [f32; 3]) -> f32 {
+        let [x, _, z] = self.origin().f32();
+        let across = (eye[0].abs() - x).hypot(eye[2].abs() - z);
+        across.hypot(HIGHEST + eye[1].abs()) + 1.0
+    }
+
+    /// Its soils, the lowest first.
+    pub(crate) fn soils(&self) -> &[Soil] {
+        &self.soils
+    }
+
+    /// The name of its soils.
+    pub(crate) fn soils_name(&self) -> u64 {
+        name(&self.soils)
     }
 
     pub(super) fn read(cell: Num, width: usize, heights: Vec<Num>) -> Option<Self> {
@@ -151,14 +340,98 @@ impl Terrain {
         .then(|| Self::new(cell, width, depth, heights, None))
     }
 
-    /// Why no level can stand on this grid, naming the field at fault.
-    pub(super) fn fault(&self) -> Option<&str> {
-        self.grid.fault.as_deref()
+    /// Why no level can stand on this ground, naming the field at fault.
+    pub(crate) fn check(&self) -> Result {
+        match &self.grid.fault {
+            Some(Fault::Field(fault)) => return Err(super::refused("terrain", fault.clone())),
+            Some(Fault::Size(size, nearest)) => {
+                return Err(Error::refused(
+                    "T0631",
+                    "Terrain::shaped",
+                    format!(
+                        "{size}, where a side has 64 to {LARGEST} in a multiple of 64 and reaches \
+                         {FARTHEST} m from the middle"
+                    ),
+                    format!("Make it {nearest:?} m across, or change the size of its cells."),
+                ));
+            }
+            None => {}
+        }
+        if self.soils.len() > 128 {
+            let soils = format!("{} soils, where 128 fit", self.soils.len());
+            return Err(super::refused("terrain", soils));
+        }
+        match self.soils.iter().find_map(Soil::fault) {
+            Some(fault) => Err(super::refused("soil", fault)),
+            None => Ok(()),
+        }
     }
 
-    /// The name of the ground's shape.
+    /// What was found wrong with a function of heights since it was first asked.
+    pub(crate) fn found(&self) -> Option<Error> {
+        let point = |at: [Number; 2]| format!("x {:?}, z {:?}", Num(at[0]), Num(at[1]));
+        Some(match self.land.get()?.fault()? {
+            thrum_land::Fault::TwoAnswers { at, heights } => Error::refused(
+                "T0632",
+                "Terrain::shaped",
+                format!(
+                    "the height function gave {:?} and then {:?} at {}",
+                    Num(heights[0]),
+                    Num(heights[1]),
+                    point(at)
+                ),
+                "Use the function's arguments and constants alone: no counter, clock or other \
+                 value that changes.",
+            ),
+            thrum_land::Fault::Height { at, height } => super::refused(
+                "terrain",
+                format!("the height function gave {:?} at {}", Num(height), point(at)),
+            ),
+        })
+    }
+
+    /// The ground as numbers, for one that [`Self::check`] finds sound.
+    pub(crate) fn land(&self) -> &Arc<Land> {
+        self.land.get_or_init(|| {
+            let Grid { cell, heights, .. } = &*self.grid;
+            let side = |count: usize| i32::try_from(count).unwrap_or(1) - 1;
+            let heights = match heights {
+                Shape::Heights(heights) => Heights::Grid(Arc::clone(heights)),
+                &Shape::Function(height) => {
+                    Heights::Rule(Box::new(move |x, z| height(Num(x), Num(z)).0))
+                }
+            };
+            let origin = self.origin();
+            let land = Land::new(
+                [side(self.grid.width), side(self.grid.depth)],
+                cell.0,
+                [origin.x.0, origin.z.0],
+                heights,
+                self.soils.iter().map(Soil::lies).collect(),
+            );
+            Arc::new(land.expect("a terrain that was checked is sound"))
+        })
+    }
+
+    /// The soil there is most of at a point, or none off the ground.
+    pub(super) fn soil_at(&self, at: Vec3) -> Option<SoilAsset> {
+        let soil = self.land().soil_at(at.x.0, at.z.0)?;
+        Some(self.soils.get(soil)?.made_of)
+    }
+
+    /// The name of the ground's shape. It takes every height.
     pub(crate) fn id(&self) -> u128 {
-        self.grid.id
+        *self.grid.id.get_or_init(|| {
+            let hash = |hash, value: Number| schema_hash(hash, &value.to_bits().to_le_bytes());
+            let size = [self.grid.width, self.grid.depth].map(|side| side as u64);
+            let seed = size
+                .iter()
+                .fold(crate::data::schema_id("thrum::Terrain", &[]), |id, side| {
+                    schema_hash(id, &side.to_le_bytes())
+                });
+            let seed = hash(seed, self.grid.cell.0);
+            self.heights().map(|height| height.0).fold(seed, hash)
+        })
     }
 
     /// Distance between neighbouring heights.
@@ -173,8 +446,28 @@ impl Terrain {
 
     /// Every height, with x varying fastest. Each cell is stood on as two triangles that share
     /// the edge from its lowest x and z to its highest, so it must be drawn as those two.
-    pub(crate) fn heights(&self) -> &[Num] {
-        &self.grid.heights
+    pub(crate) fn heights(&self) -> impl Iterator<Item = Num> + '_ {
+        let (width, depth) = self.size();
+        let made = match &self.grid.heights {
+            Shape::Heights(heights) => Some(heights),
+            // Make every tile once, and read each height there.
+            Shape::Function(_) => {
+                let _whole = self.land().range();
+                None
+            }
+        };
+        (0..width * depth).map(move |at| match made {
+            Some(heights) => Num(heights[at]),
+            None => {
+                let side = |at: usize| i32::try_from(at).unwrap_or(0);
+                Num(self.land().height(side(at % width), side(at / width)))
+            }
+        })
+    }
+
+    /// How many heights there are.
+    pub(crate) fn count(&self) -> usize {
+        self.grid.width * self.grid.depth
     }
 
     /// Where the first height stands.
@@ -183,25 +476,48 @@ impl Terrain {
         vec3(reach(self.grid.width), 0, reach(self.grid.depth))
     }
 
-    pub(super) fn field(&self) -> std::result::Result<Heightfield, SourceError> {
+    /// The height of the ground over or under a point, or none off it.
+    pub(super) fn surface(&self, at: Vec3) -> Option<Num> {
+        self.land().surface(at.x.0, at.z.0).map(Num)
+    }
+
+    /// Its collision. What a scene declares is as large as a country, and makes a square of it when
+    /// somebody comes there: it is said to reach as high and as low as the world does.
+    pub(super) fn field(&self, declared: bool) -> std::result::Result<Heightfield, SourceError> {
         let side = |count: usize| i32::try_from(count).map_err(|_| SourceError::Layout);
-        Heightfield::new(
-            side(self.grid.width)?,
-            side(self.grid.depth)?,
-            self.grid.cell.0,
-            crate::space3d::point(self.origin()),
-            self.grid
-                .heights
-                .iter()
-                .map(|height| -> Number { height.0 })
-                .collect(),
-        )
+        let size = [side(self.grid.width)?, side(self.grid.depth)?];
+        let origin = crate::space3d::point(self.origin());
+        match &self.grid.heights {
+            Shape::Heights(heights) => Heightfield::new(
+                size[0],
+                size[1],
+                self.grid.cell.0,
+                origin,
+                heights.to_vec(),
+            ),
+            Shape::Function(_) => {
+                let land = self.land();
+                let range = if declared {
+                    let far = Number::from_i32(thrum_sim3d::DOMAIN_BOUND);
+                    [-far, far]
+                } else {
+                    land.range()
+                };
+                let tiles = Arc::new(Tiles(Arc::clone(land)));
+                Heightfield::tiled(size[0], size[1], self.grid.cell.0, origin, tiles, range)
+            }
+        }
+    }
+
+    /// Whether both are of one shape. Two clones answer at once.
+    pub(super) fn same_shape(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.grid, &other.grid) || self.id() == other.id()
     }
 }
 
 impl PartialEq for Terrain {
     fn eq(&self, other: &Self) -> bool {
-        self.grid.id == other.grid.id && self.material == other.material
+        self.soils == other.soils && self.same_shape(other)
     }
 }
 
@@ -223,8 +539,8 @@ impl ContentField for Terrain {
             fields.named::<Vec<Vec<Num>>>("heights")?,
             fields.named::<Num>("cell")?,
         );
-        match terrain.fault() {
-            Some(fault) => Err(input.error("T0601", fault)),
+        match &terrain.grid.fault {
+            Some(Fault::Field(fault) | Fault::Size(fault, _)) => Err(input.error("T0601", fault)),
             None => Ok(terrain),
         }
     }

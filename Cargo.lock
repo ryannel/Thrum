@@ -3900,6 +3900,7 @@ dependencies = [
  "thrum-core",
  "thrum-derive",
  "thrum-dynamics3d",
+ "thrum-land",
  "thrum-link",
  "thrum-network",
  "thrum-playtest",

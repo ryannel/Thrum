@@ -497,7 +497,7 @@ impl TestGame {
             alpha,
             dt,
             viewport: effective_viewport,
-            ground: view.ground.map(|_| 0.0),
+            ground: view.ground.as_ref().and_then(|ground| ground.level().map(|_| 0.0)),
             entering,
             snap: screen.snap_camera || entering || (dt <= 0.0 && !screen.keep_camera),
         });
