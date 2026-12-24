@@ -1,4 +1,4 @@
-use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Sub, SubAssign};
+use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
 use thrum_core::profile::{StateEncode, Vector, direction_turn, normalize_turn, rotate_vector};
 
@@ -63,6 +63,33 @@ impl Vec3 {
         x: Num::ZERO,
         y: Num::ONE,
         z: Num::ZERO,
+    };
+
+    /// The unit vector along x, to the right of someone facing forward.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Vec3::X * 3, vec3(3, 0, 0));
+    /// ```
+    pub const X: Self = Self {
+        x: Num::ONE,
+        ..Self::ZERO
+    };
+
+    /// The unit vector along y, which is [`Vec3::UP`].
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Vec3::Y, Vec3::UP);
+    /// ```
+    pub const Y: Self = Self::UP;
+
+    /// The unit vector along z, which points backwards: forward is `-Vec3::Z`.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(-Vec3::Z, Rot3::IDENTITY.forward());
+    /// ```
+    pub const Z: Self = Self {
+        z: Num::ONE,
+        ..Self::ZERO
     };
 
     /// Make a vector of authored constants rounded to binary32.
@@ -199,6 +226,26 @@ impl Add for Vec3 {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
         vec3(self.x + rhs.x, self.y + rhs.y, self.z + rhs.z)
+    }
+}
+
+impl Neg for Vec3 {
+    type Output = Self;
+    fn neg(self) -> Self {
+        vec3(-self.x, -self.y, -self.z)
+    }
+}
+
+impl Mul<Vec3> for Num {
+    type Output = Vec3;
+    fn mul(self, rhs: Vec3) -> Vec3 {
+        rhs * self
+    }
+}
+
+impl std::iter::Sum for Vec3 {
+    fn sum<I: Iterator<Item = Self>>(values: I) -> Self {
+        values.fold(Self::ZERO, |total, value| total + value)
     }
 }
 
@@ -433,6 +480,25 @@ impl Sub for Angle {
     }
 }
 
+impl Neg for Angle {
+    type Output = Self;
+    fn neg(self) -> Self {
+        self.inverse()
+    }
+}
+
+impl AddAssign for Angle {
+    fn add_assign(&mut self, rhs: Self) {
+        *self = *self + rhs;
+    }
+}
+
+impl SubAssign for Angle {
+    fn sub_assign(&mut self, rhs: Self) {
+        *self = *self - rhs;
+    }
+}
+
 impl<T: Into<Num>> Mul<T> for Angle {
     type Output = Self;
     fn mul(self, rhs: T) -> Self {
@@ -601,6 +667,21 @@ impl Transform3d {
     /// ```
     pub fn turned_y(mut self, angle: Angle) -> Self {
         self.rotation = Rot3::about_y(angle);
+        self
+    }
+
+    /// Set the orientation while building a transform.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let overturned = Rot3::about(Vec3::X, Angle::degrees(180));
+    /// let place = vec3(1, 2, 3);
+    /// let at = Transform3d::from(place).rotated(overturned);
+    /// assert_eq!((at.position, at.rotation), (place, overturned));
+    /// ```
+    #[must_use]
+    pub fn rotated(mut self, rotation: Rot3) -> Self {
+        self.rotation = rotation;
         self
     }
 

@@ -131,6 +131,35 @@ impl Rot3 {
         Self(Orientation::Yaw(angle))
     }
 
+    /// Turn by an angle about any axis, counter-clockwise as the axis points at the eye. Only the
+    /// axis's direction counts, and a zero axis turns nothing.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let tipped = Rot3::about(Vec3::X, Angle::degrees(90));
+    /// assert!(tipped.rotate(-Vec3::Z).distance(Vec3::UP) < 0.00001);
+    /// let angle = Angle::degrees(30);
+    /// assert_eq!(Rot3::about(Vec3::UP, angle), Rot3::about_y(angle));
+    /// ```
+    pub fn about(axis: Vec3, angle: Angle) -> Self {
+        // An upright axis keeps the exact turns of a plain yaw.
+        if axis.x == Num::ZERO && axis.z == Num::ZERO {
+            return match axis.y.sign() {
+                up if up == Num::ONE => Self::about_y(angle),
+                level if level == Num::ZERO => Self::IDENTITY,
+                _ => Self::about_y(angle.inverse()),
+            };
+        }
+        let half = Angle::turns(angle.signed_turns() * 0.5).direction();
+        Self(Orientation::Tilt(
+            Quaternion {
+                vector: axis.normalized_or_zero() * half.y,
+                real: half.x,
+            }
+            .normalized(),
+        ))
+    }
+
     /// Face the given direction, with no roll. A zero direction faces forward.
     ///
     /// ```

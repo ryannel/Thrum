@@ -1,4 +1,7 @@
-use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
+use std::{
+    iter::Sum,
+    ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign},
+};
 
 use thrum_core::profile::Number;
 
@@ -13,6 +16,14 @@ use thrum_core::profile::{StateDecode, StateEncode};
 /// ```
 /// use thrum::Num;
 /// assert_eq!(Num::from(2) + Num::ONE, Num::from(3));
+/// ```
+///
+/// Whole numbers and literals mix with it on either side.
+///
+/// ```
+/// use thrum::prelude::*;
+/// let (column, row) = (num(2.5), num(1.0));
+/// assert_eq!(column * 0.5 - (4 - row) * 0.25, 0.5);
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
 pub struct Num(pub(crate) Number);
@@ -200,8 +211,8 @@ impl Num {
     /// assert_eq!(num(0.0).lerp(num(8.0), 0.25), num(2.0));
     /// ```
     #[inline]
-    pub fn lerp(self, other: Self, fraction: impl Into<Self>) -> Self {
-        self + (other - self) * fraction.into()
+    pub fn lerp(self, other: impl Into<Self>, fraction: impl Into<Self>) -> Self {
+        self + (other.into() - self) * fraction.into()
     }
 
     /// Give minus one, zero or one according to the value's sign.
@@ -277,6 +288,63 @@ arithmetic!(Sub, sub, -);
 arithmetic!(Mul, mul, *);
 arithmetic!(Div, div, /);
 
+// One integer type and one float type, so that a literal on the left still finds its own type.
+macro_rules! scalar_arithmetic {
+    ($($scalar:ty),+) => {$(
+        impl Add<Num> for $scalar {
+            type Output = Num;
+            #[inline]
+            fn add(self, rhs: Num) -> Num {
+                Num::from(self) + rhs
+            }
+        }
+        impl Sub<Num> for $scalar {
+            type Output = Num;
+            #[inline]
+            fn sub(self, rhs: Num) -> Num {
+                Num::from(self) - rhs
+            }
+        }
+        impl Mul<Num> for $scalar {
+            type Output = Num;
+            #[inline]
+            fn mul(self, rhs: Num) -> Num {
+                Num::from(self) * rhs
+            }
+        }
+        impl Div<Num> for $scalar {
+            type Output = Num;
+            #[inline]
+            fn div(self, rhs: Num) -> Num {
+                Num::from(self) / rhs
+            }
+        }
+        impl Mul<Vec2> for $scalar {
+            type Output = Vec2;
+            #[inline]
+            fn mul(self, rhs: Vec2) -> Vec2 {
+                rhs * self
+            }
+        }
+        impl Mul<crate::Vec3> for $scalar {
+            type Output = crate::Vec3;
+            #[inline]
+            fn mul(self, rhs: crate::Vec3) -> crate::Vec3 {
+                rhs * self
+            }
+        }
+    )+};
+}
+scalar_arithmetic!(f32, i32);
+
+impl Mul<Vec2> for Num {
+    type Output = Vec2;
+    #[inline]
+    fn mul(self, rhs: Vec2) -> Vec2 {
+        rhs * self
+    }
+}
+
 macro_rules! scalar_comparison {
     ($($scalar:ty),+) => {$(
         impl PartialEq<$scalar> for Num {
@@ -304,17 +372,31 @@ impl Neg for Num {
     }
 }
 
-impl AddAssign for Num {
-    #[inline]
-    fn add_assign(&mut self, rhs: Self) {
-        *self = *self + rhs;
+macro_rules! assignment {
+    ($trait:ident, $method:ident, $operator:tt) => {
+        impl<Rhs: Into<Num>> $trait<Rhs> for Num {
+            #[inline]
+            fn $method(&mut self, rhs: Rhs) {
+                *self = *self $operator rhs;
+            }
+        }
+    };
+}
+assignment!(AddAssign, add_assign, +);
+assignment!(SubAssign, sub_assign, -);
+assignment!(MulAssign, mul_assign, *);
+assignment!(DivAssign, div_assign, /);
+
+/// Add numbers in the order they come, which every machine keeps.
+impl Sum for Num {
+    fn sum<I: Iterator<Item = Self>>(values: I) -> Self {
+        values.fold(Self::ZERO, |total, value| total + value)
     }
 }
 
-impl SubAssign for Num {
-    #[inline]
-    fn sub_assign(&mut self, rhs: Self) {
-        *self = *self - rhs;
+impl Sum for Vec2 {
+    fn sum<I: Iterator<Item = Self>>(values: I) -> Self {
+        values.fold(Self::ZERO, |total, value| total + value)
     }
 }
 
