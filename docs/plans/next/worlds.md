@@ -1,5 +1,7 @@
 # Large worlds
-Part 1 is the book page `docs/sdk/worlds.md` as it reads when the work is done. Part 2 is for the builder.
+One valley of layered ground is built: [its chapter](../../sdk/worlds.md) teaches it and
+[the ground's design](../TERRAIN/DESIGN.md#layered-ground) says how it is drawn. This page is the rest. Part 1 is that
+chapter as it reads when the work is done, and Part 2 is for the builder.
 
 # Part 1. Ground for kilometres, and places on it
 A scene can be a whole country: hills to the horizon, roads and rivers through them, and villages that are there when a
@@ -7,7 +9,8 @@ player comes near. You say what the ground is and where the places are. Lengths 
 and `const GROUND: Layer = Layer::new("ground");`.
 
 ## Shape the ground
-`scene.ground` takes a `Terrain` as well as `Ground::flat()`. This one is 4 km across with a height for every metre:
+[A valley](../../sdk/worlds.md) is a kilometre or two across and is held whole. A country is written in the same way, and
+is made only where somebody is near, or sees:
 
 ```rust
 const LAND: Noise = Noise::new(44);
@@ -18,43 +21,20 @@ fn height(x: Num, z: Num) -> Num {
 
 fn country(scene: &mut Scene) {
     let land = Terrain::shaped(4_096, 1, height)
-        .material(art::soils::GRASS)
-        .soil(Soil::new(art::soils::ROCK).steep(24, 34))
-        .soil(Soil::new(art::soils::SNOW).above(220, 260))
-        .soil(Soil::new(art::soils::MUD).painted(art::MUD_MAP));
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::ROCK).steep(24, 34))
+        .soil(Soil::new(SoilAsset::MUD).painted(art::MUD_MAP));
     scene.ground(land.on(GROUND));
 }
 ```
 
-- `height` is asked only for the ground somebody is near, or sees. It must give the same answer to the same question, so
-  it may use its arguments and constants and nothing else.
-- `hills` are round and `ridges` have crests. Both give -1 to 1, as wide as you say, with smaller shapes upon them.
 - **From a picture:** put a square, grey 16-bit PNG in `assets/` as `valley.height.png`, and write
   `Terrain::image(art::VALLEY, 1).heights(-20, 600)`: a pixel a metre, black at -20 m and white at 600. Its side is a
-  multiple of 64 pixels, such as 4,096, or one more, such as 4,097.
+  multiple of 64 pixels, such as 4,096, or one more, such as 4,097. Save it, and the running game shows it.
 - Ground reaches at most 8,192 m from the middle of the world on each side, on 8,192 cells: 8 km at a height a metre, 16
   km at one every 2 m. [Farther out](#how-far-a-world-may-go) numbers grow coarse: the next country is another scene.
 
 A small `Terrain` from a rule or a content record still goes in with [`level.load`](../../sdk/levels3d.md), soils too.
-
-## Paint it
-A soil is what the ground is made of. Put a folder with its pictures under `assets/`, named as the free libraries name
-them: a colour, and any of a normal, a roughness, an occlusion and a height or displacement map. `assets/soils/rock/`
-becomes `art::soils::ROCK`. A `Color` is a soil too. A later soil lies over earlier ones where all this is true:
-
-| Call | Where it lies |
-|---|---|
-| `.steep(24, 34)` | None on slopes under 24 degrees, more and more up to 34, and all above |
-| `.above(220, 260)`, `.below(4, 2)` | By height, in the same way |
-| `.painted(art::MUD_MAP)` | Where a grey picture laid over the whole ground is white |
-| `.patchy(40, 0.3)` | On three tenths of the ground, in patches some 40 m wide |
-| `.repeats(2.5)` | Changes no place: its picture covers 2.5 m, the size unless said |
-
-Half-way up such a slope both soils are there and mix as they do outdoors: by their own height maps, so stones stay
-clear of the mud that fills the gaps. Where more than two would meet, the two with most of it stay. `.steep(ROCK)` and
-`.shore(SAND)` on the terrain itself are short for the usual cliff and waterside. A rule asks `level.soil_at(point)` for
-a footstep's sound or a tyre's grip, and gets the soil there is more of. Save the function, the height picture, a soil
-or a map, and the running game shows it within a second.
 
 ## Cut roads and make room
 
@@ -198,8 +178,7 @@ move past 32 km refuses the tick.
 ## When something goes wrong
 | Code | What happened | What to do |
 |---|---|---|
-| T0631 | A terrain is too large, or a height picture has 8 bits or an odd size | The message names the nearest size |
-| T0632 | A height function gave two answers for one point | Take what changes out of it. The message names the point |
+| T0631 | A height picture has 8 bits or an odd size | The message names the nearest size |
 | T0633 | No way for a road without a cut or a bank of 12 m | Move the point it names, or give a point on the way |
 | T0634 | Two places have one name, or one built outside its radius | Rename it, or take the radius in the message |
 | T0635 | The models near a place need more memory than the device gives | The message lists the largest |

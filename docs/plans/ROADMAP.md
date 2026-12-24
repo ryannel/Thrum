@@ -16,7 +16,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in shapes and
   materials, [glTF models](../sdk/models.md) with their materials and clips, [people who walk](../sdk/figures.md) with planted
   feet as a rule moves them, a look that turns with the mouse, a stick or a
-  finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
+  finger, levels, [hills with soils](../sdk/worlds.md), characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
   It is drawn with the standard look, with lamps and a sky that can be hazy, dusk or night
   ([light a 3D scene](../sdk/light3d.md)).
@@ -176,7 +176,8 @@ In rough order, by what each does for the vision. Take one when the item before 
   an agent to compare.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
-- **Layered terrain and streamed worlds** ([design](next/worlds.md)) for places larger than one valley.
+- **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and
+  far shapes. One valley with layered soils [is built](../sdk/worlds.md).
 - **Motion matching and a free motion library** for people.
 - **Drawing beyond Apple:** a run on a discrete GPU on Windows and Linux.
 

@@ -42,6 +42,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Drawing only what can be seen | `thrum-render`, `thrum-asset-gpu` | [CULLING](CULLING/DESIGN.md), [MESH-SHADING](MESH-SHADING/DESIGN.md) |
 | Cooking assets and reloading them live | `thrum-cook`, `thrum-asset` | [CONTENT-LOOP](CONTENT-LOOP/DESIGN.md) |
 | Drawing cooked meshes, plants and terrain | `thrum-asset-gpu` | [COOKED-DRAW](COOKED-DRAW/DESIGN.md), [VEGETATION](VEGETATION/DESIGN.md), [TERRAIN](TERRAIN/DESIGN.md) |
+| Hills with soils: heights, where soils lie, and their picture | `thrum-land`, `thrum-land-gpu` | [TERRAIN](TERRAIN/DESIGN.md#layered-ground) |
 | Baked light, made outside the game | `thrum-lightbake` | [LIGHT-BAKING](LIGHT-BAKING/DESIGN.md) |
 
 ## Sky, weather and water
