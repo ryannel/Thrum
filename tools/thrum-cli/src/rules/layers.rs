@@ -3,7 +3,8 @@
 //!
 //! A `Layer` keeps no name while the game runs, so the names are read from the game's source and
 //! its content. A use that this reading cannot follow, such as a layer handed to a function, may be
-//! on either side, and then the layer is not told of.
+//! on either side, and then the layer is not told of. A layer whose name is worked out while the game
+//! runs may be any layer, and then nothing is said to be missing from the side it is on.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -13,10 +14,12 @@ use std::{
 
 use proc_macro2::{TokenStream, TokenTree};
 use serde_json::Value;
-use syn::{Attribute, Expr, ExprLit, ExprMethodCall, Lit, visit::Visit};
+use syn::{
+    Attribute, Expr, ExprLit, ExprMethodCall, ExprPath, Lit, Type, spanned::Spanned, visit::Visit,
+};
 
 use super::{Cargo, read_sources};
-use crate::{Result, catalog};
+use crate::{Result, catalog, refusal::edit_distance};
 
 /// The layer of a collider that names none.
 const DEFAULT: &str = "default";
@@ -100,6 +103,10 @@ struct Uses {
     layers: Vec<Use>,
     /// Queries read so far, less those that name their layers.
     open: isize,
+    /// Whether something is put on a layer whose name could not be read.
+    any_put: bool,
+    /// Whether a layer whose name could not be read is asked for.
+    any_asked: bool,
 }
 
 fn uses(files: &BTreeMap<String, String>) -> Uses {
@@ -107,15 +114,32 @@ fn uses(files: &BTreeMap<String, String>) -> Uses {
         .iter()
         .filter_map(|(path, text)| Some((path, syn::parse_file(text).ok()?)))
         .collect();
-    let mut constants = Constants::default();
-    for (_, file) in &parsed {
-        constants.visit_file(file);
+    let mut names = Names {
+        types: BTreeSet::from(["Layer".to_owned()]),
+        ..Names::default()
+    };
+    // One name may stand for another, and a layer's constant for a text's.
+    let mut known = 0;
+    while known < names.types.len() {
+        known = names.types.len();
+        for (_, file) in &parsed {
+            names.visit_file(file);
+        }
     }
+    let mut layers = Constants {
+        names: &names,
+        layers: BTreeMap::new(),
+    };
+    for (_, file) in &parsed {
+        layers.visit_file(file);
+    }
+    let constants = layers.layers;
     let mut found = Uses::default();
     for (path, file) in &parsed {
         let mut reading = Reading {
             path,
-            constants: &constants.0,
+            names: &names,
+            constants: &constants,
             side: None,
             found: &mut found,
         };
@@ -124,19 +148,122 @@ fn uses(files: &BTreeMap<String, String>) -> Uses {
     found
 }
 
-/// The names each constant of a layer may have, by the constant's own name.
+/// What the game calls the engine's `Layer`, and the texts its constants hold.
 #[derive(Default)]
-struct Constants(BTreeMap<String, BTreeSet<String>>);
+struct Names {
+    types: BTreeSet<String>,
+    /// None where the text cannot be read, or where constants of one name hold different ones.
+    texts: BTreeMap<String, Option<String>>,
+}
 
-impl Constants {
-    fn add(&mut self, constant: &syn::Ident, value: &Expr) {
-        if let Some((name, _)) = written(value) {
-            self.0.entry(constant.to_string()).or_default().insert(name);
+impl Names {
+    fn text(&mut self, constant: &syn::Ident, value: &Expr) {
+        let text = literal(value).map(syn::LitStr::value);
+        self.texts
+            .entry(constant.to_string())
+            .and_modify(|held| {
+                if *held != text {
+                    *held = None;
+                }
+            })
+            .or_insert_with(|| text.clone());
+    }
+
+    /// Whether this is the path of `Layer::new`.
+    fn makes(&self, path: &ExprPath) -> bool {
+        let mut last = path.path.segments.iter().rev();
+        let new = last.next().is_some_and(|name| name.ident == "new");
+        let kind = match (
+            last.next(),
+            path.qself.as_ref().map(|kind| kind.ty.as_ref()),
+        ) {
+            (Some(name), _) => Some(name),
+            (None, Some(Type::Path(kind))) => kind.path.segments.last(),
+            _ => None,
+        };
+        new && kind.is_some_and(|kind| self.types.contains(&kind.ident.to_string()))
+    }
+
+    /// The name that a layer is given here, and whether it is written on the spot.
+    fn read(&self, name: &Expr) -> Option<(String, bool)> {
+        if let Some(name) = literal(name) {
+            return Some((name.value(), true));
+        }
+        match name {
+            Expr::Paren(inner) => self.read(&inner.expr),
+            Expr::Group(inner) => self.read(&inner.expr),
+            Expr::Reference(inner) => self.read(&inner.expr),
+            Expr::Path(path) => {
+                let constant = path.path.segments.last()?.ident.to_string();
+                Some((self.texts.get(&constant)?.clone()?, false))
+            }
+            _ => None,
+        }
+    }
+
+    /// What `Layer::new(..)` is given for the layer's name.
+    fn given<'e>(&self, value: &'e Expr) -> Option<&'e Expr> {
+        let Expr::Call(call) = value else {
+            return None;
+        };
+        let Expr::Path(path) = call.func.as_ref() else {
+            return None;
+        };
+        call.args.first().filter(|_| self.makes(path))
+    }
+}
+
+fn literal(value: &Expr) -> Option<&syn::LitStr> {
+    match value {
+        Expr::Lit(ExprLit {
+            lit: Lit::Str(name),
+            ..
+        }) => Some(name),
+        _ => None,
+    }
+}
+
+impl<'ast> Visit<'ast> for Names {
+    fn visit_item_const(&mut self, item: &'ast syn::ItemConst) {
+        self.text(&item.ident, &item.expr);
+    }
+    fn visit_impl_item_const(&mut self, item: &'ast syn::ImplItemConst) {
+        self.text(&item.ident, &item.expr);
+    }
+    fn visit_use_rename(&mut self, name: &'ast syn::UseRename) {
+        if self.types.contains(&name.ident.to_string()) {
+            self.types.insert(name.rename.to_string());
+        }
+    }
+    fn visit_item_type(&mut self, item: &'ast syn::ItemType) {
+        if let Type::Path(kind) = item.ty.as_ref()
+            && let Some(kind) = kind.path.segments.last()
+            && self.types.contains(&kind.ident.to_string())
+        {
+            self.types.insert(item.ident.to_string());
         }
     }
 }
 
-impl<'ast> Visit<'ast> for Constants {
+/// The names each constant of a layer may have, by the constant's own name.
+struct Constants<'a> {
+    names: &'a Names,
+    layers: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl Constants<'_> {
+    fn add(&mut self, constant: &syn::Ident, value: &Expr) {
+        let given = self.names.given(value);
+        if let Some((name, _)) = given.and_then(|name| self.names.read(name)) {
+            self.layers
+                .entry(constant.to_string())
+                .or_default()
+                .insert(name);
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for Constants<'_> {
     fn visit_item_const(&mut self, item: &'ast syn::ItemConst) {
         self.add(&item.ident, &item.expr);
     }
@@ -145,48 +272,50 @@ impl<'ast> Visit<'ast> for Constants {
     }
 }
 
-/// The name in `Layer::new("name")`, and its line.
-fn written(value: &Expr) -> Option<(String, usize)> {
-    let Expr::Call(call) = value else {
-        return None;
-    };
-    let Expr::Path(path) = call.func.as_ref() else {
-        return None;
-    };
-    let mut last = path.path.segments.iter().rev();
-    if last.next()?.ident != "new" || last.next()?.ident != "Layer" {
-        return None;
-    }
-    match call.args.first()? {
-        Expr::Lit(ExprLit {
-            lit: Lit::Str(name),
-            ..
-        }) => Some((name.value(), name.span().start().line)),
-        _ => None,
-    }
-}
-
 struct Reading<'a> {
     path: &'a str,
+    names: &'a Names,
     constants: &'a BTreeMap<String, BTreeSet<String>>,
     side: Option<Side>,
     found: &'a mut Uses,
 }
 
 impl Reading<'_> {
-    fn add(&mut self, name: String, written: bool, line: usize) {
-        self.found.layers.push(Use {
-            name,
-            side: self.side,
-            written,
-            at: format!("{}:{line}", self.path),
-        });
+    /// A layer made here, or none for one that may have any name.
+    fn add(&mut self, layer: Option<(String, bool)>, line: usize) {
+        if let Some((name, written)) = layer {
+            self.found.layers.push(Use {
+                name,
+                side: self.side,
+                written,
+                at: format!("{}:{line}", self.path),
+            });
+        } else {
+            self.found.any_put |= self.side != Some(Side::Ask);
+            self.found.any_asked |= self.side != Some(Side::Put);
+        }
     }
 
     fn constant(&mut self, name: &syn::Ident) {
         let constants = self.constants;
-        for layer in constants.get(&name.to_string()).into_iter().flatten() {
-            self.add(layer.clone(), false, name.span().start().line);
+        let Some(layers) = constants.get(&name.to_string()) else {
+            return;
+        };
+        let line = name.span().start().line;
+        // Of several constants with this name, which one is meant is not known.
+        let side = self.side.filter(|_| layers.len() == 1);
+        let outer = std::mem::replace(&mut self.side, side);
+        for layer in layers {
+            self.add(Some((layer.clone(), false)), line);
+        }
+        self.side = outer;
+    }
+
+    /// A constant that is a layer is read where it is used.
+    fn kept(&mut self, value: &Expr) {
+        let given = self.names.given(value);
+        if given.and_then(|name| self.names.read(name)).is_none() {
+            self.on(None, value);
         }
     }
 
@@ -197,22 +326,34 @@ impl Reading<'_> {
         self.side = outer;
     }
 
-    /// Every layer that a macro's own words name, on whichever side.
+    /// Every layer that a macro's own words name, on whichever side, and every query in them.
     fn tokens(&mut self, stream: TokenStream) {
         let tokens: Vec<_> = stream.into_iter().collect();
         for (index, token) in tokens.iter().enumerate() {
-            match token {
-                TokenTree::Group(group) => self.tokens(group.stream()),
-                TokenTree::Ident(name) if name == "Layer" => {
-                    if let Some(TokenTree::Group(group)) = tokens.get(index + 4)
-                        && let Ok(name) = syn::parse2::<syn::LitStr>(group.stream())
-                    {
-                        self.add(name.value(), true, name.span().start().line);
-                    }
+            let name = match token {
+                TokenTree::Group(group) => {
+                    self.tokens(group.stream());
+                    continue;
                 }
-                TokenTree::Ident(name) => self.constant(name),
-                _ => {}
+                TokenTree::Ident(name) => name,
+                _ => continue,
+            };
+            let text = name.to_string();
+            let new = |token: &TokenTree| matches!(token, TokenTree::Ident(new) if new == "new");
+            if self.names.types.contains(&text) && tokens.get(index + 3).is_some_and(new) {
+                let layer = match tokens.get(index + 4) {
+                    Some(TokenTree::Group(group)) => syn::parse2::<Expr>(group.stream())
+                        .ok()
+                        .and_then(|layer| self.names.read(&layer)),
+                    _ => None,
+                };
+                self.add(layer, name.span().start().line);
+            } else if QUERIES.contains(&text.as_str())
+                && matches!(tokens.get(index + 1), Some(TokenTree::Group(_)))
+            {
+                self.found.open += 1;
             }
+            self.constant(name);
         }
     }
 }
@@ -250,14 +391,23 @@ fn method(call: &ExprMethodCall) -> Option<Side> {
     }
 }
 
+/// The methods that look for what is in the world.
+const QUERIES: [&str; 9] = [
+    "nearest",
+    "in_rect",
+    "ray",
+    "sweep",
+    "sweep_circle",
+    "sweep_sphere",
+    "move_shape",
+    "motion_of",
+    "touching",
+];
+
 /// Whether a method looks for what is in the world.
 fn asks(call: &ExprMethodCall) -> bool {
-    match call.method.to_string().as_str() {
-        "nearest" | "in_rect" | "ray" | "sweep" | "sweep_circle" | "sweep_sphere"
-        | "move_shape" | "motion_of" | "touching" => true,
-        "within" => call.args.len() == 2,
-        _ => false,
-    }
+    let name = call.method.to_string();
+    QUERIES.contains(&name.as_str()) || name == "within" && call.args.len() == 2
 }
 
 /// Whether a chain of calls looks for what is in the world.
@@ -301,23 +451,23 @@ impl<'ast> Visit<'ast> for Reading<'_> {
     }
 
     fn visit_item_const(&mut self, item: &'ast syn::ItemConst) {
-        if written(&item.expr).is_none() {
-            self.on(None, &item.expr);
-        }
+        self.kept(&item.expr);
     }
 
     fn visit_impl_item_const(&mut self, item: &'ast syn::ImplItemConst) {
-        if written(&item.expr).is_none() {
-            self.on(None, &item.expr);
-        }
+        self.kept(&item.expr);
     }
 
     fn visit_expr(&mut self, value: &'ast Expr) {
-        if let Some((name, line)) = written(value) {
-            self.add(name, true, line);
+        if let Some(name) = self.names.given(value) {
+            self.add(self.names.read(name), name.span().start().line);
             return;
         }
         match value {
+            // Handed on to be called with names from elsewhere.
+            Expr::Path(path) if self.names.makes(path) => {
+                self.add(None, 0);
+            }
             Expr::Path(path) => {
                 let names = &path.path.segments;
                 if let Some(last) = names.last() {
@@ -394,44 +544,21 @@ impl<'ast> Visit<'ast> for Reading<'_> {
 }
 
 /// Whether two names are so near that one of them is misspelt. Names that differ in a number, such
-/// as `crate1` and `crate2`, are two names.
+/// as `crate1` and `crate2`, are two names, and so are short ones that differ in a letter, such as
+/// `dock` and `rock`: there it takes a letter too many or two that changed places.
 fn near(a: &str, b: &str) -> bool {
     let words = |name: &str| name.replace(|letter: char| letter.is_ascii_digit(), "");
-    let far = match a.len().min(b.len()) {
-        0..=2 => 0,
-        3..=5 => 1,
-        _ => 2,
+    let letters = |name: &str| {
+        let mut letters: Vec<_> = name.chars().collect();
+        letters.sort_unstable();
+        letters
     };
-    a != b
-        && (a.eq_ignore_ascii_case(b)
-            || swapped(a, b)
-            || words(a) != words(b) && distance(a, b) <= far)
-}
-
-/// Whether two letters beside each other are all that tells two names apart.
-fn swapped(a: &str, b: &str) -> bool {
-    let differ: Vec<_> = (0..)
-        .zip(a.chars().zip(b.chars()))
-        .filter(|(_, (a, b))| a != b)
-        .collect();
-    a.len() == b.len()
-        && matches!(differ[..], [(x, (a, b)), (y, (c, d))] if y == x + 1 && a == d && b == c)
-}
-
-fn distance(a: &str, b: &str) -> usize {
-    let mut row: Vec<usize> = (0..=b.chars().count()).collect();
-    for (y, a) in a.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = y + 1;
-        for (x, b) in b.chars().enumerate() {
-            let above = row[x + 1];
-            row[x + 1] = (diagonal + usize::from(a != b))
-                .min(above + 1)
-                .min(row[x] + 1);
-            diagonal = above;
-        }
-    }
-    row[row.len() - 1]
+    let slip = match a.len().min(b.len()) {
+        0..=2 => false,
+        3..=5 => edit_distance(a, b) == 1 && (a.len() != b.len() || letters(a) == letters(b)),
+        _ => edit_distance(a, b) <= 2,
+    };
+    a != b && (a.eq_ignore_ascii_case(b) || words(a) != words(b) && slip)
 }
 
 fn told(uses: &Uses, kept: &BTreeSet<String>) -> Vec<String> {
@@ -451,6 +578,13 @@ fn told(uses: &Uses, kept: &BTreeSet<String>) -> Vec<String> {
         let Some(side) = one_sided(found).filter(|_| !kept.contains(*name)) else {
             continue;
         };
+        // A layer of any name may be this one.
+        if match side {
+            Side::Ask => uses.any_put,
+            Side::Put => uses.any_asked,
+        } {
+            continue;
+        }
         // The name most used is the one that was meant.
         let meant = names
             .iter()
@@ -550,6 +684,20 @@ mod tests {
     }
 
     #[test]
+    fn a_layer_is_told_of_whatever_its_name_is_written_through() {
+        for source in [
+            r#"const GEM: &str = "gem"; fn f() { s.ray(a, b).on(Layer::new(GEM)); }"#,
+            r#"use thrum::{Layer as L}; fn f() { s.ray(a, b).on(L::new("gem")); }"#,
+            // What nothing is on stays so, whichever layers are asked for by a name of the moment.
+            r#"fn f() { s.ray(a, b).on(Layer::new("gem")); s.ray(a, b).on(Layer::new(kind)); }"#,
+        ] {
+            let lines = notes(source);
+            assert_eq!(lines.len(), 1, "{source}: {lines:?}");
+            assert!(lines[0].contains("\"gem\" is asked for"), "{lines:?}");
+        }
+    }
+
+    #[test]
     fn a_layer_that_a_game_keeps_is_not_told_of() {
         for kept in [
             // Both sides, on different lines and through a comparison.
@@ -571,6 +719,29 @@ mod tests {
             // Two names that count.
             r#"const A: Layer = Layer::new("team1"); const B: Layer = Layer::new("team2");
                fn f() { Collider2d::circle(1).on(A); Collider2d::circle(1).on(B); s.ray(a, b).on(B); }"#,
+            // A name worked out while the game runs may be any: from a list, by a helper, in a macro.
+            r#"fn f() { for kind in ["ruby", "opal"] { Collider3d::sphere(1).on(Layer::new(kind)); }
+               s.ray(a, b).on(Layer::new("ruby")); }"#,
+            r#"fn layer(kind: &'static str) -> Layer { Layer::new(kind) }
+               fn f() { Collider3d::sphere(1).on(layer("ruby")); s.ray(a, b).on(Layer::new("ruby")); }"#,
+            r#"fn f() { x.on(names.map(Layer::new)); s.ray(a, b).on(Layer::new("ruby")); }"#,
+            r#"macro_rules! gem { ($kind:expr) => { Collider3d::sphere(1).on(Layer::new($kind)) } }
+               fn f() { gem!("ruby"); s.ray(a, b).on(Layer::new("ruby")); }"#,
+            r#"fn f() { x.add_rect(r, Layer::new("mud")); for kind in KINDS { s.ray(a, b).on(Layer::new(kind)); } }"#,
+            r#"const GEM: &str = env!("GEM"); fn f() { Collider3d::sphere(1).on(Layer::new(GEM)); s.ray(a, b).on(Layer::new("ruby")); }"#,
+            // A name kept in a constant of its own, and the engine's type under another name.
+            r#"const RUBY: &str = "ruby"; fn f() { Collider3d::sphere(1).on(Layer::new(RUBY)); s.ray(a, b).on(Layer::new("ruby")); }"#,
+            r#"const RUBY: &str = "ruby"; const GEM: Layer = Layer::new(names::RUBY);
+               fn f() { Collider3d::sphere(1).on(GEM); s.ray(a, b).on(Layer::new("ruby")); }"#,
+            r#"use thrum::Layer as L; fn f() { Collider3d::sphere(1).on(L::new("ruby")); s.ray(a, b).on(L::new("ruby")); }"#,
+            r#"type L = thrum::Layer; const RUBY: L = L::new("ruby");
+               fn f() { Collider3d::sphere(1).on(RUBY); s.ray(a, b).on(Layer::new("ruby")); }"#,
+            // Two constants of one name, of which only one is meant.
+            r#"mod a { const GEM: Layer = Layer::new("ruby"); } mod b { const GEM: Layer = Layer::new("opal"); }
+               fn f() { Collider3d::sphere(1).on(a::GEM); s.ray(a, b).on(a::GEM); s.ray(a, b).on(b::GEM); }"#,
+            // A short name that differs in one letter is another name.
+            r#"const DOCK: Layer = Layer::new("dock"); const ROCK: Layer = Layer::new("rock");
+               fn f() { Collider2d::circle(1).on(DOCK); Collider2d::circle(1).on(ROCK); s.ray(a, b).on(ROCK); }"#,
         ] {
             assert_eq!(notes(kept), [""; 0], "{kept}");
         }

@@ -385,8 +385,11 @@ also reads the names in your source and says which layer only one side uses:
 note: layer "coin" is asked for at rules/src/play.rs:31, and nothing in the game is put on it, so nothing is found there. "coins" is nearly the same name.
 ```
 
-It says nothing of a layer it cannot follow, such as one handed to a function or named by a record, nor of
-one you keep for later in a constant. Give each layer a constant, and the compiler finds a misspelt name.
+It reads a name written in `Layer::new` or kept in a constant. It says nothing of a layer it cannot follow, such
+as one handed to a function or named by a record, nor of one you keep for later in a constant. A name worked out
+while the game runs, as in `Layer::new(kind)`, may be any, so once a collider is put on such a layer the check
+no longer says that nothing is on one, and once a query asks for one, no longer that nothing asks. Give each
+layer a constant, and the compiler finds a misspelt name.
 
 What can never do anything is refused instead, such as a rule for a phase of another scene
 ([T0219](errors.md)) or a background colour in a 3D scene ([T0221](errors.md)). What only shows once the
