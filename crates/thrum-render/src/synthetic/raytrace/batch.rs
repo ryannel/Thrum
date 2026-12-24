@@ -162,20 +162,20 @@ impl RayBatch {
         ])
     }
 
-    /// Trace the first `ray_count` requests. `indirect` is the caller's own group and its offset.
+    /// Trace the first `ray_count` requests. `indirect` is the caller's own group.
     pub(in crate::synthetic) fn dispatch(
         &self,
         pass: &mut wgpu::ComputePass<'_>,
         [environment, scene]: &[wgpu::BindGroup; 2],
         batch: &wgpu::BindGroup,
-        (indirect, offset): (&wgpu::BindGroup, u32),
+        indirect: &wgpu::BindGroup,
         ray_count: u32,
     ) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, environment, &[]);
         pass.set_bind_group(1, scene, &[]);
         pass.set_bind_group(2, batch, &[]);
-        pass.set_bind_group(3, indirect, &[offset]);
+        pass.set_bind_group(3, indirect, &[]);
         pass.dispatch_workgroups(ray_count.div_ceil(64), 1, 1);
     }
 }

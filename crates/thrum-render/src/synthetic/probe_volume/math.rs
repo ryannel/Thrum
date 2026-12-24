@@ -50,14 +50,24 @@ const INNER_PROBES_PER_FRAME: u32 = 2 * PROBES_PER_CASCADE / UPDATE_STRIDE;
 /// that in every picture has not: it would pay for a fill in each.
 const JUMP_CELLS: u32 = 5;
 const JUMP_PACE: u32 = 4;
-/// Irradiance atlas width per cascade layer.
-pub(crate) const IRRADIANCE_ATLAS_WIDTH: u32 = GRID_DIMS[0] * IRRADIANCE_TILE;
-/// Irradiance atlas height per cascade layer.
-pub(crate) const IRRADIANCE_ATLAS_HEIGHT: u32 = GRID_DIMS[1] * GRID_DIMS[2] * IRRADIANCE_TILE;
-/// Distance atlas width per cascade layer.
-pub(crate) const DISTANCE_ATLAS_WIDTH: u32 = GRID_DIMS[0] * DISTANCE_TILE;
-/// Distance atlas height per cascade layer.
-pub(crate) const DISTANCE_ATLAS_HEIGHT: u32 = GRID_DIMS[1] * GRID_DIMS[2] * DISTANCE_TILE;
+/// Texels across the atlas, which has a layer for each cascade. `records.wgsl` says where each
+/// probe's tiles are in it.
+pub(crate) const ATLAS_WIDTH: u32 = 256;
+/// Probes that share a tile of distances. Each has one channel of it.
+const SHARING: u32 = 4;
+/// How far apart those four are. A step updates them together, so its stride divides this.
+const SHARED_EVERY: u32 = 32;
+const DISTANCE_TILES: u32 = PROBES_PER_CASCADE.div_ceil(SHARING * SHARED_EVERY) * SHARED_EVERY;
+/// The first row of the irradiance, which is below the distances.
+pub(crate) const IRRADIANCE_ROW: u32 =
+    DISTANCE_TILES.div_ceil(ATLAS_WIDTH / DISTANCE_TILE) * DISTANCE_TILE;
+/// Rows of the atlas.
+pub(crate) const ATLAS_HEIGHT: u32 =
+    IRRADIANCE_ROW + PROBES_PER_CASCADE.div_ceil(ATLAS_WIDTH / IRRADIANCE_TILE) * IRRADIANCE_TILE;
+/// How far a probe's ray reaches, in metres.
+pub(crate) const REACH: f32 = 250.0;
+/// How far off its surface a point is read, to a cascade's spacing.
+pub(crate) const NORMAL_BIAS: f32 = 0.08;
 
 /// GPU-shared cascade descriptor (32 bytes, 16-byte aligned).
 #[repr(C)]
@@ -71,18 +81,19 @@ pub(crate) struct CascadeGpu {
     pub reset: u32,
 }
 
-/// GPU-shared probe volume uniform (160 bytes).
+/// One step that updates probes, for its shaders.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct ProbeVolumeConfig {
     pub cascades: [CascadeGpu; CASCADE_COUNT],
-    /// `[dim_x, dim_y, dim_z, frame_index]`.
-    pub dims_frame: [u32; 4],
-    /// `[rays_per_probe, update_stride, probes_per_frame, reset_all]`.
+    /// `[frame_index, update_stride, probes, reset_all]`.
     pub schedule: [u32; 4],
-    /// `[fill, normal_bias_scale, max_ray_reach, hysteresis]`. `fill` is zero for a picture's
-    /// ordinary step, one for a fill step whose means start again and two for one that adds to them.
-    pub params: [f32; 4],
+    /// Zero for a picture's ordinary step, one for a fill step whose means start again and two for
+    /// one that adds to them.
+    pub fill: u32,
+    /// The most of its old light that a settled probe keeps.
+    pub hysteresis: f32,
+    pub padding: [u32; 2],
     /// Deterministic 3×3 ray rotation columns (padded to vec4 for WGSL alignment).
     pub ray_rot_x: [f32; 4],
     pub ray_rot_y: [f32; 4],
@@ -99,6 +110,17 @@ pub(crate) struct ProbeState {
     /// The evidence sums how far the samples keep to one side of the mean, below nothing where they
     /// are darker. The last counts the updates for which the probe still follows a change.
     pub seen: [f32; 4],
+}
+
+/// What a reader of the volume binds: the grids where this picture finds them, and every probe.
+/// Kept on the device alone.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub(crate) struct ProbeVolumeRecord {
+    pub cascades: [CascadeGpu; CASCADE_COUNT],
+    /// The steps bind the probes by themselves, at an offset that every device can bind.
+    pub padding: [[u32; 4]; 8],
+    pub states: [ProbeState; TOTAL_PROBES as usize],
 }
 
 /// CPU state for one scrolling probe grid.
@@ -316,9 +338,8 @@ impl VolumeSchedule {
             }
             ProbeVolumeConfig {
                 cascades: cascades.map(CascadeState::to_gpu),
-                dims_frame: [GRID_DIMS[0], GRID_DIMS[1], GRID_DIMS[2], frame],
                 schedule: [
-                    RAYS_PER_PROBE,
+                    frame,
                     UPDATE_STRIDE,
                     if fill && sweep >= WIDE_SWEEPS {
                         INNER_PROBES_PER_FRAME
@@ -327,16 +348,13 @@ impl VolumeSchedule {
                     },
                     u32::from(reset_all && step == 0),
                 ],
-                params: [
-                    match (fill, sweep < PASSING_SWEEPS) {
-                        (false, _) => 0.0,
-                        (true, true) => 1.0,
-                        (true, false) => 2.0,
-                    },
-                    0.08,
-                    250.0,
-                    hysteresis,
-                ],
+                fill: match (fill, sweep < PASSING_SWEEPS) {
+                    (false, _) => 0,
+                    (true, true) => 1,
+                    (true, false) => 2,
+                },
+                hysteresis,
+                padding: [0; 2],
                 ray_rot_x: rot.x_axis.extend(0.0).to_array(),
                 ray_rot_y: rot.y_axis.extend(0.0).to_array(),
                 ray_rot_z: rot.z_axis.extend(0.0).to_array(),
@@ -794,7 +812,7 @@ mod tests {
         let first = steps(Vec3::ZERO, false, noon);
         assert_eq!(first.len(), MAX_STEPS as usize, "a new volume");
         // Every probe near the camera is reached in each sweep, and enters its cell once.
-        let frames: Vec<_> = first.iter().map(|step| step.dims_frame[3]).collect();
+        let frames: Vec<_> = first.iter().map(|step| step.schedule[0]).collect();
         assert_eq!(frames, (0..MAX_STEPS).collect::<Vec<_>>());
         assert!(first[0].cascades.iter().all(|cascade| cascade.reset == 1));
         assert!(
@@ -857,6 +875,9 @@ mod tests {
         for beside in [1, x - 1, x, x * (z - 1)] {
             assert_ne!(beside % UPDATE_STRIDE, 0);
         }
+        // And all four that share a tile of distances, in the cascade that a step ends with.
+        assert_eq!(SHARED_EVERY % UPDATE_STRIDE, 0);
+        assert_eq!(PROBES_PER_CASCADE % SHARED_EVERY, 0);
     }
 
     #[test]

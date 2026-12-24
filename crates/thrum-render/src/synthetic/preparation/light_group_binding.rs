@@ -54,7 +54,7 @@ fn layout_and_shaders_match_table() {
         sun_path_field sun_path_columns sun_path_sampler sun_path_mapping wetness_field
         scene_structure ambient_frame ambient_history soft_frame soft_values soft_samples
         lamp_maps lamp_map_distances lamp_map_sampler bounce_history bounce_frame
-        probe_config probe_states probe_irradiance_atlas probe_distance_atlas probe_sampler
+        probe_volume probe_atlas probe_sampler
         reflection_frame reflection_image reflection_exposure";
     let (layout, mapped) = super::light_layout_entries(
         super::LightFeatures {

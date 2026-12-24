@@ -764,27 +764,19 @@ shader_catalog! {
     AtmosphereReflectionFilter => crate::atmosphere::reflection::chain::filter_source(false);
     AtmosphereOverlayReflectionFilter => crate::atmosphere::reflection::chain::filter_source(true);
     AtmosphereDfg => crate::atmosphere::reflection::dfg_source();
-    ProbeVolumeGenerate => concat!(
-        wgsl!("synthetic/probe_volume/records.wgsl"),
-        "\n",
+    ProbeVolumeGenerate => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
-        "\n",
-        wgsl!("synthetic/probe_volume/generate.wgsl")
-    );
+        wgsl!("synthetic/probe_volume/generate.wgsl"),
+    ]);
     ProbeRays => probe_rays(RayProvider::Hardware);
     ProbeRaysInCompute => probe_rays(RayProvider::Compute);
-    ProbeVolumeBlend => concat!(
-        wgsl!("synthetic/probe_volume/records.wgsl"),
-        "\n",
+    ProbeVolumeBlend => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
-        "\n",
-        wgsl!("synthetic/probe_volume/blend.wgsl")
-    );
-    ProbeVolumeWrite => concat!(
-        wgsl!("synthetic/probe_volume/records.wgsl"),
-        "\n",
-        wgsl!("synthetic/probe_volume/write.wgsl")
-    );
+        wgsl!("synthetic/probe_volume/blend.wgsl"),
+    ]);
+    ProbeVolumeWrite => crate::synthetic::probe_volume::step_wgsl(&[
+        wgsl!("synthetic/probe_volume/write.wgsl"),
+    ]);
 }
 
 impl Shader {

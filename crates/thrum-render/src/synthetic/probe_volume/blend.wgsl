@@ -1,13 +1,6 @@
-// LIGHTING WP2: Probe volume blend and relocation pass.
-//
-// Integrates traced RayBatchResult records into the updated probes' irradiance and
-// distances, relocates probes out of geometry (Majercik 2021), and writes
-// the blended interior texels to a compact staging buffer so the write pass can
-// commit interior + octahedral wrap borders cleanly into the atlases.
-
-// Per-updated-probe staging record:
-//   probe_idx (u32), 36 irradiance vec4s (6x6), 100 distances (10x10).
-// Stored in two flat arrays for compact alignment.
+// Blend what a step's rays found into the light and the distances of its probes, and move probes out
+// of solids (Majercik 2021). The atlas can't be read and written at once, so the texels wait in two
+// arrays for the write pass: 36 of light and 100 distances for each probe of the step.
 const PROBE_STATE_NEW: u32 = 0u;
 const PROBE_STATE_ACTIVE: u32 = 1u;
 const PROBE_STATE_INACTIVE: u32 = 2u;
@@ -31,25 +24,22 @@ const FOLLOWING_FIRST: f32 = 0.65;
 const FOLLOWING_STEP: f32 = 0.05;
 const FOLLOWING_LAST: f32 = 0.3;
 const FOLLOWING_AGE: u32 = 3u;
-const IRR_INTERIOR: u32 = 6u;
-const IRR_TILE: u32 = 8u;
-const DIST_INTERIOR: u32 = 10u;
-const DIST_TILE: u32 = 12u;
+const LIGHT_TEXELS: u32 = PROBE_LIGHT_SIDE * PROBE_LIGHT_SIDE;
+const DISTANCE_TEXELS: u32 = PROBE_DISTANCE_SIDE * PROBE_DISTANCE_SIDE;
 const PI: f32 = 3.14159265359;
 
 @group(0) @binding(0) var<uniform> probe_config: ProbeVolumeConfig;
 @group(0) @binding(1) var<storage, read_write> probe_states: array<ProbeState>;
 @group(0) @binding(2) var<storage, read> ray_requests: array<RayBatchRequest>;
 @group(0) @binding(3) var<storage, read> ray_results: array<RayBatchResult>;
-@group(0) @binding(4) var probe_irradiance_in: texture_2d_array<f32>;
-@group(0) @binding(5) var probe_distance_in: texture_2d_array<f32>;
-@group(0) @binding(6) var<storage, read_write> staged_irr: array<vec4<f32>>;
-@group(0) @binding(7) var<storage, read_write> staged_dist: array<f32>;
+@group(0) @binding(4) var probe_atlas: texture_2d_array<f32>;
+@group(0) @binding(5) var<storage, read_write> staged_irr: array<vec4<f32>>;
+@group(0) @binding(6) var<storage, read_write> staged_dist: array<f32>;
 
-var<workgroup> shared_dir: array<vec3<f32>, 64>;
-var<workgroup> shared_rad: array<vec3<f32>, 64>;
-var<workgroup> shared_dist: array<f32, 64>;
-var<workgroup> shared_kind: array<u32, 64>;
+var<workgroup> shared_dir: array<vec3<f32>, PROBE_RAYS>;
+var<workgroup> shared_rad: array<vec3<f32>, PROBE_RAYS>;
+var<workgroup> shared_dist: array<f32, PROBE_RAYS>;
+var<workgroup> shared_kind: array<u32, PROBE_RAYS>;
 var<workgroup> shared_hysteresis: f32;
 var<workgroup> shared_skip: u32;
 
@@ -68,12 +58,16 @@ fn encoded_light(radiance: vec3<f32>) -> f32 {
     return pow(max(dot(radiance, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0), 0.2);
 }
 
-// The corner of a probe's tile in an atlas whose tiles are `side` across.
-fn tile_corner(probe_idx: u32, side: u32) -> vec3<i32> {
-    let dims = probe_config.dims_frame.xyz;
-    let per_cascade = dims.x * dims.y * dims.z;
-    let local = probe_idx % per_cascade;
-    return vec3<i32>(i32((local % dims.x) * side), i32((local / dims.x) * side), i32(probe_idx / per_cascade));
+// What the atlas holds at a texel inside a probe's tile, counted without its border.
+fn held_light(probe_idx: u32, texel: vec2<u32>) -> vec4<f32> {
+    let at = probe_light_tile(probe_idx % PROBES_IN_CASCADE) + texel + vec2<u32>(1u);
+    return textureLoad(probe_atlas, at, i32(probe_idx / PROBES_IN_CASCADE), 0);
+}
+
+fn held_distance(probe_idx: u32, texel: vec2<u32>) -> f32 {
+    let probe = probe_idx % PROBES_IN_CASCADE;
+    let at = probe_distance_tile(probe) + texel + vec2<u32>(1u);
+    return textureLoad(probe_atlas, at, i32(probe_idx / PROBES_IN_CASCADE), 0)[probe_distance_channel(probe)];
 }
 
 fn rem_euclid_i32(a: i32, b: i32) -> i32 {
@@ -84,7 +78,7 @@ fn rem_euclid_i32(a: i32, b: i32) -> i32 {
 // The evidence of the four probes beside one at its own height, a rise above nothing and a fall
 // below. A step updates none of the four with the one, so this never depends on which runs first.
 fn evidence_beside(cascade_idx: u32, storage: vec3<u32>) -> f32 {
-    let dims = vec3<i32>(probe_config.dims_frame.xyz);
+    let dims = vec3<i32>(PROBE_GRID);
     let at = vec3<i32>(storage);
     let origin = probe_config.cascades[cascade_idx].origin_cell;
     let cell = vec2<i32>(rem_euclid_i32(at.x - origin.x, dims.x), rem_euclid_i32(at.z - origin.z, dims.z));
@@ -105,19 +99,18 @@ fn evidence_beside(cascade_idx: u32, storage: vec3<u32>) -> f32 {
 
 // Hand a settled probe's own light to the write pass, which writes every probe of the step.
 fn keep(slot: u32, tid: u32, probe_idx: u32) {
-    if tid < IRR_INTERIOR * IRR_INTERIOR {
-        let corner = tile_corner(probe_idx, IRR_TILE);
-        let texel = corner.xy + vec2<i32>(i32(1u + tid % IRR_INTERIOR), i32(1u + tid / IRR_INTERIOR));
-        staged_irr[slot * (IRR_INTERIOR * IRR_INTERIOR) + tid] = textureLoad(probe_irradiance_in, texel, corner.z, 0);
+    if tid < LIGHT_TEXELS {
+        let texel = vec2<u32>(tid % PROBE_LIGHT_SIDE, tid / PROBE_LIGHT_SIDE);
+        staged_irr[slot * LIGHT_TEXELS + tid] = held_light(probe_idx, texel);
     }
-    for (var t = tid; t < DIST_INTERIOR * DIST_INTERIOR; t = t + 64u) {
-        let corner = tile_corner(probe_idx, DIST_TILE);
-        let texel = corner.xy + vec2<i32>(i32(1u + t % DIST_INTERIOR), i32(1u + t / DIST_INTERIOR));
-        staged_dist[slot * (DIST_INTERIOR * DIST_INTERIOR) + t] = textureLoad(probe_distance_in, texel, corner.z, 0).r;
+    for (var t = tid; t < DISTANCE_TEXELS; t = t + 64u) {
+        let texel = vec2<u32>(t % PROBE_DISTANCE_SIDE, t / PROBE_DISTANCE_SIDE);
+        staged_dist[slot * DISTANCE_TEXELS + t] = held_distance(probe_idx, texel);
     }
 }
 
-@compute @workgroup_size(64, 1, 1)
+// One thread to a ray.
+@compute @workgroup_size(PROBE_RAYS, 1, 1)
 fn main(
     @builtin(workgroup_id) wgid: vec3<u32>,
     @builtin(local_invocation_index) tid: u32,
@@ -127,29 +120,25 @@ fn main(
         return;
     }
 
-    let rays_per_probe = min(probe_config.schedule.x, 64u);
-    let base_ray = slot * probe_config.schedule.x;
+    let base_ray = slot * PROBE_RAYS;
     let req0 = ray_requests[base_ray];
     let probe_idx = req0.flags;
 
-    let dims = probe_config.dims_frame.xyz;
-    let probes_per_cascade = dims.x * dims.y * dims.z;
-    let cascade_idx = probe_idx / probes_per_cascade;
-    let local_idx = probe_idx - cascade_idx * probes_per_cascade;
+    let dims = PROBE_GRID;
+    let cascade_idx = probe_idx / PROBES_IN_CASCADE;
+    let local_idx = probe_idx - cascade_idx * PROBES_IN_CASCADE;
     let sx = local_idx % dims.x;
     let yz = local_idx / dims.x;
     let sz = yz % dims.z;
     let sy = yz / dims.z;
     let spacing = probe_config.cascades[cascade_idx].spacing;
 
-    if tid < rays_per_probe {
-        let req = ray_requests[base_ray + tid];
-        let res = ray_results[base_ray + tid];
-        shared_dir[tid] = req.direction;
-        shared_rad[tid] = res.radiance;
-        shared_dist[tid] = res.distance;
-        shared_kind[tid] = res.hit_kind;
-    }
+    let req = ray_requests[base_ray + tid];
+    let res = ray_results[base_ray + tid];
+    shared_dir[tid] = req.direction;
+    shared_rad[tid] = res.radiance;
+    shared_dist[tid] = res.distance;
+    shared_kind[tid] = res.hit_kind;
     if tid == 0u { shared_skip = u32(req0.reach <= 0.0); }
     if workgroupUniformLoad(&shared_skip) != 0u {
         keep(slot, tid, probe_idx);
@@ -158,7 +147,7 @@ fn main(
 
     // Thread 0: Majercik 2021 probe relocation, active/inactive classification,
     // outer-cascade seeding for newly entered cells, and running-mean warmup
-    // (age 0..32 -> h = age/(age+1) capped at params.w).
+    // (age 0..32 -> h = age/(age+1), at most the hysteresis).
     if tid == 0u {
         var st = probe_states[probe_idx];
         let prev_kind = st.state & 0xffu;
@@ -178,7 +167,7 @@ fn main(
         var light = vec3<f32>(0.0);
         var lit_rays = 0.0;
 
-        for (var r = 0u; r < rays_per_probe; r = r + 1u) {
+        for (var r = 0u; r < PROBE_RAYS; r = r + 1u) {
             let kind = shared_kind[r];
             let d = shared_dist[r];
             let dir = shared_dir[r];
@@ -208,7 +197,7 @@ fn main(
         let max_offset = 0.45 * spacing;
         // Behind a sheet is outside only where the rays also leave the scene, as they do under the
         // ground. A ceiling of one plane closes the room that is behind it.
-        let quarter = rays_per_probe / 4u;
+        let quarter = PROBE_RAYS / 4u;
         let inside = backfaces > quarter || (backfaces + sheets > quarter && escapes > quarter);
         var next_offset = st.offset;
 
@@ -237,8 +226,8 @@ fn main(
         // A new mean averages its first samples with equal weights, instead of keeping most of its
         // first noisy one. A fill step that only passes light on starts again each time. Rays from
         // inside geometry see black that lights nothing, so they never enter the mean.
-        let age = select(prev_age, 0u, came_out || probe_config.params.x == 1.0);
-        var keeps = min(f32(age) / f32(age + 1u), probe_config.params.w);
+        let age = select(prev_age, 0u, came_out || probe_config.fill == 1u);
+        var keeps = min(f32(age) / f32(age + 1u), probe_config.hysteresis);
 
         // Follow a change: a door opened, a lamp lit, a crowd gone by. The light is averaged before it
         // is encoded, so the two rays that see out through a door count for what they bring.
@@ -282,15 +271,14 @@ fn main(
     let base_hysteresis = shared_hysteresis;
 
     // Threads 0..36: integrate 6x6 interior irradiance texels.
-    if tid < IRR_INTERIOR * IRR_INTERIOR {
-        let lx = tid % IRR_INTERIOR;
-        let ly = tid / IRR_INTERIOR;
-        let oct = ((vec2<f32>(f32(lx), f32(ly)) + vec2<f32>(0.5)) / f32(IRR_INTERIOR)) * 2.0 - vec2<f32>(1.0);
+    if tid < LIGHT_TEXELS {
+        let texel = vec2<u32>(tid % PROBE_LIGHT_SIDE, tid / PROBE_LIGHT_SIDE);
+        let oct = ((vec2<f32>(texel) + vec2<f32>(0.5)) / f32(PROBE_LIGHT_SIDE)) * 2.0 - vec2<f32>(1.0);
         let texel_dir = oct_decode(oct);
 
         var sum_rad = vec3<f32>(0.0);
         var sum_w = 0.0;
-        for (var r = 0u; r < rays_per_probe; r = r + 1u) {
+        for (var r = 0u; r < PROBE_RAYS; r = r + 1u) {
             if shared_kind[r] == 2u {
                 continue;
             }
@@ -303,29 +291,22 @@ fn main(
         // across thin walls when blended with dark indoor probes.
         let encoded_new = pow(max(new_irr, vec3<f32>(0.0)), vec3<f32>(0.2));
 
-        let tile_origin = vec2<i32>(
-            i32(sx * IRR_TILE + 1u + lx),
-            i32((sy * dims.z + sz) * IRR_TILE + 1u + ly),
-        );
-        let encoded_old = textureLoad(probe_irradiance_in, tile_origin, i32(cascade_idx), 0).rgb;
-
-        let blended = mix(encoded_new, encoded_old, base_hysteresis);
-        staged_irr[slot * (IRR_INTERIOR * IRR_INTERIOR) + tid] = vec4<f32>(blended, 1.0);
+        let blended = mix(encoded_new, held_light(probe_idx, texel).rgb, base_hysteresis);
+        staged_irr[slot * LIGHT_TEXELS + tid] = vec4<f32>(blended, 1.0);
     }
 
     // Threads 0..63 looping over 10x10 = 100 interior distance texels. The mean is of nearness, so a
     // direction that skims the edge of a roof counts as blocked and the sky past the edge does not
     // light the room below.
     let max_dist = spacing * 1.15;
-    for (var t = tid; t < DIST_INTERIOR * DIST_INTERIOR; t = t + 64u) {
-        let lx = t % DIST_INTERIOR;
-        let ly = t / DIST_INTERIOR;
-        let oct = ((vec2<f32>(f32(lx), f32(ly)) + vec2<f32>(0.5)) / f32(DIST_INTERIOR)) * 2.0 - vec2<f32>(1.0);
+    for (var t = tid; t < DISTANCE_TEXELS; t = t + 64u) {
+        let texel = vec2<u32>(t % PROBE_DISTANCE_SIDE, t / PROBE_DISTANCE_SIDE);
+        let oct = ((vec2<f32>(texel) + vec2<f32>(0.5)) / f32(PROBE_DISTANCE_SIDE)) * 2.0 - vec2<f32>(1.0);
         let texel_dir = oct_decode(oct);
 
         var sum_near = 0.0;
         var sum_w = 0.0;
-        for (var r = 0u; r < rays_per_probe; r = r + 1u) {
+        for (var r = 0u; r < PROBE_RAYS; r = r + 1u) {
             let d = min(shared_dist[r], max_dist) * select(1.0, 0.2, shared_kind[r] == 2u);
             let cos_w = max(dot(texel_dir, shared_dir[r]), 0.0);
             let w = pow(cos_w, 64.0);
@@ -333,11 +314,6 @@ fn main(
             sum_w += w;
         }
         let distance = select(max_dist, sum_w / sum_near, sum_w > 1e-6);
-        let tile_origin = vec2<i32>(
-            i32(sx * DIST_TILE + 1u + lx),
-            i32((sy * dims.z + sz) * DIST_TILE + 1u + ly),
-        );
-        let old = textureLoad(probe_distance_in, tile_origin, i32(cascade_idx), 0).r;
-        staged_dist[slot * (DIST_INTERIOR * DIST_INTERIOR) + t] = mix(distance, old, base_hysteresis);
+        staged_dist[slot * DISTANCE_TEXELS + t] = mix(distance, held_distance(probe_idx, texel), base_hysteresis);
     }
 }

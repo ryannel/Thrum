@@ -79,6 +79,9 @@ impl RecordField for RayBranch {
 impl RecordField for crate::synthetic::probe_volume::math::CascadeGpu {
     const KIND: Option<RecordScalar> = None;
 }
+impl RecordField for crate::synthetic::probe_volume::math::ProbeState {
+    const KIND: Option<RecordScalar> = None;
+}
 impl<T: RecordField, const N: usize> RecordField for [T; N] {
     const KIND: Option<RecordScalar> = T::KIND;
 }
@@ -334,7 +337,8 @@ pub fn layouts() -> Vec<RecordLayout> {
         layout!(crate::atmosphere::overlay::ChartLighting, "ChartLighting", mode, cloudy, haze, classifications),
         layout!(crate::atmosphere::overlay::ReflectionTags, "ReflectionTags", tags),
         layout!(crate::synthetic::probe_volume::math::CascadeGpu, "ProbeCascade", origin_cell, spacing, prev_origin_cell, reset),
-        layout!(crate::synthetic::probe_volume::math::ProbeVolumeConfig, "ProbeVolumeConfig", cascades, dims_frame, schedule, params, ray_rot_x, ray_rot_y, ray_rot_z),
+        layout!(crate::synthetic::probe_volume::math::ProbeVolumeConfig, "ProbeVolumeConfig", cascades, schedule, fill, hysteresis, padding, ray_rot_x, ray_rot_y, ray_rot_z),
+        layout!(crate::synthetic::probe_volume::math::ProbeVolumeRecord, "ProbeVolume", cascades, padding, states),
         layout!(crate::synthetic::probe_volume::math::ProbeState, "ProbeState", offset, state, seen),
         layout!(crate::synthetic::raytrace::batch::RayBatchConfig, "RayBatchConfig", ray_count, padding0 as "_pad0", padding1 as "_pad1", padding2 as "_pad2"),
         layout!(crate::synthetic::raytrace::batch::RayBatchRequest, "RayBatchRequest", origin, reach, direction, flags),
