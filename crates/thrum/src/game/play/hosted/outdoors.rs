@@ -98,6 +98,7 @@ mod drawn {
         }
 
         /// Whether the parts that stand can draw this game's weather too.
+        #[cfg(feature = "dev")]
         pub(in super::super) fn draws(&self, game: &TestGame) -> bool {
             self.clouds.is_some() == game.has_weather()
         }

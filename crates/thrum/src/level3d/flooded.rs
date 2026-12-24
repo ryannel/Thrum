@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::{
     Terrain,
-    survey::{Report, Survey},
+    survey::Survey,
     water::{Water, WaterAt},
 };
 use thrum_land::Map;
@@ -21,7 +21,8 @@ pub(crate) struct Flooded {
     key: u128,
     ground: Terrain,
     lattice: Lattice,
-    reports: Vec<Report>,
+    #[cfg(feature = "dev")]
+    reports: Vec<super::survey::Report>,
 }
 
 /// The water over the heights of the terrain that are near it, and what of it only a picture needs.
@@ -72,6 +73,7 @@ impl Flooded {
             key,
             ground: terrain.flooded(heights, lattice.shores(terrain.size().into())),
             lattice,
+            #[cfg(feature = "dev")]
             reports: survey.reports,
         })
     }
@@ -106,7 +108,7 @@ impl Flooded {
     }
 
     #[cfg(feature = "dev")]
-    pub(super) fn reports(&self) -> &[Report] {
+    pub(super) fn reports(&self) -> &[super::survey::Report] {
         &self.reports
     }
 

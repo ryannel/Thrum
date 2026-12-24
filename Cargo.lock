@@ -4601,6 +4601,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "valley"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
 name = "valley-walk-3d"
 version = "0.1.0"
 dependencies = [

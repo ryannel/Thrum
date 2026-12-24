@@ -14,6 +14,9 @@
 - `scene.ground` takes a `Terrain`, and `Terrain::shaped` makes one from a function: hills up to 2,048 cells a side. `Soil`s
   lie on it by slope, height, patches or a painted map, six come with Thrum, and a game's own come from folders of
   pictures. `Level3d::soil_at` says what lies at a point. See [hills with soils](../../docs/sdk/worlds.md).
+- `level.pour` puts a lake or a river in a level that has a `Terrain`: `Water::lake((0, 60))`, and `Water::river([..])`, which
+  cuts its own bed. `level.water(point)` gives its height, depth and current, and `Terrain::shore` is the soil beside it. See
+  [weather, lakes and rivers](../../docs/sdk/outdoors.md#pour-a-lake).
 - A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
   outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
   reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).

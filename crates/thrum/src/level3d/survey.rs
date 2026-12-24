@@ -30,6 +30,10 @@ const GATHER: f64 = 0.12;
 
 /// What the survey found of one piece of water, in recipe order.
 #[derive(Clone, Debug)]
+#[cfg_attr(
+    not(feature = "dev"),
+    expect(dead_code, reason = "only an inspection of the level reads it")
+)]
 pub(super) enum Report {
     Lake {
         brim: f64,
