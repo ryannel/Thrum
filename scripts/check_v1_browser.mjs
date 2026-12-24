@@ -109,7 +109,19 @@ async function assets(directory) {
     const bytes = await fs.readFile(path.join(directory, name));
     result.set(`/${name}`, { bytes, type, sha256: sha(bytes) });
   }
+  await addSnippets(result, directory);
   return result;
+}
+
+// Serve the scripts that crates bring to a build. wasm-bindgen puts them in `snippets`, and the
+// page's module does not load without them.
+async function addSnippets(files, directory, under = '') {
+  const folder = path.join(directory, 'snippets');
+  for (const name of await fs.readdir(folder, { recursive: true }).catch(() => [])) {
+    if (!name.endsWith('.js')) continue;
+    const bytes = await fs.readFile(path.join(folder, name));
+    files.set(`${under}/snippets/${name}`, { bytes, type: 'text/javascript', sha256: sha(bytes) });
+  }
 }
 
 async function qualifyGovernor(cdp, origin, output, wasm) {
@@ -2996,7 +3008,7 @@ async function main() {
   console.log(`PASS ${results.length} case(s); artifacts: ${output}`);
 }
 
-export { Cdp, assets, serve, serveCooked, hardware, waitFor, cleanup, closeBrowserConnections, cookedHead, movingRouteFiles, destroyActualDevice, existingGame, releaseGameGraphics, unloadGamePage, injectCanvasFailure, readCanvasInjection };
+export { Cdp, addSnippets, assets, serve, serveCooked, hardware, waitFor, cleanup, closeBrowserConnections, cookedHead, movingRouteFiles, destroyActualDevice, existingGame, releaseGameGraphics, unloadGamePage, injectCanvasFailure, readCanvasInjection };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => { console.error(error); process.exitCode = 1; });
 }

@@ -14,6 +14,8 @@ const player = windowed ? 'windowed_player.js' : 'socket_player.js';
 const canvas = '<style>body{margin:0}canvas{display:block;max-width:100%;height:auto}</style><canvas></canvas>';
 const page = `<!doctype html><title>Thrum socket match</title>${windowed ? canvas : ''}<script type="module" src="/${player}"></script>`;
 const staticFiles = new Set(['match_proof.js', 'match_proof_bg.wasm', player]);
+// The scripts that crates bring to a build, which wasm-bindgen puts in a folder of their own.
+const snippet = /^\/snippets\/[\w-]+\/[\w-]+\.js$/;
 const readControl = async file => (await fs.readFile(file, 'utf8').catch(() => '')).trim();
 const writeRows = rows => fs.appendFile(log, rows.map(row => JSON.stringify(row) + '\n').join(''));
 const server = createServer(async (request, response) => {
@@ -43,7 +45,7 @@ const server = createServer(async (request, response) => {
             if (bytes !== 640 * 360 * 4) throw new Error('incomplete submitted image');
             await fs.appendFile(path.join(path.dirname(log), 'frames.rgba'), Buffer.concat(chunks));
             response.end();
-        } else if (staticFiles.has(request.url.slice(1))) {
+        } else if (staticFiles.has(request.url.slice(1)) || snippet.test(request.url)) {
             response.setHeader('Content-Type', request.url.endsWith('.wasm') ? 'application/wasm' : 'text/javascript');
             response.end(await fs.readFile(path.join(artifacts, request.url.slice(1))));
         } else {
