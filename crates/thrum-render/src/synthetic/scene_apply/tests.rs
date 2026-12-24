@@ -322,3 +322,35 @@ fn a_row_blends_from_the_pose_it_brings_whole_or_patched() {
         9.0_f32.to_bits()
     );
 }
+
+#[test]
+fn a_row_squeezed_towards_the_eye_keeps_its_normals_and_casts_nothing_until_it_goes_back() {
+    let mut scene = scene();
+    let mut extractor = RenderExtractor::new(40, 40);
+    let mut changed = Vec::new();
+    let whole = turned(0.7, [0.1, 0.1, 0.6]);
+    extractor.extract(tick(1), [0.0; 3], |sink| {
+        sink.push_row(RenderRow::new(3, 1, 3, [0.0; 3], 0).with_basis(whole));
+    });
+    scene.apply_render_columns(extractor.frame(), &mut changed);
+    let ticked = scene.instances[3];
+    assert!(ticked.casts_shadow());
+    let squeezed = (Mat3::from_diagonal(Vec3::new(0.3, 0.3, 0.2))
+        * Mat3::from_cols_array_2d(&whole))
+    .to_cols_array_2d();
+    for _ in 0..2 {
+        scene.apply_picture_rows(extractor.frame(), &mut changed, |rows| {
+            let row = RenderRow::new(3, 1, 3, [0.0; 3], 0).with_basis(squeezed);
+            assert!(rows.place(row.with_normals(whole).without_shadow()));
+        });
+        let held = &scene.instances[3];
+        assert_eq!(held.current[0][..3], squeezed[0]);
+        assert_eq!(
+            held.normal.map(|n| [n[0], n[1], n[2]]),
+            ticked.normal.map(|n| [n[0], n[1], n[2]])
+        );
+        assert!(!held.casts_shadow());
+    }
+    scene.apply_picture_rows(extractor.frame(), &mut changed, |_| {});
+    assert_eq!(scene.instances[3], ticked);
+}

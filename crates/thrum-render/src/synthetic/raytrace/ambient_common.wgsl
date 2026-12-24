@@ -10,7 +10,9 @@ struct AmbientFrame {
     settle: u32,
     radius: f32,
     quality: u32,
-    padding: vec2<u32>,
+    // Metres from the eye within which everything is held in front of it, or zero.
+    hand: f32,
+    padding: u32,
     written_extent: vec2<u32>,
     current_jitter: vec2<f32>,
 }

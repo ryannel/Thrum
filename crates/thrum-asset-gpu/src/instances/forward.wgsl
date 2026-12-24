@@ -4,15 +4,17 @@ fn live_vertex(row: u32, position: vec3<f32>, before: vec3<f32>, normal: vec3<f3
     let options = live_options(row);
     let by = live_matrix(row);
     let world = live_point(by, position);
-    let turned = live_normal(by, normal);
+    let moved = options.y & 1u;
+    let facing = options.y >> 1u;
+    let turned = live_normal(live_matrix(select(row, facing, facing != 0u)), normal);
     let flat = turned / (abs(turned.x) + abs(turned.y) + abs(turned.z));
     let folded = select((1.0 - abs(flat.yx)) * select(vec2(-1.0), vec2(1.0), flat.xy >= vec2(0.0)),
         flat.xy, flat.z >= 0.0);
     let still = mat4x4<f32>(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
         0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0);
-    var output = cooked_vertex_at(view, world, folded, uv, still, options.y);
+    var output = cooked_vertex_at(view, world, folded, uv, still, moved);
     output.material = options.x;
-    if options.y != 0u {
+    if moved != 0u {
         let old = live_point(live_matrix(row + 3u), before);
         output.clip_delta = view.previous_view_proj * vec4(old, 1.0) - output.current_clip;
     }
@@ -29,7 +31,7 @@ fn live_vertex(row: u32, position: vec3<f32>, before: vec3<f32>, normal: vec3<f3
     let by = live_pose(options.z, input.joint, input.weight);
     let position = live_point(by, input.position);
     var before = position;
-    if options.y != 0u {
+    if (options.y & 1u) != 0u {
         before = live_point(live_pose(options.w, input.joint, input.weight), input.position);
     }
     return live_vertex(row, position, before, live_normal(by, input.normal), input.uv);

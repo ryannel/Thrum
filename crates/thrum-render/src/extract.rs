@@ -76,6 +76,10 @@ pub struct RenderRow {
     pub cut: bool,
     /// Where the row stood one tick before, when the caller has it.
     pub previous: Option<RowPose>,
+    /// See [`with_normals`](Self::with_normals).
+    pub normals: Option<Basis>,
+    /// See [`without_shadow`](Self::without_shadow).
+    pub casts_shadow: bool,
 }
 
 /// Where a row stands: its world position, and its orientation and scale if it has its own.
@@ -95,6 +99,8 @@ impl RenderRow {
             mesh: None,
             cut: false,
             previous: None,
+            normals: None,
+            casts_shadow: true,
         }
     }
 
@@ -147,6 +153,30 @@ impl RenderRow {
     #[must_use]
     pub fn with_previous(mut self, position: [f64; 3], basis: Option<Basis>) -> Self {
         self.previous = Some((position, basis));
+        self
+    }
+
+    /// The same row, shaded as if it had this basis: for a thing squeezed towards the eye, whose
+    /// faces keep the way they look. Only a row that a picture
+    /// [places](crate::synthetic::PictureRows::place) takes it.
+    #[must_use]
+    pub fn with_normals(mut self, basis: Basis) -> Self {
+        self.normals = Some(basis);
+        self
+    }
+
+    /// The same row, with no shadow and in no ray that others cast: for a thing in front of the
+    /// eye, which is not where it seems to be. Only a row that a picture
+    /// [places](crate::synthetic::PictureRows::place) takes it.
+    ///
+    /// ```
+    /// use thrum_render::extract::RenderRow;
+    /// let held = RenderRow::new(0, 1, 7, [0.1, 1.5, -0.2], 0).without_shadow();
+    /// assert!(!held.casts_shadow);
+    /// ```
+    #[must_use]
+    pub fn without_shadow(mut self) -> Self {
+        self.casts_shadow = false;
         self
     }
 

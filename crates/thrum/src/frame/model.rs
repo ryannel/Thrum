@@ -7,6 +7,8 @@ use crate::{
 
 use super::{
     EventCursor, FrameArgument, FrameContext,
+    held::{Hand, Hold, Shrink},
+    kick::{Kick, Kicks, Moved},
     look::{IdentityHasher, Looks, Shown},
 };
 
@@ -426,6 +428,10 @@ pub(crate) struct ModelDressing {
     flash_until: Option<f32>,
     hidden: bool,
     playing: Option<Screened>,
+    /// Where the player holds it in this picture.
+    pub(super) hold: Option<Hold>,
+    /// How far its kicks have it in this picture, once they are settled.
+    kicked: Option<Moved>,
 }
 
 /// A clip a frame function plays, on the screen's clock.
@@ -448,6 +454,8 @@ impl Default for ModelDressing {
             flash_until: None,
             hidden: false,
             playing: None,
+            hold: None,
+            kicked: None,
         }
     }
 }
@@ -456,6 +464,8 @@ impl ModelDressing {
     /// Whether the picture shows the model somewhere other than where the world puts it.
     pub(crate) fn moves(&self) -> bool {
         self.turned()
+            || self.hold.is_some()
+            || self.kicked.is_some()
             || self.offset.iter().any(|axis| *axis != 0.0)
             || self.scale.iter().any(|axis| (axis - 1.0).abs() > 0.0)
     }
@@ -464,13 +474,32 @@ impl ModelDressing {
         self.turn.iter().any(|angle| *angle != 0.0)
     }
 
-    /// How the picture turns a model whose entity is turned so.
-    pub(crate) fn rotated(&self, own: crate::Rot3) -> crate::Rot3 {
+    /// Where the picture has a model on what it is attached to: turned, and kicked about its own
+    /// origin.
+    pub(crate) fn posed(&self, own: crate::Pose3d) -> crate::Pose3d {
+        let mut posed = own;
         if self.turned() {
-            own * crate::Rot3::turned(self.turn)
-        } else {
-            own
+            posed.rotation = own.rotation * crate::Rot3::turned(self.turn);
         }
+        if let Some(kicked) = self.kicked {
+            let [x, y, z] = kicked.shift().to_array();
+            let away = posed.rotation.rotate(vec3(x, y, z)).f32();
+            posed.position = std::array::from_fn(|axis| own.position[axis] + away[axis]);
+            let [x, y, z, w] = kicked.turn().to_array();
+            let turn = crate::Rot3::from_quaternion(vec3(x, y, z), crate::num(w));
+            posed.rotation = posed.rotation * turn;
+        }
+        posed
+    }
+
+    /// Where the hand has the model, at its entity's scale, and the field of view it shows through.
+    pub(crate) fn held(&self, hand: &Hand, scale: f32) -> Option<(crate::Pose3d, f32)> {
+        let hold = self.hold?;
+        let mut pose = hand.pose(&hold, self.kicked.unwrap_or_default(), scale);
+        if self.turned() {
+            pose.rotation = pose.rotation * crate::Rot3::turned(self.turn);
+        }
+        Some((pose, hold.fov))
     }
 
     pub(crate) const fn hides(&self) -> bool {
@@ -509,12 +538,17 @@ impl ModelDressing {
 pub(crate) struct ModelDressings {
     index: HashMap<Entity, u32, BuildHasherDefault<IdentityHasher>>,
     slots: Vec<(Entity, ModelDressing)>,
+    /// The kicks that are not over, which outlive their pictures.
+    kicks: Vec<(Entity, Kicks)>,
+    /// The eye and hand of this picture, once its view is final.
+    hand: Option<Hand>,
 }
 
 impl ModelDressings {
     /// Start a picture: everything but a flash that is still playing is as the world has it. A
     /// clip is kept for one more picture, for a frame function that asks for it again.
     pub(crate) fn begin(&mut self, time: f32) {
+        self.hand = None;
         self.index.clear();
         self.slots.retain_mut(|(_, dressing)| {
             let flash_until = dressing.flash_until.filter(|until| *until > time);
@@ -532,6 +566,49 @@ impl ModelDressings {
         for (slot, (entity, _)) in (0..).zip(&self.slots) {
             self.index.insert(*entity, slot);
         }
+    }
+
+    /// The picture's view is final: put what is held in front of it and settle every kick.
+    pub(crate) fn settle(&mut self, hand: Hand, clock: f64) {
+        self.hand = Some(hand);
+        let mut kicks = std::mem::take(&mut self.kicks);
+        kicks.retain_mut(|(entity, kicks)| {
+            let kicked = kicks.settle(clock);
+            if kicked.is_some() {
+                let slot = self.slot(*entity);
+                self.slots[slot as usize].1.kicked = kicked;
+            }
+            kicked.is_some()
+        });
+        self.kicks = kicks;
+    }
+
+    /// Forget every kick: the world went back to before them.
+    pub(crate) fn still(&mut self) {
+        self.kicks.clear();
+    }
+
+    /// The near plane that still shows everything held from a view of this height, if anything is.
+    pub(crate) fn near(&self, view: super::camera3d::View) -> Option<f32> {
+        self.slots
+            .iter()
+            .filter(|(_, dressing)| !dressing.hidden)
+            .filter_map(|(_, dressing)| Some(Shrink::new(view, dressing.hold?.fov).near()))
+            .min_by(f32::total_cmp)
+    }
+
+    /// The entities the player holds in this picture.
+    pub(crate) fn held(&self) -> impl Iterator<Item = Entity> + '_ {
+        let held = self
+            .slots
+            .iter()
+            .filter(|(_, dressing)| dressing.hold.is_some());
+        held.map(|(entity, _)| *entity)
+    }
+
+    /// The eye and hand of this picture, once its view is final.
+    pub(crate) const fn hand(&self) -> Option<&Hand> {
+        self.hand.as_ref()
     }
 
     pub(crate) fn get(&self, entity: Entity) -> Option<&ModelDressing> {
@@ -600,9 +677,35 @@ pub struct ShownModel<'a> {
     time: f32,
 }
 
+impl<'a> ShownModel<'a> {
+    /// The same model once more.
+    pub(super) fn again(&self) -> Self {
+        let looks: &'a RefCell<Looks> = self.looks;
+        ShownModel { looks, ..*self }
+    }
+}
+
 impl ShownModel<'_> {
-    fn set(&mut self, change: impl FnOnce(&mut ModelDressing)) {
+    pub(super) fn set(&mut self, change: impl FnOnce(&mut ModelDressing)) {
         change(&mut self.looks.borrow_mut().models.slots[self.slot as usize].1);
+    }
+
+    /// Kick this model alone, in its own axes or in the eye's while it is held. It settles by
+    /// itself and adds up with the model's other kicks, of which the last 16 are kept.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn recoil(gun: &mut thrum::ShownModel) { gun.kick(Kick::back(0.05).up(4.0)); }
+    /// ```
+    pub fn kick(&mut self, kick: Kick) {
+        let models = &mut self.looks.borrow_mut().models;
+        let entity = models.slots[self.slot as usize].0;
+        let known = models.kicks.iter().position(|(owner, _)| *owner == entity);
+        let at = known.unwrap_or_else(|| {
+            models.kicks.push((entity, Kicks::default()));
+            models.kicks.len() - 1
+        });
+        models.kicks[at].1.kick(&kick);
     }
 
     /// Turn the model about its own upward axis by an angle in radians, anticlockwise seen from

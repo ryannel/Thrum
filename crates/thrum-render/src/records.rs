@@ -192,7 +192,8 @@ records! {
         settle: u32,
         radius: f32,
         quality: u32,
-        padding: [u32; 2],
+        hand: f32,
+        padding: u32,
         written_extent: [u32; 2],
         current_jitter: [f32; 2],
     }

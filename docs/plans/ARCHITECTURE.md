@@ -117,10 +117,10 @@ hitch, a capture and a replay need no special case, and only births are kept. It
 lower quality draws fewer of the same births and never moves one. What this gives up is a particle that bounces. A simulated
 pool would add two copies, a blend and a rule for catching up, for something no game has asked for.
 
-**Something held in the hands.** `Camera3d` has roll, field of view and near plane. What is missing is a model marked as held. It
-should be an ordinary model in the same scene, light and shadow, drawn with its own field of view and its depth pulled toward the
-eye, so a wall cannot cut it. A second camera for it would need its own light, shadow and motion. The engine must also say where a
-point on it is in the world, so that a shot leaves from the muzzle the player sees.
+**Something held in the hands.** It is an ordinary model in the same scene and light, drawn with its own field of view and pulled
+toward the eye, so a wall cannot cut it ([`frame/held.rs`](../../crates/thrum/src/frame/held.rs)). A second camera for it would
+need its own light, shadow and motion. A `Spot3d` says where a point on it is seen in the world, so that a shot leaves from the
+muzzle the player sees.
 
 **Cheaper Sun shadows.** Reading the shadow maps was the dearest part of drawing opaque surfaces: 2.2 ms in the valley scene
 and about 4 ms in the exit scene, drawn at 1158 × 749 on an M3 Max in November 2026. Commit `474f1d82a` skips many of those

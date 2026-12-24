@@ -379,7 +379,9 @@ fn set_cast_widths(rows: &mut [InstanceRecord], slots: &[u32], boxes: Option<&[s
 }
 
 fn set_cast_width(row: &mut InstanceRecord, local: f32) {
-    row.normal[0][3] = super::CasterBox::world_cast_width(local, row);
+    if row.casts_shadow() {
+        row.normal[0][3] = super::CasterBox::world_cast_width(local, row);
+    }
     row.normal[1][3] = local;
 }
 

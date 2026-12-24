@@ -346,6 +346,8 @@ struct Copied {
     bounds: ShadowBounds,
     main: bool,
     casts: bool,
+    /// Other surfaces' rays meet it.
+    traced: bool,
 }
 
 impl Wear {
@@ -469,6 +471,8 @@ struct State {
     now: Seen,
     before: Seen,
     data: Vec<Row>,
+    /// Three rows for each copy whose surfaces face another way than its transform turns them.
+    facing: Vec<Row>,
     entries: Vec<u32>,
     posed: HashMap<PoseKey, u32>,
     global: Vec<Mat4>,
@@ -535,6 +539,7 @@ impl State {
             now: Seen::default(),
             before: Seen::default(),
             data: Vec::new(),
+            facing: Vec::new(),
             entries: Vec::new(),
             posed: HashMap::new(),
             global: Vec::new(),
@@ -555,6 +560,7 @@ impl State {
     /// Lay out every copy that something in the frame can see.
     fn collect(&mut self, list: &Picture, frame: &ContributionFrame, views: &[SecondaryViewFrame]) {
         self.data.clear();
+        self.facing.clear();
         self.posed.clear();
         self.now.copies.clear();
         self.now.poses.clear();
@@ -643,9 +649,16 @@ impl State {
                 });
                 let painted = matches!(copy.look, InstanceLook::Painted { .. });
                 let wear = &mut shape.wears[usize::from(painted)];
+                // One more than its place among the rows of normals, or zero for none.
+                let facing = copy.normals.map_or(0, |normals| {
+                    let [x, y, z] = normals.map(|axis| Vec3::from_array(axis).extend(0.0));
+                    let turned = Mat4::from_cols(x, y, z, Vec4::W);
+                    self.facing.extend(rows(turned));
+                    u32::try_from(self.facing.len() / 3).unwrap_or(0)
+                });
                 let options = [
                     wear.look(copy.look),
-                    u32::from(old.is_some()),
+                    facing << 1 | u32::from(old.is_some()),
                     was.stood.row(),
                     old.map_or(0, |old| old.stood.row()),
                 ];
@@ -654,6 +667,7 @@ impl State {
                     bounds,
                     main: in_main,
                     casts,
+                    traced: copy.casts_shadows,
                 });
                 self.data.extend(was.transform);
                 self.data
@@ -667,13 +681,16 @@ impl State {
         let copies = self.data.len();
         let first = u32::try_from(copies).unwrap_or(u32::MAX);
         let second = first + u32::try_from(self.now.poses.len()).unwrap_or(0);
+        let third = second + u32::try_from(self.before.poses.len()).unwrap_or(0);
         for options in self.data.iter_mut().skip(COPY_ROWS - 1).step_by(COPY_ROWS) {
             let [look, moved, now, before] = options.map(f32::to_bits);
-            let placed = [look, moved, first + now, second + before];
+            let facing = (moved >> 1).checked_sub(1).map_or(0, |at| third + at * 3);
+            let placed = [look, facing << 1 | moved & 1, first + now, second + before];
             *options = placed.map(f32::from_bits);
         }
         self.data.extend_from_slice(&self.now.poses);
         self.data.extend_from_slice(&self.before.poses);
+        self.data.extend_from_slice(&self.facing);
     }
 
     /// Write one list of rows for each pass.
@@ -983,7 +1000,7 @@ impl BoundInstances for Bound {
             };
             let Some(ray) = &mesh.ray_mesh else { continue };
             let colour = crate::draw::model::reflection_colour(&neutral, &shape.model);
-            for copy in &wear.copies {
+            for copy in wear.copies.iter().filter(|copy| copy.traced) {
                 let row = copy.row as usize;
                 let transform = std::array::from_fn(|at| state.data[row + at / 4][at % 4]);
                 instances.offer_reflected(

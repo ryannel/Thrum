@@ -122,7 +122,7 @@ fn let_go(mut entities: Entities, torch: Entity) { entities.detach(torch).keep_w
 The same parts let a person ride. With `sockets: { "SADDLE": "spine_02" }` on a deer, attach the rider to that part and say
 `model.play(art::person::SIT, tick)` on the rider. A figure that is attached to something is carried, so it takes no steps. In first person your own
 figure is in the way. Hide it with `shown.of(character).hide()` in a frame function, and hold the gun [in front of the
-eye](feel.md#hold-something-in-first-person).
+eye](../../sdk/feel.md#hold-something-in-first-person).
 
 ## Take a hit, and hear the steps
 Both belong to the screen, like a flash, so they go in frame functions:

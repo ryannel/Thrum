@@ -5,6 +5,10 @@ use super::{ActionField, Admission, Cursor};
 use crate::Result;
 use crate::{Angle, Data, Rot3, Vec2, Vec3, num, vec3};
 
+/// How far an `Aim` and a view look up or down without limits of their own, in degrees: short of
+/// straight up, where a view has no upright.
+pub(crate) const STEEPEST: f32 = 89.0;
+
 /// Where a player looks: a turn to either side and a lift up or down, sampled by the player's machine.
 ///
 /// It sits beside `Heading` for a view that also looks up and down. `yaw` goes round without a
@@ -106,6 +110,26 @@ impl Aim {
         Rot3::yaw_pitch(self.yaw, self.pitch)
     }
 
+    /// The aim lifted by an angle, or lowered by a negative one: the way a shot flies from a gun
+    /// that has climbed. It stops at 89 degrees either way, as a camera turned by
+    /// [`Camera3d::pitch`](crate::Camera3d#structfield.pitch) does.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let aim = Aim::of(Angle::ZERO, Angle::degrees(20)).lifted(Angle::degrees(5));
+    /// assert!((aim.pitch.sin() - Angle::degrees(25).sin()).abs() < 0.001);
+    /// assert_eq!(aim.lifted(Angle::degrees(170)).pitch, Angle::degrees(89));
+    /// ```
+    #[must_use]
+    pub fn lifted(self, by: Angle) -> Self {
+        let most = num(STEEPEST) / 360;
+        let pitch = self.pitch.signed_turns() + by.signed_turns();
+        Self {
+            pitch: Angle::turns(pitch.max(-most).min(most)),
+            ..self
+        }
+    }
+
     pub(crate) fn within(self, limits: AimLimits) -> Self {
         Self {
             pitch: limits.hold(self.pitch),
@@ -134,7 +158,7 @@ impl AimLimits {
     /// ```
     /// let _ = thrum::__derive::AimLimits::DEFAULT;
     /// ```
-    pub const DEFAULT: Self = Self::new(-89.0, 89.0);
+    pub const DEFAULT: Self = Self::new(-STEEPEST, STEEPEST);
 
     /// Stop between two pitches in degrees, which the derive has checked.
     ///

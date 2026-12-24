@@ -1386,7 +1386,8 @@ Notice:
 - The look belongs to the player's hand, so no rule sets it. To face a set way at a start or after a
   teleport, or to add recoil, keep an offset in a component and add it to `look.yaw` or `look.pitch`
   wherever rules read the look. A frame function gives a [`Camera3d`](scenes3d.md#cameras) the same
-  offset in its `yaw` and `pitch`, in degrees.
+  offset in its `yaw` and `pitch`, in degrees. [A recoil](feel.md#make-the-player-pull-against-a-recoil)
+  is a whole example.
 - A frame function that takes `MyInput<Walk>` reads this screen's look as it is now, ahead of the
   tick. A test reads the same value from `game.screen().look(Walk::LOOK)`.
 - One device turns one look in a map. Two looks bound to the same device are the compile error T0243,
@@ -3493,14 +3494,14 @@ last picture used and `model_pose(entity)` where it stood.
 A frame function that dresses models or lights takes angles in radians, as it does in 2D. The camera's
 and the sky's own numbers are in degrees.
 
-`frame.my_character()` is the character of this screen's player. A view from its eyes hides its body
-from that one screen:
+`Me` is this screen's player, and `me.character()` its character. A view from its eyes hides its body
+from that one screen, and [shows what it holds](feel.md#hold-something-in-first-person):
 
 ```rust
 use thrum::prelude::*;
 
-fn no_own_body(mut shown: Shown<Model>, frame: Frame) {
-    if let Some(me) = frame.my_character() {
+fn no_own_body(mut shown: Shown<Model>, me: Me) {
+    if let Some(me) = me.character() {
         shown.of(me).hide();
     }
 }
@@ -3561,9 +3562,10 @@ Entities do not stop it, and neither does a piece from `level.place`, which is o
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields. So are `yaw` and `pitch`, the degrees it turns to the left and up on top
-of the player's look, for a starting direction or a gun's kick. `shake`, `cut`, `ease_to` and `follow`
-are the calls that [effects](effects.md) teach for a `Camera2d`. Teleport a character with
-`Transform3d::teleport` and the camera lands with it.
+of the player's look, for a starting direction or a recoil that moves the aim. `kick` and `nudge` are
+[only seen](feel.md#kick-the-camera). `shake`, `cut`, `ease_to` and `follow` are the calls that
+[effects](effects.md) teach for a `Camera2d`. Teleport a character with `Transform3d::teleport` and the
+camera lands with it.
 
 `camera.ray(point)` gives the `Ray3d` under a point of the screen. `ray.at_height(0)` is where it
 meets the ground. A [local action](input.md#keep-menu-keys-on-the-screen) says when to pick, and a
@@ -4308,7 +4310,7 @@ steps and touch the lamp at the top. Two templates start further on, with sounds
 | Template | What it is |
 |---|---|
 | `thrum new island --template 3d` | Seen from behind: climb an island, gather its embers and light the beacon. |
-| `thrum new cloister --template first-person` | Seen through the eyes: throw sparks to light the lanterns of a courtyard. |
+| `thrum new cloister --template first-person` | Seen through the eyes, with a lighter in the hand: throw sparks to light the lanterns of a courtyard. |
 
 ## The whole game
 
@@ -7001,6 +7003,263 @@ Each device draws what it can. The `status` tool of `thrum mcp` answers with a `
 asked for of each part, what this device chose, and why when they differ. It also counts the lamps
 shown and left out.
 
+# Make a 3D game feel good
+
+A rule says what happened with an event. A frame function makes it felt: it kicks the camera and holds
+the gun. All of that belongs to one screen and never changes play, so a match, a replay and a save know
+nothing of it.
+
+`thrum new cloister --template first-person` starts with a thing in the hand and a kick for each throw.
+
+## Kick the camera
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Shot {
+    by: Player,
+}
+
+fn range(scene: &mut Scene) {
+    scene.camera(Camera3d::eyes_of_my_character().height(1.6));
+    scene.each_frame(recoil);
+}
+
+fn recoil(shots: Events<Shot>, me: Me, mut camera: Screen<Camera3d>) {
+    for shot in shots.read() {
+        if shot.by == me.player() {
+            camera.kick(Kick::up(1.5).side_between(-0.4, 0.4).back(0.02));
+        }
+    }
+}
+```
+
+`Me` is this screen's player: `me.player()`, and `me.character()`, which is `None` while they have none.
+
+A `Kick` jumps to its peak and settles by itself. `up`, `side` and `roll` are degrees, and a positive
+`side` or `roll` goes left. `shift`, `lift` and `back` are metres to the right, up and back. Any of them
+starts a kick, as `Kick::lift(-0.06)` for a landing, and the others add to it. `side_between` turns by
+another angle in each kick.
+
+- `.lasting(seconds(0.5))` is how long it takes to settle, 0.25 seconds unless you say.
+- `.bounce(0.3)` is how far it swings past, here 0.3 of its peak. It is 0.1 unless you say, and 0 for none.
+- Kicks add up. Three quick shots climb higher than one, the same at 30 pictures a second as at 120. For
+  a quick push with a slow rock, kick twice. The camera, and each model, keeps the last 16.
+
+| To move the camera | Say | How long |
+|---|---|---|
+| A shot, a landing, a blow | `camera.kick(Kick::up(2.0))` | Settles by itself, adds up |
+| An explosion, an engine | `camera.shake(0.1)` | Dies away; the strongest one shows |
+| A step, a breath, a lean | `camera.nudge(Kick::lift(0.01).roll(0.5))` | This picture, at its peak; several functions add up |
+| A recoil that moves the aim | `camera.pitch` and `camera.yaw`, in degrees on top of the look | Until you change them |
+
+The first three are only seen. `camera.ray(..)` and `camera.eye()` answer as if they were not there, so a
+shot goes where the player aims.
+
+## Make the player pull against a recoil
+
+Keep that recoil in a component and add it in both places, the rule that aims and the camera that shows:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Mouse::look(), Pad::RIGHT_STICK)]
+    look: Aim,
+    #[bind(Mouse::LEFT, Pad::RIGHT_TRIGGER)]
+    fire: Button,
+}
+
+/// How far the gun has climbed, in degrees, and the way a shot flies.
+#[derive(Component, Default)]
+struct Recoil {
+    climb: Num,
+    toward: Vec3,
+}
+
+#[derive(Default)]
+struct Climb(Spring);
+
+fn range(scene: &mut Scene) {
+    scene.camera(Camera3d::eyes_of_my_character().look(Walk::LOOK).height(1.6));
+    scene.players().spawn(|| (Transform3d::ORIGIN, Recoil::default())).control(aim);
+    scene.each_frame(climb);
+}
+
+fn aim(recoil: &mut Recoil, walk: &Walk, tick: Tick) {
+    recoil.toward = walk.look.lifted(Angle::degrees(recoil.climb)).direction();
+    recoil.climb = (recoil.climb - tick.dt() * 6).max(0);
+    if walk.fire.pressed {
+        recoil.climb += num(2.0);
+    }
+}
+
+fn climb(
+    me: Me,
+    recoils: Query<&Recoil>,
+    mut shown: Screen<Climb>,
+    mut camera: Screen<Camera3d>,
+    frame: Frame,
+) {
+    if let Some(recoil) = recoils.get(me.character()) {
+        camera.pitch = shown.0.toward(recoil.climb.f32(), seconds(0.06), frame);
+    }
+}
+```
+
+A `Spring` moves a number of your own to a target without a jump, the same at any picture rate, and is
+there after the time you give. Here it turns the rule's steps into a smooth climb. `Spring::at(70.0)`
+starts one elsewhere than at zero, `value()` reads it, and `spring.bounce = 0.2` makes it swing past.
+`lifted` stops short of straight up, as the camera does.
+
+## Hold something in first person
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Gun {
+    owner: Player,
+}
+
+fn hold(me: Me, guns: Query<(Entity, &Gun)>, mut shown: Shown<Model>) {
+    for (entity, gun) in &guns {
+        if gun.owner == me.player() {
+            shown.of(entity).hold_at([0.14, -0.16, -0.45]);
+        }
+    }
+}
+```
+
+`hold_at` shows an entity's model in front of the eye, its origin that many metres to the right, up and
+back, so ahead is negative. Say it in every picture. The model's own ahead, `-z`, points ahead, whichever
+way the entity is turned in the world. Any model will do: a shape, a glTF gun, a pair of hands. What is
+attached to it comes along, and so do its `Light3d` and its `Sound`: a held torch lights what the player
+looks at. Give its flame [`Light3d::glow`](light3d.md), or the flame looks black beside its own light.
+
+The entity itself stays where your rules put it, which is where other players see it. A clip a rule plays
+on it, such as a reload, shows in the hand too.
+
+`hold_at` returns a `HeldModel` to say more:
+
+| After `hold_at(..)` | Unless you say | What it does |
+|---|---|---|
+| `.turn([up, left, roll])` | none | Turns it in the hand, in degrees |
+| `.fov(degrees)` | 50 | Its own field of view, so a wide view of the world does not stretch it |
+| `.sway(amount)` | 1 | How much it lags a turn, breathes and swings with the steps. Say 0 for a dashboard or a helmet |
+| `.pivot([right, up, back])` | its origin | The point of the model that turns, kicks and sway go about, such as the butt of a rifle |
+
+`shown.of(gun).kick(Kick::back(0.05).up(4.0))` kicks one thing and leaves the camera and the other hand
+alone. It works on any model, held or not, so everyone can see the gun jump.
+
+**Walls.** A held model never cuts into a wall while a quarter of its reach is free round the eye. A rifle
+that ends 1.2 metres away needs 0.3 metres, so give the character a radius of 0.35 and eyes 0.3 below the
+top of its collider. If the camera is inside your own character's model, say
+`shown.of(character).hide()`: what you hold still shows. A held model casts no shadow.
+
+## Raise it, aim it and swap it
+
+Raise a gun, aim down its sights and put it away with a `Spring`. Here a rule changes `InHand`, the old
+gun goes down and the new one comes up. Narrow `camera.fov` by the same `aim` to look closer:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Gun {
+    owner: Player,
+}
+
+/// What a character has in its hand.
+#[derive(Component)]
+struct InHand(Entity);
+
+#[derive(LocalActions)]
+struct Sight {
+    #[bind(Mouse::RIGHT, Pad::LEFT_TRIGGER)]
+    aim: Button,
+}
+
+#[derive(Default)]
+struct Hand {
+    gun: Option<Entity>,
+    up: Spring,
+    aim: Spring,
+}
+
+fn swap(
+    me: Me,
+    wanted: Query<&InHand>,
+    guns: Query<(Entity, &Gun)>,
+    keys: MyInput<Sight>,
+    mut hand: Screen<Hand>,
+    mut shown: Shown<Model>,
+    frame: Frame,
+) {
+    let wanted = wanted.get(me.character()).map(|hand| hand.0);
+    let ready = wanted == hand.gun;
+    let up = hand.up.toward(if ready { 1.0 } else { 0.0 }, seconds(0.2), frame);
+    if !ready && up < 0.03 {
+        hand.gun = wanted;
+    }
+    let sighting = ready && keys.aim.held;
+    let aim = hand.aim.toward(if sighting { 1.0 } else { 0.0 }, seconds(0.12), frame);
+    for (entity, _) in guns.iter().filter(|(_, gun)| gun.owner == me.player()) {
+        if Some(entity) == hand.gun {
+            let place = [0.14 * (1.0 - aim), -0.56 + 0.4 * up + 0.05 * aim, -0.45];
+            shown.of(entity).hold_at(place).sway(1.0 - 0.7 * aim);
+        } else {
+            shown.of(entity).hide();
+        }
+    }
+}
+```
+
+## Name a point of a model
+
+`Spot3d::on(gun, [0.0, 0.02, -0.32])` is a point of the gun, in metres to its right, up and back from its
+middle, wherever the picture has it: in the world or in the hand. A `Vec3` or three numbers are a
+`Spot3d` too, a place in the world.
+
+## Check it in a test
+
+`screen().model_pose(gun)`, `spot(..)`, `camera3d()` and `lights3d()` answer as the last picture had
+them, kicks included:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Shot;
+
+fn range(scene: &mut Scene) {
+    scene.camera(Camera3d::looking_at([0.0, 1.6, 0.0], [0.0, 1.6, -5.0]));
+    scene.on_enter(|mut shots: Emit<Shot>| shots.send(Shot));
+    scene.each_frame(|shots: Events<Shot>, mut camera: Screen<Camera3d>| {
+        for _ in shots.read() {
+            camera.kick(Kick::up(1.5));
+        }
+    });
+}
+
+#[test]
+fn a_shot_lifts_the_view_and_lets_it_down() -> Result {
+    let mut game = Game::new("Range").scene(range).test()?;
+    game.step()?;
+    game.screen().advance(seconds(0.02))?;
+    game.screen().advance(seconds(0.04))?;
+    assert!(game.screen().camera3d().direction()[1] > 0.02);
+    game.screen().advance(seconds(1))?;
+    assert_eq!(game.screen().camera3d().direction()[1], 0.0);
+    Ok(())
+}
+```
+
+In `thrum mcp`, [a trace](agent.md) lists a held model with the place it has in the hand and the box it
+has on the screen, marked `held`.
+
 # Save progress and replays
 
 A game keeps three kinds of thing between runs. A run save holds where a run stood, so the player can
@@ -8160,6 +8419,9 @@ In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
 top, width, height in viewport pixels) for its extracted quad. A transparent
 margin can make the changed pixels occupy less of the screen than the quad.
+In a 3D scene a `model/<entity>` entry has the place and turn of the model and
+the box it has on the screen, and `held` when
+[the player holds it](feel.md#hold-something-in-first-person) in front of the eye.
 `focus` identifies the selected node. `focus_highlight` records the node and
 pixel rectangle of its visible highlight. A touch on the modal scrim can
 hide the highlight while leaving the selection and world unchanged.
@@ -10015,6 +10277,9 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
+| Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
+| Show a gun or a torch in first person | `Shown<Model>` and `hold_at` | [Make a 3D game feel good](feel.md) |
+| Move a number of the screen smoothly | A `Spring` in a `Screen` value | [Make a 3D game feel good](feel.md) |
 | Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
 | Play a sound when something happens | `PlaySound` from a frame function | [Give a game sound](sound.md) |
 | Make the music follow play | Music layers | [Give a game sound](sound.md) |
@@ -10607,6 +10872,23 @@ The rotation that faces along this aim, with no roll.
 use thrum::prelude::*;
 let aim = Aim::of(Angle::degrees(90), Angle::ZERO);
 assert_eq!(aim.rotation(), Rot3::about_y(Angle::degrees(90)));
+```
+
+### `Aim::lifted`
+
+```rust
+pub fn lifted(self, by: Angle) -> Self
+```
+
+The aim lifted by an angle, or lowered by a negative one: the way a shot flies from a gun
+that has climbed. It stops at 89 degrees either way, as a camera turned by
+[`Camera3d::pitch`](crate::Camera3d#structfield.pitch) does.
+
+```rust
+use thrum::prelude::*;
+let aim = Aim::of(Angle::ZERO, Angle::degrees(20)).lifted(Angle::degrees(5));
+assert!((aim.pitch.sin() - Angle::degrees(25).sin()).abs() < 0.001);
+assert_eq!(aim.lifted(Angle::degrees(170)).pitch, Angle::degrees(89));
 ```
 
 ## `thrum::Align`
@@ -12883,6 +13165,37 @@ one plays takes the larger amount and starts again.
 fn thunder(mut camera: thrum::Screen<thrum::Camera3d>) { camera.shake(0.2); }
 ```
 
+### `Camera3d::kick`
+
+```rust
+pub fn kick(&mut self, kick: Kick)
+```
+
+Kick the view: it jumps by the kick's parts and settles by itself. Kicks add up, and the last
+16 are kept. A kick is only seen: [`ray`](Self::ray) and [`eye`](Self::eye) answer as if it
+were not there, so a shot goes where the player aims.
+
+```rust
+use thrum::prelude::*;
+fn recoil(mut camera: Screen<Camera3d>) { camera.kick(Kick::up(1.5).back(0.02)); }
+```
+
+### `Camera3d::nudge`
+
+```rust
+pub fn nudge(&mut self, kick: Kick)
+```
+
+Move the view for this picture alone, by the parts of a kick at their peak: a step, a
+breath, a lean. What several frame functions say adds up. Like a kick, it is only seen.
+
+```rust
+use thrum::prelude::*;
+fn breathe(mut camera: Screen<Camera3d>, frame: Frame) {
+    camera.nudge(Kick::lift(0.004 * (frame.seconds() * 1.5).sin()));
+}
+```
+
 ### `Camera3d::cut`
 
 ```rust
@@ -12920,7 +13233,7 @@ pub const fn eye(&self) -> [f32; 3]
 ```
 
 Where the last picture was seen from, in metres. Inside a frame function it is this
-picture's, before any shake.
+picture's, before any kick or shake.
 
 ```rust
 use thrum::prelude::*;
@@ -12934,7 +13247,7 @@ pub fn direction(&self) -> [f32; 3]
 ```
 
 The unit direction the last picture looked along. Inside a frame function it is this
-picture's, before any shake.
+picture's, before any kick or shake.
 
 ```rust
 assert!(thrum::Camera3d::default().direction()[2] < 0.0);
@@ -15547,25 +15860,6 @@ fn animate(frame: thrum::Frame) -> f32 { frame.seconds() }
 
 Implements `Clone`, `Copy`, `Debug`, `TrivialClone`.
 
-### `Frame::my_character`
-
-```rust
-pub const fn my_character(self) -> Option<Entity>
-```
-
-The character of this screen's player, as the world has it. `None` while it has none.
-
-A view from the character's own eyes hides its body from the one screen it belongs to:
-
-```rust
-use thrum::prelude::*;
-fn no_own_body(mut shown: Shown<Model>, frame: Frame) {
-    if let Some(me) = frame.my_character() {
-        shown.of(me).hide();
-    }
-}
-```
-
 ### `Frame::seconds`
 
 ```rust
@@ -16172,6 +16466,72 @@ Read the direction in the xz plane.
 ```rust
 let heading = thrum::Heading::of(thrum::Angle::ZERO);
 assert_eq!(heading.direction_xz(), thrum::vec3(0, 0, -1));
+```
+
+## `thrum::HeldModel`
+
+```rust
+pub struct HeldModel<'a>(_);
+```
+
+A model held in front of the eye for this picture, as [`ShownModel::hold_at`] gives it.
+
+```rust
+use thrum::prelude::*;
+fn rifle(mut shown: Shown<Model>, rifle: Entity) {
+    shown.of(rifle).hold_at([0.1, -0.12, -0.4]).turn([0.0, 2.0, 0.0]).pivot([0.0, 0.0, 0.3]);
+}
+```
+
+### `HeldModel::turn`
+
+```rust
+pub fn turn(self, degrees: [f32; 3]) -> Self
+```
+
+Turn it in the hand by angles in degrees: up, to the left, and leaning to the left.
+
+```rust
+fn canted(gun: thrum::HeldModel) { gun.turn([0.0, 0.0, 10.0]); }
+```
+
+### `HeldModel::fov`
+
+```rust
+pub fn fov(self, degrees: f32) -> Self
+```
+
+Show it through a field of view of its own, in degrees: 50 unless set, so that a wide view of
+the world does not stretch it.
+
+```rust
+fn close(gun: thrum::HeldModel) { gun.fov(40.0); }
+```
+
+### `HeldModel::sway`
+
+```rust
+pub fn sway(self, amount: f32) -> Self
+```
+
+How much it lags a turn, breathes and swings with the steps: 1 unless set, and 0 for a
+dashboard or a helmet.
+
+```rust
+fn steady(gun: thrum::HeldModel) { gun.sway(0.3); }
+```
+
+### `HeldModel::pivot`
+
+```rust
+pub fn pivot(self, point: [f32; 3]) -> Self
+```
+
+The point of the model that turns, kicks and sway go about, as metres to its right, up and
+back: its origin unless set. A rifle turns about its butt.
+
+```rust
+fn shouldered(rifle: thrum::HeldModel) { rifle.pivot([0.0, -0.04, 0.35]); }
 ```
 
 ## `thrum::Hinge3d`
@@ -16830,6 +17190,244 @@ let pause = thrum::Key::Escape;
 ```
 
 Implements `Clone`, `Copy`, `Debug`, `Eq`, `From<Key>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::Kick`
+
+```rust
+pub struct Kick {
+    /* private fields */
+}
+```
+
+A sudden movement that settles by itself, for [`Camera3d::kick`](crate::Camera3d::kick) and
+[`ShownModel::kick`](crate::ShownModel::kick).
+
+Turns are in degrees and moves in metres. Any part starts a kick and the others, which are in
+[`KickParts`], add to it. It takes a quarter of a second and swings a tenth of its peak past.
+
+```rust
+use thrum::prelude::*;
+const LANDING: Kick = Kick::lift(-0.06).lasting(Seconds::lit(0.3));
+fn shot(mut camera: Screen<Camera3d>) {
+    camera.kick(Kick::up(1.5).side_between(-0.4, 0.4).back(0.02));
+}
+```
+
+Implements `Clone`, `Copy`, `Debug`, `KickParts`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Kick::up`
+
+```rust
+pub const fn up(degrees: f32) -> Self
+```
+
+Look up by an angle in degrees, or lift a model's front.
+
+```rust
+let _shot = thrum::Kick::up(1.5);
+```
+
+### `Kick::side`
+
+```rust
+pub const fn side(degrees: f32) -> Self
+```
+
+Turn to the left by an angle in degrees, or to the right for a negative one.
+
+```rust
+let _from_the_right = thrum::Kick::side(2.0);
+```
+
+### `Kick::side_between`
+
+```rust
+pub const fn side_between(least: f32, most: f32) -> Self
+```
+
+Turn to the left by an angle between two, another in each kick.
+
+```rust
+let _rattle = thrum::Kick::side_between(-0.5, 0.5);
+```
+
+### `Kick::roll`
+
+```rust
+pub const fn roll(degrees: f32) -> Self
+```
+
+Lean to the left by an angle in degrees.
+
+```rust
+let _blow = thrum::Kick::roll(-5.0);
+```
+
+### `Kick::shift`
+
+```rust
+pub const fn shift(metres: f32) -> Self
+```
+
+Move to the right, in metres.
+
+```rust
+let _shove = thrum::Kick::shift(0.05);
+```
+
+### `Kick::lift`
+
+```rust
+pub const fn lift(metres: f32) -> Self
+```
+
+Move up, in metres, or down for a landing.
+
+```rust
+let _landing = thrum::Kick::lift(-0.06);
+```
+
+### `Kick::back`
+
+```rust
+pub const fn back(metres: f32) -> Self
+```
+
+Move back, in metres.
+
+```rust
+let _recoil = thrum::Kick::back(0.05);
+```
+
+### `Kick::lasting`
+
+```rust
+pub const fn lasting(self, time: Seconds) -> Self
+```
+
+How long it takes to settle: 0.25 seconds unless set.
+
+```rust
+use thrum::prelude::*;
+let _slow = Kick::up(3.0).lasting(seconds(0.5));
+```
+
+### `Kick::bounce`
+
+```rust
+pub const fn bounce(self, share: f32) -> Self
+```
+
+How far it swings past, as a share of its peak: 0.1 unless set, and 0 for not at all.
+
+```rust
+let _loose = thrum::Kick::up(3.0).bounce(0.3);
+```
+
+## `thrum::KickParts`
+
+```rust
+pub trait KickParts: Sized
+```
+
+The parts that add to a [`Kick`]. They have the names of the calls that start one, and the
+prelude brings them.
+
+```rust
+use thrum::prelude::*;
+let _shot = Kick::back(0.05).up(4.0);
+```
+
+### `KickParts::up`
+
+```rust
+fn up(self, degrees: f32) -> Self
+```
+
+Look up as well, in degrees. See [`Kick::up`].
+
+```rust
+use thrum::prelude::*;
+let _shot = Kick::back(0.05).up(4.0);
+```
+
+### `KickParts::side`
+
+```rust
+fn side(self, degrees: f32) -> Self
+```
+
+Turn to the left as well, in degrees. See [`Kick::side`].
+
+```rust
+use thrum::prelude::*;
+let _shot = Kick::up(4.0).side(-1.0);
+```
+
+### `KickParts::side_between`
+
+```rust
+fn side_between(self, least: f32, most: f32) -> Self
+```
+
+Turn to the left as well, by another angle in each kick. See [`Kick::side_between`].
+
+```rust
+use thrum::prelude::*;
+let _shot = Kick::up(4.0).side_between(-0.5, 0.5);
+```
+
+### `KickParts::roll`
+
+```rust
+fn roll(self, degrees: f32) -> Self
+```
+
+Lean to the left as well, in degrees. See [`Kick::roll`].
+
+```rust
+use thrum::prelude::*;
+let _step = Kick::lift(0.01).roll(0.5);
+```
+
+### `KickParts::shift`
+
+```rust
+fn shift(self, metres: f32) -> Self
+```
+
+Move to the right as well, in metres. See [`Kick::shift`].
+
+```rust
+use thrum::prelude::*;
+let _blow = Kick::roll(4.0).shift(-0.03);
+```
+
+### `KickParts::lift`
+
+```rust
+fn lift(self, metres: f32) -> Self
+```
+
+Move up as well, in metres. See [`Kick::lift`].
+
+```rust
+use thrum::prelude::*;
+let _shot = Kick::back(0.05).lift(0.01);
+```
+
+### `KickParts::back`
+
+```rust
+fn back(self, metres: f32) -> Self
+```
+
+Move back as well, in metres. See [`Kick::back`].
+
+```rust
+use thrum::prelude::*;
+let _shot = Kick::up(1.5).back(0.02);
+```
 
 ## `thrum::Layer`
 
@@ -18629,6 +19227,55 @@ Set how strongly the surface shines with its own colour: 0 not at all, 1 as
 ```rust
 use thrum::prelude::*;
 let _embers = Material::matte(Color::hex(0x7a2410)).glow(0.3);
+```
+
+## `thrum::Me`
+
+```rust
+pub struct Me {
+    /* private fields */
+}
+```
+
+The player of this screen, for a frame function that shows one player what is theirs.
+
+```rust
+use thrum::prelude::*;
+fn no_own_body(me: Me, mut shown: Shown<Model>) {
+    if let Some(character) = me.character() {
+        shown.of(character).hide();
+    }
+}
+```
+
+Implements `Clone`, `Copy`, `Debug`, `TrivialClone`.
+
+### `Me::player`
+
+```rust
+pub const fn player(self) -> Player
+```
+
+The player who looks at this screen.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Gun { owner: Player }
+fn mine(me: Me, gun: &Gun) -> bool { gun.owner == me.player() }
+```
+
+### `Me::character`
+
+```rust
+pub const fn character(self) -> Option<Entity>
+```
+
+Their character, as the world has it, or `None` while they have none.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Health(u32);
+fn health(me: Me, all: Query<&Health>) -> Option<u32> { Some(all.get(me.character())?.0) }
 ```
 
 ## `thrum::Mix`
@@ -25806,6 +26453,43 @@ use thrum::prelude::*;
 fn dress(mut shown: Shown<Model>, entity: Entity) { let _model = shown.of(entity); }
 ```
 
+### `ShownModel::hold_at`
+
+```rust
+pub fn hold_at(&mut self, place: [f32; 3]) -> HeldModel<'a>
+```
+
+Show the model in front of the eye in this picture, as something the player holds: its
+origin so many metres to the right, up and back, so ahead is negative. The model's own
+ahead, `-z`, points ahead. Say it in every picture.
+
+What is attached to the entity comes along, and so do its `Light3d` and its `Sound`. No wall
+cuts into it and it casts no shadow. The entity stays where the rules have it.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Gun { owner: Player }
+fn hold(me: Me, guns: Query<(Entity, &Gun)>, mut shown: Shown<Model>) {
+    for (entity, gun) in &guns {
+        if gun.owner == me.player() { shown.of(entity).hold_at([0.14, -0.16, -0.45]); }
+    }
+}
+```
+
+### `ShownModel::kick`
+
+```rust
+pub fn kick(&mut self, kick: Kick)
+```
+
+Kick this model alone, in its own axes or in the eye's while it is held. It settles by
+itself and adds up with the model's other kicks, of which the last 16 are kept.
+
+```rust
+use thrum::prelude::*;
+fn recoil(gun: &mut thrum::ShownModel) { gun.kick(Kick::back(0.05).up(4.0)); }
+```
+
 ### `ShownModel::turn_y`
 
 ```rust
@@ -27083,6 +27767,103 @@ use thrum::{Component, Entities, Spawn};
 #[derive(Component)] struct Health(u32);
 fn actor() -> impl Spawn { (Health(3),) }
 fn start(mut entities: Entities) { entities.spawn(actor()); }
+```
+
+## `thrum::Spot3d`
+
+```rust
+pub struct Spot3d(_);
+```
+
+A place in a 3D scene: a [`Vec3`], a `[f32; 3]`, or a point of an entity's model
+([`on`](Self::on)).
+
+It is not a number to read back. The place of a model is known only once every frame function
+has run, so what takes a `Spot3d` finds it then.
+
+```rust
+use thrum::prelude::*;
+const MUZZLE: [f32; 3] = [0.0, 0.02, -0.32];
+fn both(gun: Entity, hit: Vec3) -> [Spot3d; 2] { [Spot3d::on(gun, MUZZLE), hit.into()] }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `From<Vec3>`, `From<[f32; 3]>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Spot3d::on`
+
+```rust
+pub const fn on(entity: Entity, point: [f32; 3]) -> Self
+```
+
+The point this many metres to the right, up and back of the origin of an entity's model,
+where the picture shows the model. It grows with the model's scale.
+
+Of an entity that is gone it is the point where the entity last stood, for as long as a
+frame function can still read the events of that tick: an event can name a rocket that burst.
+
+```rust
+use thrum::prelude::*;
+fn exhaust(rocket: Entity) -> Spot3d { Spot3d::on(rocket, [0.0, 0.0, 0.4]) }
+```
+
+## `thrum::Spring`
+
+```rust
+pub struct Spring {
+    pub bounce: f32,
+    /* private fields */
+}
+```
+
+A number that moves to a target without a jump, the same at any picture rate.
+
+```rust
+use thrum::prelude::*;
+#[derive(Default)]
+struct Zoom(Spring);
+fn zoom(mut zoom: Screen<Zoom>, mut camera: Screen<Camera3d>, frame: Frame) {
+    camera.fov = zoom.0.toward(40.0, seconds(0.2), frame);
+}
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Spring::at`
+
+```rust
+pub const fn at(value: f32) -> Self
+```
+
+A spring at rest at a number. `Spring::default()` rests at zero.
+
+```rust
+assert_eq!(thrum::Spring::at(70.0).value(), 70.0);
+```
+
+### `Spring::value`
+
+```rust
+pub const fn value(self) -> f32
+```
+
+Where the last call left it.
+
+```rust
+fn is_up(spring: &thrum::Spring) -> bool { spring.value() > 0.9 }
+```
+
+### `Spring::toward`
+
+```rust
+pub fn toward(&mut self, target: f32, time: Seconds, frame: Frame) -> f32
+```
+
+Move toward a target for this picture, and give the number there. It is there after `time`,
+however often the target changes on the way.
+
+```rust
+use thrum::prelude::*;
+fn lower(gun: &mut Spring, frame: Frame) -> f32 { gun.toward(0.0, seconds(0.2), frame) }
 ```
 
 ## `thrum::Sprite`
@@ -29658,6 +30439,28 @@ let apple = game.spawn((Transform3d::at(2, 3, 0), Model::sphere(0.1))).unwrap();
 game.step().unwrap();
 game.screen().picture(true).unwrap();
 assert_eq!(game.screen().model_pose(apple).unwrap().position, [2.0, 3.0, 0.0]);
+```
+
+### `TestScreen::spot`
+
+```rust
+pub fn spot(&self, spot: impl Into<Spot3d>) -> Option<[f32; 3]>
+```
+
+Read where the last picture had a spot, or `None` for one on an entity that never stood in
+3D or is long gone.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Range")
+    .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
+    .test()
+    .unwrap();
+let gun = game.spawn((Transform3d::at(2, 1, 0), Model::cuboid(0.1, 0.1, 0.6))).unwrap();
+game.step().unwrap();
+game.screen().picture(true).unwrap();
+let muzzle = Spot3d::on(gun, [0.0, 0.0, -0.5]);
+assert_eq!(game.screen().spot(muzzle), Some([2.0, 1.0, -0.5]));
 ```
 
 ### `TestScreen::camera3d`

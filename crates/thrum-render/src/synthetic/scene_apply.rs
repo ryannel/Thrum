@@ -30,6 +30,8 @@ struct Pose {
     previous: [f32; 3],
     basis: Option<Basis>,
     previous_basis: Option<Basis>,
+    normals: Option<Basis>,
+    casts_shadow: bool,
 }
 
 enum Written {
@@ -54,6 +56,8 @@ impl Pose {
             },
             basis: frame.basis()[row],
             previous_basis: frame.previous_basis()[row].filter(|_| valid),
+            normals: None,
+            casts_shadow: true,
         })
     }
 
@@ -84,11 +88,13 @@ impl Pose {
             .basis
             .zip(self.previous_basis)
             .filter(|(basis, previous)| basis != previous);
-        let stands = self.basis.is_none_or(|basis| {
-            turns.is_none()
-                && !instance.basis_blends()
-                && (0..3).all(|axis| instance.current[axis][..3] == basis[axis])
-        });
+        let plain = self.normals.is_none() && self.casts_shadow == instance.casts_shadow();
+        let stands = plain
+            && self.basis.is_none_or(|basis| {
+                turns.is_none()
+                    && !instance.basis_blends()
+                    && (0..3).all(|axis| instance.current[axis][..3] == basis[axis])
+            });
         if stands
             && instance.current[3][..3] == self.position
             && instance.previous[3][..3] == self.previous
@@ -118,6 +124,10 @@ impl Pose {
             (None, Some(basis)) if !stands => instance.set_basis(basis),
             _ => {}
         }
+        if let Some(normals) = self.normals {
+            instance.set_normals(normals);
+        }
+        instance.set_casts_shadow(self.casts_shadow);
         Written::Changed
     }
 }
@@ -307,6 +317,8 @@ impl PictureRows<'_> {
                     previous: position,
                     basis: row.basis,
                     previous_basis: None,
+                    normals: row.normals,
+                    casts_shadow: row.casts_shadow,
                 };
                 !matches!(pose.write(instance, self.admission), Written::Refused)
             });

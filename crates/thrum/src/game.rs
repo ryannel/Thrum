@@ -765,7 +765,13 @@ impl Game {
             }
             assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
             if let Some(events) = &mut events {
-                events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
+                events.push(
+                    runtime.tick(),
+                    rate as usize,
+                    &candidate.events,
+                    &candidate.departed,
+                    |_| 0,
+                );
             }
             authority.events.collect(&mut candidate.events);
             *authority.operation.get_mut().expect("operation") = Operation::Tick;
@@ -1909,10 +1915,16 @@ impl TestGame {
                 self.screen
                     .predicted_events
                     .confirmed(tick, &self.candidate.events, ranges, skip);
-            events.push(tick, capacity, &confirmed, |_| 0);
+            events.push(tick, capacity, &confirmed, &self.candidate.departed, |_| 0);
             return;
         }
-        events.push(tick, capacity, &self.candidate.events, skip);
+        events.push(
+            tick,
+            capacity,
+            &self.candidate.events,
+            &self.candidate.departed,
+            skip,
+        );
     }
 
     #[doc = harness_example!("Advance the game by the requested number of ticks.", "game.step_ticks(3).unwrap();", "assert_eq!(game.events::<Point>().len(), 3);")]
@@ -1989,6 +2001,7 @@ impl TestGame {
         self.screen.requested_restore.get_mut().take();
         self.screen.reset_pose_cuts();
         self.screen.speaker.get_mut().drop_travelling();
+        self.screen.drop_kicks();
         self.record_pose_cuts();
         self.authority.events.clear();
         if let Some(events) = &mut self.frames_events {

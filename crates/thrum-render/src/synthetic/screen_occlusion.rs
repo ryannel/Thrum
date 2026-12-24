@@ -314,7 +314,8 @@ impl ScreenOcclusion {
             settle: SETTLE,
             radius: self.radius,
             quality: self.settings.knobs()[0].value,
-            padding: [0; 2],
+            hand: view.hand(),
+            padding: 0,
             written_extent: old.map_or(drawn, |old| old.drawn),
             current_jitter: jitter(view),
         };

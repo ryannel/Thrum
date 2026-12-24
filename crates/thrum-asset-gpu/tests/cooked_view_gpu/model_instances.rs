@@ -49,6 +49,7 @@ fn copy(at: [f32; 3], look: InstanceLook, pose: Option<InstancePose>) -> ModelIn
         transform: glam::Mat4::from_translation(at.into()).to_cols_array_2d(),
         look,
         pose,
+        normals: None,
         casts_shadows: true,
     }
 }
@@ -173,6 +174,21 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     list.show_posed(vec![posed], joints[..1].to_vec());
     let picture = models.picture(here, 14.0);
     assert_eq!(hue(&picture, SHUT), "red");
+
+    // Squeezed flat towards the camera, a copy is lit as the basis it is given says: as before with
+    // its own, and otherwise with one that turns its faces from the Sun.
+    let mut lit = |normals: glam::Mat3| {
+        let flat = glam::Mat4::from_scale(glam::Vec3::new(1.0, 1.0, 0.01));
+        list.show(vec![ModelInstance {
+            transform: flat.to_cols_array_2d(),
+            normals: Some(normals.to_cols_array_2d()),
+            ..copy(here, OWN, None)
+        }]);
+        models.picture([0.0; 3], 14.0).at(post)[1]
+    };
+    let own = lit(glam::Mat3::IDENTITY);
+    let away = lit(glam::Mat3::from_rotation_x(1.2));
+    assert!(own > 1.5 * away, "{own} and {away}");
 
     let crowd = (0..1000_u16).map(|index| ModelInstance {
         key: index.into(),

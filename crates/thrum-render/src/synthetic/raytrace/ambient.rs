@@ -346,7 +346,8 @@ impl Ambient {
             settle: self.settings.knobs()[1].value,
             radius: self.radius,
             quality: 0,
-            padding: [0; 2],
+            hand: view.hand(),
+            padding: 0,
             written_extent: drawn,
             current_jitter: [0.0; 2],
         };

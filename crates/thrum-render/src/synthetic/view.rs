@@ -89,6 +89,7 @@ pub struct SyntheticView {
     sun_shadow_profile: Option<(u32, f32)>,
     camera_effects: crate::capabilities::CameraEffects,
     picture_seconds: f32,
+    hand: f32,
     #[cfg(feature = "creation-counters")]
     sun_shadow_readback: SunShadowReadback,
 }
@@ -128,6 +129,7 @@ impl Default for SyntheticView {
             sun_shadow_profile: None,
             camera_effects: crate::capabilities::CameraEffects::default(),
             picture_seconds: PICTURE_SECONDS,
+            hand: 0.0,
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         }
@@ -242,15 +244,19 @@ impl SyntheticView {
         }
         let view =
             glam::camera::rh::view::look_at_mat4(eye, Vec3::from_array(target), up.normalize());
-        let standard =
-            glam::camera::rh::proj::directx::perspective(fov_y_radians, aspect, near, far);
-        let reverse_z = Mat4::from_cols(
-            Vec4::X,
-            Vec4::Y,
-            Vec4::new(0.0, 0.0, -1.0, 0.0),
-            Vec4::new(0.0, 0.0, 1.0, 1.0),
+        let fy = 1.0 / (fov_y_radians * 0.5).tan();
+        let fx = fy / aspect;
+        // Depth runs from one at the near plane to zero at the far one. Turning a matrix made the
+        // other way round takes its depth from one, which rounds to steps of 1e-7: with a near plane
+        // millimetres off, the far one then goes to infinity and the sky has no direction.
+        let depth = near / (far - near);
+        let projection = Mat4::from_cols(
+            Vec4::X * fx,
+            Vec4::Y * fy,
+            Vec4::new(0.0, 0.0, depth, -1.0),
+            Vec4::new(0.0, 0.0, depth * far, 0.0),
         );
-        let view_proj = reverse_z * standard * view;
+        let view_proj = projection * view;
         let cols = view_proj.to_cols_array();
         if !cols.iter().all(|v| v.is_finite())
             || !view_proj
@@ -261,8 +267,6 @@ impl SyntheticView {
         {
             return Err(RenderError::InvalidView);
         }
-        let fy = 1.0 / (fov_y_radians * 0.5).tan();
-        let fx = fy / aspect;
         Ok(Self {
             native_witness: super::NativeWitness::Off,
             native_content: None,
@@ -293,6 +297,7 @@ impl SyntheticView {
             sun_shadow_profile: None,
             camera_effects: crate::capabilities::CameraEffects::default(),
             picture_seconds: PICTURE_SECONDS,
+            hand: 0.0,
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         })
@@ -676,6 +681,18 @@ impl SyntheticView {
         self
     }
 
+    /// Say that what is closer to the eye than this many metres is in the player's hand, drawn there
+    /// at a quarter of its size. It darkens no surface of the world behind it, and none darkens it.
+    #[must_use]
+    pub fn with_hand(mut self, metres: f32) -> Self {
+        self.hand = metres;
+        self
+    }
+
+    pub(super) const fn hand(&self) -> f32 {
+        self.hand
+    }
+
     pub(super) const fn eye(&self) -> Vec3 {
         self.camera
     }
@@ -884,6 +901,34 @@ mod tests {
         let ndc = clip / clip.w;
         let restored = camera.view_proj.inverse() * ndc;
         assert!((restored.truncate() / restored.w - point.truncate()).length() < 1e-4);
+    }
+
+    #[test]
+    fn rays_to_the_far_plane_hold_with_the_near_one_millimetres_off() {
+        for step in 0..200_u16 {
+            let at = f32::from(step) * 0.37;
+            let eye = Vec3::new(at.sin() * at, 1.6, at.cos() * 3.0);
+            // Every other view is level, where nothing hides a far plane that is nowhere.
+            let down = f32::from(step % 2) * -0.3;
+            let ahead = Vec3::new((at * 0.7).sin(), down, (at * 0.7).cos()).normalize();
+            let view = SyntheticView::perspective(
+                eye.to_array(),
+                (eye + ahead * (1.0 + eye.length())).to_array(),
+                [0.0, 1.0, 0.0],
+                1.2,
+                16.0 / 9.0,
+                0.003,
+                200_000.0,
+            )
+            .expect("a view");
+            let far = Mat4::from_cols_array_2d(&view.inverse_view_proj_columns()) * Vec4::W;
+            let point = far.truncate() / far.w - eye;
+            assert!(
+                (point.length() / 200_000.0 - 1.0).abs() < 0.01,
+                "{eye}: {point}"
+            );
+            assert!(point.normalize().distance(ahead) < 2e-3, "{eye}: {point}");
+        }
     }
 
     #[test]

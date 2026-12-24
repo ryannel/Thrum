@@ -239,7 +239,8 @@ pub struct InstanceRecord {
     /// Submitted motion history is retained separately by the renderer.
     pub previous: [[f32; 4]; 4],
     /// Inverse-transpose normal matrix columns. The renderer keeps caster widths
-    /// in the first two padding lanes; the third marks a basis that blends.
+    /// in the first two padding lanes, the first below zero for a row that casts
+    /// none; the third marks a basis that blends.
     pub normal: [[f32; 4]; 3],
     /// Logical GPU slot (never a StableId value), material row, chosen mesh,
     /// source generation. The renderer validates the slot on packing.
@@ -327,16 +328,34 @@ impl InstanceRecord {
     /// Set the orientation and scale outright, with the normals that match.
     /// The row holds this basis for every presentation alpha.
     pub fn set_basis(&mut self, basis: Basis) {
+        for axis in 0..3 {
+            self.current[axis][..3].copy_from_slice(&basis[axis]);
+            self.previous[axis] = [basis[axis][0], basis[axis][1], basis[axis][2], 0.0];
+        }
+        self.normal[2][3] = 0.0;
+        self.set_normals(basis);
+    }
+
+    /// Shade the row as if it had this basis and leave where it stands.
+    pub fn set_normals(&mut self, basis: Basis) {
         let normal = Mat3::from_cols_array_2d(&basis)
             .inverse()
             .transpose()
             .to_cols_array_2d();
         for axis in 0..3 {
-            self.current[axis][..3].copy_from_slice(&basis[axis]);
-            self.previous[axis] = [basis[axis][0], basis[axis][1], basis[axis][2], 0.0];
             self.normal[axis][..3].copy_from_slice(&normal[axis]);
         }
-        self.normal[2][3] = 0.0;
+    }
+
+    /// Whether the row casts a shadow and other surfaces' rays meet it.
+    #[must_use]
+    pub fn casts_shadow(&self) -> bool {
+        self.normal[0][3] >= 0.0
+    }
+
+    /// Set whether the row casts a shadow. A width below zero is under every view's least one.
+    pub fn set_casts_shadow(&mut self, casts: bool) {
+        self.normal[0][3] = if casts { 0.0 } else { -1.0 };
     }
 
     /// Turn and scale from `previous` to `basis` as the presentation alpha goes

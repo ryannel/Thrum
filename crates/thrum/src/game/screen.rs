@@ -43,7 +43,9 @@ impl SceneView {
             screen.set_value(self.acoustics.clone());
         }
         screen.speaker.get_mut().drop_travelling();
-        screen.looks.get_mut().particles = None;
+        let looks = screen.looks.get_mut();
+        looks.particles = None;
+        looks.models.still();
         // A shader's values are this screen's, and a scene entered again starts at zero.
         if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {
             screen.set_value(crate::ShaderInputs::default());
@@ -1852,6 +1854,12 @@ fn finish_sound(
         hosted,
     };
     let mut speaker = screen.speaker.borrow_mut();
+    if deep {
+        // What the player holds is nearer than any wall.
+        let held: Vec<_> = looks.models.held().collect();
+        let carried = showing.standing.carried_by(held.iter().copied());
+        speaker.in_hand(held.into_iter().chain(carried));
+    }
     speaker.finish(state, page, &stands, &music, around);
     for line in speaker.take_notices() {
         if hosted {
