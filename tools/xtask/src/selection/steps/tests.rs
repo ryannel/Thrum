@@ -337,7 +337,7 @@ fn check_docs_compiles_the_book_only_for_a_change_to_what_its_examples_read() {
         "docs/sdk/effects.md",
         "crates/thrum/src/lib.rs",
         "crates/thrum-derive/src/lib.rs",
-        "tools/thrum-cli/templates/platformer/rules.rs.in",
+        "tools/thrum-cli/templates/platformer/src/rules.rs",
         "scripts/test_sdk_guides.py",
     ] {
         let why = book_changed(&differs(path)).expect(path);

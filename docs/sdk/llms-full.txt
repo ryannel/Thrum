@@ -22203,7 +22203,7 @@ let (column, row) = (num(2.5), num(1.0));
 assert_eq!(column * 0.5 - (4 - row) * 0.25, 0.5);
 ```
 
-Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
+Implements `Add<Num>`, `Add<Rhs>`, `AddAssign<Rhs>`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<Num>`, `Div<Rhs>`, `DivAssign<Rhs>`, `From<Axis>`, `From<f32>`, `From<i128>`, `From<i16>`, `From<i32>`, `From<i64>`, `From<i8>`, `From<isize>`, `From<u128>`, `From<u16>`, `From<u32>`, `From<u64>`, `From<u8>`, `From<usize>`, `Mul<Num>`, `Mul<Rhs>`, `Mul<Vec2>`, `Mul<Vec3>`, `MulAssign<Num>`, `MulAssign<Rhs>`, `Neg`, `PartialEq`, `PartialEq<Axis>`, `PartialEq<Num>`, `PartialEq<f32>`, `PartialEq<i32>`, `PartialOrd`, `PartialOrd<Axis>`, `PartialOrd<Num>`, `PartialOrd<f32>`, `PartialOrd<i32>`, `StructuralPartialEq`, `Sub<Num>`, `Sub<Rhs>`, `SubAssign<Rhs>`, `Sum`, `TrivialClone`.
 
 ### `Num::ZERO`
 
@@ -27142,7 +27142,7 @@ use thrum::seconds;
 assert_eq!(seconds(0.5) + seconds(0.5), seconds(1));
 ```
 
-Implements `Add`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div`, `Eq`, `From<f64>`, `From<i32>`, `Mul<Num>`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `Sub`, `TrivialClone`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div`, `Eq`, `From<f64>`, `From<i32>`, `Mul<Num>`, `MulAssign<Num>`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `Sub`, `SubAssign`, `TrivialClone`.
 
 ### `Seconds::ZERO`
 

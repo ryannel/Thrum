@@ -115,7 +115,7 @@ class Book(unittest.TestCase):
         # The effects chapter tells a reader to copy landing_dust into a platformer game.
         chapter = (BOOK / "effects.md").read_text()
         copied = chapter[chapter.index("fn landing_dust("):].split("\n}\n", 1)[0]
-        rules = (ROOT / "tools/thrum-cli/templates/platformer/rules.rs.in").read_text()
+        rules = (ROOT / "tools/thrum-cli/templates/platformer/src/rules.rs").read_text()
         landed = re.search(r"pub struct Landed \{\n(.*?)^\}", rules, re.M | re.S)[1]
         read = set(re.findall(r"\bevent\.(\w+)", copied))
         self.assertTrue(read)

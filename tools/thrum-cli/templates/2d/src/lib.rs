@@ -1,4 +1,4 @@
-//! A small ship game controlled with A/D or the arrow keys.
+// A small ship game, steered with A and D or the arrow keys.
 
 mod art;
 mod rules;

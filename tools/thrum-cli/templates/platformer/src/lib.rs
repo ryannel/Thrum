@@ -1,4 +1,4 @@
-//! Skylark's windowless platformer rules.
+// A hero who runs and jumps over the roofs of two levels.
 
 /// The generated sprite, animation and tile catalog.
 pub mod art;

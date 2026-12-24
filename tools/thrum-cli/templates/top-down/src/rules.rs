@@ -49,7 +49,7 @@ fn follow(
     tick: Tick,
 ) {
     let Some(hero) = heroes.of_player(Player::FIRST) else { return };
-    for mut follower in &mut followers {
+    for follower in &mut followers {
         let delta = hero.position - follower.position;
         // Approach from where the follower stands and avoid crowding the hero's centre.
         if delta.length_squared() > 2 {

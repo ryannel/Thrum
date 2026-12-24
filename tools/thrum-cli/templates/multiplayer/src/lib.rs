@@ -100,17 +100,6 @@ mod tests {
     }
 
     #[test]
-    fn save_fixture_when_requested() -> Result {
-        let Ok(path) = std::env::var("THRUM_MATCH_TEST_SAVE") else { return Ok(()); };
-        let mut game = game().test()?;
-        game.screen().click("Play alone")?;
-        game.step_for(seconds(10))?;
-        let bytes = game.save_bytes(Slot::AUTO)?.expect("the wave saved its checkpoint");
-        std::fs::write(path, bytes).expect("write the requested fixture");
-        Ok(())
-    }
-
-    #[test]
     fn crowd_ends_after_the_last_hero_falls_alone_and_in_a_match() -> Result {
         let mut solo = game().test()?;
         solo.screen().click("Play alone")?;
