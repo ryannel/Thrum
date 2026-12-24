@@ -101,6 +101,17 @@ impl Aims {
         }
     }
 
+    /// The same looks for somebody new, who has turned none of them.
+    pub(crate) fn at_rest(&self) -> Self {
+        let looks = self.0.iter().map(|aim| Turned {
+            key: aim.key.clone(),
+            yaw: 0.0,
+            pitch: aim.limits.hold_degrees(0.0),
+            ..*aim
+        });
+        Self(looks.collect())
+    }
+
     /// Carry on from where another build of the same maps was looking.
     #[cfg(all(
         feature = "dev",

@@ -207,7 +207,11 @@ impl Catch {
 
     /// Look at what was pressed since the last picture.
     pub(crate) fn take(&mut self, input: &ScreenInput, seconds: f32) -> Caught {
-        let pushed = (0..4).find(|axis| input.pad.axis(*axis).abs() > PUSHED);
+        let pushes = |axis: &usize| {
+            let mut sticks = input.everybody().map(|one| one.pad.axis(*axis).abs());
+            sticks.any(|travel| travel > PUSHED)
+        };
+        let pushed = (0..4).find(pushes);
         self.rested |= pushed.is_none();
         match input.pressed_this_frame() {
             Some(Binding::Key(Key::Escape) | Binding::Pad(Pad::START)) => return Caught::LetBe,

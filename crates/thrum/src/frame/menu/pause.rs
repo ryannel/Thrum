@@ -6,6 +6,7 @@ use crate::{
     frame::{
         EventCursor, FrameCallback, FrameContext, FrameFunction, FrameShape,
         pad::{Device, Pad},
+        seats::LocalSeats,
         ui::Ui,
     },
     rule::Function,
@@ -190,7 +191,7 @@ impl PauseMenu {
         }
         match standing.open {
             None => Ok(None),
-            Some(Level::Pause) => Ok(self.show_pause(options, ui, standing)),
+            Some(Level::Pause) => Ok(self.show_pause(options, ui, standing, context)),
             Some(Level::Options) => self
                 .show_options(options, ui, standing, context, cursor)
                 .map(|()| None),
@@ -202,6 +203,7 @@ impl PauseMenu {
         options: &Options<'_>,
         ui: &mut Ui<'_>,
         standing: &mut Standing,
+        context: &FrameContext<'_>,
     ) -> Option<usize> {
         let mut run = None;
         ui.menu("Paused", |ui| {
@@ -212,6 +214,13 @@ impl PauseMenu {
                 if ui.button(label.as_str()).key(("own", index)).clicked() {
                     run = Some(index);
                     standing.close();
+                }
+            }
+            for friend in LocalSeats::of(context).iter().skip(1) {
+                let player = friend.player();
+                let goes = format!("Player {} goes home", player.index() + 1);
+                if ui.button(goes).key(("home", player.index())).clicked() {
+                    friend.leave();
                 }
             }
             if !self.pages(options).is_empty() && ui.button("Options").key("options").clicked() {

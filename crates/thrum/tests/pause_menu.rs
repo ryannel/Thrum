@@ -386,3 +386,92 @@ fn a_title_opens_the_options_and_has_the_picture_back() {
         assert!(game.screen().has_text("Skylark"));
     }
 }
+
+#[derive(Actions)]
+struct Hop {
+    #[bind(Key::Space, Key::Enter, Pad::SOUTH)]
+    hop: Button,
+}
+
+#[derive(Resource, Default)]
+struct Hops([u32; 2]);
+
+#[expect(clippy::needless_pass_by_value, reason = "the engine supplies them")]
+fn count(input: Inputs<'_, Hop>, players: Players<'_>, mut hops: ResMut<'_, Hops>) {
+    for player in players.iter() {
+        hops.0[player.index() as usize] += u32::from(input.of(player).hop.presses);
+    }
+}
+
+fn game_for(players: LocalPlayers) -> thrum::TestGame {
+    Game::new("Hop")
+        .local_players(players)
+        .resource(Hops::default())
+        .scene(|scene: &mut Scene| {
+            scene.players().spawn(|| (Transform2d::at(0, 0),));
+            scene.rules(count);
+            scene.pause_menu(PauseMenu::new());
+        })
+        .test()
+        .expect("the game")
+}
+
+/// Whoever sits at the screen works the one menu it has, and may leave from it.
+#[test]
+fn a_friend_with_a_pad_works_the_menu_too_and_goes_home_from_it() -> Result {
+    let mut game = game_for(LocalPlayers::up_to(2));
+    tap(&mut game, Key::Space);
+    let pad = game.plug_in_pad();
+    let press = |game: &mut thrum::TestGame, button: Pad| {
+        game.pad(pad).press(button);
+        game.screen().picture(true).expect("a picture");
+        game.step().expect("a tick");
+    };
+    press(&mut game, Pad::START);
+    press(&mut game, Pad::SOUTH);
+    assert_eq!(game.players().count(), 2);
+
+    press(&mut game, Pad::START);
+    assert!(game.screen().has_text("Paused"));
+    click_on(&mut game, "Options");
+    click_on(&mut game, "Controls");
+    click_on(&mut game, "Hop");
+    press(&mut game, Pad::NORTH);
+    game.screen().picture(true)?;
+    let hop = game.screen().shown("Hop");
+    assert_eq!(hop.as_deref(), Some("Space, Enter, Y"));
+    press(&mut game, Pad::START);
+    game.step()?;
+    let before = game.resource::<Hops>()?.0;
+    press(&mut game, Pad::NORTH);
+    game.step()?;
+    assert_eq!(game.resource::<Hops>()?.0, [before[0], before[1] + 1]);
+
+    tap(&mut game, Key::Escape);
+    click_on(&mut game, "Player 2 goes home");
+    assert!(game.screen().has_text("Paused"));
+    assert!(!game.screen().has_text("Player 2 goes home"));
+    click_on(&mut game, "Resume");
+    game.step_ticks(2)?;
+    assert_eq!(game.players().count(), 1);
+    Ok(())
+}
+
+#[test]
+fn a_new_key_for_one_of_two_on_a_keyboard_leaves_the_others() -> Result {
+    let mut game = game_for(LocalPlayers::up_to(2).halves_of_the_keyboard());
+    tap(&mut game, Key::Space);
+    for _ in 0..2 {
+        tap(&mut game, Key::Enter);
+    }
+    game.step()?;
+    assert_eq!(game.players().count(), 2);
+    tap(&mut game, Key::Escape);
+    click_on(&mut game, "Options");
+    for (key, shown) in [(Key::P, "Space, P, A"), (Key::F, "P, F, A")] {
+        click_on(&mut game, "Hop");
+        tap(&mut game, key);
+        assert_eq!(game.screen().shown("Hop").as_deref(), Some(shown));
+    }
+    Ok(())
+}

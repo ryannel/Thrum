@@ -66,9 +66,14 @@ struct UpgradeKeys {
     more_damage: Button,
 }
 
-fn upgrade_cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, rules::Upgrade>) {
+fn upgrade_cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, rules::Upgrade>, players: Players<'_>) {
     let Some(open) = offer.open() else { return };
-    ui.modal("Choose an upgrade", |ui| {
+    let title = if players.count() > 1 {
+        format!("Player {}, choose an upgrade", offer.player().index() + 1)
+    } else {
+        "Choose an upgrade".to_owned()
+    };
+    ui.modal(title, |ui| {
         for upgrade in open.choices() {
             let (label, detail) = match upgrade {
                 rules::Upgrade::FasterFire => ("Faster fire", "Shorter time between shots"),

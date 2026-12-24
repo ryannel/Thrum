@@ -354,6 +354,7 @@ impl Screen {
     ) -> Result {
         for event in events {
             self.now = Duration::try_from_secs_f64(event.time).map_err(|_| probe::bad())?;
+            game.replay_hands_of(event.place.min(crate::player::SEAT_COUNT - 1));
             match &event.event {
                 Raw::Draw {
                     dt,
@@ -488,6 +489,7 @@ impl Screen {
             } else {
                 probe.unwrap_or_default()
             };
+            game.replay_hands_of(0);
             for event in events {
                 let combined = probe::with_held(event, game.screen.input.pad.raw);
                 let press = combined.as_ref().unwrap_or(event);
@@ -611,8 +613,9 @@ impl Screen {
                         &game.inputs.pause
                     }))
         {
-            game.sampler.poll_devices(&game.screen.input);
-            input.frames[0] = game.sampler.frames(&game.input_roster())[0];
+            let first = game.first_here();
+            game.sampler.poll_devices(first, &game.screen.input);
+            input.frames[first.seat()] = game.sampler.frames(&game.input_roster())[first.seat()];
         }
         if let Some(command) = game.screen.outbox.get_mut().pop_front()
             && input.frames[command.player.seat()].fresh()

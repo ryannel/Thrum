@@ -11,7 +11,8 @@ thrum check
 thrum run --mac
 ```
 
-Choose **Play alone** in the lobby. Step out of the crowd with WASD or the arrow keys.
+Choose **Play alone** in the lobby. Step out of the crowd with WASD, the arrow keys or a pad's stick.
+Somebody else can press **Start** on a second pad and [play at the same screen](together.md).
 
 ## Start a match
 
@@ -568,4 +569,4 @@ fn predicted(table: &mut TestMatch, peer: Peer) -> Result {
 }
 ```
 
-[Invite friends to a match](invites.md)
+[Play together at one screen](together.md)

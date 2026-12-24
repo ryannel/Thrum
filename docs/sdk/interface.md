@@ -223,8 +223,9 @@ fn island(scene: &mut Scene) {
 }
 ```
 
-The pause has **Resume**, **Options** and, in a window of its own, **Quit**. The options have a page for each
-part that this game and this device can really offer:
+The pause has **Resume**, **Options** and, in a window of its own, **Quit**. Where several [play
+together](together.md) it has a way home for each friend. The options have a page for each part that this game
+and this device can really offer:
 
 | Page | What is on it |
 |---|---|

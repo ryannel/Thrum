@@ -7,16 +7,26 @@ use crate::{
     rules::{Facing, Hero, Jumped, Landed, Level},
 };
 
+/// The colour each player's hero is seen in.
+const COATS: [Color; 4] = [
+    Color::WHITE,
+    Color::rgb(1.0, 0.45, 0.35),
+    Color::rgb(0.35, 1.0, 0.7),
+    Color::rgb(1.0, 1.0, 0.3),
+];
+
 pub(crate) fn level(scene: &mut Scene<Level>) {
     scene.background(Color::rgb(0.035, 0.058, 0.11));
     scene.camera(
         Camera2d::exactly(16.0, 9.0)
-            .following_my_character()
+            // Everybody who plays at this screen, up to half as wide again while they are apart.
+            .keeping_us_in_view(24.0)
             .damping(seconds(0.15))
             .inside_level()
             .dead_zone(1.5, 3.0)
             .look_ahead(seconds(0.3)),
     );
+    scene.split(Split::shared());
     scene.each_frame(animate);
     scene.each_frame(dust);
     scene.each_frame(shake_on_landing);
@@ -33,21 +43,24 @@ fn animate(
     players: Players<'_>,
     mut shown: Shown<'_, Sprite>,
 ) {
-    let Some(hero) = players.character(Player::FIRST) else {
-        return;
-    };
-    let Some((state, facing)) = heroes.get(hero) else {
-        return;
-    };
-    let mut sprite = shown.of(hero);
-    sprite.flip_x(facing.0 == Side::Left);
-    sprite.play(if !state.on_floor {
-        art::hero::AIR
-    } else if state.velocity.x != Num::ZERO {
-        art::hero::RUN
-    } else {
-        art::hero::STAND
-    });
+    for player in players.iter() {
+        let Some(hero) = players.character(player) else {
+            continue;
+        };
+        let Some((state, facing)) = heroes.get(hero) else {
+            continue;
+        };
+        let mut sprite = shown.of(hero);
+        sprite.tint(COATS[player.index() as usize]);
+        sprite.flip_x(facing.0 == Side::Left);
+        sprite.play(if !state.on_floor {
+            art::hero::AIR
+        } else if state.velocity.x != Num::ZERO {
+            art::hero::RUN
+        } else {
+            art::hero::STAND
+        });
+    }
 }
 
 #[expect(

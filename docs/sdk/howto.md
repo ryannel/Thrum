@@ -103,6 +103,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | I want to | Do this | Chapter |
 |---|---|---|
 | Let several players play one match | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
+| Let a second person join with another pad | `.local_players(LocalPlayers::up_to(2))` | [Play together at one screen](together.md) |
 | Host a match on my Mac | `thrum run --host`, then join with `thrum run --join <ticket>` | [Play the same game alone or together](multiplayer.md) |
 | Invite a friend with a code | A match service and its invite codes | [Invite friends to a match](invites.md) |
 | Run a match host with no window | `thrum serve --port 47000` | [Ship a game and host its matches](ship.md) |
@@ -133,6 +134,7 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | delta time, deltatime, frame time | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | quaternion, euler, rotation | `Angle`, `Turn` | [Numbers, time and space](numbers.md#turn-with-angle) |
 | gamepad, controller, joystick | `Pad` | [Read the player's controls](input.md#support-game-pads) |
+| couch co-op, local multiplayer, drop-in, second controller | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
 | hud, canvas, widget, menu | `Ui` | [Show a game's interface](interface.md) |
 | pause menu, settings menu, options screen, preferences, key bindings screen, accessibility | `PauseMenu`, `Options` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
 | checkbox, switch, dropdown, combo box, spinner, volume slider | `ui.toggle`, `ui.choice`, `ui.slider` | [Show a game's interface](interface.md#offer-the-games-own-options) |

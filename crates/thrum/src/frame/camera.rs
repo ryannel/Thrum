@@ -85,6 +85,33 @@ pub(crate) enum Target {
     Point,
     Character,
     Entity(Entity),
+    /// The characters of everybody who plays at this machine.
+    Us(Us),
+}
+
+/// How a camera keeps several people in view. It stands with the target, so that a camera that
+/// follows one is no larger.
+#[derive(Clone, Copy)]
+pub(crate) struct Us {
+    /// The most of the world that the view shows across.
+    pub(crate) widest: f32,
+    /// How many times wider than its own view the camera shows now.
+    spread: f32,
+}
+
+impl Us {
+    pub(crate) const fn until(widest: f32) -> Self {
+        Self {
+            widest,
+            spread: 1.0,
+        }
+    }
+}
+
+impl PartialEq for Us {
+    fn eq(&self, other: &Self) -> bool {
+        self.widest.to_bits() == other.widest.to_bits()
+    }
 }
 
 /// A camera on the 2D world, with an optional following rig.
@@ -180,6 +207,8 @@ struct Shake {
 pub(crate) struct Followed {
     pub(crate) position: [f32; 2],
     pub(crate) velocity: [f32; 2],
+    /// How far from the point the furthest of several characters is, across and up.
+    pub(crate) reach: [f32; 2],
     pub(crate) snap: bool,
 }
 
@@ -191,6 +220,7 @@ pub(crate) struct RigSnapshot {
     tracked: Option<[f32; 2]>,
     aim: Option<[f32; 2]>,
     lead: f32,
+    spread: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -294,6 +324,23 @@ impl Camera2d {
     #[must_use]
     pub const fn following_my_character(mut self) -> Self {
         self.target = Target::Character;
+        self
+    }
+
+    /// Follow everybody who plays at this machine, and show more of the world while they are far
+    /// apart: up to this many units across. For a picture that several people share. One person
+    /// alone is followed as [`following_my_character`](Self::following_my_character) does.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn arena(scene: &mut Scene) {
+    ///     scene.camera(Camera2d::fit(24.0, 14.0).keeping_us_in_view(40.0));
+    ///     scene.split(Split::shared());
+    /// }
+    /// ```
+    #[must_use]
+    pub const fn keeping_us_in_view(mut self, widest: f32) -> Self {
+        self.target = Target::Us(Us::until(widest));
         self
     }
 
@@ -561,7 +608,7 @@ impl Camera2d {
     }
 
     pub(crate) const fn follows_my_character(self) -> bool {
-        matches!(self.target, Target::Character)
+        matches!(self.target, Target::Character | Target::Us(_))
     }
 
     pub(crate) const fn follows_level(self) -> bool {
@@ -578,6 +625,7 @@ impl Camera2d {
             tracked: self.tracked,
             aim: self.aim,
             lead: self.lead,
+            spread: self.spread(),
         }
     }
 
@@ -586,6 +634,9 @@ impl Camera2d {
         self.tracked = snapshot.tracked;
         self.aim = snapshot.aim;
         self.lead = snapshot.lead;
+        if let Target::Us(us) = &mut self.target {
+            us.spread = snapshot.spread;
+        }
     }
 
     pub(crate) fn rig_edited(before: Self, after: Self) -> bool {
@@ -635,6 +686,29 @@ impl Camera2d {
             .map(|axis| if axis.is_finite() { axis } else { 0.0 })
     }
 
+    const fn spread(&self) -> f32 {
+        match self.target {
+            Target::Us(us) => us.spread,
+            _ => 1.0,
+        }
+    }
+
+    /// Widen the view, or draw it in again, until people this far from its middle are well inside.
+    fn spread_to(&mut self, reach: [f32; 2], us: Us, extent: [f32; 2], dt: f32) {
+        let (widest, last) = (us.widest, us.spread);
+        self.target = Target::Us(Us::until(widest));
+        let alone = self.half_view(extent);
+        let most = (widest / (2.0 * alone[0])).max(1.0);
+        let wanted = |axis: usize| reach[axis] / (alone[axis] * WELL_INSIDE);
+        let wanted = wanted(0).max(wanted(1)).clamp(1.0, most);
+        // Somebody who runs off is kept in the picture, and nobody waits for it to draw in.
+        let time = if wanted > last { WIDEN } else { DRAW_IN };
+        let next = last + (wanted - last) * (1.0 - (-dt.max(0.0) / time).exp());
+        let settled = (wanted - next).abs() < 1e-4;
+        let spread = if settled { wanted } else { next };
+        self.target = Target::Us(Us { widest, spread });
+    }
+
     /// Settle the unshaken rig for one picture in the rig's one order: the followed point, the
     /// lead, the dead zone, the damping, the offset and zoom, then the bounds.
     pub(crate) fn settle_rig(
@@ -652,9 +726,13 @@ impl Camera2d {
             }
         }
         let extent = extent.or(self.viewport).unwrap_or(DEFAULT_EXTENT);
-        let half = self.half_view(extent);
         let offset = self.finite_offset();
         let snap = std::mem::take(&mut self.cut) || followed.is_some_and(|point| point.snap);
+        if let Target::Us(us) = self.target {
+            let reach = followed.map_or([0.0; 2], |point| point.reach);
+            self.spread_to(reach, us, extent, if snap { f32::INFINITY } else { dt });
+        }
+        let half = self.half_view(extent);
         if let Some(point) = followed {
             let damping = self.damping.num().float();
             let follow = if damping > 0.0 {
@@ -787,7 +865,7 @@ impl Camera2d {
             Some(ease) if ease.elapsed <= 0.0 => ease.from_fit.bounds(extent),
             Some(_) => self.view_at(extent).bounds(extent),
         };
-        let zoom = clamped_zoom(self.zoom);
+        let zoom = clamped_zoom(self.zoom) / self.spread();
         (
             density * zoom,
             clip.map(|size| size.map(|axis| axis / zoom)),
@@ -797,6 +875,12 @@ impl Camera2d {
 
 /// The window a picture is assumed to fill before any screen has reported one.
 const DEFAULT_EXTENT: [f32; 2] = [1280.0, 720.0];
+
+/// The part of the view that keeps everybody: the rest is air between them and its edge.
+pub(super) const WELL_INSIDE: f32 = 0.8;
+/// The times a view takes to go most of the way out after people who part, and in again.
+pub(super) const WIDEN: f32 = 0.12;
+pub(super) const DRAW_IN: f32 = 0.6;
 
 /// How many times a second a shake changes direction.
 const TREMOR_RATE: f32 = 24.0;
@@ -942,6 +1026,7 @@ mod tests {
         let follow = |position, snap| Followed {
             position,
             velocity: [0.0; 2],
+            reach: [0.0; 2],
             snap,
         };
         settle(
@@ -974,6 +1059,7 @@ mod tests {
         let at_edge = Followed {
             position: [1.0, 10.0],
             velocity: [0.0; 2],
+            reach: [0.0; 2],
             snap: true,
         };
         settle(&mut camera, None, Some(at_edge), None, 1.0 / 60.0, 0.0);

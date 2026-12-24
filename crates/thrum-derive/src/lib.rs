@@ -208,6 +208,42 @@ fn action_constant(field: &syn::Field, name: &Ident) -> Tokens {
     }
 }
 
+/// What one action takes in a recorded frame: its name, the identity of its value, its axis bits and
+/// its action bytes.
+fn slot(field: &syn::Field, sent: bool) -> Tokens {
+    let (name, ty) = (&field.ident, &field.ty);
+    let size = if sent {
+        quote!(0, <#ty as ::thrum::Data>::MAX_ENCODED_BYTES)
+    } else {
+        quote! {
+            <#ty as ::thrum::__derive::ActionField>::AXIS_BITS,
+            <#ty as ::thrum::__derive::ActionField>::ACTION_BYTES
+        }
+    };
+    quote!((stringify!(#name), <#ty as ::thrum::Data>::SCHEMA_ID, #size))
+}
+
+/// What binds an action, and what a player's menu calls it.
+fn field_binding(
+    field: &syn::Field,
+    sources: &[String],
+    aim: &Tokens,
+    (label, holds): (String, bool),
+) -> Tokens {
+    let (name, ty) = (&field.ident, &field.ty);
+    quote! {
+        ::thrum::__derive::FieldBinding {
+            name: stringify!(#name),
+            offset: ::core::mem::offset_of!(Self, #name),
+            bindings: &[#(#sources),*],
+            aim: if <#ty as ::thrum::__derive::BoundField>::AIMS { Some(#aim) } else { None },
+            kind: <#ty as ::thrum::__derive::BoundField>::KIND,
+            label: #label,
+            holds: #holds,
+        }
+    }
+}
+
 fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let name = &input.ident;
     let fields = action_fields(input)?;
@@ -215,8 +251,8 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let mut defaults = Vec::new();
     let mut axis_bits = Vec::new();
     let mut action_bytes = Vec::new();
-    let mut action_fields = Vec::new();
-    let mut sent_fields = Vec::new();
+    let (mut action_fields, mut action_slots) = (Vec::new(), Vec::new());
+    let (mut sent_fields, mut sent_slots) = (Vec::new(), Vec::new());
     let mut wire_roles = Vec::new();
     let mut field_bindings = Vec::new();
     let mut dev_bindings = Vec::new();
@@ -242,7 +278,6 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             ));
         }
         let aim = looks::limits(name, field, sent)?;
-        let (label, holds) = action_words(name, field)?;
         if let Some(bindings) = binding.filter(|_| !sent) {
             let arguments = bindings.parse_args_with(
                 syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
@@ -285,27 +320,24 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                     &[#(#sources),*],
                 );
             });
-            field_table.push(quote! {
-                ::thrum::__derive::FieldBinding {
-                    name: stringify!(#field_name),
-                    offset: ::core::mem::offset_of!(Self, #field_name),
-                    bindings: &[#(#sources),*],
-                    aim: if <#ty as ::thrum::__derive::BoundField>::AIMS { Some(#aim) } else { None },
-                    kind: <#ty as ::thrum::__derive::BoundField>::KIND,
-                    label: #label,
-                    holds: #holds,
-                }
-            });
+            field_table.push(field_binding(
+                field,
+                &sources,
+                &aim,
+                action_words(name, field)?,
+            ));
         }
         constants.push(action_constant(field, field_name));
         defaults.push(quote!(#field_name: ::core::default::Default::default()));
         wire_roles.push(u128::from(sent));
         if sent {
             action_bytes.push(quote!(<#ty as ::thrum::Data>::MAX_ENCODED_BYTES));
+            sent_slots.push(slot(field, sent));
             sent_fields.push(field_name);
         } else {
             axis_bits.push(quote!(<#ty as ::thrum::__derive::ActionField>::AXIS_BITS));
             action_bytes.push(quote!(<#ty as ::thrum::__derive::ActionField>::ACTION_BYTES));
+            action_slots.push(slot(field, sent));
             action_fields.push(field_name);
             limits.push(aim);
         }
@@ -323,6 +355,8 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 );
                 const AXIS_BITS: usize = 0_usize #(.saturating_add(#axis_bits))*;
                 const ACTION_BYTES: usize = 0_usize #(.saturating_add(#action_bytes))*;
+                const SLOTS: &'static [(&'static str, u128, usize, usize)] =
+                    &[#(#action_slots,)* #(#sent_slots),*];
 
                 ::thrum::__derive::dev_fields! {
                     fn dev_kinds() -> &'static [(&'static str, &'static str)] {

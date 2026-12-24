@@ -176,8 +176,9 @@ In rough order, by what each does for the vision. Take one when the item before 
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
   nets and things that squash.
-- **Split screen** ([design](next/views.md)): two players on one screen, and two variants of a game side by side for a person and
-  an agent to compare.
+- **Split screen** ([design](next/views.md)): a part of the window for each player, with a camera of its own. People at one Mac
+  [share one picture](../sdk/together.md) today, and an agent [plays two versions side by
+  side](../sdk/agent.md#play-two-versions-side-by-side). A person's window with both versions is to come.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
 - **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and

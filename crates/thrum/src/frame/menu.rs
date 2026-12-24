@@ -14,6 +14,7 @@ use super::{
     actions::{self, Catch, Caught},
     input::ScreenInput,
     pad::{Device, LookSetting, Pad, source_device, source_label},
+    seats::Seats,
     ui::{Align, Glyph, Interface, Prompt, Size, Style, Ui},
     window::Window,
 };
@@ -142,6 +143,7 @@ enum Level {
 pub struct Options<'a> {
     screens: &'a Values,
     input: &'a ScreenInput,
+    seats: &'a Seats,
     interface: &'a RefCell<Interface>,
     world: &'a Resources,
     offered: Offered<'a>,
@@ -163,6 +165,7 @@ impl<'a> Options<'a> {
         Self {
             screens: context.screens,
             input: context.input,
+            seats: context.seats,
             interface: context.interface,
             world: &context.world.resources,
             offered: context.offered,
@@ -379,7 +382,8 @@ impl<'a> Options<'a> {
 
     /// Whether a player has keys or a pad here to bind.
     fn has_buttons(&self) -> bool {
-        self.input.device != Device::Touch || self.input.pad.connected()
+        let mut hands = self.input.everybody();
+        hands.any(|one| one.device != Device::Touch || one.pad.connected())
     }
 
     fn has(&self, part: OptionsPart) -> bool {
@@ -489,7 +493,8 @@ impl<'a> Options<'a> {
                     let field = rows.iter().find(|row| row.key == waiting.key);
                     if let Some(row) = field {
                         let mut remap = self.input.remap.borrow_mut();
-                        remap.bind(row.key.clone(), &row.field, device, source);
+                        let halves = self.seats.seating.halves();
+                        remap.bind(row.key.clone(), &row.field, (device, source), halves);
                     }
                     *catch = None;
                 }
