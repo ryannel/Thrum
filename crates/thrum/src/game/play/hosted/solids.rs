@@ -799,7 +799,10 @@ impl Solids {
         }
         let mut air = air(sky, start.ground.as_ref(), eye.y)?;
         if game.has_weather() {
-            air = air.with_view_volume().with_overlay_exposure_adaptation();
+            air = air
+                .with_view_volume()
+                .with_overlay_exposure_adaptation()
+                .with_overlay_state(game.sky_cover());
             seen = seen.with_overcast_adaptation()?;
         }
         Ok(SceneFrame {

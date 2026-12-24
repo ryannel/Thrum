@@ -430,6 +430,10 @@ impl Prepared {
                 .map(wgpu::Buffer::size)
                 .sum(),
         ));
+        resources.push((
+            "cloud ground light held".into(),
+            self.sun.held_light().size(),
+        ));
         if !self.weather.column_cache().is_empty() {
             resources.push((
                 "weather map column cache".into(),

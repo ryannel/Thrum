@@ -555,6 +555,15 @@ impl crate::TestGame {
             .scenes_bring(std::any::TypeId::of::<Weather>())
             || self.authority.state.resources.get::<Weather>().is_some()
     }
+
+    /// How much of the sky is covered, and by which kind of cloud. A scene with no weather is clear.
+    pub(crate) fn sky_cover(&self) -> [f32; 2] {
+        let weather = self.authority.state.resources.get::<Weather>();
+        weather.map_or([0.0; 2], |weather| {
+            let now = weather.now();
+            [now.cover, now.kind].map(Num::float)
+        })
+    }
 }
 
 /// Give the weather of a scene that opens the world's air. A restored world starts with new air.

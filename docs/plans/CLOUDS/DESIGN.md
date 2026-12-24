@@ -150,6 +150,9 @@ its columns would never leave the layer.
 - **A changed set of placed shapes ages the rows and does not refill them.** Refilling rebuilt all three windows
   whenever a cloud moved. A reset, a moved window, a jump of the Sun, a new asset lease or a capture does refill
   (`sun_path/schedule.rs`).
+- **The ground's light goes evenly from step to step of a turning sky.** A game moves coverage and type in steps of
+  1/512, because each one makes every row again. A closing gap took a fifteenth of a wall's light at each, four times a
+  second. The ground field now keeps the light it let through and goes to each step in the time the last one took.
 
 ### Light: a beam and a solved diffuse field
 

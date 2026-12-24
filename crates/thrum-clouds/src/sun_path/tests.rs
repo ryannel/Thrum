@@ -407,6 +407,54 @@ fn placed_rows_still_refill_on_lease_sun_jump_moved_window_reset_and_capture() {
 }
 
 #[test]
+fn the_ground_goes_evenly_from_step_to_step_of_a_turning_sky() {
+    let mut schedule = SunSchedule::new(schedule_profile());
+    let mut light: f32 = 1.0;
+    let mut darkest_step: f32 = 0.0;
+    // Coverage moves on by 1/512 every 14 ticks, and the ground takes a tenth less light each time.
+    for tick in 0_u16..140 {
+        let steps = tick / 14;
+        let state = State::at(
+            u64::from(tick),
+            Parameters {
+                coverage: 0.4 + f64::from(steps) / 512.0,
+                kind: 1.0,
+                wind: [0.0; 2],
+                time_scale: 1.0,
+            },
+            [0.0; 2],
+            [0.0; 2],
+            f64::from(tick) / 60.0,
+        )
+        .expect("a state");
+        let time = schedule_time(u64::from(tick), false);
+        let input = ScheduleInput {
+            time,
+            state: &state,
+            camera: [0.0; 2],
+            sun: [0.0, 1.0, 0.0],
+            cut: false,
+            deck: 1.0,
+            local_volumes: false,
+            placed: None,
+        };
+        schedule.plan(input).expect("a plan");
+        assert!(schedule.runs(3), "tick {tick}");
+        let target = 1.0 - 0.1 * f32::from(steps);
+        let before = light;
+        light += (target - light) * schedule.ground_share();
+        darkest_step = darkest_step.max(before - light);
+        // The first step has none before it to tell how long it lasts, and ends within the second.
+        if tick % 14 == 13 && steps != 1 {
+            assert!((light - target).abs() < 0.001, "tick {tick}: {light}");
+        }
+        schedule.submitted();
+    }
+    // Fourteen even parts of a tenth, and not the tenth at once.
+    assert!(darkest_step < 0.008, "{darkest_step}");
+}
+
+#[test]
 fn sun_shader_and_uniform_layout_validate() {
     let plain = format!("{}\n{}", super::SHADER, include_str!("without_placed.wgsl"));
     let shaped = super::shaped_shader();
