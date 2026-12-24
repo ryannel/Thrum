@@ -175,7 +175,8 @@ def published_external_error(name, dep, declared, exceptions, resolved):
         return f"{name}: published external dependency must use a range: {dependency}"
     elif dep["req"] != "^" + pin.removeprefix("="):
         return f"{name}: published external dependency must start at {pin}: {dependency}"
-    if pin.removeprefix("=") not in resolved:
+    # Cargo matches a version without its build metadata, as in 0.25.17+spec-1.1.0.
+    if pin.removeprefix("=") not in {version.partition("+")[0] for version in resolved}:
         return f"{name}: published external dependency must resolve to {pin}: {dependency}"
     return None
 

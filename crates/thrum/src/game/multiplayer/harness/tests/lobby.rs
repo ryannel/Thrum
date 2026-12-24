@@ -32,6 +32,14 @@ fn panel(ui: &mut Ui<'_>, draft: &mut Setup, choices: Content<'_, MapChoice>) {
 mod rules {
     use super::*;
 
+    pub(super) fn stepper() -> impl Spawn {
+        (Stepped(Num::ZERO),)
+    }
+
+    pub(super) fn step_on(stepped: &mut Stepped, step: &Step) {
+        stepped.0 += *step.go;
+    }
+
     pub(super) fn saved(checkpoint: &Checkpoint) -> RegionB {
         RegionB(checkpoint.0)
     }
@@ -156,6 +164,79 @@ fn hello_requires_the_lobby_setup_decoder_not_just_the_resource() {
         "Hello refused incompatible setup decoders before play. The matching guest confirmed Map 8 and advanced from tick {before} through tick {after} to tick {}.",
         table.peer(peer).committed_tick()
     );
+}
+
+#[derive(Actions)]
+struct Step {
+    #[bind(Keys::A_D, Pad::LEFT_STICK_X)]
+    go: Axis,
+}
+
+#[derive(Component)]
+struct Stepped(Num);
+
+#[derive(Actions)]
+struct Looks {
+    #[bind(Mouse::look_x())]
+    look: Heading,
+}
+
+fn couch(looks: bool) -> crate::TestGame {
+    let lobby = Lobby::standard().starts(RegionA(0));
+    let game = Game::new("Couch").multiplayer(Multiplayer::players(1..=2));
+    let game = game.lobby(lobby).scene(move |scene: &mut Scene<RegionA>| {
+        scene
+            .players()
+            .spawn(rules::stepper)
+            .control(rules::step_on);
+        if looks {
+            scene.camera(Camera3d::orbiting_my_character().look(Looks::LOOK));
+        }
+    });
+    let mut game = fixture_game(game).test().unwrap();
+    game.screen().key(Key::D, true);
+    game.screen().key(Key::D, false);
+    game.screen().advance(seconds(0.016)).unwrap();
+    game
+}
+
+#[test]
+fn a_second_pad_joins_in_the_lobby_and_both_play_on_from_it() {
+    let mut game = couch(false);
+    let pad = game.plug_in_pad();
+    game.screen().advance(seconds(0.016)).unwrap();
+    assert!(
+        game.screen()
+            .has_text("Press Start on a pad to play together here.")
+    );
+    for button in [Pad::START, Pad::SOUTH] {
+        game.pad(pad).press(button);
+        game.step().unwrap();
+        game.screen().advance(seconds(0.016)).unwrap();
+    }
+    assert!(game.screen().has_text("Player 1 / Keyboard"));
+    assert!(game.screen().has_text("Player 2 / Pad"));
+    assert!(!game.screen().has_text("Host"));
+    game.screen().click("Play together").unwrap();
+    for _ in 0..2 {
+        game.step().unwrap();
+        game.screen().advance(seconds(0.016)).unwrap();
+    }
+    let friend = game.players().iter().nth(1).expect("a second player");
+    game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0);
+    game.step().unwrap();
+    let character = game.character(friend).unwrap();
+    assert_eq!(game.get::<Stepped>(character).unwrap().0, num(1.0));
+}
+
+#[test]
+fn a_match_game_whose_camera_turns_with_a_look_seats_one_here_until_it_says_more() {
+    let mut game = couch(true);
+    let pad = game.plug_in_pad();
+    game.pad(pad).press(Pad::START);
+    game.step().unwrap();
+    game.screen().advance(seconds(0.016)).unwrap();
+    assert!(!game.screen().has_text("One more player?"));
 }
 
 #[test]

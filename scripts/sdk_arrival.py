@@ -78,10 +78,11 @@ class Account:
 
 @contextmanager
 def drawing(timed=False):
-    """Hold the GPU for commands that draw, beside others that do, or alone for one that is timed."""
+    """Hold the GPU for commands that draw, beside others that do, or alone for one that is timed. A lock around this
+    script is enough for both."""
     files = []
     try:
-        for name in device_lock.DEVICES if timed else ["gpu"]:
+        for name in device_lock.DEVICES if timed and not device_lock.held() else ["gpu"]:
             if name not in device_lock.held():
                 taken = device_lock.take(name, 3600, timed, device_lock.TURN if name == "gpu" else None)
                 if taken is None:
@@ -151,15 +152,20 @@ def rust_mirror(folder, address):
                         entry.size = len(value)
                         tar.addfile(entry, io.BytesIO(value.encode()))
                     listed = (rust / f"lib/rustlib/manifest-{component}").read_text()
+                    files = [line.split(":", 1)[1] for line in listed.splitlines()]
+                    for parent in sorted({str(parent) for path in files for parent in Path(inner, path).parents}):
+                        entry = tarfile.TarInfo(f"{name}/{parent}")
+                        entry.type, entry.mode = tarfile.DIRTYPE, 0o755
+                        tar.addfile(entry)
                     text("rust-installer-version", "3")
                     text("components", inner + "\n")
                     text(f"{inner}/manifest.in", listed)
-                    for line in listed.splitlines():
-                        _, path = line.split(":", 1)
+                    for path in files:
                         tar.add(rust / path, f"{name}/{inner}/{path}")
     kept = ['manifest-version = "2"', f'date = "{tomllib.loads(manifest)["date"]}"']
     for package, says in packages.items():
-        kept += [f"[pkg.{package}]", f'version = {json.dumps(says["version"])}']
+        # A package that this Mac has no use for still needs its table of targets.
+        kept += [f"[pkg.{package}]", f'version = {json.dumps(says["version"])}', f"[pkg.{package}.target]"]
         for target, what in says.get("target", {}).items():
             if target not in (COMPUTER, "*"):
                 continue

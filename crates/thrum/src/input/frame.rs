@@ -1,4 +1,7 @@
-use crate::frame::input::{DeviceInput, InputContext, ScreenInput};
+use crate::frame::{
+    input::{DeviceInput, InputContext, ScreenInput},
+    pad::FieldBinding,
+};
 
 use std::{
     any::{Any, TypeId},
@@ -14,6 +17,7 @@ use crate::{
     player::{Roster, SEAT_COUNT},
 };
 
+pub(crate) mod carry;
 #[cfg(feature = "multiplayer")]
 pub(crate) mod session;
 
@@ -161,7 +165,7 @@ pub(crate) enum OfferedFrame {
     Neutral,
 }
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum RecordedFrame {
     Sample { axes: u64, action: Vec<u8> },
     Repeat,
@@ -221,6 +225,7 @@ pub(crate) struct Map {
     pub(crate) name: &'static str,
     bits: usize,
     bytes: usize,
+    slots: &'static [(&'static str, u128, usize, usize)],
     #[cfg(feature = "multiplayer")]
     schema: u128,
     allocate: fn() -> Box<dyn MapValues>,
@@ -251,6 +256,7 @@ impl Map {
             schema: A::WIRE_SCHEMA,
             bits: A::AXIS_BITS,
             bytes: A::ACTION_BYTES,
+            slots: A::SLOTS,
             allocate: || Box::new(Values::<A>::default()),
             capture: (A::CONTEXT, A::MOUSE_LOOK),
             touch: (A::CONTEXT, A::TOUCH_CONTROLS),
@@ -389,6 +395,13 @@ impl Maps {
         self.maps.iter().map(|(map, _)| map.touch)
     }
 
+    /// Every action map's name, with its bound fields.
+    pub(crate) fn fields(&self) -> impl Iterator<Item = (&'static str, &'static [FieldBinding])> {
+        self.maps
+            .iter()
+            .map(|(map, values)| (map.name, values.bound()))
+    }
+
     pub(crate) fn aims(&self) -> impl Iterator<Item = crate::frame::aim::AimMap> {
         self.maps.iter().filter_map(|(map, _)| map.aims)
     }
@@ -520,12 +533,7 @@ impl Maps {
         if maps.next().is_some() {
             return Err(Error::invalid(&action.map, "action map name is ambiguous"));
         }
-        let edit = values.dev_control(
-            seat,
-            &action.field,
-            edit,
-            sampled.filter(|_| player == Player::FIRST),
-        )?;
+        let edit = values.dev_control(seat, &action.field, edit, sampled)?;
         Ok((map.name, map.capture.0, edit))
     }
 
@@ -663,6 +671,7 @@ trait MapValues: Send + Sync {
         sampled: Option<&ScreenInput>,
     ) -> Result<crate::dev::ActionEdit>;
 
+    fn bound(&self) -> &'static [FieldBinding];
     fn look(&self, seat: usize, field: &str) -> Option<crate::Aim>;
     fn poll_devices(&mut self, seat: usize, input: &ScreenInput, controls: Option<&dyn MapValues>);
     fn any(&self) -> &dyn Any;
@@ -672,6 +681,9 @@ trait MapValues: Send + Sync {
     fn seat_matches(&self, other: &dyn MapValues, seat: usize) -> bool;
     fn equals(&self, other: &dyn MapValues) -> bool;
     fn pack(&self, seat: usize, has_sample: bool, cursor: &mut Cursor<'_>);
+    fn pack_last(&self, seat: usize, cursor: &mut Cursor<'_>);
+    #[cfg(feature = "dev")]
+    fn unpack(&mut self, seat: usize, cursor: &mut Cursor<'_>);
     fn admit(&mut self, seat: usize, cursor: &mut Cursor<'_>, admission: Admission, bot: bool);
     fn finish_sample(&mut self);
     fn resume_samples(&mut self, authority: &dyn MapValues);
@@ -701,6 +713,10 @@ impl<A: Actions> Default for Values<A> {
 }
 
 impl<A: Actions> MapValues for Values<A> {
+    fn bound(&self) -> &'static [FieldBinding] {
+        A::FIELDS
+    }
+
     #[cfg(all(
         feature = "dev",
         feature = "ui",
@@ -818,6 +834,14 @@ impl<A: Actions> MapValues for Values<A> {
         } else {
             A::default().pack(cursor);
         }
+    }
+    fn pack_last(&self, seat: usize, cursor: &mut Cursor<'_>) {
+        self.last[seat].pack(cursor);
+    }
+    #[cfg(feature = "dev")]
+    fn unpack(&mut self, seat: usize, cursor: &mut Cursor<'_>) {
+        self.admitted[seat] = A::default();
+        self.admitted[seat].unpack(cursor);
     }
     fn admit(&mut self, seat: usize, cursor: &mut Cursor<'_>, admission: Admission, bot: bool) {
         let mut sample = A::default();

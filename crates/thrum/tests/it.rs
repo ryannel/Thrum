@@ -113,6 +113,7 @@ mod save_kept;
 mod save_level;
 mod save_profile;
 mod save_restore;
+mod together;
 mod touch_controls;
 mod unheard_names;
 mod used_by_nothing;

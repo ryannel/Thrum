@@ -93,6 +93,7 @@ pub(super) fn replace(
     next.dev_link = current.dev_link.take();
     next.screen.tool_hold = current.screen.tool_hold;
     next.screen.input.aims.carry_on(&current.screen.input.aims);
+    next.carry_seats(current);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
     next.screen.input.device = current.screen.input.device;
     next.storage.carry_on(&mut current.storage);

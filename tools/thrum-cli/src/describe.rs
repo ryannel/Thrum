@@ -596,7 +596,7 @@ mod tests {
         let reach = |id| capability(id).unwrap().reach();
         assert_eq!(reach("game_ui"), "in the SDK: `thrum docs interface`");
         assert!(reach("open_sea").starts_with("not in the SDK; engine crate thrum-water"));
-        assert_eq!(reach("split_screen"), "does not exist yet");
+        assert_eq!(reach("identity_and_schemas"), "does not exist yet");
         assert_eq!(reach("merge_checks"), "a game cannot use it");
         for row in CAPABILITIES {
             if row.level() == "sdk" {

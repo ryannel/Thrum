@@ -267,7 +267,7 @@ fn local_controls(world: &mut MatchWorld, seat: Option<usize>) -> Controls<Sampl
         && let Ok(player) = game.my_player()
     {
         if !game.authority.state.paused() {
-            game.sampler.poll_match_devices(player, &game.screen.input);
+            game.sampler.poll_devices(player, &game.screen.input);
         }
         game.screen.input.finish_tick();
     }
