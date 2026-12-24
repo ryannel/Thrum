@@ -59,6 +59,11 @@ const SDK_FIXTURE_EDGES: &[Edge] = &[
         reader: "the tool compiles that crate's engine.rs, and the one_engine test builds games with it",
     },
     Edge {
+        path: "tools/thrum-start/",
+        package: "thrum-cli",
+        reader: "the tool compiles that program's fetch.rs, and the arrival test starts the program",
+    },
+    Edge {
         path: "crates/thrum/",
         package: "thrum-cli",
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",

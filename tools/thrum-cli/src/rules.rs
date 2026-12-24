@@ -975,7 +975,7 @@ fn clippy_refusal(
     report.trim_end().to_owned().into()
 }
 
-fn sha256(text: &str) -> String {
+pub(crate) fn sha256(text: &str) -> String {
     use sha2::{Digest as _, Sha256};
     format!("{:x}", Sha256::digest(text))
 }

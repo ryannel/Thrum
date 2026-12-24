@@ -36,6 +36,8 @@ thrum-playtest = { version = "=0.1.0", path = "../../crates/thrum-playtest" }
 thrum-review = { version = "=0.1.0", path = "../../crates/thrum-review" }
 
 thrum-render = { version = "=0.1.0", path = "../../crates/thrum-render" }
+# A release's compiled engines are packed with it.
+zstd = { version = "0.13.3", default-features = false }
 
 [dev-dependencies]
 # The sound catalog's tests open a cooked store as a game's startup does.

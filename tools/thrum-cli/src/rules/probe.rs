@@ -252,9 +252,9 @@ pub(crate) fn build(
         (messages(&mut command(None)?)?, None)
     };
     let mut links = BTreeSet::new();
-    if let Some(set) = cargo.engine_set(None, Stage::Making)? {
-        links.extend(set.searches());
-    }
+    let set = cargo.engine_set(None, Stage::Making)?;
+    links.extend(set.iter().flat_map(Set::searches));
+    crate::editor::learn(cargo, set.as_ref(), &artifacts);
     let mut library = extra;
     for artifact in &artifacts {
         if artifact["reason"] == "build-script-executed" {

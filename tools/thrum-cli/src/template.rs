@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path},
 };
 
-use crate::source::{COMPILER, GAME_CRATE, PACKAGED, VERSION, dependency};
+use crate::source::{COMPILER, GAME_CRATE, VERSION, dependency};
 
 type TemplateFile = (&'static str, &'static [u8]);
 
@@ -142,7 +142,7 @@ const MULTIPLAYER: &[TemplateFile] = &[
     file!("2d", "assets/ship/ship.png", "assets/ship/ship.png"),
 ];
 
-pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> Result<(), String> {
+pub(crate) fn create(folder: &Path, template: &str) -> Result<(), String> {
     let Some(Component::Normal(name)) = folder.components().next_back() else {
         return Err("give the new game folder a Cargo package name".to_owned());
     };
@@ -156,14 +156,8 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
         })
         .ok_or("give the new game folder a Cargo package name")?;
     let crate_name = name.replace('-', "_");
-    let (engine, locked) = if PACKAGED == "yes" {
-        let registry = registry.map_or_else(String::new, |name| format!(", registry = {name:?}"));
-        let engine = format!("{GAME_CRATE} = {{ version = \"={VERSION}\"{registry} }}");
-        (engine, None)
-    } else {
-        let (engine, source) = dependency();
-        (engine, Some(lock_file(name, &source)))
-    };
+    let (engine, source) = dependency();
+    let locked = lock_file(name, &source);
     let manifest = format!(
         "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n\n[dependencies]\n{engine}\n"
     );
@@ -193,18 +187,20 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
             }
         }
         put(folder, "Cargo.toml", manifest.as_bytes())?;
-        if let Some(locked) = locked {
-            put(folder, "Cargo.lock", locked.as_bytes())?;
-        }
+        put(folder, "Cargo.lock", locked.as_bytes())?;
         put(folder, "src/main.rs", entry.as_bytes())?;
         put(folder, "tests/game.rs", test.as_bytes())?;
         let toolchain = format!(
             "# The Rust this version of Thrum is tested with. rustup downloads it if it is missing.\n\
              [toolchain]\nchannel = {COMPILER:?}\nprofile = \"minimal\"\n\
-             components = [\"clippy\", \"rustfmt\"]\n"
+             components = [\"clippy\", \"rustfmt\", \"rust-src\"]\n"
         );
         put(folder, "rust-toolchain.toml", toolchain.as_bytes())?;
-        put(folder, ".gitignore", b"/target/\n/export/\n")?;
+        put(
+            folder,
+            ".gitignore",
+            b"/target/\n/export/\n/rust-project.json\n",
+        )?;
         put(
             folder,
             "AGENTS.md",

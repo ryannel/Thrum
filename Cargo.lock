@@ -3760,6 +3760,7 @@ dependencies = [
  "thrum-render",
  "thrum-review",
  "thrum-test-support",
+ "zstd",
 ]
 
 [[package]]

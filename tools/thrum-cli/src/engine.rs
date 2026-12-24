@@ -7,6 +7,9 @@
 //! On a Mac the set also gets the library and the program that a running game reloads into. Both are
 //! linked from its crates, once.
 
+mod fetch;
+pub(crate) mod parts;
+pub(crate) mod release;
 mod set;
 
 use std::{
@@ -14,7 +17,7 @@ use std::{
     ffi::OsString,
     fs::{self, File},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
     sync::{Mutex, PoisonError},
 };
 
@@ -33,8 +36,10 @@ pub(crate) struct Settings {
     cargo_home: Option<PathBuf>,
     /// Where a compiler given by name alone is found.
     path: Option<OsString>,
-    /// Variables that say where the compiled engine is kept.
+    /// Variables that say where the compiled engine is kept, and whether it is compiled here.
     places: Vec<(OsString, OsString)>,
+    /// The program that started this one, which starts the tool of whichever version a game names.
+    launcher: Option<PathBuf>,
 }
 
 impl Settings {
@@ -61,21 +66,35 @@ impl Settings {
             wrapper: var("RUSTC_WRAPPER").or_else(|| var("CARGO_BUILD_RUSTC_WRAPPER")),
             cargo_home: cargo_home.map(Path::to_owned),
             path: var("PATH"),
-            places: ["THRUM_HOME", "HOME", "USERPROFILE"]
+            places: ["THRUM_HOME", "HOME", "USERPROFILE", set::BUILD]
                 .into_iter()
                 .filter_map(|name| Some((name.into(), var(name)?)))
                 .collect(),
+            launcher: var("THRUM_LAUNCHER").map(PathBuf::from),
         }
+    }
+
+    /// The program to start for another run of this tool.
+    pub(crate) fn started_as(&self) -> Result<PathBuf> {
+        let launcher = self.launcher.clone().map(Ok);
+        Ok(launcher.unwrap_or_else(std::env::current_exe)?)
     }
 
     /// The folder of everything that serves every game: `THRUM_HOME`, or `.thrum` in the person's.
     pub(crate) fn home(&self) -> Result<PathBuf> {
-        let variable = |name: &str| {
-            let mut places = self.places.iter();
-            let place = places.find(|(place, _)| place == name);
-            place.map(|(_, value)| value.clone())
-        };
-        Ok(set::home(variable)?)
+        Ok(release::home(|name| self.place(name).cloned())?)
+    }
+
+    /// Whether somebody asked for a released engine to be compiled on this computer.
+    pub(crate) fn compiles_here(&self) -> bool {
+        self.place(set::BUILD)
+            .is_some_and(|asked| asked == "source")
+    }
+
+    fn place(&self, name: &str) -> Option<&OsString> {
+        let mut places = self.places.iter();
+        let place = places.find(|(place, _)| place == name);
+        place.map(|(_, value)| value)
     }
 
     /// The folder of the tool's own programs, which macOS then scans once for all games.
@@ -215,7 +234,18 @@ impl Cargo<'_> {
             return Ok(None);
         };
         let fit = self.fit(target, stage)?;
-        Ok(Some(stages::time("engine_ms", || checkout.set(&fit))?))
+        stages::time("engine_ms", || {
+            parts::arrive(&checkout, &fit)?;
+            Ok(Some(checkout.set(&fit)?))
+        })
+    }
+
+    /// The engine that a game in development on this computer had last, without compiling anything.
+    pub(crate) fn engine_here(&self) -> Result<Option<Set>> {
+        let Some(checkout) = self.engine_source()? else {
+            return Ok(None);
+        };
+        Ok(checkout.latest(&self.fit(None, Stage::Making)?))
     }
 
     /// What the engine has to agree with a build of this game about.
@@ -236,6 +266,7 @@ impl Cargo<'_> {
             wrapper: self.engine.wrapper(self.directory),
             home: self.engine.home()?,
             shows: true,
+            here: self.engine.compiles_here(),
         })
     }
 
@@ -252,7 +283,7 @@ impl Cargo<'_> {
         let target = Path::new(target.ok_or("Cargo metadata omitted target_directory")?);
         let work = target.join("thrum-sound");
         let folder = work.join("sound");
-        let checkout = Checkout::around(&root.join("crates/sdk"))?;
+        let checkout = Checkout::around(&root.join("crates/sdk"), &self.engine.home()?)?;
         checkout.sound(&self.fit(Some(PAGE), stage)?, &work, &folder)?;
         Ok(folder)
     }
@@ -265,7 +296,7 @@ impl Cargo<'_> {
         }
         let manifest = Path::new(engine["manifest_path"].as_str().unwrap_or_default());
         let package = manifest.parent().unwrap_or(manifest);
-        Ok(Some(Checkout::around(package)?))
+        Ok(Some(Checkout::around(package, &self.engine.home()?)?))
     }
 
     /// The compiler's name for this computer.
@@ -287,6 +318,25 @@ impl Cargo<'_> {
         said.insert(key, says.clone());
         Ok(says)
     }
+}
+
+/// Start this tool again behind the command, to do what nobody has to wait for. It goes on when the
+/// terminal is closed or the command is stopped.
+pub(crate) fn behind(tool: &Path, words: &[&str], folder: &Path) -> Result<()> {
+    let mut command = Command::new(tool);
+    command
+        .args(words)
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        command.process_group(0);
+    }
+    command.spawn()?;
+    Ok(())
 }
 
 /// Make a file that every game uses, unless it is there. `make` writes it at the path it is given.

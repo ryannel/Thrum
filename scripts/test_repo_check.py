@@ -400,15 +400,17 @@ class RepositoryChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             (root / "Cargo.toml").write_text("[workspace.package]\nversion = '0.2.0'\n")
-            apart = root / repo_check.APART
-            apart.parent.mkdir(parents=True)
             metadata = {"workspace_members": [], "packages": []}
-            apart.write_text("[package]\nname = 'thrum'\nversion = '0.2.0'\n[workspace]\n")
-            self.assertEqual(repo_check.check_manifest_inventory(root, metadata), [])
-            apart.write_text("[package]\nname = 'thrum'\nversion = '0.1.0'\n[dependencies]\nlog = '1'\n")
-            errors = repo_check.check_manifest_inventory(root, metadata)
-            self.assertEqual(len(errors), 2)
-            self.assertIn("version must be the engine's, 0.2.0", errors[0])
+            for name in repo_check.APART:
+                apart = root / name
+                apart.parent.mkdir(parents=True)
+                apart.write_text("[package]\nname = 'thrum'\nversion = '0.2.0'\n[workspace]\n")
+                self.assertEqual(repo_check.check_manifest_inventory(root, metadata), [])
+                apart.write_text("[package]\nname = 'thrum'\nversion = '0.1.0'\n[dependencies]\nlog = '1'\n")
+                errors = repo_check.check_manifest_inventory(root, metadata)
+                self.assertEqual(len(errors), 2)
+                self.assertIn("version must be the engine's, 0.2.0", errors[0])
+                apart.unlink()
 
     def test_long_test_must_sit_in_a_listed_binary_that_holds_only_long_tests(self):
         with tempfile.TemporaryDirectory() as directory:
