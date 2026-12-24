@@ -46,6 +46,7 @@ impl ReadOnly for Workers {}
 /// another size with [`sized`](Self::sized) and other layers with [`on`](Self::on).
 /// ```
 /// use thrum::prelude::*;
+/// const GROUND: Layer = Layer::new("ground");
 /// fn fill(walkable: Walkable3d, mut entities: Entities, mut random: Random) {
 ///     for _ in 0..20 {
 ///         let place = walkable.somewhere(Vec3::ZERO, 12, &mut random);
@@ -57,7 +58,7 @@ impl ReadOnly for Workers {}
 ///     }
 /// }
 /// fn square(scene: &mut Scene) {
-///     scene.ground(Ground::flat());
+///     scene.ground(Ground::flat().on(GROUND));
 ///     scene.on_enter(fill);
 ///     scene.rules(walkers3d::step);
 /// }

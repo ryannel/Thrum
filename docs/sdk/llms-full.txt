@@ -4352,6 +4352,7 @@ fn yard(scene: &mut Scene) {
   collider's. He takes the way his body fits through, so somebody larger may have to go round.
 - **To choose what is ground and wall,** name the layers: `Walker3d::new().on((GROUND, GLASS))`. Without it every solid
   piece counts, unseen boxes too.
+- **He falls through the ground?** `Ground::flat()` is only drawn until it has a layer: `Ground::flat().on(GROUND)`.
 - `walker.velocity()` with `going()` tells what draws him whether he stands, walks or runs.
 
 ## A square with two hundred people
@@ -30753,6 +30754,7 @@ It answers for the scene's first sort of walker, or for one of 0.35 by 1.8 m on 
 another size with [`sized`](Self::sized) and other layers with [`on`](Self::on).
 ```rust
 use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
 fn fill(walkable: Walkable3d, mut entities: Entities, mut random: Random) {
     for _ in 0..20 {
         let place = walkable.somewhere(Vec3::ZERO, 12, &mut random);
@@ -30764,7 +30766,7 @@ fn fill(walkable: Walkable3d, mut entities: Entities, mut random: Random) {
     }
 }
 fn square(scene: &mut Scene) {
-    scene.ground(Ground::flat());
+    scene.ground(Ground::flat().on(GROUND));
     scene.on_enter(fill);
     scene.rules(walkers3d::step);
 }
@@ -30855,6 +30857,7 @@ An order stands until another is given. The same word again is the same order, a
 moves, so a rule gives its orders every tick.
 ```rust
 use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
 #[derive(Component)] struct Guard;
 fn post(mut entities: Entities) {
     entities.spawn((
@@ -30870,7 +30873,7 @@ fn guard(mut guards: Query<&mut Walker3d, With<Guard>>) {
     }
 }
 fn yard(scene: &mut Scene) {
-    scene.ground(Ground::flat());
+    scene.ground(Ground::flat().on(GROUND));
     scene.on_enter(post);
     scene.rules((guard, walkers3d::step));
 }
@@ -31346,11 +31349,12 @@ everybody and moves them. A rule before it reads how orders went a tick ago, and
 sees where people are now.
 ```rust
 use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
 fn orders(mut walkers: Query<&mut Walker3d>) {
     for walker in &mut walkers { walker.walk_to(vec3(3, 0, 0)); }
 }
 fn yard(scene: &mut Scene) {
-    scene.ground(Ground::flat());
+    scene.ground(Ground::flat().on(GROUND));
     scene.rules((orders, walkers3d::step, physics3d::step));
 }
 Game::new("Yard").scene(yard).test().unwrap().step().unwrap();

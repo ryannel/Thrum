@@ -77,6 +77,7 @@ pub enum Going {
 /// moves, so a rule gives its orders every tick.
 /// ```
 /// use thrum::prelude::*;
+/// const GROUND: Layer = Layer::new("ground");
 /// #[derive(Component)] struct Guard;
 /// fn post(mut entities: Entities) {
 ///     entities.spawn((
@@ -92,7 +93,7 @@ pub enum Going {
 ///     }
 /// }
 /// fn yard(scene: &mut Scene) {
-///     scene.ground(Ground::flat());
+///     scene.ground(Ground::flat().on(GROUND));
 ///     scene.on_enter(post);
 ///     scene.rules((guard, walkers3d::step));
 /// }
@@ -435,11 +436,12 @@ impl Walkers3d {
 /// sees where people are now.
 /// ```
 /// use thrum::prelude::*;
+/// const GROUND: Layer = Layer::new("ground");
 /// fn orders(mut walkers: Query<&mut Walker3d>) {
 ///     for walker in &mut walkers { walker.walk_to(vec3(3, 0, 0)); }
 /// }
 /// fn yard(scene: &mut Scene) {
-///     scene.ground(Ground::flat());
+///     scene.ground(Ground::flat().on(GROUND));
 ///     scene.rules((orders, walkers3d::step, physics3d::step));
 /// }
 /// Game::new("Yard").scene(yard).test().unwrap().step().unwrap();

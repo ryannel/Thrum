@@ -67,6 +67,7 @@ fn yard(scene: &mut Scene) {
   collider's. He takes the way his body fits through, so somebody larger may have to go round.
 - **To choose what is ground and wall,** name the layers: `Walker3d::new().on((GROUND, GLASS))`. Without it every solid
   piece counts, unseen boxes too.
+- **He falls through the ground?** `Ground::flat()` is only drawn until it has a layer: `Ground::flat().on(GROUND)`.
 - `walker.velocity()` with `going()` tells what draws him whether he stands, walks or runs.
 
 ## A square with two hundred people
