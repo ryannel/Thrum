@@ -6,7 +6,9 @@ mod rules;
 use thrum::prelude::*;
 
 pub fn game() -> Game {
-    Game::new("Starboard").add(rules_module!(crate::rules)).scene(play)
+    Game::new("Starboard")
+        .add(rules_module!(crate::rules))
+        .scene(play)
 }
 
 fn play(scene: &mut Scene) {

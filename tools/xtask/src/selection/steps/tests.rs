@@ -199,6 +199,20 @@ fn step_selection_reads_the_registered_rule_packages() {
 }
 
 #[test]
+fn a_check_of_the_engine_steps_the_worlds_whose_timelines_are_kept() {
+    let tested = |path: &str| {
+        let selection = chosen(&[path]);
+        selection.packages.expect("a change with an owner")
+    };
+    let world = tested("crates/thrum/src/scene.rs");
+    for game in ["bodies3d-sdk", "course-3d", "crowd-sdk", "walkers3d-sdk"] {
+        assert!(world.contains(game), "{game} is not in {world:?}");
+    }
+    assert!(tested("crates/thrum-dynamics3d/src/lib.rs").contains("bodies3d-sdk"));
+    assert!(!tested("crates/thrum-cook/src/lib.rs").contains("bodies3d-sdk"));
+}
+
+#[test]
 fn a_guard_follows_only_the_features_it_builds_with() {
     for path in [
         "crates/thrum-render/src/lib.rs",
