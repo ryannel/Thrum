@@ -7,7 +7,6 @@
 use std::sync::Arc;
 
 use glam::Vec3;
-use thrum_render::contribution::SunCasterVolume;
 
 use crate::FoliageStagingStats;
 use crate::foliage::{
@@ -15,6 +14,7 @@ use crate::foliage::{
     select_octahedral_triangle,
 };
 
+use super::casts::plant_mark;
 use super::impostor::{ImpostorCaster, ImpostorInstanceGpu, impostor_role};
 use super::select::{StageView, TierFrame};
 use super::spatial::{PreparedPlant, QueryParams, SparseBoolSet, SparsePlantHistory, SpatialIndex};
@@ -48,9 +48,6 @@ struct GeometryMainKey {
     has_history: bool,
     retained_gen: u64,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct ReceiversKey(Option<SunCasterVolume>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct SecondaryViewKey {
@@ -89,6 +86,8 @@ pub(in crate::draw) struct GeometryMainOutcome {
     pub(in crate::draw) caster_count: u32,
     pub(in crate::draw) fading: u32,
     pub(in crate::draw) whole_drops: u32,
+    /// Tells one set of Sun casters from another.
+    pub(in crate::draw) casters: u64,
 }
 
 /// Result of staging an impostor batch's main and Sun-caster views.
@@ -100,6 +99,8 @@ pub(in crate::draw) struct ImpostorMainOutcome {
     pub(in crate::draw) shadow_count: u32,
     pub(in crate::draw) transition_count: u64,
     pub(in crate::draw) whole_drops: u32,
+    /// Tells one set of Sun casters from another.
+    pub(in crate::draw) casters: u64,
 }
 
 struct SecondaryGeometrySlot {
@@ -141,7 +142,6 @@ pub(in crate::draw) struct GeometryStageState {
     main_pending: SparsePlantHistory,
     main_staged_key: Option<GeometryMainKey>,
     main_uploaded_key: Option<GeometryMainKey>,
-    main_receivers_key: Option<ReceiversKey>,
     main_uploaded: Vec<Instance>,
     main_buffer_initialized: bool,
     main_staged_dirty: bool,
@@ -149,6 +149,7 @@ pub(in crate::draw) struct GeometryStageState {
     main_caster_count: u32,
     main_fading: u32,
     main_whole_drops: u32,
+    casters: u64,
     pub(in crate::draw) caster_boxes: Vec<Caster>,
     caster_indices: Vec<u32>,
     visited_this_frame: SparseBoolSet,
@@ -180,7 +181,6 @@ impl GeometryStageState {
             main_pending: SparsePlantHistory::new(len),
             main_staged_key: None,
             main_uploaded_key: None,
-            main_receivers_key: None,
             main_uploaded: Vec::new(),
             main_buffer_initialized: false,
             main_staged_dirty: false,
@@ -188,6 +188,7 @@ impl GeometryStageState {
             main_caster_count: 0,
             main_fading: 0,
             main_whole_drops: 0,
+            casters: 0,
             caster_boxes: Vec::new(),
             caster_indices: Vec::new(),
             visited_this_frame: SparseBoolSet::new(len),
@@ -230,7 +231,6 @@ impl GeometryStageState {
         view: StageView<'_>,
         cell_visible: bool,
         has_history: bool,
-        receivers: Option<&SunCasterVolume>,
         stats: &mut FoliageStagingStats,
     ) -> GeometryMainOutcome {
         self.visited_this_frame.clear();
@@ -242,27 +242,15 @@ impl GeometryStageState {
             has_history,
             retained_gen: self.main_retained.generation(),
         };
-        let rkey = ReceiversKey(receivers.copied());
 
         if self.main_staged_key == Some(key) && self.main_uploaded_key == Some(key) {
-            if self.main_receivers_key != Some(rkey) {
-                let n = self.caster_boxes.len() as u64;
-                stats.sun_entry_visits += n;
-                stats.plants_tested += n;
-                for (&idx_u32, caster) in self.caster_indices.iter().zip(&mut self.caster_boxes) {
-                    if self.visited_this_frame.insert(idx_u32 as usize) {
-                        stats.distinct_entries_visited += 1;
-                    }
-                    *caster = caster.with_receivers(receivers);
-                }
-                self.main_receivers_key = Some(rkey);
-            }
             return GeometryMainOutcome {
                 write_buffer: false,
                 visible_count: self.main_visible_count,
                 caster_count: self.main_caster_count,
                 fading: self.main_fading,
                 whole_drops: self.main_whole_drops,
+                casters: self.casters,
             };
         }
 
@@ -302,6 +290,7 @@ impl GeometryStageState {
 
         let mut fading = 0_u32;
         let mut whole_drops = 0_u32;
+        let mut casters = 0_u64;
 
         for &idx_u32 in &self.scratch_candidates {
             let i = idx_u32 as usize;
@@ -330,8 +319,8 @@ impl GeometryStageState {
             };
             let instance =
                 Instance::from_prepared(&self.prepared[i], corresponds, cover, previous_sink);
-            let caster = Caster::new(plant_box, view.tiers.index.crown_m(self.tiers[i]))
-                .with_receivers(receivers);
+            let caster = Caster::new(plant_box, view.tiers.index.crown_m(self.tiers[i]));
+            casters = casters.wrapping_add(plant_mark(idx_u32, cover, 0));
             if in_view {
                 self.main_pending.draw(i, cover);
                 fading += u32::from(cover.terminal_fading());
@@ -388,7 +377,7 @@ impl GeometryStageState {
         std::mem::swap(&mut self.scratch_caster_indices, &mut self.caster_indices);
         self.main_staged_key = Some(key);
         self.main_uploaded_key = Some(key);
-        self.main_receivers_key = Some(rkey);
+        self.casters = casters;
         self.main_staged_dirty = true;
         self.main_visible_count = visible_count;
         self.main_caster_count = caster_count;
@@ -401,6 +390,7 @@ impl GeometryStageState {
             caster_count,
             fading,
             whole_drops,
+            casters,
         }
     }
 
@@ -592,7 +582,6 @@ pub(in crate::draw) struct ImpostorStageState {
     main_uploaded_key: Option<ImpostorMainKey>,
     shadow_staged_key: Option<ImpostorShadowKey>,
     shadow_uploaded_key: Option<ImpostorShadowKey>,
-    shadow_receivers_key: Option<ReceiversKey>,
     main_uploaded: Vec<ImpostorInstanceGpu>,
     shadow_uploaded: Vec<ImpostorInstanceGpu>,
     main_buffer_initialized: bool,
@@ -602,6 +591,7 @@ pub(in crate::draw) struct ImpostorStageState {
     shadow_count: u32,
     main_transition: u64,
     main_whole_drops: u32,
+    casters: u64,
     /// Cached `(entry_index, cover)` for each staged Sun caster so a Sun-only direction change
     /// re-stages `shadow_instances` without touching main instances or non-casters.
     cached_caster_entries: Vec<(u32, Cover)>,
@@ -635,7 +625,6 @@ impl ImpostorStageState {
             main_uploaded_key: None,
             shadow_staged_key: None,
             shadow_uploaded_key: None,
-            shadow_receivers_key: None,
             main_uploaded: Vec::new(),
             shadow_uploaded: Vec::new(),
             main_buffer_initialized: false,
@@ -645,6 +634,7 @@ impl ImpostorStageState {
             shadow_count: 0,
             main_transition: 0,
             main_whole_drops: 0,
+            casters: 0,
             cached_caster_entries: Vec::new(),
             shadow_boxes: Vec::new(),
             visited_this_frame: SparseBoolSet::new(len),
@@ -717,7 +707,6 @@ impl ImpostorStageState {
         has_history: bool,
         coarse_for_geometry: bool,
         toward_sun: [f32; 3],
-        receivers: Option<&SunCasterVolume>,
         tiers: TierFrame<'_>,
         stats: &mut FoliageStagingStats,
     ) -> ImpostorMainOutcome {
@@ -742,7 +731,6 @@ impl ImpostorStageState {
             coarse_for_geometry,
             toward_sun: toward_sun.map(f32::to_bits),
         };
-        let rkey = ReceiversKey(receivers.copied());
 
         let main_clean =
             self.main_staged_key == Some(main_key) && self.main_uploaded_key == Some(main_key);
@@ -750,22 +738,6 @@ impl ImpostorStageState {
             && self.shadow_uploaded_key == Some(shadow_key);
 
         if main_clean && shadow_clean {
-            if self.shadow_receivers_key != Some(rkey) {
-                let n = self.shadow_boxes.len() as u64;
-                stats.sun_entry_visits += n;
-                stats.plants_tested += n;
-                for (&(idx_u32, _), box_entry) in self
-                    .cached_caster_entries
-                    .iter()
-                    .zip(&mut self.shadow_boxes)
-                {
-                    if self.visited_this_frame.insert(idx_u32 as usize) {
-                        stats.distinct_entries_visited += 1;
-                    }
-                    box_entry.caster = box_entry.caster.with_receivers(receivers);
-                }
-                self.shadow_receivers_key = Some(rkey);
-            }
             return ImpostorMainOutcome {
                 write_main: false,
                 write_shadow: false,
@@ -773,6 +745,7 @@ impl ImpostorStageState {
                 shadow_count: self.shadow_count,
                 transition_count: self.main_transition,
                 whole_drops: self.main_whole_drops,
+                casters: self.casters,
             };
         }
 
@@ -792,15 +765,6 @@ impl ImpostorStageState {
                     false,
                     cover,
                 ));
-            }
-            if self.shadow_receivers_key != Some(rkey) {
-                let box_n = self.shadow_boxes.len() as u64;
-                stats.sun_entry_visits += box_n;
-                stats.plants_tested += box_n;
-                for box_entry in &mut self.shadow_boxes {
-                    box_entry.caster = box_entry.caster.with_receivers(receivers);
-                }
-                self.shadow_receivers_key = Some(rkey);
             }
             let write_shadow = if self.shadow_buffer_initialized {
                 let eq = slices_equal_counted(
@@ -829,6 +793,7 @@ impl ImpostorStageState {
                 shadow_count: self.shadow_count,
                 transition_count: self.main_transition,
                 whole_drops: self.main_whole_drops,
+                casters: self.casters,
             };
         }
 
@@ -866,6 +831,7 @@ impl ImpostorStageState {
 
         let mut transition_count = 0_u64;
         let mut whole_drops = 0_u32;
+        let mut casters = 0_u64;
 
         for &idx_u32 in &self.scratch_candidates {
             let i = idx_u32 as usize;
@@ -885,12 +851,14 @@ impl ImpostorStageState {
             let p_box = base_box.expanded([pad, 0.0, pad]).unwrap_or(base_box);
             if role.casts {
                 stats.sun_entry_visits += 1;
+                let partner = self.geometry_casts_plant.get(i).copied().unwrap_or(false);
                 self.scratch_boxes.push(ImpostorCaster {
-                    caster: Caster::new(Some(p_box), tiers.index.crown_m(self.tiers[i]))
-                        .with_receivers(receivers),
+                    caster: Caster::new(Some(p_box), tiers.index.crown_m(self.tiers[i])),
                     coarse: role.coarse,
-                    partner: self.geometry_casts_plant.get(i).copied().unwrap_or(false),
+                    partner,
                 });
+                let kind = u32::from(role.coarse) << 1 | u32::from(partner);
+                casters = casters.wrapping_add(plant_mark(idx_u32, cover, kind));
                 self.cached_caster_entries.push((idx_u32, cover));
                 self.scratch_shadow
                     .push(self.build_instance(i, toward_sun, false, cover));
@@ -967,7 +935,7 @@ impl ImpostorStageState {
         self.main_uploaded_key = Some(main_key);
         self.shadow_staged_key = Some(shadow_key);
         self.shadow_uploaded_key = Some(shadow_key);
-        self.shadow_receivers_key = Some(rkey);
+        self.casters = casters;
         self.main_staged_dirty = true;
 
         ImpostorMainOutcome {
@@ -977,6 +945,7 @@ impl ImpostorStageState {
             shadow_count: self.shadow_count,
             transition_count,
             whole_drops,
+            casters,
         }
     }
 

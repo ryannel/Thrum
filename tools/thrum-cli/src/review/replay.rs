@@ -203,7 +203,7 @@ impl Replayer<'_> {
             &command,
             None,
             self.environment,
-            |cargo, path| launch::agent_game(cargo, &command, path),
+            |cargo, path| launch::agent_game(cargo, &command, path, &self.environment.browser),
         )?;
         game.wait_for_link()?;
         let mut replay = Replay {

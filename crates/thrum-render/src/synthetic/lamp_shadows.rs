@@ -292,6 +292,11 @@ impl LampShadows {
         self.settings.commit()
     }
 
+    /// What a contribution's pipelines need to draw on the faces round a lamp, where faces are drawn.
+    pub(super) fn faces(&self) -> Option<crate::contribution::SceneShadowSurface<'_>> {
+        self.drawn().map(drawn::Drawn::surface)
+    }
+
     fn drawn(&self) -> Option<&drawn::Drawn> {
         match &self.source {
             Source::Traced(_) => None,

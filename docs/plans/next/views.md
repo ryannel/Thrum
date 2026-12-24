@@ -10,6 +10,9 @@ is in `thrum-render/src`.
 
 Up to four people play on one Mac or page by the rules of [a match](../../sdk/multiplayer.md), each with a camera.
 
+[Play together](../../sdk/together.md) is what is built: they share one picture, whatever the scene says. The parts of the
+window below are not.
+
 ```rust
 use thrum::prelude::*;
 
@@ -150,25 +153,11 @@ fn guard_room(mut entities: Entities) {
 
 ## Play two versions side by side
 
-*A section of [the agent chapter](../../sdk/agent.md).* `start` takes a second side:
-
-| `beside` | What the second side is |
-| --- | --- |
-| `{"set":{"feel.jump_speed":16}}` | The same game with other settings |
-| `{"source":"HEAD"}` | The game as it was at that commit, beside the files as they are now |
-| `{"take":"baseline"}` | A recorded turn, played again by the rules it was made with |
-
-From then on `time`, `reload`, `input` and `picture` go to both, and neither side starts a tick before the other has
-finished the last. `picture` answers with one image of the two and their names. Tools that read take `"side":"a"` or
-`"b"`. Name what matters with `"watch":{"resource":"Climb"}`, and `status` says at which tick the two first differed.
-
-**To see what an edit did to a turn you recorded,** change the rule and `start` with the take beside. The first side
-begins in the take's world and is given the take's inputs, under the new rules. The answer names what they cannot take
-over, such as an action that has gone. Your own `input` then goes to the first side alone. For two takes:
-`{"take":"lighter","beside":{"take":"baseline"}}`.
+An agent has this now: `start` with `beside`, in [the agent chapter](../../sdk/agent.md#play-two-versions-side-by-side),
+and *Play beside* on the tools page's **Review** tab. A person at a window has this to come:
 
 `thrum run --beside 'feel.jump_speed=16'` gives a person one window with both games, and every key works both. **Tab**
-gives the controls to one side and back. On the tools page's **Review** tab, *Play beside* does it with an open take.
+gives the controls to one side and back.
 
 # Part 2. The build
 
@@ -177,10 +166,10 @@ gives the controls to one side and back. On the tools page's **Review** tab, *Pl
 | Fact | Where |
 | --- | --- |
 | The rules have four seats. A `ScreenState` is one person's | `thrum/src/game.rs:1640`, `thrum/src/frame.rs:991` |
-| Only the first pad is read | `thrum-app/src/gamepad.rs:91`, `thrum/src/game/play/web.rs:667` |
+| Every pad is read, and each person has their own. All of them share one `ScreenState` | `thrum/src/game/seating.rs`, `thrum/src/game/seating/hands.rs` |
 | A link is a seat, and a machine predicts one stay | `thrum-network/src/session/client.rs:349` |
-| `PreparedSynthetic` mixes scene and camera. Every texture exists twice, for two frames | `synthetic.rs:523`, `:2224` |
-| Ten Sun layers round the camera, radius 4 m to 2,048 m, the first three drawn four times | `synthetic/shadow.rs:71` |
+| `PreparedSynthetic` mixes scene and camera. Every texture but the Sun's maps exists twice, for two frames | `synthetic.rs:523`, `:2224` |
+| Ten Sun layers round the camera, radius 4 m to 2,048 m, the first three drawn four times. They are kept from picture to picture, and only what changed in them is drawn | `synthetic/shadow.rs`, `synthetic/shadow/kept.rs` |
 | A row's past counts only if the picture before this one wrote it | `synthetic.wgsl:81` |
 
 ## What it costs, measured
@@ -198,7 +187,7 @@ M3 Max, 24 December 2026, release build, off-screen, the standard look with rays
 - **Sharing gives back 1 to 3 ms of 15 to 21, and mostly memory.** Probes would add 0.4 to 0.8 at 8 and 30 m (below).
   The Sun's maps cost 0.6.
 - **Four quarters cost 1.6 to 2.3 whole views.** Any view takes the processor 2.2 to 3.6 ms. One whole view holds 1.23
-  GB and a half 0.97 more, and 671 MB of each is Sun maps. In 2D a half took 0.16 ms, with 5,000 moving circles.
+  GB and a half 0.97 more, and 671 MB of each was Sun maps, which now hold 212. In 2D a half took 0.16 ms, with 5,000 moving circles.
 
 Two people 8 m apart, drawn at two thirds of the screen's size. In brackets without bounced light and reflections:
 
@@ -229,7 +218,7 @@ water, then clouds. A scene with an effect that serves one view shows a shared p
 
 **Scratch textures belong to nobody.** Depth, scene colour and bloom do not outlive a view's passes, so views of one
 size use one set in turn, and so do both frames in flight. With the Sun's maps once, two half views that stand together
-should hold about 0.8 GB, and up to 1.0 when they part. The GPU may then overlap less: time it.
+should hold about 0.7 GB, and up to 0.8 when they part. The GPU may then overlap less: time it.
 
 **Turned down:** a host for each player, which is right only for two games side by side; one tall target, as MetalFX
 needs a texture for each view and bloom reads across the seam; multiview, which draws from nearly one place.
@@ -256,7 +245,7 @@ to 3.9 ms, and MetalFX at the view's own size 3.1 to 3.7. **Turned down:** a row
 | The far height map, and the air shadows made from it | They are within 4 km |
 | Sky charts, clouds round the eye, lamp maps, rays | Always. The sky is the first view's, a lamp the nearest eye's |
 
-At 2 m all ten Sun layers are shared, in 20 maps and 336 MB. At 8 m eight, in 28 and 470. At 30 m six, in 33 and 554.
+At 2 m all ten Sun layers are shared, in 20 maps and 212 MB. At 8 m eight, in 28 and 297. At 30 m six, in 33 and 350.
 
 - **A shared layer is centred between the two** and wider by half their distance, so its texels grow by a quarter at
   most. Change its radius only when a view leaves the slack, or shadows swim. A layer is named by Sun, centre, radius
@@ -339,8 +328,9 @@ through, scaled between the two exposures.
 ### Beside
 
 - **Two programs, and one driver.** `tools/thrum-cli/src/mcp/beside.rs` holds two dev links and sends each call to both.
-  It compares what is watched, as a setting makes digests differ from the first tick. `source` is a temporary worktree
-  of the game, built against the shared engine build and removed at `stop`.
+  It compares what is watched, as a setting makes digests differ from the first tick. `source` is a copy of the
+  game's files at that commit (`edition.rs`), built against the shared engine build and removed at `stop`. A worktree
+  would check out the whole repository around the game, and leave a record in it.
 - **A take keeps the source it was made with,** `src/` and `assets/` as parts named by their hash, so equal files are
   kept once. Replay rightly takes no other rules (`docs/sdk/agent.md:307`), so the take's side is built from that and
   must give the take's rule set. An older take shows its kept pictures. The first side is a new turn and never called a
@@ -359,7 +349,7 @@ on one machine, and a number of seats in `Hello`, which can seat nobody later.
 
 ## Slices
 
-Each is useful alone and brings its part of the book. 1 and 2 give the most for the least and touch different files.
+Each is useful alone and brings its part of the book. 1 and 2 are built.
 
 1. **Two people, one picture.** `Pads`, `Seating`, the card, `LocalSeats`, the lobby's seats, `Split::shared`,
    `keeping_us_in_view`, halves of the keyboard, `plug_in_pad`, `Rumble::of(player)`. Every scene is shared until slice

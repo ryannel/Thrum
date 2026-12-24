@@ -157,9 +157,17 @@ move made by a rule.
 Open **Settings** to see your game's controls and their ranges. A control
 marked **World · shared** reaches the rules at a committed tick. A control
 marked **This screen · local** changes this game screen, without changing
-the world. The tools page and your game's own settings panel show the same
+the world. The tools page and the panel beside the game show the same
 values.
 
 In the example, drag **Crowd speed** to zero to stop the drift, then
 raise it to see the crowd move again. This control is shared, so the
 rule reads the new value once the world admits it.
+
+These values are yours. `Game::settings` and `Game::local_settings` register
+what you tune, and every start takes the values in your source, so write a
+good one there when you have found it. An exported page or app has no
+panel, no profiler and no way to change them. What a player should be able
+to change is an option: `Game::options` and `Game::local_options` take the
+same `#[derive(Settings)]`, keep the player's choice on their machine and put
+it in [the options menu](interface.md#offer-the-games-own-options).

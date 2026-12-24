@@ -119,6 +119,9 @@ impl ProfileWindow {
 
     /// Take a completed sample into the window; false when it was not taken.
     pub(crate) fn push(&mut self, sample: &FrameSample, now: Duration) -> bool {
+        if !super::CARRIED {
+            return false;
+        }
         self.ambient = Some(sample.ambient_occlusion);
         if !self.enabled || !self.available || sample.submission_order < self.minimum {
             return false;
@@ -203,6 +206,9 @@ impl ProfileWindow {
         presented: u64,
         web: bool,
     ) {
+        if !super::CARRIED {
+            return;
+        }
         if !self.enabled && self.refreshed.is_some() && self.published_ambient == self.ambient {
             return;
         }

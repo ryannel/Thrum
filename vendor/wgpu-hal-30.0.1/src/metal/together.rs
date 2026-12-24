@@ -116,7 +116,10 @@ impl Batch {
         let batch = self.clone();
         let started = thread::Builder::new()
             .name("shader compile".to_string())
-            .spawn(move || batch.work());
+            .spawn(move || {
+                somebody_waits();
+                batch.work();
+            });
         if started.is_err() {
             // No thread to be had: compile here, as without a scope.
             drop(state);
@@ -138,6 +141,18 @@ impl Batch {
             job();
         }
     }
+}
+
+/// Give this thread the priority of work that a person waits for. A new thread has the default one,
+/// and Metal's compiler takes its caller's, so on a busy Mac every other build came before the game.
+fn somebody_waits() {
+    const QOS_CLASS_USER_INITIATED: u32 = 0x19;
+    unsafe extern "C" {
+        fn pthread_set_qos_class_self_np(class: u32, relative_priority: i32) -> i32;
+    }
+    // SAFETY: it takes two values and changes only the calling thread. One that it refuses keeps
+    // the priority that it has.
+    let _ = unsafe { pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0) };
 }
 
 /// Work that moves to a worker with the native objects it owns.

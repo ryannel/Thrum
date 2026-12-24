@@ -5,6 +5,8 @@ struct ShadowCascades {
     // Cascade count, distance reach, fade start, and first extra outline layer.
     profile: vec4<f32>,
     eye: vec4<f32>,
+    // The highest caster, the least height the Sun's disc climbs per metre, how far
+    // up the light the farthest caster is, and how far a stored depth may be off.
     height_support: vec4<f32>,
     height_view_proj: mat4x4<f32>,
     // Depth = x*height + y; uv per metre; texel metres. Zero x disables it.

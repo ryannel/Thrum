@@ -214,7 +214,7 @@ fn tests(record: &mut CheckRecord, root: &Path, graph: &Graph, scope: &Scope) ->
             }));
         }
         let ran = record.step("tests", |record| {
-            cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Check)
+            cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Quick)
         });
         let others: Vec<_> = others
             .into_iter()

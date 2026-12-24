@@ -178,3 +178,30 @@ fn ownership_and_visibility_follow_rank_changes_between_rules() -> Result {
     )?;
     Ok(())
 }
+
+/// The engine may gain a component, or a component of it a field: the recorded runs of a game that
+/// has none of them stay as they are.
+#[test]
+fn an_engine_component_that_no_entity_has_changes_no_digest() -> Result {
+    fn game(knows_figures: bool) -> Result<thrum::TestGame> {
+        Game::new("still")
+            .max_entities(4)
+            .scene(move |scene: &mut Scene| {
+                scene.on_enter(|mut entities: Entities<'_>| {
+                    entities.spawn((A(1),));
+                });
+                scene.rules(|held: Query<'_, &A>| assert_eq!(held.count(), 1));
+                if knows_figures {
+                    scene.rules(|held: Query<'_, &Figure>| assert_eq!(held.count(), 0));
+                }
+            })
+            .test()
+    }
+    let [mut without, mut with] = [game(false)?, game(true)?];
+    for _ in 0..3 {
+        assert_eq!(without.digest(), with.digest());
+        without.step()?;
+        with.step()?;
+    }
+    Ok(())
+}

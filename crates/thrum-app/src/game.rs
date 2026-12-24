@@ -408,6 +408,16 @@ pub trait Game {
         false
     }
 
+    /// Hear what the window can do and how it stands, at the start and on each change.
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    fn window_is(&mut self, _state: WindowState) {}
+
+    /// What the game's player wants of the window now. The shell does what differs from how it is.
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    fn window_ask(&self) -> WindowAsk {
+        WindowAsk::default()
+    }
+
     /// Accept device pointer changes.
     fn pointer_event(&mut self, _event: PointerEvent) {}
 
@@ -450,6 +460,30 @@ pub(crate) fn apply_params_file(
                 .apply_file(&text)
                 .map_err(|error| error.to_string())
         })
+}
+
+/// What a window or a page can do for its player, and how it stands.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct WindowState {
+    /// Whether it fills the screen, or `None` where it cannot or the game has no say in it.
+    pub full_screen: Option<bool>,
+    /// Whether the display shows more than sixty pictures a second and can be given fewer.
+    pub paces: bool,
+    /// Whether the game can close it.
+    pub closes: bool,
+}
+
+/// What a game's player wants of its window.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct WindowAsk {
+    /// Fill the screen, or leave it. `None` asks for no change.
+    pub full_screen: Option<bool>,
+    /// Show no more than sixty pictures a second.
+    pub sixty: bool,
+    /// Close it.
+    pub close: bool,
 }
 
 /// Window or canvas extent in pixels and its point-space safe area.

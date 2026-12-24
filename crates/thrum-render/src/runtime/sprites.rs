@@ -215,7 +215,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 dropped_presentation: upload.dropped,
                 dropped_light_references: 0,
                 clamped_light_channels: 0,
-                clamped_shadow_casters: 0,
                 visual_revision: self.visual_revision,
             },
             source: frame.source,

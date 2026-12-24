@@ -660,7 +660,7 @@ fn shader_record_matches_rust_offsets() {
 }
 
 #[test]
-fn trace_shader_variants_validate_and_omit_dead_entry_points() {
+fn each_cloud_program_is_valid_and_has_one_entry_point() {
     use wgpu::naga;
     const ENV_STUB: &str = r"
 const PI: f32 = 3.14159265;
@@ -668,103 +668,114 @@ struct AtmosphereStub {
     camera_altitude: vec4<f32>,
     sun_lux: vec4<f32>,
 }
-struct AerialStub {
+struct EnvironmentAerial {
     transmission: vec3<f32>,
     scatter: vec3<f32>,
 }
+struct DirectionalStub { direction_to_light: vec4<f32>, irradiance: vec4<f32> }
+struct EnvironmentStub { horizontal_irradiance: vec4<f32>, sky_diffuse: array<vec4<f32>, 9> }
 @group(0) @binding(0) var<uniform> atmosphere: AtmosphereStub;
+@group(0) @binding(3) var<uniform> environment_light: EnvironmentStub;
+@group(0) @binding(11) var<uniform> environment_directional: DirectionalStub;
+fn seen_brightness(air: AtmosphereStub, sky: vec3<f32>) -> f32 { return 1.0; }
 fn environment_storage_scale() -> f32 { return 1.0; }
 fn environment_sky_radiance(dir: vec3<f32>) -> vec3<f32> { return vec3(0.0); }
-fn environment_aerial(world: vec3<f32>, uv: vec2<f32>) -> AerialStub {
-    return AerialStub(vec3(1.0), vec3(0.0));
+fn environment_aerial(world: vec3<f32>, uv: vec2<f32>) -> EnvironmentAerial {
+    return EnvironmentAerial(vec3(1.0), vec3(0.0));
+}
+fn environment_aerial_to_cloud(world: vec3<f32>, uv: vec2<f32>, under: f32) -> EnvironmentAerial {
+    return environment_aerial(world, uv);
 }
 fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
 ";
-    let cases = [
-        // Centre + shapes + plumes + no coarse + no light cache + no sparse trace
-        (Stops::Centre, true, true, false, false, true, false),
-        // SparseSky + stride 1 + plumes + no coarse + no light cache + no sparse trace
-        (Stops::SparseSky, false, true, false, false, true, false),
-        // SparseSky + stride 1 + plumes + coarse + light cache + no sparse trace
-        (Stops::SparseSky, false, true, true, false, true, true),
-        // SparseSky + stride > 1 + plumes + coarse + light cache + sparse trace
-        (Stops::SparseSky, false, true, true, true, true, true),
-        // SparseSky + stride > 1 + portable buffers + no coarse + no light cache + sparse trace
-        (Stops::SparseSky, false, false, false, true, true, false),
-        // PerPixel + plumes + coarse + no light cache + no sparse trace
-        (Stops::PerPixel, false, true, false, false, true, true),
-        // Centre + puffs (local_volumes = false)
-        (Stops::Centre, false, false, false, false, false, false),
-    ];
-    for (
-        stops,
-        shapes,
-        use_textures,
-        light_cache_enabled,
-        compile_sparse_trace,
-        local_volumes,
-        has_coarse,
-    ) in cases
-    {
-        let source = crate::weather_volume::key_shader(
-            prepare::trace_shader_source(
-                ENV_STUB,
+    let shader =
+        |stops, shapes, use_textures, cached: bool, [local_volumes, has_coarse]: [bool; 2]| {
+            programs::Shader {
+                environment: ENV_STUB.into(),
                 shapes,
                 stops,
                 use_textures,
-                light_cache_enabled,
-                4,
-                compile_sparse_trace,
-            ),
-            local_volumes,
-            has_coarse,
-        );
-        let module = naga::front::wgsl::parse_str(&source).expect("parse trace WGSL");
-        naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::all(),
-        )
-        .validate(&module)
-        .expect("validate trace WGSL");
-        let entries: Vec<&str> = module
-            .entry_points
-            .iter()
-            .map(|ep| ep.name.as_str())
-            .collect();
-        assert!(entries.contains(&"trace"), "trace always present");
-        assert!(
-            !entries.contains(&"fill_light_cache"),
-            "fill_light_cache compiles in its own module outside trace"
-        );
-        assert_eq!(
-            entries.contains(&"trace_sky"),
-            compile_sparse_trace,
-            "trace_sky matches compile_sparse_trace"
-        );
-        assert_eq!(
-            entries.contains(&"trace_surface"),
-            compile_sparse_trace,
-            "trace_surface matches compile_sparse_trace"
-        );
-    }
-    for use_textures in [false, true] {
-        let source = crate::weather_volume::key_shader(
-            prepare::fill_light_shader_source(ENV_STUB, use_textures, 4),
+                light_requests: cached.then_some(4),
+                local_volumes,
+                has_coarse,
+                deck_light: if cached {
+                    DeckLight::Shared
+                } else {
+                    DeckLight::Own
+                },
+            }
+        };
+    for (shader, choices, expected) in [
+        (
+            shader(Stops::Centre, true, true, false, [true, false]),
+            false,
+            &["trace"][..],
+        ),
+        (
+            shader(Stops::Centre, false, false, false, [false, false]),
+            false,
+            &["trace"],
+        ),
+        (
+            shader(Stops::PerPixel, false, true, false, [true, true]),
+            false,
+            &["trace"],
+        ),
+        (
+            shader(Stops::SparseSky, false, false, false, [true, false]),
+            false,
+            &["trace_sky", "trace_surface"],
+        ),
+        (
+            shader(Stops::SparseSky, false, true, true, [true, true]),
+            false,
+            &["trace_sky", "trace_surface", "fill_light_cache"],
+        ),
+        (
+            shader(Stops::SparseSky, false, false, true, [true, true]),
             true,
-            true,
-        );
-        let module = naga::front::wgsl::parse_str(&source).expect("parse fill_light WGSL");
-        naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::all(),
-        )
-        .validate(&module)
-        .expect("validate fill_light WGSL");
-        let entries: Vec<&str> = module
-            .entry_points
-            .iter()
-            .map(|ep| ep.name.as_str())
-            .collect();
-        assert_eq!(entries, vec!["fill_light_cache"]);
+            &["trace_sky", "trace_surface", "fill_light_cache"],
+        ),
+    ] {
+        let sources = shader.sources(choices);
+        let entries: Vec<_> = sources.iter().map(|(_, entry, _)| *entry).collect();
+        assert_eq!(entries, expected);
+        for (_, entry, source) in sources {
+            let module = naga::front::wgsl::parse_str(&source).expect("parse cloud WGSL");
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .expect("validate cloud WGSL");
+            // One program holds one entry point, so no pass compiles another's.
+            let made: Vec<_> = module.entry_points.iter().map(|it| &it.name).collect();
+            assert_eq!(made, [entry]);
+        }
     }
+}
+
+#[test]
+fn only_a_sky_of_banks_closes_far_off() {
+    let sky = |deck| Type {
+        base: 1600.0,
+        depth: [700.0, 1900.0],
+        liquid_water: 0.000_33,
+        droplet_radius: 0.000_011,
+        deck,
+        profile: [0.45, 0.33],
+    };
+    assert_eq!(
+        far_banks(sky(0.0), 1.0),
+        0.0,
+        "heaps keep blue sky between them"
+    );
+    assert_eq!(
+        far_banks(sky(0.82), 0.3),
+        0.0,
+        "a few banks leave the horizon open"
+    );
+    assert_eq!(far_banks(sky(0.82), 0.9), 1.0, "broken banks close it");
+    let closing = [0.6, 0.65, 0.7].map(|deck| far_banks(sky(deck), 1.0));
+    assert!(closing.is_sorted() && closing[0] > 0.0 && closing[2] < 1.0);
 }

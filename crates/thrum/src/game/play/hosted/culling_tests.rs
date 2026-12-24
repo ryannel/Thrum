@@ -47,9 +47,9 @@ fn rows(behind: i32) -> Game {
         })
 }
 
-/// The counts of the first frames that carry them.
+/// The counts of the first picture and of a later one, in which nothing has moved.
 #[cfg(target_os = "macos")]
-fn counts(device: &OpenedDevice, behind: i32) -> Outcome<CullingCounts> {
+fn counts(device: &OpenedDevice, behind: i32) -> Outcome<[CullingCounts; 2]> {
     let mut host = Offscreen::new(
         Hosted::new(rows(behind).test()?, Assets::default(), None)?,
         &device.device,
@@ -57,18 +57,21 @@ fn counts(device: &OpenedDevice, behind: i32) -> Outcome<CullingCounts> {
         &device.queue,
         [320, 180],
     )?;
-    let mut last = None;
+    let mut seen = Vec::new();
     for frame in 0..8 {
         host.step_at(Duration::from_millis(100 * frame))?;
         while host.pending_frames() != 0 {
             if let Some(sample) = host.completed()? {
-                last = sample.camera_culling.or(last);
+                seen.extend(sample.camera_culling);
             }
             std::thread::sleep(Duration::from_millis(1));
         }
     }
     wait_frames(&mut host)?;
-    last.ok_or_else(|| "no frame carried its counts: the scene draws all it holds".into())
+    match seen[..] {
+        [first, .., last] => Ok([first, last]),
+        _ => Err("no frame carried its counts: the scene draws all it holds".into()),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -78,8 +81,8 @@ fn solids_out_of_sight_are_not_drawn() -> Outcome {
     descriptor.backends = wgpu::Backends::METAL;
     let instance = wgpu::Instance::new(descriptor);
     let device = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
-    let few = counts(&device, 0)?;
-    let many = counts(&device, 2_000)?;
+    let [few, _] = counts(&device, 0)?;
+    let [many, later] = counts(&device, 2_000)?;
     println!("25 solids {few:?}\n2,025 solids {many:?}");
     assert_ne!(many.mode, CullMode::Direct);
     assert_eq!(many.active - few.active, 2_000, "the scene holds them");
@@ -94,6 +97,11 @@ fn solids_out_of_sight_are_not_drawn() -> Outcome {
         few.casters > 0 && many.casters < all / 4,
         "{} of {all}",
         many.casters
+    );
+    assert_eq!(
+        (later.casters, later.sun_layers),
+        (0, 0),
+        "nothing moved, so the Sun's maps are as they were"
     );
     Ok(())
 }

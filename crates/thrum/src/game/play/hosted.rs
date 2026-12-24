@@ -33,6 +33,7 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+pub(in crate::game) mod drawn3d;
 mod keys;
 mod lands;
 mod level_models;
@@ -150,6 +151,8 @@ pub(super) struct Hosted {
     has_interface: bool,
     capture: bool,
     raw_pointer: bool,
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    window_ask: thrum_app::WindowAsk,
     queue_pointer: bool,
     scene_entry: Option<super::scene_entry::Report>,
     #[cfg(target_os = "macos")]
@@ -170,12 +173,12 @@ pub(super) struct Hosted {
     last_particles: std::rc::Rc<Cell<(u64, usize)>>,
 }
 
-/// A shell's gamepad route: the pad's current reading each frame, and the sink for rumble.
+/// A shell's gamepad route: what every pad says each frame, and the sink for rumble.
 pub(super) trait PadRoute: Send {
-    /// The pad as it reads now; a disconnected reading when no pad is connected.
-    fn read(&mut self) -> crate::__derive::PadReading;
-    /// Play a rumble pulse the game asked for while a pad was connected.
-    fn rumble(&mut self, pulse: crate::frame::RumblePulse);
+    /// Every pad that is plugged in, as it reads now.
+    fn read(&mut self) -> Vec<(crate::PadId, crate::__derive::PadReading)>;
+    /// Play a rumble pulse the game asked for on one pad.
+    fn rumble(&mut self, pad: crate::PadId, pulse: crate::frame::RumblePulse);
 }
 
 #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
@@ -196,6 +199,8 @@ pub(super) enum DeviceEvent {
     #[cfg(feature = "ui")]
     Interface(thrum_ui::Event<thrum_app::KeyCode>),
     FocusLost,
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    Window(thrum_app::WindowState),
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     Rewind(usize),
     #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -233,6 +238,13 @@ impl Hosted {
         self.offscreen()
     }
 
+    #[cfg_attr(
+        not(feature = "dev"),
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "only the maker's controls can be refused"
+        )
+    )]
     pub(super) fn with_game(
         mut game: RunningGame,
         assets: Assets,
@@ -265,12 +277,11 @@ impl Hosted {
             cooked.as_ref(),
             deep,
         );
-        let mut controls = game.settings_panel(true)?.controls;
-        let settings_count = controls.specs().len();
-        if settings_count != 0 {
-            thrum_app::profile::declare(&mut controls)
-                .map_err(|error| crate::Error::invalid("game panel", error.to_string()))?;
-        }
+        #[cfg(feature = "dev")]
+        let (controls, settings_count) = Self::makers_controls(&game)?;
+        // A finished game has none of it, and its player has the menu.
+        #[cfg(not(feature = "dev"))]
+        let (controls, settings_count) = (Controls::default(), 0);
         let look = if game.is_3d() {
             game.look.drawn()
         } else {
@@ -310,6 +321,8 @@ impl Hosted {
             seen_reload_generation: 0,
             capture: false,
             raw_pointer: false,
+            #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+            window_ask: thrum_app::WindowAsk::default(),
             queue_pointer: true,
             scene_entry: None,
             #[cfg(target_os = "macos")]
@@ -328,6 +341,18 @@ impl Hosted {
             #[cfg(target_arch = "wasm32")]
             last_particles: std::rc::Rc::new(Cell::new((0, 0))),
         })
+    }
+
+    /// What the maker edits beside the running game: its settings and the profiler.
+    #[cfg(feature = "dev")]
+    fn makers_controls(game: &TestGame) -> crate::Result<(Controls, usize)> {
+        let mut controls = game.settings_panel(true)?.controls;
+        let settings = controls.specs().len();
+        if settings != 0 {
+            thrum_app::profile::declare(&mut controls)
+                .map_err(|error| crate::Error::invalid("game panel", error.to_string()))?;
+        }
+        Ok((controls, settings))
     }
 
     /// Start or stop recording cost rows, with GPU timing, and hand back the rows recorded since
@@ -554,6 +579,7 @@ impl Hosted {
                     .map(thrum_asset_gpu::CookedAssets::lease);
             }
         }
+        let (drawn, drawer) = drawn3d::prepare(&game.borrow_mut(), contribution.as_ref()).unzip();
         #[cfg(feature = "dev")]
         let minds = minds::over(&game.borrow_mut(), &mut world);
         #[cfg(not(feature = "dev"))]
@@ -572,6 +598,7 @@ impl Hosted {
         let source = Source {
             game,
             solids,
+            drawn3d: drawn,
             clouds: None,
             clock: Cell::new(Duration::ZERO),
             drawn: Cell::new(false),
@@ -625,7 +652,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, hills, sky, minds)?;
+        outdoors::attach(&mut host, contribution, hills, sky, drawer, minds)?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }
@@ -789,6 +816,17 @@ impl Game for Hosted {
 
     fn raw_pointer(&self) -> bool {
         self.raw_pointer
+    }
+
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    fn window_is(&mut self, state: thrum_app::WindowState) {
+        let mut input = self.input.lock().expect("platform input");
+        input.push(DeviceEvent::Window(state));
+    }
+
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    fn window_ask(&self) -> thrum_app::WindowAsk {
+        self.window_ask
     }
 
     fn pointer_event(&mut self, event: PointerEvent) {
@@ -1110,10 +1148,16 @@ impl Game for Hosted {
         let submitted = source.commit_submission(&mut game, latest);
         let wants_pointer = game.wants_pointer();
         let raw_pointer = game.wants_raw_pointer();
-        let settings = game.has_settings().then(|| {
-            game.settings_panel_clamping(true)
-                .map(|(panel, _)| panel.controls)
-        });
+        #[cfg(feature = "dev")]
+        let settings = game
+            .has_settings()
+            .then(|| game.settings_panel_clamping(true).ok())
+            .flatten()
+            .map(|(panel, _)| panel.controls);
+        #[cfg(not(feature = "dev"))]
+        let settings = None;
+        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        let window_ask = game.window_ask();
         drop(game);
         #[cfg(target_os = "macos")]
         if submitted && let Some(record) = &host.world().window_record {
@@ -1142,7 +1186,9 @@ impl Game for Hosted {
             has_interface: source.interface.is_some(),
             wants_pointer,
             raw_pointer,
-            settings: settings.and_then(crate::Result::ok),
+            #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+            window_ask,
+            settings,
             reload_generation,
         }
     }
@@ -1150,6 +1196,14 @@ impl Game for Hosted {
     fn observe(&mut self, readback: Readback) {
         self.capture = readback.wants_pointer;
         self.raw_pointer = readback.raw_pointer;
+        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        {
+            self.window_ask = readback.window_ask;
+        }
+        // What follows is the maker's panel and a reload.
+        if !cfg!(feature = "dev") {
+            return;
+        }
         if readback.reload_generation != self.seen_reload_generation {
             self.seen_reload_generation = readback.reload_generation;
             #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
@@ -1188,6 +1242,8 @@ pub(super) struct Readback {
     has_interface: bool,
     wants_pointer: bool,
     raw_pointer: bool,
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    window_ask: thrum_app::WindowAsk,
     settings: Option<Controls>,
     reload_generation: u64,
 }
@@ -1216,6 +1272,10 @@ impl TestGame {
     }
 
     fn presentation_paused(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.carry_waits() {
+            return true;
+        }
         self.frozen_trace() || self.authority.state.paused()
     }
 }
@@ -1694,16 +1754,19 @@ impl FrameWorld for World {
                         interface.borrow_mut().route(event, now, game);
                         continue;
                     }
-                    if let Some(key) = mouse_key(button) {
-                        game.observe_input(|| {
+                    if let Some(key) = mouse_key(button)
+                        && let Some((place, _)) = game.hand_key(key, pressed)
+                    {
+                        game.observe_input_at(place, || {
                             super::super::screen_events::ScreenEvent::Key(
                                 format!("{key:?}"),
                                 pressed,
                             )
                         });
-                        game.screen.input.key(key, pressed);
                     }
                 }
+                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+                DeviceEvent::Window(state) => game.window_is(state),
                 DeviceEvent::FocusLost => {
                     input.release_all();
                     #[cfg(all(feature = "ui", any(target_os = "macos", target_arch = "wasm32")))]
@@ -1748,25 +1811,24 @@ impl FrameWorld for World {
                 }
             }
         }
-        if let Some(pad) = &mut self.pad {
-            let reading = pad.read();
+        if let Some(route) = &mut self.pad {
+            let pads = route.read();
             #[cfg(feature = "dev")]
-            let reading = game.tool_pad(reading);
+            let pads = game.with_tool_pads(pads);
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
-                game.observe_pad(reading);
-                let intents = game.screen.input.pad(reading);
                 let mut display = interface.borrow_mut();
-                for (intent, down) in intents {
+                game.hand_pads(&pads, &mut |game, intent, down| {
                     display.route_pad(intent, down, now, game);
-                }
+                });
+                display.hold_on(now, game);
             } else {
-                game.screen_pad(reading);
+                game.hand_pads(&pads, &mut crate::game::seating::hands::bare);
             }
             #[cfg(not(feature = "ui"))]
-            game.screen_pad(reading);
-            for pulse in crate::frame::pad::take_rumble(&game.screen.input.remap) {
-                pad.rumble(pulse);
+            game.hand_pads(&pads, &mut crate::game::seating::hands::bare);
+            for (pad, pulse) in game.take_rumbles() {
+                route.rumble(pad, pulse);
             }
         }
         #[cfg(feature = "dev")]
@@ -1900,7 +1962,7 @@ impl FrameWorld for World {
         }
         self.held = opens_now;
         #[cfg(feature = "dev")]
-        let tool_steps = game.hands_step();
+        let tool_steps = game.hands_step() || game.carry_waits();
         #[cfg(not(feature = "dev"))]
         let tool_steps = false;
         let request = !game.inputs.pause.is_empty();
@@ -2035,6 +2097,8 @@ impl InlineWorld for World {
 pub(super) struct Source {
     game: SceneState<RunningGame>,
     solids: Option<Solid<solids::Solids>>,
+    /// Hands what `Draw3d` drew to the contribution that shows it, in a game that takes it.
+    drawn3d: Option<Box<dyn drawn3d::Write>>,
     /// Where the weather of a 3D game's pictures is posted, when any of its scenes has some.
     clouds: Option<outdoors::Clouds>,
     /// The screen's clock at the last picture.
@@ -2123,7 +2187,10 @@ impl Source {
             }
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
-                interface.borrow_mut().submitted(game.screen.observed);
+                let focus = game.screen.interface.borrow().focus;
+                interface
+                    .borrow_mut()
+                    .submitted(focus, game.screen.observed);
             }
         }
         submitted
@@ -2181,6 +2248,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
             .flatten();
+        interface.enlarge(&game);
         match interface.paint(extent, groups, touch, |_| {}) {
             Ok(paint) => {
                 interface.error = None;
@@ -2447,9 +2515,9 @@ impl Source {
                     .and_then(|value| value.shown_tint(sprite.tint))
                     .map(|color| color.0.map(crate::Num::float)),
                 flash: dressing
-                    .and_then(|value| value.flash_until)
-                    .filter(|&until| until > game.screen.seconds)
-                    .map(|_| [1.0; 4]),
+                    .and_then(|value| value.flash)
+                    .filter(|flash| flash.plays(game.screen.seconds))
+                    .map(|flash| [1.0, 1.0, 1.0, flash.strength]),
                 scale_multiplier: dressing.and_then(|value| value.scale),
                 pivot_offset: dressing.and_then(|value| value.offset),
                 turn: dressing.and_then(|value| value.turn),

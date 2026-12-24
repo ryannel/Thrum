@@ -86,7 +86,7 @@ targets draw different pictures, so compare along a row.
 | Walking at noon | 16.6 | 18.3 | 11.4 | 12.1 |
 | Running, seen from behind, low Sun ahead | 18.3 | 20.6 | 13.4 | 13.2 at 85 hundredths of the size |
 | 20 m up at noon | 14.0 | 15.9 | 9.0 | 10.5 |
-| 60 m up at noon | 14.0 | 15.3 | 9.2 | 10.1 |
+| 60 m up at noon | 14.0 | 15.4 | 9.2 | 10.1 |
 
 - **At eye height** the device picks blades in 0.3 ms and draws them in about 0.8. The rest is the ground's own look.
 - **From above** there are few blades. What costs is that slopes and rock are read from the side and tint and lumps are worked

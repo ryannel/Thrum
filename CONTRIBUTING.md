@@ -6,7 +6,8 @@ compiler for `./dev` (or `./dev.ps1` on PowerShell), every script and every new 
 compiler if this computer has it under another name, and else downloads it.
 
 **Run Cargo as `./dev cargo <command>`**, for example `./dev cargo test -p thrum-render`. It has the compiler the checks
-use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout.
+use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout
+and removes what older builds left.
 
 **Once, on a clean clone:**
 ```sh
@@ -47,7 +48,7 @@ Run an unjudged tier again when the Mac is quieter.
 
 **Other checks:**
 - **In Chrome:** `sh examples/v1-game/web/build.sh`, then `node scripts/check_v1_browser.mjs --case all --output tmp/browser-check`.
-- **A game's rules crate:** `python3 scripts/game_rules.py /path/to/game`.
+- **A game's rules:** `thrum check` in the game's folder.
 - **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, the same for a 3D scene with
   [sdk_scene3d.py](scripts/sdk_scene3d.py) and [sdk_models.py](scripts/sdk_models.py) (whose props are
   `scripts/model_props.py`), `python3 scripts/sdk_match_build_identity.py`,
@@ -75,6 +76,20 @@ cd /tmp/starboard && /path/to/thrum/target/debug/thrum run --offscreen
 An edit under `crates/` shows in the next build of every such game, and only the changed crates are compiled again. The
 engine compiled for games is not the one `./dev` compiles, so the first game takes a few minutes. It is kept in
 `~/.thrum`, or in the folder `THRUM_HOME` names. [Pin the SDK](docs/sdk/manifest.md) has the rest.
+
+### A release on this Mac
+
+Two scripts show how the engine arrives for somebody who has no copy of it. Nothing leaves the Mac:
+
+```sh
+python3 scripts/sdk_release.py tmp/release           # the two crates and the downloads, 15 minutes the first time
+python3 scripts/sdk_arrival.py tmp/release start     # from an empty account to a picture; --other has another Rust
+```
+
+`sdk_arrival.py` also tries an editor in every template, a damaged and a stopped download with a full disk, and an engine
+compiled from the source in the crate. After a change to the tool alone, `sdk_release.py --again` takes a few minutes.
+Both work in `/private/tmp`: delete `/private/tmp/thrum-release` when you are done. [The delivery design](docs/plans/next/deliver.md)
+says why it is made so.
 
 ## Code
 

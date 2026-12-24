@@ -1,9 +1,10 @@
 //! Grass on the soils that grow it: blades that the device picks afresh for every picture.
 //!
 //! The processor says which blocks of ground a picture sees grass on. The device takes the tiles of
-//! each, then their blades (`grow.wgsl`), and draws what is left with four indirect draws, one for
-//! each number of stretches a blade is drawn in (`blades.wgsl`). Nothing is kept from one picture to
-//! the next but what blew then, so a picture that is thrown away leaves nothing behind.
+//! each, then their blades (`grow.wgsl`), and draws what is left with five indirect draws, one for
+//! each number of stretches a blade is drawn in and one for flowers (`blades.wgsl`). Nothing is kept
+//! from one picture to the next but what blew then, so a picture that is thrown away leaves nothing
+//! behind.
 //!
 //! Every tile takes its blades from the start of one endless list, and takes more of them the nearer
 //! it is. So a blade that comes begins as nothing, and one that goes ends so. The fewer there are,

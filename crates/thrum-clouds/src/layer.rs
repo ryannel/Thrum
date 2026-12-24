@@ -2,7 +2,7 @@
 use crate::noise::{DETAIL_PERIOD, Noise, SHAPE_PERIOD};
 use crate::{Error, WeatherMap};
 use glam::{Mat4, Vec2, Vec3};
-use thrum_cloud_model::State;
+use thrum_cloud_model::{State, Type};
 use thrum_render::{
     atmosphere::EnvironmentProducts,
     contribution::{
@@ -19,6 +19,7 @@ pub(crate) mod light;
 pub(crate) mod light_cache;
 mod overlay;
 pub(crate) mod prepare;
+mod programs;
 pub(crate) mod refresh;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod resize;
@@ -140,7 +141,9 @@ pub(crate) struct Uniform {
     puff_noise: [f32; 4],
     /// The camera of the history's submission, for matching retained surface stops.
     previous_camera: [f32; 4],
-    /// The share of sunlight the clouds return, then the samples in which a step doubles.
+    /// The share of sunlight the clouds return, the samples in which a step doubles, then the
+    /// share of a clear day's light that the ground is expected to get, and the share of a far sky's
+    /// gaps that banks close.
     look: [f32; 4],
 }
 
@@ -199,10 +202,7 @@ pub(crate) struct Layer {
     queue: wgpu::Queue,
     textures: [wgpu::Texture; 2],
     detail_noise: Noise,
-    trace: thrum_render::runtime::ComputePipeline,
-    trace_sparse: Option<[thrum_render::runtime::ComputePipeline; 2]>,
-    /// The local light cache's fill, sharing the trace's bindings.
-    fill_light: Option<thrum_render::runtime::ComputePipeline>,
+    programs: programs::Programs,
     light_cache: light_cache::LightCache,
     local_light: light_cache::LocalLight,
     /// Weather seconds before the cache refreshes unchanged light.
@@ -225,6 +225,7 @@ pub(crate) struct Layer {
     stops: Stops,
     profile_extent: [u32; 2],
     follows_extent: bool,
+    deck_light: DeckLight,
     local_volumes: bool,
     render_extent: [u32; 2],
     overlay: Option<overlay::Overlay>,
@@ -509,7 +510,7 @@ impl Layer {
             || shapes.is_some_and(crate::shapes::Shapes::history_invalid)
             || self
                 .committed
-                .is_none_or(|old| old.environment != environment.epoch);
+                .is_none_or(|old| !environment.epoch.follows(old.environment));
         let previous = self.committed.map_or(travel, |old| old.travel);
         let previous_raster = self.committed.map_or(frame.view_proj, |old| old.raster);
         let previous_camera = self.committed.map_or(frame.camera, |old| old.camera);
@@ -669,16 +670,16 @@ impl Layer {
             previous_camera: Vec3::from_array(previous_camera)
                 .extend(self.land_arm())
                 .to_array(),
-            look: [
-                self.quality.sunlight as f32 / 100.0,
-                self.quality.lengthen as f32,
-                0.0,
-                0.0,
-            ],
+            look: self.look(
+                kind,
+                parameters.coverage,
+                f64::from(phase[2]),
+                f64::from(sun_direction[1]),
+            ),
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));
-        if self.fill_light.is_some() {
+        if self.programs.fill_light.is_some() {
             let weather_changing = weather_decision.cycle_coverage_delta > 0.0
                 || weather_decision.cycle_kind_delta > 0.0
                 || weather_decision.sun_over_tolerance();
@@ -814,38 +815,30 @@ impl Layer {
         } else if let Some(land) = self.temporal.land_group() {
             pass.set_bind_group(3, land, &[]);
         }
-        if let Some(fill) = &self.fill_light {
+        if let Some(fill) = &self.programs.fill_light {
             self.light_cache.encode(pass, fill);
         }
         let [width, height] = self.active_extent();
-        if self.stops == Stops::SparseSky
-            && self.trace_stride > 1
-            && let Some([sky, surface]) = &self.trace_sparse
-        {
-            // The surface pass keeps or lists each off-phase land block; the
-            // phase dispatch then traces the lattice and, in the rows after it,
-            // the listed blocks.
+        let Some(surface) = &self.programs.surface else {
+            pass.set_pipeline(&self.programs.trace);
+            let [columns, rows] = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
+            pass.dispatch_workgroups(columns, rows, 1);
+            return;
+        };
+        // The surface pass keeps or lists each off-phase land block; the phase
+        // dispatch then traces the lattice and, in the rows after it, the listed
+        // blocks. A frame that traces everything needs neither the pass nor the list.
+        let mut listed_rows = 0;
+        let [columns, rows] = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
+        if self.trace_stride > 1 {
             if self.cost_arm.0.traces_land() {
                 pass.set_pipeline(surface);
                 pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
             }
-            pass.set_pipeline(sky);
-            let [columns, rows] = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
-            let listed_rows = (width * height).div_ceil(64 * columns);
-            pass.dispatch_workgroups(columns, rows + listed_rows, 1);
-            return;
+            listed_rows = (width * height).div_ceil(64 * columns);
         }
-        pass.set_pipeline(&self.trace);
-        let dispatch = [width, height].map(|side| {
-            side.div_ceil(
-                8 * if self.stops == Stops::SparseSky {
-                    1
-                } else {
-                    self.trace_stride
-                },
-            )
-        });
-        pass.dispatch_workgroups(dispatch[0], dispatch[1], 1);
+        pass.set_pipeline(&self.programs.trace);
+        pass.dispatch_workgroups(columns, rows + listed_rows, 1);
     }
 
     pub(crate) fn field_runs(&self) -> bool {
@@ -923,7 +916,7 @@ impl Layer {
                 self.lighting.ambient.size(),
             ),
         ];
-        if self.fill_light.is_some() {
+        if self.programs.fill_light.is_some() {
             resources.push(("cloud local light cache".into(), self.light_cache.bytes()));
         }
         if let Some(overlay) = &self.overlay {
@@ -966,6 +959,11 @@ impl Layer {
         self.committed = None;
     }
 
+    /// Let the trace change its reader, light and cost arm while it runs, as a diagnostic does.
+    pub(crate) fn allow_choices(&mut self) {
+        self.programs.allow_choices();
+    }
+
     /// Select where lit valley samples take their local light.
     pub(crate) fn set_local_light(&mut self, light: light_cache::LocalLight, age: f64, fill: u32) {
         self.light_cache.set_fill(fill);
@@ -975,7 +973,26 @@ impl Layer {
 
     /// The local light cache's selection, fill, size and fallbacks so far.
     pub(crate) fn light_record(&self) -> Option<light_cache::LightRecord> {
-        self.fill_light.is_some().then_some(self.light_record)
+        self.programs
+            .fill_light
+            .is_some()
+            .then_some(self.light_record)
+    }
+
+    fn look(&self, kind: Type, coverage: f64, mean_cosine: f64, sun_y: f64) -> [f32; 4] {
+        let (ground, banks) = match self.deck_light {
+            DeckLight::Own => (1.0, 0.0),
+            DeckLight::Shared => (
+                ground_share(kind, coverage, mean_cosine, sun_y),
+                far_banks(kind, coverage),
+            ),
+        };
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a percentage and a sample count fit a float"
+        )]
+        let [sunlight, lengthen] = [self.quality.sunlight, self.quality.lengthen].map(|n| n as f32);
+        [sunlight / 100.0, lengthen, ground, banks]
     }
 
     pub(crate) fn set_overlay_cadence(&mut self, slices: u32) {
@@ -983,6 +1000,53 @@ impl Layer {
             overlay.set_cadence(slices);
         }
     }
+}
+
+/// Which light a deck is drawn with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum DeckLight {
+    /// The view's own, tuned by eye.
+    #[default]
+    Own,
+    /// The one that the sky overlay integrates for all that the deck lights.
+    Shared,
+}
+
+impl DeckLight {
+    /// The line that tells a shader which light it has.
+    fn constant(self) -> String {
+        format!("const SHARED_LIGHT: bool = {};", self == Self::Shared)
+    }
+}
+
+/// The share of a clear day's light that the weather is expected to leave the ground: what crosses
+/// a deck as thick as this kind's cells, over the part of the sky that is covered. The sky overlay
+/// measures the real one, and this stands in until its first picture.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a share narrows to a shader float"
+)]
+fn ground_share(kind: Type, coverage: f64, mean_cosine: f64, sun_y: f64) -> f32 {
+    let [least, most] = kind.depth;
+    let depth =
+        f64::midpoint(least, most) * (1.0 - f64::midpoint(kind.profile[0], kind.profile[1]));
+    let turned = (1.0 - mean_cosine) * kind.extinction() * depth;
+    let through = (2.0 / 3.0 + sun_y.max(0.0)) / (4.0 / 3.0 + turned);
+    (1.0 - coverage.clamp(0.0, 1.0) * kind.deck * (1.0 - through.min(1.0))) as f32
+}
+
+/// How far the banks of this sky close the gaps between them where a view passes many: not at all for
+/// heaps, or where little of the sky is cloud.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a share narrows to a shader float"
+)]
+fn far_banks(kind: Type, coverage: f64) -> f32 {
+    let ease = |low: f64, high: f64, at: f64| {
+        let share = ((at - low) / (high - low)).clamp(0.0, 1.0);
+        share * share * (3.0 - 2.0 * share)
+    };
+    (ease(0.55, 0.75, kind.deck) * ease(0.4, 0.8, coverage)) as f32
 }
 
 #[expect(

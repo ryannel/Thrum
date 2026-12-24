@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use crate::atmosphere::EnvironmentProducts;
 use crate::binding;
@@ -121,7 +121,8 @@ pub(crate) fn hit_indirect_wgsl(group: u32) -> String {
 /// Layout entries for the probe volume in forward light group 1 (slots 35..=39).
 pub(in crate::synthetic) fn forward_layout_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
     use crate::light_group as slots;
-    let vis = wgpu::ShaderStages::FRAGMENT;
+    // A late draw asks once for each particle, in its vertex stage.
+    let vis = wgpu::ShaderStages::VERTEX_FRAGMENT;
     [
         binding::uniform(
             slots::PROBE_CONFIG,
@@ -640,8 +641,11 @@ impl ProbeVolume {
         cut: bool,
         sun_dir: Vec3,
         sun_irradiance: Vec3,
+        overlay: Vec2,
     ) {
-        let configs = self.schedule.prepare(camera, cut, sun_dir, sun_irradiance);
+        let configs = self
+            .schedule
+            .prepare(camera, cut, sun_dir, sun_irradiance, overlay);
         let mut slots = vec![[0_u8; CONFIG_STRIDE]; configs.len()];
         for (slot, config) in slots.iter_mut().zip(&configs) {
             slot[..size_of::<ProbeVolumeConfig>()].copy_from_slice(bytemuck::bytes_of(config));

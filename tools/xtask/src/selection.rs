@@ -37,6 +37,9 @@ const NO_TEST_FOLDERS: &[&str] = &[
     "scripts/",
     ".config/",
     "tests/fixtures/",
+    // The two crates of a release, which are in no workspace.
+    "crates/sdk/",
+    "tools/thrum-start/",
 ];
 
 /// A test that reads another package's files or root test data, which Cargo's graph cannot show: a
@@ -50,13 +53,17 @@ pub(crate) struct Edge {
     pub(crate) reader: &'static str,
 }
 
-// The only readers of these inputs in the CLI are SDK fixtures. They run
-// on main. Keep the edges for dependency reach and the undeclared-read guard.
+// Edges for dependency reach and the undeclared-read guard. A change here does not choose the CLI's tests.
 const SDK_FIXTURE_EDGES: &[Edge] = &[
     Edge {
         path: "crates/sdk/",
         package: "thrum-cli",
         reader: "the tool compiles that crate's engine.rs, and the one_engine test builds games with it",
+    },
+    Edge {
+        path: "tools/thrum-start/",
+        package: "thrum-cli",
+        reader: "the tool compiles that program's fetch.rs, and the arrival test starts the program",
     },
     Edge {
         path: "crates/thrum/",
@@ -99,6 +106,16 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         path: "docs/sdk/",
         package: "thrum-cli",
         reader: "the named-command and dev-link message tests read the SDK guides",
+    },
+    Edge {
+        path: "tests/fixtures/people/",
+        package: "thrum-cli",
+        reader: "the figure tests walk those people",
+    },
+    Edge {
+        path: "tests/fixtures/people/",
+        package: "thrum-cook",
+        reader: "the figure recipe's tests cook those people",
     },
     Edge {
         path: "tests/fixtures/game-ui/font-source/",
@@ -892,7 +909,7 @@ pub(crate) struct CheckSelection {
 }
 
 const LATER: &str = "left for ./dev check-all: the tests of other packages that depend on these, SDK \
-     fixture cases, guard controls, the external game rules and the display-host drills";
+     fixture cases, guard controls and the display-host drills";
 
 impl CheckSelection {
     /// The selection for this checkout's change against `main`. A checkout with no change, or

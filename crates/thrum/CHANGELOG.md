@@ -7,6 +7,12 @@
 
 ## Unreleased
 
+- A world's digest leaves out each of the engine's own components that no entity holds, so a later version of the
+  engine can add to them and a game's kept digests still match. Digests kept from before this version do not.
+- `Draw3d` draws smoke, dust, fire and sparks from `Effect3d` files, flashes of light, tracers, trails, skid marks,
+  lines and bullet holes in a 3D scene, from a place or a point of a model. A 3D sound takes the same places. See
+  [make a 3D game feel good](../../docs/sdk/feel.md#show-a-burst-a-stream-and-a-flash-of-light).
+  `LightLook3d::entity` is now an `Option`, and is `None` for a flash. `Look::gives_way` has a `Particles` part.
 - A game names one crate, `thrum`, by a Git revision or by a checkout's path. It has no features, no wgpu patches and no
   `[[bin]] required-features`, and the engine is compiled once for every game on a Mac. In the game's `Cargo.toml`, keep
   one line: `thrum = { git = "...", rev = "..." }`. See [the manifest chapter](../../docs/sdk/manifest.md).
@@ -17,6 +23,17 @@
 - A mesh called Cloak or Cape on a model that walks as a `Figure` is cloth: it swings, hangs, settles and stays
   outside the body, with nothing to write in the game. `thrum cloth` prints what was found, `TestScreen::cloth`
   reads how it hung, and the 3D template's hero wears one. See [the cloth chapter](../../docs/sdk/cloth.md).
+- `Game::local_players` seats up to four people at one Mac or page. Start on a second pad asks, **A** joins, and
+  `Split::shared` with `keeping_us_in_view` keeps everybody in one picture. `LocalSeats` is for a lobby or a menu of your
+  own, and `TestGame::plug_in_pad` for a test. See [the chapter on playing together](../../docs/sdk/together.md).
+- In a browser every pad with the standard mapping is read, not the first pad alone. A pad with another mapping, which
+  was read as if it had the standard one, does nothing.
+- `start` in `thrum mcp` takes `beside`: the same game with other settings, as it was at a commit, or a recorded turn by
+  the rules it was made with. Both step together, `picture` joins them, and `watch` finds the first tick at which they
+  differ. *Play beside* on the tools page's Review tab does it with an open turn. See
+  [the agent chapter](../../docs/sdk/agent.md#play-two-versions-side-by-side).
+- A take keeps the files of the game it was made from, and a recording the layout of its actions. So a turn plays under
+  rules that were edited since, and a saved rule that adds or removes an action keeps the running world.
 - `thrum mcp` has a `screen` tool that reads the texts and controls on the screen and plays with a pointer, keys and a
   pad as a player does. A tool's hold on the clock no longer shows in the game's `Pause`.
 - A run without a window plays no sound, reads no pad and keeps its saves in the project's `target` folder. `start` takes

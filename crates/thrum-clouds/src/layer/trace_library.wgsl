@@ -1,6 +1,9 @@
 @group(2) @binding(11) var shape_noise: texture_3d<f32>;
 @group(2) @binding(12) var detail_noise: texture_3d<f32>;
 
+// The share of a clear day's light on the ground, set by the entry points that draw a sky.
+var<private> cloud_ground: f32 = 1.0;
+
 fn cloud_density(point:vec3<f32>,footprint:f32)->f32 {
     let placed = select(0.0, cloud_placed(point, footprint).x, cloud.density_profile.y != 0.0);
     return cloud_full_column(point, footprint).x + placed;
@@ -341,7 +344,7 @@ fn cloud_valley_low_source(point: vec3<f32>, light: CloudLowLight,
         cloud_billow_detail,
     );
     var ambient = upper_factor * hemispheric
-        + lower_factor * cloud_ambient[1].rgb
+        + lower_factor * cloud_ground * cloud_ambient[1].rgb
         + sun_open * side * horizon_light.w * side_gate;
 
     // At twilight, cap distant/unlit ambient luminance against the local sky
@@ -433,11 +436,16 @@ fn cloud_sky_probes(point: vec3<f32>, footprint: f32, lee_rise: f32) -> vec3<f32
     let direction = mapping.path_border.xyz;
     let across = vec3(direction.z, 0.0, -direction.x);
     let up = vec3(0.0, 0.58, 0.0);
-    let left = cloud_sky_depth(point, normalize(up + across), footprint);
-    let right = cloud_sky_depth(point, normalize(up - across), footprint);
-    let lee = cloud_sky_depth(point, normalize(vec3(-direction.x, lee_rise, -direction.z)), footprint);
-    let escape = (cloud_sky_open(left) + cloud_sky_open(right) + cloud_sky_open(lee)) / 3.0;
-    return vec3(escape, (left.x + right.x + lee.x) / 3.0, min(left.x, right.x));
+    let directions = array(normalize(up + across), normalize(up - across),
+        normalize(vec3(-direction.x, lee_rise, -direction.z)));
+    var escape = 0.0;
+    var near = vec3(0.0);
+    for (var i = 0u; i < 3u; i++) {
+        let depth = cloud_sky_depth(point, directions[i], footprint);
+        escape += cloud_sky_open(depth) / 3.0;
+        near[i] = depth.x;
+    }
+    return vec3(escape, (near.x + near.y + near.z) / 3.0, min(near.x, near.y));
 }
 
 // The view's weight on the daylight taps: full in the visible part of a
@@ -526,7 +534,7 @@ fn cloud_daylight_source(light: CloudDaylightLight, solar: vec3<f32>, phases: ve
     let fringe_fill = select(0.62 + 0.38 * fringe, mix(0.76, 0.52, fringe), cloud_billow_detail);
     let sky_fill = (0.05 + 0.50 * sky_access * fringe_fill) * relief;
     let lower_fill = (0.04 + 0.16 * sky_access) * mix(0.65, 1.15, billow_relief);
-    let ambient = sky_fill * cloud_ambient[0].rgb + lower_fill * cloud_ambient[1].rgb;
+    let ambient = sky_fill * cloud_ambient[0].rgb + lower_fill * cloud_ground * cloud_ambient[1].rgb;
     return solar * (beam * thin_damp + scatter) + ambient;
 }
 
@@ -639,12 +647,6 @@ fn cloud_local_sun(point:vec3<f32>,world:vec3<f32>,distance:f32,footprint:f32,su
         cached=mix(cached,vec2(midpoint,max(midpoint,depths.y)),short_column);
     }
     return mix(cached,direct,direct_weight);
-}
-
-fn cloud_air_part(part:CloudTransport,weighted:f32,mass:f32,camera:vec3<f32>,ray:vec3<f32>,uv:vec2<f32>)->CloudTransport {
-    if mass<=0.0 {return part;}
-    let aerial=environment_aerial(camera+ray*(weighted/mass),uv);
-    return cloud_with_air(part,aerial.transmission,aerial.scatter);
 }
 
 fn cloud_bank_light(source:vec3<f32>,solar:vec3<f32>,point:vec3<f32>,sigma:f32,

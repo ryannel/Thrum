@@ -497,13 +497,44 @@ Notice:
   felt.
 - A test connects a pad, holds its buttons and reads each `RumblePulse`, with its `strength` and
   `seconds`, from `game.screen().rumbles()`.
+- In a browser a pad is read if the browser knows its layout (its `mapping` is `standard`). Any other
+  does nothing, as its buttons could be anywhere.
+- One person plays, whichever pad they press, unless the game says
+  [`.local_players(..)`](together.md). Then each pad has its player, and `rumble.of(player)` shakes theirs.
 - An open modal also answers to the pad: the D-pad or left stick moves the focus, `Pad::SOUTH`
   activates and `Pad::EAST` cancels.
 
 ## Let the player remap controls
 
-A controls screen lets the player choose their own keys and buttons. `Bindings` is a frame-function
-argument for that. Each field of a map has a typed name: the field's name in capitals, such as
+[The options menu](interface.md#give-the-game-its-options-menu) has a page for this. One line on the scene lists
+every look and action of the game with its key and button, takes the new one the player presses, and names a clash:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Key::Space, Pad::SOUTH)]
+    jump: Button,
+    #[bind(Key::R, Pad::LEFT_TRIGGER)]
+    #[label("Run")]
+    #[hold]
+    sprint: Button,
+}
+
+fn arena(scene: &mut Scene) {
+    scene.pause_menu(PauseMenu::new());
+}
+```
+
+- `#[label("Run")]` names the action in the menu. Without it the field's own name does.
+- `#[hold]` marks a button that works for as long as it is held. A player who chose "Press once" presses it to
+  start and again to end, and `held` reads the same in your rules.
+- A button takes the next key, button of the mouse or button of the pad, the shoulders too. A stick takes four keys, one
+  after the other, or a stick of the pad pushed any way. Escape or the pad's menu button leaves things as they were.
+
+For a controls screen of your own, `Bindings` is a frame-function argument. Each field of a map has a typed name: the
+field's name in capitals, such as
 `Walk::JUMP`, an `Action` naming that field of that map. Pass it to `Bindings` to say which action you
 mean.
 
@@ -535,8 +566,9 @@ fn remap(mut ui: Ui<'_>, mut bindings: Bindings<'_>, mut listening: Screen<'_, b
             *listening = false;
         }
         let inverted = bindings.inverted_x(Walk::LOOK);
-        if ui.button(if inverted { "Look: inverted" } else { "Look: normal" }).clicked() {
-            bindings.invert_x(Walk::LOOK, !inverted);
+        let mut other_way = inverted;
+        if ui.toggle("Look the other way", &mut other_way).changed() {
+            bindings.invert_x(Walk::LOOK, other_way);
         }
         if ui.button("Faster look").clicked() {
             let scale = bindings.sensitivity_of(Walk::LOOK);
@@ -563,7 +595,7 @@ Notice:
 - An `Aim` can move to `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`. `rebind` ignores a key or another pad
   button for it, so a player cannot leave the look with nothing to turn it. `listen` hears no stick, so
   offer the two sticks as buttons. Move whatever uses the other stick as well, or one stick does both.
-- The bindings and look settings belong to this machine. They are kept across restarts with the
+- The bindings and look settings belong to this machine, and to everybody who plays at it. They are kept across restarts with the
   player's settings and never travel to a match, so each player has their own.
 - The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
   [Test a game with no window](testing.md).

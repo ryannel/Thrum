@@ -3,10 +3,10 @@
 // per Sun pass, against that pass's own light matrix, never the camera's.
 // A member is listed unless its conservative world box (the same presented
 // transform as the caster vertex stage) lies wholly outside the volume
-// that pass rasterizes: the xy clip planes, and in depth what `shadow.wgsl`
-// keeps. The caster stage clamps z below 0 to 0, which the Greater test
-// against the 0 clear never passes, so the z = 0 plane always rejects. An
-// out-of-date fit can clamp an upstream caster to w, where it still draws.
+// that pass rasterizes: the sides of the patch it draws, and in depth what it
+// keeps. A caster below the range is held at 0, which the Greater test against
+// the 0 clear never passes, so the z = 0 plane always rejects. One above the
+// range is held at the near end, where it still draws.
 // `CasterView` is `ShadowView` in `shadow.wgsl`: the bytes the pass draws with.
 @group(0) @binding(14) var<uniform> caster_view: ShadowView;
 
@@ -35,9 +35,11 @@ fn casts(slot: u32, mesh: MeshRecord) -> bool {
     let r0 = caster_row(0u);
     let r1 = caster_row(1u);
     let r2 = caster_row(2u);
-    let r3 = caster_row(3u) * (1.0 + caster_view.minimum_cast_width.y);
-    return !(caster_outside(r3 + r0, center, extent) || caster_outside(r3 - r0, center, extent)
-        || caster_outside(r3 + r1, center, extent) || caster_outside(r3 - r1, center, extent)
+    let r3 = caster_row(3u);
+    let low = caster_view.drawn_part.xy - caster_view.minimum_cast_width.y;
+    let high = caster_view.drawn_part.zw + caster_view.minimum_cast_width.y;
+    return !(caster_outside(r0 - r3 * low.x, center, extent) || caster_outside(r3 * high.x - r0, center, extent)
+        || caster_outside(r1 - r3 * low.y, center, extent) || caster_outside(r3 * high.y - r1, center, extent)
         || caster_outside(r2, center, extent));
 }
 

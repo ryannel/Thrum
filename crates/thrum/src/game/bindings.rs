@@ -7,6 +7,17 @@ use crate::{frame::pad::Remap, save::file::KeptFile};
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
 pub(crate) const SLOT: crate::Slot = crate::Slot::new("thrum-bindings");
 
+#[cfg(any(
+    test,
+    all(feature = "play", any(target_os = "macos", target_os = "ios"))
+))]
+impl super::Game {
+    /// Have the world begin with the options a player keeps in a folder.
+    pub(crate) fn begin_with_choices_in(&mut self, folder: &std::path::Path) {
+        self.begin_with(&KeptFile::at(folder.join("settings.json")));
+    }
+}
+
 impl TestGame {
     /// Keep what a player chose on this machine in its folder, and take up what that holds: the bindings and
     /// the local settings.
@@ -60,6 +71,13 @@ impl TestGame {
         let remap = self.screen.input.remap.get_mut();
         if std::mem::take(&mut remap.changed) {
             self.bindings_store.write(remap.encode());
+            // The controls are this machine's, so everybody at it has them.
+            for friend in &mut self.screen.input.friends {
+                let own = friend.input.remap.get_mut();
+                let pulses = std::mem::take(&mut own.rumble);
+                *own = remap.shared();
+                own.rumble = pulses;
+            }
         }
         if let Some(why) = self.bindings_store.failure() {
             self.storage

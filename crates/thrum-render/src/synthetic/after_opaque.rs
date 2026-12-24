@@ -511,6 +511,7 @@ impl SceneContext<'_> {
                     view: &self.target.depth,
                     range: 0..1,
                     clear: 0.0,
+                    renewed: false,
                 }),
                 self.generation,
                 self.timings.as_deref_mut(),
@@ -532,6 +533,9 @@ impl SceneContext<'_> {
         if declaration.kind == AfterOpaqueKind::LitRender {
             self.prepared
                 .bind_forward_lighting(&mut pass, self.target, self.exposure_side)?;
+            if declaration.depth {
+                pass.set_bind_group(2, &self.target.effects.groups[index], &[]);
+            }
         } else {
             pass.set_bind_group(1, &self.target.effects.groups[index], &[]);
         }

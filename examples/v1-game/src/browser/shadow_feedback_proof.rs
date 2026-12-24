@@ -344,7 +344,10 @@ impl SceneContribution for ProofContribution {
                     targets: &[],
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                 }),
-                primitive: wgpu::PrimitiveState::default(),
+                primitive: wgpu::PrimitiveState {
+                    unclipped_depth: shadow.unclipped_depth,
+                    ..Default::default()
+                },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: shadow.depth_format,
                     depth_write_enabled: Some(true),
@@ -381,7 +384,7 @@ impl SceneContribution for ProofContribution {
         }
     }
 
-    fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_main_shadow(&self, cascade: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         let drew = self
             .shadow_bounds()
             .is_some_and(|bounds| cascade.overlaps(bounds));

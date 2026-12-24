@@ -18,7 +18,7 @@ enum Stage {
 
 #[derive(Actions)]
 struct Walk {
-    #[bind(Keys::WASD, Keys::ARROWS)]
+    #[bind(Keys::WASD, Keys::ARROWS, Pad::LEFT_STICK, Touch::stick())]
     direction: Stick,
 }
 

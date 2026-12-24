@@ -34,6 +34,8 @@ fn screen(scene: &mut Scene<rules::Arena>) {
     scene.camera(Camera2d::fit(24.0, 17.0));
     scene.each_frame(hud);
     scene.each_frame(upgrade_cards);
+    // Escape, a pad's menu button or the button on a phone opens the player's options.
+    scene.pause_menu(PauseMenu::new());
 }
 
 fn hud(
@@ -64,9 +66,14 @@ struct UpgradeKeys {
     more_damage: Button,
 }
 
-fn upgrade_cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, rules::Upgrade>) {
+fn upgrade_cards(mut ui: Ui<'_>, mut offer: MyOffer<'_, rules::Upgrade>, players: Players<'_>) {
     let Some(open) = offer.open() else { return };
-    ui.modal("Choose an upgrade", |ui| {
+    let title = if players.count() > 1 {
+        format!("Player {}, choose an upgrade", offer.player().index() + 1)
+    } else {
+        "Choose an upgrade".to_owned()
+    };
+    ui.modal(title, |ui| {
         for upgrade in open.choices() {
             let (label, detail) = match upgrade {
                 rules::Upgrade::FasterFire => ("Faster fire", "Shorter time between shots"),

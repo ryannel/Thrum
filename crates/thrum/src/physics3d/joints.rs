@@ -484,7 +484,6 @@ macro_rules! joint {
                 "thrum::physics3d::", stringify!($name),
                 "(thrum-dynamics3d joint, point, axis, of, to, end, damped, made)"
             );
-            const SELDOM: bool = true;
             const MAX_ENCODED_BYTES: usize = 384;
 
             fn same_encoding(&self, other: &Self) -> bool {

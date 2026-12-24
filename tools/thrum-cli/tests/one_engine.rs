@@ -98,11 +98,11 @@ impl Scratch {
         let root = Self(root.canonicalize().expect("the test's folder"));
         // Something small that both the engine and a game use.
         root.write(
-            "knots/Cargo.toml",
+            "engine/knots/Cargo.toml",
             "[package]\nname = \"knots\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
         );
         root.write(
-            "knots/src/lib.rs",
+            "engine/knots/src/lib.rs",
             "pub fn count(number: u8) -> String {\n    number.to_string()\n}\n",
         );
         root.write(
@@ -111,7 +111,7 @@ impl Scratch {
         );
         root.write(
             "engine/crates/thrum/Cargo.toml",
-            "[package]\nname = \"thrum-engine\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nname = \"thrum_engine\"\n[features]\nmultiplayer = []\nplay = []\nui = []\nsound = []\noutdoors = []\npinned-metal = []\ndev = []\n[dependencies]\nmarks = { path = \"../marks\" }\nknots = { path = \"../../../knots\" }\n",
+            "[package]\nname = \"thrum-engine\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nname = \"thrum_engine\"\n[features]\nmultiplayer = []\nplay = []\nui = []\nsound = []\noutdoors = []\npinned-metal = []\ndev = []\n[dependencies]\nmarks = { path = \"../marks\" }\nknots = { path = \"../../knots\" }\n",
         );
         let library = "pub use marks::Mark;\npub trait Marked {\n    const NAME: &str;\n}\npub fn tide(metres: u8) -> String {\n    format!(\"high water at {}\", knots::count(metres))\n}\n// As in the engine's calls to a Mac, a panic may cross this one.\npub fn sound(horn: extern \"C-unwind\" fn()) {\n    horn();\n}\n";
         root.write(LIBRARY, library);
@@ -128,6 +128,8 @@ impl Scratch {
             "README.md",
             "build.rs",
             "engine.rs",
+            "objects.rs",
+            "release.rs",
             "src/lib.rs",
         ] {
             let ours = checkout().join("crates/sdk");
@@ -143,7 +145,7 @@ impl Scratch {
         self.write(
             &format!("{name}/Cargo.toml"),
             &format!(
-                "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n[dependencies]\nthrum = {{ path = \"../engine/crates/sdk\" }}\nknots = {{ path = \"../knots\" }}\n{profile}"
+                "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n[dependencies]\nthrum = {{ path = \"../engine/crates/sdk\" }}\nknots = {{ path = \"../engine/knots\" }}\n{profile}"
             ),
         );
         self.write(
@@ -242,4 +244,59 @@ fn a_game_that_ends_on_a_panic_links_with_plain_cargo() {
     assert!(!done && said.contains(sentence), "{said}");
     assert!(!said.contains("requires panic strategy"), "{said}");
     root.cargo("ends", &["build"]);
+}
+
+#[test]
+fn a_released_engine_is_compiled_here_only_when_somebody_asks() {
+    if cfg!(windows) {
+        return;
+    }
+    let root = Scratch::with_an_engine("released");
+    // As a release packs it, for a compiler nobody has.
+    for package in [
+        "engine",
+        "engine/crates/thrum",
+        "engine/crates/marks",
+        "engine/knots",
+    ] {
+        let manifest = root.0.join(package).join("Cargo.toml");
+        fs::rename(&manifest, manifest.with_extension("toml.in")).expect("name it as packed");
+    }
+    let sdk = root.0.join("engine/crates/sdk");
+    fs::rename(sdk, root.0.join("crate")).expect("take the crate out");
+    fs::rename(root.0.join("engine"), root.0.join("crate/source")).expect("put the engine in it");
+    root.write(
+        "crate/release.txt",
+        "engine 0.1.0\nrust 1.0.0\ncompiler rustc 1.0.0\npart aarch64-apple-darwin-dev 1 0 a\n",
+    );
+    root.write(
+        "calm/Cargo.toml",
+        "[package]\nname = \"calm\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n[dependencies]\nthrum = { path = \"../crate\" }\n",
+    );
+    root.write(
+        "calm/src/main.rs",
+        "#[derive(thrum::Mark)]\nstruct Buoy;\nfn main() {\n    println!(\"{} {}\", <Buoy as thrum::Marked>::NAME, thrum::tide(1));\n}\n",
+    );
+    let (done, said) = run(&mut root.command("calm", &["check"]));
+    assert!(
+        !done && said.contains("comes compiled for Rust 1.0.0"),
+        "{said}"
+    );
+    assert!(said.contains("THRUM_BUILD=source in front"), "{said}");
+    assert!(!root.0.join("home").exists());
+
+    let (done, said) = run(root
+        .command("calm", &["check"])
+        .env("THRUM_BUILD", "source"));
+    assert!(done, "{said}");
+    // The source is there to be read, and the next command needs to be told nothing.
+    assert!(
+        root.0
+            .join("home/0.1.0/source/crates/thrum/Cargo.toml")
+            .is_file()
+    );
+    let first = root.engines();
+    assert_eq!(first.len(), 1);
+    root.cargo("calm", &["check"]);
+    assert!(root.engines() == first, "the engine was compiled again");
 }

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
-use thrum_render::contribution::{ShadowBounds, SunCasterVolume};
+use thrum_render::contribution::ShadowBounds;
 
 use crate::FoliageStagingStats;
 use crate::foliage::{
@@ -34,22 +34,6 @@ pub(super) fn camera_vp(eye: Vec3, yaw: f32, pitch: f32) -> [[f32; 4]; 4] {
         58.0_f32.to_radians(),
         EXTENT[0] / EXTENT[1],
         0.05,
-    );
-    (proj * view).to_cols_array_2d()
-}
-
-fn finite_camera_vp(eye: Vec3, yaw: f32, pitch: f32) -> [[f32; 4]; 4] {
-    let forward = Vec3::new(
-        yaw.sin() * pitch.cos(),
-        pitch.sin(),
-        -yaw.cos() * pitch.cos(),
-    );
-    let view = glam::camera::rh::view::look_at_mat4(eye, eye + forward, Vec3::Y);
-    let proj = glam::camera::rh::proj::directx::perspective(
-        58.0_f32.to_radians(),
-        EXTENT[0] / EXTENT[1],
-        0.05,
-        250.0,
     );
     (proj * view).to_cols_array_2d()
 }
@@ -759,7 +743,7 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
                 .and_then(|b| b.expanded([pad, 0.0, pad]))
                 .is_none_or(|b| b.overlaps_clip(cull));
 
-        let g_out = geom.stage_main(sv, g_cell_vis, has_history, None, &mut stats);
+        let g_out = geom.stage_main(sv, g_cell_vis, has_history, &mut stats);
         let i_out = imp.stage_main(
             step.eye,
             cull,
@@ -769,7 +753,6 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
             has_history,
             true,
             step.sun,
-            None,
             tf,
             &mut stats,
         );
@@ -1042,7 +1025,7 @@ fn foliage_staging_discarded_frame_restores_buffer_on_next_draw() {
             bypass_culling: false,
             pad: 0.0,
         };
-        let out = geom.stage_main(sv, true, has_history, None, &mut stats);
+        let out = geom.stage_main(sv, true, has_history, &mut stats);
         (out, geom.main_uploaded_slice().to_vec())
     };
 
@@ -1079,7 +1062,7 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
     // cover in the same batch and extra remote batches) AND a separate exhaustive oracle (no
     // SpatialIndex or *StageState) across held, travelling, off-trail (actual near detail) and
     // return frames, including a shadow-casting tree batch with a mirror-only neighbour, a crown
-    // impostor batch, secondary mirror view, and SunCasterVolume receivers.
+    // impostor batch and a secondary mirror view.
     let local_cover: Vec<FoliageInstance> = (0_u64..200)
         .map(|i| {
             let off_trail = i >= 100;
@@ -1376,8 +1359,6 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
         let sec_eye = Vec3::new(eye.x, -eye.y, eye.z);
         let sec_vp = camera_vp(sec_eye, yaw + std::f32::consts::PI, 0.10);
         let sec_cull = foliage_cull_volume(sec_vp, EXTENT);
-        let receivers =
-            SunCasterVolume::from_projection(finite_camera_vp(eye, yaw, -0.15), sun_dir.to_array());
         let has_history = step_idx > 0;
 
         // 1) Exhaustive reference replay (zero SpatialIndex / *StageState)
@@ -1428,8 +1409,6 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
         oracle_tree_pend.clear();
         let mut ref_tree_main = Vec::new();
         let mut ref_tree_sun_only = Vec::new();
-        let mut ref_tree_boxes = Vec::new();
-        let mut ref_tree_sun_boxes = Vec::new();
         let mut ref_tree_sec = Vec::new();
         let mut tree_sec_pending = vec![false; local_trees.len()];
         for (i, plant) in local_trees.iter().enumerate() {
@@ -1447,15 +1426,11 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
                     cover.sink
                 };
                 let inst = Instance::new(plant, corr, cover, ps);
-                let caster =
-                    Caster::new(pbox, oracle_idx.crown_m(tier)).with_receivers(Some(&receivers));
                 if in_view {
                     oracle_tree_pend.draw(i, cover);
                     ref_tree_main.push(inst);
-                    ref_tree_boxes.push(caster);
                 } else {
                     ref_tree_sun_only.push(inst);
-                    ref_tree_sun_boxes.push(caster);
                 }
             }
             let scover = oracle_idx.cover(&ref_sproj, tier, oracle_tree_sec[i]);
@@ -1467,14 +1442,12 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
             }
         }
         ref_tree_main.extend_from_slice(&ref_tree_sun_only);
-        ref_tree_boxes.extend_from_slice(&ref_tree_sun_boxes);
         oracle_tree_ret.commit(&oracle_tree_pend);
         oracle_tree_sec = tree_sec_pending;
 
         oracle_imp_pend.clear();
         let mut ref_imp_main = Vec::new();
         let mut ref_imp_shadow = Vec::new();
-        let mut ref_imp_receives = Vec::new();
         let mut ref_imp_sec = Vec::new();
         let mut imp_sec_pending = vec![false; local_trees.len()];
         for (i, plant) in local_trees.iter().enumerate() {
@@ -1488,9 +1461,6 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
                     oracle_imp_pend.sink[i] = 1.0;
                 }
                 if role.casts {
-                    let caster = Caster::new(Some(rest), oracle_idx.crown_m(tier))
-                        .with_receivers(Some(&receivers));
-                    ref_imp_receives.push(caster.receives);
                     let (tri, weights) =
                         select_octahedral_triangle(&table, sun_dir.to_array(), plant.yaw_degrees);
                     ref_imp_shadow.push(ImpostorInstanceGpu::from_prepared(
@@ -1561,17 +1531,17 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
             let mut cover_main = Vec::new();
             let mut cover_sec = Vec::new();
             for st in covers.iter_mut() {
-                st.stage_main(sv, true, has_history, Some(&receivers), &mut stats);
+                st.stage_main(sv, true, has_history, &mut stats);
                 st.stage_secondary_slot(0, ssv, true, &mut stats);
                 cover_main.extend_from_slice(st.main_uploaded_slice());
                 cover_sec.extend_from_slice(st.secondary_uploaded_slice(0));
                 st.submitted(&mut stats);
             }
-            trees.stage_main(sv, true, has_history, Some(&receivers), &mut stats);
+            trees.stage_main(sv, true, has_history, &mut stats);
             trees.stage_secondary_slot(0, ssv, true, &mut stats);
             let tree_main = trees.main_uploaded_slice().to_vec();
             let tree_sec = trees.secondary_uploaded_slice(0).to_vec();
-            let tree_receives: Vec<bool> = trees.caster_boxes.iter().map(|c| c.receives).collect();
+            let tree_casters = trees.caster_boxes.len();
             trees.submitted(&mut stats);
 
             imp.stage_main(
@@ -1583,7 +1553,6 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
                 has_history,
                 true,
                 sun_dir.to_array(),
-                Some(&receivers),
                 tf,
                 &mut stats,
             );
@@ -1591,8 +1560,7 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
             let imp_main = imp.main_uploaded_slice().to_vec();
             let imp_shadow = imp.shadow_uploaded_slice().to_vec();
             let imp_sec = imp.secondary_uploaded_slice(0).to_vec();
-            let imp_receives: Vec<bool> =
-                imp.shadow_boxes.iter().map(|b| b.caster.receives).collect();
+            let imp_casters = imp.shadow_boxes.len();
             imp.submitted(&mut stats);
 
             (
@@ -1601,11 +1569,11 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
                 cover_sec,
                 tree_main,
                 tree_sec,
-                tree_receives,
+                tree_casters,
                 imp_main,
                 imp_shadow,
                 imp_sec,
-                imp_receives,
+                imp_casters,
             )
         };
 
@@ -1615,11 +1583,11 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
             red_c_sec,
             red_t_main,
             red_t_sec,
-            red_t_rec,
+            red_t_casters,
             red_i_main,
             red_i_sh,
             red_i_sec,
-            red_i_rec,
+            red_i_casters,
         ) = run_arm(&red_idx, &mut red_cover, &mut red_trees, &mut red_imp);
         let (
             full_stats,
@@ -1627,15 +1595,14 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
             full_c_sec,
             full_t_main,
             full_t_sec,
-            full_t_rec,
+            full_t_casters,
             full_i_main,
             full_i_sh,
             full_i_sec,
-            full_i_rec,
+            full_i_casters,
         ) = run_arm(&full_idx, &mut full_cover, &mut full_trees, &mut full_imp);
 
         // 3) Exhaustive-oracle ordered output parity on EVERY batch, view, atlas and caster box!
-        let ref_t_rec: Vec<bool> = ref_tree_boxes.iter().map(|c| c.receives).collect();
         assert_eq!(
             full_c_main, ref_cover_main,
             "{label}: full cover main != oracle"
@@ -1660,12 +1627,14 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
         assert_eq!(full_t_sec, ref_tree_sec, "{label}: full tree sec != oracle");
         assert_eq!(red_t_sec, ref_tree_sec, "{label}: red tree sec != oracle");
         assert_eq!(
-            full_t_rec, ref_t_rec,
-            "{label}: full tree caster receives != oracle"
+            full_t_casters,
+            ref_tree_main.len(),
+            "{label}: full tree casters"
         );
         assert_eq!(
-            red_t_rec, ref_t_rec,
-            "{label}: red tree caster receives != oracle"
+            red_t_casters,
+            ref_tree_main.len(),
+            "{label}: red tree casters"
         );
         assert_eq!(
             full_i_main, ref_imp_main,
@@ -1683,12 +1652,14 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
         assert_eq!(full_i_sec, ref_imp_sec, "{label}: full imp sec != oracle");
         assert_eq!(red_i_sec, ref_imp_sec, "{label}: red imp sec != oracle");
         assert_eq!(
-            full_i_rec, ref_imp_receives,
-            "{label}: full imp receives != oracle"
+            full_i_casters,
+            ref_imp_shadow.len(),
+            "{label}: full imp casters"
         );
         assert_eq!(
-            red_i_rec, ref_imp_receives,
-            "{label}: red imp receives != oracle"
+            red_i_casters,
+            ref_imp_shadow.len(),
+            "{label}: red imp casters"
         );
 
         assert_eq!(full_stats.placements_derived, 0);
@@ -1748,7 +1719,7 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
     clippy::too_many_lines,
     reason = "verifies off-frustum impostor hysteresis, ReceiversKey without environment, discarded+absent secondary commit, and secondary distinct visits"
 )]
-fn foliage_staging_edge_cases_hysteresis_receivers_and_discarded_absent() {
+fn foliage_staging_edge_cases_hysteresis_turned_camera_and_discarded_absent() {
     let table = test_crown_table();
     let band = FoliageDetailBand {
         min_proj_px: 180.0,
@@ -1851,7 +1822,6 @@ fn foliage_staging_edge_cases_hysteresis_receivers_and_discarded_absent() {
         false,
         true,
         [0.0, 1.0, 0.0],
-        None,
         tf,
         &mut stats,
     );
@@ -1887,7 +1857,6 @@ fn foliage_staging_edge_cases_hysteresis_receivers_and_discarded_absent() {
         true,
         true,
         [0.0, 1.0, 0.0],
-        None,
         tf,
         &mut stats2,
     );
@@ -1927,147 +1896,35 @@ fn foliage_staging_edge_cases_hysteresis_receivers_and_discarded_absent() {
     imp.submitted(&mut stats2);
     oracle.submitted();
 
-    // 2) ReceiversKey with frame.environment == None (Finding 4):
-    // Camera held looking -Z; off-camera tree at West (-20, 0, -10). Sun rotates from East (+X)
-    // to West (-X) while toward_sun stays [0, 1, 0] (no AtmospherePrepared).
-    let west_tree = FoliageInstance {
-        id: 9500,
-        root: [-22.0, 0.0, -10.0],
-        scale: 1.0,
-        yaw_degrees: 0.0,
-    };
-    let (w_idx, mut w_t) = TierIndex::build([
-        (
-            std::slice::from_ref(&west_tree),
-            TierSource::Geometry {
-                band: FoliageDetailBand {
-                    min_proj_px: 10.0,
-                    max_proj_px: f32::INFINITY,
-                    hysteresis_px: 2.0,
-                    crown_height_m: 10.0,
-                    crown_pivot_y_m: 4.5,
-                },
-                crossover_px: None,
-                dispersion: None,
-            },
-        ),
-        (
-            std::slice::from_ref(&west_tree),
-            TierSource::Impostor {
-                crown_height_m: 10.0,
-                crown_pivot_y_m: 4.5,
-                max_proj_px: 10.0,
-                hysteresis_px: 2.0,
-                transition_band_px: (8.0, 10.0),
-            },
-        ),
-    ])
-    .expect("valid west tiers");
-    let w_imp_t = w_t.pop().expect("w imp");
-    let w_geom_t = w_t.pop().expect("w geom");
-    let mut w_geom = GeometryStageState::new(
-        vec![PreparedPlant::geometry(
-            &west_tree,
-            Some(plant_box(&west_tree)),
-        )],
-        Some(band),
-        true,
-        1,
-    );
-    w_geom.set_tiers(w_geom_t, &w_idx);
-    let w_rest = impostor_rest_box(&west_tree, table.pivot_m, half).expect("w rest");
-    let mut w_imp = ImpostorStageState::new(
-        vec![PreparedPlant::impostor(&west_tree, table.pivot_m, w_rest)],
-        Arc::clone(&table),
-        true,
-        1,
-    );
-    w_imp.set_tiers(w_imp_t, &w_idx, vec![true]);
-
-    let cam_eye = Vec3::new(0.0, 2.0, 0.0);
-    let cam_vp = camera_vp(cam_eye, 0.0, 0.0);
-    let cam_finite_vp = finite_camera_vp(cam_eye, 0.0, 0.0);
-    let cam_cull = foliage_cull_volume(cam_vp, EXTENT);
-    let w_tf = TierFrame::from_view(&w_idx, RadialView::new(cam_vp, REF_H, cam_eye.to_array()));
-    let w_sv = StageView {
-        cull: cam_cull,
-        tiers: w_tf,
-        bypass_culling: false,
-        pad: 0.0,
-    };
-    let sun_east = SunCasterVolume::from_projection(
-        cam_finite_vp,
-        Vec3::new(0.85, 0.25, 0.0).normalize().to_array(),
-    );
-    let sun_west = SunCasterVolume::from_projection(
-        cam_finite_vp,
-        Vec3::new(-0.85, 0.25, 0.0).normalize().to_array(),
-    );
-    let mut rs = FoliageStagingStats::default();
-    w_geom.stage_main(w_sv, true, false, Some(&sun_east), &mut rs);
-    w_imp.stage_main(
-        cam_eye,
-        cam_cull,
-        true,
-        0.0,
-        false,
-        false,
-        true,
-        [0.0, 1.0, 0.0],
-        Some(&sun_east),
-        w_tf,
-        &mut rs,
-    );
-    w_geom.submitted(&mut rs);
-    w_imp.submitted(&mut rs);
-    // Settle on Sun East
-    w_geom.stage_main(w_sv, true, true, Some(&sun_east), &mut rs);
-    w_imp.stage_main(
-        cam_eye,
-        cam_cull,
-        true,
-        0.0,
-        false,
-        true,
-        true,
-        [0.0, 1.0, 0.0],
-        Some(&sun_east),
-        w_tf,
-        &mut rs,
-    );
-    w_geom.submitted(&mut rs);
-    w_imp.submitted(&mut rs);
-    assert!(
-        !w_geom.caster_boxes[0].receives && !w_imp.shadow_boxes[0].caster.receives,
-        "west tree must not receive when Sun is in East"
-    );
-
-    // Rotate Sun to West with camera held AND toward_sun still [0, 1, 0] (frame.environment == None)
-    let mut rs_west = FoliageStagingStats::default();
-    w_geom.stage_main(w_sv, true, true, Some(&sun_west), &mut rs_west);
-    w_imp.stage_main(
-        cam_eye,
-        cam_cull,
-        true,
-        0.0,
-        false,
-        true,
-        true,
-        [0.0, 1.0, 0.0],
-        Some(&sun_west),
-        w_tf,
-        &mut rs_west,
-    );
-    assert!(
-        w_geom.caster_boxes[0].receives && w_imp.shadow_boxes[0].caster.receives,
-        "ReceiversKey must update caster.receives when SunCasterVolume changes even with environment == None"
-    );
-    assert!(
-        rs_west.sun_entry_visits >= 2
-            && rs_west.plants_tested >= 2
-            && rs_west.distinct_entries_visited >= 2,
-        "ReceiversKey-miss scan must count in sun_entry_visits, plants_tested and distinct_entries_visited"
-    );
+    // 2) Turning the camera where it stands leaves the same Sun casters.
+    let mut marks = [0.0, 0.8, 3.0].map(|yaw| {
+        let vp = camera_vp(main_eye, yaw, 0.0);
+        let cull = foliage_cull_volume(vp, EXTENT);
+        let tf = TierFrame::from_view(&idx, RadialView::new(vp, REF_H, main_eye.to_array()));
+        let sv = StageView {
+            cull,
+            tiers: tf,
+            bypass_culling: false,
+            pad: 0.0,
+        };
+        let plants = geom.stage_main(sv, true, false, &mut stats2);
+        let crowns = imp.stage_main(
+            main_eye,
+            cull,
+            true,
+            0.0,
+            false,
+            false,
+            true,
+            [0.0, 1.0, 0.0],
+            tf,
+            &mut stats2,
+        );
+        assert!(crowns.shadow_count > 0);
+        (plants.casters, crowns.casters)
+    });
+    marks.sort_unstable();
+    assert_eq!(marks[0], marks[2]);
 
     // 3) Discarded secondary stage followed by absent frame (Finding 5):
     let eye_x = Vec3::new(0.0, 4.5, 40.0); // z=-90 plants far (~48 px, not admitted by geom band >=120)

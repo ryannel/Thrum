@@ -100,10 +100,11 @@ const HOURS: [(&str, f64, &[&str]); 3] = [
 const LETTERBOX: &str = "valley-letterbox";
 
 /// The SDK's standard look: the program, its scene and the picture.
-const GAMES: [(&str, Option<&str>, &str); 5] = [
+const GAMES: [(&str, Option<&str>, &str); 6] = [
     ("picture-lamplight", Some("Yard(still: false)"), "yard"),
     ("picture-lamplight", Some("Street(still: false)"), "street"),
     ("picture-lamplight", Some("Room(still: false)"), "room"),
+    ("picture-gunsmoke", Some("Room(still: false)"), "gunsmoke"),
     ("picture-template-3d", None, "template-3d"),
     (
         "picture-template-first-person",
@@ -111,8 +112,16 @@ const GAMES: [(&str, Option<&str>, &str); 5] = [
         "template-first-person",
     ),
 ];
-/// The games of these that show models, and the folder that holds them.
-const MODELS: [(&str, &str); 1] = [("picture-template-3d", "tools/thrum-cli/templates/3d/assets")];
+/// The games of these that have assets, the package whose rules they run, and the folder that holds
+/// them.
+const ASSETS: [(&str, &str, &str); 2] = [
+    ("picture-gunsmoke", "gunsmoke", "examples/gunsmoke/assets"),
+    (
+        "picture-template-3d",
+        "thrum-templates",
+        "tools/thrum-cli/templates/3d/assets",
+    ),
+];
 const ANIMALS: &str = "clearing";
 
 /// Every picture's name, in the order of the table.
@@ -381,8 +390,8 @@ fn takes(
     }
     for (game, scene, name) in GAMES.iter().filter(|(_, _, name)| wanted(name)) {
         let mut path = root.join("target/release/examples").join(game);
-        if let Some((_, assets)) = MODELS.iter().find(|(with, _)| with == game) {
-            path = beside_its_assets(root, folder, &path, assets)?;
+        if let Some((_, package, assets)) = ASSETS.iter().find(|(with, _, _)| with == game) {
+            path = beside_its_assets(root, folder, &path, package, assets)?;
         }
         for by in [By::Mac, By::Portable] {
             takes.push(game_shot(root, &drawn, &path, *scene, name, by));
@@ -442,11 +451,12 @@ fn beside_its_assets(
     root: &Path,
     folder: &Path,
     path: &Path,
+    package: &str,
     assets: &str,
 ) -> Result<PathBuf, Box<dyn Error>> {
     let name = path.file_name().expect("a program's name");
     let home = folder.join("games").join(name);
-    let kept = home.join("sdk/thrum-templates");
+    let kept = home.join("sdk").join(package);
     fs::create_dir_all(&kept)?;
     let cooker = root.join("target/release/thrum-cook");
     let listed = crate::command(&cooker)
