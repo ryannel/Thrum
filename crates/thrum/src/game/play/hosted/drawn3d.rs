@@ -27,7 +27,7 @@ use crate::{
     frame::{
         ScreenState,
         camera3d::View,
-        draw3d::{Drawings, Joint, Ribbon, ShownDecal, UsesDraw3d},
+        draw3d::{Drawings, Joint, ShownDecal, UsesDraw3d},
         light3d::LightLook3d,
         particle::{Look3d, ParticleArt, ScreenParticles, deep::Settled},
     },
@@ -553,7 +553,7 @@ fn lines(
     let eye = Vec3::from_array(view.eye);
     for ribbon in &drawn.ribbons {
         let joints = ribbon.joints(&drawn.joints);
-        let edges = edges(ribbon, joints, eye);
+        let edges = edges(joints, eye);
         // One light for a whole skid mark would jump as it grows, so each piece asks for its own.
         let light = |at: Vec3| {
             if ribbon.flat {
@@ -591,15 +591,11 @@ fn lines(
 
 /// The way to one edge at each joint, which the two pieces that meet there share, and how much
 /// wider the line is there so that it is as wide all along.
-fn edges(ribbon: &Ribbon, joints: &[Joint], eye: Vec3) -> Vec<(Vec3, f32)> {
+fn edges(joints: &[Joint], eye: Vec3) -> Vec<(Vec3, f32)> {
     let mut last = Vec3::ZERO;
     let place = |index: usize| Vec3::from_array(joints[index].at);
     let mut edges: Vec<(Vec3, f32)> = Vec::with_capacity(joints.len());
     for (index, joint) in joints.iter().enumerate() {
-        if let (true, Some(side)) = (ribbon.flat, joint.side) {
-            edges.push((side.into(), 1.0));
-            continue;
-        }
         let before = (index > 0).then(|| (place(index) - place(index - 1)).normalize_or_zero());
         let after = (index + 1 < joints.len())
             .then(|| (place(index + 1) - place(index)).normalize_or_zero());
@@ -609,7 +605,7 @@ fn edges(ribbon: &Ribbon, joints: &[Joint], eye: Vec3) -> Vec<(Vec3, f32)> {
             continue;
         };
         let along = (one + other).normalize_or(one);
-        let away = eye - place(index);
+        let away = joint.up.map_or(eye - place(index), Vec3::from_array);
         let mut side = along.cross(away).normalize_or_zero();
         if side == Vec3::ZERO {
             // It runs straight at the eye, where any side is as good, and the last is no jump.

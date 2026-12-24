@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw assets/marks/marks.png: a bullet hole and a scorch, 64 pixels each. Run it in examples/gunsmoke."""
+"""Draw assets/marks/marks.png: a bullet hole. Run it in examples/gunsmoke."""
 
 import math
 import random
@@ -9,11 +9,11 @@ import zlib
 SIZE = 64
 
 
-def hole(x, y, rng_edge):
+def hole(x, y, wobble):
     r = math.hypot(x, y)
     turn = math.atan2(y, x)
-    edge = 0.3 + 0.07 * rng_edge(turn, 9) + 0.04 * rng_edge(turn, 23)
-    chip = 0.62 + 0.25 * rng_edge(turn, 7) + 0.1 * rng_edge(turn, 17)
+    edge = 0.3 + 0.07 * wobble(turn, 9) + 0.04 * wobble(turn, 23)
+    chip = 0.62 + 0.25 * wobble(turn, 7) + 0.1 * wobble(turn, 17)
     if r < edge:
         return (14, 12, 11, 255)
     if r < chip:
@@ -21,14 +21,6 @@ def hole(x, y, rng_edge):
         cover = min(1.0, (chip - r) / 0.12)
         return (shade, shade - 4, shade - 9, int(235 * cover))
     return (0, 0, 0, 0)
-
-
-def scorch(x, y, rng_edge):
-    r = math.hypot(x, y)
-    turn = math.atan2(y, x)
-    edge = 0.8 + 0.2 * rng_edge(turn, 11)
-    cover = max(0.0, 1.0 - r / edge) ** 0.7
-    return (18, 15, 13, int(230 * cover))
 
 
 def ragged(seed):
@@ -47,20 +39,19 @@ def ragged(seed):
 
 def main():
     rows = []
-    kinds = [(hole, ragged(3)), (scorch, ragged(8))]
+    wobble = ragged(3)
     for y in range(SIZE):
         row = bytearray([0])
-        for draw, edge in kinds:
-            for x in range(SIZE):
-                place = [(2 * (axis + 0.5) / SIZE - 1) for axis in (x, y)]
-                row += bytes(draw(place[0], place[1], edge))
+        for x in range(SIZE):
+            place = [2 * (axis + 0.5) / SIZE - 1 for axis in (x, y)]
+            row += bytes(hole(*place, wobble))
         rows.append(bytes(row))
 
     def chunk(kind, data):
         body = kind + data
         return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
 
-    head = struct.pack(">IIBBBBB", SIZE * len(kinds), SIZE, 8, 6, 0, 0, 0)
+    head = struct.pack(">IIBBBBB", SIZE, SIZE, 8, 6, 0, 0, 0)
     with open("assets/marks/marks.png", "wb") as file:
         file.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head))
         file.write(chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))

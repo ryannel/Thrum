@@ -213,7 +213,7 @@ fn draws(scene: &Definition, frame: &FrameCallback, deep: bool) -> Result {
         (
             NeedKind::Deep,
             "2D",
-            "Dress a sprite with Shown<Sprite> or a light with Shown<Light2d>, or make the scene 3D with scene.camera(Camera3d::..).",
+            "Draw effects, lights and shapes with Draw2d, dress a sprite with Shown<Sprite> or a light with Shown<Light2d>, or make the scene 3D with scene.camera(Camera3d::..).",
         )
     };
     let Some(need) = frame.needs.iter().find(|need| need.kind == wrong) else {

@@ -259,6 +259,13 @@ impl Source {
         if let Some(drawn) = &self.drawn3d {
             let game = self.game.borrow_mut();
             drawn.write(&game, &self.assets.catalog);
+            #[cfg(target_arch = "wasm32")]
+            {
+                let looks = game.screen.looks.borrow();
+                let info = looks.particles.as_deref();
+                let info = info.map_or((0, 0), |p| (p.last_settle_ns, p.settled3d.len()));
+                self.last_particles.set(info);
+            }
         }
         Ok(frame)
     }

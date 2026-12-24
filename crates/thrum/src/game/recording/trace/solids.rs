@@ -1,5 +1,5 @@
-//! What a traced picture of a 3D scene shows: its view, and each model with where it stands on the
-//! screen.
+//! What a traced picture of a 3D scene shows: its view, each model with where it stands on the
+//! screen, and what `Draw3d` drew.
 use super::{TestGame, Value, json};
 use crate::{Data, Model, frame::camera3d::View, game::models::ShownAs};
 use glam::{Mat3, Vec3};
@@ -66,7 +66,43 @@ impl super::Screen {
                 items[format!("model/{id}")]["held"] = true.into();
             }
         }
+        drop(looks);
+        drawn(game, view, extent, items);
     }
+}
+
+/// The most tracers, trails and lines, and the most decals, that one picture lists: the newest.
+const LISTED: usize = 32;
+
+/// What `Draw3d` drew: each burst and stream with a particle alive, the lines and the decals.
+fn drawn(game: &TestGame, view: View, extent: [f32; 2], items: &mut Value) {
+    let looks = game.screen.looks.borrow();
+    let groups = looks.particles.iter().flat_map(|all| &all.groups);
+    let effects: Vec<_> = groups
+        .filter(|group| group.alive > 0)
+        .map(|group| {
+            json!({"effect": format!("{:?}", group.effect), "burst": group.burst,
+                "position": group.place.at, "particles": group.alive,
+                "pixel": view.pixel(group.place.at, extent)})
+        })
+        .collect();
+    items["effects"] = json!(effects);
+    let Some(drawn) = &looks.drawn3d else { return };
+    let lines = drawn.ribbons.iter().rev().take(LISTED).map(|line| {
+        let read = line.read(&drawn.joints);
+        json!({"kind": format!("{:?}", read.kind), "points": read.points.len(),
+            "from": read.points.first(), "to": read.points.last(), "width": read.width})
+    });
+    let decals = drawn.shown_decals.iter().rev().take(LISTED).map(|decal| {
+        let decal = decal.drawn;
+        json!({"sprite": format!("{:?}", decal.sprite), "position": decal.at,
+            "normal": decal.normal, "size": decal.size,
+            "on": decal.on.map(|on| format!("{:032x}", on.0)),
+            "pixel": view.pixel(decal.at, extent)})
+    });
+    items["lines"] = json!({"drawn": drawn.ribbons.len(), "newest": lines.collect::<Vec<_>>()});
+    items["decals"] =
+        json!({"drawn": drawn.shown_decals.len(), "newest": decals.collect::<Vec<_>>()});
 }
 
 /// The prefab an entity was made from.

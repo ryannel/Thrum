@@ -1,7 +1,7 @@
 use std::mem::offset_of;
 
 use super::*;
-use crate::{Camera3d, Draw3d, EffectAsset, Game, Light3d, Scene, Spot3d};
+use crate::{Camera3d, Draw3d, EffectAsset, Game, Light3d, Scene, Spot3d, TestGame};
 
 #[cfg(target_os = "macos")]
 mod metal;
@@ -126,21 +126,11 @@ fn a_batch_takes_what_reads_the_same_sheet_and_what_reads_none() {
 fn pieces_of_a_line_share_their_edge_and_keep_their_width_round_a_bend() {
     let joint = |at| Joint {
         at,
-        side: None,
+        up: None,
         fade: 1.0,
     };
     let joints = [[0.0; 3], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]].map(joint);
-    let ribbon = Ribbon {
-        kind: crate::DrawnLineKind3d::Line,
-        first: 0,
-        count: 3,
-        width: 0.1,
-        color: crate::Color::WHITE,
-        glow: 1.0,
-        flat: false,
-        open: 1.0,
-    };
-    let edges = edges(&ribbon, &joints, Vec3::new(1.0, 0.0, 50.0));
+    let edges = edges(&joints, Vec3::new(1.0, 0.0, 50.0));
     let (side, wider) = edges[1];
     // Halfway round a right angle, a line is wider by the root of two.
     assert!((wider - 2.0_f32.sqrt()).abs() < 1e-3, "{wider}");
@@ -197,4 +187,40 @@ fn a_picture_is_written_from_far_to_near_with_nothing_from_behind_the_eye() {
     assert!(red(&picture.quads[3]) > red(&picture.quads[1]));
     assert_eq!(picture.quads[3].light[0] >> 16, 0);
     assert!(uses(&game).is_some());
+}
+
+#[test]
+fn a_saved_effect_file_changes_the_particles_that_already_fly() -> crate::Result<()> {
+    let folder = std::env::temp_dir().join(format!("thrum-saved-effect-{}", std::process::id()));
+    let save = |size: f32| {
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let text = format!(
+            "Effect3d(look: Puff, count: 3, life: (9.0, 9.0), speed: (0.0, 0.0), size: [(0.0, {size:?})])"
+        );
+        std::fs::write(folder.join("dust.effect.ron"), text).expect("a file");
+        let read = crate::frame::particle::load_effects_from_dir(&folder);
+        std::fs::remove_dir_all(&folder).expect("the folder goes");
+        read
+    };
+    let mut game = Game::new("Lab")
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::looking_at([0.0; 3], [0.0, 0.0, -1.0]));
+            let mut thrown = false;
+            scene.each_frame(move |mut draw: Draw3d<'_>| {
+                if !std::mem::replace(&mut thrown, true) {
+                    draw.burst(EffectAsset::new("dust"), [0.0, 0.0, -4.0]);
+                }
+            });
+        })
+        .test()?;
+    game.install_effects(save(0.5)?);
+    let sizes = |game: &mut TestGame| {
+        game.screen().advance(crate::seconds(0.1))?;
+        let drawn = game.screen().particles3d();
+        Ok::<_, crate::Error>(drawn.iter().map(|one| one.size).collect::<Vec<_>>())
+    };
+    assert_eq!(sizes(&mut game)?, [0.5; 3]);
+    game.install_effects(save(0.125)?);
+    assert_eq!(sizes(&mut game)?, [0.125; 3]);
+    Ok(())
 }

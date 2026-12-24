@@ -37,8 +37,8 @@ struct Asked {
 #[derive(Clone, Copy)]
 struct Passed {
     at: Point,
-    /// The way to one edge, for a flat trail.
-    side: Point,
+    /// The way out of the ground, for a flat trail.
+    up: Point,
     time: f64,
 }
 
@@ -153,8 +153,8 @@ impl TrailDraw<'_> {
     }
 
     /// Lay it on the ground, lit as the ground is, in place of a glow that faces the camera: a skid
-    /// mark, a snail's track. Its width runs along the entity's own right and left. Give it a spot
-    /// at the foot of a wheel, and it follows the level within half a metre over or under that.
+    /// mark, a snail's track. Give it a spot at the foot of a wheel, and it follows the level within
+    /// half a metre over or under that.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -217,7 +217,7 @@ impl Trail {
             || self
                 .points
                 .back()
-                .is_some_and(|last| self.flat && bent(last.side, to.side))
+                .is_some_and(|last| self.flat && bent(last.up, to.up))
         {
             if front.at.distance(from) < STILL {
                 // It stood there: what comes next starts from the moment it left.
@@ -247,7 +247,7 @@ impl Trail {
                     let part = ((gone - start.time) / (point.time - start.time)) as f32;
                     Passed {
                         at: start.at.lerp(point.at, part),
-                        side: start.side.lerp(point.side, part).normalize_or(point.side),
+                        up: start.up.lerp(point.up, part).normalize_or(point.up),
                         time: gone,
                     }
                 });
@@ -259,7 +259,7 @@ impl Trail {
                 let left = ((point.time - gone) / self.lasting.max(1e-6)) as f32;
                 Joint {
                     at: point.at.to_array(),
-                    side: self.flat.then(|| point.side.to_array()),
+                    up: self.flat.then(|| point.up.to_array()),
                     fade: left.clamp(0.0, 1.0),
                 }
             })
@@ -288,24 +288,14 @@ impl Drawings {
                 .flat
                 .then(|| roof::ground(picture.level, at))
                 .flatten();
-            if let Some((on, _)) = ground {
-                at = on;
+            let mut up = place.turn.map_or(Point::Y, |turn| turn * Point::Y);
+            if let Some((on, out)) = ground {
+                (at, up) = (on, out);
             }
             let known = trails.all.iter_mut().find(|trail| trail.id == id);
-            let side = match (place.turn, &known) {
-                (Some(turn), _) => turn * Point::X,
-                (None, Some(trail)) => (at - trail.front.at)
-                    .cross(Point::Y)
-                    .try_normalize()
-                    .unwrap_or(trail.front.side),
-                (None, None) => Point::X,
-            };
-            let side = ground.map_or(side, |(_, out)| {
-                side.reject_from_normalized(out).normalize_or(side)
-            });
             let to = Passed {
                 at,
-                side,
+                up,
                 time: picture.now,
             };
             let Some(trail) = known else {

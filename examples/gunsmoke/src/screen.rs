@@ -6,18 +6,14 @@
 
 use thrum::prelude::*;
 
-use crate::rules::{Burst, Car, Rocket, Room, Shot, Track};
+use crate::{
+    art::{
+        effects::{BILLOW, BLAST, DUST, EXHAUST, FLASH, GRIT, SMOKE, SPARKS, STEAM},
+        marks::HOLE,
+    },
+    rules::{Burst, Car, Crate, Rocket, Room, Shot, Track},
+};
 
-const FLASH: EffectAsset = EffectAsset::new("effects/flash");
-const SMOKE: EffectAsset = EffectAsset::new("effects/smoke");
-const DUST: EffectAsset = EffectAsset::new("effects/dust");
-const SPARKS: EffectAsset = EffectAsset::new("effects/sparks");
-const BLAST: EffectAsset = EffectAsset::new("effects/blast");
-const BILLOW: EffectAsset = EffectAsset::new("effects/billow");
-const EXHAUST: EffectAsset = EffectAsset::new("effects/exhaust");
-const STEAM: EffectAsset = EffectAsset::new("effects/steam");
-const GRIT: EffectAsset = EffectAsset::new("effects/grit");
-const HOLE: SpriteAsset = SpriteAsset::new("marks/hole");
 /// Where a bullet leaves the gun.
 const MUZZLE: [f32; 3] = [0.0, 0.03, -0.38];
 
@@ -36,7 +32,21 @@ pub(crate) fn shots(shots: Events<'_, Shot>, mut draw: Draw3d<'_>) {
         if let Some(wall) = shot.wall {
             draw.burst(DUST, shot.to).toward(wall);
             draw.burst(SPARKS, shot.to).toward(wall);
-            draw.decal(HOLE, shot.to, wall).size(0.13).on(shot.hit);
+            draw.decal(HOLE, shot.to, wall).size(0.18).on(shot.hit);
+        }
+    }
+}
+
+/// The scrapes that the crate's two far corners leave on the floor.
+pub(crate) fn scrapes(crates: Query<'_, Entity, With<Crate>>, mut draw: Draw3d<'_>) {
+    for slid in &crates {
+        for (key, side) in [(0, -0.5), (1, 0.5)] {
+            draw.trail(Spot3d::on(slid, [side, -0.6, 0.5]))
+                .key(key)
+                .flat()
+                .width(0.16)
+                .lasting(seconds(5))
+                .color(Color::rgba(0.75, 0.7, 0.6, 0.9));
         }
     }
 }

@@ -767,3 +767,38 @@ fn a_skid_mark_lies_on_the_bumps_it_passes() -> Result {
     }
     Ok(())
 }
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn a_trace_lists_what_a_picture_drew() -> Result {
+    fn draw(mut draw: Draw3d<'_>, frame: Frame) {
+        draw.line([0.0; 3], [0.0, frame.in_scene(), 0.0]);
+        draw.decal(HOLE, [frame.in_scene(), 0.0, 0.0], Vec3::UP);
+        draw.emit(STEAM, [0.0; 3]);
+    }
+    let describe = || {
+        // A recording wants a game whose rules can be checked. This one has none.
+        let rules = thrum::RulesModule::declared(
+            module_path!(),
+            "crate::draw3d::rules",
+            Some("run"),
+            None,
+            (None, None, "it", None),
+        );
+        Game::new("Marks").add(rules).scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::looking_at([0.0, 1.0, 5.0], [0.0; 3]));
+            scene.each_frame(draw);
+        })
+    };
+    let mut game = describe().test()?;
+    game.start_recording()?;
+    game.step_ticks(12)?;
+    let run = game.finish_recording().expect("a recording");
+    let report = describe().trace_input(run, 10, None, [640, 360])?;
+    let report: serde_json::Value = serde_json::from_str(&report).expect("a JSON trace");
+    let text = report["screen"]["changes"].to_string();
+    for name in ["decals", "lines", "marks/hole", "Line"] {
+        assert!(text.contains(name), "{name} is not in {text}");
+    }
+    Ok(())
+}

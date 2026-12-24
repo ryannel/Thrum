@@ -100,20 +100,11 @@ const HOURS: [(&str, f64, &[&str]); 3] = [
 const LETTERBOX: &str = "valley-letterbox";
 
 /// The SDK's standard look: the program, its scene and the picture.
-const GAMES: [(&str, Option<&str>, &str); 7] = [
+const GAMES: [(&str, Option<&str>, &str); 6] = [
     ("picture-lamplight", Some("Yard(still: false)"), "yard"),
     ("picture-lamplight", Some("Street(still: false)"), "street"),
     ("picture-lamplight", Some("Room(still: false)"), "room"),
-    (
-        "picture-gunsmoke",
-        Some("Room(still: false)"),
-        "gunsmoke-room",
-    ),
-    (
-        "picture-gunsmoke",
-        Some("Track(still: false)"),
-        "gunsmoke-track",
-    ),
+    ("picture-gunsmoke", Some("Room(still: false)"), "gunsmoke"),
     ("picture-template-3d", None, "template-3d"),
     (
         "picture-template-first-person",
@@ -465,11 +456,6 @@ fn beside_its_assets(
 ) -> Result<PathBuf, Box<dyn Error>> {
     let name = path.file_name().expect("a program's name");
     let home = folder.join("games").join(name);
-    let program = home.join(name);
-    if program.exists() {
-        // Another picture of the same game.
-        return Ok(program);
-    }
     let kept = home.join("sdk").join(package);
     fs::create_dir_all(&kept)?;
     let cooker = root.join("target/release/thrum-cook");
@@ -487,6 +473,7 @@ fn beside_its_assets(
         return Err(format!("{assets} did not cook").into());
     }
     fs::write(kept.join("catalog.json"), listed.stdout)?;
+    let program = home.join(name);
     fs::hard_link(path, &program)?;
     Ok(program)
 }

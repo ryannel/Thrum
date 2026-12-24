@@ -170,7 +170,8 @@ pub(crate) struct Group {
     drift: [f32; 3],
     /// It has no effect file, so it is one plain mark.
     mark: bool,
-    alive: u32,
+    /// How many of its particles live.
+    pub(crate) alive: u32,
     /// The box round where its particles were born, and when the first of them was.
     born: [Point; 2],
     since: f64,

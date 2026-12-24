@@ -11,6 +11,7 @@
 //!
 //! `still` holds the camera at the start of its path.
 
+pub mod art;
 pub mod rules;
 mod screen;
 
@@ -34,7 +35,7 @@ fn room(scene: &mut Scene<Room>) {
     scene.camera(Camera3d::looking_at([2.6, 1.7, 4.6], [-0.4, 1.2, -1.0]).fov(62.0));
     scene.on_enter(rules::build_room);
     scene.rules((rules::slide, rules::shoot.every(seconds(0.25))));
-    scene.each_frame((screen::shots, screen::look_round));
+    scene.each_frame((screen::shots, screen::scrapes, screen::look_round));
 }
 
 fn track(scene: &mut Scene<Track>) {

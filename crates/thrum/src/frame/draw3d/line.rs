@@ -17,8 +17,8 @@ const LINE_GLOW: f32 = 1.5;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Joint {
     pub(crate) at: [f32; 3],
-    /// The way to one edge of a ribbon that lies on the ground. Any other faces the eye.
-    pub(crate) side: Option<[f32; 3]>,
+    /// The way out of the ground that a flat ribbon lies on. Any other faces the eye.
+    pub(crate) up: Option<[f32; 3]>,
     /// How much of its colour is left, from 1 to 0.
     pub(crate) fade: f32,
 }
@@ -383,7 +383,7 @@ impl Drawings {
                 DrawnLineKind3d::Tracer,
                 ends.map(|along| Joint {
                     at: (from + way * along).to_array(),
-                    side: None,
+                    up: None,
                     fade: 1.0,
                 }),
                 tracer.width,
@@ -409,7 +409,7 @@ impl Drawings {
             }
             let joints = ends.map(|at| Joint {
                 at,
-                side: None,
+                up: None,
                 fade: 1.0,
             });
             self.add_ribbon(DrawnLineKind3d::Line, joints, line.width, line.color, false);
