@@ -174,9 +174,11 @@ fn noises(
 ```
 
 In a 3D scene `at` takes a `Vec3`, three numbers for a place only this screen knows, or a
-`Spot3d::on(gun, MUZZLE)` for a point of a model, and a `Sound` on an entity follows its `Transform3d`. The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without
-a word from you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
-muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D scene has 16.
+`Spot3d::on(gun, MUZZLE)` for a point of a model, and a `Sound` on an entity follows its `Transform3d`.
+The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without a word from
+you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
+muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D
+scene has 16.
 
 - Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
 - `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a

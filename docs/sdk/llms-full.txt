@@ -7772,8 +7772,8 @@ fn a_storm_takes_forty_seconds() -> Result {
 # Make a 3D game feel good
 
 A rule says what happened with an event. A frame function makes it felt: it kicks the camera, holds the
-gun and draws the flash, the smoke and the hole in the wall. All of that belongs to one screen and never changes play, so a match, a replay and a save know
-nothing of it.
+gun and draws the flash, the smoke and the hole in the wall. All of that belongs to one screen and never
+changes play, so a match, a replay and a save know nothing of it.
 
 `thrum new cloister --template first-person` starts with a thing in the hand and a kick for each throw.
 
@@ -8039,8 +8039,9 @@ fn engines(engines: Query<(Entity, &Pose3d), With<Engine>>, mut draw: Draw3d) {
 
 Particles and a `Light3d::cone` go ahead from a spot on an entity and up from a plain place, unless
 `.toward(direction)` says another way. `.color`, `.scale`, `.rate` and `.lasting` mean what they mean in
-2D. `.drift([1.0, 0.0, 0.2])` blows a burst or a stream along with the wind, in metres a second. A stream
-on an entity's spot needs no `.key(..)`, because each entity has its own.
+2D. `.drift([1.0, 0.0, 0.2])` blows a burst or a stream along with the wind, in metres a second. When the
+wind of a stream changes, the smoke in the air turns with it from where it is. A stream on an entity's
+spot needs no `.key(..)`, because each entity has its own.
 
 An effect is a file under `assets/effects/`, and saving it changes the running game, the particles that
 already fly included. A 3D one says `Effect3d`:
@@ -8061,8 +8062,8 @@ Effect3d(
   seconds: a spark, a raindrop. `flat: true` lays it across its way in place of facing the camera: a ring
   on water.
 - `glow: 8.0` makes it shine by itself, eight times as bright as white paper looks in the same picture. A
-  `Flame` glows at 3 unless you say. The sky, the Sun and the lamps light everything else, and smoke
-  under a roof of the level does not get the light of the sky.
+  `Flame` glows at 3 unless you say. The sky, the Sun, the lamps and the light that comes back from the
+  walls light everything else, and smoke under a roof of the level does not get the light of the sky.
 - `follows: true` keeps the particles on their spot as it moves. On a held gun the flash should follow
   and the smoke stay behind.
 - `count`, `rate`, `life`, `speed`, `spin`, `drag`, `gravity` and `color` are as in
@@ -8132,7 +8133,7 @@ fn skid(cars: Query<Entity, With<Car>>, mut draw: Draw3d) {
 
 - A tracer, a trail and a line glow with their colour. `trail(..).flat()` lies on the ground instead, lit
   as the ground is: a skid mark, a snail's track. It follows the bumps of the level within half a metre
-  over or under its spot.
+  over or under its spot, and does not climb a wall.
 - Two trails from one line of code on one entity each need their own `.key(..)`.
 - A decal's `sprite` is a frame of [a sheet](sprites.md). `.on(entity)` takes an entity, or the `entity` of
   a ray's hit, which is `None` for the level. The decal then moves with what it hit and goes when that
@@ -10522,9 +10523,11 @@ fn noises(
 ```
 
 In a 3D scene `at` takes a `Vec3`, three numbers for a place only this screen knows, or a
-`Spot3d::on(gun, MUZZLE)` for a point of a model, and a `Sound` on an entity follows its `Transform3d`. The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without
-a word from you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
-muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D scene has 16.
+`Spot3d::on(gun, MUZZLE)` for a point of a model, and a `Sound` on an entity follows its `Transform3d`.
+The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without a word from
+you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
+muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D
+scene has 16.
 
 - Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
 - `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
@@ -17981,7 +17984,7 @@ Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `
 ### `GivesWay::STANDARD`
 
 ```rust
-pub const STANDARD: [Self; 6]
+pub const STANDARD: [Self; 7]
 ```
 
 The order of a look that names none. What a player notices least goes first.

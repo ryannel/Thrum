@@ -156,9 +156,9 @@ pub fn build_track(mut level: LevelMut3d<'_>, mut entities: Entities<'_>) {
     let earth = Terrain::from_heights(heights, 1).material(Color::rgb(0.22, 0.2, 0.13));
     level.load(&earth, SOLID);
     let hut = Model::cuboid(3, 2.4, 2.6).standing().material(PLASTER);
-    level.add(hut, Transform3d::at(-7, -0.1, -5), SOLID);
+    level.add(hut, Transform3d::at(-8.5, -0.1, -6.5), SOLID);
     let chimney = Model::cylinder(0.25, 1.6).standing().material(TIMBER);
-    level.add(chimney, Transform3d::at(-7, 2.2, -5), SOLID);
+    level.add(chimney, Transform3d::at(-8.5, 2.2, -6.5), SOLID);
     let paint = Material::matte(Color::rgb(0.7, 0.1, 0.08)).roughness(0.3);
     entities.spawn((
         Transform3d::at(6, 0, 0).rotated(Rot3::about_y(Angle::degrees(152))),

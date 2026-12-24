@@ -90,13 +90,13 @@ pub(crate) fn wheels(cars: Query<'_, Entity, With<Car>>, mut draw: Draw3d<'_>) {
             draw.trail(wheel)
                 .key(key)
                 .flat()
-                .width(0.24)
+                .width(0.32)
                 .lasting(seconds(6))
                 .color(Color::rgb(0.05, 0.045, 0.04));
             draw.emit(GRIT, wheel).key(key).toward(Vec3::UP);
         }
     }
-    draw.emit(STEAM, [-7.0, 3.85, -5.0]).drift([1.2, 0.0, 0.3]);
+    draw.emit(STEAM, [-8.5, 3.85, -6.5]).drift([1.2, 0.0, 0.3]);
 }
 
 /// Turn from side to side beside the gun.
