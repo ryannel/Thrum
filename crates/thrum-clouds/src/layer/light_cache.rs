@@ -387,8 +387,9 @@ impl LightCache {
         let warming = self.bricks_waiting > 0 || self.fine.iter().any(|fine| !fine.ready);
         let mut budget = if warming { MAX_JOBS } else { self.budget };
         // Fine levels follow their window. A small move fills the columns that
-        // entered before the trace; a larger one refills the whole level while
-        // samples read the next level.
+        // entered before the trace, whatever the steady budget is, because a
+        // level that refills whole goes unlit and a deck then flashes. Only a
+        // move past the job array does that, and samples read the next level.
         for (index, (fine, level)) in self.fine.iter_mut().zip(frame.fine).enumerate() {
             if fine.origin == Some(level.origin) {
                 continue;
@@ -412,8 +413,8 @@ impl LightCache {
                 columns
             });
             match entering {
-                Some(columns) if columns.len() as u32 <= budget => {
-                    budget -= columns.len() as u32;
+                Some(columns) if self.jobs.len() + columns.len() <= MAX_JOBS as usize => {
+                    budget = budget.saturating_sub(columns.len() as u32);
                     self.jobs.extend(columns);
                 }
                 _ => {
