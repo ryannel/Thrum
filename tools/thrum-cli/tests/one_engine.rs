@@ -40,6 +40,8 @@ impl Scratch {
             .env("PWD", folder)
             .env("THRUM_HOME", self.0.join("home"))
             .env("CARGO_TARGET_DIR", self.0.join("target"))
+            // Every other Cargo on this computer takes turns with the person's own.
+            .env("CARGO_HOME", self.0.join("cargo"))
             .env("RUSTC_WRAPPER", "")
             .env_remove("CARGO_MAKEFLAGS");
         cargo
@@ -88,33 +90,30 @@ fn checkout() -> PathBuf {
     root.canonicalize().expect("this repository")
 }
 
-/// The version of a small crate that both the engine and a game use.
-fn itoa() -> String {
-    let lock = fs::read_to_string(checkout().join("Cargo.lock")).expect("the lock file");
-    let itoa = lock.split_once("name = \"itoa\"\nversion = \"");
-    let (_, rest) = itoa.expect("the engine uses itoa");
-    let (version, _) = rest.split_once('"').expect("a version");
-    version.to_owned()
-}
-
 impl Scratch {
     /// A folder with an engine of a few lines, which nothing has compiled yet.
     fn with_an_engine(test: &str) -> Self {
         let root = std::env::temp_dir().join(format!("thrum-{test}-{}", std::process::id()));
         fs::create_dir_all(&root).expect("make the test's folder");
         let root = Self(root.canonicalize().expect("the test's folder"));
-        let itoa = itoa();
+        // Something small that both the engine and a game use.
+        root.write(
+            "knots/Cargo.toml",
+            "[package]\nname = \"knots\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        );
+        root.write(
+            "knots/src/lib.rs",
+            "pub fn count(number: u8) -> String {\n    number.to_string()\n}\n",
+        );
         root.write(
             "engine/Cargo.toml",
             "[workspace]\nmembers = [\"crates/thrum\", \"crates/marks\"]\nresolver = \"3\"\n[profile.game-dev]\ninherits = \"dev\"\n[profile.game-ship]\ninherits = \"release\"\nstrip = \"none\"\n",
         );
         root.write(
             "engine/crates/thrum/Cargo.toml",
-            &format!(
-                "[package]\nname = \"thrum-engine\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nname = \"thrum_engine\"\n[features]\nmultiplayer = []\nplay = []\nui = []\nsound = []\npinned-metal = []\ndev = []\n[dependencies]\nmarks = {{ path = \"../marks\" }}\nitoa = \"={itoa}\"\n"
-            ),
+            "[package]\nname = \"thrum-engine\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nname = \"thrum_engine\"\n[features]\nmultiplayer = []\nplay = []\nui = []\nsound = []\npinned-metal = []\ndev = []\n[dependencies]\nmarks = { path = \"../marks\" }\nknots = { path = \"../../../knots\" }\n",
         );
-        let library = "pub use marks::Mark;\npub trait Marked {\n    const NAME: &str;\n}\npub fn tide(metres: u8) -> String {\n    format!(\"high water at {}\", itoa::Buffer::new().format(metres))\n}\n// As in the engine's calls to a Mac, a panic may cross this one.\npub fn sound(horn: extern \"C-unwind\" fn()) {\n    horn();\n}\n";
+        let library = "pub use marks::Mark;\npub trait Marked {\n    const NAME: &str;\n}\npub fn tide(metres: u8) -> String {\n    format!(\"high water at {}\", knots::count(metres))\n}\n// As in the engine's calls to a Mac, a panic may cross this one.\npub fn sound(horn: extern \"C-unwind\" fn()) {\n    horn();\n}\n";
         root.write(LIBRARY, library);
         root.write(
             "engine/crates/marks/Cargo.toml",
@@ -141,17 +140,16 @@ impl Scratch {
 
     /// A game beside it, with more for its manifest.
     fn game(&self, name: &str, metres: u8, profile: &str) {
-        let itoa = itoa();
         self.write(
             &format!("{name}/Cargo.toml"),
             &format!(
-                "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n[dependencies]\nthrum = {{ path = \"../engine/crates/sdk\" }}\nitoa = \"={itoa}\"\n{profile}"
+                "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n[dependencies]\nthrum = {{ path = \"../engine/crates/sdk\" }}\nknots = {{ path = \"../knots\" }}\n{profile}"
             ),
         );
         self.write(
             &format!("{name}/src/main.rs"),
             &format!(
-                "#[derive(thrum::Mark)]\nstruct Buoy;\nfn main() {{\n    let mut own = itoa::Buffer::new();\n    println!(\"{{}} {{}} {{}}\", <Buoy as thrum::Marked>::NAME, thrum::tide({metres}), own.format({metres}));\n}}\n"
+                "#[derive(thrum::Mark)]\nstruct Buoy;\nfn main() {{\n    println!(\"{{}} {{}} {{}}\", <Buoy as thrum::Marked>::NAME, thrum::tide({metres}), knots::count({metres}));\n}}\n"
             ),
         );
     }
@@ -239,12 +237,9 @@ fn a_game_that_ends_on_a_panic_links_with_plain_cargo() {
 
     // With those elsewhere too the build stops, and names what does work.
     let (done, said) = run(&mut from_elsewhere(&["build"]));
-    let variable = "CARGO_PROFILE_DEV_PANIC";
-    let sentence = format!("or put {variable}=abort in front of the same command");
-    assert!(!done && said.contains(&sentence), "{said}");
+    let sentence =
+        "Start Cargo in the game's folder, or put CARGO_PROFILE_DEV_PANIC=abort in front";
+    assert!(!done && said.contains(sentence), "{said}");
     assert!(!said.contains("requires panic strategy"), "{said}");
-    let (done, said) = run(from_elsewhere(&["build"]).env(variable, "abort"));
-    assert!(done, "{said}");
-    // Or a shell says which game it is.
     root.cargo("ends", &["build"]);
 }

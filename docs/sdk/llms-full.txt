@@ -165,8 +165,8 @@ A game can end on a panic instead of unwinding:
 panic = "abort"
 ```
 
-`cargo build --release` and `thrum export` then use an engine compiled to match,
-which takes a few minutes the first time. `thrum run`, `check` and `playtest`
+`cargo build --release` and an export then use an engine compiled to match, which
+takes a few minutes the first time. `thrum run`, `check` and `playtest`
 always unwind, so that they can say why a game stopped.
 
 Cargo does not pass this setting on, so Thrum reads it in the game's `Cargo.toml`,

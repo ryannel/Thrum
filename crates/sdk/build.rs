@@ -106,17 +106,15 @@ impl Game {
         };
         // Cargo keeps its files in the game's folder unless it is told otherwise. Then a shell still
         // says where Cargo was started.
-        let started = var_os("PWD").map(PathBuf::from);
-        let started = started.iter().flat_map(|folder| folder.ancestors());
-        let workspace = out.ancestors().chain(started).find(|folder| {
-            let lock = fs::read_to_string(folder.join("Cargo.lock")).unwrap_or_default();
-            lock.lines().any(|line| line == "name = \"thrum\"")
+        let workspace = workspace(out).or_else(|| {
+            println!("cargo::rerun-if-env-changed=PWD");
+            workspace(Path::new(&var_os("PWD")?))
         });
         let cargo_home = engine::cargo_home();
-        let workspace = workspace.unwrap_or(Path::new("/"));
+        let workspace = workspace.unwrap_or(PathBuf::from("/"));
         Ok(Self {
             profile,
-            settings: engine::settings(workspace, cargo_home.as_deref()),
+            settings: engine::settings(&workspace, cargo_home.as_deref()),
         })
     }
 
@@ -159,6 +157,16 @@ impl Game {
             "cargo::rustc-env=THRUM_LACKS={why} {variable}={lacks} in front of the same command"
         );
     }
+}
+
+/// The nearest workspace around a folder whose lock file names this crate.
+fn workspace(folder: &Path) -> Option<PathBuf> {
+    let mut folders = folder.ancestors();
+    let found = folders.find(|folder| {
+        let lock = fs::read_to_string(folder.join("Cargo.lock")).unwrap_or_default();
+        lock.lines().any(|line| line == "name = \"thrum\"")
+    });
+    found.map(Path::to_owned)
 }
 
 /// Give the engine that ends on a panic a second name, for a build that has the other one too.
