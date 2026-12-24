@@ -149,6 +149,11 @@ impl Part {
         part
     }
 
+    /// How many polygons there are.
+    pub(crate) fn count(&self) -> usize {
+        self.ends.len()
+    }
+
     /// The edges of a polygon, cut where the ground beyond them begins and ends.
     pub(crate) fn edges(&self, poly: usize) -> &[Edge] {
         let first = poly.checked_sub(1).map_or(0, |before| self.ends[before]);
