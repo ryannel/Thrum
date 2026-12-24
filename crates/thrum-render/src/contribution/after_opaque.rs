@@ -66,8 +66,10 @@ impl AfterOpaquePass {
     pub(super) fn skippable_composite(&self) -> bool {
         use crate::graph::AccessKind;
 
-        matches!(self.kind, AfterOpaqueKind::Render | AfterOpaqueKind::LitRender)
-            && self.cadence == super::EffectCadence::Skippable
+        matches!(
+            self.kind,
+            AfterOpaqueKind::Render | AfterOpaqueKind::LitRender
+        ) && self.cadence == super::EffectCadence::Skippable
             && !self.write_depth
             && self.accesses.iter().all(|access| {
                 !matches!(
