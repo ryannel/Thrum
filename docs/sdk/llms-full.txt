@@ -4211,6 +4211,8 @@ The walking rule says nothing to the figure. It sees where the body went and wha
 - **Say what it stands on.** `Figure::new()` stands on everything in the level, and
   `.on((GROUND, BRIDGE))` on up to four layers. It does not find the colliders of entities, so on a
   lift that is an entity it hangs its legs as if it fell.
+- **Change its size while it stands.** A new `scale` on the entity, or a new `Figure`, starts the body
+  again from its idle. One that grows at every tick glides with its legs still.
 
 In the air the figure tucks its legs up, and its knees give as it lands. While a rule or a frame
 function [plays a clip](models.md#play-a-clip) on the model, that clip has the whole body; `model.rest()`
@@ -4228,7 +4230,8 @@ figure walks with by name:
 
 `Walking` counts as `Walk`. Capitals, `_Loop`, and an exporter's prefix such as `Armature|` do not
 matter. Of `Walk_A` and `Walk_B` it takes the first by letter. Any other word makes a clip of its own:
-`Walk_Formal` is not the walk. An idle and one gait are enough.
+`Walk_Formal` is not the walk. An idle and one gait are enough near that gait's own speed. A walk alone
+does not carry a run of 5 metres a second, whose feet then sink into slopes.
 
 The tool finds the legs by their bones, and the front of the model by the way its planted feet sweep, so
 the file may face any way. `art::person::RUN.pace()` is a gait's own speed in metres a second, so a rule
@@ -4290,6 +4293,8 @@ it came down and the `gap` between it and the ground, in metres.
 | It stands with bent knees | The capsule's foot is not at the entity. Add `.standing()` to the collider. |
 | It stands on something it should fall through | Say what it stands on: `Figure::new().on(GROUND)`. |
 | It hangs its legs on a lift or a crate | It stands only on what is in the level. |
+| A toe goes into the next step, or a heel hangs over an edge | A foot is placed by one point, its ankle, and not yet by its heel and toe. |
+| It glides while it grows | Each new `scale` starts its body again. Change it while the figure stands. |
 | It slides along with its legs still | A rule or a frame function plays a clip on its model. Call `model.rest()`. |
 | It goes backwards with its legs going forward | The rule does not face it the way it goes. Call `at.face(go)`. |
 | A distant one skates | Small in the picture, a figure plays its gait and does not place its feet. |
