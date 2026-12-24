@@ -238,9 +238,8 @@ impl Game {
     /// ```
     pub const DEFAULT_MAX_ENTITIES: u32 = 256;
 
-    /// Say how many people may play at one machine. A game with
-    /// [`multiplayer`](Self::multiplayer) seats as many as its matches do unless it says otherwise,
-    /// and any other game seats one.
+    /// Say how many people may play at one machine. A game with `multiplayer` seats as many as its
+    /// matches do unless it says otherwise, and any other game seats one.
     ///
     /// Somebody presses Start on a second pad and says yes to the card that asks. They are then one
     /// more player: the scene's `spawn` runs for them, and their pad drives its `control`.
