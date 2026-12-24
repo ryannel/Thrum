@@ -194,8 +194,8 @@ for [paired timing](../../PAIRED-TIMING.md).
 | `thrum-cook watch` prints `serving http://…` and `generation N`, which a script reads | `scripts/check_v1_browser.mjs` |
 | One writer for each store | the lock taken in `cook/cas.rs` |
 | Staging of four chunks, each one frame's budget (8 MiB by default), in copies of at most 1 MiB | `gpu/staging.rs` |
-| A shipped program links no cooking library | `scripts/g5_shipping_links.py`; run by hand |
-| Time from edit to picture, and the hitch of a swap | `scripts/check_g5_tripwires.sh`; run by hand, outside `./dev check` |
+| A shipped program links no cooking library | `scripts/repo_check.py`, in every check |
+| Time from edit to picture, and the hitch of a swap | `./dev slow tripwires` |
 
 ## What was tried and failed
 

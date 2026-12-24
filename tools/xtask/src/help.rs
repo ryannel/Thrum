@@ -52,7 +52,7 @@ check-all --replay <filterset> Run just the workspace tests a nextest filterset 
         line: "The slower tiers that check leaves out, in one table",
         detail: "\
 slow                        check-all, gpu-tests, long-tests, pictures, cross-target,
-                            audio-module and page-sound
+                            audio-module, pages, book, starter and tripwires
 slow <tier>...              Only these
 slow --continue [<tier>...] What did not pass the last time",
     },
