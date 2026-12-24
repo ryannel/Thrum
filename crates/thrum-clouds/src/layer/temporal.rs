@@ -433,7 +433,7 @@ impl Layer {
             self.committed = Some(sample);
             self.refresh.commit(sample.weather, sample.cleared_history);
             self.ordinal = self.ordinal.wrapping_add(1);
-            if self.fill_light.is_some() {
+            if self.programs.fill_light.is_some() {
                 self.light_cache.record_into(&mut self.light_record);
                 self.light_cache
                     .submitted(self.ordinal, &mut self.light_record);

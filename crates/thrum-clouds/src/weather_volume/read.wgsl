@@ -35,7 +35,7 @@ struct WeatherVolumeView {
 // The diagnostic selection: outside the fine levels, walk the formations
 // listed for each sample's bin instead of reading the coarse levels.
 fn weather_formation_walk() -> bool {
-    return !WEATHER_HAS_COARSE || weather_volume.far_index.w != 0u;
+    return !WEATHER_HAS_COARSE || (RUNTIME_CHOICES && weather_volume.far_index.w != 0u);
 }
 
 // The older and newer keys at a fine level's sample.

@@ -100,6 +100,7 @@ pub struct SunPath {
     products: [wgpu::Texture; 3],
     clear_columns: [wgpu::Buffer; 3],
     ground: wgpu::Texture,
+    held_light: wgpu::Buffer,
     mapping: wgpu::Buffer,
     params: Vec<wgpu::Buffer>,
     pipelines: [thrum_render::runtime::ComputePipeline; 3],
@@ -119,6 +120,7 @@ impl SunPath {
             tally.buffer("light through the clouds", buffer);
         }
         tally.texture("cloud shadow on the ground", &self.ground);
+        tally.buffer("cloud shadow on the ground", &self.held_light);
     }
 
     pub(crate) fn set_maximum_ages(&mut self, ages: [f64; 3]) {
@@ -183,6 +185,12 @@ impl SunPath {
                 usage: wgpu::BufferUsages::STORAGE,
                 mapped_at_creation: false,
             })
+        });
+        let held_light = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("cloud ground light held"),
+            size: u64::from(profile.ground_size).pow(2) * size_of::<f32>() as u64,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
         });
         let (ground, mapping) = if let Some((ground, mapping)) = target {
             validate_target(&profile, &ground, &mapping)?;
@@ -307,13 +315,14 @@ impl SunPath {
             &pipelines,
             &params[3],
             &product_views,
-            &ground,
+            (&ground, &held_light),
             &mapping,
         ));
         Ok(Self {
             products,
             clear_columns,
             ground,
+            held_light,
             mapping,
             params,
             pipelines,
@@ -337,7 +346,7 @@ impl SunPath {
             &self.pipelines,
             &self.params[3],
             &views,
-            &ground,
+            (&ground, &self.held_light),
             &mapping,
         );
         Ok(SunTarget {
@@ -507,7 +516,7 @@ impl SunPath {
                     profile.ground_size as f32,
                 ],
                 direction: [0.0; 4],
-                physical: [profile.size as f32, 0.0, 0.0, 0.0],
+                physical: [profile.size as f32, self.schedule.ground_share(), 0.0, 0.0],
                 erosion: [0.0; 4],
                 bank_noise: [0.0; 4],
                 rows: [0; 4],
@@ -662,6 +671,10 @@ impl SunPath {
         &self.mapping
     }
 
+    pub(crate) fn held_light(&self) -> &wgpu::Buffer {
+        &self.held_light
+    }
+
     pub(crate) fn clear_columns(&self) -> &[wgpu::Buffer; 3] {
         &self.clear_columns
     }
@@ -768,9 +781,11 @@ fn validate_profile(
         return Err(Error::DeviceLimit("Sun path texture limits"));
     }
     let cache_bytes = u64::from(profile.size).pow(2) * size_of::<u32>() as u64;
+    let cache_bytes =
+        cache_bytes.max(u64::from(profile.ground_size).pow(2) * size_of::<f32>() as u64);
     if cache_bytes > limits.max_storage_buffer_binding_size || cache_bytes > limits.max_buffer_size
     {
-        return Err(Error::DeviceLimit("Sun path clear column cache"));
+        return Err(Error::DeviceLimit("Sun path column and ground buffers"));
     }
     Ok(())
 }
@@ -811,7 +826,7 @@ fn ground_groups(
     pipelines: &[thrum_render::runtime::ComputePipeline; 3],
     params: &wgpu::Buffer,
     product_views: &[wgpu::TextureView; 3],
-    ground: &wgpu::Texture,
+    (ground, held_light): (&wgpu::Texture, &wgpu::Buffer),
     mapping: &wgpu::Buffer,
 ) -> [wgpu::BindGroup; 2] {
     let ground_view = ground.create_view(&wgpu::TextureViewDescriptor::default());
@@ -835,6 +850,10 @@ fn ground_groups(
         wgpu::BindGroupEntry {
             binding: 7,
             resource: wgpu::BindingResource::TextureView(&ground_view),
+        },
+        wgpu::BindGroupEntry {
+            binding: 9,
+            resource: held_light.as_entire_binding(),
         },
     ];
     let ground_group = device.create_bind_group(&wgpu::BindGroupDescriptor {

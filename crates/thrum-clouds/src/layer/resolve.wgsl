@@ -31,6 +31,8 @@ struct CloudSkyTap { transport:vec4<f32>, front:f32, valid:f32 }
 fn fresh_sky_tap(at: vec2<i32>) -> CloudSkyTap {
     for (var slot = 0; slot < 4; slot++) {
         let front = textureLoad(fresh_front, at, slot, 0);
+        // All of this block is land before the cloud: nothing was traced, and its transport is old.
+        if front.x < 0.0 { break; }
         if front.w <= 0.0 {
             return CloudSkyTap(textureLoad(fresh, at, slot, 0), front.x, 1.0);
         }
