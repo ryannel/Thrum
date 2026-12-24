@@ -6,7 +6,7 @@ use std::{collections::HashMap, time::Duration};
 use thrum_ui::{Contact, Direction, Event, Intent};
 
 use super::{
-    Display, Identity, TestGame, UiKey,
+    Display, TestGame, UiKey,
     layout::{Band, BandKey, Part},
 };
 use crate::frame::{pad::PadIntent, ui::Edit};
@@ -415,10 +415,6 @@ impl Display {
                         || f64::midpoint(*top, *bottom) > band.at + high)
             })
         })
-    }
-
-    pub(super) fn node_of(&self, id: u64) -> Option<thrum_ui::NodeId> {
-        self.identities.get(&Identity::Control(id, 0)).copied()
     }
 }
 

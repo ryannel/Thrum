@@ -120,7 +120,9 @@ impl Column<'_> {
                     .fold(0.0, f64::max);
                 widest + 2.0 * self.px(28.0)
             }
-            Works::Binding(caps, _) if caps.is_empty() => self.words(kind, WAITING, 1e6).size()[0],
+            Works::Binding(caps, asks) if caps.is_empty() => {
+                self.words(kind, waiting(asks.as_ref()), 1e6).size()[0]
+            }
             Works::Binding(caps, _) => {
                 let between = self.px(10.0);
                 let caps = caps.iter().map(|cap| self.reach(kind, cap) + between);
@@ -177,7 +179,7 @@ impl Column<'_> {
             kind.set(&control.label, self.strong(16.0), inside, Align::Left, true)
         };
         let note = match &control.works {
-            Works::Binding(_, Some(note)) => {
+            Works::Binding(caps, Some(note)) if !caps.is_empty() => {
                 let set = kind.set(note, self.plain(14.0), inside, Align::Left, true);
                 Some((set, note))
             }
@@ -353,13 +355,13 @@ impl Column<'_> {
                     part: Part::Before([left, top, arrow, height]),
                 });
             }
-            Works::Binding(caps, _) if caps.is_empty() => {
-                let set = self.words(kind, WAITING, width);
+            Works::Binding(caps, asks) if caps.is_empty() => {
+                let set = self.words(kind, waiting(asks.as_ref()), width);
                 let [wide, tall] = set.size();
                 let rect = [left + width - wide, middle(tall), wide, tall];
                 let marks = Draw::Marks(kind.marks(&set, tones.text, false));
                 block.push(key(4), rect, marks);
-                block.say(key(4), WAITING, self.place, set.pixels, rect);
+                block.say(key(4), waiting(asks.as_ref()), self.place, set.pixels, rect);
             }
             Works::Binding(caps, _) => {
                 let between = self.px(10.0);
@@ -523,7 +525,9 @@ impl Column<'_> {
 type Tab = (usize, Set, f64);
 
 /// What a row says while it waits for the key it is to have.
-const WAITING: &str = "Press a key or button…";
+fn waiting(asks: Option<&String>) -> &str {
+    asks.map_or("Press a key or a button", String::as_str)
+}
 
 #[expect(
     clippy::cast_possible_truncation,

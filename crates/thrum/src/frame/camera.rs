@@ -748,8 +748,8 @@ impl Camera2d {
     }
 
     /// Apply any active shake on top of the settled view, held inside the bounds, and record the
-    /// shown view rectangle for this picture.
-    pub(crate) fn apply_shake(&mut self, extent: Option<[f32; 2]>, clock: f32) {
+    /// shown view rectangle for this picture. `strength` is how much of it the player wants.
+    pub(crate) fn apply_shake(&mut self, extent: Option<[f32; 2]>, clock: f32, strength: f32) {
         let extent = extent.or(self.viewport).unwrap_or(DEFAULT_EXTENT);
         let half = self.half_view(extent);
         let mut shown = self.hold_centre(self.centre, half);
@@ -761,7 +761,7 @@ impl Camera2d {
                 self.shake = None;
             } else {
                 let fade = 1.0 - elapsed.max(0.0) / time;
-                let reach = shake.amount * fade * fade;
+                let reach = shake.amount * fade * fade * strength;
                 let offset: [f32; 2] = std::array::from_fn(|axis| {
                     reach * tremor(clock, u32::try_from(axis).unwrap_or(0))
                 });
@@ -873,7 +873,7 @@ mod tests {
         clock: f32,
     ) {
         camera.settle_rig(extent, followed, level, dt);
-        camera.apply_shake(extent, clock);
+        camera.apply_shake(extent, clock, 1.0);
     }
 
     #[test]

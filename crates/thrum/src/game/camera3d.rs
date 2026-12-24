@@ -134,7 +134,7 @@ pub(super) fn finish_after_frame(
     let steady = camera.view();
     screen.heard3d = Some(steady);
     camera.apply_kicks(screen.seconds_f64);
-    camera.apply_shake(screen.seconds);
+    camera.apply_shake(screen.seconds, screen.shake());
     let mut view = camera.view();
     let sway = screen
         .sway

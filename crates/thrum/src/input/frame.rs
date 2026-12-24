@@ -228,7 +228,7 @@ pub(crate) struct Map {
         Option<InputContext>,
         &'static [crate::frame::touch::TouchBinding],
     ),
-    aims: Option<crate::frame::aim::AimMap>,
+    actions: crate::frame::actions::ActionMap,
 }
 
 impl Map {
@@ -243,7 +243,7 @@ impl Map {
             allocate: || Box::new(Values::<A>::default()),
             capture: (A::CONTEXT, A::MOUSE_LOOK),
             touch: (A::CONTEXT, A::TOUCH_CONTROLS),
-            aims: crate::frame::aim::AimMap::of::<A>(),
+            actions: crate::frame::actions::ActionMap::of::<A>(),
         }
     }
 }
@@ -373,8 +373,8 @@ impl Maps {
         self.maps.iter().map(|(map, _)| map.touch)
     }
 
-    pub(crate) fn aims(&self) -> impl Iterator<Item = crate::frame::aim::AimMap> {
-        self.maps.iter().filter_map(|(map, _)| map.aims)
+    pub(crate) fn actions(&self) -> impl Iterator<Item = crate::frame::actions::ActionMap> {
+        self.maps.iter().map(|(map, _)| map.actions)
     }
 
     /// The heading or aim this player holds in a map.

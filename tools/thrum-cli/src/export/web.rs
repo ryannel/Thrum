@@ -80,3 +80,13 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path) -> Result<Value> {
         "sound": sound.is_some(),
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_players_page_has_nothing_of_the_makers() {
+        for word in ["settings", "controls", "profile", "exchangeDev"] {
+            assert!(!super::PAGE.contains(word), "{word}");
+        }
+    }
+}

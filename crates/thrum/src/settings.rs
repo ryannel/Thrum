@@ -4,7 +4,7 @@ use std::{
 };
 
 use serde_json::{Map, Value as Json};
-use thrum_controls::{ControlError, Controls, Kind, Value};
+use thrum_controls::{ControlError, Controls, Kind, Spec, Value};
 
 use crate::{
     Error, Num, Resource, Result,
@@ -53,6 +53,15 @@ pub trait Settings: Resource + SettingFields {
 /// ```
 #[doc(hidden)]
 pub trait SettingFields: Clone + Default + PartialEq + Send + 'static {
+    /// What a player reads over these settings.
+    ///
+    /// ```
+    /// use thrum::{Settings, __derive::SettingFields};
+    /// #[derive(Settings)] struct LookAround { #[toggle(default = true)] on: bool }
+    /// assert_eq!(LookAround::TITLE, "Look around");
+    /// ```
+    const TITLE: &'static str;
+
     /// Declare typed controls in their authored order.
     ///
     /// ```
@@ -204,6 +213,8 @@ pub struct Panel {
     choices: std::collections::BTreeMap<String, Named>,
     clamps: Option<Vec<crate::game::reload::SettingClamp>>,
     current_shared: bool,
+    /// Controls that a menu does not show, because this device has no use for them.
+    hidden: Vec<String>,
 }
 
 /// For whom a setting is.
@@ -222,6 +233,47 @@ pub(crate) enum Owner {
 }
 
 impl Owner {
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Self::Local(local) => local.title,
+            Self::Shared(shared) => shared.title,
+        }
+    }
+
+    pub(crate) fn kind(self) -> TypeId {
+        match self {
+            Self::Local(local) => local.kind,
+            Self::Shared(shared) => shared.kind,
+        }
+    }
+
+    /// Its controls with the values the game itself gives them.
+    pub(crate) fn defaults(self) -> Result<Panel> {
+        let mut panel = Panel::default();
+        panel.register(self, |panel| match self {
+            Self::Local(local) => (local.defaults)(&(local.group)(), panel),
+            Self::Shared(shared) => (shared.defaults)(&(shared.group)(), panel),
+        })?;
+        Ok(panel)
+    }
+
+    /// Its controls with the values they have: a local one's in `value`, a shared one's in the world
+    /// and what waits to go there.
+    pub(crate) fn now(
+        self,
+        value: Option<&dyn Any>,
+        world: &Resources,
+        queued: &[ValueRef],
+    ) -> Result<Panel> {
+        let mut panel = Panel::default();
+        panel.register(self, |panel| match (self, value) {
+            (Self::Local(local), Some(value)) => (local.declare)(value, &(local.group)(), panel),
+            (Self::Shared(shared), _) => shared.declare(world, queued, panel),
+            (Self::Local(_), None) => Ok(()),
+        })?;
+        Ok(panel)
+    }
+
     /// Whether a player chooses it, so their machine keeps it.
     pub(crate) fn is_option(self) -> bool {
         match self {
@@ -252,6 +304,27 @@ impl Panel {
         declare(self)?;
         self.owners.resize(self.controls.specs().len(), owner);
         Ok(())
+    }
+
+    /// Leave out the controls whose keys `keeps` refuses.
+    pub(crate) fn keep(&mut self, keeps: impl Fn(&str) -> bool) {
+        let left = |key: &str| !keeps(key);
+        self.hidden = self
+            .controls
+            .specs()
+            .iter()
+            .map(Spec::key)
+            .filter(|key| left(key))
+            .map(str::to_owned)
+            .collect();
+    }
+
+    /// The controls it has, but for those left out.
+    pub(crate) fn shown(&self) -> impl Iterator<Item = &Spec> {
+        self.controls.specs().iter().filter(|spec| {
+            !matches!(spec.kind(), Kind::Readout { .. })
+                && !self.hidden.iter().any(|hidden| hidden == spec.key())
+        })
     }
 
     pub(crate) fn owner(&self, key: &str) -> Option<Owner> {
@@ -634,8 +707,10 @@ pub(crate) struct Local {
     unchanged: fn(&dyn Any, &dyn Any) -> bool,
     declare: fn(&dyn Any, &str, &mut Panel) -> Result,
     edit: fn(&mut dyn Any, &str, SettingValue) -> Result,
-    reset: fn(&mut dyn Any),
-    at_defaults: fn(&dyn Any) -> bool,
+    /// What its player reads over its controls.
+    pub(crate) title: &'static str,
+    /// Declare it as the game has it, before its player chose anything.
+    defaults: fn(&str, &mut Panel) -> Result,
     restore_readout: fn(&mut dyn Any, &str, &StoredReadout) -> Result,
 }
 
@@ -650,7 +725,8 @@ pub(crate) struct Shared {
     pub(crate) edit: fn(&Resources, &[ValueRef], &str, SettingValue) -> Result<ValueRef>,
     snapshot: fn(&Resources, &[ValueRef]) -> Box<dyn Any + Send>,
     unchanged: fn(&Resources, &[ValueRef], &dyn Any) -> bool,
-    pub(crate) defaults: fn() -> ValueRef,
+    pub(crate) title: &'static str,
+    defaults: fn(&str, &mut Panel) -> Result,
     pub(crate) at_defaults: fn(&Resources, &[ValueRef]) -> bool,
 }
 
@@ -696,8 +772,8 @@ impl Local {
                 *current = next;
                 Ok(())
             },
-            reset: |value| *value.downcast_mut::<T>().expect("local setting") = T::default(),
-            at_defaults: |value| value.downcast_ref::<T>() == Some(&T::default()),
+            title: T::TITLE,
+            defaults: |group, panel| T::default().declare(group, panel),
         }
     }
 
@@ -718,6 +794,11 @@ impl Local {
 
     pub(crate) fn install(self, screen: &mut ScreenState) {
         (self.initialize)(screen);
+    }
+
+    /// Change a value of it that a frame function holds.
+    pub(crate) fn change(self, value: &mut dyn Any, field: &str, to: SettingValue) -> Result {
+        (self.edit)(value, field, to)
     }
 
     pub(crate) fn declare(self, screen: &ScreenState, panel: &mut Panel) -> Result {
@@ -754,7 +835,8 @@ impl Shared {
                 snapshot.downcast_ref::<Option<T>>().map(Option::as_ref)
                     == Some(current::<T>(world, queued))
             },
-            defaults: || Arc::new(T::default()),
+            title: T::TITLE,
+            defaults: |group, panel| T::default().declare(group, panel),
             at_defaults: |world, queued| current::<T>(world, queued) == Some(&T::default()),
         }
     }
@@ -810,7 +892,7 @@ fn missing<T>() -> Error {
 
 pub(crate) fn edit_value(panel: &mut Panel, key: &str, value: &Json) -> Result<SettingValue> {
     let id = panel.controls.find(key).ok_or_else(|| {
-        let known = panel.controls.specs().iter().map(thrum_controls::Spec::key);
+        let known = panel.controls.specs().iter().map(Spec::key);
         crate::error::unknown_name("setting", key, known)
     })?;
     let edited = match (value, panel.choices.get(key)) {

@@ -96,7 +96,11 @@ struct Shown {
 
 impl Shown {
     fn new() -> Self {
-        let mut game = describe().test().expect("a game");
+        Self::of(describe())
+    }
+
+    fn of(game: Game) -> Self {
+        let mut game = game.test().expect("a game");
         let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
         let address = listener.local_addr().expect("its address");
         game.__dev_connect(address).expect("a link");
@@ -209,6 +213,42 @@ fn a_click_by_place_answers_with_the_screen_it_made() {
         twice["error"].as_str().unwrap().contains("`pointer`"),
         "{twice}"
     );
+}
+
+#[derive(crate::Settings)]
+struct Taste {
+    #[slider(0.0..=1.0, default = 0.5, step = 0.1)]
+    salt: f32,
+    #[toggle(default = true)]
+    subtitles: bool,
+}
+
+#[test]
+fn a_tool_works_the_options_menu_by_its_words() {
+    let game = Game::new("Taste").local_options::<Taste>();
+    let mut shown = Shown::of(game.scene(|scene: &mut Scene| scene.pause_menu(PauseMenu::new())));
+    let row = |screen: &Value, kind: &str, name: &str| {
+        let mut rows = screen["rows"].as_array().expect("rows").iter();
+        rows.find(|row| row[kind] == name)
+            .unwrap_or_else(|| panic!("no {kind} {name} in {screen}"))
+            .clone()
+    };
+    shown.screen(json!({"pad": ["START"]}));
+    let options = shown.screen(json!({"click": "Options"}));
+    assert_eq!(options["modal"], "Options");
+    let page = shown.screen(json!({"click": "Game"}));
+    assert_eq!(row(&page, "toggle", "Subtitles")["value"], "On");
+    let page = shown.screen(json!({"choose": "Salt=80%"}));
+    assert_eq!(row(&page, "slider", "Salt")["value"], "80%");
+    let page = shown.screen(json!({"choose": "Subtitles=Off"}));
+    assert_eq!(row(&page, "toggle", "Subtitles")["value"], "Off");
+    let refused = shown.ask(json!({"request": "screen", "choose": "Subtitles=Loud"}));
+    assert!(refused["error"].is_string(), "{refused}");
+    // By its place, as a finger does.
+    let page = shown.click_at("Back to defaults");
+    assert_eq!(row(&page, "slider", "Salt")["value"], "50%");
+    let play = shown.screen(json!({"pad": ["START"]}));
+    assert_eq!(play["modal"], Value::Null, "{play}");
 }
 
 #[test]

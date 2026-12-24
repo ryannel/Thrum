@@ -93,6 +93,8 @@ pub(in crate::game) struct Display {
     #[cfg(feature = "dev")]
     routes: Option<Vec<serde_json::Value>>,
     theme: Theme,
+    /// How much larger than its theme the player wants the interface.
+    enlarged: f32,
     kind: Type,
     output: Option<OutputMetrics>,
     tree: Option<Tree>,
@@ -129,6 +131,7 @@ impl Display {
             #[cfg(feature = "dev")]
             routes: None,
             theme: *theme,
+            enlarged: 1.0,
             kind: typeface(theme)?,
             output: None,
             tree: None,
@@ -256,6 +259,11 @@ impl Display {
         })
     }
 
+    /// Draw the interface at the size its player asks for from now on.
+    pub(super) fn enlarge(&mut self, game: &TestGame) {
+        self.enlarged = game.screen.comfort().text_size.times();
+    }
+
     pub(super) fn paint(
         &mut self,
         extent: [u32; 2],
@@ -269,7 +277,7 @@ impl Display {
             extent,
             insets.map(|inset| inset * density),
             density,
-            self.theme.scale,
+            self.theme.scale * self.enlarged,
         );
         let mut keys = HashMap::new();
         let mut held = Vec::new();

@@ -609,6 +609,13 @@ impl Game {
         {
             local_settings.push(particles_setting);
         }
+        if frames.iter().flatten().any(crate::frame::menu::is_used) {
+            for own in crate::frame::menu::own_options() {
+                if !local_settings.iter().any(|local| local.kind == own.kind) {
+                    local_settings.push(own);
+                }
+            }
+        }
         let frame_columns: Vec<_> = frames
             .iter()
             .flatten()
@@ -937,7 +944,8 @@ impl Game {
             game.initialize_settings()?;
         }
         game.record_pose_cuts();
-        game.watch_aims();
+        game.watch_actions();
+        game.describe_window();
         game.sync_input_state();
         if game.rules_digest.is_some() {
             game.initial_digest = Some(game.digest());

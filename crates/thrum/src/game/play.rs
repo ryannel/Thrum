@@ -17,6 +17,8 @@ mod costs;
 
 #[cfg(target_arch = "wasm32")]
 pub(super) mod web;
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+mod window;
 
 use super::Game;
 use crate::Result;

@@ -117,6 +117,19 @@ pub(crate) enum Glyph {
     Pad,
 }
 
+impl Glyph {
+    pub(crate) fn of(pad: Option<super::pad::Pad>) -> Self {
+        match pad.map(super::pad::Pad::name) {
+            None => Self::Key,
+            Some("SOUTH") => Self::Face(0),
+            Some("EAST") => Self::Face(1),
+            Some("WEST") => Self::Face(2),
+            Some("NORTH") => Self::Face(3),
+            Some(_) => Self::Pad,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Control {
     pub(crate) id: u64,
@@ -135,6 +148,8 @@ pub(crate) struct Group {
     pub(crate) elements: Vec<Element>,
     /// The element from which on the group stays in sight, however long what is before it.
     pub(crate) foot: Option<usize>,
+    /// Whether it is the game's menu, which stands in place of every other modal and page.
+    pub(crate) menu: bool,
 }
 
 impl Group {
@@ -143,6 +158,7 @@ impl Group {
             place,
             elements: Vec::new(),
             foot: None,
+            menu: false,
         }
     }
 
@@ -255,6 +271,11 @@ pub(crate) struct Interface {
     pub(crate) edits: Vec<(u64, Edit)>,
     pub(crate) test_activation: Option<TestActivation>,
     pub(crate) focus: Option<u64>,
+    /// The group that a part of a menu describes itself in, and what tells its controls from those of
+    /// another part.
+    within: Option<(usize, usize)>,
+    /// What a frame function could not do, which stops the game as a refused parameter does.
+    pub(crate) fault: Option<crate::Error>,
 }
 
 impl Interface {
@@ -265,13 +286,27 @@ impl Interface {
 
     pub(crate) fn submit(&mut self) {
         std::mem::swap(&mut self.submitted, &mut self.draft);
-        let mut controls = self.controls().filter(|control| control.enabled);
-        let first = controls.next().map(|control| control.id);
+        if self.submitted.iter().any(|group| group.menu) {
+            self.submitted
+                .retain(|group| group.menu || !group.place.exclusive());
+        }
+        let enabled = || self.controls().filter(|control| control.enabled);
+        // A menu's pages come before what is on them, and the focus begins on the page.
+        let first = enabled()
+            .find(|control| !matches!(control.works, Works::Tabs(..)))
+            .or_else(|| enabled().next())
+            .map(|control| control.id);
         let focus = self
             .focus
-            .filter(|id| first == Some(*id) || controls.any(|control| control.id == *id));
-        drop(controls);
+            .filter(|id| enabled().any(|control| control.id == *id));
         self.focus = focus.or(first).filter(|_| self.modal());
+    }
+
+    /// Whether something other than the game's menu asks for the player's whole attention.
+    pub(crate) fn others(&self) -> bool {
+        self.submitted
+            .iter()
+            .any(|group| group.place.exclusive() && !group.menu)
     }
 
     pub(crate) fn modal(&self) -> bool {
@@ -617,14 +652,7 @@ impl<'a> Ui<'a> {
     /// ```
     pub fn prompt<A: ScreenActions, T>(&mut self, action: Action<A, T>) -> PromptView<'_> {
         let (label, device, pad) = self.input.prompt_glyph(action);
-        let glyph = match pad.map(super::pad::Pad::name) {
-            None => Glyph::Key,
-            Some("SOUTH") => Glyph::Face(0),
-            Some("EAST") => Glyph::Face(1),
-            Some("WEST") => Glyph::Face(2),
-            Some("NORTH") => Glyph::Face(3),
-            Some(_) => Glyph::Pad,
-        };
+        let glyph = Glyph::of(pad);
         let index = self.index();
         let mut state = self.state.borrow_mut();
         let group = &mut state.draft[index];
@@ -668,6 +696,35 @@ impl<'a> Ui<'a> {
         }
     }
 
+    /// Stop the game over what this picture could not do, as a refused parameter does.
+    pub(super) fn fail(&self, error: crate::Error) {
+        self.state.borrow_mut().fault.get_or_insert(error);
+    }
+
+    /// Describe a modal of the game's menu, which stands in place of what else asks for attention.
+    pub(super) fn menu(&mut self, title: &str, content: impl FnOnce(&mut Ui<'a>)) {
+        let group = self.state.borrow().draft.len();
+        self.modal(title, content).pausing();
+        self.state.borrow_mut().draft[group].menu = true;
+    }
+
+    /// Keep what comes next at the foot of the group, in sight while the rest of it scrolls.
+    pub(super) fn foot(&mut self) {
+        let index = self.index();
+        let group = &mut self.state.borrow_mut().draft[index];
+        group.foot = Some(group.elements.len());
+    }
+
+    /// Lend this group to the [`Ui`]s that are made while `content` runs. `part` tells its controls
+    /// from those of another part that stood in their place.
+    pub(super) fn lend<R>(&mut self, part: usize, content: impl FnOnce() -> R) -> R {
+        let index = self.index();
+        self.state.borrow_mut().within = Some((index, part));
+        let result = content();
+        self.state.borrow_mut().within = None;
+        result
+    }
+
     fn control(&mut self, label: String, detail: Option<String>) -> Handle<'a> {
         let index = self.index();
         let mut state = self.state.borrow_mut();
@@ -693,19 +750,26 @@ impl<'a> Ui<'a> {
     }
 }
 
+impl<'a> Ui<'a> {
+    pub(super) fn of(context: &'a FrameContext<'_>) -> Self {
+        let within = context.interface.borrow().within;
+        Self {
+            state: context.interface,
+            input: context.input,
+            place: within.map(|(group, _)| group),
+            ordinal: within.map_or(0, |(_, part)| part),
+            style: None,
+        }
+    }
+}
+
 impl FrameArgument for Ui<'_> {
     type Scratch = ();
     type Item<'a> = Ui<'a>;
     const USES_UI: bool = true;
 
     fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Ui<'a>> {
-        Ok(Ui {
-            state: context.interface,
-            input: context.input,
-            place: None,
-            ordinal: 0,
-            style: None,
-        })
+        Ok(Ui::of(context))
     }
 }
 

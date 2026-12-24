@@ -58,6 +58,7 @@ impl Display {
             .then(|| game.screen.input.touch.overlay())
             .flatten();
         let mut highlight = None;
+        self.enlarge(game);
         let list = self
             .paint(extent, groups, touch, |id| highlight = Some(id))
             .map_err(|e| Error::invalid("trace layout", e.to_string()))?;
@@ -134,7 +135,9 @@ impl Display {
             }
         };
         let bounds = self
-            .node_of(id)
+            .identities
+            .get(&super::Identity::Control(id, 0))
+            .copied()
             .filter(|node| self.submitted_keys.contains_key(node))
             .and_then(|node| self.router.bounds(node));
         let Some(bounds) = bounds else {
@@ -241,7 +244,7 @@ impl Display {
                 None
             }
             Raw::Captured(value) => {
-                game.screen.input.captured(value);
+                game.pointer_captured(value);
                 None
             }
             Raw::Activate(_) | Raw::ClickLabel(_) | Raw::ChooseKey(_) | Raw::SetValue(..) => {

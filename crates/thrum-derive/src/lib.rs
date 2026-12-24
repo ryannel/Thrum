@@ -111,13 +111,13 @@ pub fn phase(input: TokenStream) -> TokenStream {
 }
 
 /// Declare a map of shared actions.
-#[proc_macro_derive(Actions, attributes(aim, bind, sent, context))]
+#[proc_macro_derive(Actions, attributes(aim, bind, context, hold, label, sent))]
 pub fn actions(input: TokenStream) -> TokenStream {
     derive_actions(input, true)
 }
 
 /// Declare a map of actions read by the local screen.
-#[proc_macro_derive(LocalActions, attributes(aim, bind, sent, context))]
+#[proc_macro_derive(LocalActions, attributes(aim, bind, context, hold, label, sent))]
 pub fn local_actions(input: TokenStream) -> TokenStream {
     derive_actions(input, false)
 }
@@ -165,6 +165,31 @@ fn context(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
         None if shared => quote!(Some(::thrum::InputContext::PLAY)),
         None => quote!(None),
     })
+}
+
+/// What a player reads for an action in a menu of controls, and whether it is a button that does its
+/// work for as long as it is held.
+fn action_words(map: &Ident, field: &syn::Field) -> syn::Result<(String, bool)> {
+    let name = field.ident.as_ref().expect("named field");
+    let mut label = choice::words(&name.to_string());
+    let mut holds = false;
+    for attr in &field.attrs {
+        if attr.path().is_ident("label") {
+            label = attr.parse_args::<syn::LitStr>()?.value();
+        } else if attr.path().is_ident("hold") {
+            attr.meta.require_path_only()?;
+            let ty = &field.ty;
+            let written = quote!(#ty).to_string();
+            if written.rsplit("::").next().map(str::trim) != Some("Button") {
+                return Err(syn::Error::new(
+                    field.ty.span(),
+                    format!("T0231: {map}::{name} is not a Button, and only a button is held"),
+                ));
+            }
+            holds = true;
+        }
+    }
+    Ok((label, holds))
 }
 
 /// The constant that names one action, such as `Walk::JUMP`.
@@ -215,6 +240,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             ));
         }
         let aim = looks::limits(name, field, sent)?;
+        let (label, holds) = action_words(name, field)?;
         if let Some(bindings) = binding.filter(|_| !sent) {
             let arguments = bindings.parse_args_with(
                 syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
@@ -263,6 +289,9 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                     offset: ::core::mem::offset_of!(Self, #field_name),
                     bindings: &[#(#sources),*],
                     aim: if <#ty as ::thrum::__derive::BoundField>::AIMS { Some(#aim) } else { None },
+                    kind: <#ty as ::thrum::__derive::BoundField>::KIND,
+                    label: #label,
+                    holds: #holds,
                 }
             });
         }
@@ -1138,8 +1167,8 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
                 fn touch_bindings(bindings: &mut Vec<(Option<::thrum::InputContext>, &'static [::thrum::__derive::TouchBinding])>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::touch_bindings(bindings);)*
                 }
-                fn aims(aims: &mut Vec<::thrum::__derive::AimMap>) {
-                    #(<#field_types as ::thrum::__derive::FrameArgument>::aims(aims);)*
+                fn actions(maps: &mut Vec<::thrum::__derive::ActionMap>) {
+                    #(<#field_types as ::thrum::__derive::FrameArgument>::actions(maps);)*
                 }
                 fn columns(columns: &mut Vec<::thrum::__derive::Column>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::columns(columns);)*
@@ -1208,7 +1237,7 @@ pub fn content(input: TokenStream) -> TokenStream {
 }
 
 /// Register shared defaults as a game resource.
-#[proc_macro_derive(Settings, attributes(slider, toggle, choice, readout))]
+#[proc_macro_derive(Settings, attributes(slider, toggle, choice, readout, label))]
 pub fn settings(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     settings::expand(&input)

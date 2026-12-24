@@ -370,6 +370,17 @@ impl<S: SceneType> Scene<S> {
         functions.compile_into(&mut self.definition.frames);
     }
 
+    /// Give this scene the menu its players expect: Escape, the pad's menu button or a button on a
+    /// phone holds the game and offers their options.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn play(scene: &mut Scene) { scene.pause_menu(PauseMenu::new()); }
+    /// ```
+    pub fn pause_menu(&mut self, menu: crate::PauseMenu) {
+        self.definition.frames.push(menu.compile());
+    }
+
     /// Allow this scene's local screen to request entry to `T`.
     ///
     /// ```

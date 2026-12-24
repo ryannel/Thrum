@@ -22,6 +22,7 @@ impl super::Game {
 impl TestGame {
     #[cfg(all(
         feature = "play",
+        feature = "dev",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
     pub(super) fn has_settings(&self) -> bool {
@@ -135,12 +136,22 @@ impl TestGame {
         )
     }
 
+    /// Whether this screen says what the world's settings are: always alone, and in a match the
+    /// host's.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(clippy::unused_self, reason = "a game alone is always its player's")
+    )]
+    pub(super) fn changes_the_world(&self) -> bool {
+        #[cfg(feature = "multiplayer")]
+        return self.check_shared_setting_authority("options").is_ok();
+        #[cfg(not(feature = "multiplayer"))]
+        true
+    }
+
     /// What this player has chosen, with the world's options only where the world is theirs.
     fn chosen(&self) -> Chosen<'_> {
-        #[cfg(feature = "multiplayer")]
-        let own_world = self.check_shared_setting_authority("options").is_ok();
-        #[cfg(not(feature = "multiplayer"))]
-        let own_world = true;
+        let own_world = self.changes_the_world();
         let local = self.local_settings.iter().copied();
         let shared = self.shared_settings.iter().copied();
         Chosen {

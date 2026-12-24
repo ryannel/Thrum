@@ -17,15 +17,9 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   padding: var(--thrum-safe-top) var(--thrum-safe-right) var(--thrum-safe-bottom) var(--thrum-safe-left);
 }
 output { color: white; position: absolute; top: 1rem; left: 1rem; }
-#game-settings { position: absolute; right: calc(.6rem + var(--thrum-safe-right)); bottom: calc(.6rem + var(--thrum-safe-bottom)); padding: .3rem .6rem; background: #101417e8; color: #e9eee9; font: 13px system-ui; max-height: 65vh; overflow: auto; }
-#game-settings output { position: static; color: inherit; }
-#game-settings summary { cursor: pointer; }
-/* A game's touch buttons stand along the bottom. */
-@media (pointer: coarse) { #game-settings { top: calc(.6rem + var(--thrum-safe-top)); bottom: auto; } }
 </style>
 <div id="safe-area-probe" aria-hidden="true"></div>
 <canvas id="game" aria-label="Game"></canvas><output id="error"></output>
-<details id="game-settings" hidden><summary>Game settings</summary><div id="game-controls"></div></details>
 <script type="module">
 import init from "./game.js";
 window.thrumStore = null;
@@ -86,25 +80,35 @@ try {
     const wasm = await init();
     window.thrumExports = Object.keys(wasm);
 } catch (error) { fail(error); }
-let panel, mounting = false;
-async function mountPanel(game) {
-    if (mounting) return;
-    mounting = true;
-    if (!JSON.parse(game.controls_json()).controls.length) return;
-    const script = URL.createObjectURL(new Blob([game.controlsView], {type: "text/javascript"}));
+// The player's menu asks for the whole screen, which a browser gives only just after a key or a
+// click. While the game has it, a tap of Escape is the game's and a held one leaves.
+const tellFullScreen = () => window.thrum?.fullScreen?.(
+    document.fullscreenEnabled ? document.fullscreenElement !== null : undefined);
+document.addEventListener("fullscreenchange", tellFullScreen);
+let knowsPage = false, askedFullScreen;
+async function followFullScreen() {
+    if (!knowsPage && window.thrum) {
+        knowsPage = true;
+        tellFullScreen();
+    }
+    const wants = window.thrum?.wantsFullScreen?.();
+    if (wants === askedFullScreen) return;
+    askedFullScreen = wants;
+    if (wants === undefined) return;
     try {
-        const { bindControls } = await import(script);
-        panel = bindControls(document.querySelector("#game-controls"), game, {onError: fail});
-        document.querySelector("#game-settings").hidden = false;
-    } finally { URL.revokeObjectURL(script); }
+        if (wants) {
+            await document.documentElement.requestFullscreen({navigationUI: "hide"});
+            await navigator.keyboard?.lock?.(["Escape"]);
+        } else await document.exitFullscreen();
+    } catch { /* The browser said no, and the game hears how the page stands. */ }
+    tellFullScreen();
 }
 function frame(now) {
     try {
         size();
         if (window.thrumError) throw window.thrumError;
         if (!window.thrumManual) window.thrum?.frame(now);
-        if (!panel && window.thrum) mountPanel(window.thrum).catch(fail);
-        panel?.refresh();
+        followFullScreen();
         if (document.pointerLockElement === canvas && !window.thrum?.wantsPointer()) {
             document.exitPointerLock();
         }
@@ -189,6 +193,15 @@ for (const [type, phase] of [["pointerdown", 0], ["pointermove", 1], ["pointerup
             (event.clientX - box.left) * devicePixelRatio, (event.clientY - box.top) * devicePixelRatio);
     });
 }
+canvas.addEventListener("wheel", (event) => {
+    if (event.ctrlKey || !window.thrum?.wheel) return;
+    event.preventDefault();
+    const notch = [1, 40, 400][event.deltaMode];
+    const box = canvas.getBoundingClientRect();
+    window.thrum.wheel(
+        (event.clientX - box.left) * devicePixelRatio, (event.clientY - box.top) * devicePixelRatio,
+        -event.deltaX * notch, -event.deltaY * notch);
+}, {passive: false});
 document.addEventListener("pointerlockchange", () =>
     window.thrum?.pointer(2, document.pointerLockElement === canvas ? 1 : 0, 0));
 canvas.addEventListener("mouseleave", (event) => {

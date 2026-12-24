@@ -195,6 +195,12 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             ));
         }
     }
+    let mut title = super::choice::words(&name.to_string());
+    for attr in &input.attrs {
+        if attr.path().is_ident("label") {
+            title = attr.parse_args::<syn::LitStr>()?.value();
+        }
+    }
     let (generics, args, where_clause) = input.generics.split_for_impl();
     let data = if local_only {
         let keys = fields.named.iter().filter_map(|field| field.ident.as_ref());
@@ -248,6 +254,8 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             fn default() -> Self { Self { #(#defaults,)* } }
         }
         impl #generics ::thrum::__derive::SettingFields for #name #args #where_clause {
+            const TITLE: &'static str = #title;
+
             fn declare(&self, group: &str, panel: &mut ::thrum::__derive::Panel) -> ::thrum::Result {
                 #(#controls)*
                 Ok(())

@@ -53,6 +53,20 @@ pub(super) fn validate(game: Game) -> Result {
     Ok(())
 }
 
+/// What this browser keeps for the game. A page whose storage does not open, as in some private
+/// windows, still plays: its saves last as long as the page.
+async fn open_storage(package: &str) -> Option<crate::save::browser::Browser> {
+    match crate::save::browser::Browser::open(package.into()).await {
+        Ok(browser) => Some(browser),
+        Err(error) => {
+            crate::notice::say(&format!(
+                "T0316: this browser keeps nothing for the game: {error}"
+            ));
+            None
+        }
+    }
+}
+
 pub(super) fn launch(game: Game) -> Result {
     let module = game.description.rules_module.expect("checked digest");
     let assets = super::super::assets::Assets::load(module)?;
@@ -77,17 +91,11 @@ pub(super) fn launch(game: Game) -> Result {
             let mut game = game;
             // The browser's saves keep the player's bindings for every game, and its save slots
             // for a game that persists them. A replay keeps nothing.
-            let mut bindings = None;
-            if replay.is_none() {
-                // A page whose storage does not open, as in some private windows, still plays: its saves last
-                // as long as the page.
-                match crate::save::browser::Browser::open(module.package().into()).await {
-                    Ok(browser) => bindings = Some(browser),
-                    Err(error) => crate::notice::say(&format!(
-                        "T0316: this browser keeps nothing for the game: {error}"
-                    )),
-                }
-            }
+            let bindings = if replay.is_none() {
+                open_storage(module.package()).await
+            } else {
+                None
+            };
             if let Some(browser) = &bindings
                 && (!game.description.persisted.is_empty() || !game.description.captures.is_empty())
             {
@@ -566,25 +574,9 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         move |visible, now| PageRuntime::set_visible(&mut *state.borrow_mut(), visible, now),
     );
     set(&api, "visible", &visible.into_js_value());
-    let state = Rc::clone(&page);
-    let controls =
-        Closure::<dyn FnMut() -> String>::new(move || state.borrow_mut().controls_json());
-    set(&api, "controls_json", &controls.into_js_value());
-    let state = Rc::clone(&page);
-    let changes =
-        Closure::<dyn FnMut() -> Option<String>>::new(move || state.borrow_mut().control_changes());
-    set(&api, "control_changes", &changes.into_js_value());
-    let state = Rc::clone(&page);
-    let edit =
-        Closure::<dyn FnMut(String, JsValue, f64) -> std::result::Result<bool, JsValue>>::new(
-            move |key: String, value, now| state.borrow_mut().edit_control(&key, &value, now),
-        );
-    set(&api, "edit_control", &edit.into_js_value());
-    set(
-        &api,
-        "controlsView",
-        &JsValue::from_str(thrum_controls::WEB_VIEW_JS),
-    );
+    publish_window(&api, &page);
+    #[cfg(feature = "dev")]
+    publish_controls(&api, &page);
     publish_capture(&api, &page);
     #[cfg(feature = "dev")]
     {
@@ -608,6 +600,58 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         set(&api, "exchangeDev", &exchange.into_js_value());
     }
     set(window, "thrum", &api);
+}
+
+/// What the player's menu wants of the page, how the page stands, and the wheel over it.
+fn publish_window(api: &Object, page: &Rc<RefCell<PageGame<Hosted>>>) {
+    let state = Rc::clone(page);
+    let wants = Closure::<dyn FnMut() -> Option<bool>>::new(move || {
+        thrum_app::Game::window_ask(&state.borrow().game).full_screen
+    });
+    set(api, "wantsFullScreen", &wants.into_js_value());
+    let state = Rc::clone(page);
+    let is = Closure::<dyn FnMut(Option<bool>)>::new(move |full_screen| {
+        let stands = thrum_app::WindowState {
+            full_screen,
+            ..thrum_app::WindowState::default()
+        };
+        thrum_app::Game::window_is(&mut state.borrow_mut().game, stands);
+    });
+    set(api, "fullScreen", &is.into_js_value());
+    #[cfg(feature = "ui")]
+    {
+        let state = Rc::clone(page);
+        let wheel = Closure::<dyn FnMut(f64, f64, f64, f64)>::new(move |x, y, right, down| {
+            let event = thrum_ui::Event::Scroll([x, y], [right, down]);
+            let game = &mut state.borrow_mut().game;
+            drop(game.interface_input(event, std::time::Duration::ZERO));
+        });
+        set(api, "wheel", &wheel.into_js_value());
+    }
+}
+
+/// The controls of a page that the tools opened, for its maker.
+#[cfg(feature = "dev")]
+fn publish_controls(api: &Object, page: &Rc<RefCell<PageGame<Hosted>>>) {
+    let state = Rc::clone(page);
+    let controls =
+        Closure::<dyn FnMut() -> String>::new(move || state.borrow_mut().controls_json());
+    set(api, "controls_json", &controls.into_js_value());
+    let state = Rc::clone(page);
+    let changes =
+        Closure::<dyn FnMut() -> Option<String>>::new(move || state.borrow_mut().control_changes());
+    set(api, "control_changes", &changes.into_js_value());
+    let state = Rc::clone(page);
+    let edit =
+        Closure::<dyn FnMut(String, JsValue, f64) -> std::result::Result<bool, JsValue>>::new(
+            move |key: String, value, now| state.borrow_mut().edit_control(&key, &value, now),
+        );
+    set(api, "edit_control", &edit.into_js_value());
+    set(
+        api,
+        "controlsView",
+        &JsValue::from_str(thrum_controls::WEB_VIEW_JS),
+    );
 }
 
 #[expect(

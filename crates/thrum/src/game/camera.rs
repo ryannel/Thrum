@@ -168,7 +168,7 @@ pub(super) fn finish_after_frame(
             camera.settle_rig(viewport, followed, level, dt);
         }
     }
-    camera.apply_shake(viewport, screen.seconds);
+    camera.apply_shake(viewport, screen.seconds, screen.shake());
     screen.set_value(camera);
 }
 

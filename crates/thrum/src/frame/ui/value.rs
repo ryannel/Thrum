@@ -138,6 +138,7 @@ impl Works {
             Self::Slider(track) => Some(track.shown()),
             Self::Toggle(on) => Some(if *on { "On" } else { "Off" }.to_owned()),
             Self::Choice(words, at) | Self::Tabs(words, at) => words.get(*at).cloned(),
+            Self::Binding(caps, asks) if caps.is_empty() => asks.clone(),
             Self::Binding(caps, _) => Some(
                 caps.iter()
                     .map(|cap| cap.label.as_str())
@@ -145,6 +146,16 @@ impl Works {
                     .join(", "),
             ),
         }
+    }
+
+    /// Whether a player reads these words in it, beside its label.
+    pub(crate) fn says(&self, text: &str) -> bool {
+        let known = match self {
+            Self::Tabs(names, _) => names.iter().any(|name| name.contains(text)),
+            Self::Binding(_, Some(note)) => note.contains(text),
+            _ => false,
+        };
+        known || self.shown().is_some_and(|shown| shown.contains(text))
     }
 
     /// What to do to have the value these words name, or why there is no such value.
@@ -607,12 +618,36 @@ impl<'a> Ui<'a> {
     pub(crate) fn binding(
         &mut self,
         label: String,
+        key: &str,
         caps: Vec<Prompt>,
         note: Option<String>,
     ) -> bool {
-        self.holding(label, Works::Binding(caps, note))
-            .edits()
-            .contains(&Edit::Press)
+        let handle = self.holding(label, Works::Binding(caps, note));
+        handle.key(key);
+        handle.edits().contains(&Edit::Press)
+    }
+
+    /// A choice among words that are known only as the game runs. Returns the one that is chosen.
+    pub(crate) fn choose(
+        &mut self,
+        label: &str,
+        key: &str,
+        words: &[&str],
+        at: usize,
+        enabled: bool,
+    ) -> usize {
+        let words: Vec<String> = words.iter().map(ToString::to_string).collect();
+        let count = words.len();
+        let handle = self.holding(label.to_owned(), Works::Choice(words, at));
+        handle.key(key);
+        handle.control(|control| control.enabled = enabled);
+        let after = pick(at, count, &handle.edits());
+        handle.control(|control| {
+            if let Works::Choice(_, at) = &mut control.works {
+                *at = after;
+            }
+        });
+        after
     }
 
     fn holding(&mut self, label: String, works: Works) -> Handle<'a> {
