@@ -204,6 +204,26 @@ fn groups_in_neighbouring_places_do_not_overlap() {
 }
 
 #[test]
+fn full_panels_down_one_side_do_not_cover_each_other() {
+    let lines: Vec<_> = (0..11).map(|at| line(&format!("Ember {at}"))).collect();
+    let groups =
+        [Place::TopLeft, Place::Left, Place::BottomLeft].map(|at| group(at, lines.clone()));
+    let one = placed(&groups[..1], ([1280, 720], 1.0), &Theme::new());
+    let all = placed(&groups, ([1280, 720], 1.0), &Theme::new());
+    let panels: Vec<_> = all
+        .items
+        .iter()
+        .filter(|item| matches!(item.draw, Draw::Plate(..)))
+        .map(|item| item.rect)
+        .collect();
+    assert_eq!(panels.len(), 3);
+    for pair in panels.windows(2) {
+        assert!(pair[0][1] + pair[0][3] <= pair[1][1], "{panels:?}");
+    }
+    assert!(all.lines[0].rect[3] < one.lines[0].rect[3]);
+}
+
+#[test]
 fn a_panel_is_one_plate_when_a_group_agrees_and_none_where_it_is_bare() {
     let count = |elements| {
         placed(
@@ -271,6 +291,27 @@ fn an_unchanged_description_is_not_laid_out_again() {
     let (_, after) = lists(11);
     assert_eq!(after.layouts, before.layouts);
     assert_eq!(after.lists, before.lists + 1);
+}
+
+#[test]
+fn a_disc_past_the_edge_of_the_picture_stays_round() {
+    let mut display = Display::new(&Theme::new()).expect("interface");
+    let overlay = crate::frame::touch::TouchOverlay {
+        stick: None,
+        buttons: vec![crate::frame::touch::TouchButtonDraw {
+            label: "Jump",
+            center: [10.0, 715.0],
+            radius: 30.0,
+            pressed: false,
+        }],
+    };
+    let list = display
+        .paint([1280, 720], &[], Some(overlay), |_| {})
+        .expect("paint");
+    assert_eq!(
+        (list.rows[0].position, list.rows[0].scale),
+        ([-20.0, 685.0], [60.0; 2])
+    );
 }
 
 #[test]

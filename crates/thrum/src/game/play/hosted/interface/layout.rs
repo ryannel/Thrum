@@ -281,9 +281,11 @@ impl Type {
             tint,
             // Dark letters are for a bright scene, which a dark shadow would only muddy.
             shade: (shade && light).then(|| {
+                // Thin strokes need more under them than a banner's.
+                let depth = if set.face % 2 == HEADING { 0.7 } else { 0.9 };
                 (
                     self.atlas.marks(set.face, set.pixels, &set.run, true),
-                    [0.0, 0.004, 0.012, 0.72 * tint[3]],
+                    [0.0, 0.004, 0.012, depth * tint[3]],
                     (f64::from(set.pixels) / 24.0).round(),
                 )
             }),
@@ -451,19 +453,37 @@ impl Column<'_> {
         }
     }
 
-    /// One prompt: its caps and its caption beside them.
-    fn prompt(&self, kind: &mut Type, element: usize, prompt: &Prompt, width: f64) -> Block {
+    /// How wide one cap has to be for its label.
+    fn cap(&self, kind: &mut Type, label: &str) -> (Set, f64) {
+        let set = kind.set(label, self.strong(14.0), 1e6, Align::Left, false);
+        let across = self.px(27.0).max(set.size()[0] + 2.0 * self.px(8.0));
+        (set, across)
+    }
+
+    /// How far a prompt's caps reach.
+    fn reach(&self, kind: &mut Type, prompt: &Prompt) -> f64 {
+        let gap = self.px(3.0);
+        let caps = Self::caps(prompt).into_iter();
+        (caps.map(|cap| self.cap(kind, cap).1 + gap).sum::<f64>() - gap).max(0.0)
+    }
+
+    /// One prompt: its caps, and its caption past `reach`.
+    fn prompt(
+        &self,
+        kind: &mut Type,
+        (element, prompt): (usize, &Prompt),
+        reach: f64,
+        width: f64,
+    ) -> Block {
         let mut block = Block::default();
         let height = self.px(27.0);
         let lip = self.px(2.0).max(1.0);
-        let label = self.strong(14.0);
         let key = |part: usize| Identity::Element(self.group, element, part);
         let mut x = 0.0;
         let mut part = 0;
         for cap in Self::caps(prompt) {
-            let set = kind.set(cap, label, 1e6, Align::Left, false);
+            let (set, across) = self.cap(kind, cap);
             let [wide, tall] = set.size();
-            let across = height.max(wide + 2.0 * self.px(8.0));
             let radius = (6.0 * self.unit) as f32;
             let (face, ink) = match prompt.glyph {
                 Glyph::Key => ([0.80, 0.85, 0.92, 1.0], [0.015, 0.024, 0.045, 1.0]),
@@ -523,7 +543,7 @@ impl Column<'_> {
         let caps = height + lip;
         block.size = [(x - self.px(3.0)).max(0.0), caps];
         if let Some(caption) = &prompt.caption {
-            let start = block.size[0] + self.px(9.0);
+            let start = reach.max(block.size[0]) + self.px(9.0);
             let room = (width - start).max(self.px(96.0));
             let set = kind.set(caption, self.plain(16.0), room, Align::Left, true);
             let [wide, tall] = set.size();
@@ -555,8 +575,13 @@ impl Column<'_> {
     fn prompts(&self, kind: &mut Type, prompts: &[(usize, &Prompt)], width: f64) -> Block {
         let mut lines: Vec<(f64, f64, Vec<Block>)> = Vec::new();
         let apart = self.px(24.0);
+        let widest = prompts
+            .iter()
+            .map(|(_, prompt)| self.reach(kind, prompt))
+            .fold(0.0, f64::max);
+        let reach = if self.centred() { 0.0 } else { widest };
         for &(element, prompt) in prompts {
-            let block = self.prompt(kind, element, prompt, width);
+            let block = self.prompt(kind, (element, prompt), reach, width);
             let [wide, tall] = block.size;
             match lines.last_mut() {
                 Some(line) if self.centred() && line.0 + apart + wide <= width => {
@@ -636,7 +661,9 @@ impl Column<'_> {
             .map(|detail| kind.set(detail, self.plain(15.0), room, Align::Left, true));
         let mut rows = vec![(label, control.label.as_str(), text)];
         if let (Some(set), Some(detail)) = (detail, &control.detail) {
-            rows.push((set, detail, tinted(text, text[3] * 0.72)));
+            // Dark letters on the accent fade sooner than pale ones on a panel.
+            let faint = if text == on_accent { 0.88 } else { 0.72 };
+            rows.push((set, detail, tinted(text, text[3] * faint)));
         }
         let gap = self.px(2.0);
         let tall =
@@ -1049,8 +1076,74 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
     let scene = &Scene { canvas, ..*scene };
     let [left, top, right, bottom] = canvas.safe();
     let room = [(right - left).max(1.0), (bottom - top).max(1.0)];
-    let between = (BETWEEN * canvas.unit).round();
     let buttons = touch(kind, scene, &mut placed);
+    let (mut play, crowded) = around(kind, scene, &buttons);
+    if crowded {
+        // Groups that would cover each other are all set smaller, unless none of it is enough.
+        for reduced in &REDUCED[1..] {
+            let canvas = Canvas {
+                unit: canvas.unit * reduced,
+                ..canvas
+            };
+            let (smaller, crowded) = around(kind, &Scene { canvas, ..*scene }, &buttons);
+            if !crowded {
+                play = smaller;
+                break;
+            }
+        }
+    }
+    placed.items.extend(play.items);
+    placed.lines.extend(play.lines);
+    let page = scene.groups.iter().any(|group| group.place == Place::Page);
+    if page || scene.groups.iter().any(|group| group.place == Place::Modal) {
+        placed.over.push(Item {
+            key: Identity::Scrim,
+            rect: [0.0, 0.0, canvas.extent[0], canvas.extent[1]],
+            draw: Draw::Plate(
+                Plate {
+                    fill: [0.004, 0.008, 0.018, if page { 0.46 } else { 0.6 }],
+                    ..Plate::default()
+                },
+                None,
+            ),
+        });
+        for place in [Place::Page, Place::Modal] {
+            let Some(block) = stack(kind, scene, place, room) else {
+                continue;
+            };
+            let [wide, tall] = block.size;
+            let mut set = Block::default();
+            set.absorb(
+                block,
+                [
+                    left + ((room[0] - wide) / 2.0).round(),
+                    top + ((room[1] - tall) / 2.0).round(),
+                ],
+            );
+            placed.over.extend(set.items);
+            placed.lines.extend(set.lines);
+        }
+    }
+    placed.cut = placed
+        .lines
+        .iter()
+        .filter(|line| {
+            let [x, y, wide, tall] = line.rect;
+            x < 0.0 || y < 0.0 || x + wide > canvas.extent[0] || y + tall > canvas.extent[1]
+        })
+        .map(|line| line.text.clone())
+        .collect();
+    placed
+}
+
+/// The groups at the edges and in the middle of the picture, and whether one covers another.
+fn around(kind: &mut Type, scene: &Scene<'_>, buttons: &[[f64; 4]]) -> (Block, bool) {
+    let mut whole = Block::default();
+    let mut taken = Vec::new();
+    let mut crowded = false;
+    let [left, top, right, bottom] = scene.canvas.safe();
+    let room = [(right - left).max(1.0), (bottom - top).max(1.0)];
+    let between = (BETWEEN * scene.canvas.unit).round();
     let rows = [
         [Place::TopLeft, Place::TopCenter, Place::TopRight],
         [Place::Left, Place::Center, Place::Right],
@@ -1107,58 +1200,21 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
             };
             if row == 2 {
                 // A thumb's buttons stay free.
-                for [from, over, to, under] in &buttons {
+                for [from, over, to, under] in buttons {
                     if x < *to && x + wide > *from && y < *under && y + tall > *over {
                         y = (over - between - tall).round();
                     }
                 }
             }
-            let mut set = Block::default();
-            set.absorb(block, [x.round(), y.round()]);
-            placed.items.extend(set.items);
-            placed.lines.extend(set.lines);
+            let [x, y] = [x.round(), y.round()];
+            crowded |= taken.iter().any(|[from, over, to, under]: &[f64; 4]| {
+                x < *to && x + wide > *from && y < *under && y + tall > *over
+            });
+            taken.push([x, y, x + wide, y + tall]);
+            whole.absorb(block, [x, y]);
         }
     }
-    let page = scene.groups.iter().any(|group| group.place == Place::Page);
-    if page || scene.groups.iter().any(|group| group.place == Place::Modal) {
-        placed.over.push(Item {
-            key: Identity::Scrim,
-            rect: [0.0, 0.0, canvas.extent[0], canvas.extent[1]],
-            draw: Draw::Plate(
-                Plate {
-                    fill: [0.004, 0.008, 0.018, if page { 0.46 } else { 0.6 }],
-                    ..Plate::default()
-                },
-                None,
-            ),
-        });
-        for place in [Place::Page, Place::Modal] {
-            let Some(block) = stack(kind, scene, place, room) else {
-                continue;
-            };
-            let [wide, tall] = block.size;
-            let mut set = Block::default();
-            set.absorb(
-                block,
-                [
-                    left + ((room[0] - wide) / 2.0).round(),
-                    top + ((room[1] - tall) / 2.0).round(),
-                ],
-            );
-            placed.over.extend(set.items);
-            placed.lines.extend(set.lines);
-        }
-    }
-    placed.cut = placed
-        .lines
-        .iter()
-        .filter(|line| {
-            let [x, y, wide, tall] = line.rect;
-            x < 0.0 || y < 0.0 || x + wide > canvas.extent[0] || y + tall > canvas.extent[1]
-        })
-        .map(|line| line.text.clone())
-        .collect();
-    placed
+    (whole, crowded)
 }
 
 /// The virtual stick and buttons, and the boxes the buttons keep, left, top, right and bottom.

@@ -110,9 +110,10 @@ else follows it. Touch controls stay in the display's own points, because a thum
 ### Text is never cut without a word
 
 `layout::place` sets each group in the width it needs, up to a measure of about sixty letters. What does not fit gives
-way in turn: a line wraps, a banner is set smaller, a middle group moves past one beside it, a column too tall is set
-smaller step by step. Only then does a text pass the edge of the picture, and `Placed::cut` names it: on the console, in
-the interface's witness and in `TestScreen::cut_text`, which a game's tests hold at every size they name.
+way in turn: a line wraps, a banner is set smaller, a middle group moves past one beside it, a column too tall and
+groups that would cover each other are set smaller step by step. Only then does a text pass the edge of the picture,
+and `Placed::cut` names it: on the console, in the interface's witness and in `TestScreen::cut_text`, which a game's
+tests hold at every size they name.
 
 ### One small layout
 

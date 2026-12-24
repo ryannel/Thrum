@@ -206,9 +206,10 @@ pub enum NodeKind {
     Image(Image),
     /// A tint applied to the white tile.
     Fill([f32; 4]),
-    /// A plate drawn over the fitted box, with a shadow if it has one.
+    /// A plate drawn over the fitted box, with a shadow if it has one. Placed on an overlay, it
+    /// keeps its size past the parent's edge.
     Plate(Plate, Option<Shadow>),
-    /// Text laid out before the tree, placed at the box's top left.
+    /// Text laid out before the tree, placed at the box's top left, past the parent's edge too.
     Marks(Marks),
     /// A panel using nine frames in row-major order. Children use overlay placement.
     Panel([Image; 9]),

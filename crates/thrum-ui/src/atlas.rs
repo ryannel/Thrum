@@ -226,7 +226,7 @@ fn shade(
     let coverage = soft
         .into_iter()
         // Thin strokes spread out to little, so what remains is brought back up.
-        .map(|value| u8::try_from((value * 9 / 4 / 16).min(255)).unwrap_or(u8::MAX))
+        .map(|value| u8::try_from((value * 3 / 16).min(255)).unwrap_or(u8::MAX))
         .collect();
     let margin = margin.cast_signed();
     (

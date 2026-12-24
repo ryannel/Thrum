@@ -201,8 +201,12 @@ impl Tree {
                 requested > available + 1e-8 && !matches!(child.node.kind, NodeKind::Text(_));
             child.sizes_overflow |= clipped || origin < start - 1e-8 || origin > end + 1e-8;
             child.overflow |= child.sizes_overflow;
-            child.rect.origin[axis] = position;
-            child.rect.size[axis] = actual;
+            // Cut to the room left, a disc would be another shape and a text another place. The
+            // edge of the picture cuts these.
+            let whole =
+                !stack && matches!(child.node.kind, NodeKind::Plate(..) | NodeKind::Marks(_));
+            child.rect.origin[axis] = if whole { origin } else { position };
+            child.rect.size[axis] = if whole { requested } else { actual };
             if stack {
                 cursor = (position + actual + gap).min(end);
             }
