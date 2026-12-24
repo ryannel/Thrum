@@ -40,8 +40,8 @@ items about pacing.
 - **Devices, frame time and visuals:** only runs on the targets in `ORCHESTRATE.md` (this M3 Max, Chrome and the
   iPhone simulator). The simulator shows function, never speed. A Mac standing in for an iPhone is labelled
   `proxy:iphone`.
-- **Exact images:** a shader change you mean to make refreshes its references in the same landing, following
-  `CONTRIBUTING.md`.
+- **Reference pictures:** run `./dev pictures` after a rendering change. Look at what moved, and accept a change you meant
+  in the same landing with `./dev pictures --accept`.
 - **Status:** the capability's one-line row in `docs/design/maturity.json`, with implementation, correctness,
   visuals and device kept apart and a pointer to what proved them. A check passing moves none of
   them. Edit the row in place only when the landing changes what it says; figures and captures go in the evidence

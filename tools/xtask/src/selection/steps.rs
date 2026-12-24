@@ -1,6 +1,5 @@
 //! Which steps of `./dev check` a change runs, as the Rust tests and the script suites are chosen by
-//! what they read. The exact-baseline guard and the repository guards always run. A new read by a
-//! guard belongs in [`GUARDS`].
+//! what they read. The repository guards always run. A new read by a guard belongs in [`GUARDS`].
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -219,9 +218,7 @@ impl Selection {
     /// `true` in `./dev check-all`).
     pub(crate) fn runs_step_for(&self, step: Step, run_controls: bool) -> bool {
         match step {
-            Step::ExactBaseline | Step::RepoGuards | Step::UndeclaredReads | Step::ScriptSuites => {
-                true
-            }
+            Step::RepoGuards | Step::UndeclaredReads | Step::ScriptSuites => true,
             Step::GameRulesSuite => run_controls,
             Step::Format => self.runs(Part::Format),
             Step::CheckWindows => {
@@ -250,10 +247,7 @@ impl Selection {
         match self {
             Self::All(why) => vec![format!("steps: all ({why})")],
             Self::Parts(parts) => {
-                let mut lines = vec![
-                    "steps: the exact-baseline reference guard and the repository guards, always"
-                        .to_owned(),
-                ];
+                let mut lines = vec!["steps: the repository guards, always".to_owned()];
                 for part in Part::ALL {
                     if matches!(part, Part::Profile2dControls | Part::SdkSurfaceControls) {
                         lines.push(format!("  {}: ./dev check-all only", part.name()));

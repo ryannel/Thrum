@@ -23,7 +23,7 @@ rustup run stable cargo fetch --locked
 | Open a real Mac window without disturbing its owner | [Unattended windows](docs/CAPTURE.md#unattended-appkit-windows) |
 | Show that a change is faster | [Paired timing](docs/PAIRED-TIMING.md) |
 | Keep a turn of a game, point at a moment in it, or run its rules thousands of times | [Takes, markers and trials](docs/plans/PLAY-REVIEW/DESIGN.md) |
-| Change a reference picture on purpose | [Exact images](#exact-image-baselines-and-the-reference-guard) |
+| See what a rendering change did to the picture, or accept it | [Reference pictures](#reference-pictures) |
 | Change the checks, a repository rule or the test kit | [How a change is checked](docs/plans/GATE-TIME/DESIGN.md) |
 
 ## The three commands
@@ -32,10 +32,10 @@ rustup run stable cargo fetch --locked
 | --- | --- | --- |
 | While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, runs the guards that read the changed files, and says in one line what it left out |
 | Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, the CPU tests and doc tests of the packages the branch changed, and the script suites that read a changed file. The tests of packages that depend on them wait for `./dev slow check-all` |
-| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the exact images, the cross-target builds and the browser's sound mix against the Mac's, in one table. Name tiers to run only those; `--continue` runs whatever the table shows as not passed |
+| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the reference pictures, the cross-target builds and the browser's sound mix against the Mac's, in one table. Name tiers to run only those; `--continue` runs whatever the table shows as not passed |
 
 Run `./dev slow gpu-tests` after changing a shader or GPU code, or `./dev gpu-tests --changed` for the changed packages
-alone. Edits to documents alone need `./dev check-docs`. `./dev help` lists every command.
+alone, and `./dev pictures` to see what the change did to the picture. Edits to documents alone need `./dev check-docs`. `./dev help` lists every command.
 
 A command answers 0 for a pass, 1 for a failure and 75 for unjudged: the Mac was too busy, or a device was not to be had.
 Run an unjudged tier again when the Mac is quieter.
@@ -96,8 +96,8 @@ CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 \
   ./dev cargo test --locked --offline --release -p v1-game --test it -- --ignored --exact exit_scene::<test>   # one long test
 ```
 
-The `./dev` GPU commands, the exact images and paired timing take the GPU by themselves. The capture and weather scripts
-do not: start them, and any script of your own that draws for long, with `python3 scripts/device_lock.py gpu -- <command>`,
+The `./dev` GPU commands, the pictures and paired timing take the GPU by themselves. The capture and weather scripts do
+not: start them, and any script of your own that draws for long, with `python3 scripts/device_lock.py gpu -- <command>`,
 or `chrome`. A few of those draw at the same time, beside one run of GPU tests. Start whatever you measure under `quiet`
 instead: it waits until nothing draws, and holds everybody else off until it ends. Build before you take either.
 
@@ -108,17 +108,14 @@ is test data, in `tests/fixtures/<module>/` or beside the tests. A copied file's
 `docs/provenance/<MODULE>.md`. [Storage](docs/ASSET-LIFECYCLE.md), [captures](docs/CAPTURE.md) and
 [the maturity ledger](docs/design/MATURITY.md#what-a-landing-writes) have their own rules.
 
-## Exact image baselines and the reference guard
+## Reference pictures
 
-`./dev slow exact-images` draws the registered images on Metal and in Chrome and compares them byte for byte. It needs
-a clean commit, 16 GiB free and rustup's 1.99.1 toolchain, which it names itself. `./dev check` draws nothing: it
-compares the references, their definitions and the comparison code with the pins in
-[.config/exact-baselines.json](.config/exact-baselines.json).
+`./dev pictures` draws a small set of pictures on Metal and in Chrome and compares each with its reference in
+[tests/fixtures/pictures](tests/fixtures/pictures). It ends in a table of what changed and by how much, with the old
+picture, the new one and the difference side by side in `target/pictures/changes/`. A picture passes when nobody could
+tell it from its reference, so a change in rounding costs nothing. `./dev pictures yard street` draws only those.
 
-[Two rules](docs/plans/ARCHITECTURE.md#exact-baselines) say when one may change. A failed run stops at its first
-difference and keeps what it drew under `tmp/baseline-guard/`. Look at it first. The new reference is the Mac's
-checkpoint files, or Chrome's `manifest.json` compressed with gzip.
-
-To change one on purpose, commit the new references, run `python3 scripts/exact_baselines.py guard`, copy the pin it
-prints, say why in that baseline's `refresh`, and commit. To retire one, move its id and owner to `retired` with a
-`refresh`.
+Look at what changed. If you meant it, `./dev pictures --accept` makes what the last run drew the new references, or only
+the ones you name. Commit them with the change and say in the message what moved and why. If you did not mean it, the
+change is the fault: never loosen the comparison to pass ([the rules](docs/plans/ARCHITECTURE.md#reference-pictures),
+[how it compares](docs/plans/GATE-TIME/DESIGN.md#reference-pictures)).

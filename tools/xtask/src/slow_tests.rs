@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::{
     check,
     device_tests::{self, EXIT_UNJUDGED},
-    load, long_tests, python_executable, selection,
+    load, long_tests, pictures, python_executable, selection,
 };
 
 /// What a run of tests came to: its exit code and, where it can say, everything that did not pass,
@@ -50,7 +50,7 @@ const TIERS: &[(&str, &str)] = &[
         "long-tests",
         "the long tests and the device tests behind a feature",
     ),
-    ("exact-images", "every registered image, drawn and compared"),
+    ("pictures", "the reference pictures, on Metal and in Chrome"),
     (
         "cross-target",
         "Linux, Windows, iPhone and the shipped configurations",
@@ -96,10 +96,7 @@ fn run_tier(root: &Path, tier: &str, only: &[String]) -> Result<Judged, Box<dyn 
             device_tests::run(root, &args)
         }
         "long-tests" => long_tests::run(root, only),
-        "exact-images" => command(
-            &python_executable(),
-            &["scripts/exact_baselines.py", "verify"],
-        ),
+        "pictures" => pictures::run(root, only),
         "cross-target" => command("bash", &["scripts/check_cross_target.sh"]),
         "audio-module" => command(&python_executable(), &["scripts/audio.py", "module"]),
         other => Err(format!("no slow tier is named {other:?}").into()),
@@ -273,11 +270,11 @@ mod tests {
         let last = json!({"tiers": {
             "check-all": {"result": "passed"},
             "gpu-tests": {"result": "FAILED", "not_passed": ["p::it draws"]},
-            "exact-images": {"result": UNFINISHED, "not_passed": []},
+            "pictures": {"result": UNFINISHED, "not_passed": []},
         }});
         assert_eq!(
             planned(&last, true, &[]).unwrap(),
-            ["gpu-tests p::it draws", "exact-images"]
+            ["gpu-tests p::it draws", "pictures"]
         );
         assert_eq!(
             planned(&last, true, &["long-tests"]).unwrap(),

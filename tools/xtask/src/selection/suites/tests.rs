@@ -2,7 +2,7 @@ use super::*;
 use crate::selection::Package;
 
 #[test]
-fn suite_inputs_follow_imports_and_spelled_filenames_with_transitive_declared_links() {
+fn suite_inputs_follow_imports_and_spelled_filenames_transitively() {
     let dir = std::env::temp_dir().join(format!("xtask-script-inputs-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let result = script_input_fixture(&dir, false);
@@ -15,12 +15,11 @@ fn suite_inputs_follow_imports_and_spelled_filenames_with_transitive_declared_li
     assert_eq!(
         paths.iter().map(String::as_str).collect::<Vec<_>>(),
         [
-            "scripts/declared.py",
-            "scripts/declared_child.sh",
             "scripts/deleted.py",
             "scripts/dotted/__init__.py",
             "scripts/dotted/reader.py",
             "scripts/dotted/sibling.py",
+            "scripts/dotted/spelled.sh",
             "scripts/from_import.py",
             "scripts/mentioned.py",
             "scripts/plain.py",
@@ -47,15 +46,14 @@ assert "not_more.py and more.py.bak and .more.py and more.py..bak" in message
         ("scripts/plain.py", "import test_suite"),
         ("scripts/dotted/__init__.py", ""),
         ("scripts/dotted/reader.py", "from . import sibling"),
-        ("scripts/dotted/sibling.py", ""),
+        ("scripts/dotted/sibling.py", "# spelled.sh"),
+        ("scripts/dotted/spelled.sh", ""),
         ("scripts/from_import.py", ""),
         ("scripts/mentioned.py", ""),
         ("scripts/deleted.py", ""),
         ("scripts/assembled.py", ""),
         ("scripts/loaded.py", ""),
         ("scripts/more.py", ""),
-        ("scripts/declared.py", "# declared_child.sh"),
-        ("scripts/declared_child.sh", ""),
         ("scripts/broken.py", "import ("),
     ];
     let mut candidates = BTreeSet::new();
@@ -73,7 +71,6 @@ assert "not_more.py and more.py.bak and .more.py and more.py..bak" in message
         dir,
         &candidates,
         &["scripts/test_suite.py".into(), "scripts/broken.py".into()],
-        &[("scripts/dotted/sibling.py", &["scripts/declared.py"])],
     )
 }
 

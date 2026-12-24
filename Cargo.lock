@@ -4136,6 +4136,7 @@ dependencies = [
 name = "thrum-templates"
 version = "0.1.0"
 dependencies = [
+ "lamplight",
  "thrum-engine",
 ]
 
@@ -5309,6 +5310,7 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "png",
  "serde_json",
  "thrum-cli",
 ]

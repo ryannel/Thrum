@@ -2,7 +2,7 @@
 
 The checks tell whoever edits the engine, within minutes and on a Mac that other people are using, whether the edit
 broke something a game or a player relies on. They never turn a busy Mac into a red result. This page is for changing
-the checks themselves: `tools/xtask`, the shape rules, the test kit and the exact images.
+the checks themselves: `tools/xtask`, the shape rules, the test kit and the reference pictures.
 [CONTRIBUTING](../../../CONTRIBUTING.md#the-three-commands) gives the commands, and
 [patterns](../../../.agents/skills/thrum-engineering/references/patterns.md#tests) says how to write a test.
 
@@ -77,11 +77,11 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
   starts, one at a time, at about a second for every 100 MB. The rule `test-flags` keeps the flags true.
 - **Only what measures has the GPU to itself.** With twelve builders on one Mac, eleven runs once waited an hour for one
   lock while the processors idled, and nine of them timed nothing. A run of GPU tests fills the GPU by itself, so there is
-  one of those at a time. A few captures, films and page checks draw beside it. `quiet` waits for them all, lets nobody
+  one of those at a time. A few captures, films, page checks and
+  the pictures draw beside it. `quiet` waits for them all, lets nobody
   else begin, and holds Chrome and the simulator too, which draw on the same GPU.
 - **Builds come before a lock.** The locks are files in `~/Library/Application Support/Thrum/locks`, always taken in one
-  order, so two runs cannot wait for each other for ever. A run waits fifteen minutes and then answers 75. The exact
-  images still build while they hold one.
+  order, so two runs cannot wait for each other for ever. A run waits fifteen minutes and then answers 75.
 - **`check` does not compile incrementally; `quick` and `./dev cargo` do.** The compiler can crash on incremental
   state after a checkout changes revision. `scripts/build_folder.py` holds that state under 8 GiB a checkout, and keeps
   the build folder out of Spotlight's sight, which otherwise takes three of an M3 Max's cores while a checkout builds.
@@ -156,27 +156,40 @@ more than one package draws, as plain data with no dependencies.
   and Cargo joins features across a workspace build. So no workspace check compiles the code a player gets. The script
   lints the shipped Mac features, the iPhone build, and counters without pinned Metal, each in a build of its own.
 
-## Exact images
+## Reference pictures
 
-Five sets of reference pictures of the proving ground must come out the same to the byte, one from Metal and four from
-Chrome. `.config/exact-baselines.json` says how each is drawn and compared, and `scripts/exact_baselines.py` does it.
-They catch a change to the picture that nobody meant. [Where things live](../ARCHITECTURE.md#exact-baselines) holds the
-rulings on when one may change.
+`./dev pictures` (`tools/xtask/src/pictures.rs`) catches a change to the picture that nobody meant, and shows one that
+somebody did. It builds the programs, takes the GPU and Chrome, draws every picture, and compares each with its PNG in
+`tests/fixtures/pictures`. A run never stops at the first difference. [Where things live](../ARCHITECTURE.md#reference-pictures)
+has the rulings on when a reference may change.
 
-- **`verify`** (`./dev slow exact-images`) draws them all from a clean commit, holding the GPU and Chrome. Each Chrome
-  page reports the hash of the Wasm it loaded, so a stale bundle fails whatever it drew. **`motion`** runs the Mac
-  captures that need real time, and holds every device.
-- **`guard`** runs in `./dev check` and draws nothing. Each baseline has a **pin**, a hash of its definition, its
-  references and the comparison's code. The guard refuses a pin that does not match, or one that changed without a new
-  reason in `refresh`. Without it, a red picture could be made green by regenerating the reference or loosening the
-  comparison.
-- **The comparison's code is pinned too.** Any edit to a listed script, even a comment, needs new pins for every
-  baseline that lists it.
-- **A Mac capture that could not judge is 75,** never a pass or a difference. A Chrome capture that did not finish is a
-  failure, so read its message before you suspect the picture. There is no retry inside the verifier, because
-  a second attempt that passes hides a fault that comes and goes.
+| Pictures | Drawn by | What they alone show |
+|---|---|---|
+| `valley-*`, 7 | the Mac's recipe, the portable recipe, Chrome | the proving ground by day, with a low Sun and at night: walking in, six ticks after a cut, and inside an object |
+| `valley-letterbox` | both recipes, each with another surface format | the picture on a surface of another shape |
+| `yard`, `street`, `room`, `template-3d`, `template-first-person` | both recipes | the standard look, which is what a maker sees |
+| `clearing` | the Mac's recipe | skinned animals mid-stride, and trees far off |
 
-[CONTRIBUTING](../../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard) has the steps to change one.
+- **A picture passes when nobody could tell it from its reference.** Three numbers say so, in `By::limits`. The average
+  colour of any patch of 16 by 16 pixels may move by 0.75 of a step of 255. A hundred pixels in a million may move by more
+  than four steps. The pixels may move by a quarter of a step on average. The patch is the measure that matters: rounding
+  goes both ways and cancels in it, and light, shade, a shape or a shifted edge does not.
+- **One reference serves every program that looks the same.** Both recipes of the proving ground and Chrome are held to the
+  Mac's picture, Chrome with wider limits because its shaders and its texture filter round in other places. A program whose
+  picture is meant to differ has a reference of its own, `<picture>.portable.png`.
+- **The numbers come from planted faults.** Sums taken in another order, which change nothing but rounding, moved the worst
+  patch by 0.34 of a step. A lamp 3% brighter moved it by 1.7 to 2.2, contact shade left out by 0.8 to 34, a
+  shadow read one texel over by 6 to 45, a deer's joint that stopped turning by 20, one whose motion went unrecorded by 6,
+  and one far post left out by 29. Chrome's own difference from the Mac is 1.9.
+- **The pictures are the same to the bit from run to run,** because every program steps its clock by hand and draws
+  off-screen. If one is not, that is the fault to find.
+- **A run leaves the last one's pictures alone until its own are drawn.** It draws in a folder of its own, which then takes
+  the place of `target/pictures`. A second run in the same checkout waits for the first before it builds anything.
+- **`--accept` draws nothing.** It copies what the last run drew, so what is accepted is what somebody looked at, and
+  names what that run did not draw. Git's difference and the commit message are the only record.
+
+Until 24 December 2026 five sets of pictures had to be equal byte for byte, with a pinned hash for each. A change of
+rounding in 51 pixels cost a refresh of all of them.
 
 ## Games outside the repository
 

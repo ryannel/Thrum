@@ -1,6 +1,6 @@
 //! A valley route names the cooked content its pictures show, and a capture refuses any other. This
-//! says so when a change to the cooker or to the valley's source leaves the routes behind, before an
-//! hour of exact pictures does.
+//! says so when a change to the cooker or to the valley's source leaves the routes behind, before the
+//! reference pictures do.
 
 use std::path::Path;
 
@@ -44,7 +44,7 @@ fn a_valley_route_names_what_the_cooker_makes_of_the_valley() {
             route["cooked_root"],
             cooked,
             "the valley cooks to {cooked} now: write that as `cooked_root` in {}, then run \
-             `./dev slow exact-images`, which says whether its pictures changed",
+             `./dev pictures`, which says whether its pictures changed",
             path.display()
         );
     }

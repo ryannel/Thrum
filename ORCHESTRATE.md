@@ -48,8 +48,8 @@ Thrum aims for the most plausible result as fast as possible, not physical accur
   feature in a shipped high-end game? A "no" names what reads wrong, and is asked again after each fix.
 - **Physical and `f64` references diagnose; they never gate.** No test holds a shader within a bound of one. Tune by eye
   where the look fails, and say what changed.
-- **Exact images catch unintended changes.** A deliberate shader change refreshes them in the same landing
-  ([how](CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard)).
+- **Reference pictures catch unintended changes.** A deliberate change to the picture accepts them in the same landing
+  ([how](CONTRIBUTING.md#reference-pictures)).
 - **Prove strictly where a silent failure is costly:** networking, simulation determinism, cooked formats, module
   contracts, and regressions such as culled against unculled output.
 - **Match proof to risk.** No proof costs more than the fault it would catch.
@@ -66,7 +66,7 @@ keep tests quick.
 - **Exclusive resources:** simulator (the one booted iPhone simulator; an `ios-sim` check takes it)
 - **Shared resources:** gpu: 3, chrome: 3
 - **Lock hold limit:** 30 minutes
-- **Main-branch check exact-images:** `python3 scripts/exact_baselines.py verify --full`; every 4h; timeout 60m
+- **Main-branch check pictures:** `./dev slow pictures`; every 4h; timeout 45m
 - **Main-branch check long-tests:** `grep -q THRUM_GPU_SLOT tools/xtask/src/gpu_slot.rs 2>/dev/null || { echo "long-tests takes no GPU slot of its own at $(git rev-parse --short HEAD); unjudged" >&2; exit 75; }; THRUM_GPU_SLOT=take THRUM_GPU_SLOT_WAIT_SECS=3600 ./dev long-tests`; every 4h; timeout 210m
 - **Main-branch check cross-target:** `bash scripts/check_cross_target.sh`; every 4h; timeout 15m
 - **Main-branch check gpu-tests:** `THRUM_GPU_SLOT=take THRUM_GPU_SLOT_WAIT_SECS=900 ./dev gpu-tests --workspace`; every 1h; timeout 45m

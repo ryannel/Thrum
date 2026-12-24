@@ -23,6 +23,7 @@ mod load;
 mod load_verdict;
 mod long_tests;
 mod nextest;
+mod pictures;
 mod quick;
 mod script_suites;
 mod selection;
@@ -367,6 +368,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
                 return Ok(judged.code);
             }
             "slow" => return slow_tests::run(&root, rest),
+            "pictures" => return pictures::command(&root, rest),
             _ => {}
         }
     }

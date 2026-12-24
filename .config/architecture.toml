@@ -203,7 +203,7 @@ allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.thrum-templates]
 manifest = "tools/thrum-cli/templates/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-engine"]
+allowed_workspace_dependencies = ["lamplight", "thrum-engine"]
 
 [packages.crowd-sdk]
 manifest = "examples/crowd-sdk/Cargo.toml"
@@ -829,6 +829,12 @@ requirement = "=0.25.10"
 license = "MIT OR Apache-2.0"
 purpose = "Decode authored images and SDK trace pairs and encode the requested offscreen SDK PNG"
 target_cost = "Cooker, V1 cloud authoring and proof, CLI trace comparisons and the Mac SDK offscreen shot"
+
+[external_dependencies.png]
+requirement = "=0.18.1"
+license = "MIT OR Apache-2.0"
+purpose = "Read and write the reference pictures of ./dev pictures"
+target_cost = "The contributor command only, a second of compiling; already in the lockfile through image"
 
 [external_dependencies.notify]
 requirement = "=8.2.1"
