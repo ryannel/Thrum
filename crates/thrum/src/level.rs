@@ -1,6 +1,9 @@
 use std::{
     collections::BTreeMap,
-    sync::{Arc, Mutex, Weak},
+    sync::{
+        Arc, Mutex, Weak,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use smallvec::SmallVec;
@@ -301,6 +304,8 @@ struct TileSpan {
 
 #[derive(Default)]
 pub(crate) struct Built {
+    /// Which build this is, and zero for an empty level. No two are the same.
+    made: u64,
     index: FixedCollision,
     solids: Vec<Fixed>,
     /// How many spans each piece in the recipe contributed to `solids`. Purely geometric,
@@ -322,7 +327,11 @@ fn max(a: Vec2, b: Vec2) -> Vec2 {
 
 impl Built {
     fn compile(recipe: &Recipe, tiles: &Tileset, content: &Catalog) -> Result<Self> {
-        let mut out = Self::default();
+        static MADE: AtomicU64 = AtomicU64::new(0);
+        let mut out = Self {
+            made: MADE.fetch_add(1, Ordering::Relaxed) + 1,
+            ..Self::default()
+        };
         let mut bounds = None;
         let mut cover = |rect: Rect| {
             bounds = Some(bounds.map_or(rect, |existing: Rect| {
@@ -487,6 +496,11 @@ impl<'t> Level2d<'t> {
             .iter()
             .zip(ids)
             .map(|(fixed, id)| (id, fixed.shape, fixed.one_way))
+    }
+
+    /// What [`fixed_shapes`](Self::fixed_shapes) answers follows from these.
+    pub(crate) fn fixed_from(&self) -> (u64, &'t [u64]) {
+        (self.built.made, self.piece_ids)
     }
 
     pub(crate) const fn view(

@@ -2,12 +2,10 @@
 //! barrier, when present, supersedes that observation before the next slot.
 mod matches;
 
-use super::{
-    AccessMode, Bindings, Candidate, Column, Slot, Step, Transition, WorldRead, collect_entities,
-};
+use super::{AccessMode, Bindings, Candidate, Column, Slot, Step, Transition, WorldRead};
 use crate::{
     rule::access::{Kind, Parameter},
-    runtime::ValueRef,
+    runtime::{ValueRef, collect_entities},
 };
 use serde_json::{Value, json};
 use std::{

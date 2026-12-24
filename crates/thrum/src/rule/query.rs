@@ -403,7 +403,9 @@ pub trait QueryData: sealed::Data<Owned = Self::RowData> {
 pub trait Filter: sealed::Filter {}
 
 mod sealed {
-    use super::{Bindings, Context, Entity, Loans, Projection, QueryData, Result, Row, WorldRead};
+    use super::{
+        Bindings, Context, Entity, Loans, Members, Projection, QueryData, Result, Row, WorldRead,
+    };
 
     pub(crate) trait Data: Sized {
         type Owned: Default + Send + 'static;
@@ -413,6 +415,8 @@ mod sealed {
         fn describe(projection: &mut Projection);
         fn presence<'a>(world: &'a WorldRead<'_>, bindings: &'a Bindings) -> Self::Presence<'a>;
         fn matches(presence: &Self::Presence<'_>, slot: u32) -> bool;
+        /// Count the components whose membership decides a match.
+        fn members<'a>(_: &'a Self::Presence<'_>, _: &mut Members<'a>) {}
         fn bind(loans: &Loans) -> Self::Columns;
         fn read<'a>(
             columns: &Self::Columns,
@@ -445,6 +449,7 @@ mod sealed {
         fn describe(projection: &mut Projection);
         fn bind<'a>(world: &'a WorldRead<'_>, bindings: &'a Bindings) -> Self::Columns<'a>;
         fn matches(columns: &Self::Columns<'_>, slot: u32) -> bool;
+        fn members<'a>(_: &'a Self::Columns<'_>, _: &mut Members<'a>) {}
         fn published(_: &super::PublicationPage, _: super::Handle) -> bool {
             true
         }
@@ -495,6 +500,9 @@ macro_rules! presence_filter {
             }
             fn matches(column: &Self::Columns<'_>, slot: u32) -> bool {
                 column.at_slot(slot).is_some() == $expected
+            }
+            fn members<'a>(column: &'a Self::Columns<'_>, members: &mut Members<'a>) {
+                members.count(column, $expected);
             }
             fn published(page: &PublicationPage, handle: Handle) -> bool {
                 page.component::<Stored<T>>(handle).is_some() == $expected
@@ -634,6 +642,9 @@ macro_rules! component_data {
             fn matches(column: &Self::Presence<'_>, slot: u32) -> bool {
                 !$required || column.at_slot(slot).is_some()
             }
+            fn members<'a>(column: &'a Self::Presence<'_>, members: &mut Members<'a>) {
+                members.count(column, $required);
+            }
             fn bind(loans: &Loans) -> Self::Columns {
                 loans.column::<T>()
             }
@@ -756,6 +767,9 @@ macro_rules! tuples {
             fn matches(columns: &Self::Presence<'_>, slot: u32) -> bool {
                 true $(&& $ty::matches(&columns.$index, slot))+
             }
+            fn members<'a>(columns: &'a Self::Presence<'_>, members: &mut Members<'a>) {
+                $($ty::members(&columns.$index, members);)+
+            }
             fn bind(loans: &Loans) -> Self::Columns { ($($ty::bind(loans),)+) }
             fn read<'a>(columns: &Self::Columns, entity: Entity, physical: usize, data: &'a Self::Owned) -> <Self as QueryData>::Read<'a> {
                 ($($ty::read(&columns.$index, entity, physical, &data.$index),)+)
@@ -792,6 +806,9 @@ macro_rules! tuples {
             fn matches(columns: &Self::Columns<'_>, slot: u32) -> bool {
                 true $(&& $ty::matches(&columns.$index, slot))+
             }
+            fn members<'a>(columns: &'a Self::Columns<'_>, members: &mut Members<'a>) {
+                $($ty::members(&columns.$index, members);)+
+            }
             fn published(page: &PublicationPage, handle: Handle) -> bool {
                 true $(&& $ty::published(page, handle))+
             }
@@ -815,16 +832,73 @@ pub(crate) struct Row<T> {
 /// ```
 #[doc(hidden)]
 pub struct Rows<T> {
-    rows: Vec<Row<T>>,
-    child_rows: HashMap<Entity, usize>,
+    list: Vec<Row<T>>,
+    /// Of rows with children, by entity.
+    by_entity: HashMap<Entity, usize>,
+    /// What the rows were matched in. None while a rule may have left something in them.
+    matched: Option<Matched>,
+    lent: Option<Matched>,
 }
 
 impl<T> Default for Rows<T> {
     fn default() -> Self {
         Self {
-            rows: Vec::new(),
-            child_rows: HashMap::new(),
+            list: Vec::new(),
+            by_entity: HashMap::new(),
+            matched: None,
+            lent: None,
         }
+    }
+}
+
+impl<T> Rows<T> {
+    /// The rows are lent. They are only good for another call if this one ends well.
+    fn lend(&mut self) {
+        self.lent = self.matched.take();
+    }
+
+    /// Everything that the rule left in the rows was taken out.
+    fn returned(&mut self) {
+        self.matched = self.lent.take();
+    }
+}
+
+/// The world, its family tree and the membership of a query's components, each as a number that
+/// moves on with every change. The same rows match for as long as all of them stay.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Matched {
+    world: u64,
+    tree: u64,
+    /// The sum over the components, or the world's lives if the query requires none.
+    members: u64,
+}
+
+/// The components whose membership decides a query's rows.
+#[derive(Default)]
+pub(crate) struct Members<'a> {
+    changes: u64,
+    /// The required component that the fewest entities have.
+    fewest: Option<(usize, &'a dyn Slots)>,
+}
+
+impl<'a> Members<'a> {
+    fn count<T: Component>(&mut self, column: &'a ColumnRead<'_, Stored<T>>, required: bool) {
+        self.changes += column.members();
+        let held = column.held();
+        if required && self.fewest.is_none_or(|(fewest, _)| held < fewest) {
+            self.fewest = Some((held, column));
+        }
+    }
+}
+
+/// The slots of the entities that have a component.
+trait Slots {
+    fn visit(&self, visit: &mut dyn FnMut(u32));
+}
+
+impl<T: Component> Slots for ColumnRead<'_, Stored<T>> {
+    fn visit(&self, visit: &mut dyn FnMut(u32)) {
+        self.slots().for_each(visit);
     }
 }
 
@@ -843,19 +917,70 @@ fn read_rows<D: QueryData, F: Filter>(
     context: &ReadContext<'_>,
     index_children: bool,
 ) {
-    rows.rows.clear();
-    rows.child_rows.clear();
     let world = context.world.expect("preparing query matches");
     let columns = D::presence(world, context.bindings);
     let filters = F::bind(world, context.bindings);
-    context.candidate.hierarchy_rows.visit(
-        context.entities,
-        F::VISIBILITY.unwrap_or(1),
-        |range, attached, _| {
-            let first = rows.rows.len();
+    let tree = &*context.candidate.state.tree;
+    let mut members = Members::default();
+    D::members(&columns, &mut members);
+    F::members(&filters, &mut members);
+    // The entities of a scene that ends are in the world and not in the list.
+    let whole = context.candidate.lists_world(world);
+    let matched = whole.then(|| Matched {
+        world: world.instance(),
+        tree: tree.stamp(),
+        members: match members.fewest {
+            Some(_) => members.changes,
+            None => members.changes + world.lives(),
+        },
+    });
+    if matched.is_some() && rows.matched == matched {
+        return;
+    }
+    rows.matched = matched;
+    rows.list.clear();
+    rows.by_entity.clear();
+    let mask = F::VISIBILITY.unwrap_or(1);
+    let entities = context.entities;
+    if let Some((held, fewest)) = members.fewest
+        && whole
+        && held < entities.len() / 8
+    {
+        world.look_at(held);
+        fewest.visit(&mut |slot| {
+            let live = world.live_at_slot(slot).expect("a component's entity");
+            let (entity, handle) = (Entity(live.stable_id().0), live.handle());
+            if mask & if tree.is_disabled(entity) { 2 } else { 1 } != 0
+                && F::matches(&filters, slot)
+                && D::matches(&columns, slot)
+            {
+                rows.list.push(Row {
+                    entity,
+                    handle,
+                    physical: world.physical_row(handle).expect("matching live handle"),
+                    data: D::Owned::default(),
+                });
+            }
+        });
+        rows.list.sort_unstable_by_key(|row| row.entity);
+        if index_children && tree.attached() {
+            for (index, row) in rows.list.iter().enumerate() {
+                if tree.parent(row.entity).is_some() {
+                    rows.by_entity.insert(row.entity, index);
+                }
+            }
+        }
+        return;
+    }
+    world.look_at(entities.len());
+    context
+        .candidate
+        .hierarchy_rows
+        .visit(entities, mask, |range, attached, _| {
+            let first = rows.list.len();
             for &(entity, handle) in range {
                 if F::matches(&filters, handle.slot) && D::matches(&columns, handle.slot) {
-                    rows.rows.push(Row {
+                    rows.list.push(Row {
                         entity,
                         handle,
                         physical: world.physical_row(handle).expect("matching live handle"),
@@ -863,11 +988,10 @@ fn read_rows<D: QueryData, F: Filter>(
                     });
                 }
             }
-            if index_children && attached && rows.rows.len() > first {
-                rows.child_rows.insert(rows.rows[first].entity, first);
+            if index_children && attached && rows.list.len() > first {
+                rows.by_entity.insert(rows.list[first].entity, first);
             }
-        },
-    );
+        });
 }
 
 struct HierarchyRow {
@@ -879,19 +1003,20 @@ struct HierarchyRow {
 /// Sparse positions in the spawn-ordered live list, shared by a rule's queries.
 #[derive(Default)]
 pub(crate) struct HierarchyRows {
-    ready: bool,
+    /// The stamp of the tree that the rows are of.
+    ready: Option<u64>,
     rows: Vec<HierarchyRow>,
 }
 
 impl HierarchyRows {
     pub(crate) fn invalidate(&mut self) {
-        self.ready = false;
+        self.ready = None;
     }
 
     pub(crate) fn prepare(&mut self, entities: &[(Entity, Handle)], tree: &Tree) {
-        if !self.ready {
+        if self.ready != Some(tree.stamp()) {
             self.rebuild(entities, tree, true);
-            self.ready = true;
+            self.ready = Some(tree.stamp());
         }
     }
 
@@ -960,9 +1085,10 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Query<'_, D, F> {
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, context: &ReadContext<'_>) -> Self::Item<'t> {
+        state.lend();
         Query {
-            rows: &mut state.rows,
-            child_rows: &state.child_rows,
+            rows: &mut state.list,
+            child_rows: &state.by_entity,
             tree: Arc::clone(&context.candidate.state.tree),
             columns: <D::For<'t> as sealed::Data>::bind(
                 context.loans.expect("lending query columns"),
@@ -976,7 +1102,9 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Query<'_, D, F> {
         }
     }
     fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
-        D::journal(&mut state.rows, |data| data, context)
+        D::journal(&mut state.list, |data| data, context)?;
+        state.returned();
+        Ok(())
     }
 }
 
@@ -990,18 +1118,19 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Single<'_, D, F> {
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         read_rows::<D, F>(state, context, false);
-        if state.rows.len() != 1 {
+        if state.list.len() != 1 {
             return Err(Error::refused(
                 "T0304",
                 context.name,
-                format!("Single matched {} entities", state.rows.len()),
+                format!("Single matched {} entities", state.list.len()),
                 "Ensure that exactly one entity matches, or use Query.",
             ));
         }
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, context: &ReadContext<'_>) -> Self::Item<'t> {
-        let row = &mut state.rows[0];
+        state.lend();
+        let row = &mut state.list[0];
         let columns =
             <D::For<'t> as sealed::Data>::bind(context.loans.expect("lending single columns"));
         Single {
@@ -1015,7 +1144,9 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Single<'_, D, F> {
         }
     }
     fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
-        D::journal(&mut state.rows, |data| data, context)
+        D::journal(&mut state.list, |data| data, context)?;
+        state.returned();
+        Ok(())
     }
 }
 
@@ -1030,21 +1161,22 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Option<Single<'_, 
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         read_rows::<D, F>(state, context, false);
-        if state.rows.len() > 1 {
+        if state.list.len() > 1 {
             return Err(Error::refused(
                 "T0304",
                 context.name,
-                format!("optional Single matched {} entities", state.rows.len()),
+                format!("optional Single matched {} entities", state.list.len()),
                 "Ensure that at most one entity matches, or use Query.",
             ));
         }
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, context: &ReadContext<'_>) -> Self::Item<'t> {
+        state.lend();
         let columns = <D::For<'t> as sealed::Data>::bind(
             context.loans.expect("lending optional single columns"),
         );
-        state.rows.first_mut().map(|row| Single {
+        state.list.first_mut().map(|row| Single {
             item: <D::For<'t> as sealed::Data>::item(
                 &columns,
                 row.entity,
@@ -1055,7 +1187,9 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Option<Single<'_, 
         })
     }
     fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
-        D::journal(&mut state.rows, |data| data, context)
+        D::journal(&mut state.list, |data| data, context)?;
+        state.returned();
+        Ok(())
     }
 }
 
@@ -1178,8 +1312,8 @@ fn frame_columns<D: ReadProjection, F: Filter>(columns: &mut Vec<Column>) {
 }
 
 fn frame_rows<D: ReadProjection, F: Filter>(rows: &mut Rows<D::Owned>, context: &FrameContext<'_>) {
-    rows.rows.clear();
-    rows.child_rows.clear();
+    rows.list.clear();
+    rows.by_entity.clear();
     let tree = &context.world.tree;
     let visibility = F::VISIBILITY.unwrap_or(1);
     let looks = context.looks.borrow();
@@ -1195,7 +1329,7 @@ fn frame_rows<D: ReadProjection, F: Filter>(rows: &mut Rows<D::Owned>, context: 
             && F::published(context.page, handle)
             && let Some(data) = D::sample(&picture, handle, entity)
         {
-            rows.rows.push(Row {
+            rows.list.push(Row {
                 entity,
                 handle,
                 physical,
@@ -1203,10 +1337,10 @@ fn frame_rows<D: ReadProjection, F: Filter>(rows: &mut Rows<D::Owned>, context: 
             });
         }
     });
-    rows.rows.sort_unstable_by_key(|row| row.entity);
-    for (index, row) in rows.rows.iter().enumerate() {
+    rows.list.sort_unstable_by_key(|row| row.entity);
+    for (index, row) in rows.list.iter().enumerate() {
         if tree.parent(row.entity).is_some() {
-            rows.child_rows.insert(row.entity, index);
+            rows.by_entity.insert(row.entity, index);
         }
     }
 }
@@ -1231,8 +1365,8 @@ where
     ) -> Result<Self::Item<'a>> {
         frame_rows::<D, F>(rows, context);
         Ok(Query {
-            rows: &mut rows.rows,
-            child_rows: &rows.child_rows,
+            rows: &mut rows.list,
+            child_rows: &rows.by_entity,
             tree: Arc::clone(&context.world.tree),
             columns: <D::For<'a> as ReadProjection>::bind_frame(context.page),
             executor: Executor::serial(),
@@ -1256,16 +1390,16 @@ where
     F: Filter,
 {
     frame_rows::<D, F>(rows, context);
-    if rows.rows.len() > 1 || (!optional && rows.rows.is_empty()) {
+    if rows.list.len() > 1 || (!optional && rows.list.is_empty()) {
         return Err(Error::refused(
             "T0304",
             "frame function",
-            format!("Single matched {} entities", rows.rows.len()),
+            format!("Single matched {} entities", rows.list.len()),
             "Ensure that the number of matches fits Single, or use Query.",
         ));
     }
     let columns = <D::For<'a> as ReadProjection>::bind_frame(context.page);
-    Ok(rows.rows.first_mut().map(|row| Single {
+    Ok(rows.list.first_mut().map(|row| Single {
         item: <D::For<'a> as sealed::Data>::item(&columns, row.entity, row.physical, &mut row.data),
         filter: PhantomData,
     }))

@@ -68,6 +68,7 @@ mod screen;
 mod screen_events;
 pub(crate) mod seating;
 mod settings;
+mod work;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 pub use screen::TestScreen;
