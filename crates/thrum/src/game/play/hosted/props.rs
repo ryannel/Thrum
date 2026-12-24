@@ -1,4 +1,5 @@
-//! Entities that show a model from the game's assets, as copies the cooked contribution draws.
+//! What shows a model from the game's assets, an entity or a piece of the level, as copies the
+//! cooked contribution draws.
 //!
 //! The list is written once for each picture, after its frame functions. Only a game whose
 //! catalog has models names the code that draws it: the catalog's own source installs it.
@@ -16,7 +17,11 @@ use crate::{
     data::Stored,
     frame::model::{Material, PlayedPose, Solid},
     game::assets::CatalogModel,
+    level3d::{Drawn, Recipe},
 };
+
+/// Sets the pieces' keys apart from the entities', which are 32 bits long.
+const PIECES: u64 = 1 << 63;
 
 /// How much brighter than white a surface with a glow of one is.
 const GLOW: f32 = 2.5;
@@ -78,6 +83,25 @@ pub(super) struct Shown<'a> {
     pub(super) played: Option<PlayedPose>,
     pub(super) key: u64,
     pub(super) life: u64,
+}
+
+/// The level's pieces that show an asset, where the level holds them.
+fn pieces(level: &Recipe, time: (u64, f32, u32)) -> impl Iterator<Item = Shown<'_>> {
+    let (tick, alpha, rate) = time;
+    level.drawn().filter_map(move |(piece, drawn)| {
+        let Drawn::Model(model, at) = drawn else {
+            return None;
+        };
+        matches!(model.solid, Solid::Asset(_)).then(|| Shown {
+            model,
+            material: model.material,
+            pose: Pose3d::sample(at, None, 1.0, false, false),
+            scale: [at.scale.float(); 3],
+            played: model.played.map(|played| played.pose(tick, alpha, rate)),
+            key: PIECES | piece.0,
+            life: 1,
+        })
+    })
 }
 
 /// Where a model's own file coordinates are in the world.
@@ -221,6 +245,15 @@ impl Props {
             };
             self.add(&mut list, models, &shown);
         });
+        let state = &game.authority.state;
+        let time = (
+            state.tick_number(source.tick),
+            alpha,
+            game.authority.program.rate(),
+        );
+        for piece in pieces(&state.level3d.recipe, time) {
+            self.add(&mut list, models, &piece);
+        }
         self.spare.replace(self.list.show(list));
     }
 }
@@ -276,6 +309,37 @@ mod tests {
         near(at(tall, foot + Vec3::Z), [8.0, 0.0, 0.0]);
         let wide = model.size(6, 1, 4);
         near(at(wide, Vec3::X), [5.0, 0.0, -3.0]);
+    }
+
+    #[test]
+    fn a_levels_file_models_are_shown_where_they_stand() -> crate::Result {
+        use crate::prelude::*;
+        const ROLL: ModelClip = ModelClip::new("cart", "Roll", 2.0);
+        fn build(mut level: LevelMut3d<'_>) {
+            level.place(Model::cuboid(1, 1, 1), vec3(9, 0, 0));
+            level.place(Model::new(CART).playing(ROLL), vec3(1, 2, 3));
+            level.add(
+                Model::new(CART).material(Material::matte(Color::RED)),
+                Transform3d::at(5, 0, 0).scaled(2),
+                Layer::new("solid"),
+            );
+        }
+        let game = Game::new("Yard")
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.on_enter(build);
+            })
+            .test()?;
+        let level = &game.authority.state.level3d.recipe;
+        let shown: Vec<_> = pieces(level, (30, 1.0, 60)).collect();
+        assert_eq!(shown.len(), 2);
+        assert_eq!(shown[0].pose.position, [1.0, 2.0, 3.0]);
+        assert!(shown[0].played.is_some_and(|played| played.to.1 > 0.4));
+        assert_eq!(shown[1].material, Material::matte(Color::RED));
+        assert_eq!(shown[1].scale, [2.0; 3]);
+        assert!(shown.iter().all(|piece| piece.key > u64::from(u32::MAX)));
+        assert_ne!(shown[0].key, shown[1].key);
+        Ok(())
     }
 
     #[test]

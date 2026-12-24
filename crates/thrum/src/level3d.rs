@@ -107,24 +107,7 @@ pub(crate) struct Recipe {
 
 /// One thing a level shows.
 #[derive(Clone, Copy, Debug)]
-#[cfg_attr(
-    not(any(
-        test,
-        all(
-            feature = "play",
-            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-        )
-    )),
-    expect(dead_code, reason = "the play host draws the level's pieces from here")
-)]
 pub(crate) enum Drawn<'t> {
-    Terrain(&'t Terrain),
-    Model(&'t Model, Transform3d),
-}
-
-impl Recipe {
-    /// What the level shows, in recipe order. A piece keeps its name for as long as it stands, and
-    /// changes only when a reload changes the rule that made it.
     #[cfg_attr(
         not(any(
             test,
@@ -135,6 +118,13 @@ impl Recipe {
         )),
         expect(dead_code, reason = "the play host draws the level's pieces from here")
     )]
+    Terrain(&'t Terrain),
+    Model(&'t Model, Transform3d),
+}
+
+impl Recipe {
+    /// What the level shows, in recipe order. A piece keeps its name for as long as it stands, and
+    /// changes only when a reload changes the rule that made it.
     pub(crate) fn drawn(&self) -> impl Iterator<Item = (LevelPiece, Drawn<'_>)> {
         self.pieces.iter().filter_map(|piece| {
             let drawn = match &piece.solid {
