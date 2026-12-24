@@ -68,12 +68,18 @@ def fold_rows(rows):
     return f"{fold:016x}"
 
 
+def replay_command(artifact, action, count, extent, output, close=False):
+    width, height = extent
+    return [artifact, "--record", action, "--count", count, "--size", f"{width}x{height}",
+            "--view", "close" if close else "whole", "--output", output]
+
+
 def replay(artifact, target, action, count, extent, ticks, where, close=False):
     where.mkdir()
     run_id = uuid.uuid4().hex
     if target == "mac-metal":
-        invoke([artifact, action, count, *extent, "close" if close else "whole",
-                where if action in ("fixed", "realtime") else where / "replay.json"],
+        output = where if action in ("fixed", "realtime") else where / "replay.json"
+        invoke(replay_command(artifact, action, count, extent, output, close),
                env=dict(os.environ, THRUM_CROWD_RUN_ID=run_id))
         report = where / ("runtime.json" if action in ("fixed", "realtime") else "replay.json")
     else:
@@ -239,7 +245,7 @@ def run(args):
                         retained_sha256=digest(RETAINED))
         if args.action == "band":
             output = scratch / "band.json"
-            invoke(device_lock.wrap("quiet", [artifact, "band", 10000, 320, 200, "whole", output]))
+            invoke(device_lock.wrap("quiet", replay_command(artifact, "band", 10000, (320, 200), output)))
             receipt = json.loads(output.read_text()) | identity
             record(receipt, evidence_output(args, commit))
             return
