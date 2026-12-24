@@ -43,8 +43,12 @@ fn open(first: &Camera3d, then: Vec<Camera3d>, device: &OpenedDevice) -> Outcome
 }
 
 fn hosted(game: Game, device: &OpenedDevice) -> Outcome<Host> {
+    played(game.test()?, device)
+}
+
+fn played(game: crate::TestGame, device: &OpenedDevice) -> Outcome<Host> {
     let mut host = Offscreen::new(
-        Hosted::new(game.test()?, Assets::default(), None)?,
+        Hosted::new(game, Assets::default(), None)?,
         &device.device,
         &device.capabilities,
         &device.queue,
@@ -164,6 +168,47 @@ fn check_anywhere(device: &OpenedDevice, output: &Path) -> Outcome {
             }
         }
     }
+    Ok(())
+}
+
+/// A storm closes the sky over a scene, and a scene without weather in the same game stays clear.
+#[cfg(feature = "outdoors")]
+pub(super) fn check_weather(device: &OpenedDevice, output: &Path) -> Outcome {
+    #[derive(Scene, Default)]
+    struct Moor;
+
+    #[derive(Scene)]
+    struct Desert;
+
+    fn view<S: crate::SceneType>(scene: &mut Scene<S>) {
+        scene.sky(Sky::clear().sun(40.0, 160.0));
+        scene.camera(Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 12.0, -20.0]));
+    }
+    let game = || {
+        let game = Game::new("Weather").scene(|scene: &mut Scene<Moor>| {
+            view(scene);
+            scene.weather(Weather::storm());
+        });
+        game.scene(view::<Desert>)
+    };
+    let light = |game: crate::TestGame, name| -> Outcome<i32> {
+        let mut host = played(game, device)?;
+        let mut sky = 0;
+        for millis in (20..=120).step_by(20) {
+            let image = picture(&mut host, millis, output, name)?;
+            let [red, _, blue] = image.px(320, 60).map(i32::from);
+            sky = blue - red;
+        }
+        Ok(sky)
+    };
+    let (storm, clear) = (
+        light(game().test()?, "storm")?,
+        light(game().test_in(Desert)?, "desert")?,
+    );
+    assert!(
+        storm * 3 < clear,
+        "how blue a storm's sky is, {storm}, beside a clear one, {clear}"
+    );
     Ok(())
 }
 

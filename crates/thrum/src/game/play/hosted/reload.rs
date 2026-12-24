@@ -9,7 +9,7 @@ use thrum_render::runtime::{FrameError, FrameHost};
 
 use super::{
     super::super::assets::Assets, super::hosted_assets::AssetReader, Source, World, content,
-    extraction::Retained, picture, rejected, scene_lighting, shape_sprite_scene,
+    extraction::Retained, outdoors, picture, rejected, scene_lighting, shape_sprite_scene,
 };
 #[cfg(feature = "ui")]
 use super::{SceneState, interface};
@@ -143,6 +143,7 @@ pub(super) fn install_program(
         && source.solids.as_ref().is_none_or(|solids| {
             solids.holds_levels_of(&new_test_game) && solids.draws(&new_test_game)
         })
+        && source.clouds.is_some() == (source.solids.is_some() && new_test_game.has_weather())
         && u32::try_from(source.game.borrow_mut().runtime.read().capacity()) == Ok(new_capacity)
         && new_test_game.max_particle_capacity() <= source.game.borrow_mut().max_particle_capacity()
     {
@@ -191,16 +192,16 @@ pub(super) fn install_program(
         .map(thrum_asset_gpu::CookedAssets::stats);
     let solids = host.source().solids.as_ref();
     let solids = solids.map(|solids| solids.reloaded(&new_test_game, new_capacity));
+    let (mut clouds, mut sky) = (None, None);
     if let Some(solids) = &solids {
-        let scene = solids.scene().map_err(FrameError::Render)?;
+        let mut scene = solids.scene().map_err(FrameError::Render)?;
+        (clouds, sky) = outdoors::prepare(&new_test_game, &mut scene)?.unzip();
         pollster::block_on(host.replace_scene(scene, new_interface_config))
             .map_err(|error| picture::too_large(new_capacity, error))?;
     } else {
         pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
     }
-    if let Some(contribution) = contribution {
-        host.set_scene_contribution(Box::new(contribution))?;
-    }
+    outdoors::attach(host, contribution, sky)?;
     {
         let source = host.source_mut();
         {
@@ -212,6 +213,7 @@ pub(super) fn install_program(
         }
         source.assets = reader;
         source.solids = solids;
+        source.clouds = clouds;
         source.retained = RefCell::new(Retained::new(new_capacity, sprite_capacity, tile_capacity));
         source.rows = Vec::with_capacity(new_capacity as usize + 32);
         source.changes.clear();

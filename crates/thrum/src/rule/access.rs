@@ -473,7 +473,7 @@ impl Signature {
                             "T0201",
                             format!("{rule}, {name}"),
                             format!("resource {} has no provider", access.name),
-                            "Register it with scene.resource(..) or Game::resource(..).",
+                            super::params::provide_hint(access.id),
                         ));
                     }
                     for other in &self.0[..index] {

@@ -93,6 +93,7 @@ thrum-clouds::it	weather_volume_gpu::weather_volume_reader_uses_the_keepers_apro
 thrum-clouds::it	weather_volume_gpu::weather_volume_reseeds_after_a_cut_a_backward_tick_and_a_replaced_device	workspace
 thrum-cook::it	edit_to_visible::texture_and_mesh_edits_become_visible_without_reuploading_unchanged_products	workspace
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
+thrum-engine	game::play::hosted::draw_shapes_tests::a_storm_closes_the_sky_on_metal	ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_scenes_3d_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_shapes_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace

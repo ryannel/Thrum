@@ -171,6 +171,11 @@ pub(crate) fn create(
     } else {
         String::new()
     };
+    // The 3D templates can show weather: `scene.weather(Weather::fair())` needs nothing else.
+    let play = match template {
+        "3d" | "first-person" => format!(", \"{alias}/outdoors\""),
+        _ => play,
+    };
     let requires_play = if template == "multiplayer" {
         ""
     } else {

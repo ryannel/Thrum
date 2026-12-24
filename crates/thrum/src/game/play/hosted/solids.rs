@@ -716,7 +716,10 @@ impl Solids {
                 .with_celestial_basis(stars(sky))?
                 .with_celestial_epoch(game.screen.view3d_cuts);
         }
-        let air = air(sky, start.ground, eye.y)?;
+        let mut air = air(sky, start.ground, eye.y)?;
+        if game.has_weather() {
+            air = air.with_view_volume().with_overlay_exposure_adaptation();
+        }
         Ok(SceneFrame {
             view: self.look.dress(&seen, self.reconstruction, extent)?,
             lighting: FrameLighting::Atmosphere(self.look.light(air)?),

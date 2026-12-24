@@ -8,7 +8,7 @@ description = "The 3D templates, built where they lie so that their own tests ru
 autotests = false
 
 [dev-dependencies]
-thrum = { package = "thrum-engine", path = "../../../crates/thrum", features = ["play", "ui", "sound"] }
+thrum = { package = "thrum-engine", path = "../../../crates/thrum", features = ["play", "ui", "sound", "outdoors"] }
 
 # Apart: each is a whole game, whose `rules_module!(crate::rules)` names the root of its own program.
 [[test]]

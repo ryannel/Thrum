@@ -237,7 +237,6 @@ impl Resources {
             .find_map(|slot| slot.value.any().downcast_ref())
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn get_mut<T: Data>(&mut self) -> Option<&mut T> {
         self.0
             .iter_mut()
@@ -626,6 +625,8 @@ pub(crate) struct State {
     pub(crate) scene_entry: u64,
     pub(crate) phase: Option<usize>,
     pub(crate) phase_clock: PhaseTicks,
+    /// What the air has done since the game's first weather. It outlives scenes.
+    pub(crate) air: Option<crate::weather::Air>,
     pub(crate) presentation: bool,
     pub(crate) cuts: Vec<Entity>,
     pub(crate) pause: Option<PauseState>,
@@ -667,6 +668,7 @@ impl Clone for State {
         self.entry_counts = source.entry_counts;
         self.phase = source.phase;
         self.phase_clock = source.phase_clock;
+        self.air = source.air;
         self.presentation = source.presentation;
         self.cuts.clone_from(&source.cuts);
         self.pause.clone_from(&source.pause);
@@ -807,6 +809,11 @@ impl StateEncode for State {
             .map_or(u64::MAX, |phase| phase as u64)
             .encode(digest);
         self.phase_clock.write(&mut DataWriter::new(digest));
+        // A game that never had weather digests as it did before there was any.
+        if let Some(air) = &self.air {
+            digest.bytes(b"thrum air");
+            air.write(&mut DataWriter::new(digest));
+        }
         if let Some(pause) = &self.pause {
             digest.bytes(b"thrum pause");
             pause.game_tick.encode(digest);

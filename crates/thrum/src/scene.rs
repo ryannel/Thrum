@@ -549,6 +549,21 @@ impl<S: SceneType> Scene<S> {
         self.definition.resources.push(physics);
     }
 
+    /// Give this scene weather: the clouds, the wind and the rain that it opens under.
+    ///
+    /// Rules read it as `Res<Weather>` and change it as `ResMut<Weather>`. Drawing it takes the
+    /// SDK's `outdoors` feature; rules and tests need none.
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().weather(Weather::fair().wind(vec3(0, 0, 8)));
+    /// ```
+    pub fn weather(&mut self, weather: crate::Weather) {
+        self.definition
+            .resources
+            .retain(|known| known.any().downcast_ref::<crate::Weather>().is_none());
+        self.definition.resources.push(Arc::new(weather));
+    }
+
     /// Describe the glyphs of maps loaded in this scene.
     ///
     /// ```

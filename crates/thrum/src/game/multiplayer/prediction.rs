@@ -182,6 +182,11 @@ impl PredictedController<MatchWorld> for Controller {
             if snapshot.state.phase.is_some() {
                 snapshot.state.phase_clock.advance();
             }
+            // A control rule that reads the wind must read what the host's will.
+            if snapshot.resources.get::<crate::Weather>().is_some() {
+                let resources = Arc::make_mut(&mut snapshot.resources);
+                crate::weather::step(resources);
+            }
             snapshot.state.input.admit(
                 snapshot.player,
                 &admitted(input.axes, input.actions),
