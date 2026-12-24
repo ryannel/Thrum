@@ -1105,11 +1105,10 @@ fn insert(
 fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::Result {
     use std::fmt::Write as _;
     for (key, (kind, arguments)) in &module.constants {
-        let asset = arguments
-            .split(", ")
-            .next()
-            .unwrap_or(arguments)
-            .trim_matches('"');
+        // Too many for one line are given a line each, and are set as rustfmt sets them.
+        let lines: Vec<&str> = arguments.split(",\n").collect();
+        let asset = lines[0].split(", ").next().unwrap_or(arguments);
+        let asset = asset.trim_matches('"');
         if *kind == "MusicLayer" {
             let place = arguments.rsplit(", ").next().unwrap_or_default();
             writeln!(output, "{indent}/// Layer {place} of {asset}.")?;
@@ -1138,6 +1137,14 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
             (*kind, format!("{kind}::new"))
         };
         let name = format!("{indent}pub const {key}: ::thrum::{kind} =");
+        if lines.len() > 1 {
+            writeln!(output, "{name} ::thrum::{constructor}(")?;
+            for line in lines {
+                writeln!(output, "{indent}    {line},")?;
+            }
+            writeln!(output, "{indent});")?;
+            continue;
+        }
         let value = format!("::thrum::{constructor}({arguments});");
         // As rustfmt has all but the longest, so that formatting a game seldom changes its catalog.
         if name.len() + 1 + value.len() > RUSTFMT_WIDTH {

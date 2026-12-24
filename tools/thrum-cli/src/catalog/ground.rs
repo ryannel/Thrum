@@ -61,14 +61,14 @@ pub(super) fn records(root: &Path, json_mode: bool) -> crate::Result<Vec<Value>>
     Ok(records)
 }
 
-/// What the constant of a map is made with, set as rustfmt sets it.
+/// What the constant of a map is made with, each on a line of its own.
 pub(super) fn arguments(record: &Value, map: &str) -> crate::Result<String> {
     let id = record["id"].as_str().ok_or("a map has no hash")?;
     let groups: Vec<&str> = (0..id.len()).step_by(4).map(|at| &id[at..at + 4]).collect();
     let file = record["file"].as_str().ok_or("a map has no file")?;
     let file = format!("../assets/{file}");
     Ok(format!(
-        "\n    {map:?},\n    0x{},\n    include_bytes!({file:?}),\n",
+        "{map:?},\n0x{},\ninclude_bytes!({file:?})",
         groups.join("_")
     ))
 }
@@ -111,11 +111,14 @@ mod tests {
             ),
             "{catalog}"
         );
-        assert!(
-            catalog.contains(r#"include_bytes!("../assets/mud.map.png")"#)
-                && catalog.contains("pub const MUD_MAP: ::thrum::MapAsset"),
-            "{catalog}"
+        let map = &ContentHash::of(&png()).to_hex()[..32];
+        let id: Vec<&str> = (0..8).map(|at| &map[at * 4..][..4]).collect();
+        let mud = format!(
+            "/// mud.\npub const MUD_MAP: ::thrum::MapAsset = ::thrum::MapAsset::new(\n    \"mud\",\n    \
+             0x{},\n    include_bytes!(\"../assets/mud.map.png\"),\n);\n",
+            id.join("_")
         );
+        assert!(catalog.contains(&mud), "{catalog}");
         let elsewhere = placed(&catalog, game.path());
         let there = format!("include_bytes!({:?})", assets.join("mud.map.png"));
         assert!(elsewhere.contains(&there), "{elsewhere}");
