@@ -24,10 +24,10 @@ once more. Rules and tests need no feature.
 |---|---|---|---|
 | `Weather::clear()` | none | 2 | none |
 | `Weather::fair()` | scattered heaps | 4 | none |
-| `Weather::cloudy()` | broken banks | 6 | none |
+| `Weather::cloudy()` | broken banks with blue between them | 6 | none |
 | `Weather::overcast()` | a closed grey deck | 5 | none |
-| `Weather::rainy()` | a closed deck | 8 | 6 mm an hour |
-| `Weather::storm()` | a low dark deck | 16 | 30 mm an hour |
+| `Weather::rainy()` | a closed deck, darker and rougher | 8 | 6 mm an hour |
+| `Weather::storm()` | a low dark deck, torn into lobes | 16 | 30 mm an hour |
 
 Each is a value to start from. `.wind(vec3(8, 0, 0))` is the way the air moves and how fast.
 `.rain(mm_an_hour)` and `.cover(share)`, from 0 to 1, set the rest. The winds in the table blow toward
@@ -92,8 +92,10 @@ There is one wind, and it is the wind that moves the clouds. A gust is 0.6 to 1.
 air. Wetness rises in minutes of rain and takes longer to dry, which makes it a good number for how a tyre
 grips. The Sun, haze, dusk and stars stay with [`Sky`](light3d.md).
 
-A few clouds leave the picture as bright as a clear sky does. A deck darkens it, by one to
-two stops in a storm, at noon and at sunset alike, and what stands on the ground still shows.
+A few clouds leave the picture as bright as a clear sky does. A deck darkens it, by half a stop under an
+overcast sky and by nearly two in a storm, at noon and at sunset alike. Things under a deck get the light of the
+deck above them: a white card on the ground is about as bright as the sky, one that stands is half as bright, and a
+porch is dark on a Mac or a phone that traces rays.
 
 Weather belongs to a scene, so a cabin that is a scene of its own needs its own `scene.weather`. To carry a
 storm through the door, keep it in a resource of the game, `Game::resource(Outside(Weather::fair()))`. Give
@@ -175,7 +177,7 @@ fn a_storm_takes_forty_seconds() -> Result {
 |---|---|
 | `T0201` for `Weather` | A rule asks for the weather in a scene that has none. Add `scene.weather(Weather::fair())` to the scene. |
 | `T0623` when the game starts | The game is built without the part of the SDK that draws weather. Add `"thrum/outdoors"` to the `play` line of `Cargo.toml`. |
-| The first start in Chrome takes up to a minute | The computer is compiling the shaders that draw clouds. It keeps them, so the next start takes about a second. |
+| The first start takes some seconds longer than the next | The computer is compiling shaders, with clouds or without. It keeps them, so the next start takes a second or two. |
 | A new turn starts at every tick and never arrives | The rule asks for a different weather each tick, such as one with a new `.wind`. Ask for one weather, and use `set_wind` for the wind. |
 | The storm is over at once | Another rule still says `turn_to(Weather::fair(), ..)`. One rule should choose the weather. |
 
