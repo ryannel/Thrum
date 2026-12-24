@@ -25,7 +25,7 @@ fn environment_cloud_sun_at(h:f32,mu:f32)->vec3<f32>{
         let offset=min(1.0,2.0*chord*chord*chord/max(1e-8,3.0*segment));
         sample_mu=max(tangent,mu+width*offset);
     }
-    let source=atmosphere.sun_lux.w*atmosphere.colour_pre_exposure.rgb;
+    let source=atmosphere.sun_lux.w*atmosphere.colour_brightness.rgb;
     return area*source*sample_sun_transmittance(h,sample_mu,surface_transmittance,aerial_sampler);
 }
 

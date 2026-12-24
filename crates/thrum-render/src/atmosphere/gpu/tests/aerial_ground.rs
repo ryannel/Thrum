@@ -70,7 +70,7 @@ impl Fixture {
         packed[12..16].copy_from_slice(&[c, height + s, -t / 32.0, 1.0]);
         packed[16..20].copy_from_slice(&[0.0, height, 0.0, height]);
         packed[20..24].copy_from_slice(&[cy * ca, sy, cy * sa, 1.0]);
-        packed[24..28].copy_from_slice(&[1.0, 1.0, 1.0, 1.0 / 1024.0]);
+        packed[24..28].copy_from_slice(&[1.0, 1.0, 1.0, 0.0]);
         self.queue.write_buffer(
             &self.air.uniform,
             0,

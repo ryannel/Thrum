@@ -90,7 +90,8 @@ see lamps, so the option that opens the exposure to starlight is not in the stan
 
 **The eye reads the picture**, for a scene that asks for it, as every SDK 3D game does. It leaves the meter's answer alone
 within a stop and follows the picture wholly from three, both under a roof and among lamps. Both share one rule
-(`exposure_light.wgsl`). After a cut it corrects the exposure of the picture it has just read, so nothing flashes.
+(`exposure_light.wgsl`). What [a sky drawn brighter than it is](../ATMOSPHERE/DESIGN.md#the-sky-as-it-is-seen) adds to a bright
+reading is taken off first, or that sky would darken the ground under it. After a cut it corrects the exposure of the picture it has just read, so nothing flashes.
 
 ## Rules
 

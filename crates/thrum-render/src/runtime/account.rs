@@ -87,6 +87,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             reflections: self.reflections_selection(),
             shadows: self.shadow_selection(),
             camera_chain: self.camera_chain_selection(),
+            refusal: self.ray_refusal.clone(),
         }
     }
 

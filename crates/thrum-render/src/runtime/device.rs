@@ -38,7 +38,6 @@ struct RetainedThreeD {
     lighting: FrameLighting,
     exposure: f32,
     contribution_passes: ContributionPasses,
-    supports_candidates: bool,
 }
 
 /// Complete replacement resources, bound to one host and its base generation.
@@ -146,10 +145,7 @@ impl DevicePrepareInputs {
         let (scene, presenter, render_extent) = match self.scene {
             RetainedScene::ThreeD(inputs) => {
                 let extent = self.render_extent;
-                let selection = preparation::contribution_admission(
-                    inputs.scene.ray_admission(capabilities),
-                    inputs.supports_candidates,
-                );
+                let selection = inputs.scene.ray_admission(capabilities);
                 let (scene, presenter) =
                     preparation::prepare_3d_transition(selection, async |selection| {
                         preparation::validate_attempt(capabilities, selection, async || {
@@ -248,16 +244,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     lighting: frame.lighting,
                     exposure: prepared.fallback_exposure(),
                     contribution_passes: prepared.contribution_passes(),
-                    supports_candidates: {
-                        #[cfg(not(target_arch = "wasm32"))]
-                        {
-                            preparation::supports_candidates(self.contribution.as_deref())
-                        }
-                        #[cfg(target_arch = "wasm32")]
-                        {
-                            false
-                        }
-                    },
                 }))
             }
             PreparedRenderer::TwoD(prepared) => RetainedScene::TwoD(prepared.scene.clone()),

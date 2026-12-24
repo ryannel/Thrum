@@ -421,20 +421,28 @@ impl PreparedScene {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+/// A scene keeps to the maps while the contribution that refused its rays is attached.
 pub(super) fn contribution_admission(
     selection: RayStructureSelection,
-    supported: bool,
+    refused: bool,
 ) -> RayStructureSelection {
-    if selection == RayStructureSelection::Enabled && !supported {
+    if selection == RayStructureSelection::Enabled && refused {
         RayStructureSelection::UnsupportedContribution
     } else {
         selection
     }
 }
 
+/// Who refused a scene that traces rays, and why, for a tool to show.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn supports_candidates(contribution: Option<&dyn SceneContribution>) -> bool {
-    contribution.is_none_or(SceneContribution::supports_candidate_preparation)
+fn refusal(contribution: &dyn SceneContribution, error: &FrameError) -> Arc<str> {
+    format!(
+        "{} refused: {}",
+        contribution.name(),
+        error.contribution_diagnostic()
+    )
+    .into()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -502,6 +510,7 @@ pub(super) struct SceneTransition<
     view: V,
     pub(super) contribution: Option<Box<ContributionCandidate>>,
     inherit_rows: bool,
+    refusal: Option<Arc<str>>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -553,7 +562,11 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
                 false
             }
             #[cfg(not(target_arch = "wasm32"))]
-            ScenePublication::Candidate(staged) => self.commit_3d_transition(staged, || true),
+            ScenePublication::Candidate(staged) => {
+                let contribution_prepared = staged.contribution.is_some();
+                self.commit_3d_transition(staged, || true);
+                contribution_prepared
+            }
         }
     }
 }
@@ -588,12 +601,26 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
         staged: SceneTransition,
         current: impl FnOnce() -> bool,
     ) -> bool {
-        staged.commit(
+        let mut contribution = self.contribution.take();
+        let committed = self.commit_with(staged, current, contribution.as_deref_mut());
+        self.contribution = contribution;
+        committed
+    }
+
+    /// Commit a transition whose contribution the host does not hold.
+    fn commit_with(
+        &mut self,
+        staged: SceneTransition,
+        current: impl FnOnce() -> bool,
+        contribution: Option<&mut dyn SceneContribution>,
+    ) -> bool {
+        let refusal = staged.refusal.clone();
+        let committed = staged.commit(
             ScenePublicationTarget {
                 prepared: &mut self.prepared,
                 slots: &mut self.slots,
                 view: &mut self.scene.view,
-                contribution: self.contribution.as_deref_mut(),
+                contribution,
             },
             current,
             |previous, prepared, inherit_rows| {
@@ -602,7 +629,14 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
                 }
                 prepared.initialize_display(&self.queue, self.display_headroom);
             },
-        )
+        );
+        if committed {
+            // What was said holds while the scene is prepared without the rays that were refused.
+            let without = self.prepared.ray_structure_selection()
+                == RayStructureSelection::UnsupportedContribution;
+            self.ray_refusal = refusal.or(self.ray_refusal.take().filter(|_| without));
+        }
+        committed
     }
 
     pub(super) fn stage_3d_transition(
@@ -612,6 +646,8 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
         inputs: TransitionInputs<'_>,
         contribution: Option<&dyn SceneContribution>,
     ) -> Result<SceneTransition, FrameError> {
+        let refused = std::cell::RefCell::new(None);
+        let refused = &refused;
         pollster::block_on(prepare_3d_transition(selection, async |selection| {
             let mut scene = match detached.take() {
                 Some(scene)
@@ -655,16 +691,20 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
             };
             let (view, contribution, inherit_rows) =
                 validate_attempt(inputs.capabilities, selection, async || {
-                    let member = if let Some(contribution) =
-                        contribution.filter(|_| is_candidate_transition(selection))
-                    {
-                        Some(scene.stage_contribution(
+                    let member = if let Some(contribution) = contribution.filter(|contribution| {
+                        is_candidate_transition(selection)
+                            && contribution.supports_candidate_preparation()
+                    }) {
+                        let staged = scene.stage_contribution(
                             contribution,
                             inputs.queue,
                             &self.scene,
                             inputs.extent,
                             inputs.presenter,
-                        )?)
+                        );
+                        Some(staged.inspect_err(|error| {
+                            *refused.borrow_mut() = Some(refusal(contribution, error));
+                        })?)
                     } else {
                         scene.bind_presenter(inputs.presenter)?;
                         None
@@ -679,6 +719,7 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
                 view,
                 contribution: contribution.map(Box::new),
                 inherit_rows,
+                refusal: refused.borrow_mut().take(),
             })
         }))
     }
@@ -945,24 +986,23 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
         &mut self,
         mut contribution: Box<dyn SceneContribution>,
     ) -> Result<(), FrameError> {
-        let staged = self.stage_scene_again(Some(contribution.as_mut()))?;
+        let admission = self.scene.ray_admission(self.prepared.capabilities());
+        self.prepare_scene_again(admission, Some(contribution.as_mut()))?;
         self.contribution = Some(contribution);
-        self.commit_scene_again(staged);
         self.contribution_error = None;
         Ok(())
     }
 
-    /// Prepare the scene from its current requests, with `contribution` in it, beside the one that
-    /// draws now.
-    pub(super) fn stage_scene_again(
+    /// Prepare the scene again from its current requests with `selection` and the contribution
+    /// with it, and draw it from the next frame, with new histories. A contribution that cannot
+    /// prepare beside its accepted state is prepared in place, on the scene that traces rays. If it
+    /// refuses that scene, the scene is prepared without rays and keeps what the refusal said.
+    pub(super) fn prepare_scene_again(
         &mut self,
-        contribution: Option<&mut dyn SceneContribution>,
-    ) -> Result<SceneTransition, FrameError> {
+        selection: RayStructureSelection,
+        mut contribution: Option<&mut dyn SceneContribution>,
+    ) -> Result<(), FrameError> {
         let capabilities = self.prepared.capabilities().clone();
-        let selection = contribution_admission(
-            self.scene.ray_admission(&capabilities),
-            supports_candidates(contribution.as_deref()),
-        );
         let extent = self.render_extent;
         let frame = self.replacement_frame(extent, self.visual_lighting)?;
         let queue = self.queue.clone();
@@ -983,10 +1023,9 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
         self.presenter = presenter;
         let mut staged = staged?;
         if staged.contribution.is_none()
-            && let Some(contribution) = contribution
+            && let Some(contribution) = contribution.as_deref_mut()
         {
-            // Direct Maps admission keeps the original attachment hook and error policy.
-            if let Some(slots) = rebuild_3d_contribution(
+            let rebuilt = rebuild_3d_contribution(
                 &mut staged.scene.prepared,
                 contribution,
                 &queue,
@@ -994,21 +1033,39 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
                 extent,
                 self.presenter.as_ref(),
                 true,
-            )? {
-                staged.scene.slots = slots;
+            );
+            match rebuilt {
+                Ok(Some(slots)) => staged.scene.slots = slots,
+                Ok(None) => {}
+                Err(error) if selection == RayStructureSelection::Enabled => {
+                    drop(staged);
+                    return self.retry_without_rays(contribution, &error);
+                }
+                Err(error) => return Err(error),
             }
         }
-        Ok(staged)
-    }
-
-    /// Draw a staged scene from the next frame, with new histories.
-    pub(super) fn commit_scene_again(&mut self, staged: SceneTransition) {
-        self.commit_3d_transition(staged, || true);
+        self.commit_with(staged, || true, contribution);
         self.visual_owner = Arc::new(());
         self.reset_replacement_history();
         if let Some(governor) = &mut self.governor {
             governor.refresh();
         }
+        Ok(())
+    }
+
+    /// Prepare the scene without the rays that the contribution refused with `error`.
+    pub(super) fn retry_without_rays(
+        &mut self,
+        contribution: &mut dyn SceneContribution,
+        error: &FrameError,
+    ) -> Result<(), FrameError> {
+        let said = refusal(contribution, error);
+        self.prepare_scene_again(
+            RayStructureSelection::UnsupportedContribution,
+            Some(contribution),
+        )?;
+        self.ray_refusal = Some(said);
+        Ok(())
     }
 }
 

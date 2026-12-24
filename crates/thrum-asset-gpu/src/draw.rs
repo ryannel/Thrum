@@ -1758,6 +1758,17 @@ impl Pipelines {
             })
     }
 
+    /// Draw the rigid casters one face of the cube round a lamp may see. Plants let lamps through:
+    /// forty faces of leaves would cost more than the shade they give a street is worth.
+    pub(crate) fn draw_lamp_shadow(
+        &self,
+        bound: &Bound,
+        pass: &mut wgpu::RenderPass<'_>,
+        face: SecondaryShadowCascade,
+    ) {
+        self.draw_casters(bound, pass, None, Some(face));
+    }
+
     /// Draw rigid casters in the main scene's Sun pass, or in that of secondary view `index`.
     fn draw_casters(
         &self,

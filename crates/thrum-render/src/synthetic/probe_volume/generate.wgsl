@@ -4,6 +4,8 @@
 // the active ray provider to trace.
 
 const PROBE_STATE_NEW: u32 = 0u;
+// More samples than a fill gives any probe.
+const SETTLED_AGE: u32 = 8u;
 const GOLDEN_RATIO: f32 = 1.618034;
 const TAU: f32 = 6.28318530718;
 
@@ -57,7 +59,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     var st = probe_states[idx];
     if entered {
-        st = ProbeState(vec3<f32>(0.0), PROBE_STATE_NEW);
+        st = ProbeState(vec3<f32>(0.0), PROBE_STATE_NEW, vec4<f32>(0.0));
         probe_states[idx] = st;
     }
 
@@ -70,7 +72,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let slot = idx / stride;
     let rays_per_probe = probe_config.schedule.x;
     let origin = (vec3<f32>(wc) + vec3<f32>(0.5)) * c.spacing + st.offset;
-    let reach = probe_config.params.z;
+    // A fill leaves the probes that already hold their light alone.
+    let settled = probe_config.params.x > 0.0
+        && (st.state & 0xffu) != PROBE_STATE_NEW
+        && ((st.state >> 8u) & 0xffu) >= SETTLED_AGE;
+    let reach = select(probe_config.params.z, 0.0, settled);
     let rot = mat3x3<f32>(
         probe_config.ray_rot_x.xyz,
         probe_config.ray_rot_y.xyz,

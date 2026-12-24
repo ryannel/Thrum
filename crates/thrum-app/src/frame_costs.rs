@@ -69,7 +69,7 @@ pub fn choices<W: FrameWorld, V: SceneSource<W::Page>>(
                 part: part.part.to_owned(),
                 asked: part.asked.to_owned(),
                 chosen: part.chosen.to_owned(),
-                why: part.why.map(str::to_owned),
+                why: part.why,
             }),
     );
     choices

@@ -44,7 +44,7 @@ fn resolve() {
             let measured = dot(incident, REC709_LUMA);
             if finite(measured) && measured >= 0.0 {
                 lux = measured;
-                let levels = camera_ev(seen_light(measured, eye.xy), parameters.y, meter == EXPOSURE_LOW_LIGHT);
+                let levels = camera_ev(seen_light(measured, eye.xyz), parameters.y, meter == EXPOSURE_LOW_LIGHT);
                 let storage_ev = clamp(levels.x, parameters.z, parameters.w);
                 let storage_inverse = CAMERA_EXPOSURE_NORMALIZATION * exp2(storage_ev);
                 storage_scale = clamp(0.25 / storage_inverse, policy.meter_storage_floor, 64.0);

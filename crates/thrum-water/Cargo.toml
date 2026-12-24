@@ -29,6 +29,7 @@ wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl
 thrum-fixtures = { path = "../thrum-fixtures" }
 pollster = "=1.0.1"
 thrum-core = { path = "../thrum-core" }
+thrum-nav-overlay = { path = "../thrum-nav-overlay" }
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }
 
 # The package's one test program. Each file of `tests/` is a module of `it.rs`.

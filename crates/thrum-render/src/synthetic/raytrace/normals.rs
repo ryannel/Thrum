@@ -7,10 +7,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+/// How far a mesh's faces may point one way before it counts as a sheet: one for a plane, none for
+/// a closed body, and a fifth for a box without its bottom, which stands on the ground as a solid.
+const SHEET_FACING: f32 = 0.25;
 
 struct RayNormalsData {
     id: u64,
     packed: Box<[u32]>,
+    sheet: bool,
 }
 
 /// Object-space triangle normals for one mesh, shared with the scene's hit table.
@@ -37,6 +41,7 @@ impl RayNormals {
     pub fn from_triangles(positions: &[[f32; 3]], indices: &[u32]) -> Self {
         let triangles = indices.len() / 3;
         let mut packed = Vec::with_capacity(triangles);
+        let (mut facing, mut area) = (glam::Vec3::ZERO, 0.0);
         for tri in indices.as_chunks::<3>().0 {
             let normal = positions
                 .get(tri[0] as usize)
@@ -46,18 +51,27 @@ impl RayNormals {
                     let p0 = glam::Vec3::from_array(a);
                     let p1 = glam::Vec3::from_array(b);
                     let p2 = glam::Vec3::from_array(c);
-                    (p1 - p0).cross(p2 - p0).normalize_or(glam::Vec3::Y)
+                    let cross = (p1 - p0).cross(p2 - p0);
+                    facing += cross;
+                    area += cross.length();
+                    cross.normalize_or(glam::Vec3::Y)
                 });
             packed.push(pack_oct_normal(normal));
         }
         Self(Arc::new(RayNormalsData {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             packed: packed.into_boxed_slice(),
+            sheet: facing.length() > SHEET_FACING * area,
         }))
     }
 
     pub(crate) fn id(&self) -> u64 {
         self.0.id
+    }
+
+    /// Whether the mesh closes no volume, as a plane or a stretch of land does not.
+    pub(crate) fn is_sheet(&self) -> bool {
+        self.0.sheet
     }
 
     pub(crate) fn packed(&self) -> &[u32] {
@@ -142,6 +156,21 @@ mod tests {
                 decoded.dot(n)
             );
         }
+    }
+
+    #[test]
+    fn only_a_mesh_that_closes_no_volume_is_a_sheet() {
+        let corners: Vec<[f32; 3]> = (0_u8..8)
+            .map(|corner| [0, 1, 2].map(|axis| f32::from(corner >> axis & 1)))
+            .collect();
+        let cube = [
+            0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4,
+            6, 1, 3, 5, 3, 7, 5,
+        ];
+        assert!(!RayNormals::from_triangles(&corners, &cube).is_sheet());
+        // A box without its bottom stands on the ground as a solid does.
+        assert!(!RayNormals::from_triangles(&corners, &cube[6..]).is_sheet());
+        assert!(RayNormals::from_triangles(&corners, &cube[..6]).is_sheet());
     }
 
     #[test]

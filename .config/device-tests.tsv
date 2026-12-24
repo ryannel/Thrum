@@ -307,6 +307,9 @@ thrum-render	synthetic::tests::forward_observation_gpu::forward_observation_gpu_
 thrum-render	synthetic::tests::motion::metal_perspective_geometry_sky_and_stars_are_zero_under_static_jitter	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::motion::metal_sky_pan_and_solar_sidereal_phase_match_independent_projection	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::motion::metal_static_jitter_is_zero_at_every_texel_and_motion_control_is_nonzero	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::probe_volume_gpu::a_room_is_lit_at_once_follows_its_door_and_may_be_made_of_planes_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::probe_volume_gpu::a_still_room_with_a_lamp_close_to_a_wall_never_flashes_gpu	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::tests::probe_volume_gpu::a_wall_over_stacked_crates_has_no_black_wedge_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_candidate_fallback_draws_on_both_recipes_with_probe_volume_lifecycle_gpu	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_does_not_fill_the_depth_behind_a_thin_post	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::tests::screen_occlusion_gpu::screen_occlusion_gpu_draws_contact_and_preserves_open_ground_with_screen_bounce_gpu	feature:thrum-render:creation-counters, workspace
@@ -377,6 +380,7 @@ thrum-render::it	metalfx_fallback::rejection_uses_prepared_taau_and_reports_why	
 thrum-render::it	metalfx_reset::acquisition_and_submission_reset_native_history	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::device_replacement_resets_native_history	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metalfx_reset::metalfx_motion_and_jitter_signs_match_translating_edges	feature:thrum-render:creation-counters, workspace
+thrum-render::it	metalfx_reset::still_edges_are_smooth_and_stay_still	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metallib_keys::mismatched_metallib_keys_fall_back_before_drawing	feature:thrum-render:creation-counters, workspace
 thrum-render::it	metallib_reflection::metallib_dispatch_uses_the_wgsl_stage_record	feature:thrum-render:creation-counters, workspace
 thrum-render::it	native_segment::locked_wgpu_refuses_raw_then_wgpu_even_for_noop_raw_callback	feature:thrum-render:creation-counters, workspace
@@ -402,6 +406,7 @@ thrum-render::it	ray_hit_radiance_gpu::radiance_at_a_hit_matches_scene_geometry_
 thrum-render::it	ray_hit_radiance_selection_gpu::hit_radiance_selection_fallback_and_device_replacement	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_instances_seam::metal::a_contribution_offers_scene_membership_after_upload_without_any_draw	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_lamp_shadow_gpu::metal::direct_lamps_obey_distance_overlap_and_quality	feature:thrum-render:creation-counters, workspace
+thrum-render::it	ray_light_timing_gpu::frames_that_fill_the_light_and_frames_that_do_not_are_both_timed	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_quality_knobs_gpu::ray_quality_knobs_declare_and_respect_invalidation_without_allocating	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_request_gpu::metal::mac_launch_admits_rays_and_keeps_the_original_recipe_on_fallback	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_shadow_band_gpu::terminator::terminator_excuses_only_the_first_crossing	feature:thrum-render:creation-counters, workspace
@@ -551,6 +556,7 @@ thrum-water::it	interaction_gpu::endpoint_clock_keeps_discarded_and_capture_fram
 thrum-water::it	interaction_gpu::impact_is_applied_once_at_the_named_tick_and_scales_with_impulse	workspace
 thrum-water::it	interaction_gpu::moving_pressure_answers_from_its_submitted_endpoints	workspace
 thrum-water::it	map_gpu::continuous_map_matches_the_cpu_at_scattered_points_and_shores_and_stage_ramp	workspace
+thrum-water::it	prepared_in_place_gpu::effects_prepared_in_place_leave_a_scene_its_rays_and_bounced_light	workspace
 thrum-water::it	query_gpu::chart_queries_keep_both_tick_pages_and_sample_their_own_stage	workspace
 thrum-water::it	query_gpu::mailbox_samples_the_gale_at_its_use_tick	workspace
 thrum-water::it	query_gpu::tick_stage_carry_uses_the_last_submitted_gale_view	workspace

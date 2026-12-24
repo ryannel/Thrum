@@ -23,11 +23,11 @@ from the buffers it is drawn from when it arrives or is edited. One scene struct
 
 **Five users read it.** All but the last answer in the light step, the forward pass that shades opaque surfaces.
 
-| User | Files in `raytrace/` | Rays |
+| User | Files, in `raytrace/` unless it says | Rays |
 |---|---|---|
 | Hard Sun | `sun.wgsl` | one a fragment, inline |
 | Soft Sun | `soft.rs`, `soft_visibility.wgsl`, `soft_forward.wgsl` | one a fragment inline, one a pixel in compute, more at edges |
-| Lamps | `lamps.rs`, `lamps_trace.wgsl`, `lamp_map.wgsl` | one a texel of a map round each lamp, in compute |
+| Lamps | `trace.wgsl` in `synthetic/lamp_shadows/` | one a texel of a map round each lamp, in compute |
 | Ambient occlusion | `ambient.rs`, `ambient_*.wgsl` | one a pixel at half extent, in compute |
 | Light at a hit | `hit_radiance.rs`, `hit_radiance.wgsl`, `batch.rs` | the probe volume's batch |
 
@@ -73,15 +73,17 @@ adapter name was rejected: it says nothing about whether the path wins.
 
 A request becomes one of: enabled, not requested, missing ray query, unsupported recipe, unsupported contribution, or
 preparation failed. The fallbacks are Sun rays to shadow maps, soft Sun to maps as well, traced occlusion to
-screen-space occlusion of the same radius, probes to the screen bounce, and lamp shadows and light at a hit to off.
+screen-space occlusion of the same radius, probes to the screen bounce, lamp maps to drawn ones, and light at a hit to off.
 
 Preparation builds a complete candidate and installs it only if every part succeeded. If anything fails it tries once
 more without rays, so a scene that could draw never fails for a ray effect (`runtime/preparation.rs`).
 
-**Every contribution must support this**, because a half-replaced scene would draw one surface with rays and the next
-with maps. A contribution returns `true` from `supports_candidate_preparation` and builds from a shared borrow in
-`prepare_candidate`. The default is `false`, and one contribution that leaves it so turns every ray effect off for the
-whole scene, probes included. A wrapper around a contribution must forward every hook, the defaulted ones too.
+**A contribution draws with the scene it was built for**, because a half-replaced scene would draw one surface with rays
+and the next with maps. One that returns `true` from `supports_candidate_preparation` builds from a shared borrow in
+`prepare_candidate`, so it is ready with the candidate and nothing changes on screen if either fails. The default is
+`false`: such a contribution is rebuilt in place once the traced scene is installed, and if that fails the scene is
+prepared again without rays and keeps the contribution's name and its error (`FrameHost::resolved_look`). A wrapper around
+a contribution must forward every hook, the defaulted ones too.
 
 ### What goes into the structure
 
@@ -140,16 +142,28 @@ edge. A Sun direction more than 30° under the triangle (the dive limit) gathers
 
 ### Lamps: a small map each
 
-Compute traces a map round each of the 32 lamps that matter most from the camera: 256 texels square, every direction
-from the lamp folded on to it, each texel the distance to the first caster in reach. The light step reads it over three
-texels and compares each with the plane of the surface it lights, so an edge is soft and no surface shades itself. Rays
-start where they leave the box that the lamp's own body fills (`SyntheticPointLight::body`), so that body casts no shadow
+The 32 lamps that matter most from the camera each have a map: 256 texels square, every direction from the lamp folded on
+to it, each texel the distance to the first caster in reach (`synthetic/lamp_shadows.rs`). Compute traces it. The light
+step reads it over three texels and compares each with the plane of the surface it lights, in that texel's own direction,
+so an edge is soft and no surface shades itself. The edge softens on its lit side only: past the middle of the filter a
+texel sees round the foot of a wall into the next room. A texel to the side has to be nearer than a wall at 45 degrees
+would be, or every corner of a room is drawn with a dark line. Rays start where they leave the box that the lamp's own body fills (`SyntheticPointLight::body`), so that body casts no shadow
 of its own light and a wall beside a long lamp still does.
 
 A new lamp's map is traced before its first picture. After that the `lamp maps` setting, eight by default, says how many
 are traced again for each picture: the two nearest lamps, then lamps that moved, then the oldest. A map is read from where
 it was traced, so a lamp that waits its turn keeps the shadow it had. A lamp past the 32 lights the surface unshadowed.
-Without rays nothing replaces this, and a lamp shines through walls.
+
+**Without rays the same maps are drawn** (`lamp_shadows/drawn.rs`), so both devices draw one edge. The casters round a lamp
+that is due are drawn on the six faces of a cube, all in one depth image, and compute folds the faces into the map.
+
+- **The maps are in a storage buffer** with the lamps they belong to. The forward pass of a portable device already fills
+  its 16 images and 12 uniform buffers when it is wet and cloudy.
+- **A map whose surroundings stand still is not drawn again.** The CPU keeps a hash of the casters round each lamp. After
+  a change it draws four more pictures' worth, because one of them may never be submitted.
+- **A contribution that casts is drawn for every lamp that is due** through `draw_lamp_shadow`, since nothing says when what
+  it draws has moved.
+- **A mirror or another secondary view reads no lamp maps**, traced or drawn.
 
 ### Ambient occlusion by ray
 
@@ -168,9 +182,10 @@ it leaves out textures, normal maps and roughness. The sixteen lamps that matter
 one ray. A cooked mesh shows one mean colour and no emission, and an instance that offers no colour shows mid-grey.
 
 Indirect light at a hit comes from the probes when the scene has them, else from the sky. `HardwareRayBatch`
-(`raytrace/batch.rs`) sends a buffer of rays and returns light and distance. The probe volume is its only user. A miss
-returns the sky, or the land below the horizon. A back face returns black and says so, which is how a probe learns that
-it is inside a wall. Shader code that contributions write may ask for the same function by returning `true` from
+(`raytrace/batch.rs`) sends a buffer of rays and returns light and distance. The probe volume is its only user, and each
+ray's lamp light is spread over [the patch it stands for](../LIGHTING/DESIGN.md#the-probe-volume). A miss returns the
+sky, or the land below the horizon. A back face returns black and says so, which is how a probe learns that it is inside
+a wall. Shader code that contributions write may ask for the same function by returning `true` from
 `requests_ray_hit_radiance`; only tests do.
 
 ## Rules that must hold
@@ -226,7 +241,6 @@ penumbra is the cost. The runs are in `tests/fixtures/ray-tracing/opt-in-record.
   cards.
 - **No `SkyGame` or SDK game can ask for a traced Sun.** It is not in `Look`, and only a host that fills
   `SyntheticScene` itself can set it. In this repository that is `v1-game`.
-- **These contributions do not support candidate preparation**, so adding one turns rays off: the navigation overlay
-  (`thrum-nav-overlay/src/gpu.rs`), `thrum-water/src/liquid.rs`, and several drawn by the examples.
-- **There is no compute tracer.** Chrome and the portable recipe get the screen bounce and no probes.
+- **There is no compute tracer.** Chrome and the portable recipe get the screen bounce and no probes, so a room there is
+  lit by its lamps and what the camera sees of their light.
 - **Preparation waits on the CPU** for the mesh structures to build.

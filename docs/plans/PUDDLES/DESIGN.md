@@ -154,7 +154,8 @@ textures in the forward pass. These rules keep it inside:
   more layers of the wave array (`water/rain.rs`).
 - **The film has its own bind group**, so it doesn't carry the water surface's textures.
 - **When uniforms run out**, `water/prepare/portable.rs` turns some records into read-only storage and changes the shader text to
-  match. When textures run out, the forward pass drops the mist's ground band (`CloudVariant::without_ground`).
+  match. When textures run out, the forward pass drops the mist's ground band (`CloudVariant::without_ground`), and then the
+  look's bounce and its reflections.
 - **Count bindings across every group of a pipeline**, including those the shader doesn't read.
 
 ## Numbers that must hold

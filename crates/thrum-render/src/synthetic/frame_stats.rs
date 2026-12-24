@@ -23,7 +23,16 @@ impl OffscreenTarget {
             self.graph(readback)
                 .plan()
                 .pass_bindings()
-                .filter(|(_, pass)| matches!(pass.key, Some(PassKey::Atmosphere(_))))
+                .filter(|(_, pass)| {
+                    matches!(
+                        pass.key,
+                        Some(
+                            PassKey::Atmosphere(_)
+                                | PassKey::LampCasters
+                                | PassKey::ProbeVolume(super::ProbeVolumeStage::Fill)
+                        )
+                    )
+                })
                 .map(|(_, pass)| Arc::clone(&pass.name)),
         )
     }

@@ -17,7 +17,7 @@ use thrum_render::{
     },
     present::SurfaceProfile,
     runtime::{FrameConfig, FrameError, FrameHost, SurfaceOutput},
-    synthetic::{ShadowSelection, SunShadowMethod, SyntheticScene},
+    synthetic::{LampShadowMethod, ShadowSelection, SunShadowMethod, SyntheticScene},
 };
 use thrum_test_support::{Profile, Restriction, wait};
 
@@ -190,6 +190,7 @@ impl SceneContribution for PipelineFault {
                     SunShadowMethod::Maps
                 },
                 requested_lamps: requested,
+                lamps: requested.then_some(LampShadowMethod::Drawn),
                 fallback: requested.then_some(RayStructureSelection::PreparationFailed),
                 ..ShadowSelection::default()
             }

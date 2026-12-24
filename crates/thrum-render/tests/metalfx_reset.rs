@@ -21,3 +21,9 @@ thrum_test_support::macos_gpu_test! {
         metalfx_motion_fixture::metalfx_motion_and_jitter_signs_match_translating_edges();
     }
 }
+
+thrum_test_support::macos_gpu_test! {
+    fn still_edges_are_smooth_and_stay_still() {
+        metalfx_motion_fixture::still_edges_are_smooth_and_stay_still();
+    }
+}

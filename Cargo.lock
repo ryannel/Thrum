@@ -4194,6 +4194,7 @@ dependencies = [
  "thrum-asset-gpu",
  "thrum-core",
  "thrum-fixtures",
+ "thrum-nav-overlay",
  "thrum-rain-model",
  "thrum-render",
  "thrum-sea",

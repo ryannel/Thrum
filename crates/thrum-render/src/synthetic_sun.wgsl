@@ -7,7 +7,7 @@ fn sun_irradiance(world_position: vec3<f32>) -> vec3<f32> {
         +vec3(0.0,aerial_frame.camera_altitude.w,0.0);
     // Start from the unattenuated source. The camera-height directional value
     // is retained for metering, never multiplied into this receiver path.
-    let source=aerial_frame.sun_lux.w*aerial_frame.colour_pre_exposure.rgb;
+    let source=aerial_frame.sun_lux.w*aerial_frame.colour_brightness.rgb;
     var h=altitude(p);
     var mu=dot(normalize(p+vec3(0.0,R,0.0)),aerial_frame.sun_lux.xyz);
     if h>H {

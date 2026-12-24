@@ -3,7 +3,7 @@
 
 fn volume_sky_light() -> vec2<f32> {
     if cloud_field.far.z == 0.0 || sky_air.sky_diffuse[2].w == 0.0 { return vec2(0.0); }
-    let sun = atmosphere.sun_lux.w * dot(atmosphere.colour_pre_exposure.rgb, REC709_LUMA);
+    let sun = atmosphere.sun_lux.w * dot(atmosphere.colour_brightness.rgb, REC709_LUMA);
     if sun <= 0.0 { return vec2(0.0); }
 
     // Isotropic in-scatter per unit normal solar irradiance. Estimate the
