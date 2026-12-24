@@ -521,6 +521,13 @@ impl HitRadianceSelection {
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(crate) mod apple;
 
+/// Why the last scene fell back from rays, or nothing, and whether a host has been given it.
+#[derive(Debug, Default)]
+struct RayFailure {
+    why: String,
+    told: bool,
+}
+
 /// Enabled GPU capabilities and identity for one device generation.
 #[cfg_attr(
     all(feature = "creation-counters", target_os = "macos"),
@@ -543,8 +550,7 @@ pub struct DeviceCapabilities {
     recipe: Result<Recipe, RecipeError>,
     preferred_recipe: Option<Recipe>,
     preferred_recipe_declined: Option<RecipeError>,
-    /// Why the last scene fell back from rays, until a host takes it to tell someone.
-    ray_failure: Arc<Mutex<Option<String>>>,
+    ray_failure: Arc<Mutex<RayFailure>>,
     reconstructor: Reconstructor,
     hardware: Vec<HardwareSelection>,
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -815,16 +821,22 @@ impl DeviceCapabilities {
 
     /// Keep why a scene could not be made with rays, for the host that goes on without them.
     pub(crate) fn rays_failed(&self, why: &dyn std::fmt::Display) {
-        *self.ray_failure.lock().expect("ray failure") = Some(why.to_string());
+        let mut failure = self.ray_failure.lock().expect("ray failure");
+        let why = why.to_string();
+        if why != failure.why {
+            *failure = RayFailure { why, told: false };
+        }
     }
 
     /// Why the last scene that asked for rays goes on without them although this device has them:
-    /// a ray shader that does not compile, or a structure that could not be made. Taken once, so
-    /// that a host tells it once.
+    /// a ray shader that does not compile, or a structure that could not be made. A host is given a
+    /// reason once, however often the scene is prepared again and fails for it.
     #[must_use]
     pub fn take_ray_failure(&self) -> Option<String> {
         let failure = self.ray_failure.lock();
-        failure.unwrap_or_else(PoisonError::into_inner).take()
+        let mut failure = failure.unwrap_or_else(PoisonError::into_inner);
+        let new = !std::mem::replace(&mut failure.told, true) && !failure.why.is_empty();
+        new.then(|| failure.why.clone())
     }
 
     /// Inject a shader validation failure after allocating the traced candidate's structure.
