@@ -302,7 +302,11 @@ impl Props {
         for piece in pieces(&state.level3d.recipe, time) {
             self.add((&mut list, &mut joints), models, &piece);
         }
-        let shown = list.iter().map(|copy| copy.model).collect();
+        // One by one: collected at once, a set first lists and sorts every copy.
+        let mut shown = BTreeSet::new();
+        for copy in &list {
+            shown.insert(copy.model);
+        }
         self.spare.replace(self.list.show_posed(list, joints));
         shown
     }
