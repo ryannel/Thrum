@@ -273,3 +273,106 @@ fn the_template_s_person_walks_and_runs_with_her_feet_still_on_the_ground() {
         }
     }
 }
+
+/// A person that keeps its motion in other files, with those files beside it, from
+/// `tests/fixtures/people`.
+fn borrower(figure: &str) -> (Scratch, std::path::PathBuf) {
+    let root = Scratch::new("borrower");
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/people/brawler");
+    for name in [
+        "Brawler.glb",
+        "Rig_Medium_General.glb",
+        "Rig_Medium_MovementBasic.glb",
+    ] {
+        std::fs::copy(from.join(name), root.join(name)).expect(name);
+    }
+    std::fs::write(root.join("Brawler.figure.ron"), figure).expect("write");
+    let model = root.join("Brawler.glb");
+    (root, model)
+}
+
+const MOTION: &str = r#"motion: ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb"]"#;
+
+#[test]
+fn a_model_without_a_clip_walks_by_those_of_other_files() {
+    let report = |figure: &str| {
+        let (root, model) = borrower(figure);
+        crate::sdk_figure(root.as_ref(), &model)
+    };
+    let uses = |figure: &str| -> Vec<(String, String)> {
+        let clips = report(figure).expect("cooks").clips;
+        clips
+            .into_iter()
+            .map(|clip| (clip.used_as, clip.name))
+            .collect()
+    };
+    let used = |uses: &[(String, String)], kind: &str| -> Vec<String> {
+        let same = uses.iter().filter(|(used, _)| used == kind);
+        same.map(|(_, name)| name.clone()).collect()
+    };
+    let found = uses(&format!("Figure({MOTION})"));
+    assert_eq!(used(&found, "idle"), ["Idle_A"]);
+    assert_eq!(used(&found, "gait"), ["Walking_A", "Running_A"]);
+    assert_eq!(used(&found, "back"), ["Walking_Backwards"]);
+    assert_eq!(
+        used(&found, "own clip"),
+        [""; 0],
+        "it ships only what it walks by"
+    );
+    // What the file says comes before what the names say.
+    let found = uses(&format!(
+        r#"Figure({MOTION}, gaits: ["Running_A"], clips: ["Interact"])"#
+    ));
+    assert_eq!(used(&found, "gait"), ["Running_A"]);
+    assert_eq!(used(&found, "own clip"), ["Interact"]);
+}
+
+#[test]
+fn a_figure_s_file_that_cannot_be_followed_is_refused_where_it_says_it() {
+    let refused = |figure: &str| {
+        let (root, model) = borrower(figure);
+        match crate::sdk_figure(root.as_ref(), &model) {
+            Err(error) => error.to_string(),
+            Ok(_) => panic!("{figure} is taken"),
+        }
+    };
+    for (figure, told) in [
+        (
+            "Figure(\n  walks: \"Stroll\")",
+            ["Brawler.figure.ron:2:", "walks"],
+        ),
+        (
+            &format!("Figure({MOTION},\n  idle: \"Breathing\")"),
+            ["Brawler.figure.ron:2:9:", "Breathing"],
+        ),
+        (
+            "Figure(motion: [\"nowhere.glb\"])",
+            ["Brawler.figure.ron:1:17:", "nowhere.glb"],
+        ),
+    ] {
+        let error = refused(figure);
+        assert!(error.contains("T0625"), "{error}");
+        assert!(told.iter().all(|told| error.contains(told)), "{error}");
+    }
+}
+
+/// The two skeletons share some bones' names, and rest in poses that a turn does not carry over.
+#[test]
+fn motion_for_another_skeleton_is_refused_with_the_bones_that_differ() {
+    let (root, model) = borrower(r#"Figure(motion: ["other.glb"])"#);
+    let person = "../../tools/thrum-cli/templates/3d/assets/person.glb";
+    let person = Path::new(env!("CARGO_MANIFEST_DIR")).join(person);
+    std::fs::copy(person, root.join("other.glb")).expect("a person");
+    let Err(error) = crate::sdk_figure(root.as_ref(), &model) else {
+        panic!("motion for another skeleton is taken");
+    };
+    let error = error.to_string();
+    assert!(
+        error.contains("T0625") && error.contains("other.glb"),
+        "{error}"
+    );
+    assert!(
+        error.contains("its bone") || error.contains("it has no bone"),
+        "{error}"
+    );
+}
