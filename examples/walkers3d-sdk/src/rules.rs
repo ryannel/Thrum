@@ -1,10 +1,6 @@
 //! The house, the square and the town: what stands in them, who walks there and what he is told.
-#![expect(
-    clippy::needless_pass_by_value,
-    reason = "the SDK lends rule parameters by value"
-)]
 
-use thrum::prelude::*;
+use thrum::{SceneType, prelude::*};
 
 /// What the player does.
 #[derive(Actions)]
@@ -216,13 +212,16 @@ pub(crate) fn square(scene: &mut Scene) {
 }
 
 /// The square from the eyes of somebody who stands between two stalls.
-pub(crate) fn street(scene: &mut Scene) {
+#[derive(Scene)]
+pub struct Street;
+
+pub(crate) fn street(scene: &mut Scene<Street>) {
     lay_square(scene);
     scene.camera(Camera3d::looking_at([3.6, 1.7, 13.5], [-0.5, 1.2, 0.0]));
     scene.rules((shop, walkers3d::step, physics3d::step));
 }
 
-pub(crate) fn lay_square(scene: &mut Scene) {
+pub(crate) fn lay_square<S: SceneType>(scene: &mut Scene<S>) {
     scene.sky(Sky::clear().sun(35.0, 215.0));
     scene.ground(Ground::flat().on(GROUND).material(STONE));
     scene.camera(Camera3d::looking_at([0.0, 24.0, 26.0], [0.0, 0.0, 0.0]));

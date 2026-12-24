@@ -1,4 +1,4 @@
-//! Starts the square in a window, seen from above or, in the scene `street`, by somebody who stands in it.
+//! Starts the square in a window, seen from above or, with `--scene Street`, by somebody who stands in it.
 
 #[cfg(feature = "play")]
 fn main() -> thrum::Result {

@@ -4,6 +4,10 @@
 //! square two hundred people go from stall to stall, a player walks through them and stands in a
 //! door. The town is what a cost is measured on. A run is the same on every machine, whatever is
 //! rewound, saved or replayed on the way.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 
 pub mod judge;
 pub mod rehearsal;
@@ -16,7 +20,7 @@ pub fn game() -> Game {
     square(200).scene(rules::street)
 }
 
-pub use rules::Walk;
+pub use rules::{Street, Walk};
 
 /// Describe the house and its one visitor.
 pub fn house() -> Game {

@@ -1273,7 +1273,7 @@ impl Data for WalkersGround3d {
         })
     }
 
-    /// The made tiles as other code of the same game reads them with [`take_over`].
+    /// The made tiles as other code of the same game reads them with `take_over`.
     fn hand_over(&self, level: &Level3d<'_>) -> Vec<Vec<u8>> {
         let solids = self.solids();
         let mut tiles = Vec::new();
