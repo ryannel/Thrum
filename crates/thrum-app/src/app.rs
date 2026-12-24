@@ -2581,7 +2581,7 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
         }
     }
     if let Some(observer) = &app.qualification
-        && let Err(error) = record_samples(&app, &observer.options)
+        && let Err(error) = qualification::record_samples(&app, &observer.options)
         && result.is_ok()
     {
         result = Err(error);
@@ -2598,43 +2598,6 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
             std::process::exit(1);
         }
     }
-}
-
-/// Write what a qualification run saw of its window and of each picture, beside its other records.
-#[expect(
-    clippy::print_stderr,
-    reason = "a record that could not be written is named beside the run's own result"
-)]
-fn record_samples<G: WindowGame>(
-    app: &App<G>,
-    options: &WindowQualification,
-) -> Result<(), String> {
-    let output = &options.output;
-    let [nominal, fair, serious, critical] = app.thermal_states;
-    let window = std::fs::write(
-        output.join("refresh-window.txt"),
-        format!(
-            "occluded_window_events={}\noccluded_surface_attempts={}\nthermal_nominal={nominal}\nthermal_fair={fair}\nthermal_serious={serious}\nthermal_critical={critical}\n",
-            app.window_occlusions, app.occluded
-        ),
-    );
-    let measured = options.refresh_measurement.is_some();
-    let samples = if measured {
-        qualification::write_cadence_samples(output, &app.samples)
-    } else {
-        std::fs::write(
-            output.join("gpu-samples.txt"),
-            format!("{:#?}\n", app.samples),
-        )
-    };
-    if let Err(error) = &samples {
-        eprintln!("{}: sample record: {error}", app.config.name);
-    }
-    window.map_err(|error| format!("refresh window: {error}"))?;
-    if measured {
-        samples.map_err(|error| format!("cadence samples: {error}"))?;
-    }
-    Ok(())
 }
 
 /// The ordinary window and proofs print their reports. Starter windows report on request.
