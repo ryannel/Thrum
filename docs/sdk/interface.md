@@ -325,7 +325,7 @@ fn play(scene: &mut Scene) {
 fn speech(mut ui: Ui<'_>, subtitles: Screen<'_, Subtitles>) {
     if subtitles.shown {
         ui.bottom_center(|ui| ui.text("Mind the third stone").style(
-            Style::new().panel(Panel::Color(Color::rgb(0.0, 0.0, 0.0).alpha(subtitles.backdrop))),
+            Style::new().panel(Panel::Color(Color::rgba(0.0, 0.0, 0.0, subtitles.backdrop))),
         ));
     }
 }
@@ -343,7 +343,7 @@ fn speech(mut ui: Ui<'_>, subtitles: Screen<'_, Subtitles>) {
 ```rust
 use thrum::prelude::*;
 
-#[derive(Data, Default, Copy, PartialEq)]
+#[derive(Data, Default, Copy)]
 enum Ship { #[default] Kestrel, Heron }
 
 struct Hangar { ship: Ship, fuel: f32, lights: bool }
