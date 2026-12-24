@@ -40,13 +40,13 @@ pub(super) struct Assets {
     pub(crate) sounds: Vec<String>,
     /// The catalog's tracks, each with the layer names its `Music(..)` file lists.
     pub(crate) tracks: Vec<(String, Vec<String>)>,
-    /// The shell's silenced output tap, when its launch options ask for one.
+    /// Who the shell's launch options let hear the mix.
     #[cfg(all(
         feature = "sound",
         feature = "play",
         any(target_os = "macos", target_os = "ios")
     ))]
-    pub(crate) sound_tap: Option<crate::sound::output::Tap>,
+    pub(crate) hearer: crate::sound::output::Hearer,
 }
 
 /// One catalog record, told apart by its key: a serde untagged enum would lose a sheet's numbered cells.
@@ -585,7 +585,7 @@ fn missing_store() -> Error {
         "T0613",
         "cooked asset store",
         "there is no cooked store for this game",
-        "Run thrum run to cook the authored assets and write the catalog.",
+        "Run thrum check --cook, or thrum run, to cook the authored assets and write the catalog.",
     )
 }
 

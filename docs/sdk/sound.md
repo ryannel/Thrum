@@ -6,9 +6,9 @@ with the rest of the game's art.
 
 ## Add sounds and music
 
-Save a `.wav` or an `.ogg` anywhere under `assets/`. `thrum run` or `thrum shot frame.png` cooks it and writes a
-constant into `src/art.rs`, so `assets/sounds/hit.wav` becomes `art::sounds::HIT`. `thrum check` only
-checks that `src/art.rs` is current, and refuses with T0612 until one of them has run.
+Save a `.wav` or an `.ogg` anywhere under `assets/`. `thrum check --cook` cooks it and writes a constant into
+`src/art.rs`, so `assets/sounds/hit.wav` becomes `art::sounds::HIT`. `thrum run` and `thrum shot frame.png` do so
+too. Without `--cook`, `thrum check` only checks that `src/art.rs` is current, and refuses with T0612.
 
 Music is streamed, and it may have up to four layers that play in step. Put the layers' recordings in one
 folder and a small file beside them that names them in order:
@@ -248,9 +248,10 @@ console in a browser, once for each sound and reason:
 | `NotLoaded` | The game had only just started, or the store has no such recording. A loop and the music start as soon as theirs is there, and say so when they have waited two seconds. |
 | `TooMany` | The play is past its `limit`, or 48 louder sounds are playing. Play fewer, or give the sound a smaller radius. |
 | `OutOfRange` | The camera is outside its radius. Usually that is what you want. |
-| `NoDevice` | No device plays the mix: the Mac has none, the app is off the screen, or a browser's page has not had its first press. |
+| `NoDevice` | No device plays the mix: the Mac has none, the app is hidden, or a browser's page has not had its first press. |
 
-`thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music, and how many loops would be
+`thrum mcp`'s `status` tool counts them under `sound`, with the output's state (`muted` in a run without a window,
+which mixes for nobody), the music, and how many loops would be
 heard if each had a voice and how many have one. A test reads them with `screen.unheard()`:
 
 ```rust

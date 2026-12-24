@@ -3,7 +3,7 @@
     if shadowed {
         if path.submerged {
             sun_factor *= submerged_sun_visibility(receiver.position, path.exit, receiver.dx, receiver.dy);
-        } else {
+        } else if faces_sun(n, receiver) {
             sun_factor *= sun_visibility(input,receiver);
         }
     }

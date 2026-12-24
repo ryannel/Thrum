@@ -42,11 +42,54 @@ fn sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport() {
     let changed_water = clear.as_chunks::<4>().0.iter().zip(cloudy.as_chunks::<4>().0)
         .skip(64 * 27).filter(|(clear, cloudy)| clear != cloudy).count();
     assert!(changed_water > 64, "weather must reach visible water");
-    // The same composition must also transport the direct sky before
-    // the foreground cloud, including emissive point sources at night.
-    check_starlight(&device);
-    clouds_sunlight::check_ground_light(&device);
-    clouds_mist::check(&device);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn a_launch_stirs_the_mist_and_its_light() {
+    clouds_mist::a_launch_stirs_the_mist_and_its_light();
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn a_ridge_lens_shades_only_what_lies_below_it() {
+    clouds_sunlight::a_ridge_lens_shades_only_what_lies_below_it();
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn direct_sunlight_through_open_weather_matches_its_own_integral() {
+    clouds_sunlight::direct_sunlight_through_open_weather_matches_its_own_integral();
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn direct_sunlight_through_cloud_streets_matches_its_own_integral() {
+    clouds_sunlight::direct_sunlight_through_cloud_streets_matches_its_own_integral();
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn direct_sunlight_under_a_storm_matches_its_own_integral() {
+    clouds_sunlight::direct_sunlight_under_a_storm_matches_its_own_integral();
+}
+}
+
+// The same composition must also transport the direct sky before the foreground cloud, including emissive
+// point sources at night.
+thrum_test_support::macos_gpu_test! {
+fn stars_shine_through_a_clear_night() {
+    let Some(gpu) = thrum_test_support::gpu("stars over the coast", Some(wgpu::Backend::Metal)) else { return };
+    let clear = starlight(&support::device(&gpu), "clear.solar.at8400");
+    assert!(clear > 20, "the stars add {clear}");
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn an_overcast_deck_hides_the_stars() {
+    let Some(gpu) = thrum_test_support::gpu("stars above a deck", Some(wgpu::Backend::Metal)) else { return };
+    let bank = starlight(&support::device(&gpu), "overcast.solar.at8400");
+    assert!(bank <= 2, "the stars add {bank} under the deck");
 }
 }
 
@@ -57,8 +100,9 @@ type Device = (
     thrum_render::capabilities::DeviceCapabilities,
 );
 
+/// The most that a sky full of stars brightens a pixel of a passage's upper half.
 #[cfg(target_os = "macos")]
-fn check_starlight(device: &Device) {
+fn starlight(device: &Device, passage: &str) -> u8 {
     use support::Fixture;
     use water_scene::clouds::passage::Passage;
     // Change the light behind the clouds. A grid of point sources
@@ -74,44 +118,36 @@ fn check_starlight(device: &Device) {
         }
         sky
     });
-    let change = |name: &str| {
-        let take = name.parse::<Passage>().expect("night");
-        let [empty, lit] = [false, true].map(|above| {
-            let scene = take.skyline().expect("coast");
-            let star: &'static [[f32; 4]] = if above {
-                &LIGHTS
-            } else {
-                &[[-0.48, -0.36, 0.8, 9.6e-6]]
-            };
-            let game = scene
-                .game
-                .with_stars(star, |_, _, _| glam::Mat3::IDENTITY.to_cols_array_2d());
-            let mut draw = Fixture::prepare(
-                device.clone(),
-                [160, 90],
-                support::proof_presentation(game),
-                scene.report,
-            );
-            draw.frame_without_timings(0.);
-            draw.frame_without_timings(1. / 60.);
-            draw.image()
-        });
-        // Include silhouettes in the upper half. Tolerate a code of
-        // rounding on otherwise identical pixels.
-        empty
-            .iter()
-            .zip(&lit)
-            .take(4 * 160 * 45)
-            .map(|(a, b)| b.saturating_sub(*a))
-            .max()
-            .expect("visible sky pixels")
-    };
-    let clear = change("clear.solar.at8400");
-    let bank = change("overcast.solar.at8400");
-    assert!(
-        clear > 20 && bank <= 2,
-        "clear {clear}, under the deck {bank}"
-    );
+    let take = passage.parse::<Passage>().expect("night");
+    let [empty, lit] = [false, true].map(|above| {
+        let scene = take.skyline().expect("coast");
+        let star: &'static [[f32; 4]] = if above {
+            &LIGHTS
+        } else {
+            &[[-0.48, -0.36, 0.8, 9.6e-6]]
+        };
+        let game = scene
+            .game
+            .with_stars(star, |_, _, _| glam::Mat3::IDENTITY.to_cols_array_2d());
+        let mut draw = Fixture::prepare(
+            device.clone(),
+            [160, 90],
+            support::proof_presentation(game),
+            scene.report,
+        );
+        draw.frame_without_timings(0.);
+        draw.frame_without_timings(1. / 60.);
+        draw.image()
+    });
+    // Include silhouettes in the upper half. Tolerate a code of
+    // rounding on otherwise identical pixels.
+    empty
+        .iter()
+        .zip(&lit)
+        .take(4 * 160 * 45)
+        .map(|(a, b)| b.saturating_sub(*a))
+        .max()
+        .expect("visible sky pixels")
 }
 
 #[cfg(target_os = "macos")]

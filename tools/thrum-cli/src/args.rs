@@ -225,8 +225,22 @@ pub(crate) struct GameCommand {
     pub(crate) record: Option<PathBuf>,
     pub(crate) replay: Option<PathBuf>,
     pub(crate) page: Page,
+    /// Bring the cooked assets and their generated names up to date before a check.
+    pub(crate) cook: Cook,
     /// Where `thrum shot` writes its picture.
     pub(crate) shot: Option<PathBuf>,
+}
+
+/// What a check does about assets that changed since they were cooked.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cook {
+    /// Refuse them.
+    #[default]
+    Refuse,
+    /// Name them in `src/art.rs`. The running game cooks them into the store it holds.
+    Names,
+    /// Name and cook them.
+    All,
 }
 
 /// Who opens a Web game's page.
@@ -402,6 +416,9 @@ fn game_options(
                 game.mode = Mode::Check;
                 target_set = true;
             }
+            "--cook" if game.mode == Mode::Check => {
+                game.cook = Cook::All;
+            }
             "--offscreen" if !legacy && !target_set && game.mode == Mode::Mac => {
                 game.mode = Mode::Offscreen;
                 game.game_args
@@ -479,7 +496,8 @@ fn game_options(
             }
             "--slot-directory" | "--match-trace"
                 if game.mode == Mode::Serve
-                    || (game.mode == Mode::Mac && flag == "--slot-directory") =>
+                    || (matches!(game.mode, Mode::Mac | Mode::Offscreen)
+                        && flag == "--slot-directory") =>
             {
                 game.game_args.extend([
                     format!("--thrum{}", &flag[1..]),

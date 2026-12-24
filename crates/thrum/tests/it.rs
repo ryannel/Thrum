@@ -50,6 +50,8 @@ mod scenes3d;
 mod screen_actions;
 mod screen_commands;
 mod screen_input;
+#[cfg(feature = "dev")]
+mod screen_link;
 mod screen_numbers;
 mod settings_panel;
 mod shader_values;

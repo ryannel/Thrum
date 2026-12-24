@@ -188,6 +188,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@file "synthetic/plant_dissolve.wgsl"),
             "\n// thrum-wgsl-source: synthetic.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic.wgsl"),
+            $crate::shaders::wgsl!(@bytes "synthetic/forward/material_surface.wgsl"),
             $sun,
             $crate::shaders::wgsl!(@bytes "synthetic/forward/material_lighting.wgsl"),
             $crate::shaders::wgsl!(@bytes "synthetic/forward/opaque_input.wgsl"),

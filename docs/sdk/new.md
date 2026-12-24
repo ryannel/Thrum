@@ -11,7 +11,7 @@ thrum check
 thrum run
 ```
 
-Without `--template` you get the `2d` template. There are six:
+Without `--template` you get the `2d` template. There are seven:
 
 | Template | What it starts with |
 |---|---|
@@ -19,8 +19,12 @@ Without `--template` you get the `2d` template. There are six:
 | `thrum new runner --template platformer` | Two tile levels, jumping, checkpoints and a level file. |
 | `thrum new crowd --template top-down` | A hero, a following crowd and a status display. |
 | `thrum new island --template 3d` | A 3D island to climb, seen from behind, with embers to gather and a beacon to light. |
+| `thrum new marble --template 3d-empty` | A floor, a Sun, a camera and one ball that falls: a 3D game with nothing to take out first. |
 | `thrum new cloister --template first-person` | A 3D courtyard seen through the eyes, with sparks to throw at its lanterns. |
 | `thrum new arena --template multiplayer` | A game that plays alone or as a match of several players. |
+
+The game is named after its folder: `thrum new marble-run` makes Marble Run. The name is in `Game::new` in
+`src/lib.rs`, so change it there.
 
 Each game has the same layout:
 

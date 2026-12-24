@@ -47,11 +47,9 @@ pub(crate) async fn open_metal(
     prefer_apple_tile_with: &[thrum_render::capabilities::HardwareFeature],
 ) -> Result<thrum_render::capabilities::OpenedDevice, thrum_render::capabilities::HardwareLaunchError>
 {
-    use thrum_render::capabilities::{DeviceRecipe, Recipe};
+    use thrum_render::capabilities::{DeviceRecipe, Recipe, metal_instance};
 
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    descriptor.backends = wgpu::Backends::METAL;
-    let instance = wgpu::Instance::new(descriptor);
+    let instance = metal_instance();
     let mut opened = DeviceRecipe {
         hardware,
         ..DeviceRecipe::default()

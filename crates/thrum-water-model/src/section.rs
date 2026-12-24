@@ -14,6 +14,7 @@ pub struct SectionPoint {
 
 /// Validated periodic phase/index table. Each row has evenly spaced phases
 /// on [0, 2π), with the seam implicit. Height is total; throw is a departure.
+#[derive(Clone)]
 pub struct BreakerSection {
     indices: Vec<f64>,
     rows: Vec<Vec<SectionPoint>>,

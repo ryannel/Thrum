@@ -155,16 +155,63 @@ four. A part's row is what the picture saves without it.
 
 | Part | Yard | Street | Room | Without it |
 | --- | --- | --- | --- | --- |
-| Everything | 10.0 | 15.6 | 15.4 | |
-| `bounce` | 2.6 | 3.6 | 3.5 | A room is lit only by its lamps and the sky. |
-| `reflections` | 0.6 | 2.7 | 1.8 | A smooth floor shows only the sky. |
-| `edges` | 1.8 | 1.1 | 1.3 | `Edges::Rough` is jagged. |
-| `lamp_shadows` | 0 | 0.9 | 1.0 | A lamp shines through walls. |
-| `bloom` | 0.6 | 0.3 | 0.3 | A lamp has no glow round it. |
-| `contact` | 0.2 | 0.3 | 0.3 | Things seem to float a little. |
-| `Look::plain()` | 3.6 | 6.1 | 6.2 | What is left with every part off. |
+| Everything | 8.9 | 12.1 | 13.5 | |
+| `bounce` | 2.4 | 3.1 | 3.5 | A room is lit only by its lamps and the sky. |
+| `reflections` | 0.5 | 2.5 | 1.8 | A smooth floor shows only the sky. |
+| `edges` | 1.5 | 1.2 | 1.7 | `Edges::Rough` is jagged. |
+| `lamp_shadows` | 0 | 0.6 | 0.7 | A lamp shines through walls. |
+| `bloom` | 0.5 | 0.5 | 0.5 | A lamp has no glow round it. |
+| `contact` | 0.1 | 0.4 | 0.6 | Things seem to float a little. |
+| `Look::plain()` | 3.1 | 4.0 | 5.1 | What is left with every part off. |
 
-With `Edges::Smooth` a Mac draws the picture smaller when it must, to hold the display's rate.
+What nobody sees costs little: a solid outside the picture is not drawn, and the Sun's shadow maps draw only
+what can throw a shadow into it.
+
+### When a device cannot keep up
+
+A game with `Edges::Smooth`, as every 3D game has unless it says otherwise, holds the rate of the screen
+it is on: 120 pictures a second on a fast Mac or iPhone, 60 on most others, and the same in Chrome. When
+the graphics chip takes too long, parts of the picture give way one after another, each as far as it goes,
+and come back when there is room.
+
+| `GivesWay` | What a player sees |
+| --- | --- |
+| `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
+| `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
+| `LampShadows` | The shadow of something quick beside a lamp lags. |
+| `Contact` | Shade in corners is coarser. |
+| `Reflections` | A dull floor loses its reflections, then a smooth one too. |
+
+That is the order with nothing set. `Look::gives_way` sets another. What it leaves out never gives way,
+and an empty list gives nothing up:
+
+```rust
+use thrum::prelude::*;
+use thrum::GivesWay;
+
+fn game() -> Game {
+    // A puzzle told in mirrors: keep them, and give up size last.
+    Game::new("Looking glass")
+        .look(Look::standard().gives_way(&[GivesWay::Air, GivesWay::Contact, GivesWay::Size]))
+        .scene(|_: &mut Scene| {})
+}
+```
+
+A slow rule or a slow frame function costs no quality, because a plainer picture would not make it
+quicker. When nothing is left to give and pictures still miss refreshes of a screen of more than 90 Hz,
+the game shows every second refresh, evenly, until its pictures would fit again. That is what an M3 Max
+does today on its own screen with `Look::standard()`. A yard, a street and a scene of 5,000 solids take it
+13 to 20 milliseconds at 67 parts of that screen's size, and 120 pictures a second leave 8.3 for each. Most
+of the time goes to `bounce` and then `reflections`: without both, a yard takes about 11.
+
+The `status` tool of `thrum mcp` says what gave way. In its `look`, `rate` has the screen's rate, the
+`order`, what `gave_way` and how far, what the pictures are `limited_by` (the graphics chip, the rules,
+making pictures ready, or something outside the game) and `why`. An offscreen picture always has its full
+size and quality.
+
+To see that a finished game holds the rate, run its release build with `--thrum-full-screen 60`. It
+covers the screen for a minute, prints every picture that came late and what held it up, and fails if one
+did.
 
 Each device draws what it can. The `status` tool of `thrum mcp` answers with a `look`: what the game
 asked for of each part, what this device chose, and why when they differ. It also counts the lamps

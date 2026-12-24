@@ -147,7 +147,7 @@ impl Theme {
     /// another. A file that is not a font is refused when the game starts, and a text with a
     /// character the font lacks is set in the SDK's own.
     ///
-    /// ```no_run
+    /// ```
     /// # const NUNITO: &[u8] = &[];
     /// // const NUNITO: &[u8] = include_bytes!("../assets/Nunito.ttf");
     /// let theme = thrum::Theme::new().font(NUNITO);
@@ -159,7 +159,7 @@ impl Theme {
 
     /// Set titles, banners, button labels and keys in this font, as it is drawn in the file.
     ///
-    /// ```no_run
+    /// ```
     /// # const BUNGEE: &[u8] = &[];
     /// // const BUNGEE: &[u8] = include_bytes!("../assets/Bungee.ttf");
     /// let theme = thrum::Theme::new().heading_font(BUNGEE);

@@ -17,7 +17,7 @@ use crate::inline_lifecycle::InlineLifecycle;
 use thrum_render::{
     capabilities::{DeviceWatch, HardwareLaunchError, SurfaceConfigError, configure_surface},
     contribution::SceneContribution,
-    governor::{DisplayRecord, ThermalState},
+    governor::{DisplayRecord, Limit, ThermalState},
     present::SurfaceProfile,
     runtime::{
         CallbackOutcome, FrameError, FrameHost, FrameSample, PendingCapture, SceneSource,
@@ -30,6 +30,7 @@ use crate::{
     Game, GameError, Gpu, InlineWorld,
     game::apply_frame_edits,
     surface::{SurfaceAction, surface_action},
+    web_cadence::{FrameCadence, PageWork},
     web_clock::PageClock,
 };
 
@@ -245,10 +246,13 @@ pub struct WebFrameCost {
     pub completion: Option<f64>,
 }
 
+/// What the page tells its picture's governor, which can only learn the display's rate from the
+/// callbacks themselves.
 #[derive(Default)]
 struct BrowserCadence {
-    callbacks: crate::web_cadence::FrameCadence,
+    callbacks: FrameCadence,
     previous_present: Option<Duration>,
+    work: PageWork,
 }
 
 /// Create the canvas surface and first device, and let the game prepare its inline runtime.
@@ -351,6 +355,7 @@ where
         device: gpu.device,
         graphics: gpu.fault,
         queue: gpu.queue,
+        governor: prepared.host.is_governed().then(BrowserCadence::default),
         host: prepared.host,
         clock: PageClock::new(),
         callbacks: 0,
@@ -371,7 +376,6 @@ where
         held_contribution: None,
         attach_error: None,
         profiles,
-        governor: None,
         frame_cost: None,
         profile_intake: None,
         #[cfg(feature = "interface")]
@@ -543,6 +547,8 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         timestamp_ms: f64,
         apply: impl FnOnce(&mut FrameHost<W, V>, bool) -> Result<(), WebHostError>,
     ) -> Result<(), WebHostError> {
+        let page_time = || Some(web_sys::window()?.performance()?.now());
+        let began = page_time();
         let now = self
             .clock
             .now(timestamp_ms)
@@ -585,7 +591,12 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             }
         }
         apply(&mut self.host, replaced)?;
-        self.present_frame(now, extent)
+        let result = self.present_frame(now, extent);
+        if let (Some(cadence), Some(began), Some(ended)) = (&mut self.governor, began, page_time())
+        {
+            cadence.work.note(timestamp_ms, began, ended);
+        }
+        result
     }
 
     /// Enable the detailed CPU observer on this canvas.
@@ -622,6 +633,29 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
     #[must_use]
     pub fn timestamp_period_ns(&self) -> f32 {
         self.queue.get_timestamp_period()
+    }
+
+    /// Tell the governor what the callbacks say of the display, and whether this one leaves the last
+    /// picture up, because each stays for two refreshes.
+    fn holds_back(&mut self, now: Duration, resize: bool) -> bool {
+        let Some(cadence) = &mut self.governor else {
+            return false;
+        };
+        let before = cadence.callbacks.interval();
+        let settled = self.host.governor_limit() == Limit::Nothing;
+        if let Some(interval) = cadence.callbacks.observe(now, settled) {
+            if Some(interval) != before {
+                cadence.previous_present = None;
+            }
+            self.host.governor_display(
+                DisplayRecord {
+                    interval,
+                    thermal: ThermalState::Nominal,
+                },
+                resize || self.needs_reconfigure || self.recovery.is_pending(),
+            );
+        }
+        cadence.work.holds_back(self.host.governor_refreshes())
     }
 
     fn present_frame(&mut self, now: Duration, extent: [u32; 2]) -> Result<(), WebHostError> {
@@ -681,20 +715,14 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             self.needs_reconfigure = false;
             resize = false;
         }
-        if let Some(cadence) = &mut self.governor {
-            let before = cadence.callbacks.interval();
-            if let Some(interval) = cadence.callbacks.observe(now) {
-                if Some(interval) != before {
-                    cadence.previous_present = None;
-                }
-                self.host.governor_display(
-                    DisplayRecord {
-                        interval,
-                        thermal: ThermalState::Nominal,
-                    },
-                    resize || self.needs_reconfigure || self.recovery.is_pending(),
-                );
-            }
+        if self.holds_back(now, resize) {
+            self.host.trace_callback(CallbackOutcome::Declined);
+            let report = self
+                .host
+                .advance_without_rendering(now)
+                .map_err(WebHostError::Frame)?;
+            self.observe_world(report, now)?;
+            return self.collect_completed().map_err(WebHostError::Frame);
         }
         let advanced = self.host.advance(now).map_err(WebHostError::Frame)?;
         let drawable_ready = extent[0] > 0 && extent[1] > 0 && !resize && !self.needs_reconfigure;
@@ -808,8 +836,12 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             {
                 cadence.previous_present = None;
             } else if let Some(previous) = cadence.previous_present.replace(now) {
-                self.host
-                    .governor_animation_frame(order, now.saturating_sub(previous));
+                self.host.governor_animation_frame(
+                    order,
+                    now.saturating_sub(previous),
+                    cadence.work.since_picture,
+                    self.host.finished_in(),
+                );
             }
         }
         self.observe_world(report, now)?;

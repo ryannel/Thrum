@@ -165,6 +165,53 @@ pub enum PointerCapture {
     Release,
 }
 
+/// The keys and pad buttons that the last picture's local actions read, for what explains a press.
+#[cfg(feature = "dev")]
+#[derive(Default)]
+pub(crate) struct ScreenReads {
+    keys: std::cell::Cell<u128>,
+    buttons: std::cell::Cell<u16>,
+}
+
+#[cfg(feature = "dev")]
+const _: () = assert!(Key::COUNT <= 128, "one bit for each key");
+
+#[cfg(feature = "dev")]
+impl ScreenReads {
+    pub(crate) fn clear(&self) {
+        self.keys.set(0);
+        self.buttons.set(0);
+    }
+
+    fn note_key(&self, key: Key) {
+        self.keys.set(self.keys.get() | 1 << key as usize);
+    }
+
+    /// A pad control read as a button, an axis or a stick.
+    fn note_pad(&self, pad: super::pad::Pad) {
+        for (bit, button) in super::pad::BUTTONS.into_iter().enumerate() {
+            let part = match pad.name() {
+                "DPAD" => button.name().starts_with("DPAD"),
+                "DPAD_X" => matches!(button.name(), "DPAD_LEFT" | "DPAD_RIGHT"),
+                "DPAD_Y" => matches!(button.name(), "DPAD_UP" | "DPAD_DOWN"),
+                _ => button == pad,
+            };
+            self.buttons
+                .set(self.buttons.get() | u16::from(part) << bit);
+        }
+    }
+
+    /// Whether a local action read this key.
+    pub(crate) fn key(&self, name: &str) -> bool {
+        Key::named(name).is_some_and(|key| self.keys.get() & 1 << key as usize != 0)
+    }
+
+    /// Whether a local action read one of these pad buttons, a bit for each.
+    pub(crate) fn buttons(&self, pressed: u16) -> bool {
+        self.buttons.get() & pressed != 0
+    }
+}
+
 #[expect(
     clippy::struct_excessive_bools,
     reason = "pause, capture and the player's own release of the pointer change independently"
@@ -187,7 +234,9 @@ pub(crate) struct ScreenInput {
     /// Whether Escape gave the pointer back while an aim held it, until a click takes it again.
     freed: bool,
     heading: Angle,
-    position: [f32; 2],
+    pub(crate) position: [f32; 2],
+    #[cfg(feature = "dev")]
+    pub(crate) reads: ScreenReads,
 }
 
 impl Default for ScreenInput {
@@ -209,6 +258,8 @@ impl Default for ScreenInput {
             freed: false,
             heading: Angle::ZERO,
             position: [0.0; 2],
+            #[cfg(feature = "dev")]
+            reads: ScreenReads::default(),
         }
     }
 }
@@ -622,13 +673,26 @@ impl<'a> DeviceInput<'a> {
         let Some(key) = Key::named(name) else {
             return KeyState::default();
         };
+        #[cfg(feature = "dev")]
+        if self.local && self.active() {
+            self.screen.reads.note_key(key);
+        }
         self.button_state(self.screen.keys[key as usize])
     }
 
     fn pad_button(&self, pad: super::pad::Pad) -> KeyState {
+        #[cfg(feature = "dev")]
+        self.note_pad(pad);
         pad.button().map_or_else(KeyState::default, |button| {
             self.button_state(self.screen.pad_buttons[button])
         })
+    }
+
+    #[cfg(feature = "dev")]
+    fn note_pad(&self, pad: super::pad::Pad) {
+        if self.local && self.active() {
+            self.screen.reads.note_pad(pad);
+        }
     }
 
     fn button_state(&self, mut state: KeyState) -> KeyState {
@@ -720,6 +784,8 @@ impl<'a> DeviceInput<'a> {
         if !self.active() {
             return Num::ZERO;
         }
+        #[cfg(feature = "dev")]
+        self.note_pad(pad);
         let value = match pad.name() {
             "DPAD_X" => self.screen.pad.dpad()[0],
             "DPAD_Y" => self.screen.pad.dpad()[1],
@@ -733,6 +799,8 @@ impl<'a> DeviceInput<'a> {
         if !self.active() {
             return crate::Vec2::ZERO;
         }
+        #[cfg(feature = "dev")]
+        self.note_pad(pad);
         let [x, y] = match pad.name() {
             "LEFT_STICK" => [self.screen.pad.axis(0), self.screen.pad.axis(1)],
             "RIGHT_STICK" => [self.screen.pad.axis(2), self.screen.pad.axis(3)],

@@ -1,5 +1,5 @@
 //! Drawing models that wear their own materials: one draw for each part, through pipelines for the
-//! faces and texels its material says exist.
+//! faces and texels its material says exist. In a Sun layer the parts without holes are one draw.
 //!
 //! Rigid meshes and skins share this. A scene with no such model creates none of it, and a
 //! pipeline is compiled when a resident model first needs it.
@@ -431,30 +431,93 @@ pub(crate) enum ModelPass<'a> {
 }
 
 impl ModelPass<'_> {
-    /// Draw each part with its pipeline and material; `draw` issues the draw of a part and its
-    /// place in `parts`. Vertex and index buffers and the other groups are bound.
+    /// Draw `parts` with their pipelines and materials; `draw` issues the draw of one piece.
+    /// Vertex and index buffers and the other groups are bound.
     pub(crate) fn draw<'p>(
         self,
         parts: &[ModelPart],
         pass: &mut wgpu::RenderPass<'p>,
-        mut draw: impl FnMut(&mut wgpu::RenderPass<'p>, usize, &ModelPart),
+        mut draw: impl FnMut(&mut wgpu::RenderPass<'p>, &Piece),
     ) {
-        for (index, part) in parts.iter().enumerate() {
-            let (pipeline, group) = match self {
-                Self::Forward(view) => (view.pipeline(part.finish), Some(2)),
-                Self::Caster {
-                    masked: Some(masked),
-                    ..
-                } if part.finish.cutout => (masked.pipeline(), Some(masked.group)),
-                Self::Caster { solid, .. } => (solid, None),
-            };
-            pass.set_pipeline(pipeline);
-            if let Some(group) = group {
-                pass.set_bind_group(group, &part.material, &[]);
-            }
-            draw(pass, index, part);
+        let casts = matches!(self, Self::Caster { .. });
+        for piece in pieces(parts, casts) {
+            self.bind(&parts[piece.part], pass);
+            draw(pass, &piece);
         }
     }
+
+    /// Draw every part by itself, by its place in `parts`, where each has arguments of its own.
+    pub(crate) fn draw_apart<'p>(
+        self,
+        parts: &[ModelPart],
+        pass: &mut wgpu::RenderPass<'p>,
+        mut draw: impl FnMut(&mut wgpu::RenderPass<'p>, usize),
+    ) {
+        for (index, part) in parts.iter().enumerate() {
+            self.bind(part, pass);
+            draw(pass, index);
+        }
+    }
+
+    fn bind(self, part: &ModelPart, pass: &mut wgpu::RenderPass<'_>) {
+        let (pipeline, group) = match self {
+            Self::Forward(view) => (view.pipeline(part.finish), Some(2)),
+            Self::Caster {
+                masked: Some(masked),
+                ..
+            } if part.finish.cutout => (masked.pipeline(), Some(masked.group)),
+            Self::Caster { solid, .. } => (solid, None),
+        };
+        pass.set_pipeline(pipeline);
+        if let Some(group) = group {
+            pass.set_bind_group(group, &part.material, &[]);
+        }
+    }
+}
+
+/// What one draw of a model holds: a part, or neighbouring parts that look alike in the pass.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Piece {
+    /// The first part, whose pipeline and material draw it.
+    part: usize,
+    pub(crate) indices: Range<u32>,
+    pub(crate) meshlets: Range<u32>,
+}
+
+/// The draws of a model's parts. A Sun layer sees no material but a cutout's holes, so there every
+/// run of parts without holes `casts` as one.
+fn pieces(parts: &[ModelPart], casts: bool) -> impl Iterator<Item = Piece> {
+    joined(
+        parts.iter().map(|part| {
+            (
+                part.finish.cutout,
+                part.indices.clone(),
+                part.meshlets.clone(),
+            )
+        }),
+        casts,
+    )
+}
+
+fn joined(
+    parts: impl Iterator<Item = (bool, Range<u32>, Range<u32>)>,
+    casts: bool,
+) -> impl Iterator<Item = Piece> {
+    let mut parts = parts.enumerate().peekable();
+    std::iter::from_fn(move || {
+        let (part, (cutout, mut indices, mut meshlets)) = parts.next()?;
+        while let Some((_, (_, more, few))) = parts.next_if(|(_, (next, more, few))| {
+            casts && !cutout && !next && more.start == indices.end && few.start == meshlets.end
+        }) {
+            indices.end = more.end;
+            meshlets.end = few.end;
+        }
+        Some(Piece {
+            part,
+            indices,
+            meshlets,
+        })
+    })
 }
 
 /// The sampler of a material that asks for another than the shared one, which repeats and
@@ -749,15 +812,15 @@ impl BoundMesh {
             pass.set_vertex_buffer(slot, stream.slice(..));
         }
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        view.draw(parts, pass, |pass, _, part| {
+        view.draw(parts, pass, |pass, piece| {
             if let Some(indirect) = indirect {
                 pass.multi_draw_indexed_indirect(
                     &indirect.draws,
-                    u64::from(part.meshlets.start) * super::DRAW_ARGS_BYTES,
-                    part.meshlets.end - part.meshlets.start,
+                    u64::from(piece.meshlets.start) * super::DRAW_ARGS_BYTES,
+                    piece.meshlets.end - piece.meshlets.start,
                 );
             } else {
-                pass.draw_indexed(part.indices.clone(), 0, 0..1);
+                pass.draw_indexed(piece.indices.clone(), 0, 0..1);
             }
         });
     }

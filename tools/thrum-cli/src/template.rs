@@ -8,11 +8,12 @@ use crate::source::{PACKAGED, REVISION, SDK, URL, VERSION, patches};
 type TemplateFile = (&'static str, &'static [u8]);
 
 /// The templates `thrum new --template` makes, the default first.
-pub(crate) const NAMES: [&str; 6] = [
+pub(crate) const NAMES: [&str; 7] = [
     "2d",
     "platformer",
     "top-down",
     "3d",
+    "3d-empty",
     "first-person",
     "multiplayer",
 ];
@@ -92,6 +93,11 @@ const THREE_D: &[TemplateFile] = &[
     file!("3d", "assets/sounds/ember.wav", "assets/sounds/ember.wav"),
     file!("3d", "assets/sounds/jump.wav", "assets/sounds/jump.wav"),
     file!("3d", "assets/sounds/splash.wav", "assets/sounds/splash.wav"),
+];
+
+const THREE_D_EMPTY: &[TemplateFile] = &[
+    file!("3d-empty", "src/lib.rs", "src/lib.rs"),
+    file!("3d-empty", "src/rules.rs", "src/rules.rs"),
 ];
 
 const FIRST_PERSON: &[TemplateFile] = &[
@@ -194,12 +200,19 @@ pub(crate) fn create(
             "platformer" => PLATFORMER,
             "top-down" => TOP_DOWN,
             "3d" => THREE_D,
+            "3d-empty" => THREE_D_EMPTY,
             "first-person" => FIRST_PERSON,
             "multiplayer" => MULTIPLAYER,
             _ => TWO_D,
         };
+        let title = title(name);
         for &(name, data) in template_files {
-            put(folder, name, data)?;
+            if name == "src/lib.rs" {
+                let source = std::str::from_utf8(data).expect("a template's source is text");
+                put(folder, name, titled(source, &title).as_bytes())?;
+            } else {
+                put(folder, name, data)?;
+            }
         }
         put(folder, "Cargo.toml", manifest.as_bytes())?;
         if let Some(lockfile) = engine.lockfile(&manifest, name) {
@@ -221,6 +234,24 @@ pub(crate) fn create(
         return Err(format!("cannot write {}: {error}", folder.display()));
     }
     Ok(())
+}
+
+/// The game's name as its folder says it: `marble-run` makes "Marble Run".
+fn title(folder: &str) -> String {
+    let words = folder.split(['-', '_']).filter(|word| !word.is_empty());
+    let words = words.map(|word| {
+        let (first, rest) = word.split_at(1);
+        first.to_uppercase() + rest
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// A template's source with the new game's name in place of the template's own.
+fn titled(source: &str, title: &str) -> String {
+    const NEW: &str = "Game::new(\"";
+    let start = source.find(NEW).expect("a template names its game") + NEW.len();
+    let end = start + source[start..].find('"').expect("the name ends");
+    format!("{}{title}{}", &source[..start], &source[end..])
 }
 
 fn put(folder: &Path, name: &str, data: &[u8]) -> std::io::Result<()> {

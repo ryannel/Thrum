@@ -427,7 +427,42 @@ struct Resource {
 
 struct PassSchedule {
     order: Vec<usize>,
-    edges: Vec<(usize, usize)>,
+    edges: BTreeSet<(usize, usize)>,
+}
+
+/// The accesses of a list of passes by the resource they name, each with its pass's place in the list. A graph of a
+/// hundred passes declares a thousand accesses and two or three to a resource, so nothing here compares them all.
+struct ResourceUses<'a>(Vec<Vec<(usize, &'a Access)>>);
+
+impl<'a> ResourceUses<'a> {
+    /// `passes` in the order their places count. An access that names no resource of the graph is left out.
+    fn new(resources: usize, passes: impl Iterator<Item = &'a Pass>) -> Self {
+        let mut uses = vec![Vec::new(); resources];
+        for (place, pass) in passes.enumerate() {
+            for access in &pass.accesses {
+                if let Some(uses) = uses.get_mut(access.resource.index) {
+                    uses.push((place, access));
+                }
+            }
+        }
+        Self(uses)
+    }
+
+    fn of(&self, resource: usize) -> &[(usize, &'a Access)] {
+        self.0.get(resource).map_or(&[], Vec::as_slice)
+    }
+
+    fn after(&self, resource: usize, place: usize) -> &[(usize, &'a Access)] {
+        let uses = self.of(resource);
+        &uses[uses.partition_point(|&(at, _)| at <= place)..]
+    }
+}
+
+/// The part of `range` of a resource that `reader` takes from `writer`.
+struct SelectedRead {
+    reader: usize,
+    writer: usize,
+    range: Range<u64>,
 }
 
 /// Preparation-time graph; compile once per structure/generation change and
@@ -1281,9 +1316,10 @@ impl FrameGraph {
                     predecessors.remove(&producer);
                 }
                 let mut sources = Vec::new();
+                let uses = self.declared_uses();
                 for access in &self.passes[present].accesses {
                     if access.kind.reads() {
-                        let selected = self.selected_producers(present, access, false)?;
+                        let selected = self.selected_producers(&uses, present, access, false)?;
                         // The surface can read colour and motion from different
                         // passes even when an earlier pass wrote both.
                         if let [(producer, range)] = selected.as_slice()
@@ -1341,17 +1377,23 @@ impl FrameGraph {
         self.validate_native_surface(surface)?;
         let mut plan = self.compile(generation, prepared)?;
         let mut dependent = BTreeSet::new();
+        // Dependencies are sorted, and the order puts every producer before its consumers.
+        let mut reached = BTreeSet::new();
         for &id in &plan.pass_order {
-            if self.passes[id]
-                .accesses
-                .iter()
-                .any(|a| a.resource == *surface)
-                || plan
-                    .dependencies
+            if reached.contains(&id)
+                || self.passes[id]
+                    .accesses
                     .iter()
-                    .any(|&(from, to)| to == id && dependent.contains(&from))
+                    .any(|a| a.resource == *surface)
             {
                 dependent.insert(id);
+                let first = plan.dependencies.partition_point(|&(from, _)| from < id);
+                reached.extend(
+                    plan.dependencies[first..]
+                        .iter()
+                        .take_while(|&&(from, _)| from == id)
+                        .map(|&(_, to)| to),
+                );
             }
         }
         if dependent.is_empty() || dependent != *post {
@@ -1379,8 +1421,15 @@ impl FrameGraph {
         plan.surface_resource = Some(surface.clone());
         Ok(plan)
     }
-    fn attachment_store(&self, order: &[usize], position: usize, access: &Access) -> bool {
-        if (self.passes[order[position]].external_side_effect && access.store)
+    /// Whether the attachment write `access` at `position` of the scheduled `uses` has to reach memory.
+    fn attachment_store(
+        &self,
+        pass: &Pass,
+        uses: &ResourceUses<'_>,
+        position: usize,
+        access: &Access,
+    ) -> bool {
+        if (pass.external_side_effect && access.store)
             || matches!(
                 self.resources[access.resource.index].scope,
                 ResourceScope::Persistent { .. } | ResourceScope::History { .. }
@@ -1389,20 +1438,14 @@ impl FrameGraph {
             return true;
         }
         let mut live = vec![access.range.clone()];
-        for &index in &order[position + 1..] {
-            let pass = &self.passes[index];
-            for next in &pass.accesses {
-                if next.resource != access.resource {
-                    continue;
-                }
-                if next.kind.reads() && live.iter().any(|range| overlap(range, &next.range)) {
-                    return true;
-                }
-                if next.kind.writes() {
-                    remove_range(&mut live, &next.range);
-                    if live.is_empty() {
-                        return false;
-                    }
+        for (_, next) in uses.after(access.resource.index, position) {
+            if next.kind.reads() && live.iter().any(|range| overlap(range, &next.range)) {
+                return true;
+            }
+            if next.kind.writes() {
+                remove_range(&mut live, &next.range);
+                if live.is_empty() {
+                    return false;
                 }
             }
         }
@@ -1600,7 +1643,7 @@ impl FrameGraph {
         Ok(())
     }
 
-    fn attachment_storage(&self, order: &[usize]) -> Vec<AttachmentStorage> {
+    fn attachment_storage(&self, scheduled: &ResourceUses<'_>) -> Vec<AttachmentStorage> {
         self.resources
             .iter()
             .enumerate()
@@ -1608,11 +1651,7 @@ impl FrameGraph {
                 if !matches!(resource.descriptor, ResourceDescriptor::Texture { .. }) {
                     return None;
                 }
-                let uses: Vec<_> = order
-                    .iter()
-                    .flat_map(|&pass| &self.passes[pass].accesses)
-                    .filter(|access| access.resource.index == index)
-                    .collect();
+                let uses = scheduled.of(index);
                 if uses.is_empty() {
                     return None;
                 }
@@ -1628,18 +1667,18 @@ impl FrameGraph {
                     "transient descriptor requires one layer and mip"
                 } else if resource.scope != ResourceScope::Transient {
                     "retained/imported/history"
-                } else if uses.iter().any(|access| {
+                } else if uses.iter().any(|(_, access)| {
                     !matches!(
                         access.kind,
                         AccessKind::AttachmentClear | AccessKind::AttachmentLoad
                     )
                 }) {
                     "sampled/copied/native/storage input"
-                } else if uses.iter().any(|access| access.store) {
+                } else if uses.iter().any(|(_, access)| access.store) {
                     "explicit store"
                 } else if uses.len() != 1 {
                     "later attachment use"
-                } else if uses[0].kind != AccessKind::AttachmentClear {
+                } else if uses[0].1.kind != AccessKind::AttachmentClear {
                     "attachment load"
                 } else {
                     "eligible"
@@ -1693,44 +1732,46 @@ impl FrameGraph {
         )
     }
 
+    fn declared_uses(&self) -> ResourceUses<'_> {
+        ResourceUses::new(self.resources.len(), self.passes.iter())
+    }
+
     fn selected_producers(
         &self,
+        uses: &ResourceUses<'_>,
         consumer: usize,
         access: &Access,
         require_explicit_overlap: bool,
     ) -> Result<Vec<(usize, Range<u64>)>, GraphError> {
         let mut cuts = vec![access.range.start, access.range.end];
-        for pass in &self.passes {
-            for write in &pass.accesses {
-                if write.resource == access.resource
+        let writes = uses
+            .of(access.resource.index)
+            .iter()
+            .filter(|(_, write)| {
+                write.resource == access.resource
                     && write.kind.writes()
                     && overlap(&write.range, &access.range)
-                {
-                    cuts.push(write.range.start.max(access.range.start));
-                    cuts.push(write.range.end.min(access.range.end));
-                }
-            }
+            })
+            .collect::<Vec<_>>();
+        for (_, write) in &writes {
+            cuts.push(write.range.start.max(access.range.start));
+            cuts.push(write.range.end.min(access.range.end));
         }
         cuts.sort_unstable();
         cuts.dedup();
         let mut selected = Vec::new();
         for pair in cuts.windows(2) {
             let range = pair[0]..pair[1];
-            let writers = self
-                .passes
+            let mut writers = writes
                 .iter()
-                .enumerate()
-                .filter(|(index, _)| *index != consumer)
-                .filter(|(_, pass)| {
-                    pass.accesses.iter().any(|write| {
-                        write.resource == access.resource
-                            && write.kind.writes()
-                            && write.range.start <= range.start
-                            && write.range.end >= range.end
-                    })
+                .filter(|(index, write)| {
+                    *index != consumer
+                        && write.range.start <= range.start
+                        && write.range.end >= range.end
                 })
-                .map(|(index, _)| index)
+                .map(|&&(index, _)| index)
                 .collect::<Vec<_>>();
+            writers.dedup();
             let selected_writer = self
                 .resource_producers
                 .get(&(consumer, access.resource.index));
@@ -1851,16 +1892,22 @@ impl FrameGraph {
         if diagnostic {
             live.fill(true);
         }
-        let mut data_edges = Vec::new();
+        let uses = self.declared_uses();
+        let mut explicit_producers = vec![Vec::new(); self.passes.len()];
+        for &(producer, consumer) in &self.explicit_dependencies {
+            explicit_producers[consumer].push(producer);
+        }
+        let mut edges = BTreeSet::new();
         let mut selected = Vec::new();
+        selected.resize_with(self.resources.len(), Vec::new);
         let mut queue = live
             .iter()
             .enumerate()
             .filter_map(|(index, &is_live)| is_live.then_some(index))
             .collect::<Vec<_>>();
         while let Some(consumer) = queue.pop() {
-            for &(producer, after) in &self.explicit_dependencies {
-                if after == consumer && !live[producer] {
+            for &producer in &explicit_producers[consumer] {
+                if !live[producer] {
                     live[producer] = true;
                     queue.push(producer);
                 }
@@ -1869,9 +1916,15 @@ impl FrameGraph {
                 if !access.kind.reads() {
                     continue;
                 }
-                for (producer, range) in self.selected_producers(consumer, access, !diagnostic)? {
-                    data_edges.push((producer, consumer));
-                    selected.push((consumer, producer, access.resource.clone(), range));
+                for (producer, range) in
+                    self.selected_producers(&uses, consumer, access, !diagnostic)?
+                {
+                    edges.insert((producer, consumer));
+                    selected[access.resource.index].push(SelectedRead {
+                        reader: consumer,
+                        writer: producer,
+                        range,
+                    });
                     if !live[producer] {
                         live[producer] = true;
                         queue.push(producer);
@@ -1879,77 +1932,66 @@ impl FrameGraph {
                 }
             }
         }
-        let mut edges = BTreeSet::new();
-        edges.extend(data_edges);
         edges.extend(
             self.explicit_dependencies
                 .iter()
                 .copied()
                 .filter(|&(before, after)| live[before] && live[after]),
         );
-        for (before, prior) in self.passes.iter().enumerate() {
-            if !live[before] {
-                continue;
-            }
-            for (after, next) in self.passes.iter().enumerate().skip(before + 1) {
-                if !live[after] || edges.contains(&(after, before)) {
-                    continue;
-                }
-                let conflicts = prior.accesses.iter().any(|a| {
-                    next.accesses.iter().any(|b| {
-                        a.resource == b.resource
-                            && overlap(&a.range, &b.range)
-                            && (a.kind.writes() || b.kind.writes())
-                    })
-                });
-                if !conflicts {
-                    continue;
-                }
-                let before_read_waits_for_later_write = prior.accesses.iter().any(|a| {
-                    a.kind.reads()
-                        && next.accesses.iter().any(|b| {
-                            a.resource == b.resource
-                                && b.kind.writes()
-                                && overlap(&a.range, &b.range)
-                                && selected.iter().any(|(reader, writer, resource, range)| {
-                                    *reader == before
-                                        && *writer >= after
-                                        && *resource == a.resource
-                                        && overlap(range, &b.range)
-                                })
-                        })
-                });
-                if !before_read_waits_for_later_write {
-                    edges.insert((before, after));
-                }
-            }
-        }
-        let mut order = Vec::with_capacity(live.iter().filter(|&&value| value).count());
-        let mut remaining = live;
-        loop {
-            let next = remaining.iter().enumerate().find_map(|(index, &is_live)| {
-                (is_live
-                    && !edges
-                        .iter()
-                        .any(|&(before, after)| after == index && remaining[before]))
-                .then_some(index)
-            });
-            let Some(next) = next else {
-                if remaining.iter().any(|&value| value) {
-                    return Err(GraphError::DependencyCycle);
-                }
-                break;
-            };
-            remaining[next] = false;
-            order.push(next);
-        }
+        Self::order_conflicts(&uses, &selected, &live, &mut edges);
         Ok(PassSchedule {
-            order,
-            edges: edges.into_iter().collect(),
+            order: order_passes(&live, &edges)?,
+            edges,
         })
     }
+
+    /// Keep live passes that touch the same units in declaration order, unless the later one produces what the
+    /// earlier one reads.
+    fn order_conflicts(
+        uses: &ResourceUses<'_>,
+        selected: &[Vec<SelectedRead>],
+        live: &[bool],
+        edges: &mut BTreeSet<(usize, usize)>,
+    ) {
+        let mut conflicts = BTreeSet::new();
+        let mut waits = BTreeSet::new();
+        for (resource, selected) in selected.iter().enumerate() {
+            let uses = uses.of(resource);
+            for (at, &(before, prior)) in uses.iter().enumerate() {
+                if !live[before] {
+                    continue;
+                }
+                for &(after, next) in &uses[at + 1..] {
+                    if after == before
+                        || !live[after]
+                        || !(prior.kind.writes() || next.kind.writes())
+                        || !overlap(&prior.range, &next.range)
+                    {
+                        continue;
+                    }
+                    conflicts.insert((before, after));
+                    if prior.kind.reads()
+                        && next.kind.writes()
+                        && selected.iter().any(|read| {
+                            read.reader == before
+                                && read.writer >= after
+                                && overlap(&read.range, &next.range)
+                        })
+                    {
+                        waits.insert((before, after));
+                    }
+                }
+            }
+        }
+        for (before, after) in conflicts {
+            if !waits.contains(&(before, after)) && !edges.contains(&(after, before)) {
+                edges.insert((before, after));
+            }
+        }
+    }
+
     /// Validate closure and initialization, derive hazards and reuse. This is
-    /// preparation work (quadratic in declared accesses), never per-instance work.
+    /// preparation work, never per-instance work.
     ///
     /// # Errors
     ///
@@ -1961,10 +2003,11 @@ impl FrameGraph {
         prepared: &BTreeSet<PipelineKey>,
     ) -> Result<CompiledGraph, GraphError> {
         self.validate_declarations()?;
-        let PassSchedule {
-            order,
-            edges: schedule_edges,
-        } = self.schedule()?;
+        let PassSchedule { order, mut edges } = self.schedule()?;
+        let scheduled = ResourceUses::new(
+            self.resources.len(),
+            order.iter().map(|&index| &self.passes[index]),
+        );
         let mut initialized: Vec<Vec<Range<u64>>> = self
             .resources
             .iter()
@@ -1980,9 +2023,7 @@ impl FrameGraph {
                 _ => std::iter::once(0..r.descriptor.units()).collect(),
             })
             .collect();
-        let mut prior: Vec<(usize, &Access)> = Vec::new();
         let mut hazards = Vec::new();
-        let mut edges = BTreeSet::from_iter(schedule_edges);
         let mut bounds: Vec<Option<(usize, usize)>> = vec![None; self.resources.len()];
         for (position, &index) in order.iter().enumerate() {
             let pass = &self.passes[index];
@@ -2001,14 +2042,18 @@ impl FrameGraph {
                         resource: access.resource.clone(),
                     });
                 }
-                for (before, previous) in &prior {
-                    if previous.resource == access.resource
-                        && overlap(&previous.range, &access.range)
+                for &(earlier, previous) in scheduled
+                    .of(access.resource.index)
+                    .iter()
+                    .take_while(|&&(earlier, _)| earlier < position)
+                {
+                    if overlap(&previous.range, &access.range)
                         && (previous.kind.writes() || access.kind.writes())
                     {
-                        edges.insert((*before, index));
+                        let before = order[earlier];
+                        edges.insert((before, index));
                         hazards.push(Hazard {
-                            before: *before,
+                            before,
                             after: index,
                             resource: access.resource.clone(),
                             range: previous.range.start.max(access.range.start)
@@ -2022,7 +2067,7 @@ impl FrameGraph {
                         access.kind,
                         AccessKind::AttachmentClear | AccessKind::AttachmentLoad
                     ) {
-                        self.attachment_store(&order, position, access)
+                        self.attachment_store(pass, &scheduled, position, access)
                     } else {
                         access.store
                     };
@@ -2035,7 +2080,6 @@ impl FrameGraph {
                         .map_or((position, position), |(first, _)| (first, position)),
                 );
             }
-            prior.extend(pass.accesses.iter().map(|a| (index, a)));
         }
         let mut lifetimes: Vec<Lifetime> = bounds
             .into_iter()
@@ -2091,7 +2135,7 @@ impl FrameGraph {
             hazards,
             lifetimes,
             transient_slots: slots.len(),
-            attachment_storage: self.attachment_storage(&order),
+            attachment_storage: self.attachment_storage(&scheduled),
             pass_order: order.clone(),
             culled_passes: self.passes.len() - order.len(),
             pre_acquire_pipeline_pass_count: None,
@@ -2133,7 +2177,12 @@ impl FrameGraph {
                             resource: access.resource.clone(),
                             range: access.range.clone(),
                             load: access.kind == AccessKind::AttachmentLoad,
-                            store: self.attachment_store(&order, position, access),
+                            store: self.attachment_store(
+                                &self.passes[index],
+                                &scheduled,
+                                position,
+                                access,
+                            ),
                             depth_read_only: access.kind == AccessKind::DepthAttachmentRead,
                         })
                         .collect(),
@@ -2142,6 +2191,36 @@ impl FrameGraph {
             resources: self.resources.clone(),
             owner: Arc::clone(&self.owner),
         })
+    }
+}
+/// The `live` passes in an order that keeps every edge, the earliest declared first among those ready.
+fn order_passes(live: &[bool], edges: &BTreeSet<(usize, usize)>) -> Result<Vec<usize>, GraphError> {
+    let mut waiting = vec![0_usize; live.len()];
+    let mut consumers = vec![Vec::new(); live.len()];
+    for &(before, after) in edges {
+        if live[before] {
+            waiting[after] += 1;
+            consumers[before].push(after);
+        }
+    }
+    let passes = live.iter().filter(|&&live| live).count();
+    let mut ready = (0..live.len())
+        .filter(|&pass| live[pass] && waiting[pass] == 0)
+        .collect::<BTreeSet<_>>();
+    let mut order = Vec::with_capacity(passes);
+    while let Some(next) = ready.pop_first() {
+        order.push(next);
+        for &after in &consumers[next] {
+            waiting[after] -= 1;
+            if live[after] && waiting[after] == 0 {
+                ready.insert(after);
+            }
+        }
+    }
+    if order.len() == passes {
+        Ok(order)
+    } else {
+        Err(GraphError::DependencyCycle)
     }
 }
 fn overlap(a: &Range<u64>, b: &Range<u64>) -> bool {

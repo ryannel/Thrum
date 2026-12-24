@@ -81,7 +81,8 @@ match.
 `thrum run --offscreen` runs a solo game on the Mac with no window, drawing its pictures off the
 screen. It prints `THRUM_TOOLS_URL=` and the address of its tools page, and an agent attaches to it
 with `thrum mcp`, as [Look into a running game with an agent](agent.md) shows. Use it for work that
-needs the game running but no one to watch it.
+needs the game running but no one to watch it. It plays no sound and keeps its saves in the project's `target`
+folder, [apart from the player's own](agent.md#leave-no-trace-on-the-player).
 
 ```sh
 thrum run --offscreen
@@ -119,7 +120,8 @@ thrum shot phone.png --size 1170x2532 --density 3
 
 On the Mac a game keeps its save slots in `~/Library/Application Support/Thrum/<package>`.
 `--slot-directory <folder>` uses another folder for this run, such as an empty one to play as a new
-player, or a copy of a player's slots to see their problem. It works only for the Mac window.
+player, or a copy of a player's slots to see their problem. It works on the Mac, in a window or with `--offscreen`,
+which otherwise keeps its own slots in the project's `target` folder.
 
 ```sh
 thrum run --slot-directory fresh-saves

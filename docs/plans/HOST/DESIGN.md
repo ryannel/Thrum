@@ -156,9 +156,9 @@ It shows the timings the frame host already collects. A second timer would disag
 ## Known limits
 
 - **`with_apple_quality_governor` can do nothing.** It and `with_recipe_temporal_sampling` choose MetalFX only where the Apple
-  tile recipe is already running, and do not ask for that recipe. Only a look with rays does
+  tile recipe is already running. Only a look with rays, or one that is governed, asks for that recipe
   (`Look::prefer_apple_tile_with` in `crates/thrum-render/src/look.rs`), and only on a Mac that has them. The standard look
-  has rays, for its light probes. A Mac scene that turns them off gets the portable recipe and no governor. The line printed at
+  has rays, for its light probes, and so does a governed one. Any other Mac scene gets the portable recipe. The line printed at
   the start names the recipe and not the lost request. The preference is applied in two places, `app/device.rs` for the
   window and `sky/capture.rs` for headless pictures, so change both or a capture stops matching the window.
 - `Game` holds several methods that only the Mac window calls, such as `window_device_fault`.

@@ -162,18 +162,18 @@ impl CasterBox {
                 .map(|center| Vec4::from_array(center).truncate());
             return (reach * axis.length(), centers);
         }
-        let columns = std::array::from_fn::<_, 3, _>(|index| {
-            let column = instance.current[index];
-            Vec3::new(column[0], column[1], column[2])
-        });
-        let extent = (0..3)
-            .map(|index| self.half[index] * axis.dot(columns[index]).abs())
-            .sum::<f32>();
-        let offset = (0..3).fold(Vec3::ZERO, |sum, index| {
-            sum + columns[index] * self.center[index]
-        });
-        let centers = [instance.previous[3], instance.current[3]]
-            .map(|center| Vec3::new(center[0], center[1], center[2]) + offset);
+        // Written out: this runs for every instance and cascade, and an unoptimised build pays for each closure.
+        let [x, y, z, current] = &instance.current;
+        let vector = |row: &[f32; 4]| Vec3::new(row[0], row[1], row[2]);
+        let (x, y, z) = (vector(x), vector(y), vector(z));
+        let extent = self.half[0] * axis.dot(x).abs()
+            + self.half[1] * axis.dot(y).abs()
+            + self.half[2] * axis.dot(z).abs();
+        let offset = x * self.center[0] + y * self.center[1] + z * self.center[2];
+        let centers = [
+            vector(&instance.previous[3]) + offset,
+            vector(current) + offset,
+        ];
         (extent, centers)
     }
 }

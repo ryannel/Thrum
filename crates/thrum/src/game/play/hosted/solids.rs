@@ -14,8 +14,6 @@ use std::{
 use glam::Vec3;
 use thrum_app::device_picture;
 use thrum_core::sim::PublicationPage;
-#[cfg(feature = "dev")]
-use thrum_render::look::ResolvedLook;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
     atmosphere::{Aerosol, AtmosphereFrame, HARVARD_1908},
@@ -24,10 +22,13 @@ use thrum_render::{
     look::Look,
     runtime::{FrameError, SceneFrame},
     synthetic::{
-        FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, PictureRows, Reconstruction,
-        SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight, SyntheticScene, SyntheticView,
+        CullMode, FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, PictureRows,
+        Reconstruction, SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight, SyntheticScene,
+        SyntheticView,
     },
 };
+#[cfg(feature = "dev")]
+use thrum_render::{governor::QualityState, look::ResolvedLook};
 
 use crate::{
     Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
@@ -76,6 +77,9 @@ pub(super) struct Solids {
     /// The look last told to `status`.
     #[cfg(feature = "dev")]
     reported: Cell<Option<ResolvedLook>>,
+    /// What gave way when that was last told, and the display's rate then.
+    #[cfg(feature = "dev")]
+    reported_rate: Cell<Option<(Option<QualityState>, u32)>>,
 }
 
 /// What the renderer holds of the world, kept between pictures.
@@ -304,6 +308,13 @@ impl Solids {
         self.asked == game.look
     }
 
+    /// Whether the picture gives way otherwise, or on another display, than at the last call.
+    #[cfg(feature = "dev")]
+    pub(super) fn rate_changed(&self, state: Option<QualityState>, hertz: u32) -> bool {
+        let now = Some((state, hertz));
+        self.reported_rate.replace(now) != now
+    }
+
     /// What each part of the look became, once for each change.
     #[cfg(feature = "dev")]
     pub(super) fn report(&self, resolved: ResolvedLook) -> Option<serde_json::Value> {
@@ -345,6 +356,8 @@ impl Solids {
             reconstruction,
             #[cfg(feature = "dev")]
             reported: Cell::new(None),
+            #[cfg(feature = "dev")]
+            reported_rate: Cell::new(None),
             retained: RefCell::new(Retained {
                 level,
                 materials,
@@ -406,6 +419,9 @@ impl Solids {
         scene.star_catalogue = Some(&STARS);
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
+        // What the camera or a layer of the Sun's shadows cannot see is not drawn, so a picture costs
+        // what it shows and not what the scene holds.
+        scene.camera_culling = CullMode::Frustum;
         scene.materials = std::iter::once(Ground::flat().material)
             .chain(retained.materials.iter().copied())
             .map(|material| record(material, 0.0))

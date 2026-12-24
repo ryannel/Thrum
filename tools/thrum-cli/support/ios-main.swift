@@ -32,17 +32,33 @@ private final class WeakWindow {
 }
 
 // Poll the UIKit screen on its display tick. The render owner consumes the
-// record independently of the surface lease.
+// record independently of the surface lease, and answers for how many refreshes
+// each picture should stay up.
 private final class DisplayTarget: NSObject {
+    private var refreshes: Int32 = 1
+
     @objc func displayFrame(_ link: CADisplayLink) {
         let screen = SceneBridge.connectedScene?.screen
         let headroom = screen?.currentEDRHeadroom ?? 1.0
-        thrumIOSDisplayTarget(link.targetTimestamp, Double(headroom))
+        let heat = Int32(ProcessInfo.processInfo.thermalState.rawValue)
+        let wanted = thrumIOSDisplayTarget(link.targetTimestamp, Double(headroom),
+                                           link.targetTimestamp - link.timestamp, heat)
+        if wanted != refreshes, let screen {
+            refreshes = wanted
+            link.preferredFrameRateRange = frameRate(screen, refreshes)
+        }
     }
 }
 
+// The screen's own rate, and never more, for pictures that each stay up this long.
+private func frameRate(_ screen: UIScreen?, _ refreshes: Int32) -> CAFrameRateRange {
+    let rate = Float(screen?.maximumFramesPerSecond ?? 60) / Float(max(refreshes, 1))
+    return CAFrameRateRange(minimum: min(rate, 60), maximum: rate, preferred: rate)
+}
+
 @_silgen_name("thrum_ios_display_target")
-private func thrumIOSDisplayTarget(_ targetMediaSeconds: Double, _ headroom: Double)
+private func thrumIOSDisplayTarget(_ targetMediaSeconds: Double, _ headroom: Double,
+                                   _ interval: Double, _ heat: Int32) -> Int32
 
 @_silgen_name("thrum_ios_scene_connected")
 private func thrumSceneConnected()
@@ -76,7 +92,7 @@ func thrumIOSStartDisplayLink() -> Int32 {
     if SceneBridge.displayLink != nil { return 1 }
     let target = DisplayTarget()
     let link = CADisplayLink(target: target, selector: #selector(DisplayTarget.displayFrame(_:)))
-    link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+    link.preferredFrameRateRange = frameRate(SceneBridge.connectedScene?.screen, 1)
     link.add(to: .main, forMode: .common)
     SceneBridge.displayTarget = target
     SceneBridge.displayLink = link

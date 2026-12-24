@@ -192,6 +192,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 command_recording: None,
                 wall: Duration::ZERO,
                 render_cpu: Duration::ZERO,
+                surface_wait: Duration::ZERO,
+                world_threaded: false,
                 gpu_pass_ns: None,
                 gpu_present_ns: None,
                 gpu_contribution_ns: None,

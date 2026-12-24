@@ -4,8 +4,8 @@ use super::{
     AirShadowPrepared, Arc, AtmospherePrepared, BucketRoute, CasterCulling, CloudPrepared,
     ContributionPasses, CullMode, DeviceCapabilities, DirectionalLight, OffscreenTarget,
     PipelineKey, PreparedSynthetic, SdrToneStage, StarPrepared, SyntheticView, TextureClasses,
-    Vec3, VisibilityPrepared, mesh_arena, mesh_route, packed_light_direction, secondary, taau,
-    temporal,
+    Vec3, VisibilityPrepared, camera_culling::CountedSun, mesh_arena, mesh_route,
+    packed_light_direction, secondary, shadow, taau, temporal,
 };
 
 /// Device resources retain their original handles. Only extent-dependent
@@ -274,6 +274,28 @@ impl PreparedSynthetic {
 }
 
 impl SyntheticTargetInputs {
+    /// The caster lists whose counts are read back: every cascade's, and the height map's.
+    pub(super) fn counted_suns(&self) -> Vec<CountedSun> {
+        if self.caster_culling.is_none() || self.visibility.is_none() {
+            return Vec::new();
+        }
+        let outlined = |cascade: u32| cascade < self.sun_outline_count;
+        (0..self.sun_cascade_count)
+            .map(|cascade| CountedSun {
+                list: cascade as usize,
+                layers: if outlined(cascade) {
+                    crate::shader_constants::SUN_OUTLINE_SAMPLES
+                } else {
+                    1
+                },
+            })
+            .chain(std::iter::once(CountedSun {
+                list: shadow::HEIGHT_LAYER,
+                layers: 1,
+            }))
+            .collect()
+    }
+
     pub(super) fn camera_culling(&self) -> CullMode {
         self.visibility
             .as_ref()

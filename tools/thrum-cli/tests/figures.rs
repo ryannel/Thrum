@@ -363,7 +363,7 @@ fn a_second_player_sees_the_first_walk_through_dropped_ticks() -> Result {
 }
 
 fn boxed(scene: &mut Scene) {
-    scene.camera(Camera3d::orbiting_my_character());
+    scene.camera(Camera3d::looking_at([1.0, 3.0, 6.0], [1.0, 0.5, 0.0]));
     scene.on_enter(|mut entities: Entities<'_>| {
         for x in [0, 2] {
             entities.spawn((

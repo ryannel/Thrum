@@ -63,9 +63,9 @@ fn schema() -> Value {
             "settings": {"type": "object", "additionalProperties": true,
                 "description": "Settings of the game for every play, by the keys in `catalog`."},
             "compare": {"type": "object", "additionalProperties": true,
-                "description": "Settings to compare: a key with a list of values, such as {\"feel.jump_speed\": [14, 18]}. One value is compared with the game's own."},
+                "description": "Setting keys, each with the values to compare, such as {\"feel.jump_speed\": [14, 18]}. One value is compared with the game's own."},
             "jobs": whole("Plays at once. Default: every core.", 1, Some(512)),
-            "watch": whole("Play this one seed and keep four seconds of it as a take under each variant, for `takes` and the review page.", 0, None),
+            "watch": whole("Play this one seed and keep four seconds as a take under each variant, for `takes`.", 0, None),
             "watch_from": whole("With watch, the tick to start from. Default: around the end of the shorter play.", 1, None),
             "stuck_after": {"type": "number", "minimum": SHORTEST_WAIT.as_secs_f64(), "maximum": 3600,
                 "description": "Seconds a tick may take before its play is stopped. Default 10."},
@@ -93,7 +93,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
 
 fn tool() -> McpEntry {
     McpEntry::new(
-        "Play a scenario of this game over many seeds with no window. Answers with each number's spread, which setting is better and how sure that is, every way a play broke, and recordings of the seeds worth opening with `trace_input`.",
+        "Play a scenario over many seeds with no window. Answers with each number's spread, which setting is better and how surely, every way a play broke, and recordings for `trace_input`.",
         schema(),
         run_mcp,
     )

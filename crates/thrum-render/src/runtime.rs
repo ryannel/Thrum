@@ -596,9 +596,15 @@ pub struct FrameSample {
     /// CPU wall time for this drive call, including nonblocking GPU polling.
     /// Separate completed-report draining is outside this value.
     pub wall: Duration,
-    /// CPU wall attributable to the render owner. Inline hosts exclude their
-    /// tick callback; threaded hosts keep the full render callback wall.
+    /// CPU wall attributable to the render owner, without `surface_wait`. Inline
+    /// hosts exclude their tick callback; threaded hosts keep the rest of the
+    /// render callback's wall.
     pub render_cpu: Duration,
+    /// Time within `wall` between encoding the scene and submitting it, which
+    /// the owner spends waiting for the display to hand over a drawable.
+    pub surface_wait: Duration,
+    /// The world's updates ran on a thread of their own, beside the picture.
+    pub world_threaded: bool,
     /// Actual GPU durations keyed by executed graph pass name. `None` means
     /// unsupported or unusable counters; optional absent passes have no entry.
     pub gpu_pass_ns: Option<crate::timing::SceneGpuTimings>,
@@ -809,6 +815,8 @@ struct RecordedScene {
     encoder: wgpu::CommandEncoder,
     prepared: PreparedSample,
     encode_cpu: Duration,
+    /// Time between encoding and submission, spent waiting for a drawable.
+    surface_wait: Duration,
 }
 
 /// One fixed-clock simulation and prepared GPU scene. The device and queue
@@ -1968,6 +1976,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     }
 
     fn record_world_advance(&mut self, advanced: &WorldAdvance) -> DriveReport {
+        if let Some(governor) = &mut self.governor {
+            governor.updated(advanced.completed_ticks, advanced.tick_cpu);
+        }
         let report = DriveReport {
             tick: advanced.tick,
             overload: advanced.overload,
@@ -2160,21 +2171,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.follow_meshes();
         self.last_extracted = frame.extracted;
         let lighting = frame_scene.lighting;
-        self.prepared.commit_lamp_quality();
-        if let Some(scene) = self.prepared.three_d_mut() {
-            scene.commit_hit_radiance_quality();
-        }
-        if let Some(scene) = self.prepared.three_d_mut() {
-            scene.commit_atmosphere_quality();
-            scene.commit_sun_penumbra_quality();
-            scene.commit_ambient_quality();
-        }
-        if self.contribution.as_mut().is_some_and(|entry| {
-            entry.commit_quality_knobs() == crate::contribution::QualityInvalidation::ViewHistory
-        }) {
-            self.request_history_reset(true);
-        }
-        self.record_committed_governor_knobs();
+        self.commit_qualities();
         let mesh_reset = self
             .prepared
             .record_mesh_rows(&self.queue)
@@ -2274,6 +2271,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 command_recording: None,
                 wall: Duration::ZERO,
                 render_cpu: Duration::ZERO,
+                surface_wait: Duration::ZERO,
+                world_threaded: false,
                 gpu_pass_ns: None,
                 gpu_present_ns: None,
                 gpu_contribution_ns: None,
@@ -2312,6 +2311,24 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             source: frame_source,
             view_history_epoch: self.scene.view.history_epoch(),
         }))
+    }
+
+    /// Let this frame take the qualities that were asked for since the last one.
+    fn commit_qualities(&mut self) {
+        self.prepared.commit_lamp_quality();
+        if let Some(scene) = self.prepared.three_d_mut() {
+            scene.commit_hit_radiance_quality();
+            scene.commit_reflection_quality();
+            scene.commit_atmosphere_quality();
+            scene.commit_sun_penumbra_quality();
+            scene.commit_ambient_quality();
+        }
+        if self.contribution.as_mut().is_some_and(|entry| {
+            entry.commit_quality_knobs() == crate::contribution::QualityInvalidation::ViewHistory
+        }) {
+            self.request_history_reset(true);
+        }
+        self.record_committed_governor_knobs();
     }
 
     fn view_with_history_reset(&self, view: &SyntheticView) -> SyntheticView {
@@ -2429,6 +2446,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             mut encoder,
             prepared,
             encode_cpu,
+            surface_wait,
         } = recorded;
         let PreparedSample {
             mut sample,
@@ -2556,6 +2574,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .admission_trace
             .as_mut()
             .map(|trace| trace.callback_stamp(self.generation, self.next_submission_order));
+        let finished = self.governor_finished();
         let slot = &mut self.slots[slot_index];
         slot.render_done.store(false, Ordering::Release);
         Self::submit_segments(
@@ -2582,7 +2601,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             contribution.submitted(true);
         }
         let done = Arc::clone(&slot.render_done);
+        let (submitted, order) = (Instant::now(), sample.submission_order);
         self.queue.on_submitted_work_done(move || {
+            if let Some(finished) = finished {
+                finished.after(order, submitted.elapsed());
+            }
             if let Some(native) = native {
                 native.completed();
             }
@@ -2604,10 +2627,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         );
         sample.encode_cpu = encode_cpu + finish_start.elapsed();
         sample.wall = wall_start.elapsed();
-        sample.render_cpu = if self.world.is_threaded() {
-            sample.wall
+        sample.surface_wait = surface_wait;
+        sample.world_threaded = self.world.is_threaded();
+        let worked = sample.wall.saturating_sub(surface_wait);
+        sample.render_cpu = if sample.world_threaded {
+            worked
         } else {
-            sample.wall.saturating_sub(sample.tick_cpu)
+            worked.saturating_sub(sample.tick_cpu)
         };
         sample.surface_presented = surface_presented;
         sample.surface_fault = report.surface_fault;

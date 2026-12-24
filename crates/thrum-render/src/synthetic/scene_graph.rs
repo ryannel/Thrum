@@ -471,7 +471,7 @@ impl super::SyntheticTargetInputs {
             late_uniforms.extend(accesses[start..].iter().cloned());
         }
         let shadow_reads = accesses.len();
-        let shadow = self.append_shadow_passes(
+        let sun = self.append_shadow_passes(
             &mut graph,
             &instance,
             (&mesh, &route),
@@ -479,6 +479,7 @@ impl super::SyntheticTargetInputs {
             &mut prepared_keys,
             (&contribution_reads, &effect_resources.simulate_draws),
         )?;
+        let (shadow, caster_args) = sun.unzip();
         // Late draws use the same scene-owned view group and may read its
         // point-Sun operation without preparing a submerged Sun-path field.
         if self.sun_path || self.effect_graph.late_sun_visibility {
@@ -529,13 +530,14 @@ impl super::SyntheticTargetInputs {
             observation,
         )?;
         let camera_start = accesses.len();
-        let camera = self.append_camera_visibility(
+        let mut camera = self.append_camera_visibility(
             &mut graph,
             (view.clone(), &instance, &mesh, &route),
             [width, height],
             &mut accesses,
             &mut prepared_keys,
         )?;
+        camera.stats.extend(caster_args.into_iter().flatten());
         let ambient_receiver = self
             .ambient
             .as_ref()
@@ -1452,6 +1454,8 @@ impl super::SyntheticTargetInputs {
         Ok(())
     }
 
+    /// Every Sun depth pass. Returns the depth maps and the draw arguments of the caster lists
+    /// that are counted, in [`Self::counted_suns`]' order.
     fn append_shadow_passes(
         &self,
         graph: &mut FrameGraph,
@@ -1460,7 +1464,7 @@ impl super::SyntheticTargetInputs {
         accesses: &mut Vec<Access>,
         prepared_keys: &mut BTreeSet<PipelineKey>,
         (contribution_reads, simulate_draws): (&[Access], &[usize]),
-    ) -> Result<Option<ResourceId>, RenderError> {
+    ) -> Result<Option<(ResourceId, Vec<ResourceId>)>, RenderError> {
         if self.shadow.is_none() {
             return Ok(None);
         }
@@ -1527,6 +1531,7 @@ impl super::SyntheticTargetInputs {
                 crate::shader_constants::SHADOW_HEIGHT_LAYER,
             ))
         };
+        let mut counted = Vec::new();
         let lists = match &self.caster_culling {
             Some(culling) => {
                 let mut cull = vec![
@@ -1544,6 +1549,11 @@ impl super::SyntheticTargetInputs {
                 cull.extend(refracted.map(|view| uniform(view, shadow::CASTER_VIEW_RANGE)));
                 cull.extend_from_slice(route);
                 let ids = culling.append_outputs(graph, &mut cull)?;
+                counted.extend(
+                    self.counted_suns()
+                        .iter()
+                        .map(|sun| ids.lists[sun.list].1.clone()),
+                );
                 let key = self.caster_cull_key();
                 prepared_keys.insert(key);
                 graph.declare(
@@ -1649,7 +1659,7 @@ impl super::SyntheticTargetInputs {
                 AccessKind::SampledRead,
             )
         }));
-        Ok(Some(maps))
+        Ok(Some((maps, counted)))
     }
     fn append_cluster_reads(
         &self,

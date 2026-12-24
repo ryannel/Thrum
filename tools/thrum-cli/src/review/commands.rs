@@ -117,20 +117,20 @@ fn schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "operation": choice("list (default) names the takes. open and replay read and check one. record makes one from a fresh game and needs mode. compare needs take, with and offset. mark names a frame, resolve finds the frame a marker names, restore replays to it.", OPERATIONS),
+            "operation": choice("list is the default. open reads one and replay checks it. record makes one from a fresh game. mark names a frame, resolve finds a marker's frame, restore replays to it.", OPERATIONS),
             "take": text("A take's ID, or for compare its label."),
             "label": text("A take's label. With record, the new take's name."),
-            "target": choice("Where the game runs. Default offscreen. attach records a paused `thrum run`, fixed mode only.",
+            "target": choice("Default offscreen. attach records a paused `thrum run`, fixed mode only.",
                 &["offscreen", "chrome-webgpu", "attach"]),
             "frame": whole("With mark or restore, the frame's index.", 0, Some(u64::from(u32::MAX))),
             "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
                 "description": "With mark, a point [x, y] as shares of the picture."},
             "marker": text("The marker line to resolve or restore."),
-            "mode": choice("fixed pictures every tick and needs ticks. realtime captures the game's clock and needs frames or duration_ms.",
+            "mode": choice("fixed pictures every tick and needs ticks. realtime films the clock and needs frames or duration_ms.",
                 &["fixed", "realtime"]),
-            "ticks": whole("With mode fixed, how many ticks.", 1, Some(motion::MOST_TICKS)),
-            "frames": whole("With mode realtime, how many frames.", 1, Some(motion::MOST_FRAMES.into())),
-            "duration_ms": whole("With mode realtime, how long.", 1, Some(motion::MOST_MS.into())),
+            "ticks": whole("With fixed, how many ticks.", 1, Some(motion::MOST_TICKS)),
+            "frames": whole("With realtime, how many frames.", 1, Some(motion::MOST_FRAMES.into())),
+            "duration_ms": whole("With realtime, how long.", 1, Some(motion::MOST_MS.into())),
             "settings": {"type": "object", "additionalProperties": true,
                 "description": "With record, setting keys from `catalog` and the values to use."},
             "actions": actions("With record, input to play."),
@@ -190,7 +190,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
 
 fn tool() -> McpEntry {
     McpEntry::new(
-        "Recorded turns kept in this project: list, open, replay, record, compare, mark a frame, and restore one as a paused live world.",
+        "Recorded turns kept in this project, to compare, mark at a frame or restore as a paused live world.",
         schema(),
         run_mcp,
     )

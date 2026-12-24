@@ -100,18 +100,14 @@ impl Fixture {
 }
 
 fn read(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> Vec<[u16; 4]> {
-    thrum_test_support::readback::texture(
+    let bytes = thrum_test_support::readback::texture(
         device,
         queue,
         texture,
         thrum_test_support::readback::Mip::level(0),
         ..,
-    )
-    .as_chunks::<8>()
-    .0
-    .iter()
-    .map(|pixel| std::array::from_fn(|c| u16::from_le_bytes([pixel[c * 2], pixel[c * 2 + 1]])))
-    .collect()
+    );
+    bytemuck::pod_collect_to_vec(&bytes)
 }
 
 struct Volume {

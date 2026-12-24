@@ -110,6 +110,9 @@ struct RecordedRun {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     ended_at_reload: bool,
     initial_digest: u64,
+    /// Where the game's own pause switch was at the root, while a tool held its clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tool_hold: Option<bool>,
     ticks: Vec<Committed>,
     /// Whether the file ended part way through a tick, which is left out.
     #[serde(skip)]
@@ -136,6 +139,10 @@ struct Committed {
     tick: u64,
     digest: u64,
     input: Input,
+    /// Where the game's own pause switch was at the commit, while a tool held its clock. The
+    /// screen shows that, and not the tool's hold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tool_hold: Option<bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     screen_events: Vec<super::screen_events::Observation>,
 }
@@ -693,6 +700,7 @@ impl TestGame {
             image,
             ended_at_reload: false,
             initial_digest: digest,
+            tool_hold: self.screen.tool_hold,
             ticks: Vec::new(),
             cut_off: false,
         }));
@@ -726,6 +734,7 @@ impl TestGame {
             image: Some(image),
             ended_at_reload: false,
             initial_digest: digest,
+            tool_hold: self.screen.tool_hold,
             ticks: Vec::new(),
             cut_off: false,
         };
@@ -789,6 +798,7 @@ impl TestGame {
             tick: self.runtime.tick(),
             digest: self.digest(),
             input,
+            tool_hold: self.screen.tool_hold,
         };
         #[cfg(any(
             all(feature = "play", target_os = "macos"),
@@ -853,6 +863,8 @@ impl Game {
         while game.playback.is_some() {
             game.replay_commit()?;
         }
+        // The tool that held the clock is gone, and the switch is the game's again.
+        game.screen.tool_hold = None;
         Ok(game)
     }
 
@@ -862,6 +874,7 @@ impl Game {
         let first = run.initial_tick();
         let last = run.ticks.last().map_or(first, |entry| entry.tick);
         let mut game = self.recording_root(run.start, run.image, compare, run.initial_digest)?;
+        game.screen.tool_hold = run.tool_hold;
         // A recording with no commit is a playback too, so a trace of its root still knows which
         // rules made it.
         game.playback = Some(Playback {
@@ -971,6 +984,7 @@ impl TestGame {
         }
         let input = entry.input.decode(self)?;
         self.step_admitted(&input)?;
+        self.screen.tool_hold = entry.tool_hold;
         verify(self, compare, entry.tick, entry.digest)
     }
 

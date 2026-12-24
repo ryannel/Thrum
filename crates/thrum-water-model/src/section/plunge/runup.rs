@@ -27,6 +27,7 @@ pub struct RunupProfile {
 
 /// Periodic flow in a shallow strip, with a dry landward boundary.
 /// Prepared once from the same bed and incoming wave as the breaker.
+#[derive(Clone)]
 pub struct Runup {
     start: f64,
     join: f64,

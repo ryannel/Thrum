@@ -133,7 +133,7 @@ fn traced(
                 ),
             );
         } else {
-            source.replace_range(start..end, &format!("{hard}\nfn sun_visibility(input: VertexOutput, receiver: ShadowReceiver) -> f32 {{ return hard_sun_visibility(input, receiver); }}\n"));
+            source.replace_range(start..end, &format!("{hard}\nconst SUN_SEARCH_HAS_SLOPES: bool = false;\nfn sun_visibility(input: VertexOutput, receiver: ShadowReceiver) -> f32 {{ return hard_sun_visibility(input, receiver); }}\n"));
         }
         source = source.replace(
             "dpdx(input.world_position),\n        dpdy(input.world_position),normalize(input.normal)",

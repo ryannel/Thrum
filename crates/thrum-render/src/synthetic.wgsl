@@ -552,6 +552,8 @@ fn mapped_sun_visibility(eye: vec3<f32>, receiver: ShadowReceiver) -> f32 {
 fn sun_visibility(_input: VertexOutput, receiver: ShadowReceiver) -> f32 {
     return mapped_sun_visibility(view.camera_xyz_time.xyz, receiver);
 }
+// Whether the search works out slopes of its own, so that every pixel of a quad has to enter it.
+const SUN_SEARCH_HAS_SLOPES: bool = false;
 
 // Within a few degrees of the horizon, rays that clip a distant crest cross a
 // wedge of terrain whose faces are nearly edge-on to the light; a depth map
@@ -561,6 +563,17 @@ const LOW_SUN_SINE: f32 = 0.1;
 fn low_sun_terrain(visibility: f32, receiver: ShadowReceiver) -> f32 {
     if visibility <= 0.0 || light.direction_to_light.y >= LOW_SUN_SINE { return visibility; }
     return min(visibility,horizon_visibility(receiver));
+}
+
+// Whether the Sun lights a surface turned this way, so that its shadow is worth the search. The search is
+// the dearest thing a surface does, and one that faces away gets nothing whatever it would find.
+//
+// The slopes never decide this. Reading them first makes every pixel of a quad work them out: Metal's
+// compiler moves slopes that only the search reads into the search, where a neighbour that faces away
+// takes no part, and the pixels at the edge of a shape are then shaded at random.
+fn faces_sun(n: vec3<f32>, receiver: ShadowReceiver) -> bool {
+    let slopes = dot(receiver.dx, receiver.dx) + dot(receiver.dy, receiver.dy);
+    return SUN_SEARCH_HAS_SLOPES || (slopes < 1e30 && dot(n, light.direction_to_light.xyz) > 0.0);
 }
 
 fn ambient_source(n: vec3<f32>) -> vec3<f32> {

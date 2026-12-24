@@ -175,11 +175,7 @@ impl<S: AsRef<str>> TestTarget<S> {
         let Some(control) = matches.next() else {
             // Search behind the modal only to explain a refusal. A background
             // match never participates in selection or ambiguity.
-            let blocked = interface.modal()
-                && interface
-                    .controls_where(|place| !place.exclusive())
-                    .any(|control| self.matches(control));
-            let cause = if blocked {
+            let cause = if interface.blocked(self) {
                 "the control is blocked by the modal"
             } else {
                 "no such control in the picture"
@@ -240,6 +236,25 @@ impl Interface {
 
     pub(crate) fn modal(&self) -> bool {
         self.submitted.iter().any(|group| group.place.exclusive())
+    }
+
+    /// Whether the control is in the picture, behind a modal.
+    pub(crate) fn blocked<S: AsRef<str>>(&self, target: &TestTarget<S>) -> bool {
+        self.modal()
+            && self
+                .controls_where(|place| !place.exclusive())
+                .any(|control| target.matches(control))
+    }
+
+    /// The title of the modal over the picture.
+    #[cfg(feature = "dev")]
+    pub(crate) fn modal_title(&self) -> Option<&str> {
+        let modal = |group: &&Group| group.place.exclusive();
+        let group = self.submitted.iter().find(modal)?;
+        group.elements.iter().find_map(|element| match element {
+            Element::Text(title, ..) => Some(title.as_str()),
+            _ => None,
+        })
     }
 
     pub(crate) fn controls(&self) -> impl Iterator<Item = &Control> {

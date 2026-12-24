@@ -25,25 +25,31 @@ const HIGH: f32 = 0.95;
 const TO_BRIGHT: f32 = 0.35;
 const TO_DARK: f32 = 1.1;
 
-@compute @workgroup_size(1)
-fn meter() {
+var<workgroup> bins: array<atomic<u32>, BINS>;
+
+// Each invocation reads a column. The picture's encoding waits for the last of them, so one that read
+// them all in turn held up the frame for as long as it took.
+@compute @workgroup_size(COLUMNS)
+fn meter(@builtin(local_invocation_index) x: u32) {
     let extent = vec2<f32>(textureDimensions(picture));
-    var bins: array<u32, BINS>;
     for (var y = 0u; y < ROWS; y += 1u) {
-        for (var x = 0u; x < COLUMNS; x += 1u) {
-            let at = (vec2(f32(x), f32(y)) + 0.5) / vec2(f32(COLUMNS), f32(ROWS));
-            let light = textureLoad(picture, vec2<i32>(at * extent), 0).rgb;
-            let luminance = dot(max(light, vec3(0.0)), REC709_LUMA) / max(exposure.values.x, 1e-20);
-            let stop = log2(clamp(luminance, 1e-6, 1e7));
-            bins[u32(clamp((stop - DARKEST) * BINS_A_STOP, 0.0, f32(BINS - 1u)))] += 1u;
-        }
+        let at = (vec2(f32(x), f32(y)) + 0.5) / vec2(f32(COLUMNS), f32(ROWS));
+        let light = textureLoad(picture, vec2<i32>(at * extent), 0).rgb;
+        let luminance = dot(max(light, vec3(0.0)), REC709_LUMA) / max(exposure.values.x, 1e-20);
+        let stop = log2(clamp(luminance, 1e-6, 1e7));
+        atomicAdd(&bins[u32(clamp((stop - DARKEST) * BINS_A_STOP, 0.0, f32(BINS - 1u)))], 1u);
     }
+    workgroupBarrier();
+    if x == 0u { settle(); }
+}
+
+fn settle() {
     let total = f32(COLUMNS * ROWS);
     var before = 0.0;
     var sum = 0.0;
     var weight = 0.0;
     for (var bin = 0u; bin < BINS; bin += 1u) {
-        let after = before + f32(bins[bin]) / total;
+        let after = before + f32(atomicLoad(&bins[bin])) / total;
         let share = max(0.0, min(after, HIGH) - max(before, LOW));
         sum += share * (DARKEST + (f32(bin) + 0.5) / BINS_A_STOP);
         weight += share;

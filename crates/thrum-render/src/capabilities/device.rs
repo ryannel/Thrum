@@ -35,6 +35,25 @@ impl DeviceProfile {
     }
 }
 
+/// The Metal instance every Apple host opens its device from.
+///
+/// wgpu checks the records of indirect draws on the graphics chip, in a compute pass of its own before
+/// each render pass that has any. A culled scene has them in the camera's pass and in every depth layer
+/// of the Sun, so the checks keep those passes from overlapping: 0.4 to 0.8 ms of an M3 Max's picture.
+/// The engine writes every record itself, from ranges it checked when it loaded the mesh, so a finished
+/// build leaves the checks out. A build with debug assertions keeps them, and so do the tests.
+#[must_use]
+pub fn metal_instance() -> wgpu::Instance {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::METAL;
+    if !cfg!(debug_assertions) {
+        descriptor
+            .flags
+            .remove(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL);
+    }
+    wgpu::Instance::new(descriptor)
+}
+
 /// Replace specific parts of the selected request with lower capabilities.
 #[derive(Default)]
 pub struct DeviceRestriction {

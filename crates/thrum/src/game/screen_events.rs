@@ -68,6 +68,26 @@ pub(super) enum ScreenEvent {
     },
 }
 
+#[cfg(feature = "dev")]
+impl ScreenEvent {
+    pub(super) fn pad_reading(&self) -> Option<PadReading> {
+        if let Self::Pad {
+            connected,
+            buttons,
+            axes,
+        } = *self
+        {
+            Some(PadReading {
+                connected,
+                buttons,
+                axes,
+            })
+        } else {
+            None
+        }
+    }
+}
+
 pub(super) struct Queues {
     empty: bool,
     replies: usize,

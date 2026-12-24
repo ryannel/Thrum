@@ -556,7 +556,5 @@ fn confirmed(scene: &mut Scene) {
 - `Space2d` does not meet a turned rect or capsule, or a polygon, exactly: it finds a turned rect or capsule
   as if it were not turned, and a polygon by the circle around it.
 - In 2D nothing stops two small bodies moving fast from passing through each other. In 3D the step does.
-- A body on an entity with a parent is not built. The step takes an entity's `Transform2d` or `Transform3d` for a
-  place in the world, and a child's is its place on its parent, so put bodies on entities with no parent.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)

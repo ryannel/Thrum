@@ -31,14 +31,15 @@ fn probe_oct_encode(dir: vec3<f32>) -> vec2<f32> {
     return p;
 }
 
+// `encoded` is a direction from `probe_oct_encode`, which a caller works out once for its eight probes.
 fn probe_atlas_uv(
     storage: vec3<u32>,
     dims: vec3<u32>,
-    dir: vec3<f32>,
+    encoded: vec2<f32>,
     interior: f32,
     tile: f32,
 ) -> vec2<f32> {
-    let oct = probe_oct_encode(dir) * 0.5 + vec2<f32>(0.5, 0.5);
+    let oct = encoded * 0.5 + vec2<f32>(0.5, 0.5);
     let tile_x = f32(storage.x);
     let tile_y = f32(storage.y * dims.z + storage.z);
     let local = vec2<f32>(1.0, 1.0) + oct * interior;
@@ -85,14 +86,18 @@ fn probe_sample_cascade(
     var fallback_irr = vec3<f32>(0.0);
     var fallback_w = 0.0;
 
+    let first_cell = c.origin_cell + base_cell;
+    let first_slot = vec3<u32>(
+        probe_rem_euclid(first_cell.x, i32(dims.x)),
+        probe_rem_euclid(first_cell.y, i32(dims.y)),
+        probe_rem_euclid(first_cell.z, i32(dims.z)),
+    );
+    let next_slot = select(first_slot + 1u, vec3<u32>(0u), first_slot + 1u == dims);
+    let normal_oct = probe_oct_encode(normal);
     for (var i = 0u; i < 8u; i = i + 1u) {
         let off = vec3<i32>(i32(i & 1u), i32((i >> 1u) & 1u), i32((i >> 2u) & 1u));
-        let wc = c.origin_cell + base_cell + off;
-        let sc = vec3<u32>(
-            probe_rem_euclid(wc.x, i32(dims.x)),
-            probe_rem_euclid(wc.y, i32(dims.y)),
-            probe_rem_euclid(wc.z, i32(dims.z)),
-        );
+        let wc = first_cell + off;
+        let sc = select(first_slot, next_slot, off == vec3<i32>(1));
         let probe_idx = cascade_offset + (sc.y * dims.z + sc.z) * dims.x + sc.x;
         let st = probe_states[probe_idx];
         if (st.state & 0xffu) != PROBE_STATE_ACTIVE {
@@ -122,7 +127,7 @@ fn probe_sample_cascade(
         var w_vis = 1.0;
         if dist > 1e-4 {
             let dir_from_probe = from_probe / dist;
-            let dist_uv = probe_atlas_uv(sc, dims, dir_from_probe, PROBE_DIST_INTERIOR, PROBE_DIST_TILE);
+            let dist_uv = probe_atlas_uv(sc, dims, probe_oct_encode(dir_from_probe), PROBE_DIST_INTERIOR, PROBE_DIST_TILE);
             let moments = textureSampleLevel(
                 probe_distance_atlas,
                 probe_sampler,
@@ -152,7 +157,7 @@ fn probe_sample_cascade(
             continue;
         }
 
-        let irr_uv = probe_atlas_uv(sc, dims, normal, PROBE_IRR_INTERIOR, PROBE_IRR_TILE);
+        let irr_uv = probe_atlas_uv(sc, dims, normal_oct, PROBE_IRR_INTERIOR, PROBE_IRR_TILE);
         let encoded = max(
             textureSampleLevel(
                 probe_irradiance_atlas,
@@ -214,25 +219,27 @@ fn probe_irradiance(
 
     var result = fallback_sky;
     var found = false;
+    // How much of the next cascade shows at the edge of the first that holds the point.
+    var outer_share = 0.0;
 
     for (var c = 0u; c < 4u; c = c + 1u) {
         let sample = probe_sample_cascade(c, world_position, normal);
+        if found {
+            result = mix(result, select(fallback_sky, sample.irradiance, sample.valid), outer_share);
+            outer_share = 0.0;
+            break;
+        }
         if sample.valid {
             result = sample.irradiance;
             found = true;
-            if sample.outer_blend > 0.0 {
-                var outer = fallback_sky;
-                if c + 1u < 4u {
-                    let next_sample = probe_sample_cascade(c + 1u, world_position, normal);
-                    if next_sample.valid {
-                        outer = next_sample.irradiance;
-                    }
-                }
-                result = mix(result, outer, sample.outer_blend);
+            outer_share = sample.outer_blend;
+            if outer_share <= 0.0 {
+                break;
             }
-            break;
         }
     }
+    // Past the last cascade there is only the sky.
+    result = mix(result, fallback_sky, outer_share);
 
     if !found {
         return fallback_sky;

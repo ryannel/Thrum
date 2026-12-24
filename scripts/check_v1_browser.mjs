@@ -114,6 +114,7 @@ async function assets(directory) {
 async function qualifyGovernor(cdp, origin, output, wasm) {
   const arms = [];
   let refresh;
+  let rate;
   const deadlineMs = 24000;
   const readIntervalMs = 2000;
   for (const timestamps of [true, false]) {
@@ -189,13 +190,16 @@ async function qualifyGovernor(cdp, origin, output, wasm) {
         throw new Error(`Governor did not lower and recover on ${source} (before: ${prior?.scale}, loaded: ${minimum}, final: ${trace.rows.at(-1)?.scale}), see ${output}`);
       }
       arms.push({ source, rounds, drop, recovery, settled: trace.rows.at(-1), presented: trace.presented });
-      if (!timestamps) refresh = await qualifyGovernorRefresh(cdp, sessionId, output);
+      if (!timestamps) {
+        refresh = await qualifyGovernorRefresh(cdp, sessionId, output);
+        rate = await qualifyGovernorRate(cdp, sessionId, output);
+      }
     } finally {
       await cdp.call('Target.closeTarget', { targetId });
     }
   }
   const record = {
-    case: 'governor', target: 'chrome-webgpu', arms, refresh, wasm: wasm.sha256,
+    case: 'governor', target: 'chrome-webgpu', arms, refresh, rate, wasm: wasm.sha256,
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim(),
   };
   await fs.writeFile(path.join(output, 'governor.json'), JSON.stringify(record, null, 2));
@@ -255,6 +259,55 @@ async function qualifyGovernorRefresh(cdp, sessionId, output) {
     }
     return { hz, frames: rows.length, last };
   });
+}
+
+// A page on a 120 Hz display that cannot time the graphics chip. A heavy place takes the fast rate
+// from it, and a light one has to give it back.
+async function qualifyGovernorRate(cdp, sessionId, output) {
+  const reply = await cdp.call('Runtime.evaluate', {
+    expression: `(async () => {
+      const wasm = await import('/v1_game.js');
+      const canvas = document.createElement('canvas');
+      canvas.width = 1280;
+      canvas.height = 720;
+      document.querySelector('canvas').replaceWith(canvas);
+      const game = await wasm.create_governor_game(canvas, false, 12288);
+      const rows = [];
+      let time = 0;
+      let trace = { tick: 0 };
+      try {
+        // The chip's work is real and the callback clock is not, as in the refresh check. While the
+        // load runs at the fast rate, each picture misses one refresh.
+        const deadline = performance.now() + 60000;
+        while (trace.tick < 420) {
+          const loaded = trace.tick >= trace.load_start && trace.tick < trace.load_end;
+          const halved = rows.at(-1)?.refreshes === 2;
+          time += loaded && !halved ? 2000 / 120 : 1000 / 120;
+          game.frame(time);
+          while (!game.drain_frames()) {
+            if (performance.now() >= deadline) throw new Error('WebGPU did not retire the loaded frames before the deadline');
+            await new Promise(resolve => setTimeout(resolve, 0));
+          }
+          trace = JSON.parse(game.take_trace());
+          rows.push(...trace.rows);
+        }
+        return { load_start: trace.load_start, load_end: trace.load_end, rows };
+      } finally {
+        game.free();
+      }
+    })()`,
+    awaitPromise: true, returnByValue: true,
+  }, sessionId, 65000);
+  if (reply.exceptionDetails) throw new Error(JSON.stringify(reply.exceptionDetails));
+  const { load_end, rows } = reply.result.value;
+  await fs.writeFile(path.join(output, 'governor-rate.json'), JSON.stringify(reply.result.value));
+  const halved = rows.find(row => row.refreshes === 2);
+  const returned = halved && rows.find(row => row.tick >= load_end && row.refreshes === 1);
+  const last = rows.at(-1);
+  if (!returned || last.refreshes !== 1 || last.source !== 'AnimationFrame') {
+    throw new Error(`An untimed 120 Hz page ${halved ? 'did not get its fast rate back' : 'never gave up its fast rate'}, see ${output}`);
+  }
+  return { halved, returned, last };
 }
 
 async function serve(files, receive) {

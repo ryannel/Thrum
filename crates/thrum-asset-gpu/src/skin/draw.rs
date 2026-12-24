@@ -536,8 +536,8 @@ impl SkinPass<'_> {
                 continue;
             };
             instance.bind_draw(pass, palette_group);
-            model.draw(parts, pass, |pass, _, part| {
-                pass.draw_indexed(part.indices.clone(), 0, 0..1);
+            model.draw(parts, pass, |pass, piece| {
+                pass.draw_indexed(piece.indices.clone(), 0, 0..1);
             });
             count += 1;
         }

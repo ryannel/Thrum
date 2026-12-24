@@ -103,6 +103,7 @@ impl GovernorBrowser {
                 "time_ms": sample.observation.as_secs_f64() * 1000.0,
                 "scale": quality.state.scale.percent(),
                 "tier": quality.state.tier,
+                "refreshes": quality.state.refreshes,
                 "reason": format!("{:?}", quality.state.reason),
                 "source": quality.source.map(|source| format!("{source:?}")),
                 "budget_ms": quality.budget.as_secs_f64() * 1000.0,

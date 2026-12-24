@@ -152,7 +152,7 @@ impl LampShadows {
             value: 8,
             range: 1..=u32::try_from(MAPS).expect("a small count"),
             invalidation: QualityInvalidation::None,
-            governor_steps: None,
+            governor_steps: Some([8, 4, 2]),
         }])
         .expect("valid lamp shadow control");
         let stage = wgpu::ShaderStages::COMPUTE;

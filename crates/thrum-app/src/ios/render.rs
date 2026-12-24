@@ -81,6 +81,10 @@ pub(super) type FrameRequest = crate::frame::FrameRequest<FrameAdmission>;
 pub(super) struct FrameAdmission {
     /// The shell permits drawable acquisition (its view is shown).
     pub(super) present: bool,
+    /// The screen's refresh and the phone's heat.
+    pub(super) display: thrum_render::governor::DisplayRecord,
+    /// How often the screen has asked for a picture.
+    pub(super) display_tick: u64,
     /// Qualification only: hold an acquired drawable inside the lease section.
     pub(super) stall: Option<(StallPoint, Duration)>,
     #[cfg(feature = "interface")]
@@ -782,6 +786,9 @@ impl<G: MobileGame> Owner<G> {
         )
         .map_err(|error| FrameError::Scene(error.to_string()))?;
         gpu.host.set_presentation_lead(lead.duration);
+        gpu.host.governor_display(request.platform.display, false);
+        gpu.host
+            .governor_display_tick(now, request.platform.display_tick);
         let mut reply = frame_reply(request, gpu.watch.generation, lead.status);
         let bits = u32::try_from(self.signals.headroom.load(Ordering::Acquire)).unwrap_or_default();
         reply.platform.headroom = f32::from_bits(bits).max(1.0);
@@ -862,6 +869,10 @@ impl<G: MobileGame> Owner<G> {
                 reply.platform.readback = None;
             }
         }
+        if reply.platform.status == SurfaceStatus::Presented {
+            gpu.host.governor_present_called();
+        }
+        super::PICTURE_REFRESHES.store(gpu.host.governor_refreshes(), Ordering::Release);
         for slot in reply.samples.iter_mut().filter(|slot| slot.is_none()) {
             *slot = gpu.host.poll_completed()?;
             if slot.is_none() {

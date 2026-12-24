@@ -35,7 +35,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                     &[
                         Flag::taking(
                             "--template",
-                            "2d|platformer|top-down|3d|first-person|multiplayer",
+                            "2d|platformer|top-down|3d|3d-empty|first-person|multiplayer",
                             "What to start from (default 2d)",
                         ),
                         FORMAT,
@@ -44,7 +44,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                 &[],
                 &[(
                     0,
-                    "thrum new <folder> [--template 2d|platformer|top-down|3d|first-person|multiplayer]",
+                    "thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-person|multiplayer]",
                 )],
             ),
         ),
@@ -117,9 +117,17 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
             CliEntry::builtin(
                 BuiltinCli::Check,
                 "Check the game's rules and art without running it.",
-                &[FORMAT],
+                const {
+                    &[
+                        Flag::new(
+                            "--cook",
+                            "First cook new and changed assets and write their names into src/art.rs",
+                        ),
+                        FORMAT,
+                    ]
+                },
                 &[],
-                &[(6, "thrum check [--message-format text|json]")],
+                &[(6, "thrum check [--cook] [--message-format text|json]")],
             ),
         ),
         (

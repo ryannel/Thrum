@@ -18,31 +18,42 @@ use thrum_render::{
     contribution::{SecondaryViewRequest, ViewAir, ViewClipPlane},
 };
 
-#[test]
-fn a_cooked_view_matches_the_ordinary_camera_on_each_draw_path() {
-    let Some(thrum_test_support::Opened {
+fn open() -> Option<(wgpu::Device, wgpu::Queue, DeviceCapabilities)> {
+    let thrum_test_support::Opened {
         gpu, device, queue, ..
-    }) = thrum_test_support::open(
+    } = thrum_test_support::open(
         "cooked secondary view",
         Some(wgpu::Backend::Metal),
         thrum_test_support::Profile::Portable,
         &thrum_test_support::Restriction::default(),
-    )
-    else {
+    )?;
+    let caps = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
+    Some((device, queue, caps))
+}
+
+#[test]
+fn a_cooked_view_matches_the_ordinary_camera_drawn_indirectly() {
+    let Some((device, queue, caps)) = open() else {
         return;
     };
-    let native = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
-    for (caps, path) in [
-        (native.clone(), CookedDrawPath::Indirect),
-        (
-            native.clone().without_indirect_execution(),
-            CookedDrawPath::Direct,
-        ),
-    ] {
-        prove_path(&device, &queue, &caps, path);
-    }
-    // VEGETATION WP9: foliage keeps both faces smoothly lit through edge-on, on this device.
-    two_sided::both_faces_stay_lit_through_edge_on(&native, &queue);
+    prove_path(&device, &queue, &caps, CookedDrawPath::Indirect);
+}
+
+#[test]
+fn a_cooked_view_matches_the_ordinary_camera_drawn_directly() {
+    let Some((device, queue, caps)) = open() else {
+        return;
+    };
+    let caps = caps.without_indirect_execution();
+    prove_path(&device, &queue, &caps, CookedDrawPath::Direct);
+}
+
+#[test]
+fn foliage_keeps_both_faces_lit_through_edge_on() {
+    let Some((_, queue, caps)) = open() else {
+        return;
+    };
+    two_sided::both_faces_stay_lit_through_edge_on(&caps, &queue);
 }
 
 fn prove_path(

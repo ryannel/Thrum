@@ -27,6 +27,7 @@ mod pictures;
 mod quick;
 mod script_suites;
 mod selection;
+mod shader_cache;
 mod slow_tests;
 
 pub(crate) type TaskResult = Result<(), Box<dyn Error>>;
@@ -345,6 +346,13 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         } else {
             Err("game command failed".into())
         };
+    }
+    // What scripts/shader_cache.sh runs, from the folder of the test's package.
+    #[cfg(unix)]
+    if let [command, test @ ..] = args.as_slice()
+        && command == "shader-cache"
+    {
+        return Err(shader_cache::run(test).into());
     }
     // Locate the checkout at runtime; no build-machine path is embedded in the tool.
     let root = env::current_dir()?;

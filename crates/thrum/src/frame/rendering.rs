@@ -7,8 +7,8 @@ use crate::Light3d;
 /// [`Game::look`](crate::Game::look) to turn a part off or up. Each device draws what it can: the
 /// `status` tool of `thrum mcp` says what was asked for, what was chosen and why.
 ///
-/// Every part together costs about 10 to 16 milliseconds of an M3 Max's graphics time for each
-/// picture at 1920 by 1080, and [`Look::plain`] 4 to 6. Each part below says its share of that.
+/// Every part together costs about 9 to 14 milliseconds of an M3 Max's graphics time for each
+/// picture at 1920 by 1080, and [`Look::plain`] 3 to 5. Each part below says its share of that.
 ///
 /// ```
 /// use thrum::prelude::*;
@@ -19,6 +19,7 @@ use crate::Light3d;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     pub(crate) edges: Edges,
+    pub(crate) gives_way: [Option<GivesWay>; GivesWay::STANDARD.len()],
     pub(crate) contact: Contact,
     pub(crate) bounce: bool,
     pub(crate) reflections: bool,
@@ -41,15 +42,16 @@ pub enum Edges {
     /// let _pixels = thrum::Look::standard().edges(thrum::Edges::Rough);
     /// ```
     Rough,
-    /// Smooth edges, rebuilt from several pictures. On a Mac the picture is drawn smaller than the
-    /// window when it must be, to hold the display's rate.
+    /// Smooth edges, rebuilt from several pictures. The picture gives way when it must, to hold the
+    /// display's rate: see [`Look::gives_way`].
     ///
     /// ```
     /// assert_eq!(thrum::Edges::default(), thrum::Edges::Smooth);
     /// ```
     #[default]
     Smooth,
-    /// Smooth edges, always drawn at the window's own size.
+    /// Smooth edges, always drawn at the window's own size and with everything on, however late the
+    /// pictures come.
     ///
     /// ```
     /// let _sharp = thrum::Look::standard().edges(thrum::Edges::Full);
@@ -87,6 +89,65 @@ pub enum Contact {
     Traced,
 }
 
+/// A part of the picture that can give way when a device cannot draw it in time: see
+/// [`Look::gives_way`].
+///
+/// ```
+/// use thrum::GivesWay;
+/// assert_eq!(GivesWay::STANDARD[0], GivesWay::Size);
+/// ```
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GivesWay {
+    /// The size the picture is drawn at before it is rebuilt at the window's. It goes down in steps
+    /// of 85, 75 and 67 parts of a hundred in each direction, and never lower.
+    ///
+    /// ```
+    /// let _sharp = thrum::Look::standard().gives_way(&[thrum::GivesWay::Air]);
+    /// ```
+    Size,
+    /// How often the sky's light and the haze are worked out again.
+    ///
+    /// ```
+    /// let _haze = thrum::Look::standard().gives_way(&[thrum::GivesWay::Air]);
+    /// ```
+    Air,
+    /// How many lamps have their shadows traced again for each picture, so that the shadow of
+    /// something quick lags a little.
+    ///
+    /// ```
+    /// let _lag = thrum::Look::standard().gives_way(&[thrum::GivesWay::LampShadows]);
+    /// ```
+    LampShadows,
+    /// How finely contact shading is gathered.
+    ///
+    /// ```
+    /// let _coarse = thrum::Look::standard().gives_way(&[thrum::GivesWay::Contact]);
+    /// ```
+    Contact,
+    /// Reflections of what the camera sees: first those in rough surfaces, then all of them.
+    ///
+    /// ```
+    /// let _dull = thrum::Look::standard().gives_way(&[thrum::GivesWay::Reflections]);
+    /// ```
+    Reflections,
+}
+
+impl GivesWay {
+    /// The order of a look that names none. What a player notices least goes first.
+    ///
+    /// ```
+    /// use thrum::GivesWay;
+    /// assert_eq!(GivesWay::STANDARD.last(), Some(&GivesWay::Reflections));
+    /// ```
+    pub const STANDARD: [Self; 5] = [
+        Self::Size,
+        Self::Air,
+        Self::LampShadows,
+        Self::Contact,
+        Self::Reflections,
+    ];
+}
+
 impl Default for Look {
     fn default() -> Self {
         Self::standard()
@@ -103,6 +164,7 @@ impl Look {
     pub const fn standard() -> Self {
         Self {
             edges: Edges::Smooth,
+            gives_way: order(&GivesWay::STANDARD),
             contact: Contact::Screen,
             bounce: true,
             reflections: true,
@@ -123,6 +185,7 @@ impl Look {
     pub const fn plain() -> Self {
         Self {
             edges: Edges::Rough,
+            gives_way: order(&GivesWay::STANDARD),
             contact: Contact::Off,
             bounce: false,
             reflections: false,
@@ -141,6 +204,32 @@ impl Look {
     #[must_use]
     pub const fn edges(mut self, edges: Edges) -> Self {
         self.edges = edges;
+        self
+    }
+
+    /// Say what gives way, first to last, when a device cannot draw the picture in time. A part that
+    /// is not named never does.
+    ///
+    /// Smooth edges hold the display's rate this way by themselves: up to 120 pictures a second on
+    /// a Mac or an iPhone whose screen shows them, and the screen's rate in a browser. Each part
+    /// goes as far as it can before the next one starts, and comes back when there is room. Only
+    /// what the graphics chip is late with gives way, because a plainer picture does nothing for
+    /// rules that take too long. When nothing is left to give, a fast screen shows every second
+    /// picture, evenly. The `status` tool of `thrum mcp` says what gave way and why.
+    ///
+    /// ```
+    /// use thrum::{GivesWay, Look};
+    /// // A mirror maze: keep its reflections, whatever it takes.
+    /// let _maze = Look::standard().gives_way(&[
+    ///     GivesWay::Air,
+    ///     GivesWay::Contact,
+    ///     GivesWay::LampShadows,
+    ///     GivesWay::Size,
+    /// ]);
+    /// ```
+    #[must_use]
+    pub const fn gives_way(mut self, parts: &[GivesWay]) -> Self {
+        self.gives_way = order(parts);
         self
     }
 
@@ -170,7 +259,7 @@ impl Look {
     }
 
     /// Show what the camera sees in smooth surfaces. Without it they show only the sky. It costs
-    /// about 0.5 to 3 milliseconds, more where much of the floor is smooth.
+    /// about 0.5 to 2.5 milliseconds, more where much of the floor is smooth.
     ///
     /// ```
     /// let _dull = thrum::Look::standard().reflections(false);
@@ -182,7 +271,7 @@ impl Look {
     }
 
     /// Let things cast shadows from a [`Light3d`]. It needs a device with rays; elsewhere a lamp
-    /// shines through what is in its way. It costs about 1 millisecond in a
+    /// shines through what is in its way. It costs about 0.6 milliseconds in a
     /// street of 12 lamps.
     ///
     /// ```
@@ -245,4 +334,23 @@ impl Look {
         };
         self
     }
+}
+
+/// The parts in the order they are first named.
+const fn order(parts: &[GivesWay]) -> [Option<GivesWay>; GivesWay::STANDARD.len()] {
+    let mut order = [None; GivesWay::STANDARD.len()];
+    let mut held = 0;
+    let mut at = 0;
+    while at < parts.len() {
+        let mut before = 0;
+        while before < at && parts[before] as u8 != parts[at] as u8 {
+            before += 1;
+        }
+        if before == at {
+            order[held] = Some(parts[at]);
+            held += 1;
+        }
+        at += 1;
+    }
+    order
 }

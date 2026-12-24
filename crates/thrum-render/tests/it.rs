@@ -35,6 +35,7 @@ mod frame_error_kinds;
 mod generation_transition;
 #[cfg(feature = "creation-counters")]
 mod governor_knobs;
+mod governor_load;
 mod governor_policy;
 #[cfg(feature = "creation-counters")]
 mod governor_transition;

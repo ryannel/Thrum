@@ -1,4 +1,5 @@
 mod catalog;
+pub(crate) mod hands;
 
 use super::recording::DevEdit;
 use std::collections::{BTreeMap, HashMap};
@@ -21,6 +22,8 @@ use crate::{
 };
 
 const MAX_PENDING_ACTIONS: usize = 1024;
+/// The most ticks one request runs.
+const MOST_TICKS: u32 = 120;
 
 #[cfg(feature = "multiplayer")]
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -76,10 +79,7 @@ impl Default for MatchNetworkState {
 
 enum Reply {
     Now(Value),
-    #[cfg(any(
-        feature = "multiplayer",
-        all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
-    ))]
+    /// The host, or a later picture, answers.
     Defer,
 }
 
@@ -173,10 +173,6 @@ impl TestGame {
                 Ok(Reply::Now(result)) => {
                     json!({"id": id, "tick": self.runtime.tick(), "result": result})
                 }
-                #[cfg(any(
-                    feature = "multiplayer",
-                    all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
-                ))]
                 Ok(Reply::Defer) => continue,
                 Err(error) => {
                     json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()})
@@ -193,6 +189,7 @@ impl TestGame {
         link.flush();
         if link.closed() {
             let link = self.dev_link.take().expect("attached tool");
+            self.screen.tool_hold = None;
             for hold in link.actions {
                 if hold.epoch.is_some() && self.authority.state.roster.get(hold.player).is_some() {
                     self.sampler
@@ -209,7 +206,10 @@ impl TestGame {
     }
 
     /// Answer a request that was left for the host.
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(super) fn dev_answer(&mut self, id: u64, result: Result<Value>) {
         let tick = self.runtime.tick();
         if let Some(link) = &mut self.dev_link {
@@ -278,10 +278,10 @@ impl TestGame {
                 "a picture can step ticks only in a solo game",
             ));
         }
-        if step > 120 {
+        if step > MOST_TICKS {
             return Err(Error::invalid(
                 "dev picture",
-                "a picture steps at most 120 ticks",
+                format!("a picture steps at most {MOST_TICKS} ticks"),
             ));
         }
         Ok(())
@@ -1003,6 +1003,9 @@ impl TestGame {
                 }
                 Ok(Reply::Now(Value::Null))
             }
+            Request::Screen { hand } => {
+                Ok(self.ask_hands(id, hand)?.map_or(Reply::Defer, Reply::Now))
+            }
             Request::Input { action } => self.queue_dev_action(action).map(Reply::Now),
             Request::Pause => self.dev_pause().map(|()| Reply::Now(Value::Null)),
             Request::Resume => self.dev_resume().map(|()| Reply::Now(Value::Null)),
@@ -1046,15 +1049,14 @@ impl TestGame {
             }
             return Ok(());
         }
-        if self.authority.state.paused() {
-            self.inputs
-                .pause
-                .retain(|request| request.ask != crate::runtime::PauseAsk::Switch(false));
-        } else {
-            self.pause();
-            self.step()?;
+        self.inputs
+            .pause
+            .retain(|request| request.ask != crate::runtime::PauseAsk::Switch(false));
+        if self.screen.tool_hold.is_none() {
+            let switch = self.authority.state.pause.as_ref();
+            self.screen.tool_hold = Some(switch.is_some_and(|pause| pause.by.is_some()));
         }
-        Ok(())
+        self.keep_tool_hold()
     }
 
     fn dev_resume(&mut self) -> Result {
@@ -1066,13 +1068,14 @@ impl TestGame {
             }
             return Ok(());
         }
-        if self.authority.state.paused() {
+        // A game that paused itself under the tool's hold stays as a player would find it.
+        if self.screen.tool_hold.take() != Some(true) && self.authority.state.paused() {
             self.unpause();
         }
         Ok(())
     }
 
-    fn dev_step(&mut self, ticks: u32) -> Result {
+    pub(super) fn dev_step(&mut self, ticks: u32) -> Result {
         #[cfg(feature = "multiplayer")]
         if !matches!(self.dev_access, Access::Solo) {
             return Err(Error::invalid(
@@ -1080,15 +1083,16 @@ impl TestGame {
                 "stepping ticks is not supported in a match",
             ));
         }
-        if ticks > 120 {
+        if ticks > MOST_TICKS {
             return Err(Error::invalid(
                 "dev step",
-                "step at most 120 ticks at a time",
+                format!("step at most {MOST_TICKS} ticks at a time"),
             ));
         }
         for _ in 0..ticks {
             self.inputs.time_step = self.authority.state.paused() && self.inputs.pause.is_empty();
             self.step()?;
+            self.keep_tool_hold()?;
         }
         Ok(())
     }
@@ -1126,7 +1130,13 @@ impl TestGame {
         if let Some(output) = &mut speaker.output {
             let mut status = status;
             let heard = output.heard();
-            status["output"] = json!(if heard.playing { "playing" } else { "silent" });
+            status["output"] = json!(if output.is_unheard() {
+                "muted"
+            } else if heard.playing {
+                "playing"
+            } else {
+                "silent"
+            });
             status["loops"] =
                 json!({"in_range": heard.loops_in_range, "sounding": heard.voiced_emitters});
             return status;
@@ -1192,6 +1202,7 @@ impl TestGame {
             status["look"] = json!({
                 "parts": parts,
                 "lamps": {"shown": lamps.lit, "left_out": lamps.dropped, "most": self.look.lamps},
+                "rate": self.dev_link.as_ref().and_then(|link| link.rate.as_ref()),
             });
         }
         if let Some(adapter) = self

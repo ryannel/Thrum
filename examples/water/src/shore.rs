@@ -578,25 +578,50 @@ fn prepare_waves(
             section: if site.reef() {
                 reef_section(map.bed(), &spectrum)?
             } else {
-                thrum_water_model::BreakerSection::from_beach(
-                    map.bed(),
-                    0.0,
-                    [80.0, 0.0],
-                    [3.0, 0.0],
-                    spectrum.long[0],
-                    thrum_water_model::RunupProfile {
-                        inland: 16.,
-                        half_width: bed::HALF_COAST as f64,
-                        drag: 0.005,
-                    },
-                )
-                .map_err(|e| format!("{e:?}"))?
+                beach_section(map.bed(), spectrum.long[0])?
             },
             ..Default::default()
         })
         .map_err(|e| format!("{e:?}"))?;
     }
     Ok(spectrum)
+}
+
+/// The surf's run up the strand, which takes seconds to solve. Every weather over the same coast has the
+/// same one, so the last answer is kept.
+fn beach_section(
+    bed: &Bed,
+    wave: thrum_sea_model::Component,
+) -> Result<thrum_water_model::BreakerSection, Box<dyn Error>> {
+    type Solved = (
+        Bed,
+        thrum_sea_model::Component,
+        thrum_water_model::BreakerSection,
+    );
+    static LAST: Mutex<Option<Solved>> = Mutex::new(None);
+
+    let mut last = LAST.lock().map_err(|_| "surf solve")?;
+    if let Some((strand, swell, section)) = &*last
+        && strand == bed
+        && *swell == wave
+    {
+        return Ok(section.clone());
+    }
+    let section = thrum_water_model::BreakerSection::from_beach(
+        bed,
+        0.0,
+        [80.0, 0.0],
+        [3.0, 0.0],
+        wave,
+        thrum_water_model::RunupProfile {
+            inland: 16.,
+            half_width: bed::HALF_COAST as f64,
+            drag: 0.005,
+        },
+    )
+    .map_err(|e| format!("{e:?}"))?;
+    *last = Some((bed.clone(), wave, section.clone()));
+    Ok(section)
 }
 
 fn walk_controls(

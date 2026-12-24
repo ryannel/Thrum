@@ -480,7 +480,7 @@ impl Pipelines {
                 }
                 Look::Model(parts) => {
                     if let Some(model) = drawer.model {
-                        model.draw(parts, pass, |pass, index, _| draw(pass, index));
+                        model.draw_apart(parts, pass, draw);
                     }
                 }
             }

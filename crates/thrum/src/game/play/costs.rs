@@ -21,6 +21,11 @@ pub(super) fn row(frame: &FrameSample) -> serde_json::Value {
         "upload_cpu_ns": frame.upload_cpu.as_nanos(),
         "encode_cpu_ns": frame.encode_cpu.as_nanos(),
         "frame_cpu_ns": frame.wall.as_nanos(),
+        "tick_cpu_ns": frame.tick_cpu.as_nanos(),
+        "solids": frame.camera_culling.map(|counts| serde_json::json!({
+            "held": counts.active, "drawn": counts.drawn,
+            "casters": counts.casters, "sun_layers": counts.sun_layers,
+        })),
         "sprite_gpu_ns": timing.and_then(|timing| timing.get("sprites")),
         "light_gpu_ns": timing.and_then(|timing| timing.get("sprite lights")),
         "frame_gpu_ns": timing.and_then(SceneGpuTimings::timed_pass_span_nanoseconds),
@@ -29,6 +34,18 @@ pub(super) fn row(frame: &FrameSample) -> serde_json::Value {
                 .passes()
                 .iter()
                 .map(|pass| (pass.name.to_string(), pass.nanoseconds.into()))
+                .collect::<serde_json::Map<_, _>>()
+        }),
+        // Passes overlap on a tile GPU, so their times add up to more than the frame's. Where each
+        // began and ended says what the frame waited for.
+        "pass_from_to_ns": timing.map(|timing| {
+            timing
+                .passes()
+                .iter()
+                .zip(timing.pass_endpoints())
+                .map(|(pass, at)| {
+                    (pass.name.to_string(), serde_json::json!([at.begin, at.end]))
+                })
                 .collect::<serde_json::Map<_, _>>()
         }),
         "timing_submission": timing

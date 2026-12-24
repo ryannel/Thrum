@@ -56,6 +56,11 @@ depth, a larger value is nearer.
 To light with the sky, take `SceneSurface::environment_products()`. Its WGSL declares group 0, so move it to a free group.
 Its values are not exposed yet: apply `environment_storage_scale()` once, to the finished colour.
 
+If you draw from indirect records, keep every range in them inside its buffers yourself, on the processor or by how the
+shader that writes them is made. A finished build on an Apple device has none of wgpu's checks of indirect draws, for your
+effect as for the engine ([why](plans/CULLING/DESIGN.md#the-mode-is-chosen-per-scene-by-measurement)). A build with debug
+assertions keeps them, so run it before you ship.
+
 ## Move smoothly between ticks
 
 `EffectTime` carries the newest committed tick, `alpha` and `display_phase`. Both fractions count from the tick before it.

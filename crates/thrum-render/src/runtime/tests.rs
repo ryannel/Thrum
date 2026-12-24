@@ -55,6 +55,8 @@ pub(super) fn sample(tick: u64) -> FrameSample {
         encode_cpu: Duration::ZERO,
         wall: Duration::ZERO,
         render_cpu: Duration::ZERO,
+        surface_wait: Duration::ZERO,
+        world_threaded: false,
         gpu_pass_ns: None,
         gpu_present_ns: None,
         gpu_contribution_ns: None,
