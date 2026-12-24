@@ -781,6 +781,8 @@ pub(crate) struct GraphDepthAttachment<'a> {
     pub(crate) range: Range<u64>,
     pub(crate) view: &'a wgpu::TextureView,
     pub(crate) clear: f32,
+    /// This recording draws all of a range that the graph loads, so it clears it instead.
+    pub(crate) renewed: bool,
 }
 
 impl CompiledPass {
@@ -907,13 +909,16 @@ impl CompiledPass {
                 let depth_ops = if read_only {
                     None
                 } else {
-                    let Some(ops) = self.attachment_ops(
+                    let Some(mut ops) = self.attachment_ops(
                         attachment.resource,
                         attachment.range,
                         attachment.clear,
                     ) else {
                         return Ok(None);
                     };
+                    if attachment.renewed {
+                        ops.load = wgpu::LoadOp::Clear(attachment.clear);
+                    }
                     Some(ops)
                 };
                 Some(wgpu::RenderPassDepthStencilAttachment {

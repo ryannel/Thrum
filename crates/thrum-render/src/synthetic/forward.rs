@@ -200,6 +200,7 @@ impl PreparedSynthetic {
             range: 0..1,
             view: target.forward_depth_for(observing_depth),
             clear: 0.0,
+            renewed: false,
         });
         let pass = compiled.begin_render_with_owners(
             encoder,
@@ -260,6 +261,7 @@ impl PreparedSynthetic {
             range: 0..1,
             view: target.forward_depth_for(true),
             clear: 0.0,
+            renewed: false,
         });
         let pass =
             compiled.begin_render(encoder, colour, depth, self.key.device_generation, timings)?;

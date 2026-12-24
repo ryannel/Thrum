@@ -104,6 +104,7 @@ thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	ig
 thrum-engine	game::play::hosted::attached_tests::parts_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::culling_tests::solids_out_of_sight_are_not_drawn	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::a_storm_closes_the_sky_on_metal	ignored:workspace
+thrum-engine	game::play::hosted::draw_shapes_tests::cards_get_the_light_of_the_sky_above_them_on_metal	ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_scenes_3d_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_shapes_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::drawn3d::tests::a_mark_in_the_floors_own_colour_vanishes_in_a_lamplit_room	feature:thrum-engine:multiplayer,dev, workspace
@@ -113,6 +114,7 @@ thrum-engine	game::play::hosted::particle_effects_tests::particle_effects_on_met
 thrum-engine	game::play::hosted::sprite_looks_tests::sprite_looks_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-land-gpu::it	drawn_gpu::a_change_of_level_does_not_show	workspace
 thrum-land-gpu::it	drawn_gpu::ground_that_comes_late_has_no_hole	workspace
+thrum-land-gpu::it	drawn_gpu::the_ground_keeps_no_shade_from_where_it_lay_before	workspace
 thrum-render	atmosphere::gpu::tests::aerial::aerial_storage_matches_float32_transport_and_consumer_units	feature:thrum-render:creation-counters, workspace
 thrum-render	atmosphere::gpu::tests::aerial::finite_night_radiance_survives_the_aerial_composite	feature:thrum-render:creation-counters, workspace
 thrum-render	atmosphere::gpu::tests::aerial_ground::above_ground_bytes_preserved	feature:thrum-render:creation-counters, workspace
@@ -287,6 +289,7 @@ thrum-render	synthetic::shadow::tests::horizon::a_below_horizontal_sun_is_partia
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_behind_camera_caster_shadows_a_visible_receiver	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_far_penumbra_and_near_contact_use_different_maps	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_handover_keeps_wide_casters_and_fades_fine_only_casters	feature:thrum-render:creation-counters, workspace
+thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_kept_maps_match_a_cold_frame	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_live_view_and_sun_match_a_cold_frame	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_low_sun_reach_is_radial_and_fades_to_height_map	feature:thrum-render:creation-counters, workspace
 thrum-render	synthetic::shadow::tests::nested::sun_cascades_gpu_review_cactus_uses_width_in_every_drawing	feature:thrum-render:creation-counters, workspace

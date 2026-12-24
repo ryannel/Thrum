@@ -52,6 +52,22 @@ pub(super) fn records(
             Ok((record, _)) => records.push(record),
             Err(CookError::Io(error)) => return Err(error.into()),
             Err(error) => {
+                if let CookError::Figure {
+                    file,
+                    place: [line, column],
+                    reason,
+                    remedy,
+                } = error
+                {
+                    return Ok(Err(Diagnostic {
+                        code: "T0625",
+                        file: file.display().to_string(),
+                        line,
+                        column,
+                        message: reason,
+                        suggested_fix: Some(remedy),
+                    }));
+                }
                 let (told, fix) = match &error {
                     CookError::MeshImport { source, .. } => (source.to_string(), EXPORT),
                     CookError::Unreadable { reason, remedy } => (reason.clone(), *remedy),
@@ -91,8 +107,13 @@ pub(crate) fn listed(
     let Ok((record, model)) = record(root, &name, path) else {
         return Ok(None);
     };
-    let buffers = model.buffers.iter().map(|path| root.join(path)).collect();
-    Ok(Some((record.to_string(), buffers)))
+    let mut files: Vec<_> = model.buffers.iter().map(|path| root.join(path)).collect();
+    // A model may come to be told how it walks.
+    let told = crate::figure::file::path(path);
+    if !files.contains(&told) {
+        files.push(told);
+    }
+    Ok(Some((record.to_string(), files)))
 }
 
 fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookError> {
@@ -100,7 +121,7 @@ fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookEr
     let (model, size, gaits, cloths) = guarded(|| {
         let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
         let size = crate::mesh::measure(path, &model)?;
-        let gaits = crate::rig::gaits(path, &model.clips)?;
+        let gaits = crate::rig::gaits(path, &model)?;
         let cloths = crate::rig::found_cloths(path, &model)?;
         Ok((model, size, gaits, cloths))
     })?;

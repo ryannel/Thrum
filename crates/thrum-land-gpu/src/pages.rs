@@ -5,6 +5,7 @@ use thrum_land::{Land, Page, PageKey, Paint};
 use thrum_render::contribution::ShadowBounds;
 
 use crate::{
+    casts::Lying,
     maker::Want,
     select::{Cone, Eye, PATCH, Patch, RING, Selection, select},
 };
@@ -38,6 +39,8 @@ struct Held {
     used: u64,
     /// The lowest and highest ground in each quarter.
     ranges: [[f32; 2]; 4],
+    /// The most height a vertex of each quarter gains or loses as it slides.
+    slides: [f32; 4],
 }
 
 impl Held {
@@ -89,6 +92,8 @@ pub(crate) struct Drawn {
     pub(crate) squares: Vec<(Square, ShadowBounds)>,
     /// The walls down from the land's edge. They close it, so a low Sun does not shine in under it.
     pub(crate) walls: Vec<(Square, ShadowBounds)>,
+    /// The same patches as the maps of the Sun are told of them.
+    pub(crate) lying: Vec<Lying>,
 }
 
 pub(crate) struct Pages {
@@ -253,6 +258,7 @@ impl Pages {
                 },
                 used: self.frame,
                 ranges: quarters(&page.heights),
+                slides: slides(&page.heights),
             },
         );
         Some(Send {
@@ -355,6 +361,7 @@ impl Pages {
         self.frame += 1;
         out.squares.clear();
         out.walls.clear();
+        out.lying.clear();
         self.want(eye, &mut out.selection);
         let root = PageKey {
             level: self.top,
@@ -432,6 +439,11 @@ impl Pages {
                 continue;
             };
             out.squares.push((square, bounds));
+            let mut lying = Lying {
+                patch: *patch,
+                bounds,
+                slides: self.slides(patch),
+            };
             for side in self.ends(patch) {
                 let mut wall = square;
                 wall.picture[3] = side;
@@ -439,7 +451,9 @@ impl Pages {
                 let foot = [foot[0], floor, foot[1]];
                 let down = ShadowBounds::new(foot, foot).map_or(bounds, |foot| foot.union(bounds));
                 out.walls.push((wall, down));
+                lying.bounds = down;
             }
+            out.lying.push(lying);
         }
     }
 
@@ -519,14 +533,26 @@ impl Pages {
             .extend(soft.into_iter().map(|(_, key)| Want { key, density }));
     }
 
+    /// How far a vertex of a patch slides in all, at the most, in metres.
+    fn slides(&self, patch: &Patch) -> f32 {
+        if patch.level == self.top {
+            return 0.0;
+        }
+        let height = self
+            .held
+            .get(&patch.page())
+            .map_or(f32::INFINITY, |held| held.slides[quarter(patch)]);
+        // One cell of its own along the ground, corner to corner at the most.
+        let along = std::f32::consts::SQRT_2 * float(self.land.cell()) * whole(1 << patch.level);
+        along.hypot(height)
+    }
+
     fn square(&self, patch: &Patch) -> Option<(Square, ShadowBounds)> {
         let key = patch.page();
         let held = self.held.get(&key)?;
         let over = self.held.get(&key.above()).filter(|_| key.level < self.top);
         let corner = key.corner();
-        let quarter =
-            usize::from(patch.corner[0] > corner[0]) + 2 * usize::from(patch.corner[1] > corner[1]);
-        let [low, high] = held.ranges[quarter];
+        let [low, high] = held.ranges[quarter(patch)];
         // A slid vertex stands on one that is a cell of the patch before it.
         let side = PATCH << patch.level;
         let bounds = ShadowBounds::new(
@@ -589,6 +615,25 @@ impl Pages {
 
 pub(crate) fn float(value: thrum_land::Number) -> f32 {
     f32::from_bits(value.to_bits())
+}
+
+/// Which quarter of its page a patch is.
+fn quarter(patch: &Patch) -> usize {
+    let corner = patch.page().corner();
+    usize::from(patch.corner[0] > corner[0]) + 2 * usize::from(patch.corner[1] > corner[1])
+}
+
+/// The most height between an odd vertex and the even one it slides onto, in each quarter of a page
+/// with its edges.
+fn slides(heights: &[f32]) -> [f32; 4] {
+    let side = usize::try_from(Page::SIDE).unwrap_or(0);
+    let [patch, edge] = [PATCH, Page::EDGE].map(|cells| cells.unsigned_abs() as usize);
+    std::array::from_fn(|quarter| {
+        let along = |high: usize| (0..=patch).map(move |at| edge + high * patch + at);
+        let rows = along(quarter >> 1).flat_map(|z| along(quarter & 1).map(move |x| (x, z)));
+        rows.map(|(x, z)| (heights[z * side + x] - heights[(z & !1) * side + (x & !1)]).abs())
+            .fold(0.0, f32::max)
+    })
 }
 
 /// The lowest and highest height in each quarter of a page, its edges and one row beyond included.

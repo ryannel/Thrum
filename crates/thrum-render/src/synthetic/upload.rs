@@ -70,7 +70,6 @@ pub(super) struct InstanceUpload {
     buffer: wgpu::Buffer,
     packed: Vec<InstanceRecord>,
     staged: Vec<InstanceRecord>,
-    staged_shadow: Vec<bool>,
     staged_two_sided: Vec<bool>,
     valid_slots: Vec<u32>,
     dirty_physical: Vec<u32>,
@@ -83,8 +82,6 @@ pub(super) struct InstanceUpload {
     slot_to_physical: Vec<u32>,
     active_slots: Vec<bool>,
     active_count: u32,
-    shadow_clamped: Vec<bool>,
-    active_shadow_clamps: usize,
     two_sided: Vec<bool>,
     active_two_sided: usize,
 }
@@ -110,7 +107,6 @@ impl InstanceUpload {
         Self {
             buffer,
             staged: Vec::with_capacity(initial.rows.len()),
-            staged_shadow: Vec::with_capacity(count),
             staged_two_sided: Vec::with_capacity(count),
             packed: initial.rows,
             valid_slots: Vec::with_capacity(count),
@@ -123,8 +119,6 @@ impl InstanceUpload {
             slot_to_physical: initial.slot_to_physical,
             active_slots,
             active_count: initial.active_count,
-            shadow_clamped: vec![false; count],
-            active_shadow_clamps: 0,
             two_sided,
             active_two_sided,
         }
@@ -138,18 +132,6 @@ impl InstanceUpload {
         set_cast_widths(&mut self.packed, &self.physical_to_slot, boxes);
         if !self.packed.is_empty() {
             queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.packed));
-        }
-    }
-
-    pub(super) fn seed_shadow_clamps(
-        &mut self,
-        instances: &[InstanceRecord],
-        clamped: impl Fn(usize, &InstanceRecord) -> bool,
-    ) {
-        self.active_shadow_clamps = 0;
-        for (slot, (flag, instance)) in self.shadow_clamped.iter_mut().zip(instances).enumerate() {
-            *flag = clamped(slot, instance);
-            self.active_shadow_clamps += usize::from(*flag);
         }
     }
 
@@ -169,6 +151,11 @@ impl InstanceUpload {
             .zip(&self.packed)
     }
 
+    /// The rows as the device has them, and the one each slot holds.
+    pub(super) fn placed_rows(&self) -> (&[InstanceRecord], &[u32]) {
+        (&self.packed, &self.slot_to_physical)
+    }
+
     pub(super) fn two_sided_count(&self) -> usize {
         self.active_two_sided
     }
@@ -184,13 +171,11 @@ impl InstanceUpload {
         instances: &[InstanceRecord],
         changed_slots: &[u32],
         boxes: Option<&[super::CasterBox]>,
-        shadow_depth_clamped: impl Fn(usize, &InstanceRecord) -> bool,
     ) -> Result<InstanceUploadReport, RenderError> {
         if instances.len() != self.instance_count as usize {
             return Err(RenderError::InstanceCountMismatch);
         }
         self.staged.clear();
-        self.staged_shadow.clear();
         self.staged_two_sided.clear();
         self.valid_slots.clear();
         self.dirty_physical.clear();
@@ -210,9 +195,7 @@ impl InstanceUpload {
             let physical = self.slot_to_physical[index] as usize;
             set_cast_width(&mut record, super::caster_box(boxes, index).cast_width);
             if bytemuck::bytes_of(&self.packed[physical]) != bytemuck::bytes_of(&record) {
-                let clamped = shadow_depth_clamped(index, &instances[index]);
                 self.staged.push(record);
-                self.staged_shadow.push(clamped);
                 self.staged_two_sided
                     .push(instances[index].is_active() && needs_two_sided(&instances[index]));
                 self.valid_slots.push(slot);
@@ -223,7 +206,6 @@ impl InstanceUpload {
             return Ok(InstanceUploadReport {
                 changed_rows,
                 dropped_invalid,
-                clamped_shadow_casters: self.active_shadow_clamps,
                 writes: 0,
                 bytes: 0,
             });
@@ -276,12 +258,6 @@ impl InstanceUpload {
             );
             bytes += rows.len();
         }
-        for (&slot, &clamped) in self.valid_slots.iter().zip(&self.staged_shadow) {
-            let index = slot as usize;
-            self.active_shadow_clamps -= usize::from(self.shadow_clamped[index]);
-            self.active_shadow_clamps += usize::from(clamped);
-            self.shadow_clamped[index] = clamped;
-        }
         for (&slot, &two_sided) in self.valid_slots.iter().zip(&self.staged_two_sided) {
             let index = slot as usize;
             self.active_two_sided -= usize::from(self.two_sided[index]);
@@ -291,7 +267,6 @@ impl InstanceUpload {
         Ok(InstanceUploadReport {
             changed_rows,
             dropped_invalid,
-            clamped_shadow_casters: self.active_shadow_clamps,
             writes: self.runs.len(),
             bytes,
         })

@@ -724,12 +724,17 @@ impl WeatherMap {
     }
 }
 
+/// How far a ramp of the weather's coverage or kind has gone between two frames.
+pub(crate) fn control_change(previous: RowStamp, next: RowStamp) -> f64 {
+    (next.parameters.coverage - previous.parameters.coverage)
+        .abs()
+        .max((next.parameters.kind - previous.parameters.kind).abs())
+}
+
 pub(crate) fn ramp_row_age(previous: RowStamp, next: RowStamp, elapsed: f64) -> f64 {
     const RAMP_CONTROL_CHANGE: f64 = 0.00005;
 
-    let change = (next.parameters.coverage - previous.parameters.coverage)
-        .abs()
-        .max((next.parameters.kind - previous.parameters.kind).abs());
+    let change = control_change(previous, next);
     if change == 0.0 {
         return f64::INFINITY;
     }

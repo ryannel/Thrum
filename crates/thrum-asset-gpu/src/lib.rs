@@ -81,8 +81,9 @@ use web_time::Instant;
 
 use thrum_asset::{ContentHash, Ktx2Format, Profile, RemoteGeneration};
 use thrum_render::contribution::{
-    ContributionFrame, ContributionPasses, QualityError, QualityInvalidation, QualityKnob,
-    QualitySettings, SceneContribution, SceneSurface, SecondaryShadowCascade, ShadowBounds,
+    CasterChanges, ContributionFrame, ContributionPasses, QualityError, QualityInvalidation,
+    QualityKnob, QualitySettings, SceneContribution, SceneSurface, SecondaryShadowCascade,
+    ShadowBounds,
 };
 use thrum_render::solid::Solid;
 
@@ -2040,7 +2041,7 @@ fn offer_leases(
 impl CookedAssets {
     fn draw_sun_casters(
         &self,
-        cascade: Option<SecondaryShadowCascade>,
+        cascade: Option<&SecondaryShadowCascade>,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(live) = &self.live {
@@ -2199,7 +2200,7 @@ impl SceneContribution for CookedAssets {
     fn draw_secondary_shadow(
         &self,
         index: usize,
-        cascade: SecondaryShadowCascade,
+        cascade: &SecondaryShadowCascade,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(live) = &self.live
@@ -2650,11 +2651,24 @@ impl SceneContribution for CookedAssets {
             })
     }
 
+    fn caster_changes(&self, changes: &mut CasterChanges) {
+        let Some(live) = &self.live else { return };
+        let Some(bound) = live.drawn() else { return };
+        // A publication takes over in the picture that draws it for the first time.
+        if live.tentative.is_some_and(|tentative| tentative.swap) {
+            let before = live.current.as_ref();
+            let before = before.and_then(|(_, bound)| bound.as_deref());
+            bound.published_casters(before, changes);
+        } else {
+            bound.caster_changes(changes);
+        }
+    }
+
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
         self.draw_sun_casters(None, pass);
     }
 
-    fn draw_lamp_shadow(&self, face: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_lamp_shadow(&self, face: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         let Some(live) = &self.live else { return };
         let Some(bound) = live.drawn() else { return };
         let pipelines = live.draw_pipelines();
@@ -2667,7 +2681,7 @@ impl SceneContribution for CookedAssets {
         }
     }
 
-    fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_main_shadow(&self, cascade: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         self.draw_sun_casters(Some(cascade), pass);
     }
 

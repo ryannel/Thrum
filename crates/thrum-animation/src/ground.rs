@@ -35,6 +35,12 @@ pub struct GroundHit {
 pub trait Ground: Send + Sync {
     /// The first ground at or below height `top` under world `(x, z)`, or none.
     fn probe(&self, x: f32, z: f32, top: f32) -> Option<GroundHit>;
+
+    /// What that ground belongs to, by a number of the host's own: 0 for ground that never moves.
+    /// [`Body::ride`](crate::Body::ride) asks how each has moved.
+    fn surface(&self, _x: f32, _z: f32, _top: f32) -> u64 {
+        0
+    }
 }
 
 /// A shared ground, as a body holds it.

@@ -76,17 +76,49 @@ The walking rule says nothing to the figure. It sees where the body went and wha
 - **Give it weight in the rule.** `clamp_length(tick.dt() * 25)` lets the speed change by 25 metres a
   second each second. A body that goes from nothing to full speed in one tick looks light.
 - **Turn it as sharply as you like.** After `at.face(go)` the rules see the new direction at once,
-  and the picture turns as fast as a person could. Always face it the way it goes: a figure has no
-  sideways or backward walk yet.
+  and the picture turns as fast as a person could.
+- **Face it elsewhere to have it aim.** Leave `at.face(go)` out, or face what it aims at, and it steps
+  sideways and walks backwards.
 - **The picture never moves the body.** A clip that travels is played on the spot. So a figure moves
   the same in a match, in a replay and in a test, and none of its steps are saved or sent.
-- **Say what it stands on.** `Figure::new()` stands on everything in the level, and
-  `.on((GROUND, BRIDGE))` on up to four layers. It does not find the colliders of entities, so on a
-  lift that is an entity it hangs its legs as if it fell.
+- **Say what it stands on.** `Figure::new()` stands on the level and on every entity's collider except
+  sensors and other figures. `.on((GROUND, BRIDGE))` names up to four layers instead.
+- **Have a crowd if you want one.** A figure costs about 15 microseconds a picture on an M3 Max, and 200 of
+  them 3 milliseconds. In Chrome it is about twice that. A [cloak](cloth.md) costs more than ten figures.
 - **Change its size while it stands.** A new `scale` on the entity, or a new `Figure`, starts the body
   again from its idle. One that grows at every tick glides with its legs still.
 
-In the air the figure tucks its legs up, and its knees give as it lands. While a rule or a frame
+## Jump, ride and climb
+
+Your rule sends the body up, and the figure plays the clips for leaving the ground, falling and
+landing. If the model has none of them, it tucks its legs up, and its knees give as it lands.
+
+On a lift or a deck, a figure stands still and only what it walks over the deck counts as walking. Your rule
+still has to carry the body along, as [levels in 3D](levels3d.md) shows.
+
+A rule that has it on a ladder, a wall or a rope says so with `climbing`. The figure then plays its climb at
+the pace the body goes up or down, and looks for no ground:
+
+```rust
+use thrum::prelude::*;
+
+const RUNGS: Layer = Layer::new("rungs");
+
+fn climb(space: Space3d, mut climbers: Query<(&mut Transform3d, &mut Figure)>, tick: Tick) {
+    for (at, figure) in &mut climbers {
+        figure.climbing = space.within(at.position, 0.6).on(RUNGS).any();
+        if figure.climbing {
+            at.position.y += tick.dt() * num(1.2);
+        }
+    }
+}
+```
+
+Its hands and feet follow the clip and do not find the rungs. Set your rungs as far apart as the clip
+reaches; the template's person climbs 0.6 metres in one round of hers. For a model on two legs without a
+climb, the tool writes one, hand over hand, that goes up by 0.6 of the leg's length in a round.
+
+While a rule or a frame
 function [plays a clip](models.md#play-a-clip) on the model, that clip has the whole body; `model.rest()`
 gives the legs back.
 
@@ -101,11 +133,17 @@ figure walks with by name:
 |---|---|
 | Standing | `Idle` |
 | A gait | `Walk`, `Jog`, `Run`, `Sprint`, `Trot`, `Canter`, `Gallop`, each also with `Fwd` |
+| A gait backwards | The same with `Back`, `Backward` or `Backwards`. Without one it plays its walk in reverse. |
+| Leaving the ground | `Jump_Start` |
+| Falling | `Fall`, `Falling`, `Jump_Loop`, `Jump_Idle` |
+| Landing | `Land`, `Landing`, `Jump_Land`, `Jump_End` |
+| Climbing | `Climb`, `Climbing` |
 
 `Walking` counts as `Walk`. Capitals, `_Loop`, and an exporter's prefix such as `Armature|` do not
 matter. Of `Walk_A` and `Walk_B` it takes the first by letter. Any other word makes a clip of its own:
-`Walk_Formal` is not the walk. An idle and one gait are enough near that gait's own speed. A walk alone
-does not carry a run of 5 metres a second, whose feet then sink into slopes.
+`Walk_Formal` is not the walk. An idle and one gait are enough near that gait's own speed. Between gaits the
+figure takes longer or shorter steps, and takes them faster or slower. A walk alone does not carry a run of
+5 metres a second.
 
 The tool finds the legs by their bones, and the front of the model by the way its planted feet sweep, so
 the file may face any way. `art::person::RUN.pace()` is a gait's own speed in metres a second, so a rule
@@ -122,6 +160,55 @@ fn top_speed(hurt: bool) -> Num {
 ```
 
 A model that cannot walk stands still, and [T0624](errors.md) says once what it lacks.
+
+`thrum figure person` prints what the tool found, and `thrum figure` does so for every model that walks:
+
+```text
+person: 19 joints, 2 legs (thigh_l > shin_l > foot_l, thigh_r > shin_r > foot_r), neck and head neck, head
+clip        used as  seconds  speed    feet slide  note
+Idle        idle     4.00     -        0 mm
+Walk        gait     1.02     1.4 m/s  43 mm       foot_l slides at 0.49-0.66 s: it moves off before it lifts
+Run         gait     0.62     5.0 m/s  25 mm       foot_r slides at 0.46-0.52 s: it moves off before it lifts
+Jump_Start  jump     0.50     -        -
+```
+
+`feet slide` is how far a foot moves over the ground in the file itself while it is down. The figure holds
+each foot by its heel and its ball, so a few centimetres do not show.
+
+## Say which clip is which
+
+When the names say something else, write `person.figure.ron` beside `person.glb`. Leave out what the names
+already say:
+
+```ron
+Figure(
+    idle: "Breathing",
+    gaits: ["Stroll", "Hurry", "Dash"],
+    back: "Retreat",
+    jump: "Leap",
+    fall: "Airborne",
+    land: "Touchdown",
+    climb: "Ladder",
+)
+```
+
+A name that no clip has is [T0625](errors.md), with its line.
+
+## Borrow motion from another file
+
+Many packs keep their characters in some files and the motion in others. Name the files of motion, from the
+folder the `.figure.ron` is in:
+
+```ron
+Figure(motion: ["../motion/General.glb", "../motion/Movement.glb"], clips: ["PickUp"])
+```
+
+The figure takes from them the clips it walks with. `clips` lists what to ship besides, for a rule to play.
+A file named under `motion` is not made into a model of its own.
+
+Both files need the same skeleton: the same bones' names, hanging from the same bones and resting in the same
+pose. The two people may differ in size. With another skeleton the check stops with T0625 and the
+first bones that differ.
 
 ## Write the motion yourself
 
@@ -166,9 +253,11 @@ it came down and the `gap` between it and the ground, in metres.
 | It skates | The rule moves faster than the fastest gait can go. Compare your speed with `art::person::RUN.pace()`, and add a faster gait. |
 | It stands with bent knees | The capsule's foot is not at the entity. Add `.standing()` to the collider. |
 | It stands on something it should fall through | Say what it stands on: `Figure::new().on(GROUND)`. |
-| It hangs its legs on a lift or a crate | It stands only on what is in the level. |
-| A toe goes into the next step, or a heel hangs over an edge | A foot is placed by one point, its ankle, and not yet by its heel and toe. |
+| It hangs its legs on a lift or a crate | The collider is a sensor, or on a layer that `.on(..)` leaves out. |
+| It walks on the spot on a deck | The rule moves the body over the deck. Carry it by `space.motion_of(deck)`. |
+| It skates in one clip only | The clip does so in its file. `thrum figure person` says which foot and when. |
+| Its feet land on a small step half on, half off | A foot is held by two points, and stands on the one with ground under it. |
 | It glides while it grows | Each new `scale` starts its body again. Change it while the figure stands. |
 | It slides along with its legs still | A rule or a frame function plays a clip on its model. Call `model.rest()`. |
-| It goes backwards with its legs going forward | The rule does not face it the way it goes. Call `at.face(go)`. |
+| It walks backwards or sideways when it should turn | The rule does not face it the way it goes. Call `at.face(go)`. |
 | A distant one skates | Small in the picture, a figure plays its gait and does not place its feet. |

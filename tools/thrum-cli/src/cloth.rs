@@ -23,7 +23,7 @@ pub(crate) fn command() -> (&'static str, CliEntry) {
 }
 
 /// The model named, if one is.
-fn model(words: &[String]) -> Result<Option<String>, String> {
+pub(crate) fn model(words: &[String]) -> Result<Option<String>, String> {
     match crate::args::take_format(words.to_vec())?.as_slice() {
         [] => Ok(None),
         [name] if !name.starts_with('-') => Ok(Some(name.clone())),

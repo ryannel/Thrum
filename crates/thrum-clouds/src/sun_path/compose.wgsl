@@ -3,6 +3,8 @@
 @group(0) @binding(5) var middle_path:texture_2d_array<f32>;
 @group(0) @binding(6) var far_path:texture_2d_array<f32>;
 @group(0) @binding(7) var ground_field:texture_storage_2d<rgba16float,write>;
+// The light that the ground field let through when it was last written.
+@group(0) @binding(9) var<storage,read_write> held:array<f32>;
 struct Mapping {region:vec4<f32>,plane_drift:vec4<f32>,path_border:vec4<f32>,far_value:vec4<f32>,near:vec4<f32>,middle:vec4<f32>};
 @group(0) @binding(8) var<storage,read_write> mapping:Mapping;
 
@@ -28,6 +30,11 @@ fn ground(@builtin(global_invocation_id) id:vec3<u32>) {
     let point=m.xy+(vec2<f32>(local)+0.5)*m.z*p.physical.x/f32(half);
     var tau=0.0;
     if level==0u {tau=ground_tau(near_path,point,0u);}else if level==1u {tau=ground_tau(middle_path,point,1u);}else{tau=ground_tau(far_path,point,2u);}
+    // A turning sky moves in steps. The light goes from one to the next over the frames between them.
+    let slot=id.y*u32(p.origin.w)+id.x;let share=p.physical.y;
+    var light=exp(-tau);
+    if share<1.0 {light=mix(held[slot],light,share);tau=-log(max(light,1e-30));}
+    held[slot]=light;
     textureStore(ground_field,vec2<i32>(id.xy),vec4<f32>(tau,0.0,0.0,0.0));
 }
 var<workgroup> sums:array<f32,256>;

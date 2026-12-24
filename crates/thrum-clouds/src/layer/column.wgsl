@@ -6,7 +6,7 @@ var<private> cloud_march_arm: u32 = 0u;
 
 // Whether the attribution arm removes the source the ladder lists `n`th.
 fn cloud_march_removes(n: u32) -> bool {
-    return cloud_march_arm >= n && cloud_march_arm <= 4u;
+    return RUNTIME_CHOICES && cloud_march_arm >= n && cloud_march_arm <= 4u;
 }
 
 // Whether heaped density comes from the weather volume at this height,

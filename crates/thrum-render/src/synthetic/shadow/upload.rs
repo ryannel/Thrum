@@ -1,8 +1,9 @@
 //! Share the drawing layout and fitted caster matrices with contribution upload.
 use super::{
     FitInputs, FittedShadow, HEIGHT_LAYER, MAPS, Mat4, OUTLINE_EXTRA, RenderError,
-    SECONDARY_CASCADES, SECONDARY_LAYERS, SHADOW_HEIGHT_SIZE, SIZE, SecondaryShadowCascade,
-    ShadowPrepared, SyntheticView, Vec3, drawing_layers, layer_sample, outline_count,
+    SECONDARY_CASCADES, SECONDARY_LAYERS, SHADOW_HEIGHT_SIZE, SHADOW_REFRACTED_SIZE, SIZE,
+    SecondaryShadowCascade, ShadowPrepared, SyntheticView, Vec3, drawing_layers, layer_sample,
+    outline_count,
 };
 use crate::contribution::{SunLayerKey, SunLayers};
 use crate::shader_constants::{SUN_CASCADE_COUNT, SUN_OUTLINE_SAMPLES};
@@ -40,7 +41,7 @@ impl FittedShadow {
         for index in drawing_layers(count, outlines) {
             let index = index as usize;
             layers.push(
-                self.caster_volume(index),
+                &self.caster_volume(index),
                 if index == HEIGHT_LAYER {
                     SHADOW_HEIGHT_SIZE
                 } else {
@@ -49,7 +50,7 @@ impl FittedShadow {
             );
         }
         if cascades && let Some(view) = self.refracted_volume() {
-            layers.push(view, SHADOW_HEIGHT_SIZE);
+            layers.push(&view, SHADOW_REFRACTED_SIZE);
         }
         layers
     }
@@ -82,7 +83,7 @@ impl FitInputs {
                 let index = index as usize;
                 let view = fit.caster_view(index, SECONDARY_CASCADES as usize);
                 let matrix = Mat4::from_cols_array_2d(&view.light_view_proj);
-                layers.push(layer_volume(Some(slot), index, matrix), SIZE);
+                layers.push(&layer_volume(Some(slot), index, matrix), SIZE);
             }
         }
         Ok(layers)
@@ -91,6 +92,10 @@ impl FitInputs {
 
 impl ShadowPrepared {
     pub(in crate::synthetic) fn main_layers(&self, cascades: bool) -> SunLayers<MAIN_LAYERS> {
-        self.fitted.main_layers(cascades)
+        self.inputs()
+            .fit(None)
+            .as_ref()
+            .unwrap_or(&self.fitted)
+            .main_layers(cascades)
     }
 }

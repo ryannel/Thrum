@@ -390,7 +390,25 @@ impl Interface {
     /// Whether a control waits for the key or button it is to have, so none of them works the menu.
     pub(crate) fn waits_for_binding(&self) -> bool {
         self.controls()
-            .any(|control| matches!(&control.works, Works::Binding(caps, _) if caps.is_empty()))
+            .any(|control| matches!(control.works, Works::Waits { .. }))
+    }
+
+    /// Whether what it waits for can be a button of the mouse, so that one presses nothing either.
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has a pointer")
+    )]
+    pub(crate) fn waits_for_mouse(&self) -> bool {
+        let answers = |works: &Works| {
+            matches!(
+                works,
+                Works::Waits {
+                    takes_mouse: true,
+                    ..
+                }
+            )
+        };
+        self.controls().any(|control| answers(&control.works))
     }
 
     /// Move a control's value by steps. False if it holds none.

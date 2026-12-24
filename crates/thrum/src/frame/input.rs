@@ -73,6 +73,11 @@ macro_rules! keys {
                 [$(stringify!($name)),+].into_iter()
             }
 
+            /// Whether it is a button of the mouse.
+            pub(crate) const fn is_mouse(self) -> bool {
+                matches!(self, Self::MouseLeft | Self::MouseRight | Self::MouseMiddle)
+            }
+
             pub(crate) fn from_index(index: usize) -> Option<Self> {
                 Self::ALL.get(index).copied()
             }
@@ -374,7 +379,7 @@ impl ScreenInput {
             self.device = super::pad::Device::Keys;
             // The click that takes the pointer back is not also a shot. A browser frees and takes
             // the pointer itself.
-            if self.freed && matches!(key, Key::MouseLeft | Key::MouseRight | Key::MouseMiddle) {
+            if self.freed && key.is_mouse() {
                 self.freed = false;
                 return false;
             }

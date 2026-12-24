@@ -196,6 +196,11 @@ impl Catch {
         }
     }
 
+    /// Whether a button of the mouse is an answer. It is no way for a stick to go.
+    pub(crate) fn takes_mouse(&self) -> bool {
+        self.ways().is_empty()
+    }
+
     /// What to press, as the row says it.
     pub(crate) fn asks(&self) -> String {
         match (self.ways().get(self.keys.len()), self.keys.is_empty()) {
@@ -232,7 +237,7 @@ impl Catch {
             Some(Binding::Key(key)) if self.ways().is_empty() => {
                 return Caught::Bound(Device::Keys, Binding::Key(key).source());
             }
-            Some(Binding::Key(key)) if !self.keys.contains(&key) => {
+            Some(Binding::Key(key)) if !key.is_mouse() && !self.keys.contains(&key) => {
                 self.keys.push(key);
                 self.since = seconds;
                 let at = |way: &str| {

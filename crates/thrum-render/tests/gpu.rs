@@ -1159,7 +1159,6 @@ fn sun_cascades_shadow_near_and_far_receivers_from_off_camera_casters() {
                     .upload_instances(&queue, &scene.instances, &[1])
                     .expect("out-of-envelope presentation update is accepted");
                 assert_eq!(report.changed_rows, 1);
-                assert_eq!(report.clamped_shadow_casters, 1);
                 assert!(
                     shadowed
                         .upload_instances(&queue, &scene.instances, &[1, 1])
@@ -1167,8 +1166,8 @@ fn sun_cascades_shadow_near_and_far_receivers_from_off_camera_casters() {
                 );
                 let steady = shadowed
                     .upload_instances(&queue, &scene.instances, &[])
-                    .expect("unchanged frame retains clamp telemetry");
-                assert_eq!((steady.changed_rows, steady.clamped_shadow_casters), (0, 1));
+                    .expect("unchanged frame");
+                assert_eq!(steady.changed_rows, 0);
                 assert_ne!(
                     render_pixels(&device, &queue, &shadowed, &target),
                     shaded,

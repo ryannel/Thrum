@@ -530,8 +530,8 @@ fn arena(scene: &mut Scene) {
 - `#[label("Run")]` names the action in the menu. Without it the field's own name does.
 - `#[hold]` marks a button that works for as long as it is held. A player who chose "Press once" presses it to
   start and again to end, and `held` reads the same in your rules.
-- A stick takes four keys, one after the other, or a stick of the pad pushed any way. Escape or the pad's menu button
-  leaves things as they were.
+- A button takes the next key, button of the mouse or button of the pad, the shoulders too. A stick takes four keys, one
+  after the other, or a stick of the pad pushed any way. Escape or the pad's menu button leaves things as they were.
 
 For a controls screen of your own, `Bindings` is a frame-function argument. Each field of a map has a typed name: the
 field's name in capitals, such as

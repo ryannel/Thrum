@@ -2,6 +2,61 @@ use crate::{Error, RowStamp, SunProfile};
 use thrum_cloud_model::State;
 use thrum_render::contribution::{EffectState, EffectStep, EffectTime};
 
+/// A change of the weather's controls this small is a step of a turning sky, and not a new sky.
+const TURN_STEP: f64 = 0.01;
+/// A change of the Sun's direction this small is a step of its way over the sky, and not a new hour.
+const SUN_STEP: f32 = 0.02;
+/// The longest that the light on the ground takes to reach a step, in weather seconds.
+const LONGEST_BLEND: f64 = 0.25;
+
+/// How the ground field goes from one step of a turning sky to the next. A step takes as long as the
+/// one before it did, so that the light falls at an even pace.
+#[derive(Clone, Copy, Debug)]
+struct Blend {
+    /// Weather seconds since the last step, and those left until the field is at it.
+    since: f64,
+    left: f64,
+    /// How much of the way to its sum of depths the field goes in this frame.
+    share: f32,
+    runs: bool,
+}
+
+impl Blend {
+    const DONE: Self = Self {
+        since: LONGEST_BLEND,
+        left: 0.0,
+        share: 1.0,
+        runs: false,
+    };
+
+    #[expect(clippy::cast_possible_truncation, reason = "a share from 0 to 1")]
+    fn next(self, change: f64, elapsed: f64) -> Self {
+        // While the weather stands still, what is written is what is there.
+        if elapsed <= 0.0 {
+            return Self {
+                since: self.since,
+                ..Self::DONE
+            };
+        }
+        let since = (self.since + elapsed).min(LONGEST_BLEND);
+        let left = match change {
+            0.0 => self.left,
+            step if step < TURN_STEP => since,
+            _ => 0.0,
+        };
+        Self {
+            since: if change == 0.0 { since } else { 0.0 },
+            left: (left - elapsed).max(0.0),
+            share: if left > elapsed {
+                (elapsed / left) as f32
+            } else {
+                1.0
+            },
+            runs: left > 0.0,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct PlacedInput {
     pub(crate) lease_changed: bool,
@@ -39,6 +94,8 @@ pub(crate) struct SunSchedule {
     pending_placed_revision: u64,
     last_stamp: Option<RowStamp>,
     pending_stamp: Option<RowStamp>,
+    blend: Blend,
+    pending_blend: Blend,
 }
 
 impl SunSchedule {
@@ -62,6 +119,8 @@ impl SunSchedule {
             pending_placed_revision: 0,
             last_stamp: None,
             pending_stamp: None,
+            blend: Blend::DONE,
+            pending_blend: Blend::DONE,
         }
     }
 
@@ -124,11 +183,13 @@ impl SunSchedule {
         } else {
             0.0005
         };
-        let jumped = self
+        let sun_step = self
             .pending_direction
             .iter()
             .zip(self.direction)
-            .any(|(a, b)| (*a - b).abs() > tolerance);
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        let jumped = sun_step > tolerance;
         self.pending_origins = std::array::from_fn(|i| {
             let width = self.profile.levels[i].texel * f64::from(self.profile.size);
             let block = width / 4.0;
@@ -175,6 +236,13 @@ impl SunSchedule {
             // coverage or type ramp. Older optical-depth strips can expose
             // straight shadow edges as the deck goes from thin to opaque.
             let ramp_age = crate::weather::ramp_row_age(previous, stamp, elapsed);
+            let change = crate::weather::control_change(previous, stamp);
+            self.pending_blend = self.blend.next(change, elapsed);
+            // What the field held then belongs to another place, hour or time.
+            let elsewhere = sun_step > SUN_STEP || moved.contains(&true);
+            if step == EffectStep::Reset || input.time.capture || elsewhere {
+                self.pending_blend = Blend::DONE;
+            }
             self.pending_stamp = Some(stamp);
             let size = self.profile.size;
             for (i, moved) in moved.into_iter().enumerate() {
@@ -245,6 +313,7 @@ impl SunSchedule {
             std::mem::swap(&mut self.row_placed, &mut self.pending_row_placed);
             self.placed_revision = self.pending_placed_revision;
             self.last_stamp = self.pending_stamp.take();
+            self.blend = self.pending_blend;
             self.ground_needs_refresh = false;
         }
         self.runs = false;
@@ -256,7 +325,11 @@ impl SunSchedule {
         }
         match index {
             0..=2 => self.ranges[index].1 > 0,
-            3 => self.ground_needs_refresh || self.ranges.iter().any(|range| range.1 > 0),
+            3 => {
+                self.ground_needs_refresh
+                    || self.pending_blend.runs
+                    || self.ranges.iter().any(|range| range.1 > 0)
+            }
             4 => self.ground_needs_refresh || self.ranges[2].1 > 0,
             _ => false,
         }
@@ -264,6 +337,11 @@ impl SunSchedule {
 
     pub(crate) fn ranges(&self) -> [(u32, u32); 3] {
         self.ranges
+    }
+
+    /// How much of the way to the new sum of depths the ground field goes in this frame.
+    pub(crate) fn ground_share(&self) -> f32 {
+        self.pending_blend.share
     }
 
     pub(crate) fn pending_origins(&self) -> [[f64; 2]; 3] {
