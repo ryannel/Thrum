@@ -73,6 +73,10 @@ pub enum TextSize {
 }
 
 impl TextSize {
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has a size")
+    )]
     pub(crate) const fn times(self) -> f32 {
         match self {
             Self::Standard => 1.0,

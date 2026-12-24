@@ -109,7 +109,13 @@ impl PauseMenu {
     pub(crate) fn compile(mut self) -> FrameCallback {
         let mut whole = FrameCallback::named("PauseMenu");
         whole.screens.push(standing());
-        whole.uses_ui = true;
+        #[cfg(all(
+            feature = "ui",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        ))]
+        {
+            whole.uses_ui = true;
+        }
         for (_, part) in self.pages.iter_mut().chain(&mut self.buttons) {
             whole.screens.append(&mut part.screens);
             whole.columns.append(&mut part.columns);

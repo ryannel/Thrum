@@ -40,6 +40,10 @@ pub(crate) enum Edit {
     /// Moved so many steps, down below zero.
     Step(i16),
     /// Slid to a share of the way along.
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has places")
+    )]
     Along(f32),
     /// Set to a slider's own value.
     Value(f32),
@@ -65,6 +69,10 @@ impl Track {
     }
 
     /// How far along its range the value is.
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has places")
+    )]
     pub(crate) fn along(&self) -> f32 {
         let along = (self.value - self.low) / (self.high - self.low);
         if along.is_finite() {
