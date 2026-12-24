@@ -463,6 +463,7 @@ pub(crate) fn apply_params_file(
 }
 
 /// What a window or a page can do for its player, and how it stands.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct WindowState {
     /// Whether it fills the screen, or `None` where it cannot or the game has no say in it.
@@ -474,6 +475,7 @@ pub struct WindowState {
 }
 
 /// What a game's player wants of its window.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct WindowAsk {
     /// Fill the screen, or leave it. `None` asks for no change.

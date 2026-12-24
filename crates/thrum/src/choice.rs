@@ -21,7 +21,8 @@ use crate::Data;
 /// ```
 #[diagnostic::on_unimplemented(
     message = "T0101: `{Self}` is no choice a player can make",
-    note = "Declare an enum whose variants have no fields, with #[derive(Data)]: enum Difficulty {{ Easy, Normal, Hard }}."
+    note = "Declare an enum whose variants have no fields, with #[derive(Data)]: enum Difficulty {{ Easy, Normal, Hard }}.",
+    note = "A choice that is the whole of a Screen value is given as &mut *value."
 )]
 pub trait Choice: Data {
     /// The names in the code, which a player's machine keeps.

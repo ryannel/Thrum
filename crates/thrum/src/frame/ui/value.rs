@@ -486,7 +486,7 @@ impl<T: Choice> ChoiceView<'_, '_, T> {
     /// use thrum::prelude::*;
     /// #[derive(Data, Default, Copy)] enum Speed { #[default] Slow, Fast }
     /// fn show(mut ui: Ui, mut speed: Screen<Speed>) {
-    ///     ui.choice("Tempo", &mut speed).labels(["Langsam", "Schnell"]);
+    ///     ui.choice("Tempo", &mut *speed).labels(["Langsam", "Schnell"]);
     /// }
     /// ```
     pub fn labels<L: Into<String>>(self, labels: impl IntoIterator<Item = L>) -> Self {
@@ -590,7 +590,7 @@ impl<'a> Ui<'a> {
     /// use thrum::prelude::*;
     /// #[derive(Data, Default, Copy)] enum Speed { #[default] Slow, Fast }
     /// fn show(mut ui: Ui, mut speed: Screen<Speed>) {
-    ///     ui.choice("Speed", &mut speed);
+    ///     ui.choice("Speed", &mut *speed);
     /// }
     /// ```
     pub fn choice<'v, T: Choice>(

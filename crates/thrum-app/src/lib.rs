@@ -90,6 +90,7 @@ pub use game::WorldLink;
 #[cfg(target_os = "macos")]
 pub use game::{DisplayRecord, WindowDeviceFault};
 pub use game::{Edits, Game, GameError, Gpu, InlineWorld, KeyResponse, PointerEvent, Prepared};
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 pub use game::{WindowAsk, WindowState};
 #[cfg(feature = "interface")]
 pub use interface::{ClipboardAccess, interface_key};

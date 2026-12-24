@@ -25,7 +25,7 @@ use crate::{
 /// ```
 /// use thrum::prelude::*;
 /// #[derive(Scene)] struct Title;
-/// fn give_up(mut scenes: SceneRequest<Title>) { scenes.go_to(Title); }
+/// fn give_up(mut request: Request) { request.scene(Title); }
 /// fn credits(mut ui: Ui) { ui.text("Made by two people and a dog"); }
 /// fn play(scene: &mut Scene) {
 ///     scene.pause_menu(
@@ -94,8 +94,9 @@ impl PauseMenu {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// fn restart(scenes: SceneRequest<()>) { scenes.restart(); }
-    /// let _menu = PauseMenu::new().button("Start again", restart);
+    /// #[derive(Scene)] struct Title;
+    /// fn give_up(mut request: Request) { request.scene(Title); }
+    /// let _menu = PauseMenu::new().button("Give up", give_up);
     /// ```
     pub fn button<M>(
         mut self,
