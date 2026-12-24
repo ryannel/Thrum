@@ -1979,6 +1979,7 @@ impl TestGame {
             + self.candidate.space3d.lock().expect("test space").builds()
     }
 
+    #[doc(hidden)]
     /// Count the places worked out for things on or under a parent, by every game of this thread.
     /// A chain costs a few for each of its links in a tick or a picture, however long it is.
     ///

@@ -26925,24 +26925,6 @@ assert_eq!(game.space_index_builds(), 0);
 #### Panics
 Only if an internal space update panicked while holding its lock.
 
-### `TestGame::attached_places`
-
-```rust
-pub fn attached_places() -> usize
-```
-
-Count the places worked out for things on or under a parent, by every game of this thread.
-A chain costs a few for each of its links in a tick or a picture, however long it is.
-
-```rust
-use thrum::{TestGame, prelude::*};
-let mut game = Game::new("Loose").scene(|_: &mut Scene| {}).test().unwrap();
-game.spawn((Transform2d::ORIGIN,)).unwrap();
-let before = TestGame::attached_places();
-game.step().unwrap();
-assert_eq!(TestGame::attached_places(), before);
-```
-
 ### `TestGame::space_layer_builds`
 
 ```rust

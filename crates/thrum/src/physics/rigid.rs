@@ -18,7 +18,7 @@ use super::Body2d;
 use crate::{
     Collider2d, Collider3d, Component, Data, Entity, Error, Result,
     data::Stored,
-    entity::{Birth, Changes},
+    entity::{Birth, Changes, family::Climb},
     prefab::{Prepared, staging::Staging},
     rule::{
         access::{Bindings, Column},
@@ -108,7 +108,7 @@ impl<T: Transform> Seat<T> {
 /// Bodies whose colliders a rule changed, to be written once the colliders are.
 pub(crate) type Reshaped = Box<dyn FnOnce(&mut Context<'_, '_>) -> Result>;
 /// Rows a rule wrote, each the entity's handle and the component's new value.
-pub(crate) type Written<'a> = dyn Iterator<Item = (Handle, &'a dyn Any)> + 'a;
+pub(crate) type Written<'a> = dyn Iterator<Item = (Handle, &'a mut dyn Any)> + 'a;
 
 /// One kind of rigid body, for code that does not know its type.
 ///
@@ -134,7 +134,7 @@ pub struct Hooks {
     pub(crate) check_edits: fn(&mut Changes, &WorldRead<'_>, &Bindings, &str) -> Result,
     pub(crate) colliders_written:
         fn(&Context<'_, '_>, &mut Written<'_>) -> Result<Option<Reshaped>>,
-    pub(crate) body_written: fn(&Context<'_, '_>, Handle, &mut dyn Any) -> Result,
+    pub(crate) bodies_written: fn(&Context<'_, '_>, &mut Written<'_>) -> Result,
 }
 
 impl Hooks {
@@ -153,7 +153,7 @@ impl Hooks {
             spawn: Birth::fill_body::<B>,
             check_edits: Changes::check_body_edits::<B>,
             colliders_written: colliders_written::<B>,
-            body_written: body_written::<B>,
+            bodies_written: bodies_written::<B>,
         }
     }
 
@@ -229,14 +229,12 @@ pub(crate) fn settle_written<'a, T: Data>(
     context: &Context<'_, '_>,
     rows: impl Iterator<Item = (Handle, &'a mut T)>,
 ) -> Result<Option<Reshaped>> {
+    let mut rows = rows.map(|(handle, value)| -> (Handle, &mut dyn Any) { (handle, value) });
     if let Some(hooks) = T::rigid() {
         if !super::is_step(context.name) {
-            for (handle, value) in rows {
-                (hooks.body_written)(context, handle, value)?;
-            }
+            (hooks.bodies_written)(context, &mut rows)?;
         }
     } else if let Some(hooks) = shaped_by::<T>(context.columns) {
-        let mut rows = rows.map(|(handle, value)| -> (Handle, &dyn Any) { (handle, value) });
         return (hooks.colliders_written)(context, &mut rows);
     }
     Ok(None)
@@ -248,6 +246,7 @@ fn colliders_written<B: Rigid>(
 ) -> Result<Option<Reshaped>> {
     let world = context.world.as_ref().expect("rule world").read();
     let mut bodies: Vec<(Handle, Stored<B>)> = Vec::new();
+    let mut places = Climb::default();
     for (handle, collider) in rows {
         let collider = *collider
             .downcast_ref::<B::Collider>()
@@ -258,7 +257,7 @@ fn colliders_written<B: Rigid>(
         let Some(body) = body.filter(|body| !body.matches_collider(collider, at)) else {
             continue;
         };
-        let at = stands(context, &world, handle, at);
+        let at = stands(&mut places, context, &world, handle, at);
         if !body.matches_collider(collider, at) {
             let old = component::<B::Collider>(&world, context.bindings, handle);
             bodies.push((handle, Stored(body.reshaped_by(old, collider, at))));
@@ -293,8 +292,10 @@ fn write_bodies<B: Rigid>(
 }
 
 /// Where an entity whose own transform is `at` stands in the world. The step places and sizes a
-/// body there, so one that differs only by its parents is as the step left it.
+/// body there, so one that differs only by its parents is as the step left it. `places` holds what
+/// is worked out for the other rows of the same rule.
 fn stands<T: Transform>(
+    places: &mut Climb<T>,
     context: &Context<'_, '_>,
     world: &WorldRead<'_>,
     handle: Handle,
@@ -308,31 +309,34 @@ fn stands<T: Transform>(
             let handle = world.handle(entity.stable())?;
             component::<T>(world, context.bindings, handle)
         };
-        tree.world(parent, own).compose(at)
+        places.world(tree, parent, own).compose(at)
     })
 }
 
-fn body_written<B: Rigid>(context: &Context<'_, '_>, handle: Handle, body: &mut dyn Any) -> Result {
+fn bodies_written<B: Rigid>(context: &Context<'_, '_>, rows: &mut Written<'_>) -> Result {
     let world = context.world.as_ref().expect("rule world").read();
-    let body = body.downcast_mut::<B>().expect("a body row");
-    let collider = component::<B::Collider>(&world, context.bindings, handle);
-    let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
-    check_edited(context.name, Some(*body), collider, at)?;
-    let Some(collider) = collider else {
-        return Ok(());
-    };
-    let old = component::<B>(&world, context.bindings, handle);
-    let replaced = old.is_none_or(|old| body.needs_shaping(&old, collider, at));
-    if !replaced && body.matches_collider(collider, at) {
-        return Ok(());
-    }
-    let at = stands(context, &world, handle, at);
-    if replaced || !body.matches_collider(collider, at) {
-        let mut shaped = body.shaped_by(collider, at);
-        if old.is_some() {
-            shaped.mark_support_changed();
+    let mut places = Climb::default();
+    for (handle, body) in rows {
+        let body = body.downcast_mut::<B>().expect("a body row");
+        let collider = component::<B::Collider>(&world, context.bindings, handle);
+        let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
+        check_edited(context.name, Some(*body), collider, at)?;
+        let Some(collider) = collider else {
+            continue;
+        };
+        let old = component::<B>(&world, context.bindings, handle);
+        let replaced = old.is_none_or(|old| body.needs_shaping(&old, collider, at));
+        if !replaced && body.matches_collider(collider, at) {
+            continue;
         }
-        *body = shaped;
+        let at = stands(&mut places, context, &world, handle, at);
+        if replaced || !body.matches_collider(collider, at) {
+            let mut shaped = body.shaped_by(collider, at);
+            if old.is_some() {
+                shaped.mark_support_changed();
+            }
+            *body = shaped;
+        }
     }
     Ok(())
 }

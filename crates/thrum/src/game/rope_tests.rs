@@ -169,3 +169,61 @@ fn a_rope_costs_in_proportion_to_its_length_and_loose_things_nothing() -> Result
     }
     Ok(())
 }
+
+/// The engine sizes a body that a rule changed where its entity stands, so a rule that changes every
+/// link of a rope asks for every link's place.
+#[test]
+fn a_rule_that_changes_every_link_costs_in_proportion_to_them() -> Result {
+    type Change = fn(&mut TestGame) -> Result;
+    let changes: [(bool, Change); 4] = [
+        (true, |game| {
+            game.run(|mut bodies: Query<'_, &mut Body2d>| {
+                bodies
+                    .iter_mut()
+                    .for_each(|body| body.set_velocity(vec2(0, 1)));
+            })
+        }),
+        (true, |game| {
+            game.run(|mut colliders: Query<'_, &mut Collider2d>| {
+                colliders
+                    .iter_mut()
+                    .for_each(|collider| *collider = Collider2d::circle(0.15));
+            })
+        }),
+        (false, |game| {
+            game.run(|mut bodies: Query<'_, &mut Body3d>| {
+                bodies
+                    .iter_mut()
+                    .for_each(|body| body.set_velocity(vec3(0, 1, 0)));
+            })
+        }),
+        (false, |game| {
+            game.run(|mut colliders: Query<'_, &mut Collider3d>| {
+                colliders
+                    .iter_mut()
+                    .for_each(|collider| *collider = Collider3d::sphere(0.15));
+            })
+        }),
+    ];
+    for (index, (flat, change)) in changes.into_iter().enumerate() {
+        let cost = |links: i32| -> Result<usize> {
+            let mut game = things(links, true, flat).test()?;
+            // On a grown parent a body has another size than its own transform gives it.
+            game.run(|mut heads: Query<'_, &mut Transform3d, With<Head>>| {
+                heads.iter_mut().for_each(|at| at.scale = num(1.5));
+            })?;
+            game.step()?;
+            let before = TestGame::attached_places();
+            change(&mut game)?;
+            Ok(TestGame::attached_places() - before)
+        };
+        let [short, long] = [cost(LINKS)?, cost(2 * LINKS)?];
+        println!("change {index}: {short} places for {LINKS} links, then {long}");
+        assert!(
+            long <= 2 * short + 10,
+            "change {index}: {short}, then {long}"
+        );
+        assert!(short <= 2 * LINKS as usize, "change {index}: {short}");
+    }
+    Ok(())
+}
