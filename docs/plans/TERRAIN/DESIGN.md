@@ -36,6 +36,8 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
 
 ### Layered ground
 
+`examples/dale` is a valley a kilometre long of four soils, one of them painted, to judge all of this in.
+
 - **`Land`** (`crates/thrum-land/src/land.rs`) is heights by tiles and the soils that lie on them. The same heights and the
   same rules answer the game's questions (`Level3d::soil_at`), what characters stand on and the picture.
   A game that is being written has this crate and the next optimised and the rest of the engine not, so whatever goes

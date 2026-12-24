@@ -108,9 +108,10 @@ A picture with none of these in its name is left out. Without a height, what is 
 
 ## Paint a map
 
-A grey PNG in `assets/` whose name ends in `.map.png` is a map: `assets/mud.map.png` becomes `art::MUD_MAP`. It is laid over
-the whole ground with north, which is `-z`, at its top. White is all of the soil and black is none, and a few metres of
-grey between them make a soft edge. Its size is up to you: 512 pixels over a kilometre are one every two metres.
+A grey PNG in `assets/` whose name ends in `.map.png` is a map: `assets/mud.map.png` becomes `art::MUD_MAP`, a
+`MapAsset`. It is laid over the whole ground with north, which is `-z`, at its top. White is all of the soil and black is
+none, and a few metres of grey between them make a soft edge. Its size is up to you: 512 pixels over a kilometre are one
+every two metres.
 
 ```rust
 use thrum::prelude::*;
@@ -146,9 +147,6 @@ never a hole. A [still picture](run.md#take-a-picture-of-the-game) waits for all
 Stand in a new valley at noon and again with the Sun low, `Sky::clear().sun(9.0, 230.0)`: a low Sun shows every bump and
 every place where a picture repeats. If one soil looks like a printed carpet, let its picture cover more with `.repeats(4)`,
 or lay a second soil over it with `.patchy(30, 0.4)`.
-
-`examples/dale` is a whole one: a dale a kilometre long with four soils and a painted track, seen on foot, from behind a
-runner and from the air.
 
 ## What it leaves out
 
