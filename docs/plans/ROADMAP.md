@@ -58,7 +58,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 | Light | Bounced light on devices without rays. In Chrome a person in front of a lamp is nearly black, and a sealed room still takes the sky's light | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
 | Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Waving, holding and looking ([design](next/people.md)), beside the walking, jumping, riding and climbing that are there | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Rain, woods, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) that are there | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Rain, woods, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) that are there. And a first start with weather in under 5 seconds: on 24 December it took 5 to 6 on a busy Mac and 4.5 to 5 in Chrome, where one without takes 4.7 and 1.8, because a scene is prepared twice when it has weather and Chrome stops for half a second after | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 
