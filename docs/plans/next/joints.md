@@ -241,7 +241,7 @@ air half the time, but upright and within 2° of its way. A car costs 12 µs, wi
 ## What it costs
 | Each tick: median, worst | Mac | Headless Chromium |
 | --- | --- | --- |
-| 16 cars at 200 km/h; 8 craft in a loop; 8 chains with a tonne each | 0.4, 0.5, 0.8 ms at worst | 0.4, 0.5, 1.1 ms |
+| 16 cars at 200 km/h; 8 craft in a loop | 0.4, 0.5 ms at worst | 0.4, 0.5 ms |
 | 20 people in one heap: 240 bodies, 220 joints | 1.2, 4.2 ms | 1.6, 5.0 ms |
 | That heap, the 16 cars and the 8 chains | 2.2, 5.4 ms | 2.9, 6.5 ms |
 

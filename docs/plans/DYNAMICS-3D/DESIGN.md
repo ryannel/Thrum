@@ -147,8 +147,9 @@ One joint after another, thirty links of a kilogram come apart under a hundred, 
 sub-step writes the rows that each joint holds where the bodies are then, makes one matrix for each group of joined
 bodies, in blocks of at most 6 × 6, and factors it, the joint with the fewest ties first (`step/joints/matrix.rs`). It
 is solved after the contacts, in both passes; before them, ten crates on a hinged platform never sleep. Eight such
-chains with a tonne on each take 0.82 ms a tick (24 December 2026, load 50 to 85), and no link opens by
-a fifth of a millimetre. What makes it hold, each found by leaving it out:
+chains with a tonne on each take 0.81 ms a tick, 1.04 at worst, and 1.13 and 1.44 in Chrome (M3 Max, 24 December 2026,
+load 16 to 19), and no link opens by a fifth of a millimetre. A world with no joints pays about a fortieth more for its
+contacts. What makes it hold, each found by leaving it out:
 
 - **What is held twice is solved once.** Two hinges on a door hold some ways twice, and that matrix has no inverse. A
   pivot below 2^-17 of its row's own diagonal marks the row as spare, and it is left out. Once a tick the kept pushes are
