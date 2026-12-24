@@ -61,18 +61,23 @@ fn prefilter_fragment(in: VertexOut) -> @location(0) vec4<f32> {
     let size = vec2<i32>(textureDimensions(src_tex));
     let centre = in.uv * vec2<f32>(size) - 0.5;
     let first = vec2<i32>(floor(centre)) - 2;
+    var columns: array<vec2<f32>, 6>;
+    for (var x = 0; x < 6; x++) {
+        columns[x] = 0.5 * axis_weights(f32(first.x + x) - centre.x);
+    }
+    let border = any(first < vec2<i32>(0)) || any(first + 5 >= size);
     var sum = vec3<f32>(0.0);
     for (var y = 0; y < 6; y++) {
         let row = axis_weights(f32(first.y + y) - centre.y);
         for (var x = 0; x < 6; x++) {
-            let texel = first + vec2<i32>(x, y);
-            let column = axis_weights(f32(texel.x) - centre.x);
-            let weight = 0.5 * dot(row, column);
-            // Mirror past the border, as the sampler does for the other levels.
-            let low = select(texel, -1 - texel, texel < vec2<i32>(0));
-            let inside = select(low, 2 * size - 1 - low, low >= size);
-            let source = clamp(inside, vec2<i32>(0), size - 1);
-            sum += weight * glow_source(textureLoad(src_tex, source, 0).rgb);
+            var source = first + vec2<i32>(x, y);
+            if border {
+                // Mirror past the border, as the sampler does for the other levels.
+                let low = select(source, -1 - source, source < vec2<i32>(0));
+                let inside = select(low, 2 * size - 1 - low, low >= size);
+                source = clamp(inside, vec2<i32>(0), size - 1);
+            }
+            sum += dot(row, columns[x]) * glow_source(textureLoad(src_tex, source, 0).rgb);
         }
     }
     return vec4<f32>(sum, 1.0);

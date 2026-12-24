@@ -101,11 +101,14 @@ Frustum and 52.2 ms for Occlusion behind cover, and nearly the same time for bot
 Occlusion is about 0.3 ms dearer. So the proving ground uses Occlusion for its mixed-mesh field and Frustum for the cube
 field and the valley (`examples/v1-game/src/host.rs`). `THRUM_CULLING` overrides it at launch.
 
-A 3D scene of the SDK uses Frustum (`crates/thrum/src/game/play/hosted/solids.rs`). In `examples/town`, whose 5,000
-solids are nearly all boxes, the three modes cost the graphics chip the same within what a busy machine lets one see
-(24 December 2026), and Occlusion alone needs a second pass over what is near. What culling saves there is the work that
-grows with the scene: `solids_out_of_sight_are_not_drawn` holds the camera to what it sees and the Sun's layers to a
-fraction of what the scene holds.
+A 3D scene of the SDK uses Frustum (`crates/thrum/src/game/play/hosted/solids.rs`), so that its cost follows what the
+player sees: `solids_out_of_sight_are_not_drawn` holds the camera to what it sees and the Sun's layers to a fraction of
+what the scene holds. It has a price where everything is in view. On an M3 Max at 1920×1080 (24 December 2026, taken in
+turns with the machine busy) a small yard, a street and `examples/town`'s 5,000 solids each took 0.4 to 0.5 ms more of the
+graphics chip than with Direct. About 0.15 ms of that is the Sun's lists: three small dispatches for each of its layers,
+one after another. They also stand in front of the Sun's layers, which otherwise overlap the work before them. One dispatch
+for all the layers would take most of the 0.15 ms back. Occlusion needs a second pass over what is near, and was no faster
+in these scenes.
 
 ### Opaque surfaces write a full sample mask
 
