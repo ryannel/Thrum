@@ -1197,6 +1197,10 @@ impl Game for Hosted {
         {
             self.window_ask = readback.window_ask;
         }
+        // What follows is the maker's panel and a reload.
+        if !cfg!(feature = "dev") {
+            return;
+        }
         if readback.reload_generation != self.seen_reload_generation {
             self.seen_reload_generation = readback.reload_generation;
             #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
