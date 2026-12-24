@@ -327,7 +327,7 @@ implicit_dependencies = { wasm-bindgen = "the course runner's wasm_bindgen expor
 
 [packages.crowd-sdk-run]
 manifest = "examples/crowd-sdk-run/Cargo.toml"
-allowed_workspace_dependencies = ["crowd-sdk", "crowd-2d", "thrum-test-support"]
+allowed_workspace_dependencies = ["crowd-sdk", "crowd-2d", "thrum-engine", "thrum-test-support"]
 implicit_dependencies = { wasm-bindgen = "the crowd runner's wasm_bindgen export" }
 
 [packages.crowd-2d-view]
