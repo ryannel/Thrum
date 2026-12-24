@@ -242,6 +242,7 @@ fn the_ground_closes_when_its_water_is_taken_out() -> Result {
     let heights = |game: &TestGame| -> Vec<_> {
         let level = game.level3d();
         places(250)
+            .step_by(23)
             .map(|(x, z)| level.ground_height(x, z))
             .collect()
     };

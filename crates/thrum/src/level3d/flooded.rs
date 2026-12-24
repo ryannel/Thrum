@@ -34,12 +34,24 @@ pub(crate) struct Lattice {
     pub(crate) depth: usize,
     /// The surface over each height, and beside the water the surface next to it. NaN elsewhere.
     pub(crate) level: Vec<f32>,
+    #[cfg_attr(
+        not(feature = "outdoors"),
+        expect(dead_code, reason = "only what draws the water reads it")
+    )]
     pub(crate) wet: Vec<bool>,
     /// The current, in x and z.
     pub(crate) flow: Vec<[f32; 2]>,
     /// The slope of the surface, along the current.
+    #[cfg_attr(
+        not(feature = "outdoors"),
+        expect(dead_code, reason = "only what draws the water reads it")
+    )]
     pub(crate) slope: Vec<f32>,
     /// The most metres of open water the wind has.
+    #[cfg_attr(
+        not(feature = "outdoors"),
+        expect(dead_code, reason = "only what draws the water reads it")
+    )]
     pub(crate) breadth: f32,
     /// How much of the ground there is shore: from 0 to 1 at the water's edge, and more under it.
     pub(crate) shore: Vec<f32>,
@@ -88,11 +100,8 @@ impl Flooded {
 
     /// The name of the ground with this water on it.
     #[cfg_attr(
-        not(all(
-            feature = "play",
-            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-        )),
-        expect(dead_code, reason = "the play host names the ground's mesh by it")
+        not(feature = "outdoors"),
+        expect(dead_code, reason = "only what draws the water asks for it")
     )]
     pub(crate) const fn id(&self) -> u128 {
         self.key
@@ -104,8 +113,8 @@ impl Flooded {
     }
 
     #[cfg_attr(
-        not(any(test, all(feature = "outdoors", feature = "play"))),
-        expect(dead_code, reason = "only a picture of the water reads this")
+        not(feature = "outdoors"),
+        expect(dead_code, reason = "only what draws the water asks for it")
     )]
     pub(crate) fn lattice(&self) -> &Lattice {
         &self.lattice
