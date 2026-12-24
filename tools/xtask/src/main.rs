@@ -427,6 +427,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
                 return Ok(judged.code);
             }
             "slow" => return slow_tests::run(&root, rest),
+            "long-tests" => return long_tests::command(&root, rest),
             "pictures" => return pictures::command(&root, rest),
             _ => {}
         }
@@ -465,7 +466,6 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
             }
         }
         "quick" => return quick::run(&root, args.get(2).map(String::as_str)),
-        "long-tests" => return Ok(long_tests::run(&root, &[])?.code),
         "fmt" => cargo(&["fmt", "--all"])?,
         "starter" if args.get(1).map(String::as_str) == Some("--web") => {
             python(&["scripts/scene_web.py", "examples/starter"])?;
