@@ -12,7 +12,7 @@ use thrum_sim3d::Vector3;
 
 use self::{
     matrix::Matrix,
-    rows::{Live, Slot},
+    rows::{ARRIVED, Live, Slot},
 };
 use super::{
     BodyEntry, BodyStep, Settings, StepError,
@@ -28,9 +28,8 @@ const AGAIN: usize = 4;
 const TURNING: N = N::literal(100.0);
 /// How far a spare stop is from pressing before it lets go of its share.
 const CLEAR: N = N::literal(0.001);
-/// How near its rest a spring is done, in metres or radians: a quarter of a degree.
-const ARRIVED: N = N::literal(0.0044);
-/// The share of the usual speeds at which a body sleeps while its spring still has a way to go.
+/// The share of the usual speeds at which a body sleeps whose joint still slides. At the usual ones
+/// a hook stops in the air where its swing turns, and a sprung door before it is shut.
 const PATIENT: N = N::literal(0.1);
 /// The share of its speed below which a motor has stalled, and what it drives may sleep.
 const STALLED: N = N::literal(0.1);
@@ -610,7 +609,7 @@ impl BodyStep {
                 *still = None;
             }
         };
-        for (joint, &at) in work.now.iter().zip(&work.at) {
+        for ((live, joint), &at) in work.live.iter().zip(&work.now).zip(&work.at) {
             let (a, b) = work.links[at].ranks;
             let reading = joint.reading();
             let aim = joint.motor.and_then(|motor| motor.aim);
@@ -629,10 +628,7 @@ impl BodyStep {
                     }
                 }
                 None => {
-                    let off = joint
-                        .spring
-                        .map_or(N::ZERO, |spring| joint.off(reading.place, spring.rest));
-                    if off.abs() > ARRIVED {
+                    if live.slides(joint) {
                         for rank in [a, b] {
                             if let Some(share) = patience.get_mut(rank) {
                                 *share = PATIENT;

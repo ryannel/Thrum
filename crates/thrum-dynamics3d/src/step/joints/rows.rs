@@ -3,10 +3,12 @@
 //! They are written again in every sub-step, where the bodies are then. What the joint holds, a
 //! stop that presses and a motor or spring at work are its held rows, which are solved together
 //! with those of every joint in its group. What is left is loose, and is solved alone before them.
+use std::ops::Range;
+
 use thrum_core::profile::{Number as N, Vector, direction_turn};
 use thrum_sim3d::Vector3;
 
-use super::super::solver::{Motion, Rates, Row, Soft};
+use super::super::solver::{Motion, Rates, Row, Soft, tangents};
 use crate::{
     Body, Turn,
     joint::{Aim, Frame, Joint, JointKind, Pushes, TAU},
@@ -24,6 +26,8 @@ const PUSH_BACK: N = N::literal(3.0);
 const AT_STOP: N = N::literal(0.05);
 /// The slowest spring, below which its give is more than a number can hold.
 const LEAST_SWINGS: N = N::literal(0.001);
+/// How near its place a motor or a spring has arrived, in metres or radians: a quarter of a degree.
+pub(super) const ARRIVED: N = N::literal(0.0044);
 /// How soon a motor slows down for the place it goes to: what is left, this many times a second.
 const ARRIVING: N = N::literal(8.0);
 
@@ -97,8 +101,10 @@ pub(super) struct Live {
     stops: Option<(Row, [N; 2])>,
     lean: Option<(Row, N)>,
     drive: Option<Drive>,
-    friction: [Row; 3],
-    rubs: usize,
+    /// The friction of turning, or along a slide, and then of swinging on a tether.
+    friction: [Row; 5],
+    /// How many of the first three there are, and whether there are the last two.
+    rubs: (usize, bool),
     /// How fast a tether is let out.
     winds: N,
     /// What it pulled and bore in the sub-steps so far.
@@ -186,8 +192,8 @@ impl Live {
             stops: None,
             lean: None,
             drive: None,
-            friction: [Row::default(); 3],
-            rubs: 0,
+            friction: [Row::default(); 5],
+            rubs: (0, false),
             winds: N::ZERO,
             sums: [Vector3::ZERO; 2],
             driven: N::ZERO,
@@ -283,7 +289,7 @@ impl Live {
         let pose = self.pose(joint, motions);
         let sides = [&motions[self.ranks.0], &motions[self.ranks.1]];
         self.count = 0;
-        self.rubs = 0;
+        self.rubs = (0, false);
         (self.stops, self.lean, self.drive) = (None, None, None);
         let along = |axis: Vector3| Row::new(sides, pose.arms, axis);
         let about = |axis: Vector3| Row::about(sides, axis);
@@ -296,6 +302,12 @@ impl Live {
             };
             self.stops = Some((along(way), [N::ONE, joint.wound - far]));
             self.press(joint);
+            if joint.friction > N::ZERO {
+                let [x, y, z] = Vector3::AXES.map(about);
+                let [across, further] = tangents(way).map(along);
+                self.friction = [x, y, z, across, further];
+                self.rubs = (3, true);
+            }
             return;
         }
         let first = usize::from(joint.kind == JointKind::Slide);
@@ -388,13 +400,18 @@ impl Live {
             _ => None,
         };
         if joint.friction > N::ZERO {
-            let rubs = match joint.kind {
-                JointKind::Ball => Vector3::AXES.map(|axis| Row::about(sides, axis)),
-                JointKind::Hinge | JointKind::Slide => [row, Row::default(), Row::default()],
-                _ => return,
-            };
-            self.friction = rubs;
-            self.rubs = if joint.kind == JointKind::Ball { 3 } else { 1 };
+            match joint.kind {
+                JointKind::Ball => {
+                    let about = Vector3::AXES.map(|axis| Row::about(sides, axis));
+                    self.friction[..3].copy_from_slice(&about);
+                    self.rubs.0 = 3;
+                }
+                JointKind::Hinge | JointKind::Slide => {
+                    self.friction[0] = row;
+                    self.rubs.0 = 1;
+                }
+                _ => {}
+            }
         }
     }
 
@@ -453,11 +470,16 @@ impl Live {
         let drive = self
             .drive
             .and_then(|drive| Some((drive.row, loose(Slot::Drive)?)));
-        let friction = self.friction.into_iter().zip(pushes.friction);
+        let friction = |rows: Range<usize>| {
+            let pushes = pushes.friction;
+            rows.map(move |at| (self.friction[at], pushes[at]))
+        };
+        let [turning, swinging] = self.rubbing().map(friction);
         held.chain(stops)
             .chain(lean)
             .chain(drive)
-            .chain(friction.take(self.rubs))
+            .chain(turning)
+            .chain(swinging)
     }
 
     /// Give again what the last sub-step gave.
@@ -479,6 +501,25 @@ impl Live {
         }
         self.sums = sums;
         self.driven = self.driven + joint.pushes.drive;
+    }
+
+    /// Whether what it leaves free may still be on its way: its friction gives all it has, or it has
+    /// none, or a spring pulls it from somewhere else. At rest a pin holds with less.
+    pub(super) fn slides(&self, joint: &Joint) -> bool {
+        if joint.kind == JointKind::Weld {
+            return false;
+        }
+        if let Some(spring) = joint.spring
+            && joint.off(joint.reading.place, spring.rest).abs() > ARRIVED
+        {
+            return true;
+        }
+        let most = joint.friction * joint.pushes.pull(joint.kind) * N::literal(0.99);
+        self.rubbing().into_iter().any(|part| {
+            let pushes = joint.pushes.friction[part].iter();
+            let square = pushes.fold(N::ZERO, |sum, &push| sum + push * push);
+            square >= most * most
+        })
     }
 
     /// Leave in the joint where it is, how fast it moves and what it carried over the tick.
@@ -559,30 +600,35 @@ impl Live {
         }
     }
 
-    /// The friction of the pin, at most a share of the pull it carries.
+    /// Which rows of friction there are, in the two parts that are each limited.
+    fn rubbing(&self) -> [Range<usize>; 2] {
+        let (turning, swings) = self.rubs;
+        [0..turning, 3..if swings { 5 } else { 3 }]
+    }
+
+    /// The friction, at most a share of the pull that the joint carries.
     fn rub(&self, joint: &mut Joint, motions: &mut [Motion]) {
-        if self.rubs == 0 {
-            return;
-        }
         let most = joint.friction * joint.pushes.pull(joint.kind);
-        let was = joint.pushes.friction;
-        let mut now = was;
-        let mut square = N::ZERO;
-        for (now, row) in now.iter_mut().zip(&self.friction[..self.rubs]) {
-            *now = *now - row.mass() * row.speed(motions, self.ranks);
-            square = square + *now * *now;
+        for part in self.rubbing().into_iter().filter(|part| !part.is_empty()) {
+            let rows = &self.friction[part.clone()];
+            let kept = &mut joint.pushes.friction[part];
+            let mut now = [N::ZERO; 3];
+            let mut square = N::ZERO;
+            for (now, (row, kept)) in now.iter_mut().zip(rows.iter().zip(&*kept)) {
+                *now = *kept - row.mass() * row.speed(motions, self.ranks);
+                square = square + *now * *now;
+            }
+            let share = if square > most * most {
+                most / square.sqrt()
+            } else {
+                N::ONE
+            };
+            for (now, (row, kept)) in now.into_iter().zip(rows.iter().zip(kept)) {
+                let now = now * share;
+                row.push(motions, self.ranks, now - *kept);
+                *kept = now;
+            }
         }
-        if square > most * most {
-            let share = most / square.sqrt();
-            now = now.map(|push| push * share);
-        }
-        for (row, (now, was)) in self.friction[..self.rubs]
-            .iter()
-            .zip(now.into_iter().zip(was))
-        {
-            row.push(motions, self.ranks, now - was);
-        }
-        joint.pushes.friction = now;
     }
 
     /// The speed that a held row still has to give, with the push that is to close it or not.

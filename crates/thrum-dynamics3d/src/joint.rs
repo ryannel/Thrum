@@ -89,8 +89,8 @@ pub(crate) struct Pushes {
     pub(crate) stops: [N; 2],
     pub(crate) lean: N,
     pub(crate) drive: N,
-    /// Of the friction, about the world's axes, or along or about X alone.
-    pub(crate) friction: [N; 3],
+    /// Of the friction, about the world's axes, or along or about X alone, and across a tether.
+    pub(crate) friction: [N; 5],
 }
 
 impl Pushes {
@@ -156,7 +156,8 @@ pub struct Joint {
     pub spring: Option<Spring>,
     /// Drives a hinge or a slide.
     pub motor: Option<Motor>,
-    /// What its pin resists, as a share of the pull it carries.
+    /// What its pin resists, in newton metres or, along a slide, newtons for each newton of pull.
+    /// A tether resists what swings on it by as many newtons, and what turns as a pin does.
     pub friction: N,
     /// The pull that breaks it, in newtons.
     pub breaks_at: Option<N>,

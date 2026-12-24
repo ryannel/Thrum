@@ -162,10 +162,13 @@ a fifth of a millimetre. What makes it hold, each found by leaving it out:
   would have to pull lets go, a motor asked for more than it has gives all of it, and the sub-step is solved again.
 - **A tether is let out evenly** through the tick. Let out at the start of each, what hangs on a winch dropped and
   caught sixty times a second, with a jerk of five times its weight.
-- **A pin rubs** by a share of the pull that it carries. Without that a chain hums for ever.
+- **A pin rubs** by a share of the pull that it carries, and a tether against swinging too. Without that a chain hums
+  for ever, and a crane's hook still swings after two minutes. What it rubs with starts warm like the other pushes: a leak
+  of a tenth each sub-step let a chain creep, and a heavy load part it.
 - **A joint joins islands**, and its bodies do not meet unless it says so. A joint is compared with its copy as a body
-  is, so a new target, a stop or a missing joint wakes what it holds. What a motor still turns stays awake, and a spring
-  over a quarter of a degree from its rest lets its bodies sleep only at a tenth of the usual speed.
+  is, so a new target, a stop or a missing joint wakes what it holds. What a motor still turns stays awake. While its
+  pin still slides, or its spring is over a quarter of a degree from rest, a body sleeps only at a tenth of the usual
+  speed. At the usual one a hook stops in the air where its swing turns, and a sprung door before it is shut.
 
 ### Spin is kept simple
 

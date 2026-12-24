@@ -322,7 +322,7 @@ pub(super) struct Constraint {
     points: [Point; 4],
 }
 
-fn tangents(normal: Vector3) -> [Vector3; 2] {
+pub(super) fn tangents(normal: Vector3) -> [Vector3; 2] {
     let pick = if normal.x.abs() < N::literal(0.9) {
         Vector3::AXES[0]
     } else {
