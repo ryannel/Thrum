@@ -32,6 +32,8 @@ pub(super) struct Watch {
     difference: Option<Value>,
     /// Why something watched is not compared, or not all of it, by its place in `asks`.
     uncompared: Vec<(usize, String)>,
+    /// What to say so once a tick goes by at which a take has no reading of a thing.
+    readings: Vec<(usize, String)>,
 }
 
 /// The fields of watched things that only one version declares.
@@ -132,6 +134,9 @@ impl Watch {
             }
             let reply = |side: usize| replies[side].get(nth).and_then(Option::as_ref);
             let (Some(left), Some(right)) = (reply(0), reply(1)) else {
+                let of_this = |(ask, _): &mut (usize, String)| *ask == nth;
+                self.uncompared
+                    .extend(self.readings.extract_if(.., of_this));
                 continue;
             };
             let mut parting = Parting {
@@ -183,14 +188,17 @@ impl Watch {
         }
     }
 
-    /// Say that a take has a reading of this thing at these ticks alone.
+    /// Know that a take has a reading of this thing at these ticks alone, in the order it read them.
     pub(super) fn read_only_at(&mut self, ask: usize, offsets: &[u64]) {
-        let ticks: Vec<_> = offsets.iter().map(|at| format!("+{at}")).collect();
+        let runs = offsets.chunk_by(|a, b| a + 1 == *b).map(|run| match run {
+            [first, .., last] => format!("+{first} to +{last}"),
+            run => format!("+{}", run[0]),
+        });
         let why = format!(
             "the take read it at {} ticks, and it is compared there alone",
-            ticks.join(", ")
+            runs.collect::<Vec<_>>().join(", ")
         );
-        self.uncompared.push((ask, why));
+        self.readings.push((ask, why));
     }
 
     /// Add what is watched, where it first differs and what is not compared to an answer.

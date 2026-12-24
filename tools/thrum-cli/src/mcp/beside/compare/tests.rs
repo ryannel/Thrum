@@ -236,17 +236,20 @@ fn a_field_of_one_version_is_found_wherever_a_shape_can_hold_it() {
 fn a_take_without_its_rules_is_compared_where_it_read_and_says_so() {
     let mut run = watch(&[json!({"resource": "Run"})]);
     run.learn(None);
-    run.read_only_at(0, &[20, 60]);
+    run.read_only_at(0, &[19, 20, 60]);
     let reply = |value: Value| [Some(json!({"result": value}))];
     let now = |coins| reply(json!({"coins": coins, "played": 7}));
-    run.compare([11, 10], [&now(3), &[None]]);
+    run.compare([20, 19], [&now(1), &reply(json!({"coins": 1}))]);
     run.compare([21, 20], [&now(1), &reply(json!({"coins": 1}))]);
+    // Up to here it was compared at every tick.
+    assert!(told(&run).get("not_compared").is_none());
+    run.compare([22, 21], [&now(3), &[None]]);
     let answer = told(&run);
     assert_eq!(answer["first_difference"], Value::Null);
     let why = &answer["not_compared"][0]["why"];
     assert_eq!(
         why,
-        "the take read it at +20, +60 ticks, and it is compared there alone"
+        "the take read it at +19 to +20, +60 ticks, and it is compared there alone"
     );
     // Nothing says whether the rules of that take had the field.
     assert_eq!(answer["only_on_one_side"][0]["at"], "played");
