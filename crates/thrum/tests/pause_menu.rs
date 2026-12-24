@@ -421,6 +421,22 @@ fn a_title_opens_the_options_and_has_the_picture_back() {
     }
 }
 
+#[test]
+fn options_opened_without_the_menu_name_the_line_that_is_missing() {
+    let mut game = Game::new("Skylark")
+        .scene(|scene: &mut Scene| scene.each_frame(title))
+        .test()
+        .unwrap();
+    game.screen().picture(true).unwrap();
+    let mut screen = game.screen();
+    screen.click("Options").unwrap();
+    let said = screen.diagnostics().join(" ");
+    assert!(
+        said.contains("scene.pause_menu(PauseMenu::new())"),
+        "{said:?}"
+    );
+}
+
 #[derive(Actions)]
 struct Hop {
     #[bind(Key::Space, Key::Enter, Pad::SOUTH)]

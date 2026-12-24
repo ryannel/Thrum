@@ -147,6 +147,7 @@ pub struct Options<'a> {
     interface: &'a RefCell<Interface>,
     world: &'a Resources,
     offered: Offered<'a>,
+    has_menu: bool,
     /// The options of the world with what waits to go there, and what is changed in this picture.
     asked: &'a RefCell<Vec<ValueRef>>,
     window: &'a RefCell<Window>,
@@ -169,6 +170,7 @@ impl<'a> Options<'a> {
             interface: context.interface,
             world: &context.world.resources,
             offered: context.offered,
+            has_menu: context.has_menu,
             asked: context.asked_options,
             window: context.window,
             seconds: context.frame.seconds(),
@@ -184,6 +186,13 @@ impl<'a> Options<'a> {
     /// }
     /// ```
     pub fn open(&mut self) {
+        if !self.has_menu {
+            self.refuse(Error::invalid(
+                "Options::open",
+                "this scene has no menu to open. Give it one with scene.pause_menu(PauseMenu::new())",
+            ));
+            return;
+        }
         let focus = self.interface.borrow().focus;
         let mut standing = self.standing();
         if standing.open.is_none() {
@@ -205,7 +214,7 @@ impl<'a> Options<'a> {
     /// ```
     #[must_use]
     pub fn is_open(&self) -> bool {
-        self.standing().open.is_some()
+        self.has_menu && self.standing().open.is_some()
     }
 
     /// The volumes of a game with sound.

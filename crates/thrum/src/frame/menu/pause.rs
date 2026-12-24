@@ -111,6 +111,7 @@ impl PauseMenu {
     pub(crate) fn compile(mut self) -> FrameCallback {
         let mut whole = FrameCallback::named("PauseMenu");
         whole.screens.push(standing());
+        whole.is_menu = true;
         #[cfg(all(
             feature = "ui",
             any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
