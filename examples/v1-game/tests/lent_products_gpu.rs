@@ -33,10 +33,11 @@ fn presenting() -> FrameConfig {
     }
 }
 
-/// The side of each cloud volume, in texels. A volume then takes a little over one copy unit in either
-/// format, and the twelve several times what the staging ring holds.
-const fn cloud_side(compressed: bool) -> u32 {
-    if compressed { 128 } else { 64 }
+/// The side of a cloud volume, in texels. One takes a little over one copy unit in either format, and the
+/// twelve several times what the staging ring holds. The second, uncompressed, takes several copies, each of
+/// some slices.
+const fn cloud_side(compressed: bool, index: u32) -> u32 {
+    if compressed || index == 1 { 128 } else { 64 }
 }
 
 fn fixture(root: &std::path::Path, compressed: bool) -> CookConfig {
@@ -47,7 +48,7 @@ fn fixture(root: &std::path::Path, compressed: bool) -> CookConfig {
     for index in 0..12 {
         demo::write_cloud_volume(
             &source.join(format!("cloud{index}.tvol")),
-            cloud_side(compressed),
+            cloud_side(compressed, index),
             index + 1,
         )
         .expect("volume");
@@ -427,7 +428,7 @@ fn overlapping_edits_case(compressed: bool, remote: bool, consumer_first: bool) 
         for (index, seed) in [(0, 98), (1, 99)] {
             demo::write_cloud_volume(
                 &cook.source.join(format!("cloud{index}.tvol")),
-                cloud_side(compressed),
+                cloud_side(compressed, index),
                 seed,
             )
             .expect("edit");
@@ -604,8 +605,12 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
         let old = lease.offered().expect("old");
         let pipelines = host.pipeline_creation_count();
         let bind_groups = witness.lock().expect("witness").bind_groups_created;
-        demo::write_cloud_volume(&cook.source.join("cloud0.tvol"), cloud_side(compressed), 98)
-            .expect("edit");
+        demo::write_cloud_volume(
+            &cook.source.join("cloud0.tvol"),
+            cloud_side(compressed, 0),
+            98,
+        )
+        .expect("edit");
         assert_eq!(cooker.cook_all().expect("recook").failed, []);
         until(&lease, &mut host, &device, &mut clock, || {
             lease.offered().is_some_and(|set| set.generation == 2)
@@ -660,7 +665,7 @@ fn leased_texels_case(compressed: bool, consumer_first: bool) {
             for index in 0..12 {
                 demo::write_cloud_volume(
                     &cook.source.join(format!("cloud{index}.tvol")),
-                    cloud_side(compressed),
+                    cloud_side(compressed, index),
                     seed + index,
                 )
                 .expect("superseding edit");
