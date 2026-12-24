@@ -82,18 +82,27 @@ fn face_view(face: usize, centre: Vec3, near: f32) -> Mat4 {
     .transpose()
 }
 
-/// The faces of one lamp's cube that a caster may show on, as bits.
-fn faces_reached(caster: &Caster<'_>, centre: Vec3, reach: f32, swept: Option<f32>) -> u8 {
+/// The low and high corners of the world box that holds a caster at both ends of its step.
+fn world_box(caster: &Caster<'_>, swept: Option<f32>) -> [Vec3; 2] {
+    let sides = Vec3::AXES.map(|axis| {
+        let (half, centres) = caster.bounds.along(axis, caster.instance, swept);
+        let [a, b] = centres.map(|at| axis.dot(at));
+        [a.min(b) - half, a.max(b) + half]
+    });
+    [0, 1].map(|end| Vec3::from_array(sides.map(|side| side[end])))
+}
+
+/// How far the nearest point of a box is, squared.
+fn away_squared([low, high]: [Vec3; 2], from: Vec3) -> f32 {
+    (low - from)
+        .max(from - high)
+        .max(Vec3::ZERO)
+        .length_squared()
+}
+
+/// The faces of one lamp's cube that a caster in its reach may show on, as bits.
+fn faces_reached(caster: &Caster<'_>, centre: Vec3, swept: Option<f32>) -> u8 {
     let along = |axis: Vec3| caster.bounds.along(axis, caster.instance, swept);
-    let mut away = 0.0_f32;
-    for axis in Vec3::AXES {
-        let (half, centres) = along(axis);
-        let [a, b] = centres.map(|at| axis.dot(at - centre));
-        away += (a.min(b) - half).max(-a.max(b) - half).max(0.0).powi(2);
-    }
-    if away > reach * reach {
-        return 0;
-    }
     (0..6)
         .filter(|&face| {
             let [ahead, across, up] = face_axes(face);
@@ -146,15 +155,18 @@ impl Recorded {
         self.casters.clear();
         for caster in casters {
             let swept = caster.bounds.swept(caster.instance);
+            let filled = world_box(&caster, swept);
             let place = |pose: [[f32; 4]; 4]| pose[3].map(f32::to_bits);
             let moves = place(caster.instance.previous) != place(caster.instance.current)
                 || caster.instance.basis_blends();
             for (row, (lamp, (seen, changes))) in (0..).zip(due.maps.iter().zip(&mut round)) {
                 let [x, y, z, reach] = lamp[0];
-                let faces = faces_reached(&caster, Vec3::new(x, y, z), reach, swept);
-                if faces == 0 {
+                let centre = Vec3::new(x, y, z);
+                // Most casters are out of most lamps' reach.
+                if away_squared(filled, centre) > reach * reach {
                     continue;
                 }
+                let faces = faces_reached(&caster, centre, swept);
                 *changes |= moves;
                 caster.mesh.hash(seen);
                 bytemuck::bytes_of(caster.instance).hash(seen);
@@ -714,7 +726,7 @@ mod tests {
 
     #[test]
     fn a_caster_is_drawn_only_on_the_sides_of_a_lamp_that_it_stands_on() {
-        let faces = |at: [f32; 3]| faces_reached(&caster(0, &cube(at, at)), Vec3::ZERO, 5.0, None);
+        let faces = |at: [f32; 3]| faces_reached(&caster(0, &cube(at, at)), Vec3::ZERO, None);
         for (face, at) in [3.0, -3.0]
             .into_iter()
             .flat_map(|x| [[x, 0.0, 0.0], [0.0, x, 0.0], [0.0, 0.0, x]])
@@ -723,7 +735,13 @@ mod tests {
             // The faces run +x, -x, +y and so on.
             assert_eq!(faces(at), 1 << (face % 3 * 2 + face / 3), "{at:?}");
         }
-        assert_eq!(faces([7.0, 0.0, 0.0]), 0, "out of the lamp's reach");
+        let away = |x| {
+            let there = cube([x, 0.0, 0.0], [x, 0.0, 0.0]);
+            away_squared(world_box(&caster(0, &there), None), Vec3::ZERO)
+        };
+        assert!(away(7.0) > 5.0_f32.powi(2), "out of a lamp's reach");
+        assert!(away(5.2) < 5.0_f32.powi(2), "its near side is in reach");
+        assert_eq!(away(0.1), 0.0, "round the lamp");
         assert_eq!(faces([0.0; 3]).count_ones(), 6, "round the lamp");
         assert!(faces([2.5, 2.5, 0.0]) & 0b101 == 0b101, "across an edge");
     }
