@@ -1,7 +1,7 @@
 use crate::WaterError;
 
 /// Regular height samples at cell centres, bilinearly interpolated between centres.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Bed {
     /// World x/z of the first centre.
     pub(crate) origin: [f64; 2],

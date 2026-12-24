@@ -351,7 +351,7 @@ fn dump(directory: &Path, name: &str, rgba: &[u8]) {
     fs::write(directory.join(format!("{name}.ppm")), ppm).expect("dump");
 }
 
-/// The orbit proof, run inside an existing cooked-view Metal case on its device.
+/// The orbit proof.
 #[expect(clippy::print_stderr, reason = "report the judged traces in evidence")]
 pub(super) fn both_faces_stay_lit_through_edge_on(caps: &DeviceCapabilities, queue: &wgpu::Queue) {
     let began = Instant::now();

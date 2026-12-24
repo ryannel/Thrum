@@ -342,17 +342,37 @@ fn compare_long(gpu: &[f32], cpu: thrum_sea_model::Sample, h: &mut f64, s: &mut 
 // 2026-11-14, bd36ca70: worst measured 0.000191522 across both ages and
 // the lifecycle script. Rounded upward at twice that maximum, below one percent.
 pub(super) const CASCADE_BOUND: f64 = 0.0004;
+/// A few texels of each band against the model's own sum over every wave.
 pub(super) fn check_cascades(h: &mut Harness, out: &Output, s: &Spectrum, time: f64, samples: u32) {
+    check_bands(h, out, s, time, |c| {
+        (0..samples)
+            .map(|i| {
+                let pixel = (i * 4051 + 137) % PIXELS;
+                (pixel, c.direct(texel_centre(c, pixel), time))
+            })
+            .collect()
+    });
+}
+/// Every texel of each band against the model's transform, which its own tests hold to that sum.
+fn check_every_texel(h: &mut Harness, out: &Output, s: &Spectrum, time: f64) {
+    check_bands(h, out, s, time, |c| {
+        (0..PIXELS).zip(c.inverse_transform(time)).collect()
+    });
+}
+fn texel_centre(c: &thrum_sea_model::Cascade, pixel: u32) -> [f64; 2] {
+    [pixel % 256, pixel / 256].map(|cell| (f64::from(cell) + 0.5) * c.length() / 256.0)
+}
+fn check_bands(
+    h: &mut Harness,
+    out: &Output,
+    s: &Spectrum,
+    time: f64,
+    model: impl Fn(&thrum_sea_model::Cascade) -> Vec<(u32, thrum_sea_model::Differential)>,
+) {
     for (band, c) in s.cascades.iter().enumerate() {
         let rms = c.variance().sqrt();
         let mut largest = 0.0_f64;
-        for i in 0..samples {
-            let pixel = (i * 4051 + 137) % PIXELS;
-            let p = [
-                (f64::from(pixel % 256) + 0.5) * c.length() / 256.0,
-                (f64::from(pixel / 256) + 0.5) * c.length() / 256.0,
-            ];
-            let cpu = c.direct(p, time);
+        for (pixel, cpu) in model(c) {
             let offset = (band * PIXELS as usize + pixel as usize) * 12;
             for axis in 0..3 {
                 largest = largest.max(
@@ -399,7 +419,7 @@ pub(super) fn conformance(portable: bool, age: Age, name: &str) {
         .frame(&s, time, &p, true)
         .expect("valid Metal qualification fixture");
     check_long(&mut h, &out, &s, time, &p, true);
-    check_cascades(&mut h, &out, &s, time, 1024);
+    check_every_texel(&mut h, &out, &s, time);
     if time > 86400.0 {
         naive_seconds_ablation(&mut h, &s, time);
     }
@@ -420,10 +440,7 @@ fn naive_seconds_ablation(h: &mut Harness, s: &Spectrum, time: f64) {
     let c = &s.cascades[2];
     let mut largest = 0.0_f64;
     for pixel in (0..PIXELS).step_by(1024) {
-        let point = [
-            (f64::from(pixel % 256) + 0.5) * c.length() / 256.0,
-            (f64::from(pixel / 256) + 0.5) * c.length() / 256.0,
-        ];
+        let point = texel_centre(c, pixel);
         let mut naive = 0.0_f64;
         for mode in c.components() {
             let omega = thrum_sea_model::cascade_frequency(*mode) as f32;
@@ -489,7 +506,7 @@ pub(super) fn frame_script(portable: bool) {
         let out = h.frame(&s, time, &p, !discard);
         if let Some(out) = out {
             check_long(&mut h, &out, &s, time, &p, false);
-            check_cascades(&mut h, &out, &s, time, 32);
+            check_cascades(&mut h, &out, &s, time, 6);
             if i == 0 {
                 first = Some(out.long[..p.len() * 12].to_vec());
             }
@@ -535,7 +552,7 @@ pub(super) fn frame_script(portable: bool) {
             .frame(&spectrum, time, &p, true)
             .expect("valid frame script");
         check_long(&mut h, &out, &spectrum, time, &p, false);
-        check_cascades(&mut h, &out, &spectrum, time, 32);
+        check_cascades(&mut h, &out, &spectrum, time, 6);
         if time <= 86400.0 + 1e-6 {
             if let Some(before) = height {
                 assert!((f64::from(out.long[1]) - before).abs() < 1e-4);

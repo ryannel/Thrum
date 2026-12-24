@@ -26,18 +26,18 @@ fn see_through_water_gathers_a_submerged_panel_without_reflections() {
     let opaque = render(false);
     let transparent = render(true);
     assert!(transparent.iter().zip(&opaque).any(|(a, b)| a[0] > b[0] + 0.05));
-    grazing_transmission(&gpu);
 }
 }
 
 // A rising wave puts the horizon in the middle of the water. A bright panel
 // behind it lets us follow the end of the gathered path without tone mapping.
-#[cfg(target_os = "macos")]
-fn grazing_transmission(gpu: &thrum_test_support::Gpu) {
+thrum_test_support::macos_gpu_test! {
+fn a_submerged_panel_fades_smoothly_to_the_horizon() {
     use support::optics::{Panel, Rig, attach, camera, sun, water_with_spectrum};
     use thrum_sea_model::{Cascade, Component, Spectrum};
     use thrum_water::{Optics, OpticsPaths, Profile};
 
+    let Some(gpu) = thrum_test_support::gpu("grazing transmission", Some(wgpu::Backend::Metal)) else { return };
     let view = camera([0., 0.1, 0.], [0., 0.1, 5.], 0.7, 1. / 16384.);
     let panel = Panel {
         centre: [0., 0., 4.],
@@ -68,7 +68,7 @@ fn grazing_transmission(gpu: &thrum_test_support::Gpu) {
         },
         spectrum,
     );
-    let mut rig = Rig::with_extent(gpu, &view, sun(7., 0.000_01), &[panel], None, [257, 145]);
+    let mut rig = Rig::with_extent(&gpu, &view, sun(7., 0.000_01), &[panel], None, [257, 145]);
     attach(&mut rig, water);
     let (_, pixels) = rig.scene_colour();
     let column = (66..=94)
@@ -84,6 +84,7 @@ fn grazing_transmission(gpu: &thrum_test_support::Gpu) {
         step < gain * 0.20,
         "horizon step {step} of panel gain {gain}"
     );
+}
 }
 
 thrum_test_support::macos_gpu_test! {
@@ -197,15 +198,15 @@ fn wave_only_and_full_open_sea_have_the_same_submitted_colour() {
     let full = render(true);
     let delta = waves.iter().zip(&full).map(|(&a, &b)| a.abs_diff(b)).max().unwrap();
     assert!(delta <= 1, "maximum submitted 8-bit channel difference was {delta}");
-    compare_breaking_sea(&gpu);
 }
 }
 
-#[cfg(target_os = "macos")]
-fn compare_breaking_sea(gpu: &thrum_test_support::Gpu) {
+thrum_test_support::macos_gpu_test! {
+fn a_breaking_sea_draws_the_same_shore_with_a_depth_draw_first() {
     use support::Fixture;
     use water_scene::clouds::passage::Passage;
 
+    let Some(gpu) = thrum_test_support::gpu("breaking sea recipes", Some(wgpu::Backend::Metal)) else { return };
     // Hold reconstruction fixed. Only the Apple tile recipe should
     // submit the extra depth draw for each range on this shore.
     let take = "squall.at500.walk"
@@ -253,4 +254,5 @@ fn compare_breaking_sea(gpu: &thrum_test_support::Gpu) {
             "shore changed by {sum} levels across channels, {large} by at least 16"
         );
     }
+}
 }

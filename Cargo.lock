@@ -5314,6 +5314,7 @@ dependencies = [
  "libc",
  "png",
  "serde_json",
+ "sha2",
  "thrum-cli",
 ]
 

@@ -398,21 +398,22 @@ fn validate_synthetic_instance(
     }
     // The bounded cube evaluator needs finite nondegenerate normal axes.
     // General affine/singular-transform policy belongs to cooked geometry.
-    if instance.normal.iter().any(|column| {
-        let length2 = column[..3]
-            .iter()
-            .map(|v| f64::from(*v).powi(2))
-            .sum::<f64>();
-        !(1e-12..=1e12).contains(&length2)
-    }) || instance
-        .current
-        .iter()
-        .flatten()
-        .any(|v| !v.is_finite() || v.abs() > 1e6)
-        || instance.current[0][3] != 0.0
-        || instance.current[1][3] != 0.0
-        || instance.current[2][3] != 0.0
-        || instance.current[3][3].to_bits() != 1.0_f32.to_bits()
+    // Written out, as every instance of a scene comes through here.
+    let axis = |[x, y, z, _]: [f32; 4]| {
+        let [x, y, z] = [f64::from(x), f64::from(y), f64::from(z)];
+        (1e-12..=1e12).contains(&(x * x + y * y + z * z))
+    };
+    let bounded = |[x, y, z, w]: [f32; 4]| {
+        x.abs() <= 1e6 && y.abs() <= 1e6 && z.abs() <= 1e6 && w.abs() <= 1e6
+    };
+    let [a, b, c] = instance.normal;
+    let [right, up, forward, origin] = instance.current;
+    if !(axis(a) && axis(b) && axis(c))
+        || !(bounded(right) && bounded(up) && bounded(forward) && bounded(origin))
+        || right[3] != 0.0
+        || up[3] != 0.0
+        || forward[3] != 0.0
+        || origin[3].to_bits() != 1.0_f32.to_bits()
     {
         return Err(RenderError::InvalidInstanceTransform);
     }

@@ -354,6 +354,23 @@ impl Geometry {
     }
 }
 
+/// The search passes over a run of triangles whose ball lies out of reach. Here the post that decides the width
+/// shares its run with a box far away, and the run nearest its middle is of pebbles beside it.
+#[test]
+fn sun_cascade_layout_cast_width_reaches_a_triangle_far_from_the_middle_of_its_run() {
+    let mut scene = Geometry::default();
+    for _ in 0..8 {
+        scene.box_at(Vec3::new(1.5, 0.0, 0.0), Vec3::splat(0.25));
+    }
+    scene.box_at(Vec3::ZERO, Vec3::new(2.0, 10.0, 2.0));
+    for z in [20.0, 20.0, -20.0] {
+        scene.box_at(Vec3::new(0.0, 0.0, z), Vec3::splat(0.25));
+    }
+    scene.box_at(Vec3::new(-1.5, 0.0, 0.0), Vec3::splat(0.25));
+    let width = scene.width();
+    assert!((width - 2.0).abs() < 1e-5, "cast width {width}");
+}
+
 #[test]
 fn sun_cascade_layout_cast_width_uses_triangles_and_covers_texel_centres() {
     let mut box_mesh = Geometry::default();

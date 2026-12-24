@@ -19,8 +19,10 @@ thrum-asset-gpu::it	await_drawn::a_loader_failure_ends_the_wait	feature:thrum-as
 thrum-asset-gpu::it	await_drawn::waiting_draws_frames_until_content_is_drawn_and_reads_nothing_back	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_fault_gpu::staging_fill_failure_frees_slot_retains_set_and_next_publication_recovers	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_texture_quality::every_compressed_product_level_clears_the_quality_floor_and_substitutes_do_not	workspace
-thrum-asset-gpu::it	cooked_view_gpu::a_cooked_view_matches_the_ordinary_camera_on_each_draw_path	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::a_cooked_view_matches_the_ordinary_camera_drawn_directly	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::a_cooked_view_matches_the_ordinary_camera_drawn_indirectly	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::foliage_keeps_both_faces_lit_through_edge_on	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::maps_fallback::first_submission_keeps_the_ordered_members_resident_maps_receiver	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_direct	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_indirect	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
@@ -756,6 +758,8 @@ v1-game::it	view_volume::view_volume_sky_gpu::metal_sky_applies_the_sampled_term
 v1-game::it	wet_provider_gpu::registered_dry_wetness_preserves_default_game_pixels	workspace
 water-scene::it	bodies_gpu::no_lower_sea_sheet_is_hidden_under_the_lake	workspace
 water-scene::it	bodies_gpu::submitted_island_has_the_maps_bodies_and_no_bridge_over_the_ridge	workspace
+water-scene::it	capabilities_gpu::a_breaking_sea_draws_the_same_shore_with_a_depth_draw_first	workspace
+water-scene::it	capabilities_gpu::a_submerged_panel_fades_smoothly_to_the_horizon	workspace
 water-scene::it	capabilities_gpu::an_omitted_wave_field_leaves_the_map_and_body_query_running	workspace
 water-scene::it	capabilities_gpu::see_through_water_gathers_a_submerged_panel_without_reflections	workspace
 water-scene::it	capabilities_gpu::wave_only_and_full_open_sea_have_the_same_submitted_colour	workspace
@@ -775,7 +779,15 @@ water-scene::it	channel_gpu::submitted_channel_depth_follows_the_chart_and_both_
 water-scene::it	cloud_shade_gpu::cloud_factor_is_linear_in_direct_sun_and_keeps_sky_light	workspace
 water-scene::it	cloud_shade_gpu::the_foam_residual_at_half_sun_keeps_its_sky_term	workspace
 water-scene::it	clouds_ground_gpu::the_island_ground_keeps_its_shore_and_takes_each_accepted_lake_stage	workspace
+water-scene::it	clouds_sea_gpu::a_launch_stirs_the_mist_and_its_light	workspace
+water-scene::it	clouds_sea_gpu::a_ridge_lens_shades_only_what_lies_below_it	workspace
+water-scene::it	clouds_sea_gpu::an_overcast_deck_hides_the_stars	workspace
+water-scene::it	clouds_sea_gpu::direct_sunlight_through_cloud_streets_matches_its_own_integral	workspace
+water-scene::it	clouds_sea_gpu::direct_sunlight_through_open_weather_matches_its_own_integral	workspace
+water-scene::it	clouds_sea_gpu::direct_sunlight_under_a_storm_matches_its_own_integral	workspace
 water-scene::it	clouds_sea_gpu::sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport	workspace
+water-scene::it	clouds_sea_gpu::stars_shine_through_a_clear_night	workspace
+water-scene::it	clouds_selection_gpu::a_storm_front_keeps_its_parcels_and_pass_order_at_every_quality	workspace
 water-scene::it	clouds_selection_gpu::sea_weather_is_opt_in_and_submitted_after_water	workspace
 water-scene::it	controls::field_overlay_restores_the_same_submitted_water_when_disabled	workspace
 water-scene::it	controls::fixed_endpoints_admit_or_coalesce_the_same_high_lake_drag	workspace
@@ -788,10 +800,13 @@ water-scene::it	falls_gpu::a_uniform_sampled_chart_uses_the_single_current_resou
 water-scene::it	falls_gpu::metal_map_agrees_with_the_model_down_the_rock_below_a_brink	workspace
 water-scene::it	falls_gpu::sheet_draws_before_the_gather_and_writes_temporal_inputs	workspace
 water-scene::it	falls_gpu::the_metal_gather_reads_translucent_water_over_the_unchanged_opaque_depth	workspace
+water-scene::it	floating_gpu::a_calm_fleet_drains_metal_answers_and_stays_at_rest	workspace
+water-scene::it	floating_gpu::a_gale_fleet_drains_metal_answers_and_rides_the_waves	workspace
 water-scene::it	floating_gpu::a_gale_keeps_the_fleet_in_contact_on_metal_at_fifteen_metres_per_second	ignored:workspace, long:water-scene:it::floating_gpu:release
 water-scene::it	floating_gpu::a_gale_keeps_the_fleet_in_contact_on_metal_at_five_metres_per_second	ignored:workspace, long:water-scene:it::floating_gpu:release
 water-scene::it	floating_gpu::a_gale_keeps_the_fleet_in_contact_on_metal_at_rest	ignored:workspace, long:water-scene:it::floating_gpu:release
-water-scene::it	floating_gpu::running_scene_drains_metal_answers_and_draws_the_fleet	workspace
+water-scene::it	floating_gpu::a_wet_deck_joint_keeps_an_unbroken_highlight	workspace
+water-scene::it	floating_gpu::rain_darkens_a_moving_deck	workspace
 water-scene::it	flow_bands_gpu::map_without_flow_keeps_the_pre_wp5_graph_and_storage	workspace
 water-scene::it	flow_bands_gpu::submitted_calm_surface_and_mailbox_follow_the_current	workspace
 water-scene::it	flow_bands_gpu::submitted_depth_tracks_running_water_in_calm	workspace
@@ -807,6 +822,7 @@ water-scene::it	frame_contract_gpu::tick_and_repeat_motion_follow_the_cpu_surfac
 water-scene::it	gather_gpu::calm_deep_chart_and_basin_reflect_an_unregistered_panel	workspace
 water-scene::it	gather_gpu::gather_admits_visible_bodies_and_preserves_the_waterless_graph	workspace
 water-scene::it	gather_gpu::gather_skips_a_deep_rough_basin_and_keeps_visible_readers	workspace
+water-scene::it	gather_gpu::incident_samples_reach_the_window_edges	workspace
 water-scene::it	gather_gpu::rough_deep_chart_and_basin_skip_the_gather	workspace
 water-scene::it	gather_gpu::scenery_in_front_of_a_registered_reflection_stays_in_front	workspace
 water-scene::it	governor_gpu::water_governor_steps_down_and_recovers_without_changing_queries	workspace
@@ -852,8 +868,14 @@ water-scene::it	mirror_capability_gpu::omitted_capability_and_live_knob_endpoint
 water-scene::it	mirror_lookup_gpu::flat_scenery_projects_through_the_jittered_mirror	workspace
 water-scene::it	mirror_units_gpu::high_exposure_far_panel	workspace
 water-scene::it	mirror_units_gpu::high_exposure_near_panel	workspace
+water-scene::it	mirror_units_gpu::high_exposure_panel_through_mist	workspace
+water-scene::it	mirror_units_gpu::high_exposure_roof_shadow_in_mist	workspace
+water-scene::it	mirror_units_gpu::high_exposure_roof_shadow_in_mist_with_twice_the_slices	workspace
 water-scene::it	mirror_units_gpu::low_exposure_far_panel	workspace
 water-scene::it	mirror_units_gpu::low_exposure_near_panel	workspace
+water-scene::it	mirror_units_gpu::low_exposure_panel_through_mist	workspace
+water-scene::it	mirror_units_gpu::low_exposure_roof_shadow_in_mist	workspace
+water-scene::it	mirror_units_gpu::low_exposure_roof_shadow_in_mist_with_twice_the_slices	workspace
 water-scene::it	mirror_views_gpu::two_viewports_draw_and_keep_level_identity	workspace
 water-scene::it	optics_once_gpu::gather_applies_exposure_and_aerial_transport_once	workspace
 water-scene::it	plunge_gpu::running_lip_feeds_the_pool_and_the_dry_sample_feeds_nothing	workspace

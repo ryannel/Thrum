@@ -8,9 +8,17 @@ use water_scene::clouds::passage::{Passage, Survey};
 
 use super::Device;
 
-pub(super) fn check_ground_light(device: &Device) {
-    // Each column gets a fresh scene. All readbacks complete on the
-    // same device before the next pair of landmarks is submitted.
+// Each column gets a fresh scene. All readbacks of a test complete on the
+// same device before the next pair of landmarks is submitted.
+fn device(name: &str) -> Option<Device> {
+    thrum_test_support::gpu(name, Some(wgpu::Backend::Metal))
+        .map(|gpu| crate::support::device(&gpu))
+}
+
+pub(super) fn a_ridge_lens_shades_only_what_lies_below_it() {
+    let Some(device) = device("lens over a ridge") else {
+        return;
+    };
     // These probes bracket the upper lens on a single ray.
     // The lower one sits in clear air between the two profiles.
     for (name, lit) in [("ridge.at900", true), ("ridge.layers.at900", false)] {
@@ -19,31 +27,44 @@ pub(super) fn check_ground_light(device: &Device) {
         let sun = survey.sky(0, 0.).toward_sun();
         let centre = [6450., 5250., -1680.];
         let sites = [-1050., 1500.].map(|d| std::array::from_fn(|i| centre[i] + d * sun[i]));
-        let [below, above] = observe(device, &survey, sites);
+        let [below, above] = observe(&device, &survey, sites);
         assert!(above > 0.95, "{name} above {above}");
         assert!(
             if lit { below > 0.95 } else { below < 0.08 },
             "{name} below {below}"
         );
     }
+}
+
+pub(super) fn direct_sunlight_through_open_weather_matches_its_own_integral() {
     // At the pass the parcel is above the first half-period of
     // travel from the shadow datum. Over the sea the direct beam
     // crosses several release cells on one sheared ice trail.
     // A ridge summit can see over the cap. On the coast one Sun
     // ray skims the broken top while a lower one crosses a roll.
     // Near sunset the peak still lies behind the distant deck.
-    for (name, tolerance) in [
+    check([
         ("winds.at2010", 0.15),
         // A grazing branch through a small elevated thermal at
         // the far station. Most of the direct beam survives.
         ("winds.solar.at1440", 0.16),
         ("veil.at1680", 0.055),
         ("ridge.at180", 0.08),
+    ]);
+}
+
+pub(super) fn direct_sunlight_through_cloud_streets_matches_its_own_integral() {
+    check([
         ("streets.at1110", 0.10),
         // At the summit a thin sunward roll is separated from
         // a much denser roll behind the observer by a clear gap.
         ("streets.solar.at1200", 0.15),
         ("streets.solar.at1980", 0.08),
+    ]);
+}
+
+pub(super) fn direct_sunlight_under_a_storm_matches_its_own_integral() {
+    check([
         // The last wet column still covers the rising branch of
         // the curved cloud-only path beyond the low point.
         ("overcast.solar.at2340", 0.02),
@@ -51,7 +72,15 @@ pub(super) fn check_ground_light(device: &Device) {
         // then at the end of the daytime run a fading storm stem.
         ("squall.solar.at780", 0.15),
         ("squall.at1800", 0.14),
-    ] {
+    ]);
+}
+
+/// Passages, each with how far its measured light may lie from the integral.
+fn check<const N: usize>(passages: [(&str, f64); N]) {
+    let Some(device) = &device("direct sunlight") else {
+        return;
+    };
+    for (name, tolerance) in passages {
         let take = name.parse::<Passage>().expect("weather passage");
         let survey = take.survey().expect("positions");
         let [near, _, far] = survey.landmarks;

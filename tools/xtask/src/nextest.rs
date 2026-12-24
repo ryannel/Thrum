@@ -171,6 +171,10 @@ pub(crate) fn command(profile: &str, args: &[&str], width: PoolWidth) -> Command
         command
             .env_remove("THRUM_FORBID_GPU")
             .env("THRUM_REQUIRE_GPU", "1");
+        // scripts/shader_cache.sh starts each test through it.
+        if let Ok(xtask) = std::env::current_exe() {
+            command.env("THRUM_XTASK", xtask);
+        }
         PoolWidth::Machine.apply(&mut command);
     } else {
         command

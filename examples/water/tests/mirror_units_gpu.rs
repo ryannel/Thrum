@@ -117,9 +117,6 @@ fn prove(meters: f32, scale: f32) {
     else {
         return;
     };
-    if meters < 100. {
-        mirror_mist::check(&gpu, scale);
-    }
     let height = 0.08 * f64::from(meters);
     let length = f64::from(meters)
         .hypot(height)
@@ -154,6 +151,24 @@ fn low_exposure_near_panel() { prove(20.0, 1.0 / 1024.0); }
 }
 thrum_test_support::macos_gpu_test! {
 fn high_exposure_near_panel() { prove(20.0, 1.0 / 64.0); }
+}
+thrum_test_support::macos_gpu_test! {
+fn low_exposure_panel_through_mist() { mirror_mist::extinction(1.0 / 1024.0); }
+}
+thrum_test_support::macos_gpu_test! {
+fn high_exposure_panel_through_mist() { mirror_mist::extinction(1.0 / 64.0); }
+}
+thrum_test_support::macos_gpu_test! {
+fn low_exposure_roof_shadow_in_mist() { mirror_mist::roof_shadow(1.0 / 1024.0, false); }
+}
+thrum_test_support::macos_gpu_test! {
+fn low_exposure_roof_shadow_in_mist_with_twice_the_slices() { mirror_mist::roof_shadow(1.0 / 1024.0, true); }
+}
+thrum_test_support::macos_gpu_test! {
+fn high_exposure_roof_shadow_in_mist() { mirror_mist::roof_shadow(1.0 / 64.0, false); }
+}
+thrum_test_support::macos_gpu_test! {
+fn high_exposure_roof_shadow_in_mist_with_twice_the_slices() { mirror_mist::roof_shadow(1.0 / 64.0, true); }
 }
 thrum_test_support::macos_gpu_test! {
 fn low_exposure_far_panel() { prove(3000.0, 1.0 / 1024.0); }
