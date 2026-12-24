@@ -219,7 +219,7 @@ impl View {
     }
 
     /// Where a world point shows, in pixels from the top left. `None` behind the view.
-    #[cfg(any(all(feature = "dev", feature = "ui"), test))]
+    #[cfg(any(all(feature = "dev", feature = "play"), test))]
     pub(crate) fn pixel(self, point: [f32; 3], extent: [f32; 2]) -> Option<[f32; 2]> {
         let away = Point::from_array(point) - Point::from_array(self.eye);
         let seen = self.rotation.conjugate() * away;
@@ -469,7 +469,7 @@ impl Camera3d {
     /// Keep up behind this screen's character as it drives: a view for a car.
     ///
     /// It stays at its [`distance`](Self::distance) and [`height`](Self::height) at any speed, and
-    /// eases only its turn, in 0.12 seconds unless [`damping`](Self::damping) says. In a slide it
+    /// eases only its turn, in 0.16 seconds unless [`damping`](Self::damping) says. In a slide it
     /// looks part of the way to where the car goes, under the brakes the car comes nearer, and as it
     /// goes faster the view widens. Ground, walls and roofs bring it in, as they do an orbiting
     /// camera. The player's look does not turn it.

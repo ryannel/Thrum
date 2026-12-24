@@ -58,7 +58,13 @@
   among the scene's rules moves it round walls and other walkers, and `Walkable3d` tells a rule where one can walk. The
   ground is made from the level's solid pieces and follows every edit. See
   [the chapter](../../docs/sdk/minds.md).
-- `thrum mcp`'s `picture` with `minds` draws the walkers' ground and ways over the game.
+- A `Car` beside a 3D body puts four wheels under it, with an engine, brakes, steering that knows how far the tyres hold
+  and as much help as you like. `Camera3d::chasing_my_character()` keeps up behind it, and a `Pull` in an action map says
+  how far a trigger is down. See [the chapter](../../docs/sdk/cars.md).
+- The tools page draws over a running 3D game: its walkers' ground and ways, or its joints, contacts and wheels. An agent
+  gets either from `thrum mcp`'s `picture` with `show`, which also lists the joints in sight. See
+  [the joints chapter](../../docs/sdk/joints.md#see-what-holds-what).
+- `thrum mcp`'s `screen` tool pulls a pad's triggers part of the way.
 - A tuple of up to eight components can be spawned.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.

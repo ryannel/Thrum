@@ -163,3 +163,14 @@ values.
 In the example, drag **Crowd speed** to zero to stop the drift, then
 raise it to see the crowd move again. This control is shared, so the
 rule reads the new value once the world admits it.
+
+## Draw over the game
+
+In a 3D game, **Settings** begins with what can be drawn over its picture:
+
+- **Ground and ways** shows where its [walkers](minds.md) can go, and the way each one means to take.
+- **Joints and wheels** shows what holds what, how near it is to breaking, what presses what and how each wheel of a
+  [car](cars.md) grips. [The joints chapter](joints.md#see-what-holds-what) says what each mark means.
+
+A box is there only if a rule of the game has something for it to show. It changes the picture in the game's own window
+and never the world, so it is in no recording. It goes when you clear the box or the game ends.

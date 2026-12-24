@@ -14,7 +14,7 @@ use super::{
 };
 
 /// How long the frame takes to turn most of the way, unless the rig's damping says.
-pub(super) const TURNS: f32 = 0.12;
+pub(super) const TURNS: f32 = 0.16;
 /// How long it takes to tip most of the way onto a hill.
 const TIPS: f32 = 0.3;
 /// The steepest hill that it tips onto, in radians.
