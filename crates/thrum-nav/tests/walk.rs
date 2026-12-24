@@ -59,18 +59,45 @@ fn a_shared_tree_leads_as_a_search_of_ones_own_does() {
                 .corners
                 .windows(2)
                 .fold(Number::ZERO, |sum, pair| sum + (pair[1] - pair[0]).length());
-            let shared = tree
-                .walk(&ground, *from, goal.at)
-                .expect("the way is known");
+            let shared = tree.walk(*from, goal.at).expect("the way is known");
             // Both guess where a way crosses a gap, so neither is always the shorter.
             assert!(
-                shared <= own * ratio(23, 20) + n(1),
+                shared <= own * ratio(11, 10) + n(1),
                 "{shared:?} against {own:?} from {from:?} to {goal:?}"
             );
             walked += 1;
         }
     }
     assert!(walked > 100, "{walked}");
+}
+
+/// Open ground is cut into tiles that nobody should see in the way he walks.
+#[test]
+fn a_way_over_open_ground_is_straight() {
+    let ground = floor_with(&[]);
+    let place = |i: u64| {
+        let [x, z] = [0, 1].map(|axis| (random(3, i, 0, axis) - ratio(1, 2)) * n(38));
+        ground.nearest(v(x, Number::ZERO, z), [n(1), n(1)], |_| true)
+    };
+    for goal in (0..12).filter_map(place) {
+        let mut tree = Tree::new(&ground, goal.poly);
+        for from in (100..180).filter_map(place) {
+            let (mut at, mut walked) = (from, Number::ZERO);
+            while across(at.at, goal.at) > ratio(1, 20) {
+                assert!(tree.grow_to(&ground, at.poly, &mut u32::MAX.clone()));
+                let lead = tree.lead(&ground, at, goal.at).expect("the way is known");
+                let length = across(lead.corner, at.at);
+                let step = ratio(1, 4).min(length);
+                at = ground.slide(at, at.at + (lead.corner - at.at) * (step / length));
+                walked = walked + step;
+            }
+            let straight = across(from.at, goal.at);
+            assert!(
+                walked <= straight * ratio(101, 100) + ratio(1, 10),
+                "{walked:?} for {straight:?} from {from:?} to {goal:?}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -86,7 +113,7 @@ fn a_lead_followed_on_the_ground_gets_there() {
         }
         let mut tree = Tree::new(&ground, goal.poly);
         assert!(tree.grow_to(&ground, from.poly, &mut u32::MAX.clone()));
-        let long = tree.walk(&ground, from, goal.at).expect("the way is known");
+        let long = tree.walk(from, goal.at).expect("the way is known");
         let mut at = from;
         let mut steps = 0;
         while across(at.at, goal.at) > ratio(1, 20) {
@@ -96,7 +123,7 @@ fn a_lead_followed_on_the_ground_gets_there() {
             let step = ratio(1, 20).min(length);
             let to = at.at + way * (step / length.max(ratio(1, 1000)));
             at = ground.slide(at, to);
-            assert!(tree.has(at.poly), "{at:?} left the way");
+            assert!(tree.grow_to(&ground, at.poly, &mut u32::MAX.clone()));
             let stands = ground.nearest(at.at, [ratio(1, 50), ratio(1, 5)], |_| true);
             assert!(stands.is_some(), "{at:?} is off the ground");
             steps += 1;
