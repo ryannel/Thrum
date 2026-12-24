@@ -98,7 +98,7 @@ impl RegisteredWorld {
             .registry
             .entries
             .iter()
-            .map(|entry| (entry.storage)(capacity))
+            .map(|entry| entry.column(capacity))
             .collect();
         decoded.change_ticks = vec![0; self.change_ticks.len()];
         for index in self.schema_order() {

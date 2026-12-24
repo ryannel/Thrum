@@ -24,6 +24,50 @@ profiler.
 `examples/v1-game` is not a place to start. It is the engine's proving ground, and its content is frozen because checks
 compare against it.
 
+## Ask a running scene
+
+`thrum mcp` opens a kit scene the way it opens a game, off-screen and with no window, so an agent can turn a control, step
+the clock, look, and ask why. Build the tool with `./dev cargo build -p thrum-cli` and start `target/debug/thrum mcp` at the
+repository root. In a scene's own folder, `start` needs no `folder`.
+
+| Call | What it does |
+|---|---|
+| `scenes` `{}` | Lists every scene, whether it is `window_only`, which `start` cannot open, and the one running |
+| `start` `{"folder": "examples/water"}` | Builds it as `./dev scene` does, cooks its assets, and waits, paused at tick 0. `options` passes the launch options its README names, such as `{"THRUM_WATER_WALK": "reef"}`. `status` in the reply says what each part of the look asked for, what was chosen and why |
+| `settings` `{}`, then `{"operation": "set", "key": "sun.elevation", "value": 12}` | Lists and moves the scene's own `Controls`, in the units its panel shows |
+| `time` `{"operation": "step", "ticks": 60}` | Moves the clock by whole ticks. `pause` and `resume` work too |
+| `picture` `{"step": 1, "costs": true}` | Takes the next tick's picture with what that frame cost. Without `step` it pictures the held moment |
+| `pixel` `{"x": 800, "y": 450}` | Says why that pixel looks as it does |
+| `log` `{}`, `stop` `{}` | Says which saves are refused and why, and ends the scene |
+
+A saved mesh, texture, `material.wgsl`, parameter file or engine shader shows in the next picture, which waits until the save
+is cooked or compiled, drawn and settled. **Read `refused_saves` in the reply**: it names each save that did not compile, cook
+or apply, with its file, line and message, and the picture keeps the last good version of it. The list stands until the file is
+right. A saved parameter file sets every value it holds, over what `settings` set. Saved Rust, and a `material.wgsl` or parameter
+file that the folder did not have, need `stop` and `start`.
+
+Two tools can open one scene from one checkout, each with its own settings and clock. They share its files, and so its saves.
+A scene has no entities, rules, players or past, so tools that ask for them are refused with `not-in-a-scene` and the reason.
+A scene without `with_tick_duration` has no clock to step: its picture follows its settings alone.
+
+**What a frame cost** is [the report a game gives](sdk/agent.md#read-what-a-frame-cost), with the sections of a 3D frame:
+GPU time by `systems`, what `culling` kept, `choices` with their reasons, and `memory` by owner. For the greatest pass, sort
+`gpu.passes` by `ns`; for the system that holds most, read the first of `memory.owners`. A number nobody has is missing with
+a `reason`, never zero. Give your own contribution `pass_owners` and `memory`, or its time and bytes count as unowned.
+
+**Why a pixel looks as it does** comes back as `says`, one sentence, and the numbers behind it: the `displayed` colour, the
+`light` in cd/m² before exposure, the `exposure`, and the `surface` with its depth, distance and `world` position. `parts`
+then has the same pixel with the Sun's shadows, contact shading, bounced light, reflections, lamp shadows and bloom each left
+out in turn, and what that did to the light: the part `darkens` it, `brightens` it, or does `nothing`, which is any change of
+2 percent or less. `uncertain` is a larger change that is still too close to `drift`, how far the pixel moves with nothing left
+out. It draws the scene again for each part until it settles, which takes half a minute or more with the whole look on a busy Mac; `"parts": false` skips
+that. Three limits:
+
+- Depth is the nearest opaque surface. Water, cloud and glass in front of it are not in it, and sky has none.
+- It names no object, because no scene draws one into its frame yet. `identity` says so.
+- Water, clouds, air and the lights cannot be left out on their own. Leaving another part out prepares the scene again,
+  so foam and other effects that build up start over.
+
 ## When the kit is not enough
 
 Implement `thrum_app::Game` yourself when you need your own world, renderer source or interface. `prepare` receives the

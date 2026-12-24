@@ -10,6 +10,7 @@ use crate::{Data, Entity, Level3d, Num, Seconds, Vec3, num, vec3};
 use super::{
     aim::LiveLook,
     camera::{Target, tremor},
+    kick::{Kick, Kicks},
 };
 
 /// How the camera stands about the point it follows.
@@ -113,8 +114,8 @@ pub struct Camera3d {
     /// ```
     pub pitch: f32,
     /// How far an orbiting camera or a view from the eyes turns to the left, in degrees, on top of
-    /// the player's look or the character's own heading: a starting direction, or a gun's kick.
-    /// Rules that read the player's look add the same angle to it.
+    /// the player's look or the character's own heading: a starting direction, or a recoil that
+    /// moves the aim. Rules that read the player's look add the same angle to it.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -142,6 +143,7 @@ pub struct Camera3d {
     /// The last look, in radians, which holds while a menu has the player's input.
     turn: [f32; 2],
     shake: Option<Shake>,
+    kicks: Kicks,
     cut: bool,
     ease: Option<Ease>,
     shown: View,
@@ -204,7 +206,7 @@ impl View {
     }
 
     /// Where a world point shows, in pixels from the top left. `None` behind the view.
-    #[cfg(any(feature = "dev", test))]
+    #[cfg(any(all(feature = "dev", feature = "ui"), test))]
     pub(crate) fn pixel(self, point: [f32; 3], extent: [f32; 2]) -> Option<[f32; 2]> {
         let away = Point::from_array(point) - Point::from_array(self.eye);
         let seen = self.rotation.conjugate() * away;
@@ -305,8 +307,8 @@ const BACK_OUT: f32 = 0.3;
 const FURTHEST: f32 = 1e6;
 /// The degrees a shake of one metre turns the view, so that far things shake too.
 const SHAKE_TURN: f32 = 4.0;
-/// Short of straight up, where a view has no upright.
-const STEEPEST: f32 = 89.9;
+/// Short of straight up, where a view has no upright, and where an `Aim` stops too.
+const STEEPEST: f32 = crate::input::aim::STEEPEST;
 /// The window a picture is assumed to fill before any screen has reported one.
 const DEFAULT_EXTENT: [f32; 2] = [1280.0, 720.0];
 
@@ -335,6 +337,7 @@ impl Camera3d {
             track: None,
             turn: [0.0; 2],
             shake: None,
+            kicks: Kicks::NONE,
             cut: false,
             ease: None,
             shown: View {
@@ -594,6 +597,31 @@ impl Camera3d {
         });
     }
 
+    /// Kick the view: it jumps by the kick's parts and settles by itself. Kicks add up, and the last
+    /// 16 are kept. A kick is only seen: [`ray`](Self::ray) and [`eye`](Self::eye) answer as if it
+    /// were not there, so a shot goes where the player aims.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn recoil(mut camera: Screen<Camera3d>) { camera.kick(Kick::up(1.5).back(0.02)); }
+    /// ```
+    pub fn kick(&mut self, kick: Kick) {
+        self.kicks.kick(&kick);
+    }
+
+    /// Move the view for this picture alone, by the parts of a kick at their peak: a step, a
+    /// breath, a lean. What several frame functions say adds up. Like a kick, it is only seen.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn breathe(mut camera: Screen<Camera3d>, frame: Frame) {
+    ///     camera.nudge(Kick::lift(0.004 * (frame.seconds() * 1.5).sin()));
+    /// }
+    /// ```
+    pub fn nudge(&mut self, kick: Kick) {
+        self.kicks.nudge(&kick);
+    }
+
     /// Show the next picture at the followed point, with no damping carried over and nothing of
     /// the last view blended into it.
     ///
@@ -627,6 +655,7 @@ impl Camera3d {
         *self = Self {
             turn: self.turn,
             shake: self.shake,
+            kicks: self.kicks,
             shown: self.shown,
             viewport: self.viewport,
             cut: ease.is_none(),
@@ -637,7 +666,7 @@ impl Camera3d {
     }
 
     /// Where the last picture was seen from, in metres. Inside a frame function it is this
-    /// picture's, before any shake.
+    /// picture's, before any kick or shake.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -648,7 +677,7 @@ impl Camera3d {
     }
 
     /// The unit direction the last picture looked along. Inside a frame function it is this
-    /// picture's, before any shake.
+    /// picture's, before any kick or shake.
     ///
     /// ```
     /// assert!(thrum::Camera3d::default().direction()[2] < 0.0);
@@ -681,6 +710,10 @@ impl Camera3d {
 
     pub(crate) const fn view(&self) -> View {
         self.shown
+    }
+
+    pub(crate) const fn follows_my_character(self) -> bool {
+        matches!(self.target, Target::Character)
     }
 
     pub(crate) const fn has_cut(&self) -> bool {
@@ -732,11 +765,18 @@ impl Camera3d {
         self.turn = look.unwrap_or(self.turn);
     }
 
-    /// Take over from the camera a frame function replaced: its look, and the view it last
-    /// showed to tell a jump by.
+    /// Take over from the camera a frame function replaced: its look, the kicks and shake that
+    /// play, and the view it last showed to tell a jump by.
     pub(crate) fn carry_view(&mut self, from: &Self) {
         self.turn = from.turn;
         self.shown = from.shown;
+        self.shake = self.shake.or(from.shake);
+        self.kicks.carry(&from.kicks);
+    }
+
+    /// Forget every kick: the world went back to before them.
+    pub(crate) fn still(&mut self) {
+        self.kicks.clear();
     }
 
     /// Settle the unshaken view for one picture. Returns whether the picture cuts to it.
@@ -942,6 +982,15 @@ impl Camera3d {
             rotation,
             fov: finite(self.fov, 50.0).clamp(1.0, 170.0),
             near: finite(self.near, 0.1).clamp(0.001, 100.0),
+        }
+    }
+
+    /// Lay this picture's nudges and any playing kick over the settled view.
+    pub(crate) fn apply_kicks(&mut self, clock: f64) {
+        if let Some(moved) = self.kicks.settle(clock) {
+            let shift = self.shown.rotation * moved.shift();
+            self.shown.eye = (Point::from_array(self.shown.eye) + shift).to_array();
+            self.shown.rotation = (self.shown.rotation * moved.turn()).normalize();
         }
     }
 

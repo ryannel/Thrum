@@ -180,7 +180,7 @@ impl Broker {
                 | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
                 | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording" | "input"
                 | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn"
-                | "despawn" | "network" | "set_network" | "frame_costs",
+                | "despawn" | "network" | "set_network" | "frame_costs" | "pixel" | "saves",
             ) => false,
             // An experiment keeps the world its turn starts from. Reading it changes nothing.
             Some("take_reload_handoff")

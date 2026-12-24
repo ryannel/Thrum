@@ -262,8 +262,8 @@ with a thickness of at most 0.2 m, so a thin post does not darken everything beh
   the same number and only failed when a scene used both. `synthetic/preparation/light_group_binding.rs` checks the
   table against the layout and the shaders.
 - **A scene over the device's texture limit is refused** at preparation, never drawn with one missing.
-- **Default pictures are pinned.** A change to the default sky, air or shadows moves the
-  [exact baselines](../ARCHITECTURE.md#exact-baselines).
+- **Default pictures are kept.** A change to the default sky, air or shadows moves the
+  [reference pictures](../ARCHITECTURE.md#reference-pictures).
 
 ## Known limits
 

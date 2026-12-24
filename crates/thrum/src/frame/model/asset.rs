@@ -84,6 +84,8 @@ pub struct ModelClip {
     /// Its identity holds its model's.
     pub(crate) clip: Name,
     pub(crate) seconds: Seconds,
+    /// Metres a second, or zero for a clip that is no gait.
+    pace: Num,
 }
 
 impl ModelClip {
@@ -100,6 +102,20 @@ impl ModelClip {
                 label: Some(clip),
             },
             seconds: Seconds::lit(seconds),
+            pace: Num::ZERO,
+        }
+    }
+
+    /// Name a clip that repeats a way of going, such as a walk, with its length in seconds and its
+    /// speed in metres a second. The catalog writes this.
+    ///
+    /// ```
+    /// const RUN: thrum::ModelClip = thrum::ModelClip::gait("fox", "Run", 0.8, 6.5);
+    /// ```
+    pub const fn gait(model: &'static str, clip: &'static str, seconds: f64, pace: f32) -> Self {
+        Self {
+            pace: crate::num(pace),
+            ..Self::new(model, clip, seconds)
         }
     }
 
@@ -117,6 +133,19 @@ impl ModelClip {
     /// ```
     pub fn length(self) -> Seconds {
         self.seconds
+    }
+
+    /// How fast a gait goes over the ground at its own speed, in metres a second, or zero for a
+    /// clip that is no gait. A rule that moves a [`Figure`](crate::Figure) at this speed shows the
+    /// clip as it was made.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const RUN: ModelClip = ModelClip::gait("person", "Run", 0.6, 5.0);
+    /// assert_eq!(RUN.pace(), 5);
+    /// ```
+    pub const fn pace(self) -> Num {
+        self.pace
     }
 
     /// Play the clip once and hold its end, for as long as it is asked for. To play it again, ask

@@ -70,7 +70,7 @@ fn drive(mut carts: Query<'_, (&mut Transform3d, &Drive)>) {
     for (at, drive) in &mut carts {
         at.position += drive.step;
         at.turn_y(drive.spin);
-        at.scale = at.scale * drive.grow;
+        at.scale *= drive.grow;
     }
 }
 

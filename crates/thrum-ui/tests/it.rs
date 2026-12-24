@@ -7,6 +7,7 @@ mod text_support;
 
 mod controls;
 mod drops;
+mod faces;
 mod focus;
 mod layout;
 mod layout_properties;
@@ -14,5 +15,6 @@ mod routing;
 mod stage_display_modes;
 mod stage_exact;
 mod stage_lifecycle;
+mod stage_plates;
 mod stage_rows;
 mod text_runs;

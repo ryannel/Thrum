@@ -138,7 +138,7 @@ mod metal {
                 reference_bytes
             );
         }
-        // Exact reference images are independently pinned by exact-images on main.
+        // `./dev pictures` holds the picture itself.
         assert!(
             reference_bytes
                 .as_chunks::<4>()

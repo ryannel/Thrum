@@ -161,6 +161,18 @@ fn declaration() -> AfterOpaquePass {
 }
 
 impl SceneContribution for Pool {
+    fn pass_owners(
+        &self,
+        pass: thrum_render::timing::ContributedPass,
+    ) -> thrum_render::timing::PassOwners {
+        use thrum_render::timing::{ContributedPass, PassOwners};
+        match pass {
+            ContributedPass::Upload | ContributedPass::AfterOpaque(_) => PassOwners::system("pool"),
+            // It draws its surface in a pass of its own, never in the scene's.
+            _ => PassOwners::none(),
+        }
+    }
+
     fn quality_knobs(&self) -> Vec<QualityKnob> {
         self.quality.knobs().to_vec()
     }

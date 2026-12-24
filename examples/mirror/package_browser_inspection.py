@@ -6,9 +6,50 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import struct
 import subprocess
+import zlib
 
-from package_inspection import HEIGHT, WIDTH, digest, png, verify
+WIDTH = 2560
+HEIGHT = 1440
+ROW = WIDTH * 4
+
+
+def digest(file):
+    with file.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def chunk(tag, data):
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+
+def png(raw, path):
+    data = raw.read_bytes()
+    if len(data) != ROW * HEIGHT:
+        raise ValueError(f"{raw} has {len(data)} bytes")
+    filtered = b"".join(b"\x00" + data[start:start + ROW] for start in range(0, len(data), ROW))
+    path.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", WIDTH, HEIGHT, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(filtered, 3))
+        + chunk(b"IEND", b"")
+    )
+    return hashlib.sha256(data).hexdigest()
+
+
+def verify(movie, hashes):
+    with subprocess.Popen([
+        "ffmpeg", "-loglevel", "error", "-i", movie, "-f", "rawvideo", "-pix_fmt", "rgba",
+        "-fps_mode", "passthrough", "-",
+    ], stdout=subprocess.PIPE) as decoder:
+        for index, expected in enumerate(hashes):
+            data = decoder.stdout.read(ROW * HEIGHT)
+            if hashlib.sha256(data).hexdigest() != expected:
+                decoder.terminate()
+                raise ValueError(f"{movie} frame {index} changed")
+        if decoder.stdout.read(1) or decoder.wait():
+            raise ValueError(f"{movie} has an invalid frame count or decode")
 
 
 def elapsed_ms(identity):

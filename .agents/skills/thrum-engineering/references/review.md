@@ -7,7 +7,7 @@ How strict to be, where defects have been found, and the failures this engine ha
 Rendering and visual work passes when it looks as good as a shipped high-end game against its inspection list and
 runs fast (the owner, 17 November 2026). A difference from a physical or `f64` reference is not
 a Must Fix by itself; it becomes one when it shows as a failed inspection item, breaks a contract between modules,
-or changes what a query answers a game. A deliberate change to an exact image needs its refresh record, not a
+or changes what a query answers a game. A changed reference picture needs its reason in the commit message, not a
 justification of the new pixels. Full rigour belongs where a failure is silent and costly: networking and
 transport, simulation determinism, cooked formats and the contracts between modules.
 

@@ -715,12 +715,7 @@ impl Changes {
             check(change.column());
         }
         if let Some(name) = unknown {
-            return Err(Error::refused(
-                "T0301",
-                rule,
-                format!("component {name} is not registered"),
-                "Declare it in a rule signature or register it with Game::component::<T>().",
-            ));
+            return Err(crate::rule::access::unregistered(rule, name));
         }
         for (_, birth) in &self.spawns {
             for hooks in crate::physics::bodies(columns) {
@@ -834,6 +829,11 @@ impl Changes {
         candidate.staged_spawns = self.staged_spawns;
         for entity in &self.despawns {
             if let Some(handle) = world.handle(entity.stable()) {
+                if candidate.state.presentation {
+                    // One that `apply_family` found on a parent is there already, and counts.
+                    let place = component::<Transform3d>(world, bindings, handle);
+                    candidate.departed.extend(place.map(|at| (*entity, at)));
+                }
                 candidate.retired_entities.push(*entity);
                 candidate.staged_world_edits = true;
                 edits.push(Edit::despawn(permit, handle));
@@ -1399,6 +1399,14 @@ impl Changes {
                     mark_family(tree, entity, &mut self.family_retired);
                     if !tree.empty() {
                         candidate.hierarchy_rows.invalidate();
+                        if candidate.state.presentation {
+                            // A part stood on what carried it, which is known only until here.
+                            for &retired in &self.family_retired[start..] {
+                                candidate
+                                    .departed
+                                    .extend(self.last_place(tree, retired, world, bindings));
+                            }
+                        }
                         let tree = Arc::make_mut(tree);
                         for &retired in &self.family_retired[start..] {
                             tree.retire(retired);
@@ -1431,6 +1439,41 @@ impl Changes {
         }
     }
 
+    /// An entity's own transform with what this rule has asked for it.
+    fn own<T: Transform>(
+        &self,
+        entity: Entity,
+        world: &WorldRead<'_>,
+        bindings: &Bindings,
+    ) -> Option<T> {
+        if let Some(index) = self.birth_index(entity) {
+            return self.spawns[index].1.get::<T>(&self.staging);
+        }
+        if let Some((_, change)) = self.sets.iter().find(|(id, change)| {
+            *id == entity && change.column().type_id == Column::of::<T>().type_id
+        }) {
+            return change
+                .value()
+                .and_then(|value| value.downcast_ref::<Stored<T>>())
+                .map(|value| value.0);
+        }
+        let handle = world.handle(entity.stable())?;
+        component(world, bindings, handle)
+    }
+
+    /// Where an entity that is about to go stands in the world, if it stands in 3D.
+    fn last_place(
+        &self,
+        tree: &family::Tree,
+        entity: Entity,
+        world: &WorldRead<'_>,
+        bindings: &Bindings,
+    ) -> Option<(Entity, Transform3d)> {
+        let local = |entity| self.own::<Transform3d>(entity, world, bindings);
+        local(entity)?;
+        Some((entity, tree.world(entity, local)))
+    }
+
     fn preserve_in<T: Transform>(
         &mut self,
         tree: &family::Tree,
@@ -1440,23 +1483,7 @@ impl Changes {
         world: &WorldRead<'_>,
         bindings: &Bindings,
     ) -> Result {
-        let local = |entity| {
-            if let Some(index) = self.birth_index(entity) {
-                return self.spawns[index].1.get::<T>(&self.staging);
-            }
-            if let Some((_, change)) = self.sets.iter().find(|(id, change)| {
-                *id == entity && change.column().type_id == Column::of::<T>().type_id
-            }) {
-                return change
-                    .value()
-                    .and_then(|value| value.downcast_ref::<Stored<T>>())
-                    .map(|value| value.0);
-            }
-            let handle = world.handle(entity.stable())?;
-            world
-                .with(bindings.read::<T>(), handle, |value| value.0)
-                .ok()
-        };
+        let local = |entity| self.own::<T>(entity, world, bindings);
         let has_transform = |start| {
             std::iter::successors(start, |&entity| tree.parent(entity))
                 .any(|entity| local(entity).is_some())

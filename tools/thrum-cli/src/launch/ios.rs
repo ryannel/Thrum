@@ -168,14 +168,7 @@ fn build_ios_rlib(
         .env("IPHONEOS_DEPLOYMENT_TARGET", MIN_IOS)
         .env("THRUM_CHECKED_RULES_DIGEST", digest);
     if dev {
-        let sdk = cargo.game["dependencies"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|dependency| source::is_sdk(&dependency["name"]) && dependency["kind"].is_null())
-            .ok_or("the game must depend on thrum")?;
-        let name = sdk["rename"].as_str().unwrap_or(text(sdk, "name")?);
-        build.args(["--features", &format!("{name}/dev")]);
+        build.args(["--features", &source::dev_feature(cargo.game)?]);
     }
     let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
         .into_iter()

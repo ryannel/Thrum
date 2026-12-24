@@ -117,6 +117,12 @@ pub struct Lantern {
     pub lit: bool,
 }
 
+/// What a player throws sparks with. Its own player sees it in the hand.
+#[derive(Component)]
+pub struct Lighter {
+    pub owner: Player,
+}
+
 /// A thrown spark.
 #[derive(Component)]
 pub struct Spark {
@@ -135,7 +141,7 @@ pub struct Evening {
 /// Something to hear.
 #[derive(Event)]
 pub enum Heard {
-    Throw,
+    Throw { by: Player },
     Jump,
     Bounce,
     Light,
@@ -144,9 +150,11 @@ pub enum Heard {
 
 prefabs! {
     const LANTERN: Prefab<Lantern> = "lantern";
+    const LIGHTER: Prefab<Lighter> = "lighter";
 }
 
-/// A lantern: dark glass, with a metal cap and foot.
+/// A lantern: dark glass, with a metal cap and foot. A lighter: a brass pipe with an ember
+/// at its mouth.
 pub fn prefabs(game: Game) -> Game {
     let brass = Material::metal(Color::hex(0x8a6a3a));
     let glass = Model::sphere(0.24).material(Material::matte(Color::hex(0x2c3448)).roughness(0.2));
@@ -163,12 +171,34 @@ pub fn prefabs(game: Game) -> Game {
                 Model::cylinder(0.14, 0.08).material(brass),
             )),
     )
+    .prefab(
+        LIGHTER,
+        // The origin is where the hand is, and the pipe points ahead, along -z.
+        PrefabDef::new((
+            Model::cuboid(0.028, 0.11, 0.036).material(Color::hex(0x5a3423)),
+            Light3d::point(FIRE, 3).lumens(30),
+        ))
+        .child((lying(-0.1), Model::cylinder(0.014, 0.3).material(brass)))
+        .child((lying(0.03), Model::cylinder(0.02, 0.05).material(brass)))
+        .child((lying(-0.24), Model::cylinder(0.022, 0.03).material(brass)))
+        .child((
+            lying(-0.265),
+            Model::sphere(0.032).material(Material::glowing(FIRE).glow(0.5)),
+        )),
+    )
+}
+
+/// A part of the lighter's pipe, whose shape stands up and is laid along the pipe.
+fn lying(along: f32) -> Transform3d {
+    let mut place = Transform3d::at(0, 0.065, along);
+    place.rotation = Rot3::facing(Vec3::UP);
+    place
 }
 
 /// The rules of the cloister.
 pub fn cloister(scene: &mut Scene) {
     scene.resource(Evening::default());
-    scene.on_enter((build, hang));
+    scene.on_enter((build, furnish));
     scene.players().spawn(walker).control(walk);
     scene.rules((throw, fly, count, again));
 }
@@ -221,7 +251,9 @@ fn build(mut level: LevelMut3d) {
     );
 }
 
-fn hang(mut entities: Entities) {
+fn furnish(mut entities: Entities) {
+    let owner = Player::FIRST;
+    entities.spawn(LIGHTER.with(Lighter { owner }).at_point(START));
     for ([x, y, z], _) in HANGING {
         entities.spawn(LANTERN.with(Lantern::default()).at_point(vec3(x, y, z)));
     }
@@ -272,14 +304,15 @@ fn throw(
         let walk = input.of(*player);
         if walk.throw.held && walker.throwing.take(tick, seconds(0.3)) {
             let ahead = walk.look.direction();
-            let hand = at.position + Vec3::UP * (EYES - num(0.15)) + ahead * num(0.3);
+            let right = walk.look.walk(Stick::RIGHT) * num(0.12);
+            let hand = at.position + Vec3::UP * (EYES - num(0.1)) + right + ahead * num(0.3);
             let spark = Spark {
                 velocity: ahead * THROW + Vec3::UP * 2,
                 dies: Timer::after(tick, seconds(3)),
             };
             let glow = Model::sphere(0.09).material(Material::glowing(FIRE).glow(0.5));
-            entities.spawn((Transform3d::from(hand), glow, spark));
-            heard.send(Heard::Throw);
+            entities.spawn((Transform3d::from(hand).scaled(0.3), glow, spark));
+            heard.send(Heard::Throw { by: *player });
         }
     }
 }
@@ -295,6 +328,8 @@ fn fly(
 ) {
     for (me, at, spark) in &mut sparks {
         spark.velocity.y -= GRAVITY / 2 * tick.dt();
+        // It leaves the lighter as small as the ember and flares up on its way.
+        at.scale = (at.scale + tick.dt() * 4).min(num(1.0));
         let to = at.position + spark.velocity * tick.dt();
         let path = space
             .sweep_sphere(at.position, to, 0.09)

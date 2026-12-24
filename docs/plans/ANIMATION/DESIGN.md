@@ -35,7 +35,8 @@ to the ground. `Animator` feeds a `Body` from any source of ticks.
 
 `Body::advance` (`animation/body.rs`) runs once for each published tick:
 
-1. Measure the distance and heading the body achieved. A body in the air or held counts as having moved nowhere.
+1. Measure the distance and heading the body achieved. A body in the air or held counts as having moved nowhere, and
+   one in the air keeps its pace, so that it lands running.
 2. Choose what plays. The stance picks the set, the speed picks the gait. A standing body plays its activity if it has
    one.
 3. Advance the phase: a gait by distance over stride, a turn by heading over the clip's angle, anything else by game
@@ -140,6 +141,16 @@ standing two-legged body moves a misplaced foot to where the standing clip has i
 shift over the other (`animation/body/settle.rs`). The goal is the clip's own stance, so a clip that stands staggered
 keeps its stagger. If the body sets off mid-step, the raised foot carries on into the new gait. Four-legged bodies don't
 do this, because four planted hooves already look right and drinking and lying down rely on them.
+
+A body halted out of a run hurries through this. Its gait's clock stands still with it, so its raised leg would hang for
+as long as its pace took to fall and the largest joint took to turn, which was over half a second. The pace falls sooner
+from a run than from a walk, and the raised leg comes down within 0.3 s while the rest of the body takes longer.
+
+### A body in the air draws its legs up
+
+A gait holds the stride it left the ground with, or the idle plays, and each leg folds under the hips until the ground is
+near. The knees then give by the speed it fell at, on a spring, so a drop from a height lands with weight. It needs no
+jump clip.
 
 ### The rig maps names to clips
 
@@ -269,19 +280,22 @@ changing one: the tests catch slides and jumps, not stiffness.
   `thrum-asset-gpu/src/draw.rs`).
 - **A change of tier is not eased.** Held feet, slope, lean and look go or come back in one frame. `Playback` also skips
   the two-legged stop, so a walker that sets off mid-step is at another phase near than far until it next stands.
+- **A glTF's gaits belong to the public SDK.** Its `Figure` walks a skinned model there
+  ([the book](../../sdk/figures.md)), with a host that is told where each body was. An engine scene still lists its rigs in
+  `CookedConfig::skinned`.
 - **Speed has no direction.** A body moving backwards or sideways plays its forward gait and drags its feet until they
   step.
 - **There is no way to say "this was a teleport".** The body is drawn sliding across for one tick. Its smoothed speed
   then keeps it in its fastest gait for up to about half a second, frozen mid-stride because it covers no ground.
 - **Animated bodies are fixed when the scene is made.** `CookedConfig::skinned` is read once, so a game can't add or
   remove one while it runs.
-- **Nothing flies.** A body in the air plays its activity or idle, so a bird's rule names flap and glide itself.
+- **Nothing flies.** A body in the air draws up its legs and lands, so a bird's rule names flap and glide itself.
 - **Bounds come from the placement's own clips**, plus 0.42 m at unit scale, and not from the set's. Give the placement
   a clip that reaches as far as the set does.
 - **There is no gesture over a gait, no hand reaching for a handle, and no footfall event.** `thrum-npc` already carries
   gesture and reach values that nothing here reads. A gesture belongs after the clip and before the lean and feet, so a
   swing never moves a planted foot. A reach belongs after the fit to the ground, from where the body really stands.
-- **Nothing draws a face's shapes, and nothing simulates a ragdoll.** A glTF body with a skin is cooked as a still mesh.
+- **Nothing draws a face's shapes, and nothing simulates a ragdoll.**
 - **A crouched stop still looks a little stiff.**
 
 ### Motion matching

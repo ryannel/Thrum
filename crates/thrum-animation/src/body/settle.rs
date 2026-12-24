@@ -112,6 +112,13 @@ impl Balance {
 }
 
 impl Stop {
+    pub(super) fn carry(&mut self, by: Vec3) {
+        if let Some(step) = &mut self.step {
+            step.from.0 += by;
+            step.to.0 += by;
+        }
+    }
+
     pub(super) fn shift(self, alpha: f32) -> Vec3 {
         self.balance.before.lerp(self.balance.now(), alpha)
     }

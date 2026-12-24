@@ -380,11 +380,12 @@ impl Solids {
     }
 
     /// The renderer's generation of an entity's model.
-    pub(super) fn life(&self, handle: thrum_core::Handle) -> u64 {
+    pub(super) fn life(&self, handle: thrum_core::Handle, held: bool) -> u64 {
         let cuts = &self.retained.borrow().cuts;
         life(
             handle.generation,
             cuts.get(handle.slot as usize).copied().unwrap_or(0),
+            held,
         )
     }
 
@@ -489,7 +490,7 @@ impl Solids {
                 if new_tick && jumped.has(entity) {
                     retained.cuts[slot] = retained.cuts[slot].wrapping_add(1);
                 }
-                let life = life(handle.generation, retained.cuts[slot]);
+                let life = life(handle.generation, retained.cuts[slot], false);
                 let stood = |at: Transform3d| {
                     let pose = Pose3d::sample(at, None, 1.0, false, false);
                     parts(model, pose, [pose.scale; 3])
@@ -621,7 +622,8 @@ impl Solids {
                 return;
             };
             let slot = shown.handle.slot;
-            let life = life(shown.handle.generation, cuts[slot as usize]);
+            let held = shown.held;
+            let life = life(shown.handle.generation, cuts[slot as usize], held.is_some());
             let mut drawn = [false; POOLS as usize];
             let row = |pool: u32, position: [f32; 3], basis: Basis| {
                 RenderRow::new(
@@ -636,7 +638,14 @@ impl Solids {
             if !shown.hidden {
                 for part in parts(shown.model, shown.pose, shown.scale) {
                     drawn[part.pool as usize] = true;
-                    rows.place(row(part.pool, part.position, part.basis));
+                    rows.place(held.map_or_else(
+                        || row(part.pool, part.position, part.basis),
+                        |held| {
+                            row(part.pool, held.point(part.position), held.basis(part.basis))
+                                .with_normals(part.basis)
+                                .without_shadow()
+                        },
+                    ));
                 }
             }
             // The tick's own pieces that this picture does not show.
@@ -707,6 +716,12 @@ impl Solids {
             far,
         )?
         .with_history_epoch(game.screen.view3d_cuts);
+        let holds = shown && game.screen.looks.borrow().models.held().next().is_some();
+        let seen = if holds {
+            seen.with_hand(crate::frame::held::REACH)
+        } else {
+            seen
+        };
         let mut seen = device_picture::meter_daylight(&seen, self.asked.exposure, DARKEST_EV)?;
         // By day the sky outshines every star, and a view with none does not draw their pass.
         if sky.toward_sun()[1] < 0.0 {
@@ -811,11 +826,12 @@ fn lamp_record(material: Material, look: &LightLook3d, light: f32) -> MaterialRe
     }
 }
 
-/// A row's generation in the renderer: a new one for each entity in the slot and for each cut,
-/// so that neither blending nor motion runs across a jump.
-fn life(generation: u64, cuts: u32) -> u64 {
+/// A row's generation in the renderer: a new one for each entity in the slot, for each cut and for
+/// the time it is in the player's hand, so that neither blending nor motion runs across a jump.
+fn life(generation: u64, cuts: u32, held: bool) -> u64 {
     // An odd multiplier keeps a slot's lives apart for four thousand million cuts.
-    (generation ^ u64::from(cuts).wrapping_mul(0x9e37_79b9)).max(1)
+    let cut = generation ^ u64::from(cuts).wrapping_mul(0x9e37_79b9);
+    (cut ^ if held { 0x4a7d_51c3 } else { 0 }).max(1)
 }
 
 #[cfg(test)]
@@ -1112,9 +1128,10 @@ mod tests {
 
     #[test]
     fn a_cut_starts_a_new_life_and_none_is_empty() {
-        assert_ne!(life(3, 0), life(3, 1));
-        assert_ne!(life(3, 1), life(4, 1));
-        assert_ne!(life(0, 0), 0);
+        assert_ne!(life(3, 0, false), life(3, 1, false));
+        assert_ne!(life(3, 1, false), life(4, 1, false));
+        assert_ne!(life(3, 1, false), life(3, 1, true));
+        assert_ne!(life(0, 0, false), 0);
     }
 
     #[test]

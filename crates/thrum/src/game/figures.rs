@@ -1,0 +1,196 @@
+//! The figures of a 3D scene: what each did at each tick, and its body on this screen.
+//!
+//! A [`Figure`](crate::Figure) is world state, and its body belongs to the screen that draws it. At
+//! each commit [`TestGame::sample_figures`] notes where every figure went and what is under it. At
+//! each picture the host walks each body through the ticks up to the picture's own, so a body
+//! depends on the ticks and not on how many pictures were drawn, and poses it between the last
+//! two. A body that goes undrawn for more ticks than the host keeps, 16, starts again where it is.
+//! The rows of the picture and a test's readings then share that one pose.
+//!
+//! The host is code that a game without figures does not carry: the generated asset catalog names
+//! [`host::install`] when it has a model with gaits, and everything else goes through the `Host` trait.
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
+
+use super::{TestGame, TestScreen, assets::Assets};
+use crate::{Entity, Error, FigureLook, Model, frame::model::Solid};
+
+#[cfg(feature = "play")]
+pub(super) mod host;
+
+/// The figures of one screen.
+#[derive(Default)]
+pub(crate) struct Figures {
+    #[cfg(feature = "play")]
+    host: Option<Box<dyn host::Host>>,
+    models: Models,
+    /// The tick last noted.
+    sampled: Option<u64>,
+    /// The models already said to have no gaits.
+    told: BTreeSet<u128>,
+}
+
+/// What the asset catalog says of its models as figures.
+#[derive(Default)]
+struct Models {
+    /// Each model by its identity: its name, or why it cannot walk.
+    known: BTreeMap<u128, Result<String, String>>,
+    store: Option<PathBuf>,
+}
+
+impl Models {
+    fn new(assets: &Assets) -> Self {
+        let known = assets.models.iter().map(|model| {
+            let walks = match &model.no_figure {
+                None => Ok(model.name.clone()),
+                Some(why) => Err(why.clone()),
+            };
+            (model.id, walks)
+        });
+        Self {
+            known: known.collect(),
+            store: assets.store.clone(),
+        }
+    }
+}
+
+impl Figures {
+    /// Take the models of a game's catalog.
+    pub(super) fn know(&mut self, assets: &Assets) {
+        self.models = Models::new(assets);
+    }
+
+    /// Take a model's gaits from the renderer, which holds them already.
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(super) fn take_gaits(
+        &mut self,
+        model: u128,
+        gaits: std::sync::Arc<thrum_animation::Locomotion>,
+    ) {
+        if let Some(host) = &mut self.host {
+            host.gaits(model, gaits);
+        }
+    }
+
+    /// How the last picture has a figure's body.
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(super) fn drawn(&self, entity: Entity) -> Option<host::Drawn<'_>> {
+        self.host.as_ref()?.drawn(entity)
+    }
+
+    /// Whether a figure's gaits have yet to load. Until then it is not drawn, as its model was not
+    /// before it loaded: at rest it would face the way its file does.
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(super) fn waits(&self, entity: Entity) -> bool {
+        let model = self.host.as_ref().and_then(|host| host.waits(entity));
+        model.is_some_and(|model| self.models.known.get(&model).is_some_and(Result::is_ok))
+    }
+
+    /// T0624: a figure whose model cannot walk, each model once.
+    fn fault(&mut self, model: &Model) -> Option<Error> {
+        let (id, object, why) = match model.solid {
+            Solid::Asset(asset) => {
+                let id = asset.name.id;
+                let why = self.models.known.get(&id)?.as_ref().err()?.clone();
+                (id, format!("model {:?}", asset.name), why)
+            }
+            _ => (
+                0,
+                "a built-in shape".to_owned(),
+                "it has no legs".to_owned(),
+            ),
+        };
+        self.told.insert(id).then(|| {
+            Error::refused(
+                "T0624",
+                object,
+                format!("a Figure cannot walk it: {why}"),
+                "Give the entity a rigged glTF with legs, a clip named Idle and one named Walk or Run. Until then it stands still.",
+            )
+        })
+    }
+}
+
+impl TestGame {
+    /// Note what every figure did at the tick just committed.
+    pub(super) fn sample_figures(&mut self) {
+        self.screen.figures.sampled = Some(self.runtime.tick());
+        let mut found = Vec::new();
+        {
+            let world = self.runtime.read();
+            let bindings = self.authority.program.bindings();
+            let Some(permit) = bindings.try_read::<crate::Figure>() else {
+                return;
+            };
+            let Ok(figures) = world.column(permit) else {
+                return;
+            };
+            for slot in 0..world.capacity() {
+                let Ok(slot) = u32::try_from(slot) else {
+                    break;
+                };
+                let Some(figure) = figures.at_slot(slot) else {
+                    continue;
+                };
+                if let Some(live) = world.live_at_slot(slot) {
+                    found.push((live.handle(), Entity(live.stable_id().0), figure.0));
+                }
+            }
+        }
+        self.tell_figures(&found);
+        #[cfg(feature = "play")]
+        self.walk_figures(&found);
+    }
+
+    fn tell_figures(&mut self, found: &[(thrum_core::Handle, Entity, crate::Figure)]) {
+        for &(handle, ..) in found {
+            let model = self.committed().read::<Model>(handle);
+            let Some(fault) = model.and_then(|model| self.screen.figures.fault(&model)) else {
+                continue;
+            };
+            let line = fault.to_string();
+            if self.hosted {
+                crate::notice::say(&line);
+            }
+            self.screen.diagnostics.push(line);
+        }
+    }
+}
+
+impl TestScreen<'_> {
+    /// Read how a [`Figure`](crate::Figure) stood in the last picture: its clip, its speed and each
+    /// foot. `None` before a picture, or for an entity whose model does not walk.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn never_skates(game: &mut thrum::TestGame, hero: Entity) -> Result {
+    ///     for _ in 0..120 {
+    ///         game.step()?;
+    ///         game.screen().picture(true)?;
+    ///         let look = game.screen().figure(hero).expect("the hero walks");
+    ///         assert!(look.planted().all(|foot| foot.slide < 0.01), "{look:?}");
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn figure(&self, entity: Entity) -> Option<FigureLook> {
+        #[cfg(feature = "play")]
+        return self.0.screen.figures.host.as_ref()?.look(entity);
+        #[cfg(not(feature = "play"))]
+        {
+            let _ = (self, entity);
+            None
+        }
+    }
+}

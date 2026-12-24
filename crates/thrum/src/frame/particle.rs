@@ -569,14 +569,14 @@ pub(crate) struct ScreenParticles {
     pub(crate) last_settle_ns: u64,
 }
 
-fn mix64(mut x: u64) -> u64 {
+pub(super) fn mix64(mut x: u64) -> u64 {
     x = x.wrapping_add(0x9e37_79b9_7f4a_7c15);
     x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
     x ^ (x >> 31)
 }
 
-fn unit_f32(seed: u64, channel: u64) -> f32 {
+pub(super) fn unit_f32(seed: u64, channel: u64) -> f32 {
     let bits = mix64(seed ^ channel.wrapping_mul(0x9e37_79b9_7f4a_7c15)) >> 40;
     #[expect(clippy::cast_precision_loss, reason = "24-bit mantissa exact in f32")]
     let value = (bits as f32) / ((1_u32 << 24) as f32);

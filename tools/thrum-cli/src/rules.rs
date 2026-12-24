@@ -1,4 +1,5 @@
 mod check;
+mod literals;
 pub(crate) mod package;
 pub(crate) mod probe;
 pub(crate) mod warm;
@@ -6,6 +7,7 @@ pub(crate) mod warm;
 use std::{
     collections::BTreeMap,
     fs,
+    io::Write,
     path::{Path, PathBuf},
     process::Command,
     time::SystemTime,
@@ -27,6 +29,7 @@ const STATE: &str =
 const SAFE: &str = "Use safe Rust and pass state into the rule.";
 const FLOAT: &str =
     "a rule keeps a Num; call .f32() only in a frame function. Use thrum::Num for portable maths.";
+const BRINGS: &str = "Take that trait out of the derive. Component, Resource, Event, Scene, Phase, Command, Save and Data each bring Clone, PartialEq and Debug, and Component brings Copy.";
 const ATTR: &str = "build choices and lint suppressions do not belong in rules. Use the same rule source on every target.";
 
 #[derive(Clone)]
@@ -129,6 +132,24 @@ impl Cargo<'_> {
     }
 }
 
+/// What a passing check says of the rules it read.
+pub(crate) struct Checked {
+    pub(crate) digest: String,
+    /// The source identity that a game compiled from these rules records in its runs.
+    pub(crate) source: String,
+    /// What the game describes that nothing in it uses, a sentence each.
+    pub(crate) notes: Vec<String>,
+}
+
+/// Write a check's notes where the maker reads them.
+pub(crate) fn tell(notes: &[String]) {
+    let mut stderr = std::io::stderr().lock();
+    for note in notes {
+        // A closed terminal has nobody to tell.
+        drop(writeln!(stderr, "note: {note}"));
+    }
+}
+
 pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
     check_saved(cargo, output, None)
 }
@@ -138,25 +159,30 @@ pub(crate) fn check_saved(
     output: &Path,
     inputs: Option<&package::Inputs>,
 ) -> Result<String> {
-    check_saved_identities(cargo, output, inputs).map(|(digest, _)| digest)
+    let checked = check_saved_identities(cargo, output, inputs)?;
+    tell(&checked.notes);
+    Ok(checked.digest)
 }
 
-/// Check the saved rules and return their checked digest and the source identity that a game
-/// compiled from them records in its runs.
+/// Check the saved rules, and leave it to the caller to tell the notes.
 pub(crate) fn check_saved_identities(
     cargo: &Cargo<'_>,
     output: &Path,
     inputs: Option<&package::Inputs>,
-) -> Result<(String, String)> {
+) -> Result<Checked> {
     let selection = check::Selection::read(cargo, output)?;
     let digest = selection.digest.clone();
     let source = selection.source.clone();
     let expected = selection.expected.clone();
     selection.isolate(cargo, output)?;
     let probe = build_probe(cargo, output, inputs)?;
-    validate_probe(cargo, &probe, &expected, &digest)?;
+    let notes = validate_probe(cargo, &probe, &expected, &digest)?;
     check::publish(cargo, &digest)?;
-    Ok((digest, source))
+    Ok(Checked {
+        digest,
+        source,
+        notes,
+    })
 }
 
 fn build_probe(
@@ -167,12 +193,17 @@ fn build_probe(
     let target = target(cargo.game)?;
     let probe_dir = output.join("probe");
     fs::create_dir_all(&probe_dir)?;
-    probe::build(cargo, target, &probe_dir, inputs)
+    probe::build(cargo, target, &probe_dir, inputs, &probe::Program::rules())
 }
 
-fn validate_probe(cargo: &Cargo<'_>, probe: &Path, expected: &str, digest: &str) -> Result<()> {
+fn validate_probe(
+    cargo: &Cargo<'_>,
+    probe: &Path,
+    expected: &str,
+    digest: &str,
+) -> Result<Vec<String>> {
     let root = Path::new(text(target(cargo.game)?, "src_path")?);
-    let result = probe::run(cargo, probe, false)?;
+    let (result, _) = probe::run(cargo, probe, false)?;
     let (declared, compiled) = result.trim_end().split_once('\n').unwrap_or((&result, ""));
     if declared != expected {
         return Err(format!("{}: checked rules need a matching rules module declaration. Add .add(rules_module!({expected})).", root.display()).into());
@@ -182,8 +213,7 @@ fn validate_probe(cargo: &Cargo<'_>, probe: &Path, expected: &str, digest: &str)
             "checked rules do not match the compiled digest. Run thrum check again.".into(),
         );
     }
-    probe::run(cargo, probe, true)?;
-    Ok(())
+    probe::run(cargo, probe, true).map(|(_, notes)| notes)
 }
 
 fn validate_package(package: &Value) -> Result<()> {
@@ -607,7 +637,15 @@ fn advice(code: &str, message: &str) -> Option<&'static str> {
     match code {
         "unsafe_code" => Some(SAFE),
         "clippy::float_arithmetic" => {
-            Some("Use thrum::Num (or a typed unit built on it) for arithmetic in rules.")
+            Some("Use thrum::Num for arithmetic in rules: num(speed) * 0.5, not speed * 0.5.")
+        }
+        "E0119"
+            // The trait's path is `std::cmp::PartialEq`, or its name alone.
+            if ["Clone`", "Copy`", "PartialEq`", "Debug`"]
+                .iter()
+                .any(|own| message.contains(own)) =>
+        {
+            Some(BRINGS)
         }
         "clippy::disallowed_methods" | "clippy::disallowed_types" | "clippy::disallowed_macros" => {
             Some(
@@ -754,7 +792,7 @@ fn check_isolated(
     for (name, source) in files {
         let path = source_dir.join(name);
         fs::create_dir_all(path.parent().ok_or("no directory for rules source")?)?;
-        write_changed(&path, source.as_bytes())?;
+        write_changed(&path, literals::worked_out(&source).as_bytes())?;
     }
     write_changed(
         &project.join("Cargo.toml"),

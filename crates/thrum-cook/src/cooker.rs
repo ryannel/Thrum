@@ -1559,6 +1559,10 @@ impl Cooker {
                     _,
                 ) => &rig.clips[*clip],
                 (_, ProductKind::Skeleton) => &rig.skeleton,
+                (_, ProductKind::LocomotionSet) => rig
+                    .figure
+                    .as_ref()
+                    .ok_or_else(|| CookError::Source("its gaits cannot be read".into()))?,
                 _ => &rig.skin,
             },
             PreparedSource::Mesh(bytes)

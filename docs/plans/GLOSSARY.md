@@ -130,8 +130,8 @@ The small set of shared contact points (up to two in 2D, up to four in 3D) resol
 A deterministic event emitted to rules when bodies begin, sustain, or end contact during the physics step.
 
 ### Joint
-A constraint coupling two rigid bodies (fixed, ball, hinge, slider, swing-and-twist) with optional limits, drives, and
-break thresholds.
+What holds a rigid body to another or to the world: a hinge, a slide, a ball, a weld or a tether, with optional stops,
+spring, motor and a load that breaks it.
 
 ### Sleeping island
 A connected group of dynamic rigid bodies that settles to rest together and wakes atomically on disturbance.
@@ -216,7 +216,13 @@ A short plain-text reference to a specific moment (and optional screen point) in
 and resolved directly by `thrum`.
 
 ### Variant
-A named set of source edits paired with the takes recorded under it for side-by-side comparison and rollback.
+A named set of source edits, or of settings, paired with the takes or plays recorded under it for side-by-side comparison.
+
+### Scenario
+A function in a game that says who plays, when a play is over and which numbers to read, for `thrum playtest`.
+
+### Trial
+One play of a scenario with no window, settled by the rules, a seed and the settings.
 
 ### Sampled still
 A paused committed-tick frame (`older_tick == newer_tick`) retained from a take for exact visual comparison.

@@ -92,6 +92,10 @@ pub struct UnheardSound {
 /// How many plays were heard, and how many were not for each sound and reason.
 #[derive(Default)]
 pub(crate) struct Tally {
+    #[cfg_attr(
+        all(feature = "play", not(any(feature = "sound", feature = "dev"))),
+        expect(dead_code, reason = "a sound output and the tools read the count")
+    )]
     pub(crate) started: u64,
     unheard: BTreeMap<(u128, Unheard), (String, u64)>,
     no_device: bool,

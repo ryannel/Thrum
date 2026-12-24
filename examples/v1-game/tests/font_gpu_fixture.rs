@@ -312,6 +312,7 @@ impl SceneSource<SourceTick> for Scene {
         Some(InterfaceConfig {
             sheets: vec![NamedSheet::pixel("control", solid())],
             row_capacity: 64,
+            glyphs: false,
             cooked: Some(InterfaceSheets {
                 source: Arc::new(self.lease.clone()),
                 names: vec!["type".into(), "pixel".into()],

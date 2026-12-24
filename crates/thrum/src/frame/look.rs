@@ -651,6 +651,14 @@ impl Dressings {
             .map(|(entity, _)| entity)
     }
 
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (Entity, &Dressing)> + '_ {
+        let dressed = self
+            .slots
+            .iter()
+            .filter(|(_, dressing)| !dressing.is_plain());
+        dressed.map(|(entity, dressing)| (*entity, dressing))
+    }
+
     /// The entity's slot, made when it has none.
     fn slot(&mut self, entity: Entity) -> u32 {
         let slots = &mut self.slots;
@@ -691,6 +699,9 @@ pub(crate) struct Looks {
     pub(crate) dressing: Dressings,
     /// What frame functions change about 3D models in the current picture.
     pub(crate) models: super::model::ModelDressings,
+    /// How much further round its own up axis this screen shows each figure than the rules have
+    /// it, in radians, while its body follows a sharp turn.
+    pub(crate) turning: HashMap<Entity, f32>,
     pub(crate) bursts: Vec<Burst>,
     /// Sprites drawn with no entity, in the order they were drawn.
     pub(crate) sprites: Vec<Drawn>,
@@ -994,6 +1005,12 @@ impl Shown<'_, Sprite> {
 impl FrameArgument for Shown<'_, Sprite> {
     type Scratch = ();
     type Item<'a> = Shown<'a, Sprite>;
+
+    fn needs(needs: &mut Vec<crate::frame::Need>) {
+        needs.push(crate::frame::Need::of::<Shown<'static, Sprite>>(
+            crate::frame::NeedKind::Flat,
+        ));
+    }
 
     fn item<'a>(
         (): &'a mut (),
@@ -1446,6 +1463,12 @@ impl SpriteDraw<'_> {
 impl FrameArgument for Draw2d<'_> {
     type Scratch = ();
     type Item<'a> = Draw2d<'a>;
+
+    fn needs(needs: &mut Vec<crate::frame::Need>) {
+        needs.push(crate::frame::Need::of::<Draw2d<'static>>(
+            crate::frame::NeedKind::Flat,
+        ));
+    }
 
     fn item<'a>(
         (): &'a mut (),

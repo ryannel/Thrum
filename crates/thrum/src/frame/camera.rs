@@ -560,6 +560,10 @@ impl Camera2d {
         self.shown
     }
 
+    pub(crate) const fn follows_my_character(self) -> bool {
+        matches!(self.target, Target::Character)
+    }
+
     pub(crate) const fn follows_level(self) -> bool {
         self.level
     }

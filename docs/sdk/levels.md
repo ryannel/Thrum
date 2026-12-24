@@ -361,7 +361,7 @@ Notice:
   tick, so a later rule can sweep along it. `at.teleport(point)` starts a new path instead.
 - `slide(velocity)` removes the part of the velocity a contact stopped.
 - `on_floor`, `on_ceiling` and `wall` tell what the character ends against; `wall` gives the `Side`,
-  `Left` or `Right`. `floor` and `contacts` give each contact as a `Hit`, and `blocked` whether there is
+  `Left` or `Right`. `floor` and `contacts` give each contact as a `thrum::Hit`, and `blocked` whether there is
   any.
 - `.up(direction)` changes which way counts as up, for a level whose floor is a wall.
 

@@ -116,7 +116,6 @@ class Runner:
         self.artifact = snapshot / built.name
         shutil.copy2(built, self.artifact)
         self.artifact_hash = sha(self.artifact)
-        self.lifecycle = scratch / "simulator-turns.jsonl" if target == "ios-sim" else None
         self.web = None
         self.loaded_wasm_hash = None
         self.user_agent = None
@@ -154,18 +153,16 @@ class Runner:
         arguments = [self.artifact, operation, count, str(mixed).lower(), data]
         if last is not None:
             arguments.append(last)
-        if self.lifecycle:
-            return json.loads(simulator_lifecycle.run_case(arguments, record=self.lifecycle))
+        if self.target == "ios-sim":
+            return json.loads(simulator_lifecycle.run_program(arguments))
         return json.loads(conformance.command(arguments))
 
     def record(self):
-        turns = [json.loads(line) for line in self.lifecycle.read_text().splitlines()] if self.lifecycle else []
         return {
             "artifact_sha256": self.artifact_hash,
             "build": "release",
             "target": self.target,
-            "simulator": next((turn["udid"] for turn in turns if turn["event"] == "booted"), None),
-            "simulator_turns": turns,
+            "simulator": simulator_lifecycle.RUNTIME if self.target == "ios-sim" else None,
             "browser_version": self.browser_version,
             "user_agent": self.user_agent,
             "loaded_wasm_sha256": self.loaded_wasm_hash,

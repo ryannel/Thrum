@@ -30,12 +30,11 @@ const STORE_FORMAT: u32 = 1;
 const MANIFEST_FORMAT: u32 = 3;
 const SAMPLED_MANIFEST_FORMAT: u32 = 2;
 
-/// Default storage budget for a project's take store (64 MiB).
+/// Default storage budget for a project's take store (256 MiB).
 ///
-/// Chosen from the measured size of the 2D starter's six-tick turn (tens of KiB per turn with
-/// content-addressed deduplication), giving room for hundreds of turns while keeping disk usage
-/// bounded.
-pub const DEFAULT_BUDGET_BYTES: u64 = 64 * 1024 * 1024;
+/// A 2D starter's turn takes tens of KiB. A picture of a 3D world does not shrink: two seconds of
+/// one at 960 × 540 are 90 MB, so this holds a before and an after.
+pub const DEFAULT_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
 
 /// File beside the store that holds the project's identifier. Git may keep it, so that every clone
 /// of a project is the same project.
@@ -277,6 +276,16 @@ impl TakeStore {
     /// Returns [`ReviewError`] if the SDK can't read the bytes.
     pub fn recorded_rules(&self, recording: &[u8]) -> Result<RuleSetIdentity, ReviewError> {
         rule_set_from_hex(validate_recording_bytes(&self.root, recording)?.__rules())
+    }
+
+    /// Every tick an SDK recording holds and its digest, the world it starts from first.
+    ///
+    /// # Errors
+    /// Returns [`ReviewError`] if the bytes are no recording of the SDK's.
+    pub fn recorded_digests(&self, recording: &[u8]) -> Result<Vec<(u64, u64)>, ReviewError> {
+        Ok(validate_recording_bytes(&self.root, recording)?
+            .digests()
+            .collect())
     }
 
     /// The take's recorded inputs rooted at its retained start state, as one SDK recording.

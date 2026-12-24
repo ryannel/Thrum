@@ -2,7 +2,7 @@ mod changes;
 pub(crate) mod ios;
 mod live;
 mod mac_reload;
-mod profile;
+pub(crate) mod profile;
 pub(crate) mod web;
 
 use std::{
@@ -260,11 +260,16 @@ fn launch_game(
                 .map(|(path, _)| path)
             });
         }
-        let (digest, source) = crate::rules::check_saved_identities(
+        let crate::rules::Checked {
+            digest,
+            source,
+            notes,
+        } = crate::rules::check_saved_identities(
             cargo,
             output,
             edition.map(|edition| &edition.inputs),
         )?;
+        crate::rules::tell(&notes);
         if command.trace_size.is_some()
             && let Some(recording) = &command.replay
         {
@@ -621,7 +626,8 @@ fn reload(
         assets: &assets,
         ..cargo.clone()
     };
-    let digest = crate::rules::check(&rebuilt, output)?;
+    // The notes were told when the game started.
+    let digest = crate::rules::check_saved_identities(&rebuilt, output, None)?.digest;
     // A pin can also change during the isolated rules check. Don't build
     // or launch a game on a graph different from the one just checked.
     let current = {
@@ -841,14 +847,7 @@ fn compile_game(
         build.env_remove("THRUM_CHECKED_RULES_DIGEST");
     }
     if dev {
-        let sdk = cargo.game["dependencies"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|dependency| source::is_sdk(&dependency["name"]) && dependency["kind"].is_null())
-            .ok_or("the game must depend on thrum")?;
-        let name = sdk["rename"].as_str().unwrap_or(text(sdk, "name")?);
-        build.args(["--features", &format!("{name}/dev")]);
+        build.args(["--features", &source::dev_feature(cargo.game)?]);
     }
     if mode == Mode::Serve {
         build.arg("--no-default-features");

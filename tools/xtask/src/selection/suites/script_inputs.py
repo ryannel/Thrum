@@ -49,9 +49,8 @@ def imports(source, tree):
 
 
 class ScriptInputs:
-    def __init__(self, candidates, declared):
+    def __init__(self, candidates):
         self.candidates = set(candidates)
-        self.declared = declared
         self.links = {}
         self.by_name = defaultdict(set)
         for path in self.candidates:
@@ -68,7 +67,7 @@ class ScriptInputs:
 
     def read_links(self, path):
         source = PurePosixPath(path)
-        edges = set(self.declared.get(path, ()))
+        edges = set()
         try:
             if source.suffix == ".py":
                 with tokenize.open(path) as stream:
@@ -110,6 +109,6 @@ class ScriptInputs:
 
 
 if __name__ == "__main__":
-    candidates, roots, declared = json.load(sys.stdin)
-    scripts = ScriptInputs(candidates, declared)
+    candidates, roots = json.load(sys.stdin)
+    scripts = ScriptInputs(candidates)
     json.dump({root: scripts.closure(root) for root in roots}, sys.stdout)

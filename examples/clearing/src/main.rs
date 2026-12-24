@@ -67,9 +67,9 @@ fn main() {
         return;
     }
     #[cfg(target_os = "macos")]
-    if let Some(path) = std::env::var_os("THRUM_CLEARING_INSPECT") {
-        if let Err(error) = inspection::run(std::path::Path::new(&path)) {
-            eprintln!("clearing inspection: {error}");
+    if let Some(path) = std::env::var_os("THRUM_HERD_REACH") {
+        if let Err(error) = inspection::reach(std::path::Path::new(&path)) {
+            eprintln!("clearing Sun reach: {error}");
             std::process::exit(1);
         }
         return;

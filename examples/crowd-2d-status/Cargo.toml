@@ -6,6 +6,10 @@ rust-version.workspace = true
 publish.workspace = true
 description = "Crowd replay with a tick counter and a body count"
 
+# It has its own `Game`, which does not answer `thrum mcp`.
+[package.metadata.thrum]
+window-only = true
+
 [lib]
 test = false
 doctest = false

@@ -195,15 +195,18 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         if self.repreparation == Repreparation::Draining && self.pending_frames() == 0 {
             self.reprepare_scene_contribution()?;
         }
-        if self.repreparation == Repreparation::Restoring
-            && self
-                .contribution
-                .as_mut()
-                .is_none_or(|entry| entry.reprepare_ready())
-        {
+        if self.repreparation == Repreparation::Restoring && self.contribution_restored() {
             self.repreparation = Repreparation::Ready;
         }
         Ok(())
+    }
+
+    /// Whether the scene's contribution has back all that a preparation makes again beside the
+    /// frames, such as a material that a thread compiles. Until then frames draw a stand-in for it.
+    pub fn contribution_restored(&mut self) -> bool {
+        self.contribution
+            .as_mut()
+            .is_none_or(|entry| entry.reprepare_ready())
     }
 
     /// Report whether the last submitted 3D frame retained view, soft-Sun and ambient histories.

@@ -95,6 +95,7 @@ fn with_status(expected: usize, sweep: impl FnOnce(&mut dyn FnMut(Viewport, f64)
         stamp: None,
         fonts: &fonts,
         white: status::WHITE_TILE,
+        glyphs: None,
     };
     let badge = Image {
         sheet: 2,

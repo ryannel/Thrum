@@ -2,7 +2,7 @@
 
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use super::{OffscreenTarget, RenderError};
+use super::{OffscreenTarget, RenderError, depth_plane::DepthReadback};
 mod copy_timing;
 pub(crate) use copy_timing::CopyTiming;
 
@@ -80,8 +80,45 @@ pub struct PixelReadback {
     copy_timing_requested: bool,
     pub(super) resolving_copy_timing: bool,
     pub(super) pending: Option<Receiver<Result<(), wgpu::BufferAsyncError>>>,
+    /// Where the same submission's depth goes, when the capture asked for it.
+    depth: Option<DepthReadback>,
 }
 impl PixelReadback {
+    /// Copy the submission's opaque depth beside its pixels.
+    pub(crate) fn with_depth(mut self, device: &wgpu::Device, extent: [u32; 2]) -> Self {
+        self.depth = Some(DepthReadback::new(device, extent));
+        self
+    }
+
+    pub(super) fn depth_buffer(&self) -> Option<wgpu::Buffer> {
+        self.depth.as_ref().map(|depth| depth.buffer.clone())
+    }
+
+    pub(super) fn depth_recorded(
+        &mut self,
+        encoder: &wgpu::CommandEncoder,
+        drawn: [u32; 2],
+        camera: super::RasterCamera,
+    ) {
+        if let Some(depth) = &mut self.depth {
+            depth.recorded(encoder, drawn, camera);
+        }
+    }
+
+    /// The submission's depth, once: ready when its pixels are, or soon after.
+    pub(crate) fn try_collect_depth(
+        &mut self,
+    ) -> Result<std::task::Poll<Option<super::DepthPlane>>, RenderError> {
+        match &mut self.depth {
+            None => Ok(std::task::Poll::Ready(None)),
+            Some(depth) => Ok(depth
+                .try_collect()?
+                .map_or(std::task::Poll::Pending, |plane| {
+                    std::task::Poll::Ready(Some(plane))
+                })),
+        }
+    }
+
     pub(crate) fn exposure_gpu_words(&self) -> Option<[u32; 8]> {
         self.exposure_words
     }
@@ -94,6 +131,9 @@ impl PixelReadback {
         // The caller has dropped the unsubmitted encoder. Its deferred map
         // action never ran, so there is no GPU mapping to unmap or wait for.
         self.pending = None;
+        if let Some(depth) = &mut self.depth {
+            depth.cancel();
+        }
         if let Some(timer) = &mut self.copy_timing {
             let _ = timer.timings.discard_unsubmitted(self.generation);
         }
@@ -237,6 +277,7 @@ impl PixelReadback {
             extent,
             row_bytes,
             pending: None,
+            depth: None,
             copy_timing: None,
             copy_timing_requested: false,
             resolving_copy_timing: false,

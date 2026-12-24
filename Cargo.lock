@@ -1323,9 +1323,7 @@ dependencies = [
 name = "helm-course"
 version = "0.1.0"
 dependencies = [
- "serde",
  "thrum-engine",
- "thrum-playtest",
 ]
 
 [[package]]
@@ -3641,12 +3639,14 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
  "pollster",
+ "serde",
  "serde_json",
  "sha2",
  "thrum-asset",
  "thrum-asset-gpu",
  "thrum-controls",
  "thrum-core",
+ "thrum-link",
  "thrum-render",
  "thrum-test-support",
  "thrum-ui",
@@ -3751,6 +3751,7 @@ dependencies = [
  "thrum-build-id",
  "thrum-cook",
  "thrum-engine",
+ "thrum-playtest",
  "thrum-render",
  "thrum-review",
  "thrum-test-support",
@@ -3889,6 +3890,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "smallvec",
+ "thrum-animation",
  "thrum-app",
  "thrum-asset",
  "thrum-asset-gpu",
@@ -3898,7 +3900,9 @@ dependencies = [
  "thrum-core",
  "thrum-derive",
  "thrum-dynamics3d",
+ "thrum-link",
  "thrum-network",
+ "thrum-playtest",
  "thrum-render",
  "thrum-sim2d",
  "thrum-sim3d",
@@ -3937,6 +3941,15 @@ name = "thrum-lighthouse"
 version = "0.1.0"
 dependencies = [
  "thrum-app",
+]
+
+[[package]]
+name = "thrum-link"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -4123,6 +4136,7 @@ dependencies = [
 name = "thrum-templates"
 version = "0.1.0"
 dependencies = [
+ "lamplight",
  "thrum-engine",
 ]
 
@@ -4160,12 +4174,14 @@ version = "0.1.0"
 dependencies = [
  "half",
  "pollster",
+ "skrifa",
  "thrum-asset",
  "thrum-cook",
  "thrum-core",
  "thrum-render",
  "thrum-test-support",
  "wgpu",
+ "zeno",
 ]
 
 [[package]]
@@ -5296,6 +5312,7 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "png",
  "serde_json",
  "sha2",
  "thrum-cli",

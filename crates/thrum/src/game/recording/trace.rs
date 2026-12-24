@@ -23,7 +23,7 @@ use web_time::Instant;
 /// How often a replay to a traced tick reports the tick it has reached.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
-struct Screen {
+pub(in crate::game) struct Screen {
     assets: Assets,
     display: Display,
     extent: [u32; 2],
@@ -148,17 +148,9 @@ impl Game {
             .unwrap_or_default();
         let mut game = self.open_recording(run)?;
         let replay = game.playback.take().ok_or_else(|| invalid_tick(tick))?;
-        Prepared::new(
-            &mut game,
-            replay,
-            assets,
-            tick,
-            input,
-            viewport,
-            &mut |_| {},
-            None,
-        )?
-        .finish(&mut game)
+        let screen = Screen::new(&game.theme, viewport, assets)?;
+        let prepared = Prepared::new(&mut game, replay, screen, tick, input, &mut |_| {}, None)?;
+        Ok(prepared.finish(&mut game)?.0)
     }
 }
 
@@ -172,31 +164,59 @@ pub(in crate::game) struct Prepared {
     split: usize,
     probe: Option<Vec<Raw>>,
     before: Value,
+    /// What follows the tick, for a session that goes on to a later one.
+    rest: Playback,
+}
+
+/// A replay stopped after a tick it has committed.
+pub(in crate::game) struct Stopped {
+    screen: Screen,
+    /// The inputs of that tick and what follows it. A tick with an input of its own put in, and a
+    /// recording with no commit, have nothing after them.
+    rest: Option<(TickInputs, Playback)>,
+}
+
+/// Tidy what one replayed tick leaves for the next.
+fn after_tick(game: &mut TestGame, admitted: &TickInputs) {
+    game.sampler.resume(&game.authority.state.input);
+    if !game.authority.state.paused() || admitted.time_step {
+        game.screen.input.finish_tick();
+    }
+    if game
+        .screen
+        .outbox
+        .get_mut()
+        .front()
+        .is_some_and(|m| admitted.frames[m.player.seat()].fresh())
+    {
+        game.screen.outbox.get_mut().pop_front();
+    }
+    game.screen.replies.get_mut().clear();
+    game.inputs.pause.clear();
 }
 
 impl Prepared {
-    pub(in crate::game) fn finish(mut self, game: &mut TestGame) -> Result<Value> {
+    /// Commit the tick and explain it. The replay stops there, and can go on.
+    pub(in crate::game) fn finish(mut self, game: &mut TestGame) -> Result<(Value, Stopped)> {
         let report = self.screen.target(
             game,
-            self.input,
+            &mut self.input,
             self.expected,
             &self.events[self.split..],
             self.probe.as_deref(),
             &self.before,
-        );
-        if let Some(Session::Frozen(paint)) = &mut game.trace_session {
-            *paint = self.screen.submitted.map(|frame| Box::new(frame.list));
-        }
-        report
+        )?;
+        let rest = self.probe.is_none().then_some((self.input, self.rest));
+        let screen = self.screen;
+        Ok((report, Stopped { screen, rest }))
     }
 
     pub(in crate::game) fn new(
         game: &mut TestGame,
-        replay: Playback,
-        assets: Assets,
+        mut replay: Playback,
+        mut screen: Screen,
         tick: u64,
         input: Option<&str>,
-        viewport: [u32; 2],
         progress: &mut dyn FnMut(u64),
         mut digests: Option<&mut Vec<Value>>,
     ) -> Result<Self> {
@@ -206,17 +226,18 @@ impl Prepared {
                 game.rules_digest.unwrap_or("unchecked"),
             ));
         }
-        if !(replay.first < tick && tick <= replay.last) {
-            return Err(outside_recording(tick, replay.first, replay.last));
+        let first = replay.first.max(game.committed_tick());
+        if !(first < tick && tick <= replay.last) {
+            return Err(outside_recording(tick, first, replay.last));
         }
+        let viewport = screen.extent;
         let probe = input.map(|s| probe::parse(s, viewport)).transpose()?;
-        let mut screen = Screen::new(viewport, assets)?;
         game.screen()
             .touch_viewport(viewport.map(|n| n as f32), [0.0; 4]);
         // However long the replay takes, the tool hears the tick it has reached at this interval,
         // and gives up only on a silence.
         let mut reported = Instant::now();
-        for entry in replay.remaining {
+        while let Some(entry) = replay.remaining.next() {
             if reported.elapsed() >= PROGRESS_INTERVAL {
                 progress(game.committed_tick());
                 reported = Instant::now();
@@ -244,6 +265,7 @@ impl Prepared {
                     events,
                     split,
                     probe,
+                    rest: replay,
                 });
             }
             screen.events(game, &entry.screen_events, false, None)?;
@@ -252,34 +274,24 @@ impl Prepared {
             if let Some(digests) = &mut digests {
                 digests.push(reached(game));
             }
-            game.sampler.resume(&game.authority.state.input);
-            if !game.authority.state.paused() || admitted.time_step {
-                game.screen.input.finish_tick();
-            }
-            if game
-                .screen
-                .outbox
-                .get_mut()
-                .front()
-                .is_some_and(|m| admitted.frames[m.player.seat()].fresh())
-            {
-                game.screen.outbox.get_mut().pop_front();
-            }
-            game.screen.replies.get_mut().clear();
-            game.inputs.pause.clear();
+            after_tick(game, &admitted);
         }
         Err(invalid_tick(tick))
     }
 }
 
 impl Screen {
-    fn new(extent: [u32; 2], assets: Assets) -> Result<Self> {
+    pub(in crate::game) fn new(
+        theme: &crate::Theme,
+        extent: [u32; 2],
+        assets: Assets,
+    ) -> Result<Self> {
         if !extent.iter().all(|n| (1..=16384).contains(n)) {
             return Err(probe::bad());
         }
         Ok(Self {
             assets,
-            display: Display::replay()?,
+            display: Display::replay(theme)?,
             extent,
             endpoint: None,
             drew: false,
@@ -440,7 +452,7 @@ impl Screen {
     fn target(
         &mut self,
         game: &mut TestGame,
-        mut input: TickInputs,
+        input: &mut TickInputs,
         expected: u64,
         recorded: &[Observation],
         probe: Option<&[Raw]>,
@@ -454,7 +466,7 @@ impl Screen {
             self.events(game, recorded, true, selected)?;
         }
         let source = if injected {
-            let prior_replies = probe::replace_outputs(game, &mut input, recorded)?;
+            let prior_replies = probe::replace_outputs(game, input, recorded)?;
             let captured = [Raw::Captured(true)];
             let events = if matches!(
                 probe,
@@ -479,7 +491,7 @@ impl Screen {
                 )?);
             }
             self.picture(game)?;
-            Self::inject(game, &mut input, prior_replies);
+            Self::inject(game, input, prior_replies);
             "probe"
         } else if recorded.is_empty() {
             "admitted_recording"
@@ -508,7 +520,7 @@ impl Screen {
         trace.previous = previous;
         game.candidate.trace = Some(trace);
         let tick = game.committed_tick() + 1;
-        game.step_admitted(&input)?;
+        game.step_admitted(input)?;
         if !injected {
             verify(game, true, tick, expected)?;
         }
@@ -622,7 +634,8 @@ impl crate::TestSetup {
 pub(in crate::game) enum Session {
     Waiting(Box<(Option<Playback>, Assets)>),
     Before(Box<Prepared>),
-    Frozen(Option<Box<thrum_ui::PaintList>>),
+    /// The replay stands still after a tick. `None` when it could not get there.
+    Frozen(Option<Box<Stopped>>),
 }
 
 fn unavailable() -> Error {
@@ -638,7 +651,7 @@ impl TestGame {
     pub(in crate::game) fn trace_paint(&self) -> Option<&thrum_ui::PaintList> {
         match self.trace_session.as_ref()? {
             Session::Before(query) => Some(&query.screen.submitted.as_ref()?.list),
-            Session::Frozen(paint) => paint.as_deref(),
+            Session::Frozen(stopped) => Some(&stopped.as_ref()?.screen.submitted.as_ref()?.list),
             Session::Waiting(_) => None,
         }
     }
@@ -650,7 +663,8 @@ impl TestGame {
         self.replay_finished = true;
     }
 
-    /// Replay to the tick before `tick`, telling the tool on request `id` the tick reached as it goes.
+    /// Replay to the tick before `tick`, telling the tool on request `id` the tick reached as it
+    /// goes. A replay that has committed a tick goes on from there, in the viewport it began with.
     pub(in crate::game) fn prepare_trace(
         &mut self,
         id: u64,
@@ -659,38 +673,49 @@ impl TestGame {
         viewport: [u32; 2],
         digests: bool,
     ) -> Result<Value> {
-        let Some(Session::Waiting(waiting)) = self.trace_session.take() else {
-            return Err(unavailable());
-        };
-        self.trace_session = Some(Session::Frozen(None));
-        let (replay, assets) = *waiting;
+        let session = self.trace_session.replace(Session::Frozen(None));
         let mut computed = digests.then(|| vec![reached(self)]);
-        let mut replay = replay.ok_or_else(|| invalid_tick(tick))?;
+        let (replay, mut screen) = match session {
+            Some(Session::Waiting(waiting)) => {
+                let (replay, assets) = *waiting;
+                let replay = replay.ok_or_else(|| invalid_tick(tick))?;
+                (replay, Screen::new(&self.theme, viewport, assets)?)
+            }
+            Some(Session::Frozen(Some(stopped))) if stopped.rest.is_some() => {
+                let Stopped { mut screen, rest } = *stopped;
+                let (admitted, replay) = rest.ok_or_else(unavailable)?;
+                after_tick(self, &admitted);
+                Screen::clear_requests(self);
+                screen.routes.clear();
+                (replay, screen)
+            }
+            session => {
+                self.trace_session = session;
+                return Err(unavailable());
+            }
+        };
         // A recording with no commit holds one picture, the world at its root.
-        if replay.remaining.peek().is_none() && tick == replay.first && input.is_none() {
+        if replay.first == replay.last && tick == replay.first && input.is_none() {
             if !replay.compare {
                 return Err(other_rules(
                     &replay.rules,
                     self.rules_digest.unwrap_or("unchecked"),
                 ));
             }
-            let mut screen = Screen::new(viewport, assets)?;
             screen.endpoint = Some(viewport);
             screen.set_touch_metrics(self);
             screen.before(self, &[])?;
-            self.trace_session = Some(Session::Frozen(
-                screen.submitted.map(|frame| Box::new(frame.list)),
-            ));
+            let stopped = Stopped { screen, rest: None };
+            self.trace_session = Some(Session::Frozen(Some(Box::new(stopped))));
             return Ok(prepared_reply(self, computed));
         }
         let mut link = self.dev_link.take();
         let prepared = Prepared::new(
             self,
             replay,
-            assets,
+            screen,
             tick,
             input,
-            viewport,
             &mut |reached| {
                 if let Some(link) = &mut link {
                     link.send(&json!({"id": id, "tick": reached, "progress": {"tick": reached, "asked": tick}}));
@@ -706,10 +731,13 @@ impl TestGame {
     }
 
     pub(in crate::game) fn commit_trace(&mut self) -> Result<Value> {
-        let Some(Session::Before(prepared)) = self.trace_session.take() else {
+        let session = self.trace_session.replace(Session::Frozen(None));
+        let Some(Session::Before(prepared)) = session else {
+            self.trace_session = session;
             return Err(unavailable());
         };
-        self.trace_session = Some(Session::Frozen(None));
-        prepared.finish(self)
+        let (report, stopped) = prepared.finish(self)?;
+        self.trace_session = Some(Session::Frozen(Some(Box::new(stopped))));
+        Ok(report)
     }
 }

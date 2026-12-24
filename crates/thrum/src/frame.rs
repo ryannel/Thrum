@@ -1,7 +1,10 @@
 pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
+pub(crate) mod figure;
+pub(crate) mod held;
 pub(crate) mod input;
+pub(crate) mod kick;
 pub(crate) mod light;
 pub(crate) mod light3d;
 pub(crate) mod look;
@@ -14,6 +17,7 @@ mod request;
 pub(crate) mod shader;
 pub(crate) mod shape;
 pub(crate) mod sky;
+pub(crate) mod spot;
 pub(crate) mod standing;
 pub(crate) mod touch;
 pub(crate) mod ui;
@@ -21,7 +25,9 @@ pub use input::{InputContext, MyInput, Pointer, PointerCapture};
 pub use pad::{Binding, Bindings, Device, Pad, Rumble, RumblePulse};
 pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
-pub use ui::{Align, ButtonView, Modal, Panel, PromptView, ShownText, Size, Style, TextView, Ui};
+pub use ui::{
+    Align, ButtonView, Modal, Panel, PromptView, ShownText, Size, Style, TextView, Theme, Ui,
+};
 
 use std::{
     cell::{RefCell, RefMut},
@@ -45,7 +51,6 @@ pub struct Frame {
     behind: f32,
     age: f32,
     dt: f32,
-    mine: Option<crate::Entity>,
 }
 
 impl Frame {
@@ -59,24 +64,7 @@ impl Frame {
             },
             age,
             dt,
-            mine: None,
         }
-    }
-
-    /// The character of this screen's player, as the world has it. `None` while it has none.
-    ///
-    /// A view from the character's own eyes hides its body from the one screen it belongs to:
-    ///
-    /// ```
-    /// use thrum::prelude::*;
-    /// fn no_own_body(mut shown: Shown<Model>, frame: Frame) {
-    ///     if let Some(me) = frame.my_character() {
-    ///         shown.of(me).hide();
-    ///     }
-    /// }
-    /// ```
-    pub const fn my_character(self) -> Option<crate::Entity> {
-        self.mine
     }
 
     /// Seconds since this screen began producing pictures.
@@ -323,8 +311,7 @@ type FrameCall = dyn FnMut(&FrameContext<'_>, &mut EventCursor) -> Result + Send
 /// let _ = (|_: thrum::Frame| {}).compile();
 /// ```
 pub struct FrameCallback {
-    #[cfg(feature = "dev")]
-    name: &'static str,
+    pub(crate) name: &'static str,
     call: Box<FrameCall>,
     screens: Vec<MakeValue>,
     cursor: EventCursor,
@@ -335,10 +322,29 @@ pub struct FrameCallback {
     ))]
     pub(crate) uses_ui: bool,
     pub(crate) columns: Vec<crate::rule::access::Column>,
+    pub(crate) needs: Vec<Need>,
     capture: Vec<(Option<InputContext>, bool)>,
     pub(crate) touch: Vec<(Option<InputContext>, &'static [touch::TouchBinding])>,
     pub(crate) aims: Vec<aim::AimMap>,
 }
+
+#[doc(hidden)]
+/// The parameter types a function is written with, whether or not a frame function can take them.
+///
+/// Asked first, so that the compiler knows each type and names the one that is wrong.
+///
+/// ```
+/// fn view(_: thrum::Frame) {}
+/// fn shaped<M>(_: impl thrum::__derive::FrameShape<M>) {}
+/// shaped((view, view));
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "this is not a frame function, or a tuple of them",
+    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`. A tuple holds up to seven functions."
+)]
+pub trait FrameShape<M> {}
+
+impl<F: FnMut()> FrameShape<crate::rule::Function<()>> for F {}
 
 #[doc(hidden)]
 /// A callable made entirely of frame parameters.
@@ -348,11 +354,10 @@ pub struct FrameCallback {
 /// let _ = thrum::__derive::FrameFunction::compile(view);
 /// ```
 #[diagnostic::on_unimplemented(
-    message = "this function takes a parameter unavailable to a frame function",
-    note = "A frame function can read the published world and edit the screen. Move world writes to rules.",
-    note = "For a transform in a frame query, ask for `&Pose2d` or `&Pose3d`."
+    message = "this is not a frame function",
+    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`."
 )]
-pub trait FrameFunction<M> {
+pub trait FrameFunction<M>: FrameShape<crate::rule::Function<M>> {
     /// Compile the argument loans.
     ///
     /// ```
@@ -371,12 +376,10 @@ pub trait FrameFunction<M> {
 /// Scene::<()>::default().each_frame((draw, || {}));
 /// ```
 #[diagnostic::on_unimplemented(
-    message = "this function takes a parameter unavailable to a frame function",
-    note = "A frame function can read the published world and edit the screen. Move world writes to rules.",
-    note = "For a transform in a frame query, ask for `&Pose2d` or `&Pose3d`.",
-    note = "A frame function takes up to eight parameters, and a tuple holds up to seven functions."
+    message = "this is not a frame function, or a tuple of them",
+    note = "A frame function returns nothing and takes up to eight parameters of `thrum docs interface`. A tuple holds up to seven functions."
 )]
-pub trait FrameFunctions<M> {
+pub trait FrameFunctions<M>: FrameShape<M> {
     /// Compile each function, in the written order.
     ///
     /// ```
@@ -396,6 +399,9 @@ impl<M, F: FrameFunction<M>> FrameFunctions<crate::rule::Function<M>> for F {
 
 macro_rules! function_tuples {
     ($(($($ty:ident $marker:ident $binding:ident),+)),+ $(,)?) => {$(
+        impl<$($ty: FrameShape<$marker>, $marker,)+>
+            FrameShape<crate::rule::Group<($($marker,)+)>> for ($($ty,)+) {}
+
         impl<$($ty: FrameFunctions<$marker>, $marker,)+>
             FrameFunctions<crate::rule::Group<($($marker,)+)>> for ($($ty,)+)
         {
@@ -423,6 +429,7 @@ pub struct FrameContext<'a> {
     trace: Option<&'a HandlerTrace>,
     pub(crate) frame: Frame,
     pub(crate) world: &'a State,
+    pub(crate) names: &'a crate::scene::Names,
     pub(crate) events: &'a EventRing,
     pub(crate) committed_tick: u64,
     pub(crate) page: &'a thrum_core::sim::PublicationPage,
@@ -470,12 +477,55 @@ pub struct EventCursor {
 }
 
 #[doc(hidden)]
+/// Something a frame function reads and its scene has to provide.
+///
+/// ```
+/// let _needs: Vec<thrum::__derive::Need> = Vec::new();
+/// ```
+#[derive(Clone, Copy)]
+pub struct Need {
+    pub(crate) kind: NeedKind,
+    pub(crate) id: std::any::TypeId,
+    pub(crate) name: &'static str,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NeedKind {
+    Phase,
+    Resource,
+    /// The events a frame function reads, which some rule has to send.
+    Event,
+    /// The offers a frame function shows, which some rule has to open.
+    Offer,
+    /// A parameter that draws in a 2D game alone.
+    Flat,
+    /// A parameter that draws in a 3D game alone.
+    Deep,
+}
+
+impl Need {
+    pub(crate) fn of<T: ?Sized + 'static>(kind: NeedKind) -> Self {
+        Self {
+            kind,
+            id: std::any::TypeId::of::<T>(),
+            name: std::any::type_name::<T>(),
+        }
+    }
+}
+
+#[doc(hidden)]
 /// An argument lent to a frame function for one picture.
 ///
 /// ```
 /// use thrum::__derive::FrameArgument;
 /// assert!(!<thrum::Frame as FrameArgument>::READS_EVENTS);
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "T0102: a frame function cannot take `{Self}`",
+    label = "this parameter is not one a frame function can take",
+    note = "It reads what a picture shows and edits the screen: `Query`, `Res`, `Phase`, `Events`, `Frame`, `Ui`, `Screen`, `Shown`, `Draw2d` and the rest of `thrum docs interface`.",
+    note = "To change the world, send a `Command` with `Outbox` and read it in a rule, or move the work into a rule."
+)]
 pub trait FrameArgument {
     /// Storage kept by the invocation.
     ///
@@ -582,6 +632,16 @@ pub trait FrameArgument {
     /// ```
     fn columns(_: &mut Vec<crate::rule::access::Column>) {}
 
+    /// What the scene has to provide for this argument.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// let mut needs = Vec::new();
+    /// <thrum::Frame as FrameArgument>::needs(&mut needs);
+    /// assert!(needs.is_empty());
+    /// ```
+    fn needs(_: &mut Vec<Need>) {}
+
     /// Prepare and lend the argument.
     ///
     /// ```
@@ -605,10 +665,58 @@ impl FrameArgument for Frame {
     type Item<'a> = Self;
 
     fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Self> {
-        let mine = crate::Players(&context.world.roster).character(context.player);
+        Ok(context.frame)
+    }
+}
+
+/// The player of this screen, for a frame function that shows one player what is theirs.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn no_own_body(me: Me, mut shown: Shown<Model>) {
+///     if let Some(character) = me.character() {
+///         shown.of(character).hide();
+///     }
+/// }
+/// ```
+#[derive(Clone, Copy, Debug)]
+pub struct Me {
+    player: crate::Player,
+    character: Option<crate::Entity>,
+}
+
+impl Me {
+    /// The player who looks at this screen.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Component)] struct Gun { owner: Player }
+    /// fn mine(me: Me, gun: &Gun) -> bool { gun.owner == me.player() }
+    /// ```
+    pub const fn player(self) -> crate::Player {
+        self.player
+    }
+
+    /// Their character, as the world has it, or `None` while they have none.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Component)] struct Health(u32);
+    /// fn health(me: Me, all: Query<&Health>) -> Option<u32> { Some(all.get(me.character())?.0) }
+    /// ```
+    pub const fn character(self) -> Option<crate::Entity> {
+        self.character
+    }
+}
+
+impl FrameArgument for Me {
+    type Scratch = ();
+    type Item<'a> = Self;
+
+    fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Self> {
         Ok(Self {
-            mine,
-            ..context.frame
+            player: context.player,
+            character: crate::Players(&context.world.roster).character(context.player),
         })
     }
 }
@@ -626,6 +734,10 @@ impl<T: Data> FrameArgument for Res<'_, T> {
     type Scratch = ();
     type Item<'a> = Res<'a, T>;
 
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<T>(NeedKind::Resource));
+    }
+
     fn item<'a>(
         (): &'a mut (),
         context: &'a FrameContext<'_>,
@@ -637,6 +749,23 @@ impl<T: Data> FrameArgument for Res<'_, T> {
                 "the published world has no such resource",
             )
         })
+    }
+}
+
+impl<P: crate::PhaseType> FrameArgument for crate::Phase<'_, P> {
+    type Scratch = crate::scene::PhaseRequests<P>;
+    type Item<'a> = crate::Phase<'a, P>;
+
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<P>(NeedKind::Phase));
+    }
+
+    fn item<'a>(
+        scratch: &'a mut Self::Scratch,
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Self::Item<'a>> {
+        crate::Phase::published(scratch, context.world, context.names, context.frame.tick)
     }
 }
 
@@ -752,6 +881,10 @@ impl<E: Event> FrameArgument for Events<'_, E> {
     type Item<'a> = Events<'a, E>;
     const READS_EVENTS: bool = true;
 
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<E>(NeedKind::Event));
+    }
+
     fn item<'a>(
         scratch: &'a mut FrameEvents<E>,
         context: &'a FrameContext<'_>,
@@ -811,13 +944,13 @@ impl FrameCallback {
 impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
     fn compile(mut self) -> FrameCallback {
         FrameCallback {
-            #[cfg(feature = "dev")]
             name: std::any::type_name::<F>(),
             call: Box::new(move |_, _| {
                 self();
                 Ok(())
             }),
             screens: Vec::new(),
+            needs: Vec::new(),
             cursor: EventCursor::default(),
             reads_events: false,
             #[cfg(all(
@@ -835,6 +968,8 @@ impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
 
 macro_rules! functions {
     ($(($($p:ident $v:ident $i:tt),+)),+ $(,)?) => {$(
+        impl<F: FnMut($($p),+), $($p,)+> FrameShape<crate::rule::Function<($($p,)+)>> for F {}
+
         impl<F, $($p,)+> FrameFunction<($($p,)+)> for F
         where
             F: FnMut($($p),+) + for<'a> FnMut($($p::Item<'a>),+) + Send + 'static,
@@ -847,16 +982,17 @@ macro_rules! functions {
                 let mut capture = Vec::new();
                 let mut touch = Vec::new();
                 let mut aims = Vec::new();
-                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::aims(&mut aims);)+
+                let mut needs = Vec::new();
+                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::aims(&mut aims); $p::needs(&mut needs);)+
                 FrameCallback {
-                    #[cfg(feature="dev")]
-                    name:std::any::type_name::<F>(),
+                    name: std::any::type_name::<F>(),
                     call: Box::new(move |context, cursor| {
                         $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
                         self($($v),+);
                         Ok(())
                     }),
                     screens,
+                    needs,
                     cursor: EventCursor::default(),
                     reads_events: false $(|| $p::READS_EVENTS)+,
                     #[cfg(all(
@@ -882,22 +1018,39 @@ functions!((A a 0), (A a 0, B b 1), (A a 0, B b 1, C c 2),
 
 #[derive(Default)]
 pub(crate) struct EventRing {
-    ticks: VecDeque<(u64, EventBuffers)>,
+    ticks: VecDeque<EventTick>,
     overwritten_through: Option<u64>,
     overwritten: EventCounts,
+}
+
+/// What one tick told the screen.
+#[derive(Default)]
+struct EventTick {
+    tick: u64,
+    events: EventBuffers,
+    /// Where each entity that went in the tick last stood, for as long as an event can name it.
+    departed: Vec<(crate::Entity, crate::Transform3d)>,
 }
 
 type EventCounts = HashMap<std::any::TypeId, u64>;
 
 impl EventRing {
+    /// Where an entity that is gone last stood in the world.
+    pub(crate) fn departed(&self, entity: crate::Entity) -> Option<crate::Transform3d> {
+        let ticks = self.ticks.iter().rev();
+        ticks
+            .flat_map(|recorded| &recorded.departed)
+            .find_map(|&(gone, at)| (gone == entity).then_some(at))
+    }
+
     pub(crate) fn counts_through(&self, tick: Option<u64>) -> std::sync::Arc<EventCounts> {
         let mut counts = self.overwritten.clone();
-        for (_, events) in self
+        for recorded in self
             .ticks
             .iter()
-            .take_while(|(recorded, _)| tick.is_some_and(|tick| *recorded <= tick))
+            .take_while(|recorded| tick.is_some_and(|tick| recorded.tick <= tick))
         {
-            for (kind, count) in events.lengths().filter(|(_, count)| *count != 0) {
+            for (kind, count) in recorded.events.lengths().filter(|(_, count)| *count != 0) {
                 let total = counts.entry(kind).or_default();
                 *total = total.saturating_add(count as u64);
             }
@@ -910,27 +1063,31 @@ impl EventRing {
         tick: u64,
         capacity: usize,
         events: &EventBuffers,
+        departed: &[(crate::Entity, crate::Transform3d)],
         skip: impl Fn(std::any::TypeId) -> usize,
     ) {
-        if let Some((latest, buffers)) = self.ticks.back_mut()
-            && *latest == tick
+        if let Some(latest) = self.ticks.back_mut()
+            && latest.tick == tick
         {
-            buffers.copy_events(events, skip);
+            latest.events.copy_events(events, skip);
+            departed.clone_into(&mut latest.departed);
             return;
         }
         let mut reusable = if self.ticks.len() == capacity {
-            let (oldest, buffers) = self.ticks.pop_front().expect("full event ring");
-            self.overwritten_through = Some(oldest);
-            for (kind, count) in buffers.lengths().filter(|(_, count)| *count != 0) {
+            let oldest = self.ticks.pop_front().expect("full event ring");
+            self.overwritten_through = Some(oldest.tick);
+            for (kind, count) in oldest.events.lengths().filter(|(_, count)| *count != 0) {
                 let total = self.overwritten.entry(kind).or_default();
                 *total = total.saturating_add(count as u64);
             }
-            buffers
+            oldest
         } else {
-            EventBuffers::default()
+            EventTick::default()
         };
-        reusable.copy_events(events, skip);
-        self.ticks.push_back((tick, reusable));
+        reusable.tick = tick;
+        reusable.events.copy_events(events, skip);
+        departed.clone_into(&mut reusable.departed);
+        self.ticks.push_back(reusable);
     }
 
     fn read<E: Event>(
@@ -958,7 +1115,11 @@ impl EventRing {
             .get(&std::any::TypeId::of::<E>())
             .copied()
             .unwrap_or(0);
-        for (tick, events) in self.ticks.iter().take_while(|(tick, _)| *tick <= through) {
+        for EventTick { tick, events, .. } in self
+            .ticks
+            .iter()
+            .take_while(|recorded| recorded.tick <= through)
+        {
             let values = events.read::<E>();
             through_count = through_count.saturating_add(values.len() as u64);
             if *tick >= first {
@@ -977,7 +1138,7 @@ impl EventRing {
 
     // Returns whether the rewind predates the cumulative counts we can restore.
     pub(crate) fn truncate(&mut self, tick: u64) -> bool {
-        self.ticks.retain(|(recorded, _)| *recorded <= tick);
+        self.ticks.retain(|recorded| recorded.tick <= tick);
         if self.overwritten_through.is_some_and(|last| tick < last) {
             self.overwritten_through = None;
             self.overwritten.clear();
@@ -1042,14 +1203,16 @@ pub(crate) struct ScreenState {
     pub(crate) keep_camera: bool,
     /// Where the last picture of a 3D scene was seen from.
     pub(crate) view3d: Option<camera3d::View>,
-    /// Where the last picture of a 3D scene was heard from: its view before any shake.
+    /// Where the last picture of a 3D scene was heard from: its view before any kick or shake.
     pub(crate) heard3d: Option<camera3d::View>,
+    /// The weight of what this screen holds in front of that view.
+    pub(crate) sway: held::Sway,
     /// The fraction between ticks the last picture was drawn at.
     pub(crate) drawn_alpha: Option<f32>,
-    /// Mistakes named once and not in every picture that repeats them.
-    pub(crate) said_once: std::collections::BTreeSet<&'static str>,
     /// Counts the cuts of the 3D view: a picture after a cut keeps nothing of the one before.
     pub(crate) view3d_cuts: u64,
+    /// The figures of a 3D scene, on this screen alone.
+    pub(crate) figures: crate::game::figures::Figures,
     /// The window size a windowless test draws its pictures for.
     pub(crate) test_window: Option<[f32; 2]>,
 }
@@ -1070,6 +1233,15 @@ impl ScreenState {
             &self.prediction,
             &self.places,
         )
+    }
+
+    /// Going back in time leaves no kick of what has not happened yet.
+    pub(crate) fn drop_kicks(&mut self) {
+        self.looks.get_mut().models.still();
+        if let Some(mut camera) = self.value::<crate::Camera3d>() {
+            camera.still();
+            self.set_value(camera);
+        }
     }
 
     pub(crate) fn reset_pose_cuts(&mut self) {
@@ -1170,6 +1342,7 @@ impl ScreenState {
         &mut self,
         callbacks: &mut [FrameCallback],
         world: &State,
+        names: &crate::scene::Names,
         events: &EventRing,
         tick: u64,
         frame: Frame,
@@ -1206,6 +1379,7 @@ impl ScreenState {
                 trace: self.trace.as_deref(),
                 frame,
                 world,
+                names,
                 events,
                 committed_tick: tick,
                 page,

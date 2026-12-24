@@ -136,9 +136,29 @@ fn make_commands() -> Vec<(&'static str, CliEntry)> {
             CliEntry::builtin(
                 BuiltinCli::Shot,
                 "Write one picture of the game to a PNG file.",
-                &[SCENE, RECORD, REPLAY, FORMAT],
+                const {
+                    &[
+                        Flag::taking(
+                            "--size",
+                            "<width>x<height>",
+                            "The picture's size in pixels (default 960x540)",
+                        ),
+                        Flag::taking(
+                            "--density",
+                            "<times>",
+                            "The display's pixels to a point, such as 3 for a phone (default 1)",
+                        ),
+                        SCENE,
+                        RECORD,
+                        REPLAY,
+                        FORMAT,
+                    ]
+                },
                 PROOF_FLAGS,
-                &[(8, "thrum shot <file> [--scene <name>|--replay <file>]")],
+                &[(
+                    8,
+                    "thrum shot <file> [--size <width>x<height>] [--density <times>] [--scene <name>|--replay <file>]",
+                )],
             ),
         ),
         (

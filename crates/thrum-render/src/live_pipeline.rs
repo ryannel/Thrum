@@ -4,7 +4,7 @@ use std::{
     ops::Deref,
     sync::{
         Arc, OnceLock, Weak,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 
@@ -27,6 +27,8 @@ pub(crate) fn this_frame() -> u64 {
 pub(crate) struct Usage {
     last: AtomicU64,
     before: AtomicU64,
+    /// A draw that holds this version was recorded to be run every frame.
+    recorded: AtomicBool,
 }
 
 impl Usage {
@@ -46,6 +48,9 @@ impl Usage {
     /// Whether the pipeline ran some time ago and has stopped, as one does that made a table when
     /// the scene was prepared. A new version of it would never run by itself.
     pub(crate) fn finished(&self) -> bool {
+        if self.recorded.load(Ordering::Relaxed) {
+            return true;
+        }
         let last = self.last.load(Ordering::Relaxed);
         let before = self.before.load(Ordering::Relaxed);
         let every = if before == 0 { 0 } else { last - before };
@@ -91,6 +96,12 @@ impl<T> Live<T> {
 
     pub(crate) fn downgrade(&self) -> Weak<Versions<T>> {
         Arc::downgrade(&self.0)
+    }
+
+    /// Say that a render bundle holds this version. Bundles are recorded again whenever a target is
+    /// prepared, which would look like a pass that runs every so often.
+    pub(crate) fn recorded_in_a_bundle(&self) {
+        self.0.usage.recorded.store(true, Ordering::Relaxed);
     }
 
     pub(crate) fn usage(&self) -> Arc<Usage> {
@@ -179,5 +190,9 @@ mod tests {
             "it ran at the start"
         );
         assert!(usage(0, now - 500).finished(), "it ran once");
+        let bundled = Live::new("draw".to_owned());
+        assert!(!bundled.usage().finished());
+        bundled.recorded_in_a_bundle();
+        assert!(bundled.usage().finished(), "the bundle keeps its version");
     }
 }

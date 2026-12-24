@@ -51,6 +51,10 @@ pub use thrum_render::synthetic::SyntheticPointLight as PointLight;
 mod browser;
 #[cfg(any(test, target_os = "macos"))]
 mod capture;
+#[cfg(all(feature = "dev-link", target_os = "macos"))]
+mod linked;
+#[cfg(all(feature = "dev-link", target_os = "macos"))]
+pub(crate) use capture::SETTLE_FRAMES;
 #[cfg(target_os = "macos")]
 pub use capture::{HeadlessDeviceError, headless_device, headless_device_for};
 #[cfg(target_os = "macos")]
@@ -895,6 +899,8 @@ pub struct SkyGame {
     /// New loader failures once content has drawn, each with the generation that stays drawn.
     kept: Option<KeptProbe>,
     reload: Option<(Reload, ReloadReport)>,
+    #[cfg(all(feature = "dev-link", target_os = "macos"))]
+    outcomes: linked::Outcomes,
     /// The files `reload` reads, watched by the window and a live capture.
     #[cfg(target_os = "macos")]
     reload_files: Vec<PathBuf>,
@@ -1267,6 +1273,8 @@ impl SkyGame {
             shown_status: None,
             kept: None,
             reload: None,
+            #[cfg(all(feature = "dev-link", target_os = "macos"))]
+            outcomes: linked::Outcomes::default(),
             #[cfg(target_os = "macos")]
             reload_files: Vec::new(),
             #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
@@ -1851,6 +1859,13 @@ impl SkyGame {
     fn poll_reload(&mut self) {
         if let Some((_, report)) = self.reload.as_mut() {
             for line in report() {
+                #[cfg(all(feature = "dev-link", target_os = "macos"))]
+                {
+                    self.outcomes.reloaded = Some(match &line {
+                        Ok(_) => Ok(()),
+                        Err(error) => Err(error.to_string()),
+                    });
+                }
                 match line {
                     Ok(line) => eprintln!("{}: {line}", self.name),
                     Err(error) => eprintln!("{}: {error}", self.name),
@@ -1951,6 +1966,8 @@ impl SkyGame {
             match &status {
                 ContentStatus::Loading => {}
                 ContentStatus::Drawn(generation) => {
+                    #[cfg(all(feature = "dev-link", target_os = "macos"))]
+                    self.outcomes.content_drawn();
                     eprintln!("{}: content generation {generation} drawn", self.name);
                 }
                 ContentStatus::Failed(error) => {
@@ -1975,6 +1992,8 @@ impl SkyGame {
         };
         let kept = kept();
         for (generation, error) in &kept {
+            #[cfg(all(feature = "dev-link", target_os = "macos"))]
+            self.outcomes.refuse_content(error);
             eprintln!(
                 "{}: content generation {generation} kept: {error}",
                 self.name
@@ -2150,9 +2169,17 @@ impl Game for SkyGame {
         reason = "a file that cannot be reloaded is explained to the person editing it"
     )]
     fn reload(&mut self) {
+        #[cfg(all(feature = "dev-link", target_os = "macos"))]
+        {
+            self.outcomes.reloaded = None;
+        }
         if let Some((reload, _)) = self.reload.as_mut()
             && let Err(error) = reload()
         {
+            #[cfg(all(feature = "dev-link", target_os = "macos"))]
+            {
+                self.outcomes.reloaded = Some(Err(error.to_string()));
+            }
             eprintln!(
                 "{}: {error}; nothing changed (fix it and save, or press L)",
                 self.name
@@ -2354,15 +2381,46 @@ pub fn run(config: Config, game: impl FnOnce() -> Result<SkyGame, SkyBuildError>
             game
         })
     };
-    match std::env::var_os(CAPTURE_VARIABLE) {
-        Some(path) => {
-            let path = std::path::Path::new(&path);
-            match std::env::var_os(live_capture::LIVE_VARIABLE) {
-                Some(seconds) => live_capture::run(&config, named, path, &seconds),
-                None => capture::run(&config, named, path),
+    let launch = Launch::from_vars(std::env::vars_os());
+    #[cfg(feature = "dev-link")]
+    if let Some(address) = &launch.tools {
+        linked::run(&config, named, address);
+        return;
+    }
+    match (launch.capture, launch.live) {
+        (Some(path), Some(seconds)) => live_capture::run(&config, named, &path, &seconds),
+        (Some(path), None) => capture::run(&config, named, &path),
+        (None, _) => crate::run_until_closed(config, named),
+    }
+}
+
+/// How the environment asks a scene to run in place of its window.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct Launch {
+    /// The PNG to write.
+    capture: Option<PathBuf>,
+    /// Seconds to run for first.
+    live: Option<std::ffi::OsString>,
+    /// The development tools to answer.
+    #[cfg(feature = "dev-link")]
+    tools: Option<String>,
+}
+
+#[cfg(target_os = "macos")]
+impl Launch {
+    fn from_vars(vars: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>) -> Self {
+        let mut launch = Self::default();
+        for (key, value) in vars {
+            match key.to_str() {
+                Some(CAPTURE_VARIABLE) => launch.capture = Some(value.into()),
+                Some(live_capture::LIVE_VARIABLE) => launch.live = Some(value),
+                #[cfg(feature = "dev-link")]
+                Some(crate::link::ADDRESS_VARIABLE) => launch.tools = value.into_string().ok(),
+                _ => {}
             }
         }
-        None => crate::run_until_closed(config, named),
+        launch
     }
 }
 

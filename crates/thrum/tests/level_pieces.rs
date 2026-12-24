@@ -1,4 +1,4 @@
-use thrum::prelude::*;
+use thrum::{Hit, prelude::*};
 
 const WALLS: Layer = Layer::new("walls");
 const START: Mark = Mark::new("start");

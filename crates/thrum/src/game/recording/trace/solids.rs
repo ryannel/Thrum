@@ -19,10 +19,9 @@ fn bounds(view: View, extent: [f32; 2], model: Model, shown: &ShownAs) -> Option
         let side = |bit: u32| if corner & bit == 0 { -1.0 } else { 1.0 };
         let local = half * Vec3::new(side(1), side(2), side(4)) + middle;
         let point = turned * (local * Vec3::from_array(shown.scale));
-        let at = view.pixel(
-            (point + Vec3::from_array(shown.pose.position)).to_array(),
-            extent,
-        )?;
+        let point = (point + Vec3::from_array(shown.pose.position)).to_array();
+        let point = shown.held.map_or(point, |held| held.point(point));
+        let at = view.pixel(point, extent)?;
         for i in 0..2 {
             min[i] = min[i].min(at[i]);
             max[i] = max[i].max(at[i]);
@@ -63,6 +62,9 @@ impl super::Screen {
                 })),
                 "bounds": bounds(view, extent, shown.model, &shown),
             });
+            if shown.held.is_some() {
+                items[format!("model/{id}")]["held"] = true.into();
+            }
         }
     }
 }

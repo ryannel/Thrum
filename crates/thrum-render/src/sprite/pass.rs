@@ -22,6 +22,7 @@ mod picture;
 use cooked::{CookedFrames, Missing};
 use picture::PictureRows;
 mod sheet;
+mod typeset;
 use wgpu::util::DeviceExt;
 
 pub(crate) const PASS: &str = crate::pass_key::PassKey::Sprites.constant_name();
@@ -58,6 +59,8 @@ pub(super) struct SpritePass {
     embedded_frames: Vec<GpuRect>,
     embedded_picture_extents: [f64; 2],
     cooked: CookedFrames,
+    /// The interface's glyph page, for a scene that declares one.
+    glyphs: Option<typeset::GlyphPage>,
     world_capacity: usize,
     row_capacity: usize,
     world_source: Option<SourceTick>,
@@ -102,6 +105,7 @@ impl SpritePass {
             embedded_frames: Vec::new(),
             embedded_picture_extents: [0.0; 2],
             cooked: CookedFrames::default(),
+            glyphs: None,
             world_capacity: self.world_capacity,
             row_capacity: self.row_capacity,
             world_source: None,
@@ -146,7 +150,7 @@ impl SpritePass {
                 "embedded sheet slots changed after cooked sheet registration".into(),
             ));
         }
-        if scene.sheets.is_empty() && scene.cooked.is_empty() {
+        if scene.sheets.is_empty() && scene.cooked.is_empty() && !scene.glyphs {
             return Err(RenderError::MissingSpriteSheets);
         }
         if !scene.order_band.is_finite() || scene.order_band < 0.0 {
@@ -193,6 +197,11 @@ impl SpritePass {
                 .push(u32::try_from(table.len()).map_err(|_| RenderError::SpriteFrameCapacity)?);
             sheets.push(sheet::upload(device, queue, entry, &mut table)?);
         }
+        let glyphs = scene.glyphs.then(|| {
+            let base = u32::try_from(table.len()).expect("validated frame count");
+            sheets.push(typeset::page(device, &mut table));
+            typeset::GlyphPage::new(base, sheets.len() - 1)
+        });
         if sheets.len() < SHEET_SLOTS {
             sheets.push(sheet::placeholder(device));
         }
@@ -242,7 +251,13 @@ impl SpritePass {
         });
         let lit = scene.lighting.is_some();
         let pipeline = hooks.as_ref().map_or_else(
-            || Self::hook_pipeline(device, format, label, None, None, lit).0,
+            || {
+                if scene.glyphs {
+                    typeset::pipeline(device, format, label)
+                } else {
+                    Self::hook_pipeline(device, format, label, None, None, lit).0
+                }
+            },
             |hooks| hooks.active().clone(),
         );
         let lights = scene
@@ -270,6 +285,7 @@ impl SpritePass {
             embedded_frames: table,
             embedded_picture_extents,
             cooked: CookedFrames::default(),
+            glyphs,
             world_capacity: scene.world_capacity as usize,
             row_capacity: scene.row_capacity as usize,
             world_source: None,
@@ -284,12 +300,19 @@ impl SpritePass {
         })
     }
 
+    /// The pipeline of an interface's rows: the sprite shader's own, or the one that also
+    /// draws plates and glyphs when the scene has a glyph page.
     pub(super) fn pipeline(
+        glyphs: bool,
         device: &crate::runtime::DeviceSite,
         format: wgpu::TextureFormat,
         label: &str,
     ) -> crate::runtime::RenderPipeline {
-        Self::hook_pipeline(device, format, label, None, None, false).0
+        if glyphs {
+            typeset::pipeline(device, format, label)
+        } else {
+            Self::hook_pipeline(device, format, label, None, None, false).0
+        }
     }
 
     pub(super) fn hook_pipeline(
@@ -313,11 +336,39 @@ impl SpritePass {
         // Retained world slots precede the per-frame rows even when their
         // draw order interleaves. Specialize only the optional hook pipeline.
         let constants = hook.map(|(_, slots)| ("thrum_world_slots", f64::from(slots)));
-        let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
+        let entry = match (hook.is_some(), lit) {
+            (true, false) => "shade_world_sprite",
+            (true, true) => "shade_world_sprite_lit",
+            (false, false) => "fragment",
+            (false, true) => "fragment_lit",
+        };
+        let pipeline = Self::row_pipeline(
+            device,
+            format,
+            label,
+            layout,
+            &shader,
+            entry,
+            constants.as_slice(),
+        );
+        (pipeline, shader)
+    }
+
+    /// The pipeline that draws rows as quads with one fragment entry of a sprite module.
+    fn row_pipeline(
+        device: &crate::runtime::DeviceSite,
+        format: wgpu::TextureFormat,
+        label: &str,
+        layout: Option<&wgpu::PipelineLayout>,
+        shader: &crate::runtime::PipelineInput<wgpu::ShaderModule>,
+        entry: &str,
+        constants: &[(&str, f64)],
+    ) -> crate::runtime::RenderPipeline {
+        device.render(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout,
             vertex: wgpu::VertexState {
-                module: &shader,
+                module: shader,
                 entry_point: Some("vertex"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 buffers: &[],
@@ -329,15 +380,10 @@ impl SpritePass {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some(match (hook.is_some(), lit) {
-                    (true, false) => "shade_world_sprite",
-                    (true, true) => "shade_world_sprite_lit",
-                    (false, false) => "fragment",
-                    (false, true) => "fragment_lit",
-                }),
+                module: shader,
+                entry_point: Some(entry),
                 compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: constants.as_slice(),
+                    constants,
                     ..Default::default()
                 },
                 targets: &[Some(wgpu::ColorTargetState {
@@ -348,8 +394,7 @@ impl SpritePass {
             }),
             multiview_mask: None,
             cache: None,
-        });
-        (pipeline, shader)
+        })
     }
 
     pub(super) fn forget_world_source(&mut self) {
@@ -576,16 +621,27 @@ impl SpritePass {
         let mut count = 0;
         let mut changed = None;
         for &row in rows.iter().take(self.row_capacity) {
-            let Some(row) = paint_row(row) else {
-                continue;
+            let typeset = self
+                .glyphs
+                .as_ref()
+                .filter(|_| row.sheet as usize == scene.sheets.len());
+            let gpu = if let Some(glyphs) = typeset {
+                let Some(gpu) = glyphs.row(row) else {
+                    continue;
+                };
+                gpu
+            } else {
+                let Some(row) = paint_row(row) else {
+                    continue;
+                };
+                if world::describe(scene, row, true, 0).is_none() {
+                    continue;
+                }
+                let Ok(input) = self.resolve(scene, row) else {
+                    continue;
+                };
+                pack(input, row, row.into())
             };
-            if world::describe(scene, row, true, 0).is_none() {
-                continue;
-            }
-            let Ok(input) = self.resolve(scene, row) else {
-                continue;
-            };
-            let gpu = pack(input, row, row.into());
             if bytemuck::bytes_of(&self.cpu_rows[count]) == bytemuck::bytes_of(&gpu) {
                 if let Some(first) = changed.take() {
                     bytes += write_rows(queue, &self.rows, &self.cpu_rows, first, count);
@@ -1014,7 +1070,7 @@ fn frame_buffer(device: &wgpu::Device, table: &mut Vec<GpuRect>) -> wgpu::Buffer
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("sprite frames"),
         contents: bytemuck::cast_slice(table),
-        usage: wgpu::BufferUsages::STORAGE,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
     })
 }
 

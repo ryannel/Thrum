@@ -950,6 +950,8 @@ pub(crate) struct Candidate {
     pub(crate) staged_world_edits: bool,
     pub(crate) spawned_entities: Vec<Entity>,
     pub(crate) retired_entities: Vec<Entity>,
+    /// Where each entity that went in this tick last stood, for the game's own screen.
+    pub(crate) departed: Vec<(Entity, crate::Transform3d)>,
     pub(crate) spawns: Vec<crate::entity::Birth>,
     pub(crate) prefabs: Arc<crate::prefab::Catalog>,
     pub(crate) staging: Arc<Mutex<crate::prefab::staging::Staging>>,
@@ -1072,6 +1074,7 @@ impl TickGame for Authority {
         candidate.hierarchy_rows.invalidate();
         candidate.changed_entities.clear();
         candidate.staged_world_edits = false;
+        candidate.departed.clear();
         candidate.spawned_entities.clear();
         candidate.retired_entities.clear();
         candidate.player_edits.clear();

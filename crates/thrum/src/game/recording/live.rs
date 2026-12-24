@@ -439,19 +439,11 @@ mod clock_control {
         let mut replay = description().open_recording(recording)?;
         replay.authority.profile = Some(clock(&replay));
         let input = replay.playback.take().unwrap();
-        let prepared = Prepared::new(
-            &mut replay,
-            input,
-            Assets::default(),
-            78,
-            None,
-            [640, 480],
-            &mut |_| {},
-            None,
-        )?;
+        let screen = super::super::trace::Screen::new(&replay.theme, [640, 480], Assets::default());
+        let prepared = Prepared::new(&mut replay, input, screen?, 78, None, &mut |_| {}, None)?;
         assert_eq!(replay.committed_tick(), 77);
         assert_eq!(replay.authority.profile.as_ref().unwrap().work(), 0);
-        let observed = prepared.finish(&mut replay)?;
+        let (observed, _) = prepared.finish(&mut replay)?;
         assert_eq!(observed["rules"][0]["ran"], true);
         assert_eq!(replay.authority.profile.as_ref().unwrap().work(), 0);
         assert_eq!(game.digest(), replay.digest());
@@ -681,7 +673,9 @@ mod retention {
         replay.commit_trace()?;
         let after = tints(&replay);
         assert_eq!(before.len(), after.len());
-        assert_eq!(before.iter().zip(&after).filter(|(a, b)| a != b).count(), 1);
+        // The plate of the button in focus, and each letter on it.
+        let changed = before.iter().zip(&after).filter(|(a, b)| a != b);
+        assert_eq!(changed.count(), 1 + "Pick".len());
         Ok(())
     }
 
@@ -759,6 +753,24 @@ mod retention {
         assert_eq!(digests(&mut replay, 6)?, 3);
         replay.commit_trace()?;
         assert_eq!(replay.digest(), game.digest());
+        assert!(replay.prepare_trace(0, 6, None, [64, 48], true).is_err());
+
+        // One session goes on from tick to tick, and never back.
+        let mut replay =
+            room().open_recording(export(&mut game, 3, 6)?.__starting_from(&start)?)?;
+        let run: std::collections::BTreeMap<_, _> = export(&mut game, 3, 6)?
+            .__starting_from(&start)?
+            .digests()
+            .collect();
+        assert_eq!(digests(&mut replay, 4)?, 1);
+        replay.commit_trace()?;
+        for tick in [5, 6] {
+            replay.prepare_trace(0, tick, None, [64, 48], true)?;
+            replay.commit_trace()?;
+            assert_eq!(replay.digest(), run[&tick]);
+        }
+        let back = replay.prepare_trace(0, 5, None, [64, 48], true);
+        assert!(back.is_err_and(|why| why.code() == "T0901"));
         assert!(export(&mut game, 1, 6).is_err());
         assert!(export(&mut game, 3, 7).is_err());
         Ok(())

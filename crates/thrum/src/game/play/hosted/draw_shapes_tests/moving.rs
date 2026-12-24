@@ -63,7 +63,7 @@ mod rules {
 
     pub(super) fn turn_flat(mut hubs: Query<'_, &mut Transform2d, With<Hub>>) {
         for at in &mut hubs {
-            at.turn = at.turn + Angle::degrees(60);
+            at.turn += Angle::degrees(60);
         }
     }
 }

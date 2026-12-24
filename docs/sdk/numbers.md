@@ -11,10 +11,12 @@ chapter teaches those types. `thrum check` refuses rules that reach for anything
 
 `Num` is the number a rule uses for anything with a fraction: positions, speeds, health that drains
 smoothly. It is a binary32 number whose every operation rounds the same way on every machine. Write an
-authored constant with `num`, which rounds it once, and make one from a whole number with `Num::from`.
+authored constant with `num`, which rounds it once. A whole number or a decimal beside a `Num` needs no
+`num` around it: `speed * 2`, `1 - speed` and `0.5 * speed` are all `Num`s.
 
 A rule never computes with `f32` or `f64`: `thrum check` refuses float arithmetic in a rule. Decimals
-are still welcome in a rule, written as a `Num` with `num(0.5)` or as a time with `seconds(1.5)`. Frame
+are still welcome in a rule, written beside a `Num`, as a `Num` with `num(0.5)` or as a time with
+`seconds(1.5)`, and so is a sum of nothing but written numbers, such as `num(5.0 / 7.0)`. Frame
 functions, which only show the world and never change it, compute with `f32`.
 
 ```rust
@@ -44,8 +46,12 @@ fn halfway(start: Num, end: Num) -> Num {
 
 Notice:
 
-- Arithmetic takes a `Num` or anything that becomes one: `fall.speed.max(-40)`,
-  `Num::from(3) * 2` and `body.position.y < 0` all work with whole numbers.
+- Arithmetic takes anything that becomes a `Num` on the right of one, and a written number or an `i32` on
+  the left too: `fall.speed.max(-40)`, `3 - fall.speed`, `fall.speed *= 0.5` and `body.position.y < 0`.
+  Any other count, such as a `u32`, goes on the right: `speed * count`.
+- A sum needs a `Num` in each step. In `for row in 0..5`, `row * 0.5` is a whole number times a decimal,
+  which Rust refuses: write `row * num(0.5)`.
+- `speeds.sum::<Num>()` adds an iterator of `Num`s up, and `Vec2` and `Vec3` add up the same way.
 - `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `clamp`, `lerp`, `sign` and `powi` are the
   portable operations. There is no `sin` or `cos` on `Num`; turn an `Angle` instead (below).
 - `to_i32` drops the fraction when you need a count or an index.
@@ -102,7 +108,8 @@ fn spread(index: u32) -> Vec2 {
 
 Notice:
 
-- `+`, `-`, `+=` and `-=` work between vectors, and `*`, `/`, `*=` and `/=` scale by a number.
+- `+`, `-`, `+=` and `-=` work between vectors, and `*`, `/`, `*=` and `/=` scale by a number,
+  which may stand first: `2 * step`.
 - `length`, `length_squared`, `distance`, `dot`, `normalized_or_zero`, `clamp_length`, `lerp`
   and `clamp_to` (inside a `Rect`) cover most movement. `normalized_or_zero` returns zero for a zero
   vector, so a standing chaser never divides by zero.
@@ -161,7 +168,7 @@ fn crate_box() -> impl Spawn {
 }
 
 fn spin(at: &mut Transform2d, tick: Tick) {
-    at.turn = at.turn + Angle::turns(num(0.25)) * tick.dt();
+    at.turn += Angle::turns(num(0.25)) * tick.dt();
 }
 
 fn portal(at: &mut Transform2d) {

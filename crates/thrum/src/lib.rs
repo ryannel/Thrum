@@ -7,6 +7,10 @@
         reason = "a game's rules compile without the picture, which reads the rest"
     )
 )]
+#![expect(
+    clippy::implied_bounds_in_impls,
+    reason = "rustc names the parameter that is wrong when the looser bound stands first"
+)]
 
 extern crate self as thrum;
 
@@ -36,7 +40,7 @@ pub use save::{Keep, Kept, Loaded, Restored, SaveStatus, SaveType, Saves, Saving
 mod scene;
 mod settings;
 mod sound;
-/// What one submitted 2D frame cost, for the dev link's `frame_costs` request.
+/// What one submitted frame cost, for the dev link's `frame_costs` request.
 #[cfg(feature = "dev")]
 #[doc(hidden)]
 pub use dev::costs as __frame_costs;
@@ -63,7 +67,10 @@ pub use error::{Diagnostic, Error, Result};
 pub use frame::SceneRequest;
 pub use frame::camera::Camera2d;
 pub use frame::camera3d::{Camera3d, Ray3d};
+pub use frame::figure::{Figure, FigureLook, FootLook};
+pub use frame::held::HeldModel;
 pub use frame::input::Key;
+pub use frame::kick::{Kick, KickParts, Spring};
 pub use frame::light::{Light2d, LightCone, LightDraw, LightLook, Lighting2d, ShownLight};
 pub use frame::light3d::{Light3d, LightLook3d, ShownLight3d};
 pub use frame::look::{
@@ -76,14 +83,16 @@ pub use frame::rendering::{Contact, Edges, Look};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
 pub use frame::sky::{Ground, Sky};
-pub use frame::{Align, Panel, ShownText, Size, Style};
+pub use frame::spot::Spot3d;
+pub use frame::{Align, Panel, ShownText, Size, Style, Theme};
 pub use frame::{
-    Binding, Bindings, ButtonView, Device, Frame, InputContext, Modal, MyInput, Pad, Pause,
+    Binding, Bindings, ButtonView, Device, Frame, InputContext, Me, Modal, MyInput, Pad, Pause,
     Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse, Screen,
     TextView, Ui,
 };
 pub use game::{
-    Game, NewGame, Recording, RulesModule, TestGame, TestPlayer, TestScreen, TestSetup,
+    Game, NewGame, Playtest, PlaytestNumber, Recording, RulesModule, TestGame, TestPlayer,
+    TestScreen, TestSetup,
 };
 #[cfg(feature = "multiplayer")]
 pub use game::{
@@ -104,7 +113,9 @@ pub use level3d::{Bounds3d, FoundPieces3d, Level3d, LevelMut3d, Terrain, Touched
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
 pub use physics::{Body2d, Contact2d, ContactKind, Physics2d};
-pub use physics3d::{Body3d, Contact3d, Physics3d};
+pub use physics3d::{
+    Ball3d, Body3d, Broke3d, Contact3d, Hinge3d, Physics3d, Slide3d, Tether3d, Weld3d,
+};
 pub use player::{
     Away, CharacterSpawned, Joined, PerPlayer, Player, PlayerAway, PlayerBack, PlayerJoined,
     PlayerLeft, PlayerStatus, Players, PlayersMut, Text,
@@ -114,7 +125,7 @@ pub use rule::params::{Emit, Events, Random, Res, ResMut};
 pub use rule::query::{
     Disabled, Filter, Iter, IterMut, Query, QueryData, Single, With, WithDisabled, Without,
 };
-pub use rule::{ConfiguredRules, Rules};
+pub use rule::{ConfiguredRules, Rules, Scheduling};
 pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset};
 pub use settings::Settings;
 pub use sound::{
@@ -275,28 +286,30 @@ pub use thrum_derive::Save;
 /// assert_eq!(Score(3).0, 3);
 /// ```
 pub mod prelude {
+    pub use crate::rule::Scheduling as _;
     pub use crate::{
         Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding,
         Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned,
         ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d, ContactKind,
         Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities,
-        Entity, Error, Event, Events, Family, Frame, Game, Ground, Heading, Hit, Id, InputContext,
-        Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d, Light3d,
-        Lighting2d, List, LocalActions, Look, Mark, Material, Mix, Model, ModelAsset, ModelClip,
-        Music, MusicAsset, MusicLayer, MyInput, MyOffer, Num, Offer, OfferId, OfferStatus, Offers,
-        Outbox, Pad, Panel, Params, Part, Pause, Pending, PerPlayer, Phase, PhaseClock, PhaseMut,
-        Physics2d, Placed, Player, PlayerAway, PlayerBack, PlayerJoined, PlayerLeft, PlayerStatus,
-        Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query, Random, Ray3d,
-        Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene, Scenes, Screen,
-        Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single,
-        Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset, Stick, Style, Tally,
-        Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d,
-        Transform3d, Ui, Unheard, Vec2, Vec3, With, WithDisabled, Without, ids, num, physics,
-        prefabs, rules_module, seconds, test_id, vec2, vec3,
+        Entity, Error, Event, Events, Family, Figure, Frame, Game, Ground, Heading, Id,
+        InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d,
+        Light3d, Lighting2d, List, LocalActions, Look, Mark, Material, Mix, Model, ModelAsset,
+        ModelClip, Music, MusicAsset, MusicLayer, MyInput, MyOffer, Num, Offer, OfferId,
+        OfferStatus, Offers, Outbox, Pad, Panel, Params, Part, Pause, Pending, PerPlayer, Phase,
+        PhaseClock, PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack, PlayerJoined,
+        PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef,
+        Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble,
+        Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d,
+        Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset,
+        Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
+        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, With, WithDisabled,
+        Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
-        Body3d, Bounds3d, Collider3d, Contact3d, Hit3d, Level3d, LevelMut3d, Physics3d, Space3d,
-        Terrain, physics3d,
+        Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,
+        Level3d, LevelMut3d, Me, Physics3d, Slide3d, Space3d, Spot3d, Spring, Terrain, Tether3d,
+        Weld3d, physics3d,
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{
@@ -329,7 +342,7 @@ pub mod __derive {
     pub use crate::dev::{ActionEdit, FieldValue, field_unknown, fields_value, variants_shape};
     pub use crate::frame::shader::shader_input;
     pub use crate::level::{GlyphSpawn, TileSpawn};
-    pub use crate::rule::PhaseSelection;
+    pub use crate::rule::{PhaseSelection, RuleShape};
     pub use crate::save::kept::Respawn;
     pub use crate::save::{SaveCheck, SaveHeader, read_save_data, read_saved};
     #[cfg(feature = "dev")]
@@ -348,9 +361,9 @@ pub mod __derive {
     pub use crate::frame::touch::TouchBinding;
     pub use crate::frame::{
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameFunctions,
-        FrameTime, MakeValue,
+        FrameShape, FrameTime, MakeValue, Need,
     };
-    pub use crate::game::{FirstScene, GamePart, Steering, link_models};
+    pub use crate::game::{FirstScene, GamePart, Measured, Steering, link_figures, link_models};
     pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::input::{

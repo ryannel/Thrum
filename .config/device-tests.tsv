@@ -5,9 +5,14 @@
 # long:<package>:<binary>[::<module>]:<profile>. ignored: before one marks a case that build holds and skips.
 mirror-scene::it	view_knobs_gpu::quality_controls_change_only_the_reflection_on_both_recipes	workspace
 mirror-scene::pool_gpu	draw::the_pool_prepares_and_draws	workspace
-thrum-app	app::qualification::tests::metal_observer_preserves_and_discovers_native_loss_in_platform_reply	workspace
-thrum-app	app::render_actor::tests::numbered_requests::numbered_window_admission_processes_requests_with_real_held_metal_reports	workspace
-thrum-app	sky::tests::the_sky_and_ground_render_through_every_pass	workspace
+thrum-app	app::qualification::tests::metal_observer_preserves_and_discovers_native_loss_in_platform_reply	feature:thrum-app:dev-link, workspace
+thrum-app	app::render_actor::tests::numbered_requests::numbered_window_admission_processes_requests_with_real_held_metal_reports	feature:thrum-app:dev-link, workspace
+thrum-app	link::saves::tests::a_picture_takes_saved_files_and_says_which_were_refused	feature:thrum-app:dev-link
+thrum-app	link::saves::tests::a_picture_waits_for_the_published_assets_and_settles_them	feature:thrum-app:dev-link
+thrum-app	link::tests::a_part_is_read_once_the_scenes_materials_are_back	feature:thrum-app:dev-link
+thrum-app	link::tests::a_scene_answers_its_tools	feature:thrum-app:dev-link
+thrum-app	link::tests::a_still_scene_has_no_tick_to_step	feature:thrum-app:dev-link
+thrum-app	sky::tests::the_sky_and_ground_render_through_every_pass	feature:thrum-app:dev-link, workspace
 thrum-app::it	game_contract::game_receives_portable_keys_frame_edits_and_offscreen_readback	workspace
 thrum-asset-gpu	draw::tests::a_cloud_shadowed_cooked_volume_keeps_the_sky_when_empty_and_darkens_it_when_dense	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	await_drawn::a_loader_failure_ends_the_wait	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
@@ -200,6 +205,7 @@ thrum-render	runtime::tests::device::view_history::m2_temporal_passes_preserve_n
 thrum-render	runtime::tests::device::web_frame_admission::web_frame_admission_releases_completed_targets_and_refuses_stale_completions	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::invalid_lighting_retains_upload_work_after_cpu_scene_mutation	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::lagging_or_replayed_publication_is_shed_before_camera_scene_mutation_or_submission	feature:thrum-render:creation-counters, workspace
+thrum-render	runtime::tests::leave_out::a_shadowed_pixel_is_lit_with_the_shadow_left_out_and_dark_again_after	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::refused_policy_keeps_changed_rows_pending_for_a_same_source_retry	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::simulate_draw::overlay::simulate_draw_gpu_refreshes_registered_sky_overlay_only_when_written	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::simulate_draw::simulate_draw_gpu_orders_clears_blends_and_retains_each_layer	feature:thrum-render:creation-counters, workspace
@@ -511,6 +517,7 @@ thrum-test-support	tests::open_admits_on_the_asked_backend_and_opens_the_restric
 thrum-ui::it	stage_display_modes::interface_white_is_sdr_white_at_every_admitted_headroom	workspace
 thrum-ui::it	stage_exact::sprite_scene_matches_authored_paint_and_preserves_every_uncovered_pixel	workspace
 thrum-ui::it	stage_lifecycle::interface_recovers_and_preserves_top_left_pixels	workspace
+thrum-ui::it	stage_plates::a_plate_and_its_letters_are_exact_on_their_pixels	workspace
 thrum-ui::it	stage_rows::invalid_and_excess_rows_are_counted_and_unchanged_frames_write_no_bytes	workspace
 thrum-water	fresnel_tests::unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror	workspace
 thrum-water	sampling_tests::surface_slopes_are_continuous_across_magnified_texels_and_plunge_rings	workspace

@@ -17,6 +17,8 @@ play = ["dep:thrum-cli"]
 thrum-cli = { path = "../thrum-cli", optional = true }
 # Reads the workspace's packages from `cargo metadata` for the merge selection.
 serde_json = "=1.0.154"
+# Reads and writes the reference pictures.
+png = "=0.18.1"
 # Checks each compiled shader that the GPU tests share.
 sha2 = "=0.10.9"
 

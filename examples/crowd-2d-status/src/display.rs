@@ -102,6 +102,7 @@ impl Display {
                 source,
             }),
             row_capacity: 64,
+            glyphs: false,
         }
     }
 
@@ -186,6 +187,7 @@ fn layout(
                 stamp: Some(stamp),
                 fonts: &[Font { product, sheet: 1 }],
                 white: WHITE,
+                glyphs: None,
             },
         )
         .map_err(|error| error.to_string())?;

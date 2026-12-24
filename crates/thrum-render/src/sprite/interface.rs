@@ -31,6 +31,9 @@ pub struct InterfaceConfig {
     pub cooked: Option<InterfaceSheets>,
     /// Maximum number of rows considered from each paint list.
     pub row_capacity: u32,
+    /// Keep a page of glyphs and plates in the slot after the embedded sheets, for paint lists
+    /// that carry [`PaintList::glyphs`]. It cannot be combined with cooked sheets.
+    pub glyphs: bool,
 }
 
 /// Indexed cooked sheets and the source that lends their views.
@@ -60,6 +63,73 @@ pub struct PaintList {
     pub stamp: Option<PaintStamp>,
     /// The first row is drawn first. Sprite layer, sort, flash and additive effects are unused.
     pub rows: Arc<[SpriteRow]>,
+    /// The glyph page its rows were laid out for, when the interface keeps one.
+    pub glyphs: Option<Arc<GlyphSheet>>,
+}
+
+/// One glyph's coverage and where it sits on the page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GlyphTile {
+    /// Top left corner on the page, in texels.
+    pub origin: [u32; 2],
+    /// Width and height in texels.
+    pub size: [u32; 2],
+    /// One coverage byte a texel, in rows from the top.
+    pub coverage: Box<[u8]>,
+}
+
+/// The glyphs a paint list draws from. A row in the glyph slot names tile `frame - 1`, and
+/// frame 0 is the [`Plate`]'s.
+///
+/// Tiles are only ever added within one epoch, so a stage uploads each once. A new epoch starts
+/// the page afresh. The sheet holds every tile, so a stage prepared later catches up by itself.
+#[derive(Clone, Debug, Default)]
+pub struct GlyphSheet {
+    /// Which start of the page these tiles belong to.
+    pub epoch: u64,
+    /// Every tile since the epoch began.
+    pub tiles: Vec<Arc<GlyphTile>>,
+}
+
+impl GlyphSheet {
+    /// Width and height of the page in texels.
+    pub const PAGE: u32 = 2048;
+    /// Most tiles one epoch may hold.
+    pub const TILES: usize = 2048;
+}
+
+/// A filled, bordered rectangle with round corners, or the soft shadow of one, drawn from its
+/// shape and so sharp at every size.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Plate {
+    /// Corner radius in output pixels. Half the shorter side makes a pill or a disc.
+    pub radius: f32,
+    /// Linear RGBA fill.
+    pub fill: [f32; 4],
+    /// Width of the border inside the edge, in output pixels.
+    pub border: f32,
+    /// Linear RGBA border, blended over the fill.
+    pub edge: [f32; 4],
+    /// How far the fill fades across the edge, in output pixels. A plate with blur has no border.
+    pub blur: f32,
+}
+
+impl Plate {
+    /// The row that draws this plate over a box of output pixels, with the glyph page in `slot`.
+    #[must_use]
+    pub fn row(&self, slot: u32, origin: [f64; 2], size: [f32; 2]) -> SpriteRow {
+        // A blurred edge reaches as far outside the box as inside it.
+        let reach = self.blur.max(0.0);
+        let mut row = SpriteRow::new(0, origin.map(|start| start - f64::from(reach)));
+        row.sheet = slot;
+        row.scale = size.map(|side| side + 2.0 * reach);
+        row.tint = self.fill;
+        row.flash = self.edge;
+        row.unlit = self.radius;
+        // The two never meet, so one number carries both: a border inward or a blur outward.
+        row.additive = if reach > 0.0 { -reach } else { self.border };
+        row
+    }
 }
 
 /// Work recorded by the interface stage for a frame.
@@ -201,6 +271,12 @@ impl PreparedInterface {
     ) -> Result<Self, RenderError> {
         let mut scene = SpriteScene::empty(config.row_capacity);
         scene.sheets.clone_from(&config.sheets);
+        scene.glyphs = config.glyphs;
+        if config.glyphs && config.cooked.is_some() {
+            return Err(RenderError::InvalidSpriteSheet(
+                "an interface keeps a glyph page or cooked sheets, not both".into(),
+            ));
+        }
         if let Some(cooked) = &config.cooked {
             for name in &cooked.names {
                 scene.add_indexed_sheet(name)?;
@@ -223,7 +299,7 @@ impl PreparedInterface {
             let float = (cfg!(target_os = "macos")
                 && capabilities.adapter().backend == wgpu::Backend::Metal)
                 .then(|| {
-                    let pipeline = SpritePass::pipeline(device, SCENE_FORMAT, PASS);
+                    let pipeline = SpritePass::pipeline(config.glyphs, device, SCENE_FORMAT, PASS);
                     let bindings = sprites.bind_for_pipeline(device, &pipeline);
                     FloatStage {
                         pipeline,
@@ -254,6 +330,7 @@ impl PreparedInterface {
             sheets: self.scene.sheets.clone(),
             cooked: self.cooked.clone(),
             row_capacity: self.scene.row_capacity,
+            glyphs: self.scene.glyphs,
         }
     }
 
@@ -336,15 +413,20 @@ impl PreparedInterface {
                 ..InterfaceFrameStats::default()
             });
         };
-        let mut uploaded_bytes = 0;
+        let mut uploaded_bytes = paint
+            .glyphs
+            .as_deref()
+            .map_or(0, |sheet| self.sprites.upload_glyphs(queue, sheet));
         if self
             .paint_list
             .as_ref()
             .is_none_or(|previous| !Arc::ptr_eq(previous, &paint.rows))
         {
-            (uploaded_bytes, self.dropped_rows) =
+            let (bytes, dropped) =
                 self.sprites
                     .upload_paint_rows(queue, &self.scene, &paint.rows, &mut self.bindings);
+            uploaded_bytes += bytes;
+            self.dropped_rows = dropped;
             self.paint_list = Some(Arc::clone(&paint.rows));
         }
         if self.bindings.count > 0 {

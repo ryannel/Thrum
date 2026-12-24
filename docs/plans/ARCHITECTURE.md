@@ -12,6 +12,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | The `thrum` tool: new, run, check, shot, takes, export, `thrum mcp`, the review page | `tools/thrum-cli` | [GAME-SDK](GAME-SDK/DESIGN.md), [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) |
 | Opening a device, hosting a game, and the sky kit, controls and profiler the engine's own scenes use | `thrum-app`, `thrum-controls` | [HOST](HOST/DESIGN.md) |
 | The Mac window, the browser page and the iPhone shell | `thrum-app`, `crates/thrum-app/web` | [PLATFORM-RUNTIME-MAC](PLATFORM-RUNTIME-MAC/DESIGN.md), [-WEB](PLATFORM-RUNTIME-WEB/DESIGN.md), [-IOS](PLATFORM-RUNTIME-IOS/DESIGN.md) |
+| What `thrum mcp` asks a running game or engine scene, and how it answers | `thrum-link`, `thrum-app` (`dev-link`), `tools/thrum-cli` | [HOST](HOST/DESIGN.md#the-tools-reach-a-scene-through-one-link), [GAME-SDK](GAME-SDK/DESIGN.md#the-dev-link) |
 | Interface and text | `thrum-ui` | [GAME-UI](GAME-UI/DESIGN.md) |
 | Sound and music | `thrum-audio`, `thrum-audio-format` | [AUDIO](AUDIO/DESIGN.md) |
 
@@ -59,12 +60,12 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Job | Crates | Design |
 |---|---|---|
 | Takes, markers and comparison | `thrum-review` | [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) |
-| Thousands of headless runs | `thrum-playtest` | [headless trials](PLAY-REVIEW/DESIGN.md#headless-trials) |
+| Thousands of plays with no window | `thrum`, `thrum-cli`, `thrum-playtest` | [headless trials](PLAY-REVIEW/DESIGN.md#headless-trials) |
 | Pictures and motion with nobody at the screen | `thrum-render`, `thrum-app` | [CAPTURE](../CAPTURE.md) |
 | Costs and paired timing | `thrum-bench`, `scripts/paired_timing.py` | [PAIRED-TIMING](../PAIRED-TIMING.md) |
 | Writing a test, and running the checks | `thrum-test-support`, `thrum-fixtures`, `tools/xtask` | [CONTRIBUTING](../../CONTRIBUTING.md), [GATE-TIME](GATE-TIME/DESIGN.md) |
 | Rules on how the repository is laid out | `scripts/repo_check.py` | [the repository rules](GATE-TIME/DESIGN.md#the-guard-rules) |
-| Reference pictures that must stay the same to the byte | `scripts/exact_baselines.py` | [exact images](GATE-TIME/DESIGN.md#exact-images) |
+| Reference pictures that must go on looking the same | `./dev pictures`, in `tools/xtask/src/pictures.rs` | [reference pictures](GATE-TIME/DESIGN.md#reference-pictures) |
 | Whole scenes that test everything at once | `examples/v1-game`, `examples/v1-game-ios` | [SHOWCASE](SHOWCASE/DESIGN.md) |
 
 ## Examples
@@ -92,23 +93,22 @@ places where the renderer's own modules share one file or one frame, and which o
 | Waves | [SEA](SEA/DESIGN.md) makes one field and does not know where water is. [WATERS](WATERS/DESIGN.md) scales, draws and floats things on it |
 | A recorded turn of play | The SDK owns saves and recordings. [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) stores and points at them and has no format of its own |
 
-## Exact baselines
+## Reference pictures
 
-Some scenes have reference pictures that a new drawing must equal byte for byte. `./dev slow exact-images` draws and compares
-them. `./dev check` only checks that nobody changed a reference, or the way it is compared, without saying why
-([how](GATE-TIME/DESIGN.md#exact-images), [how to refresh one](../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard)).
-Two rules decide when a reference may change:
+A few scenes have reference pictures that a new drawing must look the same as. `./dev pictures` draws and compares them
+([how](GATE-TIME/DESIGN.md#reference-pictures), [how to accept a change](../../CONTRIBUTING.md#reference-pictures)). Two
+rules decide when a reference may change:
 
-- **A new default never moves one.** A reference scene names every setting it depends on. If a change to the standard look
-  moves one, give the scene the missing setting and leave its reference alone.
-- **A reference changes for a named reason.** A repair that is meant to change the picture may refresh it, after somebody has
-  looked at what moved. "The rounding differs" is a reason only when the change that caused it was meant, and is small enough
-  that nobody could see it. Otherwise the change is the fault.
+- **A new default never moves the proving ground's.** Its scenes name every setting they depend on. If a change to the
+  standard look moves one, give the scene the missing setting and leave its reference alone. The pictures of Lamplight and
+  of the templates are the standard look, and move with it.
+- **A reference changes for a named reason.** Somebody looks at what moved, and the commit that accepts it says why it was
+  meant. Otherwise the change is the fault.
 
 ## Thought through and not built
 
-[The roadmap](ROADMAP.md#next) says when each comes. Each has been worked out far enough that the next person should start here. The full designs are in Git: `git log --diff-filter=D -- docs/plans/PARTICLES`, and the same for `SPLIT-SCREEN`,
-`GAME-SDK-3D` and `ENVIRONMENT`.
+[The roadmap](ROADMAP.md#next) says when each comes. Each has been worked out far enough that the next person should start here. The full designs are in Git: `git log --diff-filter=D -- docs/plans/PARTICLES`, and the same for `GAME-SDK-3D`
+and `ENVIRONMENT`.
 
 **Particles in 3D.** Today water draws its own spray, and the SDK has particles for 2D scenes only. The design has no simulation
 to step. A particle's place is worked out from its birth and its age when it is drawn, as 2D particles already do. So a pause, a
@@ -116,15 +116,10 @@ hitch, a capture and a replay need no special case, and only births are kept. It
 lower quality draws fewer of the same births and never moves one. What this gives up is a particle that bounces. A simulated
 pool would add two copies, a blend and a rule for catching up, for something no game has asked for.
 
-**Split screen.** The world still steps once, and both cameras sample the same pair of ticks. Each camera then needs a full view of
-its own: culling, shadows near the camera, air, exposure and history. The mirror views that exist cannot serve, because they
-have no history and must stand on the main camera's vertical line. Two half-size views cost more than one full view with the
-same pixels. Give each player's device to one seat, and choose one camera as the listener.
-
-**Something held in the hands.** `Camera3d` has roll, field of view and near plane. What is missing is a model marked as held. It
-should be an ordinary model in the same scene, light and shadow, drawn with its own field of view and its depth pulled toward the
-eye, so a wall cannot cut it. A second camera for it would need its own light, shadow and motion. The engine must also say where a
-point on it is in the world, so that a shot leaves from the muzzle the player sees.
+**Something held in the hands.** It is an ordinary model in the same scene and light, drawn with its own field of view and pulled
+toward the eye, so a wall cannot cut it ([`frame/held.rs`](../../crates/thrum/src/frame/held.rs)). A second camera for it would
+need its own light, shadow and motion. A `Spot3d` says where a point on it is seen in the world, so that a shot leaves from the
+muzzle the player sees.
 
 **Cheaper Sun shadows.** Reading the shadow maps was the dearest part of drawing opaque surfaces: 2.2 ms in the valley scene
 and about 4 ms in the exit scene, drawn at 1158 × 749 on an M3 Max in November 2026. Commit `474f1d82a` skips many of those

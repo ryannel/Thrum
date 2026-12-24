@@ -268,6 +268,7 @@ pub(crate) fn measure_layout(now_ms: impl Fn() -> f64) -> Result<Vec<[f64; 3]>, 
         stamp: None,
         fonts: &[],
         white: WHITE_TILE,
+        glyphs: None,
     };
     let mut report = Vec::new();
     for count in [100, 500, 2000] {

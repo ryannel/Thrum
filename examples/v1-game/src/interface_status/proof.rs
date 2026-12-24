@@ -224,6 +224,7 @@ pub fn compose_with(
                     sheet: 1,
                 }],
                 white: status::WHITE_TILE,
+                glyphs: None,
             },
         )
         .expect("fresh status paint");

@@ -16,14 +16,7 @@ default = []
 play = ["thrum/play", "thrum/ui"]
 
 [dependencies]
-serde = { version = "=1.0.228", features = ["derive"] }
 thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }
-thrum-playtest = { path = "../../crates/thrum-playtest" }
-
-[[bin]]
-name = "helm-course-worker"
-path = "src/bin/worker.rs"
-test = false
 
 [[test]]
 name = "it"

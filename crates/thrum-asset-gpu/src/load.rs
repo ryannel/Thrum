@@ -368,6 +368,27 @@ impl ResidentSet {
             .collect()
     }
 
+    /// Bytes of every distinct texture the set holds: what models wear, and what rows, sprites and
+    /// fonts lease.
+    pub(crate) fn texture_bytes(&self) -> u64 {
+        let mut counted = HashSet::new();
+        self.meshes
+            .iter()
+            .flat_map(|placed| placed.look.textures())
+            .chain(self.skins.iter().flat_map(|skin| skin.look.textures()))
+            .chain(self.leased.iter().map(|(_, _, _, texture)| texture))
+            .chain(
+                self.row_base_colours
+                    .iter()
+                    .flatten()
+                    .map(|bound| &bound.texture),
+            )
+            .chain(self.volume.iter().map(|(_, volume)| volume))
+            .filter(|texture| counted.insert(Arc::as_ptr(texture)))
+            .map(|texture| texture.bytes)
+            .sum()
+    }
+
     /// Bytes of the distinct base-colour and detail textures the rigid placements sample.
     pub(crate) fn sampled_texture_bytes(&self) -> u64 {
         let mut counted = HashSet::new();
@@ -1265,8 +1286,9 @@ impl Loader {
                 hashes.push(hash(extra, ProductKind::AnimationClip, portable)?);
             }
             let clips_end = hashes.len();
-            if let Some(locomoted) = &placement.locomoted {
-                hashes.push(hash(&locomoted.set, ProductKind::LocomotionSet, portable)?);
+            let moved = placement.locomoted.as_ref().map(|locomoted| &locomoted.set);
+            if let Some(set) = moved.or(placement.gaits.as_ref()) {
+                hashes.push(hash(set, ProductKind::LocomotionSet, portable)?);
             }
             let resident = if let Some(resident) =
                 skins.get(&hashes).or_else(|| confirmed.skins.get(&hashes))

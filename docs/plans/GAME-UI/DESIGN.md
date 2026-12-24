@@ -17,20 +17,23 @@ rows in drawing order, placed in output pixels from the top left. It knows nothi
 **`thrum-ui` makes the list and routes input.** It holds no game state and no GPU objects.
 
 - `Tree` (`ui/tree.rs`) keeps the nodes, lays them out and writes the paint list.
-- `TextRun` (`ui/text.rs`) turns a string into placed glyphs from a cooked font.
+- `TextRun` (`ui/text.rs`) turns a string into placed glyphs, from a cooked font or an outline face at any size.
+- `Atlas` (`ui/atlas.rs`) draws an outline face's letters and packs them on one page.
 - `Router` (`ui/input.rs`) decides whether the game or the interface gets each press, and holds focus.
 
-**`thrum-cook` cooks fonts** (`thrum-cook/src/font.rs`, `font/`). A font becomes tables of glyphs, advances and kerning,
-and one pixel sheet for each scale.
+**`thrum-cook` cooks fonts** for a game that uses the parts without the SDK (`thrum-cook/src/font.rs`, `font/`). A font
+becomes tables of glyphs, advances and kerning, and one pixel sheet for each scale.
 
 **`thrum` hides all of it behind `Ui`.** A frame function describes the interface afresh for each picture
-(`thrum/src/frame/ui.rs`). `Display` (`hosted/interface.rs`) compares that with what it holds. It sets values when only
-values changed, and builds a new tree when the structure did. An SDK game never sees a node.
+(`thrum/src/frame/ui.rs`), and `layout::place` (`hosted/interface/layout.rs`) says where everything stands. `Display`
+(`hosted/interface.rs`) compares that with what it holds. It changes what a node draws when its box is the same, and
+builds a new tree when a box moved. An SDK game never sees a node.
 
 ### A frame
 
-1. Frame functions describe groups in nine places, and perhaps a modal.
-2. `Display::paint` updates the tree and asks for a paint list. If nothing changed it gets the list it had.
+1. Frame functions describe groups in nine places, and perhaps a modal or a page.
+2. `Display::paint` lays them out, updates the tree and asks for a paint list. If nothing changed it does neither, and
+   gets the list it had.
 3. The stage uploads only rows that differ and draws them once, after the picture's display transform.
 4. When the frame has been submitted, the host calls `Display::submitted`. Only then does the router take the new layout.
 
@@ -48,7 +51,8 @@ activated or cancelled, or the event handed on to the game.
 | Boxes, text runs, the current paint list | `Tree`; can be rebuilt from the description |
 | Focus, who holds each press, open scopes | `Router` |
 | Scale and safe area | the shell reports them; `Display` turns them into points |
-| Font tables and pages | the cooked product. The SDK embeds its own in the program |
+| The look: colours, corners, border, padding and fonts | `Theme`, set on the game |
+| Letters drawn so far | `Atlas`; can be redrawn from the font. A cooked font's are its product's |
 
 ## Decisions that bind
 
@@ -67,25 +71,50 @@ blurs its text, and exposure never dims a menu. A game that asks for no interfac
 - A layer of its own, blended over the scene afterwards, lost because it costs a full-screen target in every frame. The
   price is a known limit: over a very bright EDR highlight, white text behind a scrim looks grey.
 
-### Fonts are cooked, not drawn while the game runs
+### Letters are drawn once, at the size they are shown
 
-Cooking gives exact glyphs, and a shipped game carries no font code. The price is that a game can use only the sizes,
-characters and scales named when the font was cooked. Any other size is refused by name (`TextError`). Distance-field
-fonts scale freely but soften small text, which is most of an interface, and they would add a third kind of sampling to
-the sprite shader.
+An SDK game carries its font as the outline file (`ui/face.rs`). The first time a letter is needed at a size it is
+rasterised on the CPU, hinted lightly if small, and packed on one page of coverage (`ui/atlas.rs`), which the stage
+uploads a letter at a time (`thrum-render/src/sprite/pass/typeset.rs`). Any size is sharp, a game can bring any
+TrueType or OpenType file, and the program carries a 260 KB font in place of a 980 KB one at two sizes. A letter costs
+some tens of microseconds once and nothing after.
 
-- Advances and kerning are whole output pixels at each scale. A glyph is therefore never resampled, and the same word
-  always looks the same.
-- A character the font lacks draws as an empty box and is counted. A letter and an accent typed apart become one glyph
-  when the font has it.
+- Sizes, advances and kerning are whole output pixels. A letter is never resampled, and the same word always looks the
+  same. A letter's edge is let out or drawn in by its brightness, so dark text on a pale key is as heavy as pale text on
+  a dark panel (`sprite/interface.wgsl`).
+- Distance-field fonts lost: they soften small text, which is most of an interface, and round the corners of large text.
+- When the page is full it starts again with only what is on the screen. Should one screen ask for more than a page
+  holds, it is set smaller.
+- Titles are the text face made heavier, so one file gives a game both.
+- A letter's soft shadow is a tile of its own, small and stretched. Text on a panel has none.
+- A character the font lacks draws as an empty box and is counted. The arrows are drawn for a font without them. A
+  letter and an accent typed apart become one glyph when the font has it.
 - Tabular digits all take the widest digit's width, so a running timer neither shakes nor needs a new layout.
-- A pixel font is a grid image drawn at whole multiples only.
 
-### Points are whole numbers of pixels
+`thrum-cook` still cooks fonts to exact tables and pages for a game with its own renderer glue, which then names its
+sizes and scales when cooking. A pixel font is a grid image drawn at whole multiples only.
 
-Layout works in points, and one point is 1, 2 or 3 output pixels. Edges are rounded to pixels only when painted
-(`ui/tree/paint.rs`), so neighbours share an edge and rounding never adds up. The SDK chooses the scale from the
-display's density. A scale between whole numbers would mean resampled text.
+### Panels, buttons, bars and caps are one shape
+
+A **plate** is a rectangle with round corners, a border and perhaps a blur, drawn from its distance field (`Plate`,
+`sprite/interface.rs`). It is sharp at every size and takes one row and no texture. Every part of the SDK's interface is
+plates and letters, so a `Theme` can change all of them in one place.
+
+### A point is a share of the picture
+
+`Canvas` (`hosted/interface/layout.rs`) says how many pixels a point is: a 720th of a wide picture's height, or a 420th
+of a tall one's width, and never less than a point of the display itself, so the interface keeps its proportion on a
+laptop and a 4K screen and still reads on a phone. Ordinary text is rounded to a whole number of pixels and everything
+else follows it. Touch controls stay in the display's own points, because a thumb has one size.
+
+### Text is never cut without a word
+
+`layout::place` sets each group in the width it needs, up to a measure of about sixty letters. What does not fit gives
+way in turn: a line wraps, a banner is set smaller, a group moves up or down past one that has its place (the corners
+settle first and the middle last), and a column too tall and groups that would still cover each other are set smaller
+step by step. Only then does a text pass the safe area or stand under another group, and `Placed::cut` names it: on the
+console, in the interface's witness and in `TestScreen::cut_text`, which a game's tests hold at every size and density
+they name. It also names a text past the last row an interface may draw.
 
 ### One small layout
 
@@ -94,6 +123,8 @@ sits in a stack or on an overlay. Widths are settled first and heights second, s
 Flexbox and grid libraries lost: status displays and menus need about a page of rules.
 
 A fraction of a parent that fits its children has no answer, so it is refused when the tree is made.
+
+The SDK's interface settles its boxes before the tree, in pixels, and uses only the overlay.
 
 There is no clipping, so nothing may be drawn outside its parent. A box that does not fit is cut to the room left, down
 to nothing, and `Tree::overflows` names it. Text that does not fit loses its end to an ellipsis, and `Tree::elisions`
@@ -115,7 +146,7 @@ every event.
 
 - A pointer or finger activates a button on release inside it. A key or pad button activates on press. A pointer over a
   control focuses it, so keys and pointer never disagree.
-- A control smaller than 44 points still accepts touches over 44. Where two such areas overlap, the nearer drawn box
+- A control smaller than 44 points of the display still accepts touches over 44. Where two such areas overlap, the nearer drawn box
   wins.
 - A direction key moves to the nearest control beyond the focused one, first among those in line with it. Tab follows
   the tree. When a modal closes, focus returns to where it was.
@@ -150,9 +181,8 @@ naming the font publication and scale it was laid out for. While a new font arri
 stage draws the one whose stamp matches the pages in use. If neither matches it draws nothing and counts it
 (`stamp_mismatch`). The game may refuse the new font, and the old one stays (`thrum-asset-gpu/src/lease.rs`).
 
-`examples/v1-game` and `examples/crowd-2d-status` use this. The SDK does not need it, because its font is embedded and
-all three scales are already loaded. An embedded sheet has no trim or pivot, though, so the SDK moves each glyph into
-place itself (`place_embedded_glyphs`). A cooked game font must skip that step.
+`examples/v1-game` and `examples/crowd-2d-status` use this. The SDK does not need it: its paint list carries the letters
+it was laid out with (`PaintList::glyphs`), and the stage adds those it lacks before it draws the list.
 
 ## Rules and numbers
 
@@ -160,11 +190,12 @@ place itself (`place_embedded_glyphs`). A cooked game font must skip that step.
 |---|---|
 | A paint list is for one output size; a list for another size is drawn unscaled and flagged | `sprite/interface.rs` |
 | Interface colours are clamped to 0–1, and flash and glow are ignored | `paint_row`, `thrum-render/src/sprite/pass.rs` |
-| The interface has eight sheets of its own; the SDK uses five | `Display::new`, `hosted/interface.rs` |
-| Scales 1, 2 and 3; up to 2,048 characters; outline sizes up to 256 points | `thrum-cook/src/font.rs`, `font/outline.rs` |
-| The SDK's paint list holds 4,096 rows | `Display::new`, `hosted/interface.rs` |
-| The SDK's text is 16 points and its titles 24 | `Size`, `thrum/src/frame/ui/style.rs`; the embedded font has no other |
-| SDK columns are 214 points wide, and a modal 348 | `hosted/interface.rs` |
+| The interface has eight sheets of its own; the SDK uses one, its page of letters | `Display::config`, `hosted/interface.rs` |
+| The page is 2,048 pixels square, one byte each, and holds 2,048 letters | `GlyphSheet`, `sprite/interface.rs` |
+| A cooked font has scales 1, 2 and 3; up to 2,048 characters; outline sizes up to 256 points | `thrum-cook/src/font.rs`, `font/outline.rs` |
+| The SDK's paint list holds 8,192 rows | `ROWS`, `hosted/interface.rs` |
+| The SDK's sizes are 13, 16, 20, 28, 56 and 96 points | `Size`, `thrum/src/frame/ui/style.rs` |
+| A line is at most 480 points long | `MEASURE`, `hosted/interface/layout.rs` |
 | `thrum-ui` uses only `thrum-asset` and `thrum-render`'s row types, and links no session or rule code | `.config/architecture.toml` |
 
 Give a control that comes and goes a key of its own, made from its value. Without one, its identity is its position, and
@@ -172,16 +203,14 @@ focus lands on whatever takes that place.
 
 ## Known limits
 
-- **The SDK reaches a small part of this.** An SDK game cannot use its own font, a third size, an image, or text placed in the
-  world. Column widths are fixed, so long text wraps, and a button's label, which has one line, ends in an ellipsis.
-- **Some wrapped text loses its last words on a dense display.** `text_lines` counts lines at scale 1 and fixes the
-  height. Advances are rounded for each scale, so at scale 2 or 3 the same text can need one line more.
-- **The SDK does not report overflow.** In a menu taller than the window, the last choices shrink to nothing. The player
-  cannot see them but can still choose them, and nothing tells the maker.
+- **The SDK reaches a small part of this.** An SDK game cannot put an image in its interface, choose a column's width, or
+  place text in the world.
+- **A crowded menu does not scroll.** It is set at about half size at most, and what is still too much is reported.
 - **A modal can be answered at once.** The router can hold a new scope closed for a moment, but the SDK opens its modals
   with no delay (`Display::submitted`), so a player hammering a button may choose a card before seeing it.
 - **Two copies of the menu keys.** `TestScreen` moves focus with its own short rule (`Interface::key`,
   `thrum/src/frame/ui.rs`), not the router. The two agree only while SDK menus are single columns.
-- **Latin only.** There is no right-to-left text, no joined scripts and no Chinese, Japanese or Korean, and no support
-  for translated strings.
+- **Letters stand one after another, from left to right.** There is no right-to-left text and there are no joined
+  scripts. The SDK's font has Latin, Greek and Cyrillic; another script needs a font that has it. There is no support for
+  translated strings.
 - **Not built:** scrolling, clipping, animation, text entry, and links to screen readers.

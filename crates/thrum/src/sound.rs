@@ -906,6 +906,10 @@ pub(crate) struct EntityVoice {
 #[derive(Clone, Copy)]
 pub(crate) struct Surroundings<'a> {
     pub(crate) place: Place<'a>,
+    #[cfg_attr(
+        all(feature = "play", not(feature = "sound")),
+        expect(dead_code, reason = "only a sound output sets its volumes")
+    )]
     pub(crate) volumes: [f32; 3],
     /// The screen's clock, and how far it came since the last picture.
     pub(crate) seconds: f64,
@@ -955,6 +959,11 @@ pub(crate) struct Speaker {
 }
 
 impl Speaker {
+    /// The entities whose sound a frame function changed in this picture.
+    pub(crate) fn dressed(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.shown.keys().copied()
+    }
+
     fn next_fraction(&mut self) -> f32 {
         // A screen's own variation: SplitMix64, never the world's random.
         self.seed = self.seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -1065,6 +1074,10 @@ impl Speaker {
     }
 
     /// Hear from the mix which plays started, and take back the ones that did not.
+    #[cfg_attr(
+        not(feature = "sound"),
+        expect(clippy::unused_self, reason = "there is no mix to hear from")
+    )]
     pub(crate) fn settle(&mut self) {
         #[cfg(feature = "sound")]
         {
@@ -1118,6 +1131,17 @@ impl Speaker {
             track: MusicAsset::SILENCE,
             layers: Vec::new(),
         })
+    }
+
+    /// Let no wall of the level muffle the loops of these entities in this picture.
+    pub(crate) fn in_hand(&mut self, entities: impl Iterator<Item = Entity>) {
+        for entity in entities {
+            self.shown
+                .entry(entity)
+                .or_default()
+                .muffle
+                .get_or_insert(0.0);
+        }
     }
 
     /// End a picture: gather what frame functions said and hand it to the output. `place` says where

@@ -258,7 +258,7 @@ try {
     })(${JSON.stringify(plan)})`, plan.duration + (slots > 1 ? 90000 : 15000));
   };
   if (clearing) {
-    // The takes of `TAKES` in examples/clearing/src/inspection.rs: shot, name, 13 fixed samples
+    // Each take: shot, name, 13 fixed samples
     // from a start every step, extra moments, then a realtime run from a start for its seconds.
     for (const [shot, name, start, step, extra, realtime] of process.env.THRUM_FAUNA ? [
       [0, 'paces-side', 0.6, 1.2, [4.8, 5, 8.4, 9, 9.1, 9.2, 9.3, 9.4, 9.5, 17.4, 18.4], [0, 18]],

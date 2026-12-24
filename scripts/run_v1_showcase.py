@@ -9,8 +9,7 @@ with their arguments unchanged.
 
 Engine proving-ground commands (`culling` without `--exit`, `moving`, `reconstruction`, and
 `frames --check-cost`) run locally against `examples/v1-game`. Engine-side drivers (such as
-`exact_baselines.py`, `compare_v1_pixels.py`, `apple_tile_m0.py`, `showcase_cost*.py`, and
-`culling_cost.py`) import `store_root`, `read_png`, `read_ppm`, and related proving-ground
+`showcase_cost*.py` and `culling_cost.py`) import `store_root`, `read_png`, `read_ppm`, and related proving-ground
 helpers from this module.
 """
 

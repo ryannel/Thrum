@@ -17,7 +17,7 @@ use crate::{
     ProcessEnvironment, Result,
     command_table::CommandTable,
     mcp::{Session, Value, json},
-    review::{capture, tick_rate},
+    review::capture,
 };
 
 /// The most ticks one fixed playback steps.
@@ -42,16 +42,17 @@ enum Length {
 struct Request {
     target: String,
     length: Length,
-    tick_hz: u32,
+    /// The inputs to play. A realtime turn's length, and so its plan, waits for the game to say its
+    /// tick rate.
+    actions: Value,
     settings: Vec<(String, Value)>,
-    plan: Plan,
     reads: Vec<Value>,
     label: Option<String>,
     pinned: bool,
 }
 
 impl Request {
-    fn parse(game: &Path, input: &Value) -> Result<Self> {
+    fn parse(input: &Value) -> Result<Self> {
         let whole = |name: &str, most: u64| -> Result<Option<u64>> {
             match input.get(name) {
                 None | Some(Value::Null) => Ok(None),
@@ -65,10 +66,6 @@ impl Request {
         let ticks = whole("ticks", MOST_TICKS)?;
         let frames = whole("frames", MOST_FRAMES.into())?;
         let duration = whole("duration_ms", MOST_MS.into())?;
-        let tick_hz = match whole("tick_hz", 1000)? {
-            Some(rate) => u32::try_from(rate)?,
-            None => tick_rate::of_game(game)?,
-        };
         let length = match input["mode"].as_str() {
             Some("fixed") if frames.or(duration).is_none() => Length::Fixed {
                 ticks: ticks.ok_or("fixed playback needs `ticks`, from 1 to 120")?,
@@ -86,19 +83,6 @@ impl Request {
                 );
             }
             _ => return Err("choose `mode` fixed or realtime".into()),
-        };
-        // An action starts inside what is captured.
-        let end = match &length {
-            Length::Fixed { ticks } => *ticks,
-            Length::Realtime(limits) => limits.ticks(tick_hz),
-        };
-        let plan = Plan {
-            frames: vec![end],
-            actions: match input.get("actions") {
-                None | Some(Value::Null) => Vec::new(),
-                Some(list) => plan::actions(list, end)?,
-            },
-            read: None,
         };
         let reads = reads(&input["read"])?;
         let settings = match input.get("settings") {
@@ -134,23 +118,41 @@ impl Request {
         if target == "attach" && !settings.is_empty() {
             return Err("change an attached game's settings before recording it".into());
         }
-        Ok(Self {
+        let request = Self {
             target: target.to_owned(),
             length,
-            tick_hz,
+            actions: input.get("actions").cloned().unwrap_or_default(),
             settings,
-            plan,
             reads,
             label,
             pinned: input["pin"] == true,
+        };
+        // Refuse a plan that no tick rate would fit before a game starts for it.
+        request.plan(1000)?;
+        Ok(request)
+    }
+
+    /// The turn of a game with this many ticks a second. An action starts inside what is captured.
+    fn plan(&self, tick_hz: u32) -> Result<Plan> {
+        let end = match &self.length {
+            Length::Fixed { ticks } => *ticks,
+            Length::Realtime(limits) => limits.ticks(tick_hz),
+        };
+        Ok(Plan {
+            frames: vec![end],
+            actions: match &self.actions {
+                Value::Null => Vec::new(),
+                list => plan::actions(list, end)?,
+            },
+            read: None,
         })
     }
 
     /// The inputs that start on the tick before `offset`, and the step that commits it.
-    fn tick(&self, offset: u64) -> Vec<Value> {
+    fn tick(&self, plan: &Plan, offset: u64) -> Vec<Value> {
         let mut requests = Vec::new();
         if offset > 0 {
-            requests = self.plan.requests(offset - 1, offset);
+            requests = plan.requests(offset - 1, offset);
             // The plan asks for a picture last. Only fixed playback takes one, after the reads.
             requests.pop();
         }
@@ -178,7 +180,7 @@ pub(crate) fn record(
     environment: &ProcessEnvironment,
     input: &Value,
 ) -> Result<Value> {
-    let request = Request::parse(game, input)?;
+    let request = Request::parse(input)?;
     // A busy machine can let the game commit between two requests. Nothing was kept, so go again.
     for _ in 1..TRIES {
         match attempt(game, environment, &request) {
@@ -208,6 +210,11 @@ fn attempt(game: &Path, environment: &ProcessEnvironment, request: &Request) -> 
     for (key, value) in &request.settings {
         checked(session.wire("set_setting", json!({"key": key, "value": value}))?)?;
     }
+    let tick_hz = started["status"]["result"]["tick_rate"]
+        .as_u64()
+        .and_then(|rate| u32::try_from(rate).ok())
+        .ok_or("the game's status has no tick_rate")?;
+    let plan = request.plan(tick_hz)?;
     let mark = checked(session.wire("mark", json!({}))?)?;
     let tick = mark["tick"].as_u64().ok_or("missing committed tick")?;
     let anchor = json!({"tick": tick, "digest": mark["result"]["digest"]});
@@ -215,8 +222,8 @@ fn attempt(game: &Path, environment: &ProcessEnvironment, request: &Request) -> 
     session.turn_events = Some(TurnEvents::default());
 
     let turn = match &request.length {
-        Length::Fixed { ticks } => session.step_pictured(request, tick, *ticks),
-        Length::Realtime(limits) => session.run_turn(request, tick, limits.ticks(request.tick_hz)),
+        Length::Fixed { ticks } => session.step_pictured(request, &plan, tick, *ticks),
+        Length::Realtime(limits) => session.run_turn(request, &plan, tick, limits.ticks(tick_hz)),
     };
     let events = session.turn_events.take().expect("turn under way");
     let finished = turn.and_then(|turn| {
@@ -241,9 +248,7 @@ fn attempt(game: &Path, environment: &ProcessEnvironment, request: &Request) -> 
     drop(session);
 
     let sequence = match request.length {
-        Length::Fixed { .. } => Sequence::Fixed {
-            tick_hz: request.tick_hz,
-        },
+        Length::Fixed { .. } => Sequence::Fixed { tick_hz },
         Length::Realtime(limits) => {
             let captured = play(game, environment, request, &context, &folder, limits, &turn)?;
             turn.frames = captured.frames;
@@ -298,7 +303,7 @@ fn play(
         extent: turn.extent,
         start_tick: context.start.tick,
         end_tick: context.start.tick + turn.ticks,
-        flat_camera: turn.flat_camera,
+        camera: turn.camera,
         limits,
         local_settings: request
             .settings
@@ -319,8 +324,8 @@ fn play(
 struct Turn {
     ticks: u64,
     extent: [u32; 2],
-    /// Whether the game draws through a 2D camera.
-    flat_camera: bool,
+    /// The camera the turn's first picture was drawn through.
+    camera: Option<CameraDescriptor>,
     /// The first unpaused world, for a turn that was run.
     playable: Option<StartState>,
     /// How the turn's first picture was submitted.
@@ -331,13 +336,19 @@ struct Turn {
 
 impl Session<'_> {
     /// Step the turn a tick at a time and picture each.
-    fn step_pictured(&mut self, request: &Request, start: u64, ticks: u64) -> Result<Turn> {
+    fn step_pictured(
+        &mut self,
+        request: &Request,
+        plan: &Plan,
+        start: u64,
+        ticks: u64,
+    ) -> Result<Turn> {
         // The cost report is where the engine says which camera a submission was drawn with.
         checked(self.wire_costs("start")?)?;
         let mut frames = Vec::new();
         let mut readings = Vec::new();
         for offset in 0..=ticks {
-            let mut requests = request.tick(offset);
+            let mut requests = request.tick(plan, offset);
             requests.push(json!({"request": "picture"}));
             let mut replies = self.batch(requests)?;
             let mut picture = checked(replies.pop().expect("a picture reply"))?;
@@ -355,7 +366,7 @@ impl Session<'_> {
             ticks,
             extent: frames[0].extent,
             playable: None,
-            flat_camera: frames[0].camera.is_some(),
+            camera: frames[0].camera,
             like: frames[0].capture.clone(),
             frames,
             readings,
@@ -363,15 +374,15 @@ impl Session<'_> {
     }
 
     /// Run the turn unpaused, as a player's would, with one picture before it to learn its extent
-    /// and whether it has a 2D camera. What the turn looks like comes from playing it.
+    /// and its camera. What the turn looks like comes from playing it.
     ///
     /// The game runs on between two trips, so every trip but the last ends paused. That commits a
     /// tick in which nothing moves. Only a plan of many changes needs a second trip.
-    fn run_turn(&mut self, request: &Request, start: u64, ticks: u64) -> Result<Turn> {
-        let mut turn = self.step_pictured(request, start, 0)?;
+    fn run_turn(&mut self, request: &Request, plan: &Plan, start: u64, ticks: u64) -> Result<Turn> {
+        let mut turn = self.step_pictured(request, plan, start, 0)?;
         turn.frames.clear();
         let mut steps = VecDeque::new();
-        for mut part in request.plan.requests(0, ticks) {
+        for mut part in plan.requests(0, ticks) {
             match part["request"].as_str() {
                 Some("picture") => {}
                 Some("step") => {
@@ -432,7 +443,7 @@ impl Session<'_> {
         Ok(self.batch(vec![request])?.pop().expect("one reply"))
     }
 
-    /// The camera a picture's submission was drawn with. A game with no 2D camera has none.
+    /// The camera a picture's submission was drawn with. A scene with no camera has none.
     fn drawn_camera(&mut self, picture: &Value) -> Result<Option<CameraDescriptor>> {
         let (Some(session), Some(submission)) =
             (picture["session"].as_u64(), picture["submission"].as_u64())
@@ -440,14 +451,7 @@ impl Session<'_> {
             return Err("the picture named no session and submission".into());
         };
         let report = checked(self.read_costs(session, submission, Duration::from_secs(2))?)?;
-        let view = &report["result"]["view"];
-        let number = |value: &Value| value.as_f64();
-        Ok((|| {
-            Some(CameraDescriptor::Flat {
-                centre: [number(&view["centre"][0])?, number(&view["centre"][1])?],
-                pixels_per_unit: number(&view["pixels_per_unit"])?,
-            })
-        })())
+        Ok(capture::camera(&report["result"]["view"]))
     }
 }
 

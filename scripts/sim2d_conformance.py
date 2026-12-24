@@ -10,7 +10,6 @@ import platform
 import re
 import subprocess
 import sys
-import tempfile
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -180,13 +179,8 @@ class Runner:
                 arguments += [flag for flag, enabled in zip(["--mixed", "--parallel"], args[5:]) if enabled]
         invoke = [self.program, *arguments]
         if self.target == "ios-sim":
-            with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
-                path = Path(directory) / "turn.jsonl"
-                packet = simulator_lifecycle.run_case(invoke, record=path)
-                events = [json.loads(line) for line in path.read_text().splitlines()]
-            boot, = [event for event in events if event["event"] == "booted"]
-            self.device = boot["udid"]
-            return json.loads(packet)
+            self.device = simulator_lifecycle.RUNTIME
+            return json.loads(simulator_lifecycle.run_program(invoke))
         return json.loads(command(invoke))
 
     def invoke_many(self, requests, omit_timeline=False):

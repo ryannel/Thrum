@@ -19,6 +19,7 @@ use thrum_render::{
         ContributionFrame, ContributionPasses, EffectGraph, QualityError, QualityInvalidation,
         QualityKnob, QualitySettings, SceneContribution, SceneSurface,
     },
+    memory::{MemoryHeld, MemoryTally},
     runtime::FrameError,
 };
 
@@ -192,6 +193,49 @@ impl Sky {
 }
 
 impl SceneContribution for Sky {
+    fn pass_owners(
+        &self,
+        pass: thrum_render::timing::ContributedPass,
+    ) -> thrum_render::timing::PassOwners {
+        use thrum_render::timing::{ContributedPass, PassOwners};
+        match pass {
+            ContributedPass::Upload
+            | ContributedPass::Compute
+            | ContributedPass::Effect(_)
+            | ContributedPass::AfterOpaque(_) => PassOwners::system("clouds"),
+            // It draws in passes of its own, never in the scene's.
+            _ => PassOwners::none(),
+        }
+    }
+
+    fn memory(&self) -> Vec<MemoryHeld> {
+        let Some(gpu) = &self.gpu else {
+            return Vec::new();
+        };
+        let mut held = MemoryTally::default();
+        for texture in [
+            &gpu.density,
+            &gpu.lighting,
+            &gpu.shallow_density,
+            &gpu.shallow_lighting,
+            &gpu.ice,
+        ] {
+            held.texture("cloud density and light", texture);
+        }
+        for texture in gpu.transport.iter().chain([&gpu.overlay]) {
+            held.texture("traced sky", texture);
+        }
+        held.texture("cloud shadow on the ground", &gpu.ground);
+        gpu.noise.tally(&mut held);
+        for buffer in [&gpu.parcels, &gpu.indices, &gpu.columns] {
+            held.buffer("parcels", buffer);
+        }
+        vec![held.finish(
+            "clouds",
+            Some("ground mist and small tables are not counted"),
+        )]
+    }
+
     fn passes(&self) -> ContributionPasses {
         ContributionPasses {
             upload: true,

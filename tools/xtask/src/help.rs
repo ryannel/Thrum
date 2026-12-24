@@ -49,7 +49,7 @@ check-all --replay <filterset> Run just the workspace tests a nextest filterset 
         usage: "slow [<tier>...]",
         line: "The slower tiers that check leaves out, in one table",
         detail: "\
-slow                        check-all, gpu-tests, long-tests, exact-images, cross-target
+slow                        check-all, gpu-tests, long-tests, pictures, cross-target
                             and audio-module
 slow <tier>...              Only these
 slow --continue [<tier>...] What did not pass the last time",
@@ -86,6 +86,17 @@ The cases are in .config/device-tests.tsv, and --short's in .config/shared-gpu-c
 long-tests
 
 Runs .config/long-tests.txt and needs a GPU.",
+    },
+    Entry {
+        usage: "pictures",
+        line: "Draw the reference pictures and show what changed, or --accept it",
+        detail: "\
+pictures [<picture>...]            Draw and compare these pictures, or all of them
+pictures --accept [<picture>...]   Make what the last run drew the reference
+
+Draws the proving ground, the SDK's standard look and an animated animal on Metal, and the proving
+ground in Chrome too. Ends in a table of what changed, with the old picture, the new one and the
+difference side by side in target/pictures/changes. ./dev slow pictures is the same run.",
     },
     Entry {
         usage: "selection",

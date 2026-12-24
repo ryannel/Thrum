@@ -21,6 +21,10 @@ To compare a turn, call `experiment` with `{"frames":[0,3,6],"actions":[{"map":"
 using your game's action names. It returns submitted pictures and rewinds the paused world.
 Save a change, then call `experiment` with `{"pairs":true}` for both versions or `{}` for the new pictures.
 Use `{"frames":[0]}` for a still. Keep the winning change in source.
+To find out what a rule or a number does to play, write a scenario in `src/playtests.rs`, register it with
+`.playtest(..)` and run `thrum playtest --compare feel.jump_speed=14,16`, or call MCP `playtest`. It plays every
+seed with no window, says which value is better and how sure that is, and records the seeds worth opening.
+`thrum docs Playtest` shows a scenario.
 To use the automatic watcher in `thrum run`, start with `{"target":"attach"}` in this folder and pause first.
 
 For a manual check in an owned session, call `reload` and inspect `world`, `tick` and `reason` before using old IDs.

@@ -322,7 +322,6 @@ fn run_step(
             all,
         ),
         Step::SdkGuides => python_cpu_only(&["scripts/test_sdk_guides.py", "--compile"]),
-        Step::ExactBaseline => python_cpu_only(&["scripts/exact_baselines.py", "guard"]),
         Step::RepoGuards => python_cpu_only(&["scripts/repo_check.py"]),
         Step::UndeclaredReads => {
             selection::reads::check_workspace(root, graph).map_err(std::io::Error::other)?;

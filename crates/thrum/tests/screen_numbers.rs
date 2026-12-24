@@ -175,7 +175,7 @@ fn powi_matches_repeated_product_bit_for_bit() {
             } else {
                 let mut product = Num::ONE;
                 for _ in 0..n.unsigned_abs() {
-                    product = product * base;
+                    product *= base;
                 }
                 if n < 0 { Num::ONE / product } else { product }
             };

@@ -124,6 +124,30 @@ unsafe impl Param for Scenes<'_> {
 /// ```
 pub struct Phase<'t, P: PhaseType>(&'t PhaseRequests<P>);
 
+impl<'t, P: PhaseType> Phase<'t, P> {
+    /// The phase a picture's published world is in.
+    pub(crate) fn published(
+        scratch: &'t mut PhaseRequests<P>,
+        state: &crate::runtime::State,
+        names: &Names,
+        tick: crate::Tick,
+    ) -> Result<Self> {
+        scratch.current = state
+            .phase
+            .and_then(|phase| names.phase_value(state.scene, phase))
+            .cloned();
+        if scratch.current.is_none() {
+            return Err(super::check::no_phase(
+                "a frame function",
+                "Phase",
+                std::any::type_name::<P>(),
+            ));
+        }
+        scratch.clock = state.clock(tick);
+        Ok(Self(scratch))
+    }
+}
+
 impl<P: PhaseType> Phase<'_, P> {
     /// Copy the phase's current value.
     ///
@@ -193,6 +217,9 @@ impl<'t, P: PhaseType> std::ops::Deref for PhaseMut<'t, P> {
 
 impl<P: PhaseType> PhaseMut<'_, P> {
     /// Request a phase change at the end of this tick.
+    ///
+    /// The first request of a tick stands, and a later one returns false. A phase the scene never
+    /// declared refuses the tick.
     /// ```
     /// use thrum::{Phase, PhaseMut};
     /// #[derive(Phase)] enum Stage { Play }
@@ -207,18 +234,19 @@ impl<P: PhaseType> PhaseMut<'_, P> {
         if matches!(state.stage, Landing::LeavingScene) {
             return false;
         }
-        let Some(index) = state.names.phase(state.scene, &phase) else {
-            return false;
-        };
         let mut requests = lock_requests(&state.requests);
         if requests.next.is_some() || requests.error.is_some() {
             return false;
         }
+        let Some(index) = state.names.phase(state.scene, &phase) else {
+            requests.error = Some(state.unknown(&phase, "go_to"));
+            return false;
+        };
         requests.next = Some(Transition::Phase(index));
         true
     }
 
-    /// Resume a phase and its clock from a scene-enter rule.
+    /// Resume a phase and its clock from a scene-enter rule. Anywhere else, it refuses the tick.
     /// ```
     /// use thrum::{Phase, PhaseClock, PhaseMut, seconds};
     /// #[derive(Phase)] enum Stage { Play }
@@ -232,16 +260,23 @@ impl<P: PhaseType> PhaseMut<'_, P> {
     )]
     pub fn resume(&mut self, phase: P, clock: PhaseClock) -> bool {
         let state = self.0.0;
+        let mut requests = lock_requests(&state.requests);
+        if requests.resume.is_some() || requests.error.is_some() {
+            return false;
+        }
         if state.stage != Landing::EnteringScene {
+            requests.error = Some(Error::refused(
+                "T0219",
+                "phase.resume",
+                "only a rule in scene.on_enter(..) chooses the phase its scene resumes",
+                "Call it there, or move to the phase with phase.go_to(..).",
+            ));
             return false;
         }
         let Some(index) = state.names.phase(state.scene, &phase) else {
+            requests.error = Some(state.unknown(&phase, "resume"));
             return false;
         };
-        let mut requests = lock_requests(&state.requests);
-        if requests.resume.is_some() {
-            return false;
-        }
         requests.resume = Some((index, clock));
         true
     }
@@ -277,6 +312,12 @@ impl<P> Default for PhaseRequests<P> {
     }
 }
 
+impl<P: PhaseType> PhaseRequests<P> {
+    fn unknown(&self, phase: &P, call: &str) -> Error {
+        super::check::unknown_phase(phase, call, self.names.0.get(self.scene))
+    }
+}
+
 fn phase_read<P: PhaseType>(state: &mut PhaseRequests<P>, context: &ReadContext<'_>) {
     let current = &context.candidate.state;
     state.current = current
@@ -295,7 +336,9 @@ fn phase_read<P: PhaseType>(state: &mut PhaseRequests<P>, context: &ReadContext<
 unsafe impl<P: PhaseType> Param for Phase<'_, P> {
     type State = PhaseRequests<P>;
     type Item<'t> = Phase<'t, P>;
-    fn describe(_: &str, _: &mut ParameterList) {}
+    fn describe(name: &str, list: &mut ParameterList) {
+        list.phase::<P>(name);
+    }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         phase_read(state, context);
         Ok(())
@@ -312,6 +355,7 @@ unsafe impl<P: PhaseType> Param for PhaseMut<'_, P> {
     type State = PhaseRequests<P>;
     type Item<'t> = PhaseMut<'t, P>;
     fn describe(name: &str, list: &mut ParameterList) {
+        list.phase::<P>(name);
         list.writer::<PhaseRequests<P>>(name);
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {

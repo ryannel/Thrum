@@ -1,4 +1,4 @@
-"""CPU tests for simulator ownership, bounded workers and verified cleanup."""
+"""CPU tests for programs that need no phone, simulator ownership, bounded workers and verified cleanup."""
 import json
 import os
 import signal
@@ -149,6 +149,20 @@ class SimulatorLifecycle(unittest.TestCase):
         self.assertEqual(names[recovered:recovered + 4],
                          ["recover_stranded", "shutdown_verified", "booted", "shutdown_verified"])
         self.assertIn(("erase", "owned"), self.device.commands)
+
+    def test_a_program_runs_beside_a_booted_phone_and_boots_nothing(self):
+        asked = []
+
+        def output(argv, **kwargs):
+            asked.append(argv)
+            return self.device.invoke(argv, **kwargs).stdout or "digest\n"
+
+        self.device.state = "Booted"
+        with patch("simulator_lifecycle.subprocess.check_output", output):
+            self.assertEqual(simulator.run_program(["target/run", 2000]), "digest\n")
+        self.assertEqual(asked[-1][2:], ["spawn", "--standalone", "owned", "target/run", "2000"])
+        self.assertEqual([command for command, *_ in self.device.commands], ["list", "spawn"])
+        self.assertEqual(self.device.state, "Booted")
 
     def test_refuses_caller_udid_outside_ownership(self):
         with self.assertRaisesRegex(RuntimeError, "outside this proof"):

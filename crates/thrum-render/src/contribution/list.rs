@@ -877,6 +877,10 @@ impl SceneContribution for SceneContributions {
         }
     }
 
+    fn memory(&self) -> Vec<crate::memory::MemoryHeld> {
+        crate::memory::join(self.entries.iter().flat_map(|entry| entry.memory()))
+    }
+
     fn submitted(&mut self, history_advanced: bool) {
         for entry in &mut self.entries {
             entry.submitted(history_advanced);
@@ -1103,6 +1107,13 @@ mod tests {
         fn submitted(&mut self, _: bool) {
             self.saw("submitted");
         }
+        fn memory(&self) -> Vec<crate::memory::MemoryHeld> {
+            self.saw("memory");
+            vec![crate::memory::MemoryHeld::unknown(
+                "probe",
+                "a probe holds nothing",
+            )]
+        }
     }
 
     /// Run `call` on the list and require that it reached the probe's `hook`.
@@ -1140,6 +1151,8 @@ mod tests {
 
             let passes = reaches(&seen, "passes", || list.passes());
             assert!(passes.upload && passes.compute);
+            let held = reaches(&seen, "memory", || list.memory());
+            assert_eq!(held[0].owner, "probe");
             reaches(&seen, "rebuild", || {
                 list.rebuild(&prepared.scene_surface(&queue))
             })

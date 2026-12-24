@@ -164,7 +164,7 @@ pub(super) fn install(
 ) {
     #[cfg(feature = "ui")]
     if let Some(display) = &host.source().interface {
-        display.borrow_mut().clear_for_reload();
+        display.borrow_mut().clear_for_reload(&next.theme);
     }
     let capacity = u32::try_from(next.runtime.read().capacity()).expect("validated world capacity");
     let source = host.source_mut();

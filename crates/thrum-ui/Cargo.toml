@@ -21,6 +21,9 @@ workspace = true
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
 thrum-render = { version = "=0.1.0", path = "../thrum-render" }
 
+skrifa = "0.50.0"
+zeno = "0.3.3"
+
 [dev-dependencies]
 thrum-cook = { path = "../thrum-cook" }
 thrum-core = { path = "../thrum-core" }

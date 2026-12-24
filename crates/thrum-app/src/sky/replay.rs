@@ -10,6 +10,8 @@ use std::{
 
 use serde_json::{Value, json};
 
+use thrum_render::synthetic::JITTER_FRAMES;
+
 use super::{ContentStatus, SkyBuildError, SkyGame, headless_device_for};
 use crate::offscreen::Offscreen;
 
@@ -60,12 +62,19 @@ fn record(
     // never advance a storm, a character's gait or the observer.
     scene.parameters(&edits[0].to_string())?;
     let start = Instant::now();
+    let mut submitted = 0;
     loop {
-        scene.step_at(Duration::ZERO)?;
+        submitted += u32::from(scene.step_at(Duration::ZERO)?.submitted);
         device.poll(wgpu::PollType::wait_indefinitely())?;
         while scene.completed()?.is_some() {}
         match scene.game().content_status() {
-            Some(ContentStatus::Drawn(_)) | None => break,
+            // The passage starts at the first sample position with no history, so it does not depend
+            // on how many pictures were drawn while the content loaded.
+            Some(ContentStatus::Drawn(_)) | None => {
+                if submitted.is_multiple_of(JITTER_FRAMES) {
+                    break;
+                }
+            }
             Some(ContentStatus::Failed(message)) => return Err(message.clone().into()),
             Some(ContentStatus::Loading) if start.elapsed() > Duration::from_secs(40) => {
                 return Err("cooked scene did not draw".into());
@@ -73,6 +82,7 @@ fn record(
             Some(ContentStatus::Loading) => {}
         }
     }
+    scene.invalidate_history();
     scene.enable_capture(1)?;
     let mut raw = File::create(directory.join("passage.rgba"))?;
     let mut frames = Vec::with_capacity(edits.len());

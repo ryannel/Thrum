@@ -23,6 +23,7 @@ mod load;
 mod load_verdict;
 mod long_tests;
 mod nextest;
+mod pictures;
 mod quick;
 mod script_suites;
 mod selection;
@@ -228,9 +229,9 @@ fn scene(root: &Path, folder: &str) -> TaskResult {
         "--package",
         "thrum-cook",
         "--bins",
-        // A saved engine shader shows in the running scene.
+        // A saved engine shader shows in the running scene, and `thrum mcp` starts the same build.
         "--features",
-        "thrum-app/live-shaders",
+        "thrum-app/dev-link",
     ])?;
     let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
     let release = target.join("release");
@@ -375,6 +376,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
                 return Ok(judged.code);
             }
             "slow" => return slow_tests::run(&root, rest),
+            "pictures" => return pictures::command(&root, rest),
             _ => {}
         }
     }

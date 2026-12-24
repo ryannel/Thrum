@@ -54,7 +54,7 @@ struct Plan {
 fn walk(mut lamps: Query<'_, &mut Transform2d, With<Lamp>>) {
     for at in &mut lamps {
         at.position.x += num(STRIDE);
-        at.turn = at.turn + Angle::degrees(90);
+        at.turn += Angle::degrees(90);
     }
 }
 

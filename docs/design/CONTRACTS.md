@@ -365,7 +365,7 @@ One tick, in the order it happens:
 
 - **A newer or damaged save can be lost.** Progress the SDK keeps for a game starts at its default when the slot cannot
   be read, and the next change overwrites the slot (`initial`, `thrum/src/game/save.rs`).
-- `thrum-dynamics3d` has no joints, and nothing hands a skeleton to physics. `thrum-animation/src/ragdoll.rs` only maps
+- `thrum-dynamics3d` has joints, and nothing hands a skeleton to physics yet. `thrum-animation/src/ragdoll.rs` only maps
   a pose to shapes and back. Keep one writer when that is built: change it at a tick boundary.
 - Baked light can be made and checked, and no renderer reads it yet.
 - The same digest on every device is promised for rules in the exact profile only. Pictures, sound and GPU water may

@@ -15,6 +15,13 @@ pub(super) struct Mover {
 }
 
 impl SceneContribution for Mover {
+    fn pass_owners(
+        &self,
+        _: thrum_render::timing::ContributedPass,
+    ) -> thrum_render::timing::PassOwners {
+        thrum_render::timing::PassOwners::system("moving beacon")
+    }
+
     fn secondary_views_enabled(&self) -> bool {
         true
     }

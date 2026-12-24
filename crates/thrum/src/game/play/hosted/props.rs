@@ -1,12 +1,14 @@
-//! Entities that show a model from the game's assets, as copies the cooked contribution draws.
+//! What shows a model from the game's assets, an entity or a piece of the level, as copies the
+//! cooked contribution draws.
 //!
 //! The list is written once for each picture, after its frame functions. Only a game whose
 //! catalog has models names the code that draws it: the catalog's own source installs it.
 use std::{cell::RefCell, collections::BTreeSet, sync::OnceLock};
 
-use glam::{Mat4, Vec3};
+use glam::{Mat3, Mat4, Vec3};
 use thrum_asset_gpu::{
-    InstanceClip, InstanceLook, InstancePose, InstancedModel, ModelInstance, ModelInstances,
+    InstanceClip, InstanceClips, InstanceLook, InstancePose, InstancedModel, ModelInstance,
+    ModelInstances,
 };
 use thrum_render::extract::SourceTick;
 
@@ -14,9 +16,16 @@ use super::{Source, solids::Solids};
 use crate::{
     Entity, Model, ModelClip, Num, Pose3d, TestGame,
     data::Stored,
-    frame::model::{Material, PlayedPose, Solid},
-    game::assets::CatalogModel,
+    frame::{
+        held::Shrink,
+        model::{Material, PlayedPose, Solid},
+    },
+    game::{assets::CatalogModel, figures},
+    level3d::{Drawn, Recipe},
 };
+
+/// Sets the pieces' keys apart from the entities', which are 32 bits long.
+const PIECES: u64 = 1 << 63;
 
 /// How much brighter than white a surface with a glow of one is.
 const GLOW: f32 = 2.5;
@@ -29,10 +38,13 @@ pub(crate) fn install() {
     let _first = DRAW.set(ModelInstances::new);
 }
 
+/// The copies of one picture and the joints of those that walk, kept from picture to picture.
+type Lists = (Vec<ModelInstance>, Vec<[[f32; 4]; 4]>);
+
 /// The models of a running 3D game.
 pub(in crate::game::play) struct Props {
     list: ModelInstances,
-    spare: RefCell<Vec<ModelInstance>>,
+    spare: RefCell<Lists>,
     /// The mistakes already told, by asset and clip.
     told: RefCell<BTreeSet<(u128, u128)>>,
 }
@@ -46,6 +58,7 @@ impl Props {
             .map(|model| InstancedModel {
                 name: model.name.clone(),
                 clips: model.clips.iter().map(|clip| clip.name.clone()).collect(),
+                walks: model.no_figure.is_none(),
             })
             .collect();
         Some(Self {
@@ -76,14 +89,43 @@ pub(super) struct Shown<'a> {
     /// The scale on each of the model's own axes, the pose's included.
     pub(super) scale: [f32; 3],
     pub(super) played: Option<PlayedPose>,
+    /// How its body has it, when it is a figure.
+    pub(super) figure: Option<figures::host::Drawn<'a>>,
+    /// How a model in the player's hand is drawn from that pose.
+    pub(super) held: Option<Shrink>,
     pub(super) key: u64,
     pub(super) life: u64,
+}
+
+/// The level's pieces that show an asset, where the level holds them.
+fn pieces(level: &Recipe, time: (u64, f32, u32)) -> impl Iterator<Item = Shown<'_>> {
+    let (tick, alpha, rate) = time;
+    level.drawn().filter_map(move |(piece, drawn)| {
+        let Drawn::Model(model, at) = drawn else {
+            return None;
+        };
+        matches!(model.solid, Solid::Asset(_)).then(|| Shown {
+            model,
+            material: model.material,
+            pose: Pose3d::sample(at, None, 1.0, false, false),
+            scale: [at.scale.float(); 3],
+            played: model.played.map(|played| played.pose(tick, alpha, rate)),
+            figure: None,
+            held: None,
+            key: PIECES | piece.0,
+            life: 1,
+        })
+    })
 }
 
 /// Where a model's own file coordinates are in the world.
 fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> Mat4 {
     let axis = |x, y, z| Vec3::from_array(shown.pose.rotation.rotate(crate::vec3(x, y, z)).f32());
     let axes = [axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1)];
+    // A figure is turned from the front of its own file to the way an entity faces.
+    let front = Mat3::from_rotation_y(shown.figure.map_or(0.0, |figure| figure.front));
+    let axes = Mat3::from_cols_array_2d(&axes.map(|axis| axis.to_array())) * front;
+    let axes = [axes.x_axis, axes.y_axis, axes.z_axis];
     let by = Vec3::from_array(shown.model.stretch(own).f32()) * Vec3::from_array(shown.scale);
     let mut origin = Vec3::from_array(shown.pose.position);
     if shown.model.standing {
@@ -118,7 +160,7 @@ impl Props {
     /// Add one copy to a picture's list, if the model is an asset.
     pub(super) fn add(
         &self,
-        into: &mut Vec<ModelInstance>,
+        (into, joints): (&mut Vec<ModelInstance>, &mut Vec<[[f32; 4]; 4]>),
         models: &[CatalogModel],
         shown: &Shown<'_>,
     ) {
@@ -138,6 +180,15 @@ impl Props {
         if !(transform.is_finite() && volume.is_finite() && volume.abs() > 1e-18) {
             return;
         }
+        let drawn = shown.held.map_or(transform, |held| {
+            let [x, y, z, at] = transform.to_cols_array_2d();
+            let axes = [x, y, z].map(|[x, y, z, _]| [x, y, z]);
+            let [x, y, z] = held
+                .basis(axes)
+                .map(|axis| Vec3::from_array(axis).extend(0.0));
+            let at = held.point([at[0], at[1], at[2]]);
+            Mat4::from_cols(x, y, z, Vec3::from_array(at).extend(1.0))
+        });
         let clip = |(clip, seconds, looping): (ModelClip, f32, bool)| {
             let found = file.clips.iter().position(|own| own.id == clip.clip.id);
             if found.is_none() {
@@ -152,20 +203,30 @@ impl Props {
             })
         };
         let pose = shown.played.and_then(|played| {
-            Some(InstancePose {
+            Some(InstancePose::Clips(InstanceClips {
                 to: clip(played.to)?,
                 from: played.from.and_then(clip),
                 blend: played.blend,
-            })
+            }))
+        });
+        // A clip that something plays has the whole body.
+        let walked = shown.figure.filter(|figure| !figure.joints.is_empty());
+        let pose = pose.or_else(|| {
+            let first = joints.len();
+            joints.extend_from_slice(walked?.joints);
+            Some(InstancePose::Joints(first))
         });
         into.push(ModelInstance {
             model: index,
             key: shown.key,
             life: shown.life,
-            transform: transform.to_cols_array_2d(),
+            transform: drawn.to_cols_array_2d(),
             look: look(shown.material),
             pose,
-            casts_shadows: true,
+            normals: shown
+                .held
+                .map(|_| Mat3::from_mat4(transform).to_cols_array_2d()),
+            casts_shadows: shown.held.is_none(),
         });
     }
 
@@ -187,7 +248,7 @@ impl Props {
         };
         let looks = game.screen.looks.borrow();
         let showing = game.standing(&page).showing(alpha, Some(&looks));
-        let mut list = self.spare.take();
+        let (mut list, mut joints) = self.spare.take();
         page.visit(|handle, _| {
             let (Some(id), Some(model)) = (
                 page.stable_id(handle.slot),
@@ -205,6 +266,9 @@ impl Props {
             else {
                 return;
             };
+            if game.screen.figures.waits(entity) {
+                return;
+            }
             let own = shown.model.material;
             let material = looks
                 .models
@@ -216,16 +280,41 @@ impl Props {
                 pose: shown.pose,
                 scale: shown.scale,
                 played: shown.played,
+                figure: game.screen.figures.drawn(entity),
+                held: shown.held,
                 key: u64::from(handle.slot),
-                life: solids.life(handle),
+                life: solids.life(handle, shown.held.is_some()),
             };
-            self.add(&mut list, models, &shown);
+            self.add((&mut list, &mut joints), models, &shown);
         });
-        self.spare.replace(self.list.show(list));
+        let state = &game.authority.state;
+        let time = (
+            state.tick_number(source.tick),
+            alpha,
+            game.authority.program.rate(),
+        );
+        for piece in pieces(&state.level3d.recipe, time) {
+            self.add((&mut list, &mut joints), models, &piece);
+        }
+        self.spare.replace(self.list.show_posed(list, joints));
     }
 }
 
 impl Source {
+    /// Give the figures the gaits that the renderer holds.
+    pub(super) fn lend_gaits(&self, game: &mut TestGame) {
+        let Some(props) = &self.assets.props else {
+            return;
+        };
+        for (index, model) in self.assets.catalog.models.iter().enumerate() {
+            if model.no_figure.is_none()
+                && let Some(gaits) = props.list.gaits(index)
+            {
+                game.screen.figures.take_gaits(model.id, gaits);
+            }
+        }
+    }
+
     /// Show the picture's models.
     pub(super) fn show_props(&self, source: SourceTick, alpha: f32) {
         if let (Some(props), Some(solids)) = (&self.assets.props, &self.solids) {
@@ -254,6 +343,8 @@ mod tests {
             pose: Pose3d::sample(pose, None, 1.0, false, false),
             scale: [1.0; 3],
             played: None,
+            figure: None,
+            held: None,
             key: 0,
             life: 1,
         };
@@ -276,6 +367,37 @@ mod tests {
         near(at(tall, foot + Vec3::Z), [8.0, 0.0, 0.0]);
         let wide = model.size(6, 1, 4);
         near(at(wide, Vec3::X), [5.0, 0.0, -3.0]);
+    }
+
+    #[test]
+    fn a_levels_file_models_are_shown_where_they_stand() -> crate::Result {
+        use crate::prelude::*;
+        const ROLL: ModelClip = ModelClip::new("cart", "Roll", 2.0);
+        fn build(mut level: LevelMut3d<'_>) {
+            level.place(Model::cuboid(1, 1, 1), vec3(9, 0, 0));
+            level.place(Model::new(CART).playing(ROLL), vec3(1, 2, 3));
+            level.add(
+                Model::new(CART).material(Material::matte(Color::RED)),
+                Transform3d::at(5, 0, 0).scaled(2),
+                Layer::new("solid"),
+            );
+        }
+        let game = Game::new("Yard")
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.on_enter(build);
+            })
+            .test()?;
+        let level = &game.authority.state.level3d.recipe;
+        let shown: Vec<_> = pieces(level, (30, 1.0, 60)).collect();
+        assert_eq!(shown.len(), 2);
+        assert_eq!(shown[0].pose.position, [1.0, 2.0, 3.0]);
+        assert!(shown[0].played.is_some_and(|played| played.to.1 > 0.4));
+        assert_eq!(shown[1].material, Material::matte(Color::RED));
+        assert_eq!(shown[1].scale, [2.0; 3]);
+        assert!(shown.iter().all(|piece| piece.key > u64::from(u32::MAX)));
+        assert_ne!(shown[0].key, shown[1].key);
+        Ok(())
     }
 
     #[test]

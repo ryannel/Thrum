@@ -40,7 +40,7 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-link", "thrum-network", "thrum-playtest", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
@@ -193,7 +193,7 @@ allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.helm-course]
 manifest = "examples/helm-course/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-engine", "thrum-playtest"]
+allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.skylark]
 manifest = "examples/skylark/Cargo.toml"
@@ -203,7 +203,7 @@ allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.thrum-templates]
 manifest = "tools/thrum-cli/templates/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-engine"]
+allowed_workspace_dependencies = ["lamplight", "thrum-engine"]
 
 [packages.crowd-sdk]
 manifest = "examples/crowd-sdk/Cargo.toml"
@@ -359,6 +359,12 @@ manifest = "crates/thrum-controls/Cargo.toml"
 # G6 typed demo controls: one model, AppKit and DOM views; no game schema, no I/O.
 allowed_workspace_dependencies = []
 
+[packages.thrum-link]
+manifest = "crates/thrum-link/Cargo.toml"
+# The development link's framing, shared by the SDK's `dev` feature and the shell's `dev-link`. No engine types;
+# a shipped build does not depend on it.
+allowed_workspace_dependencies = []
+
 [packages.thrum-app]
 manifest = "crates/thrum-app/Cargo.toml"
 # G6 native macOS shell: window, Metal device recipe, display link, render owner, pause,
@@ -369,7 +375,7 @@ manifest = "crates/thrum-app/Cargo.toml"
 # step. Generic over a game's runtime; it names no game types and no content package. Its sky kit draws cooked meshes through
 # thrum-asset-gpu and the verified G5 browser client (the engine's shipping residency path), so a creator's scene needs no
 # status or store plumbing of its own.
-allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-render", "thrum-test-support", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-link", "thrum-render", "thrum-test-support", "thrum-ui"]
 
 [packages.thrum-asset]
 manifest = "crates/thrum-asset/Cargo.toml"
@@ -431,7 +437,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-playtest]
 manifest = "crates/thrum-playtest/Cargo.toml"
-# Headless seeded trial orchestration and worker protocol; no graphics, audio-device or network-host dependencies.
+# Many windowless plays of a game: what its worker says, the runner and the report. No game type, picture, sound or network.
 allowed_workspace_dependencies = []
 
 [packages.thrum-review]
@@ -449,7 +455,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-cli]
 manifest = "tools/thrum-cli/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-render", "thrum-review", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
 
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"
@@ -824,6 +830,12 @@ license = "MIT OR Apache-2.0"
 purpose = "Decode authored images and SDK trace pairs and encode the requested offscreen SDK PNG"
 target_cost = "Cooker, V1 cloud authoring and proof, CLI trace comparisons and the Mac SDK offscreen shot"
 
+[external_dependencies.png]
+requirement = "=0.18.1"
+license = "MIT OR Apache-2.0"
+purpose = "Read and write the reference pictures of ./dev pictures"
+target_cost = "The contributor command only, a second of compiling; already in the lockfile through image"
+
 [external_dependencies.notify]
 requirement = "=8.2.1"
 license = "CC0-1.0"
@@ -875,13 +887,13 @@ target_cost = "Authoring-only during font cooking"
 requirement = "=0.50.0"
 license = "MIT OR Apache-2.0"
 purpose = "Read outline metrics and draw light-hinted glyph paths"
-target_cost = "Authoring-only during font cooking"
+target_cost = "Font cooking, and the interface on every target: each letter is drawn once at each size, on the CPU"
 
 [external_dependencies.zeno]
 requirement = "=0.3.3"
 license = "Apache-2.0 OR MIT"
 purpose = "Rasterise glyph paths and their strokes to coverage masks"
-target_cost = "Authoring-only during font cooking"
+target_cost = "Font cooking, and the interface on every target: each letter is drawn once at each size, on the CPU"
 
 [external_dependencies.unicode-normalization]
 requirement = "=0.1.26"
@@ -952,5 +964,5 @@ target_cost = "Authoring-only audio cooker, with FFT support disabled"
 [external_dependencies.miniz_oxide]
 requirement = "=0.9.1"
 license = "MIT OR Zlib OR Apache-2.0"
-purpose = "Decode the bounded bundled SDK font product once when a game declares an interface"
+purpose = "Inflate the SDK's font file once when a game declares an interface"
 target_cost = "Mac and Web SDK ui feature only; one startup inflate, no per-picture decode"

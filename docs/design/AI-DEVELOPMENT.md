@@ -42,8 +42,8 @@ Agents judge pictures themselves, so that the owner steers taste and direction a
   opinion.
 - **A still proves nothing about motion.** Shimmer, swimming and popping need a sequence
   ([how to capture](../CAPTURE.md)).
-- **Exact pictures catch accidents, not bad taste.** A deliberate shader change refreshes them in the same landing
-  ([the rules](../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard)).
+- **Reference pictures catch accidents, not bad taste.** A deliberate change to the picture accepts them in the same landing
+  ([how](../../CONTRIBUTING.md#reference-pictures)).
 - **Claim only the device you looked at.** Label a stand-in as one.
 
 Owner feedback raises or moves the bar while building goes on. Do not stop to wait for a reply to a report.

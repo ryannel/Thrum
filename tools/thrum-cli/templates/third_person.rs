@@ -8,3 +8,8 @@
 )]
 
 include!("3d/src/lib.rs");
+
+#[test]
+fn a_program_that_takes_its_game_whole_knows_the_games_rules() {
+    assert!(game().__rules_digest().is_some());
+}

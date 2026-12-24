@@ -1,15 +1,15 @@
 //! A style on interface text: a colour, an opacity, an alignment, a size, tabular digits and a panel.
 //!
 //! A style is what a frame function describes for one picture. It is kept with the text in this screen's
-//! description, and the interface adapter turns the resolved look into the tree's tint, text options and
-//! panel fills. A text with no style resolves to the look every text had before styles existed.
+//! description, and the interface adapter turns the resolved look into marks and plates. What a style
+//! does not say, the game's theme and the text's place do.
 
 use crate::Color;
 
-/// The colour of interface text that names no colour, in linear values.
-pub(crate) const INK: [f32; 4] = [0.94, 0.97, 1.0, 1.0];
-/// The dark panel behind interface text that names no panel, in linear values.
-pub(crate) const SURFACE: [f32; 4] = [0.012, 0.024, 0.045, 0.96];
+use super::{
+    Rank,
+    theme::{Theme, linear},
+};
 
 /// How a line of interface text looks: its colour, opacity, alignment, size, digits and panel.
 ///
@@ -41,14 +41,14 @@ pub struct Style {
 /// ```
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum Align {
-    /// Against the left edge of its place, as text with no style is.
+    /// Against the left edge of its place, as text with no style is at the sides of the screen.
     ///
     /// ```
     /// let _ = thrum::Style::new().align(thrum::Align::Left);
     /// ```
     #[default]
     Left,
-    /// In the centre of its place.
+    /// In the centre of its place, as text with no style is in the middle column, a modal and a page.
     ///
     /// ```
     /// let _ = thrum::Style::new().align(thrum::Align::Center);
@@ -62,7 +62,12 @@ pub enum Align {
     Right,
 }
 
-/// The size of a line of interface text: one of the SDK font's two cooked sizes.
+/// The size of a line of interface text, from a scale made to be used together.
+///
+/// Sizes are in points, sixteen of which are the height of ordinary text. A point grows with the
+/// picture, so text takes the same share of a phone, a laptop and a television, and never falls
+/// below what reads on the display in hand. A banner or a poster too wide for the picture is drawn
+/// smaller, down to the size of a title, before it wraps.
 ///
 /// ```
 /// let heading = thrum::Style::new().size(thrum::Size::Title);
@@ -70,28 +75,75 @@ pub enum Align {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum Size {
+    /// A footnote or a credit, 13 points.
+    ///
+    /// ```
+    /// let _ = thrum::Style::new().size(thrum::Size::Small);
+    /// ```
+    Small,
     /// The size of `ui.text`, 16 points.
     ///
     /// ```
     /// let _ = thrum::Style::new().size(thrum::Size::Text);
     /// ```
     Text,
-    /// The size of `ui.title`, 24 points.
+    /// A line to read first, such as a score, 20 points.
+    ///
+    /// ```
+    /// let _ = thrum::Style::new().size(thrum::Size::Large);
+    /// ```
+    Large,
+    /// The size of `ui.title`, 28 points and heavier.
     ///
     /// ```
     /// let _ = thrum::Style::new().size(thrum::Size::Title);
     /// ```
     Title,
+    /// The size of `ui.banner`, 56 points and heavier: a level's name, a win.
+    ///
+    /// ```
+    /// let _ = thrum::Style::new().size(thrum::Size::Banner);
+    /// ```
+    Banner,
+    /// The size of a page's title, 96 points and heavier: the name of the game.
+    ///
+    /// ```
+    /// let _ = thrum::Style::new().size(thrum::Size::Poster);
+    /// ```
+    Poster,
 }
 
-/// What is drawn behind a line of interface text in place of the default dark panel.
+impl Size {
+    /// The em's height in points.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) const fn points(self) -> f64 {
+        match self {
+            Self::Small => 13.0,
+            Self::Text => 16.0,
+            Self::Large => 20.0,
+            Self::Title => 28.0,
+            Self::Banner => 56.0,
+            Self::Poster => 96.0,
+        }
+    }
+
+    /// Whether this size stands on the scene by itself, without a panel.
+    pub(crate) const fn display(self) -> bool {
+        matches!(self, Self::Banner | Self::Poster)
+    }
+}
+
+/// What is drawn behind a line of interface text in place of the theme's panel.
 ///
 /// ```
 /// let over_the_scene = thrum::Style::new().panel(thrum::Panel::None);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Panel {
-    /// Nothing: the scene shows around the text.
+    /// Nothing: the scene shows around the text, which casts a soft shadow so that it still reads.
     ///
     /// ```
     /// let _ = thrum::Style::new().panel(thrum::Panel::None);
@@ -188,7 +240,7 @@ impl Style {
         self
     }
 
-    /// Draw this behind the text in place of the default dark panel.
+    /// Draw this behind the text in place of the theme's panel.
     ///
     /// ```
     /// let bare = thrum::Style::new().panel(thrum::Panel::None);
@@ -226,28 +278,57 @@ pub(crate) struct Look {
     pub(crate) panel: Option<[f32; 4]>,
 }
 
+/// What a text's place and its game say about it, under any style of its own.
+#[derive(Clone, Copy)]
+pub(crate) struct Setting<'a> {
+    pub(crate) theme: &'a Theme,
+    /// Whether text sits in the centre here unless it says otherwise.
+    pub(crate) centred: bool,
+    /// Whether text stands on the scene here, with no panel unless it asks for one.
+    pub(crate) bare: bool,
+}
+
 impl Look {
-    /// The look of a text or a title (`title`) with this style, or with none.
-    pub(crate) fn of(style: Option<&Style>, title: bool) -> Self {
+    /// The look of a text of this rank with this style, or with none.
+    pub(crate) fn of(style: Option<&Style>, rank: Rank, setting: Setting<'_>) -> Self {
         let style = style.copied();
         Self {
-            color: style
-                .and_then(|style| style.color)
-                .map_or(INK, |color| color.0.map(crate::Num::float)),
+            color: linear(
+                style
+                    .and_then(|style| style.color)
+                    .unwrap_or(setting.theme.ink),
+            ),
             alpha: style.and_then(|style| style.alpha).unwrap_or(1.0),
-            align: style.and_then(|style| style.align).unwrap_or_default(),
-            size: style.and_then(|style| style.size).unwrap_or(if title {
-                Size::Title
-            } else {
-                Size::Text
-            }),
+            align: style
+                .and_then(|style| style.align)
+                .unwrap_or(if setting.centred {
+                    Align::Center
+                } else {
+                    Align::Left
+                }),
+            size: style
+                .and_then(|style| style.size)
+                .unwrap_or_else(|| rank.size()),
             tabular: style.is_none_or(|style| style.tabular == Some(true)),
             panel: match style.and_then(|style| style.panel) {
-                None => Some(SURFACE),
+                None => (!setting.bare).then(|| linear(setting.theme.panel)),
                 Some(Panel::None) => None,
-                Some(Panel::Color(color)) => Some(color.0.map(crate::Num::float)),
+                Some(Panel::Color(color)) => Some(linear(color)),
             },
         }
+    }
+
+    /// The look of a button's or a card's label.
+    pub(crate) fn label(theme: &Theme) -> Self {
+        Self::of(
+            None,
+            Rank::Text,
+            Setting {
+                theme,
+                centred: false,
+                bare: false,
+            },
+        )
     }
 
     /// The text's tint: its colour at the style's opacity.
@@ -265,30 +346,38 @@ impl Look {
         self.panel.map(|[r, g, b, a]| [r, g, b, a * self.alpha])
     }
 
-    /// The cooked size in points.
-    #[cfg(all(
-        feature = "ui",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    ))]
-    pub(crate) const fn points(&self) -> f32 {
-        match self.size {
-            Size::Text => 16.0,
-            Size::Title => 24.0,
-        }
-    }
-
     /// Whether the text adds anything to the picture's paint.
     pub(crate) fn paints(&self, text: &str) -> bool {
         self.tint()[3] > 0.0 && !text.trim().is_empty()
     }
 }
 
-/// Whether the SDK's own font draws this character: the interface's default set, Basic Latin, the
-/// Latin-1 Supplement, Latin Extended-A and the common punctuation outside them, less the left and
-/// right arrows, which Roboto does not have. A unit test of the interface adapter holds this to the
-/// embedded font's glyph table.
+/// Whether the SDK's own font draws this character: Latin with its accents, Greek, Cyrillic,
+/// Vietnamese, currency, common punctuation and the four arrows. A unit test of the interface adapter
+/// holds this to the embedded font.
 pub(crate) fn drawn(character: char) -> bool {
-    matches!(character, ' '..='~' | '\u{a0}'..='\u{17f}') || "–—‘’“”…•×−€↑↓".contains(character)
+    matches!(
+        character,
+        ' '..='~'
+            | '\u{a0}'..='\u{377}'
+            | '\u{384}'..='\u{38a}'
+            | '\u{38e}'..='\u{3a1}'
+            | '\u{3a3}'..='\u{3e1}'
+            | '\u{3f0}'..='\u{52f}'
+            | '\u{1e00}'..='\u{1eff}'
+            | '\u{2010}'..='\u{2027}'
+            | '\u{2030}'..='\u{205e}'
+            | '\u{20a0}'..='\u{20be}'
+            | '←'..='↓'
+            | '™'
+            | '−'
+            | '√'
+            | '∞'
+            | '≈'
+            | '≠'
+            | '≤'
+            | '≥'
+    )
 }
 
 /// The characters of `text` the SDK's own font draws as the missing-glyph box.
@@ -315,7 +404,8 @@ pub struct ShownText {
     /// fn says(shown: &thrum::ShownText) -> &str { &shown.text }
     /// ```
     pub text: String,
-    /// Whether it was described with `ui.title`, a modal's title among them.
+    /// Whether it was described as a heading: with `ui.title` or `ui.banner`, or as a modal's or a
+    /// page's title.
     ///
     /// ```
     /// fn heading(shown: &thrum::ShownText) -> bool { shown.title }
@@ -357,7 +447,7 @@ pub struct ShownText {
     /// fn steady(shown: &thrum::ShownText) -> bool { shown.tabular }
     /// ```
     pub tabular: bool,
-    /// What is drawn behind it, before its opacity: the default dark panel is a colour too.
+    /// What is drawn behind it, before its opacity: the theme's panel is a colour too.
     ///
     /// ```
     /// fn bare(shown: &thrum::ShownText) -> bool { shown.panel == thrum::Panel::None }

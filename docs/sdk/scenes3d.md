@@ -96,14 +96,14 @@ last picture used and `model_pose(entity)` where it stood.
 A frame function that dresses models or lights takes angles in radians, as it does in 2D. The camera's
 and the sky's own numbers are in degrees.
 
-`frame.my_character()` is the character of this screen's player. A view from its eyes hides its body
-from that one screen:
+`Me` is this screen's player, and `me.character()` its character. A view from its eyes hides its body
+from that one screen, and [shows what it holds](feel.md#hold-something-in-first-person):
 
 ```rust
 use thrum::prelude::*;
 
-fn no_own_body(mut shown: Shown<Model>, frame: Frame) {
-    if let Some(me) = frame.my_character() {
+fn no_own_body(mut shown: Shown<Model>, me: Me) {
+    if let Some(me) = me.character() {
         shown.of(me).hide();
     }
 }
@@ -164,9 +164,10 @@ Entities do not stop it, and neither does a piece from `level.place`, which is o
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields. So are `yaw` and `pitch`, the degrees it turns to the left and up on top
-of the player's look, for a starting direction or a gun's kick. `shake`, `cut`, `ease_to` and `follow`
-are the calls that [effects](effects.md) teach for a `Camera2d`. Teleport a character with
-`Transform3d::teleport` and the camera lands with it.
+of the player's look, for a starting direction or a recoil that moves the aim. `kick` and `nudge` are
+[only seen](feel.md#kick-the-camera). `shake`, `cut`, `ease_to` and `follow` are the calls that
+[effects](effects.md) teach for a `Camera2d`. Teleport a character with `Transform3d::teleport` and the
+camera lands with it.
 
 `camera.ray(point)` gives the `Ray3d` under a point of the screen. `ray.at_height(0)` is where it
 meets the ground. A [local action](input.md#keep-menu-keys-on-the-screen) says when to pick, and a
@@ -200,4 +201,6 @@ fn click(camera: Screen<Camera3d>, pick: MyInput<Pick>, pointer: Pointer, mut ou
 [Light a 3D scene](light3d.md) teaches both, how a picture is exposed, and how to turn parts of the
 look off.
 
-`Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.
+Sprites, shapes, tile levels and 2D lights do not show in a 3D scene. A scene setting or a frame function
+that is only for them, such as `scene.background` or `Draw2d`, is refused in a 3D game with
+[T0221](errors.md), and an entity with a `Sprite` is named once in the game's log.

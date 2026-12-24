@@ -30,7 +30,7 @@ export RUSTC_WRAPPER="${RUSTC_WRAPPER-}"
 # can ICE with unstable trait-obligation fingerprints after a checkout changes revision. `quick` builds
 # incrementally, as `./dev cargo` does (tools/xtask/src/main.rs).
 case "${1:-}" in
-  check|check-all|gpu-tests|long-tests|slow) export CARGO_INCREMENTAL=0 ;;
+  check|check-all|gpu-tests|long-tests|pictures|slow) export CARGO_INCREMENTAL=0 ;;
   quick) unset CARGO_INCREMENTAL ;;
 esac
 # A CPU command refuses a GPU, so a test that opens one without being listed fails.
@@ -39,7 +39,7 @@ case "${1:-}" in
     unset THRUM_REQUIRE_GPU
     export THRUM_FORBID_GPU=1
     ;;
-  gpu-tests|long-tests|slow)
+  gpu-tests|long-tests|pictures|slow)
     unset THRUM_FORBID_GPU
     if [[ "$(uname -s)" == Darwin ]]; then export THRUM_REQUIRE_GPU=1; fi
     ;;

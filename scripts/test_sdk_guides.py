@@ -123,7 +123,7 @@ class Book(unittest.TestCase):
 
     def test_interface_and_sound_chapters(self):
         interface = (BOOK / "interface.md").read_text()
-        self.assertEqual(len([1 for language, _ in BLOCK.findall(interface) if language == "rust"]), 5)
+        self.assertEqual(len([1 for language, _ in BLOCK.findall(interface) if language == "rust"]), 7)
         self.assertIn("sound.md", sdk_book.chapter_files())
 
 

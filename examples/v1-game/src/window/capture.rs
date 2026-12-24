@@ -62,7 +62,6 @@ pub(super) fn run(
         scenario,
         "pan"
             | "route"
-            | "variants"
             | "running"
             | "render-stall"
             | "input-stall"
@@ -1335,7 +1334,7 @@ async fn record(
     let mut forest_pause = None;
     let mut forest_skipped_jump = false;
     let mut running = false;
-    let mut night_variant = false;
+    let mut view_cut = false;
     let mut stalled = false;
     let mut recovery =
         native_recovery::Recovery::new(recovery_mode, capabilities.generation(), hardware);
@@ -1442,7 +1441,7 @@ async fn record(
             &mut driver,
             scenario,
             opportunity.scenario_time,
-            &mut night_variant,
+            &mut view_cut,
             &mut trace,
             origin,
             haze_take,
@@ -2134,15 +2133,15 @@ fn lighting_edits(
     driver: &mut Offscreen<HostedGame<WindowGame>>,
     scenario: &str,
     scenario_time: Duration,
-    night_variant: &mut bool,
+    view_cut: &mut bool,
     trace: &mut Trace,
     origin: Instant,
     haze_take: Option<HazeTake>,
 ) -> Result<(), String> {
     if scenario == "sun-cut" {
         let phase = scenario_time.as_secs_f64();
-        let (yaw, cut) = if phase >= 2.5 && !*night_variant {
-            *night_variant = true;
+        let (yaw, cut) = if phase >= 2.5 && !*view_cut {
+            *view_cut = true;
             (-50.0_f32, true)
         } else if (1.0..2.5).contains(&phase) {
             (42.0_f32, false)
@@ -2208,11 +2207,7 @@ fn lighting_edits(
         return Ok(());
     }
     let t = scenario_time.as_secs_f64();
-    let night = (1.0..3.0).contains(&t);
-    let solar = if scenario == "variants" && night != *night_variant {
-        *night_variant = night;
-        Some(if night { 0.0 } else { 12.0 })
-    } else if scenario == "clouds-dusk" && t >= 1.0 {
+    let solar = if scenario == "clouds-dusk" && t >= 1.0 {
         let elevation = 3.0 - 21.0 * ((t - 1.0) / 12.0).clamp(0.0, 1.0);
         let hour_angle = (elevation.to_radians().sin() * std::f64::consts::SQRT_2).acos();
         Some(12.0 + hour_angle.to_degrees() / 15.0)
@@ -2225,7 +2220,7 @@ fn lighting_edits(
         driver
             .parameters(&json!({"sky.solar_time":solar}).to_string())
             .map_err(|error| error.to_string())?;
-        trace.controls.push(json!({"kind":if scenario == "variants" {"prepared-star-variant-switch"} else {"solar-scrub"},"scenario_ns":scenario_time.as_nanos(),"accepted_ns":origin.elapsed().as_nanos(),"solar_hours":solar}));
+        trace.controls.push(json!({"kind":"solar-scrub","scenario_ns":scenario_time.as_nanos(),"accepted_ns":origin.elapsed().as_nanos(),"solar_hours":solar}));
     }
     Ok(())
 }

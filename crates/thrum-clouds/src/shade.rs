@@ -482,6 +482,42 @@ impl Shade {
 }
 
 impl SceneContribution for Shade {
+    fn pass_owners(
+        &self,
+        pass: thrum_render::timing::ContributedPass,
+    ) -> thrum_render::timing::PassOwners {
+        use thrum_render::timing::{ContributedPass, PassOwners};
+        match pass {
+            ContributedPass::Upload
+            | ContributedPass::Compute
+            | ContributedPass::Effect(_)
+            | ContributedPass::AfterOpaque(_) => PassOwners::system("clouds"),
+            // It draws in passes of its own, never in the scene's.
+            _ => PassOwners::none(),
+        }
+    }
+
+    fn memory(&self) -> Vec<thrum_render::memory::MemoryHeld> {
+        let Some(gpu) = &self.gpu else {
+            return Vec::new();
+        };
+        let mut held = thrum_render::memory::MemoryTally::default();
+        gpu.weather.tally(&mut held);
+        gpu.sun.tally(&mut held);
+        if let Some(sky) = &gpu.sky {
+            sky.tally(&mut held);
+        }
+        if let Some(shapes) = &gpu.shapes {
+            for (_, bytes) in shapes.resource_bytes() {
+                held.bytes("placed clouds", bytes);
+            }
+        }
+        vec![held.finish(
+            "clouds",
+            Some("ground mist and small tables are not counted"),
+        )]
+    }
+
     fn needs_render_capacity(&self, extent: [u32; 2]) -> bool {
         (self.ground.is_some() || self.sky_follows_extent)
             && self

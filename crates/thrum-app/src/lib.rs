@@ -40,6 +40,8 @@ mod ios_lease;
 #[cfg(live_shaders)]
 mod engine_shaders;
 pub mod frame;
+#[cfg(feature = "dev-link")]
+pub mod frame_costs;
 mod game;
 #[cfg(all(feature = "gamepad", target_os = "macos"))]
 pub mod gamepad;
@@ -51,8 +53,12 @@ mod interface;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod key;
+// platform-only tests: a link answers from the off-screen host, which only the Mac has.
+#[cfg(all(feature = "dev-link", target_os = "macos"))]
+pub mod link;
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 mod next_picture;
+// platform-only tests: they read what this host drew, and only the Mac has it.
 #[cfg(target_os = "macos")]
 pub mod offscreen;
 pub mod profile;

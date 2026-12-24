@@ -24,6 +24,10 @@ creation-counters = ["thrum-render/creation-counters"]
 # Show a saved engine shader in the running Mac program. `./dev scene` and a game's development
 # build select it.
 live-shaders = ["thrum-render/live-shaders"]
+# Answer `thrum mcp` from an engine scene that draws off-screen, and say what a frame cost and why a pixel
+# looks as it does. Only a development build selects it, so a shipped program has neither the link nor the
+# crate it needs.
+dev-link = ["live-shaders", "dep:thrum-link", "dep:serde"]
 # The Mac shell's gamepad route: GameController input and Core Haptics rumble.
 gamepad = []
 
@@ -31,8 +35,10 @@ gamepad = []
 thrum-asset-gpu = { version = "=0.1.0", path = "../thrum-asset-gpu" }
 thrum-controls = { version = "=0.1.0", path = "../thrum-controls" }
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+thrum-link = { version = "=0.1.0", path = "../thrum-link", optional = true }
 thrum-render = { version = "=0.1.0", path = "../thrum-render" }
 thrum-ui = { version = "=0.1.0", path = "../thrum-ui", optional = true }
+serde = { version = "1.0.228", features = ["derive"], optional = true }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]

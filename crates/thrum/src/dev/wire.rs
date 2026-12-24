@@ -1,21 +1,18 @@
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
-    io::{ErrorKind, Read as _, Write as _},
-    net::{SocketAddr, TcpStream},
-    time::Duration,
+    collections::{BTreeMap, BTreeSet},
+    net::SocketAddr,
 };
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
+use thrum_link::Link;
 
 use super::SeatAction;
 
-pub(crate) const VERSION: u32 = 1;
+pub(crate) use thrum_link::VERSION;
 
-const MAX_REQUEST: usize = 64 * 1024;
-const MAX_TURN_REQUESTS: usize = 64;
-const MAX_IO_PER_TURN: usize = 64 * 1024;
-const MAX_OUTPUT: usize = 64 * 1024 * 1024;
+pub(crate) type Envelope = thrum_link::Envelope<Request>;
+
 #[derive(Clone, Copy)]
 pub(crate) struct Address(SocketAddr);
 
@@ -30,13 +27,6 @@ impl Address {
             ))
         }
     }
-}
-
-#[derive(Deserialize)]
-pub(crate) struct Envelope {
-    pub(crate) id: u64,
-    #[serde(flatten)]
-    pub(crate) request: Request,
 }
 
 #[derive(Deserialize)]
@@ -56,6 +46,14 @@ pub(crate) enum Request {
         /// picture serves them.
         #[serde(default)]
         step: u32,
+    },
+    /// Why one pixel of a 3D picture looks as it does.
+    Pixel {
+        x: u32,
+        y: u32,
+        /// Draw the game without one part of its picture at a time as well. True unless it says no.
+        #[serde(default)]
+        parts: Option<bool>,
     },
     FrameCosts {
         #[serde(default)]
@@ -216,6 +214,15 @@ pub(crate) enum Request {
     },
 }
 
+/// A pixel an agent asked about, until the host has drawn the answer.
+#[cfg(all(feature = "play", target_os = "macos"))]
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PixelAsk {
+    pub(crate) id: u64,
+    pub(crate) pixel: [u32; 2],
+    pub(crate) parts: bool,
+}
+
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum CostOperation {
@@ -249,10 +256,9 @@ pub(crate) struct EntityWatch {
 pub(crate) type EngineShaders =
     Option<Result<thrum_render::live_shaders::Reloaded, thrum_render::live_shaders::ReloadError>>;
 
+/// The framed link, and what the game still owes its tools.
 pub(crate) struct Connection {
-    stream: Option<TcpStream>,
-    input: Vec<u8>,
-    output: VecDeque<u8>,
+    link: Link,
     pub(crate) picture: Option<u64>,
     /// Ticks to step once the outstanding picture's capture is armed.
     pub(crate) picture_steps: u32,
@@ -261,6 +267,8 @@ pub(crate) struct Connection {
     pub(crate) offscreen_extent: Option<[u32; 2]>,
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) pending_screen_dt: f32,
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(crate) pixel: Option<PixelAsk>,
     /// Frame costs of pictured submissions, while an agent asks for them.
     pub(crate) costs: super::costs::Recorder,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -280,33 +288,29 @@ pub(crate) struct Connection {
     pub(crate) profiles: BTreeSet<u64>,
     pub(crate) actions: Vec<super::LinkedAction>,
     pub(crate) pending_actions: Vec<super::LinkedAction>,
-    closed: bool,
 }
 
 impl Connection {
     pub(crate) fn open(address: Address) -> std::io::Result<Self> {
-        let stream = TcpStream::connect_timeout(&address.0, Duration::from_secs(2))?;
-        stream.set_nonblocking(true)?;
-        stream.set_nodelay(true)?;
-        Ok(Self::new(Some(stream)))
+        Ok(Self::new(Link::open(address.0)?))
     }
 
     #[cfg(all(feature = "play", target_arch = "wasm32"))]
     pub(crate) fn browser() -> Self {
-        Self::new(None)
+        Self::new(Link::in_page())
     }
 
-    fn new(stream: Option<TcpStream>) -> Self {
+    fn new(link: Link) -> Self {
         Self {
-            stream,
-            input: Vec::new(),
-            output: VecDeque::new(),
+            link,
             picture: None,
             picture_steps: 0,
             #[cfg(all(feature = "play", target_os = "macos"))]
             offscreen_extent: None,
             #[cfg(all(feature = "play", target_os = "macos"))]
             pending_screen_dt: 0.0,
+            #[cfg(all(feature = "play", target_os = "macos"))]
+            pixel: None,
             costs: super::costs::Recorder::default(),
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             pending_content: None,
@@ -323,194 +327,67 @@ impl Connection {
             profiles: BTreeSet::new(),
             actions: Vec::new(),
             pending_actions: Vec::new(),
-            closed: false,
         }
     }
 
     pub(crate) fn closed(&self) -> bool {
-        self.closed
+        self.link.closed()
     }
 
-    /// Only the paused offscreen loop waits here. A nonblocking peek
-    /// cannot sleep until the next request, so bound a blocking peek by
-    /// the usual frame interval. Only receive() consumes or parses bytes.
-    #[cfg(any(test, all(feature = "play", target_os = "macos")))]
-    pub(crate) fn wait_for_input(&self, interval: Duration) -> std::io::Result<()> {
-        let Some(stream) = &self.stream else {
-            return Ok(());
-        };
-        if self.closed || self.input.contains(&b'\n') {
-            return Ok(());
-        }
-        stream.set_read_timeout(Some(interval))?;
-        stream.set_nonblocking(false)?;
-        // The normal receive path handles EOF, partial frames and errors.
-        let _readiness = stream.peek(&mut [0]);
-        stream.set_nonblocking(true)
+    /// Only the paused offscreen loop waits here, for at most the usual frame interval.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(crate) fn wait_for_input(&self, interval: std::time::Duration) -> std::io::Result<()> {
+        self.link.wait_for_input(interval)
     }
 
     pub(crate) fn receive(&mut self) -> Vec<Envelope> {
-        let mut envelopes = Vec::new();
-        let mut bytes = [0; 4096];
-        let mut frames = 0;
-        let mut read = 0;
-        while !self.closed && frames < MAX_TURN_REQUESTS && read < MAX_IO_PER_TURN {
-            if let Some(end) = self.input.iter().position(|byte| *byte == b'\n') {
-                frames += 1;
-                let frame = serde_json::from_slice::<Value>(&self.input[..end]);
-                self.input.drain(..=end);
-                match frame.map(|frame| (frame["id"].as_u64(), Envelope::deserialize(frame))) {
-                    Ok((_, Ok(envelope))) => envelopes.push(envelope),
-                    // The caller waits on its id, so a request that names one is answered with it.
-                    Ok((id, Err(error))) => self.refuse(id, &error),
-                    Err(error) => self.refuse(None, &error),
-                }
-                continue;
-            }
-            let Some(stream) = &mut self.stream else {
-                break;
-            };
-            match stream.read(&mut bytes) {
-                Ok(0) => self.closed = true,
-                Ok(len) if self.input.len() + len <= MAX_REQUEST => {
-                    read += len;
-                    self.input.extend_from_slice(&bytes[..len]);
-                }
-                Err(error) if error.kind() == ErrorKind::WouldBlock => break,
-                Err(error) if error.kind() == ErrorKind::Interrupted => {}
-                Ok(_) | Err(_) => self.closed = true,
-            }
-        }
-        envelopes
-    }
-
-    fn refuse(&mut self, id: Option<u64>, error: &serde_json::Error) {
-        let mut reply = json!({
-            "error": format!("invalid dev request: {error}"),
-            "error_code": "invalid-request",
-        });
-        if let Some(id) = id {
-            reply["id"] = id.into();
-        }
-        self.send(&reply);
+        self.link.receive()
     }
 
     pub(crate) fn send(&mut self, message: &Value) {
-        if self.closed {
-            return;
-        }
-        let bytes = message.to_string();
-        if self.output.len() + bytes.len() + 1 > MAX_OUTPUT {
-            self.closed = true;
-        } else {
-            self.output.extend(bytes.bytes());
-            self.output.push_back(b'\n');
-        }
+        self.link.send(message);
     }
 
     #[cfg(all(feature = "play", target_arch = "wasm32"))]
     pub(crate) fn browser_receive(&mut self, input: &str) {
-        if self.input.len() + input.len() <= MAX_REQUEST {
-            self.input.extend_from_slice(input.as_bytes());
-        } else {
-            self.closed = true;
-        }
+        self.link.push_input(input);
     }
 
     #[cfg(all(feature = "play", target_arch = "wasm32"))]
     pub(crate) fn browser_send(&mut self) -> String {
-        String::from_utf8(self.output.drain(..).collect()).expect("JSON lines are UTF-8")
+        self.link.take_output()
     }
 
     pub(crate) fn flush(&mut self) {
-        let Some(stream) = &mut self.stream else {
-            return;
-        };
-        let mut quota = MAX_IO_PER_TURN;
-        while !self.closed && !self.output.is_empty() && quota != 0 {
-            let bytes = self.output.as_slices().0;
-            match stream.write(&bytes[..bytes.len().min(quota)]) {
-                Ok(0) => self.closed = true,
-                Ok(len) => {
-                    self.output.drain(..len);
-                    quota -= len;
-                }
-                Err(error) if error.kind() == ErrorKind::WouldBlock => return,
-                Err(error) if error.kind() == ErrorKind::Interrupted => {}
-                Err(_) => self.closed = true,
-            }
-        }
+        self.link.flush();
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Connection, Duration, Request, TcpStream};
+    use super::Request;
     use serde_json::Value;
-    use std::{io::Write as _, net::TcpListener};
+    use thrum_link::Link;
 
     #[test]
-    fn a_malformed_request_is_answered_under_its_own_id() -> std::io::Result<()> {
-        let listener = TcpListener::bind("127.0.0.1:0")?;
-        let mut writer = TcpStream::connect(listener.local_addr()?)?;
-        let (reader, _) = listener.accept()?;
-        reader.set_nonblocking(true)?;
-        let mut link = Connection::new(Some(reader));
+    fn a_request_that_misses_a_part_is_told_which() {
+        let mut link = Link::in_page();
         for (request, reason) in [
             (r#"{"id":3,"request":"entities"}"#, "missing field `group`"),
             (
                 r#"{"id":4,"request":"entities","group":{},"limit":1}"#,
                 "`by`",
             ),
-            (r#"{"id":5,"request":"dance"}"#, "unknown variant `dance`"),
             (
                 r#"{"id":6,"request":"input","seat":0,"map":"M","field":"f","edit":{}}"#,
                 "`kind`",
             ),
         ] {
-            // In one write, so that the link never wakes to half a line.
-            writer.write_all(format!("{request}\n").as_bytes())?;
-            link.wait_for_input(Duration::from_secs(1))?;
-            assert!(link.receive().is_empty(), "{request}");
-            let sent: Vec<u8> = link.output.drain(..).collect();
-            let reply: Value = serde_json::from_slice(&sent)?;
-            let id: Value = serde_json::from_str::<Value>(request)?["id"].clone();
-            assert_eq!(reply["id"], id);
+            link.push_input(&format!("{request}\n"));
+            assert!(link.receive::<Request>().is_empty(), "{request}");
+            let reply: Value = serde_json::from_str(&link.take_output()).unwrap();
             assert_eq!(reply["error_code"], "invalid-request");
             assert!(reply["error"].as_str().unwrap().contains(reason), "{reply}");
         }
-        writer.write_all(b"not json\n")?;
-        link.wait_for_input(Duration::from_secs(1))?;
-        assert!(link.receive().is_empty());
-        let sent: Vec<u8> = link.output.drain(..).collect();
-        let reply: Value = serde_json::from_slice(&sent)?;
-        assert!(reply.get("id").is_none(), "{reply}");
-        Ok(())
-    }
-
-    #[test]
-    fn waiting_for_input_leaves_framing_and_disconnect_to_the_pump() -> std::io::Result<()> {
-        let listener = TcpListener::bind("127.0.0.1:0")?;
-        let mut writer = TcpStream::connect(listener.local_addr()?)?;
-        let (reader, _) = listener.accept()?;
-        reader.set_nonblocking(true)?;
-        let mut link = Connection::new(Some(reader));
-        link.wait_for_input(Duration::from_millis(1))?;
-        assert!(link.receive().is_empty());
-        writer.write_all(br#"{"id":7,"request":"sta"#)?;
-        link.wait_for_input(Duration::from_secs(1))?;
-        assert!(link.receive().is_empty());
-        writer.write_all(b"tus\"}\n")?;
-        link.wait_for_input(Duration::from_secs(1))?;
-        let requests = link.receive();
-        assert_eq!(requests.len(), 1);
-        assert_eq!(requests[0].id, 7);
-        assert!(matches!(requests[0].request, Request::Status));
-        assert!(!link.closed());
-        drop(writer);
-        link.wait_for_input(Duration::from_secs(1))?;
-        assert!(link.receive().is_empty());
-        assert!(link.closed());
-        Ok(())
     }
 }

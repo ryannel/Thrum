@@ -4,8 +4,8 @@ use crate::{
     Away, Error, PhaseType, Prefab, Result, Spawn,
     entity::Changes,
     rule::{
-        Invocation, ReadFunction, Rule, RuleNames, RuleOrigin, RuleOutput, ScheduledFunction,
-        access::Signature, params::ParameterList,
+        Invocation, ReadFunction, Rule, RuleNames, RuleOrigin, RuleOutput, RuleShape,
+        ScheduledFunction, access::Signature, params::ParameterList,
     },
 };
 
@@ -61,7 +61,10 @@ impl PlayerLine<'_> {
     /// fn advance(at: &mut Transform2d) { at.position.x += Num::ONE; }
     /// scene.players().control(advance);
     /// ```
-    pub fn control<M, O: RuleOutput>(mut self, function: impl ScheduledFunction<M, O>) -> Self {
+    pub fn control<M, O: RuleOutput>(
+        mut self,
+        function: impl RuleShape<M, O> + ScheduledFunction<M, O>,
+    ) -> Self {
         let mut rule = Rule::new(function);
         rule.control = true;
         #[cfg(feature = "dev")]
@@ -84,12 +87,26 @@ impl PlayerLine<'_> {
     /// scene.phases(Stage::Playing);
     /// scene.players().control(|| {}).during(Stage::Playing);
     /// ```
-    pub fn during(self, phase: impl PhaseType) -> Self {
+    pub fn during(mut self, phase: impl PhaseType) -> Self {
         if let Some(control) = self.control {
             let phase = phase_index(self.scene, phase);
             self.scene.main[control].0 = Some(phase);
+        } else {
+            self.before_control("during");
         }
         self
+    }
+
+    /// Refuse a call that describes a control line before there is one.
+    fn before_control(&mut self, call: &str) {
+        self.scene.invalid.get_or_insert_with(|| {
+            Error::refused(
+                "T0239",
+                crate::scene::check::named(self.scene.label),
+                format!("scene.players() says .{call}(..) before any control line"),
+                format!("Write .control(..) first, then .{call}(..) after it."),
+            )
+        });
     }
 
     /// Show the confirmed pose in a match without predicting this control line.
@@ -107,9 +124,11 @@ impl PlayerLine<'_> {
         clippy::return_self_not_must_use,
         reason = "the declaration also ends a control line"
     )]
-    pub fn unpredicted(self) -> Self {
+    pub fn unpredicted(mut self) -> Self {
         if let Some(control) = self.control {
             self.scene.main[control].1.unpredicted = true;
+        } else {
+            self.before_control("unpredicted");
         }
         self
     }

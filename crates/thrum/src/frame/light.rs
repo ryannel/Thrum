@@ -329,6 +329,11 @@ pub(crate) struct ScreenLights {
 }
 
 impl ScreenLights {
+    /// The entities whose light a frame function dressed in this picture.
+    pub(crate) fn dressed(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.dressing.keys().copied()
+    }
+
     pub(crate) fn submitted(&mut self, now: f32) {
         for light in &mut self.drawn {
             light.visible_since.get_or_insert(now);
@@ -513,6 +518,12 @@ impl Shown<'_, Light2d> {
 impl FrameArgument for Shown<'_, Light2d> {
     type Scratch = ();
     type Item<'a> = Shown<'a, Light2d>;
+
+    fn needs(needs: &mut Vec<crate::frame::Need>) {
+        needs.push(crate::frame::Need::of::<Shown<'static, Light2d>>(
+            crate::frame::NeedKind::Flat,
+        ));
+    }
 
     fn item<'a>(
         (): &'a mut (),

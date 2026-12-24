@@ -266,7 +266,7 @@ fn count_arrivals(arrivals: Events<'_, CharacterSpawned>, mut run: ResMut<'_, Ru
 fn turn_rotor(mut rotor: Query<'_, &mut Transform2d, With<Rotor>>, mut run: ResMut<'_, Run>) {
     for at in &mut rotor {
         let before = at.turn;
-        at.turn = at.turn + Angle::degrees(1);
+        at.turn += Angle::degrees(1);
         if at.turn != before {
             run.rotation_degrees += 1;
         }

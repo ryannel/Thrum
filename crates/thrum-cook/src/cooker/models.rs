@@ -200,8 +200,8 @@ impl Cooker {
         }
     }
 
-    /// The jobs of a model that has clips: `<name>#skeleton`, `<name>#skin` and one
-    /// `<name>#clip.<clip>` for each. They publish together, so their names are returned.
+    /// The jobs of a model that has clips: `<name>#skeleton`, `<name>#skin`, one
+    /// `<name>#clip.<clip>` for each, and `<name>#figure` when they are named for walking. They publish together, so their names are returned.
     pub(super) fn plan_rig(
         &self,
         name: &str,
@@ -228,13 +228,26 @@ impl Cooker {
                 ProductKind::AnimationClip,
                 ModelPart::Clip(index),
             )
-        }));
+        }))
+        .chain(
+            crate::figure::chosen(model.clips.iter().map(|clip| &*clip.name)).map(|_| {
+                (
+                    "#figure".to_owned(),
+                    ProductKind::LocomotionSet,
+                    ModelPart::Rig,
+                )
+            }),
+        );
         let quality = self.config.quality;
-        let mut family = Vec::with_capacity(2 + model.clips.len());
+        let mut family = Vec::with_capacity(3 + model.clips.len());
         for (suffix, kind, part) in parts {
             let mut inputs = inputs.to_vec();
             // Which clip this is decides the product as much as the file does.
-            let which = PathBuf::from(format!("rig {}{suffix}", crate::rig::VERSION));
+            let mut which = format!("rig {}{suffix}", crate::rig::VERSION);
+            if kind == ProductKind::LocomotionSet {
+                which = format!("{which} {}", crate::figure::VERSION);
+            }
+            let which = PathBuf::from(which);
             inputs.push((which, inputs[0].1));
             let key = action_key(kind, Profile::Portable, quality, false, &inputs);
             inputs.pop();

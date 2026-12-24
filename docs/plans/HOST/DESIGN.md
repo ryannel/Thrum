@@ -89,6 +89,33 @@ nothing. Forgetting `hardware_requests` or `prefer_apple_tile_with` silently tur
 `Offscreen<G>` draws into a texture. It shows what the game draws and proves nothing about windows, display timing or
 colour on a panel.
 
+### The tools reach a scene through one link
+
+`link::serve` answers `thrum mcp` for any `LinkedScene` drawing into an `Offscreen<G>`, in the messages an SDK game already
+speaks (`crates/thrum-link` holds the framing, the picture's encoding and the cost report that both share). A scene that asks for
+its window instead is refused when the tools started it, so an agent's run can never open one. Only the `dev-link` feature
+builds the link, and no scene selects that feature itself.
+
+The clock is held until a request moves it. **A picture first draws until what builds up over frames has settled**, or it
+would show a half-lit scene and blame the setting that was just changed. The frame that a picture shows is the frame its costs
+describe, so a picture that steps draws the settling frames before the last tick.
+
+**A request that shows the scene takes every save first.** A held scene draws nothing in between, so a watcher would only make
+"the next picture" a race. `thrum mcp` cooks the assets when it is asked for a picture and names the generation it published,
+and the scene draws until it shows that generation or refuses it. It also reads its parameters, its own files and the engine's
+shaders then, and waits for what became of each. New content, a new shader or a new device starts the settling again. A refused
+save does not refuse the picture, which would hide the last good one: it is named in the reply, and stands there until the file
+is right. The store is locked only while it is cooked, so two tools can open one scene.
+
+A pixel is explained by drawing the scene again without one part at a time. The scene is prepared again for each part and
+once more at the end, and that last reading is what the parts are compared with, because it settled as they did. Nothing is
+drawn until the scene has its own materials back (`contribution_restored`): on a busy Mac the plain one that stands in for
+them moved three readings in a row by 5 percent. Each frame samples the pixel at one of 32 positions, which moves an edge or
+a shaded corner by several percent, so a reading averages one full sequence: eight frames named effects that were not there,
+and in a different direction each time. What still moves between readings of the whole picture is the noise. An effect under
+three times that is `uncertain`, and one under 2 percent is nothing. Parts that would change what the scene is, such as the
+water or the Sun, are not left out.
+
 ### The sky kit starts from the standard look
 
 `SkyGame::new(controls, camera, update)` begins with `Look::standard()`, and `with_look` replaces it. The kit prints what each

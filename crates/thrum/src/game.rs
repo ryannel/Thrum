@@ -15,8 +15,8 @@ use crate::{
     player::{Roster, RosterChange, SEAT_COUNT, TickInputs},
     prefab::{Authored, Catalog, Fields},
     rule::{
-        Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, access::Column,
-        params::Context, query::matching,
+        Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, RuleShape,
+        access::Column, params::Context, query::matching,
     },
     runtime::{
         Authority, Candidate, EventBuffers, Operation, State, Transition, ValueRef,
@@ -28,6 +28,7 @@ use crate::{
 const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive history");
 
 mod assets;
+pub(crate) mod figures;
 #[doc(hidden)]
 pub use assets::__verify_cooked_music;
 mod bindings;
@@ -36,6 +37,7 @@ mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
+mod idle;
 mod input;
 mod models;
 #[cfg(feature = "multiplayer")]
@@ -45,6 +47,8 @@ pub use multiplayer::{
     HostPanel, Invite, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, Session, SessionState,
     StandardLobby, TestMatch, TestMatchSetup, TestService,
 };
+mod playtest;
+pub use playtest::{Measured, Playtest, PlaytestNumber};
 pub(crate) mod recording;
 pub use recording::Recording;
 #[cfg(feature = "play")]
@@ -108,7 +112,9 @@ struct Description {
     local_settings: Vec<crate::settings::Local>,
     shared_settings: Vec<crate::settings::Shared>,
     capacity: u32,
-    look: crate::Look,
+    /// How a 3D game says its scenes are drawn, if it does.
+    look: Option<crate::Look>,
+    theme: crate::Theme,
     rate: u32,
     library_set: usize,
     rules_module: Option<RulesModule>,
@@ -127,6 +133,8 @@ struct Description {
     lobby_selector: Option<multiplayer::lobby::SetupSelector>,
     #[cfg(feature = "dev")]
     dev_key: Option<crate::Key>,
+    #[cfg(feature = "dev")]
+    playtests: Vec<playtest::Scenario>,
 }
 
 #[doc = example!("A game described in Rust, ready to start in a test.", "let game: Game = Game::new(\"Example\").scene(|_: &mut Scene| {});")]
@@ -151,6 +159,16 @@ pub fn link_models() {
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
     play::hosted::props::install();
+}
+
+/// Keep the walking of figures in this program. `__figures!` calls it at startup.
+///
+/// ```
+/// thrum::__derive::link_figures();
+/// ```
+pub fn link_figures() {
+    #[cfg(feature = "play")]
+    figures::host::install();
 }
 
 /// A rules-module declaration or function supplying part of a game description.
@@ -251,7 +269,8 @@ impl Game {
             local_settings: Vec::new(),
             shared_settings: Vec::new(),
             capacity: Self::DEFAULT_MAX_ENTITIES,
-            look: crate::Look::standard(),
+            look: None,
+            theme: crate::Theme::new(),
             rate: 60,
             library_set: crate::library::current(),
             rules_module: None,
@@ -270,6 +289,8 @@ impl Game {
             lobby_selector: None,
             #[cfg(feature = "dev")]
             dev_key: Some(crate::Key::F1),
+            #[cfg(feature = "dev")]
+            playtests: Vec::new(),
         })
     }
 
@@ -351,6 +372,7 @@ impl Game {
             resources,
             capacity,
             look,
+            theme,
             rate,
             library_set,
             prefabs,
@@ -377,6 +399,8 @@ impl Game {
             shared_settings,
             #[cfg(feature = "dev")]
             dev_key,
+            #[cfg(feature = "dev")]
+                playtests: _,
         } = self.description;
         if rate == 0 || rate > 1_000_000_000 {
             return Err(Error::refused(
@@ -409,8 +433,11 @@ impl Game {
                 ));
             }
         }
-        check_dimensions(&scenes)?;
-        check_acoustics(&scenes)?;
+        crate::scene::check::kind::scenes(&scenes, look.is_some())?;
+        crate::scene::check::unread::accepted(&scenes)?;
+        let characters = scenes
+            .iter()
+            .try_for_each(|(_, scene)| crate::scene::check::kind::characters(scene));
         let prefabs = Catalog::compile(prefabs, library_set)?;
         let initial_values = std::iter::once(value.as_ref()).chain(
             resources
@@ -496,6 +523,11 @@ impl Game {
                 // Every scene of a 3D game has a view, so one with only an interface shows it
                 // over the sky, with no edge of the planet across it.
                 camera3d: scene.camera3d.or_else(|| deep.then(sky_alone)),
+                aimed: scene.camera3d.is_some()
+                    || scene
+                        .frames
+                        .iter()
+                        .any(|frame| frame.takes_screen(TypeId::of::<crate::Camera3d>())),
                 sky: scene.sky.unwrap_or_default(),
                 ground: scene.ground,
                 acoustics: scene.acoustics.clone().unwrap_or_default(),
@@ -534,15 +566,16 @@ impl Game {
             .iter_mut()
             .map(|scene| std::mem::take(&mut scene.frames))
             .collect();
+        let assets = self
+            .description
+            .rules_module
+            .and_then(|module| assets::Assets::load(module).ok())
+            .unwrap_or_default();
         #[cfg_attr(
             target_arch = "wasm32",
             expect(unused_mut, reason = "native fallback loads from assets directory")
         )]
-        let mut effects = self
-            .description
-            .rules_module
-            .and_then(|module| assets::Assets::load(module).ok())
-            .map_or_default(|assets| assets.effects);
+        let mut effects = assets.effects.clone();
         #[cfg(not(target_arch = "wasm32"))]
         if effects.is_empty()
             && let Ok(root) = std::env::current_dir()
@@ -599,6 +632,10 @@ impl Game {
             rules_module,
             library_set,
         )?;
+        characters?;
+        for (scene, frames) in frames.iter().enumerate() {
+            crate::scene::check::frames(&program, scene, frames, &global)?;
+        }
         if visible {
             register_picture_columns(&mut registry, frame_columns, deep)?;
         }
@@ -745,7 +782,13 @@ impl Game {
             }
             assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
             if let Some(events) = &mut events {
-                events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
+                events.push(
+                    runtime.tick(),
+                    rate as usize,
+                    &candidate.events,
+                    &candidate.departed,
+                    |_| 0,
+                );
             }
             authority.events.collect(&mut candidate.events);
             *authority.operation.get_mut().expect("operation") = Operation::Tick;
@@ -771,7 +814,12 @@ impl Game {
             trace_session: None,
             screen_events: Vec::new(),
             recording: None,
-            #[cfg(all(feature = "play", target_os = "macos"))]
+            #[cfg(feature = "dev")]
+            edits: 0,
+            #[cfg(any(
+                all(feature = "play", target_os = "macos"),
+                all(feature = "dev", not(target_arch = "wasm32"))
+            ))]
             recorded_file: None,
             replay_finished: false,
             playback: None,
@@ -815,8 +863,10 @@ impl Game {
             history_ticks,
             frames,
             views,
-            look,
+            look: look.unwrap_or_default(),
+            theme,
             effects,
+            idle: idle::Idle::default(),
             shown_scene: None,
             input_scene: None,
             test_picture_discarded: false,
@@ -856,6 +906,7 @@ impl Game {
             #[cfg(feature = "dev")]
             dev_key,
         };
+        game.screen.figures.know(&assets);
         #[cfg(feature = "multiplayer")]
         {
             game.screen.session.enabled = game.multiplayer.is_some();
@@ -891,57 +942,6 @@ impl Game {
     }
 }
 
-/// A screen value a scene must say it starts with, or a change to it would do nothing.
-fn check_acoustics<Names>(scenes: &[(Names, Definition)]) -> Result {
-    let kind = TypeId::of::<crate::Acoustics>();
-    let silent = scenes.iter().find(|(_, scene)| {
-        scene.acoustics.is_none() && scene.frames.iter().any(|frame| frame.takes_screen(kind))
-    });
-    let Some((_, scene)) = silent else {
-        return Ok(());
-    };
-    Err(Error::refused(
-        "T0218",
-        scene.label,
-        "a frame function takes Screen<Acoustics>, and the scene does not say its acoustics",
-        "Add scene.acoustics(Acoustics::open()) to the scene.",
-    ))
-}
-
-/// A window is prepared for sprites or for models, so every scene of a game shows one of them.
-fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
-    // A scene that no type names is the only one of its game.
-    let named = |scene: &Definition| match scene.label {
-        "()" => "the game's one scene",
-        label => label,
-    };
-    let mut all = scenes.iter().map(|(_, scene)| scene);
-    let flat = all.clone().find(|scene| scene.camera.is_some());
-    let deep = all.find(|scene| scene.is_3d());
-    let (Some(flat), Some(deep)) = (flat, deep) else {
-        return Ok(());
-    };
-    let what = if deep.camera3d.is_some() {
-        "Camera3d"
-    } else {
-        "sky, a ground or acoustics, which only a 3D scene has"
-    };
-    let problem = if std::ptr::eq(flat, deep) {
-        format!("the scene has a Camera2d and a {what}")
-    } else {
-        format!(
-            "the scene has a Camera2d and scene {} has a {what}; one game is 2D or 3D throughout",
-            named(deep)
-        )
-    };
-    Err(Error::refused(
-        "T0215",
-        named(flat),
-        problem,
-        "Give every scene that shows a world a Camera3d, or every one a Camera2d. A scene with only an interface, such as a menu, needs no camera.",
-    ))
-}
-
 /// What a 3D game's pictures read besides a 2D game's. A 2D game keeps none of them, so its saves
 /// and recordings hold what they always have.
 fn model_columns(deep: bool) -> impl Iterator<Item = Column> {
@@ -950,6 +950,7 @@ fn model_columns(deep: bool) -> impl Iterator<Item = Column> {
             Column::of::<crate::Transform3d>(),
             Column::of::<crate::Model>(),
             Column::of::<crate::Light3d>(),
+            Column::of::<crate::Figure>(),
         ]
     })
     .into_iter()
@@ -1089,9 +1090,15 @@ macro_rules! settings {
                 self
             }
 
-            #[doc = example!("Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game ignores it.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.look(Look::standard().reflections(false));")]
+            #[doc = example!("Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game that sets one is refused.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.look(Look::standard().reflections(false));")]
             pub fn look(mut self, look: crate::Look) -> Self {
-                self.$description.look = look;
+                self.$description.look = Some(look);
+                self
+            }
+
+            #[doc = example!("Choose how the interface looks: every panel, button, prompt, bar and line of text. It has `Theme::new()` unless set.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.theme(Theme::new().corner(4.0));")]
+            pub fn theme(mut self, theme: crate::Theme) -> Self {
+                self.$description.theme = theme;
                 self
             }
 
@@ -1234,7 +1241,13 @@ pub struct TestGame {
     trace_session: Option<recording::trace::Session>,
     screen_events: Vec<screen_events::Observation>,
     recording: Option<Recording>,
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    /// Changes made to the world between ticks, which are no input of a recording.
+    #[cfg(feature = "dev")]
+    edits: u64,
+    #[cfg(any(
+        all(feature = "play", target_os = "macos"),
+        all(feature = "dev", not(target_arch = "wasm32"))
+    ))]
     recorded_file: Option<recording::Stream>,
     replay_finished: bool,
     playback: Option<recording::Playback>,
@@ -1271,7 +1284,11 @@ pub struct TestGame {
     views: Vec<screen::SceneView>,
     /// How a 3D game's pictures are drawn. A 2D game's are not.
     look: crate::Look,
+    /// How the interface looks.
+    pub(crate) theme: crate::Theme,
     pub(super) effects: std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
+    /// What the maker was told that nothing shows.
+    idle: idle::Idle,
     shown_scene: Option<u64>,
     input_scene: Option<u64>,
     test_picture_discarded: bool,
@@ -1812,6 +1829,7 @@ impl TestGame {
     fn collect_step_events(&mut self) {
         self.record_offer_notices();
         self.record_pose_cuts();
+        self.sample_figures();
         self.collect_frame_events();
         // The entry already published these. They return at the head of the
         // first running tick's events so the scene's rules can read them.
@@ -1875,10 +1893,16 @@ impl TestGame {
                 self.screen
                     .predicted_events
                     .confirmed(tick, &self.candidate.events, ranges, skip);
-            events.push(tick, capacity, &confirmed, |_| 0);
+            events.push(tick, capacity, &confirmed, &self.candidate.departed, |_| 0);
             return;
         }
-        events.push(tick, capacity, &self.candidate.events, skip);
+        events.push(
+            tick,
+            capacity,
+            &self.candidate.events,
+            &self.candidate.departed,
+            skip,
+        );
     }
 
     #[doc = harness_example!("Advance the game by the requested number of ticks.", "game.step_ticks(3).unwrap();", "assert_eq!(game.events::<Point>().len(), 3);")]
@@ -1928,7 +1952,10 @@ impl TestGame {
     /// The requested tick is outside the retained history.
     pub fn rewind(&mut self, ticks: usize) -> Result {
         self.storage.check_rewind()?;
-        #[cfg(all(feature = "play", target_os = "macos"))]
+        #[cfg(any(
+            all(feature = "play", target_os = "macos"),
+            all(feature = "dev", not(target_arch = "wasm32"))
+        ))]
         if self.recorded_file.is_some() {
             return Err(Error::invalid(
                 "recording",
@@ -1952,6 +1979,7 @@ impl TestGame {
         self.screen.requested_restore.get_mut().take();
         self.screen.reset_pose_cuts();
         self.screen.speaker.get_mut().drop_travelling();
+        self.screen.drop_kicks();
         self.record_pose_cuts();
         self.authority.events.clear();
         if let Some(events) = &mut self.frames_events {
@@ -2255,7 +2283,10 @@ impl TestGame {
     ///
     /// # Panics
     /// Only if an internal harness invariant is broken.
-    pub fn run<M, O: Send + 'static>(&mut self, function: impl RuleFunction<M, O>) -> Result<O> {
+    pub fn run<M, O: Send + 'static>(
+        &mut self,
+        function: impl RuleShape<M, O> + RuleFunction<M, O>,
+    ) -> Result<O> {
         self.run_invocation(function.compile())
     }
 

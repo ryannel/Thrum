@@ -1,4 +1,4 @@
-use thrum::prelude::*;
+use thrum::{Hit, prelude::*};
 
 #[derive(Resource, Default)]
 struct Paths {

@@ -38,8 +38,8 @@ author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can 
 | `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
 | `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
 
-`art::props::CRATE.size()` is the size the model has in its file. In a level, a model is as solid as
-the box around it.
+`art::props::CRATE.size()` is the size the model has in its file. In a [level](levels3d.md), a model from
+a file is drawn as it is anywhere, and is as solid as the box around it.
 
 ```rust
 use thrum::prelude::*;
@@ -63,7 +63,8 @@ little more to draw than its triangles.
 ## Play a clip
 
 Each clip in the file is a constant in the model's own module: `Run` in `fox.glb` is
-`art::fox::RUN`. A model stands still until something names a clip.
+`art::fox::RUN`. A model stands still until something names a clip. A person or an animal that walks
+needs no clip named: give it a [`Figure`](figures.md), which chooses its gait and plants its feet.
 
 For a thing that always moves, name the clip where you make it:
 

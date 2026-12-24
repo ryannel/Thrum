@@ -26,31 +26,32 @@ const MIN_TURN: f32 = 0.017_453_3;
 /// Candidate phases of the second gait searched for each matching phase.
 const MATCH_CANDIDATES: usize = 256;
 
-#[derive(Deserialize)]
+/// What a set is made of. A `.thloco` file holds one, and [`crate::figure`] finds one in a model.
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Source {
+pub(crate) struct Source {
     #[serde(default)]
-    up_axis: Option<String>,
+    pub(crate) up_axis: Option<String>,
     #[serde(default)]
-    handedness: Option<String>,
-    clips: BTreeMap<String, SourceClip>,
+    pub(crate) handedness: Option<String>,
+    pub(crate) clips: BTreeMap<String, SourceClip>,
     #[serde(default)]
-    idle: Option<String>,
+    pub(crate) idle: Option<String>,
     #[serde(default)]
-    gaits: Vec<SourceGait>,
+    pub(crate) gaits: Vec<SourceGait>,
     #[serde(default)]
-    turns: Vec<String>,
-    feet: Vec<SourceFoot>,
+    pub(crate) turns: Vec<String>,
+    pub(crate) feet: Vec<SourceFoot>,
     #[serde(default)]
-    bend: Vec<SourceBend>,
+    pub(crate) bend: Vec<SourceBend>,
     #[serde(default)]
-    look: Vec<SourceBend>,
+    pub(crate) look: Vec<SourceBend>,
     #[serde(default)]
-    contacts: BTreeMap<String, BTreeMap<String, [f32; 2]>>,
+    pub(crate) contacts: BTreeMap<String, BTreeMap<String, [f32; 2]>>,
     #[serde(default)]
-    stances: Vec<SourceStance>,
+    pub(crate) stances: Vec<SourceStance>,
     #[serde(default)]
-    activities: Vec<SourceActivity>,
+    pub(crate) activities: Vec<SourceActivity>,
 }
 
 /// One locomotion set: an idle, travelling gaits and turns on the spot.
@@ -63,7 +64,7 @@ struct SourceSet {
 /// A further set under a named stance.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SourceStance {
+pub(crate) struct SourceStance {
     name: String,
     #[serde(default)]
     idle: Option<String>,
@@ -77,7 +78,7 @@ struct SourceStance {
 /// once.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SourceActivity {
+pub(crate) struct SourceActivity {
     name: String,
     clip: String,
     play: String,
@@ -87,37 +88,41 @@ struct SourceActivity {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SourceClip {
-    joints: Vec<String>,
-    duration: f32,
-    poses: Vec<Vec<Transform>>,
+pub(crate) struct SourceClip {
+    pub(crate) joints: Vec<String>,
+    pub(crate) duration: f32,
+    pub(crate) poses: Vec<Vec<Transform>>,
 }
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SourceGait {
-    clip: String,
+pub(crate) struct SourceGait {
+    pub(crate) clip: String,
     #[serde(default)]
-    band: Option<[f32; 2]>,
+    pub(crate) band: Option<[f32; 2]>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SourceFoot {
-    name: String,
-    chain: Vec<String>,
+pub(crate) struct SourceFoot {
+    pub(crate) name: String,
+    pub(crate) chain: Vec<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SourceBend {
-    joint: String,
-    share: f32,
-    limit: f32,
+pub(crate) struct SourceBend {
+    pub(crate) joint: String,
+    pub(crate) share: f32,
+    pub(crate) limit: f32,
 }
 
 #[derive(Deserialize)]
-struct Transform([f32; 3], [f32; 4], [f32; 3]);
+pub(crate) struct Transform(
+    pub(crate) [f32; 3],
+    pub(crate) [f32; 4],
+    pub(crate) [f32; 3],
+);
 
 #[derive(Deserialize)]
 struct Rig {
@@ -142,9 +147,10 @@ pub(crate) fn cook(source: &[u8], rig: &[u8]) -> Result<Vec<u8>, CookError> {
     Ok(bytes)
 }
 
-struct Skeleton {
-    names: Vec<String>,
-    joints: Vec<Joint>,
+/// The joints of a skeleton and what they are called.
+pub(crate) struct Skeleton {
+    pub(crate) names: Vec<String>,
+    pub(crate) joints: Vec<Joint>,
 }
 
 fn skeleton(rig: &[u8]) -> Result<Skeleton, CookError> {
@@ -165,16 +171,6 @@ struct Loop {
     band: Option<[f32; 2]>,
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one pass over the source in the order the product is laid out"
-)]
-#[expect(
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "frame counts are small and checked against u32 on write; phases are in 0 to 1"
-)]
 fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
     let source: Source =
         serde_json::from_slice(source).map_err(|error| reject(format!("source: {error}")))?;
@@ -196,6 +192,62 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
         parsed
     };
     let skeleton = skeleton(rig)?;
+    let mut parts = assemble(&source, &skeleton, axis, None)?;
+    bake(&mut parts, &skeleton.joints)?;
+    Ok(parts)
+}
+
+/// Which frames of a loop a foot counts as down in.
+struct Down {
+    /// Height over the floor, in metres.
+    height: f32,
+    /// Vertical speed, in metres per second.
+    rise: f32,
+    /// How many times both may double for a foot that would never be down.
+    doublings: i32,
+    /// Whether each foot has its own floor in each loop. Loops made for different shoes, or by
+    /// different people, do not stand at one height.
+    own_floor: bool,
+}
+
+impl Down {
+    /// The rule for loops this repository's scripts wrote, flat-footed and all at one height.
+    const EXACT: Self = Self {
+        height: CONTACT_HEIGHT,
+        rise: CONTACT_VERTICAL_SPEED,
+        doublings: 0,
+        own_floor: false,
+    };
+
+    /// The rule for anyone's loops: as strict as a leg of this length allows.
+    fn within(leg: f32) -> Self {
+        Self {
+            height: 0.015 * leg,
+            rise: 0.1 * leg,
+            doublings: 3,
+            own_floor: true,
+        }
+    }
+}
+
+/// The sections of `source`'s set on `skeleton`, without its pose texture. The body faces
+/// `front`, or without one the way joint 0's rest turns `+X`.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one pass over the source in the order the product is laid out"
+)]
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "frame counts are small and checked against u32 on write; phases are in 0 to 1"
+)]
+pub(crate) fn assemble(
+    source: &Source,
+    skeleton: &Skeleton,
+    axis: crate::animation::AxisConversion,
+    front: Option<Vec3>,
+) -> Result<LocomotionParts, CookError> {
     let count = skeleton.joints.len();
     if count == 0 {
         return Err(reject("skeleton has no joints"));
@@ -293,7 +345,7 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
         });
     }
 
-    let look = look_chain(&source.look, &skeleton)?;
+    let look = look_chain(&source.look, skeleton)?;
 
     // Every clip the rig plays, checked against the skeleton.
     let clip = |name: &str, role: u32, band| -> Result<Loop, CookError> {
@@ -483,7 +535,8 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
 
     // Model-space foot tracks. The floor the feet stand on is the lowest foot of every set's
     // loops; an activity's clip is measured against the same floor.
-    let rest_forward = forward(Quat::from_array(skeleton.joints[0].rest.rotation).normalize());
+    let rest_forward = front
+        .unwrap_or_else(|| forward(Quat::from_array(skeleton.joints[0].rest.rotation).normalize()));
     let tracks = |l: &Loop| -> Vec<Vec<Vec3>> {
         l.frames
             .iter()
@@ -513,6 +566,14 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
             .fold(f32::INFINITY, f32::min)
     };
 
+    let rule = front.map_or(Down::EXACT, |_| {
+        // Measured in the model's space: a rig in centimetres has its scale above the legs.
+        let rest = at_rest(&skeleton.joints);
+        let place = |joint: u32| rest[joint as usize].w_axis.truncate();
+        let bone = |ends: &[u32]| place(ends[0]).distance(place(ends[1]));
+        let length = |leg: &Leg| leg.chain().windows(2).map(bone).sum();
+        Down::within(legs.iter().map(length).fold(0.0, f32::max))
+    });
     let find_contacts = |l: &Loop, track: &[Vec<Vec3>]| -> Result<Vec<Contact>, CookError> {
         let n = track.len();
         let once = l.role == 4;
@@ -531,22 +592,38 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
                     }
                     return Ok(Contact { start, end });
                 }
-                let down: Vec<bool> = (0..n)
-                    .map(|i| {
-                        let p = track[i][foot];
-                        // A clip played once does not wrap: its last frame looks back.
-                        let (a, b) = if once && i + 1 == n {
-                            (track[i.saturating_sub(1)][foot], p)
-                        } else {
-                            (p, track[(i + 1) % n][foot])
-                        };
-                        let forward_speed = (b - a).dot(rest_forward) / dt;
-                        let rise = (b.y - a.y).abs() / dt;
-                        p.y <= ground + CONTACT_HEIGHT
-                            && rise <= CONTACT_VERTICAL_SPEED
-                            && (l.role != 1 || forward_speed <= CONTACT_FORWARD_SPEED)
-                    })
-                    .collect();
+                let floor = if rule.own_floor {
+                    track
+                        .iter()
+                        .map(|feet| feet[foot].y)
+                        .fold(f32::INFINITY, f32::min)
+                } else {
+                    ground
+                };
+                let stood = |doubled: i32| -> Vec<bool> {
+                    let ease = 2.0_f32.powi(doubled);
+                    (0..n)
+                        .map(|i| {
+                            let p = track[i][foot];
+                            // A clip played once does not wrap: its last frame looks back.
+                            let (a, b) = if once && i + 1 == n {
+                                (track[i.saturating_sub(1)][foot], p)
+                            } else {
+                                (p, track[(i + 1) % n][foot])
+                            };
+                            let forward_speed = (b - a).dot(rest_forward) / dt;
+                            let rise = (b.y - a.y).abs() / dt;
+                            p.y <= floor + rule.height * ease
+                                && rise <= rule.rise * ease
+                                && (l.role != 1 || forward_speed <= CONTACT_FORWARD_SPEED)
+                        })
+                        .collect()
+                };
+                // One frame gives no step to measure a stride by.
+                let down = (0..=rule.doublings)
+                    .map(stood)
+                    .find(|down| down.iter().filter(|down| **down).count() > 1)
+                    .unwrap_or_else(|| stood(0));
                 if once {
                     // The cycle fraction of frame `k` of a clip played once: its last frame
                     // is its end.
@@ -739,6 +816,7 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
                 clip: (first_activity + slot) as u32,
             })
             .collect(),
+        forward: front.map(|front| front.to_array()),
         ..LocomotionParts::default()
     };
     for (index, c) in cooked.iter().enumerate() {
@@ -764,7 +842,6 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
             parts.links.push(LoopLink { set: c.set, then });
         }
     }
-    bake(&mut parts, &skeleton.joints)?;
     Ok(parts)
 }
 
@@ -962,7 +1039,12 @@ fn forward(rotation: Quat) -> Vec3 {
     Vec3::new(f.x, 0.0, f.z).normalize_or_zero()
 }
 
-fn globals(joints: &[Joint], frame: &[JointTransform]) -> Vec<Mat4> {
+pub(crate) fn at_rest(joints: &[Joint]) -> Vec<Mat4> {
+    let rest: Vec<JointTransform> = joints.iter().map(|joint| joint.rest).collect();
+    globals(joints, &rest)
+}
+
+pub(crate) fn globals(joints: &[Joint], frame: &[JointTransform]) -> Vec<Mat4> {
     let mut out: Vec<Mat4> = Vec::with_capacity(joints.len());
     for (joint, local) in joints.iter().zip(frame) {
         let parent = out

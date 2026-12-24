@@ -1,7 +1,9 @@
+use std::sync::Arc;
+
 use super::{
     Box2, Image, NodeId, NodeKind, PaintInputs, Text, Tree, TreeError, Viewport, nonnegative,
 };
-use crate::{PaintList, SpriteRow, TextOptions, TextRun};
+use crate::{Mark, PaintList, Plate, SpriteRow, TextOptions, TextRun};
 
 impl Tree {
     /// Make current point-space boxes available without building the paint list.
@@ -57,6 +59,7 @@ impl Tree {
         let paint = PaintList {
             extent: viewport.extent,
             stamp: inputs.stamp,
+            glyphs: inputs.glyphs.map(|(sheet, _)| Arc::clone(sheet)),
             rows: self
                 .nodes
                 .iter()
@@ -83,6 +86,45 @@ impl Tree {
         match &entry.node.kind {
             NodeKind::Fill(tint) => draw(rows, inputs.white, origin, size, *tint),
             NodeKind::Image(image) => draw(rows, *image, origin, size, [1.0; 4]),
+            NodeKind::Plate(plate, shadow) => {
+                if let Some((_, slot)) = inputs.glyphs
+                    && !size.contains(&0)
+                {
+                    let extent = size.map(|side| side as f32);
+                    if let Some(shadow) = shadow {
+                        let under = Plate {
+                            radius: plate.radius,
+                            fill: shadow.tint,
+                            blur: shadow.blur,
+                            ..Plate::default()
+                        };
+                        let below = [origin[0], origin[1] + f64::from(shadow.drop)];
+                        rows.push(under.row(slot, below, extent));
+                    }
+                    rows.push(plate.row(slot, origin, extent));
+                }
+            }
+            NodeKind::Marks(text) => {
+                if let Some((_, slot)) = inputs.glyphs {
+                    let mut lay = |marks: &[Mark], drop: f64, tint: [f32; 4]| {
+                        rows.extend(marks.iter().map(|mark| {
+                            let at = [
+                                origin[0] + mark.offset[0],
+                                origin[1] + mark.offset[1] + drop,
+                            ];
+                            let mut row = SpriteRow::new(mark.frame, at);
+                            row.sheet = slot;
+                            row.scale = [mark.stretch; 2];
+                            row.tint = tint;
+                            row
+                        }));
+                    };
+                    if let Some((marks, tint, drop)) = &text.shade {
+                        lay(marks, *drop, *tint);
+                    }
+                    lay(&text.glyphs, 0.0, text.tint);
+                }
+            }
             NodeKind::Panel(images) => entry.overflow |= !panel(rows, *images, origin, size, scale),
             NodeKind::Bar {
                 fraction,

@@ -250,6 +250,11 @@ pub(crate) struct LightScene3d<'a> {
 }
 
 impl ScreenLights3d {
+    /// The entities whose lamp a frame function dressed in this picture.
+    pub(crate) fn dressed(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.dressing.keys().copied()
+    }
+
     pub(crate) fn begin(&mut self) {
         self.dressing.clear();
     }
@@ -331,7 +336,9 @@ fn shown(
         pose,
         scale,
         hidden,
+        held,
     } = stood;
+    let held = held.and_then(|fov| Some(models.hand()?.shrink(fov)));
     let mut at = pose.position;
     let (mut solid, mut size) = (Solid::Sphere, [BARE_BULB; 3]);
     if let Some(model) = model {
@@ -343,6 +350,11 @@ fn shown(
         let away = pose.rotation.rotate(crate::vec3(x, y, z)).f32();
         at = std::array::from_fn(|axis| at[axis] + away[axis]);
     }
+    // The body in the hand is as small as it is drawn.
+    let small = held.map_or(1.0, |held| {
+        at = held.lamp(at);
+        held.small()
+    });
     // A hidden or spent light stays in the list when its model is one with it, so that the
     // model goes dark too.
     let out = dressing.hidden || hidden || lumens <= 0.0 || reach <= 0.0;
@@ -374,7 +386,8 @@ fn shown(
                 least
             } else {
                 size[axis].clamp(least, most)
-            } / 2.0;
+            } / 2.0
+                * small;
             pose.rotation
                 .rotate(crate::vec3(x, y, z))
                 .f32()
@@ -423,6 +436,12 @@ impl Shown<'_, Light3d> {
 impl FrameArgument for Shown<'_, Light3d> {
     type Scratch = ();
     type Item<'a> = Shown<'a, Light3d>;
+
+    fn needs(needs: &mut Vec<crate::frame::Need>) {
+        needs.push(crate::frame::Need::of::<Shown<'static, Light3d>>(
+            crate::frame::NeedKind::Deep,
+        ));
+    }
 
     fn item<'a>(
         (): &'a mut (),

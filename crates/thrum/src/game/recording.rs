@@ -26,13 +26,19 @@ mod tests;
 const FORMAT: u32 = 1;
 const STREAM: &[u8] = b"THRUM RUN 1\n";
 
-#[cfg(all(feature = "play", target_os = "macos"))]
+#[cfg(any(
+    all(feature = "play", target_os = "macos"),
+    all(feature = "dev", not(target_arch = "wasm32"))
+))]
 pub(super) struct Stream {
     file: std::fs::File,
     bytes: u64,
 }
 
-#[cfg(all(feature = "play", target_os = "macos"))]
+#[cfg(any(
+    all(feature = "play", target_os = "macos"),
+    all(feature = "dev", not(target_arch = "wasm32"))
+))]
 impl Stream {
     fn append(&mut self, value: &impl Serialize) -> Result {
         use std::io::Write;
@@ -696,7 +702,14 @@ impl TestGame {
     /// A change the test made between ticks is not an input, so a recording in progress starts
     /// again from the world as the change left it.
     pub(super) fn restart_recording_after_change(&mut self) -> Result {
-        #[cfg(all(feature = "play", target_os = "macos"))]
+        #[cfg(feature = "dev")]
+        {
+            self.edits += 1;
+        }
+        #[cfg(any(
+            all(feature = "play", target_os = "macos"),
+            all(feature = "dev", not(target_arch = "wasm32"))
+        ))]
         if self.recorded_file.is_some() {
             return Ok(());
         }
@@ -749,7 +762,10 @@ impl TestGame {
         Some(recording)
     }
 
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[cfg(any(
+        all(feature = "play", target_os = "macos"),
+        all(feature = "dev", not(target_arch = "wasm32"))
+    ))]
     pub(super) fn record_to_file(&mut self, path: &Path) -> Result {
         use std::io::Write;
         self.start_recording()?;
@@ -774,7 +790,10 @@ impl TestGame {
             digest: self.digest(),
             input,
         };
-        #[cfg(all(feature = "play", target_os = "macos"))]
+        #[cfg(any(
+            all(feature = "play", target_os = "macos"),
+            all(feature = "dev", not(target_arch = "wasm32"))
+        ))]
         if let Some(stream) = &mut self.recorded_file {
             #[cfg(feature = "dev")]
             let retained = self.trace_live.is_some();
@@ -977,13 +996,79 @@ fn verify(game: &TestGame, compare: bool, tick: u64, expected: u64) -> Result {
     Ok(())
 }
 
-fn unchecked() -> Error {
+pub(super) fn unchecked() -> Error {
     Error::refused(
         "T0209",
         "recording",
         "recordings need checkable rules",
         "Put rules in mod rules { .. } and add .add(rules_module!(crate::rules)). Then run thrum check.",
     )
+}
+
+/// The input of a recording, for a play whose world follows another seed or other settings.
+#[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+pub(super) struct Hands {
+    start: Start,
+    inputs: std::vec::IntoIter<Committed>,
+}
+
+#[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+impl Hands {
+    pub(super) fn read(file: &Path) -> Result<Self> {
+        let Recording(run) = Recording::read(file)?;
+        let start = run.start.ok_or_else(|| {
+            Error::invalid(
+                file.display().to_string(),
+                "it starts from an image of the world, as one does that was begun part way through a play or by a playtest with settings of its own. Use one that starts with its scene, such as `thrum run --record best.thrum-rec` keeps",
+            )
+        })?;
+        Ok(Self {
+            start,
+            inputs: run.ticks.into_iter(),
+        })
+    }
+
+    /// Start `game` where the recording did, with another seed.
+    pub(super) fn start(
+        &self,
+        mut game: Game,
+        seed: u64,
+        history: std::num::NonZeroUsize,
+    ) -> Result<TestGame> {
+        let Start {
+            scene,
+            tool_entry,
+            headless_match,
+            starting_values,
+            ..
+        } = self.start.clone();
+        game.description.save_setup = super::save::Setup::replay(starting_values);
+        let value = (game.first)();
+        let entry = restart::Entry::Replay {
+            start: scene,
+            restore_counts: tool_entry,
+            headless: headless_match,
+        };
+        game.start_with_entry(value, seed, history, &entry)
+    }
+
+    /// Play the next recorded tick. False once there is none.
+    pub(super) fn step(&mut self, game: &mut TestGame) -> Result<bool> {
+        let Some(entry) = self.inputs.next() else {
+            return Ok(false);
+        };
+        let input = entry.input.decode(game)?;
+        let again = game
+            .recording
+            .is_some()
+            .then(|| Input::capture(&input))
+            .transpose()?;
+        game.step_admitted(&input)?;
+        if let Some(again) = again {
+            game.record_commit(again);
+        }
+        Ok(true)
+    }
 }
 
 impl super::TestSetup {

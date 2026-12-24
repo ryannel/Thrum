@@ -47,7 +47,7 @@ fn sunset(mut sky: Screen<Sky>, climb: Res<Climb>, frame: Frame) {
 fn display(mut ui: Ui, climb: Res<Climb>, frame: Frame) {
     if let Some(lit) = climb.lit {
         ui.top_center(|ui| {
-            ui.title("Beacon lit");
+            ui.banner("Beacon lit");
             ui.time(lit.num().f32());
         });
         if frame.in_scene() > (lit + REST).num().f32() {

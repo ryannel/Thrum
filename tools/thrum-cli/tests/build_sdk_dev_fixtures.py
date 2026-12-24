@@ -19,10 +19,12 @@ def main():
         ("plain", ("--no-default-features",)),
         ("default", ()),
     ):
+        binaries = ["--bin", "sdk-fixture-dev-link"]
+        if mode == "dev":
+            binaries = ["--bin", "sdk-fixture-dev-link-enabled", "--bin", "sdk-fixture-playtest"]
         subprocess.run(
             [cargo, "build", "--locked", "--offline", "--profile", "test",
-             "-p", sdk, "--bin",
-             "sdk-fixture-dev-link-enabled" if mode == "dev" else "sdk-fixture-dev-link",
+             "-p", sdk, *binaries,
              "--target-dir", str(fixtures / mode), *flags],
             cwd=root, env=env, check=True,
         )

@@ -121,6 +121,11 @@ fn root() -> PathBuf {
         .expect("checkout")
 }
 
+/// The windowless program that plays the playtest fixture's trials.
+pub(super) fn playtest() -> PathBuf {
+    built("dev", "sdk-fixture-playtest")
+}
+
 fn build(dev: bool, defaults: bool) -> PathBuf {
     let mode = if dev {
         "dev"
@@ -134,6 +139,11 @@ fn build(dev: bool, defaults: bool) -> PathBuf {
     } else {
         "sdk-fixture-dev-link"
     };
+    built(mode, binary)
+}
+
+/// A fixture as the setup script built it, or built now when a case runs on its own.
+fn built(mode: &str, binary: &str) -> PathBuf {
     let executable = format!("{binary}{}", std::env::consts::EXE_SUFFIX);
     if let Some(directory) = std::env::var_os("THRUM_SDK_DEV_FIXTURES") {
         return PathBuf::from(directory)
@@ -162,10 +172,10 @@ fn build(dev: bool, defaults: bool) -> PathBuf {
         ])
         .arg("--target-dir")
         .arg(&directory);
-    if !defaults {
+    if mode != "default" {
         cargo.arg("--no-default-features");
     }
-    if dev {
+    if mode == "dev" {
         cargo.args(["--features", "dev"]);
     }
     let output = cargo.output().expect("build the feature-isolated fixture");

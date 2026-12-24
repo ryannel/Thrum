@@ -65,11 +65,17 @@ struct ModelRecord {
     low: [f32; 3],
     high: [f32; 3],
     clips: Vec<ModelClipRecord>,
+    /// Why a [`Figure`](crate::Figure) cannot walk it, when its clips say that it should.
+    #[serde(default)]
+    no_figure: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct ModelClipRecord {
     name: String,
+    /// A gait's own speed in metres a second.
+    #[serde(default)]
+    pace: Option<f32>,
 }
 
 /// A model as its file was last cooked: the box it fills at rest, and its clips.
@@ -79,6 +85,8 @@ pub(super) struct CatalogModel {
     pub(super) low: [f32; 3],
     pub(super) high: [f32; 3],
     pub(super) clips: Vec<CatalogClip>,
+    /// Why a [`Figure`](crate::Figure) cannot walk it, or `None` for one cooked with gaits.
+    pub(super) no_figure: Option<String>,
 }
 
 pub(super) struct CatalogClip {
@@ -98,6 +106,14 @@ impl CatalogModel {
             id,
             low,
             high,
+            no_figure: Some(if clips.is_empty() {
+                "it has no clips".into()
+            } else {
+                format!(
+                    "it has no clip named Idle beside a gait such as Walk or Run, only {}",
+                    clips.join(", ")
+                )
+            }),
             clips: clips.into_iter().map(clip).collect(),
         }
     }
@@ -296,9 +312,13 @@ impl Assets {
                     continue;
                 }
                 Record::Model(model) => {
+                    let walks = model.clips.iter().any(|clip| clip.pace.is_some());
                     let clips = model.clips.into_iter().map(|clip| clip.name).collect();
-                    let model = CatalogModel::new(model.model, model.low, model.high, clips);
-                    assets.models.push(model);
+                    let mut read = CatalogModel::new(model.model, model.low, model.high, clips);
+                    if walks || model.no_figure.is_some() {
+                        read.no_figure = model.no_figure;
+                    }
+                    assets.models.push(read);
                     continue;
                 }
             };
@@ -423,6 +443,11 @@ impl Assets {
                 }
             });
             result?;
+        }
+        for (_, drawn) in game.authority.state.level3d.recipe.drawn() {
+            if let crate::level3d::Drawn::Model(model, _) = drawn {
+                self.model(model, "the level")?;
+            }
         }
         let cooked = !self.sheets.is_empty() || !self.models.is_empty();
         if cooked && !available(self.store.as_ref()) {

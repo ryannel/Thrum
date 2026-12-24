@@ -17,6 +17,29 @@ const PROBE: &str = include_str!("../../support/rules-entry.rs.in");
 /// repeat check of an unchanged game finds that compile fresh.
 const MARKER: &str = "--cfg=thrum_rules_probe";
 
+/// A windowless program made from the game's library: a few lines of `main` linked against it.
+pub(crate) struct Program<'a> {
+    /// Its name, and the folder a library lifted from a game's binary is kept in.
+    pub(crate) name: &'a str,
+    /// Its source, which reaches the game as `checked_game`.
+    pub(crate) main: &'a str,
+    /// Which shared engine build its library starts from.
+    pub(crate) lane: engine::Lane,
+    /// Cargo options of the library's build, such as features.
+    pub(crate) options: Vec<String>,
+}
+
+impl Program<'_> {
+    pub(super) const fn rules() -> Self {
+        Self {
+            name: "rules-entry",
+            main: PROBE,
+            lane: engine::Lane::Game,
+            options: Vec::new(),
+        }
+    }
+}
+
 /// The target folder the probe's own Cargo steps use.
 ///
 /// A web game's host-side probe sets `THRUM_WEB_RULES_PROBE`, which the SDK's build scripts watch,
@@ -87,7 +110,7 @@ pub(super) fn check_root_name(
         "--document-private-items",
         "--document-hidden-items",
     ]);
-    shared(cargo, &mut command)?;
+    shared(cargo, engine::Lane::Game, &mut command)?;
     let crate_name = name.replace('-', "_");
     let folder = probe_target(cargo)?.join("doc");
     let document = folder.join(format!("{crate_name}.json"));
@@ -150,11 +173,12 @@ fn mark_documented(folder: &Path, document: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn build(
+pub(crate) fn build(
     cargo: &Cargo<'_>,
     target: &Value,
     work: &Path,
     inputs: Option<&package::Inputs>,
+    program: &Program<'_>,
 ) -> Result<PathBuf> {
     let name = text(target, "name")?;
     // On Web a fresh launch has a second, host-side Cargo build. A
@@ -177,6 +201,7 @@ pub(super) fn build(
             text(cargo.game, "name")?,
             "--message-format=json",
         ]);
+        command.args(&program.options);
         if let Some(marker) = marker {
             command
                 .env("THRUM_RULES_PROBE_CFG", marker)
@@ -190,13 +215,17 @@ pub(super) fn build(
         // The same program serves every game, so macOS scans it once.
         let name = format!("rules-rustc-{}", &super::sha256(WRAPPER)[..12]);
         let wrapper = work.join(&name);
-        engine::program(cargo, engine::Lane::Game, &wrapper, || {
+        engine::program(cargo, program.lane, &wrapper, || {
             compile(&cargo.compiler, work, &name, WRAPPER, |_| {}).map(drop)
         })?;
         // The library sits by the game's Cargo output, not the command's, so every command that
         // probes this game reads the one its last compile of the binary wrote.
         let library = probe_target(cargo)?
-            .join("rules-probe")
+            .join(if program.name == "rules-entry" {
+                "rules-probe"
+            } else {
+                program.name
+            })
             .join(text(cargo.game, "name")?)
             .join(format!("lib{}.rlib", name.replace('-', "_")));
         std::fs::create_dir_all(library.parent().ok_or("probe library has no folder")?)?;
@@ -207,7 +236,7 @@ pub(super) fn build(
                 .env("RUSTC_WRAPPER", &wrapper)
                 .env("THRUM_NEXT_WRAPPER", &own)
                 .env("THRUM_RULES_PROBE_LIBRARY", &library);
-            shared(cargo, &mut command)
+            shared(cargo, program.lane, &mut command)
         };
         let mut artifacts = probe(MARKER)?;
         if !current(&library) {
@@ -220,7 +249,7 @@ pub(super) fn build(
         }
         (artifacts, Some(library))
     } else {
-        (shared(cargo, &mut command(None)?)?, None)
+        (shared(cargo, program.lane, &mut command(None)?)?, None)
     };
     let mut links = BTreeSet::new();
     let mut library = extra;
@@ -257,26 +286,30 @@ pub(super) fn build(
             }
         }
     }
-    let library = library.ok_or("Cargo did not produce the rules probe library")?;
-    compile(&cargo.compiler, work, "rules-entry", PROBE, |command| {
-        command
-            .arg("--extern")
-            .arg(format!("checked_game={}", library.display()));
-        for path in links {
-            command.args(["-L", &path]);
-        }
-    })
+    let library = library.ok_or("Cargo did not produce the game's library")?;
+    compile(
+        &cargo.compiler,
+        work,
+        program.name,
+        program.main,
+        |command| {
+            command
+                .arg("--extern")
+                .arg(format!("checked_game={}", library.display()));
+            for path in links {
+                command.args(["-L", &path]);
+            }
+        },
+    )
 }
 
 /// Run one of the probe's builds from the shared engine build. A web game's host-side probe selects
 /// other engine code by a variable that Cargo's names for units do not include, so it stays apart.
-fn shared(cargo: &Cargo<'_>, command: &mut Command) -> Result<Vec<Value>> {
+fn shared(cargo: &Cargo<'_>, lane: engine::Lane, command: &mut Command) -> Result<Vec<Value>> {
     if cargo.web.is_some() {
         return messages(command);
     }
-    engine::build(cargo, engine::Lane::Game, &probe_target(cargo)?, || {
-        messages(command)
-    })
+    engine::build(cargo, lane, &probe_target(cargo)?, || messages(command))
 }
 
 /// Whether the probe library was written by the last compile of the game binary it records.
@@ -295,7 +328,12 @@ fn current(library: &Path) -> bool {
     })
 }
 
-pub(super) fn run(cargo: &Cargo<'_>, probe: &Path, validate: bool) -> Result<String> {
+/// Run the probe for the game's own answer, and what it noted for the maker on the way.
+pub(super) fn run(
+    cargo: &Cargo<'_>,
+    probe: &Path,
+    validate: bool,
+) -> Result<(String, Vec<String>)> {
     let mut command = Command::new(probe);
     command.current_dir(cargo.directory);
     cargo.assets.apply(&mut command);
@@ -309,7 +347,16 @@ pub(super) fn run(cargo: &Cargo<'_>, probe: &Path, validate: bool) -> Result<Str
             .to_owned()
             .into());
     }
-    Ok(String::from_utf8(output.stdout)?)
+    Ok((String::from_utf8(output.stdout)?, notes(&output.stderr)))
+}
+
+/// The lines a starting game wrote for its maker: what nothing in it uses.
+pub(crate) fn notes(stderr: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(stderr)
+        .lines()
+        .filter_map(|line| line.strip_prefix("note: "))
+        .map(str::to_owned)
+        .collect()
 }
 
 fn compile(

@@ -219,6 +219,7 @@ fn draw_edr(
             (&presenter, &binding, &surface_view, [width, height]),
             None,
             false,
+            false,
             None,
         )
         .unwrap();

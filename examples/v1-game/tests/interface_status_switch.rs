@@ -235,6 +235,7 @@ fn caption_height(publication: &Publication) -> f64 {
                 sheet: 1,
             }],
             white: status::WHITE_TILE,
+            glyphs: None,
         },
     )
     .expect("layout from this publication");

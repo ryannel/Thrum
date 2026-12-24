@@ -53,6 +53,7 @@ fn interface_config(assets: &CookedAssets) -> InterfaceConfig {
             source: Arc::new(assets.lease()),
         }),
         row_capacity: 128,
+        glyphs: false,
     }
 }
 
@@ -158,6 +159,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         stamp: Some(PaintStamp { head, scale }),
         fonts: &fonts,
         white: WHITE,
+        glyphs: None,
     };
     let mut tree = game_tree()?;
     tree.set_fraction(3, 0.7);

@@ -1,9 +1,10 @@
-//! One heavy GPU run at a time on this Mac.
+//! One run of GPU tests at a time on this Mac, and none while somebody measures.
 //!
-//! Device tests, long tests and exact images each hold a lock file while they use the GPU, and
-//! wait for it while another checkout does. `scripts/device_lock.py` takes the same files, and names
-//! the ones it holds to its command in `THRUM_LOCKS_HELD`, so a command run under it takes nothing
-//! twice. The lock ends with the process that holds it, however that ends.
+//! A run of tests keeps the GPU busy by itself, so a second would only slow both and trip their time
+//! limits. A capture, a film or the pictures draw little and go on beside it. A measurement has the
+//! GPU to itself. `scripts/device_lock.py` takes the same lock files, and names what it holds to its
+//! command in `THRUM_LOCKS_HELD`, so a command run under it takes nothing twice. A lock ends with the
+//! process that holds it, however that ends.
 
 use std::{
     env,
@@ -25,9 +26,17 @@ const DEFAULT_WAIT: Duration = Duration::from_mins(15);
 const HELD_ENV: &str = "THRUM_LOCKS_HELD";
 const DIRECTORY_ENV: &str = "THRUM_LOCK_DIR";
 
-/// The GPU lock, or leave to run without it. Dropping it gives the GPU back.
+/// The locks a run holds, or leave to run without them. Dropping it gives them back.
 pub(crate) struct Slot {
-    _held: Option<File>,
+    held: Vec<File>,
+}
+
+/// Whether anybody else may hold a lock at the same time.
+#[derive(Clone, Copy)]
+enum With {
+    Nobody,
+    /// Others who ask for it in this way.
+    Others,
 }
 
 /// The folder of this user's device locks, shared by every checkout.
@@ -49,7 +58,7 @@ fn wait_setting(text: Option<&str>) -> Result<Duration, String> {
 }
 
 /// Waits up to `wait` for the lock at `path`. `None` when it was not granted in that time.
-fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
+fn lock(path: &Path, wait: Duration, with: With) -> Result<Option<File>, Box<dyn Error>> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -63,9 +72,13 @@ fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
     let mut file = open(path)?;
     let started = Instant::now();
     let mut told = false;
-    for wanted in [&next, &file] {
+    for (wanted, with) in [(&next, With::Nobody), (&file, with)] {
         loop {
-            match wanted.try_lock() {
+            let granted = match with {
+                With::Nobody => wanted.try_lock(),
+                With::Others => wanted.try_lock_shared(),
+            };
+            match granted {
                 Ok(()) => break,
                 Err(TryLockError::WouldBlock) => {}
                 Err(TryLockError::Error(error)) => return Err(error.into()),
@@ -78,8 +91,9 @@ fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
                 let holder = std::fs::read_to_string(path).unwrap_or_default();
                 writeln!(
                     io::stdout().lock(),
-                    "waiting up to {} s for the GPU: {}",
+                    "waiting up to {} s for {}: {}",
                     wait.as_secs(),
+                    path.file_stem().unwrap_or_default().display(),
                     holder.trim()
                 )?;
             }
@@ -97,47 +111,103 @@ fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
     Ok(Some(file))
 }
 
-/// Takes the GPU for `what`. An error is a broken setup; `Err(code)` inside is the exit code of a
-/// run that was not granted the GPU, which judges nothing.
+/// Takes the GPU for a run of its tests. An error is a broken setup; `Err(code)` inside is the exit
+/// code of a run that did not get its turn, which judges nothing.
 pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
+    let locks = [("gpu-tests", With::Nobody), ("gpu", With::Others)];
+    let slot = take_device("gpu", &locks, what)?;
+    // No other run of tests is using the shaders that the last one compiled.
+    if let Ok(slot) = &slot
+        && !slot.held.is_empty()
+        && let Some(told) = shader_cache::tidy(shader_cache::LIMIT)
+    {
+        writeln!(io::stdout().lock(), "{told}")?;
+    }
+    Ok(slot)
+}
+
+/// Takes leave to draw on `device`, which is `gpu` or `chrome`, beside others that draw. A run that
+/// needs both takes the GPU first, as `scripts/device_lock.py` does, so that two runs cannot hold one
+/// each.
+pub(crate) fn take_to_draw(device: &str, what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
+    take_device(device, &[(device, With::Others)], what)
+}
+
+fn take_device(
+    device: &str,
+    locks: &[(&str, With)],
+    what: &str,
+) -> Result<Result<Slot, u8>, Box<dyn Error>> {
     let held = env::var(HELD_ENV).unwrap_or_default();
     if env::var(SLOT_ENV).is_ok_and(|value| value == "none")
-        || held.split(',').any(|resource| resource == "gpu")
+        || held.split(',').any(|resource| resource == device)
     {
-        return Ok(Ok(Slot { _held: None }));
+        return Ok(Ok(Slot { held: Vec::new() }));
     }
+    let folder = directory()?;
+    let files = locks
+        .iter()
+        .map(|(name, with)| (folder.join(format!("{name}.lock")), *with));
+    take_files(files, device, what)
+}
+
+/// Waits for `what`'s turn with `thing`, whose lock file is `path`, as long as for the GPU.
+pub(crate) fn take_file(
+    path: &Path,
+    thing: &str,
+    what: &str,
+) -> Result<Result<Slot, u8>, Box<dyn Error>> {
+    take_files([(path.to_owned(), With::Nobody)], thing, what)
+}
+
+fn take_files(
+    files: impl IntoIterator<Item = (PathBuf, With)>,
+    thing: &str,
+    what: &str,
+) -> Result<Result<Slot, u8>, Box<dyn Error>> {
     let wait = wait_setting(env::var(WAIT_ENV).ok().as_deref())?;
-    if let Some(file) = lock(&directory()?.join("gpu.lock"), wait)? {
-        if let Some(told) = shader_cache::tidy(shader_cache::LIMIT) {
-            writeln!(io::stdout().lock(), "{told}")?;
-        }
-        return Ok(Ok(Slot { _held: Some(file) }));
+    let mut held = Vec::new();
+    for (path, with) in files {
+        let Some(file) = lock(&path, wait, with)? else {
+            writeln!(
+                io::stderr().lock(),
+                "{what}: the {thing} stayed in use for {} s; nothing was judged (exit {EXIT_UNJUDGED})",
+                wait.as_secs()
+            )?;
+            return Ok(Err(EXIT_UNJUDGED));
+        };
+        held.push(file);
     }
-    writeln!(
-        io::stderr().lock(),
-        "{what}: the GPU stayed in use for {} s; nothing was judged (exit {EXIT_UNJUDGED})",
-        wait.as_secs()
-    )?;
-    Ok(Err(EXIT_UNJUDGED))
+    Ok(Ok(Slot { held }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Time for a lock that is free. A program that another test starts holds a copy of every open
+    /// file until it runs, and a lock with it.
+    const SOON: Duration = Duration::from_secs(30);
+
     #[test]
-    fn one_holder_at_a_time_and_the_next_gets_it_when_it_ends() {
+    fn who_shares_draws_beside_others_and_who_does_not_is_alone() {
         let folder = env::temp_dir().join(format!("thrum-gpu-lock-{}", std::process::id()));
         let path = folder.join("gpu.lock");
-        let first = lock(&path, Duration::ZERO).unwrap().unwrap();
-        assert!(lock(&path, Duration::ZERO).unwrap().is_none());
+        let given = |with| lock(&path, SOON, with).unwrap().unwrap();
+        let refused = |with| lock(&path, Duration::ZERO, with).unwrap().is_none();
+        let drawing = [given(With::Others), given(With::Others)];
+        assert!(refused(With::Nobody));
+        drop(drawing);
+        let first = given(With::Nobody);
+        assert!(refused(With::Others));
+        assert!(refused(With::Nobody));
         let holder = std::fs::read_to_string(&path).unwrap();
         assert!(
             holder.contains(&std::process::id().to_string()),
             "{holder:?}"
         );
         drop(first);
-        assert!(lock(&path, Duration::ZERO).unwrap().is_some());
+        drop(given(With::Nobody));
         std::fs::remove_dir_all(folder).unwrap();
     }
 
@@ -145,10 +215,11 @@ mod tests {
     fn a_run_that_asks_again_at_once_comes_after_the_one_that_waits() {
         let folder = env::temp_dir().join(format!("thrum-gpu-turn-{}", std::process::id()));
         let path = folder.join("gpu.lock");
-        let first = lock(&path, Duration::ZERO).unwrap().unwrap();
+        let ask = |path: &Path, wait, with| lock(path, wait, with).unwrap();
+        let first = ask(&path, SOON, With::Others).unwrap();
         let waiting = thread::spawn({
             let path = path.clone();
-            move || lock(&path, Duration::from_secs(30)).unwrap().unwrap()
+            move || ask(&path, SOON, With::Nobody).unwrap()
         });
         // It is next once it holds the second lock.
         let next = File::open(path.with_extension("next")).unwrap();
@@ -156,8 +227,9 @@ mod tests {
             next.unlock().unwrap();
             thread::sleep(Duration::from_millis(1));
         }
+        // Whoever draws can share with the first, and would keep out the one that measures.
+        assert!(ask(&path, Duration::ZERO, With::Others).is_none());
         drop(first);
-        assert!(lock(&path, Duration::ZERO).unwrap().is_none());
         drop(waiting.join().unwrap());
         std::fs::remove_dir_all(folder).unwrap();
     }

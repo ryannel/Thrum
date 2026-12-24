@@ -65,6 +65,11 @@ impl ParameterList {
         self.0.0.push(Parameter::Family);
     }
 
+    pub(crate) fn phase<P: crate::PhaseType>(&mut self, name: &str) {
+        let (id, kind) = (TypeId::of::<P>(), type_name::<P>());
+        self.0.0.push(Parameter::Phase(name.to_owned(), id, kind));
+    }
+
     pub(crate) fn writer<T: 'static>(&mut self, name: &str) {
         self.exclusive_writer::<T>(name, Kind::Writer);
     }
@@ -228,8 +233,10 @@ pub struct Context<'a, 'w> {
     reason = "parameter adapters preserve scoped column disjointness"
 )]
 #[diagnostic::on_unimplemented(
-    message = "T0102: `{Self}` is not a rule parameter",
-    note = "Take Ui, Outbox, Screen or Shown in a frame function registered with Scene::each_frame."
+    message = "T0102: a rule cannot take `{Self}`",
+    label = "this parameter is not one a rule can take",
+    note = "It reads and changes the world: `Query`, `Res`, `ResMut`, `Entities`, `Emit`, `Events`, `Tick`, `Random` and the rest of `thrum docs rules`.",
+    note = "Take `Ui`, `Outbox`, `Screen`, `Shown` or `Draw2d` in a frame function registered with Scene::each_frame."
 )]
 pub unsafe trait Param {
     /// Reusable scratch for one rule parameter.
@@ -615,18 +622,13 @@ unsafe impl<E: Event> Param for Events<'_, E> {
     type State = Vec<E>;
     type Item<'t> = Events<'t, E>;
     fn describe(name: &str, list: &mut ParameterList) {
-        #[cfg(not(any(feature = "multiplayer", feature = "dev")))]
-        let _ = list;
         #[cfg(feature = "multiplayer")]
         list.confirmed_only("Events");
-        #[cfg(feature = "dev")]
         list.0.0.push(Parameter::Events(
             name.to_owned(),
             TypeId::of::<E>(),
             type_name::<E>(),
         ));
-        #[cfg(not(feature = "dev"))]
-        let _ = name;
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         state.clear();
@@ -700,6 +702,18 @@ fn mix_random_key(mut key: u64) -> u64 {
 }
 
 impl Random {
+    /// The chances of a playtest's bot, apart from every rule's.
+    #[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+    pub(crate) fn for_bot(seed: u64) -> Self {
+        const BOT: u64 = 0x626f_7462_6f74_626f;
+        let origin = mix_random_key(mix_random_key(seed ^ BOT).wrapping_add(BOT));
+        Self {
+            rule_origin: origin,
+            counter: origin,
+            stream: 0x626f_7421,
+        }
+    }
+
     fn word(&mut self) -> u64 {
         // Philox2x32 consumes the full counter and a 32-bit key. Keep the
         // game's seed in the counter origin, and advance it in draw order.
@@ -712,12 +726,13 @@ impl Random {
         Num(thrum_core::profile::random_fraction(self.word()))
     }
 
-    /// A draw between the supplied portable numbers.
+    /// A draw between two numbers, whole or not.
     /// ```
     /// use thrum::{Num, Random};
-    /// fn rock_speed(mut random: Random) -> Num { random.between(Num::from(4), Num::from(9)) }
+    /// fn rock_speed(mut random: Random) -> Num { random.between(4, 9.5) }
     /// ```
-    pub fn between(&mut self, low: Num, high: Num) -> Num {
+    pub fn between(&mut self, low: impl Into<Num>, high: impl Into<Num>) -> Num {
+        let (low, high) = (low.into(), high.into());
         low + (high - low) * self.unit()
     }
 
@@ -732,10 +747,10 @@ impl Random {
 
     /// Draw whether an event happens at the supplied probability.
     /// ```
-    /// fn coin(mut random: thrum::Random) -> bool { random.chance(thrum::Num::ONE / thrum::Num::from(2)) }
+    /// fn coin(mut random: thrum::Random) -> bool { random.chance(0.5) }
     /// ```
-    pub fn chance(&mut self, probability: Num) -> bool {
-        self.unit() < probability
+    pub fn chance(&mut self, probability: impl Into<Num>) -> bool {
+        self.unit() < probability.into()
     }
 
     /// Choose an item uniformly from this slice, or return none when it is empty.

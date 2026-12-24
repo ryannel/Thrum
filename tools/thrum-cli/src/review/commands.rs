@@ -68,11 +68,6 @@ const FLAGS: &[Flag] = &[
         "With --record realtime, how long",
     ),
     Flag::taking(
-        "--tick-hz",
-        "<rate>",
-        "The game's ticks a second, when it cannot be read",
-    ),
-    Flag::taking(
         "--set",
         "<key>=<value>",
         "With --record, a setting to use. Repeatable",
@@ -136,11 +131,10 @@ fn schema() -> Value {
             "ticks": whole("With mode fixed, how many ticks.", 1, Some(motion::MOST_TICKS)),
             "frames": whole("With mode realtime, how many frames.", 1, Some(motion::MOST_FRAMES.into())),
             "duration_ms": whole("With mode realtime, how long.", 1, Some(motion::MOST_MS.into())),
-            "tick_hz": whole("The game's ticks a second, when it cannot be read.", 1, Some(1000)),
             "settings": {"type": "object", "additionalProperties": true,
                 "description": "With record, setting keys from `catalog` and the values to use."},
             "actions": actions("With record, input to play."),
-            "read": reads("With record or restore, what to read beside each frame: one thing, or a list of up to 8."),
+            "read": reads("With record or restore, what to read beside each frame."),
             "pin": flag("With record, keep the take when the store is full."),
             "with": text("With compare, the other take's ID or label."),
             "offset": whole("With compare, ticks from each take's start.", 0, None),
@@ -183,7 +177,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
             &[
                 "thrum takes [--label <name>|--open <id|label>|--replay <id|label>] [--target offscreen|chrome-webgpu] [--message-format text|json]",
                 "thrum takes --mark <id|label> [--frame <index>] [--point <x>,<y>] | --resolve <marker>",
-                "thrum takes --record fixed --ticks <1-120> | --record realtime [--frames <1-600>] [--duration-ms <1-10000>] [--tick-hz <rate>]",
+                "thrum takes --record fixed --ticks <1-120> | --record realtime [--frames <1-600>] [--duration-ms <1-10000>]",
                 "    [--set <key>=<value>]... [--action <json>]... [--read <json>]... [--label <name>] [--pin] [--target offscreen|chrome-webgpu|attach]",
                 "thrum takes --compare <id|label> --with <id|label> --offset <ticks> [--fraction <0-1>]",
                 "thrum takes --restore <marker|id|label> [--frame <index>] [--read <json>]... [--target offscreen|chrome-webgpu]",

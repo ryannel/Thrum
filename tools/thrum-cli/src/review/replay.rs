@@ -9,7 +9,7 @@ use std::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
-use thrum_review::{TakeStore, rule_set_to_hex};
+use thrum_review::{CameraDescriptor, TakeStore, rule_set_to_hex};
 
 use crate::{
     ProcessEnvironment, Result,
@@ -55,7 +55,7 @@ pub(super) fn replay_take(
     let mut all_digests_matched = true;
     let mut all_pictures_matched = true;
 
-    let game = Replayer {
+    let replayer = Replayer {
         project_dir,
         environment,
         mode,
@@ -65,13 +65,20 @@ pub(super) fn replay_take(
         first,
         last,
     };
+    let mut replay: Option<Replay> = None;
     for frame in &take.captures {
         let target_tick = frame.newer_tick;
-        let paused = game.pause_at(target_tick, frame.extent, &[], &[])?;
-        for (tick, digest) in &paused.digests {
-            note_digest(&mut fresh_digests, tick, digest)?;
+        // One game plays the whole take. Only a frame that goes back, or has another size, needs
+        // another.
+        let game = match replay.take() {
+            Some(game) if game.extent == frame.extent && game.tick <= target_tick => game,
+            _ => replayer.start(frame.extent, &[])?,
+        };
+        let game = replay.insert(game);
+        for (tick, digest) in game.go_to(target_tick)? {
+            note_digest(&mut fresh_digests, &tick, &digest)?;
         }
-        let pic_result = paused.picture;
+        let pic_result = &game.picture;
         let fresh_digest = fresh_digests
             .get(&target_tick)
             .ok_or_else(|| format!("missing fresh digest at tick {target_tick}"))?;
@@ -149,44 +156,29 @@ pub(super) fn replay_take(
     }))
 }
 
-/// Plays a take's recording in a game of its own, up to one tick at a time.
-struct Replayer<'a> {
-    project_dir: &'a Path,
-    environment: &'a ProcessEnvironment,
-    mode: Mode,
-    target: &'a str,
-    recording: &'a Path,
+/// Plays a take's recording in a game of its own, from its start.
+pub(super) struct Replayer<'a> {
+    pub(super) project_dir: &'a Path,
+    pub(super) environment: &'a ProcessEnvironment,
+    pub(super) mode: Mode,
+    pub(super) target: &'a str,
+    pub(super) recording: &'a Path,
     /// A save folder to use in place of the player's own.
-    slots: Option<PathBuf>,
-    first: u64,
-    last: u64,
-}
-
-/// A replay stopped on one committed tick.
-struct Paused {
-    /// Every tick the replay reached and the digest it computed there.
-    digests: Vec<(Value, Value)>,
-    picture: Value,
-    /// The dev link's answers to what was asked of the paused world.
-    readings: Vec<Value>,
-    status: Value,
+    pub(super) slots: Option<PathBuf>,
+    pub(super) first: u64,
+    pub(super) last: u64,
 }
 
 impl Replayer<'_> {
-    /// Start the game, set `settings`, replay to `tick`, picture it, and read `reads` there.
-    fn pause_at(
-        &self,
-        tick: u64,
-        [width, height]: [u32; 2],
-        settings: &[(String, Value)],
-        reads: &[Value],
-    ) -> Result<Paused> {
+    /// Start the game with these settings, stopped before the recording's first commit.
+    pub(super) fn start(&self, extent: [u32; 2], settings: &[(String, Value)]) -> Result<Replay> {
+        let [width, height] = extent;
         let mut command = GameCommand {
             mode: self.mode,
             web_debug_names: self.environment.web_debug_names,
             mcp: true,
             json: true,
-            trace_size: Some([width, height]),
+            trace_size: Some(extent),
             replay: Some(self.recording.to_owned()),
             ..GameCommand::default()
         };
@@ -206,7 +198,6 @@ impl Replayer<'_> {
             "--thrum-shot-size".into(),
             format!("{width}x{height}"),
         ]);
-
         let mut game = prepared_game(
             self.project_dir,
             &command,
@@ -215,77 +206,136 @@ impl Replayer<'_> {
             |cargo, path, _| launch::agent_game(cargo, &command, path),
         )?;
         game.wait_for_link()?;
-
-        // Wait for first status so the dev link is ready.
-        let mut serial = 0u64;
-        let mut request = |request: Value, step: &str| -> Result<Value> {
-            let reply = send_and_wait(&mut game, &mut serial, request)?;
-            match reply.get("error") {
-                Some(err) => Err(format!("replay {step} failed at tick {tick}: {err}").into()),
-                None => Ok(reply),
-            }
+        let mut replay = Replay {
+            game,
+            serial: 0,
+            extent,
+            last: self.last,
+            tick: self.first,
+            prepared: None,
+            picture: Value::Null,
         };
-        request(json!({"request": "status"}), "status")?;
+        // The first answer says that the link is up.
+        replay.ask(json!({"request": "status"}))?;
         for (key, value) in settings {
-            request(
-                json!({"request": "set_setting", "key": key, "value": value}),
-                "setting",
-            )?;
+            replay.ask(json!({"request": "set_setting", "key": key, "value": value}))?;
         }
+        Ok(replay)
+    }
+}
 
+/// One game playing a recording, stopped on one committed tick after another.
+pub(super) struct Replay {
+    game: launch::AgentGame,
+    serial: u64,
+    extent: [u32; 2],
+    /// The recording's last tick.
+    last: u64,
+    /// The tick it stands on.
+    tick: u64,
+    /// The next tick, when the replay is ready to commit it.
+    prepared: Option<u64>,
+    /// The picture of `tick`, once one was taken.
+    pub(super) picture: Value,
+}
+
+impl Replay {
+    pub(super) fn ask(&mut self, request: Value) -> Result<Value> {
+        Ok(self.ask_all(vec![request])?.remove(0))
+    }
+
+    /// Send several requests in one trip and return their replies in order.
+    fn ask_all(&mut self, requests: Vec<Value>) -> Result<Vec<Value>> {
+        let steps: Vec<_> = requests
+            .iter()
+            .map(|sent| sent["request"].clone())
+            .collect();
+        let replies = send_all(&mut self.game, &mut self.serial, requests)?;
+        for (step, reply) in steps.iter().zip(&replies) {
+            if let Some(error) = reply.get("error") {
+                let step = step.as_str().unwrap_or_default();
+                let tick = self.tick;
+                return Err(
+                    format!("the replay's {step} failed after tick {tick}: {error}").into(),
+                );
+            }
+        }
+        Ok(replies)
+    }
+
+    /// Play on to `tick` and picture it. Returns every tick it passed and the digest it computed
+    /// there.
+    pub(super) fn go_to(&mut self, tick: u64) -> Result<Vec<(Value, Value)>> {
+        let mut digests = Vec::new();
+        if self.tick == tick && !self.picture.is_null() {
+            return Ok(digests);
+        }
         // A replay stops one commit before the tick it is asked for. The first frame is the start
         // state itself, which is there before the turn's first commit, or alone in a still.
-        let at_start = tick == self.first;
-        let asked = if at_start && self.last > self.first {
-            self.first + 1
-        } else {
+        let commit = tick > self.tick;
+        let asked = if commit {
             tick
+        } else {
+            (tick + 1).min(self.last)
         };
-        let mut prepared = request(
-            json!({
+        let mut trip = Vec::new();
+        if self.prepared != Some(asked) {
+            trip.push(json!({
                 "request": "trace_prepare",
                 "tick": asked,
-                "viewport": [width, height],
+                "viewport": self.extent,
                 "digests": true,
-            }),
-            "prepare",
-        )?;
-        let mut digests: Vec<(Value, Value)> = prepared["result"]["digests"]
-            .as_array_mut()
-            .into_iter()
-            .flatten()
-            .map(|row| (row["tick"].take(), row["digest"].take()))
-            .collect();
-        if !at_start {
-            let mut committed = request(json!({"request": "trace_commit"}), "commit")?;
-            let row = &mut committed["result"];
-            digests.push((row["tick"].take(), row["digest"].take()));
+            }));
         }
-        let picture = request(json!({"request": "picture"}), "picture")?["result"].take();
-        if picture["newer_tick"] != tick {
+        if commit {
+            trip.push(json!({"request": "trace_commit"}));
+        }
+        trip.push(json!({"request": "picture"}));
+        let mut replies = self.ask_all(trip)?;
+        self.picture = replies
+            .pop()
+            .map_or(Value::Null, |mut reply| reply["result"].take());
+        for mut reply in replies {
+            let row = &mut reply["result"];
+            if let Some(rows) = row["digests"].as_array_mut() {
+                digests.extend(
+                    rows.iter_mut()
+                        .map(|row| (row["tick"].take(), row["digest"].take())),
+                );
+            } else {
+                digests.push((row["tick"].take(), row["digest"].take()));
+            }
+        }
+        self.prepared = (!commit).then_some(asked);
+        self.tick = tick;
+        if self.picture["newer_tick"] != tick {
             return Err(format!(
                 "the replay pictured tick {} instead of tick {tick}",
-                picture["newer_tick"]
+                self.picture["newer_tick"]
             )
             .into());
         }
-        let readings = reads
-            .iter()
-            .map(|read| {
-                let mut reply = request(read.clone(), "read")?;
-                if reply["tick"] != tick {
-                    return Err(format!("a read missed tick {tick}").into());
-                }
-                Ok(reply["result"].take())
-            })
-            .collect::<Result<_>>()?;
-        let status = request(json!({"request": "status"}), "status")?["result"].take();
-        Ok(Paused {
-            digests,
-            picture,
-            readings,
-            status,
-        })
+        Ok(digests)
+    }
+
+    /// The camera `picture` was drawn through, once the game keeps frame costs.
+    pub(super) fn camera(&mut self) -> Result<Option<CameraDescriptor>> {
+        let request = json!({
+            "request": "frame_costs",
+            "operation": "read",
+            "session": self.picture["session"],
+            "submission": self.picture["submission"],
+        });
+        let report = self.ask(request)?;
+        Ok(super::capture::camera(&report["result"]["view"]))
+    }
+
+    fn read(&mut self, query: &Value) -> Result<Value> {
+        let mut reply = self.ask(query.clone())?;
+        if reply["tick"] != self.tick {
+            return Err(format!("a read missed tick {}", self.tick).into());
+        }
+        Ok(reply["result"].take())
     }
 }
 
@@ -342,7 +392,7 @@ pub(super) fn restore(
             ))
         })
         .collect();
-    let paused = Replayer {
+    let mut replay = Replayer {
         project_dir,
         environment,
         mode,
@@ -352,10 +402,15 @@ pub(super) fn restore(
         first,
         last: digests.keys().next_back().copied().unwrap_or(first),
     }
-    .pause_at(plan.tick, frame.extent, &local, &asked)?;
+    .start(frame.extent, &local)?;
+    let digests = replay.go_to(plan.tick)?;
+    let read = asked
+        .iter()
+        .map(|query| replay.read(query))
+        .collect::<Result<Vec<_>>>()?;
+    let status = replay.ask(json!({"request": "status"}))?["result"].take();
 
-    let digest = paused
-        .digests
+    let digest = digests
         .iter()
         .rev()
         .find(|(tick, _)| *tick == plan.tick)
@@ -368,7 +423,7 @@ pub(super) fn restore(
         )
         .into());
     }
-    let png = paused.picture["png"]
+    let png = replay.picture["png"]
         .as_str()
         .and_then(|png| STANDARD.decode(png).ok())
         .ok_or("the restored picture has no PNG")?;
@@ -383,14 +438,14 @@ pub(super) fn restore(
     std::fs::write(&file, &png)?;
     let readings: Vec<Value> = asked
         .into_iter()
-        .zip(paused.readings)
+        .zip(read)
         .enumerate()
         .map(|(at, (query, value))| {
             let matched = kept.get(at).map(|reading| reading.value == value);
             json!({"query": query, "value": value, "matched": matched})
         })
         .collect();
-    let picture = &paused.picture;
+    let picture = &replay.picture;
     Ok(json!({
         "marker": marker,
         "take_id": take.id.to_hex(),
@@ -398,11 +453,11 @@ pub(super) fn restore(
         "frame_index": frame.frame_index,
         "mode": take.manifest.sequence.mode(),
         "target": target,
-        "adapter": paused.status["adapter"],
+        "adapter": status["adapter"],
         "paused": true,
         "tick": plan.tick,
         "offset": plan.tick - take.start_state.tick,
-        "game_tick": paused.status["game_tick"],
+        "game_tick": status["game_tick"],
         "digest": digest,
         "digest_matched": true,
         "exact_fraction": plan.exact_fraction,
@@ -440,9 +495,13 @@ fn target_mode(target: &str) -> Result<Mode> {
     }
 }
 
-/// Keep the digest the replaying game computed at a tick. Each frame starts the replay again, so
-/// a tick is reached more than once and must agree with itself.
-fn note_digest(fresh: &mut BTreeMap<u64, String>, tick: &Value, digest: &Value) -> Result<()> {
+/// Keep the digest the replaying game computed at a tick. A replay that goes on tells again the
+/// tick it stood on, which must agree with itself.
+pub(super) fn note_digest(
+    fresh: &mut BTreeMap<u64, String>,
+    tick: &Value,
+    digest: &Value,
+) -> Result<()> {
     let (Some(tick), Some(digest)) = (tick.as_u64(), digest.as_str()) else {
         return Err("the replay reported a tick with no digest".into());
     };
@@ -476,12 +535,23 @@ impl Drop for Submitted {
 pub(super) fn send_and_wait(
     game: &mut launch::AgentGame,
     serial: &mut u64,
-    mut request: Value,
+    request: Value,
 ) -> Result<Value> {
-    *serial += 1;
-    let id = *serial;
-    request["id"] = id.into();
-    let mut pending = vec![request];
+    Ok(send_all(game, serial, vec![request])?.remove(0))
+}
+
+/// Send requests in one trip and wait for a reply to each, in order.
+fn send_all(
+    game: &mut launch::AgentGame,
+    serial: &mut u64,
+    mut requests: Vec<Value>,
+) -> Result<Vec<Value>> {
+    let first = *serial + 1;
+    for request in &mut requests {
+        *serial += 1;
+        request["id"] = (*serial).into();
+    }
+    let mut replies: Vec<Option<Value>> = vec![None; requests.len()];
     let mut start = Instant::now();
     loop {
         if let Some(status) = game.exited()? {
@@ -490,17 +560,24 @@ pub(super) fn send_and_wait(
         let events = game
             .tools
             .bridge
-            .poll(&json!({"client": "mcp", "requests": pending}))
+            .poll(&json!({"client": "mcp", "requests": requests}))
             .ok_or_else(|| "cannot open dev link client for replay".to_owned())?;
-        pending.clear();
+        requests.clear();
         for message in events {
-            if message["progress"]["tick"].is_u64() && message["id"].as_u64() == Some(id) {
-                start = Instant::now();
+            let at = message["id"]
+                .as_u64()
+                .and_then(|id| usize::try_from(id.checked_sub(first)?).ok());
+            let Some(reply) = at.and_then(|at| replies.get_mut(at)) else {
                 continue;
+            };
+            if message["progress"]["tick"].is_u64() {
+                start = Instant::now();
+            } else if message.get("event").is_none() {
+                *reply = Some(message);
             }
-            if message.get("event").is_none() && message["id"].as_u64() == Some(id) {
-                return Ok(message);
-            }
+        }
+        if replies.iter().all(Option::is_some) {
+            return Ok(replies.into_iter().flatten().collect());
         }
         if start.elapsed() >= REPLAY_DEADLINE {
             return Err("timed out waiting for replay response from SDK".into());

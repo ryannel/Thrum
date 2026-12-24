@@ -36,6 +36,8 @@ mod level_models;
 mod look;
 mod meshes;
 mod picture;
+#[cfg(all(feature = "dev", target_os = "macos"))]
+mod pixel;
 pub(in crate::game) mod props;
 mod scene_state;
 mod shapes;
@@ -222,19 +224,9 @@ impl Hosted {
         assets: Assets,
         cooked: Option<CookedSource>,
     ) -> crate::Result<Self> {
-        let unseen = |view: &&crate::game::screen::SceneView| {
-            view.ground.is_some() && view.camera3d.is_none()
-        };
-        if let Some(view) = game.views.iter().find(unseen) {
-            return Err(crate::Error::refused(
-                "T0215",
-                view.label,
-                "the scene has a ground and no camera to show it",
-                "Add scene.camera(Camera3d::orbiting_my_character()), or another Camera3d.",
-            ));
-        }
         game.hosted = true;
         game.authority.events.clear();
+        game.screen.figures.know(&assets);
         if !assets.effects.is_empty() {
             game.install_effects(assets.effects.clone());
         }
@@ -455,7 +447,7 @@ impl Hosted {
         #[cfg(feature = "ui")]
         let interface = self
             .has_interface
-            .then(interface::Display::new)
+            .then(|| interface::Display::new(&game.borrow_mut().theme))
             .transpose()?
             .map(SceneState::new);
         let clock = {
@@ -1082,10 +1074,18 @@ impl Game for Hosted {
                     submission,
                     game.digest(),
                     mail.call.take(),
-                    frame_costs::declared(host),
+                    thrum_app::frame_costs::declared(host),
                     mail.sheets(),
                     frame_costs::row_storage(host),
-                    source.picture.as_ref().map(|picture| picture.view),
+                    game.seen_solid().or_else(|| {
+                        let view = source.picture.as_ref()?.view;
+                        Some(crate::dev::costs::Seen::Flat(
+                            view.centre,
+                            view.pixels_per_unit,
+                        ))
+                    }),
+                    game.is_3d()
+                        .then(|| thrum_app::frame_costs::scene(host, &game.look.drawn())),
                 );
                 let link = game.dev_link.as_mut().expect("attached tool");
                 link.costs.bind(bound);
@@ -1326,6 +1326,12 @@ impl World {
         Ok(())
     }
 
+    /// The pixel an agent asked about since the last look.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn asked_pixel(&self) -> Option<pixel::AskedPixel> {
+        pixel::AskedPixel::of(&self.game)
+    }
+
     #[cfg(target_os = "macos")]
     pub(super) fn paused(&self) -> bool {
         self.game.borrow_mut().presentation_paused()
@@ -1413,6 +1419,10 @@ impl World {
             let view = camera.view();
             [view.min.x, view.min.y, view.max.x, view.max.y].map(crate::Num::float)
         };
+        #[cfg(feature = "dev")]
+        let view3d = game.seen_solid().map(crate::dev::costs::Seen::told);
+        #[cfg(not(feature = "dev"))]
+        let view3d: Option<()> = None;
         let mut scene_references = Vec::new();
         let content = &game.authority.program.content;
         let scene_type = state.scene_value.as_ref().map(|value| {
@@ -1506,6 +1516,7 @@ impl World {
             "camera": camera.centre,
             "damping": camera.damping.num().float(),
             "view": shown_view,
+            "view3d": view3d,
             "bursts": looks.bursts.len(),
             "burst_effects": looks.bursts.iter().map(|burst| burst.effect.label).collect::<Vec<_>>(),
             "tile_sheets": tile_sheets,
@@ -2004,7 +2015,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     fn interface_config(&self) -> Option<thrum_ui::InterfaceConfig> {
         self.interface
             .as_ref()
-            .map(|interface| interface.borrow_mut().config())
+            .map(|_| interface::Display::config())
     }
 
     #[cfg(feature = "ui")]
@@ -2035,9 +2046,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         game.sync_touch_bindings();
         let draft = game.screen.interface.borrow();
         let groups = &draft.draft;
-        let modal = groups
-            .iter()
-            .any(|group| group.place == crate::frame::ui::Place::Modal);
+        let modal = groups.iter().any(|group| group.place.exclusive());
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
             .flatten();

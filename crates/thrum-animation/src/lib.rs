@@ -232,7 +232,7 @@ impl Locomotion {
         }
         let joints = skeleton.joints();
         let root = Quat::from_array(joints[0].rest.rotation).normalize();
-        let forward = root * Vec3::X;
+        let forward = set.forward().map_or(root * Vec3::X, Vec3::from);
         let forward = Vec3::new(forward.x, 0.0, forward.z).normalize_or(Vec3::X);
         let mut locomotion = Self {
             set,

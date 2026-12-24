@@ -5,8 +5,8 @@ use std::fs;
 
 use thrum_asset::{AssetStore, Profile};
 use thrum_asset_gpu::{
-    CookedConfig, InstanceClip, InstanceLook, InstancePose, InstancedModel, ModelInstance,
-    ModelInstances,
+    CookedConfig, InstanceClip, InstanceClips, InstanceLook, InstancePose, InstancedModel,
+    ModelInstance, ModelInstances,
 };
 use thrum_cook::demo::{Keys, ModelWriter, Node, Part};
 use thrum_cook::{CookConfig, Cooker, Durability, Quality};
@@ -49,6 +49,7 @@ fn copy(at: [f32; 3], look: InstanceLook, pose: Option<InstancePose>) -> ModelIn
         transform: glam::Mat4::from_translation(at.into()).to_cols_array_2d(),
         look,
         pose,
+        normals: None,
         casts_shadows: true,
     }
 }
@@ -108,6 +109,7 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
     let list = ModelInstances::new(vec![InstancedModel {
         name: "gate".into(),
         clips: vec!["Open".into(), "Away".into()],
+        walks: false,
     }]);
     let mut config = CookedConfig::new(store.root().to_path_buf(), Vec::new());
     config.instances = Some(list.clone());
@@ -137,26 +139,56 @@ fn a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once() {
         metalness: 0.0,
         glow: [0.0; 3],
     };
-    let pose = InstancePose {
+    let open = InstanceClips {
         to: at(0, 1.0),
         from: None,
         blend: 1.0,
     };
+    let pose = InstancePose::Clips(open);
     assert_eq!(
         seen(vec![copy(here, paint, Some(pose))]),
         ["blue", "none", "blue"],
         "paint covers a model that a clip moves"
     );
     // Half way from the door below to the door above, it is where it rests.
-    let middle = InstancePose {
+    let middle = InstanceClips {
         from: Some(at(1, 0.0)),
         blend: 0.5,
-        ..pose
+        ..open
     };
     assert_eq!(
-        seen(vec![copy(here, OWN, Some(middle))]),
+        seen(vec![copy(here, OWN, Some(InstancePose::Clips(middle)))]),
         ["green", "red", "none"]
     );
+    // The skeleton is the model's origin and the door, and the caller puts the door up.
+    let joints = [here, OPEN].map(|place| glam::Mat4::from_translation(place.into()));
+    let joints = joints.map(|joint| joint.to_cols_array_2d()).to_vec();
+    let posed = copy(here, OWN, Some(InstancePose::Joints(0)));
+    list.show_posed(vec![posed], joints.clone());
+    let picture = models.picture(here, 14.0);
+    assert_eq!(
+        [post, SHUT, OPEN].map(|point| hue(&picture, point)),
+        ["green", "none", "red"]
+    );
+    // Without all its joints a copy is drawn at rest.
+    list.show_posed(vec![posed], joints[..1].to_vec());
+    let picture = models.picture(here, 14.0);
+    assert_eq!(hue(&picture, SHUT), "red");
+
+    // Squeezed flat towards the camera, a copy is lit as the basis it is given says: as before with
+    // its own, and otherwise with one that turns its faces from the Sun.
+    let mut lit = |normals: glam::Mat3| {
+        let flat = glam::Mat4::from_scale(glam::Vec3::new(1.0, 1.0, 0.01));
+        list.show(vec![ModelInstance {
+            transform: flat.to_cols_array_2d(),
+            normals: Some(normals.to_cols_array_2d()),
+            ..copy(here, OWN, None)
+        }]);
+        models.picture([0.0; 3], 14.0).at(post)[1]
+    };
+    let own = lit(glam::Mat3::IDENTITY);
+    let away = lit(glam::Mat3::from_rotation_x(1.2));
+    assert!(own > 1.5 * away, "{own} and {away}");
 
     let crowd = (0..1000_u16).map(|index| ModelInstance {
         key: index.into(),

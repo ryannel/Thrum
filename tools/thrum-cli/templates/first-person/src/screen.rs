@@ -1,10 +1,10 @@
-//! What one player sees and hears: the eyes, the light, the display and the sounds.
+//! What one player sees and hears: the eyes, the hand, the light, the display and the sounds.
 
 use thrum::prelude::*;
 
 use crate::{
     art,
-    rules::{EYES, Evening, HANGING, Heard, REST, STONE, Walk},
+    rules::{EYES, Evening, HANGING, Heard, Lighter, REST, STONE, Walk},
 };
 
 /// How high the Sun is before a lantern burns, and once they all do.
@@ -20,9 +20,38 @@ pub fn cloister(scene: &mut Scene) {
             .height(EYES.f32())
             .fov(70.0),
     );
+    scene.each_frame(hold);
     scene.each_frame(nightfall);
     scene.each_frame(display);
     scene.each_frame(sounds);
+}
+
+/// Show the player's own lighter in the hand. A throw makes it jump, and the view with it.
+fn hold(
+    me: Me,
+    lighters: Query<(Entity, &Lighter)>,
+    heard: Events<Heard>,
+    mut shown: Shown<Model>,
+    mut camera: Screen<Camera3d>,
+) {
+    for (entity, _) in lighters
+        .iter()
+        .filter(|(_, lighter)| lighter.owner == me.player())
+    {
+        shown
+            .of(entity)
+            .hold_at([0.17, -0.2, -0.45])
+            .turn([3.0, 4.0, 0.0]);
+    }
+    for heard in heard.read() {
+        let Heard::Throw { by } = heard else { continue };
+        for (entity, _) in lighters.iter().filter(|(_, lighter)| lighter.owner == *by) {
+            shown.of(entity).kick(Kick::back(0.06).up(9.0));
+        }
+        if *by == me.player() {
+            camera.kick(Kick::up(0.7).side_between(-0.3, 0.3));
+        }
+    }
 }
 
 /// Night falls a little with every lantern.
@@ -36,7 +65,7 @@ fn display(mut ui: Ui, evening: Res<Evening>, frame: Frame) {
     let plain = Style::new().align(Align::Center).panel(Panel::None);
     if let Some(done) = evening.done {
         ui.top_center(|ui| {
-            ui.title("All alight");
+            ui.banner("All alight");
             ui.time(done.num().f32());
         });
         if frame.in_scene() > (done + REST).num().f32() {
@@ -54,7 +83,7 @@ fn display(mut ui: Ui, evening: Res<Evening>, frame: Frame) {
 fn sounds(heard: Events<Heard>, mut audio: Audio) {
     for heard in heard.read() {
         match heard {
-            Heard::Throw => audio
+            Heard::Throw { .. } => audio
                 .play(art::sounds::THROW)
                 .pitch_between(0.9, 1.1)
                 .volume(0.4),

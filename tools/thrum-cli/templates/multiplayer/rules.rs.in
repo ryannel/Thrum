@@ -273,7 +273,7 @@ fn take_upgrades(
         let Some(entity) = players.character(answer.player) else { continue };
         let Some((hero, health)) = heroes.get_mut(entity) else { continue };
         match answer.choice {
-            Upgrade::FasterFire => hero.interval = hero.interval * num(0.85),
+            Upgrade::FasterFire => hero.interval *= num(0.85),
             Upgrade::MoreDamage => hero.damage += 1,
             Upgrade::Heal => health.0 = 100,
         }

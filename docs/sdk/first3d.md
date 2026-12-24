@@ -6,7 +6,7 @@ steps and touch the lamp at the top. Two templates start further on, with sounds
 | Template | What it is |
 |---|---|
 | `thrum new island --template 3d` | Seen from behind: climb an island, gather its embers and light the beacon. |
-| `thrum new cloister --template first-person` | Seen through the eyes: throw sparks to light the lanterns of a courtyard. |
+| `thrum new cloister --template first-person` | Seen through the eyes, with a lighter in the hand: throw sparks to light the lanterns of a courtyard. |
 
 ## The whole game
 
@@ -140,7 +140,8 @@ looks along `look`: up is ahead. It has no height in it, so looking down does no
 `move_shape` slides along walls, climbs steps and stands on slopes. Keep what `slide` leaves of the velocity,
 or a fall goes on growing under a character who stands.
 
-To turn a body the way it goes, ease its rotation toward `Rot3::facing(way)` whenever `way` is not zero:
+To put a person in place of the capsule, give the walker a [`Figure`](figures.md), and call `at.face(way)`
+instead of what follows: the figure turns by itself. To turn any other body the way it goes, ease its rotation toward `Rot3::facing(way)` whenever `way` is not zero:
 
 ```rust
 use thrum::prelude::*;

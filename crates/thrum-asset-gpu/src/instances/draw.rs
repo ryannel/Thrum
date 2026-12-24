@@ -16,8 +16,8 @@ use thrum_render::contribution::{
 use thrum_render::runtime::{DeviceSite, PipelineInput, RenderPipeline};
 
 use super::{
-    BoundInstances, Camera, InstanceClip, InstanceLook, InstancePose, InstanceStats, ModelInstance,
-    ModelInstances, Shared, Stage,
+    BoundInstances, Camera, InstanceClip, InstanceClips, InstanceLook, InstancePose, InstanceStats,
+    ModelInstances, Picture, Shared, Stage,
 };
 use crate::MeshPlacement;
 use crate::draw::Pipelines;
@@ -292,6 +292,17 @@ impl Stage for Arc<Opened> {
             };
             kind.models.prepare(&shape.wears[0].parts);
         }
+        let gaits = shapes
+            .iter()
+            .map(|[_, moving]| match &moving.as_ref()?.geometry {
+                Geometry::Moving(resident) => resident.locomotion.clone(),
+                Geometry::Still(_) => None,
+            });
+        *list
+            .shared
+            .gaits
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = gaits.collect();
         Box::new(Bound {
             opened: Arc::clone(self),
             shared: Arc::clone(&list.shared),
@@ -335,6 +346,8 @@ struct Copied {
     bounds: ShadowBounds,
     main: bool,
     casts: bool,
+    /// Other surfaces' rays meet it.
+    traced: bool,
 }
 
 impl Wear {
@@ -435,6 +448,15 @@ struct Was {
 struct Seen {
     copies: HashMap<u64, Was>,
     poses: Vec<Row>,
+    /// Distinct poses among them.
+    sampled: usize,
+}
+
+/// What poses one copy: its model's clips, or the joints given with the list.
+#[derive(Clone, Copy)]
+enum Posed<'a> {
+    Clips(InstanceClips),
+    Joints(&'a [[[f32; 4]; 4]]),
 }
 
 type PoseKey = (usize, [u32; 3], Option<[u32; 3]>, u32);
@@ -449,6 +471,8 @@ struct State {
     now: Seen,
     before: Seen,
     data: Vec<Row>,
+    /// Three rows for each copy whose surfaces face another way than its transform turns them.
+    facing: Vec<Row>,
     entries: Vec<u32>,
     posed: HashMap<PoseKey, u32>,
     global: Vec<Mat4>,
@@ -515,6 +539,7 @@ impl State {
             now: Seen::default(),
             before: Seen::default(),
             data: Vec::new(),
+            facing: Vec::new(),
             entries: Vec::new(),
             posed: HashMap::new(),
             global: Vec::new(),
@@ -533,16 +558,13 @@ impl State {
     }
 
     /// Lay out every copy that something in the frame can see.
-    fn collect(
-        &mut self,
-        list: &[ModelInstance],
-        frame: &ContributionFrame,
-        views: &[SecondaryViewFrame],
-    ) {
+    fn collect(&mut self, list: &Picture, frame: &ContributionFrame, views: &[SecondaryViewFrame]) {
         self.data.clear();
+        self.facing.clear();
         self.posed.clear();
         self.now.copies.clear();
         self.now.poses.clear();
+        self.now.sampled = 0;
         self.bounds = None;
         self.stats = InstanceStats::default();
         for shape in self.shapes.iter_mut().flatten().flatten() {
@@ -557,12 +579,20 @@ impl State {
             .iter()
             .map(|view| Frustum::new(view.record.view_proj))
             .collect();
-        for copy in list {
+        for copy in &list.copies {
             let Some(shapes) = self.shapes.get_mut(copy.model) else {
                 continue;
             };
             let transform = Mat4::from_cols_array_2d(&copy.transform);
-            let posed = copy.pose.filter(|_| shapes[1].is_some());
+            let posed = copy.pose.and_then(|pose| {
+                let moving = shapes[1].as_ref()?;
+                Some(match pose {
+                    InstancePose::Clips(clips) => Posed::Clips(clips),
+                    InstancePose::Joints(first) => {
+                        Posed::Joints(moving.geometry.joints(&list.joints, first)?)
+                    }
+                })
+            });
             let Some(shape) = &mut shapes[usize::from(posed.is_some())] else {
                 continue;
             };
@@ -604,7 +634,7 @@ impl State {
                         [&mut self.global, &mut self.palette],
                         resident,
                         copy.model,
-                        pose,
+                        &pose,
                     ));
                 }
                 let old = self.before.copies.get(&copy.key).filter(|old| {
@@ -619,9 +649,16 @@ impl State {
                 });
                 let painted = matches!(copy.look, InstanceLook::Painted { .. });
                 let wear = &mut shape.wears[usize::from(painted)];
+                // One more than its place among the rows of normals, or zero for none.
+                let facing = copy.normals.map_or(0, |normals| {
+                    let [x, y, z] = normals.map(|axis| Vec3::from_array(axis).extend(0.0));
+                    let turned = Mat4::from_cols(x, y, z, Vec4::W);
+                    self.facing.extend(rows(turned));
+                    u32::try_from(self.facing.len() / 3).unwrap_or(0)
+                });
                 let options = [
                     wear.look(copy.look),
-                    u32::from(old.is_some()),
+                    facing << 1 | u32::from(old.is_some()),
                     was.stood.row(),
                     old.map_or(0, |old| old.stood.row()),
                 ];
@@ -630,6 +667,7 @@ impl State {
                     bounds,
                     main: in_main,
                     casts,
+                    traced: copy.casts_shadows,
                 });
                 self.data.extend(was.transform);
                 self.data
@@ -638,18 +676,21 @@ impl State {
             }
             self.now.copies.insert(copy.key, was);
         }
-        self.stats.poses = self.posed.len();
+        self.stats.poses = self.now.sampled;
         // The poses follow the copies, those of the last frame after this frame's.
         let copies = self.data.len();
         let first = u32::try_from(copies).unwrap_or(u32::MAX);
         let second = first + u32::try_from(self.now.poses.len()).unwrap_or(0);
+        let third = second + u32::try_from(self.before.poses.len()).unwrap_or(0);
         for options in self.data.iter_mut().skip(COPY_ROWS - 1).step_by(COPY_ROWS) {
             let [look, moved, now, before] = options.map(f32::to_bits);
-            let placed = [look, moved, first + now, second + before];
+            let facing = (moved >> 1).checked_sub(1).map_or(0, |at| third + at * 3);
+            let placed = [look, facing << 1 | moved & 1, first + now, second + before];
             *options = placed.map(f32::from_bits);
         }
         self.data.extend_from_slice(&self.now.poses);
         self.data.extend_from_slice(&self.before.poses);
+        self.data.extend_from_slice(&self.facing);
     }
 
     /// Write one list of rows for each pass.
@@ -699,9 +740,24 @@ impl Seen {
         [global, palette]: [&mut Vec<Mat4>; 2],
         resident: &Resident,
         model: usize,
-        pose: InstancePose,
+        pose: &Posed<'_>,
     ) -> u32 {
         let product = &resident.product;
+        let pose = match pose {
+            Posed::Clips(clips) => clips,
+            Posed::Joints(joints) => {
+                let first = self.poses.len();
+                let bones = joints.iter().zip(product.skeleton().joints());
+                self.poses.extend(bones.flat_map(|(joint, bone)| {
+                    rows(
+                        Mat4::from_cols_array_2d(joint)
+                            * Mat4::from_cols_array_2d(&bone.inverse_bind),
+                    )
+                }));
+                self.sampled += 1;
+                return u32::try_from(first).unwrap_or(0);
+            }
+        };
         let clips = product.clips();
         let moment = |of: InstanceClip| {
             let clip = of.clip.min(clips.len() - 1);
@@ -746,12 +802,24 @@ impl Seen {
             self.poses
                 .extend(palette.iter().flat_map(|joint| rows(*joint)));
             debug_assert_eq!((self.poses.len() - first) % JOINT_ROWS, 0);
+            self.sampled += 1;
             u32::try_from(first).unwrap_or(0)
         })
     }
 }
 
 impl Geometry {
+    /// The joints of a skin from the `first` on, or `None` when they are not all there and finite.
+    fn joints<'a>(&self, joints: &'a [[[f32; 4]; 4]], first: usize) -> Option<&'a [[[f32; 4]; 4]]> {
+        let Self::Moving(resident) = self else {
+            return None;
+        };
+        let count = resident.product.skeleton().joints().len();
+        let joints = joints.get(first..first.checked_add(count)?)?;
+        let finite = joints.iter().flatten().flatten().all(|x| x.is_finite());
+        finite.then_some(joints)
+    }
+
     /// The box a copy fills, whatever its pose.
     fn bounds(&self, transform: Mat4) -> Option<(Vec3, Vec3)> {
         match self {
@@ -932,7 +1000,7 @@ impl BoundInstances for Bound {
             };
             let Some(ray) = &mesh.ray_mesh else { continue };
             let colour = crate::draw::model::reflection_colour(&neutral, &shape.model);
-            for copy in &wear.copies {
+            for copy in wear.copies.iter().filter(|copy| copy.traced) {
                 let row = copy.row as usize;
                 let transform = std::array::from_fn(|at| state.data[row + at / 4][at % 4]);
                 instances.offer_reflected(

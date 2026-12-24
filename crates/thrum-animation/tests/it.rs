@@ -2,6 +2,7 @@
 
 mod activity;
 mod admission;
+mod air;
 mod face_eval;
 mod footing;
 mod ground;

@@ -18,6 +18,34 @@ pub(super) fn configure(cargo: &Cargo<'_>, build: &mut Command, web: bool) {
     }
 }
 
+/// Cargo options that optimise what a trial runs, which is the game's rules and the engine's world,
+/// and nothing that draws. They make a play about eight times faster (M3 Max, 24 December 2026).
+/// Debug assertions and overflow checks stay, so a play breaks where the running game would.
+pub(crate) fn for_trials(cargo: &Cargo<'_>) -> Result<Vec<String>> {
+    let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
+    let world = [
+        "thrum-core",
+        "thrum-sim2d",
+        "thrum-sim3d",
+        "thrum-dynamics3d",
+        "glam",
+    ];
+    let world = world
+        .into_iter()
+        .filter_map(|name| source::resolved_dependency(cargo.metadata, sdk, |p| p["name"] == name));
+    let rules = cargo.rules_package()?.map(|(_, package)| package);
+    let tuned = world.chain([sdk, cargo.game]).chain(rules);
+    let ids = tuned.filter_map(|package| package["id"].as_str());
+    Ok(ids
+        .flat_map(|id| {
+            [
+                "--config".to_owned(),
+                format!("profile.dev.package.{id:?}.opt-level=2"),
+            ]
+        })
+        .collect())
+}
+
 fn settings<'a>(info: &'a Value, sdk: &'a Value, web: bool) -> Vec<(&'a str, &'static str)> {
     let mut settings = Vec::new();
     let dependency =
@@ -61,7 +89,7 @@ fn settings<'a>(info: &'a Value, sdk: &'a Value, web: bool) -> Vec<(&'a str, &'s
 // Cargo rejects two differently qualified profile overrides for one
 // package before invoking rustc. An existing builder profile takes priority.
 // Never retry a game diagnostic or the handoff to an active game.
-pub(super) fn build<T>(mut compile: impl FnMut(bool) -> Result<T>) -> Result<T> {
+pub(crate) fn build<T>(mut compile: impl FnMut(bool) -> Result<T>) -> Result<T> {
     match compile(true) {
         Err(why) if profile_conflict(&why.to_string()) => compile(false),
         result => result,

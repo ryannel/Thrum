@@ -16,6 +16,9 @@ pub(super) struct SceneView {
     pub(super) shader: Option<crate::ShaderAsset>,
     pub(super) camera: crate::Camera2d,
     pub(super) camera3d: Option<crate::Camera3d>,
+    /// Whether the scene names its `Camera3d` or a frame function aims it. A 3D game shows any
+    /// other scene over the sky.
+    pub(super) aimed: bool,
     pub(super) sky: crate::Sky,
     pub(super) ground: Option<crate::Ground>,
     pub(super) acoustics: crate::Acoustics,
@@ -43,7 +46,9 @@ impl SceneView {
             screen.set_value(self.acoustics.clone());
         }
         screen.speaker.get_mut().drop_travelling();
-        screen.looks.get_mut().particles = None;
+        let looks = screen.looks.get_mut();
+        looks.particles = None;
+        looks.models.still();
         // A shader's values are this screen's, and a scene entered again starts at zero.
         if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {
             screen.set_value(crate::ShaderInputs::default());
@@ -61,6 +66,23 @@ impl TestGame {
     /// Whether this game's scenes show a 3D world.
     pub(super) fn is_3d(&self) -> bool {
         self.views.iter().any(|view| view.camera3d.is_some())
+    }
+
+    /// The 3D camera the last picture was drawn through, in a scene that has one.
+    #[cfg(all(feature = "play", feature = "dev"))]
+    pub(super) fn seen_solid(&self) -> Option<crate::dev::costs::Seen> {
+        let state = &self.authority.state;
+        self.views[state.scene].camera3d?;
+        let view = self
+            .screen
+            .view3d
+            .filter(|_| self.shown_scene == Some(state.scene_entry))?;
+        Some(crate::dev::costs::Seen::Solid {
+            eye: view.eye,
+            forward: view.forward(),
+            up: view.up(),
+            fov: view.fov,
+        })
     }
 
     pub(super) fn sync_input_state(&mut self) {
@@ -496,6 +518,7 @@ impl TestGame {
         screen.draw(
             &mut self.frames[frame_scene],
             state,
+            self.authority.program.names(),
             self.frames_events.as_ref().unwrap_or(&empty),
             committed,
             frame,
@@ -536,10 +559,10 @@ impl TestGame {
             &self.effects,
         );
         report_sprite_limit(&mut self.screen, self.hosted);
-        if space {
-            report_flat_drawing(&mut self.screen, self.hosted);
-        }
         self.screen.drawn_alpha = Some(alpha);
+        #[cfg(feature = "play")]
+        self.draw_figures(&page, alpha, tick.dt().float(), effective_viewport);
+        let state = &self.authority.state;
         finish_sound(
             &mut self.screen,
             state,
@@ -555,6 +578,7 @@ impl TestGame {
         if !self.hosted {
             self.gather_sprite_poses(&page, alpha);
         }
+        self.tell_idle();
         let saves = std::mem::take(self.screen.save_requests.get_mut());
         self.save_committed_requests(saves);
         #[cfg(feature = "multiplayer")]
@@ -1500,6 +1524,58 @@ impl TestScreen<'_> {
             })
     }
 
+    /// The texts of the current interface that a player could not read in a picture of `size`
+    /// output pixels on a display with `density` pixels to a point: with a part outside the
+    /// picture or under something else. A line wraps, a group moves and a crowded screen is set
+    /// smaller first, so a text is only here when the screen says far too much at once. A game
+    /// with touch buttons is held to a screen that shows them. Hold every screen of a game to this
+    /// on the displays it is played on.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene, Ui};
+    /// fn hint(mut ui: Ui) {
+    ///     ui.bottom_center(|ui| { ui.text("Roll with WASD to the chequered flag"); });
+    /// }
+    /// let mut game = Game::new("Room")
+    ///     .scene(|scene: &mut Scene| { scene.each_frame(hint); })
+    ///     .test()?;
+    /// for (size, density) in [([960, 540], 1.0), ([3840, 2160], 2.0), ([1170, 2532], 3.0)] {
+    ///     assert!(game.screen().cut_text(size, density)?.is_empty());
+    /// }
+    /// # thrum::Result::Ok(())
+    /// ```
+    ///
+    /// # Errors
+    /// Reports a density that is not a positive number, a frame function that fails, or a theme
+    /// whose font cannot be read.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub fn cut_text(&mut self, size: [u32; 2], density: f64) -> Result<Vec<String>> {
+        use super::play::hosted::interface::{Display, whole_density};
+        if !(density.is_finite() && density > 0.0) {
+            return Err(crate::Error::invalid(
+                "density",
+                "expected a positive number",
+            ));
+        }
+        self.observe_interface()?;
+        self.0.sync_touch_bindings();
+        let interface = self.0.screen.interface.borrow();
+        let groups = &interface.submitted;
+        let modal = groups.iter().any(|group| group.place.exclusive());
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a picture's points fit the touch controls' f32"
+        )]
+        let points = size.map(|side| (f64::from(side) / f64::from(whole_density(density))) as f32);
+        let touch = (!modal)
+            .then(|| self.0.screen.input.touch.buttons_on(points))
+            .flatten();
+        Display::cut_text(&self.0.theme, (size, density), groups, touch.as_ref())
+    }
+
     /// Each text, title and control's label in the current picture, with the look it is drawn in,
     /// in the order they are painted: what is described later is painted over what is described
     /// earlier, and a modal over everything else. After an explicit discard, this reads the last
@@ -1509,30 +1585,34 @@ impl TestScreen<'_> {
     /// fn faded(screen: &mut thrum::TestScreen) -> bool { screen.texts().iter().any(|text| text.alpha < 1.0) }
     /// ```
     pub fn texts(&mut self) -> Vec<crate::ShownText> {
-        use crate::frame::ui::{Element, Look, Place};
+        use crate::frame::ui::{Element, Look};
         if self.observe_interface().is_err() {
             return Vec::new();
         }
+        let theme = &self.0.theme;
         let interface = self.0.screen.interface.borrow();
         let groups = interface.submitted.iter();
         let painted = groups
             .clone()
-            .filter(|group| group.place != Place::Modal)
-            .chain(groups.filter(|group| group.place == Place::Modal));
+            .filter(|group| !group.place.exclusive())
+            .chain(groups.filter(|group| group.place.exclusive()));
         painted
-            .flat_map(|group| &group.elements)
-            .filter_map(|element| match element {
-                Element::Text(text, title, style) => Some(crate::ShownText::new(
+            .flat_map(|group| {
+                let setting = group.setting(theme);
+                group.elements.iter().map(move |element| (element, setting))
+            })
+            .filter_map(|(element, setting)| match element {
+                Element::Text(text, rank, style) => Some(crate::ShownText::new(
                     text,
-                    *title,
+                    rank.heading(),
                     false,
-                    &Look::of(style.as_ref(), *title),
+                    &Look::of(style.as_ref(), *rank, setting),
                 )),
                 Element::Control(control) => Some(crate::ShownText::new(
                     &control.label,
                     false,
                     true,
-                    &Look::of(None, false),
+                    &Look::label(theme),
                 )),
                 Element::Bar(_) | Element::Prompt(_) => None,
             })
@@ -1557,8 +1637,8 @@ impl TestScreen<'_> {
             .iter()
             .flat_map(|group| {
                 group.elements.iter().map(move |element| match element {
-                    Element::Text(text, title, _) => {
-                        format!("{:?} text {text:?} {title}", group.place)
+                    Element::Text(text, rank, _) => {
+                        format!("{:?} text {text:?} {rank:?}", group.place)
                     }
                     other => format!("{:?} {other:?}", group.place),
                 })
@@ -1747,10 +1827,6 @@ impl TestGame {
     }
 
     /// Where the world's entities stand in a picture of `page`, on this screen.
-    #[cfg_attr(
-        not(feature = "play"),
-        expect(dead_code, reason = "a windowless picture asks its screen")
-    )]
     pub(super) fn standing<'a>(
         &'a self,
         page: &'a thrum_core::sim::PublicationPage,
@@ -1836,6 +1912,12 @@ fn finish_sound(
         hosted,
     };
     let mut speaker = screen.speaker.borrow_mut();
+    if deep {
+        // What the player holds is nearer than any wall.
+        let held: Vec<_> = looks.models.held().collect();
+        let carried = showing.standing.carried_by(held.iter().copied());
+        speaker.in_hand(held.into_iter().chain(carried));
+    }
     speaker.finish(state, page, &stands, &music, around);
     for line in speaker.take_notices() {
         if hosted {
@@ -1843,25 +1925,6 @@ fn finish_sound(
         }
         screen.diagnostics.push(line);
     }
-}
-
-/// Say once that a 3D scene shows none of what `Draw2d` drew.
-#[expect(
-    clippy::print_stderr,
-    reason = "publish the game-maker diagnostic in the hosted game"
-)]
-fn report_flat_drawing(screen: &mut crate::frame::ScreenState, hosted: bool) {
-    const SAID: &str = "Draw2d: this is a 3D scene, which shows no 2D drawing. Give an entity a Model, or put it on the screen with Ui.";
-    let looks = screen.looks.get_mut();
-    let drew =
-        !looks.sprites.is_empty() || !looks.bursts.is_empty() || !looks.shapes.settled.is_empty();
-    if !drew || !screen.said_once.insert(SAID) {
-        return;
-    }
-    if hosted {
-        eprintln!("{SAID}");
-    }
-    screen.diagnostics.push(SAID.to_owned());
 }
 
 #[expect(

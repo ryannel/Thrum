@@ -1,7 +1,7 @@
 //! What one picture shows of each entity's model, for the host's rows and for a test's readings.
 use crate::{
-    Entity, Model, Pose3d, TestGame, Transform3d,
-    frame::{model::PlayedPose, standing::Showing},
+    Entity, Model, Pose3d, Spot3d, TestGame, Transform3d,
+    frame::{held::Shrink, model::PlayedPose, standing::Showing},
 };
 use thrum_core::Handle;
 
@@ -13,6 +13,8 @@ pub(super) struct ShownAs {
     /// The scale on each of the model's own axes, the entity's own scale included.
     pub(super) scale: [f32; 3],
     pub(super) hidden: bool,
+    /// How a model in the player's hand is drawn from that pose.
+    pub(super) held: Option<Shrink>,
     /// The clips an asset's model shows, or `None` at rest.
     pub(super) played: Option<PlayedPose>,
 }
@@ -33,6 +35,7 @@ impl TestGame {
             pose: stood.pose,
             scale: stood.scale,
             hidden: stood.hidden,
+            held: showing.shrink(stood.held),
         })
     }
 
@@ -116,6 +119,30 @@ impl super::TestScreen<'_> {
         (!shown.hidden).then_some(shown.pose)
     }
 
+    /// Read where the last picture had a spot, or `None` for one on an entity that never stood in
+    /// 3D or is long gone.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Range")
+    ///     .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
+    ///     .test()
+    ///     .unwrap();
+    /// let gun = game.spawn((Transform3d::at(2, 1, 0), Model::cuboid(0.1, 0.1, 0.6))).unwrap();
+    /// game.step().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// let muzzle = Spot3d::on(gun, [0.0, 0.0, -0.5]);
+    /// assert_eq!(game.screen().spot(muzzle), Some([2.0, 1.0, -0.5]));
+    /// ```
+    pub fn spot(&self, spot: impl Into<Spot3d>) -> Option<[f32; 3]> {
+        let page = self.0.runtime.latest()?;
+        let looks = self.0.screen.looks.borrow();
+        let alpha = self.0.screen.drawn_alpha?;
+        let showing = self.0.standing(&page).showing(alpha, Some(&looks));
+        let spotted = showing.spot(spot.into(), self.0.frames_events.as_ref())?;
+        Some(spotted.at)
+    }
+
     /// Read the running 3D camera as the last picture left it.
     ///
     /// ```
@@ -155,6 +182,15 @@ mod tests {
         }
     }
 
+    #[derive(Resource, Default)]
+    struct Doomed(Option<Entity>);
+
+    fn burst(mut doomed: ResMut<'_, Doomed>, mut entities: Entities<'_>) {
+        if let Some(entity) = doomed.0.take() {
+            entities.despawn(entity);
+        }
+    }
+
     #[expect(
         clippy::needless_pass_by_value,
         reason = "the SDK lends frame parameters by value"
@@ -181,8 +217,10 @@ mod tests {
             .local_settings::<Dress>()
             .scene(|scene: &mut Scene| {
                 scene.camera(Camera3d::default());
-                scene.rules(drive);
+                scene.resource(Doomed::default());
+                scene.rules((drive, burst));
                 scene.each_frame(dress);
+                scene.each_frame(|_: Events<'_, CharacterSpawned>| ());
             })
             .test()?;
         let facing = Transform3d::at(10, 0, 0)
@@ -246,6 +284,32 @@ mod tests {
             assert!((-0.001..=1.001).contains(&x), "{x} at {alpha}");
             assert!(close([1.0, y, z], [1.0, 5.0, 0.0]), "{y} {z} at {alpha}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn a_spot_is_a_point_of_the_model_as_it_is_shown_and_stays_where_a_gone_one_stood() -> Result {
+        let (mut game, hull, turret) = yard()?;
+        game.run(move |mut entities: Entities<'_>| {
+            let mount = Transform3d::at(0, 1, -1);
+            entities.attach(turret).to(hull).keep_local(mount);
+        })?;
+        game.screen().edit_setting("dress.lift", 3.0)?;
+        picture(&mut game, 1.0)?;
+        let at =
+            |game: &mut TestGame, entity| game.screen().spot(Spot3d::on(entity, [0.5, 0.0, -1.0]));
+        // The tank faces -x at twice its size, so its own right is -z.
+        let spot = at(&mut game, hull).expect("a hull");
+        assert!(close(spot, [9.0, 3.0, -1.0]), "{spot:?}");
+        game.set_resource(Doomed(Some(hull)))?;
+        // The drive rule moves it first, and nothing dresses what is gone.
+        picture(&mut game, 1.0)?;
+        let gone = at(&mut game, hull).expect("where it stood");
+        assert!(close(gone, [10.0, 0.0, -1.0]), "{gone:?}");
+        let part = at(&mut game, turret).expect("where its part stood");
+        assert!(close(part, [8.0, 2.0, -1.0]), "{part:?}");
+        game.step_for(seconds(1.1))?;
+        assert_eq!(at(&mut game, hull), None, "no event can name it now");
         Ok(())
     }
 }

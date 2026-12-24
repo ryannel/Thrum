@@ -516,6 +516,22 @@ impl TouchState {
             .map(|b| b.center)
     }
 
+    /// The buttons as a touch screen of this many points shows them, whatever this one does.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn buttons_on(&self, viewport: [f32; 2]) -> Option<TouchOverlay> {
+        let mut other = Self {
+            viewport,
+            visible: true,
+            buttons: self.buttons.clone(),
+            ..Self::default()
+        };
+        other.layout_buttons();
+        other.overlay()
+    }
+
     #[cfg(feature = "ui")]
     pub(crate) fn overlay(&self) -> Option<TouchOverlay> {
         if !self.visible || (self.stick.is_none() && self.buttons.is_empty()) {

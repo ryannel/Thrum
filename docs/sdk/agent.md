@@ -76,12 +76,14 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
+| `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
 | `reload` | Apply saved game code, content, shaders and art in a started solo game. |
 | `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. `costs` adds the replayed picture's cost report. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
-| `log` | Drain coded dev-link errors since the last log read. |
+| `log` | Drain coded dev-link errors since the last log read. For an engine scene, also the saved files it refuses. |
 
 ## See a save in the running game
 
@@ -276,8 +278,7 @@ stopped first. `target` is `offscreen` or
 Its world is read only at the start of the turn. To read another moment,
 restore a frame.
 
-Playback runs at the tick rate it finds written in the game's `src/`, or 60.
-Pass `tick_hz` (`--tick-hz`) if the game works its rate out some other way.
+Playback runs at the tick rate the game itself reports.
 
 Compare two takes at the same offset of their turns:
 
@@ -288,7 +289,8 @@ thrum takes --compare baseline --with lighter --offset 12 --message-format json
 or `takes` `{"operation":"compare","take":"baseline","with":"lighter","offset":12}`.
 Add `fraction` (`--fraction`) for a frame between two ticks. Without it the
 fraction is 1. `paired` is true only when both have that offset and fraction, with the same
-camera, view and picture size. Otherwise `reason` says what differs. Don't
+camera, view and picture size. A 3D camera is the same when it stands in the same place, looks the
+same way and has the same field of view. Otherwise `reason` says what differs. Don't
 present an unpaired answer as a before and after: record the second turn again
 through the first one's camera.
 
@@ -308,8 +310,18 @@ the take. If the rules have changed since, restore refuses before it steps and
 names both rule sets. Check out the source the take was made from to restore it.
 
 The designer sees all of this on the tools page's **Review** tab. It plays,
-pauses and scrubs a turn, puts two paired turns side by side, copies markers
+pauses and scrubs a turn, puts two turns side by side and says whether they are paired, copies markers
 and downloads a turn as a `.zip` of its pictures with a `sequence.json`.
+
+### Find the turn worth looking at
+
+One turn shows one play. To find out what a rule or a number does to most of them, ask `playtest`
+`{"compare":{"feel.jump_speed":[14,16]}}` (`thrum playtest`). It plays a scenario from the game's own
+code over a thousand seeds with no window, and answers with `verdict`, each number's spread, every way a
+play broke and `look_at`: recordings to open with `trace_input`, each with the tick it ends at.
+`verdict.better` names the better value, or is null with the reason in `unsettled`. The same call of
+`playtest` with `{"watch":1}` keeps seed 1 as one take for each value of `compare`.
+[Play it a thousand times](testing.md#play-it-a-thousand-times) shows how to write a scenario.
 
 ### Watch without a comparison
 
@@ -477,6 +489,9 @@ In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
 top, width, height in viewport pixels) for its extracted quad. A transparent
 margin can make the changed pixels occupy less of the screen than the quad.
+In a 3D scene a `model/<entity>` entry has the place and turn of the model and
+the box it has on the screen, and `held` when
+[the player holds it](feel.md#hold-something-in-first-person) in front of the eye.
 `focus` identifies the selected node. `focus_highlight` records the node and
 pixel rectangle of its visible highlight. A touch on the modal scrim can
 hide the highlight while leaving the selection and world unchanged.
@@ -516,7 +531,7 @@ the newer commit named by that picture or an earlier commit.
 
 ## Read what a frame cost
 
-A frame cost report explains one submitted picture of a 2D game in numbers.
+A frame cost report explains one submitted picture in numbers.
 It names the picture's capture `session` and `submission`, and every number
 in it comes from that submission alone, even when several frames finish out
 of order. Call `picture` with the arguments `{"costs": true, "step": 1}`.
@@ -544,7 +559,21 @@ A report has `schema` `thrum.frame_costs/1`, `state` of `ready` or `pending`
 | `gpu` | GPU timestamps, a different clock that is never added to host time. With `state` of `timed`, each pass has its `name`, `category` and `state`: `timed` with `ns` (zero is a real measurement), `not_run`, `unmeasured` (ran without a timer) or `cleared`. `timed_span_ns` runs from the first timed pass's begin to the output's end. A timed pass also has `begin_ns` and `end_ns`, its counters as offsets from the span's start (`ns` is `end_ns - begin_ns`; either may lie outside the span), `alone_ns`, its time in the span with no other timed pass running, and `outside_span_ns`. Passes may overlap (on a Mac's tile-based GPU their times add to more than the span), so `split` cuts the span at those endpoints: `alone_ns`, `shared_ns` with each piece's sharing `passes` in `shared`, and `uncovered_ns` (no timed pass ran) sum to `span_ns`. Shared time belongs to no pass, and time outside the span is in none of the three. A frame with no timed span, or a pass without endpoints, has `split` `unavailable` with a `reason`. Never add pass times to read the frame's GPU time; read the span. Otherwise `state` says why there is no GPU time: `not_requested`, `no_timestamp_queries` (the adapter has none) or `timing_fault`, with a `reason`. |
 | `sprites` | `world_rows` and `frame_rows` accepted, `draws`, `shaded_pixels` beside `output_pixels` (their ratio is the overdraw; `null` with `shaded_pixels_reason` when costs started with `gpu: false`, because the sprite pass measures coverage only in timed frames), rows waiting on a sheet, rows naming a missing frame, rows the interface dropped, and `uploads` in rows and bytes. |
 | `memory` | Each cooked sheet the frame bound, once, by name, with `pages`, `extent`, `format` and logical `bytes`; `sheet_bytes`, their total; and `row_storage_bytes`, the sprite rows' storage at its capacity. These are your game's own 2D content, not a driver or process total. |
-| `inapplicable` | `culling` and each 3D section, with the reason a 2D frame has none. In a 3D game `sprites` is `unavailable` and each 3D pass has its time under `gpu`, by name. |
+| `inapplicable` | What this kind of frame does not count, each with the reason. |
+
+A 3D game's report has the same `host` and `gpu`. Its `sprites` is
+`unavailable`, and these sections say where the frame went:
+
+| Section | What it holds |
+|---|---|
+| `systems` | GPU time by the system that drew: `alone` lists each `system` with the `ns` when nothing else ran, the greatest first, `shared` the time several ran together, `unowned_ns` what no system claimed and `idle_ns` the gaps. They add to `span_ns`. |
+| `culling` | How many instances were `judged`, `drawn` and `culled`. When nothing culls, a `reason`. |
+| `lights` | Lights the frame `left_out` or `clamped`. |
+| `choices` | One row for culling, the Sun's shadows and each part of [the look](light3d.md#the-look): what was `asked`, what was `chosen` and `why` they differ. |
+| `memory` | GPU bytes by owner, the greatest first: `targets`, `lighting`, `cooked models` and so on, each with its `parts`. `device_bytes` is the driver's total and `unowned_bytes` the rest. |
+
+A number that nobody has is `null` or missing beside a `reason`. It is never
+given as zero.
 
 To find what made a frame slow, compare two reports that differ by one change.
 A rule given more work raises that rule's `ns`. Twice the sprites doubles
@@ -556,6 +585,28 @@ From a saved recording, `thrum trace run.thrum-rec --tick 40 --costs
 --message-format json` replays to the tick and adds `costs` for the picture
 of it, and `trace_input` takes `costs: true` for the same report. A replay's
 picture serves no tick of its own, so its rules read as above.
+
+## Ask why a pixel looks as it does
+
+In a 3D game started with `target` of `offscreen`, pause and call `pixel` with
+the arguments `{"x": 480, "y": 400}`, in pixels of the last picture from its top
+left. `says` answers in a sentence. Beside it are the numbers:
+
+- `displayed`: the colour on the screen.
+- `light`: the scene's light at the pixel, in cd/m², before exposure.
+- `exposure`: how the picture turned that light into a colour.
+- `surface`: the depth of the nearest opaque surface, how far away it is and its
+  `world` position. Sky has none, and water and glass in front are not in it.
+- `parts`: the pixel again with one part of the look left out at a time. `effect`
+  says whether the part `darkens`, `brightens` or does `nothing`, which is any
+  change of 2 percent or less. It is `uncertain` when the change is larger and
+  still too close to `drift`, how far the pixel moves with nothing left out. A
+  part the game does not draw has a `reason`.
+- `identity`: that the frame does not keep which object drew the pixel. Compare
+  `world` with your entities' positions to find it.
+
+Every part is drawn until it settles, which can take half a minute. Pass
+`"parts": false` for the rest at once.
 
 ## Dev link messages
 
@@ -571,6 +622,7 @@ list of nested field names.
 | `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, and `lamps`, with `shown`, `left_out` and `most` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
+| `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
 | `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
 | `reload_engine_shaders` | — | On a Mac, reload the engine's own saved shader files. The reply gives `files` and `outcome`, or null when none changed. An error gives `place`: `file`, `line` and `column`. |
