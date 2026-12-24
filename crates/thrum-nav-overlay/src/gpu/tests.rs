@@ -34,14 +34,14 @@ fn the_shader_validates_with_portable_capabilities_and_has_every_entry() {
             }
         }
     }
-    for stage in ["grid", "fill", "line", "marker", "solid"] {
-        for side in ["vertex", "fragment"] {
-            let entry = format!("{stage}_{side}");
-            assert!(
-                module.entry_points.iter().any(|point| point.name == entry),
-                "{entry}"
-            );
-        }
+    let stages = ["grid", "fill", "line", "marker", "solid"];
+    let pairs = stages.map(|stage| [format!("{stage}_vertex"), format!("{stage}_fragment")]);
+    let marks = ["mark_line_fragment", "mark_dot_fragment"].map(String::from);
+    for entry in pairs.into_iter().flatten().chain(marks) {
+        assert!(
+            module.entry_points.iter().any(|point| point.name == entry),
+            "{entry}"
+        );
     }
 }
 

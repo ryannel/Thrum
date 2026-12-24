@@ -30,6 +30,15 @@ struct Drive {
     throttle: Axis,
 }
 
+/// A third game's: what a trigger, a key and a pad's button fill alike.
+#[derive(Actions)]
+struct Pedals {
+    #[bind(Key::W, Pad::RIGHT_TRIGGER)]
+    gas: Pull,
+    #[bind(Key::S, Mouse::RIGHT, Pad::SOUTH)]
+    brake: Pull,
+}
+
 #[derive(LocalActions)]
 struct Menu {
     #[bind(Key::Escape, Pad::START)]
@@ -425,4 +434,48 @@ fn rumble_reaches_a_connected_pad_and_nothing_without_one() -> Result {
     assert_eq!(pulses.len(), 1);
     assert!((pulses[0].strength - 0.6).abs() < 1e-6 && (pulses[0].seconds - 0.15).abs() < 1e-6);
     Ok(())
+}
+
+#[test]
+fn a_pull_goes_as_far_as_its_trigger_and_all_the_way_by_a_key() -> Result {
+    #[derive(Resource, Default)]
+    struct Pulled(Num, Num);
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the engine supplies rule parameters"
+    )]
+    fn feet(pedals: Inputs<'_, Pedals>, mut pulled: ResMut<'_, Pulled>) {
+        let pedals = pedals.of(Player::FIRST);
+        *pulled = Pulled(*pedals.gas, *pedals.brake);
+    }
+    let mut game = Game::new("Pedals")
+        .resource(Pulled::default())
+        .scene(|scene: &mut Scene| scene.rules(feet))
+        .test()?;
+    game.screen().pad_connected(true);
+    let mut feet = |set: &dyn Fn(&mut thrum::TestGame), gas: f32, brake: f32| -> Result {
+        set(&mut game);
+        game.step()?;
+        let pulled = game.resource::<Pulled>()?;
+        assert!(
+            near(pulled.0, gas) && near(pulled.1, brake),
+            "{:?} and {:?}, not {gas} and {brake}",
+            pulled.0,
+            pulled.1
+        );
+        Ok(())
+    };
+    feet(
+        &|game| game.screen().pad_axis(Pad::RIGHT_TRIGGER, 0.4),
+        0.4,
+        0.0,
+    )?;
+    feet(&|game| game.screen().key(Key::W, true), 1.0, 0.0)?;
+    feet(&|game| game.screen().key(Key::W, false), 0.4, 0.0)?;
+    feet(&|game| game.screen().pad_hold(Pad::SOUTH, true), 0.4, 1.0)?;
+    feet(
+        &|game| game.screen().pad_axis(Pad::RIGHT_TRIGGER, 0.0),
+        0.0,
+        1.0,
+    )
 }

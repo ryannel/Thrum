@@ -169,9 +169,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **More game feel in 3D** ([design](next/feel.md)): a lens, a hit stop, empty cases that fly and echo in sound. River Gun
   wrote these by hand. Kicks, things held in first person, smoke, flashes, tracers, trails and bullet holes are built
   ([the book](../sdk/feel.md)).
-- **Vehicles, ropes and falls** ([design](next/joints.md)): ropes, ragdolls, a car and a hover craft that are good to
-  drive, as steady in a replay as the bodies are. Doors, chains, cranes and bridges
-  [are built](../sdk/joints.md).
+- **Craft, ropes and falls** ([design](next/joints.md)): ropes, ragdolls and a hover craft that is good to fly, as steady
+  in a replay as the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody
+  who did not build the car has driven it yet.
 - **Characters with a mind** ([design](next/minds.md)): a guard who looks and listens, a herd that weighs what it wants,
   cover, doors and ladders, in 2D too. In 3D they already [find their own way](../sdk/minds.md), hundreds at once.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,

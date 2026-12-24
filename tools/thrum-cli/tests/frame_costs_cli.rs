@@ -44,7 +44,7 @@ fn the_tool_offers_frame_costs_by_picture_and_by_replay() {
     }
     assert_eq!(
         properties("picture"),
-        ["costs", "gpu", "minds", "side", "step"]
+        ["costs", "gpu", "show", "side", "step"]
     );
     assert!(properties("trace_input").contains(&"costs".to_owned()));
     let trace = thrum_cli::surface()["commands"]["trace"].clone();
