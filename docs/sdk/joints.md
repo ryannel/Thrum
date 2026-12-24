@@ -134,8 +134,8 @@ fn yard(scene: &mut Scene) {
     scene.rules((work, raise, physics3d::step));
 }
 
-fn game() -> Result<Game> {
-    Ok(Game::new("yard").resource(Works::default()).scene("yard", yard))
+pub fn game() -> Game {
+    Game::new("Yard").resource(Works::default()).scene(yard)
 }
 ```
 
@@ -207,7 +207,8 @@ has it is despawned.
 
 `thrum mcp` reads a running game's joints. Its `resource` tool on `PhysicsContacts3d` lists them under `joints`: how many
 hold, and up to 32 of them, the most loaded first, each with its kind, its entity, whom it holds, its load and torque, and
-where it breaks. Its `entity` tool reads one joint's angle or place, speed and what its motor is asked for.
+where it breaks. Its `entity` tool reads one joint's angle or place, its
+speed, its stops, and what its motor gives of the most it has.
 
 A joint cannot be made without two things to hold: a `Body3d` on its own entity or on the one `.of(..)` names, and one on
 the entity `.to(..)` names. The step refuses it with T0252, which names the entity. It refuses an axis of no length, stops

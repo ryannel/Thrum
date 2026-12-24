@@ -4420,14 +4420,44 @@ fn yard(scene: &mut Scene) {
     scene.rules((work, raise, physics3d::step));
 }
 
-fn game() -> Result<Game> {
-    Ok(Game::new("yard").resource(Works::default()).scene("yard", yard))
+pub fn game() -> Game {
+    Game::new("Yard").resource(Works::default()).scene(yard)
 }
 ```
 
 A heavy load does not stretch a chain: thirty links of a kilogram each hold fifty tonnes. Crates on a hinged platform come
-to rest. A `Tether3d` holds and draws nothing, so draw the line yourself, from the jib to the hook, with `draw.line` in a
-[frame function](scenes3d.md). It goes slack when the hook is set down.
+to rest.
+
+A `Tether3d` holds and draws nothing, and it goes slack when the hook is set down. To draw it, stretch a thin model from
+one end to the other, in a rule after the step:
+
+```rust
+use thrum::prelude::*;
+
+/// What a line is drawn between.
+#[derive(Component)]
+struct Cable {
+    jib: Entity,
+    hook: Entity,
+}
+
+fn stretch(mut places: Query<&mut Transform3d>, mut cables: Query<(Entity, &Cable, &mut Model)>) {
+    for (me, cable, model) in &mut cables {
+        let (Some(jib), Some(hook)) = (places.get(cable.jib), places.get(cable.hook)) else {
+            continue;
+        };
+        let top = jib.position + jib.rotation.rotate(vec3(0, 0, -5));
+        let end = hook.position + hook.rotation.rotate(vec3(0, 0.25, 0));
+        *model = Model::cuboid(0.04, 0.04, (end - top).length());
+        if let Some(place) = places.get_mut(me) {
+            place.position = (top + end) / 2;
+            place.rotation = Rot3::facing(end - top);
+        }
+    }
+}
+```
+
+Spawn it once beside the crane: `(Transform3d::at(0, 0, 0), Model::cuboid(0.04, 0.04, 1), Cable { jib, hook })`.
 
 ## Let it break
 
@@ -4463,7 +4493,8 @@ has it is despawned.
 
 `thrum mcp` reads a running game's joints. Its `resource` tool on `PhysicsContacts3d` lists them under `joints`: how many
 hold, and up to 32 of them, the most loaded first, each with its kind, its entity, whom it holds, its load and torque, and
-where it breaks. Its `entity` tool reads one joint's angle or place, speed and what its motor is asked for.
+where it breaks. Its `entity` tool reads one joint's angle or place, its
+speed, its stops, and what its motor gives of the most it has.
 
 A joint cannot be made without two things to hold: a `Body3d` on its own entity or on the one `.of(..)` names, and one on
 the entity `.to(..)` names. The step refuses it with T0252, which names the entity. It refuses an axis of no length, stops
