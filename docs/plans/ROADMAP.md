@@ -18,6 +18,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. It is drawn with the standard look, with lamps and a sky that can be hazy, dusk or night
   ([light a 3D scene](../sdk/light3d.md)).
+- **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
+  installed tool and its book, went from an empty folder to a finished marble course in 36 minutes: rigid bodies, sound,
+  checkpoints, a saved best time and seven tests, on a Mac that other builds kept busy.
 - **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
   glTF model is drawn with its own materials.
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
@@ -42,8 +45,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 | Characters | Skinned models, gaits and held things ([design](next/people.md)) | A walking person in the template, driven by the same move |
 | World | Weather, lakes, rivers, rain and woods as SDK calls ([design](next/world.md)) | `examples/starter` and the river valley are ported and lose their engine code |
 
-A fresh agent with only the installed tool makes a small 3D game from an empty folder. River Gun, which patches the engine
-today, then builds without its patches.
+River Gun, which patches the engine today, then builds without its patches.
 
 Files: `crates/thrum/src/`, `tools/thrum-cli/templates/`, `docs/sdk/`. A design in `docs/plans/next/` is settled and not
 built. Its first part is the book page, which moves to `docs/sdk/` as its slices land, and then the design goes.
@@ -55,7 +57,8 @@ a load of 90, as medians: 3.5 s to a new game's first picture, 0.6 s from a save
 and 0.2 s from a saved look. With 12 more compilers running: 3.9 s, 0.8 to 0.9 s and 0.3 s. The first game on an engine
 revision builds the engine, in 3 to 4 minutes. At a load of 11 a new game takes 2.1 s and a saved rule 0.3 s. At 130 to
 180 they take 5 to 7 s and 0.7 to 1.6 s. For the engine, `./dev quick` takes 26 to 52 s after a one-function renderer edit
-at a load of 31 to 42. The whole of `./dev check` takes 6 minutes with two more builds running, where it took 47.*
+at a load of 31 to 42. The whole of `./dev check` takes 2 to 4 minutes at a load of 17 to 27, where it took 47, and the long
+tests take 7 to 12, where they took 45.*
 
 - **A game:** done for the Mac. New games share one engine build, and a saved rule goes straight to the compiler and loads
   from memory. Chrome still takes the slower path. The first `thrum check` on a revision builds the engine a second time.
@@ -63,8 +66,8 @@ at a load of 31 to 42. The whole of `./dev check` takes 6 minutes with two more 
   builds, an error names its line and the last picture stays
   ([how](CONTENT-LOOP/DESIGN.md#saved-engine-shaders)). The two largest shaders, the starter's lit surfaces and the sea under
   clouds, still take 1.3 s, nearly all of it in Apple's compiler.
-- **An engine change:** done for an edit in one crate. What is left is `./dev check`: hold it under three minutes on a quiet
-  Mac ([what its time goes on](GATE-TIME/DESIGN.md)).
+- **An engine change:** done for the processor's tests ([what their time goes on](GATE-TIME/DESIGN.md)). What is left is the
+  graphics tests a renderer change needs: ten minutes on a busy Mac, and to be halved.
 
 Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step times that `./dev check` prints.
 
@@ -85,10 +88,15 @@ picture within 30 seconds of the download with no engine crate compiled.
 
 ### 4. Let an agent find and drive everything
 
-*Ambition 1.* The answers exist: `thrum describe`, `thrum docs` and refusals that name the field and what it may be. What is
-left is to prove them on somebody new and to mend what stops them.
+*Ambition 1.* `thrum describe`, `thrum docs` and the refusals carried a newcomer through a whole 3D game without a look at
+the engine's source. What got in its way comes next:
 
-Known by: a fresh agent finishes a set task without opening the engine's source.
+- **A mistake is never met with silence.** A phase nobody declared did nothing, and a file model in a level was not drawn.
+- **An agent can press what a player presses:** keys, a pad and the buttons of a menu, off-screen, without sound and without
+  touching the player's own saves.
+- **The interface is fit for a finished game:** text that takes the room it needs, and sizes for a title.
+
+Known by: a second newcomer makes another game and meets none of the faults that the first wrote down.
 
 ### 5. Make a new scene look good with nothing set
 
@@ -111,6 +119,7 @@ Known by: through `thrum mcp` alone, an agent names the pass that holds the most
 
 | Change | What it gives back |
 |---|---|
+| The Sun's shadow maps are drawn again only where something moved. All ten, three of them four times over, are drawn in every picture | Most of a scene's draws, and most of the 640 MB that is 60 to 75% of every 3D scene's graphics memory |
 | Opaque Metal surfaces stop writing a sample mask, which switches off hidden-surface removal | 3.8 ms on the river |
 | The shore film is drawn only where there can be a shore | Up to 5 ms on the river |
 | The cloud trace keeps its refresh stride when there is ground mist | About 70 ms when the river looks up |
