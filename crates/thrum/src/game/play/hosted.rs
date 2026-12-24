@@ -1278,6 +1278,12 @@ pub(super) struct World {
 }
 
 impl World {
+    /// Whether the game stands still because its scene cannot be shown yet.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) const fn opens(&self) -> bool {
+        self.held
+    }
+
     /// Whether a picture taken now would lack something that it should show.
     #[cfg(target_os = "macos")]
     pub(super) fn waits(&self) -> bool {

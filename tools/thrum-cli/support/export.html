@@ -168,9 +168,9 @@ function frame(now) {
     try {
         size();
         if (window.thrumError) throw window.thrumError;
-        if (!window.thrumManual) window.thrum?.frame(now);
-        // The game draws from here, and covers what it still loads itself.
-        if (window.thrum) loading.remove();
+        const drew = !window.thrumManual && window.thrum?.frame(now);
+        // This page's cover stays until the game has drawn its scene.
+        if (window.thrumManual ? window.thrum : drew && !window.thrum.opens()) loading.remove();
         if (!panel && window.thrum) mountPanel(window.thrum).catch(fail);
         panel?.refresh();
         if (document.pointerLockElement === canvas && !window.thrum?.wantsPointer()) {

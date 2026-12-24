@@ -461,6 +461,12 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
     });
     set(&api, "frame", &frame.into_js_value());
     let state = Rc::clone(&page);
+    let opens = Closure::<dyn FnMut() -> bool>::new(move || {
+        // An exported page keeps its own cover until the scene can be shown.
+        state.borrow().shell.host().world().opens()
+    });
+    set(&api, "opens", &opens.into_js_value());
+    let state = Rc::clone(&page);
     let key = Closure::<dyn FnMut(String, bool, f64) -> std::result::Result<bool, JsValue>>::new(
         move |code: String, pressed, now| {
             PageRuntime::key(&mut *state.borrow_mut(), &code, pressed, now)
