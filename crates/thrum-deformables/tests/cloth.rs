@@ -49,14 +49,20 @@ fn wave(turn: Number) -> Number {
 const ACROSS: u32 = 6;
 const DOWN: u32 = 9;
 /// How far apart the points of the sheet are.
-const GAP: f32 = 0.06;
+const GAP: Number = Number::literal(0.06);
+
+fn count(value: u32) -> Number {
+    Number::from_i32(i32::try_from(value).expect("a small count"))
+}
 
 /// A sheet that hangs behind a body, held along its top.
 fn sheet(limbs: usize) -> NetParts {
     let at = |down: u32, across: u32| down * ACROSS + across;
     let rest: Vec<_> = (0..DOWN)
-        .flat_map(|down| (0..ACROSS).map(move |across| (down as f32, across as f32)))
-        .map(|(down, across)| v((across - 2.5) * GAP, 1.4 - down * GAP, -0.2))
+        .flat_map(|down| (0..ACROSS).map(move |across| (count(down), count(across))))
+        .map(|(down, across)| {
+            v(0.0, 1.4, -0.2) + Vector3::new((across - n(2.5)) * GAP, -down * GAP, Number::ZERO)
+        })
         .collect();
     let between = |points: [u32; 2], bends| Length {
         points,
@@ -83,7 +89,7 @@ fn sheet(limbs: usize) -> NetParts {
     }
     let leashes = (ACROSS..DOWN * ACROSS).map(|point| Length {
         points: [point, point % ACROSS],
-        rest: n((point / ACROSS) as f32 * GAP),
+        rest: count(point / ACROSS) * GAP,
         bends: false,
     });
     NetParts {

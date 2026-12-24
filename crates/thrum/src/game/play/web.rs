@@ -138,19 +138,7 @@ pub(super) fn launch(game: Game) -> Result {
                 })
             {
                 let (game, outcome) = game.start_for_reload(handoff).map_err(js)?;
-                let mut lines = Vec::new();
-                if let Some(diagnostic) = &outcome.diagnostic {
-                    lines.push(format!("code reload: {diagnostic}"));
-                }
-                if let Some(warning) = &outcome.restart_warning {
-                    lines.push(warning.clone());
-                }
-                for clamp in &outcome.setting_clamps {
-                    lines.push(clamp.diagnostic());
-                }
-                if !lines.is_empty() {
-                    reload_warning = Some(lines.join("\n"));
-                }
+                reload_warning = warning(&outcome);
                 #[cfg(feature = "dev")]
                 {
                     reload_outcome = Some(outcome);
@@ -185,48 +173,22 @@ pub(super) fn launch(game: Game) -> Result {
                     .map_err(js)?;
             }
             #[cfg(feature = "dev")]
-            let (game, tools_url) = {
-                let mut game = game;
-                let tools_url = Reflect::get(&window, &"thrumToolsUrl".into())
-                    .ok()
-                    .and_then(|value| value.as_string());
-                if tools_url.is_some() {
-                    let paused = canvas.has_attribute("data-dev-paused");
-                    if game.playback.is_some() || game.replay_finished {
-                        #[cfg(feature = "ui")]
-                        if paused {
-                            game.park_trace(
-                                super::super::assets::Assets::load(module).map_err(js)?,
-                            );
-                        }
-                    } else if !live {
-                        game.retain_inputs().map_err(js)?;
-                    }
-                    if paused && !game.replay_finished {
-                        let brought = game.authority.state.paused();
-                        // The page before was held, and its pause came along, unless it is the
-                        // player's own.
-                        if !brought || !game.authority.state.holds_pause(crate::Player::FIRST) {
-                            game.screen.tool_hold = Some(false);
-                        }
-                        if !brought {
-                            game.pause();
-                            game.step().map_err(js)?;
-                        }
-                    }
-                    if let Some(outcome) = &reload_outcome {
-                        let summary =
-                            super::hosted::content::report(outcome, game.committed_tick());
-                        Reflect::set(
-                            &window,
-                            &"thrumReloadOutcome".into(),
-                            &summary.to_string().into(),
-                        )?;
-                    }
-                    game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
+            let tools_url = Reflect::get(&window, &"thrumToolsUrl".into())
+                .ok()
+                .and_then(|value| value.as_string());
+            #[cfg(feature = "dev")]
+            if tools_url.is_some() {
+                let paused = canvas.has_attribute("data-dev-paused");
+                join_tools(&mut game, module, live, paused)?;
+                if let Some(outcome) = &reload_outcome {
+                    let summary = super::hosted::content::report(outcome, game.committed_tick());
+                    Reflect::set(
+                        &window,
+                        &"thrumReloadOutcome".into(),
+                        &summary.to_string().into(),
+                    )?;
                 }
-                (game, tools_url)
-            };
+            }
 
             let source = cooked_source(&window).await?;
             let mut warning = reload_warning.or_else(|| game.restart_warning.clone());
@@ -275,6 +237,51 @@ pub(super) fn launch(game: Game) -> Result {
             Err(error) => set(&window, "thrumError", &error),
         }
     });
+    Ok(())
+}
+
+/// What a reload changed that its maker should know.
+fn warning(outcome: &super::super::reload::ReloadOutcome) -> Option<String> {
+    let diagnostic = outcome.diagnostic.iter();
+    let clamps = outcome.setting_clamps.iter();
+    let lines: Vec<_> = diagnostic
+        .map(|diagnostic| format!("code reload: {diagnostic}"))
+        .chain(outcome.restart_warning.clone())
+        .chain(clamps.map(super::super::reload::SettingClamp::diagnostic))
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// Let the tools that opened this page read and hold its game.
+#[cfg(feature = "dev")]
+fn join_tools(
+    game: &mut crate::TestGame,
+    module: crate::RulesModule,
+    live: bool,
+    paused: bool,
+) -> std::result::Result<(), JsValue> {
+    if game.playback.is_some() || game.replay_finished {
+        #[cfg(feature = "ui")]
+        if paused {
+            game.park_trace(super::super::assets::Assets::load(module).map_err(js)?);
+        }
+        #[cfg(not(feature = "ui"))]
+        let _ = module;
+    } else if !live {
+        game.retain_inputs().map_err(js)?;
+    }
+    if paused && !game.replay_finished {
+        let brought = game.authority.state.paused();
+        // The page before was held, and its pause came along, unless it is the player's own.
+        if !brought || !game.authority.state.holds_pause(crate::Player::FIRST) {
+            game.screen.tool_hold = Some(false);
+        }
+        if !brought {
+            game.pause();
+            game.step().map_err(js)?;
+        }
+    }
+    game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
     Ok(())
 }
 
