@@ -247,9 +247,7 @@ impl Live {
                 Some((place, paint))
             })
             .collect();
-        if !places.is_empty() {
-            self.store.write_paint(kit, &places);
-        }
+        self.store.write_paint(kit, &places);
         self.painting = painting
             .iter()
             .map(|page| (page.layer, page.density))

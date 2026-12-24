@@ -49,6 +49,8 @@ struct Soil {
 
 /// Bytes a texel to paint takes: its soils, its normal and its height.
 const TEXEL: u64 = 12;
+/// Bytes of texels that are kept room for between one page and the next.
+const SOURCES_KEPT: u64 = 4 << 20;
 
 /// Layers before the first soil's: how all ground varies from place to place.
 const VARIES: u32 = 2;
@@ -830,7 +832,7 @@ impl Store {
                 size_of::<Square>() as u64 * 2_048,
                 wgpu::BufferUsages::VERTEX,
             ),
-            sources: buffer("ground paint", 1 << 16, wgpu::BufferUsages::STORAGE),
+            sources: sources(&kit.device),
             places: buffer("ground paint places", ALIGN, wgpu::BufferUsages::UNIFORM),
             heights,
             near,
@@ -919,6 +921,13 @@ impl Store {
 
     /// Write what this frame's pages are painted from, one after another.
     pub(crate) fn write_paint(&mut self, kit: &Kit, pages: &[(PaintPlace, &Paint)]) {
+        if pages.is_empty() {
+            // A still paints all its pages in one frame. That much is not kept for a few at a time.
+            if self.sources.size() > SOURCES_KEPT {
+                self.sources = sources(&kit.device);
+            }
+            return;
+        }
         let mut sources: Vec<u8> = Vec::new();
         let mut places: Vec<u8> = Vec::new();
         let align = usize::try_from(ALIGN).unwrap_or(256);
@@ -1004,6 +1013,16 @@ impl Store {
 }
 
 /// Replace a buffer that is too small for so many bytes. It is true when the buffer is another one.
+/// What pages are painted from, as large as a page of a few texels a cell.
+fn sources(device: &wgpu::Device) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("ground paint"),
+        size: 1 << 16,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
 fn grow(kit: &Kit, buffer: &mut wgpu::Buffer, bytes: u64) -> bool {
     if bytes <= buffer.size() {
         return false;
