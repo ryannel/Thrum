@@ -263,8 +263,11 @@ fn cloud_valley_low_source(point: vec3<f32>, light: CloudLowLight,
                            sun_alignment: f32, twilight: f32, distance: f32,
                            horizon_light: vec4<f32>, ray_sky: vec4<f32>) -> vec3<f32> {
     let relief_weight = light.weight;
-    var sky_access = 0.34;
-    var billow_relief = 0.55;
+    // Past the local light the sky is a guess: a heap's open flank, and under a
+    // closed deck what the condensate above the sample lets through.
+    let open = cloud_sky_open(vec3(0.0, column_depths.x, 0.0));
+    var sky_access = min(0.34, open);
+    var billow_relief = mix(0.25, 0.55, open);
     if relief_weight > 0.0 {
         let slope = (extinction - mix(light.probes.y, light.probes.z, 0.35)) / max(extinction, 0.10 * cloud.physical.x);
         let shoulder = smoothstep(-0.35, 0.72, slope);

@@ -39,6 +39,10 @@ pub(crate) struct Quality {
     pub layer_percent: u32,
     pub step: f32,
     pub cap: u32,
+    /// Samples after which a ray's step has doubled. Zero keeps it.
+    pub lengthen: u32,
+    /// Sunlight that lit clouds return, as a percentage of the proving game's.
+    pub sunlight: u32,
 }
 
 /// Resolution and march controls, independent of the authoritative weather.
@@ -136,6 +140,8 @@ pub(crate) struct Uniform {
     puff_noise: [f32; 4],
     /// The camera of the history's submission, for matching retained surface stops.
     previous_camera: [f32; 4],
+    /// The share of sunlight the clouds return, then the samples in which a step doubles.
+    look: [f32; 4],
 }
 
 #[derive(Clone, Copy)]
@@ -651,6 +657,12 @@ impl Layer {
                     1.0
                 },
             ],
+            look: [
+                self.quality.sunlight as f32 / 100.0,
+                self.quality.lengthen as f32,
+                0.0,
+                0.0,
+            ],
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));
@@ -943,7 +955,8 @@ impl Layer {
     }
 
     /// Select where lit valley samples take their local light.
-    pub(crate) fn set_local_light(&mut self, light: light_cache::LocalLight, age: f64) {
+    pub(crate) fn set_local_light(&mut self, light: light_cache::LocalLight, age: f64, fill: u32) {
+        self.light_cache.set_fill(fill);
         self.local_light = light;
         self.local_light_age = age;
     }

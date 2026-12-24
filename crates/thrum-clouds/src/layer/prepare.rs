@@ -283,6 +283,8 @@ impl Layer {
                 layer_percent: 100,
                 step: profile.step,
                 cap: super::MAX_TRACE_SAMPLES,
+                lengthen: 0,
+                sunlight: 100,
             },
             |layer| layer.quality,
         );
@@ -484,7 +486,7 @@ const DISABLED_LIGHT_CACHE_STUB: &str = r"
 struct CloudLightCacheSample { day: vec2<f32>, low: vec2<f32>, probes: vec3<f32>, sky_far: f32, weight: f32 }
 fn cloud_light_cache_none() -> CloudLightCacheSample { return CloudLightCacheSample(vec2(0.0), vec2(0.0), vec3(0.0), 0.0, 0.0); }
 fn cloud_light_cache_selected() -> bool { return false; }
-fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSample { return cloud_light_cache_none(); }
+fn cloud_light_cache_read(point: vec3<f32>, distance: f32, deck: f32) -> CloudLightCacheSample { return cloud_light_cache_none(); }
 fn cloud_daylight_cached(world: vec3<f32>, cache: CloudLightCacheSample, distance: f32, transmission: f32, shared_sun: f32) -> CloudDaylightLight { return CloudDaylightLight(0.0, 0.0, vec3(0.0)); }
 fn cloud_valley_low_cached(world: vec3<f32>, point: vec3<f32>, cache: CloudLightCacheSample, distance: f32, twilight: f32, refine: f32) -> vec2<f32> { return vec2(0.0); }
 fn cloud_valley_low_cached_light(cache: CloudLightCacheSample, distance: f32, transmission: f32) -> CloudLowLight { return CloudLowLight(0.0, vec3(0.0), 0.0); }
