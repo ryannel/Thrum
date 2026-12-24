@@ -7,6 +7,9 @@
 
 ## Unreleased
 
+- `scene.ground` takes a `Terrain`, and `Terrain::shaped` makes one from a function: hills up to 2,048 cells a side. `Soil`s
+  lie on it by slope, height, patches or a painted map, six come with Thrum, and a game's own come from folders of
+  pictures. `Level3d::soil_at` says what lies at a point. See [hills with soils](../../docs/sdk/worlds.md).
 - `Game::playtest` registers a scenario: a scene, a bot or a recorded run, when the play is over and the numbers to read.
   `thrum playtest` plays it over seeds and over values of a setting with no window, names the better value and
   how sure that is, and records the seeds worth opening. See

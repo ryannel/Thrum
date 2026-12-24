@@ -102,8 +102,11 @@ impl Cooked {
             {
                 continue;
             }
-            let [colour, shape] = products
-                .map(|product| publication.read(&product).and_then(|bytes| Ktx2::open(bytes).ok()));
+            let [colour, shape] = products.map(|product| {
+                publication
+                    .read(&product)
+                    .and_then(|bytes| Ktx2::open(bytes).ok())
+            });
             if let (Some(colour), Some(shape)) = (colour, shape)
                 && let Some(pictures) = SoilPictures::new(colour, shape)
             {
@@ -122,9 +125,8 @@ impl Cooked {
             CookedSource::Remote(feed) => {
                 let generation = feed.generation()?;
                 let head = generation.head();
-                fresh(head).then(|| -> (Head, Box<dyn Publication>) {
-                    (head, Box::new(generation))
-                })
+                fresh(head)
+                    .then(|| -> (Head, Box<dyn Publication>) { (head, Box::new(generation)) })
             }
             #[cfg(target_arch = "wasm32")]
             CookedSource::Store(_) => None,

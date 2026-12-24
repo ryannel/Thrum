@@ -235,7 +235,10 @@ mod tests {
 
         let floor = Floor::flat(Layer::new("floor"));
         let (here, there) = (level.clone().hold(floor.clone()), read(&bytes, 4).unwrap());
-        let (here, there) = (here.unwrap().built, there.hold(floor.clone()).unwrap().built);
+        let (here, there) = (
+            here.unwrap().built,
+            there.hold(floor.clone()).unwrap().built,
+        );
         assert_eq!(here.bounds, there.bounds);
         assert_eq!(here.sources.len(), 4, "the ground and three solid pieces");
         let drawn: Vec<_> = level
@@ -270,7 +273,9 @@ mod tests {
 
         /// Two pixels: white in the west and black in the east.
         const FILE: [u8; 68] = [
-            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 1, 8, 0, 0, 0, 0, 209, 73, 32, 86, 0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 248, 207, 0, 0, 2, 1, 1, 0, 161, 30, 92, 117, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 1,
+            8, 0, 0, 0, 0, 209, 73, 32, 86, 0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 248, 207, 0,
+            0, 2, 1, 1, 0, 161, 30, 92, 117, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
         ];
         let map = MapAsset::new("mud", 7, &FILE);
         let hill = Terrain::from_heights([[0, 0, 3], [0, 0, 3], [0, 0, 3]], 2)
@@ -295,7 +300,10 @@ mod tests {
         assert_eq!(there, level);
         let held = there.clone().hold(Floor::default()).unwrap();
         let soil = |x: i32| held.view(None, Num::ZERO).soil_at(vec3(x, 0, 0));
-        assert_eq!([soil(-2), soil(2)], [SoilAsset::MUD, SoilAsset::ROCK].map(Some));
+        assert_eq!(
+            [soil(-2), soil(2)],
+            [SoilAsset::MUD, SoilAsset::ROCK].map(Some)
+        );
 
         // Another soil is another ground.
         let Solid::Terrain(hill, _) = &mut level.pieces[0].solid else {

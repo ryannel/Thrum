@@ -200,8 +200,9 @@ pub(super) fn install_program(
         link.is_some_and(|link| link.offscreen_extent.is_some())
     };
     let solids = host.source().solids.as_ref();
-    let solids = solids.map(|solids| solids.reloaded(&new_test_game, new_capacity, Some(soils)));
+    let solids = solids.map(|solids| solids.reloaded(&new_test_game, new_capacity));
     if let Some(solids) = &solids {
+        solids.read_soils(&new_test_game, soils);
         let scene = solids.scene().map_err(FrameError::Render)?;
         pollster::block_on(host.replace_scene(scene, new_interface_config))
             .map_err(|error| picture::too_large(new_capacity, error))?;

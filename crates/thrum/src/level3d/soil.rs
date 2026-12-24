@@ -237,6 +237,12 @@ impl Soil {
         self
     }
 
+    /// Whether it lies where the ground is steep.
+    #[cfg(feature = "play")]
+    pub(crate) const fn is_steep(&self) -> bool {
+        self.steep.is_some()
+    }
+
     /// Lay it on high ground: none under a height of `from` metres, more and more up to `to`, and
     /// all above.
     ///
@@ -326,9 +332,7 @@ impl Soil {
     /// Where it lies, as the ground works it out.
     pub(super) fn lies(&self) -> thrum_land::Soil {
         let raw = |[a, b]: [Num; 2]| [a.0, b.0];
-        let sorted = |range: Option<[Num; 2]>| {
-            range.map(|[a, b]| raw([a.min(b), a.max(b)]))
-        };
+        let sorted = |range: Option<[Num; 2]>| range.map(|[a, b]| raw([a.min(b), a.max(b)]));
         thrum_land::Soil {
             steep: sorted(self.steep.map(|range| range.map(rise))),
             above: sorted(self.above),
@@ -358,7 +362,10 @@ impl Soil {
         for range in [self.steep, self.above, self.below, self.patchy] {
             range.write(writer);
         }
-        self.painted.as_ref().map(|painted| painted.id).write(writer);
+        self.painted
+            .as_ref()
+            .map(|painted| painted.id)
+            .write(writer);
     }
 
     /// The map it is painted by, and the map's name.

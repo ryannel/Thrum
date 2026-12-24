@@ -48,6 +48,7 @@ impl Lands {
     }
 
     /// For the game that a reload brings, which whatever draws the last one's hills shows next.
+    #[cfg(feature = "dev")]
     pub(super) fn again(last: Option<&Self>, game: &TestGame) -> Option<Self> {
         let Some(last) = last.filter(|_| Self::needed(game)) else {
             return Self::of(game, None);
@@ -58,6 +59,7 @@ impl Lands {
     }
 
     /// Read the pictures of soils from here, which a reload may bring.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn read(&mut self, cooked: Option<CookedSource>, level: &Held) {
         self.cooked = Cooked::new(cooked);
         self.follow(level);
@@ -121,6 +123,7 @@ impl Lands {
             far_colour,
             roughness: plain.roughness.float(),
             metal: if plain.metal { 1.0 } else { 0.0 },
+            cliff: soil.is_steep(),
         }
     }
 }

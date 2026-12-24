@@ -36,7 +36,10 @@ use crate::{
 pub struct Terrain {
     grid: Arc<Grid>,
     /// The first lies everywhere.
-    #[expect(clippy::rc_buffer, reason = "a soil is added to the list that nobody else has")]
+    #[expect(
+        clippy::rc_buffer,
+        reason = "a soil is added to the list that nobody else has"
+    )]
     soils: Arc<Vec<Soil>>,
     /// The ground made of both, once somebody asks. Every clone shares its tiles.
     land: Arc<OnceLock<Arc<Land>>>,
@@ -194,13 +197,7 @@ impl Terrain {
         Ground::plain()
     }
 
-    fn new(
-        cell: Num,
-        width: usize,
-        depth: usize,
-        heights: Vec<Num>,
-        fault: Option<Fault>,
-    ) -> Self {
+    fn new(cell: Num, width: usize, depth: usize, heights: Vec<Num>, fault: Option<Fault>) -> Self {
         Self::of(Grid {
             id: OnceLock::new(),
             cell,
@@ -309,6 +306,12 @@ impl Terrain {
         soil.plain()
     }
 
+    /// The material of the soil that lies wherever no other does.
+    #[cfg(feature = "play")]
+    pub(crate) fn lowest(&self) -> Material {
+        self.soils[0].made_of.material()
+    }
+
     /// The colour of what lies wherever nothing else does.
     pub(crate) fn colour(&self) -> crate::Color {
         self.soils[0].made_of.colour()
@@ -386,7 +389,11 @@ impl Terrain {
             ),
             thrum_land::Fault::Height { at, height } => super::refused(
                 "terrain",
-                format!("the height function gave {:?} at {}", Num(height), point(at)),
+                format!(
+                    "the height function gave {:?} at {}",
+                    Num(height),
+                    point(at)
+                ),
             ),
         })
     }
@@ -489,13 +496,9 @@ impl Terrain {
         let size = [side(self.grid.width)?, side(self.grid.depth)?];
         let origin = crate::space3d::point(self.origin());
         match &self.grid.heights {
-            Shape::Heights(heights) => Heightfield::new(
-                size[0],
-                size[1],
-                self.grid.cell.0,
-                origin,
-                heights.to_vec(),
-            ),
+            Shape::Heights(heights) => {
+                Heightfield::new(size[0], size[1], self.grid.cell.0, origin, heights.to_vec())
+            }
             Shape::Function(_) => {
                 let land = self.land();
                 let range = if declared {

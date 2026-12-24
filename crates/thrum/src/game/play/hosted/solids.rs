@@ -13,8 +13,8 @@ use std::{
 
 use glam::Vec3;
 use thrum_app::device_picture;
-use thrum_core::sim::PublicationPage;
 use thrum_asset_gpu::CookedSource;
+use thrum_core::sim::PublicationPage;
 #[cfg(feature = "dev")]
 use thrum_render::look::ResolvedLook;
 use thrum_render::{
@@ -36,7 +36,11 @@ use crate::{
     frame::model::{Material, Solid},
 };
 
-use super::{lands::Lands, level_models::LevelModels, meshes::Mesh};
+use super::{
+    lands::Lands,
+    level_models::{LevelModels, Soils},
+    meshes::Mesh,
+};
 
 /// Rows a world slot owns: one for each mesh, and a second dome for a capsule's other end.
 const POOLS: u32 = FAR_DOME + 1;
@@ -293,23 +297,22 @@ impl Solids {
         Self::of(game, capacity, reconstruction, binding, lands)
     }
 
-    /// The game that a reload brings, on the same device, with where its assets are now if that
-    /// could have changed.
+    /// The game that a reload brings, on the same device and with its assets where they were.
     #[cfg(feature = "dev")]
-    pub(super) fn reloaded(
-        &self,
-        game: &TestGame,
-        capacity: u32,
-        cooked: Option<Option<CookedSource>>,
-    ) -> Self {
+    pub(super) fn reloaded(&self, game: &TestGame, capacity: u32) -> Self {
         // How edges are drawn is chosen with the device, so a new choice waits for the next start.
         let retained = self.retained.borrow();
-        let mut lands = Lands::again(retained.lands.as_ref(), game);
-        if let (Some(lands), Some(cooked)) = (&mut lands, cooked) {
-            lands.read(cooked, &game.authority.state.level3d);
-        }
+        let lands = Lands::again(retained.lands.as_ref(), game);
         let binding = retained.level.binding();
         Self::of(game, capacity, self.reconstruction, binding, lands)
+    }
+
+    /// Read a reload's soils from where its assets are now.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn read_soils(&self, game: &TestGame, cooked: Option<CookedSource>) {
+        if let Some(lands) = &mut self.retained.borrow_mut().lands {
+            lands.read(cooked, &game.authority.state.level3d);
+        }
     }
 
     /// Whether these rows hold everything another build of the game can put in a level.
@@ -362,7 +365,12 @@ impl Solids {
         lands: Option<Lands>,
     ) -> Self {
         let slots = capacity as usize;
-        let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding);
+        let soils = if lands.is_some() {
+            Soils::Drawn
+        } else {
+            Soils::OneColour
+        };
+        let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding, soils);
         let places = level.places() as usize;
         let mut materials = vec![Material::matte(crate::Color::WHITE); slots + places];
         level.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
