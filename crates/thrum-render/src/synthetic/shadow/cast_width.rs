@@ -1,7 +1,6 @@
 //! Conservative inscribed diameters for the Sun caster size rule.
 
 use glam::DVec3;
-use std::collections::BTreeMap;
 
 use super::super::mesh_arena::MeshVertex;
 
@@ -23,9 +22,9 @@ pub(in crate::synthetic) fn measure(
         .iter()
         .map(|vertex| DVec3::from_array(vertex.position.map(f64::from)))
         .collect();
-    let mut edges = BTreeMap::new();
+    let mut edges = Edges::new(vertices, indices.len());
     let mut triangles = Vec::with_capacity(indices.len() / 3);
-    for &[a, b, c] in indices.as_chunks::<3>().0 {
+    for (&[a, b, c], order) in indices.as_chunks::<3>().0.iter().zip(0_u32..) {
         let triangle = [a, b, c].map(|index| points[index as usize]);
         let [a, b, c] = triangle;
         let normal = (b - a).cross(c - a);
@@ -33,26 +32,14 @@ pub(in crate::synthetic) fn measure(
             continue;
         }
         triangles.push((triangle, normal.normalize()));
-        for (a, b) in [(a, b), (b, c), (c, a)] {
-            let key = |p: DVec3| p.to_array().map(|v| if v == 0.0 { 0 } else { v.to_bits() });
-            let ends = [key(a), key(b)];
-            let mut edge = ends;
-            edge.sort_unstable();
-            let entry = edges.entry(edge).or_insert(Edge {
-                ends: [a, b],
-                first: ends,
-                sides: 0,
-                net: 0,
-            });
-            entry.sides += 1;
-            entry.net += if entry.first == ends { 1 } else { -1 };
-        }
+        edges.add(indices, order);
     }
     let Some(&(first, normal)) = triangles.first() else {
         return 0.0;
     };
     let surface = Surface::new(&triangles);
-    let closed = edges.values().all(|edge| edge.sides % 2 == 0);
+    let edges = edges.shared(indices, &points);
+    let closed = edges.iter().all(|edge| edge.sides.is_multiple_of(2));
     let boundary: Vec<_> = if closed {
         Vec::new()
     } else {
@@ -61,7 +48,7 @@ pub(in crate::synthetic) fn measure(
             .any(|&p| normal.dot(p - first[0]).abs() > 1e-10 * span.max_element())
         {
             let rim: Vec<_> = edges
-                .values()
+                .iter()
                 .filter(|edge| edge.net != 0)
                 .map(|edge| (edge.ends, f64::from(edge.net)))
                 .collect();
@@ -69,13 +56,17 @@ pub(in crate::synthetic) fn measure(
         }
         // An open flat surface is as wide as the disc it holds.
         edges
-            .values()
-            .filter_map(|edge| (edge.sides % 2 != 0).then_some(edge.ends))
+            .iter()
+            .filter_map(|edge| (!edge.sides.is_multiple_of(2)).then_some(edge.ends))
             .collect()
     };
 
     let mut best = 0.0_f64;
-    for sample in samples(centre, span) {
+    // The middle most often holds the largest ball, which then rules out the rest at a glance.
+    let middle_first = samples(centre, span)
+        .skip(62)
+        .chain(samples(centre, span).take(62));
+    for sample in middle_first {
         let point = if closed {
             sample
         } else {
@@ -109,15 +100,95 @@ fn inward(width: f64) -> f32 {
     ((1.0 - f64::from(f32::EPSILON)) * width) as f32
 }
 
-/// One edge of a mesh whose equal corners count as one.
+/// One edge of a mesh whose equal corners count as one, as its first triangle runs along it.
 struct Edge {
     ends: [DVec3; 2],
-    /// The corners of `ends`, in the direction that counts up `net`.
-    first: [[u64; 3]; 2],
     /// How many triangles share it.
     sides: u32,
     /// Those that run along it, less those that run back.
     net: i32,
+}
+
+/// The sides of a mesh's triangles. Sorted, those of one edge stand together, which costs far less than looking
+/// each edge up by its corners' positions.
+struct Edges {
+    /// Each vertex's place in the order of positions. Vertices in one position share it.
+    corners: Vec<u32>,
+    /// The two corners, then where in the index list the side starts, then whether it runs from the lower corner.
+    sides: Vec<u128>,
+}
+
+impl Edges {
+    fn new(vertices: &[MeshVertex], sides: usize) -> Self {
+        let mut order: Vec<_> = vertices
+            .iter()
+            .zip(0_u32..)
+            .map(|(vertex, index)| {
+                // Adding zero makes one zero of the two.
+                let [x, y, z] = vertex.position.map(|v| u128::from((v + 0.0).to_bits()));
+                x << 96 | y << 64 | z << 32 | u128::from(index)
+            })
+            .collect();
+        order.sort_unstable();
+        let mut corners = vec![0; vertices.len()];
+        let (mut corner, mut last) = (0, None);
+        for entry in order {
+            let position = entry >> 32;
+            if last.is_some_and(|last| last != position) {
+                corner += 1;
+            }
+            last = Some(position);
+            corners[(entry & u128::from(u32::MAX)) as usize] = corner;
+        }
+        Self {
+            corners,
+            sides: Vec::with_capacity(sides),
+        }
+    }
+
+    fn add(&mut self, indices: &[u32], triangle: u32) {
+        for side in 0..3 {
+            let start = 3 * triangle + side;
+            let [a, b] = ends(start).map(|at| self.corners[indices[at] as usize]);
+            let edge = u128::from(a.min(b)) << 96 | u128::from(a.max(b)) << 64;
+            self.sides
+                .push(edge | u128::from(start) << 1 | u128::from(a < b));
+        }
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the mask leaves an index's 32 bits"
+    )]
+    fn shared(mut self, indices: &[u32], points: &[DVec3]) -> Vec<Edge> {
+        self.sides.sort_unstable();
+        let mut edges: Vec<Edge> = Vec::with_capacity(self.sides.len() / 2);
+        let mut last = None;
+        for side in self.sides {
+            let forward = side & 1 == 1;
+            if let (Some((edge, along)), Some(shared)) = (last, edges.last_mut())
+                && edge == side >> 64
+            {
+                shared.sides += 1;
+                shared.net += if along == forward { 1 } else { -1 };
+                continue;
+            }
+            let start = (side >> 1 & u128::from(u32::MAX)) as u32;
+            edges.push(Edge {
+                ends: ends(start).map(|at| points[indices[at] as usize]),
+                sides: 1,
+                net: 1,
+            });
+            last = Some((side >> 64, forward));
+        }
+        edges
+    }
+}
+
+/// Where in the index list a triangle's side that starts at `start` has its two ends.
+fn ends(start: u32) -> [usize; 2] {
+    let next = if start % 3 == 2 { start - 2 } else { start + 1 };
+    [start as usize, next as usize]
 }
 
 type Triangle = ([DVec3; 3], DVec3);
