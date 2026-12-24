@@ -488,6 +488,72 @@ fn a_still_room_with_a_lamp_close_to_a_wall_never_flashes_gpu() {
     assert!(worst < 4.0, "a part jumped by {worst}");
 }
 
+/// A shed with crates stacked by its back wall. Over the crates there is a place where every probe of
+/// the innermost grid is just out of the wall's sight, and one of those stands in the dark behind it.
+fn shed_scene() -> SyntheticScene {
+    // Seen from far off, so that the wall is near the edge of the innermost grid.
+    let eye = [6.99, 2.4, 9.0];
+    let mut scene = base_scene(eye, [3.0, 1.7, -4.85], true);
+    scene.view =
+        SyntheticView::perspective(eye, [3.0, 1.7, -4.85], [0.0, 1.0, 0.0], 0.2, 1.0, 0.1, 80.0)
+            .unwrap();
+    let colours = [
+        [0.21, 0.25, 0.09, 1.0],
+        [0.32, 0.19, 0.1, 1.0],
+        [0.15, 0.08, 0.04, 1.0],
+        [0.32, 0.3, 0.25, 1.0],
+        [0.33, 0.17, 0.06, 1.0],
+    ];
+    scene.materials = colours
+        .map(|base_rgba| MaterialRecord {
+            base_rgba,
+            ..Default::default()
+        })
+        .to_vec();
+    scene.instances = [
+        // The ground, the roof, the back wall and a garden wall behind it, and three crates.
+        ([3.0, -0.2, 0.0], [14.0, 0.2, 14.0], 0),
+        ([3.5, 2.37, -3.2], [2.3, 0.07, 1.8], 1),
+        ([3.5, 1.15, -4.9], [2.0, 1.15, 0.05], 2),
+        ([0.0, 1.3, -6.0], [8.0, 1.3, 0.2], 3),
+        ([2.6, 0.4, -3.9], [0.4; 3], 4),
+        ([3.5, 0.4, -3.8], [0.4; 3], 4),
+        ([3.0, 1.15, -3.9], [0.35; 3], 4),
+    ]
+    .into_iter()
+    .zip(0..)
+    .map(|((middle, half, material), slot)| cube(slot, material, middle.into(), half.into()))
+    .collect();
+    scene
+}
+
+/// A wall over crates is lit by the air before it, not by the dark behind it.
+#[test]
+fn a_wall_over_stacked_crates_has_no_black_wedge_gpu() {
+    let Some(base) = portable_device("a wall over crates") else {
+        return;
+    };
+    let gpu = ray_device(&base.gpu, 10);
+    if gpu.capabilities.resolve_ray_structure(true) != RayStructureSelection::Enabled {
+        return;
+    }
+    let mut shed = Draw::new(
+        &gpu,
+        shed_scene(),
+        sky_light(Vec3::new(0.47, 0.79, 0.4), 1.9),
+    );
+    let bytes = shed.settle(SETTLE_FRAMES);
+    let mut lights: Vec<f32> = (0_u8..=12)
+        .flat_map(|x| (0_u8..=3).map(move |y| (f32::from(x), f32::from(y))))
+        .map(|(x, y)| Vec3::new(2.4 + 0.2 * x, 1.65 + 0.15 * y, -4.85))
+        .map(|at| linear_lum(rgb(&shed.scene.view, &bytes, at)))
+        .collect();
+    lights.sort_by(f32::total_cmp);
+    let (darkest, middle) = (lights[0], lights[lights.len() / 2]);
+    println!("the wall over the crates: darkest {darkest:.4}, middle {middle:.4}");
+    assert!(darkest > middle * 0.5, "{darkest} of {middle}");
+}
+
 /// Open ground with a white floor at y = 0 under open sky.
 fn open_ground_scene(probes: bool) -> SyntheticScene {
     let mut scene = base_scene([-1.3, 1.8, 1.2], [0.0, 0.0, -0.3], probes);

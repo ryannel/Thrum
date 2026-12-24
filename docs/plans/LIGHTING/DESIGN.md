@@ -128,9 +128,11 @@ method is Majercik and others' dynamic diffuse probes, with the 2021 paper's pro
 - **A probe must not shine through a wall.** The reader weights each of eight probes by whether the point lies within
   the distance the probe sees in that direction. Low weights are pushed lower, and the read point is moved off the
   surface first. A wall much thinner than the spacing can still leak.
-- **A point out of every probe's sight takes the light of the probe that comes nearest to seeing it**, and of those as
-  near the dimmest (`probe_unseen`). In a tight corner the nearest probe may be past the wall, and daylight ran along
-  the joints of closed rooms.
+- **A point out of every probe's sight looks for them again half a metre further out**, in the finest grid only. The
+  wall over a stack of crates is lit by the air before it that way. If none sees it there either, it takes the light of
+  the probe that comes nearest to seeing it, and of those as near the dimmest (`probe_unseen`). In a tight corner the
+  nearest probe may be past the wall, and daylight ran along the joints of closed rooms. Further out than that, or in a
+  coarser grid, the second look finds daylight past the wall too.
 - **A probe inside a wall moves or switches off.** It knows because over a quarter of its rays meet the back of a closed
   mesh. The back of a mesh that closes no volume, a wall or ceiling of one plane, counts only when a quarter of the rays
   leave the scene too, as they do under the ground. So a room of single planes keeps its light.
