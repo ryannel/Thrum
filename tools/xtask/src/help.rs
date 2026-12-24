@@ -51,8 +51,8 @@ check-all --replay <filterset> Run just the workspace tests a nextest filterset 
         usage: "slow [<tier>...]",
         line: "The slower tiers that check leaves out, in one table",
         detail: "\
-slow                        check-all, gpu-tests, long-tests, pictures, cross-target
-                            and audio-module
+slow                        check-all, gpu-tests, long-tests, pictures, cross-target,
+                            audio-module and page-sound
 slow <tier>...              Only these
 slow --continue [<tier>...] What did not pass the last time",
     },
@@ -113,8 +113,6 @@ selection --paths   For the paths on standard input, one to a line, instead of t
         detail: "fmt\n\nApplies rustfmt to the workspace.",
     },
     Entry {
-        usage: "scene <folder>",
-    Entry {
         usage: "compiler [<version>]",
         line: "Say which Rust everything here uses, or move it to another",
         detail: "\
@@ -124,6 +122,8 @@ compiler install     Put the named one on this computer, which ./dev does when i
 
 One that rustup already has under another name, such as stable, is copied instead of downloaded.",
     },
+    Entry {
+        usage: "scene <folder>",
         line: "Build, cook and open a scene package, and watch its assets",
         detail: "\
 scene <folder>         Open the scene's window (macOS)

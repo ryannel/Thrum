@@ -75,8 +75,9 @@ order, so freeing one cannot reorder the sum (`VoiceSlots`).
 
 `audio/tests/mix.rs` renders the reference script (`diagnostics/reference.rs`) at several pull sizes and compares it
 with `tests/reference.digest`, and `tests/open_air.rs` does the same for a camera that turns past a sound
-(`diagnostics/turning.rs`). `./dev slow audio-module` renders both in the browser's module. A digest changes only when
-the arithmetic or the script is changed on purpose. If a target differs, find the first different frame. Do not add a
+(`diagnostics/turning.rs`). `./dev slow audio-module` renders both in the browser's module. That a game's page sends its
+sound to the speakers at all is `./dev slow page-sound`, which plays one in Chrome. A digest changes only when the
+arithmetic or the script is changed on purpose. If a target differs, find the first different frame. Do not add a
 tolerance. A wrong curve is stable too, so the other tests state what the frames must be.
 
 ### A pull never waits, allocates or frees
