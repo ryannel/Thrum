@@ -26,7 +26,8 @@ pub use pad::{Binding, Bindings, Device, Pad, Rumble, RumblePulse};
 pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
 pub use ui::{
-    Align, ButtonView, Modal, Panel, PromptView, ShownText, Size, Style, TextView, Theme, Ui,
+    Align, ButtonView, ChoiceView, Modal, Panel, PromptView, ShownText, Size, SliderView, Style,
+    TextView, Theme, ToggleView, Ui,
 };
 
 use std::{
@@ -1430,7 +1431,9 @@ impl ScreenState {
             context
         });
         self.input.finish_frame();
-        self.interface.get_mut().activation = None;
+        let interface = self.interface.get_mut();
+        interface.activation = None;
+        interface.edits.clear();
         self.pending_pose_cuts.clear();
         Ok(())
     }

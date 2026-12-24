@@ -43,8 +43,9 @@ pub fn rules_sources(input: TokenStream) -> TokenStream {
 
 /// Declare portable world data.
 ///
-/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it.
-#[proc_macro_derive(Data, attributes(data))]
+/// It brings `Clone`, `PartialEq` and `Debug`, so derive none of them beside it. An enum of plain
+/// names is also a `Choice` a player can make, whose words `#[label("..")]` on a name replaces.
+#[proc_macro_derive(Data, attributes(data, label))]
 pub fn data(input: TokenStream) -> TokenStream {
     derive_data(input, None)
 }
@@ -467,7 +468,13 @@ fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
 
 fn derive_data(input: TokenStream, marker: Option<&str>) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
+    let choice = if marker.is_none() {
+        choice::expand(&input)
+    } else {
+        Ok(Tokens::new())
+    };
     expand_data(&input, marker)
+        .and_then(|data| choice.map(|choice| quote!(#data #choice)))
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
@@ -1187,6 +1194,7 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
     })
 }
 
+mod choice;
 mod content;
 mod settings;
 
@@ -1200,7 +1208,7 @@ pub fn content(input: TokenStream) -> TokenStream {
 }
 
 /// Register shared defaults as a game resource.
-#[proc_macro_derive(Settings, attributes(slider, toggle, readout))]
+#[proc_macro_derive(Settings, attributes(slider, toggle, choice, readout))]
 pub fn settings(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     settings::expand(&input)

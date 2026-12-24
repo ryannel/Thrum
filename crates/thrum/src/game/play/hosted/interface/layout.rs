@@ -4,7 +4,8 @@
 //! how large a point is on this picture, how wide a column has to be, where a line breaks, what
 //! stands on a panel and what on the scene, and what moves aside when two places meet. A line takes
 //! the width it needs up to [`MEASURE`], and nothing is ever shortened: a column that is too tall
-//! is set smaller, and what still does not fit or stands under another is named in [`Placed::cut`].
+//! is set a little smaller and then scrolls, and what still stands under another is named in
+//! [`Placed::cut`].
 
 use std::{collections::HashMap, sync::Arc};
 
@@ -14,11 +15,18 @@ use crate::{
     Size, Theme,
     frame::{
         touch::TouchOverlay,
-        ui::{Align, Control, Element, Glyph, Group, Look, Place, Prompt, linear},
+        ui::{Align, Control, Element, Glyph, Group, Look, Place, Prompt, Works, linear},
     },
 };
 
 use super::Identity;
+
+mod lanes;
+mod scroll;
+mod values;
+
+pub(super) use scroll::{Band, BandKey};
+pub(super) use values::{Grip, Part};
 
 /// The longest line of text, about sixty letters.
 const MEASURE: f64 = 480.0;
@@ -32,6 +40,8 @@ const BAR: f64 = 168.0;
 const PAGE_BUTTON: f64 = 280.0;
 /// How far a column too tall for the picture may be reduced, step by step.
 const REDUCED: [f64; 7] = [1.0, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52];
+/// How many of them a menu may take before it scrolls: it is there to be read and pressed.
+const MENU_REDUCED: usize = 3;
 
 const BODY: usize = 0;
 const HEADING: usize = 1;
@@ -91,7 +101,13 @@ impl Canvas {
 pub(super) enum Draw {
     Plate(Plate, Option<Shadow>),
     Marks(Marks),
-    Button { enabled: bool },
+    Button {
+        enabled: bool,
+        /// The controls before and after it in its menu, by their numbers.
+        near: [Option<u64>; 2],
+        /// The part of the picture where it can be seen, while it scrolls.
+        within: Option<[f64; 4]>,
+    },
 }
 
 impl Draw {
@@ -125,6 +141,8 @@ pub(super) struct Line {
     pub(super) rect: [f64; 4],
     /// Whether something else of the interface stands on it, or it on a touch button.
     covered: bool,
+    /// Whether it is part of a column that scrolls, where a player can bring it into sight.
+    pub(super) scrolls: bool,
 }
 
 /// A whole interface, placed.
@@ -138,6 +156,9 @@ pub(super) struct Placed {
     /// The texts a player cannot read however small they were set: with a part outside the safe
     /// area, under another group, or past the last row an interface may draw.
     pub(super) cut: Vec<Line>,
+    pub(super) grips: Vec<Grip>,
+    /// The columns that scroll.
+    pub(super) bands: Vec<Band>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -327,6 +348,10 @@ struct Block {
     size: [f64; 2],
     items: Vec<Item>,
     lines: Vec<Line>,
+    grips: Vec<Grip>,
+    band: Option<Band>,
+    /// Where what scrolls of it begins and ends, if it has to.
+    scrolls: Option<[f64; 2]>,
 }
 
 impl Block {
@@ -343,19 +368,36 @@ impl Block {
             pixels,
             rect,
             covered: false,
+            scrolls: false,
         });
     }
 
     fn absorb(&mut self, other: Self, [x, y]: [f64; 2]) {
         let shift = |[left, top, width, height]: [f64; 4]| [left + x, top + y, width, height];
-        self.items.extend(other.items.into_iter().map(|item| Item {
-            rect: shift(item.rect),
-            ..item
+        self.items.extend(other.items.into_iter().map(|mut item| {
+            if let Draw::Button { within, .. } = &mut item.draw {
+                *within = within.map(shift);
+            }
+            Item {
+                rect: shift(item.rect),
+                ..item
+            }
         }));
         self.lines.extend(other.lines.into_iter().map(|line| Line {
             rect: shift(line.rect),
             ..line
         }));
+        let grips = other.grips.into_iter();
+        self.grips.extend(grips.map(|grip| grip.shifted([x, y])));
+        if let Some(mut band) = other.band {
+            band.view = shift(band.view);
+            self.band = Some(band);
+        }
+        if let Some([start, end]) = other.scrolls {
+            // Of two parts in one column, the first keeps its top and the last its foot.
+            let first = self.scrolls.map_or(start + y, |[first, _]| first);
+            self.scrolls = Some([first, end + y]);
+        }
     }
 }
 
@@ -371,6 +413,8 @@ enum Row<'a> {
 struct Section<'a> {
     panel: Option<[f32; 4]>,
     rows: Vec<Row<'a>>,
+    /// The first row that stays in sight at the bottom.
+    foot: Option<usize>,
 }
 
 /// Everything a layout reads.
@@ -382,6 +426,8 @@ pub(super) struct Scene<'a> {
     pub(super) touch: Option<&'a TouchOverlay>,
     /// How each control is held, in the order described.
     pub(super) held: &'a [State],
+    /// How far each column that scrolls has been scrolled, in output pixels.
+    pub(super) scrolled: &'a HashMap<BandKey, f64>,
 }
 
 /// How a button looks.
@@ -647,39 +693,17 @@ impl Column<'_> {
     }
 
     fn control(&self, kind: &mut Type, control: &Control, state: State, width: f64) -> Block {
+        match &control.works {
+            Works::Press => {}
+            Works::Tabs(names, open) => {
+                return self.tabs(kind, control, (names, *open), state, width);
+            }
+            _ => return self.value(kind, control, state, width),
+        }
         let mut block = Block::default();
-        let theme = self.theme;
-        let ink = linear(theme.ink);
-        let accent = linear(theme.accent);
-        let light = 0.2126 * accent[0] + 0.7152 * accent[1] + 0.0722 * accent[2];
-        let on_accent = if light > 0.18 {
-            [0.008, 0.014, 0.026, 1.0]
-        } else {
-            [1.0; 4]
-        };
-        let edge = linear(theme.border);
         let tinted = |[r, g, b, _]: [f32; 4], a: f32| [r, g, b, a];
-        let (fill, rim, text) = match state {
-            _ if !control.enabled => {
-                let fill = if self.bare {
-                    tinted(linear(theme.panel), 0.6)
-                } else {
-                    tinted(ink, 0.025)
-                };
-                (fill, tinted(edge, edge[3] * 0.6), tinted(ink, 0.42))
-            }
-            State::Pressed => (
-                [accent[0] * 0.6, accent[1] * 0.6, accent[2] * 0.6, 1.0],
-                [1.0, 1.0, 1.0, 0.25],
-                on_accent,
-            ),
-            State::Focused => (tinted(accent, 1.0), [1.0, 1.0, 1.0, 0.45], on_accent),
-            State::Idle if self.bare => (linear(theme.panel), edge, ink),
-            State::Idle => {
-                let mixed = |at: usize| f32::midpoint(ink[at], accent[at]);
-                ([mixed(0), mixed(1), mixed(2), 0.075], edge, ink)
-            }
-        };
+        let tones = self.tones(control.enabled, state);
+        let text = tones.text;
         let side = self.px(14.0);
         let room = (width - 2.0 * side).max(1.0);
         let card = control.detail.is_some();
@@ -701,27 +725,7 @@ impl Column<'_> {
             rows.iter().map(|row| row.0.size()[1]).sum::<f64>() + if card { gap } else { 0.0 };
         let height = (tall + 2.0 * self.px(if card { 11.0 } else { 8.0 })).max(self.px(44.0));
         let key = |part: u8| Identity::Control(control.id, part);
-        block.push(
-            key(0),
-            [0.0, 0.0, width, height],
-            Draw::Button {
-                enabled: control.enabled,
-            },
-        );
-        block.push(
-            key(1),
-            [0.0, 0.0, width, height],
-            Draw::Plate(
-                Plate {
-                    radius: self.corner().min(height as f32 / 2.0),
-                    fill,
-                    border: self.border(),
-                    edge: rim,
-                    blur: 0.0,
-                },
-                self.bare.then(|| self.shadow(12.0, 0.35)),
-            ),
-        );
+        self.plate(&mut block, control, &tones, [width, height]);
         let mut y = ((height - tall) / 2.0).round();
         for (part, (set, value, tint)) in rows.into_iter().enumerate() {
             let [wide, high] = set.size();
@@ -818,7 +822,7 @@ impl Column<'_> {
                 block.size = [width, tall];
             }
             Row::Control(control, state) => {
-                let wide = if self.place == Place::Page {
+                let wide = if self.place == Place::Page && control.works == Works::Press {
                     self.px(PAGE_BUTTON).min(width)
                 } else {
                     width
@@ -846,6 +850,9 @@ impl Column<'_> {
             }
             Row::Bar(..) => self.px(BAR),
             Row::Prompts(prompts) => self.prompts(kind, prompts, most).size[0],
+            Row::Control(control, _) if control.works != Works::Press => {
+                self.value_natural(kind, control)
+            }
             Row::Control(..) if self.place == Place::Page => self.px(PAGE_BUTTON),
             Row::Control(control, _) => {
                 let label = kind.set(&control.label, self.strong(16.0), 1e6, Align::Left, true);
@@ -886,15 +893,33 @@ impl Column<'_> {
             .ceil();
         let mut inside = Block::default();
         let mut y = 0.0;
+        // A title and the names of a menu's pages stay where they are over what scrolls.
+        let head = (self.place.exclusive() && index == 0).then(|| section.head());
+        let mut scrolls = [0.0; 2];
         for (at, row) in section.rows.iter().enumerate() {
             if at > 0 {
-                y += self.gap(&section.rows[at - 1], row);
+                let apart = self.gap(&section.rows[at - 1], row);
+                y += if section.foot == Some(at) {
+                    apart.max(self.px(16.0))
+                } else {
+                    apart
+                };
+            }
+            if head == Some(at) {
+                scrolls[0] = y;
+            }
+            if section.foot.is_none_or(|foot| at < foot) {
+                scrolls[1] = y;
             }
             let block = self.row(kind, row, width);
             let tall = block.size[1];
             inside.absorb(block, [0.0, y]);
             y += tall;
+            if section.foot.is_none_or(|foot| at < foot) {
+                scrolls[1] = y;
+            }
         }
+        inside.scrolls = Some(scrolls);
         let size = [width + 2.0 * padding[0], y + 2.0 * padding[1]];
         let mut whole = Block::default();
         if let Some(mut fill) = section.panel
@@ -930,6 +955,16 @@ impl Column<'_> {
         whole.absorb(inside, padding);
         whole.size = size;
         whole
+    }
+}
+
+impl Section<'_> {
+    /// The first row under the title and the names of a menu's pages.
+    fn head(&self) -> usize {
+        let title = matches!(self.rows.first(), Some(Row::Text(_, _, look)) if look.size.points() >= Size::Title.points());
+        let after = usize::from(title);
+        let tabs = matches!(self.rows.get(after), Some(Row::Control(control, _)) if matches!(control.works, Works::Tabs(..)));
+        after + usize::from(tabs)
     }
 }
 
@@ -977,7 +1012,13 @@ fn sections<'a>(group: &'a Group, theme: &Theme, held: &[State]) -> Vec<Section<
             _ => sections.push(Section {
                 panel,
                 rows: vec![row],
+                foot: None,
             }),
+        }
+        if group.foot == Some(index)
+            && let Some(last) = sections.last_mut()
+        {
+            last.foot = Some(last.rows.len() - 1);
         }
     }
     sections
@@ -992,14 +1033,14 @@ fn seen(group: &Group, theme: &Theme) -> bool {
     })
 }
 
-/// The groups of one place, one under another in the order they were described, at the first size
-/// from `REDUCED[from]` that fits.
+/// The groups of one place, one under another in the order they were described, at the first of
+/// these sizes that fits, or the last. A menu too tall for all of them scrolls at its full size.
 fn stack(
     kind: &mut Type,
     scene: &Scene<'_>,
     place: Place,
     [most, tall]: [f64; 2],
-    from: usize,
+    sizes: &[f64],
 ) -> Option<Block> {
     let groups: Vec<_> = scene
         .groups
@@ -1011,47 +1052,83 @@ fn stack(
         return None;
     }
     let mut whole = Block::default();
-    for reduced in &REDUCED[from..] {
-        let unit = scene.canvas.unit * reduced;
-        let blocks: Vec<_> = groups
-            .iter()
-            .flat_map(|&(index, group)| {
-                let column = Column {
-                    theme: scene.theme,
-                    unit,
-                    group: index,
-                    place,
-                    bare: group.setting(scene.theme).bare,
-                };
-                sections(group, scene.theme, held(scene, index))
-                    .iter()
-                    .enumerate()
-                    .map(|(at, section)| column.section(kind, at, section, most.floor()))
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        let width = blocks.iter().map(|block| block.size[0]).fold(0.0, f64::max);
-        whole = Block::default();
-        let mut y = 0.0;
-        for (at, block) in blocks.into_iter().enumerate() {
-            if at > 0 {
-                y += (BETWEEN * unit).round();
-            }
-            let [wide, high] = block.size;
-            let x = match across(place) {
-                Across::Left => 0.0,
-                Across::Centre => ((width - wide) / 2.0).round(),
-                Across::Right => width - wide,
-            };
-            whole.absorb(block, [x, y]);
-            y += high;
-        }
-        whole.size = [width, y];
-        if y <= tall {
-            break;
+    for reduced in sizes {
+        whole = column(kind, scene, &groups, scene.canvas.unit * reduced, most);
+        if whole.size[1] <= tall {
+            return Some(whole);
         }
     }
+    if place.exclusive() {
+        let unit = scene.canvas.unit;
+        whole = scrolled(
+            scene,
+            column(kind, scene, &groups, unit, most),
+            &groups,
+            unit,
+            tall,
+        );
+    }
     Some(whole)
+}
+
+/// Hold a column of these groups to `tall`, scrolled as far as its player has it.
+fn scrolled(
+    scene: &Scene<'_>,
+    column: Block,
+    groups: &[(usize, &Group)],
+    unit: f64,
+    tall: f64,
+) -> Block {
+    let key = scroll::key(groups[0].1.place, groups);
+    let at = scene.scrolled.get(&key).copied().unwrap_or(0.0);
+    column.scroll(key, tall, at, unit, linear(scene.theme.ink))
+}
+
+/// These groups one under another, with a point `unit` pixels long.
+fn column(
+    kind: &mut Type,
+    scene: &Scene<'_>,
+    groups: &[(usize, &Group)],
+    unit: f64,
+    most: f64,
+) -> Block {
+    let mut blocks = Vec::new();
+    for &(index, group) in groups {
+        let column = Column {
+            theme: scene.theme,
+            unit,
+            group: index,
+            place: group.place,
+            bare: group.setting(scene.theme).bare,
+        };
+        for (at, section) in sections(group, scene.theme, held(scene, index))
+            .iter()
+            .enumerate()
+        {
+            blocks.push((group.place, column.section(kind, at, section, most.floor())));
+        }
+    }
+    let width = blocks
+        .iter()
+        .map(|(_, block)| block.size[0])
+        .fold(0.0, f64::max);
+    let mut whole = Block::default();
+    let mut y = 0.0;
+    for (at, (place, block)) in blocks.into_iter().enumerate() {
+        if at > 0 {
+            y += (BETWEEN * unit).round();
+        }
+        let [wide, high] = block.size;
+        let x = match across(place) {
+            Across::Left => 0.0,
+            Across::Centre => ((width - wide) / 2.0).round(),
+            Across::Right => width - wide,
+        };
+        whole.absorb(block, [x, y]);
+        y += high;
+    }
+    whole.size = [width, y];
+    whole
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1097,17 +1174,22 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
     let [left, top, right, bottom] = canvas.safe();
     let room = [(right - left).max(1.0), (bottom - top).max(1.0)];
     let buttons = touch(kind, scene, &mut placed);
-    // Groups that would cover each other are all set smaller, together.
-    let mut play = around(kind, scene, &buttons, 0);
-    for from in 1..REDUCED.len() {
-        if !play.1 {
-            break;
+    // Groups that would cover each other are all set smaller, together, and at last have a part
+    // of the picture each to scroll in.
+    let mut play = (Block::default(), true);
+    for from in 0..REDUCED.len() {
+        if play.1 {
+            play = around(kind, scene, &buttons, from);
         }
-        play = around(kind, scene, &buttons, from);
     }
-    let play = play.0;
-    placed.items.extend(play.items);
-    placed.lines.extend(play.lines);
+    let play = if play.1 {
+        lanes::share(kind, scene, &buttons)
+    } else {
+        vec![play.0]
+    };
+    for block in play {
+        placed.take(block, false);
+    }
     let page = scene.groups.iter().any(|group| group.place == Place::Page);
     if page || scene.groups.iter().any(|group| group.place == Place::Modal) {
         placed.over.push(Item {
@@ -1122,7 +1204,8 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
             ),
         });
         for place in [Place::Page, Place::Modal] {
-            let Some(block) = stack(kind, scene, place, room, 0) else {
+            let sizes = &REDUCED[..MENU_REDUCED];
+            let Some(block) = stack(kind, scene, place, room, sizes) else {
                 continue;
             };
             let [wide, tall] = block.size;
@@ -1134,9 +1217,9 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
                     top + ((room[1] - tall) / 2.0).round(),
                 ],
             );
-            placed.over.extend(set.items);
-            placed.lines.extend(set.lines);
+            placed.take(set, true);
         }
+        in_a_column(&mut placed.over);
     }
     let mut rows = 0;
     let past: Vec<_> = placed
@@ -1163,11 +1246,52 @@ fn place_on(kind: &mut Type, scene: &Scene<'_>, canvas: Canvas) -> Placed {
             let [x, y, wide, tall] = line.rect;
             let outside =
                 x < clear[0] || y < clear[1] || x + wide > clear[2] || y + tall > clear[3];
+            // A menu follows its keys and its pad. Lists over play move for a pointer alone.
+            if line.scrolls {
+                let seen = placed.bands.iter().any(|band| {
+                    let [_, from, _, high] = band.view;
+                    band.key.0 == line.place && y >= from - 1.0 && y + tall <= from + high + 1.0
+                });
+                return !line.place.exclusive() && !seen;
+            }
             outside || line.covered || past.contains(&line.key)
         })
         .cloned()
         .collect();
     placed
+}
+
+impl Placed {
+    fn take(&mut self, block: Block, over: bool) {
+        let items = if over {
+            &mut self.over
+        } else {
+            &mut self.items
+        };
+        items.extend(block.items);
+        self.lines.extend(block.lines);
+        self.grips.extend(block.grips);
+        self.bands.extend(block.band);
+    }
+}
+
+/// Have up and down go through a menu's controls in the order they stand, those out of sight too.
+fn in_a_column(items: &mut [Item]) {
+    let controls: Vec<_> = items
+        .iter()
+        .filter_map(|item| match (item.key, &item.draw) {
+            (Identity::Control(id, 0), Draw::Button { enabled: true, .. }) => Some(id),
+            _ => None,
+        })
+        .collect();
+    for item in items {
+        if let (Identity::Control(id, 0), Draw::Button { near, .. }) = (item.key, &mut item.draw)
+            && let Some(at) = controls.iter().position(|other| *other == id)
+        {
+            let before = at.checked_sub(1).map(|before| controls[before]);
+            *near = [before, controls.get(at + 1).copied()];
+        }
+    }
 }
 
 const PLACES: [Place; 9] = [
@@ -1214,10 +1338,12 @@ fn around(kind: &mut Type, scene: &Scene<'_>, buttons: &[[f64; 4]], from: usize)
         } else {
             room[0]
         };
-        let Some(block) = stack(kind, scene, PLACES[at], [most, room[1]], from) else {
+        let sizes = &REDUCED[from..];
+        let Some(block) = stack(kind, scene, PLACES[at], [most, room[1]], sizes) else {
             continue;
         };
         let [wide, tall] = block.size;
+        crowded |= tall > room[1];
         let x = match at % 3 {
             0 => left,
             1 => left + ((room[0] - wide) / 2.0).round(),

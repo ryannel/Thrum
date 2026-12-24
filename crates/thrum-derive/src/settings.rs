@@ -67,6 +67,25 @@ fn number(input: syn::parse::ParseStream<'_>) -> syn::Result<Tokens> {
     }
 }
 
+/// What `(default = .., label = "..")` gives, each of which may be left out.
+fn default_and_label<T: Parse>(attr: &syn::Attribute) -> syn::Result<(Option<T>, Option<String>)> {
+    let (mut default, mut label) = (None, None);
+    if !matches!(attr.meta, syn::Meta::Path(_)) {
+        attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("default") {
+                default = Some(meta.value()?.parse()?);
+                Ok(())
+            } else if meta.path.is_ident("label") {
+                label = Some(meta.value()?.parse::<syn::LitStr>()?.value());
+                Ok(())
+            } else {
+                Err(meta.error("expected default or label"))
+            }
+        })?;
+    }
+    Ok((default, label))
+}
+
 pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     let name = &input.ident;
     let Data::Struct(data) = &input.data else {
@@ -87,6 +106,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     for field in &fields.named {
         let key = field.ident.as_ref().expect("named setting");
         let label = key.to_string();
+        let said = super::choice::words(&label);
         if let Some(slider) = field
             .attrs
             .iter()
@@ -102,7 +122,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             } = slider.parse_args()?;
             let ty = &field.ty;
             local_only |= matches!(ty, syn::Type::Path(path) if path.path.segments.last().is_some_and(|part| part.ident == "f32"));
-            let caption = caption.map_or_else(|| quote!(#label), |value| quote!(#value));
+            let caption = caption.map_or_else(|| quote!(#said), |value| quote!(#value));
             let step = step.map_or_else(|| quote!(0.0), |value| quote!(#value as f32));
             let unit = unit.map_or_else(|| quote!(""), |value| quote!(#value));
             let range = quote!((#low as f32)..=(#high as f32));
@@ -125,29 +145,34 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             .iter()
             .find(|attr| attr.path().is_ident("toggle"))
         {
-            let mut default = quote!(false);
-            let mut caption = quote!(#label);
-            if !matches!(toggle.meta, syn::Meta::Path(_)) {
-                toggle.parse_nested_meta(|meta| {
-                    if meta.path.is_ident("default") {
-                        let value = meta.value()?.parse::<syn::LitBool>()?;
-                        default = quote!(#value);
-                        Ok(())
-                    } else if meta.path.is_ident("label") {
-                        let value = meta.value()?.parse::<syn::LitStr>()?;
-                        caption = quote!(#value);
-                        Ok(())
-                    } else {
-                        Err(meta.error("expected default or label"))
-                    }
-                })?;
-            }
+            let (default, caption) = default_and_label::<syn::LitBool>(toggle)?;
+            let default = default.map_or_else(|| quote!(false), |value| quote!(#value));
+            let caption = caption.unwrap_or(said);
             defaults.push(quote!(#key: #default));
             controls.push(quote! {
                 panel.toggle(&format!("{group}.{}", #label), #caption, self.#key)?;
             });
             replacements.push(quote! {
                 (#label, ::thrum::__derive::SettingValue::Toggle(value)) => self.#key = value,
+            });
+        } else if let Some(choice) = field
+            .attrs
+            .iter()
+            .find(|attr| attr.path().is_ident("choice"))
+        {
+            let ty = &field.ty;
+            let (default, caption) = default_and_label::<Expr>(choice)?;
+            let default = default.map_or_else(
+                || quote!(<#ty as ::core::default::Default>::default()),
+                |value| quote!(#value),
+            );
+            let caption = caption.unwrap_or(said);
+            defaults.push(quote!(#key: #default));
+            controls.push(quote! {
+                panel.choice(&format!("{group}.{}", #label), #caption, &self.#key)?;
+            });
+            replacements.push(quote! {
+                (#label, ::thrum::__derive::SettingValue::Choice(at)) => self.#key = ::thrum::Choice::at(at),
             });
         } else if field
             .attrs
@@ -158,7 +183,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             local_only |= matches!(ty, syn::Type::Path(path) if path.path.segments.last().is_some_and(|part| part.ident == "f32"));
             defaults.push(quote!(#key: ::core::default::Default::default()));
             controls.push(quote! {
-                panel.stored_readout(&format!("{group}.{}", #label), #label, &self.#key)?;
+                panel.stored_readout(&format!("{group}.{}", #label), #said, &self.#key)?;
             });
             readouts.push(quote! {
                 (#label, value) => { self.#key = <#ty as ::thrum::__derive::ReadoutField>::from_stored(value)?; Ok(()) },
@@ -166,7 +191,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
         } else {
             return Err(syn::Error::new(
                 field.span(),
-                "a setting needs #[slider], #[toggle] or #[readout]",
+                "a setting needs #[slider], #[toggle], #[choice] or #[readout]",
             ));
         }
     }
@@ -195,6 +220,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 field.attrs.retain(|attr| {
                     !attr.path().is_ident("slider")
                         && !attr.path().is_ident("toggle")
+                        && !attr.path().is_ident("choice")
                         && !attr.path().is_ident("readout")
                         && !attr.path().is_ident("doc")
                 });

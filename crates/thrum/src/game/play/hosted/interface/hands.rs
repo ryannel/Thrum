@@ -76,6 +76,7 @@ fn corners(Box2 { origin, size }: Box2) -> [[f64; 2]; 2] {
 fn told(event: &Raw, routes: &[Value]) -> Option<Value> {
     let press = match event {
         Raw::Key(name, true) | Raw::ClickLabel(name) | Raw::ChooseKey(name) => name.clone(),
+        Raw::SetValue(label, value) => format!("{label}={value}"),
         Raw::Down(..) => "pointer".to_owned(),
         Raw::Up(..)
             if routes

@@ -14,6 +14,7 @@
 
 extern crate self as thrum;
 
+mod choice;
 mod content;
 mod data;
 #[cfg(feature = "dev")]
@@ -59,6 +60,7 @@ mod space3d;
 mod time;
 mod transform;
 
+pub use choice::Choice;
 pub use content::{Content, ContentType, Id, test_id};
 pub use data::{Component, Data, Event, PhaseType, Resource, SceneType};
 pub use entity::family::{Family, Part};
@@ -86,9 +88,9 @@ pub use frame::sky::{Ground, Sky};
 pub use frame::spot::Spot3d;
 pub use frame::{Align, Panel, ShownText, Size, Style, Theme};
 pub use frame::{
-    Binding, Bindings, ButtonView, Device, Frame, InputContext, Me, Modal, MyInput, Pad, Pause,
-    Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse, Screen,
-    TextView, Ui,
+    Binding, Bindings, ButtonView, ChoiceView, Device, Frame, InputContext, Me, Modal, MyInput,
+    Pad, Pause, Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse,
+    Screen, SliderView, TextView, ToggleView, Ui,
 };
 pub use game::{
     Game, NewGame, Playtest, PlaytestNumber, Recording, RulesModule, TestGame, TestPlayer,

@@ -131,6 +131,9 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         Some(home.join("Library/Application Support/Thrum").join(package))
     });
     let choices = folder.clone();
+    if let Some(folder) = &folder {
+        game.begin_with_choices_in(folder);
+    }
     game.description.save_setup.backend =
         folder.map_or(crate::save::Backend::Memory, crate::save::Backend::native);
     #[cfg(feature = "multiplayer")]

@@ -341,6 +341,9 @@ pub(super) fn launch(mut game: Game) -> Result {
     let package = module.package();
     let folder = std::env::home_dir().map(|home| home.join("Documents/Thrum").join(package));
     let choices = folder.clone();
+    if let Some(folder) = &folder {
+        game.begin_with_choices_in(folder);
+    }
     let backend = folder.map_or(crate::save::Backend::Memory, crate::save::Backend::native);
     game.description.save_setup.backend = backend;
 

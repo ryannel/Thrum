@@ -23,6 +23,7 @@ use crate::{
         collect_entities, operation_result,
     },
     scene::{Definition, Names, Program, SceneDescription, SceneNames},
+    settings::For,
 };
 
 const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive history");
@@ -497,7 +498,7 @@ impl Game {
             crate::runtime::check_value(resource.as_ref())?;
             state.resources.install(resource.as_ref(), false);
         }
-        let mut storage = save_setup.start(persisted, &mut state, &content)?;
+        let mut storage = save_setup.start(persisted, &shared_settings, &mut state, &content)?;
         let _ = &mut storage;
         #[cfg(feature = "multiplayer")]
         let profiles = storage.profiles();
@@ -591,7 +592,7 @@ impl Game {
         }
         // The SDK registers the mix for every game with sound, and particle amount for games with effects.
         let mut local_settings = local_settings;
-        let mix = crate::settings::Local::of::<crate::Mix>();
+        let mix = crate::settings::Local::of::<crate::Mix>(For::Player);
         if frames
             .iter()
             .any(|frames| crate::frame::ScreenState::makes_sound(frames))
@@ -599,7 +600,8 @@ impl Game {
         {
             local_settings.push(mix);
         }
-        let particles_setting = crate::settings::Local::of::<crate::frame::particle::Particles>();
+        let particles_setting =
+            crate::settings::Local::of::<crate::frame::particle::Particles>(For::Player);
         if (!effects.is_empty() || views.iter().any(|view| view.has_max_particles))
             && !local_settings
                 .iter()
@@ -1038,18 +1040,36 @@ macro_rules! settings {
                 part.apply(self)
             }
 
-            #[doc = example!("Register a shared setting resource at its defaults.", "# #[derive(Settings)] struct Feel { #[toggle] ready: bool }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.settings::<Feel>();")]
-            pub fn settings<T: crate::Settings>(mut self) -> Self {
+            #[doc = example!("Register world values you tune in the tools, a resource at its defaults. A player never sees them: the ones a player chooses are `options`.", "# #[derive(Settings)] struct Feel { #[toggle] ready: bool }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.settings::<Feel>();")]
+            pub fn settings<T: crate::Settings>(self) -> Self {
+                self.shared_setting::<T>(For::Maker)
+            }
+
+            #[doc = example!("Register values of one screen you tune in the tools. A player never sees them: the ones a player chooses are `local_options`.", "# #[derive(Settings)] struct Sun { #[slider(0.0..=90.0, default = 25.0)] angle: f32 }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.local_settings::<Sun>();")]
+            pub fn local_settings<T: crate::settings::SettingFields>(self) -> Self {
+                self.local_setting::<T>(For::Maker)
+            }
+
+            #[doc = example!("Register options of the world a player chooses, such as its difficulty. The options menu offers them, their machine keeps them, and rules read them as a resource from the first tick.", "# #[derive(Settings)] struct Rules { #[toggle] assist: bool }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.options::<Rules>();")]
+            pub fn options<T: crate::Settings>(self) -> Self {
+                self.shared_setting::<T>(For::Player)
+            }
+
+            #[doc = example!("Register options of one player's own screen, such as subtitles. The options menu offers them and their machine keeps them.", "# #[derive(Settings)] struct View { #[toggle(default = true)] subtitles: bool }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.local_options::<View>();")]
+            pub fn local_options<T: crate::settings::SettingFields>(self) -> Self {
+                self.local_setting::<T>(For::Player)
+            }
+
+            fn shared_setting<T: crate::Settings>(mut self, whose: For) -> Self {
                 let defaults = T::default();
                 self.$description.settings.push(defaults.validate());
-                self.$description.shared_settings.push(crate::settings::Shared::of::<T>());
+                self.$description.shared_settings.push(crate::settings::Shared::of::<T>(whose));
                 self.resource(defaults)
             }
 
-            #[doc = example!("Register a setting owned by this screen.", "# #[derive(Settings)] struct Sun { #[slider(0.0..=90.0, default = 25.0)] angle: f32 }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.local_settings::<Sun>();")]
-            pub fn local_settings<T: crate::settings::SettingFields>(mut self) -> Self {
+            fn local_setting<T: crate::settings::SettingFields>(mut self, whose: For) -> Self {
                 self.$description.settings.push(T::default().validate_fields());
-                self.$description.local_settings.push(crate::settings::Local::of::<T>());
+                self.$description.local_settings.push(crate::settings::Local::of::<T>(whose));
                 self
             }
 
@@ -1202,12 +1222,21 @@ impl TestSetup {
     #[doc = example!("Start this test with the configured fixtures.", "let setup = Game::new(\"Example\").scene(|_: &mut Scene| {}).test_setup();", "let _game = setup.start().unwrap();")]
     /// # Errors
     /// The description or its initial scene is invalid.
-    pub fn start(self) -> Result<TestGame> {
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(unused_mut, reason = "only a native test has a settings file")
+    )]
+    pub fn start(mut self) -> Result<TestGame> {
         let first = (self.game.first)();
         #[cfg_attr(
             target_arch = "wasm32",
             expect(unused_mut, reason = "only a native test has a settings file")
         )]
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(path) = &self.settings_path {
+            self.game
+                .begin_with(&crate::save::file::KeptFile::at(path.clone()));
+        }
         let mut game = self.game.start(first, self.seed, self.history_ticks)?;
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(dir) = self.effects_dir {
@@ -1340,7 +1369,8 @@ impl TestGame {
             return;
         }
         self.effects = effects;
-        let particles_setting = crate::settings::Local::of::<crate::frame::particle::Particles>();
+        let particles_setting =
+            crate::settings::Local::of::<crate::frame::particle::Particles>(For::Player);
         if !self
             .local_settings
             .iter()

@@ -40,7 +40,7 @@ fn close(menu: MyInput<'_, Menu>, mut closed: Screen<'_, u32>) {
 fn build(more: bool) -> Game {
     let game = Game::new("Progress")
         .saved::<Records>(RECORDS)
-        .local_settings::<View>()
+        .local_options::<View>()
         .scene(|scene: &mut Scene| {
             scene.rules(bank);
             scene.each_frame(close);

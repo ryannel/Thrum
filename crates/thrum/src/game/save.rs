@@ -170,6 +170,8 @@ pub(super) struct Setup {
     /// What slots hold that the backend does not keep.
     held: StartingValues,
     fixtures: Vec<(Target, Result<SlotBytes>)>,
+    /// What this machine keeps of the player's options, for the world to begin with.
+    pub(super) options: serde_json::Map<String, serde_json::Value>,
 }
 
 /// Where a test's fixture goes.
@@ -213,6 +215,7 @@ impl Setup {
     pub(super) fn start(
         self,
         persisted: Vec<Persisted>,
+        shared: &[crate::settings::Shared],
         state: &mut State,
         content: &crate::content::Catalog,
     ) -> Result<Storage> {
@@ -298,6 +301,20 @@ impl Setup {
                 .observed
                 .push((entry.confirmed)(state, Player::FIRST).map(Value::copy_box));
         }
+        // Beside the slots, so that a recording begins with the options its player had.
+        for option in shared.iter().filter(|setting| setting.is_option()) {
+            let slot = format!("option {}", option.name);
+            let chosen = match storage.fixtures.get(&slot) {
+                Some(recorded) => (option.decode)(&recorded.0, content).ok(),
+                None => option.chosen_in(&state.resources, &self.options),
+            };
+            if let Some(value) = chosen
+                && let Some(bytes) = super::restart::encode(value.as_ref())
+            {
+                state.resources.install(value.as_ref(), false);
+                storage.starting.insert(slot, SlotBytes(bytes));
+            }
+        }
         Ok(storage)
     }
 
@@ -336,7 +353,7 @@ impl Storage {
             } else {
                 self.fixtures.clone()
             },
-            fixtures: Vec::new(),
+            ..Setup::default()
         }
     }
 

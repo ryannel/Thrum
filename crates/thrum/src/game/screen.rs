@@ -1521,20 +1521,61 @@ impl TestScreen<'_> {
         ))
     }
 
+    /// Give a slider, a toggle or a choice a value by the words a player reads: `"40%"`, `"Off"`,
+    /// `"Very hard"`. A slider also takes its number, `"0.4"`.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn menu(mut ui: Ui, mut mix: Screen<Mix>) { ui.slider("Music", &mut mix.music, 0.0..=1.0); }
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(menu)).test().unwrap();
+    /// game.screen().set("Music", "40%").unwrap();
+    /// assert_eq!(game.screen().shown("Music").as_deref(), Some("40%"));
+    /// ```
+    /// # Errors
+    /// The control is absent, blocked by a modal, ambiguous, or disabled, it cannot have that value,
+    /// or the picture could not be drawn.
+    pub fn set(&mut self, label: &str, value: &str) -> Result {
+        self.work(TestTarget::Label(label.to_owned()), Some(value))
+    }
+
+    /// The value a slider, a toggle or a choice shows, as a player reads it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn menu(mut ui: Ui, mut on: Screen<bool>) { ui.toggle("Subtitles", &mut on); }
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(menu)).test().unwrap();
+    /// assert_eq!(game.screen().shown("Subtitles").as_deref(), Some("Off"));
+    /// ```
+    pub fn shown(&mut self, label: &str) -> Option<String> {
+        self.observe_interface().ok()?;
+        let interface = self.0.screen.interface.borrow();
+        let mut controls = interface.controls();
+        controls
+            .find(|control| control.label == label)?
+            .works
+            .shown()
+    }
+
     fn activate(&mut self, target: TestTarget) -> Result {
+        self.work(target, None)
+    }
+
+    fn work(&mut self, target: TestTarget, value: Option<&str>) -> Result {
         self.observe_interface()?;
         let game = &mut *self.0;
         let interface = game.screen.interface.get_mut();
-        let id = target.resolve(interface)?;
+        let (id, edit) = target.resolve(interface, value)?;
         // The layout id contains a host-sized ordinal and cannot travel
         // between a native recording and a browser replay.
-        game.observe_input(|| match &target {
-            TestTarget::Label(text) => Raw::ClickLabel(text.clone()),
-            TestTarget::Key(text, _) => Raw::ChooseKey(text.clone()),
+        game.observe_input(|| match (&target, value) {
+            (TestTarget::Label(text), Some(value)) => Raw::SetValue(text.clone(), value.to_owned()),
+            (TestTarget::Label(text), None) => Raw::ClickLabel(text.clone()),
+            (TestTarget::Key(text, _), _) => Raw::ChooseKey(text.clone()),
         });
         game.screen.interface.get_mut().test_activation = Some(TestActivation {
             target,
             id,
+            edit,
             consumed: false,
         });
 
@@ -1583,6 +1624,10 @@ impl TestScreen<'_> {
                 Element::Text(label, ..) => label.contains(text),
                 Element::Control(control) => {
                     control.label.contains(text)
+                        || control
+                            .works
+                            .shown()
+                            .is_some_and(|shown| shown.contains(text))
                         || control
                             .detail
                             .as_ref()

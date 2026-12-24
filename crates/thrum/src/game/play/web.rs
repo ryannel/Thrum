@@ -94,6 +94,12 @@ pub(super) fn launch(game: Game) -> Result {
                 game.description.save_setup.backend =
                     crate::save::Backend::Browser(browser.clone());
             }
+            if let Some(browser) = &bindings {
+                game.begin_with(&crate::save::file::KeptFile::browser(
+                    crate::settings::SLOT,
+                    browser.clone(),
+                ));
+            }
             #[cfg(feature = "multiplayer")]
             let match_join = canvas
                 .get_attribute("data-join")

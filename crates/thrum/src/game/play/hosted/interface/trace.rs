@@ -109,45 +109,64 @@ impl Display {
         }));
     }
 
+    /// Work a control by its name: a press where it is, or its value at once.
     fn named_action(
         &mut self,
         game: &mut TestGame,
         raw: &Raw,
         now: Duration,
-    ) -> Result<Event<thrum_app::KeyCode>> {
-        use crate::frame::ui::{TestTarget, key_id};
-        let id = match raw {
-            Raw::Activate(id) => *id,
-            Raw::ClickLabel(label) => {
-                TestTarget::Label(label.as_str()).resolve(&game.screen.interface.borrow())?
+    ) -> Result<Option<Event<thrum_app::KeyCode>>> {
+        use crate::frame::ui::{Edit, TestTarget, key_id};
+        let (id, edit) = {
+            let interface = game.screen.interface.borrow();
+            match raw {
+                Raw::Activate(id) => (*id, Edit::Press),
+                Raw::ClickLabel(label) => {
+                    TestTarget::Label(label.as_str()).resolve(&interface, None)?
+                }
+                Raw::SetValue(label, value) => {
+                    TestTarget::Label(label.as_str()).resolve(&interface, Some(value))?
+                }
+                Raw::ChooseKey(name) => {
+                    TestTarget::Key(name.as_str(), key_id(name)).resolve(&interface, None)?
+                }
+                _ => unreachable!("named activation"),
             }
-            Raw::ChooseKey(name) => TestTarget::Key(name.as_str(), key_id(name))
-                .resolve(&game.screen.interface.borrow())?,
-            _ => unreachable!("named activation"),
         };
-        let node = self
-            .submitted_keys
-            .iter()
-            .find(|(_, key)| **key == id)
-            .map(|(n, _)| *n);
-        if let Some(p) = node.and_then(|n| self.router.bounds(n)) {
-            let position = Some(std::array::from_fn(|i| p.size[i].mul_add(0.5, p.origin[i])));
-            self.route(
-                Event::Press {
-                    contact: Contact::Pointer(0),
-                    position,
-                    intent: None,
-                },
-                now,
-                game,
-            );
-            Ok(Event::Release(Contact::Pointer(0), position))
-        } else {
-            Err(Error::invalid(
+        let bounds = self
+            .node_of(id)
+            .filter(|node| self.submitted_keys.contains_key(node))
+            .and_then(|node| self.router.bounds(node));
+        let Some(bounds) = bounds else {
+            return Err(Error::invalid(
                 "trace input",
                 "control absent from submitted layout",
-            ))
+            ));
+        };
+        if edit != Edit::Press || self.out_of_sight(id) {
+            let interface = game.screen.interface.get_mut();
+            interface.edits.push((id, edit));
+            if let Some(routes) = &mut self.routes {
+                let control = interface.controls().find(|control| control.id == id);
+                routes.push(json!({
+                    "disposition": "activated", "label": control.map(|control| &control.label)
+                }));
+            }
+            return Ok(None);
         }
+        let position = Some(std::array::from_fn(|i| {
+            bounds.size[i].mul_add(0.5, bounds.origin[i])
+        }));
+        self.route(
+            Event::Press {
+                contact: Contact::Pointer(0),
+                position,
+                intent: None,
+            },
+            now,
+            game,
+        );
+        Ok(Some(Event::Release(Contact::Pointer(0), position)))
     }
 
     pub(in crate::game) fn route_recorded(
@@ -215,6 +234,7 @@ impl Display {
             Raw::Up(id, p) => Some(Event::Release(contact(id), p)),
             Raw::Cancel(id) => Some(Event::Cancel(contact(id))),
             Raw::Hover(p) => Some(Event::Hover(p)),
+            Raw::Scroll(p, by) => Some(Event::Scroll(p, by)),
             Raw::Interrupted => Some(Event::Interrupted),
             Raw::Motion(delta) => {
                 game.screen.input.movement(delta);
@@ -224,8 +244,8 @@ impl Display {
                 game.screen.input.captured(value);
                 None
             }
-            Raw::Activate(_) | Raw::ClickLabel(_) | Raw::ChooseKey(_) => {
-                Some(self.named_action(game, raw, now)?)
+            Raw::Activate(_) | Raw::ClickLabel(_) | Raw::ChooseKey(_) | Raw::SetValue(..) => {
+                self.named_action(game, raw, now)?
             }
             Raw::Viewport(..)
             | Raw::Draw { .. }

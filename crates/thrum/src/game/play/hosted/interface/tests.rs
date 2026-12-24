@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     Color, Panel, Size, Style, Theme,
-    frame::ui::{Control, Place, Rank},
+    frame::ui::{Control, Place, Rank, Works},
 };
 
 /// Every picture a game is likely played at, with the density of its display.
@@ -35,11 +35,16 @@ fn button(id: u64, label: &str, detail: Option<&str>) -> Element {
         detail: detail.map(Into::into),
         enabled: true,
         choice_key: None,
+        works: Works::Press,
     })
 }
 
 fn group(place: Place, elements: Vec<Element>) -> Group {
-    Group { place, elements }
+    Group {
+        place,
+        elements,
+        foot: None,
+    }
 }
 
 fn placed(groups: &[Group], (extent, density): ([u32; 2], f64), theme: &Theme) -> Placed {
@@ -52,6 +57,7 @@ fn placed(groups: &[Group], (extent, density): ([u32; 2], f64), theme: &Theme) -
             groups,
             touch: None,
             held: &[State::Idle; 16],
+            scrolled: &std::collections::HashMap::new(),
         },
     )
 }
@@ -393,38 +399,50 @@ fn a_sentence_in_each_place_of_a_row_stands_clear_of_the_others() {
     }
 }
 
+/// Whether a line can be seen where its column is scrolled to.
+fn in_sight(placed: &Placed, line: &super::layout::Line) -> bool {
+    let [_, y, _, high] = line.rect;
+    !line.scrolls
+        || placed.bands.iter().any(|band| {
+            let [_, top, _, tall] = band.view;
+            band.key.0 == line.place && y >= top - 1.0 && y + high <= top + tall + 1.0
+        })
+}
+
 #[test]
-fn a_text_under_another_group_is_named() {
+fn long_lists_have_a_part_of_the_picture_each_and_scroll_in_it() {
     let columns = [
         [Place::TopLeft, Place::Left, Place::BottomLeft],
         [Place::TopCenter, Place::Center, Place::BottomCenter],
+        [Place::Left, Place::Center, Place::Right],
     ];
-    let mut named = 0;
+    let mut scrolled = 0;
     for picture in PICTURES {
         for (column, count) in columns
             .iter()
-            .flat_map(|at| [10, 18].map(|count| (at, count)))
+            .flat_map(|at| [10, 18, 60].map(|count| (at, count)))
         {
             let lines: Vec<_> = (0..count)
                 .map(|at| line(&format!("Line {at} of this panel")))
                 .collect();
             let groups = column.map(|place| group(place, lines.clone()));
             let set = placed(&groups, picture, &Theme::new());
-            for (under, _) in covering(&set) {
-                assert!(
-                    set.cut.contains(&set.lines[under]),
-                    "{picture:?} {column:?} {count}: {:?}",
-                    set.lines[under]
-                );
-                named += 1;
+            for (under, over) in covering(&set) {
+                let both = in_sight(&set, &set.lines[under]) && in_sight(&set, &set.lines[over]);
+                assert!(!both, "{picture:?} {column:?} {count}");
             }
+            // Nobody brings these into sight with a pad, so their maker hears of them.
+            for line in &set.lines {
+                assert_eq!(set.cut.contains(line), !in_sight(&set, line), "{line:?}");
+            }
+            scrolled += set.bands.len();
         }
     }
-    assert!(named > 0, "no case is crowded enough to prove anything");
+    assert!(scrolled > 0, "no case is crowded enough to prove anything");
 }
 
 #[test]
-fn a_menu_is_cut_in_a_test_where_it_is_cut_on_the_phone() {
+fn a_menu_too_long_for_a_phone_keeps_its_size_and_its_title() {
     let theme = Theme::new();
     let menu = |count: u64| {
         let mut menu = vec![Element::Text("Settings".into(), Rank::Title, None)];
@@ -432,18 +450,19 @@ fn a_menu_is_cut_in_a_test_where_it_is_cut_on_the_phone() {
         [group(Place::Modal, menu)]
     };
     let phone = ([2532, 1170], 3.0);
-    let mut cut = Vec::new();
-    for count in [6, 15] {
-        let menu = menu(count);
-        let named = Display::cut_text(&theme, phone, &menu, None).expect("the check");
-        let shown = placed(&menu, phone, &theme).cut;
-        assert_eq!(
-            named,
-            shown.into_iter().map(|line| line.text).collect::<Vec<_>>()
-        );
-        cut.push(named.len());
-    }
-    assert!(cut[0] == 0 && cut[1] > 0, "{cut:?}");
+    let short = placed(&menu(3), phone, &theme);
+    let long = placed(&menu(14), phone, &theme);
+    let cut = Display::cut_text(&theme, phone, &menu(14), None).expect("the check");
+    assert_eq!(cut, Vec::<String>::new());
+    assert!(short.bands.is_empty() && long.bands.len() == 1);
+    let size = |placed: &Placed, text: &str| {
+        let line = placed.lines.iter().find(|line| line.text == text);
+        line.expect("the line").pixels
+    };
+    assert_eq!(size(&short, "Option 1"), size(&long, "Option 1"));
+    assert_eq!(size(&short, "Settings"), size(&long, "Settings"));
+    let title = &long.lines[0];
+    assert!(title.rect[1] > 0.0 && title.rect[1] + title.rect[3] <= long.bands[0].view[1]);
 }
 
 #[test]
@@ -457,6 +476,7 @@ fn text_past_the_safe_area_or_the_last_row_is_named() {
             groups,
             touch: None,
             held: &[State::Idle; 16],
+            scrolled: &std::collections::HashMap::new(),
         };
         place(&mut kind, &scene).cut
     };
@@ -493,6 +513,8 @@ fn a_running_clock_in_a_cut_text_is_said_once() {
     let said = display.said.iter().next().expect("one");
     assert!(said.1.chars().count() < 60, "{said:?}");
 }
+
+mod reach;
 
 mod touch {
     use super::super::{Contact, Display, Event};

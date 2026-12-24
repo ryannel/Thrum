@@ -1709,6 +1709,7 @@ impl FrameWorld for World {
                 for (intent, down) in intents {
                     display.route_pad(intent, down, now, game);
                 }
+                display.hold_on(now, game);
             } else {
                 game.screen_pad(reading);
             }

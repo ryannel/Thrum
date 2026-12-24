@@ -14,7 +14,7 @@ use crate::{
     Key, Pad,
     frame::{
         pad::Device,
-        ui::{Control, Element, Group, Place, Rank, TestTarget},
+        ui::{Control, Element, Group, Place, Rank, TestTarget, Works},
     },
     game::screen_events::{Contact, ScreenEvent as Raw},
 };
@@ -120,6 +120,7 @@ fn bare(game: &mut TestGame, event: &Raw) -> Result {
         }
         Raw::ClickLabel(label) => game.screen().click(label)?,
         Raw::ChooseKey(name) => game.screen().choose_named(name)?,
+        Raw::SetValue(label, value) => game.screen().set(label, value)?,
         _ => {}
     }
     Ok(())
@@ -515,9 +516,21 @@ impl TestGame {
     /// Offer one press, by the words on the screen where it names a control.
     fn offer_named(&mut self, mut event: Raw, fingers: &mut dyn Fingers) -> Result<Option<Value>> {
         let interface = self.screen.interface.borrow();
+        // `Music=40%` chooses a value for the control of that name.
+        if let Raw::ChooseKey(name) = &event
+            && let Some((label, value)) = name.split_once('=')
+            && let target = TestTarget::Label(label.trim())
+            && let mut named = interface
+                .controls()
+                .filter(|control| target.matches(control))
+            && named.any(|control| control.works.holds_value())
+        {
+            event = Raw::SetValue(label.trim().to_owned(), value.trim().to_owned());
+        }
         let known = match &mut event {
-            Raw::ClickLabel(label) => {
-                let alike = |control: &&Control| control.label == *label;
+            Raw::ClickLabel(label) | Raw::SetValue(label, _) => {
+                let target = TestTarget::Label(label.as_str());
+                let alike = |control: &&Control| target.matches(control);
                 let count = interface.controls().filter(alike).count();
                 if count > 1 {
                     let why = format!(
@@ -543,7 +556,9 @@ impl TestGame {
         };
         if !known {
             let (kind, name, target) = match event {
-                Raw::ClickLabel(name) => ("control", name.clone(), TestTarget::Label(name)),
+                Raw::ClickLabel(name) | Raw::SetValue(name, _) => {
+                    ("control", name.clone(), TestTarget::Label(name))
+                }
                 Raw::ChooseKey(name) => {
                     let key = crate::frame::ui::key_id(&name);
                     ("card", name.clone(), TestTarget::Key(name, key))
@@ -552,13 +567,17 @@ impl TestGame {
             };
             // The interface says when a modal is in the way. Otherwise list what is there.
             if interface.blocked(&target) {
-                target.resolve(&interface)?;
+                target.resolve(&interface, None)?;
             }
             let names: Vec<_> = interface
                 .controls()
-                .filter_map(|control| match kind {
-                    "card" => key_name(control),
-                    _ => Some(control.label.clone()),
+                .flat_map(|control| match (kind, &control.works) {
+                    ("card", works) if works.holds_value() => {
+                        vec![format!("{}=…", control.label)]
+                    }
+                    ("card", _) => key_name(control).into_iter().collect(),
+                    (_, Works::Tabs(names, _)) => names.clone(),
+                    _ => vec![control.label.clone()],
                 })
                 .collect();
             let there = if names.is_empty() {
@@ -658,11 +677,34 @@ fn group_rows<'a>(
                 Element::Control(control) => {
                     spot = Spot::Control(control.id);
                     let mut row = json!({"enabled": control.enabled && !under});
-                    if let Some(detail) = &control.detail {
-                        row["card"] = json!(control.label);
-                        row["detail"] = json!(detail);
-                    } else {
-                        row["button"] = json!(control.label);
+                    match &control.works {
+                        Works::Press => {
+                            let kind = if control.detail.is_some() {
+                                "card"
+                            } else {
+                                "button"
+                            };
+                            row[kind] = json!(control.label);
+                            if let Some(detail) = &control.detail {
+                                row["detail"] = json!(detail);
+                            }
+                        }
+                        Works::Slider(_) => row["slider"] = json!(control.label),
+                        Works::Toggle(_) => row["toggle"] = json!(control.label),
+                        Works::Choice(options, _) => {
+                            row["choice"] = json!(control.label);
+                            row["of"] = json!(options);
+                        }
+                        Works::Tabs(names, _) => row["pages"] = json!(names),
+                        Works::Binding(_, note) => {
+                            row["keys of"] = json!(control.label);
+                            if let Some(note) = note {
+                                row["note"] = json!(note);
+                            }
+                        }
+                    }
+                    if let Some(value) = control.works.shown() {
+                        row["value"] = value.into();
                     }
                     if let Some(name) = key_name(control) {
                         row["key"] = name.into();

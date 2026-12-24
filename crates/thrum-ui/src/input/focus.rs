@@ -189,7 +189,11 @@ pub(super) fn hit_edges(control: &Control, axis: usize) -> [f64; 2] {
 }
 
 fn in_hit_box(control: &Control, point: [f64; 2]) -> bool {
-    (0..2).all(|axis| {
+    let seen = control.button.within.is_none_or(|within| {
+        let end = within.end();
+        (0..2).all(|axis| (within.origin[axis]..=end[axis]).contains(&point[axis]))
+    });
+    seen && (0..2).all(|axis| {
         let [start, end] = hit_edges(control, axis);
         (start..=end).contains(&point[axis])
     })
