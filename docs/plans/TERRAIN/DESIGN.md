@@ -77,6 +77,28 @@ The wind is the one that rules read: `Air::gust` and `grass_gust` are the same t
 leaves a trail for 1.8 seconds (`Trodden` in `crates/thrum/src/game/play/hosted/lands/meadow.rs`), and blades lean out of the
 last 32 stretches of all the trails near by.
 
+Grass costs one to two milliseconds of an M3 Max's graphics time at 1920 by 1080. These are medians of whole pictures of
+`examples/dale` before there was grass and after, taken by turns while the machine was busy (24 December 2026). The two
+targets draw different pictures, so compare along a row.
+
+| View | Mac before | Mac after | Chrome before | Chrome after |
+|---|---|---|---|---|
+| Walking at noon | 16.6 | 18.3 | 11.4 | 12.1 |
+| Running, seen from behind, low Sun ahead | 18.3 | 20.6 | 13.4 | 13.2 at 85 hundredths of the size |
+| 20 m up at noon | 14.0 | 15.9 | 9.0 | 10.5 |
+| 60 m up at noon | 14.0 | 15.3 | 9.2 | 10.1 |
+
+- **At eye height** the device picks blades in 0.3 ms and draws them in about 0.8. The rest is the ground's own look.
+- **From above** there are few blades. What costs is that slopes and rock are read from the side and tint and lumps are worked
+  out for every pixel.
+- **The governor** takes 0.4 ms back with 60 hundredths of the blades and 0.9 ms with 35. In Chrome the running view passed what
+  60 pictures a second leave, and the governor's first step is the picture's size.
+- **The next millisecond** is in how a pixel of ground reads the light that surrounds it (the probe volume), 2.9 ms while walking.
+  Every surface of a scene pays that and not grass alone.
+- **Blades are not drawn by mesh stages, and that has not been tried.** The blades are half of what grass costs at eye height, a
+  launch has to ask for those stages, and the one time they were timed here they were slower
+  ([mesh shading](../MESH-SHADING/DESIGN.md)).
+
 ### Pages of cooked ground
 
 Code here is in `crates/thrum-asset-gpu/src/`.
