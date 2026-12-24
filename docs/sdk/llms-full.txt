@@ -3123,7 +3123,8 @@ fn lost(bodies: Query<'_, (Entity, &Transform2d), With<Body2d>>, mut entities: E
 `thrum mcp` reads a running game's bodies. Its `resource` tool reads `PhysicsContacts` in a 2D game and
 `PhysicsContacts3d` in a 3D one: how many bodies the last step found awake and asleep, how many it woke and
 put to sleep, how many contacts it solved and the deepest overlap it left, and then the pairs that touch, the
-hardest pressed first, each with its two entities, its contact points and its impulse. Its `entity` tool reads
+hardest pressed first, each with its two entities, its contact points and its impulse. In 3D it lists the
+[joints](joints.md) too, the most loaded first. Its `entity` tool reads
 one body's kind, velocity, spin, mass and whether it sleeps. What a step costs is the time of the rule
 `physics::step` or `physics3d::step` in the `profile` tool.
 
@@ -3346,7 +3347,7 @@ fn confirmed(scene: &mut Scene) {
 
 ## What is not built
 
-- Joints, which pin two bodies together, are not built.
+- Joints in 2D are not built. In 3D [doors, chains and cranes](joints.md) are.
 - In 2D a body has one shape; a body of several shapes is not built. In 3D it is.
 - Which bodies meet which, by layer, is not built: every body meets every other.
 - A body's own report threshold is not built; the scene's threshold is the only one.
@@ -4282,6 +4283,207 @@ Nothing refuses these, because each can be what a game wants:
 | The view stays where it is while the character walks off | The scene has no camera of its own. Add `scene.camera(Camera3d::orbiting_my_character().look(Walk::LOOK))`. |
 | Everything is dark | The Sun is under the horizon or behind a wall. Raise it with `Sky::clear().sun(height, bearing)`. |
 | The jump works now and then | The rule asks `moved.on_floor()` in the tick of the press. Start a `Timer` of 0.1 s on the floor and ask `timer.running(tick)`, as the templates do. |
+
+# Doors, chains and cranes
+
+A joint holds two things together and leaves some ways free: a door on its hinge, a link in a chain, a hook on its line.
+Joints work between the [rigid bodies](bodies.md) of a 3D scene and move in the same rule, `physics3d::step`. They are
+saved, rewound and replayed with the bodies, and they sleep when nothing moves. You set an `Angle`, and read a number of
+degrees.
+
+## Hang a door
+
+A joint is a component beside a body. This one hangs a door by its left edge, stops it at both ends and swings it shut:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Creak {
+    door: Entity,
+}
+
+fn build(mut entities: Entities) {
+    let hinge = Hinge3d::new(vec3(-0.5, 0, 0), Vec3::UP)
+        .springs_to(Angle::ZERO, 0.5)
+        .stops(Angle::degrees(-100), Angle::degrees(100));
+    let door = (Body3d::dynamic().mass(25), Collider3d::cuboid(1, 2, 0.05), Model::cuboid(1, 2, 0.05));
+    entities.spawn((Transform3d::at(0, 1.02, 0), door.0, door.1, door.2, hinge));
+}
+
+fn listen(doors: Query<(Entity, &Hinge3d)>, mut creaks: Emit<Creak>) {
+    for (door, hinge) in &doors {
+        if hinge.degrees().abs() > 5 && hinge.speed().abs() > 0.1 {
+            creaks.send(Creak { door });
+        }
+    }
+}
+
+fn house(scene: &mut Scene) {
+    scene.on_enter(build);
+    scene.rules((physics3d::step, listen));
+}
+```
+
+The point and the axis are the body's own, and zero is where things stand when the joint is made. Without `.to(..)` a
+joint holds on to the world, and with it to another body.
+
+| Joint | Leaves free | Its own settings |
+|---|---|---|
+| `Hinge3d::new(point, axis)` | Turning about the axis: a door, a lid, a wheel | `stops`, `springs_to` and `motor`, by angle |
+| `Slide3d::new(point, axis)` | Moving along the axis: a lift, a drawer | The same, in metres |
+| `Ball3d::new(point)` | Turning every way: a link, a tow hitch | `.along(axis)`, then `leans(most)` and `twists(most)` |
+| `Weld3d::new()` | Nothing, until it breaks | |
+| `Tether3d::new(point, length)` | All but going farther than `length` | `length()`, `set_length`, `taut()` |
+
+- **A spring:** `.springs_to(rest, beats)` pulls back at that many swings a second, at any weight, and stops at its rest.
+  `.damped(0.2)` lets it swing past and back.
+- **A motor:** `.motor(most)` gives a hinge that many newton metres. A rule then says `turn_to(angle, speed)`,
+  `turn_at(speed)` or `let_go()`, in turns a second. On a slide they are `move_to` and `move_at`, in metres a second, and
+  the motor has newtons.
+- **Friction:** `.friction(0.002)`, an oiled pin, is what a hinge or a slide starts with. A ball starts with 0.02, so a
+  chain comes to rest, and a tether with 0.01, so a hook does. At 0 they swing for ever. With 0.02 the door above would
+  stay three degrees open.
+- **What holds what:** `.to(entity)` holds on to another body. Two joined bodies do not meet each other, unless you add
+  `.touching()`. A joint may go to a fixed or a kinematic body too, and follows the kinematic one where a rule moves it.
+- **More than one:** an entity has at most one joint of each kind. For more, spawn an entity with no body that holds
+  `Hinge3d::new(..).of(this).to(that)`. Two hinges on one door share its weight. Put them on one line, or the door
+  cannot turn.
+
+## Build a chain, a crane and a drawbridge
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Jib;
+
+#[derive(Component)]
+struct Bridge;
+
+/// What the levers ask for.
+#[derive(Resource, Default)]
+struct Works {
+    swing: Num,
+    winch: Num,
+    raised: bool,
+}
+
+fn build(mut entities: Entities) {
+    // Twelve links, the first hung on the world.
+    let mut above: Option<Entity> = None;
+    for link in 0..12 {
+        let at = Transform3d::at(6, num(5.0) - Num::from(link) * 0.2, 0);
+        let body = (Body3d::dynamic().mass(2), Collider3d::capsule(0.03, 0.2), Model::capsule(0.03, 0.2));
+        let hold = Ball3d::new(vec3(0, 0.1, 0)).to(above);
+        above = Some(entities.spawn((at, body.0, body.1, body.2, hold)));
+    }
+
+    // A crane: an arm that turns, and a hook on a line that is let out and pulled in.
+    let arm = (Body3d::dynamic().mass(900), Collider3d::cuboid(0.4, 0.4, 10), Model::cuboid(0.4, 0.4, 10));
+    let turning = Hinge3d::new(vec3(0, 0, 4), Vec3::UP).motor(20_000);
+    let jib = entities.spawn((Transform3d::at(-6, 8, 0), arm.0, arm.1, arm.2, turning, Jib));
+    let hook = (Body3d::dynamic().mass(80), Collider3d::sphere(0.25), Model::sphere(0.25));
+    let line = Tether3d::new(vec3(0, 0.25, 0), 4).to_point(jib, vec3(0, 0, -5));
+    entities.spawn((Transform3d::at(-6, 3.75, -5), hook.0, hook.1, hook.2, line));
+
+    // Two tonnes of drawbridge, hinged at its near end.
+    let deck = (Body3d::dynamic().mass(2000), Collider3d::cuboid(4, 0.3, 6), Model::cuboid(4, 0.3, 6));
+    let hinge = Hinge3d::new(vec3(0, 0, 3), vec3(1, 0, 0))
+        .stops(Angle::ZERO, Angle::degrees(80))
+        .motor(90_000);
+    entities.spawn((Transform3d::at(0, 0, -3), deck.0, deck.1, deck.2, hinge, Bridge));
+}
+
+fn work(
+    works: Res<Works>,
+    mut jibs: Query<&mut Hinge3d, With<Jib>>,
+    mut lines: Query<&mut Tether3d>,
+    tick: Tick,
+) {
+    for jib in &mut jibs {
+        jib.turn_at(works.swing * 0.05);
+    }
+    for line in &mut lines {
+        line.set_length((line.length() + works.winch * tick.dt()).clamp(1, 7));
+    }
+}
+
+fn raise(works: Res<Works>, mut bridges: Query<&mut Hinge3d, With<Bridge>>) {
+    for hinge in &mut bridges {
+        hinge.turn_to(Angle::degrees(if works.raised { 80 } else { 0 }), 0.02);
+    }
+}
+
+fn yard(scene: &mut Scene) {
+    scene.on_enter(build);
+    scene.rules((work, raise, physics3d::step));
+}
+
+fn game() -> Result<Game> {
+    Ok(Game::new("yard").resource(Works::default()).scene("yard", yard))
+}
+```
+
+A heavy load does not stretch a chain: thirty links of a kilogram each hold fifty tonnes. Crates on a hinged platform come
+to rest. A `Tether3d` holds and draws nothing, so draw the line yourself, from the jib to the hook, with `draw.line` in a
+[frame function](scenes3d.md). It goes slack when the hook is set down.
+
+## Let it break
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Snap {
+    at: Vec3,
+}
+
+fn lamp() -> impl Spawn {
+    let hook = Ball3d::new(vec3(0, 0.4, 0)).breaks_at(1_500);
+    (Transform3d::at(0, 4, 0), Body3d::dynamic().mass(12), Collider3d::sphere(0.4), Model::sphere(0.4), hook)
+}
+
+fn snap(broken: Events<Broke3d>, mut snaps: Emit<Snap>) {
+    for joint in broken.read() {
+        snaps.send(Snap { at: joint.point });
+    }
+}
+```
+
+`joint.load()` is the pull a joint carries in newtons, 118 for this lamp at rest, and `joint.torque()` what it bears
+against turning, in newton metres. Past `breaks_at` or `breaks_at_torque` it holds nothing, `broken()` is true, and one
+`Broke3d` names the entity, the place, the load and the torque. `mend()` takes hold again from where things stand then.
+What is still falling fast when it is mended breaks it again.
+
+Despawning the other body breaks a joint too, and the event says so. A joint goes without an event when the entity that
+has it is despawned.
+
+## See what holds what
+
+`thrum mcp` reads a running game's joints. Its `resource` tool on `PhysicsContacts3d` lists them under `joints`: how many
+hold, and up to 32 of them, the most loaded first, each with its kind, its entity, whom it holds, its load and torque, and
+where it breaks. Its `entity` tool reads one joint's angle or place, speed and what its motor is asked for.
+
+A joint cannot be made without two things to hold: a `Body3d` on its own entity or on the one `.of(..)` names, and one on
+the entity `.to(..)` names. The step refuses it with T0252, which names the entity. It refuses an axis of no length, stops
+the wrong way round, and a strength or a friction below zero in the same way.
+
+| What you see | What to change |
+|---|---|
+| A door jams, or flies out as the scene starts | It overlaps its frame: leave 2 cm. Or its two hinges are not on one line. |
+| A sprung door stays a few degrees open | Its pin rubs too much, or its spring is weak: lower `friction`, or raise the beats. |
+| A spring shakes | `springs_to` counts swings a second and is no strength. A door wants 0.5 to 2. |
+| A motor stops half way | It needs mass × 9.81 × metres from the hinge, and half as much again. |
+| Links slip through the bar they hang over | Make them heavier: a hundredth of the load or more. |
+| A chain parts under a load that `breaks_at` allows | The load weighs over 100,000 times a link. Make the links heavier. |
+
+## What is not built
+
+Ropes, ragdolls, cars and craft are not built, and the picture has no overlay that draws joints. In 2D there are no
+joints.
+
+[Run on the Mac, in Chrome and on the simulator](run.md)
 
 # Run on the Mac, in Chrome and on the simulator
 
@@ -9424,7 +9626,7 @@ command that built the game.
 | T0244 | A `#[bind(..)]` names an input source that doesn't exist, or one that fills another kind of action, such as `Keys::WASD` on a `Button`. | Use the name the error suggests, or one from [the table](input.md) that fills the field's type. |
 | T0250 | A scene's rules name `physics::step` or `physics3d::step` twice. | Name the step once ([bodies](bodies.md)). |
 | T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. In 3D: its collider has no parts, more than eight or one without a size, or its `Transform3d` has a scale of 0. In both: its density or mass is not above zero. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
-| T0252 | The step cannot move a body: it is outside the world, or its place, velocity or a push on it is not a finite number, or a rule set its scale to 0. The message names the entity. Or the scene's gravity is not a finite number, or its report threshold is below zero. | Correct what the message names: the rule that moved the body last, or the scene's physics. Despawn what falls out of the level ([bodies](bodies.md#when-a-step-is-refused)). |
+| T0252 | The step cannot move a body: it is outside the world, or its place, velocity or a push on it is not a finite number, or a rule set its scale to 0. The message names the entity. Or the scene's gravity is not a finite number, or its report threshold is below zero. Or, in 3D, a joint has no body to hold, holds a body to itself, or has an axis, a stop, a length or a strength that cannot be. | Correct what the message names: the rule that moved the body last, the scene's physics, or [the joint](joints.md#see-what-holds-what). Despawn what falls out of the level ([bodies](bodies.md#when-a-step-is-refused)). |
 
 ### While rules run: T03 and T04
 
@@ -10207,6 +10409,184 @@ Clamp a value to the axis's range.
 
 ```rust
 assert_eq!(thrum::Axis::of(2), thrum::Num::ONE);
+```
+
+## `thrum::Ball3d`
+
+```rust
+pub struct Ball3d(_);
+```
+
+Holds a point of a body and lets it turn every way: a link of a chain, a tow hitch, a lamp
+on its hook.
+```rust
+use thrum::prelude::*;
+fn link(above: Entity, y: Num) -> impl Spawn {
+    let hold = Ball3d::new(vec3(0, 0.1, 0)).to(above);
+    (Transform3d::at(0, y, 0), Body3d::dynamic().mass(2), Collider3d::capsule(0.03, 0.2), hold)
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Ball3d::to`
+
+```rust
+pub fn to(self, other: impl Into<Option<Entity>>) -> Self
+```
+
+Hold on to another entity's body. Without this it holds on to the world.
+```rust
+fn held(other: Entity) -> Ball3d { Ball3d::new(vec3(0, 1, 0)).to(other) }
+```
+
+### `Ball3d::of`
+
+```rust
+pub fn of(self, body: Entity) -> Self
+```
+
+Hold another entity's body, and not the one of the entity that has the joint. An
+entity with no body carries a second joint of a kind this way.
+```rust
+fn second(this: Entity, that: Entity) -> impl Spawn { (Transform3d::ORIGIN, Ball3d::new(vec3(0, 1, 0)).of(this).to(that)) }
+```
+
+### `Ball3d::touching`
+
+```rust
+pub fn touching(self) -> Self
+```
+
+Let the two bodies it joins touch each other, as others do.
+```rust
+let _ = Ball3d::new(vec3(0, 1, 0)).touching();
+```
+
+### `Ball3d::breaks_at`
+
+```rust
+pub fn breaks_at(self, newtons: impl Into<Num>) -> Self
+```
+
+Break when it carries more than this pull, in newtons.
+```rust
+let _ = Ball3d::new(vec3(0, 1, 0)).breaks_at(1_500);
+```
+
+### `Ball3d::load`
+
+```rust
+pub fn load(&self) -> Num
+```
+
+The pull it carried in the last step, in newtons.
+```rust
+fn strained(joint: &thrum::Ball3d) -> bool { joint.load() > 1_000 }
+```
+
+### `Ball3d::broken`
+
+```rust
+pub fn broken(&self) -> bool
+```
+
+Whether it broke or lost one of its bodies. It holds nothing then.
+```rust
+fn gone(joint: &thrum::Ball3d) -> bool { joint.broken() }
+```
+
+### `Ball3d::mend`
+
+```rust
+pub fn mend(&mut self)
+```
+
+Hold again after it broke, from where things stand in the next step.
+```rust
+fn repair(joint: &mut thrum::Ball3d) { joint.mend(); }
+```
+
+### `Ball3d::breaks_at_torque`
+
+```rust
+pub fn breaks_at_torque(self, newton_metres: impl Into<Num>) -> Self
+```
+
+Break when it bears more than this against turning, in newton metres.
+```rust
+let _ = Ball3d::new(vec3(0, 1, 0)).breaks_at_torque(400);
+```
+
+### `Ball3d::torque`
+
+```rust
+pub fn torque(&self) -> Num
+```
+
+What it bore against turning in the last step, in newton metres.
+```rust
+fn bent(joint: &thrum::Ball3d) -> bool { joint.torque() > 100 }
+```
+
+### `Ball3d::friction`
+
+```rust
+pub fn friction(self, share: impl Into<Num>) -> Self
+```
+
+Set what it resists, in newton metres for each newton that it carries. It is 0.02 unless said, so that a chain comes to rest.
+```rust
+let _ = Ball3d::new(vec3(0, 1, 0)).friction(0.05);
+```
+
+### `Ball3d::new`
+
+```rust
+pub fn new(point: Vec3) -> Self
+```
+
+A ball joint at a point of the body.
+```rust
+use thrum::prelude::*;
+let _top_of_a_link = Ball3d::new(vec3(0, 0.1, 0));
+```
+
+### `Ball3d::along`
+
+```rust
+pub fn along(self, axis: Vec3) -> Self
+```
+
+Say which way of the body [`leans`](Self::leans) and [`twists`](Self::twists) count from. It
+is up unless said.
+```rust
+use thrum::prelude::*;
+let _hitch = Ball3d::new(vec3(0, 0, -2)).along(vec3(0, 0, 1)).leans(Angle::degrees(60));
+```
+
+### `Ball3d::leans`
+
+```rust
+pub fn leans(self, most: Angle) -> Self
+```
+
+Let it lean at most this far from how it stood when it was made.
+```rust
+use thrum::prelude::*;
+let _ = Ball3d::new(Vec3::ZERO).leans(Angle::degrees(40));
+```
+
+### `Ball3d::twists`
+
+```rust
+pub fn twists(self, most: Angle) -> Self
+```
+
+Let it twist at most this far each way about its axis.
+```rust
+use thrum::prelude::*;
+let _ = Ball3d::new(Vec3::ZERO).twists(Angle::degrees(20));
 ```
 
 ## `thrum::Binding`
@@ -11159,6 +11539,28 @@ Whether this point lies within the closed box.
 use thrum::prelude::*;
 assert!(!Bounds3d::new(Vec3::ZERO, vec3(2, 2, 2)).contains(vec3(1, 3, 1)));
 ```
+
+## `thrum::Broke3d`
+
+```rust
+pub struct Broke3d {
+    pub entity: Entity,
+    pub point: Vec3,
+    pub load: Num,
+    pub torque: Num,
+}
+```
+
+A joint that broke, read with `Events<Broke3d>` in a rule after the step.
+```rust
+use thrum::prelude::*;
+#[derive(Event)] struct Snap { at: Vec3 }
+fn snap(broken: Events<Broke3d>, mut snaps: Emit<Snap>) {
+    for joint in broken.read() { snaps.send(Snap { at: joint.point }); }
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Event`, `PartialEq`.
 
 ## `thrum::Bundle`
 
@@ -13015,6 +13417,19 @@ use thrum::prelude::*;
 mod later { use thrum::prelude::*; #[derive(Data)] pub struct Best { /** Points. */ pub score: u32 } }
 assert_ne!(Best::SCHEMA_ID, later::Best::SCHEMA_ID);
 assert_eq!(Best::SAVED_ID, later::Best::SAVED_ID);
+```
+
+### `Data::SELDOM`
+
+```rust
+const SELDOM: bool
+```
+
+Whether few games use it, so that a world without one has the digest it would have had
+before the engine knew the component.
+```rust
+use thrum::prelude::*;
+assert!(Hinge3d::SELDOM && !Body3d::SELDOM);
 ```
 
 ### `Data::MAX_ENCODED_BYTES`
@@ -15116,6 +15531,252 @@ Read the direction in the xz plane.
 ```rust
 let heading = thrum::Heading::of(thrum::Angle::ZERO);
 assert_eq!(heading.direction_xz(), thrum::vec3(0, 0, -1));
+```
+
+## `thrum::Hinge3d`
+
+```rust
+pub struct Hinge3d(_);
+```
+
+Holds a body so that it only turns about an axis: a door, a wheel, a lever, a drawbridge.
+
+The point and the axis are the body's own. Where things stand when the joint is made is
+zero, and [`degrees`](Self::degrees) counts from there.
+```rust
+use thrum::prelude::*;
+fn door() -> impl Spawn {
+    let hinge = Hinge3d::new(vec3(-0.5, 0, 0), Vec3::UP).springs_to(Angle::ZERO, 0.5);
+    (Transform3d::at(0, 1.02, 0), Body3d::dynamic().mass(25), Collider3d::cuboid(1, 2, 0.05), hinge)
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Hinge3d::to`
+
+```rust
+pub fn to(self, other: impl Into<Option<Entity>>) -> Self
+```
+
+Hold on to another entity's body. Without this it holds on to the world.
+```rust
+fn held(other: Entity) -> Hinge3d { Hinge3d::new(vec3(0, 1, 0), Vec3::UP).to(other) }
+```
+
+### `Hinge3d::of`
+
+```rust
+pub fn of(self, body: Entity) -> Self
+```
+
+Hold another entity's body, and not the one of the entity that has the joint. An
+entity with no body carries a second joint of a kind this way.
+```rust
+fn second(this: Entity, that: Entity) -> impl Spawn { (Transform3d::ORIGIN, Hinge3d::new(vec3(0, 1, 0), Vec3::UP).of(this).to(that)) }
+```
+
+### `Hinge3d::touching`
+
+```rust
+pub fn touching(self) -> Self
+```
+
+Let the two bodies it joins touch each other, as others do.
+```rust
+let _ = Hinge3d::new(vec3(0, 1, 0), Vec3::UP).touching();
+```
+
+### `Hinge3d::breaks_at`
+
+```rust
+pub fn breaks_at(self, newtons: impl Into<Num>) -> Self
+```
+
+Break when it carries more than this pull, in newtons.
+```rust
+let _ = Hinge3d::new(vec3(0, 1, 0), Vec3::UP).breaks_at(1_500);
+```
+
+### `Hinge3d::load`
+
+```rust
+pub fn load(&self) -> Num
+```
+
+The pull it carried in the last step, in newtons.
+```rust
+fn strained(joint: &thrum::Hinge3d) -> bool { joint.load() > 1_000 }
+```
+
+### `Hinge3d::broken`
+
+```rust
+pub fn broken(&self) -> bool
+```
+
+Whether it broke or lost one of its bodies. It holds nothing then.
+```rust
+fn gone(joint: &thrum::Hinge3d) -> bool { joint.broken() }
+```
+
+### `Hinge3d::mend`
+
+```rust
+pub fn mend(&mut self)
+```
+
+Hold again after it broke, from where things stand in the next step.
+```rust
+fn repair(joint: &mut thrum::Hinge3d) { joint.mend(); }
+```
+
+### `Hinge3d::breaks_at_torque`
+
+```rust
+pub fn breaks_at_torque(self, newton_metres: impl Into<Num>) -> Self
+```
+
+Break when it bears more than this against turning, in newton metres.
+```rust
+let _ = Hinge3d::new(vec3(0, 1, 0), Vec3::UP).breaks_at_torque(400);
+```
+
+### `Hinge3d::torque`
+
+```rust
+pub fn torque(&self) -> Num
+```
+
+What it bore against turning in the last step, in newton metres.
+```rust
+fn bent(joint: &thrum::Hinge3d) -> bool { joint.torque() > 100 }
+```
+
+### `Hinge3d::friction`
+
+```rust
+pub fn friction(self, share: impl Into<Num>) -> Self
+```
+
+Set what its pin resists, in newton metres for each newton that it carries. It is 0.002 unless said, an oiled pin.
+```rust
+let _ = Hinge3d::new(vec3(0, 1, 0), Vec3::UP).friction(0.05);
+```
+
+### `Hinge3d::stops`
+
+```rust
+pub fn stops(self, low: impl Into<Angle>, high: impl Into<Angle>) -> Self
+```
+
+Stop it at both ends, counted from where it stands when it is made.
+```rust
+let _ = Hinge3d::new(vec3(0, 1, 0), Vec3::UP).stops(Angle::degrees(-100), Angle::degrees(100));
+```
+
+### `Hinge3d::springs_to`
+
+```rust
+pub fn springs_to(self, rest: impl Into<Angle>, beats: impl Into<Num>) -> Self
+```
+
+Pull it back to a place at so many swings a second, whatever it weighs. It stops
+there without swinging past, unless it is [`damped`](Self::damped) less.
+```rust
+let _ = Hinge3d::new(vec3(0, 1, 0), Vec3::UP).springs_to(Angle::ZERO, 0.5);
+```
+
+### `Hinge3d::damped`
+
+```rust
+pub fn damped(self, ratio: impl Into<Num>) -> Self
+```
+
+Set how soon a spring stops: 1 does not swing past its rest, and 0.2 swings a while.
+```rust
+let _ = Hinge3d::new(vec3(0, 1, 0), Vec3::UP).springs_to(Angle::ZERO, 1).damped(0.2);
+```
+
+### `Hinge3d::motor`
+
+```rust
+pub fn motor(self, most: impl Into<Num>) -> Self
+```
+
+Give it a motor of at most this many newton metres. It holds still until a rule tells it
+what to do, and one with a spring too leaves the work to that until then.
+```rust
+let _ = Hinge3d::new(vec3(0, 1, 0), Vec3::UP).motor(200);
+```
+
+### `Hinge3d::let_go`
+
+```rust
+pub fn let_go(&mut self)
+```
+
+Let the motor go: it swings freely, or its spring pulls it back.
+```rust
+fn release(joint: &mut thrum::Hinge3d) { joint.let_go(); }
+```
+
+### `Hinge3d::speed`
+
+```rust
+pub fn speed(&self) -> Num
+```
+
+How fast it moved in the last step, in the way that its place grows.
+```rust
+fn moves(joint: &thrum::Hinge3d) -> bool { joint.speed().abs() > 0.1 }
+```
+
+### `Hinge3d::new`
+
+```rust
+pub fn new(point: Vec3, axis: Vec3) -> Self
+```
+
+A hinge at a point of the body, about an axis of the body.
+```rust
+use thrum::prelude::*;
+let _by_its_left_edge = Hinge3d::new(vec3(-0.5, 0, 0), Vec3::UP);
+```
+
+### `Hinge3d::turn_to`
+
+```rust
+pub fn turn_to(&mut self, angle: Angle, speed: impl Into<Num>)
+```
+
+Tell the motor to turn to an angle and stay there, at no more than so many turns a second.
+```rust
+use thrum::prelude::*;
+fn raise(bridge: &mut Hinge3d) { bridge.turn_to(Angle::degrees(80), 0.02); }
+```
+
+### `Hinge3d::turn_at`
+
+```rust
+pub fn turn_at(&mut self, speed: impl Into<Num>)
+```
+
+Tell the motor to keep turning at so many turns a second. At 0 it holds still.
+```rust
+fn swing(jib: &mut thrum::Hinge3d) { jib.turn_at(0.05); }
+```
+
+### `Hinge3d::degrees`
+
+```rust
+pub fn degrees(&self) -> Num
+```
+
+How far it is turned, in degrees from where it stood when it was made: from -180 to 180, or
+as far to each side of the middle of its stops.
+```rust
+fn open(door: &thrum::Hinge3d) -> bool { door.degrees().abs() > 5 }
 ```
 
 ## `thrum::Hit`
@@ -24796,6 +25457,247 @@ use thrum::{Color, Sky};
 let _desert = Sky::clear().land(Color::hex(0xc9a26b));
 ```
 
+## `thrum::Slide3d`
+
+```rust
+pub struct Slide3d(_);
+```
+
+Holds a body so that it only moves along an axis: a lift, a drawer, a piston.
+```rust
+use thrum::prelude::*;
+fn drawer(chest: Entity) -> impl Spawn {
+    let runner = Slide3d::new(Vec3::ZERO, vec3(0, 0, 1)).to(chest).stops(0, 0.4);
+    (Transform3d::at(0, 0.5, 0), Body3d::dynamic().mass(3), Collider3d::cuboid(0.5, 0.2, 0.45), runner)
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Slide3d::to`
+
+```rust
+pub fn to(self, other: impl Into<Option<Entity>>) -> Self
+```
+
+Hold on to another entity's body. Without this it holds on to the world.
+```rust
+fn held(other: Entity) -> Slide3d { Slide3d::new(Vec3::ZERO, Vec3::UP).to(other) }
+```
+
+### `Slide3d::of`
+
+```rust
+pub fn of(self, body: Entity) -> Self
+```
+
+Hold another entity's body, and not the one of the entity that has the joint. An
+entity with no body carries a second joint of a kind this way.
+```rust
+fn second(this: Entity, that: Entity) -> impl Spawn { (Transform3d::ORIGIN, Slide3d::new(Vec3::ZERO, Vec3::UP).of(this).to(that)) }
+```
+
+### `Slide3d::touching`
+
+```rust
+pub fn touching(self) -> Self
+```
+
+Let the two bodies it joins touch each other, as others do.
+```rust
+let _ = Slide3d::new(Vec3::ZERO, Vec3::UP).touching();
+```
+
+### `Slide3d::breaks_at`
+
+```rust
+pub fn breaks_at(self, newtons: impl Into<Num>) -> Self
+```
+
+Break when it carries more than this pull, in newtons.
+```rust
+let _ = Slide3d::new(Vec3::ZERO, Vec3::UP).breaks_at(1_500);
+```
+
+### `Slide3d::load`
+
+```rust
+pub fn load(&self) -> Num
+```
+
+The pull it carried in the last step, in newtons.
+```rust
+fn strained(joint: &thrum::Slide3d) -> bool { joint.load() > 1_000 }
+```
+
+### `Slide3d::broken`
+
+```rust
+pub fn broken(&self) -> bool
+```
+
+Whether it broke or lost one of its bodies. It holds nothing then.
+```rust
+fn gone(joint: &thrum::Slide3d) -> bool { joint.broken() }
+```
+
+### `Slide3d::mend`
+
+```rust
+pub fn mend(&mut self)
+```
+
+Hold again after it broke, from where things stand in the next step.
+```rust
+fn repair(joint: &mut thrum::Slide3d) { joint.mend(); }
+```
+
+### `Slide3d::breaks_at_torque`
+
+```rust
+pub fn breaks_at_torque(self, newton_metres: impl Into<Num>) -> Self
+```
+
+Break when it bears more than this against turning, in newton metres.
+```rust
+let _ = Slide3d::new(Vec3::ZERO, Vec3::UP).breaks_at_torque(400);
+```
+
+### `Slide3d::torque`
+
+```rust
+pub fn torque(&self) -> Num
+```
+
+What it bore against turning in the last step, in newton metres.
+```rust
+fn bent(joint: &thrum::Slide3d) -> bool { joint.torque() > 100 }
+```
+
+### `Slide3d::friction`
+
+```rust
+pub fn friction(self, share: impl Into<Num>) -> Self
+```
+
+Set what its runner resists, as a share of the pull across it. It is 0.002 unless said, an oiled one.
+```rust
+let _ = Slide3d::new(Vec3::ZERO, Vec3::UP).friction(0.05);
+```
+
+### `Slide3d::stops`
+
+```rust
+pub fn stops(self, low: impl Into<Num>, high: impl Into<Num>) -> Self
+```
+
+Stop it at both ends, counted from where it stands when it is made.
+```rust
+let _ = Slide3d::new(Vec3::ZERO, Vec3::UP).stops(0, 3);
+```
+
+### `Slide3d::springs_to`
+
+```rust
+pub fn springs_to(self, rest: impl Into<Num>, beats: impl Into<Num>) -> Self
+```
+
+Pull it back to a place at so many swings a second, whatever it weighs. It stops
+there without swinging past, unless it is [`damped`](Self::damped) less.
+```rust
+let _ = Slide3d::new(Vec3::ZERO, Vec3::UP).springs_to(0, 0.5);
+```
+
+### `Slide3d::damped`
+
+```rust
+pub fn damped(self, ratio: impl Into<Num>) -> Self
+```
+
+Set how soon a spring stops: 1 does not swing past its rest, and 0.2 swings a while.
+```rust
+let _ = Slide3d::new(Vec3::ZERO, Vec3::UP).springs_to(0, 1).damped(0.2);
+```
+
+### `Slide3d::motor`
+
+```rust
+pub fn motor(self, most: impl Into<Num>) -> Self
+```
+
+Give it a motor of at most this many newtons. It holds still until a rule tells it
+what to do, and one with a spring too leaves the work to that until then.
+```rust
+let _ = Slide3d::new(Vec3::ZERO, Vec3::UP).motor(200);
+```
+
+### `Slide3d::let_go`
+
+```rust
+pub fn let_go(&mut self)
+```
+
+Let the motor go: it swings freely, or its spring pulls it back.
+```rust
+fn release(joint: &mut thrum::Slide3d) { joint.let_go(); }
+```
+
+### `Slide3d::speed`
+
+```rust
+pub fn speed(&self) -> Num
+```
+
+How fast it moved in the last step, in the way that its place grows.
+```rust
+fn moves(joint: &thrum::Slide3d) -> bool { joint.speed().abs() > 0.1 }
+```
+
+### `Slide3d::new`
+
+```rust
+pub fn new(point: Vec3, axis: Vec3) -> Self
+```
+
+A slide at a point of the body, along an axis of the body.
+```rust
+use thrum::prelude::*;
+let _lift = Slide3d::new(Vec3::ZERO, Vec3::UP);
+```
+
+### `Slide3d::move_to`
+
+```rust
+pub fn move_to(&mut self, metres: impl Into<Num>, speed: impl Into<Num>)
+```
+
+Tell the motor to move to a place and stay there, at no more than so many metres a second.
+```rust
+fn up(lift: &mut thrum::Slide3d) { lift.move_to(3, 1.5); }
+```
+
+### `Slide3d::move_at`
+
+```rust
+pub fn move_at(&mut self, speed: impl Into<Num>)
+```
+
+Tell the motor to keep moving at so many metres a second. At 0 it holds still.
+```rust
+fn feed(belt: &mut thrum::Slide3d) { belt.move_at(0.4); }
+```
+
+### `Slide3d::metres`
+
+```rust
+pub fn metres(&self) -> Num
+```
+
+How far it is from where it stood when it was made, in metres along its axis.
+```rust
+fn arrived(lift: &thrum::Slide3d) -> bool { lift.metres() > 2.95 }
+```
+
 ## `thrum::Slot`
 
 ```rust
@@ -28905,6 +29807,185 @@ let _game = setup.start().unwrap();
 #### Errors
 The description or its initial scene is invalid.
 
+## `thrum::Tether3d`
+
+```rust
+pub struct Tether3d(_);
+```
+
+Lets a body go no farther from a point than its length: a crane's line, a leash, a swing.
+It weighs nothing and has no shape, so draw it with `draw.line`.
+```rust
+use thrum::prelude::*;
+fn hook(jib: Entity) -> impl Spawn {
+    let line = Tether3d::new(vec3(0, 0.25, 0), 4).to_point(jib, vec3(0, 0, -5));
+    (Transform3d::at(0, 3.75, -5), Body3d::dynamic().mass(80), Collider3d::sphere(0.25), line)
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Tether3d::to`
+
+```rust
+pub fn to(self, other: impl Into<Option<Entity>>) -> Self
+```
+
+Hold on to another entity's body. Without this it holds on to the world.
+```rust
+fn held(other: Entity) -> Tether3d { Tether3d::new(Vec3::ZERO, 2).to(other) }
+```
+
+### `Tether3d::of`
+
+```rust
+pub fn of(self, body: Entity) -> Self
+```
+
+Hold another entity's body, and not the one of the entity that has the joint. An
+entity with no body carries a second joint of a kind this way.
+```rust
+fn second(this: Entity, that: Entity) -> impl Spawn { (Transform3d::ORIGIN, Tether3d::new(Vec3::ZERO, 2).of(this).to(that)) }
+```
+
+### `Tether3d::touching`
+
+```rust
+pub fn touching(self) -> Self
+```
+
+Let the two bodies it joins touch each other, as others do.
+```rust
+let _ = Tether3d::new(Vec3::ZERO, 2).touching();
+```
+
+### `Tether3d::breaks_at`
+
+```rust
+pub fn breaks_at(self, newtons: impl Into<Num>) -> Self
+```
+
+Break when it carries more than this pull, in newtons.
+```rust
+let _ = Tether3d::new(Vec3::ZERO, 2).breaks_at(1_500);
+```
+
+### `Tether3d::load`
+
+```rust
+pub fn load(&self) -> Num
+```
+
+The pull it carried in the last step, in newtons.
+```rust
+fn strained(joint: &thrum::Tether3d) -> bool { joint.load() > 1_000 }
+```
+
+### `Tether3d::broken`
+
+```rust
+pub fn broken(&self) -> bool
+```
+
+Whether it broke or lost one of its bodies. It holds nothing then.
+```rust
+fn gone(joint: &thrum::Tether3d) -> bool { joint.broken() }
+```
+
+### `Tether3d::mend`
+
+```rust
+pub fn mend(&mut self)
+```
+
+Hold again after it broke, from where things stand in the next step.
+```rust
+fn repair(joint: &mut thrum::Tether3d) { joint.mend(); }
+```
+
+### `Tether3d::friction`
+
+```rust
+pub fn friction(self, share: impl Into<Num>) -> Self
+```
+
+Set how soon a swing on it dies, as a share of its pull. It is 0.01 unless said, which stops a hook within a minute. At 0 it swings for ever.
+```rust
+let _ = Tether3d::new(Vec3::ZERO, 2).friction(0.05);
+```
+
+### `Tether3d::new`
+
+```rust
+pub fn new(point: Vec3, length: impl Into<Num>) -> Self
+```
+
+A tether from a point of the body, of a length in metres. It holds on to where that point
+stands when it is made, or with [`to`](Self::to) to the middle of another entity.
+```rust
+use thrum::prelude::*;
+let _leash = Tether3d::new(Vec3::ZERO, 3);
+```
+
+### `Tether3d::to_point`
+
+```rust
+pub fn to_point(self, other: Entity, point: Vec3) -> Self
+```
+
+Hold on to a point of another entity's body, in that body's own axes.
+```rust
+use thrum::prelude::*;
+fn line(jib: Entity) -> Tether3d { Tether3d::new(vec3(0, 0.25, 0), 4).to_point(jib, vec3(0, 0, -5)) }
+```
+
+### `Tether3d::to_world`
+
+```rust
+pub fn to_world(self, point: Vec3) -> Self
+```
+
+Hold on to a point of the world.
+```rust
+use thrum::prelude::*;
+let _from_the_ceiling = Tether3d::new(Vec3::ZERO, 2).to_world(vec3(0, 6, 0));
+```
+
+### `Tether3d::length`
+
+```rust
+pub fn length(&self) -> Num
+```
+
+The length it was given, in metres.
+```rust
+use thrum::prelude::*;
+assert_eq!(Tether3d::new(Vec3::ZERO, 4).length(), 4);
+```
+
+### `Tether3d::set_length`
+
+```rust
+pub fn set_length(&mut self, metres: impl Into<Num>)
+```
+
+Let it out or pull it in. A line that is pulled in lifts what hangs on it.
+```rust
+use thrum::prelude::*;
+fn wind(line: &mut Tether3d) { line.set_length((line.length() - 0.01).max(Num::ONE)); }
+```
+
+### `Tether3d::taut`
+
+```rust
+pub fn taut(&self) -> bool
+```
+
+Whether it pulled in the last step.
+```rust
+fn hangs(line: &thrum::Tether3d) -> bool { line.taut() }
+```
+
 ## `thrum::Text`
 
 ```rust
@@ -30447,6 +31528,134 @@ use thrum::prelude::*;
 assert_eq!(vec3(1.5, -2.5, 4.0).f32(), [1.5_f32, -2.5_f32, 4.0_f32]);
 ```
 
+## `thrum::Weld3d`
+
+```rust
+pub struct Weld3d(_);
+```
+
+Holds a body fast to another until it breaks: a crate nailed to a wall, a wing on a hull.
+```rust
+use thrum::prelude::*;
+fn plank(hull: Entity) -> impl Spawn {
+    let nails = Weld3d::new().to(hull).breaks_at(4_000);
+    (Transform3d::at(0, 1, 0), Body3d::dynamic().mass(8), Collider3d::cuboid(2, 0.1, 0.3), nails)
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Weld3d::to`
+
+```rust
+pub fn to(self, other: impl Into<Option<Entity>>) -> Self
+```
+
+Hold on to another entity's body. Without this it holds on to the world.
+```rust
+fn held(other: Entity) -> Weld3d { Weld3d::new().to(other) }
+```
+
+### `Weld3d::of`
+
+```rust
+pub fn of(self, body: Entity) -> Self
+```
+
+Hold another entity's body, and not the one of the entity that has the joint. An
+entity with no body carries a second joint of a kind this way.
+```rust
+fn second(this: Entity, that: Entity) -> impl Spawn { (Transform3d::ORIGIN, Weld3d::new().of(this).to(that)) }
+```
+
+### `Weld3d::touching`
+
+```rust
+pub fn touching(self) -> Self
+```
+
+Let the two bodies it joins touch each other, as others do.
+```rust
+let _ = Weld3d::new().touching();
+```
+
+### `Weld3d::breaks_at`
+
+```rust
+pub fn breaks_at(self, newtons: impl Into<Num>) -> Self
+```
+
+Break when it carries more than this pull, in newtons.
+```rust
+let _ = Weld3d::new().breaks_at(1_500);
+```
+
+### `Weld3d::load`
+
+```rust
+pub fn load(&self) -> Num
+```
+
+The pull it carried in the last step, in newtons.
+```rust
+fn strained(joint: &thrum::Weld3d) -> bool { joint.load() > 1_000 }
+```
+
+### `Weld3d::broken`
+
+```rust
+pub fn broken(&self) -> bool
+```
+
+Whether it broke or lost one of its bodies. It holds nothing then.
+```rust
+fn gone(joint: &thrum::Weld3d) -> bool { joint.broken() }
+```
+
+### `Weld3d::mend`
+
+```rust
+pub fn mend(&mut self)
+```
+
+Hold again after it broke, from where things stand in the next step.
+```rust
+fn repair(joint: &mut thrum::Weld3d) { joint.mend(); }
+```
+
+### `Weld3d::breaks_at_torque`
+
+```rust
+pub fn breaks_at_torque(self, newton_metres: impl Into<Num>) -> Self
+```
+
+Break when it bears more than this against turning, in newton metres.
+```rust
+let _ = Weld3d::new().breaks_at_torque(400);
+```
+
+### `Weld3d::torque`
+
+```rust
+pub fn torque(&self) -> Num
+```
+
+What it bore against turning in the last step, in newton metres.
+```rust
+fn bent(joint: &thrum::Weld3d) -> bool { joint.torque() > 100 }
+```
+
+### `Weld3d::new`
+
+```rust
+pub fn new() -> Self
+```
+
+A weld, which holds two bodies as they stand when it is made.
+```rust
+let _ = thrum::Weld3d::new();
+```
+
 ## `thrum::With`
 
 ```rust
@@ -30535,14 +31744,15 @@ assert_eq!(GRAVITY, Num::from(-30));
 ## `thrum::physics3d::step`
 
 ```rust
-pub fn step(bodies: Query<'_, (Entity, &mut Body3d, &mut Transform3d, &Collider3d)>, physics: Res<'_, Physics3d>, contacts: ResMut<'_, PhysicsContacts3d>, events: Emit<'_, Contact3d>, level: Level3d<'_>, tick: Tick) -> Result
+pub fn step(bodies: Query<'_, (Entity, &mut Body3d, &mut Transform3d, &Collider3d)>, physics: Res<'_, Physics3d>, contacts: ResMut<'_, PhysicsContacts3d>, events: Emit<'_, Contact3d>, joints: Joints<'_>, level: Level3d<'_>, tick: Tick) -> Result
 ```
 
 The rigid-body step, named once in a scene's rules: `scene.rules((forces,
 physics3d::step, contacts))`. Forces a rule applies before it act in the same tick, and
 a rule after it reads that tick's [`Contact3d`]s. It moves every body a tick, meets
 the level's solid pieces, and writes each body's place and turn to its entity's
-`Transform3d`.
+`Transform3d`. The joints between the bodies, as a [`Hinge3d`], are solved in it too, and it
+says with a [`Broke3d`] which of them broke.
 
 A body that no step can move, as one that fell out of the world, stops the game with the
 entity and the reason.

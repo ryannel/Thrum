@@ -300,7 +300,8 @@ fn lost(bodies: Query<'_, (Entity, &Transform2d), With<Body2d>>, mut entities: E
 `thrum mcp` reads a running game's bodies. Its `resource` tool reads `PhysicsContacts` in a 2D game and
 `PhysicsContacts3d` in a 3D one: how many bodies the last step found awake and asleep, how many it woke and
 put to sleep, how many contacts it solved and the deepest overlap it left, and then the pairs that touch, the
-hardest pressed first, each with its two entities, its contact points and its impulse. Its `entity` tool reads
+hardest pressed first, each with its two entities, its contact points and its impulse. In 3D it lists the
+[joints](joints.md) too, the most loaded first. Its `entity` tool reads
 one body's kind, velocity, spin, mass and whether it sleeps. What a step costs is the time of the rule
 `physics::step` or `physics3d::step` in the `profile` tool.
 
@@ -523,7 +524,7 @@ fn confirmed(scene: &mut Scene) {
 
 ## What is not built
 
-- Joints, which pin two bodies together, are not built.
+- Joints in 2D are not built. In 3D [doors, chains and cranes](joints.md) are.
 - In 2D a body has one shape; a body of several shapes is not built. In 3D it is.
 - Which bodies meet which, by layer, is not built: every body meets every other.
 - A body's own report threshold is not built; the scene's threshold is the only one.

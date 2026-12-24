@@ -14,6 +14,8 @@
 //! }
 //! let _ = Game::new("yard").scene(yard);
 //! ```
+mod joints;
+
 use std::cell::RefCell;
 
 use thrum_core::{
@@ -22,10 +24,11 @@ use thrum_core::{
 };
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyKind, BodyShape, BodyState, BodyStep, CompoundShape, ContactEvent,
-    ContactEventKind, ContactPartner, Contacts, LevelInput, Mass, PartShape, Settings, ShapePart,
-    StepError, StepStats, Turn, Vector3,
+    ContactEventKind, ContactPartner, Contacts, Joined, LevelInput, Mass, PartShape, Settings,
+    ShapePart, StepError, StepStats, Turn, Vector3,
 };
 
+pub use self::joints::{Ball3d, Broke3d, Hinge3d, Joints, Slide3d, Tether3d, Weld3d};
 use crate::{
     Angle, Collider3d, ContactKind, Data, Emit, Entity, Level3d, Num, Query, Res, ResMut, Rot3,
     Tick, Transform3d, Vec3,
@@ -680,6 +683,9 @@ impl Physics3d {
 pub struct PhysicsContacts3d {
     contacts: Contacts,
     last: StepStats,
+    /// The joints as the last step left them.
+    #[cfg(feature = "dev")]
+    joints: Vec<thrum_dynamics3d::JointEntry>,
 }
 
 impl PartialEq for PhysicsContacts3d {
@@ -712,11 +718,12 @@ impl Data for PhysicsContacts3d {
         let contacts = Contacts::decode(reader.0).map_err(|_| InvalidData)?;
         Ok(Self {
             contacts,
-            last: StepStats::default(),
+            ..Self::default()
         })
     }
 
-    /// What the last step did and each touching pair, the hardest pressed first.
+    /// What the last step did, each touching pair, the hardest pressed first, and each joint, the
+    /// most loaded first.
     #[cfg(feature = "dev")]
     fn dev_read(&self) -> crate::dev::FieldValue {
         let last = &self.last;
@@ -745,11 +752,12 @@ impl Data for PhysicsContacts3d {
             "last_step": {
                 "awake": last.awake, "asleep": last.asleep, "woke": last.woke, "slept": last.slept,
                 "pairs_tested": last.pairs, "contacts": last.active_constraints,
-                "contact_points": last.solved, "events": last.events,
+                "contact_points": last.solved, "events": last.events, "joints": last.joints,
                 "deepest_overlap": Num(last.deepest).dev_read(),
             },
             "resting": crate::physics::Resting::read(pairs),
             "sensors": sensors,
+            "joints": joints::seen(&self.joints),
         })
     }
 }
@@ -860,6 +868,7 @@ struct Scratch {
     pieces: Vec<u64>,
     carried: Vec<Carried>,
     moved: Vec<usize>,
+    joints: joints::Scratch,
 }
 
 /// A kinematic body a rule moved by writing its transform: the step carries it across
@@ -877,7 +886,8 @@ struct Carried {
 /// physics3d::step, contacts))`. Forces a rule applies before it act in the same tick, and
 /// a rule after it reads that tick's [`Contact3d`]s. It moves every body a tick, meets
 /// the level's solid pieces, and writes each body's place and turn to its entity's
-/// `Transform3d`.
+/// `Transform3d`. The joints between the bodies, as a [`Hinge3d`], are solved in it too, and it
+/// says with a [`Broke3d`] which of them broke.
 ///
 /// A body that no step can move, as one that fell out of the world, stops the game with the
 /// entity and the reason.
@@ -903,14 +913,19 @@ pub fn step(
     physics: Res<'_, Physics3d>,
     mut contacts: ResMut<'_, PhysicsContacts3d>,
     mut events: Emit<'_, Contact3d>,
+    mut joints: Joints<'_>,
     level: Level3d<'_>,
     tick: Tick,
 ) -> crate::Result {
     SCRATCH.with(|scratch| {
         let scratch = &mut *scratch.borrow_mut();
         scratch.gather(&bodies, tick.dt().0)?;
+        let shapes = &scratch.shapes;
+        let scale = |rank: usize| shapes[rank].1.0;
+        scratch.joints.gather(&joints, &scratch.entries, scale)?;
         scratch.run(&physics, &mut contacts, &level, tick)?;
         scratch.write(&mut bodies);
+        scratch.joints.write(&mut joints, scratch.step.breaks());
         for event in &scratch.events {
             events.send(report(event));
         }
@@ -1014,17 +1029,23 @@ impl Scratch {
             piece_ids: Some(&self.pieces),
         };
         self.events.clear();
+        let world = Joined {
+            bodies: &mut self.entries,
+            joints: &mut self.joints.entries,
+        };
         self.step
-            .step_with_level(
+            .step_joined(
                 tick.number().0,
                 &settings,
-                &mut self.entries,
+                world,
                 Some(ground),
                 &mut contacts.contacts,
                 &mut self.events,
             )
             .map_err(|error| refusal(error, &self.entries))?;
         contacts.last = self.step.stats();
+        #[cfg(feature = "dev")]
+        contacts.joints.clone_from(&self.joints.entries);
         if let Some(lost) = self
             .entries
             .iter()

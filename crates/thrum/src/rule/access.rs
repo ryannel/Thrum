@@ -122,7 +122,11 @@ impl Column {
             register: |registry, schema| {
                 registry
                     .register_cloned_profile::<Stored<T>>(schema, |_| 0)
-                    .map(|_| ())
+                    .map(|key| {
+                        if T::SELDOM {
+                            registry.leave_out_while_unused(key);
+                        }
+                    })
                     .map_err(|error| {
                         Error::refused(
                             "T0200",

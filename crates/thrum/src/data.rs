@@ -43,6 +43,15 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     #[doc(hidden)]
     const SAVED_ID: u128 = Self::SCHEMA_ID;
 
+    /// Whether few games use it, so that a world without one has the digest it would have had
+    /// before the engine knew the component.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert!(Hinge3d::SELDOM && !Body3d::SELDOM);
+    /// ```
+    #[doc(hidden)]
+    const SELDOM: bool = false;
+
     /// Maximum bytes in the portable representation, if bounded.
     /// ```
     /// use thrum::Data;

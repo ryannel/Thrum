@@ -97,7 +97,9 @@ pub use level3d::{Bounds3d, FoundPieces3d, Level3d, LevelMut3d, Terrain, Touched
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
 pub use physics::{Body2d, Contact2d, ContactKind, Physics2d};
-pub use physics3d::{Body3d, Contact3d, Physics3d};
+pub use physics3d::{
+    Ball3d, Body3d, Broke3d, Contact3d, Hinge3d, Physics3d, Slide3d, Tether3d, Weld3d,
+};
 pub use player::{
     Away, CharacterSpawned, Joined, PerPlayer, Player, PlayerAway, PlayerBack, PlayerJoined,
     PlayerLeft, PlayerStatus, Players, PlayersMut, Text,
@@ -288,8 +290,8 @@ pub mod prelude {
         prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
-        Body3d, Bounds3d, Collider3d, Contact3d, Hit3d, Level3d, LevelMut3d, Physics3d, Space3d,
-        Terrain, physics3d,
+        Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Level3d,
+        LevelMut3d, Physics3d, Slide3d, Space3d, Terrain, Tether3d, Weld3d, physics3d,
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::{
