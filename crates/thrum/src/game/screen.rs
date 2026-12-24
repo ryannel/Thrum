@@ -29,6 +29,9 @@ pub(super) struct SceneView {
     pub(super) max_particles: usize,
     pub(super) has_max_particles: bool,
     pub(super) label: &'static str,
+    /// The models it names, and the scenes its screen may ask for.
+    pub(super) models: Vec<crate::ModelAsset>,
+    pub(super) leads: Vec<usize>,
 }
 
 impl SceneView {

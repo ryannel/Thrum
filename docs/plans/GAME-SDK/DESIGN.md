@@ -361,7 +361,7 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   entities', and a terrain a mesh of its own, so an edit writes the pieces that changed and nothing else.
   `hosted/props.rs` shows a piece that is a file's model with the entities' models.
 
-Limits: every entity is visited for every page, and every model under `assets/` is loaded when the game starts.
+Limits: every entity is visited for every page. A scene's models are resident while it runs, with those of the scenes that may follow it (`game/play/hosted/loading.rs`), and a page still fetches every model's file at its start.
 [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
 says what 3D games need next.
 

@@ -224,5 +224,37 @@ that runs already keeps the last model that could be read. A name with no file, 
 [T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
 the tool's output, and the model stands at rest.
 
-Every model under `assets/` is loaded when the game starts, whether a scene shows it or not. A game with
-no models in `assets/` carries none of the code that draws them.
+## When a model is loaded
+
+A scene holds the models it shows, and gives their memory back when the game goes on to a scene that does
+not show them. The engine finds most of them itself:
+
+- what stands in the scene as it begins, as an entity or a piece of the level;
+- what a prefab shows. A rule may spawn one at any time, so every scene holds it, until a scene names its
+  model as below and has it to itself;
+- what the scene has shown before, when the game comes back to it.
+
+Name any other model that a rule shows later:
+
+```rust,no_run
+use thrum::prelude::*;
+# mod art { pub mod props { use thrum::ModelAsset; pub const BOSS: ModelAsset = ModelAsset::new("props/boss", [-1.0, 0.0, -1.0], [1.0, 2.0, 1.0]); } }
+
+fn cave(scene: &mut Scene) {
+    scene.models([art::props::BOSS]);
+}
+```
+
+A model that nobody named still loads when it is first shown. It is missing until it has, and the tool's
+output names it once.
+
+The game waits for its scene's models before the first tick. A wait too long to miss is covered with the
+game's name and a bar in the colours of its [theme](interface.md). Once the scene runs, the models of the
+scenes that may follow are fetched behind it: the scene described next in `Game::scene` order, those its
+screen `accepts`, and any that the game has gone to from it before. Name what those scenes show, and going
+there needs no wait. A match goes on under the cover, since its other players do not wait.
+
+A page fetches every model's file while it loads, and holds on the graphics device only what its scene
+needs.
+
+A game with no models in `assets/` carries none of the code that draws them.

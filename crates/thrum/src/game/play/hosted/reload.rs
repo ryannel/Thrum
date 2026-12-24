@@ -124,11 +124,12 @@ pub(super) fn install_program(
 ) -> Result<(), GameError> {
     let new_capacity = u32::try_from(new_test_game.runtime.read().capacity()).unwrap_or(u32::MAX);
     #[cfg(feature = "ui")]
-    let new_has_interface = new_test_game
-        .frames
-        .iter()
-        .flatten()
-        .any(|frame| frame.uses_ui)
+    let new_has_interface = new_assets.has_pictures()
+        || new_test_game
+            .frames
+            .iter()
+            .flatten()
+            .any(|frame| frame.uses_ui)
         || new_test_game.has_touch_bindings();
     #[cfg(feature = "ui")]
     let same_interface = new_has_interface == host.source().interface.is_some();
@@ -182,12 +183,9 @@ pub(super) fn install_program(
         .checked_add(sprite_capacity)
         .and_then(|total| total.checked_add(tile_capacity))
         .ok_or_else(|| rejected("too many world sprite slots"))?;
-    let (reader, contribution) = AssetReader::prepare(
-        new_assets,
-        cooked,
-        &mut scene,
-        host.source().solids.is_some(),
-    )?;
+    let (reader, contribution) =
+        AssetReader::prepare(new_assets, cooked, &mut scene, (&new_test_game, false))?;
+    let loading = reader.loading.clone();
     let stats = contribution
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);
@@ -224,6 +222,7 @@ pub(super) fn install_program(
             source.interface.clone_from(&new_interface_display);
         }
     }
+    host.world_mut().loading = loading;
     #[cfg(feature = "ui")]
     {
         host.world_mut().interface = new_interface_display;

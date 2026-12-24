@@ -43,19 +43,26 @@ pub(crate) enum Place {
     Modal,
     /// A modal that takes the whole screen, with no panel.
     Page,
+    /// The engine's own, over everything while a scene's models load.
+    Cover,
 }
 
 impl Place {
     /// Whether an interface here takes the controls from play.
     pub(crate) const fn exclusive(self) -> bool {
-        matches!(self, Self::Modal | Self::Page)
+        matches!(self, Self::Modal | Self::Page | Self::Cover)
     }
 
     /// Whether what stands here is centred across.
     const fn centred(self) -> bool {
         matches!(
             self,
-            Self::TopCenter | Self::Center | Self::BottomCenter | Self::Modal | Self::Page
+            Self::TopCenter
+                | Self::Center
+                | Self::BottomCenter
+                | Self::Modal
+                | Self::Page
+                | Self::Cover
         )
     }
 }
@@ -134,7 +141,7 @@ impl Group {
     /// What this group says about the look of its texts.
     pub(crate) fn setting<'a>(&self, theme: &'a Theme) -> Setting<'a> {
         // A page, and a group round a banner, stand on the scene.
-        let bare = self.place == Place::Page
+        let bare = matches!(self.place, Place::Page | Place::Cover)
             || self.place != Place::Modal
                 && self.elements.iter().any(|element| match element {
                     Element::Text(_, rank, style) => style

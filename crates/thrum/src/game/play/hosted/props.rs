@@ -236,7 +236,7 @@ impl Props {
         });
     }
 
-    /// Write the list of one picture.
+    /// Write the list of one picture, and say which models it shows.
     fn show(
         &self,
         models: &[CatalogModel],
@@ -244,13 +244,13 @@ impl Props {
         game: &TestGame,
         source: SourceTick,
         alpha: f32,
-    ) {
+    ) -> BTreeSet<usize> {
         let Some(page) = game
             .runtime
             .latest()
             .filter(|page| page.id().tick == source.tick && page.timeline() == source.timeline)
         else {
-            return;
+            return BTreeSet::new();
         };
         let looks = game.screen.looks.borrow();
         let showing = game.standing(&page).showing(alpha, Some(&looks));
@@ -302,7 +302,9 @@ impl Props {
         for piece in pieces(&state.level3d.recipe, time) {
             self.add((&mut list, &mut joints), models, &piece);
         }
+        let shown = list.iter().map(|copy| copy.model).collect();
         self.spare.replace(self.list.show_posed(list, joints));
+        shown
     }
 }
 
@@ -325,7 +327,10 @@ impl Source {
     pub(super) fn show_props(&self, source: SourceTick, alpha: f32) {
         if let (Some(props), Some(solids)) = (&self.assets.props, &self.solids) {
             let models = &self.assets.catalog.models;
-            props.show(models, solids, &self.game.borrow_mut(), source, alpha);
+            let shown = props.show(models, solids, &self.game.borrow_mut(), source, alpha);
+            if let Some(loading) = &self.assets.loading {
+                loading.borrow_mut().shown(&shown);
+            }
         }
     }
 }

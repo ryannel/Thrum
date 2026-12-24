@@ -1318,9 +1318,12 @@ fn run(
         let at = seat.map_or(*own, Seat::place);
         let shape = known_shape(&mut scratch.shapes, row, geometry, at.scale);
         let resized = shape.is_none_or(|shape| body2d.body.shape() != shape);
-        let shaped = shape.map(|shape| match resized {
-            true => body2d.shaped_as(shape),
-            false => body2d.body,
+        let shaped = shape.map(|shape| {
+            if resized {
+                body2d.shaped_as(shape)
+            } else {
+                body2d.body
+            }
         });
         let Some(mut body) = shaped else {
             scratch.gone.push(row);

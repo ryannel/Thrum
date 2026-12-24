@@ -552,6 +552,7 @@ fn shot(
     } else {
         45
     };
+    settle(&mut offscreen, Duration::ZERO)?;
     for picture in 0..45_u64 {
         if picture == snap {
             offscreen.host().world().snap_camera();
@@ -559,6 +560,7 @@ fn shot(
         let now = Duration::from_nanos((picture * 1_000_000_000).div_ceil(60));
         offscreen.step_at(now)?;
         wait_frames(&mut offscreen)?;
+        settle(&mut offscreen, now)?;
     }
     // One picture, whose size is whatever was asked for.
     offscreen.enable_capture_with_limits(
@@ -629,6 +631,19 @@ fn write_picture(file: &Path, png: &[u8]) -> std::result::Result<(), String> {
         let _made = std::fs::create_dir_all(folder);
     }
     std::fs::write(&file, png).map_err(refused)
+}
+
+/// Draw the same moment again until what it should show has loaded.
+fn settle(
+    offscreen: &mut Offscreen<Hosted>,
+    now: Duration,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    while offscreen.host().world().waits() {
+        offscreen.step_at(now)?;
+        wait_frames(offscreen)?;
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    Ok(())
 }
 
 pub(super) fn wait_frames<G: thrum_app::Game>(

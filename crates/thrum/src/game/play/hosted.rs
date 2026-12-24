@@ -33,13 +33,14 @@ use crate::{
 };
 
 mod level_models;
+pub(super) mod loading;
 mod look;
 mod meshes;
 mod picture;
 #[cfg(all(feature = "dev", target_os = "macos"))]
 mod pixel;
 pub(in crate::game) mod props;
-mod scene_state;
+pub(super) mod scene_state;
 mod shapes;
 mod solids;
 use scene_state::SceneState;
@@ -266,7 +267,8 @@ impl Hosted {
             #[cfg(target_os = "macos")]
             offscreen: false,
             #[cfg(feature = "ui")]
-            has_interface: game.frames.iter().flatten().any(|frame| frame.uses_ui)
+            has_interface: assets.has_pictures()
+                || game.frames.iter().flatten().any(|frame| frame.uses_ui)
                 || game.has_touch_bindings(),
             #[cfg(feature = "dev")]
             tools_key: game
@@ -490,6 +492,8 @@ impl Hosted {
             next_dev_frame: None,
             overload: None,
             pad: self.pad.take(),
+            loading: None,
+            held: false,
         };
         if let Some(entry) = &mut world.scene_entry {
             entry.publish(&game.borrow_mut());
@@ -527,8 +531,9 @@ impl Hosted {
             std::mem::take(&mut self.assets),
             self.cooked.take(),
             &mut scene,
-            game.borrow_mut().is_3d(),
+            (&game.borrow_mut(), true),
         )?;
+        world.loading.clone_from(&assets.loading);
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
         if let Some(link) = &mut game.borrow_mut().dev_link {
             link.cooked = contribution
@@ -868,6 +873,9 @@ impl Game for Hosted {
     #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
     fn picture_request(&self) -> Option<u64> {
         let frames = self.dev_frames.as_ref()?;
+        if frames.pictures.lock().expect("dev pictures").too_early() {
+            return None;
+        }
         let request = frames.pictures.lock().expect("dev pictures").request;
         frames.costs.lock().expect("frame costs").armed_picture = request;
         request
@@ -1226,6 +1234,15 @@ fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Resul
     Ok(())
 }
 
+/// Follow the game's loading, and say whether its scene has yet to begin.
+fn opens(loading: Option<&SceneState<loading::Loading>>, game: &TestGame) -> bool {
+    loading.is_some_and(|loading| {
+        let mut loading = loading.borrow_mut();
+        loading.follow(game);
+        loading.opens()
+    })
+}
+
 pub(super) struct World {
     #[cfg(feature = "ui")]
     interface: Option<SceneState<interface::Display>>,
@@ -1250,9 +1267,19 @@ pub(super) struct World {
     next_dev_frame: Option<Instant>,
     overload: Option<u64>,
     pad: Option<Box<dyn PadRoute>>,
+    /// What the pictures wait for, shared with the scene source.
+    loading: Option<SceneState<loading::Loading>>,
+    /// The clock stands still while the scene's models load.
+    held: bool,
 }
 
 impl World {
+    /// Whether a picture taken now would lack something that it should show.
+    pub(super) fn waits(&self) -> bool {
+        let waits = |loading: &SceneState<loading::Loading>| loading.borrow_mut().waits();
+        self.held || self.loading.as_ref().is_some_and(waits)
+    }
+
     /// The committed world's digest, as a test game's `digest` reads it.
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn digest(&self) -> u64 {
@@ -1716,7 +1743,12 @@ impl FrameWorld for World {
                 let mut pictures = frames.pictures.lock().expect("dev pictures");
                 pictures.publish(game);
                 game.__dev_pump();
-                pictures.request = game.dev_link.as_ref().and_then(|link| link.picture);
+                let missing = self.loading.as_ref().map(SceneState::borrow_mut);
+                let missing = missing.filter(|loading| loading.waits());
+                pictures.ask(
+                    game.dev_link.as_ref().and_then(|link| link.picture),
+                    missing.map(|loading| loading.missing()),
+                );
                 if pictures.request.is_none() {
                     pictures.endpoints.clear();
                 }
@@ -1764,6 +1796,7 @@ impl FrameWorld for World {
             if let Some(entry) = &mut self.scene_entry {
                 entry.publish(&running);
             }
+            opens(self.loading.as_ref(), &running);
             let recovered_publication =
                 !running.runtime.has_current_publication() && running.publish_screen_page();
             #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
@@ -1790,13 +1823,22 @@ impl FrameWorld for World {
         }
         let game: &mut TestGame = &mut running;
         let paused = game.presentation_paused();
-        if game.playback.is_none() && !self.host_paused && paused != was_paused {
+        // A game played alone does not run before its scene can be shown.
+        let opens_now = opens(self.loading.as_ref(), game);
+        if opens_now {
+            self.clock.pause();
+        } else if !self.host_paused
+            && (self.held || game.playback.is_none() && paused != was_paused)
+        {
             sync_clock_pause(&mut self.clock, paused, now)?;
         }
+        self.held = opens_now;
         let request = !game.inputs.pause.is_empty();
         let mut completed = 0;
         let mut queued = 0;
-        if game.playback.is_some() {
+        if opens_now {
+            // The next opportunity looks again.
+        } else if game.playback.is_some() {
             let report = self
                 .clock
                 .advance(now, u32::MAX, || game.replay_commit())
@@ -1838,6 +1880,7 @@ impl FrameWorld for World {
         if let Some(entry) = &mut self.scene_entry {
             entry.publish(game);
         }
+        opens(self.loading.as_ref(), game);
         let recovered_publication =
             !game.runtime.has_current_publication() && game.publish_screen_page();
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
@@ -1915,7 +1958,7 @@ impl InlineWorld for World {
     fn resume(&mut self, now: Duration) -> Result<(), GameError> {
         self.host_paused = false;
         self.overload = None;
-        if !self.game.borrow_mut().authority.state.paused() {
+        if !self.held && !self.game.borrow_mut().authority.state.paused() {
             self.clock.resume(now).map_err(rejected)?;
         }
         Ok(())
@@ -2050,7 +2093,11 @@ impl SceneSource<Arc<PublicationPage>> for Source {
             .set_viewport(viewport_pts, insets_pts);
         game.sync_touch_bindings();
         let draft = game.screen.interface.borrow();
-        let groups = &draft.draft;
+        let cover = self.assets.loading.as_ref();
+        let cover = cover.and_then(|loading| loading.borrow_mut().cover(&game.name));
+        let groups = cover
+            .as_ref()
+            .map_or(&draft.draft[..], std::slice::from_ref);
         let modal = groups.iter().any(|group| group.place.exclusive());
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())

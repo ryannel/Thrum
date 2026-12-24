@@ -4,10 +4,13 @@ use thrum_render::sprite::{
 };
 
 use super::super::assets::{Assets, Frame};
-use super::hosted::props::Props;
+use super::hosted::{loading::Loading, props::Props, scene_state::SceneState};
+use crate::TestGame;
 
 pub(super) struct AssetReader {
     pub(super) catalog: Assets,
+    /// What the pictures wait for, in a game with a cooked store.
+    pub(super) loading: Option<SceneState<Loading>>,
     /// The catalog's models in a 3D game.
     pub(super) props: Option<Props>,
     sheets: Vec<CookedSpriteSheet>,
@@ -21,10 +24,14 @@ impl AssetReader {
         catalog: Assets,
         source: Option<CookedSource>,
         scene: &mut SpriteScene,
-        space: bool,
+        (game, opening): (&TestGame, bool),
     ) -> Result<(Self, Option<CookedAssets>), thrum_app::GameError> {
         let mut sheets = Vec::new();
-        let models = if space { &catalog.models[..] } else { &[] };
+        let models = if game.is_3d() {
+            &catalog.models[..]
+        } else {
+            &[]
+        };
         let props = source.as_ref().and_then(|_| Props::new(models));
         let assets = if let Some(source) = source {
             let mut config = CookedConfig::new(source, Vec::new());
@@ -44,6 +51,17 @@ impl AssetReader {
         } else {
             None
         };
+        let waited = assets.as_ref().filter(|_| catalog.has_pictures());
+        let loading = waited.map(|assets| {
+            let loading = Loading::new(
+                game,
+                models,
+                props.as_ref().map(Props::list),
+                assets.stats(),
+                opening,
+            );
+            SceneState::new(loading)
+        });
         let shader_names = catalog.shaders.keys().cloned().collect::<Vec<_>>();
         if !shader_names.is_empty() {
             let shaders = catalog
@@ -59,6 +77,7 @@ impl AssetReader {
         Ok((
             Self {
                 catalog,
+                loading,
                 props,
                 sheets,
                 shader_names,

@@ -1,7 +1,7 @@
 //! Immutable facts captured once by the platform for one adapter generation.
 //! Render preparation consumes this record; pass recording never probes a device.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::runtime::DeviceSite;
 #[cfg(native_pinned_metal)]
@@ -823,7 +823,8 @@ impl DeviceCapabilities {
     /// that a host tells it once.
     #[must_use]
     pub fn take_ray_failure(&self) -> Option<String> {
-        self.ray_failure.lock().expect("ray failure").take()
+        let failure = self.ray_failure.lock();
+        failure.unwrap_or_else(PoisonError::into_inner).take()
     }
 
     /// Inject a shader validation failure after allocating the traced candidate's structure.

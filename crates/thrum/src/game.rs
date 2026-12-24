@@ -540,6 +540,13 @@ impl Game {
                     .unwrap_or(crate::frame::particle::DEFAULT_MAX_PARTICLES),
                 has_max_particles: scene.max_particles.is_some(),
                 label: scene.label,
+                models: scene.models.clone(),
+                leads: names
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, known)| scene.accepts.contains_key(&known.id))
+                    .map(|(index, _)| index)
+                    .collect(),
             })
             .collect();
         let visible = scenes
@@ -648,7 +655,7 @@ impl Game {
         .map_err(|error| {
             Error::refused(
                 "T0200",
-                name,
+                name.as_str(),
                 error.to_string(),
                 "Correct the game description and retry.",
             )
@@ -799,6 +806,7 @@ impl Game {
             sampler.resume(&authority.state.input);
         }
         let mut game = TestGame {
+            name,
             restart_warning: if installed_image {
                 None
             } else {
@@ -1230,6 +1238,7 @@ impl TestSetup {
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
 pub struct TestGame {
+    name: String,
     pub(crate) restart_warning: Option<String>,
     #[cfg(feature = "dev")]
     trace_live: Option<Box<recording::live::Live>>,
