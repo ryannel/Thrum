@@ -578,6 +578,17 @@ impl<'ast> Visit<'ast> for RuleSyntax<'_> {
         syn::visit::visit_expr_method_call(self, call);
     }
 
+    fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
+        let mut names = path.path.segments.iter().rev().map(|part| &part.ident);
+        if let (Some(method), Some(kind)) = (names.next(), names.next())
+            && method == "f32"
+            && ["Num", "Vec2", "Vec3"].iter().any(|number| kind == number)
+        {
+            self.deny(method.span(), &format!("{kind}::f32"), FLOAT);
+        }
+        syn::visit::visit_expr_path(self, path);
+    }
+
     fn visit_signature(&mut self, sig: &'ast syn::Signature) {
         if let Some(token) = sig.unsafety {
             self.deny(token.span(), "unsafe fn", SAFE);
@@ -1127,6 +1138,16 @@ mod tests {
                 "static X: Option<::std::sync::Mutex<u8>> = None;",
                 "Mutex",
                 "Keep changing state",
+            ),
+            (
+                "fn f(x: Num) -> f32 { x.f32() }",
+                ".f32()",
+                "a rule keeps a Num",
+            ),
+            (
+                "fn f(at: &[Vec2]) { at.iter().copied().map(thrum::Vec2::f32); }",
+                "Vec2::f32",
+                "a rule keeps a Num",
             ),
             ("static mut X: u8 = 0;", "static mut", "Keep changing state"),
             ("pub unsafe fn f() {}", "unsafe fn", "Use safe Rust"),

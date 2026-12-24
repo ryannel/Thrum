@@ -310,7 +310,7 @@ const CASES: &[(&str, &str, &str)] = &[
     ),
     (
         "pub fn leak(x: thrum::Num) -> f32 { thrum::Num::f32(x) }",
-        "thrum::Num::f32",
+        "Num::f32",
         "a rule keeps a Num",
     ),
 ];
