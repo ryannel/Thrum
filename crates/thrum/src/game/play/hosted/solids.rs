@@ -973,6 +973,84 @@ mod tests {
         Ok(())
     }
 
+    /// A row starts where the last tick's row ended, in the tick a thing is let go, taken up or
+    /// changes places with its parent too, and all that hangs on nothing settles.
+    #[test]
+    fn a_row_goes_on_from_the_last_one_when_what_it_hangs_from_changes() -> crate::Result {
+        use crate::prelude::*;
+
+        /// The cart and its load.
+        #[derive(Resource, Default)]
+        struct Pair(Option<Entity>, Option<Entity>);
+
+        #[expect(clippy::needless_pass_by_value, reason = "rules take what they read")]
+        fn haul(
+            pair: Res<'_, Pair>,
+            mut poses: Query<'_, &mut Transform3d>,
+            mut entities: Entities<'_>,
+            tick: Tick,
+        ) {
+            let Pair(Some(cart), Some(load)) = *pair else {
+                return;
+            };
+            let now = |at| tick.number() == Tick::test(at).number();
+            if tick.number() < Tick::test(9).number() {
+                let at = poses.get_mut(cart).expect("a cart");
+                at.position.x += num(1.0);
+                at.turn_y(Angle::degrees(40));
+            }
+            if now(2) {
+                entities.attach(load).to(cart).keep_world();
+            }
+            if now(4) {
+                // Each hangs on the other in turn, and nothing between.
+                entities.detach(load).keep_world();
+                entities.attach(cart).to(load).keep_world();
+            }
+            if now(6) {
+                entities.detach(cart).keep_world();
+                entities.attach(load).to(cart).keep_world();
+            }
+            if now(8) {
+                entities.detach(load).keep_world();
+            }
+        }
+
+        let mut game = Game::new("Yard")
+            .resource(Pair::default())
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.rules(haul);
+            })
+            .test()?;
+        let cube = || Model::cuboid(1, 1, 1);
+        let cart = game.spawn((Transform3d::ORIGIN, cube()))?;
+        let load = game.spawn((Transform3d::at(0, 1, -2), cube()))?;
+        game.set_resource(Pair(Some(cart), Some(load)))?;
+        let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
+        let rows = (capacity * POOLS + 1) as usize;
+        let mut rows = RenderExtractor::new(rows, rows);
+        let mut last = [None; 2];
+        for tick in 1..=10 {
+            game.step()?;
+            solids.extract(&mut rows, &game.runtime.latest().unwrap(), &game);
+            let frame = rows.frame();
+            for (entity, last) in [cart, load].into_iter().zip(&mut last) {
+                let row = frame.ids().iter().position(|id| *id == entity.0).unwrap();
+                let (from, at) = (frame.previous()[row], frame.current()[row]);
+                let ended: [f32; 3] = last.replace(at).unwrap_or(from);
+                let near = from.iter().zip(ended).all(|(a, b)| (a - b).abs() < 1e-3);
+                assert!(near, "tick {tick}: {entity:?} from {from:?}, not {ended:?}");
+                assert!(
+                    tick < 10 || at.map(f32::to_bits) == from.map(f32::to_bits),
+                    "{entity:?} slides: {from:?} {at:?}"
+                );
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn the_ground_reaches_the_horizon_and_goes_with_a_far_camera() {
         let mut slab = Slab::FIRST;
