@@ -8491,10 +8491,10 @@ Effect3d(
 
 Particles fade where they meet a surface, so smoke has no hard edge at a wall. A scene holds 4,096 of
 them, or what `scene.max_particles(..)` says, and no more are born past that. What the camera does not
-see is not drawn. The cost is in how much of the picture they cover, one over another: on an M3 Max at
-1920 by 1080, 4,096 snowflakes took 0.2 ms of the GPU, and a column of 1,000 wide puffs 5 ms. Make thick
-smoke from a few big puffs. A picture shows 8 lights from `draw.light` on top of the scene's own lamps, the
-strongest first, and they throw no shadow.
+see is not drawn. The cost is in how much of the picture they cover, one over another: thousands of
+snowflakes cost the GPU far less than hundreds of wide puffs in one column. Make thick smoke from a few big
+puffs. A picture shows 8 lights from `draw.light` on top of the scene's own lamps, the strongest first, and
+they throw no shadow.
 
 ## Draw tracers, trails and bullet holes
 

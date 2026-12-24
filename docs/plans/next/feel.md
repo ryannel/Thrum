@@ -185,7 +185,7 @@ They are instances in the list `models3d` writes each picture, or, for built-in 
 
 `docs/plans/PARTICLES/DESIGN.md`, not started, stays the home of tens of thousands of particles on the GPU. Its rule is that of `Draw3d`, a function of birth and age, so it can take over behind these calls.
 ## Wide puffs at half resolution
-4,096 wide puffs cost 24 ms of the GPU at 1920 by 1080 on an M3 Max, all of it in the pixels they cover. Draw what is wide on the screen at half the size in each direction, against the depth of the scene brought down with it, and lay it over the picture by its depth. Sparks and what is small stay at full size.
+4,096 wide puffs cost 24 ms or more of the GPU at 1920 by 1080 on an M3 Max, all of it in the pixels they cover. Draw what is wide on the screen at half the size in each direction, against the depth of the scene brought down with it, and lay it over the picture by its depth. Sparks and what is small stay at full size.
 ## Lens
 `Lens` is a screen value like `Sky`. `scene.lens` puts it in the definition with a function that lends the shader text, which is why `Screen<Lens>` alone is refused. `Screen<Acoustics>` without `scene.acoustics` is refused in the same way, by the same code.
 - `exposure` and `flash` go to `meter_daylight`'s compensation. A flash falls straight to 0 in stops. Neither needs the lens shader.
