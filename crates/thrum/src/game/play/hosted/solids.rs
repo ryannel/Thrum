@@ -14,8 +14,6 @@ use std::{
 use glam::Vec3;
 use thrum_app::device_picture;
 use thrum_core::sim::PublicationPage;
-#[cfg(feature = "dev")]
-use thrum_render::look::ResolvedLook;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
     atmosphere::{Aerosol, AtmosphereFrame, HARVARD_1908},
@@ -29,6 +27,8 @@ use thrum_render::{
         SyntheticView,
     },
 };
+#[cfg(feature = "dev")]
+use thrum_render::{governor::QualityState, look::ResolvedLook};
 
 use crate::{
     Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
@@ -77,6 +77,9 @@ pub(super) struct Solids {
     /// The look last told to `status`.
     #[cfg(feature = "dev")]
     reported: Cell<Option<ResolvedLook>>,
+    /// What gave way when that was last told, and the display's rate then.
+    #[cfg(feature = "dev")]
+    reported_rate: Cell<Option<(Option<QualityState>, u32)>>,
 }
 
 /// What the renderer holds of the world, kept between pictures.
@@ -305,6 +308,13 @@ impl Solids {
         self.asked == game.look
     }
 
+    /// Whether the picture gives way otherwise, or on another display, than at the last call.
+    #[cfg(feature = "dev")]
+    pub(super) fn rate_changed(&self, state: Option<QualityState>, hertz: u32) -> bool {
+        let now = Some((state, hertz));
+        self.reported_rate.replace(now) != now
+    }
+
     /// What each part of the look became, once for each change.
     #[cfg(feature = "dev")]
     pub(super) fn report(&self, resolved: ResolvedLook) -> Option<serde_json::Value> {
@@ -346,6 +356,8 @@ impl Solids {
             reconstruction,
             #[cfg(feature = "dev")]
             reported: Cell::new(None),
+            #[cfg(feature = "dev")]
+            reported_rate: Cell::new(None),
             retained: RefCell::new(Retained {
                 level,
                 materials,

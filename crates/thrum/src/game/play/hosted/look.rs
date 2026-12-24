@@ -1,11 +1,12 @@
 //! The renderer's look for the one a game asks for.
 
-use crate::{Contact, Edges, Look};
+use crate::{Contact, Edges, GivesWay, Look};
 use thrum_render::{
     capabilities::{
         AmbientOcclusionMethod, AmbientOcclusionRequest, CameraChainRequest, CameraEffects,
         GlobalIlluminationRequest, ReflectionsRequest,
     },
+    governor::{GivesWay as Part, Order},
     look::{Look as Drawn, Sampling},
 };
 
@@ -19,6 +20,7 @@ impl Look {
                 Edges::Smooth => Sampling::Governed,
                 Edges::Full => Sampling::Recipe,
             },
+            gives_way: order(self.gives_way.into_iter().flatten()),
             ambient_occlusion: match (self.contact, standard.ambient_occlusion) {
                 (Contact::Traced, AmbientOcclusionRequest::Radius { metres, .. }) => {
                     AmbientOcclusionRequest::Radius {
@@ -54,6 +56,20 @@ impl Look {
     }
 }
 
+/// The renderer's order for the one a game asks for.
+fn order(parts: impl Iterator<Item = GivesWay>) -> Order {
+    let parts: Vec<_> = parts
+        .map(|part| match part {
+            GivesWay::Size => Part::Size,
+            GivesWay::Air => Part::Air,
+            GivesWay::LampShadows => Part::LampShadows,
+            GivesWay::Contact => Part::Contact,
+            GivesWay::Reflections => Part::Reflections,
+        })
+        .collect();
+    Order::new(&parts)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -64,9 +80,22 @@ mod tests {
             Look::standard().drawn(),
             Drawn {
                 sampling: Sampling::Governed,
+                // Every part that the SDK's scenes have, in the engine's own order.
+                gives_way: Order::new(&Part::ALL.map(|part| match part {
+                    Part::Effects => Part::Size,
+                    part => part,
+                })),
                 camera_chain: Drawn::standard().camera_chain.with_eye(),
                 ..Drawn::standard()
             }
+        );
+        let maze =
+            Look::standard().gives_way(&[GivesWay::Contact, GivesWay::Size, GivesWay::Contact]);
+        assert!(
+            maze.drawn()
+                .gives_way
+                .parts()
+                .eq([Part::Contact, Part::Size])
         );
         let plain = Look::plain().drawn();
         assert!(!plain.builds_up_over_frames());
