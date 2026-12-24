@@ -1007,7 +1007,7 @@ impl TestGame {
                     if !matches!(self.dev_access, Access::Solo) {
                         return Ok(Reply::Defer);
                     }
-                    self.step()?;
+                    return self.commit_change().map(Reply::Now);
                 }
                 Ok(Reply::Now(Value::Null))
             }
@@ -1611,12 +1611,17 @@ impl TestGame {
     }
 
     fn dev_admit(&mut self, edit: DevEdit) -> Result<Value> {
+        if self.inputs.edit.is_some() {
+            return Err(Error::invalid(
+                "dev edit",
+                "an edit waits for the recorded turn's next tick; step it first",
+            ));
+        }
         self.inputs.edit = Some(self.prepare_recorded_edit(&edit)?);
         if self.recording.is_some() {
             self.inputs.recorded_edit = Some(edit);
         }
-        self.step()?;
-        Ok(Value::Null)
+        self.commit_change()
     }
 
     fn dev_column(&self, name: &str) -> Result<Column> {

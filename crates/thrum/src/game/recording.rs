@@ -124,6 +124,10 @@ struct RecordedRun {
     /// How to enter the scene of the image again, for rules the image does not fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     restart: Option<restart::Restart>,
+    /// The shared settings that somebody had moved from their starts when the run began. Any other
+    /// stands where its rules put it. An older recording does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    moved: Option<Vec<String>>,
     initial_digest: u64,
     ticks: Vec<Committed>,
     /// Whether the file ended part way through a tick, which is left out.
@@ -749,6 +753,7 @@ impl TestGame {
             ended_at_reload: false,
             actions: self.authority.program.input.frame_layout(),
             restart: None,
+            moved: self.moved_settings()?,
             initial_digest: digest,
             ticks: Vec::new(),
             cut_off: false,
@@ -784,6 +789,7 @@ impl TestGame {
             ended_at_reload: false,
             actions: run.actions.clone(),
             restart: None,
+            moved: self.moved_settings()?,
             initial_digest: digest,
             ticks: Vec::new(),
             cut_off: false,

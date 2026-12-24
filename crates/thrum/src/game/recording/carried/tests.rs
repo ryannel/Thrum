@@ -1,3 +1,7 @@
+use std::cell::Cell;
+
+use serde_json::json;
+
 use crate::{Recording, RulesModule, TestGame, prelude::*};
 
 /// What both editions of the rules write, so that one's world fits the other.
@@ -7,6 +11,19 @@ struct Climb {
     jumps: i32,
     held: i32,
     turned: Num,
+}
+
+thread_local! {
+    /// Where the rules start both settings, which an edit changes.
+    static START: Cell<f32> = const { Cell::new(3.0) };
+}
+
+#[derive(Settings)]
+struct Feel {
+    #[slider(1.0..=9.0, default = START.get())]
+    lift: Num,
+    #[slider(1.0..=9.0, default = START.get())]
+    drift: Num,
 }
 
 /// The rules a turn was recorded under.
@@ -80,6 +97,7 @@ fn game() -> Game {
     Game::new("Climb")
         .add(declared(module, "first"))
         .resource(Climb::default())
+        .settings::<Feel>()
         .scene(|scene: &mut Scene| scene.rules(first::climb))
 }
 
@@ -88,6 +106,7 @@ fn edited() -> Game {
     Game::new("Climb")
         .add(declared(module, "edited"))
         .resource(Climb::default())
+        .settings::<Feel>()
         .scene(|scene: &mut Scene| scene.rules(edited::climb))
 }
 
@@ -143,13 +162,13 @@ fn a_turn_goes_on_under_rules_that_were_edited_since() -> Result {
     assert_eq!(climbed(&game), (12, 15, 6, 9, num(2.0)));
     assert_eq!(
         game.carried_status().expect("a turn")["left_out"],
-        serde_json::json!([])
+        json!([])
     );
     game.dev_step(1)?;
     let status = game.carried_status().expect("a turn");
     assert_eq!(
         status["left_out"],
-        serde_json::json!(["these rules have no action Steer.brake, from tick 13"])
+        json!(["these rules have no action Steer.brake, from tick 13"])
     );
     // The first jump already takes the world elsewhere.
     assert_eq!(status["parted_from_recording"], 4);
@@ -207,5 +226,51 @@ fn a_saved_rule_that_declares_another_action_keeps_the_world_and_what_is_held() 
     game.step_ticks(2)?;
     // Still held, and not pressed again.
     assert_eq!(climbed(&game), (7, 2, 1, 7, num(0.0)));
+    Ok(())
+}
+
+#[test]
+fn a_starting_value_that_was_edited_since_starts_the_turn_too() -> Result {
+    let feel = |game: &TestGame| -> Result<[Num; 2]> {
+        let feel = game.resource::<Feel>()?;
+        Ok([feel.lift, feel.drift])
+    };
+    let mut played = game().test()?;
+    // Somebody moved this one, so it belongs to the turn and not to the rules.
+    played.panel_edit("feel.drift", &json!(5.0))?;
+    played.step()?;
+    played.start_recording()?;
+    played.step_ticks(4)?;
+    let run = played.finish_recording().expect("a turn");
+
+    START.set(4.0);
+    let mut game = edited().carry(run)?;
+    let settings = game.carried_status().expect("a turn")["settings"].clone();
+    let row =
+        |recorded: f64, starts: f64| json!({"recorded": recorded, "rules": 4.0, "starts": starts});
+    assert_eq!(
+        settings,
+        json!({"feel.lift": row(3.0, 4.0), "feel.drift": row(5.0, 5.0)})
+    );
+    for _ in 0..2 {
+        // It comes with the turn's first tick, and takes none of its own.
+        assert_eq!(
+            (game.committed_tick(), feel(&game)?),
+            (1, [num(3.0), num(5.0)])
+        );
+        game.dev_step(1)?;
+        assert_eq!(
+            (game.committed_tick(), feel(&game)?),
+            (2, [num(4.0), num(5.0)])
+        );
+        game.rewind(1)?;
+    }
+
+    // So does what a tool changes while the turn waits.
+    game.panel_edit("feel.drift", &json!(7.0))?;
+    assert_eq!(game.commit_change()?["waits_for_the_next_tick"], true);
+    assert_eq!(game.committed_tick(), 1);
+    game.dev_step(1)?;
+    assert_eq!(feel(&game)?, [num(4.0), num(7.0)]);
     Ok(())
 }

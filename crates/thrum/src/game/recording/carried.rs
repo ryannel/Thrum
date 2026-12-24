@@ -31,13 +31,21 @@ pub(in crate::game) struct Carried {
     /// Whether the run says which actions its frames hold.
     names_actions: bool,
     left: Vec<String>,
-    /// The settings the turn does not start as these rules would: each with its value in the turn
-    /// and the one the rules start it with.
-    settings: Vec<(String, [Value; 2])>,
+    settings: Vec<Setting>,
     /// The first tick whose world is not the recorded one.
     parted: Option<u64>,
     /// Whether the world waits for a tool between ticks.
     held: bool,
+}
+
+/// A setting that stands elsewhere in the turn's first world than these rules start it.
+struct Setting {
+    key: String,
+    turn: Value,
+    rules: Value,
+    /// The rules' start was edited since, and the turn had it where they put it. So it starts where
+    /// they put it now, or the edit would not show.
+    anew: bool,
 }
 
 impl Carried {
@@ -65,8 +73,10 @@ impl Carried {
             "ticks": self.entries.len(),
             "played": tick.saturating_sub(self.started).min(self.entries.len() as u64),
             "left_out": self.left,
-            "settings": self.settings.iter().map(|(key, [turn, rules])| {
-                (key.clone(), json!({"turn": turn, "rules": rules}))
+            "settings": self.settings.iter().map(|setting| {
+                let starts = if setting.anew { &setting.rules } else { &setting.turn };
+                let row = json!({"recorded": setting.turn, "rules": setting.rules, "starts": starts});
+                (setting.key.clone(), row)
             }).collect::<serde_json::Map<_, _>>(),
             "names_actions": self.names_actions,
             "parted_from_recording": self.parted,
@@ -101,6 +111,22 @@ impl Game {
         };
         let carry = Carry::between(actions, &current)
             .ok_or_else(|| Error::invalid("recording", "its actions do not fit an input frame"))?;
+        let settings = game
+            .settings_moved()?
+            .into_iter()
+            .map(|(key, [turn, rules])| {
+                let anew = run
+                    .moved
+                    .as_ref()
+                    .is_some_and(|moved| !moved.contains(&key));
+                Setting {
+                    key,
+                    turn,
+                    rules,
+                    anew,
+                }
+            });
+        let settings: Vec<_> = settings.collect();
         game.carried = Some(Carried {
             started: game.runtime.tick(),
             entries: run.ticks,
@@ -112,10 +138,11 @@ impl Game {
             root,
             names_actions: same_rules || !run.actions.is_empty(),
             left: Vec::new(),
-            settings: game.settings_moved()?,
+            settings,
             parted: None,
             held: true,
         });
+        game.start_settings_anew()?;
         Ok(game)
     }
 }
@@ -147,6 +174,29 @@ impl TestGame {
         Some(carried.status(self.runtime.tick()))
     }
 
+    /// Queue the starts that were edited since the turn, for its first tick to admit.
+    fn start_settings_anew(&mut self) -> Result {
+        let settings = self.carried.iter().flat_map(|carried| &carried.settings);
+        let anew = settings.filter(|setting| setting.anew);
+        let anew: Vec<_> = anew
+            .map(|setting| (setting.key.clone(), setting.rules.clone()))
+            .collect();
+        for (key, value) in anew {
+            self.panel_edit(&key, &value)?;
+        }
+        Ok(())
+    }
+
+    /// Commit what a tool changed. A recorded turn that waits has no tick to spare for it, so there
+    /// it comes with the turn's next one. Says whether it waits.
+    pub(in crate::game) fn commit_change(&mut self) -> Result<Value> {
+        if self.carry_waits() {
+            return Ok(json!({"waits_for_the_next_tick": true}));
+        }
+        self.step()?;
+        Ok(Value::Null)
+    }
+
     /// Add the recorded turn's next inputs to what the coming tick admits. Its hands stand in for
     /// the devices of this machine, and a tool's own actions come on top.
     pub(in crate::game) fn admit_carried(&mut self) -> Result<bool> {
@@ -154,10 +204,13 @@ impl TestGame {
         let Some(mut carried) = self.carried.take() else {
             return Ok(false);
         };
-        let admitted = carried
-            .at(tick)
-            .map(|at| self.admit_recorded(&mut carried, at));
+        let at = carried.at(tick);
+        let from_the_start_again = at == Some(0) && carried.before.0 > 0;
+        let admitted = at.map(|at| self.admit_recorded(&mut carried, at));
         self.carried = Some(carried);
+        if from_the_start_again {
+            self.start_settings_anew()?;
+        }
         admitted.transpose().map(|admitted| admitted.is_some())
     }
 

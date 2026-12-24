@@ -89,6 +89,20 @@ impl TestGame {
         Ok(moved.collect())
     }
 
+    /// The keys of [`settings_moved`](Self::settings_moved), for a recording to keep.
+    pub(super) fn moved_settings(&self) -> Result<Option<Vec<String>>> {
+        #[cfg(feature = "dev")]
+        let moved = Some(
+            self.settings_moved()?
+                .into_iter()
+                .map(|(key, _)| key)
+                .collect(),
+        );
+        #[cfg(not(feature = "dev"))]
+        let moved = None;
+        Ok(moved)
+    }
+
     pub(super) fn queue_clamped_shared_setting(&mut self, key: &str, value: f32) -> Result {
         let (_, field) = settings::split(key)?;
         let (panel, _) = self.settings_panel_clamping(true)?;
