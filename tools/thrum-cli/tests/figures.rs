@@ -57,10 +57,6 @@ mod rules {
         (at, body, Walker::default(), Model::new(PERSON), figure)
     }
 
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the SDK lends a rule its level"
-    )]
     fn walk(
         at: &mut Transform3d,
         walker: &mut Walker,

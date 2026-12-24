@@ -518,7 +518,7 @@ impl LocomotionSet {
             return Err(bad("locomotion look chain"));
         }
         let forward = c.slice_or_empty::<[f32; 3]>(*b"FRWD")?.first().copied();
-        if forward.is_some_and(|[x, y, z]| y != 0.0 || !((x.hypot(z) - 1.0).abs() < 1e-3)) {
+        if forward.is_some_and(|[x, y, z]| y != 0.0 || !(0.999..=1.001).contains(&x.hypot(z))) {
             return Err(bad("locomotion forward"));
         }
         let texture = c

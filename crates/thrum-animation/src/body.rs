@@ -1198,21 +1198,11 @@ impl Body {
         self.watch(locomotion, at, &pose, &mut fit);
         if at.at.support == Support::Air {
             let feet = self.leave(locomotion, at, &world, world_rotation, &clip_feet, &heights);
-            self.fly(at, &mut fit);
-            // The floor its clips stand on goes with the body.
-            for (i, _) in set.legs().iter().enumerate() {
-                let (leaned, _) = clip_feet[i];
-                let stood = Vec3::new(leaned.x, locomotion.grounds()[i], leaned.z);
-                fit.grounds[i] = Damped {
-                    value: world.transform_point3(stood).y,
-                    rate: 0.0,
-                };
-                fit.normals[i] = Vec3::Y;
-            }
+            self.fly(locomotion, at, &world, &clip_feet, &mut fit);
             self.scratch[0] = pose;
             return (feet, fit);
         }
-        if at.at.support != Support::Ground {
+        if at.at.support == Support::Held {
             // Nothing holds a held body's feet, and the ground under it says nothing of them.
             let fit = Fit {
                 look_yaw: fit.look_yaw,
@@ -1222,16 +1212,7 @@ impl Body {
             self.scratch[0] = pose;
             return ([Foot::default(); MAX_FEET], fit);
         }
-        if self.current.at.support == Support::Air {
-            // The hips give by as much as the body fell.
-            fit.dip.rate = self
-                .current
-                .fit
-                .fall
-                .clamp(0.0, HARDEST_LANDING * self.scale);
-        }
-        fit.dip = fit.dip.step(0.0, self.dt, DIP_HALF_LIFE);
-        fit.tuck = Damped::default();
+        self.give(&mut fit);
         let mut feet = at.feet;
         let mut landed = [None; MAX_FEET];
         let changed = self.current.playing != at.playing;
@@ -1404,24 +1385,33 @@ impl Body {
                 (None, false) => {}
             }
         }
-        // A foot that lands where the ground asks more than its clip does lowers the hips from
-        // this tick, so it is drawn where it is held.
-        if self.ground.is_some() {
-            let most = ground::MAX_DROP_SHARE * locomotion.leg_reach() * self.scale;
-            let extra = landed
-                .iter()
-                .flatten()
-                .map(|&(top, position, level, reach)| {
-                    let limit = top
-                        .distance(level)
-                        .max(reach * leg::STRAIGHT_SHARE * leg::STRAIGHT_SHARE);
-                    ground::drop_for(top, position, limit)
-                })
-                .fold(0.0, f32::max);
-            fit.drop.value = (fit.drop.value + extra).min(most);
-        }
+        self.lower_for(locomotion, landed.iter().flatten(), &mut fit);
         self.scratch[0] = pose;
         (feet, fit)
+    }
+
+    /// Lower the hips for feet that land where the ground asks more than their clip does, from this
+    /// tick, so each is drawn where it is held. Each has the top of its leg, where it landed,
+    /// where it lands on level ground and its leg's reach.
+    fn lower_for<'a>(
+        &self,
+        locomotion: &Locomotion,
+        landed: impl Iterator<Item = &'a (Vec3, Vec3, Vec3, f32)>,
+        fit: &mut Fit,
+    ) {
+        if self.ground.is_none() {
+            return;
+        }
+        let most = ground::MAX_DROP_SHARE * locomotion.leg_reach() * self.scale;
+        let extra = landed
+            .map(|&(top, position, level, reach)| {
+                let limit = top
+                    .distance(level)
+                    .max(reach * leg::STRAIGHT_SHARE * leg::STRAIGHT_SHARE);
+                ground::drop_for(top, position, limit)
+            })
+            .fold(0.0, f32::max);
+        fit.drop.value = (fit.drop.value + extra).min(most);
     }
 
     /// The feet of a body in the air: one that was held or solved to the ground at the tick
@@ -1464,9 +1454,29 @@ impl Body {
         feet
     }
 
+    /// How a body on the ground gives as it lands, by as much as it fell.
+    fn give(&self, fit: &mut Fit) {
+        if self.current.at.support == Support::Air {
+            fit.dip.rate = self
+                .current
+                .fit
+                .fall
+                .clamp(0.0, HARDEST_LANDING * self.scale);
+        }
+        fit.dip = fit.dip.step(0.0, self.dt, DIP_HALF_LIFE);
+        fit.tuck = Damped::default();
+    }
+
     /// How a body in the air is posed at `at`'s tick: what the ground asked of it eases away, and
     /// its legs draw up until it nears the ground again.
-    fn fly(&self, at: &Snapshot, fit: &mut Fit) {
+    fn fly(
+        &self,
+        locomotion: &Locomotion,
+        at: &Snapshot,
+        world: &Mat4,
+        clip_feet: &[(Vec3, Quat); MAX_FEET],
+        fit: &mut Fit,
+    ) {
         let position = at.at.position;
         fit.fall = (self.current.at.position.y - position.y) / self.dt;
         let below = self.ground.as_ref().and_then(|ground| {
@@ -1485,6 +1495,16 @@ impl Body {
             *eased = eased.step(0.0, self.dt, TUCK_HALF_LIFE);
         }
         fit.probed = false;
+        // The floor its clips stand on goes with the body.
+        for (i, _) in locomotion.set().legs().iter().enumerate() {
+            let (leaned, _) = clip_feet[i];
+            let stood = Vec3::new(leaned.x, locomotion.grounds()[i], leaned.z);
+            fit.grounds[i] = Damped {
+                value: world.transform_point3(stood).y,
+                rate: 0.0,
+            };
+            fit.normals[i] = Vec3::Y;
+        }
     }
 
     /// Fit `pose`, the body at `at`'s tick before any leg is solved, to `ground`: ask for the

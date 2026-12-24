@@ -128,7 +128,7 @@ impl Ground for Footing {
 }
 
 fn point(at: Vec3) -> crate::Vec3 {
-    let [x, y, z] = at.to_array().map(|axis| num(axis));
+    let [x, y, z] = at.to_array().map(num);
     vec3(x, y, z)
 }
 
@@ -199,7 +199,7 @@ struct Person {
 #[derive(Default)]
 struct People {
     level: Arc<Level>,
-    people: BTreeMap<Entity, Person>,
+    bodies: BTreeMap<Entity, Person>,
     gaits: BTreeMap<u128, Arc<Locomotion>>,
     /// The windowless store has been read.
     read: bool,
@@ -370,7 +370,7 @@ impl Walker {
         let turned = wrapped(next - heading);
         let most = FASTEST_TURN * dt;
         let turn = turned.clamp(-most, most);
-        self.turning = if turn == turned {
+        self.turning = if turned.abs() <= most {
             (self.turning - pull * stiff * dt) * fade
         } else {
             turn / dt
@@ -557,12 +557,12 @@ impl Host for People {
         let tick = standing.tick();
         if self.tick.is_some_and(|last| tick <= last) {
             // The world went back, and what the bodies remember is still to come.
-            self.people.clear();
+            self.bodies.clear();
         }
         self.tick = Some(tick);
         // A pause commits ticks in which the game's own clock stands still.
         let clock = state.tick_number(tick);
-        if self.clock.replace(clock) == Some(clock) && !self.people.is_empty() {
+        if self.clock.replace(clock) == Some(clock) && !self.bodies.is_empty() {
             return;
         }
         if let Ok(mut level) = self.level.0.write() {
@@ -572,7 +572,7 @@ impl Host for People {
             .iter()
             .filter(|(_, entity, _)| !state.tree.is_disabled(*entity))
             .collect();
-        self.people
+        self.bodies
             .retain(|entity, _| found.iter().any(|(_, found, _)| found == entity));
         for &&(handle, entity, figure) in &found {
             let Some(model) = standing.read::<Model>(handle) else {
@@ -582,7 +582,7 @@ impl Host for People {
             let Some((id, placed)) = placed(&model, ends.now.scale.float()) else {
                 continue;
             };
-            let person = self.people.entry(entity).or_default();
+            let person = self.bodies.entry(entity).or_default();
             let at = Vec3::from_array(ends.now.position.f32());
             let rises = person
                 .last
@@ -624,7 +624,7 @@ impl Host for People {
         turning.clear();
         let standing = picture.showing.standing;
         let tick = standing.tick();
-        for (&entity, person) in &mut self.people {
+        for (&entity, person) in &mut self.bodies {
             #[cfg(feature = "multiplayer")]
             if let Some((_, run)) = standing.runs().filter(|(own, _)| *own == entity) {
                 person.run(entity, (&self.level, &self.gaits), &picture, run);
@@ -646,7 +646,7 @@ impl Host for People {
     }
 
     fn pose(&mut self, showing: Showing<'_>) {
-        for (&entity, person) in &mut self.people {
+        for (&entity, person) in &mut self.bodies {
             let Some(walker) = &mut person.walker else {
                 continue;
             };
@@ -701,7 +701,7 @@ impl Host for People {
     }
 
     fn drawn(&self, entity: Entity) -> Option<Drawn<'_>> {
-        let walker = self.people.get(&entity)?.walker.as_ref()?;
+        let walker = self.bodies.get(&entity)?.walker.as_ref()?;
         Some(Drawn {
             front: walker.front,
             joints: &walker.joints,
@@ -709,7 +709,7 @@ impl Host for People {
     }
 
     fn look(&self, entity: Entity) -> Option<FigureLook> {
-        self.people.get(&entity)?.walker.as_ref()?.look.clone()
+        self.bodies.get(&entity)?.walker.as_ref()?.look.clone()
     }
 }
 

@@ -30,10 +30,13 @@ pub(crate) fn install() {
     let _first = DRAW.set(ModelInstances::new);
 }
 
+/// The copies of one picture and the joints of those that walk, kept from picture to picture.
+type Lists = (Vec<ModelInstance>, Vec<[[f32; 4]; 4]>);
+
 /// The models of a running 3D game.
 pub(in crate::game::play) struct Props {
     list: ModelInstances,
-    spare: RefCell<(Vec<ModelInstance>, Vec<[[f32; 4]; 4]>)>,
+    spare: RefCell<Lists>,
     /// The mistakes already told, by asset and clip.
     told: RefCell<BTreeSet<(u128, u128)>>,
 }

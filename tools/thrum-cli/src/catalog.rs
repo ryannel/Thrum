@@ -1098,6 +1098,18 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
             "{indent}pub const {key}: ::thrum::{kind} = ::thrum::{constructor}({arguments});"
         )?;
     }
+    let mut kinds = module.constants.values().map(|(kind, _)| *kind);
+    if kinds.any(|kind| kind == "ModelClip::gait") {
+        // A figure plays its clips by itself, so a game that names none leaves none unused.
+        let clips = module.constants.iter();
+        let clips = clips.filter(|(_, (kind, _))| kind.starts_with("ModelClip"));
+        let clips: Vec<_> = clips.map(|(key, _)| key.as_str()).collect();
+        let clips = clips.join(", ");
+        writeln!(
+            output,
+            "{indent}const _: &[::thrum::ModelClip] = &[{clips}];"
+        )?;
+    }
     for (key, module) in &module.modules {
         let identifier = if matches!(key.as_str(), "self" | "super" | "crate" | "Self") {
             format!("_{key}")
@@ -1181,7 +1193,8 @@ pub mod r#props {
         assert!(catalog.contains("::thrum::__models!();\n\n::thrum::__figures!();\n"));
         assert!(catalog.contains(
             r#"    /// The gait "Trot" of deer, at 3.5 metres a second.
-    pub const TROT: ::thrum::ModelClip = ::thrum::ModelClip::gait("deer", "Trot", 0.6, 3.5);"#
+    pub const TROT: ::thrum::ModelClip = ::thrum::ModelClip::gait("deer", "Trot", 0.6, 3.5);
+    const _: &[::thrum::ModelClip] = &[IDLE, TROT];"#
         ));
         assert!(rig_products(&inventory[0]).contains(&"deer#figure".to_owned()));
     }
