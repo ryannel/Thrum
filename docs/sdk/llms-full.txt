@@ -8461,7 +8461,7 @@ stopped first. `target` is `offscreen` or
 10000), whichever comes first. Off the screen, `rate` (`--rate`) asks for 30 or 120
 frames a second in place of 60. `actions` press what a map binds to a mouse button and steer an
 aim by the action's own name. To play the mouse itself, [film a script](run.md#film-what-a-player-does)
-with `thrum shot --plan`.
+with `thrum shot throw --plan throw.json`.
 Its world is read only at the start of the turn. To read another moment,
 restore a frame.
 
