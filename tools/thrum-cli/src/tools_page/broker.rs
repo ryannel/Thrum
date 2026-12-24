@@ -270,12 +270,7 @@ impl Broker {
                 .count()
                 >= MAX_REQUESTS
         {
-            self.reject(
-                client,
-                id,
-                "not-attached",
-                AWAY,
-            );
+            self.reject(client, id, "not-attached", AWAY);
             return;
         }
         self.next_id += 1;
@@ -563,7 +558,10 @@ mod tests {
             events
                 .iter()
                 .filter_map(|event| {
-                    Some((event["id"].as_u64()?, event["error_code"].as_str()?.to_owned()))
+                    Some((
+                        event["id"].as_u64()?,
+                        event["error_code"].as_str()?.to_owned(),
+                    ))
                 })
                 .collect()
         };

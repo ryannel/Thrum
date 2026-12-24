@@ -308,7 +308,9 @@ fn ray_reason(selection: RayStructureSelection) -> &'static str {
         RayStructureSelection::MissingRayQuery => "this device offers no hardware rays",
         RayStructureSelection::UnsupportedRecipe => "this device's recipe draws without rays",
         RayStructureSelection::UnsupportedContribution => "something in the scene cannot be traced",
-        RayStructureSelection::PreparationFailed => "the ray shaders or structure could not be made, and the log says why",
+        RayStructureSelection::PreparationFailed => {
+            "the ray shaders or structure could not be made, and the log says why"
+        }
     }
 }
 

@@ -1211,8 +1211,9 @@ mod tests {
                         thread::sleep(Duration::from_millis(5));
                     };
                     let asked: Value = serde_json::from_str(&asked).expect("one request");
-                    told = json!({"id":asked["id"],"result":{"page":name,"asked":asked["request"]}})
-                        .to_string();
+                    told =
+                        json!({"id":asked["id"],"result":{"page":name,"asked":asked["request"]}})
+                            .to_string();
                 }
                 bridge.exchange(told.as_bytes())
             })

@@ -614,75 +614,79 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
         inputs: TransitionInputs<'_>,
         contribution: Option<&dyn SceneContribution>,
     ) -> Result<SceneTransition, FrameError> {
-        pollster::block_on(prepare_3d_transition(selection, |_| (), async |selection| {
-            let mut scene = match detached.take() {
-                Some(scene)
-                    if scene.prepared.ray_structure_selection() == selection
-                        && self.prepared.three_d().is_none_or(|current| {
-                            scene.prepared.can_refresh_mesh_rows(current)
-                        }) =>
-                {
-                    scene
-                }
-                _ => {
-                    validate_attempt(inputs.capabilities, selection, async || {
-                        let mut scene = self.scene.clone();
-                        scene.view = inputs.frame.view;
-                        prepare_scene(
-                            inputs.capabilities,
-                            inputs.queue,
-                            &scene,
-                            inputs.frame.lighting,
-                            inputs.exposure,
-                            inputs.extent,
-                            inputs.presenter.is_some(),
-                            ContributionPasses::default(),
-                            crate::timing::ContributionOwners::default(),
-                            crate::contribution::EffectGraph::default(),
-                            if selection == RayStructureSelection::Enabled
-                                && **inputs.capabilities.device()
-                                    == **self.prepared.capabilities().device()
-                            {
-                                self.prepared.retained_ray_meshes()
-                            } else {
-                                None
-                            },
-                            selection,
-                            self.interface_inputs(),
-                        )
-                        .await
-                    })
-                    .await?
-                }
-            };
-            let (view, contribution, inherit_rows) =
-                validate_attempt(inputs.capabilities, selection, async || {
-                    let member = if let Some(contribution) =
-                        contribution.filter(|_| is_candidate_transition(selection))
+        pollster::block_on(prepare_3d_transition(
+            selection,
+            |_| (),
+            async |selection| {
+                let mut scene = match detached.take() {
+                    Some(scene)
+                        if scene.prepared.ray_structure_selection() == selection
+                            && self.prepared.three_d().is_none_or(|current| {
+                                scene.prepared.can_refresh_mesh_rows(current)
+                            }) =>
                     {
-                        Some(scene.stage_contribution(
-                            contribution,
-                            inputs.queue,
-                            &self.scene,
-                            inputs.extent,
-                            inputs.presenter,
-                        )?)
-                    } else {
-                        scene.bind_presenter(inputs.presenter)?;
-                        None
-                    };
-                    let (view, inherit_rows) =
-                        self.refresh_replacement(&mut scene, inputs.queue, inputs.frame)?;
-                    Ok((view, member, inherit_rows))
+                        scene
+                    }
+                    _ => {
+                        validate_attempt(inputs.capabilities, selection, async || {
+                            let mut scene = self.scene.clone();
+                            scene.view = inputs.frame.view;
+                            prepare_scene(
+                                inputs.capabilities,
+                                inputs.queue,
+                                &scene,
+                                inputs.frame.lighting,
+                                inputs.exposure,
+                                inputs.extent,
+                                inputs.presenter.is_some(),
+                                ContributionPasses::default(),
+                                crate::timing::ContributionOwners::default(),
+                                crate::contribution::EffectGraph::default(),
+                                if selection == RayStructureSelection::Enabled
+                                    && **inputs.capabilities.device()
+                                        == **self.prepared.capabilities().device()
+                                {
+                                    self.prepared.retained_ray_meshes()
+                                } else {
+                                    None
+                                },
+                                selection,
+                                self.interface_inputs(),
+                            )
+                            .await
+                        })
+                        .await?
+                    }
+                };
+                let (view, contribution, inherit_rows) =
+                    validate_attempt(inputs.capabilities, selection, async || {
+                        let member = if let Some(contribution) =
+                            contribution.filter(|_| is_candidate_transition(selection))
+                        {
+                            Some(scene.stage_contribution(
+                                contribution,
+                                inputs.queue,
+                                &self.scene,
+                                inputs.extent,
+                                inputs.presenter,
+                            )?)
+                        } else {
+                            scene.bind_presenter(inputs.presenter)?;
+                            None
+                        };
+                        let (view, inherit_rows) =
+                            self.refresh_replacement(&mut scene, inputs.queue, inputs.frame)?;
+                        Ok((view, member, inherit_rows))
+                    })
+                    .await?;
+                Ok(SceneTransition {
+                    scene,
+                    view,
+                    contribution: contribution.map(Box::new),
+                    inherit_rows,
                 })
-                .await?;
-            Ok(SceneTransition {
-                scene,
-                view,
-                contribution: contribution.map(Box::new),
-                inherit_rows,
-            })
-        }))
+            },
+        ))
     }
 }
 

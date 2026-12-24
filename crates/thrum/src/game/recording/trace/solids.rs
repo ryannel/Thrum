@@ -10,9 +10,8 @@ pub(super) fn camera(view: View) -> Value {
 
 /// The box on the screen around a model, or `None` when a part of it is behind the view.
 fn bounds(view: View, extent: [f32; 2], model: Model, shown: &ShownAs) -> Option<[f32; 4]> {
-    let on_axes = |rotation: crate::Rot3| {
-        Mat3::from_cols_array_2d(&rotation.axes().map(|axis| axis.f32()))
-    };
+    let on_axes =
+        |rotation: crate::Rot3| Mat3::from_cols_array_2d(&rotation.axes().map(|axis| axis.f32()));
     let turned = on_axes(shown.pose.rotation);
     let own = on_axes(model.facing());
     let half = Vec3::from_array(model.size.f32()) * 0.5;

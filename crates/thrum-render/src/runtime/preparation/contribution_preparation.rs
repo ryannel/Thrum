@@ -171,13 +171,17 @@ fn nested_legacy_member_routes_directly_to_maps() {
         ]);
         let selection = contribution_admission(request, supports_candidates(Some(&list)));
         assert_eq!(selection, expected);
-        let result = pollster::block_on(prepare_3d_transition(selection, |_| (), async |attempt| {
-            events
-                .lock()
-                .expect("test record")
-                .push(Event::Attempt(attempt));
-            rebuild_legacy(&mut list)
-        }));
+        let result = pollster::block_on(prepare_3d_transition(
+            selection,
+            |_| (),
+            async |attempt| {
+                events
+                    .lock()
+                    .expect("test record")
+                    .push(Event::Attempt(attempt));
+                rebuild_legacy(&mut list)
+            },
+        ));
         assert!(
             result.is_err(),
             "the ordinary Maps recovery receives the refusal"

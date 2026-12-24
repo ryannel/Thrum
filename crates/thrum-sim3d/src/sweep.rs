@@ -155,7 +155,8 @@ pub(crate) fn approach(
         if closing <= Number::ZERO {
             break;
         }
-        fraction = (fraction + (contact.gap - gap.units()) / closing).clamp(Number::ZERO, hit.fraction);
+        fraction =
+            (fraction + (contact.gap - gap.units()) / closing).clamp(Number::ZERO, hit.fraction);
     }
     Some(fraction)
 }
