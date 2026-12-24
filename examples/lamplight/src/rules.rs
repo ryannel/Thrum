@@ -24,6 +24,14 @@ pub struct Room {
     pub still: bool,
 }
 
+/// A room by day with no window and no lamp. The daylight that comes in at its door fills it, and it
+/// is dark while the door is shut.
+#[derive(Scene, Default)]
+pub struct Doorway {
+    /// Hold the camera at the start of its path. The door swings all the same.
+    pub still: bool,
+}
+
 /// Somebody who walks to and fro along a line.
 #[derive(Component)]
 pub struct Walker {
@@ -47,6 +55,15 @@ pub struct Flame;
 #[derive(Component)]
 pub struct Worn;
 
+/// A door that swings open and shut by itself.
+#[derive(Component)]
+pub struct Door {
+    /// The foot of the edge that it turns on.
+    pub hinge: Vec3,
+    /// From that edge to the other.
+    pub wide: Num,
+}
+
 const WARM: Color = Color::rgb(1.0, 0.72, 0.42);
 const FIRE: Color = Color::rgb(1.0, 0.45, 0.16);
 const PLASTER: Color = Color::rgb(0.72, 0.68, 0.6);
@@ -67,6 +84,18 @@ pub fn walk(mut walkers: Query<'_, (&mut Transform3d, &Walker)>, tick: Tick) {
 pub fn lift(mut lifts: Query<'_, &mut Transform3d, With<Lift>>, tick: Tick) {
     for at in &mut lifts {
         at.position.y = num(1.2) + Angle::turns(tick.in_scene().num() / 3).sin() * num(0.35);
+    }
+}
+
+/// Swing each door shut and open again, once in ten seconds.
+pub fn swing(mut doors: Query<'_, (&mut Transform3d, &Door)>, tick: Tick) {
+    let time = tick.in_scene().num();
+    let into = time - (time / 10).floor() * 10;
+    let moved = |from: i32| ((into - from) * num(0.8)).clamp(0, 1);
+    let open = Angle::degrees(100) * (moved(6) + 1 - moved(2));
+    for (at, door) in &mut doors {
+        at.position = door.hinge + vec3(open.cos(), 0, -open.sin()) * (door.wide / 2);
+        at.face(vec3(-open.sin(), 0, -open.cos()));
     }
 }
 
@@ -286,6 +315,40 @@ pub fn build_room(mut entities: Entities<'_>) {
         [100, 0, 0],
         8,
     );
+}
+
+/// A closed room of plaster with a door on the Sun's side, shelves, a crate, a ball and somebody
+/// who walks about.
+pub fn build_doorway(mut entities: Entities<'_>) {
+    let all = &mut entities;
+    let boards = Material::matte(WOOD).roughness(0.35);
+    slab(all, [0, 0, 0], [900, 5, 715], boards);
+    slab(all, [0, 270, 0], [900, 15, 715], PLASTER);
+    // The back wall, with a doorway in it.
+    slab(all, [-290, 0, -350], [310, 270, 15], PLASTER);
+    slab(all, [210, 0, -350], [470, 270, 15], PLASTER);
+    slab(all, [-80, 210, -350], [110, 60, 15], PLASTER);
+    slab(all, [0, 0, 350], [900, 270, 15], PLASTER);
+    slab(all, [-440, 0, 0], [15, 270, 715], PLASTER);
+    slab(all, [440, 0, 0], [15, 270, 715], PLASTER);
+    // The door lies against the wall's outer face and is a hand wider than its opening.
+    all.spawn((
+        at([-80, 2, -360]),
+        Model::cuboid(cm(120), cm(212), cm(5))
+            .standing()
+            .material(WOOD),
+        Door {
+            hinge: at([-140, 2, -360]).position,
+            wide: cm(120),
+        },
+    ));
+    shelves(all);
+    slab(all, [-300, 5, -60], [80; 3], Color::hex(0xa1_2a_1e));
+    all.spawn((
+        at([-190, 40, 60]),
+        Model::sphere(0.35).material(Material::matte(Color::hex(0xe6_e2_d8)).roughness(0.4)),
+    ));
+    person(all, Color::hex(0x3c_4f_7a), [90, 5, -60], [110, 0, 0], 8);
 }
 
 fn hearth(entities: &mut Entities<'_>) {
