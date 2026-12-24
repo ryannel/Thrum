@@ -71,13 +71,14 @@ Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step t
 ### 3. Hand the engine over ready to use
 
 *Ambitions 2 and 3. The owner agreed on 23 December 2026 that the engine is delivered as a package. Today a new user downloads
-812 MB of history, and the first game on an engine revision compiles the engine for 3 to 4 minutes.*
+812 MB of history, and the first game on an engine revision compiles the engine for 3 to 4 minutes.
+[Design](next/deliver.md).*
 
-- **The crates go to a registry,** so a game's manifest names a version. The patched wgpu goes with them under its own name,
-  because one package cannot patch another.
-- **The tool and the engine's compiled parts are one small download.** A new game starts from them and compiles only itself.
+- **A game names one crate and one version.** A registry holds that crate and the small command that fetches the rest. The
+  engine's own crates and its patched wgpu travel inside, so a game patches nothing.
+- **The engine arrives compiled,** as Rust's own library does, with its source beside it for editors and other compilers.
 - **It is built and tried here first,** from a registry and a download server on this Mac. Nothing goes out before
-  [its name, licence and home are agreed](#waiting-for-the-owner).
+  [its name, licence, home and keys are agreed](#waiting-for-the-owner).
 
 Known by: in an account with an empty Cargo folder and no copy of Thrum, one command installs it, and a new game shows its first
 picture within 30 seconds of the download with no engine crate compiled.
@@ -142,8 +143,8 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Game feel in 3D** ([design](next/feel.md)): a held model with its own field of view, recoil, effects, decals, a lens
   and echo in sound. River Gun wrote all of these by hand.
 - **Joints and vehicles:** doors, ropes, ragdolls and a car that is good to drive, as steady in a replay as the bodies are.
-- **People who find their own way:** navigation, senses and crowds as SDK calls. The engine crates hold them
-  ([NPC](NPC/DESIGN.md)) and no 3D game can reach them.
+- **People who find their own way** ([design](next/minds.md)): navigation, senses and crowds as SDK calls. The engine crates
+  hold them ([NPC](NPC/DESIGN.md)) and no 3D game can reach them.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
 - **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.
@@ -164,8 +165,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 
 1. May the demo pages go public, and where? Hosting and any cost need approval.
 2. On what terms? The cloud volumes copied from Broadsides carry an owner-only licence. An answer by 8 January keeps the date.
-3. Under what name and licence does the engine's package go out, and from where? Publishing it is agreed. A registry release
-   can never be taken back, so this is asked before the first one.
+3. Under what name and licence does the engine's package go out, from where, and who holds the keys? Publishing it is agreed.
+   A registry release can never be taken back, so this is asked before the first one
+   ([what is recommended](next/deliver.md#what-the-owner-decides)).
 
 ## How work runs
 
