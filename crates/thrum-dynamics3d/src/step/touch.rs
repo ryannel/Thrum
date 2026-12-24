@@ -9,7 +9,7 @@ use super::{
     solver::{Constraint, ContactInput, Rates},
 };
 use crate::{
-    BodyKind,
+    Body, BodyKind,
     contacts::{ContactKey, Contacts},
 };
 
@@ -103,7 +103,8 @@ impl BodyStep {
                 let part = self.placement.colliders[slot].shape;
                 near.clear();
                 if let Some(level) = given.level.filter(|_| !entry.body.sensor) {
-                    surfaces_near(&level, part, SPECULATIVE + self.margins[rank], &mut near);
+                    let search = Search::of(&entry.body, given.settings, self.travel(given, rank));
+                    surfaces_along(&level, part, &search, &mut near);
                 }
                 while let Some(&(part_slot, support)) = self.supports.get(next_support)
                     && part_slot <= slot
@@ -251,15 +252,46 @@ impl BodyStep {
     }
 }
 
-/// Gather the level primitives within `margin` of `part`, in piece and primitive order.
-pub(super) fn surfaces_near(
+/// Where a part looks for the level in a tick: along the ways it may go, and not as far on every
+/// side. A blow in the middle of the tick can still send it elsewhere, and what it would then go
+/// through stops it once the tick is solved.
+pub(super) struct Search {
+    /// Where the part may get to, from where it stands.
+    pub(super) ends: [Vector3; 2],
+    /// How far on every side of them it looks.
+    pub(super) widen: N,
+}
+
+impl Search {
+    /// The way of a body that goes by `travel` if it meets nothing. One that its forces slow down
+    /// may first go as far as it was going, and its spin swings each part about its middle.
+    fn of(body: &Body, settings: &Settings, travel: Vector3) -> Self {
+        let reach = body.shape().max_reach_from(body.local_centre());
+        Self {
+            ends: [travel, body.linear * settings.tick],
+            widen: SPECULATIVE + body.angular.length() * reach * settings.tick,
+        }
+    }
+}
+
+fn each(a: Vector3, b: Vector3, pick: fn(N, N) -> N) -> Vector3 {
+    Vector3::new(pick(a.x, b.x), pick(a.y, b.y), pick(a.z, b.z))
+}
+
+/// Gather the level primitives near a part's way, in piece and primitive order.
+pub(super) fn surfaces_along(
     level: &LevelInput<'_>,
     part: Shape,
-    margin: N,
+    search: &Search,
     near: &mut Vec<Surface>,
 ) {
-    let (min, max) = part.bounds();
-    let widen = Vector3::new(margin, margin, margin);
+    let (mut min, mut max) = part.bounds();
+    let (from, to) = (min, max);
+    for &end in &search.ends {
+        min = each(min, from + end, N::min);
+        max = each(max, to + end, N::max);
+    }
+    let widen = Vector3::new(search.widen, search.widen, search.widen);
     level
         .level
         .visit_primitives(min - widen, max + widen, level.layers, |id, primitive| {

@@ -119,7 +119,10 @@ end, and any sensor event, carries no place. (A 2D end keeps its last one.)
 ### A fast body pays for itself
 
 Contacts are looked for as far as a body can travel this tick, so it stops at a thin wall. The body that travels further
-finds the pair. When every search was widened for the fastest body, one bullet slowed the whole scene.
+finds the pair. When every search was widened for the fastest body, one bullet slowed the whole scene. The level is
+looked for along the body's way alone, widened by its spin: on every side, 16 cars at 80 m/s half a metre over rolling
+ground took 1.4 ms a tick, and along their way 0.007 (24 December 2026, a loaded Mac). A body that a blow in the middle
+of the tick sends elsewhere is stopped after the solve, as below.
 
 Such a contact is a plane through the nearest corner, and a ball thrown past a crate struck a plane that was not there.
 So a pair whose gap the tick would close is swept along both bodies' ways (`step/fast.rs`). It gets the contact of the
@@ -182,5 +185,6 @@ long makes fast, uneven bodies gain energy.
 
 The tests in `tests/` cover each behaviour above by name; `contacts/seams.rs` and `stack_and_sleep.rs` are the ones to
 read before changing a constant. `scripts/dynamics3d_conformance.py` compares retained digests on the Mac, in Chrome and
-on the iPhone simulator, one `--case` at a time: `wp3`, `wp4` and `wp5`. A new field in `Body` or `Contacts` moves the
-digests of all three, so run and retain them all.
+on the iPhone simulator, one `--case` at a time: `wp3`, `wp4`, `wp5` and the worlds of
+`examples/dynamics3d-run/src/scenes.rs`. A new field in `Body` or `Contacts` moves the digests of all of them, and of the
+SDK's yard (`scripts/sim2d_conformance.py --package bodies3d-sdk`), so run and retain them all.

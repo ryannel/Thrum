@@ -1,7 +1,9 @@
 //! Cross-target conformance and cost runner for `thrum-dynamics3d`.
 
+mod scenes;
 mod wp4;
 mod wp5;
+pub use scenes::{run_scene_costs, run_scene_digests};
 pub use wp4::{run_wp4_costs, run_wp4_digests, run_wp4_vectors};
 pub use wp5::{run_wp5_costs, run_wp5_digests};
 
@@ -676,4 +678,20 @@ pub fn wp5_digests() -> String {
 #[must_use]
 pub fn wp5_costs() -> String {
     run_wp5_costs()
+}
+
+/// Wasm export for `digests <scene>` (JSON-encoded string for `sim2d_browser.mjs`).
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+#[must_use]
+pub fn scene_digests(name: &str) -> String {
+    serde_json::to_string(&run_scene_digests(name)).expect("encode scene digests")
+}
+
+/// Wasm export for `costs <scene>` (JSON array string for `sim2d_browser.mjs`).
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+#[must_use]
+pub fn scene_costs(name: &str) -> String {
+    run_scene_costs(name)
 }

@@ -25,7 +25,9 @@ WP5_DIGESTS = FIXTURES / "wp5-digests.txt"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
-CASES = ("wp3", "wp4", "wp5")
+# The worlds of examples/dynamics3d-run/src/scenes.rs. Each checks its own saves and rewind.
+SCENES = ("land", "room")
+CASES = ("wp3", "wp4", "wp5", *SCENES)
 WP5_WITNESS_KEYS = ("slept", "woke", "most_asleep", "quiet_stack_ticks", "restores")
 WP4_WITNESS_KEYS = (
     "box_contacts",
@@ -66,17 +68,24 @@ def build(target, profile):
     return directory / ("dynamics3d_run.wasm" if target == "chrome-webgpu" else "dynamics3d-run")
 
 
-def execute_native_or_sim(target, artifact, scratch, cli_cmd):
-    invocation = [artifact, cli_cmd]
+def request(case, what):
+    """How the runner is asked for a case's vectors, digests or costs: its arguments, and in Chrome its call."""
+    if case in SCENES:
+        return [what, case], {"method": f"scene_{what}", "args": [case]}
+    return [f"{case}-{what}"], {"method": f"{case}_{what}", "args": []}
+
+
+def execute_native_or_sim(target, artifact, scratch, arguments):
+    invocation = [artifact, *arguments]
     if target == "mac-metal":
         return command(invocation), {}
-    lifecycle = scratch / f"simulator-{cli_cmd}.jsonl"
+    lifecycle = scratch / f"simulator-{'-'.join(arguments)}.jsonl"
     rows = simulator_lifecycle.run_case(invocation, record=lifecycle, independent=False)
     events = [json.loads(line) for line in lifecycle.read_text().splitlines()]
     return rows, {"lifecycle": events, "scope": "function"}
 
 
-def execute_chrome(artifact, scratch, methods):
+def execute_chrome(artifact, scratch, calls):
     (ROOT / "tmp/sim2d").mkdir(parents=True, exist_ok=True)
     binding = Path.home() / ".cargo/bin/wasm-bindgen"
     subprocess.run(
@@ -84,8 +93,7 @@ def execute_chrome(artifact, scratch, methods):
         cwd=ROOT,
         check=True,
     )
-    request = json.dumps([{"method": m, "args": []} for m in methods])
-    browser_cmd = ["node", "scripts/sim2d_browser.mjs", scratch, request, "dynamics3d_run"]
+    browser_cmd = ["node", "scripts/sim2d_browser.mjs", scratch, json.dumps(calls), "dynamics3d_run"]
     raw = device_command("chrome", browser_cmd)
     result = json.loads(raw)
     details = {
@@ -115,7 +123,7 @@ def compare_lines(kind, expected, actual):
 
 
 def parse_witness(case, digests_text):
-    """Read the counts that show a scene reached what it is for. WP3's scene has none."""
+    """Read the counts that show a scene reached what it is for. The others have none."""
     keys = {"wp4": WP4_WITNESS_KEYS, "wp5": WP5_WITNESS_KEYS}.get(case)
     if keys is None:
         return None
@@ -144,14 +152,16 @@ def case_paths(case):
         return WP4_VECTORS, WP4_DIGESTS, "manifold vector", "wp4 digest"
     if case == "wp5":
         return None, WP5_DIGESTS, None, "wp5 digest"
+    if case in SCENES:
+        return None, FIXTURES / f"{case}-digests.txt", None, f"{case} digest"
     raise ValueError(f"unsupported case {case}")
 
 
 def retain(case):
     vec_path, dig_path, _, _ = case_paths(case)
     artifact = build("mac-metal", "release")
-    vectors = command([artifact, f"{case}-vectors"]) if vec_path else ""
-    digests = command([artifact, f"{case}-digests"])
+    vectors = command([artifact, *request(case, "vectors")[0]]) if vec_path else ""
+    digests = command([artifact, *request(case, "digests")[0]])
     if vec_path and not vectors.splitlines():
         raise ValueError(f"{case}-vectors produced no rows")
     if len(digests.splitlines()) != 601:
@@ -190,14 +200,17 @@ def run_conformance(case, target):
         for profile in profiles:
             artifact = build(target, profile)
             if target == "chrome-webgpu":
-                methods = [f"{case}_vectors"] if vec_path else []
-                results, details = execute_chrome(artifact, scratch, [*methods, f"{case}_digests"])
+                wanted = ("vectors", "digests") if vec_path else ("digests",)
+                results, details = execute_chrome(artifact, scratch, [request(case, what)[1] for what in wanted])
                 actual_vectors, actual_digests = results[0] if vec_path else "", results[-1]
             else:
                 actual_vectors, details_v = "", {}
                 if vec_path:
-                    actual_vectors, details_v = execute_native_or_sim(target, artifact, scratch, f"{case}-vectors")
-                actual_digests, details_d = execute_native_or_sim(target, artifact, scratch, f"{case}-digests")
+                    actual_vectors, details_v = execute_native_or_sim(
+                        target, artifact, scratch, request(case, "vectors")[0]
+                    )
+                asked = request(case, "digests")[0]
+                actual_digests, details_d = execute_native_or_sim(target, artifact, scratch, asked)
                 details = details_d or details_v
             if vec_path:
                 compare_lines(vec_kind, expected_vectors, actual_vectors)
@@ -359,17 +372,17 @@ def run_costs(case, target):
         scratch = Path(temp)
         load_before = os.getloadavg()
         if target == "chrome-webgpu":
-            results, details = execute_chrome(artifact, scratch, [f"{case}_costs"])
+            results, details = execute_chrome(artifact, scratch, [request(case, "costs")[1]])
             rows = results[0]
         else:
-            output, details = execute_native_or_sim(target, artifact, scratch, f"{case}-costs")
+            output, details = execute_native_or_sim(target, artifact, scratch, request(case, "costs")[0])
             rows = json.loads(output)
         load_after = os.getloadavg()
     if case == "wp3":
         validate_wp3_cost_rows(rows)
     elif case == "wp4":
         validate_wp4_cost_rows(rows)
-    else:
+    elif case == "wp5":
         validate_wp5_cost_rows(rows)
     for row in rows:
         row["mac_load_before"] = load_before
