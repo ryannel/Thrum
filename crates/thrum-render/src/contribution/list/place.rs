@@ -85,3 +85,62 @@ impl SceneContribution for Vacant {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::SceneContributions;
+    use super::*;
+
+    struct Lake(Arc<Mutex<Vec<&'static str>>>, &'static str);
+
+    impl SceneContribution for Lake {
+        fn passes(&self) -> ContributionPasses {
+            ContributionPasses {
+                compute: true,
+                ..ContributionPasses::default()
+            }
+        }
+
+        fn rebuild(&mut self, _: &SceneSurface<'_>) -> Result<(), FrameError> {
+            Ok(())
+        }
+
+        fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, _: &ContributionFrame) {}
+
+        fn stage_reprepare(&mut self, _: Option<&mut SunPathProvider>) {
+            self.0.lock().unwrap().push(self.1);
+        }
+    }
+
+    #[test]
+    fn a_place_changes_its_member_alone_and_can_be_empty() {
+        let staged = Arc::new(Mutex::new(Vec::new()));
+        let member = |name| -> Box<dyn SceneContribution> { Box::new(Lake(staged.clone(), name)) };
+        let place = ScenePlace::default();
+        let mut list = SceneContributions::new(vec![member("sky")]);
+        list.push_place(place.clone());
+        let works = |list: &SceneContributions| list.entries[1].passes().compute;
+        assert!(!works(&list) && !list.wants_reprepare(), "it starts empty");
+
+        place.put(Some(member("first")));
+        assert!(list.wants_reprepare());
+        list.stage_reprepare(None);
+        assert!(works(&list) && !list.wants_reprepare());
+        assert_eq!(*staged.lock().unwrap(), ["first"], "the sky is not made again");
+
+        // Of two that are put before a picture, the last is shown.
+        place.put(None);
+        place.put(Some(member("third")));
+        list.stage_reprepare(None);
+        assert_eq!(*staged.lock().unwrap(), ["first", "third"]);
+        place.put(None);
+        list.stage_reprepare(None);
+        assert!(!works(&list));
+
+        // What is put before the list is made is there from the start.
+        place.put(Some(member("fourth")));
+        let mut list = SceneContributions::new(Vec::new());
+        list.push_place(place);
+        assert!(!list.wants_reprepare() && list.entries[0].passes().compute);
+    }
+}

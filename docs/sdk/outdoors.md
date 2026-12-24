@@ -206,8 +206,8 @@ river ends in before the river.
 
 `pour` returns a `LevelPiece`, and `level.remove(river)` takes the river out: its bed closes, because the ground you gave
 is kept as it was. Water is saved, rewound and sent to a player who joins late with the rest of the level. Pouring and
-removing work the whole ground out again, which takes a tenth of a second or more, so do them as a scene opens or behind a
-cut.
+removing work the whole ground out again. That takes 10 ms on ground of 256 cells a side and over half a second on 1,024,
+so do them as a scene opens or behind a cut.
 
 A [content record](rules.md) can hold a `Water`, as `Lake(at: (0, 60))` or
 `River(along: [(6, -120), (0, 20)], width: 6)`.
