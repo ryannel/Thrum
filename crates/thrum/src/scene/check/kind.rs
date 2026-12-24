@@ -31,7 +31,6 @@ pub(crate) fn scenes<Names>(scenes: &[(Names, Definition)], looks: bool) -> Resu
     for (_, scene) in scenes {
         settings(scene, deep)?;
         steps(scene)?;
-        characters(scene)?;
         for frame in &scene.frames {
             screen(scene, frame, deep)?;
             if shows {
@@ -132,7 +131,9 @@ fn steps(scene: &Definition) -> Result {
 }
 
 /// Refuse a camera or a control line for a character that no player ever has.
-fn characters(scene: &Definition) -> Result {
+///
+/// The caller says it after the program compiles, whose refusals of the same line come first.
+pub(crate) fn characters(scene: &Definition) -> Result {
     let given =
         scene.player_spawn.is_some() || super::signatures(scene).any(crate::player::mutates_roster);
     if given {

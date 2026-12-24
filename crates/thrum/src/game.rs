@@ -413,6 +413,9 @@ impl Game {
         }
         crate::scene::check::kind::scenes(&scenes, look.is_some())?;
         crate::scene::check::unread::accepted(&scenes)?;
+        let characters = scenes
+            .iter()
+            .try_for_each(|(_, scene)| crate::scene::check::kind::characters(scene));
         let prefabs = Catalog::compile(prefabs, library_set)?;
         let initial_values = std::iter::once(value.as_ref()).chain(
             resources
@@ -601,6 +604,7 @@ impl Game {
             rules_module,
             library_set,
         )?;
+        characters?;
         for (scene, frames) in frames.iter().enumerate() {
             crate::scene::check::frames(&program, scene, frames, &global)?;
         }
