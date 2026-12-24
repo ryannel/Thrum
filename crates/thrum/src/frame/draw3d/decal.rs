@@ -6,8 +6,7 @@ use glam::{Quat, Vec3 as Point};
 use crate::{Entity, Seconds, Spot3d, SpriteAsset};
 
 use super::{
-    Caller, Draw3d, Drawings, Frame3d, Lasting, Looks, Settling, drawings, finite, length,
-    unit,
+    Caller, Draw3d, Drawings, Frame3d, Lasting, Looks, Settling, drawings, finite, length, unit,
 };
 
 /// The most decals that a screen keeps. The oldest gives way.

@@ -141,14 +141,50 @@ fn pieces_of_a_line_share_their_edge_and_keep_their_width_round_a_bend() {
     };
     let joints = [[0.0; 3], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]].map(joint);
     let edges = edges(&joints, Vec3::new(1.0, 0.0, 50.0));
-    let (side, wider) = edges[1];
+    let [End { side, wider }, next] = [edges[0][1], edges[1][0]];
+    assert_eq!((side, wider), (next.side, next.wider), "one edge");
     // Halfway round a right angle, a line is wider by the root of two.
     assert!((wider - 2.0_f32.sqrt()).abs() < 1e-3, "{wider}");
     assert!(
         side.dot(Vec3::new(1.0, -1.0, 0.0).normalize()).abs() > 0.999,
         "{side}"
     );
-    assert!(side.dot(edges[0].0) > 0.0 && side.dot(edges[2].0) > 0.0);
+    assert!(side.dot(edges[0][0].side) > 0.0 && side.dot(edges[1][1].side) > 0.0);
+}
+
+#[test]
+fn a_flat_trail_that_turns_back_ends_square_on_the_ground_it_lies_on() {
+    let up = Vec3::new(0.0, 1.0, 0.1).normalize();
+    // There and back along the same slight bend, by a last step of a hair, on ground that leans.
+    let there = [[-1.0, 0.1], [-0.3, 0.05], [0.4, -0.02], [0.4002, -0.0201]];
+    let back = [[0.35, -0.012], [-0.4, 0.055], [-1.0, 0.09]];
+    let joints = there.iter().chain(&back).map(|&[x, z]| Joint {
+        at: [x, -z * up.z / up.y, z],
+        up: Some(up.to_array()),
+        fade: 1.0,
+    });
+    let joints: Vec<_> = joints.collect();
+    let width = 0.8;
+    for (piece, ends) in joints.windows(2).zip(edges(&joints, Vec3::Y)) {
+        let run = Vec3::from_array(piece[1].at) - Vec3::from_array(piece[0].at);
+        for End { side, wider } in ends {
+            let across = side.cross(run.normalize());
+            assert!(
+                (across.length() * width * wider - width).abs() < 1e-3,
+                "{run} has {side}, {wider}"
+            );
+            assert!(
+                across.normalize().dot(up).abs() > 0.9999,
+                "{side} leaves the ground"
+            );
+        }
+    }
+    let turn = edges(&joints, Vec3::Y);
+    let [there, back] = [turn[3][0], turn[3][1]];
+    assert!(
+        there.wider < 1.001 && back.wider < 1.1,
+        "{there:?}, {back:?}"
+    );
 }
 
 fn show(mut draw: Draw3d<'_>) {
@@ -244,12 +280,16 @@ fn a_tall_picture_is_drawn_while_any_of_it_shows() -> crate::Result<()> {
         game.draw_sample(0.02, None, Some([320.0, 180.0]))?;
         let looks = game.screen.looks.borrow();
         let decals = looks.drawn3d.as_ref().expect("drawings").shown_decals.len();
-        Ok([decals, looks.particles.as_ref().expect("particles").settled3d.len()])
+        Ok([
+            decals,
+            looks.particles.as_ref().expect("particles").settled3d.len(),
+        ])
     };
     assert_eq!(shows(&kept)?[0], 0, "a square one would be out of sight");
     let mut frame = SheetFrame::zeroed();
     frame.source_size = [32, 128];
-    kept.frames.insert((0, "tall".into()), Art { sheet: 0, frame });
+    kept.frames
+        .insert((0, "tall".into()), Art { sheet: 0, frame });
     assert_eq!(kept.shapes(&catalog).0.len(), 2, "a frame and a clip");
     assert_eq!(shows(&kept)?, [1, 1]);
     Ok(())

@@ -68,8 +68,11 @@ fn room(scene: &mut Scene) {
         let (picture, drawn) = ROOM.get();
         if drawn {
             let x = f32::from(picture.min(20)) * 0.12 - 1.2;
-            for (key, z, color) in [(0, -0.6, FLOOR), (1, 0.8, Color::BLACK)] {
-                draw.trail([x, 0.0, z])
+            // There and back a few times along the same slight bend.
+            let turn = ((f32::from(picture) / 11.0 + 0.02) * std::f32::consts::TAU).sin();
+            let bend = [turn, 0.0, turn * turn * 0.15 - 0.7];
+            for (key, at, color) in [(0, bend, FLOOR), (1, [x, 0.0, 0.8], Color::BLACK)] {
+                draw.trail(at)
                     .flat()
                     .width(0.5)
                     .color(color)

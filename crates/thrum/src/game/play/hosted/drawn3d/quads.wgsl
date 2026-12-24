@@ -27,8 +27,9 @@ struct Drawn {
     @location(5) @interpolate(flat) light: vec4<f32>,
     // Its look, its seed, and its life from 0 to 1 as bits.
     @location(6) @interpolate(flat) look: vec3<u32>,
-    // The way out of a flat one, or the middle of any other, and its size.
-    @location(7) @interpolate(flat) middle: vec4<f32>,
+    // The way out of a flat one, which turns with the ground along a line, or the middle of any other, and
+    // its size.
+    @location(7) middle: vec4<f32>,
     // A line's length in half widths.
     @location(8) @interpolate(flat) long: f32,
     @location(9) @interpolate(flat) frame: vec4<f32>,
@@ -119,16 +120,15 @@ fn at_least_a_pixel(at: vec3<f32>, wide: f32) -> vec2<f32> {
         drawn.long = long;
         drawn.opacity *= shape.y;
         drawn.middle = vec4(vec3(0.0), 2.0 * shape.x);
-        if kind == LYING_RIBBON {
-            let up = cross(side, run);
-            drawn.middle = vec4(normalize(select(-up, up, up.y >= 0.0) + vec3(0.0, 1e-9, 0.0)), wide);
-        }
+        if kind == LYING_RIBBON { drawn.middle = vec4(unpack_way(select(quad.light.x, quad.light.y, end == 1u)), wide); }
     }
     drawn.world = at;
     drawn.clip = view.view_proj * vec4(at, 1.0);
     drawn.far = drawn.clip.w;
     drawn.colour = vec4(unpack2x16float(quad.colour.x), unpack2x16float(quad.colour.y));
-    drawn.light = vec4(unpack2x16float(quad.light.x), unpack2x16float(quad.light.y));
+    if kind != LYING_RIBBON {
+        drawn.light = vec4(unpack2x16float(quad.light.x), unpack2x16float(quad.light.y));
+    }
     if (kind == FACING || kind == STREAK) && drawn.light.w < 1.0 {
         let open = f32((quad.look >> 16u) & 255u) / 255.0;
         drawn.above = late_ambient(quad.a, vec3(0.0, 1.0, 0.0), open);
@@ -209,17 +209,19 @@ fn shape(look: u32, local: vec2<f32>, seed: u32, life: f32) -> vec2<f32> {
     let pixel = vec2<i32>(drawn.clip.xy);
     let scene = scene_place(pixel);
     var show = drawn.opacity * drawn.colour.a;
+    var ground = vec3(0.0);
     var step_x = vec3(0.0);
     var step_y = vec3(0.0);
     if kind == LYING || kind == LYING_RIBBON {
         // It lies on whatever is there: a bump that stands out of it by a few centimetres wears it,
         // and it does not hang over an edge.
+        ground = normalize(drawn.middle.xyz);
         step_x = step_on(pixel, scene.xyz, vec2(1, 0));
         step_y = step_on(pixel, scene.xyz, vec2(0, 1));
-        let above = dot(scene.xyz - drawn.world, drawn.middle.xyz);
+        let above = dot(scene.xyz - drawn.world, ground);
         show *= (1.0 - smoothstep(0.04, 0.05, above)) * smoothstep(-0.25, -0.1, above);
         // Nor does it climb what stands up from the ground.
-        show *= smoothstep(0.5, 0.6, abs(dot(normalize(cross(step_x, step_y)), drawn.middle.xyz)));
+        show *= smoothstep(0.5, 0.6, abs(dot(normalize(cross(step_x, step_y)), ground)));
     } else {
         let size = max(drawn.middle.w, 0.01);
         show *= clamp((scene.w - drawn.far) / (0.1 * size), 0.0, 1.0);
@@ -240,7 +242,7 @@ fn shape(look: u32, local: vec2<f32>, seed: u32, life: f32) -> vec2<f32> {
     var lit = vec3(0.0);
     var marked = vec3(0.0);
     if dull > 0.0 && (kind == LYING || kind == LYING_RIBBON) {
-        marked = mark_colour(base / tint.a, drawn.clip.xy, scene.xyz, drawn.middle.xyz, step_x, step_y) * tint.a;
+        marked = mark_colour(base / tint.a, drawn.clip.xy, scene.xyz, ground, step_x, step_y) * tint.a;
     } else if dull > 0.0 {
         let to_eye = normalize(view.camera_xyz_time.xyz - drawn.world);
         // A cloud of it is round, and light goes some way through it.

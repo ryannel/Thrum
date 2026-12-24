@@ -117,7 +117,7 @@ struct Quad {
     /// Its colour and opacity as half floats.
     colour: [u32; 2],
     /// The light of the lamps on it when it is in the air, and the light it gives in times that of
-    /// white paper.
+    /// white paper. For a line that lies flat, the way out of the ground at each end.
     light: [u32; 2],
     /// Its kind, look and flags, above them how much of the sky it is under, and above that the
     /// page of its sheet.
@@ -401,12 +401,7 @@ impl Kept {
         }
     }
 
-    fn marks(
-        &mut self,
-        decals: &[ShownDecal],
-        catalog: &Assets,
-        picture: &mut Picture,
-    ) {
+    fn marks(&mut self, decals: &[ShownDecal], catalog: &Assets, picture: &mut Picture) {
         for decal in decals.iter().take(DECALS) {
             let sprite = decal.drawn.sprite;
             let art = self.art(catalog, ParticleArt::Frame(sprite.id), 0.0);
@@ -552,57 +547,67 @@ fn particle(settled: &Settled, art: Option<Art>, light: Vec3, view: View) -> Qua
 }
 
 /// The straight pieces of a picture's tracers, trails and lines.
-fn lines(
-    drawn: &Drawings,
-    view: View,
-    into: &mut Vec<(f32, Option<usize>, Quad)>,
-) {
+fn lines(drawn: &Drawings, view: View, into: &mut Vec<(f32, Option<usize>, Quad)>) {
     let eye = Vec3::from_array(view.eye);
     for ribbon in &drawn.ribbons {
         let joints = ribbon.joints(&drawn.joints);
-        let edges = edges(joints, eye);
-        for (pair, sides) in joints.windows(2).zip(edges.windows(2)) {
+        for (pair, ends) in joints.windows(2).zip(edges(joints, eye)) {
             let (a, b) = (Vec3::from_array(pair[0].at), Vec3::from_array(pair[1].at));
             into.push((
                 ahead(view, a).midpoint(ahead(view, b)),
                 None,
                 Quad {
                     a: pair[0].at,
-                    wide_a: ribbon.width * sides[0].1,
+                    wide_a: ribbon.width * ends[0].wider,
                     b: pair[1].at,
-                    wide_b: ribbon.width * sides[1].1,
+                    wide_b: ribbon.width * ends[1].wider,
                     colour: halves(ribbon.color.0.map(crate::Num::float)),
-                    light: halves([0.0, 0.0, 0.0, ribbon.glow]),
+                    light: if ribbon.flat {
+                        [0, 1].map(|end| way(pair[end].up.map_or(Vec3::Y, Vec3::from_array)))
+                    } else {
+                        halves([0.0, 0.0, 0.0, ribbon.glow])
+                    },
                     look: if ribbon.flat {
                         look::LYING_RIBBON
                     } else {
                         look::RIBBON
                     },
                     seed: parts([pair[0].fade, pair[1].fade]),
-                    extra: [way(sides[0].0), way(sides[1].0)],
+                    extra: ends.map(|end| way(end.side)),
                 },
             ));
         }
     }
 }
 
-/// The way to one edge at each joint, which the two pieces that meet there share, and how much
-/// wider the line is there so that it is as wide all along.
-fn edges(joints: &[Joint], eye: Vec3) -> Vec<(Vec3, f32)> {
-    let mut last = Vec3::ZERO;
+/// How a straight piece of a line ends.
+#[derive(Clone, Copy, Debug)]
+struct End {
+    /// The way to one edge.
+    side: Vec3,
+    /// How much wider it is there, so that a slanted end leaves the line as wide all along.
+    wider: f32,
+}
+
+/// The two ends of each straight piece. Where the line bends, the two pieces that meet share a slanted
+/// edge. Where it turns back, that edge would lie along them, so each ends square.
+fn edges(joints: &[Joint], eye: Vec3) -> Vec<[End; 2]> {
+    /// How much of a piece's own way a slanted edge keeps at least: the cosine of half the turn.
+    const SLANT: f32 = 0.6;
     let place = |index: usize| Vec3::from_array(joints[index].at);
-    let mut edges: Vec<(Vec3, f32)> = Vec::with_capacity(joints.len());
-    for (index, joint) in joints.iter().enumerate() {
-        let before = (index > 0).then(|| (place(index) - place(index - 1)).normalize_or_zero());
-        let after = (index + 1 < joints.len())
-            .then(|| (place(index + 1) - place(index)).normalize_or_zero());
-        let (one, other) = (before.or(after), after.or(before));
-        let (Some(one), Some(other)) = (one, other) else {
-            edges.push((Vec3::X, 1.0));
-            continue;
+    let ways: Vec<Vec3> = (1..joints.len())
+        .map(|index| (place(index) - place(index - 1)).normalize_or_zero())
+        .collect();
+    let mut last = Vec3::ZERO;
+    let mut end = |joint: usize, own: Vec3, next: Option<&Vec3>| {
+        let slanted = next.map_or(own, |next| (own + *next).normalize_or_zero());
+        let along = if own == Vec3::ZERO || slanted.dot(own) >= SLANT {
+            slanted
+        } else {
+            own
         };
-        let along = (one + other).normalize_or(one);
-        let away = joint.up.map_or(eye - place(index), Vec3::from_array);
+        let away = joints[joint].up;
+        let away = away.map_or(eye - place(joint), Vec3::from_array);
         let mut side = along.cross(away).normalize_or_zero();
         if side == Vec3::ZERO {
             // It runs straight at the eye, where any side is as good, and the last is no jump.
@@ -613,9 +618,17 @@ fn edges(joints: &[Joint], eye: Vec3) -> Vec<(Vec3, f32)> {
             };
         }
         last = side;
-        edges.push((side, along.dot(one).max(0.6).recip()));
-    }
-    edges
+        let wider = along.dot(own).max(SLANT).recip();
+        End { side, wider }
+    };
+    let pieces = ways.iter().enumerate().map(|(index, &own)| {
+        let before = index.checked_sub(1).map(|before| &ways[before]);
+        [
+            end(index, own, before),
+            end(index + 1, own, ways.get(index + 1)),
+        ]
+    });
+    pieces.collect()
 }
 
 fn mark(decal: &ShownDecal, art: Option<Art>) -> Mark {
@@ -651,7 +664,11 @@ impl CloudLight {
     fn new(lamps: &[LightLook3d], middle: Vec3) -> Self {
         let mut near = [(0.0_f32, Vec3::ZERO, None); 2];
         let mut all = Vec3::ZERO;
-        for (index, lamp) in lamps.iter().enumerate().filter(|(_, lamp)| lamp.lumens > 0.0) {
+        for (index, lamp) in lamps
+            .iter()
+            .enumerate()
+            .filter(|(_, lamp)| lamp.lumens > 0.0)
+        {
             let light = cloud_light(lamp, middle, 0.0);
             all += light;
             let this = (light.element_sum(), light, Some(index));

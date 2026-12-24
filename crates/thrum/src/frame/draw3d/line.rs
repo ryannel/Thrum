@@ -333,7 +333,9 @@ impl Drawings {
         let count = self.joints.len() - first;
         // One that ends beyond all numbers has no way to go.
         let long = |pair: &[Joint]| {
-            Point::from_array(pair[0].at).distance_squared(pair[1].at.into()).is_finite()
+            Point::from_array(pair[0].at)
+                .distance_squared(pair[1].at.into())
+                .is_finite()
         };
         if count < 2 || !self.joints[first..].windows(2).all(long) {
             self.joints.truncate(first);

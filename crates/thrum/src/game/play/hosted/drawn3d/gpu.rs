@@ -400,12 +400,7 @@ impl SceneContribution for Drawer {
         !(self.quads.is_empty() && self.marks.is_empty())
     }
 
-    fn draw_after_opaque(
-        &self,
-        _: usize,
-        pass: &mut wgpu::RenderPass<'_>,
-        _: &ContributionFrame,
-    ) {
+    fn draw_after_opaque(&self, _: usize, pass: &mut wgpu::RenderPass<'_>, _: &ContributionFrame) {
         let Some(gpu) = &self.gpu else { return };
         gpu.draw(pass, &gpu.draw_marks, 14, &self.marks);
         gpu.draw(pass, &gpu.draw_quads, 4, &self.quads);
