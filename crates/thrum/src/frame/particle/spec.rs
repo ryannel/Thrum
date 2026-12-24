@@ -1,9 +1,8 @@
 //! An effect file as the running game has it, from the catalog or, in a headless test, from the
 //! file itself. `Effect(..)` is a 2D one and `Effect3d(..)` a 3D one, in one catalog.
 
-use std::collections::BTreeMap;
 #[cfg(not(target_arch = "wasm32"))]
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 use serde::Deserialize;
 

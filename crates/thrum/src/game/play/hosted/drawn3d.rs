@@ -52,16 +52,23 @@ pub(crate) struct HostDrawn3d {
     make: fn(Option<ProductLease>, u32) -> Made,
 }
 
-pub(crate) const HOST_DRAWN3D: HostDrawn3d = HostDrawn3d {
-    make: |lease, capacity| {
-        let shared = Arc::new(Shared::default());
-        let drawer = gpu::Drawer::new(Arc::clone(&shared), capacity);
-        (
-            Box::new(Writer::new(shared, lease, capacity)),
-            Box::new(drawer),
-        )
-    },
-};
+pub(crate) const HOST_DRAWN3D: HostDrawn3d = HostDrawn3d { make: made };
+
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(
+        clippy::arc_with_non_send_sync,
+        reason = "the browser device is not Send; the browser host is single-threaded"
+    )
+)]
+fn made(lease: Option<ProductLease>, capacity: u32) -> Made {
+    let shared = Arc::new(Shared::default());
+    let drawer = gpu::Drawer::new(Arc::clone(&shared), capacity);
+    (
+        Box::new(Writer::new(shared, lease, capacity)),
+        Box::new(drawer),
+    )
+}
 
 type Made = (Box<dyn Write>, Box<dyn SceneContribution>);
 

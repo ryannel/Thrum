@@ -292,9 +292,9 @@ struct Emit3d {
 /// ```
 /// use thrum::prelude::*;
 /// fn steam(mut draw: Draw3d, throttle: Res<Throttle>) {
-///     draw.emit(EffectAsset::new("effects/steam"), [0.0, 1.0, 0.0]).rate(throttle.0);
+///     draw.emit(EffectAsset::new("effects/steam"), [0.0, 1.0, 0.0]).rate(throttle.0.f32());
 /// }
-/// #[derive(Resource, Default)] struct Throttle(f32);
+/// #[derive(Resource, Default)] struct Throttle(Num);
 /// ```
 pub struct EmitDraw3d<'a> {
     looks: &'a RefCell<Looks>,

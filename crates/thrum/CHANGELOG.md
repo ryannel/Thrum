@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+- `Draw3d` draws smoke, dust, fire and sparks from `Effect3d` files, flashes of light, tracers, trails, skid marks,
+  lines and bullet holes in a 3D scene, from a place or a point of a model. A 3D sound takes the same places. See
+  [make a 3D game feel good](../../docs/sdk/feel.md#show-a-burst-a-stream-and-a-flash-of-light).
+  `LightLook3d::entity` is now an `Option`, and is `None` for a flash. `Look::gives_way` has a `Particles` part.
 - `thrum mcp` has a `screen` tool that reads the texts and controls on the screen and plays with a pointer, keys and a
   pad as a player does. A tool's hold on the clock no longer shows in the game's `Pause`.
 - A run without a window plays no sound, reads no pad and keeps its saves in the project's `target` folder. `start` takes
