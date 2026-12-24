@@ -653,7 +653,7 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
         let refused = &refused;
         pollster::block_on(prepare_3d_transition(
             selection,
-            |_| (),
+            |error| inputs.capabilities.rays_failed(error),
             async |selection| {
                 let mut scene = match detached.take() {
                     Some(scene)

@@ -230,6 +230,7 @@ impl TestGame {
             }
             self.draw_sample(dt, Some(1.0), viewport)?;
             self.submit_screen_picture();
+            #[cfg(target_os = "macos")]
             if let Some(link) = &mut self.dev_link {
                 link.unseen_ticks += 1;
             }

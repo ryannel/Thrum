@@ -201,7 +201,12 @@ impl Loading {
             self.settled();
             return;
         }
-        self.ask(self.needed.clone());
+        // A scene that is yet to begin has the store to itself. One that runs keeps the next ones'.
+        self.ask(if self.opening {
+            self.needed.clone()
+        } else {
+            self.plan.needs_with_next(self.entry.0)
+        });
         let failures = self.stats().failures;
         self.failures = failures;
         self.since = Some(Instant::now());
@@ -446,7 +451,7 @@ mod tests {
         assert!(!loading.waits());
         loading.shown(&Set::from([0, 3]));
         assert!(loading.waits() && !loading.opens(), "the game runs on");
-        assert_eq!(loading.asked, Set::from([0, 2, 3]));
+        assert_eq!(loading.asked, Set::from([0, 1, 2, 3]), "the wood stays");
         loading.see(&game, held(&[0, 2, 3]));
         assert!(!loading.waits());
         Ok(())

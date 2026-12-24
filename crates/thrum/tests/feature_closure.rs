@@ -78,15 +78,31 @@ fn packages(tree: &str) -> std::collections::BTreeSet<&str> {
 
 #[test]
 fn the_dev_feature_adds_only_what_the_tools_speak_and_a_shared_browser_clock() {
-    for mode in [&[][..], &["--no-default-features"][..]] {
-        // The link is shared with engine scenes. A page plays no trials, so only a native build talks
-        // to `thrum playtest`.
+    // A page that draws sends its pictures to the tools as PNG. A Mac's game films itself, so it holds
+    // these without the tools.
+    let drawing_page = [
+        "byteorder-lite",
+        "crc32fast",
+        "fdeflate",
+        "flate2",
+        "image",
+        "moxcms",
+        "num-traits",
+        "png",
+        "pxfm",
+        "simd-adler32",
+        "thrum-link",
+    ];
+    // The link is shared with engine scenes. A page plays no trials, so only a native build talks
+    // to `thrum playtest`.
+    let native = &["thrum-link", "thrum-playtest"][..];
+    for (mode, page) in [
+        (&[][..], &drawing_page[..]),
+        (&["--no-default-features"][..], &["thrum-link"][..]),
+    ] {
         for (target, added) in [
-            (
-                "aarch64-apple-darwin",
-                &["thrum-link", "thrum-playtest"][..],
-            ),
-            ("wasm32-unknown-unknown", &["thrum-link"]),
+            ("aarch64-apple-darwin", native),
+            ("wasm32-unknown-unknown", page),
         ] {
             let mut args = vec!["--target", target];
             args.extend_from_slice(mode);
