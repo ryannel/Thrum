@@ -53,6 +53,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Clouds and mist | `thrum-clouds`, `thrum-cloud-model` | [CLOUDS](CLOUDS/DESIGN.md) |
 | Waves on open water | `thrum-sea`, `thrum-sea-model` | [SEA](SEA/DESIGN.md) |
 | Every body of water: drawn, floated on, foaming, seen from beneath | `thrum-water`, `thrum-water-model` | [WATERS](WATERS/DESIGN.md) |
+| Lakes and rivers that a game pours into a level: where they stand and run | `thrum`, in `src/level3d/` | [the world outside](next/world.md#water) |
 | Rivers | `thrum-river-model`, `thrum-water` | [RIVERS](RIVERS/DESIGN.md) |
 | Rain, wet ground and puddles | `thrum-rain-model`, `thrum-water` | [PUDDLES](PUDDLES/DESIGN.md) |
 
@@ -127,4 +128,5 @@ and about 4 ms in the exit scene, drawn at 1158 × 749 on an M3 Max in November 
 reads with a small map of the farthest depths. It was never merged and no branch holds it. Its reported gain, 8.77 to 7.08 ms,
 came from runs that did not take turns, and in that work the order of the runs moved the result more than most changes did. So
 time it with [paired runs](../PAIRED-TIMING.md) first. Keep it to Metal: it adds a texture to the forward shader, and Chrome's
-fullest scenes already use all 16. Keeping the horizon's shadow map from one frame to the next was tried too, and dropped.
+fullest scenes already use all 16. Drawing the maps no longer costs much: they are kept between pictures
+([the Sun's cascades](ATMOSPHERE/DESIGN.md#the-suns-cascades-round-the-camera)).

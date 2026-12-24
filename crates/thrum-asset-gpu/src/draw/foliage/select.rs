@@ -10,7 +10,7 @@
 use std::ops::Range;
 
 use thrum_render::contribution::{
-    ContributionFrame, SecondaryShadowCascade, SecondaryViewRecord, ShadowBounds, SunLayerKey,
+    ContributionFrame, SecondaryShadowCascade, SecondaryViewRecord, ShadowBounds,
 };
 
 use super::{Caster, caster_runs, geometry_casts};
@@ -38,8 +38,6 @@ pub(in crate::draw) trait CasterVolume {
     fn overlaps(&self, bounds: ShadowBounds) -> bool;
     /// World width of the volume's narrower lateral axis.
     fn lateral_width_m(&self) -> f32;
-    /// One of the main camera's own cascades, which only that camera's receivers sample.
-    fn main_camera_cascade(&self) -> bool;
 }
 
 impl CasterVolume for SecondaryShadowCascade {
@@ -49,13 +47,6 @@ impl CasterVolume for SecondaryShadowCascade {
 
     fn lateral_width_m(&self) -> f32 {
         Self::lateral_width_m(self)
-    }
-
-    fn main_camera_cascade(&self) -> bool {
-        matches!(
-            self.key,
-            SunLayerKey::Cascade { slot: None, .. } | SunLayerKey::Refracted
-        )
     }
 }
 

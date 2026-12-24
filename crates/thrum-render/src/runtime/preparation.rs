@@ -43,6 +43,10 @@ pub(super) fn rebuild_3d_contribution(
 ) -> Result<Option<Vec<FrameSlot>>, FrameError> {
     use crate::contribution::SecondaryViewError;
 
+    // Another contribution's casters, or this one's rebuilt, answer for none that were drawn before.
+    if let Some(scene) = prepared.three_d() {
+        scene.forget_sun_maps();
+    }
     let had_views = prepared.secondary_view_count() != 0;
     let previous_views = prepared.take_secondary();
     let previous_graph = prepared.effect_graph().clone();

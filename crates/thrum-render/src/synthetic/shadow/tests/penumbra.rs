@@ -225,6 +225,10 @@ fn observe(device: &wgpu::Device, queue: &wgpu::Queue, slope: f32, kind: u8) -> 
     }
     // Observe each test layer in isolation; the separate nested test exercises the far search.
     samples[profile] = 1.0;
+    // The receivers lie a quarter of the way up the range, and a caster may stand at its end.
+    let support = std::mem::offset_of!(super::ShadowCascades, height_support) / 4;
+    samples[support + 2] = 0.25 + 0.75 * span;
+    samples[support + 3] = 4e-7;
     let depth = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("two finite-disk test blocker distances"),
         size: wgpu::Extent3d {
@@ -261,11 +265,12 @@ fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
     ) else {
         return;
     };
+    let inverse_span = crate::shader_constants::SUN_ANGULAR_RADIUS.tan() / 0.5;
     let mut samples = super::super::ShadowCascades {
         profile: [2.0, 64.0, 40.0, 2.0],
+        height_support: [0.0, 0.0, 0.25 + 0.75 / inverse_span, 4e-7],
         ..bytemuck::Zeroable::zeroed()
     };
-    let inverse_span = crate::shader_constants::SUN_ANGULAR_RADIUS.tan() / 0.5;
     for (layer, texel) in [1.0 / SIDE as f32, 2.0 / SIDE as f32]
         .into_iter()
         .enumerate()
@@ -283,7 +288,7 @@ fn distant_sun_penumbra_spans_the_disk_on_the_last_cascade() {
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: super::super::FORMAT,
+        format: super::super::DepthStore::Spanned.format(),
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
     });

@@ -10,13 +10,15 @@ use crate::synthetic::{
 
 #[test]
 fn height_anchor_uses_declared_position_on_a_texel_edge() {
-    let cameras = [
-        ([16.0, 10.0, 0.0], [0.0, 0.0, -1.0]),
-        ([16.0, 10.0, 0.0], [-2.0, -1.7, -1.0]),
-        ([16.0, -70.0, 0.0], [-2.0, -1.6, -1.0]),
-        ([16.0, 0.0, 0.0], [-2.0, 1.7, -1.0]),
-    ];
+    // Halfway between two places that the map steps to.
+    let cameras = [10.0, -70.0, 0.0].into_iter().flat_map(|height| {
+        (0_u8..16).map(move |turn| {
+            let (x, z) = (f32::from(turn) * 0.4).sin_cos();
+            ([256.0, height, 256.0], [x, 0.7 * (z - x), z])
+        })
+    });
     let casters = [instance(0, [100.0, 125.0, -3000.0], [125.0, 125.0, 400.0])];
+    let height = casters_of((&casters, None)).map(|bounds| bounds.depth_interval([0.0, 1.0, 0.0]));
     let mut reference = None;
     let mut recovered_layouts = Vec::new();
     for (eye, direction) in cameras {
@@ -30,8 +32,7 @@ fn height_anchor_uses_declared_position_on_a_texel_edge() {
             6000.0,
         )
         .expect("camera");
-        let inputs =
-            FitInputs::new(&view, (&casters, None), Vec3::ONE.normalize()).expect("scene inputs");
+        let inputs = fit_inputs(&view, (&casters, None), Vec3::ONE.normalize());
         let fitted = inputs.fit(None).expect("scene fit");
         let layout = (
             fitted.matrices[HEIGHT_LAYER].to_cols_array(),
@@ -49,7 +50,7 @@ fn height_anchor_uses_declared_position_on_a_texel_edge() {
             panic!("perspective")
         };
         let recovered = matrix.inverse().w_axis.truncate();
-        let old = height_matrix(recovered, inputs.caster_height)
+        let old = height_matrix(recovered, height)
             .expect("old layout")
             .0
             .to_cols_array();
@@ -153,27 +154,10 @@ fn a_shared_main_height_map_cannot_cover_an_unrestricted_view_camera() {
             .await
             .expect("ordinary reference preparation");
         let reference = render(&device, &queue, &prepared);
-        // Preserve the requested camera, both cascades, all world data and
-        // shading. Only layer 2 and its address record use the main camera's
-        // height-map centre, exactly the product the design says to share.
-        let displaced = SyntheticView::perspective(
-            [40000.0, 1000.0, 0.0],
-            [40000.0, 0.0, -3000.0],
-            [0.0, 1.0, 0.0],
-            0.6,
-            1.0,
-            0.1,
-            6000.0,
-        )
-        .expect("main camera");
-        let main = FitInputs::new(&displaced, (&scene.instances, None), direction)
-            .expect("main inputs")
-            .fit(None)
-            .expect("main fit");
-        let shadow = prepared.shadow.as_mut().expect("Sun shadows");
-        shadow.fitted.matrices[HEIGHT_LAYER] = main.matrices[HEIGHT_LAYER];
-        shadow.fitted.samples.height_view_proj = main.samples.height_view_proj;
-        shadow.fitted.samples.horizon = main.samples.horizon;
+        // Keep the requested camera, all world data and shading, and lay the maps out round the main
+        // camera, which is what a shared height map would be. Everything in view is past the cascades.
+        prepared.shadow.as_mut().expect("Sun shadows").inputs.camera =
+            Vec3::new(40000.0, 1000.0, 0.0);
         let shared = render(&device, &queue, &prepared);
         let mut changed = 0;
         let mut max_steps = 0.0_f32;

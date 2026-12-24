@@ -33,6 +33,7 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-p
        thrum describe [capabilities|commands|tools|errors|settings [<name>]]
        thrum help [<command>]
        thrum cloth [<model>] [--message-format text|json]
+       thrum figure [<model>] [--message-format text|json]
        thrum get [--message-format text|json]
        thrum editor [<package>]
 ";

@@ -5,7 +5,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-import {Cdp, serve, hardware, waitFor, cleanup, injectCanvasFailure, readCanvasInjection} from './check_v1_browser.mjs';
+import {Cdp, addSnippets, serve, hardware, waitFor, cleanup, injectCanvasFailure, readCanvasInjection} from './check_v1_browser.mjs';
 
 const [webRoot, storesDir, output] = process.argv.slice(2);
 if (!output) throw new Error('usage: web_profile_choice_browser.mjs <web root> <stores> <output>');
@@ -39,6 +39,7 @@ const files = new Map();
 for (const name of ['v1_game.js', 'v1_game_bg.wasm']) {
   files.set(`/${name}`, {bytes: await fs.readFile(path.join(webRoot, name)), type: name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript'});
 }
+await addSnippets(files, webRoot);
 files.set('/client.html', {bytes: Buffer.from(page), type: 'text/html'});
 
 // Content requests in arrival order, with the store and status that answered each.

@@ -89,6 +89,6 @@ pub(crate) fn turn(locomotion: &Locomotion, yaw: f32, pitch: f32, pose: &mut Pos
         let delta = Quat::from_axis_angle(axis, pitches[k]) * Quat::from_rotation_y(yaws[k]);
         let above = parents[j].map_or(Quat::IDENTITY, |p| pose.model_rotation(p));
         pose.rotations[j] = (above.inverse() * delta * above * pose.rotations[j]).normalize();
-        pose.globals(parents);
+        pose.globals_of(parents, j..=locomotion.lasts()[j]);
     }
 }

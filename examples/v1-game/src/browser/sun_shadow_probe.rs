@@ -229,7 +229,7 @@ impl SceneContribution for ProbeCasterContribution {
                 },
                 fragment: None,
                 primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
+                    unclipped_depth: shadow.unclipped_depth,
                     ..Default::default()
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {

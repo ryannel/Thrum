@@ -69,7 +69,8 @@ it stay. A ground has at most 128 soils. At most 32 of them may have pictures of
 device's memory.
 
 `.steep(SoilAsset::ROCK)` and `.shore(SoilAsset::SAND)` on the `Terrain` itself are short for the usual cliff and
-waterside: rock from 30 to 42 degrees, and sand from 1.5 m down to 0.5 m.
+waterside: rock from 30 to 42 degrees, and sand under and beside the water that a rule
+[pours](outdoors.md#pour-a-lake).
 
 A rule asks for the soil there is most of at a point, for a footstep's sound or a tyre's grip:
 

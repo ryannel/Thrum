@@ -10,7 +10,6 @@ pub(super) struct FrameObservation {
     uploaded_rows: u32,
     moving: u32,
     dropped_presentation: u32,
-    clamped_shadow_casters: u32,
     counts: Option<(u32, u32, u32)>,
 }
 
@@ -22,7 +21,6 @@ impl From<&thrum_render::runtime::FrameSample> for FrameObservation {
             uploaded_rows: sample.uploaded_rows,
             moving: sample.moving,
             dropped_presentation: sample.dropped_presentation,
-            clamped_shadow_casters: sample.clamped_shadow_casters,
             counts: sample
                 .camera_culling
                 .as_ref()

@@ -1,6 +1,7 @@
 //! A two-legged stop: wait for double support, then move one lock at a time.
 //! All probes and decisions happen on the committed tick. A draw interpolates one interval.
-use super::{Body, Damped, GroundHit, Locomotion, Pose, Quat, Snapshot, Vec3, ground, smooth};
+use super::{Body, Damped, Locomotion, Pose, Quat, Snapshot, Vec3, ground, smooth};
+use glam::Mat4;
 use thrum_asset::animation::LoopRole;
 
 /// Let a brief hitch pass without shuffling the feet.
@@ -112,10 +113,14 @@ impl Balance {
 }
 
 impl Stop {
-    pub(super) fn carry(&mut self, by: Vec3) {
+    /// Move with the ground the body stands on.
+    pub(super) fn ride(&mut self, by: &Mat4) {
         if let Some(step) = &mut self.step {
-            step.from.0 += by;
-            step.to.0 += by;
+            let turn = Quat::from_mat4(by).normalize();
+            for (position, rotation) in [&mut step.from, &mut step.to] {
+                *position = by.transform_point3(*position);
+                *rotation = turn * *rotation;
+            }
         }
     }
 
@@ -196,7 +201,7 @@ impl Body {
     /// the slower gait clock still regards the body as walking.
     fn braking(&self, loc: &Locomotion, at: &Snapshot) -> f32 {
         let gait = loc.set().loops()[at.playing];
-        if gait.role() != LoopRole::Travel {
+        if !gait.role().goes() {
             return 0.0;
         }
         let speed = (at.at.position - self.current.at.position)
@@ -214,14 +219,14 @@ impl Body {
             set.loops()[at.playing].role(),
             LoopRole::Idle | LoopRole::Activity
         ) && (0..2).all(|i| set.contact(at.playing, i).down(at.phase));
+        let turned = at.at.rotation() * self.base_rotation;
         let surface = |leg, p: Vec3| {
-            self.ground
-                .as_ref()?
-                .probe(p.x, p.z, p.y + self.scale)
-                .map(|hit: GroundHit| {
+            let ground = self.ground.as_ref()?;
+            self.under(loc, leg, (p, turned), p.y + self.scale, ground)
+                .map(|floor| {
                     (
-                        self.joint_over(loc, leg, hit),
-                        ground::tilt(ground::limited(hit.normal)),
+                        self.joint_over(loc, leg, floor.hit),
+                        ground::tilt(ground::limited(floor.hit.normal)),
                     )
                 })
         };
@@ -263,7 +268,7 @@ impl Body {
             ..Stop::default()
         };
         let world = at.at.world(self.base);
-        let rotation = at.at.rotation() * self.base_rotation;
+        let rotation = turned;
         let target = |i: usize| {
             let foot = set.legs()[i].foot() as usize;
             (

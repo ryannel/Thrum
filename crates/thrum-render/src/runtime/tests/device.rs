@@ -526,7 +526,7 @@ fn submitted_sun_map_is_readable_and_counted_once_per_slot() {
             let mut host = host(&capabilities, &gpu.queue, Policy::default()).await;
             assert!(host.submitted_shadow_witness().is_none());
             let storage = host.storage_report();
-            let mut witnesses = Vec::new();
+            let mut shared = None;
             for index in 0..IN_FLIGHT {
                 // Leave the first submission in flight while preparing the second slot.
                 let (report, advanced) = host.admit_world(Duration::ZERO).unwrap();
@@ -543,17 +543,18 @@ fn submitted_sun_map_is_readable_and_counted_once_per_slot() {
                 assert!(frame.submit(None).unwrap().submitted);
                 assert_eq!(host.pending_frames(), index + 1);
                 let witness = host.submitted_shadow_witness().expect("in-flight Sun map");
-                assert!(
-                    !witnesses.contains(witness),
-                    "each slot owns a different map"
+                assert_eq!(
+                    shared.get_or_insert_with(|| witness.clone()),
+                    witness,
+                    "every slot draws on into the one set of maps"
                 );
                 assert!(witness.usage().contains(wgpu::TextureUsages::COPY_SRC));
-                assert_eq!(witness.format(), wgpu::TextureFormat::Depth32Float);
+                assert_eq!(witness.format(), wgpu::TextureFormat::Depth16Unorm);
                 assert_eq!((witness.mip_level_count(), witness.sample_count()), (1, 1));
                 let size = witness.size();
                 assert_eq!(
                     (size.width, size.height, size.depth_or_array_layers),
-                    (2048, 2048, 20)
+                    (2304, 2304, 20)
                 );
                 let pixel = witness
                     .format()
@@ -563,7 +564,15 @@ fn submitted_sun_map_is_readable_and_counted_once_per_slot() {
                     * u64::from(size.height)
                     * u64::from(size.depth_or_array_layers)
                     * u64::from(pixel);
-                let allocation = (baseline.target_textures + 1, baseline.target_bytes + bytes);
+                let held: Vec<_> = host
+                    .memory()
+                    .into_iter()
+                    .flat_map(|owner| owner.parts)
+                    .filter(|(part, _)| part == "Sun shadow maps")
+                    .collect();
+                assert_eq!(held, [("Sun shadow maps".to_owned(), bytes)]);
+                // What a slot has of its own is the same with the maps and without.
+                let allocation = (baseline.target_textures, baseline.target_bytes);
                 assert_eq!((extent.target_textures, extent.target_bytes), allocation);
                 let slot_report = |report: &str, allocation| {
                     let slot = format!("slot={index}\n");
@@ -588,7 +597,7 @@ fn submitted_sun_map_is_readable_and_counted_once_per_slot() {
                 slot_report(&storage, allocation);
                 let depth =
                     readback::texture(&gpu.device, &gpu.queue, witness, Mip::layer(0, 0), 0..4);
-                assert!(f32::from_le_bytes(depth.try_into().unwrap()).is_finite());
+                assert_eq!(depth.len(), 4);
                 println!(
                     "{recipe:?} slot {index} submission {}: {size:?} {:?}, map bytes {bytes}, control {}/{}, storage_report and FrameExtent {}/{}",
                     extent.submission,
@@ -598,17 +607,21 @@ fn submitted_sun_map_is_readable_and_counted_once_per_slot() {
                     allocation.0,
                     allocation.1
                 );
-                witnesses.push(witness.clone());
             }
             let samples = metal::drain_samples(&mut host);
-            for sample in samples {
+            let heights = "synthetic Sun horizon heights";
+            for (index, sample) in samples.into_iter().enumerate() {
                 let timings = sample.gpu_pass_ns.expect("real Metal timings");
-                assert!(
-                    timings
-                        .passes()
-                        .iter()
-                        .any(|pass| pass.name.as_ref() == "synthetic Sun horizon heights")
-                );
+                let drew = timings
+                    .passes()
+                    .iter()
+                    .any(|pass| pass.name.as_ref() == heights);
+                let kept = timings
+                    .cleared_passes()
+                    .iter()
+                    .any(|name| name.as_ref() == heights);
+                // Nothing moves, so only the first picture draws the maps.
+                assert_eq!([drew, kept], [index == 0, index != 0]);
             }
         });
     }

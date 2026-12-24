@@ -1,7 +1,7 @@
 //! What the device holds for a ground, and the programs that make and draw it.
 use thrum_land::{Page, Paint, TILE_SIDE};
 use thrum_render::{
-    contribution::{SceneShadowSurface, SceneSurface},
+    contribution::{CasterTargets, SceneShadowSurface, SceneSurface},
     memory::MemoryTally,
     runtime::{ComputePipeline, DeviceSite, RenderPipeline},
 };
@@ -148,6 +148,33 @@ const fn written(binding: u32) -> wgpu::BindGroupLayoutEntry {
 const FILTERED: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: true };
 const PLAIN: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: false };
 
+/// The shape of a ground. No fragment reads its frame: the soils are the one uniform buffer that a
+/// ground adds to a scene's own, and a page in Chrome has room for no more beside water and clouds.
+const SHAPE: [wgpu::BindGroupLayoutEntry; 3] = [
+    buffer(0, wgpu::ShaderStages::VERTEX, true),
+    buffer(1, wgpu::ShaderStages::VERTEX, false),
+    texture(2, wgpu::ShaderStages::VERTEX, PLAIN),
+];
+
+const fn soils(stages: wgpu::ShaderStages) -> [wgpu::BindGroupLayoutEntry; 3] {
+    [
+        buffer(3, stages, true),
+        texture(4, stages, FILTERED),
+        sampler(5, stages),
+    ]
+}
+
+/// The shape and what lies on it.
+fn whole() -> Vec<wgpu::BindGroupLayoutEntry> {
+    let stages = wgpu::ShaderStages::FRAGMENT;
+    let near = [
+        texture(6, stages, wgpu::TextureSampleType::Uint),
+        texture(7, stages, FILTERED),
+        sampler(8, stages),
+    ];
+    [SHAPE, soils(stages), near].concat()
+}
+
 /// The layouts every pass of a ground is bound by.
 pub(crate) struct Bindings {
     /// The shape alone, for the maps of the Sun.
@@ -169,23 +196,6 @@ impl Bindings {
                 entries,
             })
         };
-        let shape = [
-            buffer(0, S::VERTEX_FRAGMENT, true),
-            buffer(1, S::VERTEX, false),
-            texture(2, S::VERTEX, PLAIN),
-        ];
-        let soils = |stages| {
-            [
-                buffer(3, stages, true),
-                texture(4, stages, FILTERED),
-                sampler(5, stages),
-            ]
-        };
-        let near = [
-            texture(6, S::FRAGMENT, wgpu::TextureSampleType::Uint),
-            texture(7, S::FRAGMENT, FILTERED),
-            sampler(8, S::FRAGMENT),
-        ];
         let mut written_heights = buffer(2, S::COMPUTE, false);
         written_heights.ty = wgpu::BindingType::Buffer {
             ty: wgpu::BufferBindingType::Storage { read_only: false },
@@ -193,8 +203,8 @@ impl Bindings {
             min_binding_size: None,
         };
         Self {
-            shape: layout("ground shape", &shape),
-            whole: layout("ground", &[&shape[..], &soils(S::FRAGMENT), &near].concat()),
+            shape: layout("ground shape", &SHAPE),
+            whole: layout("ground", &whole()),
             paint: layout(
                 "ground paint",
                 &[
@@ -220,7 +230,7 @@ impl Bindings {
 pub(crate) struct Programs {
     pub(crate) forward: RenderPipeline,
     pub(crate) receiver: Option<RenderPipeline>,
-    pub(crate) caster: Option<RenderPipeline>,
+    pub(crate) casters: CasterTargets<RenderPipeline>,
 }
 
 /// The programs that paint, which no scene changes.
@@ -361,10 +371,9 @@ impl Programs {
                     true,
                 )
             }),
-            caster: surface
-                .shadow
-                .as_ref()
-                .map(|shadow| caster(device, shadow, bindings)),
+            casters: CasterTargets::without_lamps(surface, |shadow| {
+                caster(device, shadow, bindings)
+            }),
         }
     }
 }
@@ -393,7 +402,10 @@ fn caster(
             buffers: &[Some(SQUARES)],
         },
         // A hill is seen by a low Sun from its far side too.
-        primitive: wgpu::PrimitiveState::default(),
+        primitive: wgpu::PrimitiveState {
+            unclipped_depth: shadow.unclipped_depth,
+            ..Default::default()
+        },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: shadow.depth_format,
             depth_write_enabled: Some(true),
@@ -1094,6 +1106,21 @@ mod tests {
         )
         .validate(&module)
         .unwrap_or_else(|error| panic!("{name}: {}", error.emit_to_string(source)));
+    }
+
+    /// WebGPU gives a stage twelve uniform buffers, and a Mac gives more. A scene with water and
+    /// clouds has eleven before its ground.
+    #[test]
+    fn a_ground_adds_one_uniform_buffer_to_a_fragment() {
+        let whole = whole();
+        let uniform = whole.iter().filter(|entry| {
+            let wgpu::BindingType::Buffer { ty, .. } = entry.ty else {
+                return false;
+            };
+            entry.visibility.contains(wgpu::ShaderStages::FRAGMENT)
+                && ty == wgpu::BufferBindingType::Uniform
+        });
+        assert_eq!(uniform.count(), 1);
     }
 
     #[test]

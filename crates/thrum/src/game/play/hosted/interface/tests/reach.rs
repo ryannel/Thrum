@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
+use thrum_app::KeyCode;
 use thrum_ui::{Contact, Event};
 
-use super::super::{Display, OutputMetrics, layout::Part};
+use super::super::{Display, Identity, OutputMetrics, layout::Part};
 use crate::{self as thrum, TestGame, frame::pad::PadIntent};
 use thrum::prelude::*;
 
@@ -40,12 +41,14 @@ struct Shown {
 
 impl Shown {
     fn new(frame: fn(Ui<'_>, Screen<'_, Held>), extent: [u32; 2], density: f64) -> Self {
-        let mut game = Game::new("Reach")
-            .scene(move |scene: &mut Scene| {
-                scene.each_frame(frame);
-            })
-            .test()
-            .expect("test fixture");
+        let game = Game::new("Reach").scene(move |scene: &mut Scene| {
+            scene.each_frame(frame);
+        });
+        Self::of(game, extent, density)
+    }
+
+    fn of(game: Game, extent: [u32; 2], density: f64) -> Self {
+        let mut game = game.test().expect("test fixture");
         game.hosted = true;
         let mut display = Display::new(&game.theme).expect("interface");
         display.output(OutputMetrics {
@@ -86,7 +89,7 @@ impl Shown {
         }
     }
 
-    fn event(&mut self, event: Event<thrum_app::KeyCode>) {
+    fn event(&mut self, event: Event<KeyCode>) {
         self.now += Duration::from_millis(8);
         self.display.route(event, self.now, &mut self.game);
     }
@@ -100,7 +103,7 @@ impl Shown {
         self.pictures(1);
     }
 
-    fn drag(&mut self, contact: Contact<thrum_app::KeyCode>, from: [f64; 2], to: [f64; 2]) {
+    fn drag(&mut self, contact: Contact<KeyCode>, from: [f64; 2], to: [f64; 2]) {
         self.event(Event::Press {
             contact,
             position: Some(from),
@@ -325,4 +328,126 @@ fn a_page_of_words_alone_is_read_with_keys_too() {
         shown.settle();
     }
     assert_eq!(shown.scrolled().to_bits(), 0.0_f64.to_bits());
+}
+
+#[derive(Actions)]
+struct Play {
+    #[bind(Keys::WASD, Pad::LEFT_STICK)]
+    go: Stick,
+    #[bind(Mouse::LEFT, Pad::RIGHT_TRIGGER)]
+    throw: Button,
+    #[bind(Key::Space, Pad::SOUTH)]
+    jump: Button,
+}
+
+#[derive(Resource, Default)]
+struct Thrown(u32);
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rules take their parameters by value"
+)]
+fn count(inputs: Inputs<'_, Play>, mut thrown: ResMut<'_, Thrown>) {
+    thrown.0 += u32::from(inputs.of(Player::FIRST).throw.presses);
+}
+
+impl Shown {
+    fn key(&mut self, code: KeyCode) {
+        for down in [true, false] {
+            self.event(thrum_app::interface_key(code, down, false, false));
+            self.pictures(1);
+        }
+    }
+
+    fn middle(&self, label: &str) -> [f64; 2] {
+        let id = {
+            let interface = self.game.screen.interface.borrow();
+            let mut controls = interface.controls();
+            controls
+                .find(|control| control.label == label)
+                .map(|control| control.id)
+        };
+        let id = id.unwrap_or_else(|| panic!("no {label} here"));
+        let node = self.display.identities[&Identity::Control(id, 0)];
+        let at = self.display.router.bounds(node).expect("its box");
+        [0, 1].map(|axis| at.origin[axis] + at.size[axis] / 2.0)
+    }
+
+    /// Press a button of the mouse over a control and let it go, as a window or a page reports it.
+    fn click(&mut self, button: u16, label: &str) {
+        self.click_at(button, self.middle(label));
+    }
+
+    fn click_at(&mut self, button: u16, at: [f64; 2]) {
+        let contact = Contact::Pointer(button);
+        self.event(Event::Press {
+            contact,
+            position: Some(at),
+            intent: None,
+        });
+        self.pictures(1);
+        self.event(Event::Release(contact, Some(at)));
+        self.pictures(2);
+    }
+
+    fn reads(&mut self, label: &str) -> String {
+        self.game.screen().shown(label).expect("an action")
+    }
+}
+
+#[test]
+fn a_mouse_button_is_the_answer_to_an_action_that_waits() {
+    let game = Game::new("Reach")
+        .resource(Thrown::default())
+        .scene(|scene: &mut Scene| {
+            scene.rules(count);
+            scene.pause_menu(PauseMenu::new());
+        });
+    let mut shown = Shown::of(game, [1280, 720], 1.0);
+    shown.key(KeyCode::Escape);
+    for page in ["Options", "Controls"] {
+        shown.game.screen().click(page).expect(page);
+        shown.pictures(2);
+    }
+    let asks = "Press a key or a button";
+    shown.click(0, "Throw");
+    assert_eq!(shown.reads("Throw"), asks);
+    shown.key(KeyCode::KeyF);
+    assert_eq!(shown.reads("Throw"), "F, RT");
+
+    // Back on the mouse. What is under the pointer takes no focus and is not pressed as well.
+    shown.click(0, "Throw");
+    let (focus, over) = (shown.display.router.focus(), shown.middle("Jump"));
+    shown.event(Event::Hover(over));
+    shown.pictures(1);
+    assert_eq!(shown.display.router.focus(), focus);
+    shown.click(0, "Jump");
+    assert_eq!(shown.reads("Throw"), "Left click, RT");
+    assert_eq!(shown.reads("Jump"), "Space, A");
+    shown.click(0, "Jump");
+    shown.click(1, "Back");
+    assert_eq!(shown.reads("Jump"), "Right click, A");
+
+    // A stick takes no mouse button, so a click on another action asks for that one instead.
+    shown.click(0, "Go");
+    shown.click(0, "Jump");
+    assert_eq!(shown.reads("Go"), "WASD, Left stick");
+    assert_eq!(shown.reads("Jump"), asks);
+    for _ in 0..3 {
+        shown.key(KeyCode::Escape);
+    }
+
+    // The game has each press once, and none of those that the menu took.
+    assert!(!shown.game.screen().has_text("Paused"));
+    // The menu's hold on the game ends with a tick and the picture of it.
+    for _ in 0..2 {
+        shown.game.step().expect("a tick");
+        shown.pictures(1);
+    }
+    for thrown in 1..=2 {
+        shown.click_at(0, [640.0, 360.0]);
+        shown.game.step().expect("a tick");
+        let seen = shown.game.resource::<Thrown>().expect("a count").0;
+        assert_eq!(seen, thrown);
+    }
 }

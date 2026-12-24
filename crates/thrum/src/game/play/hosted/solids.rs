@@ -387,7 +387,7 @@ impl Solids {
         let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding, soils);
         let places = level.places() as usize;
         let mut materials = vec![Material::matte(crate::Color::WHITE); slots + places];
-        level.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
+        level.follow(&game.authority.state.level3d, &mut materials, |_| ());
         if let Some(page) = game.runtime.latest() {
             page.visit(|handle, _| {
                 if let Some(model) = page.component::<Stored<Model>>(handle)
@@ -527,7 +527,7 @@ impl Solids {
         let changed = &mut retained.changed;
         retained
             .level
-            .follow(&state.level3d.recipe, &mut retained.materials, |material| {
+            .follow(&state.level3d, &mut retained.materials, |material| {
                 changed.push(material);
             });
         if let Some(lands) = &mut retained.lands {

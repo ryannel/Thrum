@@ -485,7 +485,7 @@ impl Assets {
             });
             result?;
         }
-        for (_, drawn) in game.authority.state.level3d.recipe.drawn() {
+        for (_, drawn) in game.authority.state.level3d.drawn() {
             if let crate::level3d::Drawn::Model(model, _) = drawn {
                 self.model(model, "the level")?;
             }

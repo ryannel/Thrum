@@ -101,7 +101,7 @@ impl Plan {
                 }
             });
         }
-        for (_, drawn) in game.authority.state.level3d.recipe.drawn() {
+        for (_, drawn) in game.authority.state.level3d.drawn() {
             if let crate::level3d::Drawn::Model(model, _) = drawn {
                 add(model);
             }

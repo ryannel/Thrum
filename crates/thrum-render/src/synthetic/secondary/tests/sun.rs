@@ -59,20 +59,21 @@ fn shifted_secondary_drawings_pass_their_own_clip_to_contributions() {
             assert_eq!((self.main.len(), self.local.len()), (20, 4));
             Some(self.bounds)
         }
-        fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, _: &mut wgpu::RenderPass<'_>) {
+        fn draw_main_shadow(&self, cascade: &SecondaryShadowCascade, _: &mut wgpu::RenderPass<'_>) {
             assert_eq!(self.main[self.main_draws.get()].key, cascade.key);
             self.main_draws.set(self.main_draws.get() + 1);
         }
         fn draw_secondary_shadow(
             &self,
             index: usize,
-            cascade: SecondaryShadowCascade,
+            cascade: &SecondaryShadowCascade,
             _: &mut wgpu::RenderPass<'_>,
         ) {
             assert_eq!(index, 0);
             let layer = self.local[self.count.get()];
             assert_eq!(layer.key, cascade.key);
-            assert_eq!(layer.overlaps(self.bounds), cascade.overlaps(self.bounds));
+            // It may draw less of the layer than it was told of, but nothing beside it.
+            assert!(layer.overlaps(self.bounds) || !cascade.overlaps(self.bounds));
             let mut overlap = self.overlap.get();
             overlap[self.count.get()] = cascade.overlaps(self.bounds);
             self.overlap.set(overlap);
@@ -121,7 +122,7 @@ fn shifted_secondary_drawings_pass_their_own_clip_to_contributions() {
         compute: false,
     });
     let sun = prepared.secondary[0].sun.as_ref().unwrap();
-    let first = sun
+    let (first, part) = sun
         .prepared
         .write_secondary(
             prepared.shadow.as_ref().unwrap(),
@@ -133,13 +134,15 @@ fn shifted_secondary_drawings_pass_their_own_clip_to_contributions() {
     let world = first.inverse();
     let texel = 2.0 / crate::synthetic::shadow::SIZE as f32;
     let corners = [-0.30, -0.20]
-        .map(|offset| world.transform_point3(glam::Vec3::new(0.0, -1.0 + offset * texel, 0.5)));
+        .map(|offset| part.corners()[1] + offset * texel)
+        .map(|bottom| world.transform_point3(glam::Vec3::new(0.0, bottom, 0.5)));
     let bounds = ShadowBounds::new(
         corners[0].min(corners[1]).to_array(),
         corners[0].max(corners[1]).to_array(),
     )
     .unwrap();
-    assert!(!SecondaryShadowCascade::new(first).overlaps(bounds));
+    let drawn = SecondaryShadowCascade::new(first).within(part.corners());
+    assert!(!drawn.overlaps(bounds));
     let target = OffscreenTarget::new(&device, &prepared, 32, 32).unwrap();
     let mut proof = Probe {
         ask: Asker {

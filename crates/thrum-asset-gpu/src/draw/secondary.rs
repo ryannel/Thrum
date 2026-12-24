@@ -184,7 +184,7 @@ impl Pipelines {
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
         index: usize,
-        cascade: SecondaryShadowCascade,
+        cascade: &SecondaryShadowCascade,
     ) {
         self.draw_casters(bound, pass, Some(index), Some(cascade));
         if let Some(foliage) = &self.foliage {
