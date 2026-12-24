@@ -128,6 +128,8 @@ pub struct Walker3d {
     going: Going,
     stood: Seconds,
     velocity: Vec3,
+    /// How much it turned in the tick it last steered, in turns, which it goes on to while it glides.
+    turns: Num,
     /// The place it goes to, as its order last had it, and how far off that was when it last stopped.
     goal: Vec3,
     left: Num,
@@ -166,6 +168,7 @@ impl Walker3d {
             going: Going::Arrived,
             stood: Seconds::ZERO,
             velocity: Vec3::ZERO,
+            turns: Num::ZERO,
             goal: Vec3::ZERO,
             left: Num::ZERO,
             slow: 0,

@@ -58,6 +58,7 @@ fn sixty_people_keep_apart_and_go_the_way_they_look() -> Result {
         worst.reversed == 0 && worst.sideways * 100 < worst.steps,
         "{worst:?}"
     );
+    assert_eq!(worst.shivers, 0, "{worst:?}");
     Ok(())
 }
 

@@ -20,7 +20,14 @@ struct Seen {
     queued: u32,
     /// How far he has turned one way without walking on, in turns.
     turned: Num,
+    /// How far he has turned one way since he last turned back, in turns, and how many ticks ago each
+    /// of his last four swings to and fro ended.
+    swing: Num,
+    swings: [u32; 4],
 }
+
+/// Turning back after less than this, in turns, shows on nobody: two degrees.
+const SWING: Num = num(2.0 / 360.0);
 
 /// The worst that a run showed.
 #[derive(Clone, Copy, Debug)]
@@ -44,6 +51,9 @@ pub struct Judgement {
     pub sideways: u32,
     /// The most anybody turned on one spot, in turns.
     pub spun: Num,
+    /// Ticks at which somebody had turned to and fro four times in the last second, by two degrees or
+    /// more each time, summed over the people.
+    pub shivers: u32,
     /// People inside a wall, summed over the ticks looked at.
     pub in_walls: u32,
 }
@@ -74,6 +84,7 @@ impl Default for Judge {
                 reversed: 0,
                 sideways: 0,
                 spun: Num::ZERO,
+                shivers: 0,
                 in_walls: 0,
             },
         }
@@ -150,6 +161,8 @@ impl Judge {
             held: 0,
             queued: 0,
             turned: Num::ZERO,
+            swing: Num::ZERO,
+            swings: [u32::MAX; 4],
         };
         let Some(seen) = self.seen.get_mut(&who) else {
             self.seen.insert(who, now);
@@ -165,10 +178,21 @@ impl Judge {
             self.worst.held = self.worst.held.max(seen.held);
             self.worst.queued = self.worst.queued.max(seen.queued);
         }
+        // Small angles are their sines, and 6.283 of them make a turn.
         let turn = was.facing.x * now.facing.z - was.facing.z * now.facing.x;
+        let turn = turn / num(std::f32::consts::TAU);
+        seen.swings = was.swings.map(|ago| ago.saturating_add(1));
+        if was.swing * turn >= 0 {
+            seen.swing = was.swing + turn;
+        } else {
+            seen.swing = turn;
+            if was.swing.abs() > SWING {
+                seen.swings.rotate_right(1);
+                seen.swings[0] = 0;
+            }
+        }
+        self.worst.shivers += u32::from(seen.swings[3] < 60);
         if now.velocity.length() < 0.3 && turn != 0 {
-            // Small angles are their sines, and 6.283 of them make a turn.
-            let turn = turn / num(std::f32::consts::TAU);
             let same = was.turned * turn >= 0;
             seen.turned = if same { was.turned + turn } else { turn };
             self.worst.spun = self.worst.spun.max(seen.turned.abs());

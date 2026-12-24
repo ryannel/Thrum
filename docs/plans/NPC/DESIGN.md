@@ -81,7 +81,9 @@ flock reads as machinery. `Limits::apply` comes last and bounds speed, turning a
 
 `crowd.rs` steers each walker by the time until he would touch somebody, as people do, and then pushes apart what still
 touches. It works from one flat list and never promises that no contact happens, so two streams get through one door,
-where the method below locks. In a place too narrow for two abreast the streams take turns of ten seconds.
+where the method below locks. In a place too narrow for two abreast the streams take turns of ten seconds. Everybody
+faces between the way he moves and the way he wants to go, and turns the more slowly the less he moves either way, so
+that nobody in a press turns his head to and fro.
 [The measurements](../next/minds.md#decisions) that chose it are decisions 7 and 14.
 
 ### Avoidance: ORCA, not forces

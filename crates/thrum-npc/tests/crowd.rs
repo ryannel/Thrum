@@ -17,6 +17,7 @@ fn person(at: Vector3, goal: Vector3) -> Walker {
         at,
         velocity: Vector3::ZERO,
         facing: v(1.0, 0.0),
+        turns: Number::ZERO,
         wants: Vector3::ZERO,
         looks: Vector3::ZERO,
         goal,
@@ -61,6 +62,7 @@ fn step(
         one.velocity = (moved.to - one.at) * Number::from_i32(60);
         one.at = moved.to;
         one.facing = moved.facing;
+        one.turns = moved.turns;
         one.stance = match (one.stance, moved.held) {
             (Stance::Standing, _) | (_, Held::Arrived) => Stance::Standing,
             (_, Held::Shut(queue)) => Stance::Waiting(queue),
@@ -233,15 +235,18 @@ fn the_order_of_the_list_changes_nothing() {
     }
 }
 
-/// Whoever glides goes on as he went, turns with it, and is still kept out of others.
+/// Whoever glides goes on as he went and turns on as he did when he last steered.
 #[test]
 fn one_who_glides_goes_on_as_he_did() {
     let mut people = [person(v(0.0, 0.0), v(9.0, 0.0))];
     people[0].velocity = v(0.0, 1.2);
     let mut crowd = Crowd::default();
+    let steers = step(&mut crowd, &mut people, &[], Share::Steers(4));
+    assert!(steers[0].facing.z > Number::ZERO && steers[0].turns != Number::ZERO);
     let out = step(&mut crowd, &mut people, &[], Share::Glides);
-    assert_eq!(out[0].velocity, v(0.0, 1.2));
-    assert!(out[0].facing.z > Number::ZERO && out[0].facing.x < Number::ONE);
+    let apart = (out[0].velocity - steers[0].velocity).length();
+    assert!(apart < f(0.001) && out[0].turns == steers[0].turns);
+    assert!(out[0].facing.z > steers[0].facing.z);
     let rests = step(&mut crowd, &mut people, &[], Share::Rests);
     assert_eq!(rests[0].to, people[0].at);
 }

@@ -55,6 +55,8 @@ pub struct Walker {
     pub velocity: Vector3,
     /// The way it faces, one long and across the ground.
     pub facing: Vector3,
+    /// How much it turned in the tick it last steered, in turns.
+    pub turns: Number,
     /// The velocity it would have if it were alone.
     pub wants: Vector3,
     /// The way it looks whatever it does, or zero to look where it goes.
@@ -114,6 +116,8 @@ pub struct Moved {
     pub velocity: Vector3,
     /// The way it faces now.
     pub facing: Vector3,
+    /// How much it turned, in turns.
+    pub turns: Number,
     /// Where it would stand, unless the ground ends before.
     pub to: Vector3,
     /// Who holds it up, if anything does.
@@ -247,16 +251,15 @@ impl Crowd {
                 };
                 self.touching.extend(self.near.iter().filter(close));
             } else {
-                let velocity = match pace {
-                    Share::Rests => P::ZERO,
-                    _ => flat(walker.velocity),
+                let (velocity, turns) = match pace {
+                    Share::Rests => (P::ZERO, Number::ZERO),
+                    _ => (flat(walker.velocity), walker.turns),
                 };
-                let facing = flat(walker.facing);
-                let toward = velocity.unit().filter(|_| velocity.abs_sq() > lit(0.09));
-                let facing = toward.map_or(facing, |toward| turn(facing, toward, dt));
+                let facing = turned(flat(walker.facing), turns);
                 out.push(Moved {
                     velocity: upright(velocity, Number::ZERO),
                     facing: upright(facing, Number::ZERO),
+                    turns,
                     to: walker.at + upright(velocity * dt, Number::ZERO),
                     held: match walker.stance {
                         Stance::Waiting(queue) => Held::Shut(queue),
@@ -388,7 +391,7 @@ impl Crowd {
                 // Two who come face to face both keep to the right.
                 met.away = met.away - facing.left() * lit(0.1);
             }
-            force = force + avoid(velocity, &met, room) * calm.max(lit(0.1));
+            force = force + avoid(velocity, &met, room, dt * ticks) * calm.max(lit(0.1));
             if let Some(ahead) = ahead {
                 held = held.or(hold(walker, ahead, near, walkers));
             }
@@ -428,16 +431,19 @@ impl Crowd {
             next = P::ZERO;
         }
         let looks = flat(walker.looks).unit();
-        let toward = if looks.is_some() {
-            looks
+        let turns = if let Some(looks) = looks {
+            turn(facing, looks, Number::ONE, dt)
         } else if standing {
-            None
-        } else if next.abs_sq() > lit(0.09) {
-            next.unit()
+            Number::ZERO
         } else {
-            ahead
+            // He faces between the way he moves and the way he wants to go, nearer that the slower he is
+            // held to. Where one takes the other back he has hardly a reason to turn, and hardly does.
+            let short = (wants.length() - next.length()).max(Number::ZERO);
+            let both = next + ahead.unwrap_or(P::ZERO) * short;
+            let sure = both.length() / (both.length() + Number::ONE);
+            turn(facing, both, sure, dt)
         };
-        let facing = toward.map_or(facing, |toward| turn(facing, toward, dt));
+        let facing = turned(facing, turns);
         // One who keeps his eyes on something steps sideways and back as fast as he likes.
         let shuffle = if looks.is_some() { EFFORT } else { SHUFFLE };
         let along = next.dot(facing).max(-shuffle);
@@ -447,6 +453,7 @@ impl Crowd {
         Moved {
             velocity: upright(next, Number::ZERO),
             facing: upright(facing, Number::ZERO),
+            turns,
             to: walker.at + upright(next * dt, Number::ZERO),
             held,
         }
@@ -526,8 +533,9 @@ fn meet(walker: &Walker, obstacle: &Obstacle) -> Option<Near> {
     })
 }
 
-/// How a walker speeds up to keep clear of somebody it would touch, were both to go on as they do.
-fn avoid(velocity: P, near: &Near, room: Number) -> P {
+/// How a walker speeds up to keep clear of somebody it would touch, were both to go on as they do. It
+/// steers again after a span of time.
+fn avoid(velocity: P, near: &Near, room: Number, span: Number) -> P {
     let closing = velocity - near.velocity;
     let speed = closing.abs_sq();
     let toward = near.away.dot(closing);
@@ -550,7 +558,9 @@ fn avoid(velocity: P, near: &Near, room: Number) -> P {
     let strength = CARE * fade * fade * (lit(2.0) / time + lit(2.0) / (FORESEES * fade))
         / (speed * time * time);
     let away = (closing * toward - near.away * speed) * (Number::ONE / root) - closing;
-    (away * strength).clamp_length(lit(12.0))
+    // Nor does he give way so hard that by the time he next steers he goes back, or he shakes.
+    let most = toward / distance.sqrt() * lit(0.35) / span;
+    (away * strength).clamp_length(most.min(lit(12.0)))
 }
 
 /// Whether somebody near stands right in the way.
@@ -612,9 +622,9 @@ fn hold(walker: &Walker, ahead: P, near: &Near, walkers: &[Walker]) -> Held {
     }
 }
 
-/// Turn one direction toward another, gently at the end and never faster than once round in a
-/// second.
-fn turn(from: P, to: P, dt: Number) -> P {
+/// How much to turn one direction toward another, in turns: gently at the end and never faster than once
+/// round in a second. One who is less than sure turns the more slowly.
+fn turn(from: P, to: P, sure: Number, dt: Number) -> Number {
     let half = lit(0.5);
     let apart = direction_turn(Vector {
         x: from.dot(to),
@@ -625,6 +635,13 @@ fn turn(from: P, to: P, dt: Number) -> P {
     } else {
         apart
     };
-    let step = (apart * (lit(8.0) * dt).min(Number::ONE)).clamp(-dt, dt);
-    rotate_vector(normalize_turn(step), Vector::from(from)).into()
+    (apart * (lit(5.0) * sure * dt)).clamp(-dt, dt)
+}
+
+/// A direction turned by so many turns.
+fn turned(from: P, turns: Number) -> P {
+    if turns == Number::ZERO {
+        return from;
+    }
+    rotate_vector(normalize_turn(turns), Vector::from(from)).into()
 }

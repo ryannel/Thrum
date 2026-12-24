@@ -557,6 +557,26 @@ fn a_walker_sent_to_somebody_stops_short_and_follows() -> Result {
     Ok(())
 }
 
+/// Under a bird that no way leads to he stands as near as he can, and goes along below it as it flies.
+#[test]
+fn a_walker_goes_along_under_what_he_cannot_reach() -> Result {
+    let mut game = Game::new("Bird")
+        .resource(Prey::default())
+        .scene(chase)
+        .test()?;
+    let bird = game.spawn((Transform3d::at(4, 5, 0),))?;
+    game.set_resource(Prey(Some(bird)))?;
+    let cat = game.spawn((Transform3d::ORIGIN, body(), Walker3d::new()))?;
+    for z in [0, 6] {
+        game.set(bird, Transform3d::at(4, 5, z))?;
+        game.step_ticks(240)?;
+        assert_eq!(walker(&game, cat).going(), Going::NoWay);
+        assert!(walker(&game, cat).stood() > seconds(1));
+        assert!(at(&game, cat).distance(vec3(4, 0, z)) < 0.2);
+    }
+    Ok(())
+}
+
 #[test]
 fn what_cannot_walk_is_refused() -> Result {
     let refused = |collider: Collider3d, walker: Walker3d, words: &str| {

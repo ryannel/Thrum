@@ -656,13 +656,17 @@ impl Scratch {
             let slant = ((touch + num(0.1)) / to.length().max(num(0.01))).min(1);
             let ahead_of_it = (Num::ONE - slant * slant).sqrt();
             let nearer = if off.dot(side) > 0 { -slant } else { slant };
+            let land = ground.ground(row.sort);
+            let reaches = |from: Spot, to: Vec3| {
+                let reached = land.straight(from, walker.at + point(to));
+                let short = level(reached.at - walker.at) - to;
+                (short.length() < 0.05).then_some(reached)
+            };
             let past = [nearer, -nearer].into_iter().find_map(|slant| {
                 let past = (toward * ahead_of_it + side * slant) * to.length().max(num(0.5));
-                let reached = ground
-                    .ground(row.sort)
-                    .straight(spot, walker.at + point(past));
-                let short = level(reached.at - walker.at) - past;
-                (short.length() < 0.05).then_some(past)
+                let abreast = to + side * if slant > 0 { touch } else { -touch };
+                // Past somebody who fills a door is a wall, however much room there is before it.
+                reaches(reaches(spot, past)?, abreast).map(|_| past)
             });
             *slot = Some((ahead, past.unwrap_or(way)));
         }
@@ -736,6 +740,7 @@ impl Scratch {
             let moved = &self.moved[index];
             let filter = ground::filter(&ground.sort(row.sort).on);
             let (Some(spot), Some(place)) = (row.spot, self.places[index]) else {
+                walker.turns = Num::ZERO;
                 if row.awaits {
                     walker.velocity = Vec3::ZERO;
                     if walker.order.is_some() {
@@ -782,6 +787,7 @@ impl Scratch {
                 walker.stood = walker.stood + tick;
             }
             walker.velocity = gone / dt;
+            walker.turns = Num(moved.turns);
             if at.position != position {
                 at.position = position;
             }
@@ -938,6 +944,7 @@ fn as_seen(walker: &Walker3d, at: &Transform3d, row: &Row) -> Walker {
         at: here,
         velocity: point(vec3(walker.velocity.x, 0, walker.velocity.z)),
         facing: point(facing),
+        turns: walker.turns.0,
         wants: point(row.wants),
         looks: point(vec3(looks.x, 0, looks.z)),
         goal: point(goal),

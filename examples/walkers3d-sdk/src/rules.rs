@@ -379,12 +379,27 @@ fn build_town(mut level: LevelMut3d<'_>) {
     }
 }
 
-fn settle(people: Res<'_, People>, mut entities: Entities<'_>, mut random: Random) {
+fn settle(
+    people: Res<'_, People>,
+    level: Level3d<'_>,
+    mut entities: Entities<'_>,
+    mut random: Random,
+) {
+    let body = Collider3d::capsule(0.35, 1.8).standing().on(PEOPLE);
     for _ in 0..people.0 {
         let mut along = || random.between(num(-95.0), num(95.0));
+        // Nobody is put into a wall.
+        let mut at = vec3(along(), 0, along());
+        while level
+            .touching(at + vec3(0, 0.35, 0), &body)
+            .on(GROUND)
+            .any()
+        {
+            at = vec3(along(), 0, along());
+        }
         entities.spawn((
-            Transform3d::at(along(), 0, along()),
-            Collider3d::capsule(0.35, 1.8).standing().on(PEOPLE),
+            Transform3d::from(at),
+            body,
             person(PLUM),
             Walker3d::new(),
             Shopper::default(),
