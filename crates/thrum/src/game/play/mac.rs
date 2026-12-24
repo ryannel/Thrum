@@ -85,6 +85,16 @@ pub(super) fn measure(
 /// Play a checked game, once what its program was started with is something it takes.
 pub(super) fn launch(game: Game) -> Result {
     let options = LaunchOptions::read()?;
+    check_or_launch(game, options)
+}
+
+/// Check a game for the tool that built it, before it opens anything, or play it.
+fn check_or_launch(game: Game, options: LaunchOptions) -> Result {
+    #[cfg(feature = "dev")]
+    if let Some(pass) = &options.check_candidate {
+        game.verify_dev_rules(pass)?;
+        return game.checked_start().map(drop);
+    }
     game.__require_rules_pass()?;
     launch_with_options(game, options)
 }

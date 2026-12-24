@@ -47,6 +47,8 @@ A command answers 0 for a pass, 1 for a failure and 75 for unjudged: the Mac was
 Run an unjudged tier again when the Mac is quieter.
 
 **Other checks:**
+- **One of the examples, playing:** `cargo play` in its folder, with `--web` for Chrome or `--offscreen` for no window. Saved
+  art, content, shaders and effects show in the running game. Saved Rust opens it again where it was.
 - **In Chrome:** `sh examples/v1-game/web/build.sh`, then `node scripts/check_v1_browser.mjs --case all --output tmp/browser-check`.
 - **A game's rules:** `thrum check` in the game's folder.
 - **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, the same for a 3D scene with

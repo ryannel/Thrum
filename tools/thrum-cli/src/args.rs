@@ -421,7 +421,7 @@ fn game_options(
             "--cook" if game.mode == Mode::Check => {
                 game.cook = Cook::All;
             }
-            "--offscreen" if !legacy && !target_set && game.mode == Mode::Mac => {
+            "--offscreen" if !target_set && game.mode == Mode::Mac => {
                 game.mode = Mode::Offscreen;
                 game.game_args
                     .extend(["--thrum-dev-session".into(), "offscreen".into()]);

@@ -7,10 +7,13 @@
 //!
 //! A save that changes only the game's own Rust [runs the compiler directly](crate::direct), and
 //! anything else runs Cargo.
+//!
+//! One of the repository's own examples compiles the engine with itself, so it is a whole program and has no
+//! part 2: [`whole`] builds it, and a save of its Rust opens it again.
 
+use crate::fs::{self, Run as _};
 use std::{
     collections::BTreeSet,
-    fs,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::atomic::{AtomicBool, Ordering},
@@ -33,8 +36,10 @@ use serde_json::Value;
 use super::{Session, changes::Edition};
 
 pub(super) struct MacParts {
+    /// The program to start.
     pub(super) host: PathBuf,
-    pub(super) game_dylib: PathBuf,
+    /// The game library the host loads. None is a whole program, which holds its game.
+    pub(super) game_dylib: Option<PathBuf>,
     pub(super) units: Vec<String>,
     /// How long the compiler and the linker took, when they ran directly rather than through
     /// Cargo.
@@ -78,12 +83,31 @@ pub(super) fn link_again(why: &dyn std::error::Error) -> bool {
 }
 
 pub(super) fn supported(cargo: &Cargo<'_>) -> bool {
-    cfg!(target_os = "macos")
-        && cargo.game["targets"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|target| has_kind(target, "lib") || has_kind(target, "rlib"))
+    let library = |target: &Value| has_kind(target, "lib") || has_kind(target, "rlib");
+    let mut targets = cargo.game["targets"].as_array().into_iter().flatten();
+    cfg!(target_os = "macos") && (targets.any(library) || is_whole(cargo))
+}
+
+/// Whether the engine compiles with the game, as with the repository's own examples.
+pub(super) fn is_whole(cargo: &Cargo<'_>) -> bool {
+    cargo.engine_source().is_ok_and(|engine| engine.is_none())
+}
+
+/// One of the repository's own examples as one program, under a name of its own for each save.
+fn whole(
+    cargo: &Cargo<'_>,
+    session: &Session,
+    generation: u64,
+    edition: &Edition,
+) -> Result<MacParts> {
+    let (program, units) =
+        super::game_binary(cargo, "", super::Mode::Mac, true, false, Some(edition))?;
+    Ok(MacParts {
+        host: super::copy_executable(&program, session, generation)?,
+        game_dylib: None,
+        units,
+        direct: None,
+    })
 }
 
 /// Whether the engine's shared library holds everything the game library links.
@@ -108,8 +132,9 @@ pub(super) fn build_parts(
     generation: u64,
     edition: &Edition,
 ) -> Result<MacParts> {
-    let set = cargo.engine_set(None, Stage::Making)?;
-    let set = set.ok_or("a game reloads with the compiled engine")?;
+    let Some(set) = cargo.engine_set(None, Stage::Making)? else {
+        return whole(cargo, session, generation, edition);
+    };
     let inputs = direct::Inputs::read(
         cargo,
         cargo.directory,
@@ -260,7 +285,7 @@ fn compile(
     };
     Ok(MacParts {
         host,
-        game_dylib,
+        game_dylib: Some(game_dylib),
         units,
         direct: None,
     })
@@ -331,7 +356,7 @@ impl Engine {
         let _removed = fs::remove_dir_all(output);
         Ok(Some(MacParts {
             host: self.host.clone(),
-            game_dylib,
+            game_dylib: Some(game_dylib),
             units: vec![self.library.clone()],
             direct: Some([compiled, link].map(|time| time.as_secs_f64() * 1000.0)),
         }))
@@ -373,7 +398,7 @@ impl Engine {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .spawn()
+            .start()
     }
 }
 
@@ -387,7 +412,7 @@ fn entry_source(library: &str, engine: &str) -> String {
 fn system_linker() -> Option<PathBuf> {
     let found = Command::new("/usr/bin/xcrun")
         .args(["-f", "ld"])
-        .output()
+        .run_and_read()
         .ok()?;
     let path = PathBuf::from(String::from_utf8(found.stdout).ok()?.trim());
     path.is_file().then_some(path)
@@ -422,13 +447,13 @@ fn link_alone(linker: &Path, work: &Path, objects: &[&Path], output: &Path) -> R
         // Nothing refers to the constructors that declare prefabs and IDs.
         link.arg("-force_load").arg(object);
     }
-    Ok(link.output()?.status.success())
+    Ok(link.run_and_read()?.status.success())
 }
 
 fn target_libdir(compiler: &std::ffi::OsStr) -> std::io::Result<PathBuf> {
     let output = Command::new(compiler)
         .args(["--print", "target-libdir"])
-        .output()?;
+        .run_and_read()?;
     if !output.status.success() {
         return Err(std::io::Error::other("could not query rustc target-libdir"));
     }
@@ -527,7 +552,7 @@ impl Linker {
     fn run(mut rustc: Command, output: &Path, source: &str, what: &str) -> Result<()> {
         let file = output.with_extension("rs");
         fs::write(&file, source)?;
-        let out = rustc.arg("-o").arg(output).arg(file).output()?;
+        let out = rustc.arg("-o").arg(output).arg(file).run_and_read()?;
         if !out.status.success() {
             drop(fs::remove_file(output));
             return Err(format!(
@@ -565,12 +590,14 @@ impl Linker {
 pub(super) fn preflight(cargo: &Cargo<'_>, parts: &MacParts, pass: &Value) -> Result<()> {
     let mut check = Command::new(&parts.host);
     cargo.assets.apply(&mut check);
+    if let Some(library) = &parts.game_dylib {
+        check.env("THRUM_DEV_GAME_DYLIB", library);
+    }
     let output = check
         .current_dir(cargo.directory)
-        .env("THRUM_DEV_GAME_DYLIB", &parts.game_dylib)
         .arg("--thrum-check-candidate")
         .arg(pass.to_string())
-        .output()?;
+        .run_and_read()?;
     if output.status.success() {
         let mut notes = crate::rules::probe::notes(&output.stderr);
         notes.extend(crate::rules::layers::notes(cargo)?);

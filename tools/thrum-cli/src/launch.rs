@@ -4,9 +4,9 @@ mod live;
 mod mac_reload;
 pub(crate) mod web;
 
+use crate::fs::{self, Run as _};
 use std::{
     collections::BTreeMap,
-    fs,
     io::{self, Write},
     path::{Path, PathBuf},
     process::{Child, Command},
@@ -58,7 +58,7 @@ pub(crate) fn run(
             ])
             .args(&command.game_args);
         cargo.assets.apply(&mut launch);
-        let status = launch.status()?;
+        let status = launch.run()?;
         return if status.success() {
             Ok(())
         } else {
@@ -196,7 +196,11 @@ impl AgentGame {
 /// Split one machine's default capacity between independent startup
 /// builds. Keep small machines and other commands on Cargo's usual path.
 pub(super) fn startup_jobs(cargo: &Cargo<'_>, command: &GameCommand) -> Option<usize> {
-    if !editor(cargo, command) || !development(cargo, command) {
+    let native = command.mode != Mode::Web;
+    if !editor(cargo, command)
+        || !development(cargo, command)
+        || native && mac_reload::is_whole(cargo)
+    {
         return None;
     }
     let lanes = if command.mode == Mode::Web { 3 } else { 2 };
@@ -346,8 +350,9 @@ fn launch_game(
                 Err(why) if mac_reload::link_again(&*why) => start()?,
                 result => result?,
             };
+            let entry = (entry.as_path(), None);
             let child =
-                native_two_part(cargo.directory, cargo.assets, command, &parts, &entry, link)?;
+                native_two_part(cargo.directory, cargo.assets, command, &parts, entry, link)?;
             native_parts = Some(parts);
             child
         } else {
@@ -424,7 +429,7 @@ fn chrome(session: &Session, address: &str) -> Result<Child> {
         .arg(format!("{address}/"))
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .spawn()?)
+        .start()?)
 }
 
 struct Running(Child);
@@ -444,7 +449,7 @@ impl Drop for AgentGame {
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
-                .status();
+                .run();
             if sent.is_ok_and(|status| status.success()) {
                 let started = std::time::Instant::now();
                 while started.elapsed() < Duration::from_secs(3)
@@ -461,14 +466,14 @@ fn native_two_part(
     assets: &catalog::Assets,
     command: &GameCommand,
     parts: &mac_reload::MacParts,
-    entry_out: &Path,
+    (entry_out, resume): (&Path, Option<&Path>),
     link: Option<&crate::dev_link::Listener>,
 ) -> Result<Child> {
     let mut launch = Command::new(&parts.host);
-    launch
-        .args(&command.game_args)
-        .current_dir(directory)
-        .env("THRUM_DEV_GAME_DYLIB", &parts.game_dylib);
+    launch.args(&command.game_args).current_dir(directory);
+    if let Some(library) = &parts.game_dylib {
+        launch.env("THRUM_DEV_GAME_DYLIB", library);
+    }
     assets.apply(&mut launch);
     if let Some(link) = link {
         launch
@@ -476,13 +481,16 @@ fn native_two_part(
             .arg(link.address()?.to_string());
     }
     launch.arg("--thrum-entry-out").arg(entry_out);
+    if let Some(resume) = resume {
+        launch.arg("--thrum-entry-in").arg(resume);
+    }
     if command.mcp {
         launch
             .env("THRUM_BACKGROUND", "1")
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null());
     }
-    Ok(launch.spawn()?)
+    Ok(launch.start()?)
 }
 
 impl Drop for Running {
@@ -553,7 +561,7 @@ fn native(
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null());
     }
-    Ok(launch.spawn()?)
+    Ok(launch.start()?)
 }
 
 struct Edits {
@@ -679,7 +687,9 @@ fn reload(
 }
 
 fn development(cargo: &Cargo<'_>, command: &GameCommand) -> bool {
-    cargo.legacy.is_none()
+    // One of the repository's own examples on a device is a plain build, which nothing here talks to.
+    let example_on_ios = cargo.legacy.is_some() && command.mode == Mode::Ios;
+    !example_on_ios
         && command.mode != Mode::Shot
         && !command
             .game_args
@@ -771,7 +781,9 @@ fn game_binary(
         build.args(["--bin", name]);
         "bin"
     };
-    if live_web {
+    // A program whose saves reach it reads its content from the game's folder.
+    let live = live_web || dev && edition.is_some() && mac_reload::is_whole(cargo);
+    if live {
         crate::rules::warm::dev_inputs(
             cargo,
             &mut build,
@@ -802,7 +814,7 @@ fn game_binary(
             build.args(["-C", "debuginfo=none", "-C", "strip=debuginfo"]);
         }
     }
-    if !live_web {
+    if !live {
         let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
             .into_iter()
             .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
@@ -851,3 +863,6 @@ fn game_binary(
     path.map(|file| (PathBuf::from(file), crate::rules::warm::units(&artifacts)))
         .ok_or_else(|| "Cargo did not report the game executable's path".into())
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests;
