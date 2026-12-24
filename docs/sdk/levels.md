@@ -399,7 +399,8 @@ fn ride(
 ```
 
 A platform that rises into a character's foot, by no more than half the character's height, lifts it onto its
-top, even where the rule forgets to add the motion or runs before the platform's. Two characters in each other's
+top, even where the rule forgets to add the motion or runs before the platform's. A low platform that slides into a
+foot from the side picks the character up in the same way. Two characters in each other's
 way rise together, and only the level holds one down.
 
 ## Find things near a point
