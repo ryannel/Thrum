@@ -27,5 +27,9 @@ fn escape_stops_the_guards_and_offers_the_players_options() {
     };
     let before = stand(&game);
     game.step_for(seconds(2)).unwrap();
-    assert_eq!(stand(&game), before, "nobody walks while the player chooses");
+    assert_eq!(
+        stand(&game),
+        before,
+        "nobody walks while the player chooses"
+    );
 }
