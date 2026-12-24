@@ -1,4 +1,7 @@
+# The one place that names the compiler: this repository, its scripts and every game `thrum new` makes read it.
+# Move it with `./dev compiler <version>`, never by hand, and never to a channel such as `stable`, which changes
+# under a running build whenever rustup looks.
 [toolchain]
-channel = "stable"
+channel = "1.100.1"
 profile = "minimal"
 components = ["clippy", "rustfmt"]

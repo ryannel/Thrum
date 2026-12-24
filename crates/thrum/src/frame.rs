@@ -1,6 +1,7 @@
 pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
+pub(crate) mod cloth;
 pub(crate) mod draw3d;
 pub(crate) mod figure;
 pub(crate) mod held;
@@ -496,6 +497,10 @@ pub struct Need {
 pub(crate) enum NeedKind {
     Phase,
     Resource,
+    /// The records a frame function reads.
+    Content,
+    /// The action map a frame function reads, and the input context it works in.
+    Actions(Option<InputContext>),
     /// The events a frame function reads, which some rule has to send.
     Event,
     /// The offers a frame function shows, which some rule has to open.
@@ -779,6 +784,10 @@ impl<P: crate::PhaseType> FrameArgument for crate::Phase<'_, P> {
 impl<T: crate::ContentType> FrameArgument for crate::Content<'_, T> {
     type Scratch = ();
     type Item<'a> = crate::Content<'a, T>;
+
+    fn needs(needs: &mut Vec<Need>) {
+        needs.push(Need::of::<T>(NeedKind::Content));
+    }
 
     fn item<'a>(
         (): &'a mut (),

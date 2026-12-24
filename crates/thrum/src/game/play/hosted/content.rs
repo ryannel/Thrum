@@ -22,6 +22,8 @@ pub(super) fn ready(
     assets: &crate::game::assets::Assets,
 ) -> crate::Result<()> {
     assets.verify(game)?;
+    // First, so that the recording that begins here knows of it.
+    game.screen.tool_hold = prior.screen.tool_hold;
     game.retain_inputs()?;
     // A structural fallback starts a new scene. Preserve the agent's pause
     // using the same recorded pause commit as an initial MCP start.
@@ -92,6 +94,7 @@ pub(super) fn replace(
     next.screen.tool_hold = current.screen.tool_hold;
     next.screen.input.aims.carry_on(&current.screen.input.aims);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
+    next.screen.input.device = current.screen.input.device;
     next.storage.carry_on(&mut current.storage);
     next.carry_choices(current);
     #[cfg(feature = "multiplayer")]
@@ -173,7 +176,7 @@ pub(super) fn install(
     }
     replace(&mut source.game.borrow_mut(), next, &source.assets.catalog);
     if let Some(solids) = &mut source.solids {
-        *solids = solids.reloaded(&source.game.borrow_mut(), capacity);
+        **solids = solids.reloaded(&source.game.borrow_mut(), capacity);
     }
     let retained = source.retained.get_mut().emptied();
     source.retained = RefCell::new(retained);

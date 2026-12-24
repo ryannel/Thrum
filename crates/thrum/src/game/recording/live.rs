@@ -36,6 +36,7 @@ struct Mark {
     tick: u64,
     digest: u64,
     observations: usize,
+    tool_hold: Option<bool>,
     pending: Vec<super::super::screen_events::Observation>,
 }
 
@@ -112,6 +113,7 @@ impl TestGame {
             tick,
             digest,
             observations: live.observations,
+            tool_hold: self.screen.tool_hold,
             // These observations belong to the approach. The next commit
             // will take them, so retain the bounded pending prefix only.
             pending: self.screen_events.clone(),
@@ -127,6 +129,7 @@ impl TestGame {
             tick,
             digest,
             observations,
+            tool_hold,
             ..
         } = self
             .trace_live
@@ -148,6 +151,7 @@ impl TestGame {
             .filter(|&ticks| ticks <= limit)
             .ok_or_else(|| Error::invalid("rewind", "the mark is outside the rewind window"))?;
         self.rewind(span)?;
+        self.screen.tool_hold = tool_hold;
         if let Some(link) = &mut self.dev_link {
             link.actions.clear();
             link.pending_actions.clear();
@@ -214,6 +218,7 @@ impl TestGame {
                 image: Some(handoff.image),
                 ended_at_reload: false,
                 initial_digest: self.digest(),
+                tool_hold: self.screen.tool_hold,
                 ticks: Vec::new(),
                 cut_off: false,
             })

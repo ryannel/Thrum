@@ -26,14 +26,33 @@ error[E0425]: cannot find value `CRAET` in module `art::props`
 
 ## Place and size
 
-A model stands on its entity's `Transform3d` by the origin of its own file, and faces `-z` if its
-author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can do:
+A model stands on its entity's `Transform3d` by the origin of its own file. Ahead is `-z`, for an entity and
+for the file of its model, so `Transform3d::facing`, a child's place and a held gun all agree on where the
+front is. The tool never turns a file, and many face the other way: glTF gives a model's front as `+z`, which
+is what Blender's exporter writes for a model that faces you in the front view. Such a model shows its back.
+Turn it where you name it, and rules need never know:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn duck() -> Model {
+    Model::new(art::DUCK).turned_y(Angle::degrees(180))
+}
+```
+
+A [`Figure`](figures.md) needs no turn: it finds the front of its file by the way the feet go. The turn is the
+model's alone, so its `.collider()` and its solid in a level turn with it and the entity's own axes do not.
+
+Everything a [shape](scenes3d.md) can do, a model can do:
 
 | Call | What it does |
 | --- | --- |
 | `.standing()` | Puts the entity at the middle of the model's foot, wherever its file's origin is. |
 | `.height(1.8)` | Grows or shrinks the whole model until it is that many metres tall. |
-| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth. |
+| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth, along its file's own axes. |
+| `.turned_y(angle)` | Turns it on its entity, for a file that faces another way than `-z`. |
 | `.material(..)` | Paints the whole model in one material. Its relief and its cut-outs stay. |
 | `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
 | `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
@@ -203,7 +222,40 @@ props/fox: vertex colours are ignored; bake them into the base colour texture
 A file that cannot be read is refused with [T0619](errors.md), which names it and says what to do. A game
 that runs already keeps the last model that could be read. A name with no file, or a clip of another model, is
 [T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
-the tool's output, and the model stands at rest.
+the tool's output, and the model stands at rest. So is a clip on a plain shape such as `Model::cuboid`, which
+has none. A test game says both in its screen's `diagnostics`.
 
-Every model under `assets/` is loaded when the game starts, whether a scene shows it or not. A game with
-no models in `assets/` carries none of the code that draws them.
+## When a model is loaded
+
+A scene holds the models it shows, and gives their memory back when the game goes on to a scene that does
+not show them. The engine finds most of them itself:
+
+- what stands in the scene as it begins, as an entity or a piece of the level;
+- what a prefab shows. A rule may spawn one at any time, so every scene holds it, until a scene names its
+  model as below and has it to itself;
+- what the scene has shown before, when the game comes back to it.
+
+Name any other model that a rule shows later:
+
+```rust,no_run
+use thrum::prelude::*;
+# mod art { pub mod props { use thrum::ModelAsset; pub const BOSS: ModelAsset = ModelAsset::new("props/boss", [-1.0, 0.0, -1.0], [1.0, 2.0, 1.0]); } }
+
+fn cave(scene: &mut Scene) {
+    scene.models([art::props::BOSS]);
+}
+```
+
+A model that nobody named still loads when it is first shown. It is missing until it has, and the tool's
+output names it once.
+
+The game waits for its scene's models before the first tick. A wait too long to miss is covered with the
+game's name and a bar in the colours of its [theme](interface.md). Once the scene runs, the models of the
+scenes that may follow are fetched behind it: the scene described next in `Game::scene` order, those its
+screen `accepts`, and any that the game has gone to from it before. Name what those scenes show, and going
+there needs no wait. A match goes on under the cover, since its other players do not wait.
+
+A page fetches every model's file while it loads, and holds on the graphics device only what its scene
+needs.
+
+A game with no models in `assets/` carries none of the code that draws them.

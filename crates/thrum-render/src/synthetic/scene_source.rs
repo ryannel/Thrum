@@ -3,7 +3,9 @@
 
 use super::air_shadow;
 use crate::atmosphere::overlay::{self, Lighting};
-use crate::capabilities::{AmbientOcclusionMethod, ShadowSelection, SunShadowMethod};
+use crate::capabilities::{
+    AmbientOcclusionMethod, LampShadowMethod, ShadowSelection, SunShadowMethod,
+};
 use crate::shaders::wgsl;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -92,7 +94,7 @@ pub(super) fn prepare(
         shadows: shadowed,
         mapped_sun,
         sun: selection.sun,
-        traced_lamps: selection.lamps,
+        lamps: selection.lamps,
         soft_sun,
         occlusion,
         bounce,
@@ -133,7 +135,7 @@ fn traced(
                 ),
             );
         } else {
-            source.replace_range(start..end, &format!("{hard}\nfn sun_visibility(input: VertexOutput, receiver: ShadowReceiver) -> f32 {{ return hard_sun_visibility(input, receiver); }}\n"));
+            source.replace_range(start..end, &format!("{hard}\nconst SUN_SEARCH_HAS_SLOPES: bool = false;\nfn sun_visibility(input: VertexOutput, receiver: ShadowReceiver) -> f32 {{ return hard_sun_visibility(input, receiver); }}\n"));
         }
         source = source.replace(
             "dpdx(input.world_position),\n        dpdy(input.world_position),normalize(input.normal)",
@@ -148,23 +150,8 @@ fn traced(
             "output.shadow_surface = shadow_tangent_surface(model, local, output.normal);\n    output.uv = vertex.b.zw;",
         );
     }
-    if selection.lamps {
-        source = source
-            .replace(
-                "        let irradiance = local_irradiance(source,displacement,distance_squared);",
-                "        let arrives = local_irradiance(source,displacement,distance_squared);
-        let irradiance = arrives*lamp_seen(cluster_indices[head.offset+i],world_position,geometric_normal,arrives);",
-            )
-            .replace(
-                "n: vec3<f32>, v: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>)",
-                "n: vec3<f32>, v: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>, geometric_normal: vec3<f32>)",
-            )
-            .replace(
-                "n,v,input.world_position,input.position)",
-                "n,v,input.world_position,input.position,normalize(input.normal))",
-            );
-        source.push_str(wgsl!("synthetic/raytrace/lamp_map.wgsl"));
-        source.push_str(wgsl!("synthetic/raytrace/lamps.wgsl"));
+    if let Some(method) = selection.lamps {
+        source = lamp_shadowed(&source, method);
     }
     if sun {
         source = format!(
@@ -173,6 +160,37 @@ fn traced(
         );
     }
     source
+}
+
+/// Ask the lamps' maps how much of each lamp's light arrives.
+fn lamp_shadowed(source: &str, method: LampShadowMethod) -> String {
+    let mut shadowed = source.to_owned();
+    for (from, to) in [
+        (
+            "        let irradiance = local_irradiance(source,displacement,distance_squared);",
+            "        let arrives = local_irradiance(source,displacement,distance_squared);
+        let irradiance = arrives*lamp_seen(cluster_indices[head.offset+i],world_position,geometric_normal,arrives);",
+        ),
+        (
+            "n: vec3<f32>, v: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>)",
+            "n: vec3<f32>, v: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>, geometric_normal: vec3<f32>)",
+        ),
+        (
+            "n,v,input.world_position,input.position)",
+            "n,v,input.world_position,input.position,normalize(input.normal))",
+        ),
+    ] {
+        // Lamps that shine through walls look plausible, so a lookup that no longer fits is an error.
+        assert!(shadowed.contains(from), "the lamp loop has no place for `{to}`");
+        shadowed = shadowed.replace(from, to);
+    }
+    shadowed.push_str(wgsl!("synthetic/lamp_shadows/map.wgsl"));
+    shadowed.push_str(wgsl!("synthetic/lamp_shadows/seen.wgsl"));
+    shadowed.push_str(match method {
+        LampShadowMethod::Traced => wgsl!("synthetic/lamp_shadows/seen_image.wgsl"),
+        LampShadowMethod::Drawn => wgsl!("synthetic/lamp_shadows/seen_buffer.wgsl"),
+    });
+    shadowed
 }
 
 /// Both main and secondary views consume the provider's selected mapping layout.
@@ -198,8 +216,14 @@ fn apply_providers(source: String, cloud: bool, shadowed: SunShadows) -> String 
     if !cloud {
         return source;
     }
+    let direct = "sun_irradiance(input.world_position)*sun_factor";
+    // Ground that clouds do not shade looks plausible, so a line that no longer fits is an error.
+    assert!(
+        source.contains(direct),
+        "the light step has no place for the clouds' shade"
+    );
     let shaded = source.replace(
-        "sun_irradiance(input.world_position)*sun_factor",
+        direct,
         "sun_irradiance(input.world_position)*sun_factor*cloud_factor(input.world_position)",
     );
     format!("{shaded}\n{}", crate::atmosphere::CLOUD_SHADER_SOURCE)
@@ -476,15 +500,14 @@ fn compose_probes(mut source: String, has_environment: bool) -> String {
         );
         source = surf_parts.join(surf_replacement);
 
-        let unocc_marker = "diffuse+ao*environment*ess";
-        let unocc_replacement = "diffuse+ao*(environment_open_sky*environment)*ess";
-        let unocc_parts: Vec<&str> = source.split(unocc_marker).collect();
-        assert_eq!(
-            unocc_parts.len(),
-            surf_count,
+        // Both the whole of the reflection and what contact leaves of it, or a room has no
+        // contact shade.
+        let reflections: Vec<&str> = source.split("*environment*ess").collect();
+        assert!(
+            reflections.len() >= surf_count,
             "probe composition must scale every environment reflection site"
         );
-        source = unocc_parts.join(unocc_replacement);
+        source = reflections.join("*(environment_open_sky*environment)*ess");
     }
     source
 }
@@ -638,7 +661,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
         variant.shadows,
         ShadowSelection {
             sun: variant.sun,
-            lamps: variant.traced_lamps,
+            lamps: variant.lamps,
             ..ShadowSelection::default()
         },
         variant.soft_sun,
@@ -876,7 +899,7 @@ mod ambient_occlusion_selection {
                 shadows: SunShadows::Disabled,
                 mapped_sun: MappedSunFilter::WideGather,
                 sun: SunShadowMethod::Maps,
-                traced_lamps: false,
+                lamps: None,
                 soft_sun: false,
                 occlusion: None,
                 bounce: false,
@@ -957,7 +980,7 @@ mod ambient_occlusion_selection {
                     shadows: SunShadows::Enabled,
                     mapped_sun: MappedSunFilter::WideGather,
                     sun: SunShadowMethod::Maps,
-                    traced_lamps: false,
+                    lamps: None,
                     soft_sun: false,
                     occlusion,
                     bounce: occlusion.is_some(),
@@ -965,7 +988,8 @@ mod ambient_occlusion_selection {
                     translucent: false,
                     reflections: false,
                 });
-                let expected_sites = if occlusion.is_some() { 2 } else { 1 };
+                // With occlusion, the light contact leaves is dimmed as the whole of it is.
+                let expected_sites = if occlusion.is_some() { 3 } else { 1 };
                 assert_eq!(
                     source.matches("environment_open_sky*environment").count(),
                     expected_sites,

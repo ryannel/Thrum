@@ -4,6 +4,10 @@
 pub struct Config {
     /// Prefix of every standard-error diagnostic, for example the binary name.
     pub name: &'static str,
+    /// What the program takes after its name. The window's runners and [`crate::sky::run`] refuse
+    /// anything else before they open anything, and print this for `--help`. `None` leaves the
+    /// arguments to a program that has read them all itself.
+    pub arguments: Option<&'static [crate::arguments::Argument]>,
     /// Environment variable bounding the run's presented frames (at most 100 000). When it is
     /// unset, [`crate::run`] presents 600 frames and [`crate::run_until_closed`] runs until the
     /// window closes.
@@ -39,11 +43,12 @@ pub struct Config {
 impl Config {
     /// Text for a game called `name` (the diagnostic prefix, usually the binary name) whose
     /// window and panel are titled `title`: a 1600×900 window, `THRUM_FRAMES` to bound a
-    /// scripted run and a render thread named `thrum-render`. Change any field afterwards.
+    /// scripted run, no arguments and a render thread named `thrum-render`. Change any field afterwards.
     #[must_use]
     pub const fn new(name: &'static str, title: &'static str) -> Self {
         Self {
             name,
+            arguments: Some(&[]),
             frames_variable: "THRUM_FRAMES",
             window_title: title,
             title,

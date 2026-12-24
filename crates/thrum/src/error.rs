@@ -100,6 +100,9 @@ impl Error {
     pub(crate) fn why(&self) -> String {
         let (Self::Invalid { object, cause } | Self::Refused(Diagnostic { object, cause, .. })) =
             self;
+        if object.is_empty() {
+            return cause.clone();
+        }
         format!("{object}: {cause}")
     }
 
@@ -183,7 +186,7 @@ pub(crate) fn unknown_name<'a>(
     )
 }
 
-fn edit_distance(left: &str, right: &str) -> usize {
+pub(crate) fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
     let mut row: Vec<usize> = (0..=right.len()).collect();
     for (index, a) in left.chars().enumerate() {

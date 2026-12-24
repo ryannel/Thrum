@@ -61,10 +61,11 @@ fn order(parts: impl Iterator<Item = GivesWay>) -> Order {
     let parts: Vec<_> = parts
         .map(|part| match part {
             GivesWay::Size => Part::Size,
+            GivesWay::Outdoors => Part::Effects,
             GivesWay::Air => Part::Air,
             GivesWay::LampShadows => Part::LampShadows,
             GivesWay::Contact => Part::Contact,
-            GivesWay::Particles => Part::Effects,
+            GivesWay::Particles => Part::Particles,
             GivesWay::Reflections => Part::Reflections,
         })
         .collect();
@@ -81,8 +82,16 @@ mod tests {
             Look::standard().drawn(),
             Drawn {
                 sampling: Sampling::Governed,
-                // Every part, in the engine's own order.
-                gives_way: Order::STANDARD,
+                // The engine's own order, with the clouds nearer the front.
+                gives_way: Order::new(&[
+                    Part::Size,
+                    Part::Effects,
+                    Part::Air,
+                    Part::LampShadows,
+                    Part::Contact,
+                    Part::Particles,
+                    Part::Reflections,
+                ]),
                 camera_chain: Drawn::standard().camera_chain.with_eye(),
                 ..Drawn::standard()
             }

@@ -11,10 +11,10 @@ type SceneCell<T> = std::rc::Rc<RefCell<T>>;
 #[cfg(not(target_arch = "wasm32"))]
 type SceneCell<T> = Arc<Mutex<T>>;
 
-pub(super) struct SceneState<T>(SceneCell<T>);
+pub(in crate::game::play) struct SceneState<T>(SceneCell<T>);
 
 impl<T> SceneState<T> {
-    pub(super) fn new(value: T) -> Self {
+    pub(in crate::game::play) fn new(value: T) -> Self {
         Self(SceneCell::new(value.into()))
     }
 

@@ -885,6 +885,8 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     visual_owner: Arc<()>,
     contribution: Option<Box<dyn SceneContribution>>,
     contribution_error: Option<String>,
+    /// Which contribution refused the scene's rays, and why.
+    ray_refusal: Option<Arc<str>>,
     #[cfg(target_arch = "wasm32")]
     pending_receiver: Option<governor::PendingReceiver>,
     repreparation: governor::Repreparation,
@@ -1096,9 +1098,29 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             }
             Ok(None) => self.contribution = Some(contribution),
             Err(error) => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if self.prepared.traces()
+                    && self
+                        .retry_without_rays(contribution.as_mut(), &error)
+                        .is_ok()
+                {
+                    self.contribution = Some(contribution);
+                    if let Some(governor) = &mut self.governor {
+                        governor.refresh();
+                    }
+                    return;
+                }
                 self.record_contribution_error(&error);
             }
         }
+    }
+
+    /// Whether the attached contribution had to be prepared without the scene's rays.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn refuses_rays(&self) -> bool {
+        self.contribution.is_some()
+            && self.prepared.ray_structure_selection()
+                == crate::capabilities::RayStructureSelection::UnsupportedContribution
     }
 
     fn record_contribution_error(&mut self, error: &FrameError) {
@@ -1323,6 +1345,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         scene.view = initial_frame.view;
         let (gpu, presenter) = preparation::prepare_3d_transition(
             scene.ray_admission(capabilities),
+            |error| capabilities.rays_failed(error),
             async |selection| {
                 preparation::validate_attempt(capabilities, selection, async || {
                     let mut gpu = preparation::prepare_scene(
@@ -1585,6 +1608,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             visual_owner: Arc::new(()),
             contribution: None,
             contribution_error: None,
+            ray_refusal: None,
             #[cfg(target_arch = "wasm32")]
             pending_receiver: None,
             repreparation: governor::Repreparation::Ready,
@@ -1647,7 +1671,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             owner: Arc::clone(&self.visual_owner),
             creations: self.creations.detach(),
             kind: self.scene_kind(),
-            supports_candidates: preparation::supports_candidates(self.contribution.as_deref()),
+            refuses_rays: self.refuses_rays(),
         }
     }
 

@@ -312,6 +312,18 @@ pub trait SceneType: Data {
             "this scene cannot be read from RON",
         ))
     }
+
+    /// The fields an authored value has.
+    ///
+    /// ```
+    /// use thrum::{Scene, SceneType};
+    /// #[derive(Scene, Default)] struct Play;
+    /// assert!(Play::__fields().is_empty());
+    /// ```
+    #[doc(hidden)]
+    fn __fields() -> Vec<crate::__derive::AuthoredField> {
+        Vec::new()
+    }
 }
 
 /// Canonical writer passed to a game-data derive.

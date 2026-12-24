@@ -1,4 +1,5 @@
 mod check;
+pub(crate) mod layers;
 mod literals;
 pub(crate) mod package;
 pub(crate) mod probe;
@@ -91,17 +92,32 @@ impl Cargo<'_> {
     }
 }
 
-pub(crate) fn compiler(explicit: Option<std::ffi::OsString>) -> std::ffi::OsString {
+/// The compiler of the game in `directory`: the one its `rust-toolchain.toml` names, which rustup
+/// downloads when it is missing, saying so. Without rustup it is the `rustc` on PATH.
+pub(crate) fn compiler(
+    explicit: Option<std::ffi::OsString>,
+    directory: &Path,
+) -> Result<std::ffi::OsString> {
     if let Some(compiler) = explicit {
-        return compiler;
+        return Ok(compiler);
     }
-    Command::new("rustup")
-        .args(["which", "--toolchain", "stable", "rustc"])
+    let Ok(found) = Command::new("rustup")
+        .args(["which", "rustc"])
+        .current_dir(directory)
+        .stderr(std::process::Stdio::inherit())
         .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .and_then(|output| String::from_utf8(output.stdout).ok())
-        .map_or_else(|| "rustc".into(), |path| path.trim().into())
+    else {
+        return Ok("rustc".into());
+    };
+    if !found.status.success() {
+        return Err(crate::refusal::Refusal::new(
+            "missing-tool",
+            "rustup has no compiler for this game; it says why above. rust-toolchain.toml names the one this engine \
+             was tested with. Install it with rustup toolchain install",
+        )
+        .into());
+    }
+    Ok(String::from_utf8(found.stdout)?.trim().into())
 }
 
 impl Cargo<'_> {
@@ -196,6 +212,14 @@ fn build_probe(
     probe::build(cargo, target, &probe_dir, inputs, &probe::Program::rules())
 }
 
+/// The name a checked game gives itself and its interface's colours, for a page that shows them
+/// before the game runs.
+pub(crate) fn face(cargo: &Cargo<'_>, output: &Path) -> Result<Value> {
+    let probe = build_probe(cargo, output, None)?;
+    let (face, _) = probe::run(cargo, &probe, Some("face"))?;
+    Ok(serde_json::from_str(&face)?)
+}
+
 fn validate_probe(
     cargo: &Cargo<'_>,
     probe: &Path,
@@ -203,7 +227,7 @@ fn validate_probe(
     digest: &str,
 ) -> Result<Vec<String>> {
     let root = Path::new(text(target(cargo.game)?, "src_path")?);
-    let (result, _) = probe::run(cargo, probe, false)?;
+    let (result, _) = probe::run(cargo, probe, None)?;
     let (declared, compiled) = result.trim_end().split_once('\n').unwrap_or((&result, ""));
     if declared != expected {
         return Err(format!("{}: checked rules need a matching rules module declaration. Add .add(rules_module!({expected})).", root.display()).into());
@@ -213,7 +237,9 @@ fn validate_probe(
             "checked rules do not match the compiled digest. Run thrum check again.".into(),
         );
     }
-    probe::run(cargo, probe, true).map(|(_, notes)| notes)
+    let (_, mut notes) = probe::run(cargo, probe, Some("validate"))?;
+    notes.extend(layers::notes(cargo)?);
+    Ok(notes)
 }
 
 fn validate_package(package: &Value) -> Result<()> {

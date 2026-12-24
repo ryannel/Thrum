@@ -432,6 +432,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     exposure: self.prepared.fallback_exposure(),
                 },
             )?;
+            let contribution_prepared = staged.contribution.is_some();
             if !self.commit_3d_transition(staged, current) {
                 return Ok(false);
             }
@@ -442,6 +443,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             self.presenter_generation += 1;
             self.visual_owner = Arc::new(());
             self.reset_replacement_history();
+            if !contribution_prepared {
+                self.rebuild_contribution();
+            }
             return Ok(true);
         }
         let view = if self.scene_kind() == super::SceneKind::ThreeD {

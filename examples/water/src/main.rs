@@ -1,4 +1,6 @@
 //! Water example on the engine's normal window and controls.
+#[cfg(not(target_arch = "wasm32"))]
+use thrum_app::arguments::{self, Argument};
 use water_scene::settings::Settings;
 #[cfg(target_arch = "wasm32")]
 mod ridge_crossing;
@@ -17,37 +19,7 @@ fn main() {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|arg| arg == "--prepare-rivers")
-    {
-        let path = std::env::args_os().nth(2).expect("river output directory");
-        prepare_river_files(
-            water_scene::river::prepare_files(std::path::Path::new(&path)).map(Vec::from),
-        );
-        return;
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|arg| arg == "--prepare-fall-river")
-    {
-        let path = std::env::args_os().nth(2).expect("fall output directory");
-        prepare_river_files(
-            water_scene::river::prepare_fall_file(std::path::Path::new(&path)).map(|key| vec![key]),
-        );
-        return;
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|arg| arg == "--prepare-alder")
-    {
-        let path = std::env::args_os().nth(2).expect("Alder output directory");
-        prepare_river_files(
-            water_scene::river::prepare_alder_file(std::path::Path::new(&path))
-                .map(|key| vec![key]),
-        );
+    if prepare_rivers() {
         return;
     }
     #[cfg(target_arch = "wasm32")]
@@ -121,7 +93,13 @@ fn launch(settings: Settings) {
     let clouds_enabled = clouds_enabled();
     let draw_float = draw_float(settings);
     run_water(
+        #[cfg(target_arch = "wasm32")]
         thrum_app::Config::new("water-scene", "Thrum water"),
+        #[cfg(not(target_arch = "wasm32"))]
+        thrum_app::Config {
+            arguments: Some(ARGUMENTS),
+            ..thrum_app::Config::new("water-scene", "Thrum water")
+        },
         move || {
             if let Some(take) = passage {
                 if weather.is_some() || !matches!(settings, Settings::OpenSea) {
@@ -483,6 +461,46 @@ fn draw_float(settings: Settings) -> bool {
             .trim_start_matches('?')
             .split('&')
             .any(|parameter| parameter == "body-markers=off"))
+}
+
+/// What solves a river ahead of time, in place of opening the scene.
+#[cfg(not(target_arch = "wasm32"))]
+const ARGUMENTS: &[Argument] = &[
+    Argument {
+        name: "--prepare-rivers",
+        value: "<folder>",
+        says: "Solve both island rivers into this folder and print their keys. Opens no window.",
+    },
+    Argument {
+        name: "--prepare-fall-river",
+        value: "<folder>",
+        says: "Solve the waterfall's river into this folder and print its key. Opens no window.",
+    },
+    Argument {
+        name: "--prepare-alder",
+        value: "<folder>",
+        says: "Solve the Alder valley's river into this folder and print its key. Opens no window.",
+    },
+];
+
+/// Solve the river that the program was started for, if it was. The scene's own runner refuses
+/// what is no argument of this program.
+#[cfg(not(target_arch = "wasm32"))]
+fn prepare_rivers() -> bool {
+    let given = std::env::args_os().skip(1);
+    let read = arguments::read("water-scene", ARGUMENTS, &[], given);
+    let Some((name, folder)) = read.ok().and_then(|given| given.into_iter().next()) else {
+        return false;
+    };
+    let folder = std::path::Path::new(&folder);
+    prepare_river_files(match name {
+        "--prepare-rivers" => water_scene::river::prepare_files(folder).map(Vec::from),
+        "--prepare-fall-river" => {
+            water_scene::river::prepare_fall_file(folder).map(|key| vec![key])
+        }
+        _ => water_scene::river::prepare_alder_file(folder).map(|key| vec![key]),
+    });
+    true
 }
 
 #[cfg(not(target_arch = "wasm32"))]

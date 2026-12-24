@@ -19,6 +19,9 @@ workspace = true
 [dependencies]
 glam = { version = "0.33.12", default-features = false, features = ["std"] }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
+thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+thrum-deformables = { version = "=0.1.0", path = "../thrum-deformables" }
+thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 
 [dev-dependencies]
 serde = { version = "1.0.228", features = ["derive"] }

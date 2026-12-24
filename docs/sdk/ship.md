@@ -58,6 +58,14 @@ python3 -m http.server 8000 --bind 127.0.0.1
 and open `http://localhost:8000/`. A game with sound starts it at the player's first key or tap, as browsers
 require.
 
+While the page fetches the game it shows the game's name, from `Game::new`, and a bar, in the panel, ink
+and accent colours of its [theme](interface.md). When it cannot go on it says why in the same place: the
+browser has no WebGPU, the address is not HTTPS, or a file of the folder is missing.
+
+Serve the folder compressed. The program, `game_bg.wasm`, is several megabytes, six for a 2D game and ten for
+a 3D one, and gzip or brotli make it less than half of that. Many hosts do so by themselves, and the
+export's last line says what to ask of one that does not and how to see whether it works.
+
 ## The Xcode project
 
 The project builds and runs as exported, with no edit. To run it on the simulator from the terminal:

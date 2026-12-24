@@ -29,8 +29,8 @@ use crate::{
         AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
         CameraChainRequest, CameraChainSelection, CameraEffects, DeviceCapabilities,
         GlobalIlluminationFallback, GlobalIlluminationMethod, GlobalIlluminationRequest,
-        GlobalIlluminationSelection, HardwareFeature, HardwareRequest, RayStructureSelection,
-        Recipe, ReflectionsRequest, ReflectionsSelection, ShadowSelection,
+        GlobalIlluminationSelection, HardwareFeature, HardwareRequest, LampShadowMethod,
+        RayStructureSelection, Recipe, ReflectionsRequest, ReflectionsSelection, ShadowSelection,
     },
     error::RenderError,
     governor::Order,
@@ -86,7 +86,7 @@ pub struct Look {
     pub global_illumination: GlobalIlluminationRequest,
     /// Reflections of what the camera sees in smooth surfaces.
     pub reflections: ReflectionsRequest,
-    /// Shadows of local lights. Without hardware rays a light shines through what is in its way.
+    /// Shadows of local lights: traced where the device has hardware rays, drawn elsewhere.
     pub lamp_shadows: bool,
     /// Camera stages to prepare, such as bloom.
     pub camera_chain: CameraChainRequest,
@@ -103,6 +103,9 @@ pub struct Look {
     /// Linear colour of the land the sky sees below the horizon, which lights the scene from
     /// below. `None` keeps the planet's 10% grey.
     pub ground: Option<[f32; 3]>,
+    /// How many times as bright as it is the daylit sky is drawn, from 1 to 4. It lights the scene
+    /// as it is.
+    pub sky_brightness: f32,
 }
 
 impl Default for Look {
@@ -118,6 +121,9 @@ pub const EARTH: [f32; 3] = [0.16, 0.15, 0.11];
 const REACH_M: f32 = 2.0;
 /// Bloom mixed into the standard picture: a glow beside a highlight, not a haze.
 const BLOOM: f32 = 0.05;
+/// Sunlit grass and a clear sky as a photograph shows them: materials are named about this many
+/// times as bright as the real ones.
+const SKY_BRIGHTNESS: f32 = 2.0;
 
 /// Rays light the probe volume and trace occlusion where the device has them. They also mark the
 /// Macs whose own recipe rebuilds a smooth picture best.
@@ -149,6 +155,7 @@ impl Look {
             meters_sun_facing: true,
             air: Some(Aerosol::ORDINARY),
             ground: Some(EARTH),
+            sky_brightness: SKY_BRIGHTNESS,
         }
     }
 
@@ -172,6 +179,7 @@ impl Look {
             meters_sun_facing: false,
             air: None,
             ground: None,
+            sky_brightness: 1.0,
         }
     }
 
@@ -260,12 +268,13 @@ impl Look {
         })
     }
 
-    /// Give a frame's atmosphere this look's air and the land below its horizon. A frame that
-    /// already names its air or its land keeps it.
+    /// Give a frame's atmosphere this look's air, the land below its horizon and the brightness of
+    /// its sky. A frame that already names its air or its land keeps it.
     ///
     /// # Errors
-    /// Refuses a ground colour outside 0–1.
+    /// Refuses a ground colour outside 0–1 and a sky brightness outside 1–4.
     pub fn light(&self, frame: AtmosphereFrame) -> Result<AtmosphereFrame, RenderError> {
+        let frame = frame.with_sky_brightness(self.sky_brightness)?;
         let frame = match self.air {
             Some(air) if !frame.variable_aerosol() => frame.with_aerosol(air),
             _ => frame,
@@ -279,7 +288,7 @@ impl Look {
 
 /// What a prepared scene's rendering requests became on its device, with the reason for each
 /// fallback. Prints as one line.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedLook {
     /// The recipe the scene was prepared for.
     pub recipe: Option<Recipe>,
@@ -295,6 +304,8 @@ pub struct ResolvedLook {
     pub shadows: ShadowSelection,
     /// Camera stages prepared.
     pub camera_chain: CameraChainSelection,
+    /// Which effect refused to be prepared in a scene that traces rays, and why.
+    pub refusal: Option<std::sync::Arc<str>>,
 }
 
 /// One part of a look on a device, in words: what was asked, what was chosen and why it differs.
@@ -307,8 +318,11 @@ pub struct LookPart {
     /// What draws it on this device.
     pub chosen: &'static str,
     /// Why the choice is not what was asked for.
-    pub why: Option<&'static str>,
+    pub why: Option<String>,
 }
+
+const NO_IMAGE_LEFT: &str =
+    "the sky, the ground and the water fill every image this device reads in one pass";
 
 fn ray_reason(selection: RayStructureSelection) -> &'static str {
     match selection {
@@ -316,8 +330,12 @@ fn ray_reason(selection: RayStructureSelection) -> &'static str {
         RayStructureSelection::Enabled => "rays are on",
         RayStructureSelection::MissingRayQuery => "this device offers no hardware rays",
         RayStructureSelection::UnsupportedRecipe => "this device's recipe draws without rays",
-        RayStructureSelection::UnsupportedContribution => "something in the scene cannot be traced",
-        RayStructureSelection::PreparationFailed => "the ray structure could not be made",
+        RayStructureSelection::UnsupportedContribution => {
+            "an effect in the scene cannot be drawn beside rays"
+        }
+        RayStructureSelection::PreparationFailed => {
+            "the ray shaders or structure could not be made, and the log says why"
+        }
     }
 }
 
@@ -343,6 +361,16 @@ impl ResolvedLook {
             } else {
                 "follows the daylight"
             }
+        };
+        let ray_reason = |selection| match (&self.refusal, selection) {
+            (
+                Some(refusal),
+                RayStructureSelection::UnsupportedContribution
+                | RayStructureSelection::PreparationFailed,
+            ) => {
+                format!("{}: {refusal}", ray_reason(selection))
+            }
+            _ => ray_reason(selection).to_owned(),
         };
         let bounce = self.global_illumination;
         let lamps = self.shadows;
@@ -381,9 +409,7 @@ impl ResolvedLook {
                 },
                 why: bounce.fallback.map(|reason| match reason {
                     GlobalIlluminationFallback::RayStructure(reason) => ray_reason(reason),
-                    GlobalIlluminationFallback::NoRayProvider => {
-                        "nothing on this device lights the probes"
-                    }
+                    GlobalIlluminationFallback::NoImageLeft => NO_IMAGE_LEFT.to_owned(),
                 }),
             },
             LookPart {
@@ -397,7 +423,10 @@ impl ResolvedLook {
                 } else {
                     OFF
                 },
-                why: None,
+                why: self
+                    .reflections
+                    .gave_way()
+                    .then(|| NO_IMAGE_LEFT.to_owned()),
             },
             LookPart {
                 part: "lamp shadows",
@@ -406,9 +435,13 @@ impl ResolvedLook {
                 } else {
                     OFF
                 },
-                chosen: if lamps.lamps { "traced with rays" } else { OFF },
+                chosen: match lamps.lamps {
+                    Some(LampShadowMethod::Traced) => "traced with rays",
+                    Some(LampShadowMethod::Drawn) => "drawn round each lamp",
+                    None => OFF,
+                },
                 why: if look.lamp_shadows && !lamps.requested_lamps {
-                    Some("the scene holds no lamp")
+                    Some("the scene holds no lamp".to_owned())
                 } else {
                     lamps.fallback.map(ray_reason)
                 },
@@ -456,6 +489,9 @@ impl fmt::Display for ResolvedLook {
         }
         let bounce = self.global_illumination;
         match bounce.method {
+            None if bounce.fallback.is_some() => {
+                write!(f, ", bounced light off ({NO_IMAGE_LEFT})")?;
+            }
             None => f.write_str(", bounced light off")?,
             Some(method) => {
                 f.write_str(match method {
@@ -472,18 +508,26 @@ impl fmt::Display for ResolvedLook {
         } else {
             ", reflections off"
         })?;
+        if self.reflections.gave_way() {
+            write!(f, " ({NO_IMAGE_LEFT})")?;
+        }
         f.write_str(if self.camera_chain.bloom {
             ", bloom on"
         } else {
             ", bloom off"
         })?;
-        if self.shadows.lamps {
-            f.write_str(", lamp shadows traced")?;
+        match self.shadows.lamps {
+            Some(LampShadowMethod::Traced) => f.write_str(", lamp shadows traced")?,
+            Some(LampShadowMethod::Drawn) => f.write_str(", lamp shadows drawn")?,
+            None => {}
         }
-        match self.recipe {
-            Some(recipe) => write!(f, "; {recipe:?} recipe"),
-            None => Ok(()),
+        if let Some(recipe) = self.recipe {
+            write!(f, "; {recipe:?} recipe")?;
         }
+        if let Some(refusal) = &self.refusal {
+            write!(f, "; {refusal}")?;
+        }
+        Ok(())
     }
 }
 
@@ -575,12 +619,13 @@ mod tests {
                 RayStructureSelection::MissingRayQuery,
             ),
             camera_chain: CameraChainSelection::resolve(look.camera_chain),
+            refusal: None,
         };
         assert_eq!(
             resolved.to_string(),
             "reconstruction TAAU, occlusion screen-space, bounced light screen-space (no \
-             probes: RayStructure(MissingRayQuery)), reflections screen-space, bloom on; \
-             Portable recipe"
+             probes: RayStructure(MissingRayQuery)), reflections screen-space, bloom on, lamp \
+             shadows drawn; Portable recipe"
         );
         let parts = resolved.parts(&look);
         let lamps = parts.iter().find(|part| part.part == "lamp shadows");
@@ -589,8 +634,8 @@ mod tests {
             Some(&LookPart {
                 part: "lamp shadows",
                 asked: "traced with rays",
-                chosen: "off",
-                why: Some("this device offers no hardware rays"),
+                chosen: "drawn round each lamp",
+                why: Some("this device offers no hardware rays".to_owned()),
             })
         );
         assert!(
@@ -598,7 +643,21 @@ mod tests {
                 || part.why.is_some()
                 || part.part == "edges")
         );
+        resolved.global_illumination.give_way();
+        resolved.reflections.method = None;
+        for part in ["bounced light", "reflections"] {
+            let parts = resolved.parts(&look);
+            let found = parts.iter().find(|found| found.part == part);
+            let found = found.expect("a part of the look");
+            assert_eq!(found.chosen, "off");
+            assert_eq!(found.why.as_deref(), Some(NO_IMAGE_LEFT));
+            let line = resolved.to_string();
+            assert!(
+                line.contains(&format!("{part} off ({NO_IMAGE_LEFT})")),
+                "{line}"
+            );
+        }
         resolved.global_illumination = GlobalIlluminationSelection::default();
-        assert!(resolved.to_string().contains("bounced light off"));
+        assert!(resolved.to_string().contains("bounced light off,"));
     }
 }

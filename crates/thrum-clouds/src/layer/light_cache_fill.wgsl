@@ -86,7 +86,10 @@ fn fill_light_cache(@builtin(workgroup_id) group: vec3<u32>, @builtin(num_workgr
                     @builtin(local_invocation_index) lane: u32) {
     let job_index = group.x + groups.x * group.y;
     if groups.y == 2u {
-        refresh_visible_light(128u * job_index + lane);
+        // A sparse refresh takes a part of the mailboxes a frame, in turn. The
+        // hash moves a node between them, so every seen node has its turn.
+        let part = u32(light_cache.params.w) * groups.x * 2u;
+        refresh_visible_light(128u * (part + job_index) + lane);
         return;
     }
     if job_index >= light_cache.head.y { return; }

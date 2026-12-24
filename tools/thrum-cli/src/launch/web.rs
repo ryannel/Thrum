@@ -475,6 +475,9 @@ fn respond(
         // final exchange cannot attach the next generation or steal its poll.
         let current = edition.lock().expect("game server edition");
         let (status, update, result) = if generation == Some(current.generation) {
+            if headers.dev_joins {
+                tools.joined();
+            }
             (
                 "200 OK",
                 current.generation_message(),
@@ -588,6 +591,8 @@ struct Headers {
     length: Option<usize>,
     /// The page's own empty dev-link poll (`X-Thrum-Dev: poll`).
     dev_poll: bool,
+    /// The first exchange of a page (`X-Thrum-Page: new`).
+    dev_joins: bool,
 }
 
 fn read_headers(
@@ -599,6 +604,7 @@ fn read_headers(
         local_origin: false,
         length: None,
         dev_poll: false,
+        dev_joins: false,
     };
     let mut line = String::new();
     for _ in 0..96 {
@@ -611,6 +617,8 @@ fn read_headers(
                 headers.local_origin = value.trim() == address;
             } else if name.eq_ignore_ascii_case("x-thrum-dev") {
                 headers.dev_poll = value.trim() == "poll";
+            } else if name.eq_ignore_ascii_case("x-thrum-page") {
+                headers.dev_joins = value.trim() == "new";
             } else if name.eq_ignore_ascii_case("content-length") {
                 headers.length = value
                     .trim()

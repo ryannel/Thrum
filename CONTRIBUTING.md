@@ -1,15 +1,19 @@
 # Contributing to Thrum
 
-Use stable Rust and Python 3.11+. `./dev` (or `./dev.ps1` on PowerShell) picks the stable toolchain.
+Use Rust from [rustup](https://rustup.rs) and Python 3.11+. [rust-toolchain.toml](rust-toolchain.toml) names one exact
+compiler for `./dev` (or `./dev.ps1` on PowerShell), every script and every new game, so none changes by itself.
+`./dev compiler` says which it is and whether the tools agree. `./dev compiler 1.101.0` moves them all: it copies that
+compiler if this computer has it under another name, and else downloads it.
 
 **Run Cargo as `./dev cargo <command>`**, for example `./dev cargo test -p thrum-render`. It has the compiler the checks
 use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout.
 
 **Once, on a clean clone:**
 ```sh
-rustup target add --toolchain stable wasm32-unknown-unknown aarch64-apple-ios-sim x86_64-pc-windows-msvc
+./dev compiler install
+rustup target add wasm32-unknown-unknown aarch64-apple-ios-sim x86_64-pc-windows-msvc
 cargo install --locked cargo-nextest   # requires 0.9.150+
-rustup run stable cargo fetch --locked
+./dev cargo fetch --locked
 ```
 *(`./dev check-mobile-core` also needs `aarch64-apple-ios` and `aarch64-linux-android`; `scripts/check_cross_target.sh` needs `aarch64-apple-ios` and `x86_64-unknown-linux-gnu`.)*
 
@@ -30,9 +34,9 @@ rustup run stable cargo fetch --locked
 
 | When | Command | What it does |
 | --- | --- | --- |
-| While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, runs the guards that read the changed files, and says in one line what it left out |
+| While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, lints them again with the features that hide some of their code, runs their doc tests when the change rewrites documentation or a public item, runs the guards that read the changed files, and says in one line what it left out |
 | Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, the CPU tests and doc tests of the packages the branch changed, and the script suites that read a changed file. The tests of packages that depend on them wait for `./dev slow check-all` |
-| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the reference pictures, the cross-target builds and the browser's sound mix against the Mac's, in one table. Name tiers to run only those; `--continue` runs whatever the table shows as not passed |
+| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the reference pictures, the cross-target builds, the browser's sound mix against the Mac's and a game's page listened to in Chrome, in one table. Name tiers to run only those; `--continue` runs whatever the table shows as not passed |
 
 Run `./dev slow gpu-tests` after changing a shader or GPU code, or `./dev gpu-tests --changed` for the changed packages
 alone, and `./dev pictures` to see what the change did to the picture. Edits to documents alone need `./dev check-docs`. `./dev help` lists every command.

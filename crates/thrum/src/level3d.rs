@@ -949,13 +949,13 @@ impl<'t> Level3d<'t> {
         };
         let mut way = Num::ONE;
         // A view from outside the world has nothing to meet.
-        let _ = self.built.index.each_sweep(
+        let _ = self.built.index.each_approach(
             crate::space3d::ball(from, radius),
             point(to - from),
             u64::MAX,
             |found| {
                 if shows(found.id.piece) {
-                    way = way.min(Contact::from(found.hit).fraction);
+                    way = way.min(Num(found.hit));
                 }
             },
         );

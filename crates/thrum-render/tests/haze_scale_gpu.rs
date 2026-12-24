@@ -1,4 +1,5 @@
 //! Haze scales only the solar part of the lent aerial decode.
+mod low_sun;
 mod overcast;
 use crate::support;
 use crate::world_light_fixture;
@@ -129,6 +130,13 @@ fn sky_overlay_with_sun_path() {
         pollster::block_on(combined_lighting(&gpu));
         pollster::block_on(bed_light(&gpu));
         pollster::block_on(overcast::check(&gpu));
+    }
+}
+
+#[test]
+fn clouds_keep_a_low_sun_exposed_as_an_open_sky_is() {
+    if let Some(gpu) = metal() {
+        pollster::block_on(low_sun::check(&gpu));
     }
 }
 
@@ -276,6 +284,19 @@ fn sun_path(point: vec3<f32>, toward_sun: vec3<f32>) -> SunPathSample {
             );
         }
     }
+    // The standard look beside clouds and water asks the light step for one image too many.
+    let look = thrum_render::look::Look::standard();
+    scene.ambient_occlusion = look.ambient_occlusion;
+    scene.global_illumination = look.global_illumination;
+    scene.reflections = look.reflections;
+    scene.sun_shadows = true;
+    let (mut host, _) =
+        world_light_fixture::prepare_scene(gpu, frame, Some(overlay), None, scene).await;
+    host.capture_pixels().expect("submit the standard look");
+    let drawn = host.resolved_look().to_string();
+    let bounce = "bounced light off (the sky, the ground and the water fill every image";
+    assert!(drawn.contains(bounce), "{drawn}");
+    assert!(drawn.contains("reflections screen-space"), "{drawn}");
 }
 
 fn fill_fog(surface: &thrum_render::contribution::SceneSurface<'_>) {

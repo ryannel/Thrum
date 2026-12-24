@@ -365,9 +365,9 @@ pub(crate) fn with_reflection_gain(source: &str) -> String {
 pub(crate) fn reflection_product(lighting: Lighting) -> &'static str {
     if lighting == Lighting::Clear {
         wgsl!(@reflection_product
-            "    let radiance=decode_sky_light(encoded,atmosphere.sun_lux.w*atmosphere.colour_pre_exposure.rgb);\n")
+            "    let solar=atmosphere.sun_lux.w*atmosphere.colour_brightness.rgb;\n    let radiance=decode_sky_light(encoded,solar*seen_brightness(atmosphere,encoded.rgb/SKY_LUT_GAIN));\n    let light=decode_sky_light(encoded,solar);\n")
     } else {
-        wgsl!(@reflection_product "    let radiance=sample_overlay_reflection(encoded,ray,level,atmosphere.sun_lux.w*atmosphere.colour_pre_exposure.rgb);\n")
+        wgsl!(@reflection_product "    let solar=atmosphere.sun_lux.w*atmosphere.colour_brightness.rgb;\n    let radiance=sample_overlay_reflection(encoded,ray,level,solar*seen_brightness(atmosphere,encoded.rgb/SKY_LUT_GAIN));\n    let light=sample_overlay_reflection(encoded,ray,level,solar);\n")
     }
 }
 
@@ -376,10 +376,10 @@ pub(crate) fn forward_environment(lighting: Lighting, ambient: bool) -> &'static
         (true, false) => wgsl!("synthetic_environment.wgsl"),
         (true, true) => wgsl!(@ambient_environment),
         (false, false) => {
-            wgsl!(@environment_surface "    let environment=sample_overlay_reflection(encoded,ray,level,aerial_frame.sun_lux.w*aerial_frame.colour_pre_exposure.rgb);\n")
+            wgsl!(@environment_surface "    let environment=sample_overlay_reflection(encoded,ray,level,aerial_frame.sun_lux.w*aerial_frame.colour_brightness.rgb*seen_brightness(aerial_frame,encoded.rgb/SKY_LUT_GAIN));\n")
         }
         (false, true) => {
-            wgsl!(@ambient_environment_terms "    let environment=sample_overlay_reflection(encoded,ray,level,aerial_frame.sun_lux.w*aerial_frame.colour_pre_exposure.rgb);\n")
+            wgsl!(@ambient_environment_terms "    let environment=sample_overlay_reflection(encoded,ray,level,aerial_frame.sun_lux.w*aerial_frame.colour_brightness.rgb*seen_brightness(aerial_frame,encoded.rgb/SKY_LUT_GAIN));\n")
         }
     }
 }

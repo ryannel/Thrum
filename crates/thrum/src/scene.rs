@@ -46,6 +46,7 @@ pub(crate) struct SceneNames {
     pub(crate) id: TypeId,
     pub(crate) phase_values: Vec<ValueRef>,
     pub(crate) authored: fn(&str) -> Result<ValueRef>,
+    pub(crate) fields: fn() -> Vec<authored::AuthoredField>,
     pub(crate) schema: u128,
     #[cfg(feature = "dev")]
     pub(crate) shape: fn() -> crate::dev::FieldValue,
@@ -104,6 +105,7 @@ pub(crate) struct Definition {
     pub(crate) accepts: std::collections::BTreeMap<TypeId, &'static str>,
     pub(crate) deals: Vec<crate::__derive::Deal>,
     pub(crate) shader: Option<ShaderAsset>,
+    pub(crate) models: Vec<crate::ModelAsset>,
     pub(crate) camera: Option<crate::Camera2d>,
     pub(crate) camera3d: Option<crate::Camera3d>,
     pub(crate) sky: Option<crate::Sky>,
@@ -385,6 +387,19 @@ impl<S: SceneType> Scene<S> {
         self.definition.accepts.insert(kind, name);
     }
 
+    /// Name models that this scene shows after it has begun, such as what a rule spawns. The models
+    /// that stand in a scene as it begins need no naming, and neither do those of a prefab. The
+    /// scene waits for the models it names, and they are fetched while the scene before it runs.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const CRATE: ModelAsset = ModelAsset::new("props/crate", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+    /// Scene::<()>::default().models([CRATE]);
+    /// ```
+    pub fn models(&mut self, models: impl IntoIterator<Item = crate::ModelAsset>) {
+        self.definition.models.extend(models);
+    }
+
     /// Register the named functions that deal this scene's offers.
     ///
     /// ```
@@ -567,6 +582,21 @@ impl<S: SceneType> Scene<S> {
         self.definition.resources.push(physics);
     }
 
+    /// Give this scene weather: the clouds, the wind and the rain that it opens under.
+    ///
+    /// Rules read it as `Res<Weather>` and change it as `ResMut<Weather>`. Drawing it takes the
+    /// SDK's `outdoors` feature; rules and tests need none.
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().weather(Weather::fair().wind(vec3(0, 0, 8)));
+    /// ```
+    pub fn weather(&mut self, weather: crate::Weather) {
+        self.definition
+            .resources
+            .retain(|known| known.any().downcast_ref::<crate::Weather>().is_none());
+        self.definition.resources.push(Arc::new(weather));
+    }
+
     /// Describe the glyphs of maps loaded in this scene.
     ///
     /// ```
@@ -674,6 +704,7 @@ impl<S: SceneType> Scene<S> {
             image: crate::runtime::image::read_value::<S>,
             phase_values: std::mem::take(&mut self.definition.phase_values),
             authored: |text| S::__authored(text).map(|value| -> ValueRef { Arc::new(value) }),
+            fields: S::__fields,
         };
         Ok((names, self.definition))
     }

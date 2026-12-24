@@ -10,9 +10,10 @@ use thrum_core::{
 
 use super::TestGame;
 use crate::{
-    Body2d, Body3d, Collider2d, Collider3d, Component, Entity, Light2d, Light3d, Model, Shape2d,
-    Sound, Sprite, Transform2d, Transform3d,
+    Body2d, Body3d, Collider2d, Collider3d, Component, Entity, Light2d, Light3d, Model, ModelClip,
+    Shape2d, Sound, Sprite, Transform2d, Transform3d,
     data::Stored,
+    frame::model::Solid,
     rule::access::{Bindings, Column},
     runtime::Authority,
     scene::{
@@ -29,6 +30,8 @@ const CAMERA: &str = "Say scene.camera(Camera3d::looking_at([0.0, 8.0, 12.0], [0
 pub(super) struct Idle {
     told: std::collections::BTreeSet<(&'static str, usize)>,
     seen: Option<(SnapshotId, u64)>,
+    /// The input context the screen was last looked at in.
+    context: Option<crate::InputContext>,
 }
 
 impl Idle {
@@ -56,6 +59,8 @@ struct Watch<'a> {
     aimed: bool,
     /// Whether the scene names the 2D step and the 3D one.
     steps: [bool; 2],
+    /// Whether pictures of the world are drawn from the game's cooked models.
+    pictured: bool,
 }
 
 impl<'a> Watch<'a> {
@@ -64,6 +69,7 @@ impl<'a> Watch<'a> {
         runtime: &'a GameRuntime<Authority>,
         scene: usize,
         views: &[super::screen::SceneView],
+        pictured: bool,
     ) -> Self {
         Self {
             world: runtime.read(),
@@ -74,6 +80,7 @@ impl<'a> Watch<'a> {
             deep: views.iter().any(|view| view.camera3d.is_some()),
             aimed: views.get(scene).is_none_or(|view| view.aimed),
             steps: program.steps(scene),
+            pictured,
         }
     }
 
@@ -144,6 +151,7 @@ impl<'a> Watch<'a> {
                 self.unaimed("a model or a lamp", idle, lines);
             }
         }
+        self.clip(handle, idle, lines);
         if self.has::<Collider3d>(handle) && !self.has::<Transform3d>(handle) {
             self.placeless(
                 "Collider3d",
@@ -158,6 +166,42 @@ impl<'a> Watch<'a> {
             && !self.has::<Transform3d>(handle)
         {
             self.placeless("Collider2d", "Transform2d::at(x, y)", handle, idle, lines);
+        }
+    }
+
+    /// Say that a model plays a clip it does not have. A picture says it of an asset, whose
+    /// catalog it holds; a game with no pictures, and a plain shape, are told here.
+    fn clip(&self, handle: Handle, idle: &mut Idle, lines: &mut Vec<String>) {
+        let clip = self.bindings.try_read::<Model>().and_then(|read| {
+            let look = |stored: &Stored<Model>| {
+                let model = &stored.0;
+                Some((model.solid, model.played.as_ref()?.clip()))
+            };
+            self.world.with(read, handle, look).ok()?
+        });
+        let Some((solid, clip)) = clip else {
+            return;
+        };
+        match solid {
+            Solid::Asset(asset) => {
+                let own = clip
+                    .clip
+                    .label
+                    .is_none_or(|label| ModelClip::id(asset.name.id, label) == clip.clip.id);
+                if !own && !self.pictured {
+                    let who = self.who(handle);
+                    lines.extend(idle.once("ModelClip", self.scene, || {
+                        super::assets::missing_model_clip(&who, asset, clip).to_string()
+                    }));
+                }
+            }
+            _ => lines.extend(idle.once("Model::play", self.scene, || {
+                format!(
+                    "Model: {} plays the clip {:?} on a plain shape, which has none. Give it a model that has the clip, with Model::new(..).",
+                    self.who(handle),
+                    clip.clip
+                )
+            })),
         }
     }
 
@@ -260,7 +304,13 @@ impl TestGame {
             return lines;
         }
         let scene = self.authority.state.scene;
-        let watch = Watch::of(&self.authority.program, &self.runtime, scene, &self.views);
+        let watch = Watch::of(
+            &self.authority.program,
+            &self.runtime,
+            scene,
+            &self.views,
+            self.hosted,
+        );
         let idle = &mut self.idle;
         // A program built without `play`, such as a match's own host, has no picture to miss.
         if cfg!(feature = "play") && !(watch.deep && watch.aimed) {
@@ -298,6 +348,7 @@ impl TestGame {
         let mut lines = self.idle_entities();
         lines.extend(self.idle_dressings());
         lines.extend(self.idle_commands());
+        lines.extend(self.idle_controls());
         for line in lines {
             if self.hosted {
                 crate::notice::say(&line);
@@ -311,7 +362,13 @@ impl TestGame {
         let mut lines = Vec::new();
         let state = &self.authority.state;
         let program = &self.authority.program;
-        let watch = Watch::of(program, &self.runtime, state.scene, &self.views);
+        let watch = Watch::of(
+            program,
+            &self.runtime,
+            state.scene,
+            &self.views,
+            self.hosted,
+        );
         let world = self.runtime.read();
         let looks = self.screen.looks.borrow();
         let speaker = self.screen.speaker.borrow();
@@ -362,6 +419,63 @@ impl TestGame {
             tell("Shown<Sound>", "Sound", entity, &|handle| {
                 watch.has::<Sound>(handle)
             });
+        }
+        lines
+    }
+
+    /// Say which prompts name a key that nothing reads, and that a screen went to an input context
+    /// with nearly the name of one that has controls.
+    fn idle_controls(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        let scene = self.authority.state.scene;
+        let program = &self.authority.program;
+        let frames = || {
+            let frames = self.frames.iter().flatten();
+            frames.flat_map(|frame| &frame.needs)
+        };
+        for &(map, name) in &self.screen.interface.borrow().prompted {
+            let read = program
+                .input
+                .read_by_rules()
+                .any(|known| known.kind() == map)
+                || frames().any(|need| {
+                    need.id == map && matches!(need.kind, crate::frame::NeedKind::Actions(_))
+                });
+            if !read {
+                lines.extend(self.idle.once(name, scene, || {
+                    let name = short(name);
+                    format!(
+                        "{name}: a screen shows the player a key of this action map, and no rule or frame function reads the map, so the key does nothing. Read it with Inputs<{name}> in a rule or MyInput<{name}> in a frame function."
+                    )
+                }));
+            }
+        }
+        let Some(context) = self.screen.value::<crate::InputContext>() else {
+            return lines;
+        };
+        if self.idle.context == Some(context) {
+            return lines;
+        }
+        self.idle.context = Some(context);
+        let rules = program
+            .input
+            .read_by_rules()
+            .map(crate::input::frame::Map::context);
+        let screens = frames().map(|need| match need.kind {
+            crate::frame::NeedKind::Actions(context) => context,
+            _ => None,
+        });
+        let known: Vec<_> = rules.chain(screens).flatten().collect();
+        let meant = known
+            .iter()
+            .find(|known| crate::scene::check::unread::near(context, **known));
+        if let Some(meant) = meant.filter(|_| !known.contains(&context)) {
+            lines.extend(self.idle.once(context.0, scene, || {
+                format!(
+                    "InputContext: a screen entered {:?}, and no action map works in it. {:?} is nearly the same name.",
+                    context.0, meant.0
+                )
+            }));
         }
         lines
     }

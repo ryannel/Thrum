@@ -4,9 +4,9 @@ set -eu
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work="$repo/tmp/g5-browser-client/run-$(date +%s)"
 mkdir -p "$work"
-PATH="$(dirname "$(rustup which --toolchain stable rustc)"):$PATH"
-export PATH
 cd "$repo"
+PATH="$(dirname "$(rustup which rustc)"):$PATH"
+export PATH
 cargo build -p thrum-cook --offline --quiet
 cook="$repo/target/debug/thrum-cook"
 "$cook" demo "$work/src" >/dev/null

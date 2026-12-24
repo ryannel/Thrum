@@ -33,6 +33,7 @@ fn moonless(scene: &mut Scene) {
 ```
 
 With `moon: 0.0` the sky is full of stars and the land under it is black wherever no lamp shines.
+Clouds and wind are the scene's [weather](outdoors.md).
 
 `Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
 player sees the same one:
@@ -121,16 +122,15 @@ from [`Draw3d::light`](feel.md#show-a-burst-a-stream-and-a-flash-of-light).
 
 One picture shows at most 64 lit lamps; one that is out does not count. When a scene holds more, the
 ones that matter least from the camera are left out, and the screen's diagnostics and the game's
-output name the scene. `Look::lamps` raises the limit to at most 256. The 32 that matter most cast
-shadows. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
+output name the scene. `Look::lamps` raises the limit to at most 256.
+
+The 32 that matter most cast shadows, on every device: a wall stops their light and a person who walks by
+throws a shadow. A lamp past those 32 shines through walls, so in a large building keep each lamp's reach
+inside its room. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
 where many stand together give each a short reach.
 
-### Where a lamp shines through a wall
-
-A lamp's light stops at a wall only on a device that can trace rays, as a Mac with Apple silicon can. In
-Chrome and on the iPhone simulator a lamp lights everything within its reach, the next room too. For
-those devices keep a lamp's reach inside its room, or aim a cone. The Sun and the Moon cast shadows
-everywhere.
+A device that can trace rays and fails to make them ready draws as one that cannot, and the game's output
+then says that it goes on without rays and why.
 
 ## The look
 
@@ -178,6 +178,7 @@ and come back when there is room.
 | `GivesWay` | What a player sees |
 | --- | --- |
 | `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
+| `Outdoors` | The edge of a cloud is a little softer while the camera turns. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
 | `Contact` | Shade in corners is coarser. |

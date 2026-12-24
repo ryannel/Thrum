@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
+// What only 3D scenes reach is left out of a 2D game's export, and is no fault here.
+#![cfg_attr(thrum_flat, allow(dead_code, unused_imports, unused_variables))]
 #![cfg_attr(
     not(feature = "play"),
     expect(
@@ -58,6 +60,7 @@ mod space;
 mod space3d;
 mod time;
 mod transform;
+mod weather;
 
 pub use content::{Content, ContentType, Id, test_id};
 pub use data::{Component, Data, Event, PhaseType, Resource, SceneType};
@@ -67,6 +70,7 @@ pub use error::{Diagnostic, Error, Result};
 pub use frame::SceneRequest;
 pub use frame::camera::Camera2d;
 pub use frame::camera3d::{Camera3d, Ray3d};
+pub use frame::cloth::{ClothLook, ClothPart};
 pub use frame::draw3d::{
     BurstDraw3d, DecalDraw, Draw3d, DrawnBurst3d, DrawnDecal, DrawnLine3d, DrawnLineKind3d,
     EmitDraw3d, LightDraw3d, LineDraw3d, TracerDraw, TrailDraw,
@@ -153,6 +157,7 @@ pub use space3d::{
 pub use thrum_derive::Command;
 pub use time::{Cooldown, PhaseClock, Seconds, Tick, TickNumber, Timer, seconds};
 pub use transform::{Angle, Rot3, Transform2d, Transform3d, Vec3, vec3};
+pub use weather::Weather;
 
 /// Declare data attached to an entity.
 /// ```
@@ -308,8 +313,9 @@ pub mod prelude {
         Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d,
         Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset,
         Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
-        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, With, WithDisabled,
-        Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
+        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Weather, With,
+        WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2,
+        vec3,
     };
     pub use crate::{
         Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,
@@ -340,7 +346,7 @@ pub mod __derive {
     pub use crate::__thrum_dev_fields as dev_fields;
     pub use crate::content::{
         Catalog as ContentCatalog, ContentField, ContentFields, ContentInput, ContentShape,
-        FieldCheck, IdDeclaration, ValidateContent,
+        FieldCheck, IdDeclaration, ValidateContent, written,
     };
     #[cfg(feature = "dev")]
     #[cfg_attr(docsrs, doc(cfg(feature = "dev")))]
@@ -368,7 +374,9 @@ pub mod __derive {
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameFunctions,
         FrameShape, FrameTime, MakeValue, Need,
     };
-    pub use crate::game::{FirstScene, GamePart, Measured, Steering, link_figures, link_models};
+    pub use crate::game::{
+        FirstScene, GamePart, Measured, Steering, link_cloths, link_figures, link_models,
+    };
     pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::input::{
@@ -384,7 +392,7 @@ pub mod __derive {
         Function, Group, Invocation, ReadFunction, Rule, RuleFunction, RuleOutput,
         ScheduledFunction,
     };
-    pub use crate::scene::authored::{ReadSceneField, SceneField};
+    pub use crate::scene::authored::{AuthoredField, ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests};
     pub use crate::settings::{

@@ -18,6 +18,17 @@ for arg in "$@"; do
   prev="$arg"
 done
 
+# Linking needs a dependency's code. Cargo starts a crate as soon as the metadata of what it depends on is
+# there, while that code is still being written. Wait for the code beside the metadata in $1.
+written() {
+  rlib="${1%.rmeta}.rlib"
+  waited=0
+  while [ ! -f "$rlib" ] && [ -f "$1" ] && [ "$waited" -lt 6000 ]; do
+    /bin/sleep 0.1
+    waited=$((waited + 1))
+  done
+}
+
 if [ "$THRUM_ENGINE_LIBRARY" = 1 ] && [ "$crate" = thrum ] && [ "$has_lib" = 1 ]; then
   n=$#
   i=0
@@ -29,17 +40,20 @@ if [ "$THRUM_ENGINE_LIBRARY" = 1 ] && [ "$crate" = thrum ] && [ "$has_lib" = 1 ]
     if [ "$prev" = "--extern" ]; then
       case "$arg" in
         *=*.rmeta)
-          # Linking needs the dependency's code. Cargo starts this crate as soon as the dependency's
-          # metadata is there, while that code is still being written.
-          rlib="${arg%.rmeta}.rlib"
-          waited=0
-          while [ ! -f "${rlib#*=}" ] && [ -f "${arg#*=}" ] && [ "$waited" -lt 6000 ]; do
-            /bin/sleep 0.1
-            waited=$((waited + 1))
-          done
-          if [ -f "${rlib#*=}" ]; then
-            arg="$rlib"
+          written "${arg#*=}"
+          if [ -f "$rlib" ]; then
+            arg="${arg%.rmeta}.rlib"
           fi
+          ;;
+      esac
+    elif [ "$prev" = "-L" ]; then
+      # The library also takes in what its dependencies depend on, which Cargo names by folder. Before
+      # Cargo 1.100 one folder holds every crate, among them some that were only checked.
+      case "$arg" in
+        dependency=*)
+          found=""
+          for file in "${arg#*=}"/lib*.rmeta; do found="$found+"; done
+          if [ "$found" = "+" ]; then written "$file"; fi
           ;;
       esac
     fi

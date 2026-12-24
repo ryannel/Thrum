@@ -17,7 +17,7 @@ use glam::{Vec2, Vec3};
 use thrum_asset::layout::SheetFrame;
 use thrum_asset_gpu::{CookedAssets, ProductLease};
 use thrum_render::{
-    contribution::{SceneContribution, SceneContributions},
+    contribution::SceneContribution,
     sprite::{SpriteSheetPublication, SpriteSheetSource},
 };
 
@@ -99,22 +99,6 @@ fn uses(game: &TestGame) -> Option<UsesDraw3d> {
 /// Whether a frame function of the game takes `Draw3d`.
 pub(in crate::game::play) fn used(game: &TestGame) -> bool {
     uses(game).is_some()
-}
-
-/// One thing to attach to the scene: the cooked content first, and what is drawn over it last.
-pub(in crate::game::play) fn together(
-    cooked: Option<Box<dyn SceneContribution>>,
-    drawn: Option<Box<dyn SceneContribution>>,
-) -> Option<Box<dyn SceneContribution>> {
-    match (cooked, drawn) {
-        (Some(cooked), Some(drawn)) => Some(Box::new(SceneContributions::new(vec![cooked, drawn]))),
-        (one, other) => one.or(other),
-    }
-}
-
-/// The cooked content as something to attach.
-pub(in crate::game::play) fn boxed(cooked: CookedAssets) -> Box<dyn SceneContribution> {
-    Box::new(cooked)
 }
 
 /// One particle, or one straight piece of a line. `drawn3d/quads.wgsl` declares the same.

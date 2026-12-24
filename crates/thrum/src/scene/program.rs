@@ -918,6 +918,14 @@ impl Program {
         &self.slots[0].bindings
     }
 
+    /// Whether any scene brings a resource of this type.
+    pub(crate) fn scenes_bring(&self, kind: TypeId) -> bool {
+        self.scenes
+            .iter()
+            .flat_map(|scene| &scene.resources)
+            .any(|resource| resource.id() == kind)
+    }
+
     pub(crate) fn rate(&self) -> u32 {
         self.rate
     }
@@ -1392,6 +1400,7 @@ impl Program {
                     candidate.state.resources.install(resource.as_ref(), true);
                 }
                 let state = &mut candidate.state;
+                crate::weather::enter(state, self.rate, candidate.restored.is_some());
                 for player in crate::Players(&state.roster).iter() {
                     let entry = state.roster.get_mut(player).expect("current player");
                     entry.character = None;
@@ -1421,7 +1430,10 @@ impl Program {
         use crate::dev::WorldEdit;
 
         if let WorldEdit::Resource(value) = edit {
-            return call.candidate.state.resources.admit_setting(value.as_ref());
+            let state = &mut call.candidate.state;
+            state.resources.admit_setting(value.as_ref())?;
+            crate::weather::enter(state, self.rate, false);
+            return Ok(());
         }
         let world = call.world.read();
         if !call.candidate.entities_valid {
@@ -1899,6 +1911,9 @@ impl Program {
         }
         if state.phase.is_some() {
             state.phase_clock.advance();
+        }
+        if let Some(air) = crate::weather::step(&mut state.resources) {
+            state.air = Some(air);
         }
         Ok(())
     }

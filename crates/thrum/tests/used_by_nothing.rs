@@ -474,3 +474,152 @@ fn the_check_says_nothing_of_a_game_whose_every_part_is_read() {
         .local_settings::<Glare>();
     assert_eq!(game.__unread(), [""; 0]);
 }
+
+const SHOP: InputContext = InputContext::new("shop");
+
+#[derive(Actions)]
+#[context(SHOP)]
+struct Shop {
+    #[bind(Key::Space)]
+    buy: Button,
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "a screen or a rule takes its input whole"
+)]
+fn buys(shop: MyInput<'_, Shop>) {
+    assert!(!shop.buy.held);
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "a screen or a rule takes its input whole"
+)]
+fn trades(shop: Inputs<'_, Shop>) {
+    assert!(shop.iter().all(|(_, shop)| !shop.buy.held));
+}
+
+fn unread(scene: impl FnOnce(&mut Scene) + 'static) -> Vec<String> {
+    Game::new("Market").scene(scene).__unread()
+}
+
+#[test]
+fn a_map_whose_input_context_nothing_enters_is_told_of() {
+    for lines in [
+        unread(|scene| scene.each_frame(buys)),
+        unread(|scene| {
+            scene.rules(trades);
+        }),
+    ] {
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        for part in ["reads Shop", "\"shop\"", "scene.input_context(..)"] {
+            assert!(lines[0].contains(part), "{part:?} is not in {}", lines[0]);
+        }
+    }
+    let entered = unread(|scene| {
+        scene.input_context(SHOP);
+        scene.each_frame(buys);
+    });
+    assert_eq!(entered, [""; 0]);
+    // A frame function may go there later, and a scene may want no controls at all.
+    let later = unread(|scene| {
+        scene.input_context(InputContext::new("cutscene"));
+        scene.each_frame((buys, |mut context: Screen<'_, InputContext>| {
+            *context = SHOP;
+        }));
+    });
+    assert_eq!(later, [""; 0]);
+}
+
+#[test]
+fn a_misspelt_input_context_is_told_of() {
+    let lines = unread(|scene| {
+        scene.input_context(InputContext::new("Shop"));
+        scene.each_frame((buys, |_: Screen<'_, InputContext>| {}));
+    });
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("\"Shop\"") && lines[0].contains("\"shop\""));
+    told(&["InputContext:", "\"shopp\"", "\"shop\""], |scene| {
+        scene.each_frame((buys, |mut context: Screen<'_, InputContext>| {
+            *context = InputContext::new("shopp");
+        }));
+    });
+}
+
+#[test]
+fn a_prompt_for_a_key_that_nothing_reads_is_told_of_once() {
+    fn hint(mut ui: Ui<'_>) {
+        ui.center(|ui| {
+            ui.prompt(Roll::PUSH);
+        });
+    }
+    told(&["Roll:", "Inputs<Roll>", "MyInput<Roll>"], |scene| {
+        scene.each_frame(hint);
+    });
+    let read = said(|scene| {
+        scene.each_frame(hint);
+        scene.rules(|rolls: Inputs<'_, Roll>| {
+            assert!(rolls.iter().all(|(_, roll)| !roll.push.held));
+        });
+    });
+    assert_eq!(read, [""; 0]);
+}
+
+#[test]
+fn a_clip_that_the_model_does_not_have_is_told_of_once() {
+    const FOX: ModelAsset = ModelAsset::new("fox", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+    const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+    const WALK: ModelClip = ModelClip::new("person", "Walk", 0.5);
+    fn stands(model: Model) -> impl FnOnce(&mut Scene) {
+        move |scene| {
+            scene.camera(deep());
+            scene.rules(tagged);
+            scene.on_enter(move |mut entities: Entities<'_>| {
+                entities.spawn((Tag, Transform3d::at(0, 0, 0), model));
+            });
+        }
+    }
+    told(
+        &["T0614", "an entity with Tag", "model fox has no clip Walk"],
+        stands(Model::new(FOX).playing(WALK)),
+    );
+    told(
+        &["plays the clip Bite on a plain shape"],
+        stands(Model::cuboid(1, 1, 1).playing(BITE)),
+    );
+    assert_eq!(said(stands(Model::new(FOX).playing(BITE))), [""; 0]);
+}
+
+#[derive(Content)]
+struct Fish {
+    weight: u32,
+}
+
+#[test]
+fn records_that_nothing_reads_are_told_of() {
+    fn weigh(fish: Content<'_, Fish>) {
+        assert!(fish.iter().all(|(_, fish)| fish.weight > 0));
+    }
+    let lines = Game::new("Pond")
+        .content::<Fish>("fish")
+        .scene(|_: &mut Scene| {})
+        .__unread();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    for part in ["content Fish", "assets/content/fish", "Content<Fish>"] {
+        assert!(lines[0].contains(part), "{part:?} is not in {}", lines[0]);
+    }
+    for screen in [false, true] {
+        let read = Game::new("Pond")
+            .content::<Fish>("fish")
+            .scene(move |scene: &mut Scene| {
+                if screen {
+                    scene.each_frame(weigh);
+                } else {
+                    scene.rules(weigh);
+                }
+            })
+            .__unread();
+        assert_eq!(read, [""; 0]);
+    }
+}

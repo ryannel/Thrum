@@ -39,7 +39,7 @@ const CONSUMER: &str = concat!(
 @group(1) @binding(7) var<uniform> aerial_frame: Atmosphere;
 fn ambient_irradiance(n: vec3<f32>, world_position: vec3<f32>, pixel_position: vec4<f32>) -> vec3<f32> {
     return 3.14159265359*vec3(1.0,0.5,0.25)
-        *aerial_frame.sun_lux.w*aerial_frame.colour_pre_exposure.rgb;
+        *aerial_frame.sun_lux.w*aerial_frame.colour_brightness.rgb;
 }
 ",
     crate::shaders::wgsl!("synthetic_environment.wgsl"),

@@ -9,7 +9,6 @@ use bytemuck::{Pod, Zeroable};
 use super::hit_radiance::HitRadianceProducts;
 use crate::atmosphere::EnvironmentProducts;
 use crate::binding;
-use crate::graph::CompiledPass;
 use crate::runtime::DeviceSite;
 use crate::synthetic::{RenderError, SceneContext};
 
@@ -40,7 +39,7 @@ pub(crate) struct RayBatchRequest {
 pub(crate) struct RayBatchResult {
     pub radiance: [f32; 3],
     pub distance: f32,
-    /// `0` = miss, `1` = front face, `2` = back face.
+    /// `0` = miss, `1` = front face, `2` = back face, `3` = the back of a mesh that closes no volume.
     pub hit_kind: u32,
     pub padding0: u32,
     pub padding1: u32,
@@ -140,33 +139,36 @@ impl HardwareRayBatch {
         })
     }
 
-    pub(in crate::synthetic) fn encode(
+    /// The picture's own groups, which hold the sky and the scene that the rays read.
+    pub(in crate::synthetic) fn scene_groups(
         &self,
-        frame: &mut SceneContext<'_>,
-        compiled: &CompiledPass,
-        batch_group: &wgpu::BindGroup,
-        indirect_group: &wgpu::BindGroup,
-        ray_count: u32,
-    ) -> Result<(), RenderError> {
-        let hit_group = frame.prepared.ray_hit_radiance_group()?;
-        let env_group = self
+        frame: &SceneContext<'_>,
+    ) -> Result<[wgpu::BindGroup; 2], RenderError> {
+        let environment = self
             .environment
             .group(frame.exposure_side)
             .ok_or(RenderError::GraphPassMismatch)?;
-        let mut pass = compiled
-            .begin_compute(
-                frame.encoder,
-                frame.generation,
-                frame.timings.as_deref_mut(),
-            )?
-            .ok_or(RenderError::GraphPassMismatch)?;
+        Ok([
+            environment.clone(),
+            frame.prepared.ray_hit_radiance_group()?.clone(),
+        ])
+    }
+
+    /// Trace the first `ray_count` requests. `indirect` is the caller's own group and its offset.
+    pub(in crate::synthetic) fn dispatch(
+        &self,
+        pass: &mut wgpu::ComputePass<'_>,
+        [environment, scene]: &[wgpu::BindGroup; 2],
+        batch: &wgpu::BindGroup,
+        (indirect, offset): (&wgpu::BindGroup, u32),
+        ray_count: u32,
+    ) {
         pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, env_group, &[]);
-        pass.set_bind_group(1, &hit_group, &[]);
-        pass.set_bind_group(2, batch_group, &[]);
-        pass.set_bind_group(3, indirect_group, &[]);
+        pass.set_bind_group(0, environment, &[]);
+        pass.set_bind_group(1, scene, &[]);
+        pass.set_bind_group(2, batch, &[]);
+        pass.set_bind_group(3, indirect, &[offset]);
         pass.dispatch_workgroups(ray_count.div_ceil(64), 1, 1);
-        Ok(())
     }
 }
 
@@ -180,10 +182,10 @@ mod layout_tests {
     fn ray_batch_wgsl_records_match_rust_layout() {
         let source = format!(
             "const RAY_HIT_INV_PI: f32 = 0.31830988618;\n\
-             struct RayHitRaw {{ hit: bool, front_face: bool, distance: f32, radiance: vec3<f32> }}\n\
-             fn ray_hit_radiance_raw(_o: vec3<f32>, _d: vec3<f32>, _r: f32, _l: bool) -> RayHitRaw {{ return RayHitRaw(false, true, 1.0, vec3(0.0)); }}\n\
-             struct EnvironmentReflection {{ radiance: vec3<f32>, split_sum: vec2<f32> }}\n\
-             fn environment_reflection(_d: vec3<f32>, _r: f32, _c: f32) -> EnvironmentReflection {{ return EnvironmentReflection(vec3(0.1), vec2(0.0)); }}\n{}\n{}",
+             struct RayHitRaw {{ hit: bool, front_face: bool, sheet: bool, distance: f32, radiance: vec3<f32> }}\n\
+             fn ray_hit_radiance_raw(_o: vec3<f32>, _d: vec3<f32>, _r: f32, _l: bool) -> RayHitRaw {{ return RayHitRaw(false, true, false, 1.0, vec3(0.0)); }}\n\
+             struct EnvironmentReflection {{ radiance: vec3<f32>, split_sum: vec2<f32>, light: vec3<f32> }}\n\
+             fn environment_reflection(_d: vec3<f32>, _r: f32, _c: f32) -> EnvironmentReflection {{ return EnvironmentReflection(vec3(0.1), vec2(0.0), vec3(0.1)); }}\n{}\n{}",
             wgsl!("synthetic/raytrace/batch_records.wgsl"),
             wgsl!("synthetic/raytrace/batch.wgsl"),
         );

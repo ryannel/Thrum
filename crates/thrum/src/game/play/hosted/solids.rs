@@ -78,7 +78,7 @@ pub(super) struct Solids {
     retained: RefCell<Retained>,
     /// The look last told to `status`.
     #[cfg(feature = "dev")]
-    reported: Cell<Option<ResolvedLook>>,
+    reported: RefCell<Option<ResolvedLook>>,
     /// What gave way when that was last told, and the display's rate then.
     #[cfg(feature = "dev")]
     reported_rate: Cell<Option<(Option<QualityState>, u32)>>,
@@ -232,8 +232,7 @@ fn white_in(sky: Sky) -> f32 {
 /// The pieces a model draws at a pose, with a scale on each of its own axes. A piece with no
 /// volume is left out.
 pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
-    let axes = pose
-        .rotation
+    let axes = (pose.rotation * model.facing())
         .axes()
         .map(|axis| Vec3::from_array(axis.f32()));
     let size = model.size.f32();
@@ -320,8 +319,10 @@ impl Solids {
     /// What each part of the look became, once for each change.
     #[cfg(feature = "dev")]
     pub(super) fn report(&self, resolved: ResolvedLook) -> Option<serde_json::Value> {
-        (self.reported.replace(Some(resolved)) != Some(resolved)).then(|| {
-            resolved
+        let mut reported = self.reported.borrow_mut();
+        (reported.as_ref() != Some(&resolved)).then(|| {
+            reported
+                .insert(resolved)
                 .parts(&self.look)
                 .into_iter()
                 .map(|part| {
@@ -362,7 +363,7 @@ impl Solids {
             look: game.look.drawn(),
             reconstruction,
             #[cfg(feature = "dev")]
-            reported: Cell::new(None),
+            reported: RefCell::new(None),
             #[cfg(feature = "dev")]
             reported_rate: Cell::new(None),
             retained: RefCell::new(Retained {
@@ -756,7 +757,11 @@ impl Solids {
                 .with_celestial_basis(stars(sky))?
                 .with_celestial_epoch(game.screen.view3d_cuts);
         }
-        let air = air(sky, start.ground, eye.y)?;
+        let mut air = air(sky, start.ground, eye.y)?;
+        if game.has_weather() {
+            air = air.with_view_volume().with_overlay_exposure_adaptation();
+            seen = seen.with_overcast_adaptation()?;
+        }
         Ok(SceneFrame {
             view: self.look.dress(&seen, self.reconstruction, extent)?,
             lighting: FrameLighting::Atmosphere(self.look.light(air)?),

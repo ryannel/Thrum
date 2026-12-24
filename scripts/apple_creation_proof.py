@@ -13,6 +13,7 @@ import time
 from apple_presentation import ROOT, RECIPE, read_rows, run, scale_environment
 from run_v1_showcase import MOVING_ROUTE
 from t2_load import LoadRecord
+from rust_compiler import CHANNEL
 
 
 RECONSTRUCTION = {"portable": ("taau", "Taau"), "apple-tile": ("metalfx", "MetalFx")}
@@ -39,7 +40,7 @@ def probe_build(scratch):
         "cargo_lock_sha256": hashlib.sha256((ROOT / "Cargo.lock").read_bytes()).hexdigest(),
         "probe_sha256": probe_digest,
         "build_and_cook_ns": time.monotonic_ns() - started,
-        "rustc": subprocess.check_output(["rustup", "run", "stable", "rustc", "-V"], text=True).strip(),
+        "rustc": subprocess.check_output(["rustup", "run", CHANNEL, "rustc", "-V"], text=True).strip(),
         "macOS": platform.mac_ver()[0],
         "os_build": subprocess.check_output(["sw_vers", "-buildVersion"], text=True).strip(),
         "cooked_root": route["cooked_root"],

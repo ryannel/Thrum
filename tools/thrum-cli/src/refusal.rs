@@ -352,7 +352,7 @@ pub(crate) fn nearest<'a>(
 }
 
 /// Letters to add, drop, change or swap with a neighbour, the four slips of a typist.
-fn edit_distance(left: &str, right: &str) -> usize {
+pub(crate) fn edit_distance(left: &str, right: &str) -> usize {
     let (left, right): (Vec<char>, Vec<char>) = (left.chars().collect(), right.chars().collect());
     let mut rows: Vec<Vec<usize>> = vec![(0..=right.len()).collect()];
     for (a, letter) in left.iter().enumerate() {

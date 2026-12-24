@@ -1,0 +1,541 @@
+//! Weather that rules read and change: cloud, wind, rain and how wet the ground is.
+//!
+//! [`Weather`] holds where a turn comes from, where it goes and how far it is, and its present
+//! value is worked out from those, so nothing drifts and a turn lands exactly. What must not jump
+//! when a rule replaces the whole value is in [`Air`]: how far the wind has carried the clouds and
+//! how wet the ground is. The world keeps one `Air` across its scenes. Only the step moves it on,
+//! and every `Weather` a rule reads holds a copy. So a game that saves its weather saves the air
+//! too, and [`Weather::join`] takes it back when that save is restored.
+
+use crate::{Angle, Data, Num, Seconds, Vec3, num, vec3};
+
+/// Parts of a metre in which the air's travel is counted.
+const PARTS: i64 = 65_536;
+/// Parts of a metre in which a gust's phase is counted. Three waves of whole cycles in
+/// `GUST_TILE` metres keep every phase exact in a [`Num`].
+const GUST_PARTS: i64 = 1024;
+const GUST_TILE: i64 = 1024;
+/// Whole cycles along x and z in one tile, and each wave's share of the gust.
+const GUSTS: [([i64; 2], f32); 3] = [([7, 2], 0.2), ([-5, 13], 0.12), ([19, 11], 0.08)];
+/// The most a rule may ask of the wind, in metres a second.
+const WIND_LIMIT: f32 = 200.0;
+
+/// What the air has done since the game's first weather.
+#[derive(Data, Copy)]
+pub(crate) struct Air {
+    /// How far the wind near the ground has carried the air along x and z, in `PARTS` of a metre.
+    travel: [i64; 2],
+    /// The same, one tick before.
+    before: [i64; 2],
+    age: u64,
+    wetness: Num,
+    rate: u32,
+}
+
+impl Air {
+    fn new(rate: u32) -> Self {
+        Self {
+            travel: [0; 2],
+            before: [0; 2],
+            age: 0,
+            wetness: Num::ZERO,
+            rate,
+        }
+    }
+
+    fn step(&mut self, wind: Vec3, rain: Num) {
+        self.before = self.travel;
+        for (travel, speed) in self.travel.iter_mut().zip([wind.x, wind.z]) {
+            let parts = (speed * num(65_536.0) / self.rate).round().to_i32();
+            *travel = travel.wrapping_add(i64::from(parts));
+        }
+        self.age += 1;
+        let minutes = Num::ONE / (60 * self.rate);
+        self.wetness = if rain > Num::ZERO {
+            self.wetness + (Num::ONE - self.wetness) * (rain / 6 * minutes).min(Num::ONE)
+        } else {
+            (self.wetness - num(0.1) * minutes).max(Num::ZERO)
+        };
+    }
+
+    /// The same air in a world that ticks at another rate.
+    fn at(mut self, rate: u32) -> Self {
+        self.age = in_rate(self.age, self.rate, rate);
+        self.rate = rate;
+        self
+    }
+
+    /// The share of the mean wind that blows at a point, from 0.6 to 1.4.
+    fn gust(&self, point: Vec3) -> Num {
+        let at = [point.x, point.z].map(|axis| {
+            let parts = GUST_PARTS as f32;
+            i64::from((axis * parts).round().to_i32())
+        });
+        let from = |axis: usize| at[axis] - self.travel[axis] / (PARTS / GUST_PARTS);
+        let [x, z] = [from(0), from(1)];
+        let tile = GUST_TILE * GUST_PARTS;
+        GUSTS
+            .iter()
+            .fold(Num::ONE, |gust, &([along_x, along_z], share)| {
+                let phase = (along_x * x + along_z * z).rem_euclid(tile);
+                gust + Angle::turns(Num::from(phase) / Num::from(tile)).sin() * share
+            })
+    }
+}
+
+/// How many ticks of another rate take as long as these.
+fn in_rate(ticks: u64, from: u32, to: u32) -> u64 {
+    if from == to {
+        ticks
+    } else {
+        Seconds::from_ticks(ticks, from).ticks(to)
+    }
+}
+
+/// One state of the sky.
+#[derive(Data, Copy)]
+struct Conditions {
+    /// The share of the sky that is cloud.
+    cover: Num,
+    /// The kind of cloud: 0 is a storm's deck and 1 is separate heaps.
+    kind: Num,
+    wind: Vec3,
+    rain: Num,
+}
+
+impl Conditions {
+    const fn new(cover: f32, kind: f32, wind: f32, rain: f32) -> Self {
+        Self {
+            cover: num(cover),
+            kind: num(kind),
+            wind: Vec3::lit(wind, 0.0, 0.0),
+            rain: num(rain),
+        }
+    }
+
+    fn deck(&self) -> bool {
+        self.kind < 0.5
+    }
+
+    /// The state `share` of the way through a turn.
+    ///
+    /// Moving cover and kind together would grow heaps in the last patches of a thinning deck,
+    /// so between the two one of them moves while the other hides it.
+    fn turned(&self, to: &Self, share: Num) -> Self {
+        if share >= Num::ONE {
+            return *to;
+        }
+        let clear = |side: &Self| side.cover <= Num::ZERO;
+        let (cover, kind) = if clear(to) && !clear(self) {
+            (self.cover * (Num::ONE - clearing(share)), self.kind)
+        } else if self.cover == to.cover || clear(self) || self.deck() == to.deck() {
+            // From a clear sky the kind may change at once: there is no cloud to show it.
+            let kind = if clear(self) {
+                to.kind
+            } else {
+                blend(self.kind, to.kind, smooth(share))
+            };
+            (blend(self.cover, to.cover, smooth(share)), kind)
+        } else if to.deck() {
+            (
+                blend(self.cover, to.cover, smooth(part(share, 0.0, 0.8))),
+                blend(self.kind, to.kind, smooth(share)),
+            )
+        } else {
+            (
+                self.cover * (Num::ONE - smooth(part(share, 0.0, 0.6)))
+                    + to.cover * smooth(part(share, 0.7, 1.0)),
+                blend(self.kind, to.kind, smooth(part(share, 0.6, 0.7))),
+            )
+        };
+        let rain = if to.rain > self.rain {
+            part(share, 0.5, 1.0)
+        } else {
+            part(share, 0.0, 0.33)
+        };
+        Self {
+            cover,
+            kind,
+            wind: self.wind + (to.wind - self.wind) * share,
+            rain: blend(self.rain, to.rain, rain),
+        }
+    }
+}
+
+fn blend(from: Num, to: Num, share: Num) -> Num {
+    from + (to - from) * share
+}
+
+/// How far `share` is through the part of a turn from `start` to `end`.
+fn part(share: Num, start: f32, end: f32) -> Num {
+    ((share - start) / (num(end) - start)).clamp(Num::ZERO, Num::ONE)
+}
+
+fn smooth(share: Num) -> Num {
+    share * share * (num(3.0) - share * 2)
+}
+
+/// The share of the cloud gone on the way to a clear sky: it thins, opens, and the last heaps go.
+fn clearing(share: Num) -> Num {
+    smooth(part(share, 0.0, 0.133)) * 0.20
+        + smooth(part(share, 0.133, 0.85)) * 0.26
+        + smooth(part(share, 0.85, 1.0)) * 0.54
+}
+
+/// The weather of a scene: its clouds, its wind, its rain and how wet the ground is.
+///
+/// A scene has weather when its description says `scene.weather(..)`. Rules then read it as
+/// `Res<Weather>` and change it as `ResMut<Weather>`.
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Resource)] struct Boss { angry: bool }
+/// fn field(scene: &mut Scene) {
+///     scene.weather(Weather::fair());
+///     scene.rules(mood);
+/// }
+/// fn mood(mut weather: ResMut<Weather>, boss: Res<Boss>) {
+///     let next = if boss.angry { Weather::storm() } else { Weather::fair() };
+///     weather.turn_to(next, seconds(40));
+/// }
+/// let mut game = Game::new("Field").resource(Boss { angry: true }).scene(field).test().unwrap();
+/// game.step_for(seconds(41)).unwrap();
+/// assert_eq!(game.resource::<Weather>().unwrap().rain_now(), 30);
+/// ```
+#[derive(crate::Resource, Copy)]
+pub struct Weather {
+    from: Conditions,
+    to: Conditions,
+    /// What the last turn was asked for. A setter moves `from` and `to` away from it, and asking
+    /// for the same weather again must still change nothing.
+    asked: Conditions,
+    /// The turn's length, and how many ticks of it have gone. Both are zero between turns. A weather
+    /// that is in no world yet cannot know how long a tick is, so the length is a time.
+    length: Seconds,
+    gone: u64,
+    air: Air,
+}
+
+impl Weather {
+    fn of(cover: f32, kind: f32, wind: f32, rain: f32) -> Self {
+        let now = Conditions::new(cover, kind, wind, rain);
+        Self {
+            from: now,
+            to: now,
+            asked: now,
+            length: Seconds::ZERO,
+            gone: 0,
+            // The rate of the world replaces this one in `join`.
+            air: Air::new(60),
+        }
+    }
+
+    /// No cloud, and a wind of 2 metres a second.
+    /// ```
+    /// assert_eq!(thrum::Weather::clear().cover_now(), 0);
+    /// ```
+    pub fn clear() -> Self {
+        Self::of(0.0, 1.0, 2.0, 0.0)
+    }
+
+    /// Scattered heaps of cloud, and a wind of 4 metres a second.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Weather::fair().wind_now(), vec3(4, 0, 0));
+    /// ```
+    pub fn fair() -> Self {
+        Self::of(0.42, 1.0, 4.0, 0.0)
+    }
+
+    /// Broken banks of cloud, and a wind of 6 metres a second.
+    /// ```
+    /// use thrum::Weather;
+    /// assert!(Weather::cloudy().cover_now() > Weather::fair().cover_now());
+    /// ```
+    pub fn cloudy() -> Self {
+        Self::of(0.7, 0.8, 6.0, 0.0)
+    }
+
+    /// A closed grey deck, and a wind of 5 metres a second.
+    /// ```
+    /// assert_eq!(thrum::Weather::overcast().cover_now(), 1);
+    /// ```
+    pub fn overcast() -> Self {
+        Self::of(1.0, 0.33, 5.0, 0.0)
+    }
+
+    /// A closed deck, a wind of 8 metres a second and 6 mm of rain an hour.
+    /// ```
+    /// assert_eq!(thrum::Weather::rainy().rain_now(), 6);
+    /// ```
+    pub fn rainy() -> Self {
+        Self::of(1.0, 0.17, 8.0, 6.0)
+    }
+
+    /// A low dark deck, a wind of 16 metres a second and 30 mm of rain an hour.
+    /// ```
+    /// assert_eq!(thrum::Weather::storm().rain_now(), 30);
+    /// ```
+    pub fn storm() -> Self {
+        Self::of(1.0, 0.0, 16.0, 30.0)
+    }
+
+    /// This weather with another wind: the way the air moves, in metres a second. Its height is ignored.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Weather::fair().wind(vec3(0, 0, -8)).wind_now(), vec3(0, 0, -8));
+    /// ```
+    #[must_use]
+    pub fn wind(mut self, wind: Vec3) -> Self {
+        self.set_wind(wind);
+        self.asked = self.to;
+        self
+    }
+
+    /// This weather with this much rain, in millimetres an hour.
+    /// ```
+    /// use thrum::Weather;
+    /// assert_eq!(Weather::storm().rain(0).rain_now(), 0);
+    /// ```
+    #[must_use]
+    pub fn rain(mut self, mm_an_hour: impl Into<Num>) -> Self {
+        self.set_rain(mm_an_hour);
+        self.asked = self.to;
+        self
+    }
+
+    /// This weather with this share of the sky in cloud, from 0 to 1.
+    /// ```
+    /// use thrum::{Weather, num};
+    /// assert_eq!(Weather::fair().cover(0.25).cover_now(), num(0.25));
+    /// ```
+    #[must_use]
+    pub fn cover(mut self, share: impl Into<Num>) -> Self {
+        self.set_cover(share);
+        self.asked = self.to;
+        self
+    }
+
+    /// Turn to another weather over a time. Asking again for the weather it was last asked for
+    /// changes nothing, so a rule may say this every tick, and what a setter changed stays changed.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn worsen(mut weather: ResMut<Weather>) { weather.turn_to(Weather::storm(), seconds(40)); }
+    /// ```
+    pub fn turn_to(&mut self, next: Self, over: Seconds) {
+        if next.asked == self.asked {
+            return;
+        }
+        let from = self.now();
+        *self = Self {
+            from,
+            to: next.to,
+            asked: next.asked,
+            length: over,
+            gone: 0,
+            air: self.air,
+        };
+        self.settle();
+    }
+
+    /// Change the wind from this tick, and leave the rest of a turn alone.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn call_wind(mut weather: ResMut<Weather>, tick: Tick) {
+    ///     let raised = weather.wind_now() + vec3(3, 0, 0) * tick.dt();
+    ///     weather.set_wind(raised);
+    /// }
+    /// ```
+    pub fn set_wind(&mut self, wind: Vec3) {
+        let limit = |axis: Num| axis.clamp(-WIND_LIMIT, WIND_LIMIT);
+        let wind = vec3(limit(wind.x), 0, limit(wind.z));
+        self.from.wind = wind;
+        self.to.wind = wind;
+    }
+
+    /// Change the rain from this tick, in millimetres an hour, and leave the rest of a turn alone.
+    /// ```
+    /// fn stop(mut weather: thrum::ResMut<'_, thrum::Weather>) { weather.set_rain(0); }
+    /// ```
+    pub fn set_rain(&mut self, mm_an_hour: impl Into<Num>) {
+        let rain = mm_an_hour.into().max(Num::ZERO);
+        self.from.rain = rain;
+        self.to.rain = rain;
+    }
+
+    /// Change the share of the sky in cloud from this tick, and leave the rest of a turn alone.
+    /// ```
+    /// fn part(mut weather: thrum::ResMut<'_, thrum::Weather>) { weather.set_cover(0.3); }
+    /// ```
+    pub fn set_cover(&mut self, share: impl Into<Num>) {
+        let cover = share.into().clamp(Num::ZERO, Num::ONE);
+        self.from.cover = cover;
+        self.to.cover = cover;
+    }
+
+    /// How hard it rains, in millimetres an hour.
+    /// ```
+    /// fn wet(weather: thrum::Res<'_, thrum::Weather>) -> bool { weather.rain_now() > 0 }
+    /// ```
+    pub fn rain_now(&self) -> Num {
+        self.now().rain
+    }
+
+    /// The mean wind in metres a second, without its gusts.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Weather::storm().wind_now(), vec3(16, 0, 0));
+    /// ```
+    pub fn wind_now(&self) -> Vec3 {
+        self.now().wind
+    }
+
+    /// The wind at a place in metres a second, with its gusts, from 0.6 to 1.4 of the mean.
+    /// A gust rides with the air. The height of the place is ignored.
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Component)] struct Kite;
+    /// fn fly(weather: Res<Weather>, mut kites: Query<&mut Transform3d, With<Kite>>, tick: Tick) {
+    ///     for at in &mut kites { at.position += weather.wind_at(at.position) * tick.dt(); }
+    /// }
+    /// ```
+    pub fn wind_at(&self, point: Vec3) -> Vec3 {
+        self.wind_now() * self.air.gust(point)
+    }
+
+    /// How much of the sky is cloud, from 0 to 1.
+    /// ```
+    /// assert_eq!(thrum::Weather::storm().cover_now(), 1);
+    /// ```
+    pub fn cover_now(&self) -> Num {
+        self.now().cover
+    }
+
+    /// How wet open ground is, from 0 to 1. It rises in minutes of rain and takes longer to dry.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn grip(weather: Res<Weather>) -> Num { Num::ONE - weather.wetness_now() * 0.4 }
+    /// ```
+    pub fn wetness_now(&self) -> Num {
+        self.air.wetness
+    }
+
+    fn now(&self) -> Conditions {
+        let length = self.ticks();
+        if self.gone >= length {
+            self.to
+        } else {
+            self.from.turned(&self.to, Num::ratio(self.gone, length))
+        }
+    }
+
+    /// The turn's length in ticks of the world.
+    fn ticks(&self) -> u64 {
+        self.length.ticks(self.air.rate)
+    }
+
+    /// Forget a turn that has ended, so that two weathers that are the same compare the same.
+    fn settle(&mut self) {
+        if self.gone >= self.ticks() {
+            self.from = self.to;
+            self.length = Seconds::ZERO;
+            self.gone = 0;
+        }
+    }
+
+    fn step(&mut self) {
+        if self.length > Seconds::ZERO {
+            self.gone += 1;
+            self.settle();
+        }
+        let now = self.now();
+        self.air.step(now.wind, now.rain);
+    }
+
+    /// The sky a picture shows. A paused game shows its last tick, and the clouds stand still.
+    #[cfg(feature = "outdoors")]
+    pub(crate) fn shown(&self, paused: bool) -> Shown {
+        let now = self.now();
+        let number = |value: Num| f64::from(value.float());
+        // Clouds are high, where the wind is about twice what it is at the ground.
+        let metres = |parts: [i64; 2]| {
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "2^53 parts are 137 million kilometres"
+            )]
+            parts.map(|axis| 2.0 * axis as f64 / PARTS as f64)
+        };
+        let air = &self.air;
+        Shown {
+            cover: number(now.cover),
+            kind: number(now.kind),
+            wind: [now.wind.x, now.wind.z].map(|axis| 2.0 * number(axis)),
+            travel: metres(air.travel),
+            before: metres(if paused { air.travel } else { air.before }),
+            #[expect(clippy::cast_precision_loss, reason = "a tick count fits")]
+            age: air.age as f64 / f64::from(air.rate),
+        }
+    }
+
+    /// Take on the air of the world that a rule or a scene brings this weather to.
+    ///
+    /// The air that has blown for longer stays. A weather just made, or one that a rule kept from
+    /// earlier, takes the world's, so no cloud jumps. A world that a save is restored to starts with
+    /// new air, so the weather from the save brings its own.
+    pub(crate) fn join(&mut self, world: Air) {
+        self.gone = in_rate(self.gone, self.air.rate, world.rate);
+        let own = self.air.at(world.rate);
+        self.air = if own.age > world.age { own } else { world };
+    }
+
+    pub(crate) fn air(&self) -> Air {
+        self.air
+    }
+}
+
+/// The clouds of one tick, in the numbers that draw them.
+#[cfg(feature = "outdoors")]
+#[cfg_attr(test, derive(Debug, PartialEq))]
+pub(crate) struct Shown {
+    pub(crate) cover: f64,
+    pub(crate) kind: f64,
+    /// The clouds' own wind and travel, in metres.
+    pub(crate) wind: [f64; 2],
+    pub(crate) travel: [f64; 2],
+    pub(crate) before: [f64; 2],
+    pub(crate) age: f64,
+}
+
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+impl crate::TestGame {
+    /// Whether any scene of the game can have weather to draw.
+    pub(crate) fn has_weather(&self) -> bool {
+        self.authority
+            .program
+            .scenes_bring(std::any::TypeId::of::<Weather>())
+            || self.authority.state.resources.get::<Weather>().is_some()
+    }
+}
+
+/// Give the weather of a scene that opens the world's air. A restored world starts with new air.
+pub(crate) fn enter(state: &mut crate::runtime::State, rate: u32, restored: bool) {
+    if restored {
+        state.air = None;
+    }
+    if let Some(weather) = state.resources.get_mut::<Weather>() {
+        let air = *state.air.get_or_insert_with(|| Air::new(rate));
+        weather.join(air);
+    }
+}
+
+/// Move the weather and its air one tick on. A predicted tick moves its own copy the same way.
+pub(crate) fn step(resources: &mut crate::runtime::Resources) -> Option<Air> {
+    let weather = resources.get_mut::<Weather>()?;
+    weather.step();
+    Some(weather.air)
+}
+
+#[cfg(test)]
+mod tests;

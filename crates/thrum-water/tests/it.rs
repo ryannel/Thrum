@@ -11,6 +11,7 @@ mod gains_gpu;
 mod hollows_gpu;
 mod interaction_gpu;
 mod map_gpu;
+mod prepared_in_place_gpu;
 mod query_gpu;
 mod surf_foam_gpu;
 mod surf_gpu;

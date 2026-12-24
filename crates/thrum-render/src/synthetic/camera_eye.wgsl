@@ -3,13 +3,15 @@ struct EyeStep {
     // Seconds since the last picture, then whether to take the reading at once.
     seconds: f32,
     snap: f32,
-    padding: vec2<f32>,
+    // Stops by which a sky drawn brighter than it is raises the reading.
+    lifted: f32,
+    padding: f32,
 }
 @group(0) @binding(0) var picture: texture_2d<f32>;
 @group(0) @binding(1) var<storage, read_write> exposure: ExposureSample;
 @group(0) @binding(2) var<uniform> step_: EyeStep;
-// The light the eye has settled to: log2 lux on a mid-grey picture, then whether it has settled.
-@group(0) @binding(3) var<storage, read_write> eye: vec4<f32>;
+// What the eye has settled to, and what the resolve held it against (exposure_light.wgsl).
+@group(0) @binding(3) var<storage, read_write> eye: Eye;
 @group(0) @binding(4) var<uniform> policy: Policy;
 
 const COLUMNS: u32 = 48u;
@@ -57,24 +59,31 @@ fn settle() {
     }
     // The light that would give a mid-grey picture this luminance.
     let seen = sum / max(weight, 1e-4) + log2(3.14159265 / 0.18);
-    if eye.y == 0.0 || step_.snap != 0.0 {
-        eye = vec4(seen, 1.0, 0.0, 0.0);
-        expose_now();
+    if eye.settled == 0.0 || step_.snap != 0.0 {
+        let before = eye;
+        eye.seen = seen;
+        eye.settled = 1.0;
+        eye.lifted = step_.lifted;
+        expose_now(before);
         return;
     }
-    let change = seen - eye.x;
+    let change = seen - eye.seen;
     let span = select(TO_DARK, TO_BRIGHT, change > 0.0);
-    eye.x += change * (1.0 - exp(-step_.seconds / span));
+    eye.seen += change * (1.0 - exp(-step_.seconds / span));
+    eye.lifted = step_.lifted;
 }
 
 // A picture after a cut was exposed before anything was seen. Correct the gain it is shown with, so
-// that it does not flash.
-fn expose_now() {
+// that it does not flash. What a covered sky added to the meter's reading stays.
+fn expose_now(before: Eye) {
     let mode = policy.mode & (EXPOSURE_FACES_SUN - 1u);
     if mode != EXPOSURE_INCIDENT && mode != EXPOSURE_LOW_LIGHT { return; }
     let bounds = policy.inverse_compensation_min_max;
-    let light = seen_light(exposure.values.w, eye.xy);
-    let ev = clamp(camera_ev(light, bounds.y, mode == EXPOSURE_LOW_LIGHT).y, bounds.z, bounds.w);
+    let low_light = mode == EXPOSURE_LOW_LIGHT;
+    let metered = camera_ev(seen_light(before), bounds.y, low_light).y;
+    let added = exposure.values.z - clamp(metered, bounds.z, bounds.w);
+    let seen = camera_ev(seen_light(eye), bounds.y, low_light).y;
+    let ev = clamp(seen + added, bounds.z, bounds.w);
     exposure.values.y = CAMERA_EXPOSURE_NORMALIZATION * exp2(ev);
     exposure.values.z = ev;
 }

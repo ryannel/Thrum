@@ -39,6 +39,9 @@ pub trait Fetch {
     /// # Errors
     /// [`AssetError::Transport`] when no reply arrives. Any status is a reply, not an error.
     fn get(&self, url: &str) -> impl Future<Output = Result<FetchReply, AssetError>> + use<Self>;
+
+    /// Told how many bytes of products it is about to be asked for, to show how far they are.
+    fn expect(&self, _bytes: u64) {}
 }
 
 /// A loaded publication: its record, its validated manifest and the products this client's
@@ -240,6 +243,10 @@ impl<F: Fetch> DevClient<F> {
             ));
         }
         let wanted = wanted_products(&manifest, &self.preferences, &self.portable_textures);
+        let missing = wanted
+            .iter()
+            .filter(|(hash, _)| !self.held.contains_key(*hash));
+        self.fetch.expect(missing.map(|(_, len)| len).sum());
         // Issue every missing request before awaiting any, so transfers overlap.
         let pending: Vec<_> = wanted
             .iter()

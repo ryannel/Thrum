@@ -1,5 +1,6 @@
 //! The Mac shell's pad route: the first connected gamepad through GameController, rumble through
-//! its haptics, neither of them in a run without a window, and for proof a scripted pad and a trace of what the route read and played.
+//! its haptics, neither of them in a run without a window, and for proof a scripted pad and a trace
+//! of what the route read and played.
 //!
 //! `thrum run --mac --pad-script FILE` names a JSON file of steps, each `{"frame": N, "connected": true,
 //! "buttons": ["SOUTH"], "axes": {"RIGHT_STICK_X": 1.0}}`; from a step's frame onward the route

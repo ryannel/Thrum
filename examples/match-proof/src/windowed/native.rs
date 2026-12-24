@@ -186,6 +186,8 @@ fn write_record(
 
 fn config(name: &'static str, x: i32) -> Config {
     let mut config = Config::new("match-proof", name);
+    // `main` opens a window only for arguments it has matched whole.
+    config.arguments = None;
     config.window_size = [640, 360];
     config.window_position = Some([x, 64]);
     config.window_always_on_top = true;

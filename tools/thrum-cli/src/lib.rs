@@ -11,6 +11,7 @@ mod bake;
 mod bench;
 mod book;
 mod catalog;
+mod cloth;
 #[doc(hidden)]
 pub mod command_table;
 mod describe;
@@ -295,13 +296,17 @@ pub fn entry_with_table(
             .and_then(|(mut record, folder)| {
                 record["success"] = true.into();
                 record["folder"] = json!(folder);
-                let text = format!(
+                let mut text = format!(
                     "Exported {} for {} to {} ({} bytes)",
                     record["game"].as_str().unwrap_or_default(),
                     export.target.name(),
                     folder.display(),
                     record["bytes"]
                 );
+                if let Some(advice) = record["advice"].as_str() {
+                    text += "\n";
+                    text += advice;
+                }
                 answer(stdout, &record, &text, json)
             }),
         Action::Module { name, args } => {
@@ -488,10 +493,20 @@ fn dispatch(
                 if let Some(file) = &command.shot
                     && command.json
                 {
-                    let (width, height) = image::image_dimensions(file)?;
-                    let shot = json!({
-                        "success": true, "file": file, "width": width, "height": height,
-                    });
+                    let shot = if file.is_dir() {
+                        let record = std::fs::read(file.join("frames.json"))?;
+                        let record: Value = serde_json::from_slice(&record)?;
+                        json!({
+                            "success": true, "folder": file, "rate": record["rate"],
+                            "pictures": record["pictures"].as_array().map(Vec::len),
+                            "width": record["extent"][0], "height": record["extent"][1],
+                        })
+                    } else {
+                        let (width, height) = image::image_dimensions(file)?;
+                        json!({
+                            "success": true, "file": file, "width": width, "height": height,
+                        })
+                    };
                     writeln!(stdout, "{shot}")?;
                 }
                 Ok(())
@@ -512,7 +527,7 @@ fn prepared_game<T>(
         metadata::matched(directory, legacy, command.mode)
     })?;
     let game = metadata::package(&metadata, directory)?;
-    let compiler = rules::compiler(environment.rustc.clone());
+    let compiler = rules::compiler(environment.rustc.clone(), directory)?;
     let path = prepared_path(&compiler, environment.path.as_ref());
     let web = if command.mode == Mode::Web {
         Some(web_tool::Tool::check(
@@ -598,7 +613,7 @@ pub fn export_features(
         metadata::matched(directory, Some(checkout), Mode::Check).map_err(|e| e.to_string())?;
     let game = metadata::package(&metadata, directory).map_err(|e| e.to_string())?;
     let assets = catalog::Assets::empty(directory);
-    let compiler = rules::compiler(None);
+    let compiler = rules::compiler(None, directory).map_err(|e| e.to_string())?;
     let path = prepared_path(&compiler, None);
     let cargo = rules::Cargo {
         directory,

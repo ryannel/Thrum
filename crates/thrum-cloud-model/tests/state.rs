@@ -1,7 +1,7 @@
 //! Tick authority, replay, response and accumulated-travel precision.
 use crate::support;
 use support::{close, parameters};
-use thrum_cloud_model::{Error, State};
+use thrum_cloud_model::{Error, Parameters, State};
 
 // Error-free TwoSum stores an extended-precision sum as unevaluated hi+lo.
 // This is test-only, independent of the state's plain f64 integration.
@@ -126,4 +126,41 @@ fn a_full_day_at_40_metres_per_second_matches_extended_precision() {
             5_184_000.0 * f64::EPSILON * 86_400.0 * scale,
         );
     }
+}
+
+#[test]
+fn a_tick_named_outright_is_the_tick_that_was_stepped_to() {
+    const DT: f64 = 1.0 / 60.0;
+    let parameters = Parameters {
+        coverage: 0.5,
+        kind: 0.6,
+        wind: [8.0, -3.0],
+        time_scale: 1.0,
+    };
+    let mut stepped = State::new(parameters, 1.0, 0).unwrap();
+    for tick in 1..=10_000 {
+        stepped.step(tick, DT).unwrap();
+    }
+    let carried = |ticks: f64| parameters.wind.map(|axis| axis * ticks * DT);
+    let named = State::at(
+        10_000,
+        parameters,
+        carried(10_000.0),
+        carried(9_999.0),
+        10_000.0 * DT,
+    )
+    .unwrap();
+    assert_eq!(named.tick(), stepped.tick());
+    assert!((named.time() - stepped.time()).abs() < 1e-6);
+    let near = |a: [f64; 2], b: [f64; 2]| (0..2).all(|axis| (a[axis] - b[axis]).abs() < 1e-6);
+    assert!(near(named.travel(), stepped.travel()));
+    assert!(near(named.previous_travel(), stepped.previous_travel()));
+    assert!(near(named.to_air([40.0, 7.0]), stepped.to_air([40.0, 7.0])));
+    for phase in [0.0, 0.5, 1.5] {
+        assert!(near(
+            named.display_travel(phase, DT, false),
+            stepped.display_travel(phase, DT, false)
+        ));
+    }
+    assert!(State::at(1, parameters, [f64::NAN, 0.0], [0.0; 2], 0.0).is_err());
 }

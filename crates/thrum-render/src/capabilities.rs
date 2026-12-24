@@ -1,6 +1,8 @@
 //! Immutable facts captured once by the platform for one adapter generation.
 //! Render preparation consumes this record; pass recording never probes a device.
 
+use std::sync::{Arc, Mutex, PoisonError};
+
 use crate::runtime::DeviceSite;
 #[cfg(native_pinned_metal)]
 pub mod metallib;
@@ -40,7 +42,7 @@ pub enum RayStructureSelection {
     MissingRayQuery,
     /// The resolved recipe does not support ray effects.
     UnsupportedRecipe,
-    /// A scene contribution does not support candidate preparation.
+    /// A scene contribution refused to be prepared on the traced scene.
     UnsupportedContribution,
     /// The scene could not prepare its resources and fell back.
     PreparationFailed,
@@ -54,6 +56,15 @@ pub enum SunShadowMethod {
     Maps,
     /// Hard centre ray on the main view.
     Traced,
+}
+
+/// The method that finds what stands between a scene's lamps and its surfaces.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LampShadowMethod {
+    /// Rays from the lamp through the scene's ray structure.
+    Traced,
+    /// What stands round the lamp, drawn on the faces of a cube.
+    Drawn,
 }
 
 /// Preferred or resolved source of a scene's ambient occlusion.
@@ -157,13 +168,13 @@ pub enum GlobalIlluminationMethod {
     Probes,
 }
 
-/// Why a `Probes` request resolved to `Screen`.
+/// Why a request resolved to less than it asked for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GlobalIlluminationFallback {
     /// The scene's ray structure was not admitted, for the reason given.
     RayStructure(RayStructureSelection),
-    /// No ray provider lights probes on this device yet.
-    NoRayProvider,
+    /// The scene's other light fills every image that one pass of this device may read.
+    NoImageLeft,
 }
 
 /// The ray provider lighting the scene's probe volume.
@@ -184,7 +195,7 @@ pub struct GlobalIlluminationSelection {
     pub method: Option<GlobalIlluminationMethod>,
     /// The ray provider lighting probes when `method == Some(GlobalIlluminationMethod::Probes)`.
     pub ray_provider: Option<RayProvider>,
-    /// Admission reason when `Probes` resolves to `Screen`.
+    /// Why the method is less than was asked for.
     pub fallback: Option<GlobalIlluminationFallback>,
 }
 
@@ -233,6 +244,13 @@ impl GlobalIlluminationSelection {
             ray_provider: None,
             fallback: None,
         })
+    }
+
+    /// Prepare nothing, because the light step has no image left for the bounce.
+    pub(crate) fn give_way(&mut self) {
+        if self.method.take().is_some() {
+            self.fallback = Some(GlobalIlluminationFallback::NoImageLeft);
+        }
     }
 
     /// Whether the prepared scene draws the screen-space bounce.
@@ -435,13 +453,14 @@ pub enum ReflectionsMethod {
 pub struct ReflectionsSelection {
     /// The scene's original request.
     pub requested: ReflectionsRequest,
-    /// The method prepared by the renderer.
+    /// The method prepared by the renderer. None where the scene asked for one and its other light
+    /// fills every image that one pass of this device may read.
     pub method: Option<ReflectionsMethod>,
 }
 
 impl ReflectionsSelection {
     /// Resolve a reflections request before any candidate allocates.
-    /// `Screen` resolves on every recipe and device.
+    /// `Screen` resolves on every recipe.
     #[must_use]
     pub const fn resolve(requested: ReflectionsRequest) -> Self {
         match requested {
@@ -454,6 +473,11 @@ impl ReflectionsSelection {
                 method: Some(ReflectionsMethod::Screen),
             },
         }
+    }
+
+    /// Whether the scene asked for reflections and the light step had no image left for them.
+    pub(crate) const fn gave_way(self) -> bool {
+        matches!(self.requested, ReflectionsRequest::Screen) && self.method.is_none()
     }
 
     /// Whether the prepared scene runs screen-space reflections.
@@ -472,8 +496,8 @@ pub struct ShadowSelection {
     pub sun: SunShadowMethod,
     /// Requested lamp shadows.
     pub requested_lamps: bool,
-    /// Whether the scene traces lamp shadows.
-    pub lamps: bool,
+    /// Resolved method for the lamps, or `None` where they shine through everything.
+    pub lamps: Option<LampShadowMethod>,
     /// Shared refusal reason for any requested traced methods.
     pub fallback: Option<RayStructureSelection>,
 }
@@ -489,7 +513,11 @@ impl ShadowSelection {
             requested_sun: sun,
             sun: if admitted { sun } else { SunShadowMethod::Maps },
             requested_lamps: lamps,
-            lamps: admitted && lamps,
+            lamps: lamps.then_some(if admitted {
+                LampShadowMethod::Traced
+            } else {
+                LampShadowMethod::Drawn
+            }),
             fallback: (!admitted && (sun == SunShadowMethod::Traced || lamps)).then_some(admission),
         }
     }
@@ -541,6 +569,8 @@ pub struct DeviceCapabilities {
     recipe: Result<Recipe, RecipeError>,
     preferred_recipe: Option<Recipe>,
     preferred_recipe_declined: Option<RecipeError>,
+    /// Why the last scene fell back from rays, until a host takes it to tell someone.
+    ray_failure: Arc<Mutex<Option<String>>>,
     reconstructor: Reconstructor,
     hardware: Vec<HardwareSelection>,
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -691,6 +721,7 @@ impl DeviceCapabilities {
             recipe: Ok(Recipe::Portable),
             preferred_recipe: None,
             preferred_recipe_declined: None,
+            ray_failure: Arc::default(),
             reconstructor: Reconstructor::Taau,
             features: device.features(),
             limits: device.limits(),
@@ -806,6 +837,20 @@ impl DeviceCapabilities {
         } else {
             RayStructureSelection::Enabled
         }
+    }
+
+    /// Keep why a scene could not be made with rays, for the host that goes on without them.
+    pub(crate) fn rays_failed(&self, why: &dyn std::fmt::Display) {
+        *self.ray_failure.lock().expect("ray failure") = Some(why.to_string());
+    }
+
+    /// Why the last scene that asked for rays goes on without them although this device has them:
+    /// a ray shader that does not compile, or a structure that could not be made. Taken once, so
+    /// that a host tells it once.
+    #[must_use]
+    pub fn take_ray_failure(&self) -> Option<String> {
+        let failure = self.ray_failure.lock();
+        failure.unwrap_or_else(PoisonError::into_inner).take()
     }
 
     /// Inject a shader validation failure after allocating the traced candidate's structure.

@@ -86,6 +86,7 @@ mod level_content;
 mod level_depth;
 mod level_identity;
 mod level_pieces;
+mod move2d;
 mod move3d;
 mod one_way_platform;
 mod placed_glyphs;

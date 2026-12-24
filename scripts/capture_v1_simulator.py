@@ -18,6 +18,7 @@ import time
 
 from cooked_draw_ios_sim import console_witness
 from cooked_draw_sim_launcher import REPORT_ENV, attributed_device, launch
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -124,7 +125,7 @@ def main():
                 if path.is_file() and path.suffix in ('.rs', '.wgsl', '.toml', '.swift', '.py', '.json'):
                     report['source_files'][str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
         env = dict(os.environ, RUSTC_WRAPPER='')
-        rustc = run(['rustup', 'which', '--toolchain', 'stable', 'rustc'])
+        rustc = run(['rustup', 'which', '--toolchain', CHANNEL, 'rustc'])
         env.update(RUSTC=rustc, PATH=str(Path(rustc).parent) + os.pathsep + env['PATH'])
         if not args.no_build:
             run(['examples/v1-game-ios/ios/build-simulator.sh', '--proving'], env, 600)

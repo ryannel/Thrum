@@ -3,7 +3,7 @@
 This module lets a character walk a 3D level without falling through it, catching on it or passing through a wall. It
 also answers a game's questions about 3D space: which things overlap, what a shot hits first, how high the ground is. It
 moves one shape when asked and owns no bodies. [DYNAMICS-3D](../DYNAMICS-3D/DESIGN.md) builds rigid bodies over it, and
-navigation, deformables and the SDK use the same shapes and level.
+navigation and the SDK use the same shapes and level.
 
 General terms are in [the glossary](../GLOSSARY.md). Every number here is a `Number` from
 [the rules profile](../SIM-2D/DESIGN.md#the-rules-profile), so answers are the same bits on every device. Paths below
@@ -117,7 +117,9 @@ through thin walls.
   like a gap.
 - **A floor that has risen into the foot lifts the character onto it**, by no more than a step. Nothing else pushes a
   character out of what it begins inside. Without this a rider lost its fall into the deck each tick and sank through
-  it.
+  it. A collider in the way gives way up to a step, since its own move lifts it in turn: two riders in each other's way
+  would else hold each other down. The level does not give way. The 2D move does the same, up to half the character's
+  height, because it has no step.
 - **`MoveResult::slide` gives the velocity to keep.** It removes what the contacts stopped and never adds a rise.
 - **Every leg with length takes time.** A path has up to 12 legs and joins from 0 to 1 across the tick, so another
   mover's shot can be swept against it.
