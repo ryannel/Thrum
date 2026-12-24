@@ -15,7 +15,7 @@ from sim2d_conformance import ROOT, command, device_command, identity
 import simulator_lifecycle
 
 SCRATCH = ROOT / "tmp/deformables"
-FIXTURES = ROOT / "tests/fixtures/deformables"
+FIXTURES = ROOT / "examples/deformables-run/tests/fixtures"
 RECORDING = FIXTURES / "cloak.bin"
 RETAINED = FIXTURES / "cloak-digests.txt"
 # The skeleton and gaits of the person who wears it, whose pose is timed. Made anew by every record.

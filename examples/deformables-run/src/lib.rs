@@ -1,9 +1,9 @@
 //! Replays the template's cloak on one recorded run of poses, for a digest that is the same on every
 //! machine, and times it.
 //!
-//! `tests/fixtures/deformables/cloak.bin` has the two nets and, for each tick, where the limbs and
-//! the held points were. `thrum-animation`'s test `cloak::record` writes it in the order [`Reader`]
-//! reads it here: places in 8,192ths of a metre, numbers of things in `u32` or `u16`, the rest `f32`.
+//! `tests/fixtures/cloak.bin` has the two nets and, for each tick, where the limbs and the held points
+//! were. `thrum-animation`'s test `cloak::record` writes it in the order [`Reader`] reads it here:
+//! places in 8,192ths of a metre, numbers of things in `u32` or `u16`, the rest `f32`.
 
 mod costs;
 
@@ -19,7 +19,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 pub use costs::costs;
 
-const RECORDING: &[u8] = include_bytes!("../../../tests/fixtures/deformables/cloak.bin");
+const RECORDING: &[u8] = include_bytes!("../tests/fixtures/cloak.bin");
 const RATE: i32 = 60;
 
 struct Reader<'a>(&'a [u8]);

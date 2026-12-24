@@ -49,6 +49,6 @@ the points' frames as more joints of the wearer's own skin.
 - A tick in which a limb jumps far pushes cloth as far. Bodies that are put elsewhere go on in their stride for that reason.
 
 `scripts/deformables_conformance.py` wears both nets through one recorded run of poses
-(`tests/fixtures/deformables/cloak.bin`) and compares the digests, tick by tick, on the Mac, in Chrome and on the iPhone
+(`examples/deformables-run/tests/fixtures/cloak.bin`) and compares the digests, tick by tick, on the Mac, in Chrome and on the iPhone
 simulator. `costs` times them. `tests/cloth.rs` holds the kernel's own tests, and `crates/thrum-animation/tests/cloak.rs`
 those of the template's cloak on its person.

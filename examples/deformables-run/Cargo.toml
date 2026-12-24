@@ -16,7 +16,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-glam = { version = "0.33.12", default-features = false, features = ["std"] }
+glam = { version = "=0.33.12", default-features = false, features = ["std"] }
 serde_json = "=1.0.154"
 thrum-animation = { path = "../../crates/thrum-animation" }
 thrum-asset = { version = "=0.1.0", path = "../../crates/thrum-asset" }

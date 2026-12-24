@@ -1,9 +1,5 @@
 //! A cloth on a wearer made of a few limbs: it hangs, settles, follows and stays out.
-#![expect(
-    clippy::disallowed_methods,
-    reason = "limbs move and lengths are judged in floats; only the cloth is stepped in numbers"
-)]
-use thrum_core::profile::{Digest, Number};
+use thrum_core::profile::{Digest, Number, Vector, normalize_turn, rotate_vector};
 use thrum_deformables::{
     Cloth, FULL_PACE, Fabric, Length, Limb, Net, NetError, NetParts, Share, Wearer, Went,
 };
@@ -23,12 +19,31 @@ fn dt() -> Number {
     Number::ONE / Number::from_i32(60)
 }
 
-fn float(of: Number) -> f32 {
-    f32::from_bits(of.to_bits())
+fn far(a: Vector3, b: Vector3) -> Number {
+    (a - b).length()
 }
 
-fn far(a: Vector3, b: Vector3) -> f32 {
-    float((a - b).length())
+/// A leg this share of a turn from straight down, towards the sheet.
+fn swung(turn: Number) -> Limb {
+    let hip = v(0.0, 1.0, 0.0);
+    let down = Vector {
+        x: Number::ONE,
+        y: Number::ZERO,
+    };
+    let to = rotate_vector(normalize_turn(turn), down);
+    Limb {
+        ends: [hip, hip - Vector3::new(Number::ZERO, to.x, to.y) * n(0.45)],
+        radii: [n(0.09), n(0.06)],
+    }
+}
+
+/// How high a wave is after this share of its length.
+fn wave(turn: Number) -> Number {
+    let ahead = Vector {
+        x: Number::ONE,
+        y: Number::ZERO,
+    };
+    rotate_vector(normalize_turn(turn), ahead).y
 }
 
 const ACROSS: u32 = 6;
@@ -89,15 +104,6 @@ fn held(net: &Net) -> Vec<Vector3> {
         .collect()
 }
 
-/// A leg that swings about the hip, `turned` as its sine and cosine.
-fn leg([sine, cosine]: [f32; 2]) -> Limb {
-    let hip = v(0.0, 1.0, 0.0);
-    Limb {
-        ends: [hip, hip + v(0.0, -0.45 * cosine, -0.45 * sine)],
-        radii: [n(0.09), n(0.06)],
-    }
-}
-
 fn standing<'a>(limbs: &'a [Limb], held: &'a [Vector3]) -> Wearer<'a> {
     Wearer {
         went: Went::NOWHERE,
@@ -116,11 +122,9 @@ fn digest(cloth: &Cloth) -> u64 {
 }
 
 /// How fast the fastest point goes.
-fn fastest(cloth: &Cloth) -> f32 {
+fn fastest(cloth: &Cloth) -> Number {
     let speeds = cloth.speeds().iter();
-    speeds
-        .map(|speed| float(speed.length()))
-        .fold(0.0, f32::max)
+    speeds.fold(Number::ZERO, |most, speed| most.max(speed.length()))
 }
 
 #[test]
@@ -136,20 +140,17 @@ fn it_hangs_from_what_is_held_and_comes_to_rest() {
         cloth.step(&net, &Fabric::WOOL, &blown, dt(), FULL_PACE);
     }
     let hem = (DOWN - 1) * ACROSS + 2;
-    let out = float(cloth.places()[hem as usize].z);
-    assert!(out < -0.24, "the wind lifts it: {out}");
+    let out = cloth.places()[hem as usize].z;
+    assert!(out < n(-0.24), "the wind lifts it: {out:?}");
     for _ in 0..600 {
         cloth.step(&net, &Fabric::WOOL, &standing(&[], &held), dt(), FULL_PACE);
     }
-    assert!(
-        fastest(&cloth) < 0.001,
-        "it still goes at {}",
-        fastest(&cloth)
-    );
+    let speed = fastest(&cloth);
+    assert!(speed < n(0.001), "it still goes at {speed:?}");
     for (&at, &rest) in cloth.places().iter().zip(net.rest()) {
-        assert!(far(at, rest) < 0.02, "{at:?} hung at {rest:?}");
+        assert!(far(at, rest) < n(0.02), "{at:?} hung at {rest:?}");
     }
-    assert!(float(cloth.stretch(&net)) < 0.01);
+    assert!(cloth.stretch(&net) < n(0.01));
     for (&point, &at) in net.held().iter().zip(&held) {
         assert_eq!(cloth.places()[point as usize], at);
     }
@@ -159,17 +160,14 @@ fn it_hangs_from_what_is_held_and_comes_to_rest() {
 fn a_leg_that_kicks_through_it_pushes_it_out_and_shows_nowhere() {
     let net = Net::new(sheet(1), Number::ONE).expect("a net");
     let held = held(&net);
-    let still = [leg([0.0, 1.0])];
+    let still = [swung(Number::ZERO)];
     let mut cloth = Cloth::new(&net, net.rest(), Vector3::ZERO, &standing(&still, &held));
-    let mut worst = 0.0_f32;
-    let mut pushed = 0.0_f32;
-    for tick in 0..90_u8 {
-        // Half a kick backward in a fifth of a second, and back.
-        let turned = (f32::from(tick) / 12.0 * std::f32::consts::PI)
-            .sin()
-            .max(0.0)
-            * 1.1;
-        let limbs = [leg([turned.sin(), turned.cos()])];
+    let mut worst = Number::ZERO;
+    let mut pushed = Number::ZERO;
+    for tick in 0..90 {
+        // A kick of a sixth of a turn backward and back in a fifth of a second.
+        let kick = wave(Number::from_i32(tick) / n(24.0)).max(Number::ZERO);
+        let limbs = [swung(kick * n(0.175))];
         cloth.step(
             &net,
             &Fabric::WOOL,
@@ -179,13 +177,13 @@ fn a_leg_that_kicks_through_it_pushes_it_out_and_shows_nowhere() {
         );
         for (point, &at) in (0..).zip(cloth.places()) {
             if !net.held().contains(&point) {
-                worst = worst.max(float(limbs[0].touch(at).deep));
-                pushed = pushed.min(float(at.z));
+                worst = worst.max(limbs[0].touch(at).deep);
+                pushed = pushed.min(at.z);
             }
         }
     }
-    assert!(pushed < -0.35, "nothing moved it: {pushed}");
-    assert!(worst < 0.004, "a point is {worst} m inside the leg");
+    assert!(pushed < n(-0.35), "nothing moved it: {pushed:?}");
+    assert!(worst < n(0.004), "a point is {worst:?} m inside the leg");
 }
 
 /// Somebody who is at 5 m/s at once, and stops at once, feels gentler to the cloth than it is.
@@ -194,7 +192,7 @@ fn it_streams_and_never_flies_over_a_wearer_who_starts_harder_than_people_can() 
     let net = Net::new(sheet(0), Number::ONE).expect("a net");
     let held = held(&net);
     let mut cloth = Cloth::new(&net, net.rest(), Vector3::ZERO, &standing(&[], &held));
-    let mut highest = [0.0_f32; 2];
+    let mut highest = [Number::ZERO; 2];
     for tick in 0..240_u16 {
         let runs = (30..150).contains(&tick);
         let wearer = Wearer {
@@ -206,16 +204,16 @@ fn it_streams_and_never_flies_over_a_wearer_who_starts_harder_than_people_can() 
         };
         cloth.step(&net, &Fabric::WOOL, &wearer, dt(), FULL_PACE);
         let hem = &cloth.places()[((DOWN - 1) * ACROSS) as usize..];
-        let hem = hem.iter().map(|at| float(at.y)).fold(f32::MIN, f32::max);
+        let hem = hem.iter().fold(Number::ZERO, |most, at| most.max(at.y));
         let most = &mut highest[usize::from(!runs)];
         *most = most.max(hem);
         if tick == 149 {
             // The hem hung at 0.92, below what holds it at 1.4.
-            assert!((0.97..1.2).contains(&hem), "it streams at {hem}");
+            assert!((n(0.97)..n(1.2)).contains(&hem), "it streams at {hem:?}");
         }
     }
     assert!(
-        highest.iter().all(|&y| y < 1.5),
+        highest.iter().all(|&y| y < n(1.5)),
         "the hem rose to {highest:?}"
     );
 }
@@ -247,10 +245,10 @@ fn it_goes_along_whole_with_a_wearer_who_is_put_elsewhere() {
     };
     cloth.step(&net, &Fabric::WOOL, &put, dt(), FULL_PACE);
     for (&now, &was) in cloth.places().iter().zip(before.places()) {
-        assert!(far(now, turned(was)) < 1e-5);
+        assert!(far(now, turned(was)) < n(1e-5));
     }
     for (&now, &was) in cloth.speeds().iter().zip(before.speeds()) {
-        assert!(far(now, turned(was)) < 1e-5);
+        assert!(far(now, turned(was)) < n(1e-5));
     }
 }
 
@@ -266,7 +264,7 @@ fn a_frame_carries_what_is_drawn_round_a_point() {
     cloth.frames(&net, Number::ONE, &mut frames);
     for (frame, &rest) in frames.iter().zip(net.rest()) {
         // Along the cloth, off it by a hair and at the point itself.
-        for (off, near) in [(v(0.0, 0.0, 0.0), 1e-5), (v(0.05, -0.05, 0.0), 1e-4)] {
+        for (off, near) in [(v(0.0, 0.0, 0.0), n(1e-5)), (v(0.05, -0.05, 0.0), n(1e-4))] {
             let at = rest + off;
             let row = |[a, b, c, d]: [Number; 4]| a * at.x + b * at.y + c * at.z + d;
             let [x, y, z] = frame.map(row);
@@ -300,7 +298,7 @@ fn a_finer_net_starts_where_the_coarse_one_is() {
     let mut finer = Cloth::new(&net, net.rest(), Vector3::ZERO, &still);
     finer.set(&net, &places, &speeds, dt());
     for (&now, &was) in finer.places().iter().zip(cloth.places()) {
-        assert!(far(now, was) < 1e-5);
+        assert!(far(now, was) < n(1e-5));
     }
 }
 
@@ -309,11 +307,10 @@ fn the_same_wearer_ends_on_the_same_bits() {
     let run = || {
         let net = Net::new(sheet(1), Number::ONE).expect("a net");
         let held = held(&net);
-        let limbs = [leg([0.0, 1.0])];
+        let limbs = [swung(Number::ZERO)];
         let mut cloth = Cloth::new(&net, net.rest(), Vector3::ZERO, &standing(&limbs, &held));
-        for tick in 0..60_u8 {
-            let turned = (f32::from(tick) / 9.0).sin();
-            let limbs = [leg([turned.sin(), turned.cos()])];
+        for tick in 0..60 {
+            let limbs = [swung(wave(Number::from_i32(tick) / n(56.0)) * n(0.16))];
             cloth.step(
                 &net,
                 &Fabric::WOOL,
