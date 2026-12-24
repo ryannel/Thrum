@@ -100,6 +100,9 @@ impl Error {
     pub(crate) fn why(&self) -> String {
         let (Self::Invalid { object, cause } | Self::Refused(Diagnostic { object, cause, .. })) =
             self;
+        if object.is_empty() {
+            return cause.clone();
+        }
         format!("{object}: {cause}")
     }
 

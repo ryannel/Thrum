@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote};
-use syn::{Data, DeriveInput, Fields, Member, Path, spanned::Spanned};
+use syn::{Data, DeriveInput, Fields, Member, Path, ext::IdentExt as _, spanned::Spanned};
 
 pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     let name = &input.ident;
@@ -162,13 +162,18 @@ fn sample(name: &syn::Ident, fields: &Fields) -> Tokens {
     quote!(::thrum::__derive::written(#label, &[#(#fields),*]))
 }
 
-fn shape(fields: &Fields) -> Tokens {
+/// The fields of a value as RON names them.
+pub(super) fn shape(fields: &Fields) -> Tokens {
     match fields {
         Fields::Named(fields) => {
-            let fields = fields
-                .named
-                .iter()
-                .map(|field| field.ident.as_ref().expect("named field").to_string());
+            let fields = fields.named.iter().map(|field| {
+                field
+                    .ident
+                    .as_ref()
+                    .expect("named field")
+                    .unraw()
+                    .to_string()
+            });
             quote!(::thrum::__derive::ContentShape::Named(&[#(#fields),*]))
         }
         Fields::Unnamed(fields) => {
@@ -182,7 +187,7 @@ fn shape(fields: &Fields) -> Tokens {
 fn field(member: &Member) -> Tokens {
     match member {
         Member::Named(name) => {
-            let name = name.to_string();
+            let name = name.unraw().to_string();
             quote!(fields.named(#name)?)
         }
         Member::Unnamed(index) => {

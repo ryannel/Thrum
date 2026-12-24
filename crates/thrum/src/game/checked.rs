@@ -312,6 +312,20 @@ mod tests {
         tide: Tide,
     }
 
+    #[derive(crate::Content, crate::Data)]
+    enum Catch {
+        Fish { r#type: u32 },
+    }
+
+    #[derive(crate::Scene)]
+    struct Landed {
+        r#type: u32,
+        catch: Catch,
+    }
+
+    #[derive(crate::Scene)]
+    struct Paired(u32, u32);
+
     fn refusal(text: &str) -> String {
         described()
             .authored_value(text)
@@ -326,6 +340,8 @@ mod tests {
             .scene(|_: &mut Scene<Ended>| {})
             .scene(|_: &mut Scene<Ashore>| {})
             .scene(|_: &mut Scene<Sailed>| {})
+            .scene(|_: &mut Scene<Landed>| {})
+            .scene(|_: &mut Scene<Paired>| {})
     }
 
     #[test]
@@ -350,6 +366,31 @@ mod tests {
         described()
             .authored_value("Ended(ending: Won)")
             .expect("a field with a default may be left out");
+    }
+
+    #[test]
+    fn a_field_named_by_a_word_of_rust_is_written_plainly_and_the_example_works() {
+        let example = "Landed(type: 3, catch: Fish(type: 3))";
+        let said = refusal("Landed");
+        assert!(said.contains(&format!("'{example}'")), "{said}");
+        for text in [example, "Landed(r#type: 3, catch: Fish(r#type: 3))"] {
+            let value = described().authored_value(text).expect(text);
+            let landed = value.any().downcast_ref::<Landed>().expect("Landed");
+            let Catch::Fish { r#type } = &landed.catch;
+            assert_eq!((landed.r#type, *r#type), (3, 3));
+        }
+    }
+
+    #[test]
+    fn a_scene_given_too_few_values_says_so_plainly() {
+        let said = refusal("Paired(3)");
+        assert!(
+            said.starts_with("T0601: scene Paired: expected 2 positional fields. Its fields are"),
+            "{said}"
+        );
+        let paired = described().authored_value("Paired(3, 4)").expect("two");
+        let paired = paired.any().downcast_ref::<Paired>().expect("Paired");
+        assert_eq!((paired.0, paired.1), (3, 4));
     }
 
     #[test]
