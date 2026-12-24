@@ -306,7 +306,7 @@ impl Weather {
     /// assert_eq!(thrum::Weather::rainy().rain_now(), 6);
     /// ```
     pub fn rainy() -> Self {
-        Self::of(1.0, 0.25, 8.0, 6.0)
+        Self::of(1.0, 0.17, 8.0, 6.0)
     }
 
     /// A low dark deck, a wind of 16 metres a second and 30 mm of rain an hour.

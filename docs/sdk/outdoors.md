@@ -48,7 +48,8 @@ fn mood(mut weather: ResMut<Weather>, boss: Res<Boss>) {
 }
 ```
 
-Give a turn 20 seconds or more. In a quicker one the far clouds sparkle for a moment as the sky closes.
+Give a turn 20 seconds or more. In a quicker one the ground is too dark for a second as the sky closes, because the
+light that the deck gives follows a moment behind the deck.
 
 `*weather = Weather::storm()` changes it at once, so do that behind a [camera cut](levels.md), with
 `camera.cut()` or a change of scene. Without one the sky flares for a second, and a light band crosses it for
@@ -93,9 +94,9 @@ air. Wetness rises in minutes of rain and takes longer to dry, which makes it a 
 grips. The Sun, haze, dusk and stars stay with [`Sky`](light3d.md).
 
 A few clouds leave the picture as bright as a clear sky does. A deck darkens it, by half a stop under an
-overcast sky and by nearly two in a storm, at noon and at sunset alike. Things under a deck get the light of the
-deck above them: a white card on the ground is about as bright as the sky, one that stands is half as bright, and a
-porch is dark on a Mac or a phone that traces rays.
+overcast sky and by nearly two in a storm, by day and at sunset alike, and dusk under one is dim and blue. Things
+under a deck get the light of the deck above them: a white card on the ground is about as bright as the sky, one that
+stands is half as bright, and a porch is dark on a Mac or a phone that traces rays.
 
 Weather belongs to a scene, so a cabin that is a scene of its own needs its own `scene.weather`. To carry a
 storm through the door, keep it in a resource of the game, `Game::resource(Outside(Weather::fair()))`. Give
