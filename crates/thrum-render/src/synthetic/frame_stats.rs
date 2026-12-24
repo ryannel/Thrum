@@ -163,7 +163,7 @@ pub(crate) const CULLING_PASSES: [&str; 5] = [
 ];
 
 /// Match a collected scene batch against the frame's layout. `cleared` lists the
-/// Sun shadow passes the frame recorded as clears without a timestamp pair, in
+/// Sun shadow passes that drew nothing in this frame and hold no timestamp pair, in
 /// recording order; each must stand in for the Sun pass the layout expects at
 /// its position, so a missing, duplicated or misplaced pass refuses the batch.
 pub(crate) fn validate_pass_timings(
@@ -199,7 +199,17 @@ pub(crate) fn validate_pass_timings(
     // sequence; only these may run as clears without a pair.
     let sun_passes = (layout.cascades + layout.outlines * super::shadow::OUTLINE_EXTRA) as usize
         + usize::from(layout.shadows != Shadows::Off);
-    let mut cleared = cleared.iter().peekable();
+    // Nor do the air's shadow heights change where the map they are read out of did not.
+    let is_air = |pass: &Arc<str>| pass.as_ref() == super::AIR_SHADOW_PASS;
+    let air_shadow_idle = cleared.iter().any(is_air);
+    if air_shadow_idle && layout.shadows == Shadows::Off {
+        return None;
+    }
+    let mut cleared = cleared.iter().filter(|pass| !is_air(pass)).peekable();
+    // The caster cull has nothing to list where every Sun map holds what it should.
+    let caster_cull_idle = cleared
+        .next_if(|pass| pass.as_ref() == crate::visibility::casters::PASS)
+        .is_some();
     // `Some(None)` once every expected pass is matched; `None` when a cleared
     // pass is left without an expected Sun pass to replace.
     let mut next_expected = move || {
@@ -220,7 +230,7 @@ pub(crate) fn validate_pass_timings(
     let culling = layout.culling;
     let expects_volume = layout.aerial == AerialPass::ViewVolume;
     let mut contribution = None;
-    let mut air_shadow = None;
+    let mut air_shadow = air_shadow_idle.then_some(0.0);
     let mut view_volume = false;
     let mut culled = 0_u8;
     let mut stars = None;
@@ -312,7 +322,7 @@ pub(crate) fn validate_pass_timings(
     if culled != culling
         || expects_volume != view_volume
         || (layout.star_pass.is_some() && stars.is_none())
-        || (layout.shadows == Shadows::Culled) != caster_cull.is_some()
+        || (layout.shadows == Shadows::Culled) != (caster_cull.is_some() != caster_cull_idle)
     {
         return None;
     }

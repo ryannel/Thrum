@@ -7,7 +7,7 @@ fn submerged_sun_visibility(point: vec3<f32>, exit: vec3<f32>, dx: vec3<f32>, dy
     if range >= metrics.x || air <= 0.0 || exit.y <= point.y { return air; }
 
     let matrix = shadows.refracted_view_proj;
-    let size = f32(SHADOW_HEIGHT_SIZE);
+    let size = f32(SHADOW_REFRACTED_SIZE);
     let p = (matrix * vec4(point, 1.0)).xyz;
     let centre = (p.xy * vec2(0.5, -0.5) + 0.5) * size - 0.5;
     let first = floor(centre);

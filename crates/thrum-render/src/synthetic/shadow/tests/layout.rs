@@ -14,7 +14,7 @@ fn view(eye: Vec3, target: Vec3, fov: f32, near: f32, far: f32) -> SyntheticView
 }
 
 #[test]
-fn sun_cascade_layout_is_radial_snapped_and_has_upstream_depth() {
+fn sun_cascade_layout_is_radial_steps_by_whole_texels_and_measures_upstream() {
     let eye = Vec3::new(61.18, 35.91, -27.8);
     let a = view(eye, eye + Vec3::NEG_Z, 0.7, 0.1, 5000.0);
     let b = view(eye, eye + Vec3::new(5.0, 7.0, 3.0), 1.1, 0.8, 100.0);
@@ -35,8 +35,7 @@ fn sun_cascade_layout_is_radial_snapped_and_has_upstream_depth() {
         )
         .unwrap();
         let fit = |camera: &SyntheticView| {
-            FitInputs::new(camera, (&[], None), sun)
-                .unwrap()
+            fit_inputs(camera, (&[], None), sun)
                 .fit(Some(bounds))
                 .unwrap()
         };
@@ -66,13 +65,19 @@ fn sun_cascade_layout_is_radial_snapped_and_has_upstream_depth() {
                     < 5e-4
             );
             let centre_in_texels = (matrix.project_point3(eye) * (SIZE as f32 * 0.5)).abs();
-            let movement =
-                (translated.matrices[index].w_axis - matrix.w_axis) * (SIZE as f32 * 0.5);
+            let steps = (translated.matrices[index].w_axis - matrix.w_axis)
+                * (SIZE as f32 * 0.5 / CASCADE_STEP_TEXELS as f32);
             for axis in 0..2 {
                 assert!(centre_in_texels[axis] <= CASCADE_CENTRE_ALLOWANCE_TEXELS);
-                assert!((movement[axis] - movement[axis].round()).abs() < 0.001);
+                assert!((steps[axis] - steps[axis].round()).abs() < 1e-4, "{steps}");
             }
-            assert!((0.0..=1.0).contains(&matrix.project_point3(upstream).z));
+            // Every receiver, and a blocker as far above it as this map is asked about.
+            for along in [-1.0, 0.0, 1.0, 1.0 + 1.7] {
+                let depth = matrix.project_point3(eye + sun * along * radius).z;
+                assert!((0.0..1.0).contains(&depth), "{along} radii: {depth}");
+            }
+            let reaches = matrix.project_point3(upstream).z <= 1.0;
+            assert_eq!(reaches, 7000.0 < UPSTREAM_RADII * radius || index == 9);
         }
     }
 }
@@ -102,12 +107,11 @@ fn sun_cascade_layout_preserves_the_guard_in_every_drawing() {
         }
     };
     let input = |eye, sun| {
-        FitInputs::new(
+        fit_inputs(
             &view(eye, eye + Vec3::NEG_Z, 0.7, 0.1, 5000.0),
             (&[], None),
             sun,
         )
-        .unwrap()
     };
     let review_eye = Vec3::new(0.0, 0.0, -0.001_945_409_6);
     check(&input(review_eye, Vec3::Y).fit(None).unwrap(), review_eye);
@@ -118,11 +122,12 @@ fn sun_cascade_layout_preserves_the_guard_in_every_drawing() {
         let origin = input(Vec3::ZERO, sun);
         let fit = origin.fit(None).unwrap();
         for [_, texel, _, _] in fit.samples.cascade_metrics {
-            for x in [-0.501, -0.499, 0.499, 0.501] {
-                for y in [-0.501, -0.499, 0.499, 0.501] {
+            // Either side of where a raster steps, in every cascade's own phase.
+            for x in [47.99, 48.01, 111.99, 112.01, 127.99, 128.01] {
+                for y in [-207.99, -208.01, 15.99, 16.01, 127.99, 128.01] {
                     let eye = origin.rotation.transpose().transform_vector3(Vec3::new(
-                        (63.0 + x) * texel,
-                        (-127.0 + y) * texel,
+                        x * texel,
+                        y * texel,
                         10.0,
                     ));
                     check(&input(eye, sun).fit(None).unwrap(), eye);
@@ -135,10 +140,7 @@ fn sun_cascade_layout_preserves_the_guard_in_every_drawing() {
 #[test]
 fn sun_cascade_layout_places_the_four_drawings_on_a_rotated_grid() {
     let camera = view(Vec3::ZERO, Vec3::NEG_Z, 0.7, 0.1, 100.0);
-    let fit = FitInputs::new(&camera, (&[], None), Vec3::Y)
-        .unwrap()
-        .fit(None)
-        .unwrap();
+    let fit = fit_inputs(&camera, (&[], None), Vec3::Y).fit(None).unwrap();
     assert_eq!(outline_count(SUN_CASCADE_COUNT, RECEIVER_REACH), 3);
     assert_eq!(outline_count(1, 128.0), 0);
     assert_eq!(outline_count(2, 16.0), 2);
@@ -159,7 +161,8 @@ fn sun_cascade_layout_places_the_four_drawings_on_a_rotated_grid() {
             let draw = fit.caster_view(layer, MAPS);
             let matrix = Mat4::from_cols_array_2d(&draw.light_view_proj);
             let phase = matrix.w_axis * (SIZE as f32 / 2.0);
-            assert_eq!([-phase.x, phase.y], [x, y]);
+            let phase = phase - (phase / 16.0).round() * 16.0;
+            assert!((-phase.x - x).abs().max((phase.y - y).abs()) < 1e-4);
             assert_eq!(matrix.row(2), fit.matrices[cascade].row(2));
             assert_eq!(
                 draw.minimum_cast_width,
@@ -174,8 +177,7 @@ fn sun_cascade_layout_profiles_and_bias() {
     let camera = view(Vec3::ZERO, Vec3::NEG_Z, 0.7, 0.1, 100.0);
     for count in [0, 1, 3, SUN_CASCADE_COUNT] {
         let selected = camera.with_sun_shadow_profile(count, 128.0).unwrap();
-        let fit = FitInputs::new(&selected, (&[], None), Vec3::Y)
-            .unwrap()
+        let fit = fit_inputs(&selected, (&[], None), Vec3::Y)
             .fit(None)
             .unwrap();
         assert_eq!(fit.samples.profile[..2], [count as f32, 128.0]);
@@ -188,11 +190,10 @@ fn sun_cascade_layout_profiles_and_bias() {
                 radius,
                 128.0 / (1_u32 << (count as usize - index - 1)) as f32
             );
-            assert!(
-                (bias - (texel * inverse_depth * 0.25).max(MINIMUM_DEPTH_BIAS)).abs()
-                    <= bias * 2.0 * f32::EPSILON
-            );
-            // The only fixed precision floor is in normalized depth, not metres.
+            // Sixteen bits step well within a quarter of a texel at every scale, so the store never
+            // sets the bias.
+            assert!(DepthStore::Held.least_bias() < texel * inverse_depth * 0.25);
+            assert!((bias - texel * inverse_depth * 0.25).abs() <= bias * 2.0 * f32::EPSILON);
             assert_eq!(
                 fit.caster_view(index, MAPS).minimum_cast_width[0],
                 texel * CAST_WIDTH_TEXELS
@@ -538,21 +539,18 @@ fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
     assert!((CasterBox::world_cast_width(0.324, &instance) - 0.3).abs() < 0.001);
 
     let mut scene = SyntheticScene::grid(2).unwrap();
-    let meshes = std::sync::Arc::new(SyntheticMeshes {
+    let meshes = Arc::new(SyntheticMeshes {
         meshes: vec![review_cactus().mesh()],
         updates: None,
         slots: vec![SyntheticMeshChoice::Mesh(0), SyntheticMeshChoice::Cube],
     });
-    scene.meshes = Some(std::sync::Arc::clone(&meshes));
+    scene.meshes = Some(Arc::clone(&meshes));
     scene.aloft_mesh_rows = vec![0];
     let (arena, selection) = admit_meshes(&scene, ArenaLimits::for_binding(1 << 20)).unwrap();
     let selection = selection.unwrap();
     let caster = CasterBox::from_mesh(arena.row(selection.slots[0]).unwrap());
     let width = CasterBox::world_cast_width(caster.cast_width, &InstanceRecord::identity(0, 0));
-    let fit = FitInputs::new(&camera, (&[], None), Vec3::Y)
-        .unwrap()
-        .fit(None)
-        .unwrap();
+    let fit = fit_inputs(&camera, (&[], None), Vec3::Y).fit(None).unwrap();
     let rejected = 7;
     let texel = fit.samples.cascade_metrics[rejected][1];
     let view = Mat4::from_cols_array_2d(&fit.caster_view(rejected, MAPS).light_view_proj);
@@ -628,12 +626,13 @@ fn sun_cascade_layout_packs_height_support_and_solar_lower_limb() {
     let camera = view(Vec3::ZERO, Vec3::NEG_Z, 0.7, 0.1, 100.0);
     let direction = Vec3::ONE.normalize();
     let bounds = ShadowBounds::new([-100.0; 3], [100.0, 2000.0, 100.0]).unwrap();
-    let fit = FitInputs::new(&camera, (&[], None), direction)
-        .unwrap()
+    let fit = fit_inputs(&camera, (&[], None), direction)
         .fit(Some(bounds))
         .unwrap();
-    let [height, lower, _, _] = fit.samples.height_support;
+    let [height, lower, up_the_light, _] = fit.samples.height_support;
     assert_eq!(height, 2000.0);
+    let farthest = Vec3::new(100.0, 2000.0, 100.0).dot(direction);
+    assert!((up_the_light - farthest).abs() < 0.01);
     assert!(lower > 0.0 && lower < direction.y);
     let tangent = direction.cross(Vec3::Y).normalize();
     let bitangent = direction.cross(tangent);

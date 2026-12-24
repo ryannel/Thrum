@@ -1,7 +1,7 @@
 //! The opted-in forward mesh pipeline and the limits on each mesh's storage and draw.
 
 use thrum_render::binding;
-use thrum_render::contribution::{SceneShadowSurface, SceneSurface};
+use thrum_render::contribution::{CasterTargets, SceneShadowSurface, SceneSurface};
 use thrum_render::runtime::DeviceSite;
 
 use crate::material::{MeshSurface, Target};
@@ -43,10 +43,10 @@ pub(crate) fn prepare(
         .receiver
         .as_ref()
         .map(|target| layout.compile(surface.device, target, source, "cooked_mesh"));
-    let shadow = surface
-        .shadow
-        .as_ref()
-        .map(|shadow| layout.compile_shadow(surface.device, shadow, config));
+    // A lamp's faces are drawn without mesh stages.
+    let shadow = CasterTargets::without_lamps(surface, |shadow| {
+        layout.compile_shadow(surface.device, shadow, config)
+    });
     // Native Metal validates synchronously. Pop in stack order even when a scope has failed.
     let mut failure = None;
     for scope in scopes.into_iter().rev() {
@@ -76,7 +76,7 @@ pub(crate) struct Prepared {
     pub(crate) layout: Layout,
     pub(crate) forward: thrum_render::runtime::RenderPipeline,
     pub(crate) receiver: Option<thrum_render::runtime::RenderPipeline>,
-    pub(crate) shadow: Option<thrum_render::runtime::RenderPipeline>,
+    pub(crate) shadow: CasterTargets<thrum_render::runtime::RenderPipeline>,
 }
 
 pub(crate) fn groups(meshlets: u32) -> u32 {
@@ -305,7 +305,7 @@ impl Layout {
                 "\n",
             )
         );
-        let primitive = crate::draw::caster_primitive();
+        let primitive = crate::draw::caster_primitive(surface);
         #[cfg(not(feature = "draw-probe"))]
         let _ = config;
         #[cfg(feature = "draw-probe")]

@@ -12,13 +12,17 @@ impl OffscreenTarget {
             ("motion", Some(&self.ids.motion)),
             ("reactive mask", Some(&self.ids.reactive)),
             ("display output", Some(&self.ids.output)),
-            ("Sun shadow maps", self.ids.shadow.as_ref()),
-            ("air shadow", self.ids.air_shadow.as_ref()),
         ];
         for (name, resource) in named {
             if let Some(texture) = resource.and_then(|id| self.textures.texture(id)) {
                 tally.texture(name, texture);
             }
+        }
+        if let Some(sun) = &self.shadow {
+            tally.texture("Sun shadow maps", sun.array_view.texture());
+        }
+        if let Some(heights) = &self.air_shadow {
+            tally.texture("air shadow", heights);
         }
         for texture in self.textures.allocated() {
             tally.texture("work textures", texture);

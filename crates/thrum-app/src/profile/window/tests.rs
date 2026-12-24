@@ -58,7 +58,6 @@ pub(crate) fn sample(order: u64) -> FrameSample {
         dropped_presentation: 0,
         dropped_light_references: 0,
         clamped_light_channels: 0,
-        clamped_shadow_casters: 0,
         visual_revision: None,
     }
 }
