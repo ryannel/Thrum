@@ -38,6 +38,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Make a small whole 3D game | A level, a walk, a camera, a Sun and a test | [Put a 3D game together](first3d.md) |
 | Draw ground, walls and steps that are solid too | `LevelMut3d::add` with a `Model` | [Levels and character moves in 3D](levels3d.md) |
 | Make hills with grass, rock and snow | `Terrain::shaped` and `Soil` in `scene.ground` | [Hills with soils](worlds.md) |
+| Make a meadow: taller or shorter grass, dry grass, flowers, or none | `.grass(0.9)`, `.dry`, `.thick` and `.flowers` on a `Soil` | [Let grass stand on it](worlds.md#let-grass-stand-on-it) |
 | Know what a foot or a wheel stands on | `level.soil_at(point)` | [Hills with soils](worlds.md) |
 | Walk the way the player looks | `Aim::walk` with the stick | [Make a 3D scene](scenes3d.md) |
 | Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |

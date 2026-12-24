@@ -182,7 +182,7 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
 - **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and
-  far shapes. One valley with layered soils [is built](../sdk/worlds.md).
+  far shapes. One valley with layered soils and grass [is built](../sdk/worlds.md).
 - **Motion matching and a free motion library** for people.
 - **Drawing beyond Apple:** a run on a discrete GPU on Windows and Linux.
 

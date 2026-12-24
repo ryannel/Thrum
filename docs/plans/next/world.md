@@ -223,7 +223,7 @@ The level in `thrum tools` and `thrum mcp` lists each lake with its brim, each r
 | T0621 | A river is less than four terrain cells wide, falls more than 1 m in 8, or must cut more than 6 m through a hill | The message names the place. Move that point, widen the river or use a finer terrain |
 | T0622 | Water or plants with no `Terrain`, or in a scene that has `scene.ground`; a `load` after a `pour` or `plant` in one rule; more than 20,000 plants in a planting | The message says which, with the `Terrain` line to write or the least `.apart` that fits |
 
-Not here yet: grass, a sea, waterfalls, a pool in a floor, water of another colour, ground mist, puddles, thunder and snow.
+Not here yet: a sea, waterfalls, a pool in a floor, water of another colour, ground mist, puddles, thunder and snow.
 
 # Part 2. Build notes
 
@@ -367,7 +367,7 @@ Slice 1, weather, clouds and wind, is built. Each of the rest lands alone, with 
 
 ## Left for later
 
-- **Grass**, the next slice after these: a compute pass picks roots near the camera from the height texture and a mask of wet, steep and planted cells, and draws curved strips.
+- **Grass** stands on layered ground ([its chapter](../../sdk/worlds.md#let-grass-stand-on-it)). It does not know yet which cells are wet or planted.
 - **Streamed ground**, soils and places are designed in [Large worlds](worlds.md).
 - **Water of another colour** needs a record for each body, where optics are one set today (`thrum-water/src/optics.rs:134`). **A sea** needs waves that rules can read, and the long ones use `sin` in `f64`.
 
