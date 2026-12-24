@@ -1208,6 +1208,10 @@ impl TestGame {
     }
 
     fn presentation_paused(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.carry_waits() {
+            return true;
+        }
         self.frozen_trace() || self.authority.state.paused()
     }
 }
@@ -1826,7 +1830,7 @@ impl FrameWorld for World {
             sync_clock_pause(&mut self.clock, paused, now)?;
         }
         #[cfg(feature = "dev")]
-        let tool_steps = game.hands_step();
+        let tool_steps = game.hands_step() || game.carry_waits();
         #[cfg(not(feature = "dev"))]
         let tool_steps = false;
         let request = !game.inputs.pause.is_empty();

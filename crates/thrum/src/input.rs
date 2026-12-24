@@ -351,6 +351,14 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
     /// fn bytes<A: ::thrum::Actions>() -> usize { A::ACTION_BYTES }
     /// ```
     const ACTION_BYTES: usize;
+    /// Each shared field in the order a frame holds them: its name, the identity of its value, and
+    /// the axis bits and action bytes it takes.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// fn fields<A: ::thrum::Actions>() -> usize { A::SLOTS.len() }
+    /// ```
+    const SLOTS: &'static [(&'static str, u128, usize, usize)];
     /// Each bound field and what it is: `button`, `axis`, `stick` or `heading`.
     #[cfg(feature = "dev")]
     #[doc(hidden)]

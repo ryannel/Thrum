@@ -204,6 +204,7 @@ impl super::State {
         unseeded: &Self,
         tick: u64,
         capacity: usize,
+        other_actions: Option<&crate::input::frame::carry::Part>,
     ) -> Result<Self, StateDecodeError> {
         use super::{SceneValue, Transition};
         let invalid = StateDecodeError::Invalid;
@@ -272,7 +273,10 @@ impl super::State {
         if !roster.validate_image() {
             return Err(invalid);
         }
-        let input = crate::input::frame::Maps::read_image(&program.input, &roster, reader)?;
+        let input = match other_actions {
+            Some(part) => part.pass_over(&program.input, &roster, reader)?,
+            None => crate::input::frame::Maps::read_image(&program.input, &roster, reader)?,
+        };
         let entry_characters = read_list(reader, usize::MAX)?;
         let pause = read_pause(reader, tick)?;
         let held = if bool::decode(reader)? {

@@ -213,6 +213,8 @@ impl TestGame {
                 start: None,
                 image: Some(handoff.image),
                 ended_at_reload: false,
+                actions: self.authority.program.input.frame_layout(),
+                restart: None,
                 initial_digest: self.digest(),
                 ticks: Vec::new(),
                 cut_off: false,

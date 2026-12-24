@@ -6,11 +6,19 @@ use serde::{Deserialize, Serialize};
 use super::{Game, TestGame, restart};
 use crate::{
     Command, Delivery, Error, Player, Result,
-    input::{command::Message, frame::OfferedFrame},
+    input::{
+        command::Message,
+        frame::{
+            Maps, OfferedFrame,
+            carry::{Before, Carry, Layout, Part},
+        },
+    },
     player::{RosterChange, SEAT_COUNT, TickInputs},
     runtime::{State, Value, ValueRef},
 };
 
+#[cfg(feature = "dev")]
+pub(super) mod carried;
 #[cfg(feature = "dev")]
 pub(super) mod live;
 #[cfg(all(
@@ -109,6 +117,13 @@ struct RecordedRun {
     image: Option<super::reload::ReloadImage>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     ended_at_reload: bool,
+    /// Where each action sits in the recorded frames, so that rules which declare others can still
+    /// take them by name. An older recording does not say.
+    #[serde(default, skip_serializing_if = "Layout::is_empty")]
+    actions: Layout,
+    /// How to enter the scene of the image again, for rules the image does not fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    restart: Option<restart::Restart>,
     initial_digest: u64,
     ticks: Vec<Committed>,
     /// Whether the file ended part way through a tick, which is left out.
@@ -123,6 +138,17 @@ impl RecordedRun {
             None => 0,
         }
     }
+}
+
+/// How a run's frames are read by the rules that declare `maps`: `actions` is where the run says
+/// each one sits, and `root` what its first world had admitted. None when they are frames of these
+/// rules already, or when an older run does not say.
+fn reading(actions: &Layout, root: Option<&Part>, maps: &Maps) -> Option<(Carry, Before)> {
+    let current = maps.frame_layout();
+    if actions.is_empty() || *actions == current {
+        return None;
+    }
+    Some((Carry::between(actions, &current)?, Before::root(root)))
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -241,6 +267,24 @@ pub(super) struct Input {
     time_step: bool,
 }
 
+/// What becomes of a recorded input that the running rules cannot take: it is left out and said
+/// here, or, with nowhere to say it, the whole tick is refused.
+struct Terms<'a>(Option<&'a mut Vec<String>>);
+
+impl Terms<'_> {
+    const EVERY_INPUT: Terms<'static> = Terms(None);
+
+    fn take<T>(&mut self, taken: Result<T>) -> Result<Option<T>> {
+        match (taken, &mut self.0) {
+            (Err(why), Some(left)) => {
+                left.push(why.to_string());
+                Ok(None)
+            }
+            (taken, _) => taken.map(Some),
+        }
+    }
+}
+
 impl Input {
     pub(super) fn capture(input: &TickInputs) -> Result<Self> {
         Ok(Self {
@@ -306,6 +350,10 @@ impl Input {
     }
 
     fn decode(self, game: &TestGame) -> Result<TickInputs> {
+        self.decode_on(game, Terms::EVERY_INPUT)
+    }
+
+    fn decode_on(self, game: &TestGame, mut terms: Terms<'_>) -> Result<TickInputs> {
         if !cfg!(feature = "dev") && (self.time_step || self.edit.is_some()) {
             return Err(Error::invalid(
                 "recording",
@@ -359,6 +407,7 @@ impl Input {
                     value: portable.check(value)?,
                 })
             })
+            .filter_map(|taken| terms.take(taken).transpose())
             .collect::<Result<_>>()?;
         let settings = self
             .settings
@@ -394,11 +443,13 @@ impl Input {
                     .map_err(|why| Error::invalid(&portable.name, why))?;
                 portable.check(value)
             })
+            .filter_map(|taken| terms.take(taken).transpose())
             .collect::<Result<_>>()?;
         let scene = self
             .scene
             .map(|scene| scene.check(program.read_scene(&scene.name, &scene.bytes)?))
-            .transpose()?;
+            .transpose();
+        let scene = terms.take(scene)?.flatten();
         let replies = self
             .replies
             .into_iter()
@@ -408,13 +459,16 @@ impl Input {
                     .offers
                     .replay_reply(player, id, choice.schema, &choice.bytes)
             })
+            .filter_map(|taken| terms.take(taken).transpose())
             .collect::<Result<_>>()?;
         #[cfg(feature = "dev")]
         let edit = self
             .edit
             .as_ref()
             .map(|edit| game.prepare_recorded_edit(edit))
-            .transpose()?;
+            .transpose();
+        #[cfg(feature = "dev")]
+        let edit = terms.take(edit)?.flatten();
         let mut frames = Box::new([OfferedFrame::Neutral; SEAT_COUNT]);
         for (frame, recorded) in frames.iter_mut().zip(self.frames) {
             *frame = recorded.into_frame()?;
@@ -630,6 +684,7 @@ impl Recording {
             .drain(..run.ticks.partition_point(|entry| entry.tick <= tick));
         run.start = None;
         run.image = Some(handoff.image);
+        run.restart = handoff.restart;
         run.initial_digest = initial_digest;
         Ok(Self(run))
     }
@@ -692,6 +747,8 @@ impl TestGame {
             start,
             image,
             ended_at_reload: false,
+            actions: self.authority.program.input.frame_layout(),
+            restart: None,
             initial_digest: digest,
             ticks: Vec::new(),
             cut_off: false,
@@ -725,6 +782,8 @@ impl TestGame {
             start: None,
             image: Some(image),
             ended_at_reload: false,
+            actions: run.actions.clone(),
+            restart: None,
             initial_digest: digest,
             ticks: Vec::new(),
             cut_off: false,
@@ -861,12 +920,16 @@ impl Game {
         let compare = rules == run.rules;
         let first = run.initial_tick();
         let last = run.ticks.last().map_or(first, |entry| entry.tick);
+        let part = run.image.as_ref().and_then(|image| image.input.clone());
         let mut game = self.recording_root(run.start, run.image, compare, run.initial_digest)?;
+        let maps = &game.authority.program.input;
+        let carry = reading(&run.actions, part.as_ref(), maps);
         // A recording with no commit is a playback too, so a trace of its root still knows which
         // rules made it.
         game.playback = Some(Playback {
             compare,
             rules: run.rules,
+            carry,
             first,
             last,
             remaining: run.ticks.into_iter().peekable(),
@@ -940,6 +1003,8 @@ pub(super) struct Playback {
     compare: bool,
     /// The rule-set identity the recording was made under.
     rules: String,
+    /// How the recorded frames are read, when these rules declare other actions.
+    carry: Option<(Carry, Before)>,
     first: u64,
     last: u64,
     remaining: std::iter::Peekable<std::vec::IntoIter<Committed>>,
@@ -950,7 +1015,20 @@ impl TestGame {
         let Some(mut replay) = self.playback.take() else {
             return Ok(());
         };
-        if let Some(entry) = replay.remaining.next() {
+        if let Some(mut entry) = replay.remaining.next() {
+            if let Some((carry, before)) = &mut replay.carry {
+                let maps = &self.authority.state.input;
+                let gone = before.carry(carry, &mut entry.input.frames, maps);
+                if let Some(gone) = gone.first() {
+                    return Err(Error::invalid(
+                        "recording",
+                        format!(
+                            "it works {gone} at tick {}, an action these rules do not have",
+                            entry.tick
+                        ),
+                    ));
+                }
+            }
             self.replay_entry(entry, replay.compare)?;
         }
         if replay.remaining.peek().is_some() {

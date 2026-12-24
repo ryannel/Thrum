@@ -321,6 +321,9 @@ pub(crate) struct ReloadImage {
     pub(crate) shape: WorldShape,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     solid_layouts: BTreeMap<u128, u64>,
+    /// The input in the image, which rules with other actions read past. An older image has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) input: Option<crate::input::frame::carry::Part>,
     pub(crate) bytes: Vec<u8>,
 }
 
@@ -335,6 +338,19 @@ pub(crate) struct ReloadHandoff {
     /// Why there is none, when the old code's own level is refused in the world as it stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     level_refused: Option<String>,
+}
+
+impl ReloadHandoff {
+    /// The world a recorded turn starts from, for rules that may not be the recording's.
+    #[cfg(feature = "dev")]
+    pub(super) const fn of_turn(image: ReloadImage, restart: Option<restart::Restart>) -> Self {
+        Self {
+            image,
+            restart,
+            level: None,
+            level_refused: None,
+        }
+    }
 }
 
 /// One setting clamped to the nearest end of its newly declared slider range.
@@ -405,6 +421,8 @@ pub(super) fn restore_reload_image(
         offer_types: image.shape.offer_types.clone(),
         issue: None,
     };
+    let input = &authority.program.input;
+    let other_actions = image.input.as_ref().filter(|part| !part.fits(input));
     let (decoded, issue) = crate::data::with_image_context(context, || {
         crate::library::with_set(authority.program.library_set, || {
             runtime.restore_world_image_with(
@@ -421,6 +439,7 @@ pub(super) fn restore_reload_image(
                         &authority.state,
                         tick,
                         capacity,
+                        other_actions,
                     )?;
                     // Reject before the runtime commits the decoded image.
                     check_layouts(image, &state, &authority.program)?;
@@ -598,6 +617,9 @@ impl TestGame {
             tick: self.runtime.tick(),
             shape,
             solid_layouts: solid_layouts(&self.authority.state, &self.authority.program),
+            input: Some(crate::input::frame::carry::Part::of(
+                &self.authority.state.input,
+            )),
             bytes,
         })
     }

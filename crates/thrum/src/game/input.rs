@@ -60,6 +60,16 @@ impl Sampler {
         self.maps.poll_devices(player, input, &self.controls);
     }
 
+    /// Put a recorded frame in the place of one player's devices.
+    #[cfg(feature = "dev")]
+    pub(super) fn stand_in(
+        &mut self,
+        player: Player,
+        frame: &crate::input::frame::RecordedFrame,
+    ) -> crate::Result {
+        self.maps.stand_in(player, frame)
+    }
+
     #[cfg(feature = "dev")]
     pub(super) fn dev_control(
         &mut self,
@@ -170,6 +180,15 @@ impl TestGame {
             };
         }
         self.player(self.first_here())
+    }
+
+    /// Whether recorded hands move this game's players, whatever this machine's devices do.
+    pub(crate) fn is_playing_back(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.is_carrying() {
+            return true;
+        }
+        self.playback.is_some()
     }
 
     /// Where this screen's player looks now, ahead of the tick that will admit it. A camera reads

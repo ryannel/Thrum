@@ -1057,6 +1057,9 @@ impl TestGame {
             }
             return Ok(());
         }
+        if self.hold_carried(true) {
+            return Ok(());
+        }
         self.inputs
             .pause
             .retain(|request| request.ask != crate::runtime::PauseAsk::Switch(false));
@@ -1074,6 +1077,9 @@ impl TestGame {
             if self.authority.state.paused() {
                 self.unpause();
             }
+            return Ok(());
+        }
+        if self.hold_carried(false) {
             return Ok(());
         }
         // A game that paused itself under the tool's hold stays as a player would find it.
@@ -1098,6 +1104,14 @@ impl TestGame {
             ));
         }
         for _ in 0..ticks {
+            if self.is_carrying() {
+                // The recorded turn says how each of its ticks was stepped.
+                self.step()?;
+                if !self.is_carrying() {
+                    self.dev_pause()?;
+                }
+                continue;
+            }
             self.inputs.time_step = self.authority.state.paused() && self.inputs.pause.is_empty();
             self.step()?;
             self.keep_tool_hold()?;
@@ -1253,6 +1267,9 @@ impl TestGame {
         }
         if let Some(ticket) = ticket {
             status["ticket"] = Value::from(ticket);
+        }
+        if let Some(turn) = self.carried_status() {
+            status["turn"] = turn;
         }
         status
     }

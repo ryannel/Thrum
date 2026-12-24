@@ -860,6 +860,8 @@ impl Game {
             recorded_file: None,
             replay_finished: false,
             playback: None,
+            #[cfg(feature = "dev")]
+            carried: None,
             initial_digest: None,
             #[cfg(feature = "dev")]
             level_behind: None,
@@ -1302,6 +1304,8 @@ pub struct TestGame {
     recorded_file: Option<recording::Stream>,
     replay_finished: bool,
     playback: Option<recording::Playback>,
+    #[cfg(feature = "dev")]
+    carried: Option<recording::carried::Carried>,
     initial_digest: Option<u64>,
     /// The scene entry whose standing 3D level this code's own was refused in place of, and the
     /// level the standing one was last brought up to.
@@ -1554,12 +1558,14 @@ impl TestGame {
         self.candidate
             .discard_levels_before(self.history.oldest_tick());
         #[cfg(feature = "dev")]
+        let carried = self.admit_carried()?;
+        #[cfg(feature = "dev")]
         let samples_dev_actions =
             self.inputs.time_step || !self.authority.state.paused_after(&self.inputs.pause);
         let poll =
             self.screen.input.physical && !self.authority.state.paused_after(&self.inputs.pause);
         #[cfg(feature = "dev")]
-        let poll = poll || (self.screen.input.physical && self.inputs.time_step);
+        let poll = !carried && (poll || (self.screen.input.physical && self.inputs.time_step));
         #[cfg(not(feature = "dev"))]
         if poll {
             self.poll_devices();
@@ -1661,7 +1667,10 @@ impl TestGame {
             self.screen.input.finish_tick();
         }
         #[cfg(feature = "dev")]
-        self.publish_dev_tick();
+        {
+            self.follow_carried();
+            self.publish_dev_tick();
+        }
         self.save_committed_requests(saves);
         self.storage.confirmed(
             &self.authority.state,
