@@ -127,18 +127,9 @@ pub fn cast(mut entities: Entities<'_>) {
     }
 }
 
-/// Let the water carry its leaves, and the wind push them a little. A leaf turns where the current
-/// is faster on one side of it than on the other.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "rule parameters are lent by value"
-)]
-pub fn drift(
-    level: Level3d<'_>,
-    weather: Res<'_, Weather>,
-    mut leaves: Query<'_, &mut Transform3d, With<Leaf>>,
-    tick: Tick,
-) {
+/// Let the water carry its leaves. A leaf turns where the current is faster on one side of it than on
+/// the other.
+pub fn drift(level: Level3d<'_>, mut leaves: Query<'_, &mut Transform3d, With<Leaf>>, tick: Tick) {
     for at in &mut leaves {
         let here = at.position;
         let Some(water) = level.water(here) else {
@@ -151,7 +142,7 @@ pub fn drift(
         };
         let turn = flow(Vec3::Z).x - flow(-Vec3::Z).x - flow(Vec3::X).z + flow(-Vec3::X).z;
         at.rotation = Rot3::about_y(Angle::degrees(turn * 14 * tick.dt())) * at.rotation;
-        at.position += (water.flow + weather.wind_at(here) / 50) * tick.dt();
+        at.position += water.flow * tick.dt();
         at.position.y = water.height;
     }
 }

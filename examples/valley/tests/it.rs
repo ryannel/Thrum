@@ -30,3 +30,14 @@ fn somebody_wades_in_and_swims_while_the_river_brings_its_leaves() -> Result {
     );
     Ok(())
 }
+
+#[test]
+fn every_leaf_comes_to_the_lake_and_none_stops_on_a_bank() -> Result {
+    let mut game = valley::game().test()?;
+    game.step_for(seconds(180))?;
+    let short = game.run(|leaves: Query<'_, &Transform3d, With<Leaf>>| {
+        leaves.iter().filter(|at| at.position.z < 21).count()
+    })?;
+    assert_eq!(short, 0);
+    Ok(())
+}
