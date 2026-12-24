@@ -40,7 +40,7 @@ class RuleProfile(unittest.TestCase):
             "plain": '#[cfg(test)] mod tests {} // cfg says nothing of a target',
             "browser": 'if cfg!(target_arch = "wasm32") {}\n#[cfg(not(target_arch="wasm32"))] fn native() {}',
             "every": '#[cfg(all(target_os = "ios", not(debug_assertions)))] fn device() {}',
-            "game": "",
+            "game": "pub fn game() -> Game { Game::new() }",
         }
         with tempfile.TemporaryDirectory() as work, patch.object(sim2d_profile, "ROOT", Path(work)):
             for name, source in sources.items():
@@ -61,6 +61,9 @@ class RuleProfile(unittest.TestCase):
                     ("aarch64-apple-ios-sim", "dev"), ("aarch64-apple-ios-sim", "release"))})
                 lint.return_value = 1, "a raw float"
                 with self.assertRaisesRegex(RuntimeError, "a raw float"):
+                    sim2d_profile.check_merge()
+                (Path(work) / "game/src/lib.rs").write_text("")
+                with self.assertRaisesRegex(RuntimeError, "game: a game's crate needs"):
                     sim2d_profile.check_merge()
 
     def test_refusal_probes_share_dependencies_but_each_compiles_its_own_library(self):
