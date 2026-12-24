@@ -180,8 +180,10 @@ pub enum JointError {
     Number,
     /// It holds a body to itself.
     Itself,
-    /// Its lower stop is not below its upper one, or they are a whole turn apart.
+    /// Its lower stop is not below its upper one.
     Stops,
+    /// The stops of a joint that turns are more than a whole turn apart.
+    Turn,
     /// A length, a lean, a strength, a friction or a load that breaks it is below zero.
     Below,
     /// A spring has no swings a second.
@@ -193,9 +195,8 @@ impl fmt::Display for JointError {
         f.write_str(match self {
             Self::Number => "one of its numbers is not finite",
             Self::Itself => "it joins a body to itself",
-            Self::Stops => {
-                "its first stop has to be below its second, and a hinge's no more than a turn apart"
-            }
+            Self::Stops => "its first stop has to be below its second",
+            Self::Turn => "its stops have to be no more than a whole turn apart",
             Self::Below => {
                 "its length, lean, strength, friction and breaking load have to be zero or more"
             }
@@ -283,9 +284,11 @@ impl Joint {
             return Err(JointError::Itself);
         }
         if let Some([low, high]) = self.stops {
-            let turns = !matches!(self.kind, JointKind::Slide);
-            if low >= high || (turns && high - low > TAU) {
+            if low >= high {
                 return Err(JointError::Stops);
+            }
+            if self.kind != JointKind::Slide && high - low > TAU {
+                return Err(JointError::Turn);
             }
         }
         let limits = [

@@ -221,7 +221,8 @@ the wrong way round, and a strength or a friction below zero in the same way.
 | A spring shakes | `springs_to` counts swings a second and is no strength. A door wants 0.5 to 2. |
 | A motor stops half way | It needs mass × 9.81 × metres from the hinge, and half as much again. |
 | Links slip through the bar they hang over | Make them heavier: a hundredth of the load or more. |
-| A chain parts under a load that `breaks_at` allows | The load weighs over 100,000 times a link. Make the links heavier. |
+| A chain comes apart with no `Broke3d`, or the game stops with T0252 because what hung on it is outside the world | The load weighs over 100,000 times a link, more than the step can hold. Make the links heavier. |
+| Joints on one body are slow | They cost with the cube of their number: ten crates welded to a hull take 0.1 ms a tick, a hundred over 30. Weld them to ten ribs and the ribs to the hull, and it is 1.3. Or make one body of up to eight shapes with `Collider3d::compound`. |
 
 ## What is not built
 

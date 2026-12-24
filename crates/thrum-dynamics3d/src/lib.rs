@@ -9,8 +9,9 @@
 //! multiplication and renormalised with a square root, so the step calls no sine or cosine.
 //!
 //! Bodies, the joints between them, retained sub-shape contact manifolds and active sensor
-//! overlaps are world state, the last two held in [`Contacts`]. The `ColliderIndex` the step builds is derived and rebuilt every
-//! tick, so the next tick depends on the bodies, joints and contacts alone.
+//! overlaps are world state, the last two held in [`Contacts`]. The `ColliderIndex` the step
+//! builds is derived and rebuilt every tick, so the next tick depends on the bodies, joints and
+//! contacts alone.
 
 mod body;
 mod contacts;

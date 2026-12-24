@@ -149,7 +149,9 @@ bodies, in blocks of at most 6 × 6, and factors it, the joint with the fewest t
 is solved after the contacts, in both passes; before them, ten crates on a hinged platform never sleep. Eight such
 chains with a tonne on each take 0.81 ms a tick, 1.04 at worst, and 1.13 and 1.44 in Chrome (M3 Max, 24 December 2026,
 load 16 to 19), and no link opens by a fifth of a millimetre. A world with no joints pays about a fortieth more for its
-contacts. What makes it hold, each found by leaving it out:
+contacts. All the joints on one hub are tied to each other, so they cost with the cube of their number: 10 crates
+welded to a hull take 0.1 ms a tick, 50 take 5, 100 take 35 and 200 take 600 (load 45 to 60). A hundred of them on ten
+ribs of the hull take 1.3. What makes it hold, each found by leaving it out:
 
 - **What is held twice is solved once.** Two hinges on a door hold some ways twice, and that matrix has no inverse. A
   pivot below 2^-17 of its row's own diagonal marks the row as spare, and it is left out. Once a tick the kept pushes are
@@ -194,7 +196,8 @@ long makes fast, uneven bodies gain energy.
 - A body's quaternion is made unit length again each step with a square root. No sine or cosine is called.
 - A joint closes what has opened at 60 swings a second and a damping ratio of 2, at most 10 m/s.
 - What hangs on a chain may weigh up to **a hundred thousand times** a link. Past that the ratio does not fit in the
-  number, and the chain parts.
+  number. The chain opens by metres and no joint says that it broke, or it throws its load out of the world, which the
+  step refuses.
 - `max_bodies`, `max_contact_pairs` and `max_events` are unlimited by default. Passing one refuses the step.
 
 ## Tried and failed

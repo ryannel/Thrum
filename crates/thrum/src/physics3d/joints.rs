@@ -676,7 +676,8 @@ turning!(Weld3d, "Weld3d::new()");
 
 joint!(
     /// Lets a body go no farther from a point than its length: a crane's line, a leash, a swing.
-    /// It weighs nothing and has no shape, so draw it with `draw.line`.
+    /// It weighs nothing and draws nothing. To show it, stretch a thin [`Model`](crate::Model) from
+    /// end to end in a rule after the step: the chapter on joints has that rule.
     /// ```
     /// use thrum::prelude::*;
     /// fn hook(jib: Entity) -> impl Spawn {

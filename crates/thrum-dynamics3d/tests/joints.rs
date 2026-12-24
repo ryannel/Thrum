@@ -1092,13 +1092,16 @@ fn a_saved_chain_goes_on_as_it_would_have() {
 #[test]
 fn a_joint_that_cannot_be_is_refused() {
     type Change = fn(&mut Joint);
-    let faults: [(JointError, Change); 5] = [
+    let faults: [(JointError, Change); 6] = [
         (JointError::Number, |joint| {
             joint.friction = N::ONE / N::ZERO;
         }),
         (JointError::Itself, |joint| joint.a = Some(joint.b)),
         (JointError::Stops, |joint| {
             joint.stops = Some([N::ONE, N::ZERO]);
+        }),
+        (JointError::Turn, |joint| {
+            joint.stops = Some([N::ZERO, n(6.5)]);
         }),
         (JointError::Below, |joint| joint.breaks_at = Some(-N::ONE)),
         (JointError::Spring, |joint| {
