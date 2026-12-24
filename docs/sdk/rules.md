@@ -369,19 +369,33 @@ first picture after the tick that sent it, so a picture between ticks reads none
 ## See what nothing reads
 
 `thrum check` ends with a note for each thing the game describes and nothing in it uses: an event that is
-sent and never read, or read and never sent, a resource or a setting that no function takes, offers that no
-frame function shows, and a scene that nothing enters. A note stops nothing, because the rule that reads it
+sent and never read, or read and never sent, a resource or a setting that no function takes, records that no
+function reads or that the game never loads, offers that no frame function shows, an action map whose input
+context nothing enters, and a scene that nothing enters. A note stops nothing, because the rule that reads it
 may be the next one you write.
 
 ```text
 note: event Bump is sent, and no rule or frame function reads it. Read it with Events<Bump>, or take it out.
 ```
 
+A layer name is only text, so a misspelt one would let a thing fall through the floor in silence. The check
+also reads the names in your source and says which layer only one side uses:
+
+```text
+note: layer "coin" is asked for at rules/src/play.rs:31, and nothing in the game is put on it, so nothing is found there. "coins" is nearly the same name.
+```
+
+It says nothing of a layer it cannot follow, such as one handed to a function or named by a record, nor of
+one you keep for later in a constant. Give each layer a constant, and the compiler finds a misspelt name.
+
 What can never do anything is refused instead, such as a rule for a phase of another scene
 ([T0219](errors.md)) or a background colour in a 3D scene ([T0221](errors.md)). What only shows once the
 game runs is said once in its log and in a test screen's `diagnostics`: an entity or a 3D level that no picture shows, a
-body in a scene that never steps, a dressing on an entity without the look it dresses, or a command that no
-rule reads.
+body in a scene that never steps, a dressing on an entity without the look it dresses, a clip on a model that
+doesn't have it, a command that no rule reads, or a `ui.prompt` for an action map that nothing reads.
+
+Some things are left unsaid, because a finished game does them on purpose: a prefab that nothing spawns, one
+action of a map whose others are read, and an input context with no controls in it.
 
 ## Draw random numbers
 

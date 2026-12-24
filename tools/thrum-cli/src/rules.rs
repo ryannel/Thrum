@@ -1,4 +1,5 @@
 mod check;
+pub(crate) mod layers;
 mod literals;
 pub(crate) mod package;
 pub(crate) mod probe;
@@ -213,7 +214,9 @@ fn validate_probe(
             "checked rules do not match the compiled digest. Run thrum check again.".into(),
         );
     }
-    probe::run(cargo, probe, true).map(|(_, notes)| notes)
+    let (_, mut notes) = probe::run(cargo, probe, true)?;
+    notes.extend(layers::notes(cargo)?);
+    Ok(notes)
 }
 
 fn validate_package(package: &Value) -> Result<()> {

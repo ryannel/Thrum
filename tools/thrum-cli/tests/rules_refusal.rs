@@ -175,12 +175,17 @@ fn checked_game() -> ExitCode {
     // What nothing in the game uses is told, and stops nothing.
     let told = game.checked(
         "#[derive(thrum::Event)] pub struct Rang;
-         pub fn score(mut rang: thrum::Emit<Rang>) { rang.send(Rang); }"
-            .to_owned(),
+         pub fn score(mut rang: thrum::Emit<Rang>) { rang.send(Rang); }
+         pub fn take(space: thrum::Space2d<'_>) -> bool {
+             space.nearest(thrum::Vec2::ZERO).on(thrum::Layer::new(\"coin\")).any()
+         }"
+        .to_owned(),
     );
     let notes = String::from_utf8_lossy(&told.stderr);
     assert!(
-        told.status.success() && notes.contains("note: event Rang is sent, and no rule"),
+        told.status.success()
+            && notes.contains("note: event Rang is sent, and no rule")
+            && notes.contains("note: layer \"coin\" is asked for at "),
         "{notes}"
     );
     for &(source, name, advice) in CASES {
