@@ -279,10 +279,13 @@ impl TestGame {
 
     /// Note where the world that a recorded input made is not the one that was recorded.
     pub(in crate::game) fn follow_carried(&mut self) {
-        let (tick, digest) = (self.runtime.tick(), self.digest());
-        if let Some(carried) = &mut self.carried
-            && let Some(at) = tick.checked_sub(1).and_then(|tick| carried.at(tick))
-        {
+        let tick = self.runtime.tick();
+        let at = |carried: &Carried| tick.checked_sub(1).and_then(|tick| carried.at(tick));
+        let Some(at) = self.carried.as_ref().and_then(at) else {
+            return;
+        };
+        let digest = self.digest();
+        if let Some(carried) = &mut self.carried {
             if carried.entries[at].digest != digest {
                 carried.parted.get_or_insert(tick);
             } else if carried.parted.is_some_and(|parted| parted >= tick) {
