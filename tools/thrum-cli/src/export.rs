@@ -99,6 +99,7 @@ pub(crate) fn run(
         path,
         engine: environment.engine.clone(),
     };
+    let closure = closure(&cargo, target)?;
     let digest = rules::check(&cargo, &output).map_err(|error| {
         format!(
             "thrum export refused: the game's rules check failed.\n{error}\nFix what it names and run `thrum check`, then export again."
@@ -125,7 +126,6 @@ pub(crate) fn run(
         remaps: remaps(&cargo, environment)?,
         catalog: output.join("catalog.json"),
     };
-    let closure = closure(&cargo, target, plan.stage())?;
     let mut record = match target {
         ExportTarget::Mac => mac(&plan, &staging.0)?,
         ExportTarget::Web => web::export(&plan, &staging.0, &face.expect("a page's face"))?,
@@ -136,7 +136,13 @@ pub(crate) fn run(
     record["game"] = json!(name);
     record["tool"] = json!({"version": source::VERSION, "revision": source::REVISION});
     record["release"] = json!(true);
-    record["sdk_features"] = json!(closure);
+    record["sdk_features"] = match closure {
+        Some(features) => json!(features),
+        None => {
+            let fit = cargo.fit(Some(triple(target)), plan.stage())?;
+            fit.features().split(',').collect()
+        }
+    };
     record["bytes"] = json!(folder_bytes(&staging.0)?);
     fs::write(
         staging.0.join(RECORD),
@@ -298,12 +304,11 @@ fn triple(target: ExportTarget) -> &'static str {
 }
 
 /// The SDK's features as the export resolves them for its target, refused when they would carry
-/// the dev link: the `dev` feature, or the transport's network conditioner that only it uses.
-fn closure(cargo: &Cargo<'_>, target: ExportTarget, stage: Stage) -> Result<Vec<String>> {
+/// the dev link: the `dev` feature, or the transport's network conditioner that only it uses. None
+/// for a compiled engine, whose features are the tool's to choose: one to be shipped never has the link.
+fn closure(cargo: &Cargo<'_>, target: ExportTarget) -> Result<Option<Vec<String>>> {
     if cargo.engine_source()?.is_some() {
-        // An engine compiled to be shipped never has the dev link.
-        let features = cargo.fit(Some(triple(target)), stage)?.features();
-        return Ok(features.split(',').map(str::to_owned).collect());
+        return Ok(None);
     }
     let resolved = resolved_features(cargo, target, &[])?;
     let sdk = resolved
@@ -321,7 +326,7 @@ fn closure(cargo: &Cargo<'_>, target: ExportTarget, stage: Stage) -> Result<Vec<
         )
         .into());
     }
-    Ok(sdk)
+    Ok(Some(sdk))
 }
 
 /// Each package's resolved features in the game's normal dependency tree, built for `target` with

@@ -105,7 +105,7 @@ fn two_games_use_one_compiled_engine_and_both_see_an_edit_in_it() {
     root.write(
         "engine/crates/thrum/Cargo.toml",
         &format!(
-            "[package]\nname = \"thrum-engine\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nname = \"thrum_engine\"\n[features]\nmultiplayer = []\nplay = []\nui = []\nsound = []\npinned-metal = []\ndev = []\n[dependencies]\nmarks = {{ path = \"../marks\" }}\nitoa = \"={itoa}\"\n"
+            "[package]\nname = \"thrum-engine\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\nname = \"thrum_engine\"\n[features]\nmultiplayer = []\nplay = []\nui = []\nsound = []\noutdoors = []\npinned-metal = []\ndev = []\n[dependencies]\nmarks = {{ path = \"../marks\" }}\nitoa = \"={itoa}\"\n"
         ),
     );
     let library = "pub use marks::Mark;\npub trait Marked {\n    const NAME: &str;\n}\npub fn tide(metres: u8) -> String {\n    format!(\"high water at {}\", itoa::Buffer::new().format(metres))\n}\n";
