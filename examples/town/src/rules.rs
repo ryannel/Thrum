@@ -51,7 +51,13 @@ pub fn build(mut entities: Entities<'_>) {
 
 /// One house, its garden and the lamp at its gate. `side` is the way the street lies.
 fn lot(entities: &mut Entities<'_>, [x, z]: [i32; 2], side: i32, number: i32) {
-    const WALLS: [u32; 5] = [0x00b8_ac98, 0x008a_4a38, 0x00a9_a28c, 0x007d_868c, 0x00c2_b27e];
+    const WALLS: [u32; 5] = [
+        0x00b8_ac98,
+        0x008a_4a38,
+        0x00a9_a28c,
+        0x007d_868c,
+        0x00c2_b27e,
+    ];
     let wall = WALLS[usize::try_from(number * 7 % 5).unwrap_or(0)];
     let stone = Color::hex(0x007c_7870);
     let wood = Color::hex(0x005a_3c24);
@@ -82,7 +88,11 @@ fn lot(entities: &mut Entities<'_>, [x, z]: [i32; 2], side: i32, number: i32) {
     }
     slab([125, 0, 0], [50, 20, 130], stone.into());
     slab([330, 0, 0], [360, 4, 110], stone.into());
-    slab([300, 0, -360], [380, 90, 60], Color::hex(0x002a_4a24).into());
+    slab(
+        [300, 0, -360],
+        [380, 90, 60],
+        Color::hex(0x002a_4a24).into(),
+    );
     slab([300, 0, 360], [380, 90, 60], Color::hex(0x002a_4a24).into());
     for post in [-3, -2, -1, 1, 2, 3, 4] {
         slab([510, 0, post * 100], [9, 100, 9], wood.into());
