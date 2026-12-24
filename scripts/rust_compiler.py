@@ -161,6 +161,8 @@ def move(version):
         raise SystemExit(f"name an exact version such as 1.101.0, not {version!r}; `rustup check` names the newest")
     before = channel()
     install(version)
+    if version == before:
+        return
     if lacking := sorted(set(targets(before)) - set(targets(version))):
         subprocess.run(["rustup", "target", "add", "--toolchain", version, *lacking], check=True)
     file = ROOT / FILE
