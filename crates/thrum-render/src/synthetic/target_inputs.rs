@@ -64,7 +64,7 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) local_light_bytes: u64,
     pub(super) cluster_head_bytes: u64,
     pub(super) cluster_index_bytes: u64,
-    pub(super) shadow: Option<(wgpu::Buffer, wgpu::Sampler)>,
+    pub(super) shadow: Option<TargetSun>,
     pub(super) sun_cascade_count: u32,
     pub(super) sun_outline_count: u32,
     pub(super) refracted_sun: bool,
@@ -75,6 +75,13 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) visibility: Option<VisibilityPrepared>,
     pub(super) stars: Option<StarPrepared>,
     pub(super) secondary: Vec<secondary::SecondaryPrepared>,
+}
+
+/// What a frame target binds to look the Sun's shadow up.
+pub(super) struct TargetSun {
+    pub(super) samples: wgpu::Buffer,
+    pub(super) filter_sampler: wgpu::Sampler,
+    pub(super) maps: shadow::ShadowTarget,
 }
 
 impl PreparedSynthetic {
@@ -145,10 +152,11 @@ impl PreparedSynthetic {
             local_light_bytes: self.local_light_bytes,
             cluster_head_bytes: self.cluster_head_bytes,
             cluster_index_bytes: self.cluster_index_bytes,
-            shadow: self
-                .shadow
-                .as_ref()
-                .map(|shadow| (shadow.sample_buffer.clone(), shadow.filter_sampler.clone())),
+            shadow: self.shadow.as_ref().map(|shadow| TargetSun {
+                samples: shadow.sample_buffer.clone(),
+                filter_sampler: shadow.filter_sampler.clone(),
+                maps: shadow.maps().clone(),
+            }),
             sun_cascade_count: self.shadow_cascade_count(),
             sun_outline_count: self.shadow_outline_count(),
             refracted_sun: self
@@ -239,6 +247,9 @@ impl PreparedSynthetic {
         if let Some(atmosphere) = self.atmosphere.as_mut() {
             atmosphere.commit();
         }
+        if let Some(shadow) = &self.shadow {
+            shadow.kept().submitted();
+        }
         if let Some(view) = self.pending_view.take() {
             self.view_sample = view;
             self.jitter_phase = (self.jitter_phase + 1) % super::view::JITTER_FRAMES;
@@ -261,12 +272,20 @@ impl PreparedSynthetic {
         }
     }
 
+    /// Draw the Sun's maps whole in the next picture.
+    pub(crate) fn forget_sun_maps(&self) {
+        if let Some(shadow) = &self.shadow {
+            shadow.kept().forget();
+        }
+    }
+
     /// Reset temporal correspondence when the authoritative world or replay
     /// timeline changes. A later submitted view establishes fresh history.
     pub fn synchronize_history(&mut self, queue: &wgpu::Queue, epoch: u128, timeline: u64) {
         let source = (epoch, timeline);
         if self.history_source != Some(source) {
             self.history.reset(queue);
+            self.forget_sun_maps();
             if let Some(probes) = &mut self.probe_volume {
                 probes.invalidate();
             }

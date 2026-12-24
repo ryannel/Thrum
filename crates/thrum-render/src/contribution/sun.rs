@@ -160,7 +160,7 @@ impl<const N: usize> SunLayers<N> {
         &self.layers[..self.len]
     }
 
-    pub(crate) fn push(&mut self, draw: super::SecondaryShadowCascade, viewport: u32) {
+    pub(crate) fn push(&mut self, draw: &super::SecondaryShadowCascade, viewport: u32) {
         let [a, b, c, d, _, _] = draw.planes;
         self.layers[self.len] = SunLayer {
             key: draw.key,
@@ -176,6 +176,7 @@ mod tests {
     use glam::Vec3;
 
     use super::*;
+    use crate::contribution::SecondaryShadowCascade;
 
     #[test]
     fn sun_extrusion_keeps_oblique_behind_camera_casters_and_rejects_misses() {
@@ -203,5 +204,31 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn sun_map_for_one_picture_leaves_out_only_shadows_the_camera_cannot_see() {
+        let view = glam::camera::rh::proj::directx::perspective(0.7, 1.0, 0.1, 25.0)
+            * glam::camera::rh::view::look_at_mat4(Vec3::Z * 4.0, Vec3::ZERO, Vec3::Y);
+        let above = glam::camera::rh::view::look_at_mat4(Vec3::Y * 50.0, Vec3::ZERO, Vec3::Z);
+        let map =
+            glam::camera::rh::proj::directx::orthographic(-40.0, 40.0, -40.0, 40.0, 0.0, 99.0);
+        let kept = SecondaryShadowCascade::for_layer(
+            map * above,
+            SunLayerKey::Cascade {
+                slot: None,
+                cascade: 3,
+                sample: 0,
+            },
+        );
+        let passing = kept.seen_by(&SunCasterVolume::new(view, Vec3::Y));
+        let leaf = |at: Vec3| ShadowBounds::new((at - 0.1).into(), (at + 0.1).into()).unwrap();
+        // A crown over the view, one over the camera's shoulder, and one off the map.
+        let over = leaf(Vec3::new(0.0, 20.0, 0.0));
+        assert!(kept.overlaps(over) && passing.overlaps(over));
+        let behind = leaf(Vec3::new(0.0, 20.0, 15.0));
+        assert!(kept.overlaps(behind) && !passing.overlaps(behind));
+        let away = leaf(Vec3::new(60.0, 20.0, 0.0));
+        assert!(!kept.overlaps(away) && !passing.overlaps(away));
     }
 }

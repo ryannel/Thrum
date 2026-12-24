@@ -272,6 +272,8 @@ fn exit_codes_tell_a_missing_game_from_a_refused_one() {
         ("cloth", 3, "no-game"),
         ("get", 3, "no-game"),
         ("cloth person cape", 2, "invalid-command"),
+        ("figure", 3, "no-game"),
+        ("figure person cape", 2, "invalid-command"),
         ("inspect absent.glb", 1, "io-error"),
         ("inspect", 0, ""),
         ("help", 0, ""),

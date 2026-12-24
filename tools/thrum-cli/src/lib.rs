@@ -21,6 +21,7 @@ mod edition;
 mod editor;
 mod engine;
 mod export;
+mod figure;
 mod fs;
 mod get;
 mod inspect;

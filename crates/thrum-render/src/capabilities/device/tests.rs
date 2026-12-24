@@ -4,9 +4,10 @@ use super::{DeviceProfile, DeviceRecipe, DeviceRestriction, PORTABLE_TEXTURE_COM
 use crate::capabilities::{DeviceCapabilities, HardwareLaunchError};
 use wgpu::Features as F;
 
-/// Features every offer carries: timing, sliced 3D BC, ASTC HDR and an unrelated feature.
-const ALWAYS: F = F::TIMESTAMP_QUERY
-    .union(F::MAPPABLE_PRIMARY_BUFFERS)
+/// Features every profile requests where offered.
+const BASE: F = DeviceCapabilities::TIMING_FEATURES.union(DeviceCapabilities::SUN_MAP_FEATURES);
+/// Features every offer carries: those, sliced 3D BC, ASTC HDR and an unrelated feature.
+const ALWAYS: F = BASE
     .union(F::TEXTURE_COMPRESSION_BC_SLICED_3D)
     .union(F::TEXTURE_COMPRESSION_ASTC_HDR)
     .union(F::SHADER_F16);
@@ -39,7 +40,6 @@ fn plan(recipe: &DeviceRecipe<'_>, offered: F) -> Result<(F, wgpu::Limits), Hard
 
 #[test]
 fn texture_compression_request_bits_for_every_offer_and_option() {
-    let timing = DeviceCapabilities::TIMING_FEATURES;
     for (offer, offered) in offers() {
         for compressed_textures in [false, true] {
             let portable = DeviceRecipe {
@@ -55,7 +55,7 @@ fn texture_compression_request_bits_for_every_offer_and_option() {
             };
             assert_eq!(
                 features,
-                timing | compression,
+                BASE | compression,
                 "portable {offer}, option {compressed_textures}"
             );
             assert_eq!(limits, wgpu::Limits::default(), "portable limits unchanged");
@@ -67,7 +67,7 @@ fn texture_compression_request_bits_for_every_offer_and_option() {
             let (features, limits) = plan(&native, offered).expect("native plan");
             assert_eq!(
                 features,
-                timing | (offered & DeviceCapabilities::CONTENT_FEATURES),
+                BASE | (offered & DeviceCapabilities::CONTENT_FEATURES),
                 "native {offer} ignores the option"
             );
             assert_eq!(limits, adapter_limits(), "native limits unchanged");
@@ -78,7 +78,6 @@ fn texture_compression_request_bits_for_every_offer_and_option() {
 #[test]
 fn texture_compression_restrictions_apply_after_the_offer() {
     let both = offers()[3].1;
-    let timing = DeviceCapabilities::TIMING_FEATURES;
     let opted = |restriction: &DeviceRestriction| {
         plan(
             &DeviceRecipe {
@@ -101,7 +100,7 @@ fn texture_compression_restrictions_apply_after_the_offer() {
             ..Default::default()
         })
         .expect("removal");
-        assert_eq!(features, timing | kept);
+        assert_eq!(features, BASE | kept);
         assert_eq!(limits, wgpu::Limits::default());
     }
     // A narrower exact feature set is enabled exactly.
@@ -125,7 +124,7 @@ fn texture_compression_restrictions_apply_after_the_offer() {
         offers()[2].1,
     )
     .expect("empty intersection");
-    assert_eq!(features, timing | F::TEXTURE_COMPRESSION_BC);
+    assert_eq!(features, BASE | F::TEXTURE_COMPRESSION_BC);
     // Without the option a compressed family is outside the portable profile.
     let refused = plan(
         &DeviceRecipe {

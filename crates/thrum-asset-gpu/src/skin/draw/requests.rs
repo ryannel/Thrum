@@ -45,6 +45,10 @@ impl Requests {
         self.shadows.contains(&key)
     }
 
+    pub(super) fn casts_any(&self, of: impl Fn(SunLayerKey) -> bool) -> bool {
+        self.shadows.iter().any(|&key| of(key))
+    }
+
     fn layers<const N: usize>(
         &mut self,
         layers: &SunLayers<N>,

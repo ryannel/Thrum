@@ -346,6 +346,23 @@ fn the_caster_cull_is_required_once_and_counted_in_the_near_shadow_bucket() {
         ..layout
     };
     assert!(pass_durations(&named(&passes), false, unexpected).is_none());
+
+    // A picture whose Sun maps all hold what they should records none of the Sun's work.
+    let mut rest = vec![crate::visibility::PASS];
+    rest.extend(&scene[3..]);
+    let sun: Vec<Arc<str>> = [crate::visibility::casters::PASS]
+        .iter()
+        .chain(&scene[..3])
+        .chain(&[super::super::AIR_SHADOW_PASS])
+        .map(|&name| name.into())
+        .collect();
+    let valid = |cleared: &[Arc<str>], layout| {
+        validate_pass_timings(&named(&rest), cleared, false, layout).is_some()
+    };
+    assert!(valid(&sun, layout));
+    assert!(valid(&sun[..4], layout), "a scene without shadowed air");
+    assert!(!valid(&sun[1..], layout), "the cull neither ran nor rested");
+    assert!(!valid(&sun[..3], layout), "the height map is missing");
 }
 
 #[test]

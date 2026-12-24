@@ -8,7 +8,9 @@ use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
 use thrum_asset::{ModelMaterial, Sampling, Wrap};
-use thrum_render::contribution::{SceneShadowSurface, SceneSurface};
+use thrum_render::contribution::{
+    CasterTargets, SceneShadowSurface, SceneSurface, SecondaryShadowCascade,
+};
 use thrum_render::runtime::{DeviceSite, PipelineInput};
 
 use super::{Bound, BoundMesh, IndirectMesh};
@@ -199,6 +201,7 @@ struct MaskedCaster {
     layout: PipelineInput<wgpu::PipelineLayout>,
     vertex: &'static str,
     buffers: Vec<Option<wgpu::VertexBufferLayout<'static>>>,
+    primitive: wgpu::PrimitiveState,
     depth: wgpu::DepthStencilState,
     /// The group that holds the material.
     group: u32,
@@ -226,6 +229,7 @@ impl MaskedCaster {
                 }),
             vertex: vertices.entry,
             buffers: vertices.buffers.clone(),
+            primitive: super::caster_primitive(surface),
             depth: super::caster_depth(surface),
             group: material_group(vertices),
             pipeline: OnceLock::new(),
@@ -244,7 +248,7 @@ impl MaskedCaster {
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     buffers: &self.buffers,
                 },
-                primitive: super::caster_primitive(),
+                primitive: self.primitive,
                 depth_stencil: Some(self.depth.clone()),
                 multisample: wgpu::MultisampleState::default(),
                 fragment: Some(wgpu::FragmentState {
@@ -274,7 +278,7 @@ pub(crate) struct Surfaces<'a> {
     pub(crate) dry: Option<&'a str>,
     pub(crate) receiver: Option<&'a MeshSurface>,
     pub(crate) secondary: Vec<Source<'a>>,
-    pub(crate) shadow: Option<&'a SceneShadowSurface<'a>>,
+    pub(crate) scene: &'a SceneSurface<'a>,
     pub(crate) secondary_shadows: Vec<Option<&'a SceneShadowSurface<'a>>>,
     /// The material group's layout, which masked casters also bind.
     pub(crate) material: &'a wgpu::BindGroupLayout,
@@ -286,7 +290,7 @@ pub(crate) struct ModelPipelines {
     dry: Option<ModelView>,
     receiver: Option<ModelView>,
     secondary: Vec<ModelView>,
-    shadow: Option<MaskedCaster>,
+    shadow: CasterTargets<MaskedCaster>,
     secondary_shadows: Vec<Option<MaskedCaster>>,
 }
 
@@ -353,7 +357,7 @@ impl ModelPipelines {
                     )
                 })
                 .collect(),
-            shadow: surfaces.shadow.map(cast),
+            shadow: CasterTargets::new(surfaces.scene, cast),
             secondary_shadows: surfaces
                 .secondary_shadows
                 .iter()
@@ -402,12 +406,13 @@ impl ModelPipelines {
     pub(crate) fn caster<'a>(
         &'a self,
         index: Option<usize>,
+        cascade: Option<&SecondaryShadowCascade>,
         solid: &'a thrum_render::runtime::RenderPipeline,
     ) -> ModelPass<'a> {
         ModelPass::Caster {
             solid,
             masked: match index {
-                None => self.shadow.as_ref(),
+                None => self.shadow.get(cascade),
                 Some(index) => self.secondary_shadows.get(index).and_then(Option::as_ref),
             },
         }
@@ -768,7 +773,7 @@ pub(super) fn rigid(surface: &SceneSurface<'_>, target: &Target) -> ModelPipelin
                     fragment: view.fragment_entry,
                 })
                 .collect(),
-            shadow: surface.shadow.as_ref(),
+            scene: surface,
             secondary_shadows: surface
                 .secondary_surfaces
                 .iter()

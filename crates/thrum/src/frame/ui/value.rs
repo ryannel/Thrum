@@ -21,6 +21,11 @@ pub(crate) enum Works {
     Tabs(Vec<String>, usize),
     /// An action with the key and the pad button that work it, and what is said of them.
     Binding(Vec<Prompt>, Option<String>),
+    /// An action that waits for the key or the button it is to have, and what to press.
+    Waits {
+        asks: String,
+        takes_mouse: bool,
+    },
 }
 
 /// A slider's value among those it can have.
@@ -137,7 +142,7 @@ impl Track {
 impl Works {
     /// Whether it holds a value that left and right change.
     pub(crate) fn holds_value(&self) -> bool {
-        !matches!(self, Self::Press | Self::Binding(..))
+        !matches!(self, Self::Press | Self::Binding(..) | Self::Waits { .. })
     }
 
     /// The value as a player reads it.
@@ -147,7 +152,7 @@ impl Works {
             Self::Slider(track) => Some(track.shown()),
             Self::Toggle(on) => Some(if *on { "On" } else { "Off" }.to_owned()),
             Self::Choice(words, at) | Self::Tabs(words, at) => words.get(*at).cloned(),
-            Self::Binding(caps, asks) if caps.is_empty() => asks.clone(),
+            Self::Waits { asks, .. } => Some(asks.clone()),
             Self::Binding(caps, _) => Some(
                 caps.iter()
                     .map(|cap| cap.label.as_str())
@@ -171,7 +176,9 @@ impl Works {
     pub(crate) fn set_to(&self, words: &str) -> Result<Edit, String> {
         let words = words.trim();
         match self {
-            Self::Press | Self::Binding(..) => Err("it is pressed and holds no value".to_owned()),
+            Self::Press | Self::Binding(..) | Self::Waits { .. } => {
+                Err("it is pressed and holds no value".to_owned())
+            }
             Self::Toggle(on) => match words.to_ascii_lowercase().as_str() {
                 "on" | "true" | "yes" => Ok(Edit::Step(1)),
                 "off" | "false" | "no" => Ok(Edit::Step(-1)),
@@ -633,15 +640,10 @@ impl<'a> Ui<'a> {
         after
     }
 
-    /// An action with its key and pad button. Whether it was pressed to have others.
-    pub(crate) fn binding(
-        &mut self,
-        label: String,
-        key: &str,
-        caps: Vec<Prompt>,
-        note: Option<String>,
-    ) -> bool {
-        let handle = self.holding(label, Works::Binding(caps, note));
+    /// An action with its key and pad button, or waiting for them. Whether it was pressed to have
+    /// others.
+    pub(crate) fn binding(&mut self, label: String, key: &str, works: Works) -> bool {
+        let handle = self.holding(label, works);
         handle.key(key);
         handle.edits().contains(&Edit::Press)
     }

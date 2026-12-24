@@ -120,7 +120,7 @@ fn stage(plants: &[FoliageInstance], colours: &PlantColours) -> Lists {
             bypass_culling: false,
             pad: 0.0,
         });
-        let main = geom.stage_main(staged[0], true, frame > 0, None, &mut stats);
+        let main = geom.stage_main(staged[0], true, frame > 0, &mut stats);
         let (mirror, _) = geom.stage_secondary_slot(0, staged[1], true, &mut stats);
         let far = imp.stage_main(
             eyes[0],
@@ -131,7 +131,6 @@ fn stage(plants: &[FoliageInstance], colours: &PlantColours) -> Lists {
             frame > 0,
             true,
             sun,
-            None,
             staged[0].tiers,
             &mut stats,
         );

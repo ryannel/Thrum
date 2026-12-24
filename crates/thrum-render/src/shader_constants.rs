@@ -17,6 +17,8 @@ pub(crate) const SUN_OUTLINE_OFFSETS: [[f32; 2]; SUN_OUTLINE_SAMPLES as usize] =
 ];
 pub(crate) const SHADOW_MAP_LAYERS: u32 = SUN_CASCADE_COUNT + 1;
 pub(crate) const SHADOW_HEIGHT_SIZE: u32 = 1024;
+/// The near view under water, beside the height map on its layer.
+pub(crate) const SHADOW_REFRACTED_SIZE: u32 = 1280;
 pub(crate) const SHADOW_HEIGHT_LAYER: u32 = SHADOW_MAP_LAYERS - 1;
 pub(crate) const HISTORY_WORKGROUP: u32 = 64;
 pub(crate) const RECONSTRUCTION_WORKGROUP_EDGE: u32 = 8;

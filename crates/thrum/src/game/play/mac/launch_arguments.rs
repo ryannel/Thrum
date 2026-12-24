@@ -34,7 +34,7 @@ arguments! {
     "--thrum-replay-start" "<tick>": "Start a kept run at this tick.";
     "--thrum-slot-directory" "<folder>": "Keep saves, settings and controls here.";
     "--thrum-costs" "<file.json>": "Record what each picture cost. Opens no window.";
-    "--thrum-paired" "<walk>": "Draw one picture at a time as thrum-bench pairs asks. Opens no window.";
+    "--thrum-paired" "<name>": "Draw a picture whenever `thrum-bench pairs` asks, in turns with another build. Opens no window.";
     ["multiplayer"] "--thrum-host" "<address>": "Host a match on this address, such as 127.0.0.1:0.";
     ["multiplayer"] "--thrum-join" "<ticket>": "Join a match.";
     ["sound"] "--thrum-sound" "<on|off>": "Whether the speakers play. Without it only a game in a window is heard.";

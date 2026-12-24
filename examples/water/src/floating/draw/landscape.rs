@@ -31,7 +31,9 @@ impl Clearance {
         })
     }
 }
-use thrum_render::contribution::{SceneContribution, SceneSurface, ShadowBounds};
+use thrum_render::contribution::{
+    CasterChanges, CasterTargets, SceneContribution, SceneSurface, ShadowBounds,
+};
 use thrum_water_model::Bed;
 use wgpu::util::DeviceExt;
 
@@ -46,7 +48,7 @@ pub(super) struct ShorePose {
 
 struct Prepared {
     pipeline: thrum_render::runtime::RenderPipeline,
-    shadow: Option<thrum_render::runtime::RenderPipeline>,
+    shadow: CasterTargets<thrum_render::runtime::RenderPipeline>,
     secondary: Vec<super::secondary::View>,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
@@ -55,6 +57,8 @@ struct Prepared {
     records: Vec<ShorePose>,
     motion: foliage::Motion,
     groups: Vec<groups::Group>,
+    /// Round everything that casts.
+    casts: Option<ShadowBounds>,
     main: Option<Matrix>,
     mirrors: Vec<Option<Matrix>>,
 }
@@ -130,6 +134,17 @@ impl Landscape {
         }
     }
 
+    fn cast(&self, layer: Option<&SecondaryShadowCascade>, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(p) = &self.prepared
+            && let Some(shadow) = p.shadow.get(layer)
+        {
+            pass.set_pipeline(shadow);
+            Self::solid(p, pass, |g| {
+                layer.is_none_or(|layer| layer.overlaps(g.bounds))
+            });
+        }
+    }
+
     fn solid(
         p: &Prepared,
         pass: &mut wgpu::RenderPass<'_>,
@@ -177,11 +192,6 @@ impl SceneContribution for Landscape {
                     bytemuck::cast_slice(&p.records[..=p.motion.len()]),
                 );
             }
-            for g in &mut p.groups {
-                g.caster = frame
-                    .sun_casters
-                    .is_none_or(|volume| volume.overlaps(g.bounds));
-            }
         }
     }
     fn submitted(&mut self, history_advanced: bool) {
@@ -220,14 +230,14 @@ impl SceneContribution for Landscape {
     fn draw_secondary_shadow(
         &self,
         index: usize,
-        layer: SecondaryShadowCascade,
+        layer: &SecondaryShadowCascade,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(p) = &self.prepared
             && let Some(sun) = p.secondary.get(index).and_then(|v| v.sun.as_ref())
         {
             pass.set_pipeline(sun);
-            Self::solid(p, pass, |g| g.caster && layer.overlaps(g.bounds));
+            Self::solid(p, pass, |g| layer.overlaps(g.bounds));
         }
     }
 
@@ -263,9 +273,9 @@ impl SceneContribution for Landscape {
                     super::secondary::prepare(surface, view, Geometry::Landscape, SHORE_SHADER)
                 })
                 .collect(),
-            shadow: surface
-                .shadow
-                .map(|shadow| prepare_shadow(device, shadow, Geometry::Landscape)),
+            shadow: CasterTargets::new(surface, |shadow| {
+                prepare_shadow(device, shadow, Geometry::Landscape)
+            }),
             vertices: upload(
                 "Shore vertices",
                 bytemuck::cast_slice(&vertices),
@@ -281,6 +291,10 @@ impl SceneContribution for Landscape {
                 bytemuck::cast_slice(&records),
                 wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             ),
+            casts: groups
+                .iter()
+                .map(|group| group.bounds)
+                .reduce(ShadowBounds::union),
             motion: foliage::Motion::new(&records),
             records,
             queue: surface.queue.clone(),
@@ -301,29 +315,24 @@ impl SceneContribution for Landscape {
     }
 
     fn shadow_bounds(&self) -> Option<ShadowBounds> {
-        self.prepared
-            .as_ref()?
-            .groups
-            .iter()
-            .filter(|g| g.caster)
-            .map(|g| g.bounds)
-            .reduce(ShadowBounds::union)
+        self.prepared.as_ref()?.casts
     }
 
-    fn draw_main_shadow(&self, layer: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
-        if let Some(p) = &self.prepared
-            && let Some(shadow) = &p.shadow
-        {
-            pass.set_pipeline(shadow);
-            Self::solid(p, pass, |g| g.caster && layer.overlaps(g.bounds));
+    fn caster_changes(&self, changes: &mut CasterChanges) {
+        let Some(p) = &self.prepared else {
+            return;
+        };
+        for group in p.groups.iter().filter(|group| group.sway > 0.0) {
+            let turned = p.motion.turned(&p.records, group.instances.clone());
+            changes.moved(group.bounds, group.sway * turned);
         }
     }
+
+    fn draw_main_shadow(&self, layer: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.cast(Some(layer), pass);
+    }
+
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
-        if let Some(p) = &self.prepared
-            && let Some(shadow) = &p.shadow
-        {
-            pass.set_pipeline(shadow);
-            Self::solid(p, pass, |g| g.caster);
-        }
+        self.cast(None, pass);
     }
 }

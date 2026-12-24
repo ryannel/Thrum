@@ -672,11 +672,14 @@ fn publish_window(api: &Object, page: &Rc<RefCell<PageGame<Hosted>>>) {
     #[cfg(feature = "ui")]
     {
         let state = Rc::clone(page);
-        let wheel = Closure::<dyn FnMut(f64, f64, f64, f64)>::new(move |x, y, right, down| {
-            let event = thrum_ui::Event::Scroll([x, y], [right, down]);
-            let game = &mut state.borrow_mut().game;
-            drop(game.interface_input(event, std::time::Duration::ZERO));
-        });
+        let wheel =
+            Closure::<dyn FnMut(f64, f64, f64, f64) -> bool>::new(move |x, y, right, down| {
+                let mut page = state.borrow_mut();
+                let takes = page.shell.host().world().takes_wheel([x, y]);
+                let event = thrum_ui::Event::Scroll([x, y], [right, down]);
+                drop(page.game.interface_input(event, std::time::Duration::ZERO));
+                takes
+            });
         set(api, "wheel", &wheel.into_js_value());
     }
 }

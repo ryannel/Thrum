@@ -43,7 +43,7 @@ pub(in crate::synthetic) fn draw_sun_probe<'a>(
     let sun = prepared.secondary[0].sun.as_ref().unwrap();
     (
         &sun.prepared.sample_buffer,
-        &sun.target.array_view,
+        &sun.prepared.maps().array_view,
         target.shadow.as_ref().unwrap().array_view.clone(),
     )
 }

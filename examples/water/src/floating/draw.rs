@@ -19,7 +19,8 @@ use std::{
     sync::{Arc, Mutex},
 };
 use thrum_render::contribution::{
-    ContributionFrame, ContributionPasses, SceneContribution, SceneSurface, ShadowBounds,
+    CasterChanges, CasterTargets, ContributionFrame, ContributionPasses, SceneContribution,
+    SceneSurface, SecondaryShadowCascade, ShadowBounds,
 };
 use thrum_water::{BodyBounds, OpticsBodies};
 use wgpu::util::DeviceExt;
@@ -54,7 +55,7 @@ struct Prepared {
     panes: Option<thrum_render::runtime::RenderPipeline>,
     glass: Range<u32>,
     pipeline: thrum_render::runtime::RenderPipeline,
-    shadow: Option<thrum_render::runtime::RenderPipeline>,
+    shadow: CasterTargets<thrum_render::runtime::RenderPipeline>,
     secondary: Vec<secondary::View>,
     vertices: wgpu::Buffer,
     instances: wgpu::Buffer,
@@ -78,7 +79,9 @@ pub(super) struct Draw {
     float_scale: f32,
     craft_draft: f32,
     reflected: bool,
-    shadow_bounds: Option<ShadowBounds>,
+    /// The box of each body that casts, now and in the last submitted picture.
+    casts: Vec<ShadowBounds>,
+    cast: Vec<ShadowBounds>,
 }
 
 impl Draw {
@@ -98,7 +101,8 @@ impl Draw {
             float_scale: 1.0,
             craft_draft: super::section::KEEL,
             reflected: false,
-            shadow_bounds: None,
+            casts: Vec::new(),
+            cast: Vec::new(),
         }
     }
 
@@ -117,6 +121,15 @@ impl Draw {
         if !prepared.stone.is_empty() {
             let index = u32::try_from(fleet.current.len()).expect("bounded float count");
             pass.draw(prepared.stone.clone(), index..index + 1);
+        }
+    }
+
+    fn cast(&self, layer: Option<&SecondaryShadowCascade>, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(prepared) = &self.prepared
+            && let Some(pipeline) = prepared.shadow.get(layer)
+        {
+            pass.set_pipeline(pipeline);
+            self.record_draw(prepared, pass);
         }
     }
 
@@ -186,9 +199,9 @@ impl Draw {
             Geometry::Floating
         };
         let (pipeline, panes) = colour_pipelines(surface, include_str!("draw/hull.wgsl"), geometry);
-        let shadow = surface
-            .shadow
-            .map(|shadow| prepare_shadow(device, shadow, Geometry::Floating));
+        let shadow = CasterTargets::new(surface, |shadow| {
+            prepare_shadow(device, shadow, Geometry::Floating)
+        });
         let (craft_vertices, float_vertices) = vertices.split_at(split as usize);
         let bounds = [local_bounds(craft_vertices), local_bounds(float_vertices)];
         let (count, drop_enabled) = {
@@ -400,7 +413,7 @@ impl SceneContribution for Draw {
     fn draw_secondary_shadow(
         &self,
         index: usize,
-        _layer: thrum_render::contribution::SecondaryShadowCascade,
+        _layer: &SecondaryShadowCascade,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(p) = &self.prepared
@@ -489,12 +502,14 @@ impl SceneContribution for Draw {
             })
             .collect::<Vec<_>>();
         self.opaque.publish_rigid(&boxes);
-        self.shadow_bounds = prepared.shadow.as_ref().and_then(|_| {
-            placements
-                .iter()
-                .filter_map(|&((lo, hi), _)| ShadowBounds::new(lo, hi))
-                .reduce(ShadowBounds::union)
-        });
+        self.casts.clear();
+        if prepared.shadow.any() {
+            self.casts.extend(
+                placements
+                    .iter()
+                    .filter_map(|&((lo, hi), _)| ShadowBounds::new(lo, hi)),
+            );
+        }
         self.pane_order.clear();
         if fleet.craft_present && prepared.panes.is_some() {
             for (i, body) in (0u32..).zip(&fleet.current).take(self.visible_count) {
@@ -548,21 +563,52 @@ impl SceneContribution for Draw {
     }
 
     fn shadow_bounds(&self) -> Option<ShadowBounds> {
-        self.shadow_bounds
+        self.casts.iter().copied().reduce(ShadowBounds::union)
+    }
+
+    fn caster_changes(&self, changes: &mut CasterChanges) {
+        let Some(prepared) = &self.prepared else {
+            return;
+        };
+        // Without a pose from the last picture for each, say only where they are and were.
+        let known = self.casts.len() == self.recorded.len()
+            && self.cast.len() == self.recorded.len()
+            && self.previous.len() == self.recorded.len();
+        if !known {
+            for &bounds in self.cast.iter().chain(&self.casts) {
+                changes.replaced(bounds);
+            }
+            return;
+        }
+        let reach = prepared
+            .bounds
+            .iter()
+            .flatten()
+            .map(|corner| corner.length())
+            .fold(stone_radius(), f32::max);
+        for (((was, now), before), after) in self
+            .cast
+            .iter()
+            .zip(&self.casts)
+            .zip(&self.previous)
+            .zip(&self.recorded)
+        {
+            changes.moved(was.union(*now), moved(before, after, reach));
+        }
     }
 
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
-        if let Some(prepared) = &self.prepared
-            && let Some(pipeline) = &prepared.shadow
-        {
-            pass.set_pipeline(pipeline);
-            self.record_draw(prepared, pass);
-        }
+        self.cast(None, pass);
+    }
+
+    fn draw_main_shadow(&self, layer: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        self.cast(Some(layer), pass);
     }
 
     fn submitted(&mut self, history_advanced: bool) {
         if history_advanced {
             std::mem::swap(&mut self.recorded, &mut self.previous);
+            std::mem::swap(&mut self.casts, &mut self.cast);
         }
     }
 }
@@ -637,7 +683,7 @@ impl Geometry {
 
 fn prepare_shadow(
     device: &thrum_render::runtime::DeviceSite,
-    shadow: thrum_render::contribution::SceneShadowSurface<'_>,
+    shadow: &thrum_render::contribution::SceneShadowSurface<'_>,
     geometry: Geometry,
 ) -> thrum_render::runtime::RenderPipeline {
     const PASS: &str = "floating craft Sun casters";
@@ -669,7 +715,10 @@ fn prepare_shadow(
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: None,
-        primitive: wgpu::PrimitiveState::default(),
+        primitive: wgpu::PrimitiveState {
+            unclipped_depth: shadow.unclipped_depth,
+            ..Default::default()
+        },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: shadow.depth_format,
             depth_write_enabled: Some(true),
@@ -681,6 +730,13 @@ fn prepare_shadow(
         multiview_mask: None,
         cache: None,
     })
+}
+
+/// At least as far as any point within `reach` of a body's origin moved, in metres.
+fn moved(before: &Matrix, after: &Matrix, reach: f32) -> f32 {
+    let by = Mat4::from_cols_array_2d(after) - Mat4::from_cols_array_2d(before);
+    let turned = by.x_axis.length() + by.y_axis.length() + by.z_axis.length();
+    by.w_axis.truncate().length() + turned * reach
 }
 
 fn pose(old: &Body, new: &Body, alpha: f64) -> Matrix {
