@@ -79,8 +79,9 @@ fn search(tokens: TokenStream, found: &mut Vec<Range<usize>>) {
     while at < tokens.len() {
         // `pair.0.5` names a field of a field, and not a number.
         let field = at > 0 && punct(&tokens[at - 1]) == Some('.');
+        let arguments = at > 0 && called(&tokens[at - 1], &tokens[at]);
         if !field
-            && !(at > 0 && called(&tokens[at - 1], &tokens[at]))
+            && !arguments
             && let Some(end) = sum(&tokens, at)
         {
             let last = tokens[end - 1].span().byte_range();

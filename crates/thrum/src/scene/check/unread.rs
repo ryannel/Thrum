@@ -243,7 +243,7 @@ fn pictures(scenes: &[&(SceneNames, Definition)], notes: &mut Vec<String>) {
 }
 
 /// Say which scenes nothing can enter, in a game whose screens go from one scene to another. One
-/// that never does opens each with `thrum run --scene`, or in a test.
+/// that never does opens each with `thrum run --scene Boss`, or in a test.
 fn unreached(scenes: &[&(SceneNames, Definition)], notes: &mut Vec<String>) {
     let goes = scenes.iter().any(|(_, scene)| {
         signatures(scene).any(|signature| {
