@@ -257,6 +257,8 @@ impl Source {
             .draw(source, alpha, extent)
             .map_err(FrameError::Scene)?;
         self.show_props(source, alpha);
+        #[cfg(feature = "dev")]
+        self.show_overlay(source, alpha, extent);
         if let Some(outdoors) = &self.outdoors {
             outdoors.show(&self.game.borrow_mut(), source.tick)?;
         }

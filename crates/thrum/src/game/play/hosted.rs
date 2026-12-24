@@ -41,7 +41,7 @@ pub(super) mod loading;
 mod look;
 mod meshes;
 #[cfg(feature = "dev")]
-mod minds;
+mod overlay;
 // Only tools ask for it, and Cargo cannot tie a dependency to two features at once.
 #[cfg(not(feature = "dev"))]
 use thrum_nav_overlay as _;
@@ -55,6 +55,7 @@ mod shapes;
 mod solids;
 #[cfg(target_os = "macos")]
 mod watched;
+mod wheels;
 #[cfg(feature = "ui")]
 use keys::key_code;
 use keys::{key, mouse_key};
@@ -522,7 +523,7 @@ impl Hosted {
             #[cfg(feature = "dev")]
             next_dev_frame: None,
             #[cfg(feature = "dev")]
-            minds: None,
+            overlay: None,
             overload: None,
             pad: self.pad.take(),
             loading: None,
@@ -581,9 +582,9 @@ impl Hosted {
         }
         let (drawn, drawer) = drawn3d::prepare(&game.borrow_mut(), contribution.as_ref()).unzip();
         #[cfg(feature = "dev")]
-        let minds = minds::over(&game.borrow_mut(), &mut world);
+        let over = overlay::over(&game.borrow_mut(), &mut world);
         #[cfg(not(feature = "dev"))]
-        let minds = None;
+        let over = None;
         let solids = {
             let game = game.borrow_mut();
             game.is_3d().then(|| {
@@ -600,6 +601,8 @@ impl Hosted {
             solids,
             drawn3d: drawn,
             outdoors: None,
+            #[cfg(feature = "dev")]
+            overlay: world.overlay.clone(),
             clock: Cell::new(Duration::ZERO),
             drawn: Cell::new(false),
             picture: None,
@@ -652,7 +655,7 @@ impl Hosted {
             .await?;
             (host, None)
         };
-        outdoors::attach(&mut host, contribution, hills, parts, drawer, minds)?;
+        outdoors::attach(&mut host, contribution, hills, parts, drawer, over)?;
         host.finish_preparation();
         Ok(Prepared::inline(host))
     }
@@ -1336,9 +1339,9 @@ pub(super) struct World {
     dev_frames: Option<Arc<DevFrames>>,
     #[cfg(feature = "dev")]
     next_dev_frame: Option<Instant>,
-    /// Draws what walkers have in mind, in a game that has any.
+    /// What the tools draw over a game that has something to show.
     #[cfg(feature = "dev")]
-    minds: Option<minds::Minds>,
+    overlay: Option<overlay::Overlay>,
     overload: Option<u64>,
     pad: Option<Box<dyn PadRoute>>,
     /// What the pictures wait for, shared with the scene source.
@@ -1840,16 +1843,11 @@ impl FrameWorld for World {
                 #[cfg(target_os = "macos")]
                 game.cut_after_unseen_ticks()
                     .map_err(|error| FrameError::World(error.to_string()))?;
-                let link = game.dev_link.as_ref().filter(|link| link.picture.is_some());
-                let wanted = link.is_some_and(|link| link.picture_minds);
-                #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-                if wanted {
-                    game.step_for_minds()
-                        .map_err(|error| FrameError::World(error.to_string()))?;
-                }
-                // The picture is taken of the first frame that draws them.
-                let minds = self.minds.as_ref();
-                let drawn = minds.is_none_or(|minds| minds.show(game, wanted));
+                // The picture is taken of the first frame that draws what it should show.
+                let over = self.overlay.as_ref().map(|over| over.begin(game));
+                let drawn = over
+                    .unwrap_or(Ok(true))
+                    .map_err(|error| FrameError::World(error.to_string()))?;
                 let missing = self.loading.as_ref().map(SceneState::borrow_mut);
                 let missing = missing.filter(|loading| loading.waits());
                 let link = game.dev_link.as_ref().filter(|_| drawn);
@@ -2101,6 +2099,8 @@ pub(super) struct Source {
     drawn3d: Option<Box<dyn drawn3d::Write>>,
     /// Where the weather of a 3D game's pictures is posted, when any of its scenes has some.
     outdoors: Option<outdoors::Outdoors>,
+    #[cfg(feature = "dev")]
+    overlay: Option<overlay::Overlay>,
     /// The screen's clock at the last picture.
     clock: Cell<Duration>,
     /// This host frame has drawn a picture.

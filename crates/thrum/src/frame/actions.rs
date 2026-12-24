@@ -47,7 +47,7 @@ impl Row {
     /// Whether a player binds it to keys or buttons. A look has a sensitivity instead, and what only
     /// a finger does has its place on the screen.
     pub(crate) fn rebinds(&self) -> bool {
-        self.field.kind & (BUTTON | AXIS | STICK) != 0
+        self.field.kind & (BUTTON | AXIS | STICK | PULL) != 0
             && self
                 .field
                 .bindings
@@ -90,6 +90,7 @@ impl Row {
 pub(crate) const BUTTON: u8 = 1;
 const AXIS: u8 = 2;
 const STICK: u8 = 4;
+const PULL: u8 = 32;
 
 /// Every action the game reads from a device, in the order its maps declare them.
 pub(crate) fn rows(input: &ScreenInput) -> Vec<Row> {
@@ -178,7 +179,7 @@ impl Catch {
         }
     }
 
-    /// The ways the action goes in the order they are asked for. A button has none.
+    /// The ways the action goes in the order they are asked for. A button and a pedal have none.
     fn ways(&self) -> &'static [&'static str] {
         let upright = |source: &&str| {
             matches!(source.rsplit("::").next(), Some("W_S" | "UP_DOWN"))
@@ -187,7 +188,7 @@ impl Catch {
         };
         if self.field.kind & STICK != 0 {
             &["up", "left", "down", "right"]
-        } else if self.field.kind & BUTTON != 0 {
+        } else if self.field.kind & (BUTTON | PULL) != 0 {
             &[]
         } else if self.field.bindings.iter().any(upright) {
             &["down", "up"]

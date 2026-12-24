@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use thrum_nav::{OverlayGeometry, OverlayLink, OverlayPolygon, OverlayTile};
 use thrum_sim3d::Vector3;
 
-use crate::{OverlayLayers, OverlaySolid, OverlayStyle, batch, solid};
+use crate::{OverlayLayers, OverlayMark, OverlaySolid, OverlayStyle, batch, mark, solid};
 
 /// One part's newest bytes and how many times it has changed.
 #[derive(Clone, Default)]
@@ -19,15 +19,16 @@ pub(crate) const MESH: usize = 0;
 pub(crate) const TILES: usize = 1;
 pub(crate) const PATH: usize = 2;
 pub(crate) const SOLIDS: usize = 3;
+pub(crate) const MARKS: usize = 4;
 /// How many parts there are.
-pub(crate) const PARTS: usize = 4;
+pub(crate) const PARTS: usize = 5;
 
 /// Where the GPU has got to, as the contribution last committed it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OverlayStats {
-    /// The revision of the mesh, tiles, path and solids the pass draws from the next frame on: the
-    /// feed's revision once every copy of that part has been submitted.
-    pub drawn: [u64; 4],
+    /// The revision of the mesh, tiles, path, solids and marks the pass draws from the next frame on:
+    /// the feed's revision once every copy of that part has been submitted.
+    pub drawn: [u64; 5],
     /// Bytes copied to the GPU in submitted frames.
     pub uploaded_bytes: u64,
     /// Parts not drawn because they were larger than the device's largest buffer.
@@ -44,6 +45,7 @@ struct Shared {
     paths: Vec<Vec<Vector3>>,
     links: Vec<OverlayLink>,
     solids: Vec<OverlaySolid>,
+    marks: Vec<OverlayMark>,
     parts: [Part; PARTS],
 }
 
@@ -82,11 +84,13 @@ impl OverlayFeed {
             paths: Vec::new(),
             links: Vec::new(),
             solids: Vec::new(),
+            marks: Vec::new(),
             parts: [
                 empty(batch::mesh(&[], &[], &[], &style)),
                 empty(batch::tiles(&[])),
                 empty(batch::paths(&[], &[], &style)),
                 empty(solid::solids(&[])),
+                empty(mark::marks(&[])),
             ],
         }));
         Self {
@@ -208,15 +212,28 @@ impl OverlayFeed {
         true
     }
 
+    /// Show these marks, or none for an empty list. Returns whether they differ.
+    pub fn set_marks(&self, marks: &[OverlayMark]) -> bool {
+        let mut shared = self.lock();
+        if shared.marks == marks {
+            return false;
+        }
+        shared.marks.clear();
+        shared.marks.extend_from_slice(marks);
+        Self::replace(&mut shared.parts[MARKS], mark::marks(marks));
+        true
+    }
+
     fn replace(part: &mut Part, payload: batch::Payload) {
         part.revision += 1;
         part.payload = Arc::new(payload);
     }
 
-    /// Show nothing: no polygons, portals, tiles, path or solids.
+    /// Show nothing: no polygons, portals, tiles, path, solids or marks.
     pub fn clear(&self) {
         self.set(&OverlayGeometry::default());
         self.set_solids(&[]);
+        self.set_marks(&[]);
     }
 
     /// Show or hide the whole overlay. A hidden overlay records no pass.
@@ -247,12 +264,12 @@ impl OverlayFeed {
         self.lock().style
     }
 
-    /// The revisions of the mesh, tiles, path and solids given so far: each starts at zero and rises
-    /// by one each time a setter changes that part.
+    /// The revisions of the mesh, tiles, path, solids and marks given so far: each starts at zero and
+    /// rises by one each time a setter changes that part.
     #[must_use]
-    pub fn revisions(&self) -> [u64; 4] {
+    pub fn revisions(&self) -> [u64; 5] {
         let shared = self.lock();
-        [MESH, TILES, PATH, SOLIDS].map(|part| shared.parts[part].revision)
+        std::array::from_fn(|part| shared.parts[part].revision)
     }
 
     /// What the GPU holds, as the contribution last committed it.
