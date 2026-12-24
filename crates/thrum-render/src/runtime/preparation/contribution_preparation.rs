@@ -149,48 +149,34 @@ fn three_members(events: &Events) -> SceneContributions {
 }
 
 #[test]
-fn nested_legacy_member_routes_directly_to_maps() {
-    use RayStructureSelection::{Enabled, NotRequested, UnsupportedContribution};
-
-    for (request, expected) in [
-        (Enabled, UnsupportedContribution),
-        (NotRequested, NotRequested),
-    ] {
-        let events = Events::default();
-        let legacy = |id| -> Box<dyn SceneContribution> {
-            Box::new(Legacy {
-                id,
-                value: 7,
-                events: Arc::clone(&events),
-            })
-        };
-        let mut list = SceneContributions::new(vec![
-            legacy(1),
-            Box::new(SceneContributions::new(vec![legacy(2)])),
-            legacy(3),
-        ]);
-        let selection = contribution_admission(request, supports_candidates(Some(&list)));
-        assert_eq!(selection, expected);
-        let result = pollster::block_on(prepare_3d_transition(selection, async |attempt| {
-            events
-                .lock()
-                .expect("test record")
-                .push(Event::Attempt(attempt));
-            rebuild_legacy(&mut list)
-        }));
-        assert!(
-            result.is_err(),
-            "the ordinary Maps recovery receives the refusal"
-        );
-        assert_eq!(
-            *events.lock().expect("test record"),
-            [
-                Event::Attempt(expected),
-                Event::Rebuild(1, 7),
-                Event::Rebuild(2, 7),
-            ]
-        );
-    }
+fn a_nested_member_that_refuses_a_scene_is_named() {
+    let events = Events::default();
+    let legacy = |id| -> Box<dyn SceneContribution> {
+        Box::new(Legacy {
+            id,
+            value: 7,
+            events: Arc::clone(&events),
+        })
+    };
+    let mut list = SceneContributions::new(vec![
+        member(&events, 1),
+        Box::new(SceneContributions::new(vec![legacy(2)])),
+        legacy(3),
+    ]);
+    assert!(list.name().ends_with("SceneContributions"));
+    let error = list
+        .rebuild_entries(|entry| {
+            let entry: &mut dyn std::any::Any = entry;
+            entry
+                .downcast_mut::<SceneContributions>()
+                .map_or(Ok(()), |nested| nested.rebuild_entries(rebuild_legacy))
+        })
+        .expect_err("the second member refuses");
+    let said = refusal(&list, &error);
+    assert!(
+        said.ends_with("::Legacy refused: legacy member refused"),
+        "{said}"
+    );
 }
 
 fn rebuild_legacy(member: &mut dyn SceneContribution) -> Result<(), FrameError> {
@@ -252,7 +238,7 @@ fn scene_and_list_commit_only_after_the_complete_attempt() {
         let events = Events::default();
         let mut list = three_members(&events);
         let (mut prepared, mut slots, mut view) = (9, 19, 29);
-        assert!(supports_candidates(Some(&list)));
+        assert!(list.supports_candidate_preparation());
         let result = pollster::block_on(prepare_3d_transition(Enabled, async |attempt| {
             events
                 .lock()
@@ -284,6 +270,7 @@ fn scene_and_list_commit_only_after_the_complete_attempt() {
                     view: 30,
                     contribution: Some(Box::new(candidate)),
                     inherit_rows: true,
+                    refusal: None,
                 },
             ))
         }));
@@ -385,7 +372,7 @@ fn empty_list_and_standalone_member_admit_and_prepare() {
     let events = Events::default();
     let empty: Box<dyn SceneContribution> = Box::new(SceneContributions::default());
     for mut owner in [empty, member(&events, 1)] {
-        assert!(supports_candidates(Some(owner.as_ref())));
+        assert!(owner.supports_candidate_preparation());
         let (selection, candidate) = pollster::block_on(prepare_3d_transition(
             RayStructureSelection::Enabled,
             async |selection| Ok((selection, mock_prepare(owner.as_ref(), None)?)),
@@ -402,6 +389,7 @@ fn empty_list_and_standalone_member_admit_and_prepare() {
                 view: true,
                 contribution: Some(Box::new(candidate)),
                 inherit_rows: false,
+                refusal: None,
             }
             .commit(
                 ScenePublicationTarget {

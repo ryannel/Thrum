@@ -4,8 +4,6 @@
 //! mesh's pool of rows and one row of the material table, so an entity can appear, change shape
 //! or change colour at any tick without a limit to reach and without preparing again. The rows and
 //! materials of the level's pieces, which stand still, follow the entities'.
-#[cfg(feature = "dev")]
-use std::cell::Cell;
 use std::{
     cell::RefCell,
     sync::{Arc, LazyLock},
@@ -75,7 +73,7 @@ pub(super) struct Solids {
     retained: RefCell<Retained>,
     /// The look last told to `status`.
     #[cfg(feature = "dev")]
-    reported: Cell<Option<ResolvedLook>>,
+    reported: RefCell<Option<ResolvedLook>>,
 }
 
 /// What the renderer holds of the world, kept between pictures.
@@ -307,8 +305,10 @@ impl Solids {
     /// What each part of the look became, once for each change.
     #[cfg(feature = "dev")]
     pub(super) fn report(&self, resolved: ResolvedLook) -> Option<serde_json::Value> {
-        (self.reported.replace(Some(resolved)) != Some(resolved)).then(|| {
-            resolved
+        let mut reported = self.reported.borrow_mut();
+        (reported.as_ref() != Some(&resolved)).then(|| {
+            reported
+                .insert(resolved)
                 .parts(&self.look)
                 .into_iter()
                 .map(|part| {
@@ -344,7 +344,7 @@ impl Solids {
             look: game.look.drawn(),
             reconstruction,
             #[cfg(feature = "dev")]
-            reported: Cell::new(None),
+            reported: RefCell::new(None),
             retained: RefCell::new(Retained {
                 level,
                 materials,

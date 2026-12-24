@@ -16,7 +16,7 @@ use std::sync::Arc;
 /// A detached copy of the scene and executor handles for preparing one cooked
 /// visual generation without borrowing the ticking host.
 pub struct VisualPrepareInputs {
-    pub(super) supports_candidates: bool,
+    pub(super) refuses_rays: bool,
     pub(super) kind: super::SceneKind,
     pub(super) interface_inputs: Option<crate::sprite::interface::SpriteInputs>,
     pub(super) queue: wgpu::Queue,
@@ -72,7 +72,7 @@ impl VisualPrepareInputs {
             .region(CreationPhase::Transition, "prepare-visual");
         let admission = preparation::contribution_admission(
             self.scene.ray_admission(&self.capabilities),
-            self.supports_candidates,
+            self.refuses_rays,
         );
         let (scene, presenter) = preparation::prepare_3d_transition(admission, async |selection| {
             preparation::validate_attempt(&self.capabilities, selection, async || {

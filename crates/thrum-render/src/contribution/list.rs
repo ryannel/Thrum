@@ -14,6 +14,7 @@ pub struct SceneContributions {
     tick_counts: Vec<usize>,
     after_counts: Vec<usize>,
     staged: Option<Vec<bool>>,
+    refused: std::cell::Cell<Option<&'static str>>,
 }
 
 impl SceneContributions {
@@ -25,6 +26,7 @@ impl SceneContributions {
             tick_counts: Vec::new(),
             after_counts: Vec::new(),
             staged: None,
+            refused: std::cell::Cell::new(None),
         }
     }
 
@@ -76,7 +78,10 @@ impl SceneContributions {
         self.tick_counts.clear();
         self.after_counts.clear();
         for entry in &mut self.entries {
-            rebuild(entry.as_mut())?;
+            if let Err(error) = rebuild(entry.as_mut()) {
+                self.refused.set(Some(entry.name()));
+                return Err(error);
+            }
             let graph = entry.effect_graph();
             self.pass_counts.push(graph.passes.len());
             self.tick_counts.push(graph.tick_passes.len());
@@ -183,7 +188,9 @@ impl SceneContributions {
         let mut candidates = self
             .entries
             .iter()
-            .map(|member| prepare(member.as_ref()))
+            .map(|member| {
+                prepare(member.as_ref()).inspect_err(|_| self.refused.set(Some(member.name())))
+            })
             .collect::<Result<Vec<_>, _>>()?;
         let passes = candidates
             .iter()
@@ -328,6 +335,11 @@ impl SceneContributions {
 }
 
 impl SceneContribution for SceneContributions {
+    /// The member that refused its last preparation, once one has.
+    fn name(&self) -> &'static str {
+        self.refused.get().unwrap_or(std::any::type_name::<Self>())
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     fn supports_candidate_preparation(&self) -> bool {
         self.entries

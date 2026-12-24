@@ -270,7 +270,7 @@ impl Look {
 
 /// What a prepared scene's rendering requests became on its device, with the reason for each
 /// fallback. Prints as one line.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedLook {
     /// The recipe the scene was prepared for.
     pub recipe: Option<Recipe>,
@@ -286,6 +286,8 @@ pub struct ResolvedLook {
     pub shadows: ShadowSelection,
     /// Camera stages prepared.
     pub camera_chain: CameraChainSelection,
+    /// Which effect refused to be prepared in a scene that traces rays, and why.
+    pub refusal: Option<std::sync::Arc<str>>,
 }
 
 /// One part of a look on a device, in words: what was asked, what was chosen and why it differs.
@@ -298,7 +300,7 @@ pub struct LookPart {
     /// What draws it on this device.
     pub chosen: &'static str,
     /// Why the choice is not what was asked for.
-    pub why: Option<&'static str>,
+    pub why: Option<String>,
 }
 
 fn ray_reason(selection: RayStructureSelection) -> &'static str {
@@ -307,7 +309,9 @@ fn ray_reason(selection: RayStructureSelection) -> &'static str {
         RayStructureSelection::Enabled => "rays are on",
         RayStructureSelection::MissingRayQuery => "this device offers no hardware rays",
         RayStructureSelection::UnsupportedRecipe => "this device's recipe draws without rays",
-        RayStructureSelection::UnsupportedContribution => "something in the scene cannot be traced",
+        RayStructureSelection::UnsupportedContribution => {
+            "an effect in the scene cannot be drawn beside rays"
+        }
         RayStructureSelection::PreparationFailed => "the ray structure could not be made",
     }
 }
@@ -335,6 +339,16 @@ impl ResolvedLook {
                 "follows the daylight"
             }
         };
+        let ray_reason = |selection| match (&self.refusal, selection) {
+            (
+                Some(refusal),
+                RayStructureSelection::UnsupportedContribution
+                | RayStructureSelection::PreparationFailed,
+            ) => {
+                format!("{}: {refusal}", ray_reason(selection))
+            }
+            _ => ray_reason(selection).to_owned(),
+        };
         let bounce = self.global_illumination;
         let lamps = self.shadows;
         vec![
@@ -349,7 +363,9 @@ impl ResolvedLook {
                 },
                 why: (look.sampling == Sampling::Governed
                     && self.reconstruction == Reconstruction::Taau)
-                    .then_some("only MetalFX changes size, so this device draws at full size"),
+                    .then(|| {
+                        "only MetalFX changes size, so this device draws at full size".to_owned()
+                    }),
             },
             LookPart {
                 part: "contact shading",
@@ -375,7 +391,7 @@ impl ResolvedLook {
                 why: bounce.fallback.map(|reason| match reason {
                     GlobalIlluminationFallback::RayStructure(reason) => ray_reason(reason),
                     GlobalIlluminationFallback::NoRayProvider => {
-                        "nothing on this device lights the probes"
+                        "nothing on this device lights the probes".to_owned()
                     }
                 }),
             },
@@ -405,7 +421,7 @@ impl ResolvedLook {
                     None => OFF,
                 },
                 why: if look.lamp_shadows && !lamps.requested_lamps {
-                    Some("the scene holds no lamp")
+                    Some("the scene holds no lamp".to_owned())
                 } else {
                     lamps.fallback.map(ray_reason)
                 },
@@ -479,10 +495,13 @@ impl fmt::Display for ResolvedLook {
             Some(LampShadowMethod::Drawn) => f.write_str(", lamp shadows drawn")?,
             None => {}
         }
-        match self.recipe {
-            Some(recipe) => write!(f, "; {recipe:?} recipe"),
-            None => Ok(()),
+        if let Some(recipe) = self.recipe {
+            write!(f, "; {recipe:?} recipe")?;
         }
+        if let Some(refusal) = &self.refusal {
+            write!(f, "; {refusal}")?;
+        }
+        Ok(())
     }
 }
 
@@ -574,6 +593,7 @@ mod tests {
                 RayStructureSelection::MissingRayQuery,
             ),
             camera_chain: CameraChainSelection::resolve(look.camera_chain),
+            refusal: None,
         };
         assert_eq!(
             resolved.to_string(),
@@ -589,7 +609,7 @@ mod tests {
                 part: "lamp shadows",
                 asked: "traced with rays",
                 chosen: "off",
-                why: Some("this device offers no hardware rays"),
+                why: Some("this device offers no hardware rays".to_owned()),
             })
         );
         assert!(

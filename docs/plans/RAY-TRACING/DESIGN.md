@@ -78,10 +78,12 @@ screen-space occlusion of the same radius, probes to the screen bounce, and lamp
 Preparation builds a complete candidate and installs it only if every part succeeded. If anything fails it tries once
 more without rays, so a scene that could draw never fails for a ray effect (`runtime/preparation.rs`).
 
-**Every contribution must support this**, because a half-replaced scene would draw one surface with rays and the next
-with maps. A contribution returns `true` from `supports_candidate_preparation` and builds from a shared borrow in
-`prepare_candidate`. The default is `false`, and one contribution that leaves it so turns every ray effect off for the
-whole scene, probes included. A wrapper around a contribution must forward every hook, the defaulted ones too.
+**A contribution draws with the scene it was built for**, because a half-replaced scene would draw one surface with rays
+and the next with maps. One that returns `true` from `supports_candidate_preparation` builds from a shared borrow in
+`prepare_candidate`, so it is ready with the candidate and nothing changes on screen if either fails. The default is
+`false`: such a contribution is rebuilt in place once the traced scene is installed, and if that fails the scene is
+prepared again without rays and keeps the contribution's name and its error (`FrameHost::resolved_look`). A wrapper around
+a contribution must forward every hook, the defaulted ones too.
 
 ### What goes into the structure
 

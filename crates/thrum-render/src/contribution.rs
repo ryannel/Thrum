@@ -809,7 +809,14 @@ pub struct SpriteContributionSurface<'a> {
 /// - [`Self::encode_compute`] is called only in a frame where [`Self::computes`] returned true,
 ///   and [`Self::submitted`] is where the work [`Self::encode_upload`] staged is committed.
 pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
-    /// Whether this member can prepare independently of its accepted state.
+    /// What a tool calls this effect when it has to name one.
+    fn name(&self) -> &'static str {
+        std::any::type_name::<Self>()
+    }
+
+    /// Whether this member can prepare beside its accepted state, which stays on screen if the new
+    /// scene fails. A member that cannot is prepared again in place, after the scene is replaced.
+    /// Both draw with rays.
     #[cfg(not(target_arch = "wasm32"))]
     fn supports_candidate_preparation(&self) -> bool {
         false

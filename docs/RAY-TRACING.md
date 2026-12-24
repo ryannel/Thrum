@@ -38,10 +38,8 @@ Rays need two things from the host before the device opens, and a request on the
 
 The scene structure is built when any of them needs it. `ray_structure` asks for it alone, for a debug view.
 
-**Any contribution on the scene can turn all of it off.** A `SceneContribution` that leaves
-`supports_candidate_preparation` at its default of `false` makes the whole scene draw without rays, probes included, and
-the picture still looks plausible. Water does support it; `thrum-water`'s `liquid.rs` and the navigation overlay do not.
-Check the selection below after adding one.
+**A plain contribution leaves all of it on.** Only one that fails to rebuild in a scene that traces turns rays off, for the
+whole scene. The line below then ends with its name and its error, and `status` in `thrum mcp` gives both as the reason.
 
 **A contribution that wants light at a hit** returns `true` from `requests_ray_hit_radiance` and takes
 `SceneSurface::ray_hit_radiance()`. Pair it with `environment_products_with_cloud()`: its shader calls `cloud_factor`,
@@ -64,7 +62,7 @@ On any host, `FrameHost` answers `ray_structure_selection()`, `ambient_occlusion
 - `MissingRayQuery`: the device was opened without the feature. Step 1 is missing, or the hardware has none.
 - `UnsupportedRecipe`: the feature is on and the scene runs the portable recipe. Step 2 is missing, or `THRUM_RECIPE` is
   set.
-- `UnsupportedContribution`: a contribution cannot prepare a candidate.
+- `UnsupportedContribution`: a contribution could not be rebuilt in the scene that traces, and it is named.
 - `PreparationFailed`: a pipeline or allocation failed, and the scene was prepared again without rays.
 
 Chrome never traces: WebGPU has no ray queries.
