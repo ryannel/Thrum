@@ -458,6 +458,57 @@ fn two_hinges_share_the_weight_of_a_door() {
 }
 
 #[test]
+fn a_door_is_held_as_if_nothing_else_were_joined() {
+    let pushed = || {
+        let (mut world, door) = door(&[1.82, 0.22]);
+        world.body_mut(door).angular = v(0.0, 1.0, 0.0);
+        world.body_mut(door).linear = v(0.0, 0.0, -0.5);
+        world
+    };
+    let mut alone = pushed();
+    // Beside it stand a heavy gate that turns on two hinges of its own, and an arm whose motors
+    // have too little.
+    let mut beside = pushed();
+    let gate = weighing(
+        400.0,
+        cuboid(1.0, 2.0, 0.05),
+        v(20.0, 1.02, 0.0),
+        Turn::IDENTITY,
+    );
+    let gate = beside.add(gate);
+    for y in [1.82, 0.22] {
+        let hinge = beside.join(JointKind::Hinge, None, gate, v(19.5, y, 0.0), up());
+        beside.joint(hinge).friction = n(0.002);
+    }
+    beside.body_mut(gate).angular = v(0.0, 1.0, 0.0);
+    beside.body_mut(gate).linear = v(0.0, 0.0, -0.5);
+    let bar = weighing(
+        500.0,
+        cuboid(2.0, 0.2, 0.2),
+        v(41.0, 0.0, 0.0),
+        Turn::IDENTITY,
+    );
+    let bar = beside.add(bar);
+    let held = beside.join(JointKind::Hinge, None, bar, v(40.0, 0.0, 0.0), aside());
+    beside.joint(held).motor = Some(Motor {
+        most: n(1_000.0),
+        aim: Some(Aim::Speed(N::ZERO)),
+    });
+    for tick in 0..1200 {
+        alone.step();
+        beside.step();
+        let same = alone.bodies[0] == beside.bodies[0] && alone.joints[..] == beside.joints[..2];
+        assert!(same, "the door moves otherwise at tick {tick}");
+    }
+    let gate = [beside.load(2), beside.load(3)];
+    for (load, heavy) in [([beside.load(0), beside.load(1)], 1.0), (gate, 16.0)] {
+        for load in load {
+            assert!(near(load, 144.4 * heavy, heavy), "{load:?} N");
+        }
+    }
+}
+
+#[test]
 fn crates_on_a_hinged_platform_come_to_rest() {
     let mut world = World::new();
     let deck = weighing(

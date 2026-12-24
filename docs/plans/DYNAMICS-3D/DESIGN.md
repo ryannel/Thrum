@@ -153,7 +153,9 @@ contacts. What makes it hold, each found by leaving it out:
 
 - **What is held twice is solved once.** Two hinges on a door hold some ways twice, and that matrix has no inverse. A
   pivot below 2^-17 of its row's own diagonal marks the row as spare, and it is left out. Once a tick the kept pushes are
-  moved toward the least that do the same, or the two hinges soon push against each other with millions of newtons.
+  moved toward the least that do the same, or the two hinges soon push against each other with millions of newtons. How
+  far they move is worked out for each group. Worked out for the whole world, a gate that turned elsewhere sent a door to
+  sleep before its hinges were even.
 - **A light link under a great pull is braced.** It swings faster than a sub-step can follow. So each joined body resists
   turning by `2 × h × arm × push` more, for the joints and contacts that push it, `h` being a sub-step. A slack chain
   that snaps taut pulls a thousand times harder within one sub-step, so the brace is checked after each solve and the

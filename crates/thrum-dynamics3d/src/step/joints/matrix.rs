@@ -2,11 +2,15 @@
 //!
 //! It has a block of at most six rows for each joint, and one more for each two joints that share
 //! a body that can be pushed. It is factored by Cholesky, the joint with the fewest ties first, so
-//! a chain costs as much for each link as a single joint does and a loop only a little more.
+//! a chain costs as much for each link as a single joint does and a loop only a little more. The
+//! joints on one hub are all tied to each other, and cost with the cube of their number.
+//!
+//! A group is all that ties lead to from one joint. It has a run of places to itself and is
+//! factored and solved alone, because no push in it moves a row of another.
 //!
 //! Two hinges on one door hold some ways twice, and such a matrix has no inverse. A row whose
 //! pivot shows that the rows before it already say all it says is marked as spare and left out.
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, ops::Range};
 
 use thrum_core::profile::Number as N;
 
@@ -27,6 +31,8 @@ pub(super) struct Matrix {
     ties_of: Vec<[Option<usize>; 2]>,
     /// The joint at each place.
     order: Vec<usize>,
+    /// The places of each group.
+    groups: Vec<Range<usize>>,
     /// The first tie of each place, and past the last.
     starts: Vec<usize>,
     /// The later place that each tie leads to, in order.
@@ -70,12 +76,8 @@ impl Matrix {
             }
         }
         let mut waiting: BTreeSet<_> = near.iter().map(Vec::len).zip(0..).collect();
-        let mut place = vec![0; count];
         let mut later = Vec::with_capacity(count);
-        self.order.clear();
         while let Some((_, next)) = waiting.pop_first() {
-            place[next] = self.order.len();
-            self.order.push(next);
             let mut left = std::mem::take(&mut near[next]);
             left.sort_unstable();
             for &joint in &left {
@@ -88,11 +90,30 @@ impl Matrix {
                 }
             }
             waiting.extend(left.iter().map(|&joint| (near[joint].len(), joint)));
-            later.push(left);
+            later.push((next, left));
+        }
+        // The last joint of each group is tied to no later one, and all the others lead to it.
+        let mut last_of: Vec<usize> = (0..count).collect();
+        for (joint, left) in later.iter().rev() {
+            if let Some(&next) = left.first() {
+                last_of[*joint] = last_of[next];
+            }
+        }
+        later.sort_by_key(|&(joint, _)| last_of[joint]);
+        self.order.clear();
+        self.order.extend(later.iter().map(|&(joint, _)| joint));
+        self.groups.clear();
+        let mut place = vec![0; count];
+        for group in self.order.chunk_by(|&a, &b| last_of[a] == last_of[b]) {
+            let first = self.groups.last().map_or(0, |group| group.end);
+            self.groups.push(first..first + group.len());
+        }
+        for (at, &joint) in self.order.iter().enumerate() {
+            place[joint] = at;
         }
         self.starts.clear();
         self.later.clear();
-        for joints in later {
+        for (_, joints) in later {
             self.starts.push(self.later.len());
             let first = self.later.len();
             self.later.extend(joints.iter().map(|&joint| place[joint]));
@@ -110,23 +131,33 @@ impl Matrix {
         self.order[place]
     }
 
-    pub(super) fn has_spare(&self) -> bool {
-        self.spare.iter().any(|&bits| bits != 0)
+    /// How many groups of joints there are that move each other.
+    pub(super) fn groups(&self) -> usize {
+        self.groups.len()
+    }
+
+    /// The places of a group.
+    pub(super) fn places(&self, group: usize) -> Range<usize> {
+        self.groups[group].clone()
+    }
+
+    pub(super) fn has_spare(&self, places: Range<usize>) -> bool {
+        self.spare[places].iter().any(|&bits| bits != 0)
     }
 
     pub(super) fn is_spare(&self, place: usize, row: usize) -> bool {
         self.spare[place] >> row & 1 == 1
     }
 
-    /// Write the blocks where the bodies are now, and factor them.
-    pub(super) fn factor(&mut self, live: &mut [Live], motions: &[Motion]) {
-        for joint in live.iter_mut() {
-            soften(joint, motions);
+    /// Write the blocks of a group where the bodies are now, and factor them.
+    pub(super) fn factor(&mut self, places: Range<usize>, live: &mut [Live], motions: &[Motion]) {
+        for &joint in &self.order[places.clone()] {
+            soften(&mut live[joint], motions);
         }
         let live = &*live;
         // The diagonal of each row before anything is taken from it.
         let mut whole = [N::ZERO; 6];
-        for at in 0..self.order.len() {
+        for at in places.clone() {
             let joint = &live[self.order[at]];
             let held = joint.held();
             for (row, a) in held.iter().enumerate() {
@@ -140,7 +171,7 @@ impl Matrix {
                 self.below[tie] = between(other, joint, motions);
             }
         }
-        for at in 0..self.order.len() {
+        for at in places {
             let joint = &live[self.order[at]];
             let held = joint.held();
             for (whole, a) in whole.iter_mut().zip(held) {
@@ -186,10 +217,10 @@ impl Matrix {
         }
     }
 
-    /// Solve for the values, in their place.
-    pub(super) fn solve(&mut self, live: &[Live]) {
+    /// Solve for the values of a group, in their place.
+    pub(super) fn solve(&mut self, places: Range<usize>, live: &[Live]) {
         let count = |place: usize, order: &[usize]| live[order[place]].held().len();
-        for at in 0..self.order.len() {
+        for at in places.clone() {
             let (rows, pivot) = (count(at, &self.order), &self.pivots[at]);
             let mut known = self.values[at];
             for row in 0..rows {
@@ -206,7 +237,7 @@ impl Matrix {
                 }
             }
         }
-        for at in (0..self.order.len()).rev() {
+        for at in places.rev() {
             let (rows, pivot) = (count(at, &self.order), &self.pivots[at]);
             let mut known = self.values[at];
             for tie in self.starts[at]..self.starts[at + 1] {

@@ -7,6 +7,8 @@
 mod matrix;
 mod rows;
 
+use std::ops::Range;
+
 use thrum_core::profile::Number as N;
 use thrum_sim3d::Vector3;
 
@@ -77,6 +79,10 @@ pub(super) struct Joints {
     /// How much more each body, by rank, resists turning in this tick, and how much it should.
     braced: Vec<N>,
     needed: Vec<N>,
+    /// Which bodies, by rank, were braced further in this solve.
+    strained: Vec<bool>,
+    /// The groups of joints that are still to be solved in this one.
+    open: Vec<usize>,
     /// The share of the usual speeds at which each body, by rank, sleeps. Empty for all of them.
     patience: Vec<N>,
     /// Motions that start at rest, and what spare rows are to give, to share a load.
@@ -97,8 +103,11 @@ impl Joints {
             let ties = ties.map(|(a, b)| [pushed(a), pushed(b)]);
             self.matrix.plan(ties);
         }
-        self.matrix.factor(&mut self.live, motions);
-        if first && self.matrix.has_spare() {
+        for group in 0..self.matrix.groups() {
+            let places = self.matrix.places(group);
+            self.matrix.factor(places, &mut self.live, motions);
+        }
+        if first {
             self.share(motions);
         }
     }
@@ -138,24 +147,28 @@ impl Joints {
         for (live, joint) in self.live.iter().zip(&mut self.now) {
             live.solve_loose(joint, motions, rates, bias);
         }
+        let mut open = std::mem::take(&mut self.open);
+        open.clear();
+        open.extend(0..self.matrix.groups());
         for again in 0..=AGAIN {
-            for place in 0..self.live.len() {
-                let at = self.matrix.joint(place);
-                let (live, joint) = (&self.live[at], &self.now[at]);
-                for (value, held) in self.matrix.values[place].iter_mut().zip(live.held()) {
-                    *value = live.wants(held, joint, motions, rates, bias);
-                }
+            for &group in &open {
+                self.solve_held(self.matrix.places(group), motions, rates, bias);
             }
-            self.matrix.solve(&self.live);
-            if again == 0 && self.brace_further(motions, rates, contacts) {
-                for (live, joint) in self.live.iter_mut().zip(&self.now) {
-                    live.ready(joint, motions, rates);
-                }
-            } else if again == AGAIN || !self.let_go(motions) {
+            if again == AGAIN {
                 break;
             }
-            self.matrix.factor(&mut self.live, motions);
+            let strained = again == 0 && self.brace_further(motions, rates, contacts);
+            open.retain(|&group| {
+                let places = self.matrix.places(group);
+                let changed = strained && self.ready_strained(places.clone(), motions, rates)
+                    || self.let_go(places.clone(), motions);
+                if changed {
+                    self.matrix.factor(places, &mut self.live, motions);
+                }
+                changed
+            });
         }
+        self.open = open;
         for place in 0..self.live.len() {
             let at = self.matrix.joint(place);
             let (live, joint) = (&self.live[at], &mut self.now[at]);
@@ -172,6 +185,18 @@ impl Joints {
                 held.row.push(motions, live.ranks, *kept - was);
             }
         }
+    }
+
+    /// Solve what a group holds for how much more each of its rows is to push.
+    fn solve_held(&mut self, places: Range<usize>, motions: &[Motion], rates: &Rates, bias: bool) {
+        for place in places.clone() {
+            let at = self.matrix.joint(place);
+            let (live, joint) = (&self.live[at], &self.now[at]);
+            for (value, held) in self.matrix.values[place].iter_mut().zip(live.held()) {
+                *value = live.wants(held, joint, motions, rates, bias);
+            }
+        }
+        self.matrix.solve(places, &self.live);
     }
 
     /// Work out how much more each body has to resist turning for what its joints and contacts
@@ -249,27 +274,44 @@ impl Joints {
         contacts: &mut [Constraint],
     ) -> bool {
         self.need(contacts, rates, true);
-        let mut further = false;
+        self.strained.clear();
         let bodies = motions.iter_mut().zip(&mut self.braced).zip(&self.needed);
         for ((motion, braced), &needed) in bodies {
-            if motion.outruns(needed - *braced) {
+            let strained = motion.outruns(needed - *braced);
+            if strained {
                 motion.brace_spinning(needed - *braced);
                 *braced = needed;
-                further = true;
             }
+            self.strained.push(strained);
         }
-        if further {
+        let any = self.strained.contains(&true);
+        if any {
             self.brace_contacts(motions, contacts);
         }
-        further
+        any
     }
 
-    /// Hold no more what is asked for something it cannot give: a motor that is asked for more than
-    /// it has gives all of it, and a stop that would have to pull gives nothing. Returns whether
-    /// there was one, so that the rest has to be solved again.
-    fn let_go(&mut self, motions: &mut [Motion]) -> bool {
+    /// Write a group's rows again if one of its bodies was braced further, and say whether it was.
+    fn ready_strained(&mut self, places: Range<usize>, motions: &[Motion], rates: &Rates) -> bool {
+        let joints = places.map(|place| self.matrix.joint(place));
+        let strained = joints.clone().any(|at| {
+            let (a, b) = self.live[at].ranks;
+            self.strained[a] || self.strained[b]
+        });
+        if strained {
+            for at in joints {
+                self.live[at].ready(&self.now[at], motions, rates);
+            }
+        }
+        strained
+    }
+
+    /// Hold no more what is asked in a group for something it cannot give: a motor that is asked for
+    /// more than it has gives all of it, and a stop that would have to pull gives nothing. Returns
+    /// whether there was one, so that the rest has to be solved again.
+    fn let_go(&mut self, places: Range<usize>, motions: &mut [Motion]) -> bool {
         let mut any = false;
-        for place in 0..self.live.len() {
+        for place in places {
             let at = self.matrix.joint(place);
             let (live, joint) = (&mut self.live[at], &mut self.now[at]);
             let values = &self.matrix.values[place];
@@ -307,10 +349,27 @@ impl Joints {
     /// they do to any body, toward the least that does the same. Left alone, two hinges on one
     /// door soon push against each other with millions of newtons.
     fn share(&mut self, motions: &[Motion]) {
+        self.still.clear();
+        self.shift.clear();
+        for group in 0..self.matrix.groups() {
+            let places = self.matrix.places(group);
+            if self.matrix.has_spare(places.clone()) {
+                if self.still.is_empty() {
+                    self.still
+                        .extend(motions.iter().map(|motion| motion.at_rest()));
+                    self.shift.resize(self.live.len(), [N::ZERO; 6]);
+                }
+                self.share_among(places);
+            }
+        }
+    }
+
+    /// Share what one group holds twice. How far it can go at once is the group's own, or a gate
+    /// that swings elsewhere would keep the hinges of a door from sharing its weight.
+    fn share_among(&mut self, places: Range<usize>) {
         let weigh = |held: &rows::Held| if held.row.turns() { TURNING } else { N::ONE };
-        let (matrix, live) = (&mut self.matrix, &self.live);
-        let count = live.len();
-        for place in 0..count {
+        let (matrix, live, still) = (&mut self.matrix, &self.live, &mut self.still);
+        for place in places.clone() {
             let at = matrix.joint(place);
             let joint = &mut self.now[at];
             for (row, held) in live[at].held().iter().enumerate() {
@@ -322,21 +381,16 @@ impl Joints {
                 matrix.values[place][row] = if spare { N::ZERO } else { weigh(held) * *kept };
             }
         }
-        let still = &mut self.still;
-        still.clear();
-        still.extend(motions.iter().map(|motion| motion.at_rest()));
-        matrix.solve(live);
-        for place in 0..count {
+        matrix.solve(places.clone(), live);
+        for place in places.clone() {
             let at = matrix.joint(place);
             for (held, &value) in live[at].held().iter().zip(&matrix.values[place]) {
                 held.row.push(still, live[at].ranks, value);
             }
         }
         // How much less the pushes would weigh for a unit of each spare row.
-        self.shift.clear();
-        self.shift.resize(count, [N::ZERO; 6]);
         let mut gain = N::ZERO;
-        for place in 0..count {
+        for place in places.clone() {
             let at = matrix.joint(place);
             for (row, held) in live[at].held().iter().enumerate() {
                 if matrix.is_spare(place, row) && held.slot != Slot::Drive {
@@ -350,16 +404,18 @@ impl Joints {
         if gain <= N::ZERO {
             return;
         }
-        for motion in still.iter_mut() {
-            *motion = motion.at_rest();
+        for place in places.clone() {
+            for (rank, _) in live[matrix.joint(place)].arms() {
+                still[rank] = still[rank].at_rest();
+            }
         }
-        for (place, shifts) in self.shift.iter().enumerate() {
+        for place in places.clone() {
             let at = matrix.joint(place);
-            for (held, &shift) in live[at].held().iter().zip(shifts) {
+            for (held, &shift) in live[at].held().iter().zip(&self.shift[place]) {
                 held.row.push(still, live[at].ranks, shift);
             }
         }
-        for place in 0..count {
+        for place in places.clone() {
             let at = matrix.joint(place);
             for (row, held) in live[at].held().iter().enumerate() {
                 matrix.values[place][row] = if matrix.is_spare(place, row) {
@@ -369,11 +425,11 @@ impl Joints {
                 };
             }
         }
-        matrix.solve(live);
+        matrix.solve(places.clone(), live);
         let mut size = N::ZERO;
-        for (place, shifts) in self.shift.iter_mut().enumerate() {
+        for place in places.clone() {
             let held = live[matrix.joint(place)].held();
-            for (row, (held, shift)) in held.iter().zip(shifts).enumerate() {
+            for (row, (held, shift)) in held.iter().zip(&mut self.shift[place]).enumerate() {
                 if !matrix.is_spare(place, row) {
                     *shift = matrix.values[place][row];
                 }
@@ -385,7 +441,7 @@ impl Joints {
         }
         let mut share = gain / size;
         let rows = |at: usize, place: usize| live[at].held().iter().zip(self.shift[place]);
-        for place in 0..count {
+        for place in places.clone() {
             let at = matrix.joint(place);
             for (held, shift) in rows(at, place) {
                 if held.slot.is_stop() && shift < N::ZERO {
@@ -393,7 +449,7 @@ impl Joints {
                 }
             }
         }
-        for place in 0..count {
+        for place in places {
             let at = matrix.joint(place);
             for (held, shift) in rows(at, place) {
                 let kept = held.slot.of(&mut self.now[at].pushes);
