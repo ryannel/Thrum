@@ -179,6 +179,7 @@ impl<'a, W: FrameWorld, V: SceneSource<W::Page>> AdvancedFrame<'a, W, V> {
                 .take()
                 .ok_or(FrameError::InvalidState("advanced report consumed"))?,
             wall_start: self.wall_start,
+            encoded_at: Instant::now(),
         })
     }
 }
@@ -195,6 +196,9 @@ pub struct EncodedFrame<'a, W: FrameWorld, V: SceneSource<W::Page>> {
     ready: Option<ReadyFrame<'a, W, V>>,
     report: DriveReport,
     wall_start: Instant,
+    /// When the scene was encoded. What passes until it is submitted is the platform's wait for
+    /// the display to hand over a drawable.
+    encoded_at: Instant,
 }
 
 struct ReadyFrame<'a, W: FrameWorld, V: SceneSource<W::Page>> {
@@ -385,7 +389,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> EncodedFrame<'_, W, V> {
         mut self,
         surface: Option<&SurfaceOutput<'_>>,
     ) -> Result<DriveReport, FrameError> {
-        if let Some(ready) = self.ready.take() {
+        if let Some(mut ready) = self.ready.take() {
+            ready.recorded.surface_wait = self.encoded_at.elapsed();
             ready.host.finish_encoded(
                 ready.recorded,
                 &mut self.report,

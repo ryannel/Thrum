@@ -1202,6 +1202,7 @@ impl TestGame {
             status["look"] = json!({
                 "parts": parts,
                 "lamps": {"shown": lamps.lit, "left_out": lamps.dropped, "most": self.look.lamps},
+                "rate": self.dev_link.as_ref().and_then(|link| link.rate.as_ref()),
             });
         }
         if let Some(adapter) = self

@@ -101,6 +101,7 @@ thrum-clouds::it	weather_volume_gpu::weather_volume_reseeds_after_a_cut_a_backwa
 thrum-cook::it	edit_to_visible::texture_and_mesh_edits_become_visible_without_reuploading_unchanged_products	workspace
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::attached_tests::parts_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
+thrum-engine	game::play::hosted::culling_tests::solids_out_of_sight_are_not_drawn	feature:thrum-engine:multiplayer,dev, workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_scenes_3d_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_shapes_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
@@ -389,6 +390,7 @@ thrum-render::it	prepared_paths::forced_refresh_changes_the_budget_and_keeps_ren
 thrum-render::it	prepared_paths::lost_device_rebuilds_a_separate_generation_before_play	feature:thrum-render:creation-counters, workspace
 thrum-render::it	prepared_paths::metalfx_resize_builds_only_on_the_extent_worker	feature:thrum-render:creation-counters, workspace
 thrum-render::it	prepared_paths::replaced_surface_lease_reuses_ready_scene_and_history	feature:thrum-render:creation-counters, workspace
+thrum-render::it	prepared_paths::the_wait_for_a_drawable_is_not_the_processors_work	feature:thrum-render:creation-counters, workspace
 thrum-render::it	presenter_single_path::resize_and_rotation_compile_only_host_graphs_and_present_once	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_ambient_knob_gpu::ambient_extent_is_live_and_off_restores_the_prior_frame	feature:thrum-render:creation-counters, workspace
 thrum-render::it	ray_ambient_knob_gpu::ambient_keeps_the_existing_forward_contributor_targets	feature:thrum-render:creation-counters, workspace

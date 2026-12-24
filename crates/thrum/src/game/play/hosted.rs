@@ -2615,6 +2615,8 @@ mod appearance_tests;
 #[cfg(test)]
 mod attached_tests;
 #[cfg(test)]
+mod culling_tests;
+#[cfg(test)]
 mod draw_shapes_tests;
 #[cfg(all(test, feature = "dev"))]
 mod kept_tests;

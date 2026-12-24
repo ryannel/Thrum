@@ -16,11 +16,8 @@ use crate::{
 };
 
 /// The instance of every replacement device, whose own devices never compare equal.
-static INSTANCE: LazyLock<wgpu::Instance> = LazyLock::new(|| {
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    descriptor.backends = wgpu::Backends::METAL;
-    wgpu::Instance::new(descriptor)
-});
+static INSTANCE: LazyLock<wgpu::Instance> =
+    LazyLock::new(thrum_render::capabilities::metal_instance);
 
 /// Read the shader files as the program starts, before anything slow: a save from here on is shown.
 pub(crate) fn read() {

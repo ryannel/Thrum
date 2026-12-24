@@ -21,8 +21,9 @@ pub const SOLAR_LUX: f32 = 127_000.0;
 /// The far plane of an outdoor view, in metres.
 pub const FAR_M: f32 = 30_000.0;
 
-/// Start the governor on a prepared host, when the look asks for it and the device is one it
-/// governs. `reconstruction` is what the look's sampling chose for the device.
+/// Start the governor on a prepared host, when the look asks for it. The host's window, canvas or
+/// phone then tells it the display's rate and its heat. `reconstruction` is what the look's sampling
+/// chose for the device.
 /// # Errors
 /// Refuses a scene the governor cannot scale.
 pub fn govern<W: FrameWorld, V: SceneSource<W::Page>>(
@@ -30,16 +31,15 @@ pub fn govern<W: FrameWorld, V: SceneSource<W::Page>>(
     reconstruction: Reconstruction,
     host: &mut FrameHost<W, V>,
 ) -> Result<(), GameError> {
+    let display = DisplayRecord {
+        interval: Duration::from_secs_f64(1.0 / 60.0),
+        thermal: ThermalState::Nominal,
+    };
     let started = look.sampling != Sampling::Governed
-        || reconstruction != Reconstruction::MetalFx
-        || host.enable_governor(DisplayRecord {
-            interval: Duration::from_secs_f64(1.0 / 60.0),
-            thermal: ThermalState::Nominal,
-        });
+        || reconstruction == Reconstruction::Off
+        || host.govern(display, look.gives_way);
     started.then_some(()).ok_or_else(|| {
-        GameError::InvalidScene(
-            "the Apple quality governor needs temporal render-scale support".into(),
-        )
+        GameError::InvalidScene("a governed picture needs temporal render-scale support".into())
     })
 }
 

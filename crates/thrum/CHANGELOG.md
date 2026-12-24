@@ -19,6 +19,18 @@
   [the testing chapter](../../docs/sdk/testing.md#play-it-a-thousand-times).
 - `thrum takes` pairs two takes of a 3D game by their camera, replays a take in one run of the game, and reads the
   tick rate from the running game. `--tick-hz` is gone.
+- A 3D game holds a steady rate by itself, in a window, in full screen, in Chrome and on an iPhone: the screen's
+  own, or every second refresh where 120 Hz is out of reach. When the graphics chip is too slow for a scene, parts
+  of the picture give way in an order that `Look::gives_way` sets, never below two thirds of the screen's size.
+  `status` says in `look.rate` what gave way and why. See
+  [when a device cannot keep up](../../docs/sdk/light3d.md#when-a-device-cannot-keep-up). Recorded frame times and
+  offscreen runs prove it so far. Nobody has yet watched a 3D game hold its rate on a 120 Hz screen, in Chrome or on
+  an iPhone.
+- A 3D game draws only the solids that its picture shows, and only those into each layer of the Sun's shadows
+  that can cast into it.
+- A 3D picture with the standard look takes the graphics chip up to a sixth less time, most in a scene with many
+  solids or lamps, and is the same to the eye.
+- `--thrum-full-screen SECONDS` holds a game at full screen and prints every late picture.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,

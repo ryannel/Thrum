@@ -293,6 +293,8 @@ pub(crate) struct Connection {
     pub(crate) adapter: Option<Value>,
     /// What each part of a 3D game's look became on this device.
     pub(crate) look: Option<Value>,
+    /// What a 3D picture has given up to hold the display's rate, and why.
+    pub(crate) rate: Option<Value>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) cooked: Option<std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>>,
     pub(crate) pending_code_reload: Option<PendingCodeReload>,
@@ -340,6 +342,7 @@ impl Connection {
             pending_engine_shaders: None,
             adapter: None,
             look: None,
+            rate: None,
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             cooked: None,
             pending_code_reload: None,

@@ -2,7 +2,7 @@
 
 use wgpu::naga;
 
-use super::{CASTER, FORWARD, SECONDARY, SURFACE};
+use super::{CASTER, FORWARD, SECONDARY, SURFACE, joined};
 use crate::skin::draw as skin;
 
 /// Rigid, then skinned from a palette, once per frame and from pose rows: `(textured,
@@ -75,4 +75,39 @@ fn model_shaders_compile_on_every_vertex_stage() {
             &format!("const MODEL_GROUP: u32 = {group}u;\n{CASTER}\n{vertex}"),
         );
     }
+}
+
+/// Seventy-eight parts made 1,476 draws in nineteen Sun layers before their solid ones were joined.
+#[test]
+fn a_sun_layer_draws_a_models_solid_parts_as_one() {
+    let part = |cutout, at: u32| (cutout, at * 30..at * 30 + 30, at..at + 1);
+    let ranges = |parts: &[(bool, std::ops::Range<u32>, std::ops::Range<u32>)], casts| {
+        joined(parts.iter().cloned(), casts)
+            .map(|piece| (piece.part, piece.indices, piece.meshlets))
+            .collect::<Vec<_>>()
+    };
+    let solid: Vec<_> = (0..78).map(|at| part(false, at)).collect();
+    assert_eq!(ranges(&solid, true), [(0, 0..2_340, 0..78)]);
+    assert_eq!(
+        ranges(&solid, false).len(),
+        78,
+        "a camera sees each material"
+    );
+    // A cutout needs its own texels, and a gap in the buffer belongs to nobody.
+    let mixed = [
+        part(false, 0),
+        part(false, 1),
+        part(true, 2),
+        part(false, 3),
+        part(false, 5),
+    ];
+    assert_eq!(
+        ranges(&mixed, true),
+        [
+            (0, 0..60, 0..2),
+            (2, 60..90, 2..3),
+            (3, 90..120, 3..4),
+            (4, 150..180, 5..6),
+        ]
+    );
 }

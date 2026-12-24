@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use glam::{Mat4, Vec2, Vec3};
 
 use super::SyntheticView;
+use crate::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
 use crate::error::RenderError;
 use crate::graph::{
     Access, AccessKind, CompiledPass, FrameGraph, PassBody, PassScope, PipelineKey,
@@ -574,14 +575,28 @@ struct Sample {
 /// Per-scene state tracking whether the view's kept frame is valid.
 pub(super) struct ScreenReflection {
     pub(super) pipelines: Pipelines,
+    /// How far each ray may search, which gives way when a frame is late.
+    pub(super) settings: QualitySettings,
     submitted: Option<Sample>,
     pending: Option<Sample>,
 }
 
 impl ScreenReflection {
+    pub(super) const KNOB: &str = "reflection loads";
+
     pub(super) fn new(pipelines: Pipelines) -> Self {
+        let settings = QualitySettings::new(vec![QualityKnob {
+            name: Self::KNOB.into(),
+            effect: "Image loads one reflected ray may spend; fewer also leave out rough surfaces, and zero all of them",
+            value: MARCH_BUDGET,
+            range: 0..=MARCH_BUDGET,
+            invalidation: QualityInvalidation::None,
+            governor_steps: Some([MARCH_BUDGET, 64, 0]),
+        }])
+        .expect("valid reflection control");
         Self {
             pipelines,
+            settings,
             submitted: None,
             pending: None,
         }
@@ -608,15 +623,22 @@ impl ScreenReflection {
         };
         let kept = previous.raster_projection();
         let written = old.map_or(drawn, |sample| sample.drawn);
+        let loads = self.settings.knobs()[0].value;
+        let share = loads as f32 / MARCH_BUDGET as f32;
         let frame = ScreenReflectionFrame {
             kept_view_proj: kept.to_cols_array_2d(),
             kept_inv_view_proj: kept.inverse().to_cols_array_2d(),
             current_to_previous: reproject(view.raster_projection(), previous.view_proj_matrix()),
-            extent_phase_valid: [written[0], written[1], turn, u32::from(old.is_some())],
+            extent_phase_valid: [
+                written[0],
+                written[1],
+                turn,
+                u32::from(old.is_some() && loads > 0),
+            ],
             drawn_tile_row: [drawn[0], drawn[1], target.extent[1], 0],
             params: [
-                ROUGHNESS_LIMIT,
-                MARCH_BUDGET as f32,
+                ROUGHNESS_LIMIT * share.sqrt(),
+                loads as f32,
                 THICKNESS_METRES,
                 MAX_DISTANCE,
             ],

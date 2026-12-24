@@ -13,7 +13,7 @@ use thrum_render::{
         ContributionFrame, ContributionPasses, QualityError, QualityInvalidation, QualityKnob,
         QualitySettings, SceneContribution, SceneContributions, SceneSurface,
     },
-    governor::{ChangeReason, DisplayRecord, ThermalState},
+    governor::{ChangeReason, DisplayRecord, GivesWay, Order, ThermalState},
     present::SurfaceProfile,
     runtime::{FrameConfig, FrameError, FrameSample, SurfaceOutput},
     synthetic::{FrameLighting, RenderScale, SyntheticScene},
@@ -118,8 +118,10 @@ fn external_knobs_commit_by_tier_and_invalidate_only_their_owned_history() {
     let (cadenced, cadenced_history) = Effect::new("interval", [1, 2, 4], QualityInvalidation::Age);
     host.set_scene_contribution(Box::new(SceneContributions::new(vec![changed, stable, cadenced]))).expect("external attachment");
     let nominal = DisplayRecord { interval: Duration::from_secs(1), thermal: ThermalState::Nominal };
-    host.set_render_scale(RenderScale::Half).expect("start at the last scale step");
-    assert!(host.enable_governor(nominal));
+    host.set_render_scale(RenderScale::Half).expect("a scale the order leaves alone");
+    // The size is no part of this order, so it stays. Heat takes a step from every part that is.
+    assert!(host.govern(nominal, Order::new(&[GivesWay::Effects, GivesWay::Air])));
+    let heat = |thermal| DisplayRecord { thermal, ..nominal };
     host.governor_display_tick(Duration::ZERO, 1);
     let first = frame(&mut host, &output, Duration::ZERO);
     host.governor_present_called();
@@ -128,24 +130,19 @@ fn external_knobs_commit_by_tier_and_invalidate_only_their_owned_history() {
     host.governor_display_tick(Duration::from_millis(4), 5);
     let after_gap = frame(&mut host, &output, Duration::from_millis(4));
     assert_eq!(host.governor_missed_ticks(), 3, "coalesced ticks still count");
-    assert_eq!(after_gap.governor.expect("state").state.tier, 0);
-    host.governor_present_called();
-    for tick in 6..=9 {
-        host.governor_display_tick(Duration::from_millis((tick - 5) * 5), tick);
-    }
+    assert_eq!(after_gap.governor.expect("state").state.tier, 0,
+        "the graphics chip was timed and had room, so what the display missed was not its doing");
+    host.governor_display(heat(ThermalState::Fair), false);
     assert_eq!(host.governor_frame().expect("state").state.tier, 0, "staged between frames");
     let tier_one = frame(&mut host, &output, Duration::from_millis(20));
-    host.governor_present_called();
-    for tick in 10..=13 {
-        host.governor_display_tick(Duration::from_millis(20 + (tick - 9) * 5), tick);
-    }
+    host.governor_display(heat(ThermalState::Serious), false);
     let tier_two = frame(&mut host, &output, Duration::from_millis(40));
     for (tier, sample) in [(1, tier_one), (2, tier_two)] {
         let quality = sample.governor.expect("quality frame");
         assert_eq!(sample.tick, authority);
         assert_eq!(sample.history_identity[1] + 1, sample.history_identity[0]);
         assert_eq!(quality.state.tier, tier);
-        assert_eq!(quality.state.reason, ChangeReason::OverBudget);
+        assert_eq!(quality.state.reason, ChangeReason::Thermal);
         assert_eq!(quality.state.scale, RenderScale::Half);
         assert!(quality.aerial_age.is_some_and(|age| age > 0));
         for (suffix, value) in [
