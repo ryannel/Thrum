@@ -294,6 +294,7 @@ One tick, in the order it happens:
   same rule set. Matches use it for joining and repair.
 - **The digest is the test of sameness.** `world_digest` covers the tick, every component, the entity slots and the
   resources the game passes in. A component without a portable encoding makes the digest and the image fail by name.
+  One of the engine's own that no entity holds is left out, so the engine can gain it or change it.
   Presentation is not in it.
 - **A recording replays under changed rules too,** but compares digests only under identical ones.
 - **Authored source is ordinary files in the game's folder.** The engine keeps no database of edits.

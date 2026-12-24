@@ -16784,19 +16784,6 @@ assert_ne!(Best::SCHEMA_ID, later::Best::SCHEMA_ID);
 assert_eq!(Best::SAVED_ID, later::Best::SAVED_ID);
 ```
 
-### `Data::SELDOM`
-
-```rust
-const SELDOM: bool
-```
-
-Whether few games use it, so that a world without one has the digest it would have had
-before the engine knew the component.
-```rust
-use thrum::prelude::*;
-assert!(Hinge3d::SELDOM && !Body3d::SELDOM);
-```
-
 ### `Data::MAX_ENCODED_BYTES`
 
 ```rust
