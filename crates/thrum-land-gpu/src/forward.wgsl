@@ -118,11 +118,18 @@ fn ground_widened(dx: vec2<f32>, dy: vec2<f32>, more: f32) -> mat2x2<f32> {
         vec2(-along.y, along.x) * sqrt(max(middle - apart, more * more)));
 }
 
-// How light a page's ground is within so much of its picture, and how open to the sky.
-fn ground_mean(layer: u32, cells: vec2<f32>, wide: f32) -> vec2<f32> {
+// How light a page's ground is over some twenty cells, and how open to the sky. Its coarsest mip is
+// two cells wide, so this is nine reads of that one.
+fn ground_mean(layer: u32, cells: vec2<f32>) -> vec2<f32> {
     let uv = (cells + 2.0) * 4.0 / GROUND_TEXELS;
-    let mean = textureSampleGrad(ground_painted, ground_paint_sampler, uv, layer * 2u,
-        vec2(wide, 0.0), vec2(0.0, wide));
+    var mean = textureSampleLevel(ground_painted, ground_paint_sampler, uv, layer * 2u, 3.0);
+    for (var side = 0u; side < 8u; side++) {
+        let turn = 0.4 + f32(side) * 0.7853982;
+        let aside = vec2(cos(turn), sin(turn)) * select(16.0, 40.0, (side & 1u) == 1u);
+        mean += textureSampleLevel(ground_painted, ground_paint_sampler, uv + aside / GROUND_TEXELS,
+            layer * 2u, 3.0);
+    }
+    mean /= 9.0;
     return vec2(dot(mean.rgb * mean.rgb, vec3(0.3, 0.6, 0.1)), min(mean.a / 0.75, 1.0));
 }
 
@@ -232,10 +239,12 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
         // piece of it does.
         let leans = ground_leans(page.x, cells, 6.0 / GROUND_TEXELS);
         surface.normal = normalize(mix(surface.normal, leans, 0.85 * max(steep, dull) * painted));
-        let mean = ground_mean(page.x, cells, 14.0 / GROUND_TEXELS);
-        let light = max(dot(surface.colour, vec3(0.3, 0.6, 0.1)), 1e-3);
-        surface.colour *= mix(1.0, clamp(mean.x / light, 0.4, 2.5), 0.9 * dull * painted);
-        surface.occlusion = mix(surface.occlusion, mean.y, 0.9 * dull * painted);
+        if dull > 0.02 {
+            let mean = ground_mean(page.x, cells);
+            let light = max(dot(surface.colour, vec3(0.3, 0.6, 0.1)), 1e-3);
+            surface.colour *= mix(1.0, clamp(mean.x / light, 0.4, 2.5), 0.9 * dull * painted);
+            surface.occlusion = mix(surface.occlusion, mean.y, 0.9 * dull * painted);
+        }
     }
     if surface.varies > 0.0 {
         // Near and far alike, so nothing in it changes as ground comes near.
