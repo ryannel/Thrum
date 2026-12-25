@@ -1,11 +1,6 @@
-@group(3) @binding(0) var land_previous: texture_2d_array<f32>;
-@group(3) @binding(1) var land_previous_front: texture_2d_array<f32>;
-@group(3) @binding(2) var<storage, read> land_previous_scale: f32;
-struct CloudRejectedBlocks {
-    count: atomic<u32>,
-    blocks: array<u32>,
-}
-@group(3) @binding(3) var<storage, read_write> land_rejected: CloudRejectedBlocks;
+@group(2) @binding(24) var land_previous: texture_2d_array<f32>;
+@group(2) @binding(25) var land_previous_front: texture_2d_array<f32>;
+@group(2) @binding(26) var<storage, read> land_previous_scale: f32;
 
 // Between its refreshes a land or mixed block keeps the transport at each of
 // its surface stops. Every receiving pixel reprojects its current surface point
@@ -95,16 +90,4 @@ fn cloud_land_carry(texel: vec2<u32>, depths: vec4<f32>, distances: vec4<f32>,
         textureStore(front, vec2<i32>(texel), i32(slot), fronts[slot]);
     }
     return true;
-}
-
-fn cloud_land_defer(texel: vec2<u32>) {
-    let index = atomicAdd(&land_rejected.count, 1u);
-    land_rejected.blocks[index] = texel.x | (texel.y << 16u);
-}
-
-// A listed block by its index, or all ones past the count.
-fn cloud_land_listed(index: u32) -> vec2<u32> {
-    if index >= atomicLoad(&land_rejected.count) { return vec2(0xffffffffu); }
-    let packed = land_rejected.blocks[index];
-    return vec2(packed & 0xffffu, packed >> 16u);
 }

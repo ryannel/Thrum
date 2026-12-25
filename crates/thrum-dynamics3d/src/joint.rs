@@ -103,6 +103,13 @@ impl Pushes {
     }
 }
 
+/// All that one step hands to the next of a joint that is made again for each.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Kept {
+    pushes: Pushes,
+    reading: Reading,
+}
+
 /// What a joint did in the last step.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Reading {
@@ -245,6 +252,20 @@ impl Joint {
             at: other.turn.unrotate(at - other.position),
             turn: turn.then(other.turn.conjugate()),
         })
+    }
+
+    /// What the next step needs of it.
+    pub(crate) fn kept(&self) -> Kept {
+        Kept {
+            pushes: self.pushes,
+            reading: self.reading,
+        }
+    }
+
+    /// Go on from what another step left.
+    pub(crate) fn resume(&mut self, kept: Kept) {
+        self.pushes = kept.pushes;
+        self.reading = kept.reading;
     }
 
     /// What it did in the last step.
@@ -453,6 +474,42 @@ impl Joint {
             .chain(friction)
             .chain([lean, drive, self.friction, self.kind.length(), self.wound])
             .chain(reading.numbers())
+    }
+}
+
+impl StateEncode for Kept {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        let pushes = &self.pushes;
+        encode_all(&pushes.hold, digest);
+        encode_all(&pushes.stops, digest);
+        encode_all(&[pushes.lean], digest);
+        encode_all(&pushes.friction, digest);
+        encode_all(&self.reading.numbers(), digest);
+    }
+}
+
+impl StateDecode for Kept {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let (hold, stops) = (decode_all(reader)?, decode_all(reader)?);
+        let [lean] = decode_all(reader)?;
+        let friction = decode_all(reader)?;
+        let [place, speed, load, torque, drive] = decode_all(reader)?;
+        Ok(Self {
+            pushes: Pushes {
+                hold,
+                stops,
+                lean,
+                drive: N::ZERO,
+                friction,
+            },
+            reading: Reading {
+                place,
+                speed,
+                load,
+                torque,
+                drive,
+            },
+        })
     }
 }
 

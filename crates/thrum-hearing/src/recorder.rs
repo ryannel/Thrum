@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use crate::{
     RATE,
-    report::{Missed, Report, Where},
+    report::{Missed, Report, Where, within},
     spectrum::{BANDS, HOP, Heard, look},
 };
 
@@ -41,11 +41,27 @@ pub struct Fact {
     pub volume: f32,
     /// How much of it a wall takes.
     pub muffle: f32,
+    /// The game's pause holds it.
+    pub held: bool,
+}
+
+/// A source that something asked for and that made no sound.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Soundless {
+    /// What is known of it.
+    pub fact: Fact,
+    /// The second it was asked for, counted like the seconds of a [`Report`].
+    pub at: f32,
+    /// Seconds from then until now.
+    pub since: f32,
 }
 
 /// One source's levels, look after look.
 pub(crate) struct Track {
     pub(crate) fact: Option<Fact>,
+    /// The hop it was first told of in, and the last it was asked for in. None goes on.
+    begun: u64,
+    until: Option<u64>,
     /// The look that `looks` begins with.
     pub(crate) first: u64,
     pub(crate) looks: VecDeque<Told>,
@@ -82,6 +98,11 @@ impl Told {
         }
     }
 
+    /// Whether anything but silence is in it.
+    pub(crate) fn is_heard(&self) -> bool {
+        !is_nothing(self.loud)
+    }
+
     /// The mean square in each band of an ear.
     pub(crate) fn bands(&self, ear: usize) -> [f32; BANDS] {
         self.bands[ear].map(|small| {
@@ -102,10 +123,10 @@ struct Sounding {
     heard: [bool; 2],
 }
 
-/// Keeps the last stretch of a mix.
+/// Keeps the last stretch of a mix, or all of it.
 pub struct Recorder {
-    /// Hops that are kept.
-    keep: usize,
+    /// Hops that are kept. None keeps them all.
+    keep: Option<usize>,
     frames: VecDeque<[f32; 2]>,
     /// How high the mix went in each hop before it was limited.
     highest: VecDeque<f32>,
@@ -126,7 +147,7 @@ impl Recorder {
     #[must_use]
     pub fn new(seconds: u32) -> Self {
         Self {
-            keep: (seconds as usize * RATE as usize).div_ceil(HOP) + 1,
+            keep: Some((seconds as usize * RATE as usize).div_ceil(HOP) + 1),
             frames: VecDeque::new(),
             highest: VecDeque::new(),
             highest_now: 0.0,
@@ -140,9 +161,31 @@ impl Recorder {
         }
     }
 
-    /// Say what the source `key` is, or that it has moved.
+    /// Forget nothing from now on. A minute takes some 25 MB.
+    pub const fn keep_all(&mut self) {
+        self.keep = None;
+    }
+
+    /// Say what the source `key` is, or that it has moved. A loop goes on until [`Self::end`], and
+    /// anything else was asked for in this moment.
     pub fn tell(&mut self, key: u64, fact: Fact) {
-        self.track(key).fact = Some(fact);
+        let until = (fact.kind != Kind::Loop).then_some(self.hop);
+        let track = self.track(key);
+        track.until = until;
+        track.fact = Some(fact);
+    }
+
+    /// Nothing asks for the source `key` any more.
+    pub fn end(&mut self, key: u64) {
+        let hop = self.hop;
+        if let Some(track) = self.tracks.get_mut(&key) {
+            track.until = Some(hop);
+        }
+    }
+
+    /// The source `key` never came to be: the mix refused it.
+    pub fn refuse(&mut self, key: u64) {
+        self.tracks.remove(&key);
     }
 
     /// Say that a sound was played now and not heard.
@@ -154,6 +197,8 @@ impl Recorder {
         let first = self.hop;
         self.tracks.entry(key).or_insert_with(|| Track {
             fact: None,
+            begun: first,
+            until: Some(first),
             first,
             looks: VecDeque::new(),
         })
@@ -203,8 +248,8 @@ impl Recorder {
     /// The frames of the mix as they are heard. Give them after their sources.
     pub fn output(&mut self, frames: &[[f32; 2]]) {
         self.frames.extend(frames);
-        let most = self.keep * HOP;
-        while self.frames.len() >= most + HOP {
+        let Some(keep) = self.keep else { return };
+        while self.frames.len() >= (keep + 1) * HOP {
             self.frames.drain(..HOP);
             self.first += 1;
         }
@@ -243,7 +288,7 @@ impl Recorder {
 
     /// Let go of what is older than the stretch that is kept.
     fn forget(&mut self) {
-        if self.highest.len() <= self.keep {
+        if self.keep.is_none_or(|keep| self.highest.len() <= keep) {
             return;
         }
         self.highest.pop_front();
@@ -261,7 +306,7 @@ impl Recorder {
                 track.first += 1;
             }
             !track.looks.is_empty()
-                || track.first >= first
+                || track.until.is_none_or(|until| until >= first)
                 || sounding.iter().any(|own| own.key == *key)
         });
     }
@@ -295,11 +340,37 @@ impl Recorder {
         self.frames.range(self.from(seconds)..).copied().collect()
     }
 
+    /// The sources that were asked for in the last `seconds`, or in all that is kept, and made no
+    /// sound in them.
+    #[must_use]
+    pub fn soundless(&self, seconds: f64) -> Vec<Soundless> {
+        let begins = self.first + (self.from(seconds) / HOP) as u64;
+        #[expect(clippy::cast_possible_truncation, reason = "seconds of a run")]
+        let second = |hop: u64| (hop as f64 * HOP as f64 / f64::from(RATE)) as f32;
+        self.tracks
+            .values()
+            .filter(|track| track.until.is_none_or(|until| until >= begins))
+            .filter(|track| !within(track, begins, self.hop).any(|(_, told)| told.is_heard()))
+            .filter_map(|track| {
+                let fact = track.fact.clone().filter(|fact| fact.kind != Kind::Echo)?;
+                Some(Soundless {
+                    fact,
+                    at: second(track.begun),
+                    since: second(self.hop - track.begun),
+                })
+            })
+            .collect()
+    }
+
     /// What was heard in the last `seconds`, or in all that is kept.
     #[must_use]
     pub fn report(&self, seconds: f64) -> Report {
         let from = self.from(seconds);
+        let (kept, heard) = (self.seconds(), self.heard());
+        #[expect(clippy::cast_possible_truncation, reason = "seconds of a run")]
         let stretch = Stretch {
+            from: (heard - kept + from as f64 / f64::from(RATE)) as f32,
+            left_out: (seconds.min(heard) - kept).max(0.0) as f32,
             frames: self.frames.range(from..).copied().collect(),
             begins: self.first + (from / HOP) as u64,
             ends: self.hop,
@@ -314,6 +385,9 @@ impl Recorder {
 
 /// What a report is made from.
 pub(crate) struct Stretch<'a> {
+    /// The run's second it begins at, and the seconds before that which are no longer kept.
+    pub(crate) from: f32,
+    pub(crate) left_out: f32,
     pub(crate) frames: Vec<[f32; 2]>,
     /// The looks it covers.
     pub(crate) begins: u64,

@@ -6,7 +6,7 @@ use glam::{Quat, Vec3};
 use thrum_asset::animation::LoopRole;
 use thrum_test_support::Scratch;
 
-use super::{Use, chosen, names::used_for};
+use super::{Use, chosen, names::used_for, stances};
 use crate::demo::{Keys, ModelWriter, Node, Part};
 use crate::material::Model;
 use crate::rig::Gaits;
@@ -394,5 +394,115 @@ fn motion_for_another_skeleton_is_refused_with_the_bones_that_differ() {
     assert!(
         error.contains("its bone") || error.contains("it has no bone"),
         "{error}"
+    );
+}
+
+/// The people that are cooked as they are written: the template's, whose bones all rest unturned, and
+/// two with the bones, the names and the poses at rest of common packs.
+fn people() -> Vec<(&'static str, Gaits)> {
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    [
+        "tools/thrum-cli/templates/3d/assets/person.glb",
+        "tests/fixtures/people/mannequin.glb",
+        "tests/fixtures/people/brawler/Brawler.glb",
+    ]
+    .into_iter()
+    .map(|file| {
+        let path = repository.join(file);
+        let bytes = std::fs::read(&path).expect(file);
+        let root = path.parent().expect("a folder");
+        let own = path.file_name().expect("a name");
+        let model = Model::read(root, Path::new(own), &bytes).expect(file);
+        let gaits = crate::rig::gaits(&path, &model).expect(file).expect(file);
+        (file, gaits)
+    })
+    .collect()
+}
+
+/// Up, ahead and to the right of whoever faces `-z`.
+#[test]
+fn a_body_has_its_hands_its_head_and_its_limbs_whatever_its_bones_are_called() {
+    for (who, found) in people() {
+        let set = &found.set;
+        let socket = |name: &str| {
+            let found = set.sockets.iter().find(|socket| socket.name() == name);
+            found.unwrap_or_else(|| panic!("{who} has no {name}"))
+        };
+        let [left, right, head] = ["LEFT_HAND", "RIGHT_HAND", "HEAD"].map(socket);
+        assert!(left.stands[0] < -0.1 && right.stands[0] > 0.1, "{who}");
+        assert!((left.stands[1] - right.stands[1]).abs() < 0.08, "{who}");
+        assert!(head.stands[1] > right.stands[1] + 0.3, "{who}: {head:?}");
+        for hand in [left, right] {
+            let turn = Quat::from_array(hand.stands_turn);
+            let (fingers, thumb) = (turn * Vec3::NEG_Z, turn * Vec3::Y);
+            // Both hang down with their thumbs ahead.
+            assert!(fingers.y < -0.6, "{who}: {fingers}");
+            assert!(thumb.z < -0.5, "{who}: {thumb}");
+        }
+        // The face looks the way the body does.
+        let turn = Quat::from_array(head.stands_turn);
+        assert!((turn * Vec3::NEG_Z).z < -0.99, "{who}");
+        assert_eq!(
+            set.arms.iter().map(|arm| arm.side).collect::<Vec<_>>(),
+            [0, 1]
+        );
+        assert_eq!(set.limbs.len(), 12, "{who}");
+        for (index, limb) in set.limbs.iter().enumerate() {
+            let above = &set.limbs[limb.above as usize];
+            let from = Vec3::from(limb.from);
+            let (a, b) = (Vec3::from(above.from), Vec3::from(above.to));
+            let share = ((from - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+            let gap = from.distance(a + (b - a) * share);
+            // Each starts in or beside the one it hangs from.
+            assert!(
+                index == 0 || gap < 0.3,
+                "{who}: limb {index} is {gap} m off"
+            );
+            assert!((0.02..0.3).contains(&limb.radius), "{who}: {limb:?}");
+        }
+        let looks: f32 = set.look.iter().map(|joint| joint.limit).sum();
+        assert!((1.1..1.3).contains(&looks), "{who}: {looks}");
+    }
+}
+
+#[test]
+fn a_way_to_stand_and_one_to_go_make_a_stance_by_their_names() {
+    let made = |names: &[&str]| stances(names, None);
+    let plain = ["Idle", "Walk", "Run"];
+    let with = |more: &[&str]| made(&[&plain[..], more].concat());
+    assert_eq!(with(&["Crouch_Idle_Loop", "Crouch_Fwd_Loop"]), ["CROUCHED"]);
+    assert_eq!(with(&["CrouchingIdle", "Crouched_Walking"]), ["CROUCHED"]);
+    assert_eq!(with(&["Idle_Torch", "Walk_Torch"]), ["TORCH"]);
+    assert_eq!(
+        with(&["Swim_Idle", "Swim_Fwd", "Wounded_Idle", "Wounded_Walk"]),
+        ["SWIM", "WOUNDED"]
+    );
+    // One half of a stance is a clip of its own.
+    assert_eq!(
+        with(&["Pistol_Idle_Loop", "Walk_Formal", "Turn_Left"]),
+        [""; 0]
+    );
+    let names = [
+        "Idle",
+        "Walk",
+        "Crouch_Idle",
+        "Crouch_Walk",
+        "Crouch_Back",
+        "Wave",
+    ];
+    let chosen = chosen(&names, None).ok().flatten().expect("a figure");
+    let own: Vec<_> = chosen
+        .iter()
+        .map(|(clip, kind)| (*clip, kind.word()))
+        .collect();
+    assert_eq!(
+        own,
+        [
+            (0, "idle"),
+            (1, "gait"),
+            (2, "stance idle"),
+            (3, "stance gait"),
+            (4, "stance back"),
+        ]
     );
 }

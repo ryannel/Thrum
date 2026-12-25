@@ -1,5 +1,9 @@
 //! People walk: cooked from their glTF, moved by a rule and read as a test reads them, with no
 //! window. They are the template's person and two with the traits of common free packs.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "rules and frame functions take their parameters by value"
+)]
 use std::{collections::BTreeSet, sync::LazyLock};
 
 use thrum::{FigureLook, RulesModule, TestGame, prelude::*};
@@ -9,6 +13,9 @@ use thrum_test_support::Scratch;
 
 use rules::{Walk, Walker, yard};
 
+mod acts;
+mod arms;
+mod falls;
 #[cfg(debug_assertions)]
 mod kept;
 mod people;
@@ -46,10 +53,142 @@ pub(super) mod rules {
 
     /// Open ground, a ramp away from the start and a flight of steps to its right.
     pub(super) fn yard(scene: &mut Scene) {
+        ground(scene);
+        scene.players().spawn(hero).control(walk);
+    }
+
+    fn ground(scene: &mut Scene) {
         scene.ground(Ground::flat().on(GROUND));
         scene.camera(Camera3d::orbiting_my_character());
         scene.on_enter(build);
-        scene.players().spawn(hero).control(walk);
+    }
+
+    /// Whose hand a thing is to go to, or that it is to leave the one it is in.
+    #[derive(Component, Default)]
+    pub(super) struct Orders {
+        pub(super) to: Option<Entity>,
+        pub(super) drop: bool,
+    }
+
+    /// The yard, with somebody who hands things over.
+    pub(super) fn stage(scene: &mut Scene) {
+        yard(scene);
+        scene.rules(serve);
+    }
+
+    fn serve(mut things: Query<'_, (Entity, &mut Orders)>, mut entities: Entities<'_>) {
+        for (thing, orders) in &mut things {
+            if let Some(hand) = orders.to.take() {
+                let hand = entities.attach(thing).to(hand);
+                hand.keep_local(Transform3d::ORIGIN);
+            }
+            if std::mem::take(&mut orders.drop) {
+                entities.detach(thing).keep_world();
+            }
+        }
+    }
+
+    /// Something thrown at somebody, that lands in the next tick.
+    #[derive(Component)]
+    pub(super) struct Thrown {
+        pub(super) who: Entity,
+        pub(super) push: Vec3,
+    }
+
+    #[derive(Event)]
+    pub(super) struct Struck {
+        pub(super) who: Entity,
+        pub(super) push: Vec3,
+    }
+
+    pub(super) const METAL: Layer = Layer::new("metal");
+
+    thread_local! {
+        /// Every foot that a picture's functions were given.
+        pub(super) static STEPS: std::cell::RefCell<Vec<thrum::Footstep>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    /// The yard with a metal plate behind the start, and pictures that show blows and note steps.
+    pub(super) fn range(scene: &mut Scene) {
+        yard(scene);
+        scene.on_enter(lay);
+        scene.rules(land);
+        scene.each_frame(show);
+    }
+
+    fn land(
+        blows: Query<'_, (Entity, &Thrown)>,
+        mut entities: Entities<'_>,
+        mut landed: Emit<'_, Struck>,
+    ) {
+        for (thrown, blow) in &blows {
+            let Thrown { who, push } = *blow;
+            landed.send(Struck { who, push });
+            entities.despawn(thrown);
+        }
+    }
+
+    fn lay(mut level: LevelMut3d<'_>) {
+        let plate = Model::cuboid(6, 0.02, 2).standing();
+        level.add(plate, vec3(0, 0, 3), METAL);
+    }
+
+    fn show(blows: Events<'_, Struck>, mut shown: Shown<'_, Model>, steps: Footsteps) {
+        for blow in blows.read() {
+            shown.of(blow.who).flinch(blow.push);
+        }
+        STEPS.with_borrow_mut(|all| all.extend(steps.read().copied()));
+    }
+
+    /// What somebody is to do on the ground.
+    #[derive(Component, Default)]
+    pub(super) struct Trip {
+        /// Strike the chest this hard.
+        pub(super) push: Option<Vec3>,
+        pub(super) rise: bool,
+    }
+
+    /// The yard, for somebody who can fall.
+    pub(super) fn hall(scene: &mut Scene) {
+        ground(scene);
+        scene.players().spawn(faller).control(walk_when_up);
+        scene.physics3d(Physics3d::default());
+        scene.rules((trip, physics3d::step));
+    }
+
+    fn faller(joined: Joined) -> impl Spawn {
+        let (at, body, walker, model, figure) = person(joined);
+        let falls = Ragdoll::new(Limbs::new("person", super::falls::LIMBS));
+        (at, body, walker, model, figure, falls, Trip::default())
+    }
+
+    fn walk_when_up(
+        at: &mut Transform3d,
+        walker: &mut Walker,
+        shape: &Collider3d,
+        body: &Ragdoll,
+        go: &Walk,
+        level: Level3d<'_>,
+        tick: Tick,
+    ) {
+        if body.is_up() {
+            walk(at, walker, shape, go, level, tick);
+        } else {
+            walker.velocity = Vec3::ZERO;
+        }
+    }
+
+    fn trip(mut people: Query<'_, (&Transform3d, &Walker, &mut Trip, &mut Ragdoll)>) {
+        for (at, walker, trip, body) in &mut people {
+            if let Some(push) = trip.push.take() {
+                body.fall(walker.velocity);
+                body.push(at.position + Vec3::UP * num(1.3), push);
+            }
+            if std::mem::take(&mut trip.rise) {
+                body.rise();
+            }
+        }
     }
 
     fn build(mut level: LevelMut3d<'_>) {
@@ -63,6 +202,10 @@ pub(super) mod rules {
     }
 
     fn hero(joined: Joined) -> impl Spawn {
+        person(joined)
+    }
+
+    fn person(joined: Joined) -> (Transform3d, Collider3d, Walker, Model, Figure) {
         let body = Collider3d::capsule(0.35, 1.7).standing().on(PEOPLE);
         let at = Transform3d::at(num(-1.5) * joined.player.index(), 0, 0);
         let figure = Figure::new().on(GROUND);
@@ -115,6 +258,7 @@ static COOKED: LazyLock<Cooked> = LazyLock::new(|| {
     for (from, to) in [
         (root.join("templates/3d/assets"), "person.glb"),
         (people.clone(), "mannequin.glb"),
+        (people.clone(), "reacher.glb"),
         (people.join("brawler"), "Brawler.glb"),
         (people.join("brawler"), "Brawler.figure.ron"),
         (people.join("brawler"), "Rig_Medium_General.glb"),
@@ -149,8 +293,12 @@ fn with_people(module: &'static str, path: &'static str) -> RulesModule {
     RulesModule::declared(module, path, None, None, build)
 }
 
+const fn module() -> &'static str {
+    module_path!()
+}
+
 pub(super) fn game() -> Game {
-    let rules = with_people(module_path!(), "crate::figures::rules");
+    let rules = with_people(module(), "crate::figures::rules");
     Game::new("Yard").add(rules).scene(yard)
 }
 

@@ -148,16 +148,24 @@ class DevLauncher(unittest.TestCase):
         shape = ["-p", "dev-features", "--features", "dev-features/lines"]
         with tempfile.TemporaryDirectory() as directory:
             tools = Path(directory)
-            body = f"#!{sys.executable}\nimport json, sys\n"
-            for name, does in {"rustup": f"print({str(tools / 'rustc')!r})", "cargo": "print(json.dumps(sys.argv[3:]))"}.items():
+            body = f"#!{sys.executable}\nimport json, os, sys\n"
+            told = "print(json.dumps([sys.argv[1:], os.environ.get('CARGO_BUILD_INCREMENTAL')]))"
+            for name, does in {"rustup": f"print({str(tools / 'rustc')!r})", "cargo": told}.items():
                 (tools / name).symlink_to(Path(__file__).with_name("child_fixture_exec.sh").resolve())
                 (tools / f"{name}.body").write_text(body + does + "\n")
             environment = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"])
+            environment.pop("CARGO_BUILD_INCREMENTAL", None)
 
             def given(command):
                 ran = subprocess.run(["bash", str(repo_check.ROOT / "dev"), "cargo", *command.split()],
                                      env=environment, text=True, capture_output=True, check=True)
-                return json.loads(ran.stdout)
+                arguments, variable = json.loads(ran.stdout)
+                # Cargo hands --config to its own commands, and only a variable reaches the Cargo that nextest starts.
+                if command.startswith("nextest"):
+                    self.assertEqual(variable, "true")
+                    return arguments
+                self.assertEqual((arguments[:2], variable), (["--config", "build.incremental=true"], None))
+                return arguments[2:]
 
             for before, after in (("test", "-p a --test it -- --release"), ("nextest run", "--profile x --package=a"),
                                   ("clippy", "-pa --all-targets -- -D warnings"), ("build", "--package a")):
