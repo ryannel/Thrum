@@ -140,6 +140,8 @@ fn recorded(mut game: Game, options: &mut LaunchOptions) -> Result<crate::TestGa
 }
 
 fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
+    #[cfg(feature = "dev")]
+    options.try_shader_edits()?;
     let name = game.description.name.clone();
     #[cfg_attr(
         not(feature = "sound"),
@@ -473,6 +475,9 @@ struct LaunchOptions {
     capture: Option<std::path::PathBuf>,
     capture_plan: Option<std::path::PathBuf>,
     costs: Option<Costs>,
+    /// Edits of the engine's shaders to draw with, for a trial.
+    #[cfg(feature = "dev")]
+    shader_edits: Option<std::path::PathBuf>,
     window_witness: Option<(std::path::PathBuf, bool)>,
     /// Hold the whole screen for this long and report every late picture.
     full_screen: Option<Duration>,
@@ -488,6 +493,20 @@ struct LaunchOptions {
 }
 
 impl LaunchOptions {
+    /// Draw with the edits of the engine's shaders that the maker asked for, from the first picture on.
+    #[cfg(feature = "dev")]
+    fn try_shader_edits(&mut self) -> Result {
+        let Some(file) = self.shader_edits.take() else {
+            return Ok(());
+        };
+        std::fs::read_to_string(file)
+            .map_err(|why| why.to_string())
+            .and_then(|edits| {
+                thrum_render::live_shaders::try_edits(&edits).map_err(|why| why.to_string())
+            })
+            .map_err(|why| Error::invalid("shader edits", why))
+    }
+
     /// Whether this run starts from a recording.
     fn has_recording(&self) -> bool {
         #[cfg(feature = "dev")]
@@ -600,14 +619,7 @@ impl LaunchOptions {
             "--thrum-costs" => options.costs = Some(Costs::Record(value.into())),
             "--thrum-paired" => options.costs = Some(Costs::TakeTurns),
             #[cfg(feature = "dev")]
-            "--thrum-shader-edits" => {
-                std::fs::read_to_string(value)
-                    .map_err(|why| why.to_string())
-                    .and_then(|edits| {
-                        thrum_render::live_shaders::try_edits(&edits).map_err(|why| why.to_string())
-                    })
-                    .map_err(|why| Error::invalid("shader edits", why))?;
-            }
+            "--thrum-shader-edits" => options.shader_edits = Some(value.into()),
             "--thrum-pad-script" => options.pad.script = Some(value.into()),
             "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
             #[cfg(feature = "sound")]
