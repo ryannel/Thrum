@@ -614,14 +614,35 @@ impl Output {
         }
     }
 
+    /// The name to tell a sound or a track by.
+    fn called(&self, id: u128) -> String {
+        let name = self.names.get(&id);
+        name.map_or_else(|| format!("{id:032x}"), Clone::clone)
+    }
+
+    /// Keep all of the mix from now on, for whoever listens to a whole run.
+    pub(crate) fn keep_all(&mut self) {
+        if let Some(kept) = self.backend.kept() {
+            kept.keep_all();
+        }
+    }
+
     /// What a player would have heard in the last seconds, if it is kept: the sound, and what there
-    /// is to say of it.
-    pub(crate) fn listen(&mut self, seconds: f64) -> Option<(Vec<[f32; 2]>, Report)> {
+    /// is to say of it. `coming` are plays that are still on their way to the listener.
+    pub(super) fn listen<'a>(
+        &mut self,
+        seconds: f64,
+        coming: impl Iterator<Item = (&'a PlayedSound, &'a Line)>,
+    ) -> Option<(Vec<[f32; 2]>, Report)> {
         self.backend.kept()?;
+        // The mix's last answers, and what each loop and layer is now.
+        self.backend.update();
+        self.tell_layers();
         for (entity, (emitter, voice)) in &self.emitters {
             let Some(emitter) = *emitter else { continue };
             let name = self.names.get(&voice.sound.id).cloned();
             let fact = Fact {
+                held: voice.held,
                 on: Some(entity.0.to_string()),
                 at: voice
                     .place
@@ -636,12 +657,54 @@ impl Output {
             };
             self.backend.tell_emitter(emitter, fact);
         }
-        let names = &self.names;
+        let mut others: Vec<_> = coming
+            .map(|(play, line)| {
+                (
+                    self.played(play, line),
+                    "it was still on its way".to_owned(),
+                )
+            })
+            .collect();
+        for &id in self.unloaded.keys() {
+            let kind = match (self.sounds.contains_key(&id), self.tracks.contains_key(&id)) {
+                (false, false) if self.catalog.contains_key(&id) => Kind::Music,
+                (false, false) => Kind::Loop,
+                _ => continue,
+            };
+            others.push((
+                kept::fact(kind, self.called(id)),
+                Unheard::NotLoaded.to_string(),
+            ));
+        }
+        let (near, voiced) = self.backend.loops();
         let volumes = self.volumes.unwrap_or([1.0; 3]);
-        let mut listed: Vec<&str> = names.values().map(String::as_str).collect();
+        let mut listed: Vec<&str> = self.names.values().map(String::as_str).collect();
         listed.sort_unstable();
         let kept = self.backend.kept()?;
-        Some(kept.heard(seconds, listed.into_iter(), volumes))
+        Some(kept.heard(seconds, listed.into_iter(), volumes, near > voiced, others))
+    }
+
+    /// Say what the layers of the track that plays are, and how loud each is asked for.
+    fn tell_layers(&mut self) {
+        let Some((id, gains)) = &self.said_music else {
+            return;
+        };
+        let Some(track) = self.tracks.get(id) else {
+            return;
+        };
+        let name = self.names.get(id).cloned().unwrap_or_default();
+        for (layer, own) in track.layers.iter().enumerate() {
+            let name = if own.is_empty() {
+                name.clone()
+            } else {
+                format!("{name}: {own}")
+            };
+            let fact = Fact {
+                volume: gains.get(layer).copied().unwrap_or(0.0),
+                ..kept::fact(Kind::Music, name)
+            };
+            self.backend.tell_layer(track.id, layer, fact);
+        }
     }
 
     /// The screen is at this second when the mix that is kept begins.
@@ -666,8 +729,7 @@ impl Output {
             let since = *self.unloaded.entry(id).or_insert(said.seconds);
             if said.seconds - since >= PATIENCE {
                 self.unloaded.insert(id, f64::INFINITY);
-                let name = self.names.get(&id);
-                let name = name.map_or_else(|| format!("{id:032x}"), Clone::clone);
+                let name = self.called(id);
                 self.notices.push(format!(
                     "sound {name} is not heard: its recording is not loaded yet"
                 ));
@@ -819,22 +881,13 @@ impl Output {
             return;
         }
         let id = registered.id;
-        if self.backend.kept().is_some() {
-            let name = self.names.get(&track.id).cloned().unwrap_or_default();
-            for (layer, own) in registered.layers.iter().enumerate() {
-                let name = if own.is_empty() {
-                    name.clone()
-                } else {
-                    format!("{name}: {own}")
-                };
-                let fact = kept::fact(Kind::Music, name);
-                self.backend.tell_layer(id, layer, fact);
-            }
-        }
         if let Err(error) = self.backend.music(Some(id), &gains, fade) {
             self.note(format!("music {track:?}: {error}"));
         }
         self.said_music = Some((track.id, gains));
+        if self.backend.kept().is_some() {
+            self.tell_layers();
+        }
     }
 
     pub(crate) fn heard(&mut self) -> Heard {
@@ -1145,6 +1198,9 @@ mod mixer {
                 && let Some(id) = slot.take()
             {
                 self.handle.end_emitter(id);
+                if let Some(kept) = self.kept() {
+                    kept.ended(Source::Emitter(id.number()));
+                }
             }
         }
 

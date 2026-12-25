@@ -369,7 +369,11 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
 
 /// Run the game without a window when the launch asks for an offscreen run, or hand it back.
 fn offscreen(
-    hosted: Hosted,
+    #[cfg_attr(
+        not(feature = "sound"),
+        expect(unused_mut, reason = "nothing is heard")
+    )]
+    mut hosted: Hosted,
     options: &mut LaunchOptions,
 ) -> ControlFlow<std::result::Result<(), String>, Hosted> {
     #[cfg(feature = "dev")]
@@ -390,7 +394,7 @@ fn offscreen(
         );
     }
     #[cfg(feature = "sound")]
-    let listen = options.listen.take();
+    let listen = options.listen.take().inspect(|_| hosted.keep_heard());
     #[cfg(not(feature = "sound"))]
     let listen = None::<std::path::PathBuf>;
     if let Some(output) = options.capture.take() {

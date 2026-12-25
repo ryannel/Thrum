@@ -228,6 +228,8 @@ struct Session<'a> {
     /// The folder of its own that this session's game keeps its files in, unless it is the only one
     /// that runs.
     apart: Option<&'static str>,
+    /// The file that `listen` writes to.
+    heard: Option<crate::listen::Own>,
 }
 
 /// What a game is started for, beyond what a call can ask.
@@ -260,6 +262,7 @@ impl<'a> Session<'a> {
             copy: None,
             beside: None,
             apart: None,
+            heard: None,
         }
     }
     fn dispatch(&mut self, message: &Value) -> Option<Value> {
@@ -674,8 +677,12 @@ impl<'a> Session<'a> {
         let sound = STANDARD
             .decode(sound)
             .map_err(|error| format!("the game's sound arrived broken: {error}"))?;
-        let file = self.game.join("target/listen/heard.wav");
-        crate::fs::create_dir_all(self.game.join("target/listen"))?;
+        // Held for the session, so that no other's answer takes its place.
+        let own = match self.heard.take() {
+            Some(own) => own,
+            None => crate::listen::Own::take(self.game, "running")?,
+        };
+        let file = self.heard.insert(own).file("wav");
         crate::fs::write(&file, &sound)?;
         let mut told = crate::listen::tell(&file, &sound, all, None)?;
         told.document["file"] = json!(file);
@@ -1028,7 +1035,8 @@ impl<'a> Session<'a> {
             None,
             self.environment,
             |cargo, output| {
-                let checked = crate::rules::check_saved_identities(cargo, output, None)?;
+                let mut checked = crate::rules::check_saved_identities(cargo, output, None)?;
+                checked.notes.extend(cargo.assets.stand_ins());
                 Ok(json!({
                     "success": true,
                     "digest": checked.digest,

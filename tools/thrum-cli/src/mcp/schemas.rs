@@ -265,7 +265,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "slots",
                     text(
-                        "Where saves and settings go. Default: the player's own in a window, else one under target.",
+                        "The folder for saves. Default: the player's own in a window, else one under target.",
                     ),
                     false,
                 ),
@@ -349,11 +349,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                     read("One resource or entity to read beside each picture."),
                     false,
                 ),
-                (
-                    "label",
-                    text("A name for this result, up to 128 bytes."),
-                    false,
-                ),
+                ("label", text("A name for this result."), false),
                 (
                     "pairs",
                     flag("Earlier pictures whole, or none. Default: the part that changed."),
@@ -456,7 +452,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "entities",
-            "List entities of a prefab or with a component. A row names all its components.",
+            "List entities of a prefab or with a component. Each row names all its components.",
             vec![
                 (
                     "group",
@@ -480,7 +476,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
                     texts("Components to read. Default: none."),
                     false,
                 ),
-                ("limit", whole("The most rows to return.", 0, None), true),
+                ("limit", whole("The most rows.", 0, None), true),
             ],
             &[
                 Need {
@@ -714,7 +710,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "value",
-                    anything("The new value, in the shape that `catalog` shows for the field."),
+                    anything("The new value, shaped as in `catalog`."),
                     false,
                 ),
             ],
