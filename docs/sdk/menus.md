@@ -8,7 +8,9 @@ A menu takes the keys and the pad for itself. You need to say nothing for these 
 
 - The focus begins on the first control and goes where an eye would go: up, down, left and right to the nearest
   one that way. `Pad::SOUTH` and Enter press it, `Pad::EAST` and Escape cancel.
-- A direction that is held goes on. What is cut off or greyed out is never chosen.
+- In a menu that [fades or slides in](interface.md#let-things-move-fade-and-answer), the first control has the focus as
+  soon as it can be seen, unless the player has moved on by then.
+- A direction that is held goes on. What is cut off, greyed out or faded away is never chosen.
 - A menu, a page or a list of buttons too tall for the picture keeps its size and scrolls: by a wheel, a
   finger, the keys and a pad. Its title stays, and the control with the focus is always in sight.
 - A finger, a pointer, the keys and a pad may be used in turn. The marks on prompts follow the last one.

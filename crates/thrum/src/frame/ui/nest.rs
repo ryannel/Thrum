@@ -180,8 +180,8 @@ impl BoxView<'_> {
         self
     }
 
-    /// Draw it and all that is in it at this opacity, from 0 to 1. At 0 it still has its room, and
-    /// what is in it can be pressed.
+    /// Draw it and all that is in it at this opacity, from 0 to 1. At 0 it still has its room, but
+    /// nothing in it can be pressed or have the focus.
     ///
     /// ```
     /// use thrum::prelude::*;

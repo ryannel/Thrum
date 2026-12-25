@@ -1967,8 +1967,8 @@ impl Source {
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
                 let mut display = interface.borrow_mut();
-                let shown = game.screen.interface.borrow();
-                display.submitted(shown.focus, game.screen.observed);
+                let mut shown = game.screen.interface.borrow_mut();
+                display.submitted(&mut shown, game.screen.observed);
                 display.tell(&shown, game.screen.observed);
             }
         }

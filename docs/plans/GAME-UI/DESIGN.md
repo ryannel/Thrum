@@ -76,8 +76,15 @@ What is too wide gives up a like part of what it can spare before a row breaks i
 all of those fit. Then
 `layout/ways.rs` works out where the four ways lead from each control, from where they stand and with what is scrolled
 away put back in its place. The router is told these ways (`Button::settled`) and does not guess its own. A test without a window
-asks the same layout (`TestGame::menu_key`), so that it, the `screen` tool and a pad in a player's hands go the same way. What is off the picture, or has faded away, is not there to
-be chosen.
+asks the same layout (`TestGame::menu_key`), so that it, the `screen` tool and a pad in a player's hands go the same way.
+What is off the picture, or has faded away, is not there to be chosen.
+
+The game's `Interface` owns which control has the focus (`frame/ui/focus.rs`), and the router's ring follows it with each
+picture shown. Opacity is in the description. What stands beyond the picture only a layout knows, so the display tells the
+interface (`Interface::laid_out`), and a test without a window lays a menu out for that alone while something in it is
+moved. A menu whose first control is not seen yet has no focus for one picture, because most of what comes in is there in
+the next one, and a ring that flashed on "Quit" first would be both seen and pressed. After that the first control that is
+seen has it, and gives it up to an earlier one that arrives, until the player moves it.
 
 ### Letters go to a field before they are keys
 
