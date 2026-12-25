@@ -784,7 +784,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "listen",
-            "What a player hears, in words, a picture and a WAV file: loudness, clipping, each sound with its line, side and what hid it, and what was not heard.",
+            "What a player hears, in words, a picture and a WAV file: what clips, each sound with its line, side and what hid it, and what was not heard.",
             vec![
                 ("ticks", whole("First step a paused solo game this many ticks, and tell of those.", 0, Some(7200)), false),
                 ("seconds", json!({"type": "number", "minimum": 0.1, "maximum": 120, "description": "Tell of the last ones. Default 10."}), false),

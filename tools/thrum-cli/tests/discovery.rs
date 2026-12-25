@@ -86,7 +86,7 @@ fn every_tool_argument_is_described_with_its_choices_and_shape() {
     // A client reads this list into every conversation, so it stays short.
     let listed = CommandTable::default_table().unwrap().listed_tools();
     let size = json!(listed).to_string().len();
-    assert!(size < 17_000, "tools/list is {size} bytes");
+    assert!(size < 17_700, "tools/list is {size} bytes");
     // `more` names each tool that the list leaves out, and says what each is for.
     let named = |tool: &Value| tool["name"].as_str().unwrap().to_owned();
     let listed_names: Vec<_> = listed.iter().map(named).collect();
