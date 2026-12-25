@@ -49,13 +49,17 @@ fn weak_plume_fringe_does_not_follow_isolated_noise_crossings() {
 
     let mean = 0.85 * PLUME_THRESHOLD_MEAN;
     let thresholds = [0.10, 0.58];
-    let weak = thresholds
-        .map(|threshold| plume_edge_density(0.18, coherent_plume_threshold(0.18, threshold, mean)));
-    assert_eq!(weak[0].to_bits(), weak[1].to_bits());
-    assert!(weak[0] > 0.0, "the connected thin fringe remains");
+    let density = |profile| {
+        thresholds.map(|threshold| {
+            plume_edge_density(profile, coherent_plume_threshold(profile, threshold, mean))
+        })
+    };
+    let faint = density(0.05);
+    assert_eq!(faint[0].to_bits(), faint[1].to_bits());
+    let [thin, _] = density(0.18);
+    assert!(thin > 0.0 && thin < 0.03, "a wisp, not a dot: {thin}");
 
-    let crown = thresholds
-        .map(|threshold| plume_edge_density(0.44, coherent_plume_threshold(0.44, threshold, mean)));
+    let crown = density(0.44);
     assert!(
         crown[0] > crown[1] + 0.1,
         "the visible billow still has relief"

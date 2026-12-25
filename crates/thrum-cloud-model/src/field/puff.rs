@@ -16,17 +16,19 @@ pub const PLUME_EXPOSED_RANGE: [f64; 2] = [0.21, 0.44];
 /// Profile range over which the sheltered plume interior takes over.
 pub const PLUME_SHELTERED_RANGE: [f64; 2] = [0.30, 0.57];
 /// Base exposure, transition gain, and interior shelter in the plume response.
-pub const PLUME_EXPOSURE: [f64; 3] = [0.69, 0.29, 0.66];
+pub const PLUME_EXPOSURE: [f64; 3] = [0.72, 0.32, 0.54];
 /// Power of the ordinary, uneroded heaped profile.
 pub const HEAPED_FIRM_POWER: f64 = 0.6;
-/// Power of the surviving plume material under nonzero erosion.
-pub const PLUME_EDGE_POWER: f64 = 0.77;
-/// Coefficient of the thin plume fringe retained under nonzero erosion.
-pub const PLUME_EDGE_FLOOR: f64 = 0.027;
+/// Powers of the plume material left by erosion, in a thin wisp and in a thick core.
+pub const PLUME_EDGE_POWER: [f64; 2] = [1.65, 0.77];
+/// Profile range over which a plume's wisp becomes its core.
+pub const PLUME_WISP_RANGE: [f64; 2] = [0.20, 0.66];
+/// Weights of the broad and the fine erosion noise of a plume, and what is taken from their sum.
+pub const PLUME_EDGE_NOISE: [f64; 3] = [0.56, 0.56, 0.08];
 /// Mean of the two plume erosion bands before applying the weather strength.
 pub const PLUME_THRESHOLD_MEAN: f64 = 0.46;
 /// Profile-to-mean-threshold ratios that fade noise in across the coherent fringe.
-pub const PLUME_COHERENCE_RANGE: [f64; 2] = [0.49, 0.95];
+pub const PLUME_COHERENCE_RANGE: [f64; 2] = [0.14, 0.36];
 
 pub use column::ProceduralColumn;
 
@@ -328,7 +330,8 @@ impl Field {
         } else {
             self.profile.detail_mean
         };
-        self.profile.puff_erosion * (0.49 * coarse + 0.75 * fine - 0.16).clamp(0.0, 1.0)
+        let [broad, fray, less] = PLUME_EDGE_NOISE;
+        self.profile.puff_erosion * (broad * coarse + fray * fine - less).clamp(0.0, 1.0)
     }
 
     fn puff_threshold(&self, point: [f64; 3], fidelity: Density, erosion: f64) -> f64 {
@@ -366,9 +369,9 @@ pub fn plume_edge_density(profile: f64, threshold: f64) -> f64 {
     let edge = threshold
         * (base + exposed * ramp(PLUME_EXPOSED_RANGE) - sheltered * ramp(PLUME_SHELTERED_RANGE));
     let surviving = ((profile - edge) / (1.0 - edge)).clamp(0.0, 1.0);
-    surviving
-        .powf(PLUME_EDGE_POWER)
-        .max(PLUME_EDGE_FLOOR * profile * profile)
+    // Thin wisps fade into open sky, and thick cores keep the full weight of a heap.
+    let [wisp, core] = PLUME_EDGE_POWER;
+    surviving.powf(wisp + (core - wisp) * ramp(PLUME_WISP_RANGE))
 }
 
 pub(super) fn firm(profile: f64) -> f64 {

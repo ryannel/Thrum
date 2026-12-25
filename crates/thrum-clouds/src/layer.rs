@@ -461,7 +461,7 @@ impl Layer {
         self
     }
 
-    /// Enable or disable WP52's multi-scale billow detail and edge correction.
+    /// Enable or disable the multi-scale relief in the light of billows.
     pub(crate) fn set_billow_detail(&mut self, detail: BillowDetail) -> &mut Self {
         if self.billow_detail != detail {
             self.billow_detail = detail;
@@ -663,7 +663,7 @@ impl Layer {
                 (anchor[1] - weather.volume.anchor[1]) as f32,
                 model.puff_erosion as f32,
                 // Bits 0..3 hold the march attribution arm (0..=5); bit 3 (+8)
-                // disables WP52's multi-scale billow detail for matched A/B timing.
+                // turns off the multi-scale relief in the light of billows.
                 self.march_arm.word() + self.billow_detail.flag_offset(),
             ],
             puff_noise: crate::noise::heaped_noise(anchor, self.local_volumes),

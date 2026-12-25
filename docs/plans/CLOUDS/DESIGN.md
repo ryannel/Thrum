@@ -337,8 +337,9 @@ together.
 
 The `*_gpu.rs` files in `clouds/tests/` compare the GPU with the CPU model. Change a density function in Rust and WGSL
 together: erosion is in `model/src/field/puff.rs`, `weather_volume/threshold.wgsl` and `weather_volume/material.wgsl`.
-Rust's erosion constants reach WGSL through `clouds/src/noise.rs`, but the default view overrides several with its own
-numbers ([below](#known-limits)), and the parity tests run without them. `form_digest` (`clouds/src/lib.rs`) hashes the
+Rust's erosion constants reach WGSL through `clouds/src/noise.rs`, and every reader uses those: the view, the light cache,
+the Sun path, the overlay and the view volume. The view had numbers of its own until 25 December 2026. The shade was then
+up to six times as dense at a cloud's edge as the cloud that cast it. `form_digest` (`clouds/src/lib.rs`) hashes the
 form's sources, so a picture can be tied to the form that drew it.
 
 ## What was tried and failed
@@ -377,11 +378,6 @@ form's sources, so a picture can be tied to the form that drew it.
 - **The valley sky is too expensive.** On 16 December 2026, on the owner's Mac under load at 1920×1080, the trace took
   11 ms of a 22 ms frame: 57% stepping through space, 19% light, 12% density reads and 8% erosion. The next gain is in
   visiting less empty and faint cloud.
-- **View and shade use different edges.** Billow detail is on by default, and only skies with coarse levels have the
-  knob to turn it off. In every plume trace and the light cache it replaces `PLUME_EXPOSURE`, `PLUME_COHERENCE_RANGE`
-  and the noise weights with literals in `weather_volume/material.wgsl` and `weather_volume/threshold.wgsl`, and drops
-  `PLUME_EDGE_FLOOR`. The Sun path, the overlay, the view volume and the CPU query keep the Rust constants. Changing
-  those moves the shade and the query and hardly the picture, and a plume near the camera differs across the handover.
 - **A high Sun flattens broad lobes of placed clouds** into one even tone. The voxels hold the relief, since the same
   lobe reads well at a 10° Sun. The cause is the diffuse term. A finer Sun march, a one-sided density probe and a
   stronger response to local depth did not help. Try the lit plane's turn, then the boundary depth, then the type's
