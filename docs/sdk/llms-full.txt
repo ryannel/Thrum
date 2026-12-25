@@ -4752,15 +4752,15 @@ fn grip(at: &Transform3d, tyre: &mut Tyre, level: Level3d) {
 ## Let grass stand on it
 
 Where `SoilAsset::GRASS` lies, grass stands, with nothing to set: blades at your feet that thin out into a green hillside
-of the same colour. It leans in the wind that [your rules read](outdoors.md), parts round whatever walks through it and
-rises again behind, and none stands on rock, on mud or on a steep face. A few words in a soil's line change it:
+of the same colour. It leans in the wind that [your rules read](outdoors.md), parts round whatever stands in it or walks
+through it and rises again behind, and none stands on rock, on mud or on a steep face. A few words in a soil's line change it:
 
 | Call | What stands there |
 |---|---|
 | `.grass(0.9)` | Grass 0.9 m tall, up to 2.5 m. It is 0.4 m until you say, and `.grass(0)` leaves none |
 | `.thick(0.4)` | Four tenths of the blades there might be, with more of the soil showing |
 | `.dry(0.8)` | Mostly dead straw. It is 0.2 until you say, and `.dry(0)` is spring |
-| `.flowers(Color::hex(0xf0_c4_20), 8)` | Eight yellow flowers on a square metre, up to 60 |
+| `.flowers(Color::hex(0xf0_c4_20), 8)` | Eight yellow flowers on a square metre, up to 60. At most one blade in four bears one, and `.thick(0.1)` leaves room for 20 |
 
 A soil of your own grows grass too once you say how tall. Its blades take the soil's colour if that is green.
 
@@ -4784,10 +4784,18 @@ fn land() -> Terrain {
 }
 ```
 
+It keeps clear of the shapes that a rule [adds to the level](levels3d.md): no blade comes up through a floor or a wall,
+and under a low deck it is as short as it must be. A model from a file may be a tree or a house, so grass stands
+where the model does. Under a house, lay a soil that grows none, with a [map](#paint-a-map) of where the house is:
+`.soil(Soil::new(SoilAsset::GRAVEL).painted(art::YARD_MAP))`.
+
 It is what the ground looks like and no more: a rule cannot feel it, hide in it or cut it, and `soil_at` gives the soil
 under it. It stands on the bed of a [lake](outdoors.md#pour-a-lake) too unless the ground has a `.shore`. The blades are
 chosen for each picture, so they cost nothing to load. A device that cannot keep up
 [draws fewer and wider ones](light3d.md#when-a-device-cannot-keep-up).
+
+Blades stand for 110 cells round you and never farther than 105 m. So keep a meadow's cells at a metre: on cells of a
+quarter of a metre the blades end 27 m off, and you can see where.
 
 ## Bring your own soils
 

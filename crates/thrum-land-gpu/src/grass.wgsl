@@ -37,9 +37,13 @@ struct GrassFrame {
     b: f32,
     c: f32,
 }
-// Somebody who walks through it: the last stretch of the way along x and z, how high the feet are,
-// how wide they press it down, and how much of that is left.
-struct GrassWalk { start: vec2<f32>, end: vec2<f32>, height: f32, wide: f32, left: f32, pad: f32 }
+// Somebody who walks through it: a stretch of the way along x and z, how high the feet are, how wide
+// they press it down, and how much of that is left at either end.
+struct GrassWalk { start: vec2<f32>, end: vec2<f32>, height: f32, wide: f32, left: vec2<f32> }
+
+// A piece of the level that stands among it: rows that bring a point of the world into the piece, which
+// reaches from -1 to 1 each way there, and 1 for each way in which it is round.
+struct GrassPiece { x: vec4<f32>, y: vec4<f32>, z: vec4<f32>, round: vec4<f32> }
 
 struct GrassBlade {
     x: f32,
@@ -56,7 +60,7 @@ struct GrassBlade {
     colour: u32,
     // The ground's normal along x and z, how dry it is and a number of its own.
     ground: u32,
-    // Its stretches from root to tip, and whether the last picture had it.
+    // Its stretches from root to tip or a flower's petals, and whether the last picture had it.
     parts: u32,
 }
 
