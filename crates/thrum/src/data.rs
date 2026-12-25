@@ -2,6 +2,8 @@ use std::fmt::Debug;
 
 use thrum_core::profile::{Digest, StateDecode, StateDecodeError, StateEncode, StateReader};
 
+pub(crate) mod names;
+
 /// A value with a deterministic world representation.
 /// ```
 /// use thrum::Data;
