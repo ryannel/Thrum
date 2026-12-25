@@ -12,7 +12,7 @@ const LANDS: f32 = 0.15;
 
 #[derive(Clone)]
 pub(super) struct Tread {
-    who: Entity,
+    pub(super) who: Entity,
     /// How long each foot has been off the ground, in seconds.
     off: Vec<f32>,
     /// How fast it last came down through the air, in metres a second, and how long ago it landed.

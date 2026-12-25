@@ -45,9 +45,10 @@ works in both. In a 3D game it stands before the sky. A game that has a `Camera2
 ## Shapes and materials
 
 `Model::cuboid(width, height, depth)`, `Model::sphere(radius)`, `Model::capsule(radius, height)`,
-`Model::cylinder(radius, height)` and `Model::cone(radius, height)` are centred on their entity.
-`.standing()` puts the entity at the foot instead, so a post at a height of zero stands on the
-ground.
+`Model::cylinder(radius, height)`, `Model::cone(radius, height)` and `Model::ellipsoid(width, height, depth)`
+are centred on their entity. `.standing()` puts the entity at the foot instead, so a post at a height of zero
+stands on the ground. A quarter turn lays one down: `Transform3d::at(0, 0.1, 0).turned_z(Angle::degrees(90))`
+lays a cylinder along `x`, and `.turned_x(..)` along `z`.
 
 ```rust
 use thrum::prelude::*;
@@ -209,10 +210,51 @@ Entities do not stop it, and neither does a piece from `level.place`, which is o
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields. So are `yaw` and `pitch`, the degrees it turns to the left and up on top
-of the player's look, for a starting direction or a recoil that moves the aim. `kick` and `nudge` are
+of the player's look, for a recoil that moves the aim. `kick` and `nudge` are
 [only seen](feel.md#kick-the-camera). `shake`, `cut`, `ease_to` and `follow` are the calls that
 [effects](effects.md) teach for a `Camera2d`. Teleport a character with `Transform3d::teleport` and the
 camera lands with it.
+
+### Say where a look starts, and take the view for a moment
+
+`.first_look(left, up)` after `.look(..)` says in degrees which way the player looks when the scene begins. It
+turns the `Aim` itself, so the rule that walks the character needs no sum for it.
+
+`camera.look_at(place, over)` turns the view to a place for as long as a frame function says so, and
+`camera.look_from(eye, place, over)` also moves the camera there. The view takes `over` to go, and the same to
+come back once nothing says so any more. Meanwhile the player's hand turns nothing, so it comes back to where
+they were looking.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Mouse::look(), Pad::RIGHT_STICK)]
+    look: Aim,
+}
+
+#[derive(Phase)]
+enum Hours { Walking, Caught }
+
+#[derive(Component)]
+struct Face;
+
+fn night(scene: &mut Scene) {
+    scene.phases(Hours::Walking);
+    // The bed is behind you, and the door is to the right.
+    scene.camera(Camera3d::eyes_of_my_character().look(Walk::LOOK).first_look(-72.0, 0.0));
+    scene.each_frame(caught);
+}
+
+fn caught(hours: Phase<'_, Hours>, faces: Query<'_, &Pose3d, With<Face>>, mut camera: Screen<'_, Camera3d>) {
+    for face in &faces {
+        if hours.is(Hours::Caught) {
+            camera.look_at(face.position, seconds(0.3));
+        }
+    }
+}
+```
 
 `camera.ray(point)` gives the `Ray3d` under a point of the screen. `ray.at_height(0)` is where it
 meets the ground. A [local action](input.md#keep-menu-keys-on-the-screen) says when to pick, and a

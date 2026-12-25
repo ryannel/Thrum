@@ -636,15 +636,6 @@ impl Model {
         Self::solid(Solid::Made(made), made.0.size())
     }
 
-    /// A ball by its width, height and depth, such as an egg or a pebble.
-    ///
-    /// ```
-    /// let _pebble = thrum::Model::ellipsoid(0.3, 0.12, 0.2);
-    /// ```
-    pub fn ellipsoid(width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>) -> Self {
-        Self::sphere(1).size(width, height, depth)
-    }
-
     /// A ring that lies flat, by its radius to the outside and the thickness of its bar.
     ///
     /// ```

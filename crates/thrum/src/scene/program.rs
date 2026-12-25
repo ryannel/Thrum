@@ -2066,6 +2066,8 @@ impl Program {
                                 crate::Players(&call.candidate.state.roster).character(player)
                             {
                                 call.player = Some((player, Some(character)));
+                                let system = call.world.system_id().0 as usize;
+                                call.candidate.made_by(system, Some(player));
                                 #[cfg(feature = "multiplayer")]
                                 let before =
                                     call.candidate.control_emissions.as_ref().map(|_| {
@@ -2423,6 +2425,7 @@ fn dispatch(
 ) -> Result {
     let slot = &authority.program.slots[world.system_id().0 as usize];
     let mut step = slot.step.lock().expect("rule slot");
+    candidate.made_by(world.system_id().0 as usize, None);
     #[cfg(feature = "dev")]
     if world.system_id().0 == 0
         && let Some(profile) = authority.profile.as_ref().filter(|profile| profile.active)

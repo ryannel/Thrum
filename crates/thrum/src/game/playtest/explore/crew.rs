@@ -18,7 +18,7 @@ use thrum_playtest::explore::{
 
 use super::{
     hands::Habits,
-    player::{Beat, Flicker, Known, Look, Plan, Played, Player, Walked, Watching, Way},
+    player::{Beat, Flicker, Known, Look, Plan, Played, Player, Walked, Watching, Way, or_say},
     sight::{LEVEL, Reading, spot},
     world::World,
 };
@@ -74,6 +74,8 @@ pub(super) enum Task {
         way: Way,
         record: Option<(std::path::PathBuf, u64)>,
         looks: bool,
+        /// Whether to draw the screen at the end of it.
+        draws: bool,
     },
 }
 
@@ -220,7 +222,8 @@ fn gone() -> Error {
     Error::invalid("playtest worker", "a thread that played the game ended")
 }
 
-/// Run `work` with as many threads as were asked for, and stop the program if a tick never ends.
+/// Run `work` with as many threads as were asked for. Stop the program if a tick never ends, and if
+/// the search cannot go on.
 pub(super) fn with_crew<T>(
     make: fn() -> Game,
     ask: &Arc<Ask>,
@@ -250,7 +253,7 @@ pub(super) fn with_crew<T>(
                     let next = take.lock().unwrap_or_else(PoisonError::into_inner).recv();
                     let Ok((index, task)) = next else { return };
                     let table = table.read().unwrap_or_else(PoisonError::into_inner);
-                    let came = player.does(&table, task);
+                    let came = or_say(|| player.does(&table, task));
                     drop(table);
                     if answer.send((index, came)).is_err() {
                         return;
@@ -271,11 +274,7 @@ pub(super) fn with_crew<T>(
                 for beat in beats {
                     let since = beat.since.load(Ordering::Acquire);
                     if since > 0 && now.saturating_sub(Duration::from_millis(since)) > most {
-                        let attempt = beat.attempt.load(Ordering::Relaxed);
-                        say(&Said::Hung(
-                            Some(attempt).filter(|attempt| *attempt != NO_ATTEMPT),
-                            beat.after.load(Ordering::Relaxed),
-                        ));
+                        say(&Said::Hung(beat.moment()));
                         // Nothing else ends a thread that never comes back.
                         process::exit(0);
                     }
@@ -287,7 +286,12 @@ pub(super) fn with_crew<T>(
             done,
             table,
         };
-        let came = work(&crew);
+        let came = or_say(|| work(&crew));
+        if let Err(why) = &came {
+            // Threads may still be in a tick, and one of those may never end.
+            say(&Said::Failed(why.to_string()));
+            process::exit(1);
+        }
         crew.give = None;
         over.store(true, Ordering::Relaxed);
         came
@@ -429,7 +433,6 @@ impl Player {
                 ticks,
                 breaks,
             } => {
-                let (world, _) = self.start(seed)?;
                 let mut notes = Notes::new(table, temper == Temper::Careful, false);
                 let plan = Plan {
                     number,
@@ -441,7 +444,15 @@ impl Player {
                     guide: None,
                     breaks: breaks.as_ref(),
                 };
-                let played = self.attempt(&world, &[], &plan, &mut notes)?;
+                let played = match self.start_elsewhere(seed, &plan) {
+                    Ok(world) => self.attempt(&world, &[], &plan, &mut notes)?,
+                    Err(trouble) => Played {
+                        hands: Vec::new(),
+                        ticks: 0,
+                        trouble: Some(trouble),
+                        slowest: (0, 0),
+                    },
+                };
                 let attempt = Attempt {
                     number,
                     node: 0,
@@ -449,9 +460,15 @@ impl Player {
                 };
                 Ok(tried(attempt, played, notes, Some(seed)))
             }
-            Task::Walk { way, record, looks } => {
+            Task::Walk {
+                way,
+                record,
+                looks,
+                draws,
+            } => {
                 let record = record.as_ref().map(|(file, last)| (file.as_path(), *last));
-                Ok(Done::Walked(Box::new(self.walk(&way, record, looks)?)))
+                let walked = self.walk(&way, record, looks, draws)?;
+                Ok(Done::Walked(Box::new(walked)))
             }
         }
     }

@@ -195,4 +195,16 @@ fn game_receives_portable_keys_frame_edits_and_offscreen_readback() {
     assert!(!run.host().timing_requested());
     assert!(run.step_at(Duration::from_millis(48)).unwrap().submitted);
     assert_eq!(run.game().replays.get(), 1);
+
+    // The scene itself is drawn at the new size, and not only what it is shown on.
+    run.resize([96, 48]).unwrap();
+    run.enable_capture(1).unwrap();
+    assert!(run.step_at(Duration::from_millis(64)).unwrap().submitted);
+    // Its pixels can come a poll after the frame itself.
+    let image = (0..100).find_map(|_| {
+        run.finish_frames().unwrap();
+        run.image().unwrap()
+    });
+    let image = image.expect("the pictured frame");
+    assert_eq!((image.extent, run.extent()), ([96, 48], [96, 48]));
 }

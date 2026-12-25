@@ -35,7 +35,7 @@ pub fn game() -> Game {
 
 Something odd happened, and it is over. Press **F2** in the game, or **Keep the last 30 s** on the tools page.
 The last half minute is kept as a [take](compare.md#point-at-a-moment) and the game goes on. What you get is one line,
-a **marker** of that very tick:
+a **marker** of the tick in the picture that is taken then, a few ticks after the key:
 
 ```text
 thrum1:7a7a16af…:07e1253a…:f0:t1870:0.4
@@ -48,7 +48,8 @@ game of its own, in the same world, with everything you did before it. If you
 You can also go back yourself. **Pause** the game on the page and drag the strip: the game stands at any tick of the
 last five minutes, as it was. **Play** shows what you did from there again and then hands the game back. **Play on
 from here** forgets what came after and lets you try something else. A match can't go back, because its ticks are made
-by every machine in it.
+by every machine in it. What your game saved stays as it was until you play on another way
+([its slots then](saves.md#saves-of-a-game-that-went-back)).
 
 Your own agent, or `thrum takes --keep` in the game's folder, keeps the same thing. `--seconds` takes up to 300. To
 give a play to somebody else, [send it](run.md#send-a-play-to-somebody).
@@ -136,7 +137,7 @@ fn populate(mut entities: Entities<'_>) {
 fn drift(mut enemies: Query<'_, &mut Transform2d, With<Health>>, tuning: Res<'_, Tuning>, tick: Tick) {
     for enemy in &mut enemies {
         enemy.position.x += tuning.speed * tick.dt();
-        if enemy.position.x > num(10.0) {
+        if enemy.position.x > 10.0 {
             enemy.position.x = num(-10.0);
         }
     }

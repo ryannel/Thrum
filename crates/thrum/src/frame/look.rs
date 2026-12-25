@@ -740,6 +740,18 @@ impl Dressings {
         &mut self.slots[slot as usize].1
     }
 
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        renumbered.keys(&mut self.slots);
+        self.index.clear();
+        for (slot, (entity, _)) in (0..).zip(&self.slots) {
+            self.index.insert(*entity, slot);
+        }
+    }
+
     /// Keep the slots `keep` accepts.
     pub(crate) fn retain(&mut self, mut keep: impl FnMut(&Entity, &mut Dressing) -> bool) {
         let mut slot = 0;

@@ -5,7 +5,7 @@
 ## Chapters
 
 - [Install Thrum](install.md): Install the `thrum` command with Cargo and read this book from it.
-- [Make a game from a template](new.md): Make a game folder from one of six templates and learn its layout.
+- [Make a game from a template](new.md): Make a game folder in 2D or 3D from one of eight templates and learn its layout.
 - [Pin the SDK in your game](manifest.md): The one line that names the engine, where the compiled engine is kept, and how a game uses Cargo, an editor, other crates and a changed engine.
 - [Add your first sprite](sprites.md): Cook a sprite sheet and draw sprites in a scene.
 - [Write your first rule](rules.md): Components, resources, scenes, phases and the rules that change the world each tick.
@@ -33,8 +33,8 @@
 - [Show a game's interface](interface.md): Status, pictures, a hotbar, names over heads, a map in the corner, movement and the look of it all.
 - [Make menus and pages](menus.md): The options menu, an inventory, a shop that scrolls, a name to write, a choice of cards, and title and result pages.
 - [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
-- [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
-- [Light a 3D scene](light3d.md): The sky, how a picture is exposed, lamps, and the parts of a 3D game's look.
+- [Light a 2D scene at night](lights.md): A dark 2D scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
+- [Light a 3D scene](light3d.md): The sky by day and at night, how a picture is exposed, lamps, and the parts of a 3D game's look.
 - [Weather, lakes and rivers](outdoors.md): Clouds, wind and storms that rules set, and water to wade into and drift on.
 - [Make a 3D game feel good](feel.md): Camera kicks, recoil, a hit stop, a lens, things held in first person, smoke, flashes, tracers and bullet holes.
 - [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.

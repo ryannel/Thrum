@@ -59,7 +59,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Open and close a game | `start`, `stop`. The `target` is `offscreen`, `mac-metal` or `chrome-webgpu`, or `attach` for a game that `thrum run` has open. `host` and `join` make it a match |
 | Check the source on disk | `check`, which answers with the file, the line and a fix. `cook` first brings in changed art and sound |
 | Bring a saved edit in | `reload`, or [`experiment`](compare.md#see-what-a-save-changed), which also shows what it changed |
-| See the picture | `picture`. `small` costs a quarter to read. `step` steps a paused game first, `show` draws [minds](minds.md) or [joints](joints.md#see-what-holds-what) over a 3D game, and `costs` adds [what the frame cost](why.md#read-what-a-frame-cost) |
+| See the picture | `picture`. `small` costs a quarter to read. `step` steps a paused game first, `show` draws [minds](minds.md) or [joints](joints.md#see-what-holds-what) over a 3D game, `costs` adds [what the frame cost](why.md#read-what-a-frame-cost), and `size` with `[1920, 1080]` pictures an offscreen game at another size, from then on |
 | Hear it | [`listen`](sound.md#listen-to-the-game): how loud, what clips, what was heard and what hid it, in words, a picture and a WAV file. `ticks` steps a paused game and tells of those |
 | Read and press what is on the screen | [`screen`](#play-as-a-player-does) |
 | Drive an action by its name, on any seat | `input` |
@@ -83,10 +83,11 @@ Some answers worth knowing beforehand:
 - **`time` steps 1 to 120 ticks.** In a paused solo game `mark` remembers a tick and `rewind` returns to it. An
   experiment replaces the mark, and a reload retires it.
 - **A press takes one tick.** While the game is paused, give `input` the `ticks` a hold or a steer lasts, and step them.
-- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `findings`
-  holds what broke and where a player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels`
-  holds the parts nobody got to and a map to look at, and `since` what your edit put out of reach. It does not know what
-  you meant ([what it cannot do](testing.md#what-it-cannot-do)).
+- **`playtest` with `{"explore":true}`** needs no scenario and takes about a minute after an edit of a rule or a level. `goals`
+  says whether each end the game's scenarios name, or your `goal`, was `reached`. `findings` holds what broke and where a
+  player falls out or is shut in, each with a recording and a tick for `trace_input`. `levels` holds the parts nobody got to
+  and a map to look at, and `since` what your edit put out of reach. It does not know what you meant
+  ([what it cannot do](testing.md#what-it-cannot-do)).
 - **A setting** outside its range moves to the range's end, and the reply gives the `value` it stored.
 
 ### The tools used less often
@@ -96,7 +97,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 
 | Tool | What it is for |
 |---|---|
-| `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md) |
+| `inspect` | Look a model file over, with `picture` for [a sheet of it](view.md), or with `clip`, `time` and `out` for [a pose in numbers](view.md#read-a-pose-in-numbers) |
 | `takes` | [Keep, compare, mark and restore turns](compare.md#record-a-turn-as-motion), and [keep what was just played](compare.md#keep-what-was-just-played) |
 | `minds` | [What characters have in mind](minds.md#see-what-they-think-and-test-it), in words |
 | `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |
@@ -158,8 +159,8 @@ an action by its name past the screen, on any seat, and `time` to step even a ga
 An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
 in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
 `start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
-`"sound":true` to hear it. The mix runs all the same, so [`listen`](sound.md#listen-to-the-game) tells what a
-player would have heard. A shot
+`"sound":true` to hear it. Games that agents play at the same time share that folder, so give each one its own.
+The mix runs without sound too, so [`listen`](sound.md#listen-to-the-game) tells what a player would have heard. A shot
 and a trace keep their saves in memory.
 
 ## See a save in the running game

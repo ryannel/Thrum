@@ -30,7 +30,6 @@ struct Local {
 }
 
 #[derive(Params)]
-#[params(frame)]
 struct ScreenParts<'a> {
     ui: Ui<'a>,
     local: Screen<'a, Local>,

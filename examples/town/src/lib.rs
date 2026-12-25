@@ -9,14 +9,13 @@
 
 pub mod rules;
 
-use rules::{Crown, Town};
+use rules::Town;
 use thrum::prelude::*;
 
 /// Describe the town.
 pub fn game() -> Game {
     Game::new("Town")
         .add(rules_module!(crate::rules))
-        .component::<Crown>()
         .max_entities(5_100)
         .scene(town)
 }

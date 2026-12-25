@@ -81,7 +81,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0218 | A frame function takes a screen value that nothing in the game shows or hears: `Screen<Acoustics>` in a scene that does not say its acoustics, `Screen<Lens>` in one with no lens, or the camera or sky of the other kind of scene. | Add what the message names, such as `scene.acoustics(Acoustics::open())` ([sound](sound.md)) or `scene.lens(Lens::clean())` ([feel](feel.md#look-through-a-lens)), or take the value of this kind of scene. |
 | T0219 | A rule, a frame function or a move names a phase that its scene never declares, or the scene names a phase and no first one. | Name the first phase with `scene.phases(..)`, and declare a phase with fields with `scene.phase(..)` ([rules](rules.md#split-a-scene-into-phases)). |
 | T0220 | A phase says `.then(..)` or `.then_run(..)` and never how long it lasts. | Say its length first, with `.lasts(seconds(3))`, or leave the phase from a rule with `go_to`. |
-| T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader or `Draw2d` in a 3D game, a `Look`, `Draw3d` or `Shown<Model>` in a 2D one, or physics settings that no step, rule or frame function reads. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
+| T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader or `Draw2d` in a 3D game, a `Look`, `Draw3d` or `Shown<Model>` in a 2D one, a camera's `.first_look(..)` with no `.look(..)`, or physics settings that no step, rule or frame function reads. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
 | T0222 | A camera follows my character, or a control line steers one, and the scene gives no player a character. | Add `scene.players().spawn(..)` ([input](input.md)), or hand an entity over from a rule with `PlayersMut`. |
 | T0223 | The game seats people at one machine in a way its scenes don't bear out: more than four or none, with no scene that says what a player is, or a scene that shares its picture while the game seats one. | Correct the number in `LocalPlayers::up_to(..)`, add `scene.players()`, or add `.local_players(..)` to the game ([play together](together.md)). |
 | T0224 | A game with `.halves_of_the_keyboard()` has an action that somebody at one half can't do: it has no key there, or it is a look. The message names the action and the half. | Bind a key in each half, or leave the halves out ([two on one keyboard](together.md#two-on-one-keyboard)). |
@@ -107,7 +107,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 
 | Code | Meaning | Remedy |
 |---|---|---|
-| T0301 | An entity has a component that nothing in the game reads. | Read it in a rule or a frame function. For one of the SDK's own, add what the message names: the camera that shows it, or the step that moves it. |
+| T0301 | An entity has one of the SDK's own components that nothing in the game uses, or a prefab or a `game.run` names one that the game does not know. | Add what the message names: the camera that shows it, or the step that moves it. For a component of your own, read it in a rule or a frame function. |
 | T0302 | A spawn would exceed the world's entity capacity. | Raise `Game::max_entities` or despawn first. |
 | T0303 | Two queries of one rule reach the same component and one writes. | Make the queries match disjoint entities. |
 | T0304 | `Single` matched no entity or several. | Make exactly one match, or use `Query`. |
@@ -118,7 +118,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0310 | Collision geometry is invalid. | Use finite positions and sizes that are not negative ([2D](levels.md), [3D](levels3d.md)). |
 | T0311 | Attaching while keeping the world pose would need an extreme parent scale. | Keep parent scales between 1/10,000 and 10,000. |
 | T0312 | Attaching while keeping the world pose cannot keep it exactly enough, or a code change was sent to a game in a match. | Attach without keeping the world pose, or change the parent. For a match, leave it or start the host and players again. |
-| T0313 | An attachment names a despawned entity. | Use a live entity. |
+| T0313 | An attachment, or a question for a place in the world, names an entity that is gone. | Use a live entity, or ask `alive` first. |
 | T0314 | A save slot holds something this game can't read, so play goes on without it. | Find the old contents under the name the message gives ([saves](saves.md#a-slot-the-game-cant-read)). |
 | T0315 | The player's kept settings or controls can't be read, so the game uses its defaults. | Correct the kept file the message names, or leave it. |
 | T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |
@@ -233,7 +233,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `unknown-tool` | There is no MCP tool by that name. `nearest` lists the closest. |
 | `invalid-request` | The game could not read a dev link request. |
 | `unknown-request` | The tools server passes on no request by that name. |
-| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest. |
+| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name, or the model plays no such clip. `nearest` lists the closest, and `left_out` the clips that the file has and Thrum does not play. |
 | `no-game` | This folder holds no Thrum game, or its SDK does not match this tool. |
 | `no-running-game` | No game is running here. Start one with `thrum run` or the `start` tool. |
 | `already-running` | Stop the current game before starting another. |
@@ -248,7 +248,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `rewind-failed` | The game could not return to the marked tick. Check `status` before continuing. |
 | `no-subscription` | No subscription of yours has that ID. |
 | `watch-unavailable` | The watcher's receipt expired, or this game has no watcher. |
-| `unsupported-format` | The cooker does not read that kind of file. The reply lists the kinds it reads. |
+| `unsupported-format` | The cooker does not read that kind of file, or a pose was asked of one that is no model. The reply lists the kinds that fit. |
 | `missing-inputs` | The file names others that are not there. `missing_inputs` lists them. |
 | `invalid-source` | The file is damaged or incomplete. `reason` says how. |
 | `io-error` | A file could not be read or written. |

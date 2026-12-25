@@ -32,6 +32,8 @@ pub enum RunnerError {
     Garbled(String),
     /// A worker ended before it was ready to play.
     NoStart(String),
+    /// A search could not go on, for a reason of its own that is no fault of a tick.
+    Failed(String),
     /// A worker was built from other rules than the playtest asked about.
     OtherRules {
         /// The rules asked about.
@@ -47,6 +49,7 @@ impl fmt::Display for RunnerError {
             Self::Io(error) => write!(f, "a playtest worker could not be used: {error}"),
             Self::Garbled(line) => write!(f, "a playtest worker answered with `{line}`"),
             Self::NoStart(why) => write!(f, "a playtest worker ended before it could play: {why}"),
+            Self::Failed(why) => write!(f, "the search could not go on: {why}"),
             Self::OtherRules { expected, found } => write!(
                 f,
                 "a playtest worker holds the rule set {found}, and these plays are of {expected}"

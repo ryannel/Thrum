@@ -129,6 +129,15 @@ impl Model {
         Self::round(Solid::Sphere, radius, radius * 2)
     }
 
+    /// A ball drawn out to a width, height and depth, such as a head, a pebble or a flame.
+    ///
+    /// ```
+    /// let _egg = thrum::Model::ellipsoid(0.05, 0.07, 0.05);
+    /// ```
+    pub fn ellipsoid(width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>) -> Self {
+        Self::solid(Solid::Sphere, vec3(width, height, depth))
+    }
+
     /// An upright capsule by its radius and full height, round caps included. A height under
     /// twice the radius shows a ball.
     ///
@@ -686,6 +695,20 @@ impl ModelDressings {
             blow.since = since;
             since < BLOW_SECONDS
         });
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        renumbered.keys(&mut self.kicks);
+        renumbered.keys(&mut self.blows);
+        renumbered.keys(&mut self.slots);
+        self.index.clear();
+        for (slot, (entity, _)) in (0..).zip(&self.slots) {
+            self.index.insert(*entity, slot);
+        }
     }
 
     /// The blows that a figure still shows.

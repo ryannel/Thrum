@@ -9,9 +9,11 @@ use crate::{
     Data, Error, Loaded, PerPlayer, Player, Players, Resource, Result, SaveStatus, SaveType, Slot,
     names::type_name,
     runtime::{State, Value, ValueRef},
-    save::{Backend, SlotBytes},
+    save::{Aside, Backend, SlotBytes},
 };
 
+#[cfg(feature = "dev")]
+mod gone_back;
 #[cfg(feature = "multiplayer")]
 pub(crate) mod profile;
 #[cfg(test)]
@@ -203,6 +205,8 @@ pub(crate) struct Storage {
     looked_at: BTreeSet<&'static str>,
     /// What to say, each once, of player files that could not be read or written.
     pub(super) notices: Vec<String>,
+    #[cfg(feature = "dev")]
+    gone_back: gone_back::GoneBack,
 }
 
 struct Undo {
@@ -330,9 +334,11 @@ impl Setup {
 
 /// Have the slot's contents kept when it is next written, and word the notice of it.
 fn unreadable(backend: &Backend, slot: Slot, why: &str) -> String {
-    let kept = backend.keep_aside(slot).map_or_else(String::new, |name| {
-        format!(" It is kept as {name} when the game next saves that slot.")
-    });
+    let kept = backend
+        .keep_aside(slot, Aside::Unreadable)
+        .map_or_else(String::new, |name| {
+            format!(" It is kept as {name} when the game next saves that slot.")
+        });
     format!(
         "T0314: save slot \"{}\": this game cannot read what it holds, so play goes on without it: {why}.{kept}",
         slot.name()
@@ -372,6 +378,7 @@ impl Storage {
             self.write_ticks.entry(slot).or_insert(tick);
         }
         self.notices.append(&mut from.notices);
+        self.gone_back.follow(&mut from.gone_back);
     }
 
     /// Before a slot's first write, look at what it holds. `read` says why this game cannot use it.
@@ -423,6 +430,8 @@ impl Storage {
         }
         let result = bytes.and_then(|bytes| {
             slot.check()?;
+            #[cfg(feature = "dev")]
+            self.keep_what_came_later(slot);
             self.backend.write(slot, &bytes);
             Ok(bytes)
         });
@@ -523,23 +532,13 @@ impl Storage {
             return;
         }
         self.poll();
+        #[cfg(feature = "dev")]
+        self.play_on();
         for index in 0..self.persisted.len() {
+            let Some(value) = self.unsaved(index, state, game, local) else {
+                continue;
+            };
             let entry = &self.persisted[index];
-            let player = match entry.owner {
-                Owner::Game if game => Player::FIRST,
-                Owner::Player if let Some(player) = local => player,
-                _ => continue,
-            };
-            let Some(value) = (entry.confirmed)(state, player) else {
-                continue;
-            };
-            if !self.again.contains(&index)
-                && self.observed[index]
-                    .as_ref()
-                    .is_some_and(|last| value.equals(last.as_ref()))
-            {
-                continue;
-            }
             let failed = self.status.get(entry.slot.name()).cloned();
             let slot = entry.slot;
             if self.write(slot, (entry.encode)(value), tick) {
@@ -569,10 +568,33 @@ impl Storage {
         self.undo.clear();
     }
 
-    /// Whether the game keeps something by itself as it is played.
+    /// The value that a slot has yet to be given of this world, for a game's own slot or a player's.
+    fn unsaved<'a>(
+        &self,
+        index: usize,
+        state: &'a State,
+        game: bool,
+        local: Option<Player>,
+    ) -> Option<&'a dyn Value> {
+        let entry = &self.persisted[index];
+        let player = match entry.owner {
+            Owner::Game if game => Player::FIRST,
+            Owner::Player => local?,
+            Owner::Game => return None,
+        };
+        let value = (entry.confirmed)(state, player)?;
+        let last = self.observed[index].as_ref();
+        let known = last.is_some_and(|last| value.equals(last.as_ref()));
+        (self.again.contains(&index) || !known).then_some(value)
+    }
+
+    /// Whether this world of a match has progress of a guest's own that is not in its slot yet.
     #[cfg(feature = "multiplayer")]
-    pub(super) const fn keeps_progress(&self) -> bool {
-        !self.persisted.is_empty()
+    pub(super) fn has_new_progress(&mut self, state: &State, local: Option<Player>) -> bool {
+        self.poll();
+        !matches!(self.backend, Backend::Replay)
+            && (0..self.persisted.len())
+                .any(|index| self.unsaved(index, state, false, local).is_some())
     }
 
     pub(super) fn check_rewind(&self) -> Result {
@@ -601,10 +623,15 @@ impl Storage {
                 self.status.remove(undo.slot.name());
             }
         }
+        self.observe(state);
+        Ok(())
+    }
+
+    /// Take the progress in this world for what the slots were last given, so that only a change is written.
+    fn observe(&mut self, state: &State) {
         for (entry, last) in self.persisted.iter().zip(&mut self.observed) {
             *last = (entry.confirmed)(state, Player::FIRST).map(Value::copy_box);
         }
-        Ok(())
     }
 }
 
@@ -1126,7 +1153,24 @@ impl TestGame {
         }
     }
 
+    /// Write what the tick that was just made saved, unless that tick was made before.
+    pub(super) fn settle_saves(&mut self, requests: Vec<SaveRequest>) {
+        let tick = self.runtime.tick();
+        #[cfg(feature = "dev")]
+        if self.went_as_it_did() {
+            self.storage.poll();
+            return self.storage.go_over(&self.authority.state, tick);
+        }
+        self.save_committed_requests(requests);
+        let oldest = self.history.oldest_tick();
+        self.storage.confirmed(&self.authority.state, tick, oldest);
+    }
+
     pub(super) fn save_committed_requests(&mut self, requests: Vec<SaveRequest>) {
+        #[cfg(feature = "dev")]
+        if self.stands_in_the_past() {
+            return;
+        }
         if self.storage.is_replay() {
             return;
         }

@@ -28,6 +28,7 @@ mod launch;
 mod listen;
 mod mcp;
 mod metadata;
+mod own;
 mod playtest;
 mod pointed;
 mod reach;
@@ -230,9 +231,12 @@ pub fn entry_with_table(
             &format!("thrum {} ({})", source::VERSION, source::REVISION),
             json,
         ),
-        Action::New { folder, template } => template::create(&folder, &template)
-            .map_err(Into::into)
-            .and_then(|()| made(&folder, &template, environment, json, stdout)),
+        Action::New { folder, template } => {
+            let name = template.as_deref().unwrap_or(template::NAMES[0]);
+            template::create(&folder, name)
+                .map_err(Into::into)
+                .and_then(|()| made(&folder, name, template.is_some(), environment, json, stdout))
+        }
         Action::Tools => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| tools_page::open_running(&directory, &environment.browser))
@@ -281,9 +285,14 @@ pub fn entry_with_table(
                     answer(stdout, &document, &text, json)
                 })
         }
-        Action::Inspect(path) => std::env::current_dir()
+        Action::Inspect(path, ask) => std::env::current_dir()
             .map_err(Into::into)
-            .and_then(|directory| inspect::run_cli(&directory, path.as_deref(), json, stdout))
+            .and_then(|directory| match &path {
+                Some(path) if ask != inspect::pose::Ask::default() => {
+                    inspect::run_pose(&directory, path, &ask, json, stdout)
+                }
+                _ => inspect::run_cli(&directory, path.as_deref(), json, stdout),
+            })
             .map(|()| ExitCode::SUCCESS),
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)
@@ -354,10 +363,12 @@ pub fn entry_with_table(
     }
 }
 
-/// Finish a new game, with its first picture where the engine arrives compiled.
+/// Finish a new game, with its first picture where the engine arrives compiled. `chosen` is false
+/// for somebody who named no template.
 fn made(
     folder: &Path,
     template: &str,
+    chosen: bool,
     environment: &ProcessEnvironment,
     json: bool,
     stdout: &mut dyn Write,
@@ -366,20 +377,31 @@ fn made(
         "success": true, "folder": folder, "template": template,
         "next": ["thrum check", "thrum run"],
     });
-    let mut text = String::new();
+    if let Some(about) = template::about(template) {
+        made["about"] = json!(about);
+    }
+    let shown = folder.display();
+    let mut text = format!("{shown} is made. Play it with: cd {shown} && thrum run");
     let picture = get::first_picture(folder, environment).map_err(|why| {
         let folder = folder.display();
         format!("{folder} is made, and its first picture is not drawn yet: {why}\nThe next command in it tries again")
     })?;
     if let Some(picture) = picture {
         made["picture"] = json!(picture);
-        let folder = folder.display();
         text = format!(
-            "{folder} is made, and {folder}/target/first.png shows it. Play it with: cd {folder} && thrum run"
+            "{shown} is made, and {shown}/target/first.png shows it. Play it with: cd {shown} && thrum run"
         );
     } else {
         // A help for an editor, and nothing the game needs.
         let _unwritten = editor::describe_new(folder, environment);
+    }
+    if !chosen {
+        // Whoever named no template may not know that there are others, or that this one is 2D.
+        text = format!(
+            "{text}\n\nIt starts from the {template} template. For another start, delete it and run: thrum new {shown} --template <name>\n{}",
+            template::list()
+        );
+        made["templates"] = json!(template::NAMES);
     }
     answer(stdout, &made, &text, json)
 }

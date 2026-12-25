@@ -311,6 +311,14 @@ impl Place<'_> {
 }
 
 impl Walls {
+    #[cfg(feature = "multiplayer")]
+    pub(super) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        renumbered.keys(&mut self.loops);
+    }
+
     /// Begin a picture's lines.
     pub(super) const fn begin(&mut self) {
         self.pictures += 1;

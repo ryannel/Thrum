@@ -1,4 +1,5 @@
 pub(crate) mod family;
+mod newborn;
 
 use std::{
     any::{Any, TypeId},
@@ -21,9 +22,20 @@ use crate::{
 /// fn remember(entity: Entity) -> Option<Entity> { Some(entity) }
 /// ```
 #[derive(Data, Copy, Eq, Hash, PartialOrd, Ord)]
+#[data(codec = Self)]
 pub struct Entity(pub(crate) u128);
 
 impl Entity {
+    /// Write its number, or what a writer that goes by who and what calls it.
+    fn write_fields(&self, writer: &mut DataWriter<'_, '_>) {
+        let who = writer.who;
+        who.map_or(self.0, |who| who(*self)).write(writer);
+    }
+
+    fn read_fields(reader: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
+        Ok(Self(reader.field("0")?))
+    }
+
     pub(crate) fn stable(self) -> StableId {
         StableId(self.0)
     }
@@ -36,7 +48,7 @@ use thrum_core::{
 
 use crate::{
     Component, Error, Part, Result, Transform2d, Transform3d,
-    data::{Stored, WritableComponent},
+    data::{DataReader, DataWriter, InvalidData, Stored, WritableComponent},
     prefab::{
         Catalog, Pose, Prepared, SpawnPatches,
         staging::{SpawnPatch, Staging},
@@ -88,13 +100,22 @@ impl SpawnValue for () {
     fn fields(&self, _: &mut dyn FnMut(&dyn crate::prefab::Field)) {}
 }
 
+/// Give an entity that is being born a component. One that nothing in the game reads has no column to
+/// lie in, and [`Changes::check`] has told the maker of it.
+fn add<T: Data>(writer: &mut EntityWriter<'_>, value: T) -> Written {
+    match writer.add(Stored(value)) {
+        Ok(_) | Err(RegisteredWorldError::UnregisteredComponent) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 macro_rules! bundle {
     ($(($($ty:ident $index:tt),+)),+ $(,)?) => {$(
         impl<$($ty: WritableComponent),+> Spawn for ($($ty,)+) {}
         impl<$($ty: WritableComponent),+> SpawnValue for ($($ty,)+) {
             fn as_any_mut(&mut self) -> &mut dyn Any { self }
             fn fill(&self, writer: &mut EntityWriter<'_>) -> core::result::Result<(), RegisteredWorldError> {
-                $(writer.add(Stored(self.$index.clone()))?;)+
+                $(add(writer, self.$index.clone())?;)+
                 Ok(())
             }
             fn columns(&self, expect: &mut dyn FnMut(Column)) {
@@ -308,6 +329,8 @@ pub struct Changes {
     family: family::FamilyRows,
     family_edits: Vec<FamilyEdit>,
     has_moves: bool,
+    /// Where the spawns stand, as far as the rule has asked.
+    places: newborn::Places,
     family_retired: Vec<Entity>,
     error: Option<Error>,
     pub(crate) prefabs: Arc<Catalog>,
@@ -381,6 +404,7 @@ impl Changes {
         self.skip_glyphs.clear();
         self.level_order = None;
         self.has_moves = false;
+        self.places.clear();
         self.family_retired.clear();
         self.error = None;
         self.staged_spawns = false;
@@ -719,14 +743,14 @@ impl Changes {
         rule: &str,
         state: &crate::runtime::State,
     ) -> Result {
-        let mut unknown = None;
+        let mut unknown: Vec<&'static str> = Vec::new();
         let [mut walks, mut hangs] = [false; 2];
         let mut check = |column: Column| {
             hangs |= column.type_id == TypeId::of::<crate::Door3d>();
             walks |= column.type_id == TypeId::of::<crate::Walker3d>()
                 || column.type_id == TypeId::of::<crate::Senses3d>();
             if !columns.iter().any(|known| known.key == column.key) {
-                unknown.get_or_insert(column.name);
+                unknown.push(column.name);
             }
         };
         for (_, value) in &self.spawns {
@@ -735,8 +759,10 @@ impl Changes {
         for (_, change) in &self.sets {
             check(change.column());
         }
-        if let Some(name) = unknown {
-            return Err(crate::rule::access::unregistered(rule, name));
+        if !unknown.is_empty() {
+            crate::rule::access::leave_out(rule, unknown)?;
+            let known = |column: Column| columns.iter().any(|known| known.key == column.key);
+            self.sets.retain(|(_, change)| known(change.column()));
         }
         if walks
             && state
@@ -875,6 +901,14 @@ impl Changes {
             }
         }
         for (entity, value) in self.spawns.drain(..) {
+            #[cfg(feature = "multiplayer")]
+            let value = {
+                let mut value = value;
+                if let Some(newborns) = &mut candidate.newborns {
+                    newborns.push(entity, value.kind());
+                }
+                value
+            };
             candidate.spawned_entities.push(entity);
             candidate.changed_entities.push(entity);
             spawn_edit(permit, edits, candidate, entity.stable(), value);
@@ -979,7 +1013,7 @@ impl<T: Data> QueuedComponent for ComponentChange<T> {
     }
     fn fill(&self, writer: &mut EntityWriter<'_>) -> Written {
         if let Some(Stored(value)) = &self.0 {
-            writer.add(Stored(value.clone()))?;
+            add(writer, value.clone())?;
         }
         Ok(())
     }
@@ -1151,6 +1185,16 @@ pub(crate) struct Birth {
 }
 
 impl Birth {
+    /// What it is, for telling it from what else its rule makes.
+    #[cfg(feature = "multiplayer")]
+    fn kind(&mut self) -> crate::game::multiplayer::prediction::births::Kind {
+        use crate::game::multiplayer::prediction::births::Kind;
+        match &mut self.value {
+            BirthValue::Tuple(value) => Kind::Bundle((*value.as_any_mut()).type_id()),
+            BirthValue::Prefab(value) => Kind::Prefab(value.as_ref().map(|value| value.key())),
+        }
+    }
+
     fn tuple(value: Box<dyn SpawnValue>) -> Self {
         Self {
             value: BirthValue::Tuple(value),
@@ -1597,7 +1641,8 @@ impl Entities<'_> {
         self.0.family.tree.child_iter(parent)
     }
 
-    /// Find a named child, or refuse the tick when the part is missing.
+    /// Find a named child, of something spawned in this rule too, or refuse the tick when the part
+    /// is missing.
     ///
     /// # Panics
     /// Only if the rule's request lock is poisoned.
@@ -1606,25 +1651,33 @@ impl Entities<'_> {
     /// fn socket(entities: Entities, parent: Entity) -> Entity { entities.part(parent, Part::new("back")) }
     /// ```
     pub fn part(&self, parent: Entity, part: Part) -> Entity {
-        self.0.family.part(parent, part)
+        self.0
+            .newborn_part(parent, part)
+            .unwrap_or_else(|| self.0.family.part(parent, part))
     }
 
-    /// Read an entity's composed 2D transform.
+    /// An entity's composed 2D transform: as the rule began, and for one that this rule spawned, as it
+    /// is asked for so far.
     /// ```
     /// use thrum::prelude::*;
     /// fn place(entities: Entities, entity: Entity) -> Vec2 { entities.world2d(entity).position }
     /// ```
     pub fn world2d(&self, entity: Entity) -> Transform2d {
-        self.1.world2d(&self.0.family, entity)
+        self.0.place_of(&self.0.places.two, entity, &|entity| {
+            self.1.world2d(&self.0.family, entity)
+        })
     }
 
-    /// Read an entity's composed 3D transform.
+    /// An entity's composed 3D transform: as the rule began, and for one that this rule spawned, as it
+    /// is asked for so far.
     /// ```
     /// use thrum::prelude::*;
     /// fn place(entities: Entities, entity: Entity) -> Vec3 { entities.world3d(entity).position }
     /// ```
     pub fn world3d(&self, entity: Entity) -> Transform3d {
-        self.1.world3d(&self.0.family, entity)
+        self.0.place_of(&self.0.places.three, entity, &|entity| {
+            self.1.world3d(&self.0.family, entity)
+        })
     }
 
     /// Choose the parent and placement of an attachment.
@@ -1674,6 +1727,30 @@ impl Entities<'_> {
 }
 
 impl Changes {
+    /// Where an entity stands, with what this rule asked for the ones it spawned.
+    fn place_of<T: Transform>(
+        &self,
+        places: &Mutex<newborn::Births<T>>,
+        entity: Entity,
+        before: &dyn Fn(Entity) -> T,
+    ) -> T {
+        let mut places = places.lock().expect("places of a rule's spawns");
+        places.world(self, entity, before)
+    }
+
+    /// The part of something that this rule spawned.
+    fn newborn_part(&self, parent: Entity, part: Part) -> Option<Entity> {
+        self.birth_index(parent)?;
+        self.family_edits.iter().rev().find_map(|edit| match *edit {
+            FamilyEdit::Move(child, Some(above), _, Some(named))
+                if (above, named) == (parent, part) =>
+            {
+                Some(child)
+            }
+            _ => None,
+        })
+    }
+
     fn set_disabled(&mut self, entity: Entity, disabled: bool) -> bool {
         let current = self
             .family_edits

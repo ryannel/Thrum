@@ -242,12 +242,12 @@ impl Sound {
     /// level at any distance.
     ///
     /// ```
-    /// let _near = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).radius(14.0);
+    /// let _near = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).radius(14);
     /// ```
     #[must_use]
-    pub const fn radius(mut self, radius: f32) -> Self {
+    pub fn radius(mut self, radius: impl Into<Num>) -> Self {
         // The world keeps finite numbers only.
-        self.radius = Some(num(radius.min(f32::MAX)));
+        self.radius = Some(num(radius.into().float().min(f32::MAX)));
         self
     }
 
@@ -257,8 +257,8 @@ impl Sound {
     /// let _soft = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).volume(0.3);
     /// ```
     #[must_use]
-    pub const fn volume(mut self, volume: f32) -> Self {
-        self.volume = num(volume);
+    pub fn volume(mut self, volume: impl Into<Num>) -> Self {
+        self.volume = volume.into();
         self
     }
 
@@ -268,8 +268,8 @@ impl Sound {
     /// let _low = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).pitch(0.8);
     /// ```
     #[must_use]
-    pub const fn pitch(mut self, pitch: f32) -> Self {
-        self.pitch = num(pitch);
+    pub fn pitch(mut self, pitch: impl Into<Num>) -> Self {
+        self.pitch = pitch.into();
         self
     }
 
@@ -1030,6 +1030,18 @@ impl Speaker {
         )]
         let fraction = (z >> 40) as f32 / (1_u64 << 24) as f32;
         fraction
+    }
+
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn renumber(
+        &mut self,
+        renumbered: &crate::game::multiplayer::prediction::births::Renumbered,
+    ) {
+        self.walls.renumber(renumbered);
+        #[cfg(feature = "sound")]
+        if let Some(output) = &mut self.output {
+            output.renumber(renumbered);
+        }
     }
 
     /// Start a picture: what was shown for the last one is forgotten.

@@ -13,6 +13,7 @@ use crate::{
     Result,
     args::{GameCommand, Mode},
     fs::{self, File, Run as _},
+    own::{self, held},
     source, stages,
 };
 
@@ -113,18 +114,10 @@ fn compile_in(folder: &Path, told: &str) -> Result<()> {
     put(&folder.join("src/told.rs"), text.as_bytes())
 }
 
-/// Holds a folder for itself until it is dropped.
-fn hold(folder: &Path) -> Result<File> {
-    fs::create_dir_all(folder)?;
-    let lock = fs::create(folder.join("lock"))?;
-    lock.lock()?;
-    Ok(lock)
-}
-
 /// The program that draws sheets, built if it is not there.
-pub(super) fn program(here: &Here<'_>) -> Result<PathBuf> {
+pub(super) fn program(here: &Here<'_>) -> Result<own::Program> {
     let home = home(here)?;
-    let _held = hold(&home)?;
+    let _held = held(&home, "lock")?;
     let folder = home.join(PACKAGE);
     // One empty picture, so that the program names no model when its rules are checked.
     write_game(&folder, "panel 0 1 5 0 0 0 40 45 0 0 0\n")?;
@@ -231,7 +224,7 @@ impl Model {
     ) -> Result<T> {
         let program = stages::time("viewer_ms", || program(here))?;
         let folder = self.folder(here, "models")?;
-        let _held = hold(&folder)?;
+        let _held = held(&folder, "lock")?;
         let assets = folder.join("assets");
         self.copy_to(&assets, own)?;
         stages::time("model_cook_ms", || {
@@ -246,13 +239,11 @@ impl Model {
         fs::write(folder.join("plan.json"), plan.to_string())?;
         // The program finds what was cooked beside itself.
         let linked = folder.join(format!("view{}", std::env::consts::EXE_SUFFIX));
-        if !is_same_file(&program, &linked) {
-            if linked.exists() {
-                fs::remove_file(&linked)?;
-            }
-            if fs::hard_link(&program, &linked).is_err() {
-                fs::copy(&program, &linked)?;
-            }
+        if linked.exists() {
+            fs::remove_file(&linked)?;
+        }
+        if fs::hard_link(&*program, &linked).is_err() {
+            fs::copy(&*program, &linked)?;
         }
         let film = folder.join("film");
         let mut command = Command::new(&linked);

@@ -92,7 +92,7 @@ pub(crate) const CODES: [(&str, &str); 27] = [
     ),
     (
         "unknown-name",
-        "`docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest.",
+        "`docs`, `describe` or `catalog` has nothing by that name, or the model plays no such clip. `nearest` lists the closest, and `left_out` the clips that the file has and Thrum does not play.",
     ),
     (
         "no-game",
@@ -149,7 +149,7 @@ pub(crate) const CODES: [(&str, &str); 27] = [
     ),
     (
         "unsupported-format",
-        "The cooker does not read that kind of file. The reply lists the kinds it reads.",
+        "The cooker does not read that kind of file, or a pose was asked of one that is no model. The reply lists the kinds that fit.",
     ),
     (
         "missing-inputs",
@@ -208,6 +208,11 @@ impl Refusal {
         }
         self.ending = Ending::CommandLine;
         self
+    }
+
+    /// Whether this is the refusal with `code`.
+    pub(crate) fn is(&self, code: &str) -> bool {
+        self.code == code
     }
 
     pub(crate) fn with(mut self, field: &str, value: impl Into<Value>) -> Self {
