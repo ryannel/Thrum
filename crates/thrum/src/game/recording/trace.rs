@@ -200,20 +200,41 @@ fn after_tick(game: &mut TestGame, admitted: &TickInputs) {
 impl Prepared {
     /// Commit the tick and explain it. The replay stops there, and can go on.
     pub(in crate::game) fn finish(mut self, game: &mut TestGame) -> Result<(Value, Stopped)> {
-        let report = self.screen.target(
-            game,
-            &mut self.input,
-            (self.expected, self.tool_hold),
-            &self.events[self.split..],
-            self.probe.as_deref(),
-            &self.before,
-        )?;
+        let (report, said) = crate::fault::said::kept(|| {
+            self.screen.target(
+                game,
+                &mut self.input,
+                (self.expected, self.tool_hold),
+                &self.events[self.split..],
+                self.probe.as_deref(),
+                &self.before,
+            )
+        });
+        let mut report = report?;
+        if !said.is_empty() {
+            report["log"] = json!(said);
+        }
         let rest = self.probe.is_none().then_some((self.input, self.rest));
         let screen = self.screen;
         Ok((report, Stopped { screen, rest }))
     }
 
+    /// Bring the replay to the tick before this one. It says again what was said before, to nobody.
     pub(in crate::game) fn new(
+        game: &mut TestGame,
+        replay: Playback,
+        screen: Screen,
+        tick: u64,
+        input: Option<&str>,
+        progress: &mut dyn FnMut(u64),
+        digests: Option<&mut Vec<Value>>,
+    ) -> Result<Self> {
+        crate::fault::said::quietly(|| {
+            Self::reach(game, replay, screen, tick, input, progress, digests)
+        })
+    }
+
+    fn reach(
         game: &mut TestGame,
         mut replay: Playback,
         mut screen: Screen,

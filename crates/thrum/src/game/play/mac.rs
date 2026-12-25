@@ -91,6 +91,10 @@ pub(super) fn launch(game: Game) -> Result {
 /// Check a game for the tool that built it, before it opens anything, or play it.
 fn check_or_launch(game: Game, options: LaunchOptions) -> Result {
     #[cfg(feature = "dev")]
+    if let Some(folder) = &options.keep {
+        super::super::recording::kept::keep_in(folder)?;
+    }
+    #[cfg(feature = "dev")]
     if let Some(pass) = &options.check_candidate {
         game.verify_dev_rules(pass)?;
         return game.checked_start().map(drop);
@@ -135,6 +139,29 @@ fn recorded(mut game: Game, options: &mut LaunchOptions) -> Result<crate::TestGa
     }
     match options.replay.clone() {
         Some(replay) => game.open_recording(crate::Recording::read(replay)?),
+        None => game.test(),
+    }
+}
+
+/// Start a game for one machine: a recording, a scene, or where the program before this one ended.
+fn play_alone(game: Game, options: &mut LaunchOptions, for_tool: bool) -> Result<crate::TestGame> {
+    if options.has_recording() {
+        return recorded(game, options);
+    }
+    #[cfg(feature = "dev")]
+    let game = match game.go_on()? {
+        Ok(game) => return Ok(game),
+        Err(game) => game,
+    };
+    if for_tool {
+        let resume = options
+            .entry_input
+            .as_ref()
+            .and_then(|path| super::scene_entry::read(path.as_os_str()));
+        return game.start_for_tool(options.scene.as_deref(), resume);
+    }
+    match options.scene.take() {
+        Some(scene) => game.start_authored(&scene),
         None => game.test(),
     }
 }
@@ -202,18 +229,8 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         start_match(game, true)?
     } else if live_local == Some(false) {
         game.test()?
-    } else if options.has_recording() {
-        recorded(game, &mut options)?
-    } else if output.is_some() {
-        let resume = options
-            .entry_input
-            .as_ref()
-            .and_then(|path| super::scene_entry::read(path.as_os_str()));
-        game.start_for_tool(options.scene.as_deref(), resume)?
-    } else if let Some(scene) = options.scene.take() {
-        game.start_authored(&scene)?
     } else {
-        game.test()?
+        play_alone(game, &mut options, output.is_some())?
     };
     if let Some(tick) = options.replay_start {
         if game.playback.is_none() {
@@ -256,6 +273,7 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
             && live_local.is_none()
             && !game.replay_finished
             && !game.is_carrying()
+            && !game.is_stopped()
         {
             game.screen.tool_hold = Some(false);
             game.pause();
@@ -452,6 +470,8 @@ struct LaunchOptions {
     dev_paused: bool,
     #[cfg(feature = "dev")]
     dev_offscreen: bool,
+    #[cfg(feature = "dev")]
+    keep: Option<std::path::PathBuf>,
     /// A recording to play as a turn of this game, whatever its rules are.
     #[cfg(feature = "dev")]
     turn: Option<std::path::PathBuf>,
@@ -578,6 +598,8 @@ impl LaunchOptions {
                 )?;
                 options.dev_link = Some(address);
             }
+            #[cfg(feature = "dev")]
+            "--thrum-keep" => options.keep = Some(value.into()),
             "--thrum-record" => options.record = Some(value.into()),
             #[cfg(feature = "dev")]
             "--thrum-trace-content" => options.trace_content = Some(value.into()),

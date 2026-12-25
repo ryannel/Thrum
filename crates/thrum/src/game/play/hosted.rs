@@ -35,6 +35,7 @@ use crate::{
 
 mod cloud_sea;
 pub(in crate::game) mod drawn3d;
+mod faults;
 mod flat;
 mod keys;
 mod lands;
@@ -233,6 +234,8 @@ impl Hosted {
     ) -> crate::Result<Self> {
         #[cfg(feature = "multiplayer")]
         let game = RunningGame::Solo(Box::new(game));
+        #[cfg(feature = "dev")]
+        crate::fault::said::often();
         Self::with_game(game, assets, cooked)
     }
 
@@ -1098,7 +1101,15 @@ impl TestGame {
         if self.carry_waits() {
             return true;
         }
-        self.frozen_trace() || self.authority.state.paused()
+        self.frozen_trace() || self.authority.state.paused() || self.waits()
+    }
+
+    /// Whether the game waits at a failure of its own code.
+    fn waits(&self) -> bool {
+        #[cfg(feature = "dev")]
+        return self.is_stopped();
+        #[cfg(not(feature = "dev"))]
+        false
     }
 }
 
@@ -1584,8 +1595,10 @@ impl FrameWorld for World {
                     if game.match_screen.is_some() {
                         continue;
                     }
-                    game.rewind(ticks)
-                        .map_err(|error| FrameError::World(error.to_string()))?;
+                    #[cfg(feature = "dev")]
+                    game.try_again();
+                    let rewound = game.rewind(ticks);
+                    faults::go_on(game, rewound)?;
                 }
             }
         }
@@ -1626,8 +1639,8 @@ impl FrameWorld for World {
             }
             #[cfg(not(feature = "ui"))]
             game.work_hands(&mut crate::game::dev::hands::Bare, now);
-            game.keep_tool_hold()
-                .map_err(|error| FrameError::World(error.to_string()))?;
+            let held = game.keep_tool_hold();
+            faults::go_on(game, held)?;
             #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
             {
                 let mut mail = frames.costs.lock().expect("frame costs");
@@ -1641,8 +1654,7 @@ impl FrameWorld for World {
                 }
                 let armed = mail.armed_picture;
                 drop(mail);
-                game.run_picture_steps(armed)
-                    .map_err(|error| FrameError::World(error.to_string()))?;
+                faults::step_for_picture(game, armed);
             }
             let active = game
                 .dev_link
@@ -1707,7 +1719,8 @@ impl FrameWorld for World {
         {
             sync_clock_pause(&mut self.clock, paused, now)?;
         }
-        self.held = opens_now;
+        // One that waits for a correction looks again too, whenever its maker made one.
+        self.held = opens_now || game.waits();
         #[cfg(feature = "dev")]
         let tool_steps = game.hands_step() || game.carry_waits();
         #[cfg(not(feature = "dev"))]
@@ -1715,16 +1728,14 @@ impl FrameWorld for World {
         let request = !game.inputs.pause.is_empty();
         let mut completed = 0;
         let mut queued = 0;
-        if opens_now {
+        if self.held {
             // The next opportunity looks again.
         } else if game.playback.is_some() {
             let report = self
                 .clock
                 .advance(now, u32::MAX, || game.replay_commit())
                 .map_err(|error| FrameError::World(error.to_string()))?;
-            if let Some(error) = report.step_error {
-                return Err(FrameError::World(error.to_string()));
-            }
+            faults::go_on(game, report.step_error.map_or(Ok(()), Err))?;
             completed = report.completed;
             queued = report.queued;
         } else if !game.replay_finished
@@ -1732,21 +1743,18 @@ impl FrameWorld for World {
             && !tool_steps
             && (request || (paused && game.screen_waits()))
         {
-            game.step()
-                .map_err(|error| FrameError::World(error.to_string()))?;
+            let stepped = game.step();
             #[cfg(feature = "dev")]
-            game.keep_tool_hold()
-                .map_err(|error| FrameError::World(error.to_string()))?;
-            completed = 1;
+            let stepped = stepped.and_then(|()| game.keep_tool_hold());
+            completed = u32::from(stepped.is_ok());
+            faults::go_on(game, stepped)?;
             sync_clock_pause(&mut self.clock, game.authority.state.paused(), now)?;
         } else if !paused && !game.replay_finished {
             let report = self
                 .clock
                 .advance(now, u32::MAX, || game.step())
                 .map_err(|error| FrameError::World(error.to_string()))?;
-            if let Some(error) = report.step_error {
-                return Err(FrameError::World(error.to_string()));
-            }
+            faults::go_on(game, report.step_error.map_or(Ok(()), Err))?;
             completed = report.completed;
             queued = report.queued;
             if report.state == ClockState::Overloaded {

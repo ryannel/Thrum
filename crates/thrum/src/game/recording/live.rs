@@ -30,6 +30,8 @@ pub(in crate::game) struct Live {
     observations: usize,
     transfer: Option<(u64, String)>,
     mark: Option<Mark>,
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(super) kept: Option<super::kept::Kept>,
 }
 
 struct Mark {
@@ -189,6 +191,11 @@ impl TestGame {
         }
         live.observations = observations;
         live.transfer = None;
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        {
+            live.kept = None;
+            self.keep_run();
+        }
         if self.committed_tick() != tick || self.digest() != digest {
             return Err(Error::invalid(
                 "rewind",
@@ -205,6 +212,8 @@ impl TestGame {
             self.start_recording()?;
         }
         self.trace_live = Some(Box::default());
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        self.keep_run();
         Ok(())
     }
 

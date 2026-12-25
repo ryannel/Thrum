@@ -318,6 +318,12 @@ impl Interface {
         self.draft_pause = false;
     }
 
+    /// The function that described a part of a menu ended early.
+    #[cfg(feature = "dev")]
+    pub(crate) fn leave_part(&mut self) {
+        self.within = None;
+    }
+
     /// The game's menu stands alone. What the scene says beside it waits until it is closed.
     pub(crate) fn settle(&mut self) {
         if self.draft.iter().any(|group| group.menu) {

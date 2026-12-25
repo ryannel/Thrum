@@ -16,7 +16,7 @@ const GONE: usize = 4096;
 
 /// The line that made something, where a `dev` build knows it.
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Made(#[cfg(feature = "dev")] Option<&'static Location<'static>>);
+pub struct Made(#[cfg(feature = "dev")] Option<&'static Location<'static>>);
 
 impl PartialEq for Made {
     fn eq(&self, _: &Self) -> bool {
@@ -60,8 +60,7 @@ impl Made {
     /// The game's own file and line, or nothing for what the SDK itself made.
     pub(crate) fn line(self) -> Option<(&'static str, u32)> {
         let caller = self.0?;
-        let own = file!().trim_end_matches("made.rs");
-        (cfg!(test) || !caller.file().starts_with(own)).then(|| (caller.file(), caller.line()))
+        is_the_games(caller).then(|| (caller.file(), caller.line()))
     }
 
     #[cfg(feature = "play")]
@@ -69,6 +68,39 @@ impl Made {
         let (file, line) = self.line()?;
         Some(serde_json::json!({"file": file, "line": line}))
     }
+}
+
+impl Made {
+    /// The game's own file, line and column, for a message.
+    pub(crate) fn written(self) -> Option<String> {
+        #[cfg(feature = "dev")]
+        return self
+            .0
+            .filter(|caller| is_the_games(caller))
+            .map(ToString::to_string);
+        #[cfg(not(feature = "dev"))]
+        None
+    }
+}
+
+/// Whether this line is the game's own, and not one of the engine, the standard library or a package.
+#[cfg(feature = "dev")]
+pub(crate) fn is_the_games(place: &Location<'_>) -> bool {
+    // The engine's packages lie side by side, and each is named after it.
+    let own = file!().trim_end_matches("thrum/src/made.rs");
+    let engine = place
+        .file()
+        .strip_prefix(own)
+        .is_some_and(|file| file.starts_with("thrum") && !file.contains("/tests/"));
+    let borrowed = [
+        "/rustc/",
+        "/library/core/",
+        "/library/std/",
+        "/.cargo/registry/",
+    ]
+    .iter()
+    .any(|other| place.file().contains(other));
+    !borrowed && (cfg!(test) || !engine)
 }
 
 /// The line that spawned each entity.

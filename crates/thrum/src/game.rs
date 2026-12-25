@@ -39,8 +39,13 @@ mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
+#[cfg(all(feature = "dev", feature = "play"))]
+pub(crate) use dev::stopped::refusal;
 #[cfg(feature = "dev")]
-pub(crate) use dev::hands::{Hand, Hands};
+pub(crate) use dev::{
+    hands::{Hand, Hands},
+    stopped::Stopped,
+};
 mod idle;
 mod input;
 mod models;
@@ -1748,6 +1753,8 @@ impl TestGame {
         }
         stepped.map_err(history_error)?;
         #[cfg(feature = "dev")]
+        self.worked();
+        #[cfg(feature = "dev")]
         if samples_dev_actions {
             self.count_dev_action_tick();
             #[cfg(feature = "play")]
@@ -2135,9 +2142,8 @@ impl TestGame {
                 "cannot rewind a live recording",
             ));
         }
-        self.history
-            .rewind(&mut self.runtime, &mut self.authority, ticks)
-            .map_err(history_error)?;
+        let back = || (self.history).rewind(&mut self.runtime, &mut self.authority, ticks);
+        crate::fault::quietly(back).map_err(history_error)?;
         let tick = self.runtime.tick();
         if let Some(recording) = &mut self.recording {
             if recording.first_tick() > tick {

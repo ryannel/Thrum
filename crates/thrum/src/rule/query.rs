@@ -6,6 +6,8 @@ use thrum_core::{
     sim::{ColumnRead, Executor, PublicationPage, RuleColumn, WorldRead},
 };
 
+#[cfg(feature = "dev")]
+use crate::fault;
 use crate::{
     Component, Entity, Error, Pose2d, Pose3d, Result, Transform2d, Transform3d,
     data::{FrameComponent, Stored, WritableComponent},
@@ -78,9 +80,7 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     /// fn total(health: Query<&Health>) -> u32 { health.iter().map(|health| health.0).sum() }
     /// ```
     pub fn iter(&self) -> impl ExactSizeIterator<Item = D::Read<'_>> {
-        self.rows
-            .iter()
-            .map(|row| D::read(&self.columns, row.entity, row.physical, &row.data))
+        self.into_iter()
     }
 
     /// Iterate through the matching rows with the access declared by this query.
@@ -92,7 +92,12 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     /// }
     /// ```
     pub fn iter_mut(&mut self) -> IterMut<'_, D> {
-        IterMut(self.rows.iter_mut(), &self.columns, PhantomData)
+        IterMut {
+            rows: self.rows.iter_mut(),
+            columns: &self.columns,
+            #[cfg(feature = "dev")]
+            hand: fault::hand(),
+        }
     }
 
     /// Access matching direct children in the order they were attached.
@@ -112,8 +117,12 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
         let rows = self.rows.as_mut_ptr();
         let child_rows = self.child_rows;
         let columns = &self.columns;
+        #[cfg(feature = "dev")]
+        let mut hand = fault::hand();
         self.tree.children(parent).iter().filter_map(move |&child| {
             let row = rows.wrapping_add(*child_rows.get(&child)?);
+            #[cfg(feature = "dev")]
+            hand.hold(Some(child));
             // SAFETY: The index was built from these rows. The parent's child
             // list is unique, so earlier items cannot borrow this row.
             let row = unsafe { &mut *row };
@@ -210,23 +219,35 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     /// ```
     pub fn par_each(&mut self, run: impl Fn(D::Item<'_>) + Send + Sync) {
         let columns = &self.columns;
+        #[cfg(feature = "dev")]
+        let run = {
+            let lent = fault::lend();
+            move |entity, item: D::Item<'_>| lent.on(entity, || run(item))
+        };
+        #[cfg(not(feature = "dev"))]
+        let run = |_: Entity, item: D::Item<'_>| run(item);
         if let Some(writes) = crate::space::path::writes() {
             self.executor.for_each_query_row(self.rows, |row| {
                 crate::space::path::scope(writes.clone(), || {
-                    run(D::item(columns, row.entity, row.physical, &mut row.data));
+                    let item = D::item(columns, row.entity, row.physical, &mut row.data);
+                    run(row.entity, item);
                 });
             });
         } else {
             self.executor.for_each_query_row(self.rows, |row| {
-                run(D::item(columns, row.entity, row.physical, &mut row.data));
+                let item = D::item(columns, row.entity, row.physical, &mut row.data);
+                run(row.entity, item);
             });
         }
     }
 
     fn index(&self, entity: Entity) -> Option<usize> {
-        self.rows
-            .binary_search_by_key(&entity, |row| row.entity)
-            .ok()
+        let found = self.rows.binary_search_by_key(&entity, |row| row.entity);
+        #[cfg(feature = "dev")]
+        if found.is_err() {
+            fault::missing(entity);
+        }
+        found.ok()
     }
 }
 
@@ -236,23 +257,25 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
 ///     for entity in &mut query { let _ = entity; }
 /// }
 /// ```
-pub struct IterMut<'a, D: QueryData>(
-    slice::IterMut<'a, Row<D::Owned>>,
-    &'a D::Columns,
-    PhantomData<D>,
-);
+pub struct IterMut<'a, D: QueryData> {
+    rows: slice::IterMut<'a, Row<D::Owned>>,
+    columns: &'a D::Columns,
+    #[cfg(feature = "dev")]
+    hand: fault::Hand,
+}
 
 impl<'a, D: QueryData> Iterator for IterMut<'a, D> {
     type Item = D::Item<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.0
-            .next()
-            .map(|row| D::item(self.1, row.entity, row.physical, &mut row.data))
+        let row = self.rows.next();
+        #[cfg(feature = "dev")]
+        self.hand.hold(row.as_ref().map(|row| row.entity));
+        row.map(|row| D::item(self.columns, row.entity, row.physical, &mut row.data))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.0.size_hint()
+        self.rows.size_hint()
     }
 }
 
@@ -273,28 +296,41 @@ impl<'b, D: QueryData, F: Filter> IntoIterator for &'b mut Query<'_, D, F> {
 ///     for entity in &query { let _ = entity; }
 /// }
 /// ```
-pub struct Iter<'a, D: QueryData>(
-    slice::Iter<'a, Row<D::Owned>>,
-    &'a D::Columns,
-    PhantomData<D>,
-);
+pub struct Iter<'a, D: QueryData> {
+    rows: slice::Iter<'a, Row<D::Owned>>,
+    columns: &'a D::Columns,
+    #[cfg(feature = "dev")]
+    hand: fault::Hand,
+}
 
 impl<'a, D: QueryData> Iterator for Iter<'a, D> {
     type Item = D::Read<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.0
-            .next()
-            .map(|row| D::read(self.1, row.entity, row.physical, &row.data))
+        let row = self.rows.next();
+        #[cfg(feature = "dev")]
+        self.hand.hold(row.map(|row| row.entity));
+        row.map(|row| D::read(self.columns, row.entity, row.physical, &row.data))
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.rows.size_hint()
     }
 }
+
+impl<D: QueryData> ExactSizeIterator for Iter<'_, D> {}
 
 impl<'b, D: QueryData, F: Filter> IntoIterator for &'b Query<'_, D, F> {
     type Item = D::Read<'b>;
     type IntoIter = Iter<'b, D>;
 
     fn into_iter(self) -> Self::IntoIter {
-        Iter(self.rows.iter(), &self.columns, PhantomData)
+        Iter {
+            rows: self.rows.iter(),
+            columns: &self.columns,
+            #[cfg(feature = "dev")]
+            hand: fault::hand(),
+        }
     }
 }
 

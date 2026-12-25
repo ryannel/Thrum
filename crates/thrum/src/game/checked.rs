@@ -27,7 +27,7 @@ impl Game {
         let assets =
             super::assets::Assets::load(self.description.rules_module.expect("checked digest"))?;
         let unread = self.__unread();
-        let game = self.test()?;
+        let game = crate::fault::quietly(|| self.test())?;
         assets.verify(&game)?;
         for line in unread {
             crate::notice::say(&format!("note: {line}"));

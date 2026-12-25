@@ -42,6 +42,12 @@ pub struct Vec3 {
     pub z: Num,
 }
 
+impl std::fmt::Display for Vec3 {
+    fn fmt(&self, output: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::number::show_parts(&[self.x, self.y, self.z], output)
+    }
+}
+
 impl Vec3 {
     /// A vector with all coordinates at zero.
     /// ```

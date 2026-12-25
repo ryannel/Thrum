@@ -2,6 +2,7 @@ pub(crate) mod family;
 
 use std::{
     any::{Any, TypeId},
+    fmt,
     sync::{Arc, Mutex},
 };
 
@@ -16,12 +17,27 @@ use crate::{
 };
 
 /// The handle for one spawned entity.
+///
+/// It prints as the tools write it, so what a game prints can be asked for with `entity`.
 /// ```
 /// use thrum::Entity;
 /// fn remember(entity: Entity) -> Option<Entity> { Some(entity) }
 /// ```
 #[derive(Data, Copy, Eq, Hash, PartialOrd, Ord)]
+#[data(own_debug)]
 pub struct Entity(pub(crate) u128);
+
+impl fmt::Display for Entity {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(output, "{:x}", self.0)
+    }
+}
+
+impl fmt::Debug for Entity {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(output, "Entity({:x})", self.0)
+    }
+}
 
 impl Entity {
     pub(crate) fn stable(self) -> StableId {

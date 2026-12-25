@@ -136,7 +136,8 @@ fn codec(input: &DeriveInput) -> syn::Result<Codec> {
             }
         }
         let decoded = super::construct(quote!(Self), fields, &members, read.into_iter());
-        let (traits, _) = super::value_traits(name, &input.generics, &[(quote!(Self), fields)]);
+        let (traits, _) =
+            super::value_traits(name, false, &input.generics, &[(quote!(Self), fields)]);
         Ok((
             traits,
             [
