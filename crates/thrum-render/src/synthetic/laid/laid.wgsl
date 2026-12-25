@@ -579,7 +579,7 @@ fn laid_surface(input: VertexOutput, material: MaterialRecord, normal: vec3<f32>
         var swapped = wrapped && (laid.kind == LAID_WOOD || laid.kind == LAID_PLANKS);
         if (laid.ways & LAID_BOX) != 0u && laid.kind == LAID_WOOD {
             let along = vec3(half.x >= half.y && half.x >= half.z, half.y > half.x && half.y >= half.z, half.z > half.x && half.z > half.y);
-            swapped = along[1u] && axis != 1u || along[2u] && axis == 1u;
+            swapped = (along[1u] && axis != 1u) || (along[2u] && axis == 1u);
             side.end = along[axis];
         }
         // The end of a trunk or a beam shows its rings, about a heart that a beam was cut beside.
