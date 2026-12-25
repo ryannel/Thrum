@@ -246,6 +246,8 @@ view over as many more frames.
   the air is clear, so one sample of a triple step asks (`cloud_leaves_clear`), and only cloud is stepped through. A step
   is 4 times as long where less than a tenth of the light is left, and up to 2.5 times in thin puffs
   (`cloud_step_share`). Plumes drew contour lines with that, and lost their edges where the search read them eroded.
+  A puff's own way to the Sun answers for two samples, and all rays ask at the same steps, because rays run in groups
+  that wait for each other: when each ray took its own turn, it saved nothing.
 - **Programs.** Each pass has a program of its own with one call of the march, because a compiler copies the whole march
   out at each call. One program with every mode took a minute to compile. Constants that a sky never changes are fixed
   when the program is made (`layer/programs.rs`), and the diagnostic knobs that need the rest ask for the larger program.

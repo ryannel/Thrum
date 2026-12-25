@@ -246,6 +246,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
     // step asks. A placed cloud is not in that sample.
     let searches = GROUND_STOPS && cloud.density_profile.y == 0.0;
     var searched_until = 0.0;
+    var held_sun = vec2(-1.0);
     // Bound the extra reads independently of the coarse traversal budget.
     // Once exhausted, complete the ray at its original rate.
     const extra_cap = 72u;
@@ -384,6 +385,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                 column = cloud_full_column(point, material_footprint);
             }
             previous_density = column.x;
+            if column.x == 0.0 { held_sun = vec2(-1.0); }
             if column.x+placed.x>0.0 {
                 let upper_sigma=column.x+placed.x;
                 let detailed_sigma = upper_sigma * (far * detail);
@@ -443,7 +445,12 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool) {
                             sun_depths = cloud_plume_sun(point, world, material_footprint, at, twilight, refine_light);
                             diffuse = vec3(sun_depths, 1.0);
                         } else {
-                            sun_depths=cloud_local_sun(point,world,at,footprint,sun_alignment,placed.x>0.0);
+                            // Behind mist a puff's own way to the Sun answers for two samples. Rays run in
+                            // groups that wait for each other, so all of them ask at the same steps.
+                            if !GROUND_STOPS || placed.x > 0.0 || held_sun.x < 0.0 || (samples & 1u) == 1u {
+                                held_sun = cloud_local_sun(point, world, at, footprint, sun_alignment, placed.x > 0.0);
+                            }
+                            sun_depths = held_sun;
                             diffuse=vec3(sun_depths,1.0);
                             if placed.x>0.0 && cloud.light_samples>0u {
                                 diffuse=cloud_placed_diffuse(point,world,footprint,sun_alignment,sun_depths,placed.x/upper_sigma);
