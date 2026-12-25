@@ -92,6 +92,19 @@ fn two_fingers_pinch_and_one_goes_on_looking() {
 }
 
 #[test]
+fn the_last_finger_down_turns_the_view_whichever_it_is() {
+    let mut game = game(&Presses::default());
+    for (finger, x) in [(1, 100.0), (2, 250.0), (3, 400.0)] {
+        game.screen().touch_down(finger, x, 400.0);
+    }
+    game.screen().touch_up(1, 100.0, 400.0);
+    game.screen().touch_up(3, 400.0, 400.0);
+    let before = game.screen().look(View::LOOK);
+    game.screen().touch_move(2, 300.0, 400.0);
+    assert_ne!(game.screen().look(View::LOOK), before);
+}
+
+#[test]
 fn keys_and_sticks_held_over_double_it_in_a_second() -> Result {
     let mut game = game(&Presses::default());
     game.screen().key(Key::Up, true);
