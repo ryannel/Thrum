@@ -101,6 +101,17 @@ impl Aims {
         }
     }
 
+    /// Turn one to here, in degrees to the left and up. False for a look that is kept elsewhere.
+    pub(super) fn begin(&mut self, map: &str, field: &str, [left, up]: [f32; 2]) -> bool {
+        let mut known = self.0.iter_mut();
+        let Some(aim) = known.find(|aim| aim.field == field && aim.map == map) else {
+            return false;
+        };
+        aim.yaw = f64::from(left).rem_euclid(360.0);
+        aim.pitch = aim.limits.hold_degrees(f64::from(up));
+        true
+    }
+
     /// The same looks for somebody new, who has turned none of them.
     pub(crate) fn at_rest(&self) -> Self {
         let looks = self.0.iter().map(|aim| Turned {

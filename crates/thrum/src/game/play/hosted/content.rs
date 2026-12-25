@@ -102,11 +102,10 @@ pub(super) fn replace(
         link.unseen_ticks = crate::game::screen::MOST_UNSEEN;
     }
     next.screen.tool_hold = current.screen.tool_hold;
-    next.screen.input.aims.carry_on(&current.screen.input.aims);
-    next.screen
-        .input
-        .zooms
-        .carry_on(&current.screen.input.zooms);
+    // A world that begins again looks where its scene says, if it says so.
+    if next.committed_tick() != 0 || !next.screen.input.aimed {
+        next.screen.input.carry_looks(&current.screen.input);
+    }
     next.carry_seats(current);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
     next.screen.input.device = current.screen.input.device;

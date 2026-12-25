@@ -170,6 +170,7 @@ pub(super) fn finish_after_frame(
     let (Some(settled), Some(mut camera)) = (settled, screen.value::<Camera3d>()) else {
         return;
     };
+    screen.input.hold_looks(camera.is_lent());
     let mut cut = settled.cut;
     let replaced = !camera.has_track();
     if replaced {
@@ -181,7 +182,7 @@ pub(super) fn finish_after_frame(
     } else if camera.has_cut() || camera.target != settled.after.target {
         camera.cut();
         cut |= picture.settle(&mut camera, screen, picture.dt);
-    } else if !camera.same_rig(&settled.after) {
+    } else if !(camera.same_rig(&settled.after) && camera.shows_as(&settled.after)) {
         camera.rewind(&settled.before);
         cut |= picture.settle(&mut camera, screen, picture.dt);
     }
