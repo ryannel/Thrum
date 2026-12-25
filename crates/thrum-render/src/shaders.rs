@@ -473,6 +473,19 @@ impl CloudVariant {
     }
 
     pub(crate) fn sampling_source_for(self, group: u32, atmosphere: &str) -> String {
+        self.source_with(group, atmosphere, "uniform")
+    }
+
+    /// The light step's own source, which may lend the band's mapping.
+    pub(crate) fn forward_source(
+        self,
+        charts: crate::atmosphere::overlay::ChartBindings,
+    ) -> String {
+        let mapping = charts.space(crate::light_group::GROUND_BAND_MAPPING);
+        self.source_with(1, "aerial_frame", mapping)
+    }
+
+    fn source_with(self, group: u32, atmosphere: &str, mapping_space: &str) -> String {
         let (plane, mapping) = if self.gpu() {
             (
                 crate::atmosphere::GPU_CLOUD_PLANE_SHADER_SOURCE,
@@ -500,7 +513,7 @@ impl CloudVariant {
             writeln!(
                 source,
                 "@group({group}) @binding(22) var ground_band: texture_3d<f32>;
-                 @group({group}) @binding(23) var<uniform> ground_band_mapping: GroundBandMapping;"
+                 @group({group}) @binding(23) var<{mapping_space}> ground_band_mapping: GroundBandMapping;"
             )
             .expect("write ground-band source");
             source.push_str(wgsl!("atmosphere/ground_band.wgsl"));

@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use glam::{Mat4, Vec2, Vec3};
 
 use super::SyntheticView;
+use crate::atmosphere::overlay::ChartBindings;
 use crate::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
 use crate::error::RenderError;
 use crate::graph::{
@@ -336,6 +337,16 @@ pub(super) fn light_layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
     ]
 }
 
+/// The march, with the kept frame's exposure read from where the light group has it.
+fn march_source(charts: ChartBindings) -> String {
+    format!(
+        "{}\n@group(1) @binding({binding}) var<{space}> reflection_exposure: vec4<f32>;\n",
+        crate::shaders::wgsl!("synthetic/screen_reflection/march.wgsl"),
+        binding = slots::REFLECTION_EXPOSURE,
+        space = charts.space(slots::REFLECTION_EXPOSURE),
+    )
+}
+
 /// Compose screen-space reflections into the forward shader's light step,
 /// inside `indirect_radiance` and `ambient_indirect`, with no occlusion loss
 /// on a reflection hit and keeping one environment evaluation.
@@ -344,11 +355,10 @@ pub(super) fn compose_reflections(
     has_environment: bool,
     ambient: bool,
     probes: bool,
+    charts: ChartBindings,
 ) -> String {
     source.push('\n');
-    source.push_str(crate::shaders::wgsl!(
-        "synthetic/screen_reflection/march.wgsl"
-    ));
+    source.push_str(&march_source(charts));
     // The march starts where the surface was, which only the light step's input knows.
     let opened = "emission: vec3<f32>, submerged: bool) -> vec4<f32> {\n";
     let own_motion = format!(
@@ -1434,9 +1444,9 @@ mod tests {
         .expect("copy wgsl validate");
 
         // 2. Validate ScreenReflectionFrame struct size & field offsets in WGSL.
-        let march_src = crate::shaders::wgsl!("synthetic/screen_reflection/march.wgsl");
-        let march_mod = naga::front::wgsl::parse_str(march_src)
-            .unwrap_or_else(|e| panic!("march wgsl parse: {}", e.emit_to_string(march_src)));
+        let march_src = march_source(ChartBindings::Uniform);
+        let march_mod = naga::front::wgsl::parse_str(&march_src)
+            .unwrap_or_else(|e| panic!("march wgsl parse: {}", e.emit_to_string(&march_src)));
         let (_, frame_ty) = march_mod
             .types
             .iter()

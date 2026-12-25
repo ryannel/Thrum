@@ -1079,20 +1079,21 @@ pub(crate) fn composed_source(variant: crate::shaders::SceneVariant) -> String {
         )
     };
     let scene = super::scene_source::select_mapped_sun(scene, variant.mapped_sun);
-    let source = super::scene_source::cloud_variant(shader_source(&scene), variant.cloud);
+    let source =
+        super::scene_source::cloud_variant(shader_source(&scene), variant.cloud, variant.charts);
     let source = crate::wetness::compose(source, variant.wetness);
     let source = crate::sun_path::compose(
         source,
         variant.sun_path,
         variant.shadows == super::scene_source::SunShadows::Enabled,
         false,
+        variant.charts,
     );
     let source = if variant.lighting == crate::atmosphere::overlay::Lighting::Clear {
         source
     } else {
         variant.charts.source(&source, 1)
     };
-    let source = variant.charts.lent_source(source);
     if variant.translucent {
         super::translucent::compose_translucent(source)
     } else {

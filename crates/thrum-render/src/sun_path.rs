@@ -207,6 +207,7 @@ pub(crate) fn compose(
     provider: Option<&str>,
     shadowed: bool,
     volume: bool,
+    charts: crate::atmosphere::overlay::ChartBindings,
 ) -> String {
     use std::fmt::Write;
 
@@ -237,9 +238,10 @@ pub(crate) fn compose(
 @group(1) @binding({SAMPLER}) var sun_path_sampler: sampler;
 struct SunPathSample {{ exit: vec3<f32>, factor: f32, submerged: bool }}
 {mapping}
-@group(1) @binding({MAPPING}) var<uniform> sun_path_mapping: SunPathMapping;
+@group(1) @binding({MAPPING}) var<{space}> sun_path_mapping: SunPathMapping;
 {source}",
         mapping = crate::shaders::wgsl!("records/sun_path_mapping.wgsl"),
+        space = charts.space(MAPPING),
     )
     .expect("writing to a String");
     scene
