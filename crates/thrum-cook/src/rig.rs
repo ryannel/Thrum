@@ -25,9 +25,11 @@ use crate::CookError;
 use crate::animation::{AnimationCookReport, influences};
 use crate::cloth::{Cloth, ClothFound, only_a_figure};
 use crate::material::Model;
+use crate::weld::{Became, Run};
 use crate::write::ContainerWriter;
 
 pub(crate) mod borrowed;
+pub(crate) mod pose;
 
 /// Version of this recipe: the BLAKE3 digest of the pinned products
 /// `cooker_identity_golden_model_rig` cooks.
@@ -53,6 +55,8 @@ pub(crate) struct Rig {
     pub(crate) names: Vec<String>,
     /// What the file asks for that is drawn another way, one sentence each.
     pub(crate) notes: Vec<String>,
+    /// Which vertex of the skin each of the file's became.
+    pub(crate) became: Became<SkinVertex>,
 }
 
 /// One clip of the file.
@@ -350,7 +354,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
     let skeleton = Skeleton::encode(&joints);
     let rig = Skeleton::open(ProductBytes::copy_from(&skeleton))?;
     let binding = [*rig.binding().as_bytes()];
-    let (skinned, drawn_by) = skin(
+    let (skinned, became) = skin(
         &document, &buffers, model, &layout, &bound, &binding, &mut notes,
     )?;
     let lenders = borrowed::lenders(model, &document, &layout)?;
@@ -391,12 +395,13 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
             .map(|clip| Clip::open(ProductBytes::copy_from(clip)))
             .collect::<Result<_, _>>()?,
     )?;
-    let parts: Vec<_> = drawn_by
-        .into_iter()
-        .map(|node| {
+    let parts: Vec<_> = became
+        .runs
+        .iter()
+        .map(|run| {
             let name = document
                 .nodes()
-                .nth(node)
+                .nth(run.node)
                 .and_then(|node| cloth_name(&node));
             let name = crate::figure::title(name?);
             model.cloths.iter().position(|cloth| *cloth == name)
@@ -427,6 +432,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Rig, CookError> {
         cloths,
         names,
         notes,
+        became,
     })
 }
 
@@ -813,7 +819,7 @@ struct Corner {
     material_uv: [f32; 2],
 }
 
-/// The skin's product, and the node that each of its submeshes is drawn by.
+/// The skin's product, whose submeshes are the runs of what the file's vertices became.
 fn skin(
     document: &gltf::Gltf,
     buffers: &[gltf::buffer::Data],
@@ -822,7 +828,7 @@ fn skin(
     bound: &Bound,
     binding: &[[u8; 32]; 1],
     notes: &mut Vec<String>,
-) -> Result<(Vec<u8>, Vec<usize>), CookError> {
+) -> Result<(Vec<u8>, Became<SkinVertex>), CookError> {
     let nodes: Vec<_> = document.nodes().collect();
     let palette = bound.worlds.len();
     let mut report = AnimationCookReport::default();
@@ -830,7 +836,7 @@ fn skin(
     let mut indices = Vec::<u32>::new();
     let mut submeshes = Vec::new();
     let mut worn = Vec::new();
-    let mut drawn_by = Vec::new();
+    let mut runs = Vec::new();
     for &(node, joint, offset) in &layout.meshes {
         let node = &nodes[node];
         let skin = node.skin();
@@ -905,7 +911,11 @@ fn skin(
                 ..Submesh::default()
             });
             worn.push(part.material);
-            drawn_by.push(node.index());
+            runs.push(Run {
+                node: node.index(),
+                primitive: primitive.index(),
+                count: part.positions.len(),
+            });
         }
     }
     if report.max_dropped_skin_weight > 0.05 {
@@ -915,12 +925,15 @@ fn skin(
         );
     }
     let (unique, remap) = meshopt::generate_vertex_remap(&corners, Some(&indices));
-    let mut corners = meshopt::remap_vertex_buffer(&corners, unique, &remap);
+    let whole = std::mem::take(&mut corners);
+    let mut corners = meshopt::remap_vertex_buffer(&whole, unique, &remap);
     let mut indices = meshopt::remap_index_buffer(Some(&indices), unique, &remap);
     for part in &submeshes {
         let range = part.index_offset as usize..(part.index_offset + part.index_count) as usize;
         meshopt::optimize_vertex_cache_in_place(&mut indices[range], corners.len());
     }
+    let whole = whole.iter().map(|corner| corner.vertex);
+    let became = Became::follow(runs, whole, (unique, &remap), &indices);
     meshopt::optimize_vertex_fetch_in_place(&mut indices, &mut corners);
     let vertices: Vec<_> = corners.iter().map(|corner| corner.vertex).collect();
     let material_uvs = crate::material::stored_uvs(
@@ -934,7 +947,7 @@ fn skin(
         .section(mesh_tag::SUBMESHES, &submeshes)
         .materials(model.table(worn)?.as_ref(), &material_uvs)
         .finish();
-    Ok((bytes, drawn_by))
+    Ok((bytes, became))
 }
 
 /// One channel's keys.
@@ -1022,20 +1035,20 @@ fn sample(tracks: &[Track], layout: &Layout) -> (f32, Vec<JointTransform>) {
     let mut poses = Vec::with_capacity((steps + 1) * (layout.bones.len() + 1));
     for step in 0..=steps {
         let at = start + seconds * step as f32 / steps.max(1) as f32;
-        let mut locals: Vec<Local> = layout.bones.iter().map(|bone| bone.still).collect();
-        for track in tracks {
-            track.apply(at, &mut locals[track.joint - 1]);
-        }
-        poses.push(JointTransform::IDENTITY);
-        poses.extend(
-            layout
-                .bones
-                .iter()
-                .zip(locals)
-                .map(|(bone, local)| bone.transform(local, layout.parity(bone.parent))),
-        );
+        poses.extend(pose_at(tracks, layout, at));
     }
     (seconds, poses)
+}
+
+/// The joints in palette order at a moment of the file, by its own keys.
+fn pose_at(tracks: &[Track], layout: &Layout, at: f32) -> impl Iterator<Item = JointTransform> {
+    let mut locals: Vec<Local> = layout.bones.iter().map(|bone| bone.still).collect();
+    for track in tracks {
+        track.apply(at, &mut locals[track.joint - 1]);
+    }
+    let bones = layout.bones.iter().zip(locals);
+    let moved = bones.map(|(bone, local)| bone.transform(local, layout.parity(bone.parent)));
+    std::iter::once(JointTransform::IDENTITY).chain(moved)
 }
 
 /// Even steps across a span of this many seconds.

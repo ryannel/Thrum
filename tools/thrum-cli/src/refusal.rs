@@ -92,7 +92,7 @@ pub(crate) const CODES: [(&str, &str); 27] = [
     ),
     (
         "unknown-name",
-        "`docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest.",
+        "`docs`, `describe` or `catalog` has nothing by that name, or the model no such clip. `nearest` lists the closest.",
     ),
     (
         "no-game",
@@ -208,6 +208,11 @@ impl Refusal {
         }
         self.ending = Ending::CommandLine;
         self
+    }
+
+    /// Whether this is the refusal with `code`.
+    pub(crate) fn is(&self, code: &str) -> bool {
+        self.code == code
     }
 
     pub(crate) fn with(mut self, field: &str, value: impl Into<Value>) -> Self {

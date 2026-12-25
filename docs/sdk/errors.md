@@ -233,7 +233,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `unknown-tool` | There is no MCP tool by that name. `nearest` lists the closest. |
 | `invalid-request` | The game could not read a dev link request. |
 | `unknown-request` | The tools server passes on no request by that name. |
-| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest. |
+| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name, or the model no such clip. `nearest` lists the closest. |
 | `no-game` | This folder holds no Thrum game, or its SDK does not match this tool. |
 | `no-running-game` | No game is running here. Start one with `thrum run` or the `start` tool. |
 | `already-running` | Stop the current game before starting another. |

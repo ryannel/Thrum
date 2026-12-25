@@ -213,10 +213,27 @@ fn beside() -> Value {
 fn inspect() -> (&'static str, McpEntry) {
     tool(
         "inspect",
-        "Report on a model, rig or instance list. Default: the kinds of file.",
+        "Report on a model, rig or instance list. Default: the kinds of file. With clip or out, write where a model's joints and vertices are at a moment, as numbers.",
         vec![
             ("path", text("A file of the game."), false),
             ("picture", flag("Show it too."), false),
+            (
+                "clip",
+                text(
+                    "The clip to pose the model by. Without it, out has the model as its file rests.",
+                ),
+                false,
+            ),
+            (
+                "time",
+                json!({"type": "number", "minimum": 0, "description": "Seconds into the clip."}),
+                false,
+            ),
+            (
+                "out",
+                text("The folder that pose.json, vertices.f32 and normals.f32 go to."),
+                false,
+            ),
         ],
         &[],
     )

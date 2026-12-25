@@ -536,7 +536,12 @@ impl<'a> Session<'a> {
                 return crate::view::document(here, file);
             }
             "listen" => return self.listen(&input),
-            "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
+            "inspect" => {
+                return match crate::inspect::pose::Ask::told(&input)? {
+                    Some(ask) => crate::inspect::mcp_pose(self.game, &input, &ask),
+                    None => Ok(crate::inspect::run_mcp(self.game, &input)),
+                };
+            }
             "log" => {
                 if let Some(Connection::Scene(_)) = &self.running {
                     let reply = self.wire("saves", json!({}))?;

@@ -324,22 +324,62 @@ pub fn is_instance_list(path: &Path) -> bool {
         .is_some_and(|name| name.to_ascii_lowercase().ends_with(INSTANCE_LIST_SUFFIX))
 }
 
+/// What the disk says of the file at `path`.
+fn file(path: &Path) -> Result<fs::Metadata, InspectError> {
+    let metadata = fs::metadata(path).map_err(|source| InspectError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    if metadata.is_file() {
+        return Ok(metadata);
+    }
+    Err(InspectError::InvalidSource {
+        path: path.to_path_buf(),
+        reason: "path is not a file".into(),
+    })
+}
+
+/// Refuse what is no file, or no model by its name.
+pub(crate) fn is_a_model(path: &Path) -> Result<(), InspectError> {
+    file(path)?;
+    match classify_source(path) {
+        Some(spec) if spec.kind == "mesh" => Ok(()),
+        _ => Err(unsupported(path)),
+    }
+}
+
+fn unsupported(path: &Path) -> InspectError {
+    let format = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| format!(".{ext}"))
+        .or_else(|| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .map(ToOwned::to_owned)
+        })
+        .unwrap_or_else(|| "<unknown>".into());
+    let supported_cooker_formats: Vec<String> = supported_sources()
+        .into_iter()
+        .flat_map(|source| source.patterns.iter().map(|&p| p.to_owned()))
+        .collect();
+    let mut supported_inspect_formats = supported_cooker_formats.clone();
+    supported_inspect_formats.push(format!("*{INSTANCE_LIST_SUFFIX}"));
+    InspectError::UnsupportedFormat {
+        path: path.to_path_buf(),
+        format,
+        supported_cooker_formats,
+        supported_inspect_formats,
+    }
+}
+
 /// Inspect a local content file without modifying any file on disk.
 ///
 /// # Errors
 /// Returns [`InspectError`] when the file cannot be read, has an unsupported format, references
 /// missing local inputs, or fails content validation.
 pub fn inspect_path(path: &Path) -> Result<InspectReport, InspectError> {
-    let metadata = fs::metadata(path).map_err(|source| InspectError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    if !metadata.is_file() {
-        return Err(InspectError::InvalidSource {
-            path: path.to_path_buf(),
-            reason: "path is not a file".into(),
-        });
-    }
+    let metadata = file(path)?;
 
     if is_instance_list(path) {
         let details = inspect_instance_list(path)?;
@@ -352,30 +392,7 @@ pub fn inspect_path(path: &Path) -> Result<InspectReport, InspectError> {
         });
     }
 
-    let Some(spec) = classify_source(path) else {
-        let format = path
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .map(|ext| format!(".{ext}"))
-            .or_else(|| {
-                path.file_name()
-                    .and_then(|name| name.to_str())
-                    .map(ToOwned::to_owned)
-            })
-            .unwrap_or_else(|| "<unknown>".into());
-        let supported_cooker_formats: Vec<String> = supported_sources()
-            .into_iter()
-            .flat_map(|source| source.patterns.iter().map(|&p| p.to_owned()))
-            .collect();
-        let mut supported_inspect_formats = supported_cooker_formats.clone();
-        supported_inspect_formats.push(format!("*{INSTANCE_LIST_SUFFIX}"));
-        return Err(InspectError::UnsupportedFormat {
-            path: path.to_path_buf(),
-            format,
-            supported_cooker_formats,
-            supported_inspect_formats,
-        });
-    };
+    let spec = classify_source(path).ok_or_else(|| unsupported(path))?;
 
     let details = match spec.kind {
         "mesh" => InspectDetails::Mesh(Box::new(crate::mesh::inspect(path)?)),

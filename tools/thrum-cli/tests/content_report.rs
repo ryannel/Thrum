@@ -649,3 +649,125 @@ fn unsupported_format_and_missing_texture_fail_cleanly_leaving_project_and_store
         recook.failed
     );
 }
+
+/// The template's person, whose clips the tool poses.
+fn person(to: &Path) {
+    let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates/3d/assets/person.glb");
+    fs::copy(own, to).expect("copy the person");
+}
+
+#[test]
+fn a_pose_is_written_as_numbers_that_its_header_explains() {
+    let scratch = Scratch::new("inspect-pose");
+    let (bin, tool) = isolated_tool_bin(&scratch);
+    let home = scratch.join("home");
+    fs::create_dir_all(&home).expect("home");
+    person(&scratch.join("person.glb"));
+    let run = |args: &[&str]| run_cli(&bin, &tool, scratch.path(), &home, args);
+
+    let posed = run(&[
+        "inspect",
+        "person.glb",
+        "--clip",
+        "Walk",
+        "--time",
+        "0.4",
+        "--out",
+        "pose",
+    ]);
+    let text = String::from_utf8(posed.stdout).expect("text");
+    assert!(posed.status.success(), "{text}");
+    assert!(text.lines().count() < 14, "the answer is short: {text}");
+    for told in [
+        "pose/pose.json",
+        "at 0.400 s of 'Walk'",
+        "between the samples 12 and 13",
+    ] {
+        assert!(text.contains(told), "{told}: {text}");
+    }
+    let read = |file: &str| fs::read(scratch.join("pose").join(file)).expect("written");
+    let header: Value = serde_json::from_slice(&read("pose.json")).expect("pose.json");
+    let count = header["vertex_count"].as_u64().expect("count");
+    for file in ["vertices.f32", "normals.f32"] {
+        assert_eq!(read(file).len() as u64, count * 12, "{file}");
+    }
+    let meshes = header["meshes"].as_array().expect("meshes");
+    let last = meshes.last().expect("a mesh");
+    let end = last["first_vertex"].as_u64().unwrap() + last["vertex_count"].as_u64().unwrap();
+    assert_eq!(end, count);
+    assert_eq!(header["joints"][0]["name"], "hips");
+    assert_eq!(header["moment"]["between"], json!([12, 13]));
+    assert_eq!(
+        header["cook"],
+        json!({"failed": [], "refused": [], "notes": []})
+    );
+
+    // An agent asks the same of the tool that is there, and without a clip the model rests.
+    let ask = |arguments: Value| {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "inspect", "arguments": arguments}})
+    };
+    let answers = run_mcp(
+        &bin,
+        &tool,
+        scratch.path(),
+        &home,
+        &[
+            ask(json!({"path": "person.glb", "clip": "Walk", "time": 0.4})),
+            ask(json!({"path": "person.glb", "out": "rest"})),
+            ask(json!({"path": "person.glb", "clip": "Wlak"})),
+            ask(json!({"path": "person.glb", "clip": "Walk", "time": 9})),
+            ask(json!({"path": "person.glb", "time": 1})),
+            ask(json!({"clip": "Walk"})),
+        ],
+    );
+    let told = |index: usize| &answers[index]["result"]["structuredContent"];
+    assert_eq!(told(0)["moment"], header["moment"], "{}", told(0));
+    let own = fs::read(scratch.join("person.pose/vertices.f32")).expect("a folder of its own");
+    assert_eq!(own, read("vertices.f32"));
+    assert_eq!(
+        (&told(1)["moment"], &told(1)["joints"]),
+        (&Value::Null, &json!(19))
+    );
+    assert!(scratch.join("rest/pose.json").is_file());
+    assert_eq!(told(2)["error_code"], "unknown-name");
+    assert_eq!(told(2)["nearest"][0], "Walk");
+    for wrong in [3, 4] {
+        let told = told(wrong);
+        assert_eq!(
+            (&told["error_code"], &told["field"]),
+            (&json!("invalid-arguments"), &json!("time"))
+        );
+    }
+    assert_eq!(told(5)["error_code"], "invalid-arguments");
+
+    // The same refusals on the command line, and a file that is no model.
+    fs::write(scratch.join("bad.glb"), b"no model").expect("a bad file");
+    for (args, exit, code) in [
+        (&["person.glb", "--clip", "Wlak"][..], 2, "unknown-name"),
+        (
+            &["person.glb", "--clip", "Walk", "--time", "9"],
+            2,
+            "invalid-command",
+        ),
+        (&["bad.glb", "--clip", "Walk"], 1, "invalid-source"),
+        (&["pose/pose.json", "--out", "x"], 1, "unsupported-format"),
+    ] {
+        let args = [&["inspect"], args, &["--message-format", "json"]].concat();
+        let refused = run(&args);
+        let told: Value = serde_json::from_slice(&refused.stdout).expect("one document");
+        assert_eq!(refused.status.code(), Some(exit), "{told}");
+        assert_eq!(
+            (&told["error_code"], &told["success"]),
+            (&json!(code), &json!(false))
+        );
+        if code == "invalid-source" {
+            assert_eq!(
+                told["cook"]["failed"].as_array().map(Vec::len),
+                Some(1),
+                "{told}"
+            );
+        }
+    }
+    assert!(!scratch.join("x").exists() && !scratch.join("bad.pose").exists());
+}
