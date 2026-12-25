@@ -88,9 +88,11 @@ fn lantern() -> PrefabDef {
 
 A shape has as many triangles as its size in the picture needs, and nobody has to choose. `.collider()` fits
 the shape with up to eight boxes or bars: somebody can walk through an arch and up the stairs, and drop a
-ball in a hollow box. The program keeps each different shape once, for as long as it runs, so make a shape
-where a scene begins. A new one in every tick would fill the memory, and a stretch by `.size(..)` or by the
-entity's scale does not make a new one.
+ball in a hollow box. Make a stair's steps lower than 0.3 m, which is as high as a walk climbs by itself.
+
+The program keeps each different shape once, for as long as it runs, so make a shape where a scene begins. A
+new one in every tick would fill the memory, and a stretch by `.size(..)` or by the entity's scale does not
+make a new one.
 
 ## Surfaces
 

@@ -190,7 +190,7 @@ impl LevelModels {
                     let pose = Pose3d::sample(at, None, 1.0, false, false);
                     let seed = (piece.0 & 0xffff) as u16;
                     let stands = Stands::Level { pose, seed };
-                    Covered::new(&whole(*model), [at.scale.float(); 3], stands)
+                    Covered::new(&whole(model), [at.scale.float(); 3], stands)
                 }
                 Drawn::Terrain(terrain) => terrain.lowest().into(),
             };
@@ -212,8 +212,8 @@ impl LevelModels {
             match drawn {
                 Drawn::Model(model, at) => {
                     let pose = Pose3d::sample(at, None, 1.0, false, false);
-                    let model = whole(*model);
-                    let shown = parts(model, pose, [at.scale.float(); 3]).enumerate();
+                    let model = whole(model);
+                    let shown = parts(&model, pose, [at.scale.float(); 3]).enumerate();
                     self.rows.extend(shown.map(|(index, part)| {
                         row(index, part.position)
                             .with_basis(part.basis)
@@ -561,7 +561,7 @@ mod tests {
         let mut game = Game::new("Dunes")
             .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
             .test()?;
-        let mut materials = [Covered::from(Material::matte(Color::WHITE)); 256];
+        let mut materials = vec![Covered::from(Material::matte(Color::WHITE)); 256];
         let mut models = LevelModels::new(&game, 1, 0, 1 << 27, Soils::OneColour);
         for height in (0..9).chain([3, 3]) {
             game.run(move |mut level: LevelMut3d<'_>| {
@@ -595,7 +595,7 @@ mod tests {
             let rock = Soil::new(Color::GREY).steep(20, 30);
             level.load(&hill(2).material(Color::GREEN).soil(rock), SOLID);
         })?;
-        let mut materials = [Covered::from(Material::matte(Color::WHITE)); 256];
+        let mut materials = vec![Covered::from(Material::matte(Color::WHITE)); 256];
         for (soils, rows) in [(Soils::Drawn, 0), (Soils::OneColour, 1)] {
             let mut models = LevelModels::new(&game, 1, 0, 1 << 27, soils);
             models.ground.held.clear();

@@ -981,13 +981,13 @@ impl ModelDressings {
     pub(crate) fn look(
         &self,
         entity: Entity,
-        model: Model,
+        material: Material,
         at: Transform3d,
         pose: Option<PlayedPose>,
     ) -> ModelLook {
         let dressing = self.get(entity).copied().unwrap_or_default();
         ModelLook {
-            material: dressing.material(model.material),
+            material: dressing.material(material),
             scale: dressing.scale.map(|axis| axis * at.scale.float()),
             hidden: dressing.hidden,
             clip: pose.map(|pose| (pose.to.0, pose.to.1)),

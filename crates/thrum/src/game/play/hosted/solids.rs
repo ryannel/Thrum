@@ -239,11 +239,11 @@ impl Part {
 
 /// The model that is drawn for one: a capsule with something laid on it is one piece, so that what lies on
 /// it goes on from its ends to its side.
-pub(super) fn whole(model: Model) -> Model {
+pub(super) fn whole(model: &Model) -> Model {
     if model.solid == Solid::Capsule && model.material.cover.laid().is_some() {
         model.whole_capsule()
     } else {
-        model
+        *model
     }
 }
 
@@ -264,7 +264,11 @@ fn white_in(sky: Sky) -> f32 {
 
 /// The pieces a model draws at a pose, with a scale on each of its own axes. A piece with no
 /// volume is left out.
-pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
+pub(super) fn parts(
+    model: &Model,
+    pose: Pose3d,
+    scale: [f32; 3],
+) -> impl Iterator<Item = Part> + use<> {
     let axes = (pose.rotation * model.facing())
         .axes()
         .map(|axis| Vec3::from_array(axis.f32()));
@@ -661,7 +665,7 @@ impl Solids {
                 ) else {
                     return;
                 };
-                let (entity, model) = (Entity(id.0), whole(model.0));
+                let (entity, model) = (Entity(id.0), whole(&model.0));
                 if state.tree.is_disabled(entity) {
                     return;
                 }
@@ -698,7 +702,7 @@ impl Solids {
                 let life = life(handle.generation, retained.cuts[slot], false);
                 let stood = |at: Transform3d| {
                     let pose = Pose3d::sample(at, None, 1.0, false, false);
-                    parts(model, pose, [pose.scale; 3])
+                    parts(&model, pose, [pose.scale; 3])
                 };
                 let mut before = [None; PARTS as usize];
                 // Most of a world stands still, and there each piece comes from where it is.
@@ -853,7 +857,7 @@ impl Solids {
             let held = shown.held;
             let life = life(shown.handle.generation, cuts[slot as usize], held.is_some());
             let mut drawn = [false; POOLS as usize];
-            let model = whole(shown.model);
+            let model = whole(&shown.model);
             let made =
                 matches!(model.solid, Solid::Made(_)).then(|| retained.made[slot as usize].0);
             let row = |pool: u32, position: [f32; 3], basis: Basis| {
@@ -868,7 +872,7 @@ impl Solids {
                 made.map_or(row, |mesh| row.with_mesh(mesh))
             };
             if !shown.hidden {
-                for part in parts(model, shown.pose, shown.scale) {
+                for part in parts(&model, shown.pose, shown.scale) {
                     drawn[part.pool as usize] = true;
                     rows.place(held.map_or_else(
                         || row(part.pool, part.position, part.basis),
@@ -885,7 +889,7 @@ impl Solids {
                 scale: 1.0,
                 ..Pose3d::default()
             };
-            for part in parts(model, own, [1.0; 3]) {
+            for part in parts(&model, own, [1.0; 3]) {
                 if !drawn[part.pool as usize] {
                     rows.place(row(part.pool, [0.0; 3], [[0.0; 3]; 3]));
                 }
@@ -1154,7 +1158,7 @@ mod tests {
     }
 
     /// The lowest and highest points of the pieces of an upright model.
-    fn span(model: Model) -> [f32; 2] {
+    fn span(model: &Model) -> [f32; 2] {
         parts(model, pose(Transform3d::at(0, 2, 0)), [1.0; 3]).fold(
             [f32::MAX, f32::MIN],
             |[low, high], part| {
@@ -1187,18 +1191,18 @@ mod tests {
                     "{model:?}: {got:?}"
                 );
             };
-            near(span(model), [0.5, 3.5]);
-            near(span(model.standing()), [2.0, 5.0]);
+            near(span(&model), [0.5, 3.5]);
+            near(span(&model.standing()), [2.0, 5.0]);
         }
         // Every piece of a capsule is as deep as its size says.
         let flat = Model::capsule(0.5, 3).size(1, 3, 0.2);
-        for part in parts(flat, pose(Transform3d::ORIGIN), [1.0; 3]) {
+        for part in parts(&flat, pose(Transform3d::ORIGIN), [1.0; 3]) {
             assert!((part.basis[2][2].abs() - 0.2).abs() < 1e-5, "{part:?}");
         }
         // Shorter than its own ends, a capsule is a ball.
-        assert!((span(Model::capsule(1, 0.5))[1] - 3.0).abs() < 1e-5);
+        assert!((span(&Model::capsule(1, 0.5))[1] - 3.0).abs() < 1e-5);
         assert_eq!(
-            parts(Model::cuboid(1, 0, 1), pose(Transform3d::ORIGIN), [1.0; 3]).count(),
+            parts(&Model::cuboid(1, 0, 1), pose(Transform3d::ORIGIN), [1.0; 3]).count(),
             0
         );
     }

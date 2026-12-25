@@ -1608,6 +1608,10 @@ impl LevelMut3d<'_> {
     /// }
     /// ```
     #[cfg_attr(feature = "dev", track_caller)]
+    #[expect(
+        clippy::large_types_passed_by_value,
+        reason = "a maker writes the model where it goes"
+    )]
     pub fn add(
         &mut self,
         model: Model,
@@ -1627,6 +1631,10 @@ impl LevelMut3d<'_> {
     /// }
     /// ```
     #[cfg_attr(feature = "dev", track_caller)]
+    #[expect(
+        clippy::large_types_passed_by_value,
+        reason = "a maker writes the model where it goes"
+    )]
     pub fn place(&mut self, model: Model, pose: impl Into<Transform3d>) -> LevelPiece {
         let pose = pose.into();
         if let Some(fault) = Placed::new(&model, pose).fault() {

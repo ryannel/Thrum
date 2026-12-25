@@ -380,10 +380,10 @@ mod tests {
         CatalogModel::new("cart".into(), [0.0, 1.0, 0.0], [2.0, 2.0, 4.0], Vec::new())
     }
 
-    fn at(model: Model, point: Vec3) -> Vec3 {
+    fn at(model: &Model, point: Vec3) -> Vec3 {
         let pose = Transform3d::at(5, 0, 0).turned_y(crate::Angle::degrees(90));
         let shown = Shown {
-            model: &model,
+            model,
             material: model.material,
             pose: Pose3d::sample(pose, None, 1.0, false, false),
             scale: [1.0; 3],
@@ -402,23 +402,23 @@ mod tests {
             assert!(got.distance(want.into()) < 1e-5, "{got} is not {want:?}");
         };
         let model = Model::new(CART);
-        near(at(model, Vec3::ZERO), [5.0, 0.0, 0.0]);
-        near(at(model, Vec3::X), [5.0, 0.0, -1.0]);
+        near(at(&model, Vec3::ZERO), [5.0, 0.0, 0.0]);
+        near(at(&model, Vec3::X), [5.0, 0.0, -1.0]);
         let foot = Vec3::new(1.0, 1.0, 2.0);
-        near(at(model.standing(), foot), [5.0, 0.0, 0.0]);
+        near(at(&model.standing(), foot), [5.0, 0.0, 0.0]);
         let tall = model.standing().height(3);
-        near(at(tall, foot), [5.0, 0.0, 0.0]);
-        near(at(tall, foot + Vec3::Y), [5.0, 3.0, 0.0]);
-        near(at(tall, foot + Vec3::Z), [8.0, 0.0, 0.0]);
+        near(at(&tall, foot), [5.0, 0.0, 0.0]);
+        near(at(&tall, foot + Vec3::Y), [5.0, 3.0, 0.0]);
+        near(at(&tall, foot + Vec3::Z), [8.0, 0.0, 0.0]);
         let wide = model.size(6, 1, 4);
-        near(at(wide, Vec3::X), [5.0, 0.0, -3.0]);
+        near(at(&wide, Vec3::X), [5.0, 0.0, -3.0]);
         // The entity faces -x. A file that faces +z shows its back until it is turned, and its
         // collider turns with it.
         let front = Vec3::new(1.0, 1.0, 4.0);
-        near(at(model, front), [9.0, 1.0, -1.0]);
+        near(at(&model, front), [9.0, 1.0, -1.0]);
         let turned = model.turned_y(crate::Angle::degrees(180));
-        near(at(turned, front), [1.0, 1.0, 1.0]);
-        near(at(turned.standing(), front), [3.0, 0.0, 0.0]);
+        near(at(&turned, front), [1.0, 1.0, 1.0]);
+        near(at(&turned.standing(), front), [3.0, 0.0, 0.0]);
         near(turned.centre().f32().into(), [-1.0, 1.5, -2.0]);
         assert_eq!(turned.collider().parts()[0].offset, turned.centre());
     }

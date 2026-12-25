@@ -143,7 +143,7 @@ impl Wheels {
             let Some(car) = page.component::<Stored<Car>>(handle) else {
                 return;
             };
-            if from_asset(car.0.wheel_model()).is_some() {
+            if from_asset(&car.0).is_some() {
                 return;
             }
             let at = u32::try_from(self.cars.len()).unwrap_or(u32::MAX);
@@ -205,7 +205,8 @@ impl Wheels {
                     }
                     continue;
                 };
-                for (part, drawn) in (0..).zip(parts(model, laid(model, placed.pose), placed.scale))
+                for (part, drawn) in
+                    (0..).zip(parts(&model, laid(&model, placed.pose), placed.scale))
                 {
                     row(
                         part,
@@ -242,7 +243,7 @@ fn rows_of(pose: &Pose3d, size: Vec3) -> [(u32, [[f32; 3]; 3]); OWN as usize] {
 }
 
 /// A plain round shape stands upright, and as a wheel it lies on its side.
-fn laid(model: Model, pose: Pose3d) -> Pose3d {
+fn laid(model: &Model, pose: Pose3d) -> Pose3d {
     let quarter = std::f32::consts::FRAC_PI_2;
     match model.solid {
         Solid::Cylinder | Solid::Cone | Solid::Capsule | Solid::Made(_) => Pose3d {
@@ -333,8 +334,9 @@ pub(super) fn hubs(
 }
 
 /// What an asset draws for a wheel, which takes no row.
-fn from_asset(wheel: Option<Model>) -> Option<Model> {
-    wheel.filter(|model| matches!(model.solid, Solid::Asset(_)))
+fn from_asset(car: &Car) -> Option<Model> {
+    car.wheel_model()
+        .filter(|model| matches!(model.solid, Solid::Asset(_)))
 }
 
 /// A wheel that an asset draws.
@@ -355,7 +357,7 @@ pub(super) fn from_assets(
     page.visit(|handle, identity| {
         let Some(model) = page
             .component::<Stored<Car>>(handle)
-            .and_then(|car| from_asset(car.0.wheel_model()))
+            .and_then(|car| from_asset(&car.0))
         else {
             return;
         };

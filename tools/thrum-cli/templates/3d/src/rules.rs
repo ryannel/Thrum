@@ -47,10 +47,13 @@ const FIRE: Color = Color::hex(0xff8a1f);
 
 /// The island's blocks. Each rises out of the sea: the middle of its top in x and z, how wide and
 /// deep it is, how high its top is, and its colour.
-const BLOCKS: [(f32, f32, f32, f32, f32, Color); 12] = [
+const BLOCKS: [(f32, f32, f32, f32, f32, Color); 14] = [
     // The beach, and the terrace over it.
     (0.0, 9.0, 9.0, 7.0, 0.6, SAND),
     (0.0, 0.0, 9.0, 6.0, 2.4, ROSE),
+    // Under the two flights of stairs.
+    (0.0, 4.25, 3.0, 2.5, 0.6, CREAM),
+    (8.5, -4.75, 2.4, 2.5, 3.2, CREAM),
     // Over a gap to the right, then up behind.
     (8.5, -1.0, 5.0, 5.0, 3.2, CORAL),
     (8.5, -8.0, 5.0, 4.0, 5.0, ROSE),
@@ -153,7 +156,7 @@ fn build(mut level: LevelMut3d) {
     }
     // Two flights of stairs. A walk climbs steps of up to 0.3 m.
     for (x, y, z, width) in [(0.0, 0.6, 4.25, 3.0), (8.5, 3.2, -4.75, 2.4)] {
-        let flight = Model::stairs(width, 1.5, 2.5, 5)
+        let flight = Model::stairs(width, 1.8, 2.5, 7)
             .standing()
             .material(Material::stone(CREAM));
         level.add(flight, vec3(x, y, z), GROUND);

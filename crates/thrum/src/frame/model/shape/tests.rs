@@ -46,7 +46,7 @@ fn bytes(model: &Model) -> Vec<u8> {
     bytes.into_bytes().unwrap()
 }
 
-fn made(model: Model) -> &'static Shape {
+fn made(model: &Model) -> &'static Shape {
     let Solid::Made(made) = model.solid else {
         panic!("{model:?} is a made shape");
     };
@@ -66,7 +66,7 @@ fn places(built: &Built) -> impl Fn(u32) -> [i32; 3] {
 fn every_shape_is_closed_and_faces_outward_with_true_normals() {
     for model in all() {
         for sides in [8, 32] {
-            let built = made(model).build(|_| sides);
+            let built = made(&model).build(|_| sides);
             let place = places(&built);
             let mut edges = HashMap::new();
             let mut volume = 0.0;
@@ -128,9 +128,9 @@ fn a_shape_is_as_large_as_it_was_asked_to_be() {
 fn a_shape_is_kept_once_and_told_apart_by_what_it_is_made_from() {
     let cup = |wall: f32| Model::lathe([[0.03, 0.0], [0.04, 0.09]]).hollow(wall);
     assert_eq!(cup(0.004), cup(0.004));
-    assert_eq!(made(cup(0.004)).id(), made(cup(0.004)).id());
+    assert_eq!(made(&cup(0.004)).id(), made(&cup(0.004)).id());
     assert_ne!(cup(0.004), cup(0.005));
-    assert_ne!(made(cup(0.004)).id(), made(cup(0.005)).id());
+    assert_ne!(made(&cup(0.004)).id(), made(&cup(0.005)).id());
     // Nothing that is no number, nor more points than there are, breaks one.
     let _ = Model::pipe([[f32::NAN, 0.0, 0.0], [0.0, f32::INFINITY, 0.0]], f32::NAN);
     let _ = Model::pipe((0..999).map(|at| [at, 0, 0]), 0.1).smooth();
@@ -141,7 +141,7 @@ fn a_shape_is_kept_once_and_told_apart_by_what_it_is_made_from() {
 #[test]
 fn a_shape_keeps_a_fitting_collider_of_a_few_parts() {
     for model in all() {
-        let shape = made(model);
+        let shape = made(&model);
         let parts = shape.colliders(vec3(1, 1, 1));
         assert!((1..=8).contains(&parts.len()), "{model:?}: {}", parts.len());
         // The parts together reach as far as the shape does, and not much farther.
@@ -168,7 +168,7 @@ fn a_shape_lies_and_leans_on_the_ground_that_it_stands_on() {
     let low = |model: Model| {
         let model = model.standing();
         let up = model.facing().inverse().rotate(Vec3::UP);
-        let shape = made(model);
+        let shape = made(&model);
         (model.centre().y - shape.support(-up, vec3(1, 1, 1))).float()
     };
     for model in [

@@ -48,7 +48,7 @@ fn a_pattern_stands_on_the_foot_of_an_entity_and_meets_itself_round_it() {
     let free = |model: Model| Covered::new(&model, [2.0; 3], Stands::Free { seed: 9 }).lie;
     let crate_of = free(Model::cuboid(1, 1, 1).material(Material::planks(Color::RED)));
     assert_eq!(on_pattern(&crate_of, [-1.0; 3]), [0.0; 3]);
-    assert!(crate_of.edged && crate_of.boxed);
+    assert!(crate_of.edged && crate_of.body == Body::Box);
     let barrel = Model::cylinder(0.5, 1).material(Material::planks(Color::RED).sized(0.3));
     let round = free(barrel).wrap[0] / 0.3;
     assert!(
@@ -57,7 +57,10 @@ fn a_pattern_stands_on_the_foot_of_an_entity_and_meets_itself_round_it() {
     );
     // Its own places go along a pipe, however it bends.
     let pipe = Model::pipe([[0, 0, 0], [0, 2, 0], [3, 2, 0]], 0.05);
-    assert!(free(pipe.material(Material::rust(Color::GREY))).own);
+    assert_eq!(
+        free(pipe.material(Material::rust(Color::GREY))).body,
+        Body::Drawn
+    );
 }
 
 #[test]

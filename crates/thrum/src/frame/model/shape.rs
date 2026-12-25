@@ -293,7 +293,7 @@ impl Shape {
         let middle = self.middle();
         self.asked
             .build(&sides)
-            .bent(|corner| corner.at = corner.at - middle)
+            .bent(|corner| corner.at -= middle)
     }
 
     /// What stands on it, about the middle of its box, within 5 mm of what is drawn.
@@ -458,9 +458,15 @@ impl Shape {
         boxes
             .into_iter()
             .map(|(wide, from, to)| {
+                // The top is the shape's own, to the last digit: somebody steps up to it.
+                let high = if to == SLABS {
+                    half.y
+                } else {
+                    tall * to - half.y
+                };
                 cuboid(
                     vec3(-wide.x, tall * from - half.y, -wide.y),
-                    vec3(wide.x, tall * to - half.y, wide.y),
+                    vec3(wide.x, high, wide.y),
                 )
             })
             .collect()

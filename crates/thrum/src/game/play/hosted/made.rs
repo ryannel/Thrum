@@ -144,7 +144,7 @@ mod tests {
     use super::*;
     use crate::{Model, frame::model::Solid};
 
-    fn made(model: Model) -> Made {
+    fn made(model: &Model) -> Made {
         let Solid::Made(made) = model.solid else {
             panic!("{model:?} is a made shape");
         };
@@ -157,7 +157,7 @@ mod tests {
             MeshRows::new(vec![Mesh::Cuboid.build()]).with_spare_meshes(9),
             1 << 27,
         );
-        let cup = made(Model::cylinder(0.04, 0.09).hollow(0.004));
+        let cup = made(&Model::cylinder(0.04, 0.09).hollow(0.004));
         let [far, near] = [Near(3), Near(6)].map(|near| surface(cup.0, near).indices.len());
         assert!(near > 2 * far, "{near} {far}");
         let first = shelf.mesh(cup, Near(3));
@@ -201,7 +201,7 @@ mod tests {
             Model::cuboid(3, 1, 0.2).rounded(0.05),
             Model::stairs(1, 0.6, 0.9, 3),
         ] {
-            let shape = made(model).0;
+            let shape = made(&model).0;
             let size = Vec3::from_array(shape.size().f32());
             let mesh = surface(shape, Near::LEVEL);
             assert_eq!(

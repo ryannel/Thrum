@@ -88,7 +88,7 @@ impl super::TestScreen<'_> {
         let alpha = self.0.screen.drawn_alpha.unwrap_or(1.0);
         let showing = self.0.standing(&page).showing(alpha, Some(&looks));
         let played = self.0.played_pose(showing, entity, &model);
-        let mut look = looks.models.look(entity, model, at, played);
+        let mut look = looks.models.look(entity, model.material, at, played);
         if let Some(shown) = self.0.shown_model(showing, entity) {
             look.scale = shown.scale;
             look.hidden = shown.hidden;

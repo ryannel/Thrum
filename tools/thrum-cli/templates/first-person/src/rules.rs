@@ -214,7 +214,7 @@ fn build(mut level: LevelMut3d) {
         level.add(block, vec3(x, y, z), STONE);
     }
     // Steps up to the terrace. A walk climbs steps of up to 0.3 m.
-    let steps = Model::stairs(3, 1.5, 2.5, 5).standing();
+    let steps = Model::stairs(3, 1.5, 2.5, 6).standing();
     let clay = Material::stone(CLAY).aged(0.4);
     level.add(steps.material(clay), vec3(9.5, 0, 2.5), STONE);
     for ([x, y, z], height) in COLUMNS {

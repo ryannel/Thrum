@@ -70,6 +70,20 @@ impl Pattern {
     ];
 }
 
+/// What a pattern lies on, which says how it finds its sides.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Body {
+    /// A shape with a round side between two flat ends, or with none.
+    #[default]
+    Turned,
+    /// A box, which a pattern lies on from each side.
+    Box,
+    /// A bar or a strip, whose texture coordinates hold everywhere.
+    Drawn,
+    /// The level ground, whose places are the world's.
+    Ground,
+}
+
 /// How a shape takes a pattern.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Lie {
@@ -80,14 +94,10 @@ pub struct Lie {
     /// Metres that one step of the mesh's texture coordinates is, for a shape that a pattern goes round.
     /// Zero lays it on each side from outside.
     pub wrap: [f32; 2],
-    /// The texture coordinates hold everywhere, and not only between two flat ends.
-    pub own: bool,
-    /// The shape is a box.
-    pub boxed: bool,
+    /// What it is, by how its sides are found.
+    pub body: Body,
     /// Its edges are a little round, and wear before the rest.
     pub edged: bool,
-    /// It is the level ground, whose places are the world's.
-    pub level: bool,
     /// Tells pieces of wood apart.
     pub seed: u16,
 }
@@ -188,10 +198,13 @@ impl Laid {
             reason = "a number from 0 to 255"
         )]
         let age = (self.age.clamp(0.0, 1.0) * 255.0).round() as u32;
-        let ways = u32::from(lie.boxed) * BOX
-            + u32::from(lie.edged) * EDGED
-            + u32::from(lie.own) * OWN
-            + u32::from(lie.level) * LEVEL;
+        let ways = u32::from(lie.edged) * EDGED
+            + match lie.body {
+                Body::Turned => 0,
+                Body::Box => BOX,
+                Body::Drawn => OWN,
+                Body::Ground => LEVEL,
+            };
         let [x, y, z] = lie.shift;
         MaterialRecord {
             base_rgba: [r, g, b, 1.0],
@@ -215,7 +228,6 @@ impl Laid {
                 u32::from(self.layer) | ways << 8 | u32::from(lie.seed) << 16,
             ],
             transmission: [x, y, z, 0.0],
-            ..row
         }
     }
 }
@@ -236,7 +248,7 @@ pub(super) fn sound(row: &MaterialRecord) -> bool {
 pub type PicturePair = [wgpu::TextureView; 2];
 
 /// Makes a scene's pictures on its device.
-pub trait MakePictures: std::fmt::Debug + Send + Sync {
+pub trait MakePictures: std::fmt::Debug + wgpu::WasmNotSendSync {
     /// The two arrays, whose layers are the places that [`Laid::layer`] names.
     fn make(&self, device: &DeviceSite, queue: &wgpu::Queue) -> PicturePair;
 }

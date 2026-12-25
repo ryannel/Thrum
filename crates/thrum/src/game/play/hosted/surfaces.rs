@@ -7,7 +7,7 @@ use thrum_land_gpu::{Pictures, PicturesOnShapes, SheetPicture};
 use thrum_render::{
     abi::MaterialRecord,
     sprite::{SpriteSheetPublication, SpriteSheetSource},
-    synthetic::laid::{self, Lie},
+    synthetic::laid::{self, Body, Lie},
 };
 
 use super::{
@@ -73,7 +73,7 @@ impl Covered {
     pub(super) fn ground(material: Material) -> Self {
         let lie = Lie {
             scale: [1.0; 3],
-            level: true,
+            body: Body::Ground,
             ..Lie::default()
         };
         Self { material, lie }
@@ -178,11 +178,11 @@ fn lie(laid: &Laid, model: &Model, scale: [f32; 3], stands: Stands) -> Lie {
         Solid::Made(made) => (Some(made.0), made.0.is_sharp()),
         solid => (None, solid == Solid::Cuboid),
     };
-    let boxed = made.map_or(sharp, |made| made.is_block());
-    let drawn = made.is_some_and(|made| made.is_drawn());
+    let boxed = made.map_or(sharp, Shape::is_block);
+    let drawn = made.is_some_and(Shape::is_drawn);
     let round = made.map_or(
         matches!(model.solid, Solid::Cylinder | Solid::Cone),
-        |made| made.is_round(),
+        Shape::is_round,
     );
     // A pattern goes round a whole number of times, so that it meets itself.
     let whole = |length: f32| {
@@ -215,11 +215,15 @@ fn lie(laid: &Laid, model: &Model, scale: [f32; 3], stands: Stands) -> Lie {
         scale: size,
         shift,
         wrap,
-        own: drawn,
-        boxed,
+        body: match (boxed, drawn) {
+            (true, _) => Body::Box,
+            (_, true) => Body::Drawn,
+            _ => Body::Turned,
+        },
         // The pieces of a wall are one wall, and show no edges where they meet.
-        edged: sharp && !hung && (laid.pattern == Pattern::Wood || matches!(stands, Stands::Free { .. })),
-        level: false,
+        edged: sharp
+            && !hung
+            && (laid.pattern == Pattern::Wood || matches!(stands, Stands::Free { .. })),
         seed,
     }
 }

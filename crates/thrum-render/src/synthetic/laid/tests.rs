@@ -16,7 +16,7 @@ fn laid(pattern: Pattern) -> Laid {
             scale: [2.0, 3.0, 0.5],
             shift: [1.0, -2.0, 0.25],
             wrap: [6.0, 3.0],
-            boxed: true,
+            body: Body::Box,
             seed: 7,
             ..Lie::default()
         },
