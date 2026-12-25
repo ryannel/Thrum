@@ -114,7 +114,7 @@ pub(super) fn prepare(
         SunShadows::Enabled => "shadowed_fragment",
         SunShadows::Disabled => "fragment",
     };
-    (source, module, super::laid::entry(entry, laid))
+    (source, module, entry)
 }
 
 fn traced(

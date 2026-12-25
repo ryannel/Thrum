@@ -210,7 +210,7 @@ fn build(mut level: LevelMut3d) {
     for ([x, y, z], [width, height, depth], color) in BLOCKS {
         let block = Model::cuboid(width, height, depth)
             .standing()
-            .material(Material::stone(color).aged(0.4));
+            .material(Material::plaster(color).aged(0.4));
         level.add(block, vec3(x, y, z), STONE);
     }
     // Steps up to the terrace. A walk climbs steps of up to 0.3 m.
@@ -219,7 +219,7 @@ fn build(mut level: LevelMut3d) {
     level.add(steps.material(clay), vec3(9.5, 0, 2.5), STONE);
     for ([x, y, z], height) in COLUMNS {
         let column = Model::cylinder(0.36, height).tapered(0.85).standing();
-        let column = column.material(Material::plaster(SAND).aged(0.5));
+        let column = column.material(Material::plaster(SAND).aged(0.4));
         level.add(column, vec3(x, y, z), STONE);
     }
     for ([x, y, z], height) in TREES {

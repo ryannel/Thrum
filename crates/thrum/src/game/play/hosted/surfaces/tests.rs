@@ -92,8 +92,8 @@ fn only_so_many_pictures_are_shown_and_the_rest_are_said() {
     }
 }
 
-/// A wall seen from its front and along its length, and the same in plain colours: from near it has its
-/// two colours, and far along it each pixel has their mean, as steady as a plain wall.
+/// A striped wall seen from its front and along its length: from near it has its two colours, and far
+/// along it each pixel has their mean.
 #[cfg(target_os = "macos")]
 #[test]
 fn a_wall_has_its_pattern_near_and_its_mean_far_off() -> Result<(), Box<dyn std::error::Error>> {
@@ -103,7 +103,7 @@ fn a_wall_has_its_pattern_near_and_its_mean_far_off() -> Result<(), Box<dyn std:
     use thrum_render::capabilities::DeviceRecipe;
 
     use super::super::{Hosted, sprite_looks_tests::readback};
-    use crate::{Camera3d, Game, LevelMut3d, Look, Scene, Sky};
+    use crate::{Camera3d, Game, LevelMut3d, Look, Scene, Sky, Terrain};
 
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::METAL;
@@ -115,15 +115,18 @@ fn a_wall_has_its_pattern_near_and_its_mean_far_off() -> Result<(), Box<dyn std:
                 .look(Look::plain().gives_way(&[]))
                 .scene(move |scene: &mut Scene| {
                     scene.sky(Sky::clear().sun(40.0, 180.0));
-                    let ([x, away], fov) = if along {
-                        ([900.0, 0.6], 2.0)
+                    // Ground draws itself beside the walls, from the plain shader.
+                    scene.ground(Terrain::shaped(64, 1, |_, _| Num::ZERO));
+                    // Along the wall a pixel is a tenth of a metre long, which is five of its stripes.
+                    let ([x, away], fov, wide) = if along {
+                        ([20.0, 0.6], 1.0, 0.02)
                     } else {
-                        ([0.0, 2.0], 40.0)
+                        ([0.0, 2.0], 40.0, 0.25)
                     };
                     scene.camera(Camera3d::looking_at([0.0, 1.5, away], [x, 1.5, 0.0]).fov(fov));
-                    scene.on_enter(|mut level: LevelMut3d<'_>| {
-                        let checked = Material::checks(Color::WHITE, Color::BLACK).sized(0.25);
-                        let wall = Model::cuboid(2_000, 100, 1).material(checked);
+                    let striped = Material::stripes(Color::WHITE, Color::BLACK).sized(wide);
+                    let wall = Model::cuboid(200, 100, 1).material(striped);
+                    scene.on_enter(move |mut level: LevelMut3d<'_>| {
                         level.place(wall, vec3(0, 0, -0.5));
                     });
                 });
@@ -132,7 +135,7 @@ fn a_wall_has_its_pattern_near_and_its_mean_far_off() -> Result<(), Box<dyn std:
         let (gpu, capabilities) = (&device.device, &device.capabilities);
         let mut host = Offscreen::new(hosted, gpu, capabilities, &device.queue, extent)?;
         host.enable_capture(1)?;
-        for frame in 0..12 {
+        for frame in 0..6 {
             assert!(host.step_at(Duration::from_millis(16 * frame))?.submitted);
             while host.pending_frames() != 0 && host.completed()?.is_none() {
                 std::thread::sleep(Duration::from_millis(1));

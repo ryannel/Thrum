@@ -325,7 +325,8 @@ pub(crate) fn compose(source: &str, beside: bool) -> String {
     )
 }
 
-/// The entry that does what `plain` does, and asks what is laid on a surface where the scene has any.
+/// The entry that does what `plain` does, and asks what is laid on a surface where the scene has any. It is
+/// for the scene's own draws: a contribution brings its materials, and starts from the plain entry.
 pub(super) fn entry(plain: &'static str, laid: bool) -> &'static str {
     match plain {
         _ if !laid => plain,

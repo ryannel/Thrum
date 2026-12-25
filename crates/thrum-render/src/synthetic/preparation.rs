@@ -847,7 +847,7 @@ impl PreparedSynthetic {
                     entry_point: Some(if receiver {
                         raytrace::ambient::RECEIVER_ENTRY
                     } else {
-                        fragment_entry
+                        super::laid::entry(fragment_entry, scene.laid.is_some())
                     }),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     targets: if receiver {

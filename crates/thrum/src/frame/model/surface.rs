@@ -211,7 +211,7 @@ impl Material {
     /// let _tower = Material::stone(Color::hex(0x8c877c)).sized(0.7);
     /// ```
     pub fn stone(color: Color) -> Self {
-        let mortar = Color::hex(0x5f_59_4f);
+        let mortar = darker(color, Num::ratio(1, 2));
         Self::matte(color).lay(Pattern::Stone, mortar, Num::ratio(1, 2))
     }
 

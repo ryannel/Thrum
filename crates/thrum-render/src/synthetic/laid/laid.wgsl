@@ -371,11 +371,11 @@ fn laid_plaster(laid: LaidRecord, side: LaidSide) -> LaidLook {
     var rise = grain.rise * 1.7 + fine.rise * 0.12;
     var open = 1.0;
     if laid.age > 0.0 {
-        // First it cracks, and then it comes away in pieces.
+        // First it cracks, and past the middle of its life it comes away in pieces.
         let crack = (1.0 - smoothstep(0.0, 0.016 + 0.03 * laid.age, grain.spots)) * smoothstep(0.05, 0.35, laid.age);
         colour *= 1.0 - 0.60 * crack;
         let coat = laid_grain_free(GRAIN_WEAR, side, 0.42).spots + 0.10 * (fine.tone - 0.5);
-        let lost = laid.age * laid.age * 0.55;
+        let lost = 0.9 * max(laid.age - 0.4, 0.0);
         let gone = smoothstep(0.012, -0.012, coat - lost);
         let rim = smoothstep(0.05, 0.0, abs(coat - lost)) * step(0.001, lost);
         open = 1.0 - 0.2 * crack;

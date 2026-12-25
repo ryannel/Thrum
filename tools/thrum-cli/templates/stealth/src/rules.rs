@@ -239,12 +239,12 @@ pub fn prefabs(game: Game) -> Game {
     );
     let gold = Material::metal(Color::GOLD);
     let bell = Model::lathe([[0.21, 0.0], [0.15, 0.08], [0.12, 0.25], [0.03, 0.34]]).smooth();
-    let bell = bell.standing().material(gold);
     let ring = Model::ring(0.05, 0.02).lying().material(gold);
     game.prefab(GUARD, PrefabDef::new(guard).child(lantern).child(flame))
         .prefab(
             BELL_ON_ITS_PLINTH,
-            PrefabDef::new((bell,)).child((Transform3d::at(0, 0.37, 0), ring)),
+            PrefabDef::new((bell.standing().material(gold),))
+                .child((Transform3d::at(0, 0.37, 0), ring)),
         )
 }
 
@@ -262,7 +262,7 @@ fn build(mut level: LevelMut3d) {
     for ([x, y, z], [width, height, depth], (made, color)) in BLOCKS {
         let block = Model::cuboid(width, height, depth)
             .standing()
-            .material(made(color).aged(0.5));
+            .material(made(color).aged(0.4));
         level.add(block, vec3(x, y, z), STONE);
     }
     for ([x, z], height) in TREES {
@@ -271,12 +271,9 @@ fn build(mut level: LevelMut3d) {
             .material(LEAF.1);
         level.add(tree, vec3(x, 0, z), STONE);
     }
-    let stones = Material::stone(WALL.1).aged(0.5);
-    let well = Model::cylinder(1.1, 0.9)
-        .hollow(0.25)
-        .standing()
-        .material(stones);
-    level.add(well, vec3(-9.5, 0, 5), STONE);
+    let well = Model::cylinder(1.1, 0.9).hollow(0.25).standing();
+    let stones = Material::stone(WALL.1);
+    level.add(well.material(stones), vec3(-9.5, 0, 5), STONE);
     for (mark, [x, y, z]) in ROUNDS {
         level.set_mark(mark, vec3(x, y, z));
     }
