@@ -32,18 +32,22 @@ impl Seen<'_> {
     pub(super) fn findings(&self, own: &Appraisal, worn: &[(Wears, Use)]) -> Vec<Finding> {
         let mut found = Vec::new();
         found.extend(self.nowhere());
-        found.extend(self.scale(own));
         found.extend(self.flat());
         let inside_out = self.sides(&mut found);
         self.normals(inside_out, &mut found);
         self.openings(&mut found);
-        found.extend(self.stands(own));
-        found.extend(Self::beside(own));
+        // A level is as large as it is, and stands where its file puts it.
+        if own.level.is_none() {
+            found.extend(self.scale(own));
+            found.extend(self.stands(own));
+            found.extend(Self::beside(own));
+        }
         found.extend(self.metal(worn));
         for (wears, used) in worn {
             Self::pictures(own, wears, used, &mut found);
         }
         self.clips_and_bones(own, &mut found);
+        found.extend(Self::solid(own));
         let notes = &self.model.notes;
         found.extend(notes.iter().map(|note| {
             let (what, mend) = note.split_once("; ").unwrap_or((note, ""));
@@ -57,6 +61,28 @@ impl Seen<'_> {
         }));
         found.sort_by_key(|finding| !finding.fault);
         found
+    }
+
+    /// Leaves and grates are cut out of flat triangles by their picture, and stop what flies at them
+    /// all the same.
+    fn solid(own: &Appraisal) -> Option<Finding> {
+        let cut = own.materials.iter().find(|own| own.cut_out)?;
+        let looks = |solid: &super::Solidity| matches!(solid.by, "triangles" | "fewer");
+        let level = own.level.iter().flat_map(|level| &level.models);
+        let mut solids = own.solid.iter().chain(level.map(|model| &model.solid));
+        solids.any(looks).then(|| Finding {
+            about: "cut-out-solid",
+            fault: false,
+            what: format!(
+                "What its picture cuts out of {:?} is solid too: a body and a ray meet the whole \
+                 triangle.",
+                cut.name
+            ),
+            mend: "Where that matters, as for leaves, give the object a property `solid` that is \
+                   false, or a shape of its own named after it, such as UCX_Tree."
+                .into(),
+            at: None,
+        })
     }
 
     fn nowhere(&self) -> Option<Finding> {

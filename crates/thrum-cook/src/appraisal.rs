@@ -15,7 +15,10 @@ mod findings;
 mod maps;
 mod rays;
 mod surface;
+mod taken;
 mod winding;
+
+pub use taken::{Brought, BroughtCamera, BroughtLamp, BroughtMark, BroughtModel, Solidity};
 
 /// What a model is, in metres and seconds.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -42,6 +45,13 @@ pub struct Appraisal {
     pub cannot_walk: Option<String>,
     /// What will look wrong or needs a look, the gravest first.
     pub findings: Vec<Finding>,
+    /// How solid it is in a game. Of a level each model says so.
+    pub solid: Option<Solidity>,
+    /// What it brings into a scene, for a level file.
+    pub level: Option<Brought>,
+    /// What a copy that stands is solid by, and the hulls of one that moves, each as a model file.
+    #[serde(skip)]
+    pub shapes: [Option<Vec<u8>>; 2],
     /// The folder that holds the model and every file it is read from, as a game's `assets` does.
     #[serde(skip)]
     pub root: PathBuf,
@@ -167,6 +177,12 @@ pub fn appraise(root: &Path, path: &Path) -> Result<Appraisal, CookError> {
         }
         let posed = crate::rig::posed(path, &model)?;
         let surface = Surface::read(&parts);
+        let studies = match &model.level {
+            Some(outline) => outline.studies(&document, &buffers, &model, |_, _| None)?,
+            None => vec![taken::study(&crate::mesh::everything(
+                &document, &buffers, &model,
+            )?)],
+        };
         let seen = Seen {
             root,
             path,
@@ -175,6 +191,7 @@ pub fn appraise(root: &Path, path: &Path) -> Result<Appraisal, CookError> {
             parts: &parts,
             surface: &surface,
             posed: posed.as_ref(),
+            studies: &studies,
         };
         Ok(seen.appraisal())
     })
@@ -189,6 +206,7 @@ struct Seen<'m> {
     parts: &'m [Primitive],
     surface: &'m Surface,
     posed: Option<&'m Posed>,
+    studies: &'m [crate::solid::Study],
 }
 
 impl Seen<'_> {
@@ -197,6 +215,7 @@ impl Seen<'_> {
         let (body, faces) = self.body();
         let clips = self.clips();
         let gaits = self.posed.and_then(|posed| posed.gaits.as_ref());
+        let level = self.model.level.as_ref().map(|outline| &outline.level);
         let mut appraisal = Appraisal {
             low: self.surface.low.to_array(),
             high: self.surface.high.to_array(),
@@ -211,6 +230,13 @@ impl Seen<'_> {
             clips,
             cannot_walk: gaits.and_then(|gaits| gaits.missing.clone()),
             findings: Vec::new(),
+            solid: self
+                .studies
+                .first()
+                .filter(|_| level.is_none())
+                .map(Solidity::of),
+            level: level.map(|level| Brought::of(level, self.studies)),
+            shapes: taken::pictures(level, self.studies),
             root: self.root.to_owned(),
             path: self.path.to_owned(),
             files: self.files(),

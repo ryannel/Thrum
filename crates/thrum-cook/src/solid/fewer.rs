@@ -19,16 +19,21 @@ pub(crate) fn surface(soup: &[[Vec3; 3]]) -> (Surface, f32) {
     let low = corners().fold(Vec3::INFINITY, Vec3::min);
     let high = corners().fold(Vec3::NEG_INFINITY, Vec3::max);
     // A centimetre is less than a foot or a wheel notices, and a small thing has less to spare.
-    let finest = ((high - low).length() * 0.002).clamp(0.0005, 0.01);
+    let finest = ((high - low).length() * 0.004).clamp(0.0005, 0.01);
     let mut best = (own.clone(), 0.0);
     for allowed in [1.0, 2.0, 5.0, 10.0, 25.0].map(|times: f32| finest * times) {
-        let simpler = simplified(&own, allowed);
-        if simpler.triangles.is_empty() {
-            break;
-        }
-        let away = strays(&own, &simpler);
-        if simpler.triangles.len() * 4 <= best.0.triangles.len() * 3 {
-            best = (simpler, away);
+        // The simplifier weighs its error over an area, so that one corner may stray by more. What
+        // counts is how far the farthest is.
+        for error in [1.0, 0.4, 0.15].map(|share: f32| allowed * share) {
+            let simpler = simplified(&own, error);
+            if simpler.triangles.len() * 4 > best.0.triangles.len() * 3 {
+                break;
+            }
+            let away = strays(&own, &simpler);
+            if !simpler.triangles.is_empty() && away <= allowed {
+                best = (simpler, away);
+                break;
+            }
         }
         if best.0.triangles.len() <= MANY {
             break;

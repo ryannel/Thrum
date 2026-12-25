@@ -62,7 +62,10 @@ mod write;
 use std::fmt;
 
 pub use animation::AnimationCookReport;
-pub use appraisal::{Appraisal, BodyPart, Facing, Finding, Picture, Plays, Wears, appraise};
+pub use appraisal::{
+    Appraisal, BodyPart, Brought, BroughtCamera, BroughtLamp, BroughtMark, BroughtModel, Facing,
+    Finding, Picture, Plays, Solidity, Wears, appraise,
+};
 pub use audio::{AudioKind, cook_audio};
 pub use cas::{Cas, Durability, Turn};
 pub use cloth::ClothFound;

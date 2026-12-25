@@ -81,7 +81,7 @@ pub fn level_glb(meshes: &[(&str, Vec<Part>)], nodes: Value, rest: Value) -> Vec
     glb(&document, &bin)
 }
 
-fn glb(document: &Value, bin: &[u8]) -> Vec<u8> {
+pub(crate) fn glb(document: &Value, bin: &[u8]) -> Vec<u8> {
     let mut text = document.to_string().into_bytes();
     text.resize(text.len().next_multiple_of(4), b' ');
     let mut bin = bin.to_vec();

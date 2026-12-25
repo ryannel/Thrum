@@ -556,9 +556,10 @@ pub fn asset_catalog(root: &Path) -> Result<String, String> {
 }
 
 pub(crate) fn write_initial(game: &Path) -> crate::Result<()> {
-    let catalog = inventory(&game.join("assets"), false)?;
+    let assets = game.join("assets");
+    let catalog = inventory(&assets, false)?;
     fs::write(game.join("src/art.rs"), rust_catalog(&catalog)?)?;
-    Ok(())
+    scenery(game, &assets, false, false)
 }
 
 fn inventory(root: &Path, json_mode: bool) -> crate::Result<Value> {
@@ -1462,7 +1463,7 @@ pub mod r#props {
 
     #[test]
     fn a_level_names_its_marks_and_cameras_and_keeps_what_did_not_change() -> crate::Result<()> {
-        let game = thrum_test_support::Scratch::new("level-catalog");
+        let game = Scratch::new("level-catalog");
         let assets = game.join("assets");
         fs::create_dir_all(&assets)?;
         fs::create_dir_all(game.join("src"))?;

@@ -7,6 +7,7 @@ use crate::texture::encode_volume;
 
 mod level;
 mod model;
+pub(crate) use level::glb;
 pub use level::level_glb;
 pub use model::{Keys, ModelWriter, Node, Part, normal_texel, write_material_samples};
 

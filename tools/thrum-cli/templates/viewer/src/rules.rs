@@ -26,6 +26,9 @@ pub struct Beside;
 #[derive(Resource)]
 pub struct Sheet {
     pub model: ModelAsset,
+    /// The model files that the tool writes of what is solid.
+    pub stands: ModelAsset,
+    pub moves: ModelAsset,
     pub pages: u32,
     /// How many ticks each picture has. The last of them is kept.
     pub ticks: u32,
@@ -46,6 +49,11 @@ pub enum What {
     Model {
         turn: Num,
         pose: Option<(ModelClip, Seconds)>,
+    },
+    /// What a copy of the model that stands is solid by, or the hulls of one that moves.
+    Solid {
+        turn: Num,
+        moves: bool,
     },
     /// Somebody 1.8 metres tall.
     Person,
@@ -100,6 +108,11 @@ fn turn_page(
                     model = model.playing(clip.starting_at(moment).speed(0));
                 }
                 entities.spawn((stood(row.at), Shown, Subject, model));
+            }
+            What::Solid { turn, moves } => {
+                let shapes = if moves { sheet.moves } else { sheet.stands };
+                let model = Model::new(shapes).turned_y(Angle::degrees(turn));
+                entities.spawn((stood(row.at), Shown, model));
             }
             What::Lamp { reach, lumens } => {
                 let lamp = Light3d::point(Color::rgb(1.0, 0.78, 0.5), reach).lumens(lumens);

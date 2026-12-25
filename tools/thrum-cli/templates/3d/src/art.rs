@@ -2,6 +2,8 @@
 
 ::thrum::__models!();
 
+::thrum::__scenery!(include_bytes!("art.world"));
+
 ::thrum::__figures!();
 
 ::thrum::__cloths!();
