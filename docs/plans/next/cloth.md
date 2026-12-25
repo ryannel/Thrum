@@ -352,6 +352,12 @@ Judged on the Mac and in Chrome, in motion, by somebody who did not build it, th
 8. **Stand on it, cut it, let it go.** *Proof:* a person walks over a tarpaulin and falls through where it was cut, in a
    match with dropped ticks. Somebody else plays with it for five minutes.
 9. **`Soft3d`.** Leave it if no game has asked. *Proof:* a crate thrown on a cushion sinks, stops and sleeps.
+10. **Clothes in layers.** After slice 2, and asked for by the character work
+   ([issue 10](https://github.com/ryannel/Thrum/issues/10)). A garment says in its file which layer it is, how thick, and
+   whether it is tight or hangs; a tight one stays on the bones. An outer net keeps outside the inner one by its
+   thickness, and the inner one never feels it, so the order can't turn. *Proof:* a shirt under an open jacket, sitting
+   down, getting up, walking and raising both arms: from eight sides no picture shows the shirt or the skin through the
+   jacket, one digest everywhere, and with the cloth off both follow the bones.
 
 ## Considered and dropped
 **Bones that swing one by one** are cheap, but a cloak needs them tied to each other, and then it is this. **Vertex
