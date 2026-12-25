@@ -383,6 +383,7 @@ macro_rules! wgsl {
             "\n// thrum-wgsl-source: synthetic_aerial.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic_aerial.wgsl"),
             $crate::shaders::wgsl!(@bytes "synthetic_aerial_sample.wgsl"),
+            $crate::shaders::wgsl!(@bytes "atmosphere/aerial_beyond.wgsl"),
             $crate::shaders::wgsl!(@bytes $decode),
             "\n// thrum-wgsl-end\n",
         )
@@ -849,6 +850,7 @@ shader_catalog! {
     ProbeRaysInCompute => probe_rays(RayProvider::Compute);
     ProbeVolumeBlend => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
+        wgsl!("synthetic/probe_volume/atlas.wgsl"),
         wgsl!("synthetic/probe_volume/blend.wgsl"),
     ]);
     ProbeVolumeWrite => crate::synthetic::probe_volume::step_wgsl(&[

@@ -49,6 +49,8 @@ pub(crate) struct Mark {
     pub(crate) at: Option<[u32; 2]>,
     /// Its frame on the last picture, in pixels: left, top, right and bottom.
     pub(crate) bounds: Option<[f32; 4]>,
+    /// Whether a picture has been drawn since, so that its frame is where the thing is.
+    pub(crate) placed: bool,
 }
 
 /// Whose mark it is. Each has one at a time.
@@ -129,6 +131,7 @@ impl Pointing {
             ask: PickAsk {
                 id: self.last,
                 pixel,
+                interface: None,
             },
             by,
         }
@@ -203,6 +206,11 @@ impl Pointing {
         self.marks.extend(mark);
     }
 
+    /// Whether a mark waits for a picture that tells where it is.
+    pub(crate) fn unplaced(&self) -> bool {
+        self.marks.iter().any(|mark| !mark.placed)
+    }
+
     /// What the person points at: what was chosen, and what is under the pointer now.
     pub(crate) fn read(&self) -> Value {
         json!({"pointing": self.on.is_some(), "chosen": self.chosen, "under_pointer": self.over})
@@ -225,6 +233,7 @@ mod tests {
             by: By::Hover,
             at: None,
             bounds: None,
+            placed: false,
         };
         (json!(name), Some(mark))
     }

@@ -113,11 +113,14 @@ impl Water {
         }
     }
 
-    /// How far a place is from the middle of a lake, or from the bank of a river, in metres.
+    /// How far a place is outside the hollow that was dug for a lake, or a river's banks, in
+    /// metres, and less than nothing inside a hollow. One that was not dug counts from its middle.
     pub(super) fn away(&self, [x, z]: [f64; 2]) -> f64 {
         let from = |[a, b]: [f64; 2]| (a - x).hypot(b - z);
         match &self.kind {
-            Kind::Lake { at, .. } => from(at.metres()),
+            Kind::Lake { at, dug, .. } => {
+                from(at.metres()) - dug.map_or(0.0, |(radius, _)| f64::from(radius.float()))
+            }
             Kind::River { along, width, .. } => {
                 let nearest = along.windows(2).map(|pair| {
                     let [a, b] = [pair[0].metres(), pair[1].metres()];

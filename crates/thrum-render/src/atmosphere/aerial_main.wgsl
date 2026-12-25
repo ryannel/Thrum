@@ -56,4 +56,6 @@ fn aerial_main(@builtin(global_invocation_id) id: vec3<u32>) {
         textureStore(scatter_out, vec2<i32>(id.xy), i32(layer), vec4(radiance * SKY_LUT_GAIN, single_luminance * SKY_LUT_GAIN));
         textureStore(trans_out, vec2<i32>(id.xy), i32(layer), vec4(throughput, night_aerial_radiance(night)));
     }
+    textureStore(trans_out, vec2<i32>(id.xy), i32(AERIAL_INTERVALS + 1u),
+        vec4(aerial_light_beyond(origin, direction, sun, phase), 0.0));
 }

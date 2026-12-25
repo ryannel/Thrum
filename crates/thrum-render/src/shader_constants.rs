@@ -66,7 +66,7 @@ pub(crate) const ATMOSPHERE_EXTENTS: [[u32; 2]; 4] = [[256, 64], [512, 32], [192
 const SPECTRAL_PLANES: u32 = 2;
 pub(crate) const ATMOSPHERE_PLANES: [u32; 4] =
     [SPECTRAL_PLANES + 1, SPECTRAL_PLANES, 1, SPECTRAL_PLANES];
-pub(crate) const AERIAL_EXTENT: [u32; 3] = [32, 32, 33];
+pub(crate) const AERIAL_EXTENT: [u32; 3] = [32, 32, 34];
 pub(crate) const AERIAL_WORKGROUP_EDGE: u32 = 8;
 pub(crate) const LUT_WORKGROUP_EDGE: u32 = 8;
 

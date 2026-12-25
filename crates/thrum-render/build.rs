@@ -248,7 +248,7 @@ fn main() {
     emit(
         &out,
         "atmosphere_storage.wgsl",
-        &[("AERIAL_INTERVALS", AERIAL_EXTENT[2] - 1)],
+        &[("AERIAL_INTERVALS", AERIAL_EXTENT[2] - 2)],
         &[("SKY_LUT_GAIN", 1024.0), ("NIGHT_LUT_GAIN", 65536.0)],
     );
     emit(

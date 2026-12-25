@@ -407,9 +407,14 @@ and a code from one list (`refusal.rs`), whether a command or an MCP tool gives 
 **Whether a game can do something** is answered from the book, in anybody's words (`reach.rs`). The tables of
 [How do I](../../sdk/howto.md) say what to use for a task and for a word from another engine, and
 [What is not built](../../sdk/not-built.md) says what is missing and what there is instead. The line of code beside a yes
-is the example in the item's own documentation, which the SDK's tests compile. The tests in `reach/` fail when a row names
-something the SDK lacks, and when it calls something missing that has a public item, a command or a flag. So whoever builds
-split screen moves its row. What each capability has proved is [another page](../../design/MATURITY.md), for the engine's
+is the example in the item's own documentation, which the SDK's tests compile. Words are compared by their
+root, and a question that no row speaks for is held against the public items. A yes that leaves words of the question says
+`partly` and names them, and rows that only share words are `nearest` and answer nothing.
+
+The tests in `reach/` fail when a row names something the SDK lacks, a member of the wrong type included, and when it calls
+something missing that has a public item, a command or a flag. A word that an item only shares, as `Weather::rain` is a
+number that nothing draws, is excused for that item by name (`SHARED`). So whoever builds split screen moves its row. The
+tests compare names: what is built under an unrelated name still needs somebody to read the page. What each capability has proved is [another page](../../design/MATURITY.md), for the engine's
 own people.
 
 **A client reads `tools/list` into every conversation,** so it is kept short: the tools used most, without what the server

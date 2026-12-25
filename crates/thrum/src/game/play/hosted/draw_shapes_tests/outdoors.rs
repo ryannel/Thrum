@@ -74,26 +74,38 @@ fn picture(host: &mut Host, millis: u64, output: &Path, name: &str) -> Outcome<I
     })
 }
 
-/// Below the sky each column is ground all the way down, with no line of the planet between.
+/// Below the sky each column is ground all the way down, with no line of the planet between, and the
+/// haze over it only grows with distance, until the ground is the colour of the sky.
 fn check_horizon(device: &OpenedDevice, output: &Path) -> Outcome {
     let views = [
         ("standing", [0.0, 2.0, 0.0], [0.0, 1.8, -10.0]),
         ("roof", [0.0, 30.0, 0.0], [0.0, 25.0, -100.0]),
         ("mountain", [0.0, 2000.0, 0.0], [0.0, 1000.0, -3000.0]),
+        ("airliner", [0.0, 11000.0, 0.0], [0.0, 9000.0, -11000.0]),
         ("far_away", [250_000.0, 5.0, 0.0], [250_100.0, 3.0, 0.0]),
     ];
     for (name, eye, target) in views {
-        let mut host = open(&Camera3d::looking_at(eye, target), Vec::new(), device)?;
+        let camera = Camera3d::looking_at(eye, target);
+        // Rows from here on are surely ground: a level look meets the picture just above it.
+        let down = (eye[1] - target[1]) / (target[0] - eye[0]).hypot(target[2] - eye[2]);
+        let level = 0.5 - 0.5 * down / (0.5 * camera.fov.to_radians()).tan();
+        let horizon = level * EXTENT[1] as f32 + 2.0;
+        let mut host = open(&camera, Vec::new(), device)?;
         for millis in (20..=100).step_by(20) {
             let image = picture(&mut host, millis, output, name)?;
             for x in (0..EXTENT[0]).step_by(37) {
                 let column: Vec<_> = (0..EXTENT[1])
                     .map(|y| image.px(x, y).map(i32::from))
                     .collect();
-                let [r, g, b] = column[column.len() - 1];
-                assert!(g > r && g > b, "{name}: no ground at column {x}");
-                // Green starts once, at the horizon.
                 let green = |y: usize| column[y][1] - column[y][2];
+                // How green a row is beside its red and its blue. From an airliner all the ground is far,
+                // and there is more blue in it than green.
+                let own = |y: usize| 2 * column[y][1] - column[y][0] - column[y][2];
+                assert!(
+                    own(column.len() - 1) > own(0) + 40,
+                    "{name}: no ground at column {x}"
+                );
+                // Green starts once, at the horizon.
                 let mut starts = (1..column.len()).filter(|&y| green(y) - green(y - 1) > 12);
                 let first = starts.next();
                 let last = starts.next_back().or(first);
@@ -101,6 +113,17 @@ fn check_horizon(device: &OpenedDevice, output: &Path) -> Outcome {
                     last.unwrap_or(0) - first.unwrap_or(0) < 4,
                     "{name}: an edge in the ground at column {x}, rows {first:?} and {last:?}"
                 );
+                // Going up from the nearest ground, its own colour only ever fades.
+                let mut least = i32::MAX;
+                let ground = (0..column.len()).rev();
+                for y in ground.take_while(|&y| y as f32 > horizon) {
+                    least = least.min(own(y));
+                    assert!(
+                        own(y) < least + 8,
+                        "{name}: the haze thins out again at column {x}, row {y}, in picture {millis}: {:?}",
+                        column[y]
+                    );
+                }
                 // The sky fades into the ground with nothing darker than both between them.
                 let light: Vec<_> = column.iter().map(|px| px.iter().sum::<i32>()).collect();
                 for y in 1..light.len() - 1 {

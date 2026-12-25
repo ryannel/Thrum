@@ -52,13 +52,16 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
     let raw_distance = length(offset);
     let distance = min(32000.0, raw_distance);
     let uv = aerial_uv(screen_position);
-    let end = aerial_sample(distance, uv);
+    let edge = aerial_within(distance, uv);
+    // Shadows reach no further than the volume.
+    let end = aerial_beyond(edge, raw_distance, uv);
+    let more = end.scatter.rgb - edge.scatter.rgb;
     let bank_base = volume_base_intervals(textureNumLayers(aerial_scatter)) + 2u;
     let m = volume_bank_sample(aerial_transmittance, distance, uv, bank_base);
     let m_end = m.rgb;
     let u_end = volume_bank_sample(aerial_scatter, distance, uv, bank_base).rgb;
     if distance <= 1e-4 || dot(u_end, u_end) <= 1e-12 {
-        return composite_aerial(end, colour, m_end + u_end);
+        return composite_aerial(end, colour, m_end + u_end + more);
     }
     let direction = offset / raw_distance;
     // The volume and the fragment both see the mapped Sun. Close to
@@ -68,7 +71,7 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
     var from_grid = 0.0;
     var split = 0.0;
     if VOLUME_MAPPED_SUN && m.a > 0.0 {
-        let share = m.a / max(0.001, 1.0 - end.transmission.g);
+        let share = m.a / max(0.001, 1.0 - edge.transmission.g);
         split = smoothstep(0.0, 0.5, share);
         from_grid = split * volume_sun_weight(distance, direction);
         if from_grid >= 1.0 {
@@ -105,5 +108,5 @@ fn aerial_colour(colour: vec3<f32>, world_position: vec3<f32>, screen_position: 
         u_prev = u_cur;
         prev_distance = next_distance;
     }
-    return composite_aerial(end, colour, mix(m_end + direct, end.scatter.rgb, from_grid));
+    return composite_aerial(end, colour, mix(m_end + direct + more, end.scatter.rgb, from_grid));
 }

@@ -1113,6 +1113,13 @@ impl Candidate {
         self.level3d_cache.discard_before(oldest);
     }
 
+    /// Say what made the things of a world that was read from an image.
+    #[cfg(feature = "dev")]
+    pub(crate) fn give_makers(&self, state: &mut State, made: &crate::made::Carried) {
+        let mut pool = self.edit_pool.lock().expect("structural edit pool");
+        made.give(state, &mut pool.makers);
+    }
+
     /// A rule reads what a player did in this tick: what it sends is an answer that a hand waits for.
     pub(crate) fn hear_a_hand(&self) {
         self.answers

@@ -347,6 +347,13 @@ impl<'a> Session<'a> {
         if arguments.is_null() {
             arguments = json!({});
         }
+        if name == "more"
+            && let Some(inner) = arguments["arguments"].as_str()
+            && let Ok(inner @ Value::Object(_)) = serde_json::from_str(inner)
+        {
+            // Some clients write an object of any shape as text.
+            arguments["arguments"] = inner;
+        }
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
         if name == "more" {
