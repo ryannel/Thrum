@@ -120,6 +120,14 @@ impl TestGame {
         let mut speaker = self.screen.speaker.borrow_mut();
         let (frames, mut report) = speaker.listen(seconds)?;
         drop(speaker);
+        if let Some(sounded) = self
+            .screen
+            .sounded
+            .as_ref()
+            .filter(|_| report.alone.is_none())
+        {
+            report.unsounded = sounded.unsounded();
+        }
         #[cfg(feature = "dev")]
         let names = self.dev_names_now();
         #[cfg(not(feature = "dev"))]
@@ -137,7 +145,11 @@ impl TestGame {
         &mut self,
         seconds: Option<f64>,
         ticks: u32,
+        only: bool,
     ) -> Result<serde_json::Value> {
+        if !only {
+            self.hear_only(None)?;
+        }
         // The last tick's sounds are played by the picture after it.
         self.finish_unseen_tick()?;
         let stepped = f64::from(ticks) / f64::from(self.authority.program.rate());
@@ -152,6 +164,7 @@ impl TestGame {
                 "this game makes no sound: it has no cooked recordings, or no mix was kept",
             )
         })?;
+        self.hear_only(None)?;
         if heard.frames.is_empty() {
             return Err(Error::invalid(
                 "listen",
@@ -159,5 +172,21 @@ impl TestGame {
             ));
         }
         Ok(serde_json::json!({ "wav": thrum_link::picture::base64(&heard.wav()) }))
+    }
+
+    /// Hear one sound by itself from now on, or all of them again.
+    #[cfg(feature = "play")]
+    pub(super) fn hear_only(&mut self, sound: Option<&str>) -> Result {
+        let output = self.screen.speaker.get_mut().output.as_mut();
+        output.map_or(Ok(()), |output| output.only(sound))
+    }
+
+    /// The answer to `thrum mcp`'s `listen_to`, which its `listen` with `only` sends before the ticks.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(super) fn dev_listen_to(&mut self, sound: &str) -> Result<serde_json::Value> {
+        // What the last tick played is not of the ticks that come.
+        self.finish_unseen_tick()?;
+        self.hear_only(Some(sound))?;
+        Ok(serde_json::json!({}))
     }
 }

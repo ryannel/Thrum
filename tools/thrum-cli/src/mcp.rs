@@ -672,6 +672,13 @@ impl<'a> Session<'a> {
     fn listen(&mut self, input: &Value) -> Result<Value> {
         let all = input["all"] == true;
         let ticks = input["ticks"].as_u64().unwrap_or(0);
+        let only = input["only"].as_str();
+        if let Some(sound) = only {
+            let reply = self.wire("listen_to", json!({ "sound": sound }))?;
+            if reply.get("error").is_some() {
+                return Ok(reply);
+            }
+        }
         let mut left = ticks;
         while left > 0 {
             let some = left.min(120);
@@ -681,7 +688,7 @@ impl<'a> Session<'a> {
             }
             left -= some;
         }
-        let mut request = json!({"ticks": ticks});
+        let mut request = json!({"ticks": ticks, "only": only.is_some()});
         if let Some(seconds) = input["seconds"].as_f64() {
             request["seconds"] = seconds.into();
         }

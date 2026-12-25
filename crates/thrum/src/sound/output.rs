@@ -632,6 +632,26 @@ impl Output {
         }
     }
 
+    /// Hear one sound by itself from now on, or all of them again.
+    pub(crate) fn only(&mut self, sound: Option<&str>) -> crate::Result {
+        if let Some(sound) = sound {
+            let track = sound.split(": ").next().unwrap_or(sound);
+            if !self.names.values().any(|name| name == track) {
+                let mut names: Vec<&str> = self.names.values().map(String::as_str).collect();
+                names.sort_unstable();
+                let has = names.join(", ");
+                return Err(crate::Error::invalid(
+                    sound,
+                    format!("this game has no sound or track of that name. It has {has}"),
+                ));
+            }
+        }
+        if let Some(kept) = self.backend.kept() {
+            kept.only(sound);
+        }
+        Ok(())
+    }
+
     /// What a player would have heard in the last seconds, if it is kept: the sound, and what there
     /// is to say of it. `coming` are plays that are still on their way to the listener.
     pub(super) fn listen<'a>(

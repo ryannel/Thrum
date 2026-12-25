@@ -1146,6 +1146,9 @@ pub(crate) struct ScreenState {
     pub(crate) looks: RefCell<look::Looks>,
     places: standing::Kept,
     pub(crate) speaker: RefCell<crate::sound::Speaker>,
+    /// What the game's events did for its sound, once somebody listens to it.
+    #[cfg(feature = "sound")]
+    pub(crate) sounded: Option<events::Sounded>,
     pub(crate) requested_pause: std::cell::Cell<Option<bool>>,
     /// A tool holds the game's clock with the pause switch. The value is where the game's own
     /// switch would be, which is what its screen sees.
@@ -1440,6 +1443,11 @@ impl ScreenState {
         self.looks.get_mut().flashes = look::Flashes(comfort.flashes);
         self.looks.get_mut().begin(frame.seconds());
         self.speaker.get_mut().begin();
+        #[cfg(feature = "sound")]
+        if self.speaker.get_mut().is_kept() {
+            let sounded = self.sounded.get_or_insert_default();
+            sounded.count(picture.events, picture.reached);
+        }
         let device = self.input.device;
         self.interface.get_mut().begin(frame.dt(), device);
         self.seats.own.set(false);
@@ -1538,7 +1546,15 @@ impl ScreenState {
                 speaker: &self.speaker,
             };
             context.speaker.borrow_mut().speaking = callback.name;
+            #[cfg(feature = "sound")]
+            let plays = context.speaker.borrow().plays();
             (callback.call)(&context, &mut callback.cursor)?;
+            #[cfg(feature = "sound")]
+            if let Some(sounded) = &mut self.sounded
+                && self.speaker.get_mut().plays() > plays
+            {
+                sounded.played(callback, events, reached);
+            }
             if let Some(fault) = self.interface.get_mut().fault.take() {
                 return Err(fault);
             }

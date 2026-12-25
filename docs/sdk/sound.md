@@ -343,10 +343,12 @@ Heard, the loudest first (LUFS):
   -17.3  music/night: calm all the time, in the middle: clear
   -25.4  sounds/heavy_2 x6 from 2.5 to 15.7 s, a little right: clear  [creature_sounds, src/view.rs:254]
   -35.2  sounds/breath for 4.7 s, in the middle (14 off, ahead) on thing: HIDDEN by music/night, 5 % comes through, 9 dB under it
-         its recording is -20.1 LUFS: its volume takes 6 dB, the way here takes 9 dB
+         its recording is -20.1 LUFS: its volume takes 6 dB, its distance takes 9 dB
 
 Played and not heard:
   sounds/bell: it was out of range. It was 40 off, ahead, and it carries 12  [bells, src/view.rs:31]
+
+Sent since the game started, and no frame function played a sound for them: Landed x6
 
 Nothing has asked for these since the game started: sounds/growl, sounds/key
 ```
@@ -359,7 +361,10 @@ Nothing has asked for these since the game started: sounds/growl, sounds/key
   itself. Under half is `mostly hidden`, and the sound that hides most of it is named. A sound may be under another and
   still be `clear`, if its pitch is one the other leaves free.
 - **What takes it** is told of a sound that comes through badly: how loud its recording is, and what its volume, the
-  player's own and the way to the listener take of that. Mend the part that takes the most.
+  player's own, its distance and the walls between take of that. Mend the part that takes the most.
+- **An event no sound was played for** is one that the game sent and that no frame function played a sound for in the
+  picture in which it read it. A step without a sound shows here first. A thing that sounds because a rule spawned it, or
+  a change of the music, doesn't count.
 - **A loop that clicks** or falls still each time it goes round is told of, music and a thing's own sound alike, however
   short the run was: the end of its recording doesn't lead to its beginning.
 - **Where** is what the ears got, and in brackets where the thing was for the camera. A sound that is played at a place
@@ -372,13 +377,25 @@ Nothing has asked for these since the game started: sounds/growl, sounds/key
 The files are `heard.wav` and `heard.listen.png` in `target/listen`, or where `--out` says. A run beside another one has a
 name of its own, such as `heard-2.wav`, so read the name it prints.
 
+**One sound by itself:** `thrum listen --only sounds/step` writes that sound alone, as loud as it is in the game, and says
+what each of these takes of it however well it comes through. How it comes through is still told as the whole mix has it.
+A track's name is all its layers, and `"music/night: calm"` is one. The echo of the place isn't in it.
+
+```text
+sounds/step by itself, as loud as it is in the game.
+...
+  -49.2  sounds/step x8 from 0.5 to 9.1 s, on the left (5.0 off, to the left): HIDDEN by sounds/rain, 4 % comes through
+         its recording is -31.2 LUFS: its volume takes 2 dB, its distance takes 5 dB, the walls between take 11 dB
+```
+
 `--all` tells of each play, with its place and its level. The picture has the loudness, what was in the sound at each
 pitch with the names on it, and a line for each sound that is green where it comes through and red where it is hidden.
 
 `thrum mcp` has the same for the game that is running. `listen` with `{"ticks":300}` plays a paused game on and tells of
 those five seconds. `listen` with `{"seconds":20}` tells of the last twenty of a game that somebody is playing, and
-`"all":true` is `--all`. Its first line says which seconds of the run these are, and every other time is counted from the
-run's beginning too. Of a running game the last two minutes are kept: ask for more, and that line says what is missing.
+`"all":true` is `--all`. `{"ticks":300,"only":"sounds/step"}` plays on and hears that sound by itself. Its first line
+says which seconds of the run these are, and every other time is counted from the run's beginning too. Of a running game
+the last two minutes are kept: ask for more, and that line says what is missing.
 
 ### Make a sound come through
 

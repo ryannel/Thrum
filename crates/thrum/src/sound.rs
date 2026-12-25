@@ -1068,6 +1068,18 @@ impl Speaker {
         take
     }
 
+    /// How many sounds the frame functions of this picture have played so far.
+    #[cfg(feature = "sound")]
+    pub(crate) const fn plays(&self) -> usize {
+        self.queued.len()
+    }
+
+    /// Whether what a player would have heard is kept, for somebody to listen to.
+    #[cfg(feature = "sound")]
+    pub(crate) fn is_kept(&mut self) -> bool {
+        self.output.as_mut().is_some_and(output::Output::keeps)
+    }
+
     /// What a player would have heard in the last seconds, if it is kept.
     #[cfg(feature = "sound")]
     pub(crate) fn listen(

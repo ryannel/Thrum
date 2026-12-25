@@ -388,7 +388,13 @@ fn offscreen(
         );
     }
     #[cfg(feature = "sound")]
-    let listen = options.listen.take().inspect(|_| hosted.keep_heard());
+    let listen = options.listen.take();
+    #[cfg(feature = "sound")]
+    if listen.is_some()
+        && let Err(error) = hosted.keep_heard(options.listen_only.as_deref())
+    {
+        return ControlFlow::Break(Err(error.to_string()));
+    }
     #[cfg(not(feature = "sound"))]
     let listen = None::<std::path::PathBuf>;
     if let Some(output) = options.capture.take() {
@@ -479,6 +485,8 @@ struct LaunchOptions {
     /// Where to write what a player would hear.
     #[cfg(feature = "sound")]
     listen: Option<std::path::PathBuf>,
+    #[cfg(feature = "sound")]
+    listen_only: Option<String>,
     slots: Option<std::path::PathBuf>,
     #[cfg(feature = "dev")]
     dev_link: Option<std::net::SocketAddr>,
@@ -673,6 +681,10 @@ impl LaunchOptions {
             "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
             #[cfg(feature = "sound")]
             "--thrum-listen" => options.listen = Some(value.into()),
+            #[cfg(feature = "sound")]
+            "--thrum-listen-only" => {
+                options.listen_only = Some(value.to_string_lossy().into_owned());
+            }
             #[cfg(feature = "sound")]
             "--thrum-sound" => {
                 options.sound = Some(match value.to_str() {

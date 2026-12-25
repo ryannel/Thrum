@@ -826,6 +826,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
                 ("ticks", whole("First step a paused solo game this many.", 0, Some(7200)), false),
                 ("seconds", json!({"type": "number", "description": "Tell of the last ones."}), false),
                 ("all", flag("Tell of every play."), false),
+                ("only", text("Hear this sound by itself, such as sounds/step: what its distance, its volume and the walls take of it."), false),
             ],
             &[],
         ),
