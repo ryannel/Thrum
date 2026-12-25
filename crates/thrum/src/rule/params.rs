@@ -45,9 +45,9 @@ impl ParameterList {
         ));
     }
 
-    /// Declare a resource that is read where the scene has it.
-    fn optional_resource<T: Data>(&mut self, name: &str) {
-        self.resource::<T>(name, false);
+    /// Declare a resource that is taken where the scene has it.
+    fn optional_resource<T: Data>(&mut self, name: &str, write: bool) {
+        self.resource::<T>(name, write);
         if let Some(Parameter::Exclusive(_, access)) = self.0.0.last_mut() {
             (access.needed, access.provided) = (false, || None);
         }
@@ -513,6 +513,8 @@ impl<T: Data> std::ops::Deref for Res<'_, T> {
 /// #[derive(Resource)] struct Score(u32);
 /// fn point(mut score: ResMut<Score>) { score.0 += 1; }
 /// ```
+///
+/// `Option<ResMut<Score>>` is `None` in a scene without it, where this one is refused.
 pub struct ResMut<'t, T: crate::Resource>(&'t mut T);
 
 impl<T: crate::Resource> std::ops::Deref for ResMut<'_, T> {
@@ -575,7 +577,7 @@ unsafe impl<T: Data> Param for Option<Res<'_, T>> {
     type State = Option<T>;
     type Item<'t> = Option<Res<'t, T>>;
     fn describe(name: &str, list: &mut ParameterList) {
-        list.optional_resource::<T>(name);
+        list.optional_resource::<T>(name, false);
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         *state = resource_now(context).cloned();
@@ -619,26 +621,52 @@ unsafe impl<T: crate::Resource> Param for ResMut<'_, T> {
         ResMut(state.as_mut().expect("resource was prepared"))
     }
     fn write(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
-        let mut value = state.take().expect("resource was prepared");
-        crate::runtime::check_value(&value)?;
-        let any: &mut dyn std::any::Any = &mut value;
-        let resources = &context.candidate.state.resources;
-        if let Some(physics) = any.downcast_mut::<crate::Physics2d>()
-            && let Some(current) = resources.get::<crate::Physics2d>()
-        {
-            physics.keep_substeps(current.substeps_now());
-        } else if let Some(physics) = any.downcast_mut::<crate::Physics3d>()
-            && let Some(current) = resources.get::<crate::Physics3d>()
-        {
-            physics.keep_substeps(current.substeps_now());
-        } else if let Some(weather) = any.downcast_mut::<crate::Weather>()
-            && let Some(current) = resources.get::<crate::Weather>()
-        {
-            weather.join(current.air());
-        }
-        context.candidate.state.resources.replace(value);
+        put_back(state.take().expect("resource was prepared"), context)
+    }
+}
+
+// SAFETY: This parameter only lends its typed resource scratch.
+#[expect(unsafe_code, reason = "trusted SDK resource adapter")]
+unsafe impl<T: crate::Resource> Param for Option<ResMut<'_, T>> {
+    type State = Option<T>;
+    type Item<'t> = Option<ResMut<'t, T>>;
+    fn describe(name: &str, list: &mut ParameterList) {
+        list.optional_resource::<T>(name, true);
+    }
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        *state = context.candidate.state.resources.get::<T>().cloned();
         Ok(())
     }
+    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Option<ResMut<'t, T>> {
+        state.as_mut().map(ResMut)
+    }
+    fn write(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+        state
+            .take()
+            .map_or(Ok(()), |value| put_back(value, context))
+    }
+}
+
+/// Keep what a rule made of a resource.
+fn put_back<T: crate::Resource>(mut value: T, context: &mut Context<'_, '_>) -> Result {
+    crate::runtime::check_value(&value)?;
+    let any: &mut dyn std::any::Any = &mut value;
+    let resources = &context.candidate.state.resources;
+    if let Some(physics) = any.downcast_mut::<crate::Physics2d>()
+        && let Some(current) = resources.get::<crate::Physics2d>()
+    {
+        physics.keep_substeps(current.substeps_now());
+    } else if let Some(physics) = any.downcast_mut::<crate::Physics3d>()
+        && let Some(current) = resources.get::<crate::Physics3d>()
+    {
+        physics.keep_substeps(current.substeps_now());
+    } else if let Some(weather) = any.downcast_mut::<crate::Weather>()
+        && let Some(current) = resources.get::<crate::Weather>()
+    {
+        weather.join(current.air());
+    }
+    context.candidate.state.resources.replace(value);
+    Ok(())
 }
 
 /// Events sent by rules that finished earlier in this tick.

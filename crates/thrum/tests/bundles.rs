@@ -8,6 +8,10 @@ struct Score(u32);
 #[derive(Resource, Default)]
 struct Seen(u32);
 
+/// How often the shared rule has seen the walk.
+#[derive(Resource)]
+struct Steps(u32);
+
 #[derive(Component)]
 struct Held;
 
@@ -69,7 +73,10 @@ fn look(mut both: Both<'_>, all: Held3d<'_>) {
 
 #[test]
 fn a_struct_of_parameters_and_what_a_scene_may_lack() -> Result {
-    let share = |all: Held3d<'_>, mut seen: ResMut<'_, Seen>| {
+    let share = |all: Held3d<'_>, mut seen: ResMut<'_, Seen>, steps: Option<ResMut<'_, Steps>>| {
+        if let Some(mut steps) = steps {
+            steps.0 += 1;
+        }
         let score = all.score.as_ref().map_or(0, |score| score.0);
         let walking = all
             .hours
@@ -85,6 +92,7 @@ fn a_struct_of_parameters_and_what_a_scene_may_lack() -> Result {
         .resource(Seen::default())
         .scene(move |scene: &mut Scene<Night>| {
             scene.resource(Score(4));
+            scene.resource(Steps(0));
             scene.phases(Hours::Walking);
             scene.on_enter(spawn);
             scene.camera(Camera3d::looking_at([0.0, 1.0, 5.0], [0.0; 3]));
@@ -101,6 +109,9 @@ fn a_struct_of_parameters_and_what_a_scene_may_lack() -> Result {
     game.step()?;
     game.screen().picture(true)?;
     assert_eq!(game.resource::<Seen>()?.0, 5);
+    assert_eq!(game.resource::<Steps>()?.0, 1);
+    game.step()?;
+    assert_eq!(game.resource::<Steps>()?.0, 2);
     game.go_to(Title)?;
     game.step()?;
     game.screen().picture(true)?;
