@@ -93,6 +93,35 @@ fn valid_effect_files_are_named_in_catalog_as_effect_assets() {
     }
 }
 
+/// It would be drawn as nothing, with nobody told.
+#[test]
+fn an_effect_with_another_ending_is_told_its_name() {
+    for (file, text) in [
+        (
+            "effects/flame.ron",
+            "// Of the lantern.\nEffect3d(rate: 34)\n",
+        ),
+        ("effects/dust.effects.ron", "Effect(count: 4)\n"),
+    ] {
+        let scratch = Scratch::new();
+        scratch.write(file, text);
+        let name = file.split(['/', '.']).nth(1).expect("a name");
+        let told = scratch.catalog().expect_err("no effect of that name");
+        assert!(
+            told.contains(file) && told.contains("holds an effect"),
+            "{told}"
+        );
+        assert!(
+            told.contains(&format!("Name it {name}.effect.ron")),
+            "{told}"
+        );
+    }
+    // A game's own content has words of its own.
+    let scratch = Scratch::new();
+    scratch.write("content/spells/frost.ron", "Effect(slows: 3)\n");
+    assert!(scratch.catalog().is_ok());
+}
+
 #[test]
 fn misspelt_field_fails_with_file_field_and_nearest_name() {
     let scratch = Scratch::new();

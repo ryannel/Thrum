@@ -107,7 +107,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 
 | Code | Meaning | Remedy |
 |---|---|---|
-| T0301 | An entity has a component that nothing in the game reads. | Read it in a rule or a frame function. For one of the SDK's own, add what the message names: the camera that shows it, or the step that moves it. |
+| T0301 | An entity has one of the SDK's own components that nothing in the game uses, or a prefab or a `game.run` names one that the game does not know. | Add what the message names: the camera that shows it, or the step that moves it. For a component of your own, read it in a rule or a frame function. |
 | T0302 | A spawn would exceed the world's entity capacity. | Raise `Game::max_entities` or despawn first. |
 | T0303 | Two queries of one rule reach the same component and one writes. | Make the queries match disjoint entities. |
 | T0304 | `Single` matched no entity or several. | Make exactly one match, or use `Query`. |
@@ -118,7 +118,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0310 | Collision geometry is invalid. | Use finite positions and sizes that are not negative ([2D](levels.md), [3D](levels3d.md)). |
 | T0311 | Attaching while keeping the world pose would need an extreme parent scale. | Keep parent scales between 1/10,000 and 10,000. |
 | T0312 | Attaching while keeping the world pose cannot keep it exactly enough, or a code change was sent to a game in a match. | Attach without keeping the world pose, or change the parent. For a match, leave it or start the host and players again. |
-| T0313 | An attachment names a despawned entity. | Use a live entity. |
+| T0313 | An attachment, or a question for a place in the world, names an entity that is gone. | Use a live entity, or ask `alive` first. |
 | T0314 | A save slot holds something this game can't read, so play goes on without it. | Find the old contents under the name the message gives ([saves](saves.md#a-slot-the-game-cant-read)). |
 | T0315 | The player's kept settings or controls can't be read, so the game uses its defaults. | Correct the kept file the message names, or leave it. |
 | T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |

@@ -672,6 +672,8 @@ pub(crate) fn catalog_with_limit(
                     png_path: rel_png,
                     sheet,
                 });
+            } else if let Some(refused) = effect::misnamed(root, &path)? {
+                return Ok((serde_json::to_string(&refused)?, false));
             }
         }
     }
