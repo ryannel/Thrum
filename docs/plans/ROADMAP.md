@@ -229,7 +229,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover and ladders, in 2D
   too. In 3D hundreds already [find their own way](../sdk/minds.md), open [doors](../sdk/doors.md), and guards look,
   listen, remember and search.
-- **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
+- **The best sky in every game.** The simulated weather of the water scene, with its towers, burning decks and high ice, is
+  far better than the clouds a game gets from `Weather`, than V1's and than those from Broadsides. One line brings it.
+- **Water and wet ground worth travelling for:** breaking waves, falls, rain that falls. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
   nets and things that squash.
