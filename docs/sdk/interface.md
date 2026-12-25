@@ -183,7 +183,7 @@ fn hotbar(mut ui: Ui<'_>, bag: Res<'_, Bag>, mut held: Screen<'_, usize>, frame:
 - `.count(n)` writes the number in the corner when there is more than one, and greys the picture at none.
   `.selected(true)` marks the one in hand, `.cooling(left)` shades the part that is still to wait, and
   `.prompt(action)` shows the key or button that uses it, on whatever the player holds. Add `.pressed_by(action)` and
-  that key presses the slot as a finger does.
+  that key presses the slot as a finger does. `Key::Digit1` to `Key::Digit9` are the row of numbers.
 - A `SlotView` is a control like a button: a finger or a pointer presses it with `.clicked()`. During play the
   keys and the pad stay with the hero, so give them actions of their own, as `drink` is. In a menu they go from
   slot to slot by themselves.

@@ -1991,7 +1991,7 @@ fn around(kind: &mut Type, scene: &Scene<'_>, buttons: &[[f64; 4]], from: usize)
             _ => bottom - tall,
         }
         .round();
-        let free = |y: f64| {
+        let free = |x: f64, y: f64| {
             // Two halves of a width may round toward each other by a pixel.
             let side = (between - 1.0).max(0.0);
             let around = [
@@ -2002,6 +2002,17 @@ fn around(kind: &mut Type, scene: &Scene<'_>, buttons: &[[f64; 4]], from: usize)
             ];
             !taken.iter().any(|other| meet(around, *other))
         };
+        // What stands in the middle makes room for a thumb's buttons by a step aside, where that is
+        // enough: a hotbar over the hero is worse than one a little off the middle.
+        let aside = buttons
+            .iter()
+            .flat_map(|[from, _, width, _]| [from - between - wide, from + width + between])
+            .filter(|_| at % 3 == 1 && !free(x, own))
+            .map(f64::round)
+            .filter(|to| *to >= left && to + wide <= right && (to - x).abs() <= room[0] / 8.0)
+            .filter(|to| free(*to, own))
+            .min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs()));
+        let x = aside.unwrap_or(x);
         let past = taken
             .iter()
             .flat_map(|[_, y, _, height]| {
@@ -2010,7 +2021,7 @@ fn around(kind: &mut Type, scene: &Scene<'_>, buttons: &[[f64; 4]], from: usize)
             .filter(|y| *y >= top && y + tall <= bottom);
         let y = std::iter::once(own)
             .chain(past)
-            .filter(|y| free(*y))
+            .filter(|y| free(x, *y))
             // Below where there is room, so a message does not jump about as what is beside it
             // grows, and above only where there is none.
             .min_by(|a, b| {

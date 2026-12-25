@@ -5,7 +5,10 @@ use super::{
 };
 use crate::{
     Color, Device, Panel, Size, Style, Theme,
-    frame::ui::{Bar, Control, Glyph, Place, Prompt, Rank, Works},
+    frame::{
+        touch::{TouchButtonDraw, TouchOverlay},
+        ui::{Bar, Control, Glyph, Place, Prompt, Rank, Works},
+    },
 };
 
 /// Every picture a game is likely played at, with the density of its display.
@@ -219,6 +222,54 @@ fn groups_in_neighbouring_places_do_not_overlap() {
             }
         }
     }
+}
+
+#[test]
+fn a_hotbar_steps_aside_for_a_thumbs_buttons_before_it_climbs_over_the_hero() {
+    let (extent, density) = ([2532, 1170], 3.0);
+    let theme = Theme::new();
+    let groups = [group(
+        Place::BottomCenter,
+        vec![line("Hold to climb, let go to fall")],
+    )];
+    let panel = |buttons: Vec<TouchButtonDraw>| {
+        let overlay = TouchOverlay {
+            stick: None,
+            buttons,
+        };
+        let mut kind = Type::new(&theme).expect("the SDK's font");
+        let placed = place(
+            &mut kind,
+            &Scene {
+                canvas: Canvas::new(extent, [0.0; 4], density, theme.scale),
+                theme: &theme,
+                groups: &groups.iter().collect::<Vec<_>>(),
+                touch: Some(&overlay),
+                art: &Art::default(),
+                held: &[Held::of(State::Idle); 64],
+                scrolled: &std::collections::HashMap::new(),
+            },
+        );
+        let mut items = placed.items.iter();
+        let panel = items.find(|item| matches!(item.key, Identity::Panel(..)));
+        panel.expect("a panel").rect
+    };
+    let button = |x: f64, y: f64| TouchButtonDraw {
+        label: "Jump",
+        #[expect(clippy::cast_possible_truncation, reason = "a place on a phone")]
+        center: [(x / density) as f32, (y / density) as f32],
+        radius: 34.0,
+        pressed: false,
+    };
+    let [x, y, wide, high] = panel(Vec::new());
+    let middle = y + high / 2.0;
+    let near = panel(vec![button(x + wide + 40.0, middle)]);
+    assert!(near[0] < x && near[1].to_bits() == y.to_bits(), "{near:?}");
+    let under = panel(vec![button(x + wide / 2.0, middle)]);
+    assert!(
+        under[0].to_bits() == x.to_bits() && under[1] < y,
+        "{under:?}"
+    );
 }
 
 #[test]

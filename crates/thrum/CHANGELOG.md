@@ -18,6 +18,7 @@
   [make menus and pages](../../docs/sdk/menus.md).
 - VoiceOver on the Mac and the iPhone, and the reader of a browser, hear what the screen says and work it. A picture is known
   by the name of its file, or by `.called("..")`. The `screen` tool and `TestScreen` know it by the same words.
+- `Key::Digit0` to `Key::Digit9` are the row of numbers, for a hotbar.
 - A pad and the arrow keys go to the control an eye would go to, and never to one that is out of sight.
 - `thrum describe capabilities <any words>` says whether a game can do something: yes with what to use and a line of code, or
   no with what there is instead, from [How do I](../../docs/sdk/howto.md) and [What is not built](../../docs/sdk/not-built.md).

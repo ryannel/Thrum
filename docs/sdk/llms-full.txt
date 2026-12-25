@@ -1302,7 +1302,7 @@ The sources a binding can name:
 
 | Source | Fills | Meaning |
 | --- | --- | --- |
-| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button`, `Pull` | One key. |
+| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12`, `Key::Digit0` … `Key::Digit9` in the row of numbers | `Button`, `Pull` | One key. |
 | `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button`, `Pull` | A mouse button. |
 | `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
 | `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis` | Two keys as an axis; right and up are positive. |
@@ -7460,7 +7460,7 @@ fn hotbar(mut ui: Ui<'_>, bag: Res<'_, Bag>, mut held: Screen<'_, usize>, frame:
 - `.count(n)` writes the number in the corner when there is more than one, and greys the picture at none.
   `.selected(true)` marks the one in hand, `.cooling(left)` shades the part that is still to wait, and
   `.prompt(action)` shows the key or button that uses it, on whatever the player holds. Add `.pressed_by(action)` and
-  that key presses the slot as a finger does.
+  that key presses the slot as a finger does. `Key::Digit1` to `Key::Digit9` are the row of numbers.
 - A `SlotView` is a control like a button: a finger or a pointer presses it with `.clicked()`. During play the
   keys and the pad stay with the hero, so give them actions of their own, as `drink` is. In a menu they go from
   slot to slot by themselves.
@@ -23161,6 +23161,16 @@ pub enum Key {
     F11,
     F12,
     Shift,
+    Digit1,
+    Digit2,
+    Digit3,
+    Digit4,
+    Digit5,
+    Digit6,
+    Digit7,
+    Digit8,
+    Digit9,
+    Digit0,
 }
 ```
 
@@ -42385,7 +42395,7 @@ fn names(mut ui: Ui, heroes: Query<(Entity, &Health)>) {
     for (hero, health) in heroes.iter() {
         ui.over(hero, |ui| {
             ui.text("Ada");
-            ui.bar(health.left);
+            ui.bar(health.left.f32());
         });
     }
 }

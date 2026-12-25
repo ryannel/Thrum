@@ -212,12 +212,12 @@ impl<'a> Ui<'a> {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// # #[derive(Component, Data, Default)] struct Health { left: f32 }
+    /// # #[derive(Component)] struct Health { left: Num }
     /// fn names(mut ui: Ui, heroes: Query<(Entity, &Health)>) {
     ///     for (hero, health) in heroes.iter() {
     ///         ui.over(hero, |ui| {
     ///             ui.text("Ada");
-    ///             ui.bar(health.left);
+    ///             ui.bar(health.left.f32());
     ///         });
     ///     }
     /// }
