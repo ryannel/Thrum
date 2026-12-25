@@ -111,8 +111,7 @@ fn look_round(
     let (round, up) = (view.round.to_radians(), view.up.to_radians());
     // The front of the model is at -z once it is turned.
     let way = [round.sin() * up.cos(), up.sin(), -round.cos() * up.cos()];
-    let mut eye: [f32; 3] =
-        std::array::from_fn(|axis| middle[axis] + way[axis] * whole * away);
+    let mut eye: [f32; 3] = std::array::from_fn(|axis| middle[axis] + way[axis] * whole * away);
     eye[1] = eye[1].max(0.02);
     *camera = Camera3d::looking_at(eye, middle).fov(30.0);
     camera.near = (whole * 0.02).clamp(0.005, 0.1);
