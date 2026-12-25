@@ -19,6 +19,8 @@ pub(super) mod page;
 mod watch;
 #[cfg(all(feature = "play", target_os = "macos"))]
 pub(crate) use watch::beat;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use watch::tell_hangs;
 
 /// The most entities a failure names, which are those of the loops it was in.
 const HANDS: usize = 3;

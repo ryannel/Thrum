@@ -5,13 +5,15 @@ use std::{
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
-        Mutex, PoisonError,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicUsize, Ordering},
         mpsc::{self, RecvTimeoutError},
     },
     thread,
     time::Duration,
 };
+
+use serde::{Deserialize, Serialize};
 
 use crate::protocol::{Answer, Failure, FailureKind, MARK, Play, Trial};
 
@@ -75,7 +77,21 @@ impl From<io::Error> for RunnerError {
 pub struct Plays {
     /// Each play's trial. `None` is a play left out once too many had hung.
     pub trials: Vec<Option<Trial>>,
+    /// What the game printed while it played.
+    pub printed: Printed,
 }
+
+/// What a game printed with `println!`, which a playtest leaves out of its report.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Printed {
+    /// How many lines.
+    pub lines: usize,
+    /// The first of them.
+    pub first: Vec<String>,
+}
+
+/// The printed lines that a report shows.
+const SHOWN: usize = 3;
 
 /// Runs plays over a set of worker programs, each playing one at a time.
 #[derive(Clone, Debug)]
@@ -108,6 +124,7 @@ impl Runner {
         let (finished, stuck) = (AtomicUsize::new(0), AtomicUsize::new(0));
         let trials: Mutex<Vec<Option<Trial>>> = Mutex::new(vec![None; plays.len()]);
         let fatal: Mutex<Option<RunnerError>> = Mutex::new(None);
+        let printed = Arc::default();
         thread::scope(|scope| {
             for _ in 0..self.workers.clamp(1, plays.len().max(1)) {
                 scope.spawn(|| {
@@ -118,7 +135,7 @@ impl Runner {
                         }
                         let index = next.fetch_add(1, Ordering::Relaxed);
                         let Some(play) = plays.get(index) else { break };
-                        match self.play(&mut worker, index, play) {
+                        match self.play(&mut worker, &printed, index, play) {
                             Ok(trial) => {
                                 if trial
                                     .failure()
@@ -142,19 +159,21 @@ impl Runner {
             return Err(error);
         }
         let trials = trials.into_inner().unwrap_or_else(PoisonError::into_inner);
-        Ok(Plays { trials })
+        let printed = held(&printed).clone();
+        Ok(Plays { trials, printed })
     }
 
     /// Give one play to the thread's worker, starting one if the last play ended it.
     fn play(
         &self,
         worker: &mut Option<Worker>,
+        printed: &Arc<Mutex<Printed>>,
         index: usize,
         play: &Play,
     ) -> Result<Trial, RunnerError> {
         let running = match worker.take() {
             Some(running) => worker.insert(running),
-            None => worker.insert(Worker::start(self)?),
+            None => worker.insert(Worker::start(self, printed)?),
         };
         let mut line = serde_json::to_vec(&Play {
             id: index,
@@ -165,6 +184,7 @@ impl Runner {
         // A worker that ended says so when it is read, with its last words.
         let _ended = running.input.write_all(&line);
         let mut tick = 0;
+        let mut hangs = None;
         let broken = loop {
             match running.answers.recv_timeout(self.stuck_after) {
                 Ok(Ok(Answer::Played { id, trial })) if id == index => return Ok(trial),
@@ -175,6 +195,9 @@ impl Runner {
                         tick = at;
                     }
                 }
+                Ok(Ok(Answer::Hangs { id, error })) => {
+                    hangs = Some(error).filter(|_| id == index).or(hangs);
+                }
                 Ok(Ok(answer)) => return Err(RunnerError::Garbled(format!("{answer:?}"))),
                 Ok(Err(line)) => return Err(RunnerError::Garbled(line)),
                 Err(RecvTimeoutError::Timeout) => {
@@ -184,7 +207,11 @@ impl Runner {
                     } else {
                         format!("tick {tick} had not finished")
                     };
-                    break (FailureKind::Stuck, format!("{what} after {wait} seconds"));
+                    let mut told = format!("{what} after {wait} seconds");
+                    if let Some(hangs) = hangs {
+                        told = format!("{hangs}\n{told}");
+                    }
+                    break (FailureKind::Stuck, told);
                 }
                 Err(RecvTimeoutError::Disconnected) => {
                     break (FailureKind::Stopped, String::new());
@@ -226,7 +253,7 @@ struct Worker {
 }
 
 impl Worker {
-    fn start(runner: &Runner) -> Result<Self, RunnerError> {
+    fn start(runner: &Runner, printed: &Arc<Mutex<Printed>>) -> Result<Self, RunnerError> {
         let mut child = Command::new(&runner.program)
             .args(&runner.arguments)
             .envs(runner.environment.iter().map(|(name, value)| (name, value)))
@@ -240,9 +267,15 @@ impl Worker {
         let output = child.stdout.take().ok_or_else(missing)?;
         let errors = child.stderr.take().ok_or_else(missing)?;
         let (said, answers) = mpsc::channel();
+        let printed = Arc::clone(printed);
         thread::spawn(move || {
             for line in lines(output) {
                 let Some(answer) = line.strip_prefix(MARK) else {
+                    let mut printed = held(&printed);
+                    printed.lines += 1;
+                    if printed.first.len() < SHOWN {
+                        printed.first.push(line);
+                    }
                     continue;
                 };
                 if said

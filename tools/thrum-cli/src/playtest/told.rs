@@ -182,7 +182,10 @@ pub(super) fn report(report: &Report, seconds: f64) -> String {
         );
     }
     for failed in &report.failures {
-        let at = failed.failure.at.as_deref().unwrap_or_default();
+        // An error of the engine names its line itself.
+        let at = failed.failure.at.as_deref();
+        let at = at.filter(|at| !failed.failure.message.contains(at));
+        let at = at.unwrap_or_default();
         let seeds: Vec<_> = failed.seeds.iter().map(u64::to_string).collect();
         let _ = writeln!(
             text,
@@ -193,6 +196,14 @@ pub(super) fn report(report: &Report, seconds: f64) -> String {
             seeds.first().map_or("", String::as_str),
             failed.failure.message.replace('\n', "\n  "),
             seeds.join(", "),
+        );
+    }
+    if let Some(printed) = &report.printed {
+        let _ = writeln!(
+            text,
+            "\nThe game printed {} lines, which a playtest leaves out. They began with\n  {}\n  `log!` in a rule says it in the trace of its tick instead",
+            printed.lines,
+            printed.first.join("\n  "),
         );
     }
     if !report.look_at.is_empty() {

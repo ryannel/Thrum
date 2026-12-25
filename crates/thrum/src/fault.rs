@@ -15,6 +15,9 @@ pub(crate) use dev::{Hand, hand, lend, missing, refused};
 #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
 pub(crate) use dev::beat;
 
+#[cfg(all(feature = "dev", not(target_arch = "wasm32")))]
+pub(crate) use dev::tell_hangs;
+
 #[cfg(feature = "dev")]
 mod dev;
 #[cfg(feature = "dev")]

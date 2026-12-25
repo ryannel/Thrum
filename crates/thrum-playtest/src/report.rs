@@ -149,6 +149,9 @@ pub struct Report {
     pub failures: Vec<Failed>,
     /// The plays worth opening.
     pub look_at: Vec<LookAt>,
+    /// What the game printed, if it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printed: Option<crate::Printed>,
 }
 
 /// One measure of every variant and seed: `[variant][seed]`.
@@ -216,6 +219,7 @@ impl Report {
             comparisons,
             failures,
             look_at: Vec::new(),
+            printed: None,
         };
         report.look_at = report.worth_watching(&seeds, &tables, names);
         report

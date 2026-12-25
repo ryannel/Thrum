@@ -175,12 +175,16 @@ impl Entities<'_> {
     }
 
     /// Insert or replace a component. An entity spawned earlier in the same rule is born with it.
+    /// One that is gone stays gone, and the game's log says so once for this line.
     /// ```
     /// use thrum::{Component, Entities, Entity};
     /// #[derive(Component)] struct Health(u32);
     /// fn heal(mut entities: Entities, entity: Entity) { entities.insert(entity, Health(10)); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn insert<T: WritableComponent>(&mut self, entity: Entity, value: T) {
+        #[cfg(feature = "dev")]
+        self.0.tell_gone::<T>(entity, "insert");
         self.0
             .set_explicit(entity, ComponentChange::<T>(Some(Stored(value))));
     }
@@ -192,7 +196,10 @@ impl Entities<'_> {
     /// #[derive(Component)] struct Wounded;
     /// fn cure(mut entities: Entities, entity: Entity) { entities.remove::<Wounded>(entity); }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn remove<T: WritableComponent>(&mut self, entity: Entity) {
+        #[cfg(feature = "dev")]
+        self.0.tell_gone::<T>(entity, "remove");
         self.0.set_explicit(entity, ComponentChange::<T>(None));
     }
 
@@ -208,6 +215,19 @@ impl Entities<'_> {
 
 #[cfg(feature = "dev")]
 impl Changes {
+    /// Say that a change to an entity which is gone does nothing. Two rules often meet the same entity
+    /// in a tick, so it is no error, but whoever waits for the component wonders.
+    #[track_caller]
+    fn tell_gone<T: 'static>(&self, entity: Entity, call: &str) {
+        if !self.knows(entity) || self.retiring(entity) {
+            let what = crate::names::type_name::<T>();
+            crate::fault::said::once(
+                entity,
+                format_args!("{call} of {what} did nothing, because this entity is gone"),
+            );
+        }
+    }
+
     pub(crate) fn dev_set<T: Data>(&mut self, entity: Entity, value: T) {
         self.set_explicit(entity, ComponentChange(Some(Stored(value))));
     }

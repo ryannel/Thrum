@@ -185,6 +185,7 @@ impl<'a> Options<'a> {
     ///     if ui.button("Options").clicked() { options.open(); }
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn open(&mut self) {
         if !self.has_menu {
             self.refuse(Error::invalid(
@@ -273,6 +274,7 @@ impl<'a> Options<'a> {
     /// fn new_game(mut ui: Ui, mut options: Options) { ui.modal("New game", |ui| options.show::<Rules>(ui)); }
     /// let _game = Game::new("Skylark").options::<Rules>();
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn show<T: SettingFields>(&mut self, ui: &mut Ui<'_>) {
         let kind = TypeId::of::<T>();
         let Some(owner) = self.owners().find(|owner| owner.kind() == kind) else {
@@ -302,8 +304,12 @@ impl<'a> Options<'a> {
         )
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn refuse(&self, error: Error) {
-        self.interface.borrow_mut().fault.get_or_insert(error);
+        self.interface
+            .borrow_mut()
+            .fault
+            .get_or_insert(error.here());
     }
 
     /// Every type of options, the screen's before the world's.

@@ -6,7 +6,7 @@ use thrum::{prelude::*, seconds};
 struct Barrel(u32);
 
 /// A game with three barrels, holding 5, 0 and 5, and this rule.
-fn barrels<M>(rule: impl thrum::Rules<M> + Copy + Send + Sync + 'static) -> thrum::TestGame {
+fn barrels<M>(rule: impl Rules<M> + Copy + Send + Sync + 'static) -> thrum::TestGame {
     let scene = move |scene: &mut Scene| {
         scene.on_enter(|mut entities: Entities<'_>| {
             for held in [5, 0, 5] {
@@ -22,7 +22,7 @@ fn barrels<M>(rule: impl thrum::Rules<M> + Copy + Send + Sync + 'static) -> thru
         .unwrap()
 }
 
-fn why<M>(rule: impl thrum::Rules<M> + Copy + Send + Sync + 'static) -> String {
+fn why<M>(rule: impl Rules<M> + Copy + Send + Sync + 'static) -> String {
     let mut game = barrels(rule);
     let before = game.digest();
     let error = game.step().expect_err("the rule fails");
@@ -147,6 +147,29 @@ fn a_frame_function_that_fails_is_named_like_a_rule() {
     assert!(said.contains("::show after tick 1, "), "{said}");
     assert!(
         said.contains(", with entity 1 in hand: panicked: nothing to show. "),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_refused_operation_names_the_line_that_asked_for_it() {
+    fn build(mut level: LevelMut3d<'_>) {
+        level.add(Model::cuboid(1, 0, 1), Vec3::ZERO, Layer::new("ground"));
+    }
+    let line = line!() - 2;
+    let said = why(build);
+    let at = format!("::build at tick 1, {}:{line}:15: ", file!());
+    assert!(
+        said.starts_with("T0609: rule it::faults::") && said.contains(&at),
+        "{said}"
+    );
+
+    fn single(barrels: Single<'_, &Barrel>) {
+        let _held = barrels.0;
+    }
+    let said = why(single);
+    assert!(
+        said.contains(": Single<&it::faults::Barrel> matches 3 entities, 1, 2 and 3. "),
         "{said}"
     );
 }

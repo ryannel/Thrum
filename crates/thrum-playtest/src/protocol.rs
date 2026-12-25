@@ -74,6 +74,13 @@ pub enum Answer {
         /// The tick being played.
         tick: u64,
     },
+    /// A rule of the play has not come back for a while. The tick still may.
+    Hangs {
+        /// The play.
+        id: usize,
+        /// Which rule, and since when.
+        error: String,
+    },
     /// The play is over.
     Played {
         /// The play.

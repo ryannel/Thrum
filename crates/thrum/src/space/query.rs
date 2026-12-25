@@ -448,13 +448,14 @@ impl<'t> Space2d<'t> {
         }
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn refuse(&self, error: Error) {
         if let Some(requests) = &self.view.requests {
             requests
                 .lock()
                 .expect("space error")
                 .error
-                .get_or_insert(error);
+                .get_or_insert(error.here());
         }
     }
 
@@ -816,6 +817,7 @@ impl<'t> Swept<'t> {
     /// use thrum::{Hit, prelude::*};
     /// fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn first_hit(&self) -> Option<Hit> {
         self.contacts().min_by(|a, b| hit_order(*a, *b))
     }
@@ -825,12 +827,14 @@ impl<'t> Swept<'t> {
     /// use thrum::prelude::*;
     /// fn impacts(space: Space2d, shot: Entity) -> usize { space.motion_of(shot).sweep().hits().count() }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn hits(&self) -> impl Iterator<Item = Hit> + use<> {
         let mut results: Vec<_> = self.contacts().collect();
         results.sort_unstable_by(|a, b| hit_order(*a, *b));
         results.into_iter()
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn contacts(&self) -> impl Iterator<Item = Hit> {
         self.path
             .iter()
@@ -845,6 +849,7 @@ pub(super) enum Source<'t> {
 }
 
 impl Source<'_> {
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(super) fn contacts<'q>(
         &'q self,
         path: &'q BodyPath,
@@ -880,6 +885,7 @@ impl Source<'_> {
 }
 
 impl Space2d<'_> {
+    #[cfg_attr(feature = "dev", track_caller)]
     fn contacts<'q>(
         &'q self,
         path: &'q BodyPath,
@@ -890,6 +896,7 @@ impl Space2d<'_> {
         self.meet(self.near_path(path, filter, moving), path, filter, mover)
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     fn meet<'q>(
         &'q self,
         bodies: SmallVec<[Body; 8]>,
@@ -945,6 +952,7 @@ impl Space2d<'_> {
         found
     }
 
+    #[cfg_attr(feature = "dev", track_caller)]
     pub(super) fn make_hit(
         &self,
         result: Result<Option<CircleContact>, QueryError>,

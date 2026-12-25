@@ -140,6 +140,10 @@ impl Game {
             let mut first = PANIC.lock().unwrap_or_else(PoisonError::into_inner);
             first.get_or_insert_with(|| (words.to_owned(), at));
         }));
+        crate::fault::tell_hangs(|error| {
+            let id = PLAY.load(Ordering::Acquire);
+            say(&Answer::Hangs { id, error });
+        });
         say(&Answer::Ready { rules });
         let (asked, plays) = mpsc::channel::<String>();
         // The tool closes this program's input when it goes, which must also end a play that hangs.
@@ -376,7 +380,9 @@ impl PlaytestNumber {
 fn trial(game: fn() -> Game, play: &Play) -> Trial {
     *PANIC.lock().unwrap_or_else(PoisonError::into_inner) = None;
     let mut world = None;
-    let ended = catch_unwind(AssertUnwindSafe(|| run(game, play, &mut world)));
+    // Thousands of plays would say it thousands of times. The trace of one tick shows what it says.
+    let play = || crate::fault::quietly(|| run(game, play, &mut world));
+    let ended = catch_unwind(AssertUnwindSafe(play));
     let tick = TICK.load(Ordering::Relaxed);
     // A rule's panic leaves the last finished tick as it was. A check's comes after its own tick.
     let ticks = world.as_ref().map_or(0, TestGame::committed_tick);
@@ -397,10 +403,12 @@ fn trial(game: fn() -> Game, play: &Play) -> Trial {
         }
         Ok(Err(Broken { who, why })) => {
             let message = who.map_or_else(|| why.to_string(), |who| format!("{who}: {why}"));
-            // The world turns a rule's panic into an error that names the rule. The line is ours.
+            // The world turns a rule's panic into an error that names the rule and the line.
+            let line = why.fault().and_then(|fault| fault.line.clone());
             match first {
-                Some((_, at)) => (FailureKind::Panicked, message, at),
-                None => (FailureKind::Refused, message, None),
+                Some((_, at)) => (FailureKind::Panicked, message, line.or(at)),
+                None if why.code() == "T0307" => (FailureKind::Panicked, message, line),
+                None => (FailureKind::Refused, message, line),
             }
         }
         Err(_) => {

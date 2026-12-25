@@ -10,7 +10,7 @@ use std::{
 
 use serde_json::Value;
 use thrum_playtest::{
-    LookAt, Report, Runner,
+    LookAt, Plays, Report, Runner,
     protocol::{FailureKind, Offered, Play, Record, Settings, Trial},
 };
 
@@ -274,7 +274,7 @@ pub(super) fn play(ready: &Ready<'_>, request: &Request, told: &dyn Fn(&str)) ->
     let (all, started) = (plays.len(), Instant::now());
     let heard = std::sync::Mutex::new(Instant::now());
     let (say, saying) = std::sync::mpsc::channel::<usize>();
-    let trials = std::thread::scope(|scope| {
+    let Plays { trials, printed } = std::thread::scope(|scope| {
         let running = scope.spawn(|| {
             let say = std::sync::Mutex::new(say);
             let trials = runner.run(&plays, |done| {
@@ -296,8 +296,7 @@ pub(super) fn play(ready: &Ready<'_>, request: &Request, told: &dyn Fn(&str)) ->
             ));
         }
         running.join().map_err(|_| "the plays did not finish")
-    })??
-    .trials;
+    })??;
     let mut report = Report::new(
         &ready.scenario,
         &ready.offered,
@@ -305,6 +304,7 @@ pub(super) fn play(ready: &Ready<'_>, request: &Request, told: &dyn Fn(&str)) ->
         request.first_seed,
         &trials,
     );
+    report.printed = Some(printed).filter(|printed| printed.lines > 0);
     let kept = build::kept(ready.cargo, &ready.scenario)?;
     if kept.exists() {
         // Recordings of other rules would open as refusals beside these.

@@ -108,6 +108,33 @@ impl Error {
         }
     }
 
+    /// The same error, made in this line of the game when it was the engine that made it.
+    #[cfg_attr(feature = "dev", track_caller)]
+    pub(crate) fn here(self) -> Self {
+        self.made_in(Made::here())
+    }
+
+    /// The same error, about something that this line of the game made.
+    #[cfg_attr(
+        not(feature = "dev"),
+        expect(
+            unused_mut,
+            unused_variables,
+            clippy::missing_const_for_fn,
+            reason = "only dev knows the line"
+        )
+    )]
+    pub(crate) fn made_in(mut self, line: Made) -> Self {
+        #[cfg(feature = "dev")]
+        {
+            let (Self::Invalid { made, .. } | Self::Refused(Diagnostic { made, .. })) = &mut self;
+            if made.line().is_none() {
+                *made = line;
+            }
+        }
+        self
+    }
+
     /// What was refused and why, for a message that has a code and a remedy of its own.
     pub(crate) fn why(&self) -> String {
         let (Self::Invalid { object, cause, .. } | Self::Refused(Diagnostic { object, cause, .. })) =

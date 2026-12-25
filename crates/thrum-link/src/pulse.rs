@@ -100,6 +100,40 @@ impl Pulse {
         self.0[TURN].store((turn | 1) + 1, Release);
     }
 
+    /// Name what the program is at while it ends itself, without a new allocation.
+    pub fn last_words(&self, write: &mut dyn FnMut(&[u8])) {
+        let word = |at: usize| self.0[at].load(Acquire);
+        if word(TURN).is_multiple_of(2) {
+            return;
+        }
+        let draws = word(SHAPE) & DRAWS != 0;
+        write(if draws {
+            b"T0307: frame function "
+        } else {
+            b"T0307: rule "
+        });
+        let mut left = usize::try_from(word(SHAPE) % DRAWS).unwrap_or(0);
+        for name in &self.0[NAME..] {
+            let bytes = name.load(Acquire).to_le_bytes();
+            write(&bytes[..left.min(8)]);
+            left = left.saturating_sub(8);
+        }
+        write(if draws { b" after tick " } else { b" at tick " });
+        let (mut digits, mut at, mut tick) = ([0; 20], 20, word(TICK));
+        loop {
+            at -= 1;
+            digits[at] = b'0' + (tick % 10) as u8;
+            tick /= 10;
+            if tick == 0 {
+                break;
+            }
+        }
+        write(&digits[at..]);
+        write(b": ended the program. If its stack overflowed: ");
+        write(DEEP.as_bytes());
+        write(b"\n");
+    }
+
     /// What it is at, if it is at anything.
     pub fn busy(&self) -> Option<Busy> {
         let words: Vec<u64> = self.0.iter().map(|word| word.load(Acquire)).collect();
@@ -191,6 +225,13 @@ mod tests {
             read().unwrap().turn,
             first.turn,
             "it is still at the same call"
+        );
+        let mut last = Vec::new();
+        pulse.last_words(&mut |words| last.extend(words));
+        let last = String::from_utf8(last).unwrap();
+        assert!(
+            last.starts_with("T0307: rule marsh::rules::fall_in at tick 30: ended"),
+            "{last}"
         );
         pulse.end();
         assert_eq!(read(), None);

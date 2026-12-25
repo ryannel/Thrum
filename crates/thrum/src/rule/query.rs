@@ -1149,6 +1149,40 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Query<'_, D, F> {
     }
 }
 
+/// A [`Single`] that matches none or several, with those that it does.
+#[cold]
+fn not_single<D, F, R>(object: &str, rows: &[Row<R>]) -> Error {
+    let mut wanted = crate::names::type_name::<D>().to_owned();
+    let filter = crate::names::type_name::<F>();
+    if filter != "()" {
+        wanted += ", ";
+        wanted += filter;
+    }
+    let mut some: Vec<_> = rows
+        .iter()
+        .take(4)
+        .map(|row| row.entity.to_string())
+        .collect();
+    if rows.len() > some.len() {
+        some.push("others".to_owned());
+    }
+    let (cause, remedy) = match some.split_last() {
+        Some((last, first)) => (
+            format!(
+                "Single<{wanted}> matches {} entities, {} and {last}",
+                rows.len(),
+                first.join(", ")
+            ),
+            "Narrow it with a filter such as With<..> until one is left, or use Query for all of them.",
+        ),
+        None => (
+            format!("Single<{wanted}> matches no entity"),
+            "Take Option<Single<..>> when there may be none, or spawn one before this runs.",
+        ),
+    };
+    Error::refused("T0304", object, cause, remedy)
+}
+
 // SAFETY: This adapter prepares, lends and journals exactly its declared rows.
 #[expect(unsafe_code, reason = "trusted scoped query projection")]
 unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Single<'_, D, F> {
@@ -1160,12 +1194,7 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Single<'_, D, F> {
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         read_rows::<D, F>(state, context, false);
         if state.list.len() != 1 {
-            return Err(Error::refused(
-                "T0304",
-                context.name,
-                format!("Single matched {} entities", state.list.len()),
-                "Ensure that exactly one entity matches, or use Query.",
-            ));
+            return Err(not_single::<D, F, _>(context.name, &state.list));
         }
         Ok(())
     }
@@ -1203,12 +1232,7 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Option<Single<'_, 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         read_rows::<D, F>(state, context, false);
         if state.list.len() > 1 {
-            return Err(Error::refused(
-                "T0304",
-                context.name,
-                format!("optional Single matched {} entities", state.list.len()),
-                "Ensure that at most one entity matches, or use Query.",
-            ));
+            return Err(not_single::<D, F, _>(context.name, &state.list));
         }
         Ok(())
     }
@@ -1433,12 +1457,7 @@ where
 {
     frame_rows::<D, F>(rows, context);
     if rows.list.len() > 1 || (!optional && rows.list.is_empty()) {
-        return Err(Error::refused(
-            "T0304",
-            "frame function",
-            format!("Single matched {} entities", rows.list.len()),
-            "Ensure that the number of matches fits Single, or use Query.",
-        ));
+        return Err(not_single::<D, F, _>("", &rows.list));
     }
     let columns = <D::For<'a> as ReadProjection>::bind_frame(context.page);
     Ok(rows.list.first_mut().map(|row| Single {

@@ -104,6 +104,21 @@ pub fn said(of: Option<Entity>, text: fmt::Arguments<'_>) {
     );
 }
 
+/// Say something about an entity from the engine, once for each line of the game that asks for it.
+#[track_caller]
+pub(crate) fn once(of: Entity, text: fmt::Arguments<'_>) {
+    static TOLD: Mutex<std::collections::BTreeSet<(&str, u32, u32)>> =
+        Mutex::new(std::collections::BTreeSet::new());
+    let place = Location::caller();
+    if EAR.with_borrow(|ear| matches!(ear, Ear::Everyone)) {
+        let mut told = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
+        if !told.insert((place.file(), place.line(), place.column())) {
+            return;
+        }
+    }
+    said(Some(of), text);
+}
+
 /// A call ended. Say how much of what it said was left out.
 pub(super) fn ended(at: super::At, call: u64) {
     if !SPOKE.load(Ordering::Acquire) {

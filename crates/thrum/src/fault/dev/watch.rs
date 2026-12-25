@@ -2,11 +2,13 @@
 //!
 //! A program that a tool started tells the tool, through a file, and the tool does the rest. Any other,
 //! such as a test, has a thread that looks at what the rules are at. It says so when one takes long, and
-//! ends the program when nothing else will.
+//! ends the program when nothing else will. When a rule ends the program, as one that fills its stack
+//! does, the program's last words name that rule.
 
 use std::{
     cell::Cell,
-    sync::{Mutex, Once, PoisonError},
+    io::Write as _,
+    sync::{Mutex, Once, OnceLock, PoisonError},
     time::Duration,
 };
 
@@ -26,6 +28,14 @@ thread_local! {
 
 /// The threads that a rule has run on, and nobody else looks at.
 static WATCHED: Mutex<Vec<&'static Pulse>> = Mutex::new(Vec::new());
+
+/// Who hears of a rule that hangs, and then ends the program or lets it be.
+static HEARS: OnceLock<fn(String)> = OnceLock::new();
+
+/// Tell this about a rule that hangs, instead of the program's maker. Whoever hears it ends the program.
+pub(crate) fn tell_hangs(hears: fn(String)) {
+    let _first = HEARS.set(hears);
+}
 
 /// What this thread is at.
 pub(super) fn pulse() -> &'static Pulse {
@@ -48,6 +58,8 @@ fn watched() -> &'static Pulse {
         .unwrap_or_else(PoisonError::into_inner)
         .push(pulse);
     WATCH.call_once(|| {
+        #[cfg(unix)]
+        last_words::listen();
         // A program that may start no thread is as well off as it was.
         let _started = std::thread::Builder::new()
             .name("thrum-watch".into())
@@ -69,19 +81,65 @@ fn watch() {
             };
             *looks = if busy.turn == *turn { *looks + 1 } else { 0 };
             *turn = busy.turn;
-            match *looks {
-                TOLD => crate::notice::say(&busy.hangs(LOOK * TOLD)),
-                ENDS => end(&busy),
+            let told = || busy.hangs(LOOK * *looks);
+            match (*looks, HEARS.get()) {
+                (TOLD, Some(hears)) => hears(told()),
+                (TOLD, None) => write(&told()),
+                (ENDS, None) => end(&busy),
                 _ => {}
             }
         }
     }
 }
 
+/// Write to standard error as it is, because a test keeps for itself what its threads print.
+fn write(line: &str) {
+    let _heard = writeln!(std::io::stderr().lock(), "{line}");
+}
+
 fn end(busy: &Busy) -> ! {
-    crate::notice::say(&format!(
+    write(&format!(
         "{}\nThe program ends here, because nothing else can end that rule.",
         busy.hangs(LOOK * ENDS)
     ));
     std::process::exit(101)
+}
+
+/// What a program says when it ends itself.
+#[cfg(unix)]
+#[expect(
+    unsafe_code,
+    reason = "a program whose stack is full runs nothing but the handler of a signal"
+)]
+mod last_words {
+    use super::PULSE;
+
+    /// The signal of a program that ends itself, which the standard library raises when a stack is full.
+    const ABORT: i32 = 6;
+    const BY_ITSELF: usize = 0;
+    const ERRORS: i32 = 2;
+
+    unsafe extern "C" {
+        fn signal(number: i32, handler: usize) -> usize;
+        fn write(file: i32, bytes: *const std::ffi::c_void, length: usize) -> isize;
+    }
+
+    pub(super) fn listen() {
+        // SAFETY: The handler is a function of the kind that `signal` takes, and lives as long as the
+        // program. It allocates nothing and takes no lock.
+        unsafe { signal(ABORT, aborts as *const () as usize) };
+    }
+
+    extern "C" fn aborts(_signal: i32) {
+        // SAFETY: Both functions may be called in a handler. The first gives the signal its own meaning
+        // back, so that the program ends as it would have.
+        unsafe { signal(ABORT, BY_ITSELF) };
+        let Some(pulse) = PULSE.get() else {
+            return;
+        };
+        pulse.last_words(&mut |words| {
+            // SAFETY: The bytes are there for as long as the call.
+            unsafe { write(ERRORS, words.as_ptr().cast(), words.len()) };
+        });
+    }
 }
