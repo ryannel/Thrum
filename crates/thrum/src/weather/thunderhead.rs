@@ -89,7 +89,7 @@ impl Called {
 }
 
 impl Weather {
-    /// Call up a thunderhead over a place: a cloud five kilometres high that grows there over a
+    /// Call up a thunderhead over a place: a cloud four kilometres high that grows there over a
     /// time, rides away on the clouds' wind, stands ten minutes and thins away in five. It is there
     /// in any weather, for every player, and under it it is dark and it rains.
     ///

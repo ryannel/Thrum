@@ -12,7 +12,6 @@ fn portable_metal_publishes_the_authored_weather_within_the_shared_tolerance() {
     use v1_game::clouds::{
         initial_state,
         qualification::{WeatherSnapshot, inspect_weather},
-        shade_config,
     };
     let Some(test_gpu) = thrum_test_support::gpu(
         "portable_metal_publishes_the_authored_weather_within_the_shared_tolerance",
@@ -24,7 +23,7 @@ fn portable_metal_publishes_the_authored_weather_within_the_shared_tolerance() {
     pollster::block_on(async {
         let (_, device, queue, caps) = support::device(&test_gpu, "portable", false);
         println!("adapter: {}", caps.adapter().name);
-        let config = shade_config();
+        let config = support::quick_maps();
         let mut map = WeatherMap::new(
             &DeviceSite::untracked(device.clone()),
             config.seed,
@@ -110,7 +109,7 @@ fn weather_volume_travels_at_the_shipped_resolution_and_key_cadence() {
     ) else {
         return;
     };
-    let config = v1_game::clouds::shade_config();
+    let config = support::quick_maps();
     let mut volume = WeatherVolume::new(
         &DeviceSite::untracked(gpu.device.clone()),
         config.seed,

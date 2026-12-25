@@ -60,9 +60,9 @@ impl OpenSky {
 
     /// The kinds of cloud, from a storm's deck to separate heaps.
     fn kinds(self) -> Vec<Type> {
-        // A called-up thunderhead rises as far as the depth of banks and heaps, and they take six
-        // tenths of it at the most.
-        const HEAPED: [f64; 2] = [600.0, 5300.0];
+        // A called-up thunderhead rises as far as the depth of banks and heaps, and they take seven
+        // tenths of it at the most. A deeper sky would not fit in the 128 MiB that every device binds.
+        const HEAPED: [f64; 2] = [600.0, 4350.0];
         [
             (
                 750.0,

@@ -219,7 +219,7 @@ impl Field {
             visit(HeapedPlume {
                 origin: [cell.centre[0], kind.base, cell.centre[1]],
                 half_width,
-                height: (width * rise).min(0.6 * depth[1]),
+                height: (width * rise).min(0.7 * depth[1]),
                 heading: [cos, sin],
                 profile: (random(304) * PROFILE_COUNT as f64) as usize,
                 strength: smooth(age / 0.10) * mix(0.7, 1.0, vigour) * share,
