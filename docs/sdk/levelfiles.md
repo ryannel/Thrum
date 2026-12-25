@@ -158,5 +158,19 @@ Reading a file costs once, when it changes: each mesh is made ready for drawing 
 known of a mesh that did not change is kept. A copy costs almost nothing, so make a street of a few houses many times
 over and not of many houses once: with Alt+D and not Shift+D in Blender, which makes a new mesh of each.
 
-Name a level's file in one scene and it is made ready before that scene is entered. Meshes that are far finer than
-their shape needs are the usual reason for a slow file, and `thrum view` lists how many triangles each has.
+A level's file is made ready while the scene before it is played, so a street of two hundred houses is entered as fast as
+a street of one. The [ground that people find their way over](minds.md) is made while the game runs, the nearest first.
+
+What that street cost on an M3 Max that built other programs meanwhile, with 20 designs of house in a file of 6.7 MB:
+
+| | |
+| --- | --- |
+| Read when all of it is new; when nothing is | 5 s; 2 s |
+| Bring its 313 pieces into the world, once | 3 ms |
+| A tick with one person and one guard; the same with walls that are not solid | 0.13 ms; 0.13 ms |
+| A tick while the ground is still made, for the first minute | 2 to 4 ms |
+| A ray of 40 m along the street; with walls that are not solid | 7 to 12 µs; 4 to 6 µs |
+| One step of a walker along it | 16 to 47 µs |
+
+Meshes that are far finer than their shape needs are the usual reason for a slow file, and `thrum view` lists how many
+triangles each has.
