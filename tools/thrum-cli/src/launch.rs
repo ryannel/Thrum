@@ -718,6 +718,12 @@ pub(crate) fn sound_module(cargo: &Cargo<'_>, stage: Stage) -> Result<Option<Sou
     }))
 }
 
+/// A game's program as `thrum shot` runs it, built if it has to be.
+pub(crate) fn program(cargo: &Cargo<'_>, output: &Path) -> Result<PathBuf> {
+    let digest = crate::rules::check(cargo, output)?;
+    build(cargo, &digest, Mode::Shot, false)
+}
+
 fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathBuf> {
     Ok(game_binary(cargo, digest, mode, dev, false, None)?.0)
 }

@@ -3880,6 +3880,9 @@ error[E0425]: cannot find value `CRAET` in module `art::props`
   |                                                                 ^^^^^ help: a constant with a similar name exists: `CRATE`
 ```
 
+Look at a file before anything names it: `thrum view fox.glb` draws it beside a person, by day, at dusk and by a lamp, and
+says [what is wrong with it](view.md).
+
 ## Place and size
 
 A model stands on its entity's `Transform3d` by the origin of its own file. Ahead is `-z`, for an entity and
@@ -3991,6 +3994,7 @@ fn move_foxes(mut foxes: Query<(&Fox, &mut Model)>, tick: Tick) {
 | `.once()` | Plays once and holds its end. `model.finished(tick)` then turns true. |
 | `.speed(1.5)` | Plays faster. Under zero, it plays backwards. |
 | `.restart()` | Plays from the start even if it plays already or holds its end. |
+| `.starting_at(seconds(0.3))` | Starts that far into the clip, so a crowd that plays one clip is out of step. With `.speed(0)` it holds that pose. |
 | `.blend(seconds(0.5))` | Takes that long to blend out of the clip before it. `Seconds::ZERO` cuts. |
 
 A clip with any of these calls on it is a `thrum::Play`, and a `ModelClip` alone turns into one.
@@ -4115,6 +4119,96 @@ A page fetches every model's file while it loads, and holds on the graphics devi
 needs.
 
 A game with no models in `assets/` carries none of the code that draws them.
+
+# Look at a model before a game has it
+
+A model that looks right in the program it was made in can look wrong in a game: too small, inside out, with
+its back to the player, or like bare skin at dusk. `thrum view` shows one file as the engine draws it. It needs
+no game, no code and no window:
+
+```sh
+thrum view fox.glb
+thrum view assets/people/fox.glb fox.png
+```
+
+The first command writes `fox.view.png` where you are, or in `target/view` inside a game's folder. The second
+names the picture. Both then print what the file holds and what is wrong with it. The first look compiles the
+viewer once for each version of Thrum, which takes about as long as a new game's first run. Every later one takes
+some seconds from the save of the file to the picture, more of them for a model with many clips.
+
+## Read the picture
+
+From the top, a sheet has:
+
+- the model from its front and a little to its side, at noon, under a low Sun, at dusk and at night by one warm
+  lamp. Colours are judged here. A glove that reads as skin at dusk does so in the game too;
+- its front, its two sides and its back in a row with a striped rule, and once more beside somebody of 1.80 metres;
+- the model close to, and two pictures at true size, as far off as a player sees it 160 and 40 pixels high.
+  What does not read there, nobody will see;
+- the model in plain clay, where a dent or a line in the light is not hidden by its colours, with a ring and a
+  number at each thing that was found;
+- each clip as a row of eight poses, with its length and whether its end leads back to its start. A sheet has
+  twelve clips at most, and the words list them all.
+
+The model stands with its front to you, whichever way its file faces. One with legs stands where its file puts it, so
+a foot that hovers is seen to hover. Anything else is put on the ground.
+
+## Read the words
+
+```text
+person.glb: 1.80 m high, 74 cm wide and 52 cm deep. It faces +z, by the way its feet go: turn it with .turned_y(Angle::degrees(180)). A Figure turns it by itself.
+8456 triangles, 8 draws, 8 materials, 19 bones, 7 clips.
+```
+
+After these lines come the materials, each with the mean colour that it shows, how rough and how metal it is, and
+its pictures with how many texels lie along a metre of the model. Then come the bones and what they are taken for, and
+the clips with what a [`Figure`](figures.md) uses each for.
+
+What was found comes last. `wrong` will look wrong in any game. `look` may be meant. Each says what mends it, and
+where a place can be named the clay has its number.
+
+| It finds | What a player would see |
+| --- | --- |
+| `scale` | A model in centimetres, a hundred times too large or too small |
+| `inside-out` | The inside of its far side, through its front |
+| `no-normals`, `normals-turned` | Every edge round, or the light on the wrong side |
+| `seam` | A line in the light where the surface goes on and its normals do not |
+| `crack` | Sky through a gap between edges that were never joined |
+| `hole` | Nothing behind an opening, and a shadow thinner than the model |
+| `sheet` | A leaf or a cloth that is gone from behind, and casts no shadow while the Sun is behind it |
+| `off-the-ground` | Feet that hover or sink, or an origin that is not where the model stands |
+| `coarse-picture`, `large-picture` | Square texels close to, or memory spent on what no screen shows |
+| `no-uv`, `metal` | One colour where a picture should be, or a mirror where cloth should be |
+| `does-not-loop` | A walk or an idle that jumps each time round |
+| `cannot-walk`, `left-out` | What a `Figure` lacks, and what the file has that Thrum does not draw |
+
+An opening is left alone where nobody can see into it: under a model that stands on it, or inside another part, as a
+wrist is in its sleeve. The inner wall of a bowl is not inside out.
+
+`--message-format json` gives all of it as one document, with the path of the picture as `picture`.
+`thrum inspect fox.glb` gives the words alone, at once, and reports on pictures and sounds as well. In
+`thrum mcp` the tool `inspect` does the same, and with `picture` set it shows the sheet too.
+
+## Turn it in a window
+
+```sh
+thrum view fox.glb --window
+thrum view fox.glb --web
+```
+
+Drag to turn the model, and press W and S to come nearer and go back. The list at the left sets the hour of the day,
+lights a lamp, changes to plain clay, takes the person away and plays each clip at any speed. What was found
+is written at the lower right.
+
+The window follows the file. Export over it, and a second or two later the model changes where it stands, with the
+hour and the clip you chose. An edit that changes the model's size or its clips builds the viewer again, which takes
+a few seconds more and starts from noon. A file that cannot be read is named in the terminal, and the last good
+model stays.
+
+`--web` is the same on a page in Chrome, and there every save builds the page again, from noon. `--offscreen`
+runs it with no window.
+
+A model that is part of a running game changes [in that game](models.md#edit-while-the-game-runs) in the same way.
 
 # Levels and character moves in 3D
 
@@ -6015,6 +6109,9 @@ thrum shot throw --plan throw.json --size 1280x720
   `Mouse::look()` has the pointer, as in a window the player has clicked; 100 counts turn it 15 degrees unless
   the player's look settings say otherwise.
 - `point` puts the pointer at a pixel of the picture, for a button on the screen or an aim in 2D.
+- `every` keeps the last picture of every so many and leaves the others out: `"every": 40` for one after each
+  40 pictures. A folder of those takes a game through many moments in one run, each drawn as well as a single
+  picture is.
 - The film ends at `seconds` or after `frames` pictures, or half a second after the script does. A minute is the
   most.
 
@@ -12768,6 +12865,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Pause with a menu | A local action and a modal | [Show a game's interface](interface.md) |
 | Offer the player a choice of cards | An offer | [Show a game's interface](interface.md) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
+| See a model as the game will show it, and what is wrong with it | `thrum view fox.glb` | [Look at a model](view.md) |
 | Show a person who walks, runs and jumps | A `Figure` beside a rigged `Model` | [Make a person walk](figures.md) |
 | Give the interface a font and colours | `Game::theme` with a `Theme` | [Show a game's interface](interface.md) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
@@ -24049,6 +24147,21 @@ const IDLE: ModelClip = ModelClip::new("fox", "Idle", 2.0);
 fn settle(fox: &mut Model, tick: Tick) { fox.play(IDLE.blend(seconds(0.5)), tick); }
 ```
 
+### `ModelClip::starting_at`
+
+```rust
+pub fn starting_at(self, into: Seconds) -> Play
+```
+
+Play the clip from this far into it, so that things which play one clip are not in step. At
+a speed of zero it holds the pose it has there.
+
+```rust
+use thrum::prelude::*;
+const WAVE: ModelClip = ModelClip::new("person", "Wave", 1.5);
+let _statue = Model::new(PERSON).playing(WAVE.starting_at(seconds(0.7)).speed(0));
+```
+
 ## `thrum::ModelLook`
 
 ```rust
@@ -27205,6 +27318,21 @@ Take this long to blend out of the clip before it, or no time to cut.
 use thrum::prelude::*;
 const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
 let _sudden = BITE.once().blend(Seconds::ZERO);
+```
+
+### `Play::starting_at`
+
+```rust
+pub fn starting_at(self, into: Seconds) -> Self
+```
+
+Start this far into the clip, and not at its start. Copies that start apart are not in step,
+and one at a speed of zero holds the pose it starts with.
+
+```rust
+use thrum::prelude::*;
+const SWAY: ModelClip = ModelClip::new("reed", "Sway", 3.0);
+let _reeds = [0, 1, 2].map(|reed| SWAY.speed(0.8).starting_at(seconds(reed)));
 ```
 
 ## `thrum::PlaySound`

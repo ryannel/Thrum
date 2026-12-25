@@ -36,6 +36,7 @@ mod source;
 mod stages;
 mod template;
 mod tools_page;
+mod view;
 mod web_tool;
 
 use args::{Action, Cook, ExportTarget, GameCommand, Mode};

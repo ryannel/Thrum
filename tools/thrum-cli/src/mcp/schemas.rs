@@ -172,6 +172,18 @@ fn beside() -> Value {
     )
 }
 
+fn inspect() -> (&'static str, McpEntry) {
+    tool(
+        "inspect",
+        "Report on a model, rig or instance list. Default: the kinds of file.",
+        vec![
+            ("path", text("A file of the game."), false),
+            ("picture", flag("Show it too."), false),
+        ],
+        &[],
+    )
+}
+
 fn session_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
@@ -321,16 +333,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
             )],
             &[],
         ),
-        tool(
-            "inspect",
-            "Report on one model, animation rig or instance list, or on the file kinds the cooker reads.",
-            vec![(
-                "path",
-                text("A file in the game folder. Default: the kinds the cooker reads."),
-                false,
-            )],
-            &[],
-        ),
+        inspect(),
         tool(
             "docs",
             "Look up a chapter, SDK item, error code, command or tool by name, or search for words.",

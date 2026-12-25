@@ -36,6 +36,8 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-p
        thrum figure [<model>] [--message-format text|json]
        thrum get [--message-format text|json]
        thrum editor [<package>]
+       thrum view <model.glb|model.gltf> [<picture.png>] [--message-format text|json]
+       thrum view <model.glb|model.gltf> --window|--web|--offscreen
 ";
 
 fn run_mcp_session(
