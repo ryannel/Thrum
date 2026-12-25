@@ -77,20 +77,20 @@ fn schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "scenario": text("The scenario. Leave it out for the only one, or to list them."),
-            "seeds": whole("How many seeds. Default 1000.", 1, Some(1_000_000)),
-            "first_seed": whole("The first seed, or the search's. Default 0.", 0, None),
+            "scenario": text("Leave it out for the only one, or a list."),
+            "seeds": whole("How many. Default 1000.", 1, Some(1_000_000)),
+            "first_seed": whole("The first, or the search's. Default 0.", 0, None),
             "settings": {"type": "object", "additionalProperties": true,
-                "description": "Settings by their keys in `catalog`."},
+                "description": "Values by their keys in `catalog`."},
             "compare": {"type": "object", "additionalProperties": true,
-                "description": "Values to compare, such as {\"feel.jump_speed\": [14, 18]}. One is compared with the game's own."},
+                "description": "Values to compare, such as {\"feel.jump\": [14, 18]}."},
             "explore": {"type": "boolean",
-                "description": "With no scenario, find what breaks, where a player is stuck, falls out or never gets, and what an edit changed."},
-            "ticks": whole("With explore, ticks in all. Default 3000000.", 10_000, None),
-            "goal": text("With explore, the game's end, such as `phase=Cleared`."),
+                "description": "Search with no scenario for what breaks, shuts a player in or is out of reach."},
+            "ticks": whole("With explore, how many. Default 3000000.", 10_000, None),
+            "goal": text("With explore, an end such as `phase=Cleared`."),
             "jobs": whole("Plays at once. Default: every core.", 1, Some(512)),
-            "watch": whole("One seed to keep four seconds of under each variant, for `takes`.", 0, None),
-            "watch_from": whole("With watch, the first tick. Default: around the shorter play's end.", 1, None),
+            "watch": whole("A seed to keep as takes, four seconds under each variant.", 0, None),
+            "watch_from": whole("With watch, the first tick.", 1, None),
             "stuck_after": {"type": "number", "minimum": SHORTEST_WAIT.as_secs_f64(), "maximum": 3600,
                 "description": "Seconds one tick may take. Default 10."},
         },
@@ -118,7 +118,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
 
 fn tool() -> McpEntry {
     McpEntry::new(
-        "Play a scenario over many seeds with no window: each number's spread, which setting is better, how plays broke, and recordings for `trace_input`. `explore` needs no scenario.",
+        "Play a scenario over many seeds with no window: which setting is better, how plays broke, and recordings for `trace_input`. `explore` needs no scenario.",
         schema(),
         run_mcp,
     )
