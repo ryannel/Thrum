@@ -1302,7 +1302,7 @@ The sources a binding can name:
 
 | Source | Fills | Meaning |
 | --- | --- | --- |
-| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button`, `Pull` | One key. |
+| `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button`, `Pull` | One key. |
 | `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button`, `Pull` | A mouse button. |
 | `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
 | `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis` | Two keys as an axis; right and up are positive. |
@@ -5646,7 +5646,7 @@ The step keeps a car upright and fast, and it is an arcade car: there is no clut
 
 [Doors, chains and cranes](joints.md)
 
-# Characters who find their own way
+# Characters with a mind of their own
 
 You say what a character wants and when. The engine finds his way over the level you built, keeps people off the walls
 and apart, looks and listens for him and remembers what he noticed, and makes the far ones cheap. There is no map to
@@ -5931,12 +5931,10 @@ The 400 walkers nearest a player steer every tick, or as many as you say:
   waited longest come first. Senses for everybody in a town of eighty houses add about 0.2 ms to a tick of 200 people
   and 2 ms to one of 2,000. Those are the quickest of 600 ticks on the Mac, which was busy with other programs.
 
-Choose **Ground and ways** on the [tools page](tools.md#draw-over-the-game), or ask `thrum mcp`'s [`picture`](agent.md)
-with `show` of `["minds"]`, and the game is drawn with the ground its walkers know and
-everybody's way over it. The tile of ground that is missing, or the way that ends at a wall, shows at once.
+## See what they think, and test it
 
-Press F1 in the running game and choose [**Minds**](tools.md), or ask `thrum mcp`'s [`picture`](agent.md) with
-`minds: true`. The game is then drawn with the ground its walkers know, everybody's way over it, what each one sees and
+Press F1 in the running game and choose [**Minds**](tools.md), or ask `thrum mcp`'s [`picture`](agent.md) with `show` of
+`["minds"]`. The game is then drawn with the ground its walkers know, everybody's way over it, what each one sees and
 the places he remembers. The tile of ground that is missing, the way that ends at a wall and the hedge that hides nobody
 show at once.
 
@@ -10154,7 +10152,8 @@ it in [the options menu](interface.md#offer-the-games-own-options).
 
 In a 3D game, **Settings** begins with what can be drawn over its picture:
 
-- **Ground and ways** shows where its [walkers](minds.md) can go, and the way each one means to take.
+- **Minds** shows where its [walkers](minds.md) can go, the way each one means to take, what each one sees and the places
+  they remember. The view of that name draws the same while it is open, and says it in words.
 - **Joints and wheels** shows what holds what, how near it is to breaking, what presses what and how each wheel of a
   [car](cars.md) grips. [The joints chapter](joints.md#see-what-holds-what) says what each mark means.
 
@@ -10240,7 +10239,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
-| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `show` draws a list of things over a 3D game: `minds` is the ground and the ways of its [walkers](minds.md), `physics` its [joints, contacts and wheels](joints.md#see-what-holds-what), which the reply also lists. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
+| `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `show` draws a list of things over a 3D game: `minds` is what its [characters](minds.md) have in mind, which is their ground, their ways, what each one sees and the places it remembers, `physics` its [joints, contacts and wheels](joints.md#see-what-holds-what), which the reply also lists. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `pixel` | [Why one pixel of a 3D picture looks as it does](#ask-why-a-pixel-looks-as-it-does): its colour, light, exposure, depth and world position, and what each part of the look does to it. |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
 | `scenes` | List the engine's own example scenes, only in a checkout of the engine. `start` opens one by its `folder`, and `options` sets the launch options its README names. |
