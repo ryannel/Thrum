@@ -355,11 +355,20 @@ fn write_wav(path: &Path) {
 
 #[test]
 fn cooker_identity_golden_sound() {
-    golden(
+    golden_products(
         ProductKind::Sound,
-        "effect",
-        |source| write_wav(&source.join("effect.wav")),
-        &["23a186147c113c8fa19a3eed7d7f7fd08399c2c971b256308c72086dde1106f2"],
+        &[
+            (ProductKind::Sound, "effect"),
+            (ProductKind::Sound, "knock"),
+        ],
+        |source| {
+            write_wav(&source.join("effect.wav"));
+            fs::write(source.join("knock.standin.ron"), b"Knock()").expect("stand-in");
+        },
+        &[
+            "23a186147c113c8fa19a3eed7d7f7fd08399c2c971b256308c72086dde1106f2",
+            "35c584634e7b97f605adb5f763d9759b4e8666f0a9fee947e9b4295cbdb85b3d",
+        ],
     );
 }
 

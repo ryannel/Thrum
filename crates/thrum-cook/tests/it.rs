@@ -39,6 +39,7 @@ mod sound_hostile;
 mod sound_source;
 mod sound_store;
 mod sound_support;
+mod stand_in;
 
 mod error_types;
 mod font_cook;
