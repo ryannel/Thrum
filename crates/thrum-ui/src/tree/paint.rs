@@ -60,6 +60,7 @@ impl Tree {
             extent: viewport.extent,
             stamp: inputs.stamp,
             glyphs: inputs.glyphs.map(|(sheet, _)| Arc::clone(sheet)),
+            clips: Arc::default(),
             rows: self
                 .nodes
                 .iter()

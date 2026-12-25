@@ -31,8 +31,10 @@ pub struct InterfaceConfig {
     pub cooked: Option<InterfaceSheets>,
     /// Maximum number of rows considered from each paint list.
     pub row_capacity: u32,
-    /// Keep a page of glyphs and plates in the slot after the embedded sheets, for paint lists
-    /// that carry [`PaintList::glyphs`]. It cannot be combined with cooked sheets.
+    /// Keep a page of glyphs and plates in the slot after the embedded sheets and before the cooked
+    /// ones, for paint lists that carry [`PaintList::glyphs`]. Such a list may name clips and
+    /// pictures with edges, and is drawn whichever publication is lent: its rows for a sheet or a
+    /// frame that is not there are left out.
     pub glyphs: bool,
 }
 
@@ -61,10 +63,40 @@ pub struct PaintList {
     pub extent: [u32; 2],
     /// Required cooked sheets; embedded-only lists have no stamp.
     pub stamp: Option<PaintStamp>,
-    /// The first row is drawn first. Sprite layer, sort, flash and additive effects are unused.
+    /// The first row is drawn first. A sprite's flash and additive effects are unused, and in
+    /// an interface that keeps a glyph page its layer is the number of its clip, from one, or zero
+    /// for none.
     pub rows: Arc<[SpriteRow]>,
+    /// The parts of the picture that rows may be drawn inside, at most [`PaintList::CLIPS`].
+    pub clips: Arc<[PaintClip]>,
     /// The glyph page its rows were laid out for, when the interface keeps one.
     pub glyphs: Option<Arc<GlyphSheet>>,
+}
+
+impl PaintList {
+    /// Most clips one list may have.
+    pub const CLIPS: usize = 64;
+
+    /// Make a row of a cooked picture that fills a box keep the width of its edges, as a frame does
+    /// whatever it is stretched round: `texels` from the left, the top, the right and the bottom,
+    /// each of them `stretch` output pixels across.
+    pub const fn keep_edges(row: &mut SpriteRow, texels: [f32; 4], stretch: f32) {
+        row.flash = texels;
+        row.additive = stretch;
+    }
+}
+
+/// A part of the picture that rows are drawn inside.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PaintClip {
+    /// Left and top edge, in output pixels.
+    pub low: [i32; 2],
+    /// Right and bottom edge, in output pixels.
+    pub high: [i32; 2],
+    /// Corner radius. Half the shorter side makes a disc.
+    pub radius: f32,
+    /// Over how many pixels inside its edge what it holds fades away. At none the edge is sharp.
+    pub fade: f32,
 }
 
 /// One glyph's coverage and where it sits on the page.
@@ -112,6 +144,20 @@ pub struct Plate {
     pub edge: [f32; 4],
     /// How far the fill fades across the edge, in output pixels. A plate with blur has no border.
     pub blur: f32,
+    /// How much of it a clock's hand has swept away from the top, from nothing at 0 to all at 1.
+    pub swept: f32,
+    /// How far it is turned about its middle, anticlockwise in radians.
+    pub turned: f32,
+}
+
+/// Where the top left of a box is, in output pixels, once it is turned about its middle.
+fn turned_about(origin: [f64; 2], size: [f64; 2], angle: f32) -> [f64; 2] {
+    let (sin, cos) = f64::from(angle).sin_cos();
+    let [x, y] = size.map(|side| side / 2.0);
+    [
+        cos.mul_add(-x, sin.mul_add(-y, origin[0] + x)),
+        sin.mul_add(x, cos.mul_add(-y, origin[1] + y)),
+    ]
 }
 
 impl Plate {
@@ -120,12 +166,16 @@ impl Plate {
     pub fn row(&self, slot: u32, origin: [f64; 2], size: [f32; 2]) -> SpriteRow {
         // A blurred edge reaches as far outside the box as inside it.
         let reach = self.blur.max(0.0);
-        let mut row = SpriteRow::new(0, origin.map(|start| start - f64::from(reach)));
+        let origin = origin.map(|start| start - f64::from(reach));
+        let size = size.map(|side| side + 2.0 * reach);
+        let mut row = SpriteRow::new(0, turned_about(origin, size.map(f64::from), self.turned));
         row.sheet = slot;
-        row.scale = size.map(|side| side + 2.0 * reach);
+        row.scale = size;
+        row.rotation = self.turned;
         row.tint = self.fill;
         row.flash = self.edge;
         row.unlit = self.radius;
+        row.sort = Some(f64::from(self.swept));
         // The two never meet, so one number carries both: a border inward or a blur outward.
         row.additive = if reach > 0.0 { -reach } else { self.border };
         row
@@ -272,11 +322,6 @@ impl PreparedInterface {
         let mut scene = SpriteScene::empty(config.row_capacity);
         scene.sheets.clone_from(&config.sheets);
         scene.glyphs = config.glyphs;
-        if config.glyphs && config.cooked.is_some() {
-            return Err(RenderError::InvalidSpriteSheet(
-                "an interface keeps a glyph page or cooked sheets, not both".into(),
-            ));
-        }
         if let Some(cooked) = &config.cooked {
             for name in &cooked.names {
                 scene.add_indexed_sheet(name)?;
@@ -402,7 +447,7 @@ impl PreparedInterface {
         let selected = prepared
             .into_iter()
             .chain(paint)
-            .find(|list| list.stamp == stamp);
+            .find(|list| self.scene.glyphs || list.stamp == stamp);
         let Some(paint) = selected else {
             self.paint_list = None;
             self.bindings.count = 0;
@@ -417,6 +462,7 @@ impl PreparedInterface {
             .glyphs
             .as_deref()
             .map_or(0, |sheet| self.sprites.upload_glyphs(queue, sheet));
+        uploaded_bytes += self.sprites.upload_clips(queue, &paint.clips);
         if self
             .paint_list
             .as_ref()

@@ -56,6 +56,8 @@ pub enum TextSource {
     Link,
     /// System paste.
     Paste,
+    /// Letters from a keyboard, the system's own on a phone included.
+    Typed,
 }
 
 /// An input as translated by the shell and bound by the game.
@@ -87,6 +89,9 @@ pub enum Event<K> {
     Interrupted,
     /// Text supplied whole by the shell.
     Text(String, TextSource),
+    /// What a reader or the system's own keyboard asks of a part of the screen. It is for whoever laid
+    /// the screen out, and the router does nothing with it.
+    Ask(crate::Ask),
 }
 
 /// A contact presented to the game as still held when a modal closes.
@@ -123,8 +128,11 @@ pub struct Button {
     /// The part of the picture a pointer reaches it in, for a control that is scrolled partly out
     /// of sight. Keys reach it wherever it is.
     pub within: Option<Box2>,
-    /// Explicit neighbours in left, right, up, down order.
+    /// Explicit neighbours in left, right, up, down order. Where there is none, the nearest control
+    /// that way is next.
     pub neighbours: [Option<NodeId>; 4],
+    /// Whether those are all it has: a way with none goes nowhere.
+    pub settled: bool,
 }
 
 impl Default for Button {
@@ -133,6 +141,7 @@ impl Default for Button {
             enabled: true,
             within: None,
             neighbours: [None; 4],
+            settled: false,
         }
     }
 }
@@ -186,6 +195,19 @@ pub struct InputLayout {
 }
 
 impl InputLayout {
+    /// Add a control over those there are, for whoever lays out an interface without a [`Tree`].
+    ///
+    /// [`Tree`]: crate::Tree
+    pub fn add(&mut self, id: NodeId, bounds: Box2, button: Button, scope: Option<NodeId>) {
+        self.controls.push(Control {
+            id,
+            bounds,
+            button,
+            scope,
+            finger: 44.0,
+        });
+    }
+
     /// Take a press on a control smaller than this as if it were this large, in the layout's own
     /// units. It is 44 unless set, a fingertip in points.
     pub fn set_finger(&mut self, side: f64) {
@@ -386,7 +408,11 @@ impl<K: Copy + Ord> Router<K> {
             | Event::Move(contact, _)
             | Event::Release(contact, _)
             | Event::Cancel(contact) => Some(contact),
-            Event::Hover(_) | Event::Scroll(..) | Event::Interrupted | Event::Text(_, _) => None,
+            Event::Hover(_)
+            | Event::Scroll(..)
+            | Event::Interrupted
+            | Event::Text(..)
+            | Event::Ask(_) => None,
         };
         if let Some(contact) = contact {
             self.show_focus = !matches!(contact, Contact::Touch(_));
@@ -397,6 +423,7 @@ impl<K: Copy + Ord> Router<K> {
                 Some(Routed::Interrupted)
             }
             Event::Text(value, source) => self.text(value, source, now),
+            Event::Ask(_) => None,
             // Whoever laid the interface out knows what of it scrolls.
             Event::Scroll(..) => (!self.blocks_game()).then_some(Routed::Game(event)),
             Event::Press {
