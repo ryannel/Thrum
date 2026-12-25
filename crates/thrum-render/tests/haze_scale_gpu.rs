@@ -239,7 +239,15 @@ fn metal_clear_is_identity_and_clouds_scale_only_solar_scatter() {
             {
                 assert_eq!(expected[0][..3], adjusted[0][..3], "transmittance");
                 assert_eq!(identity[0][3].to_bits(), 1.0_f32.to_bits());
-                assert_eq!(expected[1], identity[1], "identity aerial decode");
+                // The two programs are compiled apart and may round the last bit apart.
+                for (clear, same) in expected[1].iter().zip(identity[1]) {
+                    assert!(
+                        (clear - same).abs() <= clear.abs() * 2.0 * f32::EPSILON,
+                        "identity aerial decode: {:?} and {:?}",
+                        expected[1],
+                        identity[1]
+                    );
+                }
                 assert_eq!(
                     expected[1][3].to_bits(),
                     adjusted[1][3].to_bits(),
