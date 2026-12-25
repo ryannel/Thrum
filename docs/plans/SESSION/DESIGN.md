@@ -230,10 +230,13 @@ for bit.
   guessed.
 - **A right guess costs nothing.** A set that says what was guessed is kept (`World::keep`). For any other the world
   goes back to the last confirmed tick (`World::take_back`), takes the sets it has and is guessed anew. Guessing only
-  the axes was tried, and since a held button is in every frame, every tick was then stepped ten times over.
+  the axes was tried, and since a held button is in every frame, every tick was then stepped ten times over. A game may
+  turn down a right guess, when something must see the world as it stood then. The SDK does so for a tick with progress
+  to save, for a recording and for a tool that watches every tick.
 - **The bill decides.** It is what a tick costs times the ticks a wrong guess takes back. The client starts below a
   quarter of a tick's time and stops when it has been above half of it for half a second. It then waits ten seconds, and
-  twice as long after each further stop, so a machine at the edge does not go to and fro. `Client::played_ahead` says
+  twice as long after each further stop, up to 160, so a machine at the edge does not go to and fro. As long again
+  without trouble halves the wait, so one bad minute does not count for the evening. `Client::played_ahead` says
   what was chosen and by what numbers. Limits of 15% and 30% were tried, and on a busy Mac a yard of two cars, whose
   bill came to 4 to 7.5 ms, was not played ahead at all.
 - **How the picture keeps time.** There is no playout buffer to wait out. The picture is a tick behind the newest input

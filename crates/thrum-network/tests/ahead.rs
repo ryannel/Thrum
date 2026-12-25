@@ -245,6 +245,23 @@ fn a_world_that_gets_dear_is_played_ahead_no_more_and_is_tried_again_later() {
     assert!(!world(&table));
     table.run(2_000_000, |_, _| 1.0);
     assert!(world(&table));
+    // A second stop doubles the wait, and as long again without trouble takes that back.
+    let waits = |table: &mut Table| {
+        table.guests[0].world_mut().cost = Some(dear);
+        table.run(700_000, |_, _| 1.0);
+        assert!(!world(table));
+        table.guests[0].world_mut().cost = Some(10.0);
+        let mut seconds = 0;
+        while !world(table) {
+            table.run(1_000_000, |_, _| 1.0);
+            seconds += 1;
+        }
+        seconds
+    };
+    assert!((19..=21).contains(&waits(&mut table)));
+    table.run(41_000_000, |_, _| 1.0);
+    let after = waits(&mut table);
+    assert!((19..=21).contains(&after), "{after}");
     table.agree();
     // A world that cannot say what it costs cannot take a tick back.
     let mut table = Table::new(1, rough(), None);
