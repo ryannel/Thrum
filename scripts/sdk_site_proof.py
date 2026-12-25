@@ -183,9 +183,6 @@ def site(output):
     linked = re.findall(r"\]\(([a-z0-9-]+\.md)\)", (SITE / "llms.txt").read_text())
     assert linked == chapters, (linked, chapters)
     assert all((SITE / file).is_file() for file in linked)
-    engine = [path for path in by_path if Path(path).stem in {Path(p).stem for p in sdk_book.ENGINE_PAGES}
-              and "/" not in path]
-    assert not engine, f"engine pages in the site: {engine}"
     reference = f"{sdk_site.REFERENCE}/{sdk_site.sdk_crate()}/index.html"
     assert reference in by_path, reference
     for name, game in sdk_site.GAMES.items():

@@ -45,7 +45,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **The Sun's shadows cost what moves.** Their maps are kept from picture to picture, in a third of the memory. A new 3D
   scene holds 780 MB of graphics memory where it held 1,236, and is drawn in a millisecond less.
 - **An agent can ask what Thrum has, and what it has not.** `thrum describe capabilities <any words>` answers yes with what to
-  use and a line of code, or no with what there is instead, and a check holds both answers to the public crate. `thrum docs`
+  use and a line of code, or no with what there is instead, and a check holds the names in both to the public crate. `thrum docs`
   answers a name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
   side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
@@ -89,7 +89,6 @@ designer, and as a player's machine. Their findings set this order.
 |---|---|---|
 | Interface | Icons, grids, scrolling lists, a place of one's choosing, names and health over heads, a name typed in | A game with a hotbar, an inventory and names over heads, played by pad alone |
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
-| Online | Play that answers at once for a car, a ball or a shot, and room for more than four | A car shown within two pictures of the key at 100 ms there and back |
 | People | Waving, holding, looking, aiming, flinching and falling ([design](next/people.md)) | A person takes a torch, looks at who passes, is hit and falls down a stair, in one take |
 | Doors | A door in one line. People and guards open it, it hides and muffles, and nobody is stuck in one | Six guards walk a house of fourteen doors for ten minutes, and none waits longer than a door takes |
 | Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
