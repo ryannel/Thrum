@@ -40,18 +40,34 @@ fn enter(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 }
 
-// The evidence that the four probes beside one at its own height have of a change, a rise above nothing
-// and a fall below, and the most pictures for which one of all six still follows a change.
-fn beside_a_change(probe_idx: u32) -> vec2<f32> {
-    var found = vec2<f32>(0.0);
+// What the six probes beside one know of a change: the evidence that the four at its own height have together, a
+// rise above nothing and a fall below, and for how many pictures each of the six still follows one.
+struct Nearby {
+    evidence: f32,
+    follows: array<f32, 6>,
+}
+
+fn nearby(probe_idx: u32) -> Nearby {
+    var found: Nearby;
     for (var i = 0u; i < 6u; i = i + 1u) {
         let other = probe_beside(probe_idx, i);
         if other >= 0 && (probe_states[other].state & 0xffu) == PROBE_STATE_ACTIVE {
             let seen = probe_states[other].seen;
-            found = vec2<f32>(found.x + select(0.0, seen.z, i < 4u), max(found.y, seen.w));
+            found.evidence += select(0.0, seen.z, i < 4u);
+            found.follows[i] = seen.w;
         }
     }
     return found;
+}
+
+// Whether a probe beside one follows a change that goes on to it.
+fn beside_a_change(probe_idx: u32) -> bool {
+    let known = nearby(probe_idx);
+    var longest = 0.0;
+    for (var i = 0u; i < 6u; i = i + 1u) {
+        longest = max(longest, known.follows[i]);
+    }
+    return longest > PROBE_CHANGE_SPREADS;
 }
 
 // The probe that one of the further places of a step serves, or PROBE_COUNT. Of those that are its own to
@@ -82,9 +98,9 @@ fn hurried_probe(place: u32) -> u32 {
                 continue;
             }
             let stirred = bitcast<i32>(probe_states[idx].hurry - frame) > 0;
-            let follows = probe_states[idx].seen.w > 0.0 || beside_a_change(idx).y > PROBE_CHANGE_SPREADS;
+            let follows = probe_states[idx].seen.w > 0.0;
             waited *= select(1u, FOLLOWERS_FIRST, follows);
-            if (stirred || follows) && waited > longest {
+            if waited > longest && (follows || stirred || beside_a_change(idx)) {
                 chosen = idx;
                 longest = waited;
             }
@@ -198,20 +214,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     );
 
     // The first ray says which probe asks and what it was before this step: its kind and how many samples its
-    // mean has. The next two say what those beside it know of a change, and the fourth at how many bright places
-    // the last rays aim. The blend writes that for some
-    // probes while it works out others, so none may ask it then.
-    let nearby = beside_a_change(idx);
+    // mean has. The second says at how many bright places the last rays aim, and the next seven what those beside
+    // it know of a change. The blend writes that for some probes while it works out others, so none may ask it then.
     var aims_at: Aims;
     if hurried || (st.seen.w > 0.0 && rays == PROBE_RAYS) {
         aims_at = aims(idx, origin, spacing);
     }
-    let says = array<u32, 4>(
-        idx | ((st.state & 0xffffu) << 16u),
-        bitcast<u32>(nearby.x),
-        bitcast<u32>(nearby.y),
-        aims_at.count,
-    );
+    let known = nearby(idx);
+    var says: array<u32, 9>;
+    says[0] = idx | ((st.state & 0xffffu) << 16u);
+    says[1] = aims_at.count;
+    says[2] = bitcast<u32>(known.evidence);
+    for (var i = 0u; i < 6u; i = i + 1u) {
+        says[3u + i] = bitcast<u32>(known.follows[i]);
+    }
     let own = own_turn(idx);
     let all_round = rays - AIMED_RAYS * aims_at.count;
     for (var r = 0u; r < rays; r = r + 1u) {
@@ -226,6 +242,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let out = sqrt(max(1.0 - up * up, 0.0));
             dir = normalize(across(aims_at.at[(r - all_round) / AIMED_RAYS]) * vec3<f32>(out * cos(angle), out * sin(angle), up));
         }
-        ray_requests[slot * rays + r] = RayBatchRequest(origin, reach, dir, says[min(r, 3u)]);
+        ray_requests[slot * rays + r] = RayBatchRequest(origin, reach, dir, select(0u, says[min(r, 8u)], r < 9u));
     }
 }

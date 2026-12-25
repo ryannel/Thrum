@@ -24,7 +24,7 @@ const OWN_EVIDENCE: f32 = 1.0;
 // room brightens with its door in one soft fall.
 const FOLLOWING: f32 = 96.0;
 const FOLLOWING_GROWS: f32 = 64.0;
-const FOLLOWING_SHARE: vec2<f32> = vec2<f32>(0.05, 0.15);
+const FOLLOWING_SHARE: vec2<f32> = vec2<f32>(0.05, 0.1);
 const FOLLOWING_EVENS: f32 = 0.5;
 // Where too many follow at once a probe has only its own turns, takes more from each and has fewer samples
 // in its mean at the end. More than this of one sample shows as a flicker.
@@ -251,7 +251,7 @@ fn main(
     let spacing = probe_config.cascades[cascade_idx].spacing;
 
     // Where rays aim at bright places there are more of them, and each counts for less.
-    let aimed = select(0u, ray_requests[base_ray + 3u].flags, rays == PROBE_RAYS);
+    let aimed = ray_requests[base_ray + 1u].flags;
     let all_round = rays - AIMED_RAYS * aimed;
     if tid < rays {
         let req = ray_requests[base_ray + tid];
@@ -447,6 +447,8 @@ fn main(
         st.seen.y *= pow(gain, 0.4);
         shared_gain = sqrt(gain);
 
+        share_with(probe_idx, req0.origin, prev_age > 0u, rays);
+
         // Follow a change: a door opened, a lamp lit, a crowd gone by. The light is averaged before it
         // is encoded, so the two rays that see out through a door count for what they bring.
         let sample = encoded_light(light / max(lit_rays, 1.0));
@@ -471,17 +473,19 @@ fn main(
             let noise = sqrt(variance) + NOISE_FLOOR * max(mean, sample) + 1e-5;
             let side = select(sign(st.seen.z), sign(away), st.seen.z == 0.0);
             let evidence = max(abs(st.seen.z) + side * away / noise - SLACK, 0.0);
-            let nearby = vec2<f32>(
-                bitcast<f32>(ray_requests[base_ray + 1u].flags),
-                bitcast<f32>(ray_requests[base_ray + 2u].flags),
-            );
+            let nearby = bitcast<f32>(ray_requests[base_ray + 2u].flags);
             var following = st.seen.w;
-            if evidence > OWN_EVIDENCE && evidence + side * nearby.x > CHANGED {
+            if evidence > OWN_EVIDENCE && evidence + side * nearby > CHANGED {
                 following = select(max(following, 0.5 * FOLLOWING), FOLLOWING, following == 0.0);
             }
             // A change spreads through a room, a little less at each step. Where some probes follow it and
             // others keep their means, patches of the light that was stay behind.
-            following = max(following, nearby.y - PROBE_CHANGE_SPREADS);
+            // It goes no further than they see each other, or a room would send it through its walls.
+            for (var i = 0u; i < 6u; i = i + 1u) {
+                if shared_beside[i].share > 0.0 {
+                    following = max(following, bitcast<f32>(ray_requests[base_ray + 3u + i].flags) - PROBE_CHANGE_SPREADS);
+                }
+            }
             if following > 0.0 {
                 let since = FOLLOWING - following;
                 let grown = min(since / FOLLOWING_GROWS, 1.0);
@@ -502,7 +506,6 @@ fn main(
         }
         shared_new_sight = age < NEW_SIGHT && st.seen.w == 0.0;
         shared_young = age < FIRST_SAMPLES && st.seen.w == 0.0;
-        share_with(probe_idx, req0.origin, prev_age > 0u, rays);
 
         // The mean describes one place, so a probe that moves starts another. One that followed a
         // change goes on from the few samples its mean then holds.

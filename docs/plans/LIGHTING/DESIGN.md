@@ -171,14 +171,14 @@ probes, with the 2021 paper's probe relocation and scrolling grids.
 - **Rest is steady, and a change hurries it.** A probe averages its first 32 updates and then keeps 97% of the old
   value. Each probe also keeps the mean and the spread of the light its rays see. When it and the four beside it have
   together stayed far enough to one side of their means, it follows the change for 96 pictures. One stray sample is
-  never enough: a ray that chances on a small bright spot looks like a change to its own probe. The six beside a probe
-  that follows a change follow it too, for eight pictures less each, or patches of the old light stay behind when a
-  door shuts. When the Sun's direction or strength changes enough, or the cloud in the sky
+  never enough: a ray that chances on a small bright spot looks like a change to its own probe. Those of the six beside
+  a probe that see it follow the change too, for eight pictures less each, or patches of the old light stay behind when
+  a door shuts. When the Sun's direction or strength changes enough, or the cloud in the sky
   (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames.
 - **A probe that follows a change is hurried**, and so is one that sees something move, before the door it sees lets any
   light in. It updates in every picture and not in one of eight (`hurried_probe` in `probe_volume/generate.wgsl`), a
-  twentieth to a seventh of the way to each sample, and evens out half the difference with its neighbours each time. So
-  a room brightens with its door in one soft fall. When it took most of a sample every eighth picture, the few rays that
+  twentieth to a tenth of the way to each sample, and evens out half the difference with its neighbours each time. So a
+  room brightens with its door in one soft fall. When it took most of a sample every eighth picture, the few rays that
   met the patch of Sun by the door showed one by one as bright and green blobs on the ceiling. A picture serves 128, one
   for each place in a box of 8 by 6 probes two high, the finest grid first and there those that follow a change. The
   others wait for their own turn and take up to three tenths of it.
