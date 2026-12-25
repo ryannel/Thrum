@@ -1629,17 +1629,7 @@ impl FrameWorld for World {
                 .map_err(|error| FrameError::World(error.to_string()))?;
             #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
             {
-                let mut mail = frames.costs.lock().expect("frame costs");
-                if let Some(link) = &mut game.dev_link {
-                    let (armed, gpu) = (link.costs.armed(), link.costs.wants_gpu());
-                    if mail.armed && !armed {
-                        mail.disarm();
-                    }
-                    (mail.armed, mail.gpu) = (armed, gpu);
-                    mail.join(&mut link.costs);
-                }
-                let armed = mail.armed_picture;
-                drop(mail);
+                let armed = frames.costs.lock().expect("frame costs").armed_picture;
                 game.run_picture_steps(armed)
                     .map_err(|error| FrameError::World(error.to_string()))?;
             }

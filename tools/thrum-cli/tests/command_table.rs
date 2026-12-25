@@ -30,6 +30,7 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-p
        thrum mcp
        thrum docs [<name>|--search <words>] [--full]
        thrum inspect [<file>] [--message-format text|json]
+       thrum inspect <model.glb|model.gltf> [--clip <name> [--time <seconds>]] [--out <folder>]
        thrum describe [capabilities [<words>]|commands|tools|errors|settings [<name>]]
        thrum help [<command>]
        thrum cloth [<model>] [--message-format text|json]

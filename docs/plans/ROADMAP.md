@@ -49,7 +49,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   use and a line of code, or no with what there is instead, and a check holds the names in both to the public crate. `thrum docs`
   answers a name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
-  side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
+  side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)). With
+  `--clip Walk --time 0.4`, `thrum inspect` writes where its joints and vertices are, in the order of the file, for a
+  maker's own checks.
 - **Point at a thing in a picture and know what it is.** `pixel` names the entity, its prefab, file and mesh and the line of
   Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
   game and an agent reads what they chose ([ask what a pixel is](../sdk/why.md#ask-what-a-pixel-is)). An engine scene names
@@ -203,9 +205,9 @@ second on this Mac and never below 30. It is published only when [the owner has 
 In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
 - **People seen close** ([design](next/faces.md)). The character work asks for them in
-  [issues 6 to 12](https://github.com/ryannel/Thrum/issues), and not at once. First a command that writes any pose of a
-  model as numbers, which its own checks can use. Then a face that speaks and blinks from one file, shapes that follow a
-  joint, eyes, skin and hair, and pictures from cameras of one's own. Clothes in layers come
+  [issues 6 to 12](https://github.com/ryannel/Thrum/issues), and not at once. First a face that speaks and blinks from one
+  file, whose vertices its own checks can now [read in numbers](../sdk/view.md#read-a-pose-in-numbers). Then shapes that
+  follow a joint, eyes, skin and hair, and pictures from cameras of one's own. Clothes in layers come
   [with the cloth](next/cloth.md#slices).
 - **What meets what,** and shapes from models: layers that pass through each other, hulls for moving bodies, and in 2D the
   joints, sensors and compound shapes that 3D has.
@@ -229,7 +231,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover and ladders, in 2D
   too. In 3D hundreds already [find their own way](../sdk/minds.md), open [doors](../sdk/doors.md), and guards look,
   listen, remember and search.
-- **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
+- **The best sky in every game.** The simulated weather of the water scene, with its towers, burning decks and high ice, is
+  far better than the clouds a game gets from `Weather`, than V1's and than those from Broadsides. One line brings it.
+- **Water and wet ground worth travelling for:** breaking waves, falls, rain that falls. What a look review of River
   Bend and the starter asks for comes first.
 - **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
   nets and things that squash.
@@ -244,15 +248,16 @@ In rough order, by what each does for the vision. Take one when the item before 
 
 ## Waiting for the owner
 
-1. May the demo pages go public, and where? Hosting and any cost need approval.
-2. On what terms? The cloud volumes copied from Broadsides carry an owner-only licence. An answer by 8 January keeps the date.
-3. Under what name and licence does the engine's package go out, from where, and who holds the keys? Publishing it is agreed.
-   A registry release can never be taken back, so this is asked before the first one. Recommended: a clean public
-   repository `thrum` in an organisation of its own, and the name `thrum-dev` for this one, which is public already
-   ([why](next/deliver.md#what-the-owner-decides)).
-4. May free characters, motions and sounds (CC0) and four photographed soils come into the repository? Templates look like
+1. May the new repository, [thrum-engine/thrum](https://github.com/thrum-engine), and the website with its showcase go
+   public? Both are being made ready on this Mac. The first push does it, and it can't be taken back. Settled on 25 December
+   2026: work moves there from a clean snapshot and this repository stays as an archive; the licence is MIT or Apache-2.0,
+   the user's choice, for the cloud volumes from Broadsides too; a game names the package `thrum-engine` and writes
+   `use thrum::prelude::*`, and the command is in `thrum-cli`.
+2. Who holds the keys to those two packages on crates.io, and when does the first release go out? A release there can
+   never be taken back.
+3. May free characters, motions and sounds (CC0) and four photographed soils come into the repository? Templates look like
    prototypes without them, and people have only been tried on bodies that a script wrote.
-5. Is there an iPhone to try games on, with a signing team, and a Windows PC with a graphics card of its own? No phone and
+4. Is there an iPhone to try games on, with a signing team, and a Windows PC with a graphics card of its own? No phone and
    nothing beyond a Mac has run Thrum yet.
 
 ## How work runs

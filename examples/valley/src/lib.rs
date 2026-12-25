@@ -12,7 +12,7 @@
 
 pub mod rules;
 
-use rules::{Leaf, Steer, Valley, Walker};
+use rules::{Steer, Valley};
 use thrum::prelude::*;
 
 /// Where each view's eye and what it looks at begin, and where they are twelve seconds on.
@@ -59,8 +59,6 @@ pub const VIEWS: [[[f32; 3]; 4]; 6] = [
 pub fn game() -> Game {
     Game::new("Valley")
         .add(rules_module!(crate::rules))
-        .component::<Leaf>()
-        .component::<Walker>()
         .scene(valley)
 }
 

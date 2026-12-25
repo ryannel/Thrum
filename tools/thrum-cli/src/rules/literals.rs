@@ -41,6 +41,57 @@ pub(super) fn worked_out(source: &str) -> String {
     text
 }
 
+/// The compiler's text of an error with the lines it quotes as their maker wrote them, which it read
+/// in the copy above. `own` gives the source of a file that the compiler names.
+pub(super) fn quoted(rendered: &str, own: impl Fn(&str) -> Option<String>) -> String {
+    let mut files: Option<(String, String)> = None;
+    let mut text = String::with_capacity(rendered.len());
+    for line in rendered.split_inclusive('\n') {
+        if let Some((_, place)) = line.split_once("--> ").or_else(|| line.split_once("::: ")) {
+            let name = place.split(':').next().unwrap_or_default();
+            files = own(name).map(|source| (worked_out(&source), source));
+        }
+        let number = line.trim_start();
+        let digits = number.trim_start_matches(|letter: char| letter.is_ascii_digit());
+        let number = number[..number.len() - digits.len()].parse::<usize>();
+        let lines = files.as_ref().zip(number.ok()).and_then(|(files, number)| {
+            let of = |source: &'_ str| {
+                source
+                    .lines()
+                    .nth(number.checked_sub(1)?)
+                    .map(str::to_owned)
+            };
+            Some((of(&files.0)?, of(&files.1)?))
+        });
+        match lines {
+            Some((read, written)) if read != written => {
+                text.push_str(&as_written(line, &read, &written));
+            }
+            _ => text.push_str(line),
+        }
+    }
+    text
+}
+
+/// One quoted line, whose source stands after the gutter and the marks of an error over several lines.
+fn as_written(line: &str, read: &str, written: &str) -> String {
+    // The compiler prints a tab as four spaces.
+    let [read, written] = [read, written].map(|source| source.replace('\t', "    "));
+    let (line, end) = line
+        .strip_suffix('\n')
+        .map_or((line, ""), |line| (line, "\n"));
+    let before = line
+        .strip_suffix(&*read)
+        .or_else(|| line.trim_end().strip_suffix(read.trim_end()));
+    match before {
+        // Nothing is left of a source line whose sum the number above took in.
+        Some(before) if before == line.trim_end() => format!("{before} {written}{end}"),
+        Some(before) => format!("{before}{written}{end}"),
+        // A line too long to quote whole.
+        None => format!("{line}{end}"),
+    }
+}
+
 /// Where a value is worked out while the game compiles. Clippy leaves it alone, and it may be the
 /// length of an array.
 struct Constants(Vec<Range<usize>>);
@@ -160,7 +211,55 @@ fn number(tokens: &[TokenTree], at: usize) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::worked_out;
+    use super::{quoted, worked_out};
+
+    #[test]
+    fn an_error_quotes_the_line_that_was_written() {
+        let source =
+            "fn hall() {\n    dress(level, -12.1 + 0.2, z * 0.5);\n    lit(2.0 * 3.0);\n}\n";
+        let read = worked_out(source);
+        let line = read.lines().nth(1).unwrap();
+        assert!(line.contains("-1.0       ,"), "{line}");
+        let excerpt = |line: &str| {
+            format!(
+                "error: floating-point arithmetic detected\n --> src/lib.rs:2:30\n  |\n2 | {line}\n  |                              ^^^^^^^\n"
+            )
+        };
+        let own = |name: &str| (name == "src/lib.rs").then(|| source.to_owned());
+        let told = quoted(&excerpt(line), own);
+        assert_eq!(told, excerpt(source.lines().nth(1).unwrap()));
+        assert_eq!(quoted(&excerpt(line), |_| None), excerpt(line));
+    }
+
+    #[test]
+    fn an_error_over_several_lines_quotes_each_of_them() {
+        let source = "fn hall(z: f32) {\n    let sum = 1.0\n        + 2.0 * 0.5\n        + z;\n\tlit(2.0 / 4.0 * z);\n}\n";
+        let read = worked_out(source);
+        assert_eq!(read.lines().nth(2).map(str::trim), Some(""));
+        let own = |_: &str| Some(source.to_owned());
+        // Trailing spaces are printed by some versions of the compiler and left out by others.
+        for cut in [false, true] {
+            let excerpt = |of: &str| {
+                let line = |number: usize, marks: &str| {
+                    let source = of.lines().nth(number - 1).unwrap().replace('\t', "    ");
+                    let line = format!("{number} | {marks}{source}");
+                    if cut {
+                        line.trim_end().to_owned()
+                    } else {
+                        line
+                    }
+                };
+                format!(
+                    " --> src/lib.rs:2:15\n  |\n{}\n  |  _______________^\n{}\n{}\n  | |___________^\n...\n{}\n",
+                    line(2, "  "),
+                    line(3, "| "),
+                    line(4, "| "),
+                    line(5, "  ")
+                )
+            };
+            assert_eq!(quoted(&excerpt(&read), own), excerpt(source));
+        }
+    }
 
     #[test]
     fn written_numbers_are_worked_out_in_place_and_nothing_else_is() {

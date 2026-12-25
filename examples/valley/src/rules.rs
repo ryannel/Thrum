@@ -117,7 +117,7 @@ pub fn cast(mut entities: Entities<'_>) {
         let at = if index < 50 {
             vec3(num(3.4) + num(0.45) * across, 0, num(0.3) * along - 119)
         } else {
-            vec3(num(0.35) * across + num(0.4), 0, num(0.8) * along + 12)
+            vec3(num(0.35) * across + 0.4, 0, num(0.8) * along + 12)
         };
         let turned = Rot3::about(Vec3::UP, Angle::degrees(index * 37));
         entities.spawn((
@@ -181,8 +181,8 @@ pub fn walk(
     if let Some(water) = level.water(at.position) {
         pace = wade(pace, at.position, water);
         let under = water.height - at.position.y;
-        if under > num(1.3) {
-            walker.fall = ((under - num(1.3)) * 3).min(num(1.5));
+        if under > 1.3 {
+            walker.fall = ((under - 1.3) * 3).min(num(1.5));
         }
     }
     let step = vec3(pace.x, walker.fall, pace.z) * tick.dt();

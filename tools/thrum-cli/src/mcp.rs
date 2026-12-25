@@ -532,7 +532,14 @@ impl<'a> Session<'a> {
                     input["name"].as_str(),
                 )?);
             }
-            "inspect" if input["picture"] == true => {
+            "listen" => return self.listen(&input),
+            "inspect" => {
+                if let Some(ask) = crate::inspect::pose::Ask::told(&input)? {
+                    return crate::inspect::mcp_pose(self.game, &input, &ask);
+                }
+                if input["picture"] != true {
+                    return Ok(crate::inspect::run_mcp(self.game, &input));
+                }
                 let here = crate::view::Here {
                     directory: self.game,
                     environment: self.environment,
@@ -543,8 +550,6 @@ impl<'a> Session<'a> {
                 })?;
                 return crate::view::document(here, file);
             }
-            "listen" => return self.listen(&input),
-            "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
             "log" => {
                 if let Some(Connection::Scene(_)) = &self.running {
                     let reply = self.wire("saves", json!({}))?;
@@ -721,13 +726,28 @@ impl<'a> Session<'a> {
             return Err("step must be an integer from 0 to 120".into());
         };
         let costs = input["costs"] == true;
+        let size = input.get("size");
+        if size.is_some() && matches!(self.running, Some(Connection::Scene(_))) {
+            return Err("an engine scene keeps the size it was started at".into());
+        }
         let mut pending = Vec::new();
         if costs {
             let gpu = input["gpu"].as_bool().unwrap_or(true);
+            if size.is_some() {
+                // The first frame at another size builds up what every later one has already.
+                let built = self.wire("picture", json!({"size":size}))?;
+                if built.get("error").is_some() {
+                    return Ok(built);
+                }
+            }
             pending.push(json!({"request":"frame_costs","operation":"start","gpu":gpu}));
         }
         let show = input.get("show").cloned().unwrap_or_else(|| json!([]));
-        pending.push(json!({"request":"picture","step":step,"show":show}));
+        let mut request = json!({"request":"picture","step":step,"show":show});
+        if let Some(size) = size {
+            request["size"] = size.clone();
+        }
+        pending.push(request);
         let mut replies = self.batch(pending)?;
         let mut picture = replies.pop().expect("a picture reply");
         if let Some(started) = replies.pop()
