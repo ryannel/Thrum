@@ -1435,31 +1435,32 @@ fn forward_layout(
         (entries, mapped) = light_layout_entries(features, charts);
     }
     textures(&entries, mapped)?;
-    // View and auxiliary record, optional shadow, and up to two cooked
-    // material records (foliage sample and clock). The mapped layout used
-    // by mirrors also has a per-view clip record. A material's table is in
-    // storage. WebGPU gives a stage twelve uniform buffers, and one more
-    // leaves the whole page black.
-    let fits = |entries: &[wgpu::BindGroupLayoutEntry], mapped: usize| {
-        let (all, mirror) = (count(entries), count(&entries[..mapped]));
-        let uniforms = all.uniform_buffers.max(mirror.uniform_buffers + 1);
-        4 + u32::from(shadows) + uniforms <= limits.max_uniform_buffers_per_shader_stage
-            && all.storage_buffers < limits.max_storage_buffers_per_shader_stage
+    // WebGPU gives a stage twelve uniform buffers, and one more leaves the whole page black. The view
+    // and auxiliary records, the shadow and the lights take most of them. A draw brings one: a ground's
+    // frame or a cooked material's clock. A plant brings two, which are left free where that takes
+    // nothing else from the picture. A mirror has a clip record too, and a material's table is in storage.
+    let mut fits = |features: LightFeatures| {
+        [2, 1].into_iter().any(|spare| {
+            let ways = [ChartBindings::Uniform, ChartBindings::Storage].into_iter();
+            let ways = ways.chain((1..=LENT.len()).map(ChartBindings::Lent));
+            // Weather near the ground always reads the charts from storage.
+            ways.skip(usize::from(features.cloud.ground())).any(|way| {
+                charts = way;
+                (entries, mapped) = light_layout_entries(features, way);
+                let (all, mirror) = (count(&entries), count(&entries[..mapped]));
+                let uniforms = all.uniform_buffers.max(mirror.uniform_buffers + 1);
+                2 + u32::from(shadows) + spare + uniforms
+                    <= limits.max_uniform_buffers_per_shader_stage
+                    && all.storage_buffers < limits.max_storage_buffers_per_shader_stage
+            })
+        })
     };
-    while !fits(&entries, mapped) {
-        charts = match charts {
-            ChartBindings::Uniform => ChartBindings::Storage,
-            ChartBindings::Storage => ChartBindings::Lent(1),
-            ChartBindings::Lent(records) if records < LENT.len() => {
-                ChartBindings::Lent(records + 1)
-            }
-            ChartBindings::Lent(_) if features.cloud.ground() => {
-                features.cloud = features.cloud.without_ground();
-                ChartBindings::Storage
-            }
-            ChartBindings::Lent(_) => return Err(AbiError::DeviceLimits.into()),
-        };
-        (entries, mapped) = light_layout_entries(features, charts);
+    if !fits(features) {
+        let had = features.cloud;
+        features.cloud = had.without_ground();
+        if !had.ground() || !fits(features) {
+            return Err(AbiError::DeviceLimits.into());
+        }
     }
     Ok((
         forward::Weather {

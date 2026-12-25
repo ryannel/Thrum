@@ -227,9 +227,9 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
     );
 }
 
-/// A lake under clouds asks for more images and records than a portable device's light step reads.
+/// A lake under clouds asks for more images than a portable device's light step reads.
 #[test]
-fn the_look_gives_way_where_a_device_reads_no_more() {
+fn the_look_gives_way_where_a_device_reads_no_more_images() {
     use crate::shaders::CloudVariant;
     let portable = wgpu::Limits {
         max_sampled_textures_per_shader_stage: 16,
@@ -256,8 +256,7 @@ fn the_look_gives_way_where_a_device_reads_no_more() {
     let (clouds, clear) = (CloudVariant::GpuGround, CloudVariant::Absent);
     assert_eq!(fitted(clear, false, true), (true, true));
     assert_eq!(fitted(clouds, true, false), (true, true));
-    // It has no more records to read from storage either, and a plant among the reeds takes two.
-    assert_eq!(fitted(clouds, false, true), (false, false));
+    assert_eq!(fitted(clouds, false, true), (false, true));
     assert_eq!(fitted(clouds, true, true), (false, false));
 }
 
@@ -364,66 +363,63 @@ fn connected_front_fits_the_same_layout_on_wet_dry_and_mirror_draws() {
     }
 }
 
-/// Chrome on a Mac reads many images in a stage and twelve uniform records: a sunlit lake under clouds,
-/// with the whole look, has to leave room for the ground's soils and for a plant's two records.
+/// A page has WebGPU's least limits. With the whole look, under clouds and beside a sunlit lake, they
+/// leave room for the ground and for what else a game stands on it.
 #[test]
-fn a_lake_under_clouds_leaves_a_page_room_for_its_ground_and_plants() {
+fn a_page_has_room_for_its_ground_whatever_the_weather() {
     use crate::{
         binding::{self, StageBindings},
         shaders::CloudVariant,
         synthetic::{CullMode, forward},
     };
     use wgpu::ShaderStages as Stages;
-    let page = wgpu::Limits {
-        max_sampled_textures_per_shader_stage: 48,
-        max_uniform_buffers_per_shader_stage: 12,
-        max_storage_buffers_per_shader_stage: 10,
-        ..wgpu::Limits::default()
-    };
+    let page = wgpu::Limits::default();
     let view = forward::view_entries(false, CullMode::Direct, Some(Stages::FRAGMENT), true);
     let mut mirror = view.clone();
     mirror.push(binding::uniform(6, Stages::FRAGMENT, 16));
-    let mut plant = binding::scene_material_entries().to_vec();
-    plant.push(binding::uniform(6, Stages::VERTEX_FRAGMENT, 16));
-    plant.push(binding::uniform(8, Stages::FRAGMENT, 16));
-    let laid = |limits: &wgpu::Limits, sun_path| {
+    let mut material = binding::scene_material_entries().to_vec();
+    material.push(binding::uniform(8, Stages::FRAGMENT, 16));
+    for case in 0..16 {
+        let [probes, sun_path, wetness, ground] = [1, 2, 4, 8].map(|bit| case & bit != 0);
+        if probes && sun_path && wetness {
+            // Seventeen images: a page has no wet ground beside a lake where probes light it.
+            continue;
+        }
         let mut features = super::LightFeatures {
             atmosphere: true,
             overlay: true,
-            cloud: CloudVariant::GpuGround,
+            cloud: if ground {
+                CloudVariant::GpuGround
+            } else {
+                CloudVariant::Gpu
+            },
             sun_path,
-            wetness: true,
+            wetness,
             trace_lights: false,
             ambient_enabled: true,
             soft_sun: false,
             lamp_shadows: Some(LampShadowMethod::Drawn),
             bounce: Some(false),
-            probes: true,
+            probes,
             reflections: true,
         };
-        let laid = super::fit_lights(limits, true, true, &mut features).expect("a page");
-        (laid, features.bounce.is_some() && features.reflections)
-    };
-    for sun_path in [false, true] {
-        let ((weather, light, cut), whole) = laid(&page, sun_path);
-        assert!(
-            whole,
-            "the page keeps its reflections and its bounced light"
-        );
-        // Weather near the ground is one record too many beside a lake, so there only the clouds shade it.
-        assert_eq!(weather.cloud.ground(), !sun_path);
+        let (weather, light, cut) =
+            super::fit_lights(&page, true, true, &mut features).expect("a page");
+        if !sun_path && !wetness {
+            assert!(features.reflections, "a dry place keeps its reflections");
+        }
         for (lights, camera) in [(light.as_slice(), &view), (&light[..cut], &mirror)] {
-            let groups = [camera.as_slice(), lights, plant.as_slice()];
+            let groups = [camera.as_slice(), lights, material.as_slice()];
             let counts = StageBindings::count(groups, Stages::FRAGMENT);
-            assert!(counts.fits(&page), "{counts:?}");
+            assert!(counts.fits(&page), "{case}: {counts:?}");
         }
         let mut scene = shaders::light_variants()[4];
         scene.cloud = weather.cloud;
         scene.charts = weather.charts;
         let whole = shaders::SceneVariant {
             occlusion: Some(crate::capabilities::AmbientOcclusionMethod::ScreenSpace),
-            bounce: true,
-            reflections: true,
+            reflections: features.reflections,
+            probes,
             ..scene
         };
         for shader in [Shader::Scene(whole), Shader::SecondaryScene(scene)] {
@@ -444,13 +440,4 @@ fn a_lake_under_clouds_leaves_a_page_room_for_its_ground_and_plants() {
             }
         }
     }
-    // With fewer storage records the look gives way, and the page is drawn.
-    let narrow = wgpu::Limits {
-        max_storage_buffers_per_shader_stage: 8,
-        ..page
-    };
-    let ((_, light, _), whole) = laid(&narrow, true);
-    assert!(!whole);
-    let groups = [view.as_slice(), &light, &plant];
-    assert!(StageBindings::count(groups, Stages::FRAGMENT).fits(&narrow));
 }

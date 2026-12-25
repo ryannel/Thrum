@@ -60,9 +60,9 @@ is rolling ground for judging grass: its scene takes the wind, the clouds, the S
   takes no light. It has at most 512 squares a side for the hardware, and 256 where
   [a shader traces them](../RAY-TRACING/DESIGN.md#without-the-hardware-two-trees-in-a-shader), because a page of the web
   makes that tree within one frame.
-- **One uniform buffer in the fragment.** A page in Chrome gives a stage twelve. The light step keeps itself to ten and
-  leaves two for what a draw brings: it reads small records from storage when it is short (`LENT` in
-  `atmosphere/overlay.rs`). A thirteenth leaves the page black, and a Mac says nothing.
+- **One uniform buffer in the fragment.** A page in Chrome gives a stage twelve. The light step always leaves one for what
+  a draw brings, and two where a plant can have them for nothing: it reads small records from storage when it is short
+  (`LENT` in `atmosphere/overlay.rs`). A thirteenth leaves the page black, and a Mac says nothing.
 
 ### Grass
 
