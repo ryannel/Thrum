@@ -8,7 +8,8 @@
 //!
 //! It shades through the scene's own source, so it takes the scene's light, shadow and air. The maps
 //! of the Sun draw the same patches in the same shape and hear of each that slides (`casts.rs`), so
-//! the ground does not shade itself.
+//! the ground does not shade itself. A lake that mirrors the scene draws the same patches from under
+//! its surface (`mirrored.wgsl`).
 #![forbid(unsafe_code)]
 
 mod casts;
@@ -24,7 +25,7 @@ pub use feed::{Feed, MadeSoil, Pictures, Shown, SoilLook, SoilPictures};
 use thrum_render::{
     contribution::{
         CasterChanges, ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
-        SecondaryShadowCascade, ShadowBounds,
+        SecondaryShadowCascade, SecondaryViewFrame, SecondaryViewSlot, ShadowBounds,
     },
     memory::{MemoryHeld, MemoryTally},
     runtime::{FrameError, RenderPipeline},
@@ -59,6 +60,11 @@ pub struct Ground {
     tracer: Option<Tracer>,
 }
 
+/// The group that the ground is bound to: after the scene's camera and light where it is shaded, and
+/// after a map's camera where its shape alone is.
+const SHADED: u32 = 2;
+const SHAPED: u32 = 1;
+
 /// Patches one after another among those written for a picture.
 type Run = std::ops::Range<u32>;
 
@@ -77,6 +83,8 @@ struct Live {
     casting: [Run; 2],
     /// Round each patch and wall of `casting`.
     boxes: Vec<ShadowBounds>,
+    /// Those of `casting` that each view beside the picture shows.
+    mirrored: [[Vec<Run>; 2]; SecondaryViewSlot::MAX_COUNT],
     /// What this picture casts, until it is submitted.
     cast: Option<Cast>,
     /// The device has drawn this ground before.
@@ -138,6 +146,7 @@ impl Ground {
                 seen: [0..0, 0..0],
                 casting: [0..0, 0..0],
                 boxes: Vec::new(),
+                mirrored: Default::default(),
                 cast: None,
                 known: false,
                 rays: None,
@@ -152,30 +161,28 @@ impl Ground {
         Some((asked.patient, asked.stands))
     }
 
-    fn pass<'a>(
-        &'a self,
-        map: Option<&SecondaryShadowCascade>,
+    /// Draw runs of patches and of walls with one program, whose group for the ground is `group`.
+    fn draw_runs(
+        &self,
         pass: &mut wgpu::RenderPass<'_>,
-        program: impl FnOnce(&'a Programs) -> Option<&'a RenderPipeline>,
+        program: impl FnOnce(&Programs) -> Option<&RenderPipeline>,
         group: u32,
+        runs: impl FnOnce(&Live) -> [Vec<Run>; 2],
     ) {
         let (Some((_, kit)), Some(programs), Some(live)) = (&self.kit, &self.programs, &self.live)
         else {
             return;
         };
-        let [ground, walls] = if map.is_none() {
-            &live.seen
-        } else {
-            &live.casting
-        };
-        if ground.is_empty() {
+        let runs = runs(live);
+        if runs.iter().all(Vec::is_empty) {
             return;
         }
         let Some(program) = program(programs) else {
             return;
         };
         pass.set_pipeline(program);
-        let bound = if map.is_none() {
+        // A map of the Sun is bound to the shape alone.
+        let bound = if group == SHADED {
             &live.store.whole
         } else {
             &live.store.shape
@@ -183,18 +190,48 @@ impl Ground {
         pass.set_bind_group(group, bound, &[]);
         pass.set_vertex_buffer(0, live.store.squares.slice(..));
         pass.set_index_buffer(kit.grid.slice(..), wgpu::IndexFormat::Uint16);
-        for (indices, run) in [(0..CORNERS, ground), (CORNERS..CORNERS + WALL, walls)] {
-            let Some(map) = map else {
-                if !run.is_empty() {
-                    pass.draw_indexed(indices, 0, run.clone());
-                }
-                continue;
-            };
-            for reached in live.reached(run, map) {
-                pass.draw_indexed(indices.clone(), 0, reached);
+        for (indices, runs) in [0..CORNERS, CORNERS..CORNERS + WALL].into_iter().zip(runs) {
+            for run in runs {
+                pass.draw_indexed(indices.clone(), 0, run);
             }
         }
     }
+
+    fn draw_seen(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        program: impl FnOnce(&Programs) -> Option<&RenderPipeline>,
+    ) {
+        self.draw_runs(pass, program, SHADED, |live| {
+            live.seen
+                .clone()
+                .map(|run| Vec::from_iter((!run.is_empty()).then_some(run)))
+        });
+    }
+
+    fn draw_casters(
+        &self,
+        map: &SecondaryShadowCascade,
+        pass: &mut wgpu::RenderPass<'_>,
+        program: impl FnOnce(&Programs) -> Option<&RenderPipeline>,
+    ) {
+        self.draw_runs(pass, program, SHAPED, |live| {
+            live.reached(|bounds| map.overlaps(bounds))
+        });
+    }
+}
+
+/// Whether some of a box may show in a view, on the side of its plane that it keeps.
+fn shows(view: &SecondaryViewFrame, bounds: ShadowBounds) -> bool {
+    let [x, y, z, offset] = view.record.clip_plane;
+    let [low, high] = bounds.corners();
+    let most = [x, y, z]
+        .into_iter()
+        .zip(low.into_iter().zip(high))
+        .fold(offset, |sum, (along, (low, high))| {
+            sum + (along * low).max(along * high)
+        });
+    (view.record.options[0] == 0.0 || most >= 0.0) && bounds.overlaps_clip(view.record.view_proj)
 }
 
 /// Where a picture is seen from. A long lens brings far ground near.
@@ -267,22 +304,22 @@ impl Live {
         self.pages.draw(eye, seconds, &mut self.drawn);
     }
 
-    /// The runs of `casting` that a map of the Sun may show in the part it draws.
-    fn reached<'a>(
-        &'a self,
-        run: &Run,
-        map: &'a SecondaryShadowCascade,
-    ) -> impl Iterator<Item = Run> + use<'a> {
-        let (mut at, end) = (run.start, run.end);
+    /// The runs of `casting` whose boxes a view or a map of the Sun may show.
+    fn reached(&self, shows: impl Fn(ShadowBounds) -> bool) -> [Vec<Run>; 2] {
+        let start = self.casting[0].start;
         let shows = |at: u32| {
-            let place = at.checked_sub(self.casting[0].start);
-            let bounds = place.and_then(|place| self.boxes.get(place as usize));
-            bounds.is_some_and(|bounds| map.overlaps(*bounds))
+            let bounds = self.boxes.get((at - start) as usize);
+            bounds.is_some_and(|bounds| shows(*bounds))
         };
-        std::iter::from_fn(move || {
-            let first = (at..end).find(|&at| shows(at))?;
-            at = (first..end).find(|&at| !shows(at)).unwrap_or(end);
-            Some(first..at)
+        self.casting.clone().map(|run| {
+            let mut runs: Vec<Run> = Vec::new();
+            for at in run.filter(|&at| shows(at)) {
+                match runs.last_mut() {
+                    Some(last) if last.end == at => last.end += 1,
+                    _ => runs.push(at..at + 1),
+                }
+            }
+            runs
         })
     }
 
@@ -451,11 +488,48 @@ impl SceneContribution for Ground {
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        self.pass(None, pass, |programs| Some(&programs.forward), 2);
+        self.draw_seen(pass, |programs| Some(&programs.forward));
     }
 
     fn draw_ambient_receivers(&self, pass: &mut wgpu::RenderPass<'_>) {
-        self.pass(None, pass, |programs| programs.receiver.as_ref(), 2);
+        self.draw_seen(pass, |programs| programs.receiver.as_ref());
+    }
+
+    fn secondary_views_enabled(&self) -> bool {
+        true
+    }
+
+    fn encode_secondary_upload(
+        &mut self,
+        _: &mut wgpu::CommandEncoder,
+        _: &ContributionFrame,
+        views: &[SecondaryViewFrame],
+    ) {
+        if let Some(live) = &mut self.live {
+            for view in views {
+                live.mirrored[view.index] = live.reached(|bounds| shows(view, bounds));
+            }
+        }
+    }
+
+    fn draw_secondary(&self, index: usize, pass: &mut wgpu::RenderPass<'_>) {
+        self.draw_runs(
+            pass,
+            |programs| Some(&programs.mirrored.get(index)?.forward),
+            SHADED,
+            |live| live.mirrored[index].clone(),
+        );
+    }
+
+    fn draw_secondary_shadow(
+        &self,
+        index: usize,
+        cascade: &SecondaryShadowCascade,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        self.draw_casters(cascade, pass, |programs| {
+            programs.mirrored.get(index)?.caster.as_ref()
+        });
     }
 
     fn shadow_bounds(&self) -> Option<ShadowBounds> {
@@ -468,12 +542,9 @@ impl SceneContribution for Ground {
     }
 
     fn draw_main_shadow(&self, cascade: &SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
-        self.pass(
-            Some(cascade),
-            pass,
-            |programs| programs.casters.get(Some(cascade)),
-            1,
-        );
+        self.draw_casters(cascade, pass, |programs| {
+            programs.casters.get(Some(cascade))
+        });
     }
 
     fn submitted(&mut self, _: bool) {
