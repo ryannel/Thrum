@@ -22,7 +22,7 @@ getrandom = "0.4.3"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.10.9"
-thrum = { package = "thrum-engine", version = "=0.1.0", path = "../thrum", default-features = false }
+thrum = { package = "thrum-engine", version = "=0.1.0", path = "../thrum", default-features = false, features = ["packed"] }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 

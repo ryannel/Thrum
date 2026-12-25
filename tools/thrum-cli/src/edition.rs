@@ -160,6 +160,23 @@ pub(crate) fn as_built(game: &Path, rule_set: &str) -> std::result::Result<Files
     read(game, &manifest, &packages).map_err(said)?
 }
 
+/// The rule set that the game's files make as they are now.
+pub(crate) fn saved_rules(game: &Path) -> Result<String> {
+    let mut manifest = read_manifest(game)?;
+    let packages = own_packages(game, &mut manifest);
+    identity(game, &manifest, &packages)
+}
+
+/// What the game's package is called, which is the same in every copy of the game.
+pub(crate) fn package(game: &Path) -> Result<String> {
+    let manifest = read_manifest(game)?;
+    let name = manifest
+        .get("package")
+        .and_then(|package| package.get("name"));
+    let name = name.and_then(Item::as_str);
+    Ok(name.ok_or("Cargo.toml names no package")?.to_owned())
+}
+
 /// The rule set that the saved files make.
 fn identity(game: &Path, manifest: &DocumentMut, packages: &[PathBuf]) -> Result<String> {
     for package in packages {

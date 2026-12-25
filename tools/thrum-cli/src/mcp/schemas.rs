@@ -203,7 +203,7 @@ fn beside() -> Value {
         &json!({
             "set": {"type": "object", "additionalProperties": true, "description": "Other settings, by key."},
             "source": text("The game at a commit, such as HEAD."),
-            "take": text("A take's ID or label, played by its own rules with its start and inputs."),
+            "take": text("A take's ID or label, played by its own rules."),
         }),
         &[],
     )
@@ -222,7 +222,7 @@ fn inspect() -> (&'static str, McpEntry) {
 }
 
 fn watch() -> Value {
-    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare after each tick, such as {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
+    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare each tick: {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
         "items": {"type": "object", "additionalProperties": true}})
 }
 
@@ -254,7 +254,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "options",
-                    json!({"type": "object", "additionalProperties": true, "description": "An engine scene's launch options, by the THRUM_ names in its README."}),
+                    json!({"type": "object", "additionalProperties": true, "description": "An engine scene's THRUM_ launch options."}),
                     false,
                 ),
                 (
@@ -288,7 +288,12 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ("beside", beside(), false),
                 (
                     "take",
-                    text("A take's ID or label, to play by its own rules."),
+                    text("A take's ID or label, for its own rules."),
+                    false,
+                ),
+                (
+                    "marker",
+                    text("Stand at the tick this marker names."),
                     false,
                 ),
                 ("watch", watch(), false),
@@ -556,6 +561,54 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
     ]
 }
 
+fn time_tool() -> (&'static str, McpEntry) {
+    tool(
+        "time",
+        "Pause, resume, step, or go to any tick of the last minutes. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
+        vec![
+            (
+                "operation",
+                choice(
+                    "After go, step plays what happened then. take_over forgets it.",
+                    &[
+                        "pause",
+                        "resume",
+                        "step",
+                        "go",
+                        "take_over",
+                        "mark",
+                        "rewind",
+                    ],
+                ),
+                true,
+            ),
+            (
+                "ticks",
+                whole("With step, how many ticks.", 1, Some(120)),
+                false,
+            ),
+            ("tick", whole("With go, where to stand.", 0, None), false),
+            (
+                "mark",
+                text("With rewind, the mark to return to. Default: the last one."),
+                false,
+            ),
+        ],
+        &[
+            Need {
+                field: "operation",
+                value: "step",
+                needs: &["ticks"],
+            },
+            Need {
+                field: "operation",
+                value: "go",
+                needs: &["tick"],
+            },
+        ],
+    )
+}
+
 fn change_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
@@ -638,35 +691,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 needs: &["x"],
             }],
         ),
-        tool(
-            "time",
-            "Pause, resume or step the game. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
-            vec![
-                (
-                    "operation",
-                    choice(
-                        "step needs ticks.",
-                        &["pause", "resume", "step", "mark", "rewind"],
-                    ),
-                    true,
-                ),
-                (
-                    "ticks",
-                    whole("With step, how many ticks.", 1, Some(120)),
-                    false,
-                ),
-                (
-                    "mark",
-                    text("With rewind, the mark to return to. Default: the last one."),
-                    false,
-                ),
-            ],
-            &[Need {
-                field: "operation",
-                value: "step",
-                needs: &["ticks"],
-            }],
-        ),
+        time_tool(),
         tool(
             "edit",
             "Change the world: a component's or resource's field, or spawn or despawn an entity.",

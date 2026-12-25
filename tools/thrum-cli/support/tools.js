@@ -1,3 +1,5 @@
+import { timeStrip } from "/time.js";
+
 const $ = id => document.getElementById(id);
 const el = (tag, text) => {
     const node = document.createElement(tag);
@@ -55,7 +57,9 @@ function receive(message) {
     }
     callback?.(message);
 }
+const time = timeStrip({ send, error });
 function reset() {
+    time.gone();
     connected = false;
     catalog = undefined;
     gameStatus = null;
@@ -127,6 +131,7 @@ function readStatus() {
     send("status", {}, message => {
         statusPending = false;
         if (!message.result) return;
+        time.read(message);
         const prev = gameStatus;
         gameStatus = message.result;
         const wasInMatch = Boolean(prev?.in_match);

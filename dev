@@ -54,6 +54,13 @@ if [[ "${1:-}" == cargo ]]; then
   if [[ -n "$named" && ${#shape[@]} -gt 0 && $# -ge $words ]]; then
     set -- "${@:1:words}" "${shape[@]}" "${@:words+1}"
   fi
+  # Cargo hands no --config to a command that is a program of its own, and that one's Cargo would build everything
+  # a second time without incremental state. The variable reaches it, as it does under `./dev quick`. Nothing else
+  # gets it: a game that `cargo run` starts would hand it to the engine's own build under THRUM_HOME.
+  if [[ "${1:-}" == nextest ]]; then
+    export CARGO_BUILD_INCREMENTAL=true
+    exec cargo "$@"
+  fi
   exec cargo --config build.incremental=true "$@"
 fi
 # Keep machine-wide Cargo wrappers opt-in for this reproducible launcher.

@@ -304,6 +304,19 @@ impl PartialEq for Maps {
 }
 
 impl Maps {
+    /// Whether the game itself puts an action on this source, such as `Key::F2`.
+    #[cfg(all(feature = "dev", feature = "play"))]
+    pub(crate) fn binds(&self, source: &str) -> bool {
+        self.maps.iter().any(|(_, values)| {
+            let actions = values.actions();
+            let mut actions = actions.as_array().into_iter().flatten();
+            actions.any(|action| {
+                let bindings = action["bindings"].as_array();
+                bindings.is_some_and(|bindings| bindings.iter().any(|known| known == source))
+            })
+        })
+    }
+
     #[cfg(all(
         feature = "dev",
         feature = "ui",
