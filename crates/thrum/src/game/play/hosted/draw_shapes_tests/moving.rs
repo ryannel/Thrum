@@ -87,7 +87,8 @@ fn open(game: Game, device: &OpenedDevice) -> Outcome<Host> {
                 .test()?,
             Assets::default(),
             None,
-        )?,
+        )?
+        .offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,

@@ -425,7 +425,11 @@ fn sampled(plan: &Plan, at: u64, offset: u64) -> Vec<Value> {
     let mut requests = plan.requests(at, offset);
     let seen = 1 + usize::from(plan.read.is_some());
     // Two pictures can be compared when neither owes anything to what was drawn before it.
-    requests.last_mut().expect("a picture")["fresh"] = true.into();
+    let picture = requests.last_mut().expect("a picture");
+    picture["fresh"] = true.into();
+    if offset == 0 {
+        picture["starts"] = true.into();
+    }
     requests.insert(requests.len() - seen, json!({"request":"world"}));
     requests
 }
@@ -476,7 +480,10 @@ impl History {
                 } else {
                     let before = different::image(old.as_str().ok_or("missing PNG")?)?;
                     let after = different::image(png.as_str().ok_or("missing PNG")?)?;
-                    let told = different::pictures(&before, &after);
+                    let mut told = different::pictures(&before, &after);
+                    if told["changed"] == 0 && before != after {
+                        told["slightly"] = true.into();
+                    }
                     part = different::cut(&before, &told["box"])?;
                     told
                 };
@@ -508,13 +515,20 @@ impl History {
             reply["label"] = current.label.clone();
         }
         if let Some(prior) = previous {
-            reply["comparison"] = json!({"label":prior.label,
-                "same_actions":prior.plan.actions == current.plan.actions});
+            reply["comparison"] =
+                json!({"same_actions":prior.plan.actions == current.plan.actions});
+            if !prior.label.is_null() {
+                reply["comparison"]["label"] = prior.label.clone();
+            }
             let same = |row: &Value| row["picture"]["changed"] == 0 && row["world"] == json!([]);
-            if reply["samples"]
-                .as_array()
-                .is_some_and(|rows| rows.iter().all(same))
-            {
+            let slight = |row: &Value| row["picture"]["slightly"] == true;
+            let rows = reply["samples"].as_array().map_or(&[][..], Vec::as_slice);
+            if rows.iter().any(slight) && rows.iter().all(same) {
+                reply["next"] =
+                    "The picture differs only slightly at these ticks. Send pairs to look \
+                    at both, or give later frames, such as [30], for a changed rule."
+                        .into();
+            } else if rows.iter().all(same) {
                 reply["next"] = "Nothing differs at these ticks. A changed rule shows once it has \
                     run: give later frames, such as [30], and the actions that need it."
                     .into();

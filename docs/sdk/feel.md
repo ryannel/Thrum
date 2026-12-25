@@ -150,8 +150,15 @@ fn sparks(struck: Events<Struck>, mut draw: Draw3d, mut camera: Screen<Camera3d>
 ```
 
 From the next tick the scene's rules wait, and everything they move stands still, with `frame.in_scene()`
-and every timer. The camera, the particles, the sound and the interface go on. A button pressed meanwhile
-counts when the rules go on. The longest hold asked for wins, and none lasts more than half a second.
+and every timer. The camera, the particles, the sound and the interface go on. The longest hold asked for wins,
+and none lasts more than half a second. A hold ends with its scene, so a last blow that also wins the fight
+leads straight on.
+
+- A button pressed meanwhile counts when the rules go on. Its `presses` go up to 3: a fourth in one hold starts the
+  count again at none.
+- An event shows in the first picture after its tick, and a moving thing is still drawn on its way to where that
+  tick left it. So on a screen of 120 pictures a second the sparks begin two or three pictures before the hammer
+  is seen to land.
 
 | A blow | Hold for |
 |---|---|
@@ -191,7 +198,7 @@ fn dazzle(blasts: Events<Blast>, mut lens: Screen<Lens>) {
 | `grain` | Heavy film grain | New in each picture, and still in one shown again |
 | `fringe` | Colours part by a hundredth at the corners | Red and blue edges |
 | `bend` | A door viewer | Straight lines bow outward, and `camera.ray` bends with them |
-| `exposure` | One stop: twice as bright | −1 is half as bright |
+| `exposure` | One stop: twice as bright | −1 is half as bright. It goes to 12 either way: at −4 a blink, at −12 black even at noon |
 
 Each is also a field, as `lens.vignette = 0.8`, so a frame function can darken the edges as the player's
 health falls. `lens.flash(stops, time)` is an exposure that dies away, and flashes add up. A player can turn

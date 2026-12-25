@@ -88,6 +88,10 @@ drifted apart.
 low Sun a wall facing it is several times brighter and clipped to white. Above 30 degrees nothing changes. The meter does not
 see lamps, so the option that opens the exposure to starlight is not in the standard: a lamplit scene went white with it.
 
+**What a game asks for comes after the meter's limits** (`meter_daylight` in `thrum-app`). The meter adapts between EV −2 and
+18, and the lens, the look and the player's brightness are then added, stop for stop. With them inside the limits a blink
+in sunlight stopped at a fifteenth of the light.
+
 **The eye reads the picture**, for a scene that asks for it, as every SDK 3D game does. It leaves the meter's answer alone
 within a stop and follows the picture wholly from three, both under a roof and among lamps. Both share one rule
 (`exposure_light.wgsl`). What [a sky drawn brighter than it is](../ATMOSPHERE/DESIGN.md#the-sky-as-it-is-seen) adds to a bright

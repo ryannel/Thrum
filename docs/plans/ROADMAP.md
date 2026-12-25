@@ -18,7 +18,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   walk](../sdk/figures.md) with planted feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that
   turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself,
   characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are knocked over as in 2D. A
-  first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick. Bursts, streams,
+  first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick. A course can hang in the
+  open sky or over a sea of cloud, with ice, rubber and decks that carry what rolls on them. Bursts, streams,
   flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art. It is drawn
   with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On every
   device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, and a closed room is
@@ -176,9 +177,9 @@ second on this Mac and never below 30. It is published only when [the owner has 
 
 In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
-- **More game feel in 3D** ([design](next/feel.md)): a lens, a hit stop, empty cases that fly and echo in sound. River Gun
-  wrote these by hand. Kicks, things held in first person, smoke, flashes, tracers, trails and bullet holes are built
-  ([the book](../sdk/feel.md)).
+- **More game feel in 3D** ([design](next/feel.md)): empty cases that fly, and what River Gun still does by hand. Kicks,
+  things held in first person, smoke, flashes, tracers, trails, bullet holes, a lens, a hit stop and an echo from the
+  place itself are built ([the book](../sdk/feel.md)).
 - **Craft, ropes and falls** ([design](next/joints.md)): ropes, ragdolls and a hover craft that is good to fly, as steady
   in a replay as the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody
   who did not build the car has driven it yet.
@@ -208,8 +209,9 @@ In rough order, by what each does for the vision. Take one when the item before 
 1. May the demo pages go public, and where? Hosting and any cost need approval.
 2. On what terms? The cloud volumes copied from Broadsides carry an owner-only licence. An answer by 8 January keeps the date.
 3. Under what name and licence does the engine's package go out, from where, and who holds the keys? Publishing it is agreed.
-   A registry release can never be taken back, so this is asked before the first one
-   ([what is recommended](next/deliver.md#what-the-owner-decides)).
+   A registry release can never be taken back, so this is asked before the first one. Recommended: a clean public
+   repository `thrum` in an organisation of its own, and the name `thrum-dev` for this one, which is public already
+   ([why](next/deliver.md#what-the-owner-decides)).
 
 ## How work runs
 

@@ -12,6 +12,7 @@ use crate::v;
 pub(super) const CARS: Scene = Scene {
     name: "cars",
     level: land,
+    materials: &[],
     build,
     act,
     holds,

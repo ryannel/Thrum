@@ -5,7 +5,7 @@ use std::{
 };
 
 use crate::{
-    Data, Error, Layer, Num, Prefab, Result, Spawn, Vec2,
+    Data, Error, Num, Prefab, Result, SolidLayer, Spawn, Vec2,
     data::{DataReader, DataWriter, InvalidData, schema_id},
     rule::{
         Invocation, ReadFunction, RuleNames, RuleOrigin,
@@ -13,6 +13,8 @@ use crate::{
     },
     vec2,
 };
+#[cfg(feature = "multiplayer")]
+use crate::{Layer, solid_layer::Feel};
 
 /// The column and row of a cell, zero-based from the top left.
 ///
@@ -295,7 +297,7 @@ impl ReadOnly for Placed {}
 
 #[derive(Default)]
 pub(super) struct Glyph {
-    pub(super) solid: Option<(Layer, bool)>,
+    pub(super) solid: Option<(SolidLayer, bool)>,
     pub(super) mark: Option<Mark>,
     pub(super) spawn: Option<GlyphSpawn>,
     tile: Option<String>,
@@ -305,7 +307,7 @@ pub(super) struct Glyph {
 #[derive(Data)]
 pub(crate) struct MatchGlyph {
     code: u32,
-    solid: Option<(Layer, bool)>,
+    solid: Option<(Layer, bool, Feel)>,
     mark: Option<Mark>,
     spawn_prefab: Option<u128>,
 }
@@ -352,7 +354,9 @@ impl Tileset {
             (
                 MatchGlyph {
                     code: u32::from(code),
-                    solid: glyph.solid,
+                    solid: glyph
+                        .solid
+                        .map(|(solid, one_way)| (solid.layer, one_way, solid.feel)),
                     mark: glyph.mark,
                     spawn_prefab: glyph.spawn.as_ref().and_then(|spawn| spawn.prefab),
                 },
@@ -402,15 +406,16 @@ impl Tileset {
         self
     }
 
-    /// Put a solid tile on the given layer.
+    /// Put a solid tile on the given layer, which says how slippery and how bouncy it is, as
+    /// `WALLS.friction(0.02)`.
     #[must_use]
     ///
     /// ```
     /// use thrum::prelude::*;
     /// let _set = Tileset::new("stone").solid('#', Layer::new("walls"));
     /// ```
-    pub fn solid(mut self, glyph: char, layer: Layer) -> Self {
-        self.glyphs.entry(glyph).or_default().solid = Some((layer, false));
+    pub fn solid(mut self, glyph: char, layer: impl Into<SolidLayer>) -> Self {
+        self.glyphs.entry(glyph).or_default().solid = Some((layer.into(), false));
         self
     }
 
@@ -421,8 +426,8 @@ impl Tileset {
     /// use thrum::prelude::*;
     /// let _set = Tileset::new("stone").one_way('=', Layer::new("platforms"));
     /// ```
-    pub fn one_way(mut self, glyph: char, layer: Layer) -> Self {
-        self.glyphs.entry(glyph).or_default().solid = Some((layer, true));
+    pub fn one_way(mut self, glyph: char, layer: impl Into<SolidLayer>) -> Self {
+        self.glyphs.entry(glyph).or_default().solid = Some((layer.into(), true));
         self
     }
 

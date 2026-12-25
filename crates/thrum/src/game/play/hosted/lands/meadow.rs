@@ -51,22 +51,24 @@ pub(super) fn look(grown: Grown, soil: SoilAsset, far_colour: [f32; 3]) -> Grass
     }
 }
 
-/// Seconds of the game that a picture shows.
+/// Seconds of the game that a picture shows. They stand still while the rules do.
 fn seconds(game: &TestGame, source: SourceTick, alpha: f32) -> f64 {
+    let state = &game.authority.state;
     let rate = f64::from(game.authority.program.rate().max(1));
     #[expect(clippy::cast_precision_loss, reason = "a tick count fits")]
-    let ticks = source.tick.saturating_sub(1) as f64;
-    (ticks + f64::from(alpha)) / rate
+    let ticks = state.tick_number(source.tick).saturating_sub(1) as f64;
+    (ticks + f64::from(state.way_through(alpha))) / rate
 }
 
 /// The air over the grass in a picture, by the scene's weather.
 pub(super) fn air(game: &TestGame, source: SourceTick, alpha: f32) -> Air {
     let seconds = seconds(game, source, alpha);
-    let weather = game.authority.state.resources.get::<Weather>();
+    let state = &game.authority.state;
+    let weather = state.resources.get::<Weather>();
     let (wind, travel) = weather.map_or_else(
         || (STILL, STILL.map(|axis| f64::from(axis) * seconds)),
         |weather| {
-            let breeze = weather.breeze(f64::from(alpha));
+            let breeze = weather.breeze(f64::from(state.way_through(alpha)));
             (breeze.wind, breeze.travel)
         },
     );
@@ -341,6 +343,59 @@ mod tests {
             let apart = |axis: Num, own: f64| (f64::from(axis.float()) - own * gust).abs();
             let most = apart(ruled.x, east).max(apart(ruled.z, south));
             assert!(most < 0.01, "{most} m/s apart at {at:?}");
+        }
+    }
+
+    /// The wind, its way and the grass that stands up again wait with the rules, and go on from there.
+    #[test]
+    fn a_blow_holds_the_grass_too() {
+        #[derive(crate::Resource, Default)]
+        struct Ran(u32);
+        fn strike(mut ran: crate::ResMut<'_, Ran>, mut stop: crate::HitStop<'_>) {
+            ran.0 += 1;
+            if ran.0 == 20 {
+                stop.hold(crate::seconds(0.1));
+            }
+        }
+        for windy in [true, false] {
+            let mut game = Game::new("Gale")
+                .resource(Ran::default())
+                .scene(move |scene: &mut Scene| {
+                    if windy {
+                        scene.weather(Weather::storm().wind(vec3(11, 0, -7)));
+                    }
+                    scene.rules(strike);
+                })
+                .test()
+                .expect("a game");
+            let mut seen: Option<(u32, Air)> = None;
+            let mut held = 0;
+            for tick in 1..=30 {
+                let before = game.resource::<Ran>().expect("a count").0;
+                game.step().expect("a tick");
+                let ran = game.resource::<Ran>().expect("a count").0;
+                let source = SourceTick {
+                    epoch: 0,
+                    tick,
+                    timeline: 0,
+                };
+                for alpha in [0.0, 0.5, 1.0] {
+                    let now = air(&game, source, alpha);
+                    if let Some((_, last)) = seen {
+                        let far = now.travel[0] - last.travel[0];
+                        let time = now.seconds - last.seconds;
+                        let most = if ran == before { 0.0 } else { 0.51 / 60.0 };
+                        assert!((-1e-9..=most + 1e-9).contains(&time), "{time} s in {tick}");
+                        assert!(
+                            (-1e-9..=most * 11.0 + 1e-9).contains(&far),
+                            "{far} m in {tick}"
+                        );
+                    }
+                    seen = Some((ran, now));
+                }
+                held += u32::from(ran == before);
+            }
+            assert_eq!(held, 6);
         }
     }
 

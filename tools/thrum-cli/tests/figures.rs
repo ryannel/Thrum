@@ -9,6 +9,8 @@ use thrum_test_support::Scratch;
 
 use rules::{Walk, Walker, yard};
 
+#[cfg(debug_assertions)]
+mod kept;
 mod people;
 mod rides;
 mod turns;

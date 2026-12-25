@@ -54,7 +54,7 @@ fn rows(behind: i32) -> Game {
 #[cfg(target_os = "macos")]
 fn counts(device: &OpenedDevice, behind: i32) -> Outcome<[CullingCounts; 2]> {
     let mut host = Offscreen::new(
-        Hosted::new(rows(behind).test()?, Assets::default(), None)?,
+        Hosted::new(rows(behind).test()?, Assets::default(), None)?.offscreen(),
         &device.device,
         &device.capabilities,
         &device.queue,

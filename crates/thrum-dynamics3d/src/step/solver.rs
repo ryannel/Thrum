@@ -87,6 +87,9 @@ pub(super) struct Motion {
     pub(super) inverse_mass: N,
     /// In world axes, at the start of the tick.
     inverse_inertia: Inertia,
+    /// How fast the moving floor under it goes, for a body that its floor takes along. Damping slows
+    /// it toward this.
+    pub(super) floor: Vector3,
     /// Whether it stands still all tick. Its turn is then none, whichever way its body faces.
     pub(super) stands: bool,
 }
@@ -101,6 +104,7 @@ impl Motion {
         start_turn: Turn::IDENTITY,
         inverse_mass: N::ZERO,
         inverse_inertia: Inertia::ZERO,
+        floor: Vector3::ZERO,
         stands: true,
     };
 
@@ -118,6 +122,7 @@ impl Motion {
             } else {
                 Inertia::ZERO
             },
+            floor: Vector3::ZERO,
             stands: false,
         }
     }
@@ -325,6 +330,9 @@ pub(super) struct Constraint {
     pub(super) normal: Vector3,
     friction: N,
     restitution: N,
+    /// What to add to the speed at which side `b` slides over `a`, along each tangent, for a moving
+    /// floor that has yet to give a part of its speed to the body on it.
+    held_back: [N; 2],
     soft: Soft,
     /// Whether no point carried an impulse in, as when two bodies have just met.
     fresh: bool,
@@ -394,6 +402,7 @@ impl Constraint {
             normal,
             friction: input.friction,
             restitution: input.restitution,
+            held_back: [N::ZERO; 2],
             soft: if sides[0].is_pushed() && sides[1].is_pushed() {
                 rates.moving
             } else {
@@ -504,6 +513,36 @@ impl Constraint {
         })
     }
 
+    pub(super) fn friction(&self) -> N {
+        self.friction
+    }
+
+    /// Let the floor under this body rub on it as if it went slower by so much.
+    pub(super) fn hold_back(&mut self, rank: usize, by: Vector3) {
+        if by != Vector3::ZERO {
+            let by = if self.ranks.0 == rank { -by } else { by };
+            self.held_back = tangents(self.normal).map(|axis| axis.dot(by));
+        }
+    }
+
+    /// The middle of its points, and how hard they press for a sub-step.
+    pub(super) fn bears(&self) -> (Vector3, N) {
+        let mut middle = Vector3::ZERO;
+        let mut load = N::ZERO;
+        for point in self.points() {
+            middle = middle + point.position;
+            load = load + point.normal_impulse;
+        }
+        let count = i32::try_from(self.count.max(1)).expect("four points");
+        (middle / N::from_i32(count), load)
+    }
+
+    /// Whether its bodies pressed each other in the tick.
+    pub(super) fn pushed(&self) -> bool {
+        let mut points = self.points().iter();
+        points.any(|point| point.total_impulse > N::ZERO)
+    }
+
     /// The ranks of its two bodies.
     pub(super) fn ranks(&self) -> (usize, usize) {
         self.ranks
@@ -581,7 +620,13 @@ impl Constraint {
             let limit = self.friction * point.normal_impulse;
             let rows = [&point.rows[1], &point.rows[2]];
             let was = point.tangent_impulse;
-            let mut now = [0, 1].map(|i| was[i] - rows[i].mass * rows[i].speed(motions, ranks));
+            let mut now = [0, 1].map(|i| {
+                let mut speed = rows[i].speed(motions, ranks);
+                if self.held_back[i] != N::ZERO {
+                    speed = speed + self.held_back[i];
+                }
+                was[i] - rows[i].mass * speed
+            });
             // A cone, so that friction is the same whichever way the tangents lie.
             let square = now[0] * now[0] + now[1] * now[1];
             if square > limit * limit {
@@ -691,7 +736,12 @@ pub(super) fn solve<'a>(
 fn advance_velocity(motion: &mut Motion, body: &Body, gravity: Vector3, h: N) {
     let (force, torque) = body.applied();
     if body.linear_damping > N::ZERO {
-        motion.linear = motion.linear / (N::ONE + h * body.linear_damping);
+        let slows = N::ONE + h * body.linear_damping;
+        motion.linear = if motion.floor == Vector3::ZERO {
+            motion.linear / slows
+        } else {
+            (motion.linear - motion.floor) / slows + motion.floor
+        };
     }
     let push = force * motion.inverse_mass + gravity * body.gravity_scale;
     motion.linear = motion.linear + push * h;

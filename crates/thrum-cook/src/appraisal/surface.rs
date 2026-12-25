@@ -1,10 +1,17 @@
 //! What a model's triangles are together: shells that are closed, open or inside out, gaps between
 //! them, and normals that break where the surface goes on.
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::OnceLock,
+};
 
 use glam::Vec3;
 
+use super::{
+    rays::{Backs, Rays},
+    winding::{self, Turned},
+};
 use crate::mesh::Primitive;
 
 /// Corners nearer than this share of the model's size are one point.
@@ -17,10 +24,10 @@ const SEEN: f32 = 2e-4;
 /// An opening shorter than this share of the size round its rim is left alone.
 const LEAST_RIM: f32 = 0.02;
 /// The least that a shell holds, against its area to the power of 3/2. A sheet holds nothing.
-const HOLDS: f32 = 0.004;
+pub(super) const HOLDS: f32 = 0.004;
 /// The square of a sheet's rim is at least this many times its area: a square's is 16, and that of a
 /// bowl 6.
-const SHEET_RIM: f32 = 8.0;
+pub(super) const SHEET_RIM: f32 = 8.0;
 /// How far two normals are turned from each other where the light shows a line, as a cosine: 9
 /// degrees.
 const BREAK: f32 = 0.988;
@@ -35,7 +42,7 @@ pub(super) struct Shell {
     pub(super) area: f32,
     volume: f32,
     /// The sum of its triangles' areas along their normals: nothing for a closed shell.
-    out: Vec3,
+    pub(super) out: Vec3,
     pub(super) low: Vec3,
     pub(super) high: Vec3,
     pub(super) openings: Vec<Opening>,
@@ -45,6 +52,16 @@ impl Shell {
     /// How much it holds for its area: negative when its triangles face inwards.
     fn held(&self) -> f32 {
         self.volume / self.area.powf(1.5).max(f32::MIN_POSITIVE)
+    }
+
+    /// Whether it is round something and faces out.
+    pub(super) fn holds(&self) -> bool {
+        self.held() >= HOLDS
+    }
+
+    /// Its longest side.
+    pub(super) fn size(&self) -> f32 {
+        (self.high - self.low).max_element()
     }
 
     pub(super) fn is_sheet(&self) -> bool {
@@ -81,7 +98,7 @@ pub(super) struct Triangle {
     pub(super) corners: [Vec3; 3],
     normals: [Vec3; 3],
     /// Its points once equal places are one.
-    points: [u32; 3],
+    pub(super) points: [u32; 3],
     pub(super) uvs: [[f32; 2]; 3],
     /// The primitive it is in.
     pub(super) part: u32,
@@ -121,7 +138,17 @@ pub(super) struct Surface {
     pub(super) broken: Spread,
     /// The share of the area whose normals point to its back.
     pub(super) turned: Spread,
+    /// Pieces of surface whose triangles do not all face one way.
+    pub(super) mixed: Vec<Turned>,
+    /// How many triangles have a corner whose place is not a number.
+    pub(super) nowhere: usize,
+    rays: OnceLock<Rays>,
+    backs: OnceLock<Backs>,
 }
+
+/// Every edge by its two points, with the triangles at it, each by its place and the corner that it
+/// starts from.
+pub(super) type Edges = HashMap<[u32; 2], Vec<(u32, u8)>>;
 
 impl Surface {
     pub(super) fn size(&self) -> Vec3 {
@@ -135,8 +162,9 @@ impl Surface {
                 part.indices.iter().map(place)
             })
         };
-        let low = places().fold(Vec3::INFINITY, Vec3::min);
-        let high = places().fold(Vec3::NEG_INFINITY, Vec3::max);
+        let places = || places().filter(|place| place.is_finite());
+        let low = places().reduce(Vec3::min).unwrap_or_default();
+        let high = places().reduce(Vec3::max).unwrap_or_default();
         let size = (high - low).max_element().max(f32::MIN_POSITIVE);
         let mut known = HashMap::<[i64; 3], u32>::new();
         let mut point = |at: Vec3| {
@@ -144,11 +172,15 @@ impl Surface {
             let next = u32::try_from(known.len()).unwrap_or(u32::MAX);
             *known.entry(key.map(whole)).or_insert(next)
         };
-        let mut triangles = Vec::new();
+        let (mut triangles, mut nowhere) = (Vec::new(), 0);
         for (index, part) in parts.iter().enumerate() {
             for corners in part.indices.as_chunks::<3>().0 {
                 let vertices = corners.map(|corner| part.vertices[corner as usize]);
                 let corners = vertices.map(|vertex| Vec3::from(vertex.position));
+                if !corners.iter().all(|corner| corner.is_finite()) {
+                    nowhere += 1;
+                    continue;
+                }
                 let points = corners.map(&mut point);
                 if points[0] == points[1] || points[1] == points[2] || points[2] == points[0] {
                     continue;
@@ -170,17 +202,21 @@ impl Surface {
             high,
             broken: Spread::default(),
             turned: Spread::default(),
+            mixed: Vec::new(),
+            nowhere,
+            rays: OnceLock::new(),
+            backs: OnceLock::new(),
         };
         let edges = surface.edges();
         surface.shells = surface.shells_of(&edges, known.len(), size);
         surface.broken = surface.broken_normals(&edges);
         surface.turned = surface.turned_normals();
+        surface.mixed = winding::mixed(&surface, &edges);
         surface
     }
 
-    /// Every edge with the triangles at it, each by its place and the corner that it starts from.
-    fn edges(&self) -> HashMap<[u32; 2], Vec<(u32, u8)>> {
-        let mut edges = HashMap::<[u32; 2], Vec<(u32, u8)>>::with_capacity(self.triangles.len());
+    fn edges(&self) -> Edges {
+        let mut edges = Edges::with_capacity(self.triangles.len());
         for (index, triangle) in self.triangles.iter().enumerate() {
             for corner in 0..3_u8 {
                 let from = triangle.points[usize::from(corner)];
@@ -193,16 +229,11 @@ impl Surface {
         edges
     }
 
-    fn end(&self, (triangle, corner): (u32, u8), end: usize) -> Vec3 {
+    pub(super) fn end(&self, (triangle, corner): (u32, u8), end: usize) -> Vec3 {
         self.triangles[triangle as usize].corners[(usize::from(corner) + end) % 3]
     }
 
-    fn shells_of(
-        &self,
-        edges: &HashMap<[u32; 2], Vec<(u32, u8)>>,
-        points: usize,
-        size: f32,
-    ) -> Vec<Shell> {
+    fn shells_of(&self, edges: &Edges, points: usize, size: f32) -> Vec<Shell> {
         let mut joined = Joined::new(points);
         for [from, to] in edges.keys() {
             joined.join(*from, *to);
@@ -297,7 +328,7 @@ impl Surface {
 
     /// Where the normals of two triangles differ along the edge they share, though it is hardly
     /// folded. A model that is flat on purpose does so everywhere, and is left alone.
-    fn broken_normals(&self, edges: &HashMap<[u32; 2], Vec<(u32, u8)>>) -> Spread {
+    fn broken_normals(&self, edges: &Edges) -> Spread {
         let (mut bent, mut broken, mut most) = (0.0_f32, 0.0_f32, (0.0_f32, None));
         let mut sorted: Vec<_> = edges.iter().filter(|(_, at)| at.len() == 2).collect();
         sorted.sort_unstable_by_key(|(edge, _)| **edge);
@@ -357,34 +388,21 @@ impl Surface {
 
     /// Whether `at` is inside a shell other than `own` that faces out.
     pub(super) fn is_inside(&self, at: Vec3, own: usize) -> bool {
-        // Off the axes, so that a ray does not run along the faces of a box.
-        let way = Vec3::new(0.137, 0.951, 0.277);
-        self.shells.iter().enumerate().any(|(index, shell)| {
-            if index == own || shell.held() < HOLDS {
-                return false;
-            }
-            if at.cmplt(shell.low).any() || at.cmpgt(shell.high).any() {
-                return false;
-            }
-            let crossings: i32 = shell
-                .triangles
-                .iter()
-                .map(|index| crosses(&self.triangles[*index as usize], at, way))
-                .sum();
-            crossings > 0
+        let rays = self.rays.get_or_init(|| {
+            let size = self.size().max_element();
+            Rays::new(&self.triangles, &self.shells, size)
+        });
+        let mut round = rays.round(&self.triangles, at);
+        round.any(|index| {
+            let shell = &self.shells[index as usize];
+            index as usize != own && at.cmpge(shell.low).all() && at.cmple(shell.high).all()
         })
     }
 
     /// Whether a sheet has another on its back, as a leaf of two sides does.
     pub(super) fn is_backed(&self, own: usize) -> bool {
-        let sheet = &self.shells[own];
-        let size = (sheet.high - sheet.low).max_element();
-        self.shells.iter().enumerate().any(|(index, other)| {
-            index != own
-                && other.out.dot(sheet.out) < -0.5 * other.out.length() * sheet.out.length()
-                && other.low.distance(sheet.low) < size * 0.1
-                && other.high.distance(sheet.high) < size * 0.1
-        })
+        let backs = self.backs.get_or_init(|| Backs::new(&self.shells));
+        backs.has(&self.shells, &self.shells[own])
     }
 
     /// Whether the rim of an opening is out of sight inside another shell, as a wrist is in its
@@ -392,27 +410,6 @@ impl Surface {
     pub(super) fn is_hidden(&self, opening: &Opening, own: usize) -> bool {
         let inside = |at: &&Vec3| self.is_inside(**at, own);
         opening.points.iter().filter(inside).count() * 4 >= opening.points.len() * 3
-    }
-}
-
-/// One when a ray goes out through a triangle, minus one when it goes in, and zero when it misses.
-fn crosses(triangle: &Triangle, from: Vec3, way: Vec3) -> i32 {
-    let [a, b, c] = triangle.corners;
-    let facing = triangle.out.dot(way);
-    if facing.abs() < 1e-20 {
-        return 0;
-    }
-    let along = (a - from).dot(triangle.out) / facing;
-    if along <= 0.0 {
-        return 0;
-    }
-    let at = from + way * along;
-    let side = |p: Vec3, q: Vec3| (q - p).cross(at - p).dot(triangle.out);
-    let (one, two, three) = (side(a, b), side(b, c), side(c, a));
-    if one >= 0.0 && two >= 0.0 && three >= 0.0 {
-        if facing > 0.0 { 1 } else { -1 }
-    } else {
-        0
     }
 }
 
@@ -452,7 +449,7 @@ impl Rim {
     clippy::cast_possible_truncation,
     reason = "a float that is out of range ends at the last cell"
 )]
-fn whole(axis: f32) -> i64 {
+pub(super) fn whole(axis: f32) -> i64 {
     axis as i64
 }
 
