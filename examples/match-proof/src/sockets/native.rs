@@ -15,8 +15,8 @@ use thrum_network::session::{ClientState, Host, SLOTS, Settings, World};
 use thrum_transport::{Controller, Link, Profile, native};
 
 use super::{
-    CONTROL_WITNESS_INTERVAL, CrowdWorld, FaultWire, Instant, Player, ProofResult, Shared, Trace,
-    controls, counters, micros, timestamp, token_from_text,
+    CONTROL_WITNESS_INTERVAL, CrowdWorld, FaultWire, Instant, PLAYERS, Player, ProofResult, Shared,
+    Trace, controls, counters, micros, timestamp, token_from_text,
 };
 
 mod hosted;
@@ -97,7 +97,9 @@ pub fn host(
     let world = Shared::new(CrowdWorld::new(bodies, 1, true, true).without_publication());
     world.0.borrow_mut().images = Some(RefCell::default());
     let seed = 71;
-    let mut host = Host::new(world, FaultWire, settings, [9; 16], seed, listen, 0)?;
+    let mut host = Host::with_player_limit(
+        world, FaultWire, settings, [9; 16], seed, listen, 0, PLAYERS,
+    )?;
     let clock = Instant::now();
     let mut output = BufWriter::new(io::stdout().lock());
     let mut links = Vec::<Link>::new();

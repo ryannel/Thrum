@@ -12,6 +12,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **2D games are in good shape.** The public crate `thrum` covers rules, levels, bodies, lights, sound, saves, online play,
   replay and live reload, and four outside games use it. A save the game cannot read is kept beside the new one, and a match
   that fails gives the host's own world back.
+- **An online game answers the player's hand at once.** Drive, throw, push or shoot: over a line of 100 ms there and back
+  that shakes and loses one packet in twenty, a guest sees it within two pictures, in a match of up to sixteen. A crowd too
+  dear to play ahead shows the player's own character ahead and the rest as confirmed
+  ([matches](../sdk/multiplayer.md#what-answers-at-once)).
 - **A 3D game can be written with the public crate.** `thrum new --template 3d`, `first-person` or `stealth` starts a
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, [shapes and
   surfaces made from a few numbers](../sdk/shapes.md), [glTF models](../sdk/models.md) with their materials and clips,
@@ -56,6 +60,12 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   small file ([go back](../sdk/tools.md#go-back-and-keep-what-just-happened)).
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
+- **An agent hears a game as a player does.** `thrum listen` plays a stretch and answers with a sound file, its loudness, what
+  clips, what played when and what drowned what. An agent that knew nothing of it found four planted faults in a mix within
+  five minutes, and two more that nobody had planted ([listen to the game](../sdk/sound.md#listen-to-the-game)).
+- **A game has the interface that games have.** Pictures, bars, grids, a hotbar, lists that scroll, names and health over heads,
+  a name typed in, and menus that a pad alone can walk through. A screen reader reads them on the Mac and in Chrome
+  ([the interface](../sdk/interface.md)).
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
   window, and any play of it opens in the trace, in an agent's session and on the review page.
 - **A game is searched for what is wrong with it.** `thrum playtest --explore` needs no scenario. It finishes the 2D and the 3D
@@ -81,7 +91,6 @@ designer, and as a player's machine. Their findings set this order.
 | Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
 | Say | A rule can write a line to the log. A panic, a refusal and a loop that never ends name the rule, the file and the line, and the session goes on | An agent finds three planted faults from the answers alone |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |
-| Listen | An agent hears: any stretch of play as a sound file, with its loudness, what clips, what played when and what drowned what. Today it sees everything and hears nothing | Four planted faults in a mix found from the answers alone |
 | First hour | The small stones two newcomers wrote down are gone: templates that name themselves, one kind of parameter in rules and frame functions, a place that is never answered wrongly | The second newcomer's game, shorter, with its tests passing |
 
 ### 2. What an ambitious 3D game misses
@@ -90,9 +99,7 @@ designer, and as a player's machine. Their findings set this order.
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Interface | Icons, grids, scrolling lists, a place of one's choosing, names and health over heads, a name typed in | A game with a hotbar, an inventory and names over heads, played by pad alone |
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
-| Online | Play that answers at once for a car, a ball or a shot, and room for more than four | A car shown within two pictures of the key at 100 ms there and back |
 | Outdoors | Woods, rain that falls and wets, boats and crates that float ([design](next/world.md)) | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
 | Faces | A mouth and eyes that move: the shapes of a face from its file, set by a frame function | A person says a line and blinks, near the camera, on the Mac and in Chrome |

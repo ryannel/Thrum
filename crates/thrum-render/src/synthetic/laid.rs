@@ -11,7 +11,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use wgpu::util::DeviceExt;
 
-use crate::{abi::MaterialRecord, runtime::DeviceSite, shaders::wgsl};
+use crate::{
+    abi::MaterialRecord,
+    runtime::DeviceSite,
+    shaders::{Shader, wgsl},
+};
 
 /// Noise on a square that meets its own other side: `noise`, `fbm` and `stones`, for any shader that makes
 /// a picture.

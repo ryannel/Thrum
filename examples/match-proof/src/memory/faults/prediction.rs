@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use thrum_network::{
     envelope::{self, Kind},
     input_batch,
-    session::{ClientState, Correction, CorrectionCause, PredictionEvent, Settings, World},
+    session::{ClientState, Correction, CorrectionCause, PredictionEvent, SLOTS, Settings, World},
 };
 use thrum_transport::{CloseReason, Lane, Profile, memory::DatagramEvent};
 
@@ -13,7 +13,7 @@ use super::{
     super::{
         condition,
         world::{
-            Time,
+            PLAYERS, Time,
             fault_world::{Fault, Witness, controller_bits},
         },
     },
@@ -133,11 +133,11 @@ impl Trace {
     fn revisions(&self) -> impl Iterator<Item = &Correction<PlayerController>> {
         self.events.iter().filter_map(|event| match event {
             PredictionEvent::Corrected(correction) => Some(correction),
-            PredictionEvent::Compared { .. } => None,
+            PredictionEvent::Compared { .. } | PredictionEvent::Replayed { .. } => None,
         })
     }
 
-    fn audit(&self, host: &[[bool; 4]], slot: usize) -> (usize, usize) {
+    fn audit(&self, host: &[[bool; SLOTS]], slot: usize) -> (usize, usize) {
         let mut compared = 0;
         let mut admitted_comparisons = 0;
         for event in &self.events {
@@ -173,13 +173,18 @@ impl Trace {
         (compared, admitted_comparisons)
     }
 
-    fn fallback_admissions(&self, world: &Witness, host: &[[bool; 4]], slot: usize) -> Vec<u64> {
+    fn fallback_admissions(
+        &self,
+        world: &Witness,
+        host: &[[bool; SLOTS]],
+        slot: usize,
+    ) -> Vec<u64> {
         let compared: BTreeSet<_> = self
             .events
             .iter()
             .filter_map(|event| match event {
                 PredictionEvent::Compared { tick, .. } => Some(*tick),
-                PredictionEvent::Corrected(_) => None,
+                PredictionEvent::Corrected(_) | PredictionEvent::Replayed { .. } => None,
             })
             .collect();
         let mut intervals = Vec::new();
@@ -215,7 +220,7 @@ impl Trace {
     }
 }
 
-fn admitted_at(host: &[[bool; 4]], tick: u64, slot: usize) -> bool {
+fn admitted_at(host: &[[bool; SLOTS]], tick: u64, slot: usize) -> bool {
     host[usize::try_from(tick - 1).expect("proof tick fits an index")][slot]
 }
 
@@ -305,7 +310,7 @@ fn isolated(enabled: bool) -> Value {
         },
         false,
     );
-    for slot in 0..4 {
+    for slot in 0..PLAYERS as u64 {
         game.add_conditioned(
             Profile::default(),
             None,
@@ -599,7 +604,7 @@ fn refused() -> Value {
 fn long(profile: &str, ticks: u64, count: u32, seed: u64, costs: bool) -> Value {
     let mut game = Match::new(count, Settings::default(), costs);
     game.admitted = Some(Vec::new());
-    for slot in 0..4 {
+    for slot in 0..PLAYERS as u64 {
         let trace = (slot == 0).then(|| Trace::new(true, costs, WitnessKind::Match));
         game.add_conditioned(
             Profile::default(),

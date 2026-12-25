@@ -54,7 +54,13 @@ A read-only function that runs once per drawn frame to set per-screen presentati
 dressing). It cannot mutate the world.
 
 ### Control function
-A per-player character movement step that the engine can predict locally ahead of host confirmation in online play.
+A per-player step that turns what a player does into what their character does. In a crowd's match the engine can run it
+ahead of the host by itself.
+
+### Playing ahead
+A guest's machine steps the whole world past the last tick the host confirmed, on its player's own input and a guess at
+the others', and mends it when the host's word differs. A world too dear for that runs only the player's control function
+ahead.
 
 ### Game's tick
 The count of ticks a game's rules have lived through (`Tick`), which pauses during a game pause — distinct from the

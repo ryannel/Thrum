@@ -3684,16 +3684,17 @@ that only flies past the corner of a crate is not touched by it. Four limits rem
 
 ## A character among bodies, in a match
 
-In a match, bodies are confirmed state, as a crowd is: every machine steps them alike and no dynamic body is
-run ahead. A character can live among bodies in two ways.
+In a match every machine steps the bodies alike, and [what a player does to them shows at
+once](multiplayer.md#what-answers-at-once): the car they drive, the crate they push, the ball they throw. A character
+can live among bodies in two ways, and both answer at once.
 
 - **As a kinematic body.** Its control function moves it with the level's `move_shape` and `follow`, as in
-  [the levels chapter](levels.md), and takes no `Body2d`. It runs ahead on the player's own screen as any
-  character does, and on every machine the step carries its body to the confirmed place, where it pushes
+  [the levels chapter](levels.md), and takes no `Body2d`. The step carries its body to that place, where it pushes
   crates and is not pushed.
-- **As an upright dynamic body**, steered through its `Body2d` as above. Such a control function cannot run
-  ahead, so with multiplayer on its line says `.unpredicted()`, and the character answers at the confirmed
-  tick. Alone, the same game needs no such mark.
+- **As an upright dynamic body**, steered through its `Body2d` as above. It pushes and is pushed.
+
+The choice matters in a crowd that is [too much to play ahead](multiplayer.md#a-crowd-is-too-much-to-play-ahead). A
+kinematic character still runs ahead alone there, and a dynamic one answers when the host has confirmed it.
 
 ```rust
 use thrum::prelude::*;
@@ -3726,13 +3727,13 @@ fn drive(body: &mut Body2d, input: &Walk) {
     body.set_velocity(vec2(*input.x * 4, fall));
 }
 
-fn ahead(scene: &mut Scene) {
+fn on_foot(scene: &mut Scene) {
     scene.players().spawn(walker).control(walk);
     scene.rules(physics::step);
 }
 
-fn confirmed(scene: &mut Scene) {
-    scene.players().spawn(rider).control(drive).unpredicted();
+fn riding(scene: &mut Scene) {
+    scene.players().spawn(rider).control(drive);
     scene.rules(physics::step);
 }
 ```
@@ -6557,7 +6558,7 @@ tick `asked` of it.
 | It is refused with T0252 | It needs a dynamic `Body3d` and a `Collider3d` on its own entity, and sizes above zero. Before a rule makes the body kinematic, it takes the `Car` off |
 
 The step keeps a car upright and fast, and it is an arcade car: there is no clutch, no fuel and no damage. A car costs about
-12 µs a tick on the Mac. In a [match](multiplayer.md) a car is confirmed state, so its driver sees it a round trip late.
+12 µs a tick on the Mac. In a [match](multiplayer.md#what-answers-at-once) it answers its driver at once, on a guest's machine too.
 
 [Doors, chains and cranes](joints.md)
 
@@ -6736,10 +6737,10 @@ fn footsteps(runners: Query<(&Transform3d, &Runner)>, tick: Tick, mut noises: Re
 }
 ```
 
-It is heard within 12 m, and twice as far by one with `.hearing(2)`. Behind shut [doors](doors.md) he hears half as
-far. That is everybody, so name whoever listens and makes a noise himself: `noises.make_by(guard, at.position, 6)` is
-one that this guard does not hear. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
-thief brings the others within 30 m:
+It is heard within 12 m, and twice as far by one with `.hearing(2)`. That is everybody, so name whoever listens and
+makes a noise himself: `noises.make_by(guard, at.position, 6)` is one that this guard does not hear. What comes through
+a shut [door](doors.md) is heard half as far. A cry says more: it carries what the caller noticed. Name this rule beside
+`guard`, and one who sees a thief brings the others within 30 m:
 
 ```rust
 use thrum::prelude::*;
@@ -7029,7 +7030,9 @@ doors, guards who use them and a thief who hides behind them.
 | stands open at first | `.opened()` |
 
 A leaf faces -z before it is turned, and its left is -x. It is as large as its collider. Leave the opening as wide as the
-leaf. A wall beside the door stops the swing, and a door that has no room on one side opens to the other.
+leaf. The walls may be pieces of the level or entities with `Body3d::fixed()`: the frame at the hinge is in no leaf's way,
+and one that slides goes into the wall. A wall beside the door stops the swing, and a door that has no room in the level
+on one side opens to the other.
 
 **A rule** opens a door with `door.open(from)`, away from that place, and has `shut()`, `toggle(from)` and `burst(from)`,
 which forces a locked one too. It asks `is_open()`, which means that somebody can walk through, `is_shut()` and
@@ -7051,7 +7054,8 @@ His mood may change it: `*walker = walker.forces_doors(seconds(1.5))` while he h
 when he is calm.
 
 `going()` is `AtDoor(door)` while he stands there. When a door stays shut he goes round it for twelve seconds, or until
-it is unlocked. If there is no other way, `going()` is `NoWay` and the terminal says which door it is.
+it is unlocked. If there is no other way, or he has found every one shut, `going()` is `NoWay` and the terminal says which
+door it is: *Entity(3) finds no way to (0, 0, -4): the door Entity(1) on the way there stays shut.*
 
 ## Hear what happens at a door
 
@@ -7104,13 +7108,12 @@ fn sounds(used: Events<DoorUsed3d>, mut audio: Audio) {
 - **Things stop it.** What has a `Body3d::dynamic()`, a crate or a cupboard that stands there keeps it where it is.
 - **It hides and muffles.** [Senses](minds.md#a-guard-who-looks-and-listens) do not see through it, and
   [`Acoustics`](sound.md) takes 0.7 of what sounds behind it, less as it opens. A guard hears half as far when only shut
-  doors lead from the noise to him.
+  doors lead from the noise to him. A blow on the leaf itself is heard in full on both sides.
 - **Lamps shine through as it opens,** for the leaf is a model like any other, and its shadow turns with it.
 - **A player's own walk** has to meet it: `Space3d::move_shape` does, with the leaf's layer in `.on(..)`, and
   `Level3d::move_shape` knows only the level.
-- **In a match** everybody has the same doors, open at the same tick. A leaf moves as everybody's input comes in, so a
-  player's walk that meets one takes `Space3d` and is
-  [`.unpredicted()`](multiplayer.md#one-controller).
+- **In a match** everybody has the same doors, open at the same tick, and whoever opens one sees it
+  [move at once](multiplayer.md#what-answers-at-once).
 
 A door that hangs loose, creaks in the wind and is pushed by what bumps into it is [a hinge](joints.md#hang-a-door), and
 walkers do not open it. In 2D there are no walkers and no `Door3d`.
@@ -12209,7 +12212,7 @@ A client reads the list of tools into every conversation, so that list leaves so
 | `figure` | What the last picture had each `Figure` doing: its clip, and how far each planted foot slid or hung in the air. `worst` adds [the worst steps of the last eight seconds](figures.md#when-a-step-looks-wrong), each with its tick |
 | `frame_costs` | [A picture's cost again](why.md#read-what-a-frame-cost), or costs for every later picture |
 | `profile`, `watch_entity`, `events`, `unsubscribe` | Follow every rule's time, or one entity, tick by tick. `events` drains the rows. Stop with the `id` that began it |
-| `network` | In a match, read the link or make it worse: delay, jitter and loss |
+| `network` | In a match, read the link or make it worse: delay, jitter and loss. On a guest, `ahead` says whether [the whole world is played ahead](multiplayer.md#what-answers-at-once) and why |
 | `scenes` | The engine's own example scenes, in a checkout of the engine. `start` opens one by its `folder` |
 
 ## When a call is refused
@@ -12999,13 +13002,18 @@ first seated player presses **Start**. [Ship a game and host its matches](ship.m
 For friends who are not on your network, name a match service and share an invite code instead, as
 [Invite friends to a match](invites.md) shows.
 
-## One controller
+## What answers at once
 
-The host commits the admitted input. After the initial world arrives, each peer steps the same
-registered rules from that admitted input. Do not send a crowd of moving bodies each frame. Keep the
-controller separate from crowd queries. Only the local character needs an immediate response, while
-the crowd and other players are shown at a confirmed tick. A controller that reads the rest of the
-crowd must be explicitly `.unpredicted()` and will show confirmed movement instead.
+Every machine in a match holds the whole world and steps the same registered rules from the same input, which the host
+admits. So only what the players' hands do crosses the line, and there is nothing for you to send or to keep in step. A
+line takes time, though. What a guest does is with the host after one trip and back after another, a tenth of a second
+or more.
+
+Nobody has to wait for that. A guest's machine plays the world ahead of the host. It steps your rules on what its own
+player does now, and on the others going on as they were last seen to. When the host's word says otherwise, it goes back
+to the last tick the host confirmed and plays up to the present again before the next picture. A car, a kicked ball, a
+thrown box, a door or a shot answers its player's hand in the next picture or the one after, over a slow line as over a
+fast one. A rule does nothing for it and need not know.
 
 ```rust
 use thrum::prelude::*;
@@ -13021,7 +13029,7 @@ struct Walk {
 
 fn describe() -> Game {
     Game::new("Swarm")
-        .multiplayer(Multiplayer::players(1..=4))
+        .multiplayer(Multiplayer::players(1..=16))
         .lobby(Lobby::standard().starts(Arena))
         .scene(arena)
 }
@@ -13059,9 +13067,74 @@ fn join_late(game: fn() -> Game) -> Result {
 }
 ```
 
+### What a wrong guess looks like
+
+What somebody else does next can only be guessed, and a turn of theirs is news that comes late. When a guess was wrong
+the world is right again at once, and the picture makes little of it:
+
+- **Nothing jumps.** A thing that turns out to stand elsewhere keeps its place and its speed on the screen, and glides
+  to where it belongs in about a third of a second. A thing your rule puts somewhere else at once goes there at once.
+- **You hear of an event once.** A frame function reads an event as soon as it happens here. When the tick is played
+  again it is not told a second time, even if the bounce now comes a little sooner or further on, so a sound plays once
+  and a burst bursts once.
+- **Another scene and a save wait for the host.** Neither can be taken back.
+
+Now and then a screen has heard a bounce that never came. That is no loss for a bounce, and it is for a goal. What must
+not be taken back once it is shown, a frame function reads with `confirmed()`, on an event or on a resource. It comes
+the length of two trips later and is always true.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource, Default)]
+struct Score(u32);
+
+#[derive(Event)]
+struct Goal;
+
+const CHEER: SoundAsset = SoundAsset::new("sounds/cheer");
+
+fn pitch(scene: &mut Scene) {
+    scene.each_frame(board);
+}
+
+fn board(mut ui: Ui<'_>, score: Res<'_, Score>, goals: Events<'_, Goal>, mut audio: Audio<'_>) {
+    ui.top_center(|ui| ui.text(format!("{}", score.confirmed().0)));
+    for _ in goals.confirmed() {
+        audio.play(CHEER);
+    }
+}
+```
+
+On the host, alone and in a rule, `confirmed()` reads what `read()` and the value itself do.
+
+### A crowd is too much to play ahead
+
+To mend a wrong guess, a machine steps the last ticks again, some ten of them at 100 ms there and back. A small world
+has time for that many times over: a yard with two cars takes 0.02 ms a tick on a Mac in a release build, and one with
+sixteen cars 0.09 ms. Under `thrum run`, beside much other work, the first took some 0.1 ms. A crowd of thousands has
+not. So each guest's machine measures what a tick costs it, and plays the whole world ahead only while mending takes no
+more than half of a tick's time. When it takes more for half a second, only the player's own character runs ahead, by
+its control function alone. The crowd and the other players are then shown at a tick the host has confirmed. You choose
+nothing. Making a tick cheaper is what gets a large world back.
+
+A control function can be run alone when it reads its own character, its player's actions, events, resources and the
+level. One that queries the crowd or takes a `Body2d` or a `Body3d` needs the rest of the world, and in a crowd its
+character answers when the host has confirmed it. So in a game with a crowd, keep the control function apart from the
+rules that ask about the crowd. `.unpredicted()` on a control line says that its character should not be run alone even
+when it could be.
+
+`thrum run` says in the terminal when a guest's machine plays less than the whole world ahead, with the cost and the
+reason, and the [`network` tool](agent.md#the-tools-used-less-often) has the same under `ahead`:
+
+```text
+Only this player's character is played ahead of the host: a tick of the whole world costs 1.90 ms here, and a wrong
+guess would cost 19.00 ms for its 10 ticks, where 4.17 ms are allowed.
+```
+
 ## Seats and players
 
-A match has up to four seats, numbered from zero, and the seat limit comes from `Multiplayer::players`.
+A match has up to sixteen seats, numbered from zero, and the seat limit comes from `Multiplayer::players`.
 A `Player` is one stay in a seat: when someone leaves and another person sits down, the newcomer is a new
 `Player`, even in the same seat, so nothing meant for the first person reaches the second.
 `player.index()` is the seat's number. Solo play is a match of one, with `Player::FIRST` in seat zero.
@@ -13185,7 +13258,7 @@ Notice:
 - `when_away` says what happens to the character of a player whose connection dropped: `Away::Idle`
   (the default) keeps it standing with no input, `Away::Remove` takes it out until the player is back,
   and `Away::Bot` lets a rule drive it through `BotInputs`.
-- `unpredicted` (taught above) shows a control function's result only once it is confirmed.
+- `unpredicted` keeps a character from being run alone in [a crowd](#a-crowd-is-too-much-to-play-ahead).
 
 ## React when players come and go
 
@@ -13240,6 +13313,38 @@ ticks a second, and `thrum check` refuses a longer one.
 
 A player who chooses to leave gives the seat back at once. When the host leaves or quits, the match ends, and
 the lobby of every other player says so.
+
+## Room for sixteen
+
+A match costs the line by what its players do and not by what is in the world. These are the bytes each second at 60
+ticks, while everybody's stick moves all the time, and a player who holds still costs next to nothing:
+
+| Players | Each guest sends | Each guest gets | The host sends |
+|---|---|---|---|
+| 2 | 8 kB | 13 kB | 13 kB |
+| 4 | 8 kB | 19 kB | 57 kB |
+| 8 | 8 kB | 27 kB | 190 kB |
+| 16 | 8 kB | 26 kB | 390 kB |
+
+Sixteen take a little over 3 megabits a second from the machine that hosts them, which is more than some homes can send.
+[A host with no window](ship.md) can run elsewhere. Sixteen people sit at sixteen machines, because
+[one screen](together.md) has room for four.
+
+## What every guest can see
+
+Each machine holds the whole world, and a player can look into their own machine. With a changed game a guest can read
+everything in it: the cards in another player's hand, who stands behind the wall, what the next chest holds, and the
+seed of the draws to come. They can change none of it. The host admits only what a player's own controls and choices
+could have said, and a machine whose world differs is put right.
+
+Between friends, in a race or in a game played together that is no matter. Where hiding is the game, and a stranger wins
+something by looking, it is. The picture can only be honest: draw what this player may know, and leave the rest out. It
+stops nobody who changes the game.
+
+Keeping a secret takes a host that sends each guest only what that guest may know. A guest's machine could then no
+longer step the whole world, because its rules would lack what it is not told. It would have to be sent where each
+visible thing is, many times a second, at a cost that grows with what is in view, and could play ahead only what it can
+see. Thrum does not do this, so don't build a game for stakes on a hidden hand.
 
 ## Keep a value for each player
 
@@ -13481,6 +13586,12 @@ fn drop_and_return(game: fn() -> Game) -> Result {
 `digests_agree` compares every connected world. `table.set`, `table.spawn`, `table.set_resource` and
 `table.run` change every machine between the same two ticks.
 
+`Link::delayed` takes the time one way. `shaken` lets each message come up to that much sooner or later, and `losing`
+drops a share of them, so a rough line at home is
+`Link::delayed(seconds(0.05)).shaken(seconds(0.03)).losing(0.05)`. A peer in a test plays the whole world ahead. For a
+test of your crowd, say what a tick costs with `TestMatch::setup(game).tick_cost(seconds(0.005))`, and the peers choose
+as a machine would that takes so long.
+
 Rules that only need a roster are quicker to test in a solo game, whose `join`, `add_bot`, `away`,
 `back` and `leave` change the roster at the next tick:
 
@@ -13501,10 +13612,9 @@ fn roster_events(game: fn() -> Game) -> Result {
 
 ### Check what each screen shows
 
-A peer shows its own character where its player's input has already taken it, before the host confirms
-the move, and everyone else where the host last confirmed them. `TestGame::shown` reads the pose a screen
-would draw, as a `Pose2d`, the `MatchPose` for 2D games, with `position`, `turn` and `scale` in drawing
-units.
+A peer shows everything where the players' input has already taken it, before the host confirms it. `TestGame::shown`
+reads the pose a screen would draw, as a `Pose2d`, the `MatchPose` for 2D games, with `position`, `turn` and `scale` in
+drawing units.
 
 ```rust
 use thrum::prelude::*;
@@ -15159,7 +15269,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 
 | I want to | Do this | Chapter |
 |---|---|---|
-| Let several players play one match | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
+| Let several players play one match, up to sixteen | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
+| Show a goal or a score in a match that is never taken back | `Events::confirmed` for the goal, `Res::confirmed` for the score | [What a wrong guess looks like](multiplayer.md#what-a-wrong-guess-looks-like) |
 | Let a second person join with another pad | `.local_players(LocalPlayers::up_to(2))` | [Play together at one screen](together.md) |
 | Host a match on my Mac | `thrum run --host`, then join with `thrum run --join <ticket>` | [Play the same game alone or together](multiplayer.md) |
 | Invite a friend with a code | `Multiplayer::service` names a match service, and `Session::invite` has the code | [Invite friends to a match](invites.md) |
@@ -15243,7 +15354,7 @@ shows its section first.
 | instancing, GPU instancing, MultiMesh, batching, draw call batching, static batching, instanced mesh | `Model`: things that show the same one are drawn together by themselves | [Make a 3D scene](scenes3d.md) |
 | physics interpolation, frame interpolation, interpolation between ticks, jitter | `Pose3d`, `Pose2d`: every picture is drawn between two ticks by itself | [Make a 3D scene](scenes3d.md#read-where-a-thing-is-drawn) |
 | mesh, primitive, cube, sphere, shape, box, cylinder, capsule, cone, 3D shape, primitive shape | `Model::cuboid`, `Model::sphere` and the like | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
-| torus, ring, lathe, revolve, turned shape, tapered cylinder, pyramid, ellipsoid, rounded box, bevel, chamfer, sweep, extrude along a path, spline mesh, tube, pipe, hose, banner, arch, staircase | `Model::ring`, `Model::lathe`, `Model::pipe`, `Model::band`, `.rounded`, `.tapered`, `.hollow` | [Make things without an artist](shapes.md#shapes) |
+| torus, ring, lathe, revolve, turned shape, tapered cylinder, pyramid, ellipsoid, rounded box, bevel, chamfer, sweep, extrude along a path, tube, pipe, hose, banner, arch, staircase | `Model::ring`, `Model::lathe`, `Model::pipe`, `Model::band`, `.rounded`, `.tapered`, `.hollow` | [Make things without an artist](shapes.md#shapes) |
 | wallpaper, brick, bricks, brick wall, floor boards, planks, wood grain, floor tiles, stripes, checkerboard, stone wall, plaster, fabric, rust, dirt, grunge, worn edges, procedural texture, procedural material, triplanar, box mapping, UV mapping, unwrap | `Material::paper`, `Material::brick`, `Material::planks` and the like, with `.aged` | [Make things without an artist](shapes.md#surfaces) |
 | texture on a shape, image texture, poster, painting on a wall, picture on a wall, sign, albedo texture, texture tiling | `Material::picture` | [Make things without an artist](shapes.md#a-picture-of-your-own) |
 | material, emissive, emission, glowing material, metal, color, color of an object, roughness, gold, shiny surface, PBR material, StandardMaterial3D, neon sign | `Material::matte`, `Material::metal`, `Material::glowing` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
@@ -15322,7 +15433,7 @@ shows its section first.
 | placeholder sound, generated sound, beep, sfxr | A stand-in, played with `Audio::play` | [Give a game sound](sound.md#start-before-you-have-recordings) |
 | reverb, reverb zone, echo | `Acoustics` | [Give a game sound](sound.md#give-a-place-its-echo) |
 | music, streamed music, adaptive music, soundtrack, crossfade music, background music, dynamic music, interactive music, loop music, fade music | `Music` with a `MusicAsset` | [Give a game sound](sound.md#add-sounds-and-music) |
-| netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable, multiplayer, multiplayer game, online, online play, online game, network, networked game, co-op, PvP, versus, latency, lag, state sync, LAN, LAN game, play over the internet, internet play, how many players, number of players, player count, maximum players | `Multiplayer::players(1..=4)`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
+| netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable, multiplayer, multiplayer game, online, online play, online game, network, networked game, co-op, PvP, versus, latency, lag, state sync, LAN, LAN game, play over the internet, internet play, how many players, number of players, player count, maximum players, more than four players, eight players, twelve players, sixteen players, 16 players | `Multiplayer::players(1..=16)`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
 | headless, headless mode, no window, run without a window, offscreen rendering | `thrum run --offscreen`, `thrum shot frame.png` | [Run on the Mac, in Chrome and on the simulator](run.md#run-with-no-window) |
 | dedicated server, headless server, match host, server, run a server | `thrum serve`, `thrum export --server` | [Ship a game and host its matches](ship.md#try-a-host-with-no-window) |
 | join code, party code, invite link, link to join, join by a link | `Session::invite` | [Invite friends to a match](invites.md) |
@@ -15400,7 +15511,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | spline, splines, bezier curve, curve, path 3D, PathFollow3D, road, roads, road tool, road network, spline mesh, rail | `LevelMut3d` lays a road from pieces, `Soil::painted` paints one on the ground, and `Walker3d::walk_round` goes from point to point | [Drive a car](cars.md#build-the-road) |
 | planet, round world, spherical planet, planet gravity, walk on walls | Gravity has one direction for a whole scene, and what stands is upright | [Rigid bodies](bodies.md) |
 | voxel, marching cubes, digging terrain, terrain deformation, caves in terrain, deformable terrain, destructible terrain, deform the terrain, block world, Minecraft, footprints in snow, tracks in the ground | A terrain is one height at each point and stands still. Add and remove level pieces while it runs with `LevelMut3d` | [Levels and character moves in 3D](levels3d.md) |
-| trees that sway, foliage, forest, woods, SpeedTree, vegetation painting, tree, trees, bush, shrub, plants | Grass and flowers on a `Soil`. A tree is a `Model` that stands still | [Hills with soils](worlds.md#let-grass-stand-on-it) |
+| trees that sway, foliage, forest, woodland, SpeedTree, vegetation painting, tree, trees, bush, shrub, plants | Grass and flowers on a `Soil`. A tree is a `Model` that stands still | [Hills with soils](worlds.md#let-grass-stand-on-it) |
 | rain, snow, falling rain, rain and snow, rain drops, snowfall, falling snow, lightning, thunder, hail, tornado, blizzard, sandstorm, dust storm | `Weather::storm()` brings clouds, wind and a number for the rain, which nothing draws. Throw drops with `Draw3d::emit` | [Weather, lakes and rivers](outdoors.md#choose-the-weather) |
 | ocean, sea, ocean waves, breaking waves, beach, waterfall, underwater, underwater view, wet ground, puddles, wave, waves, water waves, surf, splash, wet asphalt, wet street | Lakes and rivers with `Water::lake` and `Water::river` | [Weather, lakes and rivers](outdoors.md#pour-a-lake) |
 | changing water level, flood, tide, fluid simulation, liquid, pouring liquid, lava, rising water, moving water level, water level that rises, sinking | A lake's brim stands still. Pour another by loading the level again | [Weather, lakes and rivers](outdoors.md) |
@@ -15467,7 +15578,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 |---|---|---|
 | matchmaking, ranked, skill rating, server browser, lobby list, public lobby, LAN discovery, find games nearby | Friends join by an invite code, a link or a ticket | [Invite friends to a match](invites.md) |
 | servers hosted for you, game server hosting, cloud hosting, relay as a service | `thrum export --server` makes a host for a machine of yours | [Ship a game and host its matches](ship.md#host-matches-for-your-players) |
-| host migration, spectator, massively multiplayer, MMO, persistent world, battle royale, eight players, sixteen players, more than four players, large match, hundred players, 100 players, 16 players, 32 players, 64 players, twelve players | A match holds four, lasts as long as its host, and everybody in it plays | [Play the same game alone or together](multiplayer.md) |
+| host migration, spectator, massively multiplayer, MMO, persistent world, battle royale, more than sixteen players, large match, hundred players, 100 players, 32 players, 64 players | A match holds sixteen, lasts as long as its host, and everybody in it plays | [Play the same game alone or together](multiplayer.md) |
 | voice chat, VoIP | Nothing | [Invite friends to a match](invites.md) |
 | Steam, Steamworks, achievements, trophies, Game Center, leaderboard, high score table online, cloud save, friends list, rich presence, login, user account, player account, Discord, Twitch, push notification | Progress in a `Slot` on the player's own machine | [Save progress and replays](saves.md) |
 | in-app purchase, microtransaction, advert, ads, analytics, telemetry | Nothing | [Ship a game and host its matches](ship.md) |
@@ -15477,6 +15588,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | database, SQL, SQLite, write a file, read a file from disk, file system, file picker, clipboard, copy and paste | A `Slot` keeps what `#[derive(Save)]` names | [Save progress and replays](saves.md) |
 | date and time, wall clock, daily reward | Rules know the game's own ticks and nothing of the day | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | anti cheat, cheat detection, ban a player, kick a player, moderation, report a player | The host runs the rules, so a player sends only what they press | [Play the same game alone or together](multiplayer.md) |
+| hidden information kept from a client, server-side secrets, wallhack protection, interest management | Each machine holds the whole world, and your picture leaves out what a player may not see | [Play the same game alone or together](multiplayer.md#what-every-guest-can-see) |
 | mods, mod support, user scripts, Steam Workshop, DLC, patching, asset bundle | An export is one sealed game | [Ship a game and host its matches](ship.md) |
 
 ## Machines and stores
@@ -15605,7 +15717,6 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase, or `during` or `unpredicted` stands before the control line it is for. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`, after `control`. |
 | T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
-| T0241 | A control function reads something a match cannot predict, its character's `Body2d` or `Body3d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
 | T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |
 | T0244 | A `#[bind(..)]` names an input source that doesn't exist, or one that fills another kind of action, such as `Keys::WASD` on a `Button`. | Use the name the error suggests, or one from [the table](input.md) that fills the field's type. |
@@ -22475,7 +22586,7 @@ assert_eq!(game.events::<Scored>(), [Scored(3)]);
 ## `thrum::Events`
 
 ```rust
-pub struct Events<'t, E: Event>(_, _);
+pub struct Events<'t, E: Event>(_, _, _);
 ```
 
 Events sent by rules that finished earlier in this tick.
@@ -22499,6 +22610,24 @@ Traverse events in send order.
 use thrum::{Event, Events};
 #[derive(Event)] struct Scored;
 fn count(events: Events<Scored>) -> usize { events.read().len() }
+```
+
+### `Events::confirmed`
+
+```rust
+pub fn confirmed(&self) -> Iter<'_, E>
+```
+
+The events that the host of a match has confirmed since the last picture, for what cannot be taken back
+once it is shown: a goal's fanfare, a kill on the board.
+
+A guest's world is played ahead of the host. [`read`](Self::read) gives an event as soon as it happens there,
+which is what a shot or a bounce should sound by. This gives each one later, by the time a message takes
+there and back, and gives none that did not happen. Everywhere else, in a rule too, the two are the same.
+```rust
+use thrum::{Event, Events};
+#[derive(Event)] struct Goal;
+fn cheers(goals: Events<Goal>) -> usize { goals.confirmed().len() }
 ```
 
 ### `Events::missed`
@@ -26970,6 +27099,33 @@ use thrum::prelude::*;
 let _link = Link::default().with_profile(Best(3));
 ```
 
+### `Link::shaken`
+
+```rust
+pub fn shaken(self, by: Seconds) -> Self
+```
+
+Let each message take up to this much more or less time, so that they come unevenly and out of order.
+It can be no more than the delay.
+
+```rust
+use thrum::prelude::*;
+let link = Link::delayed(seconds(0.05)).shaken(seconds(0.03));
+```
+
+### `Link::losing`
+
+```rust
+pub fn losing(self, share: impl Into<Num>) -> Self
+```
+
+Lose this share of all datagrams: 0.05 is one in twenty.
+
+```rust
+use thrum::prelude::*;
+let link = Link::delayed(seconds(0.05)).losing(0.05);
+```
+
 ## `thrum::List`
 
 ```rust
@@ -29647,7 +29803,7 @@ Implements `Clone`, `Debug`.
 pub fn players(players: RangeInclusive<usize>) -> Self
 ```
 
-Declare the range of players for a match, between one and four.
+Declare the range of players for a match, between one and sixteen.
 
 ```rust
 let _two_players = thrum::Multiplayer::players(2..=2);
@@ -32875,7 +33031,9 @@ scene.players().control(|| {}).during(Stage::Playing);
 pub fn unpredicted(self) -> Self
 ```
 
-Show the confirmed pose in a match without predicting this control line.
+Keep this line's character from being run ahead of the host alone, in a match whose world is too large to
+be played ahead whole. It is shown there where the host has confirmed it. In any other match everything is
+played ahead, and this changes nothing.
 
 The line still runs in its written order on every copy of the world.
 
@@ -34688,7 +34846,7 @@ fn show(mut request: Request) { request.scene(Results); }
 ## `thrum::Res`
 
 ```rust
-pub struct Res<'t, T: Data>(_);
+pub struct Res<'t, T: Data>(_, _);
 ```
 
 Read a game resource, a scene resource, or the current scene's value.
@@ -34699,6 +34857,24 @@ fn score(score: Res<Score>) -> u32 { score.0 }
 ```
 
 Implements `Deref`.
+
+### `Res::confirmed`
+
+```rust
+pub fn confirmed(&self) -> &T
+```
+
+The value as the host of a match last confirmed it, for a picture that must never take anything back,
+such as the score on the board. A guest's world is played ahead of the host, and a goal in it can still turn
+out to be a miss. Everywhere else, in a rule too, this is the value itself.
+
+```rust
+use thrum::{Res, Resource, Ui};
+#[derive(Resource)] struct Score(u32);
+fn board(mut ui: Ui<'_>, score: Res<'_, Score>) {
+    ui.top_center(|ui| ui.text(format!("{}", score.confirmed().0)));
+}
+```
 
 ## `thrum::ResMut`
 
@@ -41918,6 +42094,21 @@ use thrum::prelude::*;
 #[derive(Save)] struct Best(u32);
 fn game() -> Game { Game::new("Room").scene(|_: &mut Scene| {}) }
 let _setup = TestMatch::setup(game).with_profile(Best(2));
+```
+
+### `TestMatchSetup::tick_cost`
+
+```rust
+pub fn tick_cost(self, cost: Seconds) -> Self
+```
+
+Say what a tick of this world costs each guest's machine, by which its match chooses what is played ahead.
+Without this it costs nothing, and all of the world is.
+
+```rust
+use thrum::prelude::*;
+fn game() -> Game { Game::new("Crowd").scene(|_: &mut Scene| {}) }
+let _setup = TestMatch::setup(game).tick_cost(seconds(0.005));
 ```
 
 ### `TestMatchSetup::start_match`

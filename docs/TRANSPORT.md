@@ -48,7 +48,7 @@ The ticket is the host's address and the hash of its certificate, as the text `t
 who has it can connect, so treat it as a key to the match. A host cannot tell which of a machine's addresses its players
 reach, so one bound to `0.0.0.0` names just that, which nobody can dial. Bind the address they reach. If it is not this
 machine's own, such as a router's, put it in the ticket with `Ticket::readdress`. A ticket ends with its host, and a host
-must restart within 13 days. A host takes four links at once by default (`Profile::links`), connections still starting
+must restart within 13 days. A host takes thirty-two links at once by default (`Profile::links`), connections still starting
 included. `host.counters()` counts what it turned away.
 
 ## Connect

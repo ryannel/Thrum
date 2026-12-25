@@ -12,8 +12,8 @@ use std::{
 
 use thrum_core::{profile::Number, sim::Executor};
 use thrum_nav::{
-    Ground, MadeTile, NavAgent, NavGate, NavLevel, NavSolid, NavTile, PolyRef, TileBuilder, TileId,
-    Tree,
+    Ground, MadeTile, NavAgent, NavGate, NavLevel, NavSolid, NavTile, PolyRef, Spot, TileBuilder,
+    TileId, Tree,
 };
 use thrum_sim3d::Vector3;
 
@@ -530,6 +530,7 @@ impl WalkersGround3d {
         Some(Rooms {
             joined: &derived.ground,
             parted: derived.walled.get(shut)?,
+            shut: shut.clone(),
         })
     }
 
@@ -752,6 +753,19 @@ impl WalkersGround3d {
         let goal = ground.toward(point(goal), |run| Some(run) == island)?;
         let tree = derived.trees.get(&(barred.clone(), goal.poly))?;
         tree.corners(ground, from, goal.at)
+    }
+
+    /// The way from a spot to a goal as it would be if every door stood open, where there is one then.
+    pub(super) fn way_if_open(&self, sort: usize, from: Spot, goal: Vec3) -> Option<Vec<Vector3>> {
+        let ground = self.ground(sort);
+        let to = ground.toward(point(goal), |_| true)?;
+        let near = from_point(to.at).distance(goal) <= 2;
+        if !near || ground.island(to.poly) != ground.island(from.poly) {
+            return None;
+        }
+        let mut tree = Tree::new(ground, to.poly);
+        while !tree.has(from.poly) && tree.grow(ground) {}
+        tree.corners(ground, from, to.at)
     }
 
     fn derived(&self, sort: usize) -> &Derived {
@@ -1248,20 +1262,26 @@ pub(super) struct Ask {
 pub(super) struct Rooms<'a> {
     joined: &'a Ground,
     parted: &'a Ground,
+    shut: Barred,
 }
 
 impl Rooms<'_> {
-    /// Whether only shut doors lead from one place to another.
+    /// Whether only shut doors lead from one place to another. A doorway is part of the rooms on both of
+    /// its sides, so what is done to a leaf is heard in either.
     pub(super) fn part(&self, one: Vec3, other: Vec3) -> bool {
-        let same = |ground: &Ground| {
-            let [one, other] = [one, other].map(|at| {
-                let near = [num(1.0).0, num(2.5).0];
-                let spot = ground.nearest(point(at), near, |_| true)?;
-                ground.island(spot.poly)
-            });
-            one.zip(other).map(|(one, other)| one == other)
+        let spot = |at| {
+            let near = [num(1.0).0, num(2.5).0];
+            self.joined.nearest(point(at), near, |_| true)
         };
-        same(self.joined) == Some(true) && same(self.parted) == Some(false)
+        let Some((one, other)) = spot(one).zip(spot(other)) else {
+            return false;
+        };
+        if self.joined.island(one.poly) != self.joined.island(other.poly) {
+            return false;
+        }
+        let rooms = |spot: Spot| self.parted.islands_at(self.joined, spot.poly, &self.shut);
+        let others = rooms(other);
+        !rooms(one).iter().any(|room| others.contains(room))
     }
 }
 

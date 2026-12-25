@@ -1,7 +1,7 @@
 use wgpu::naga;
 
 use super::*;
-use crate::{abi::TextureClasses, shaders::Shader, shaders::light_variants};
+use crate::{abi::TextureClasses, shaders::light_variants};
 
 fn laid(pattern: Pattern) -> Laid {
     Laid {

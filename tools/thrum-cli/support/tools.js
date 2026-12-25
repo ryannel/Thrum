@@ -756,6 +756,7 @@ function renderNetwork(message) {
     $("net-rtt").textContent = `${metrics.rtt_ms.toFixed(1)} ms`;
     $("net-loss-rate").textContent = `${(metrics.loss_rate * 100).toFixed(1)}%`;
     $("net-ticks-ahead").textContent = String(metrics.ticks_ahead);
+    $("net-ahead").textContent = message.result.ahead?.why ?? "";
     $("net-corrections").textContent = String(metrics.corrections);
 
     const last = networkHistory.at(-1);

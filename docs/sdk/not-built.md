@@ -107,7 +107,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 |---|---|---|
 | matchmaking, ranked, skill rating, server browser, lobby list, public lobby, LAN discovery, find games nearby | Friends join by an invite code, a link or a ticket | [Invite friends to a match](invites.md) |
 | servers hosted for you, game server hosting, cloud hosting, relay as a service | `thrum export --server` makes a host for a machine of yours | [Ship a game and host its matches](ship.md#host-matches-for-your-players) |
-| host migration, spectator, massively multiplayer, MMO, persistent world, battle royale, eight players, sixteen players, more than four players, large match, hundred players, 100 players, 16 players, 32 players, 64 players, twelve players | A match holds four, lasts as long as its host, and everybody in it plays | [Play the same game alone or together](multiplayer.md) |
+| host migration, spectator, massively multiplayer, MMO, persistent world, battle royale, more than sixteen players, large match, hundred players, 100 players, 32 players, 64 players | A match holds sixteen, lasts as long as its host, and everybody in it plays | [Play the same game alone or together](multiplayer.md) |
 | voice chat, VoIP | Nothing | [Invite friends to a match](invites.md) |
 | Steam, Steamworks, achievements, trophies, Game Center, leaderboard, high score table online, cloud save, friends list, rich presence, login, user account, player account, Discord, Twitch, push notification | Progress in a `Slot` on the player's own machine | [Save progress and replays](saves.md) |
 | in-app purchase, microtransaction, advert, ads, analytics, telemetry | Nothing | [Ship a game and host its matches](ship.md) |
@@ -117,6 +117,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | database, SQL, SQLite, write a file, read a file from disk, file system, file picker, clipboard, copy and paste | A `Slot` keeps what `#[derive(Save)]` names | [Save progress and replays](saves.md) |
 | date and time, wall clock, daily reward | Rules know the game's own ticks and nothing of the day | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | anti cheat, cheat detection, ban a player, kick a player, moderation, report a player | The host runs the rules, so a player sends only what they press | [Play the same game alone or together](multiplayer.md) |
+| hidden information kept from a client, server-side secrets, wallhack protection, interest management | Each machine holds the whole world, and your picture leaves out what a player may not see | [Play the same game alone or together](multiplayer.md#what-every-guest-can-see) |
 | mods, mod support, user scripts, Steam Workshop, DLC, patching, asset bundle | An export is one sealed game | [Ship a game and host its matches](ship.md) |
 
 ## Machines and stores

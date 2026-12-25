@@ -20,10 +20,10 @@ use thrum_core::{
     sim::{ControlBinding, InputFrame, RuleSetIdentity},
 };
 
-/// Number of player slots in the first match profile.
-pub const SLOTS: usize = 4;
+/// Number of player slots.
+pub const SLOTS: usize = 16;
 /// Application protocol negotiated inside the stable transport envelope.
-pub const PROTOCOL: u16 = 4;
+pub const PROTOCOL: u16 = 5;
 
 /// Bounds and pacing sent by the authority in its welcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,7 +107,7 @@ impl Settings {
             repairs: 3,
             steady: ticks(60_000),
             command_cap: 256,
-            link_cap: 16,
+            link_cap: 32,
             digest_history: 128,
         }
     }
@@ -145,7 +145,7 @@ impl Settings {
             && self.repairs > 0
             && self.steady > 0
             && (1..=1024).contains(&self.command_cap)
-            && (SLOTS..=32).contains(&usize::from(self.link_cap))
+            && (1..=32).contains(&self.link_cap)
             && (1..=512).contains(&self.digest_history)
     }
 }
@@ -175,22 +175,22 @@ impl PlayerToken {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RosterEvents {
     /// A new player enters the match.
-    pub joined: u8,
+    pub joined: u16,
     /// A player's link was lost and its controls become neutral.
-    pub away: u8,
+    pub away: u16,
     /// The same player returns to its slot.
-    pub back: u8,
+    pub back: u16,
     /// A slot's character leaves the match.
-    pub left: u8,
+    pub left: u16,
 }
 
 /// Current committed or baseline roster, by slot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Roster {
     /// Slots with a character in the world.
-    pub occupied: u8,
+    pub occupied: u16,
     /// Occupied slots whose players are away.
-    pub away: u8,
+    pub away: u16,
 }
 
 impl Roster {
@@ -268,6 +268,20 @@ impl Close {
     }
 }
 
+/// What a client plays ahead of the host, and what it goes by.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlayedAhead {
+    /// All of the world, or only what its [`PredictedController`] runs.
+    pub world: bool,
+    /// Ticks from the last one the host confirmed to the one this player's newest input is for.
+    pub ticks: u64,
+    /// What one tick of this world costs here, in microseconds. `None` for one that cannot be taken back.
+    pub tick_cost: Option<f64>,
+    /// The most that a set may cost, in microseconds, that says something else than was guessed: its tick
+    /// and every guess after it.
+    pub allowance: f64,
+}
+
 /// Rule-owned world. All ticks come through the same host and replica boundary.
 pub trait World {
     /// An action from the game's registered wire schema.
@@ -289,6 +303,40 @@ pub trait World {
         frames: &[InputFrame<Self::Action>; SLOTS],
         events: RosterEvents,
     ) -> Result<(), Self::Error>;
+    /// What stepping one tick costs this machine, in microseconds, for a world that can take its last ticks
+    /// back. A client plays such a world ahead of the host while that is cheap. `None` for any other.
+    fn step_cost(&self) -> Option<f64> {
+        None
+    }
+    /// Step once on a guess of what the host will admit. The same frames must give the same world as
+    /// [`step`](Self::step) gives, and what a rule asks of the machine must wait: the tick is taken back,
+    /// or [kept](Self::keep).
+    ///
+    /// # Errors
+    /// The world refused the candidate without committing it.
+    fn guess(&mut self, frames: &[InputFrame<Self::Action>; SLOTS]) -> Result<(), Self::Error> {
+        self.step(frames, RosterEvents::default())
+    }
+    /// Whether a player who goes on as they were does this again at every tick: the state of a hand, and not
+    /// something done once. A frame that repeats the last such action must step the world as one with no action does.
+    fn goes_on(_action: &Self::Action) -> bool {
+        false
+    }
+    /// Take back the latest ticks, every one a guess.
+    ///
+    /// # Errors
+    /// The world cannot go back that far, and stands where it did.
+    ///
+    /// # Panics
+    /// Never for a world with no [`step_cost`](Self::step_cost), which is not asked to.
+    fn take_back(&mut self, ticks: u64) -> Result<(), Self::Error> {
+        unreachable!("a world with a step cost takes back its {ticks} guesses")
+    }
+    /// The host admitted just what the oldest guess was made from. Return true to count it as committed, or
+    /// false to have it taken back and stepped.
+    fn keep(&mut self, _tick: u64) -> bool {
+        false
+    }
     /// Current world digest.
     fn digest(&self) -> u64;
     /// Sample the digest and optional partials together at this endpoint.

@@ -1,7 +1,7 @@
 # Sessions
 
-This is how up to four players on different machines share one running game. `crates/thrum-network` owns the match: who
-is in it, whose input counts for which tick, how a newcomer gets the world, and what happens when a copy goes wrong.
+This is how up to sixteen players on different machines share one running game. `crates/thrum-network` owns the match:
+who is in it, whose input counts for which tick, how a newcomer gets the world, and what happens when a copy goes wrong.
 [The session guide](../../SESSION.md) teaches the API. [TRANSPORT](../TRANSPORT/DESIGN.md) moves the bytes,
 [GAME-SDK](../GAME-SDK/DESIGN.md#matches-and-prediction) puts a game's world in a session, and C13 in
 [CONTRACTS](../../design/CONTRACTS.md) holds the rules other crates rely on. Read this before changing
@@ -9,7 +9,8 @@ is in it, whose input counts for which tick, how a newcomer gets the world, and 
 
 ## What a player gets
 
-Everyone sees the same enemies in the same places. Your own character answers at once. You can arrive late, or lose your
+Everyone sees the same enemies in the same places. What you do answers at once: all of it in a small world, and your own
+character in a crowd. You can arrive late, or lose your
 connection and come back to the same character. One slow or broken machine does not slow the others.
 
 It rests on one idea: **the host shares the input, not the world**. The rules give the same bytes on every device from
@@ -24,13 +25,14 @@ match sends each tick therefore does not grow with the size of the crowd. Only t
 | `src/session/host.rs` | `Host`: owns the one true world, admits input, commits ticks, sends sets and images |
 | `src/session/client.rs` | `Client`: a copy of the world that changes only by an image or by the next set |
 | `src/session/clock.rs` | `Lead`, how far ahead a client writes input, and `Clock`, the tick its picture shows |
-| `src/session/prediction.rs` | The player's own character, run ahead of the confirmed world |
+| `src/session/client/ahead.rs` | The whole world, played ahead of the host while a tick of it is cheap |
+| `src/session/prediction.rs` | The player's own character alone, run ahead of the confirmed world |
 | `src/session/wire.rs`, `envelope.rs`, `input_batch.rs` | The bytes, checked before anything uses them |
 | `src/future_input.rs` | Input staged for ticks that have not come yet |
 
 The words used here:
 
-- An **admitted set** is everything the host let into one tick: a frame for each of the four slots, plus joins and
+- An **admitted set** is everything the host let into one tick: a frame for each of the sixteen slots, plus joins and
   departures. A slot with no frame keeps its last axes and does nothing else.
 - A **slot** is a player's place in the world. The **roster** says which slots are occupied and which are away.
 - A **world image** is the whole committed world as bytes, and a **baseline** is an image sent to a client with the
@@ -54,7 +56,7 @@ in virtual time and it repeats exactly.
 1. Read each link: hellos, input, commands, reports and closes. Input is staged for the tick it names.
 2. For each slot take the frame due, add waiting commands until it holds eight actions, and step the world.
 3. If the tick is a multiple of the digest interval, take the digest.
-4. Encode the set once, keep it, and send each client one datagram with every set it has not acknowledged.
+4. Encode the set once, keep it, and send each client one datagram with the sets it has not acknowledged.
 
 A host that falls behind commits up to eight ticks in one call and drops none.
 
@@ -63,7 +65,8 @@ A host that falls behind commits up to eight ticks in one call and drops none.
 `Client::advance` reads the link, then writes this tick's input and sends it with its report, and only then steps its
 world. The order matters: catching up can take several ticks of work, and input written after it would be late. It steps
 the ticks its playout position has reached, checks the digest when a set carries one, and compares the predicted
-character with the confirmed one.
+character with the confirmed one. A client that plays the whole world ahead takes every set it has, mends what it
+guessed wrong and guesses on to the tick its picture needs.
 
 ### Joining, dropping and returning
 
@@ -90,7 +93,11 @@ seconds after the grace period, and the player reads why. Any other close is fin
 - **A set is sent only after its tick has committed.** So a set is also the receipt for the input in it, and there is no
   second confirmation message. The price is that every client also waits out the host's own step. If that step fails, no
   set goes out for that tick and the match ends.
-- **A committed tick is never changed,** on the host or on a client. Input that misses its tick is refused.
+- **A committed tick is never changed,** on the host or on a client. Input that misses its tick is refused. What a
+  client plays ahead is a guess and no commit, and nothing of it is saved or sent.
+- **An order takes effect after the tick its player saw.** The header of a command carries the tick that the player's
+  screen stood at, and the host commits it in a later one. A screen that is ahead of the host could otherwise answer a
+  question before it was put.
 - **The world holds slots and never connections.** Epochs, tokens and link ids stay in the session. Joining and leaving
   then cannot make two worlds differ.
 - **Everything a rule reads is in the world or in the rule set's identity.** A setting kept anywhere else lets a client
@@ -118,10 +125,26 @@ seconds after the grace period, and the player reads why. Any other close is fin
 
 ## The set stream
 
-Sets travel as datagrams, and each datagram repeats all the sets the client has not acknowledged. A lost packet is
-repaired by the next one, a tick later. The client's acknowledgement rides on every input datagram. When the sets no
-longer fit in 1,000 bytes, as after a stall or during a join, they go down the reliable lane until the client catches
-up. A client takes sets from both and ignores ones it has.
+Sets travel as datagrams, and each datagram repeats all the sets the client has not acknowledged while they are no more
+than 400 bytes. A lost packet is then repaired by the next one, a tick later. When they are more, as when sixteen
+players steer all the time, a datagram repeats the newest three, and a set whose acknowledgement is three ticks later
+than acknowledgements have been goes again by itself. The client's acknowledgement rides on every input datagram. When
+the sets no longer fit in 1,000 bytes, as after a stall or during a join, they go down the reliable lane until the
+client catches up. A client takes sets from both and ignores ones it has.
+
+A set says what changed. It names the slots whose frame came in one mask and those with something new in another, and
+holds axes, actions and orders for the second alone. So it is three bytes when nobody turns a stick, and a slot that
+holds still costs nothing. In a yard of cars at 60 ticks a second, where everybody turns twice a second, over 100 ms
+there and back that shakes and loses one packet in twenty, a guest sends 9 kB each second and gets this (25 December
+2026):
+
+| Players | A guest got while a set held every slot | A guest gets |
+|---|---|---|
+| 2 | 14.2 kB | 9.1 kB |
+| 4 | 21.4 kB | 12.0 kB |
+| 16 | could not play | 24.7 kB |
+
+With every stick moving in every tick it is 13, 19 and 26 kB (`tests/ahead.rs`).
 
 An ordered stream lost because one lost packet holds up every tick behind it. In a timing model at 100 ms round trip
 with 2% loss, a client could step a tick 76 ms after the host committed it with datagrams and 227 ms with a reliable
@@ -195,12 +218,39 @@ match for a player.
 A client reports what it holds and what it has stepped, because one that reads promptly and steps at half speed looks
 healthy from its acknowledgements alone. It is closed and not repaired: an image would not make it faster.
 
+## The world played ahead
+
+Without it, what a player does shows after a trip to the host, one back and the buffer: 230 to 370 ms at a 100 ms round
+trip. So a client steps the whole world ahead of the host, as far as its own input reaches, while its world says that
+this is cheap (`World::step_cost`). It is lockstep underneath: the world a client confirms is what it always was, bit
+for bit.
+
+- **What is guessed.** The player's own input is known. Every other player is guessed to go on as they were: the same
+  axes, and the same hand where the game says that an action is one (`World::goes_on`). Joins and departures are not
+  guessed.
+- **A right guess costs nothing.** A set that says what was guessed is kept (`World::keep`). For any other the world
+  goes back to the last confirmed tick (`World::take_back`), takes the sets it has and is guessed anew. Guessing only
+  the axes was tried, and since a held button is in every frame, every tick was then stepped ten times over.
+- **The bill decides.** It is what a tick costs times the ticks a wrong guess takes back. The client starts below a
+  quarter of a tick's time and stops when it has been above half of it for half a second. It then waits ten seconds, and
+  twice as long after each further stop, so a machine at the edge does not go to and fro. `Client::played_ahead` says
+  what was chosen and by what numbers. Limits of 15% and 30% were tried, and on a busy Mac a yard of two cars, whose
+  bill came to 4 to 7.5 ms, was not played ahead at all.
+- **How the picture keeps time.** There is no playout buffer to wait out. The picture is a tick behind the newest input
+  and follows it at up to a tenth over or under pace. Past 64 ticks with no word from the host it waits.
+- **How a wrong guess looks** is the game's part. The SDK's answer is in
+  [GAME-SDK](../GAME-SDK/DESIGN.md#matches-and-prediction).
+
+Two other answers were turned down. Rewinding the host to what a shooter saw, as shooters with a server do, makes one
+player right at another's cost, and needs a second rule for each kind of thing. Delaying the player's own input by a few
+ticks, as fighting games do, is felt in every match to make rare guesses rarer.
+
 <a id="11-the-predicted-controller"></a>
 
 ## The predicted controller
 
-The crowd and the other players are drawn at the confirmed tick. Your own character is drawn ahead of it, or it would
-answer a key about 150 ms late at a 100 ms round trip.
+In a crowd too dear to play ahead, the crowd and the other players are drawn at the confirmed tick. Your own character
+alone is drawn ahead of it.
 
 The game supplies `PredictedController`: an owned snapshot of everything its character's rule reads, one step function,
 and an exact comparison. The host's rule must call the same step function. The client keeps up to 64 ticks of input and
@@ -215,9 +265,8 @@ state and runs the later input again.
 - **A crowd that pushes the character corrects it on every tick it pushes.** Keep movement a function of the character
   and its input where the game allows.
 
-Rolling back the whole world was rejected. A client runs 9 or 10 ticks ahead at a 100 ms round trip, and one tick of
-10,000 bodies took 5.0 ms on the Mac and 5.6 ms in Chrome (M3 Max, 13 November 2026). One correction would cost about 50
-ms, and with analogue sticks most ticks need one.
+This is for a world like the 10,000 bodies of `examples/crowd-2d`, where one tick took 5.0 ms on the Mac and 5.6 ms in
+Chrome (M3 Max, 13 November 2026). One wrong guess would cost it about 50 ms.
 
 ## A driven world
 
@@ -251,11 +300,13 @@ joining, going away and leaving mean, and whether play pauses. The session's tic
 
 ## Known limits
 
-- **Four players.** Changing `SLOTS` is not enough: `wire.rs` and `client.rs` keep the roster in four bits, and the SDK
-  has its own `SEAT_COUNT` (`thrum/src/player.rs`).
+- **Sixteen players.** The masks in `wire.rs` and `session.rs` have sixteen bits, and the SDK has its own `SEAT_COUNT`
+  (`thrum/src/player.rs`). With everybody steering, a host sends sixteen players a little over 3 megabits a second.
 - **Every machine steps and holds the whole world,** so the slowest device a game supports sets the size of its crowd.
-- **The match ends with its host.** There is no host migration, spectating or whole-world rollback.
-- **A modified client can read the whole world.** It cannot change it: only the host admits input.
+- **The match ends with its host.** There is no host migration or spectating.
+- **A modified client can read the whole world,** another player's cards among it. It cannot change it: only the host
+  admits input. Keeping a secret would take a host that sends each client what that client may know, which is another
+  protocol: such a client cannot step the rules, so it would have to be sent state.
 - **An image is at most 4 MiB by default** and is written in one pass on the host's tick, once for everybody who joins on
   that tick.
 - **Every message has a 64-byte header,** close to half of an input datagram.

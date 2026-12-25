@@ -326,8 +326,15 @@ fn real_loopback_conditioner_raises_rtt_preserves_digests_and_reports_metrics() 
     assert!(metrics["loss_rate"].as_f64().is_some(), "{after}");
     assert!(metrics["ticks_ahead"].as_u64().unwrap() > 0, "{after}");
     assert!(metrics["corrections"].as_u64().is_some(), "{after}");
+    let ahead = &after["result"]["ahead"];
+    assert_eq!(ahead["whole_world"], true, "{after}");
+    assert!(
+        ahead["why"].as_str().unwrap().contains("a tick costs"),
+        "{after}"
+    );
 
     // Confirmed digests remain equal on host and guest!
+    replica.settle();
     let guest_tick = replica.world().tick();
     assert_eq!(
         host_digests.get(&guest_tick),
