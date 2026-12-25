@@ -5,9 +5,10 @@ it stands and what it watches. The animal or person then walks, trots, stops, tu
 that stay where they land, on flat ground or a slope. Nobody writes code to choose or blend clips. The same code draws a
 herd of two thousand, where the distant ones cost the processor no pose at all.
 
-Only engine scenes use it so far. The public `thrum` crate has no skinned model yet, and [the roadmap](../ROADMAP.md)
-says when it will. General terms are in [the glossary](../GLOSSARY.md). Code paths are inside `crates/`. `animation/`
-stands for `thrum-animation/src/` and `skin/` for `thrum-asset-gpu/src/skin/`.
+Engine scenes use all of it. A game's `Figure` walks, jumps, lands, rides and climbs with it
+([people who walk](../../sdk/figures.md)), and [what else people will do](../next/people.md) is designed. General terms are in
+[the glossary](../GLOSSARY.md). Code paths are inside `crates/`. `animation/` stands for `thrum-animation/src/` and `skin/`
+for `thrum-asset-gpu/src/skin/`.
 
 ## The shape
 
