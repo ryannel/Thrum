@@ -10,7 +10,8 @@ A rule did nothing, a key was ignored, a picture came late or a corner is too da
 | What was held in a turn somebody played | [`trace_input` with `ticks`](#read-the-controls-for-a-turn) |
 | A character stands still | [`minds`](minds.md#see-what-they-think-and-test-it) |
 | The game is slow | [`picture` with `costs`](#read-what-a-frame-cost), [`profile`](#find-a-slow-rule-in-a-crowd) |
-| A place looks wrong in 3D | [`pixel`](#ask-why-a-pixel-looks-as-it-does) |
+| Something in the picture is wrong, and you want its name and its line | [`pixel`](#ask-what-a-pixel-is) |
+| A place in 3D is too dark, too bright or the wrong colour | [`pixel` with `parts`](#ask-why-it-looks-as-it-does) |
 | A sound was not heard | [`status`](sound.md#find-out-why-a-sound-was-not-heard) |
 
 ## Trace a key press or touch
@@ -196,26 +197,82 @@ From a saved recording, `thrum trace run.thrum-rec --tick 40 --costs
 of it, and `trace_input` takes `costs: true` for the same report. A replay's
 picture serves no tick of its own, so its rules read as above.
 
-## Ask why a pixel looks as it does
+## Ask what a pixel is
 
-In a 3D game started with `target` of `offscreen`, pause and call `pixel` with
-the arguments `{"x": 480, "y": 400}`, in pixels of the last picture from its top
-left. `says` answers in a sentence. Beside it are the numbers:
+Take a `picture`, find the thing you mean in it, and call `pixel` with the
+place, in pixels of that picture from its top left: `{"x": 480, "y": 400}`. The
+answer names what was drawn there, in 2D and in 3D:
+
+```json
+{"pixel": [480, 400], "extent": [960, 540], "identity": {
+  "says": "model crates/barrel, made at src/rules.rs:41, in front of ground arena of thrum/grass.",
+  "things": [
+    {"kind": "model", "entity": "3f…", "prefab": "crates::BARREL", "asset": "crates/barrel",
+     "file": "assets/crates/barrel.glb", "part": 1, "mesh": "Lid", "material": "Iron",
+     "made": {"file": "src/rules.rs", "line": 41}, "covers": 0.5, "shows": 0.5, "box": [451, 366, 512, 455]},
+    {"kind": "ground", "scene": "arena", "soil": "thrum/grass", "covers": 1.0, "shows": 0.5}],
+  "at": [1.2, 0.4, -3.1], "lit_by": [{"kind": "lamp", "prefab": "crates::LANTERN", "away": 2.6}],
+  "tick": 118}}
+```
+
+- `things` has the front one first, and goes on through what is see-through to
+  the first one that is solid. `covers` is how much a thing hides of what is
+  behind it, and `shows` how much of the pixel is its own.
+- `made` is the line of your own Rust that made it: the `spawn`, the `add` or
+  `place` in a level, the call on `Draw2d` or `Draw3d`, the call on `Ui`, or the
+  `scene.ground`. A thing that somebody added through `edit` has none.
+- `asset` is the name in `src/art.rs`, `file` the source it was cooked from, and
+  `mesh` and `material` what a model's file calls the part you hit.
+- `kind` is `model`, `shape`, `sprite`, `tile` with its `cell`, `wheel` of the car
+  it is under, `ground` with its `soil`, the `grass` that stands on one, `water` that a rule poured, `level`,
+  `particles`, `decal`, `line`, `trail`, `tracer`, `interface` with its `text`,
+  `background`, `sky`, or `scenery` with the `system` that draws it, such as the
+  clouds.
+- `on` is the entity that an effect or a decal was drawn on, and `part_of` the
+  parent of an entity. `box` is the frame of the thing on the picture.
+- `at` is the place in the world. `lit_by` has up to six lamps that reach it, the
+  strongest first: this is how to ask whose glow lies on a wall.
+
+The answer is about the picture as it is drawn when you ask. In a running game
+that is a few ticks later, and `ticks_after_picture` says how many. Pause before
+the picture to ask about exactly what you saw. What a shader moves, what is
+skinned, half dissolved or cut out by its texture is where the picture has it,
+because the pixel is drawn again to answer.
+
+`{"entity": "3f…", "show": true}` puts a frame with its name round an entity in
+the window, for the person at the screen. `show` with `x` and `y` marks what is
+there. `show` alone takes the mark away.
+
+### Ask what the person points at
+
+The person can [point at a thing in the running game](tools.md#point-at-a-thing-in-the-game).
+Call `pixel` with `{}` to read it: `chosen` is what they last clicked, with
+`ticks_ago`, and `under_pointer` what the pointer is over now. Both are answers
+like the one above, so "make this one taller" is one `pixel`, and then an `edit`
+of its `entity` or a change at its `made` line. `gone` says that the entity has
+been despawned since.
+
+### Ask about a moment that has passed
+
+`trace_input` with a `tick`, and an `x` and `y` in the replay's `width` and
+`height`, adds `pixel`: what was drawn there after that tick.
+
+### Ask why it looks as it does
+
+In a 3D game started with `target` of `offscreen`, pause and ask with `"parts": false`.
+Beside `identity`, the answer then has the numbers behind the colour, and a `says`
+of its own that puts them in a sentence:
 
 - `displayed`: the colour on the screen.
 - `light`: the scene's light at the pixel, in cd/m², before exposure.
 - `exposure`: how the picture turned that light into a colour.
 - `surface`: the depth of the nearest opaque surface, how far away it is and its
   `world` position. Sky has none, and water and glass in front are not in it.
-- `parts`: the pixel again with one part of the look left out at a time. `effect`
-  says whether the part `darkens`, `brightens` or does `nothing`, which is any
-  change of 2 percent or less. It is `uncertain` when the change is larger and
-  still too close to `drift`, how far the pixel moves with nothing left out. A
-  part the game does not draw has a `reason`.
-- `identity`: that the frame does not keep which object drew the pixel. Compare
-  `world` with your entities' positions to find it.
-
-Every part is drawn until it settles, which can take half a minute. Pass
-`"parts": false` for the rest at once.
+- `parts`, if you ask with `"parts": true` instead: the pixel again with one part
+  of the look left out at a time. `effect` says whether the part `darkens`,
+  `brightens` or does `nothing`, which is any change of 2 percent or less. It is
+  `uncertain` when the change is larger and still too close to `drift`, how far
+  the pixel moves with nothing left out. A part the game does not draw has a
+  `reason`. Every part is drawn until it settles, which can take half a minute.
 
 [Play the same game alone or together](multiplayer.md)

@@ -9,7 +9,7 @@
 
 use std::cell::RefCell;
 
-use crate::{Color, Rect, Seconds, Shape2d, Vec2, vec2};
+use crate::{Color, Rect, Seconds, Shape2d, Vec2, made::Made, vec2};
 
 use super::look::{Draw2d, Looks, opacity};
 
@@ -196,9 +196,11 @@ pub(crate) struct PendingShape {
     /// `None` lasts only the picture it was drawn for.
     duration: Option<f32>,
     visible_since: Option<f32>,
+    made: Made,
 }
 
 impl PendingShape {
+    #[cfg_attr(feature = "dev", track_caller)]
     fn new(geometry: PendingGeometry, color: Color) -> Self {
         Self {
             geometry,
@@ -211,6 +213,7 @@ impl PendingShape {
             glow: 0.0,
             duration: None,
             visible_since: None,
+            made: Made::here(),
         }
     }
 
@@ -500,6 +503,8 @@ pub(crate) struct ScreenShapes {
     pending: Vec<PendingShape>,
     /// Shapes accepted for the current picture, with their settled row counts.
     pub(crate) settled: Vec<DrawnShape>,
+    /// Which line of the game drew each of them.
+    pub(crate) made: Vec<Made>,
     /// Shapes dropped in the current picture because of non-finite values.
     pub(crate) dropped_invalid: u32,
     /// Shapes dropped in the current picture because they exceeded the frame-row limit.
@@ -524,6 +529,7 @@ impl ScreenShapes {
             })
         });
         self.settled.clear();
+        self.made.clear();
         self.dropped_invalid = 0;
         self.dropped_limit = 0;
     }
@@ -532,6 +538,7 @@ impl ScreenShapes {
     /// that does not fit in the remaining frame-row capacity.
     pub(crate) fn settle(&mut self, view: ShapeView, remaining_rows: usize) {
         self.settled.clear();
+        self.made.clear();
         self.dropped_invalid = 0;
         self.dropped_limit = 0;
         let mut used = 0usize;
@@ -553,6 +560,7 @@ impl ScreenShapes {
             }
             used += rows as usize;
             self.settled.push(shape.to_drawn(rows));
+            self.made.push(shape.made);
             kept.push(shape);
         }
         self.pending = kept;
@@ -614,6 +622,7 @@ impl Draw2d<'_> {
     ///         .color(thrum::Color::rgba(0.0, 0.0, 0.0, 0.5));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn rect(&mut self, rect: Rect) -> ShapeDraw<'_> {
         let index = self
             .looks
@@ -635,6 +644,7 @@ impl Draw2d<'_> {
     ///         .color(thrum::Color::WHITE);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn line(&mut self, from: Vec2, to: Vec2) -> LineDraw<'_> {
         let index = self.looks.borrow_mut().shapes.push(PendingShape::new(
             PendingGeometry::Line { from, to },
@@ -655,6 +665,7 @@ impl Draw2d<'_> {
     ///     let _ = draw.polyline(&points).dashed(0.5, 0.25);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn polyline(&mut self, points: &[Vec2]) -> LineDraw<'_> {
         let index = self.looks.borrow_mut().shapes.push(PendingShape::new(
             PendingGeometry::Polyline(points.to_vec()),
@@ -673,6 +684,7 @@ impl Draw2d<'_> {
     ///     let _ = draw.circle(thrum::Vec2::ZERO, 1.5).color(thrum::Color::WHITE);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn circle(&mut self, at: Vec2, radius: f32) -> ShapeDraw<'_> {
         let index = self.looks.borrow_mut().shapes.push(PendingShape::new(
             PendingGeometry::Circle { at, radius },
@@ -692,6 +704,7 @@ impl Draw2d<'_> {
     ///     let _ = draw.ring(thrum::Vec2::ZERO, 2.0).width(0.1);
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn ring(&mut self, at: Vec2, radius: f32) -> RingDraw<'_> {
         let index = self.looks.borrow_mut().shapes.push(PendingShape::new(
             PendingGeometry::Ring { at, radius },
@@ -711,6 +724,7 @@ impl Draw2d<'_> {
     ///     let _ = draw.shape(thrum::Shape2d::triangle(1), thrum::vec2(0, 2));
     /// }
     /// ```
+    #[cfg_attr(feature = "dev", track_caller)]
     pub fn shape(&mut self, shape: Shape2d, at: Vec2) -> ShapeDraw<'_> {
         let color = shape.color;
         let index = self.looks.borrow_mut().shapes.push(PendingShape::new(

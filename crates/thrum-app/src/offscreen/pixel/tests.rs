@@ -1,3 +1,4 @@
+use serde_json::json;
 use thrum_render::runtime::{PicturePart, SubmittedExposure};
 
 use super::{ExplainedPixel, Part, Reading, scaled};
@@ -25,7 +26,7 @@ fn explained(parts: Vec<Part>) -> ExplainedPixel {
         whole: reading(101.0),
         again: Some(reading(100.0)),
         parts,
-        identity: "nobody wrote it down",
+        identity: json!({"known": false}),
     }
 }
 
@@ -75,7 +76,7 @@ fn a_shadowed_pixel_says_which_part_darkens_it() {
     );
     assert_eq!(report["displayed"]["hex"], "#1f28c8");
     assert_eq!(report["surface"]["opaque"], false);
-    assert_eq!(report["identity"]["reason"], "nobody wrote it down");
+    assert_eq!(report["identity"]["known"], false);
     assert_eq!(report["exposure"]["gain"], 0.125);
 }
 

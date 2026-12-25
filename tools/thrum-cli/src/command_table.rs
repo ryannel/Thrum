@@ -360,6 +360,9 @@ fn brief(schema: &mut Value) {
                 }
             }
             fields.remove("uniqueItems");
+            if fields.get("maximum").and_then(Value::as_u64) > Some(1000) {
+                fields.remove("maximum");
+            }
             if fields.contains_key("examples") {
                 fields.remove("items");
                 fields.remove("properties");

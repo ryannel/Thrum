@@ -17,8 +17,11 @@ Thrum's changes are kept beside the copy, one patch for each, so they can be rev
   3.2 s one after another take 0.5 s on an M3 Max. The workers have the priority of work that a person waits for. While
   the Mac built other things, a game with weather first started in 5 to 7 s with it and in 11 to 21 s without.
 
-wgpu-core carries [a patch of its own](../../vendor/wgpu-core-patches/0001-metal-cache-header.patch). wgpu, wgpu-types and
-Naga are as published.
+wgpu-core carries [a patch of its own](../../vendor/wgpu-core-patches/0001-metal-cache-header.patch). wgpu-types and Naga
+are as published.
+
+wgpu carries [one line](../../vendor/wgpu-patches/0001-web-occlusion-queries.patch): its web backend left out a render
+pass's `occlusion_query_set`, so Chrome refused every pass with such a query. Asking what drew a pixel uses them.
 
 raw-window-metal 1.1.0, which wgpu-hal draws a window through, is kept the same way for
 [one line](../../vendor/raw-window-metal-patches/0001-own-class-name.patch): its Objective-C class has a name of the

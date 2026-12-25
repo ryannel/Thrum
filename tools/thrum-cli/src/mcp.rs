@@ -44,6 +44,8 @@ const TRACE_SILENCE: Duration = Duration::from_secs(15);
 /// a program that is new to the computer compiles its shaders for that. Clouds and water took a minute
 /// beside other builds.
 const FIRST_ANSWER: Duration = Duration::from_secs(120);
+/// How long the light at a pixel may take: many pictures are drawn until it has settled.
+const SETTLED: Duration = Duration::from_secs(120);
 /// How long a started scene may take to answer: its first content draws before it does.
 const SCENE_START: Duration = Duration::from_secs(60);
 const WATCH_WAIT: Duration = Duration::from_secs(120);
@@ -692,6 +694,8 @@ impl<'a> Session<'a> {
             WATCH_WAIT
         } else if pending.len() == 1 && pending[0]["request"] == "trace_prepare" {
             self.environment.trace_silence.unwrap_or(TRACE_SILENCE)
+        } else if pending.iter().any(|request| request["parts"].is_boolean()) {
+            SETTLED
         } else {
             DEADLINE
         };

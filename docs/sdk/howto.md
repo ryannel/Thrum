@@ -116,6 +116,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
 | Let an agent press keys, buttons and a pad, and read the screen | `screen` in `thrum mcp` | [Look into a running game with an agent](agent.md#play-as-a-player-does) |
 | Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Ask what a thing in the picture is, and which line made it | `pixel` in `thrum mcp`, or **Point in the game** in `thrum tools` | [Find out why it did that](why.md#ask-what-a-pixel-is) |
 | Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Find out why it did that](why.md#trace-a-key-press-or-touch) |
 | Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Find out why it did that](why.md#trace-a-key-press-or-touch) |
 

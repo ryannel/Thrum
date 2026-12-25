@@ -9,11 +9,53 @@ fn cloud_ground_share() -> f32 {
     if !SHARED_LIGHT { return 1.0; }
     let clear = environment_light.sky_diffuse[3].w;
     if environment_light.sky_diffuse[2].w == 0.0 || clear <= 1e-8 { return cloud.look.z; }
-    let luma = vec3(0.2126, 0.7152, 0.0722);
-    let direct = dot(environment_directional.irradiance.rgb, luma)
+    let direct = dot(environment_directional.irradiance.rgb, REC709)
         * max(environment_directional.direction_to_light.y, 0.0);
-    let diffuse = dot(environment_light.horizontal_irradiance.rgb, luma);
+    let diffuse = dot(environment_light.horizontal_irradiance.rgb, REC709);
     return clamp((diffuse + direct * (1.0 - environment_light.sky_diffuse[4].w)) / clear, 0.0, 1.0);
+}
+
+// What is under the horizon behind everything a march finds: its own light, with the share of the sky
+// chart's in the fourth lane, and how far a view with this slope is into it and out of the haze that
+// lies on the horizon. Land takes its share of the daylight at once.
+struct CloudBelow {
+    light: vec4<f32>,
+    share: f32,
+}
+
+// A scene in an open sky has no land under it. Under its horizon is the air above it, clouds and all,
+// and further down the air that hangs under the clouds: the chart's own where they are few, and under
+// banks and decks the grey of the light that comes through. A floor of cloud has land's daylight.
+fn cloud_below(up: f32) -> CloudBelow {
+    if up >= 0.0 { return CloudBelow(vec4(0.0, 0.0, 0.0, 1.0), 0.0); }
+    let land = vec4(0.0, 0.0, 0.0, cloud_ground_share());
+    if !cloud_sky_is_open() { return CloudBelow(land, 1.0); }
+    if any(atmosphere.ground.rgb != vec3(0.0)) { return CloudBelow(land, smoothstep(0.0, FLOOR_HAZE, -up)); }
+    var closed = 0.0;
+    if environment_light.sky_diffuse[2].w != 0.0 {
+        closed = smoothstep(0.2, 0.6, environment_light.sky_diffuse[4].w);
+    }
+    // The reading is of the last picture. Its share of the light it was read in holds when the Sun has
+    // jumped since, and its light does not.
+    let was = environment_light.sky_diffuse[3].w;
+    let now = 2.0 * PI * dot(cloud_ambient[0].rgb, REC709)
+        + dot(environment_directional.irradiance.rgb, REC709) * max(environment_directional.direction_to_light.y, 0.0);
+    let changed = select(1.0, now / was, was > 1e-8);
+    let grey = UNDER_DECK * changed * environment_light.horizontal_irradiance.rgb * mix(1.0, 0.8, smoothstep(0.0, 0.7, -up));
+    return CloudBelow(vec4(grey * closed, 1.0 - closed), smoothstep(0.0, OPEN_HAZE, -up));
+}
+const REC709: vec3<f32> = vec3(0.2126, 0.7152, 0.0722);
+const FLOOR_HAZE: f32 = 0.09;
+const OPEN_HAZE: f32 = 0.2;
+// What the air under a closed deck shows of the light that the deck lets through.
+const UNDER_DECK: f32 = 0.54 / PI;
+
+fn cloud_sky_is_open() -> bool {
+    return SHARED_LIGHT && atmosphere.ground.w < 0.0;
+}
+
+fn cloud_below_seen(below: CloudBelow) -> vec4<f32> {
+    return mix(vec4(0.0, 0.0, 0.0, 1.0), below.light, below.share);
 }
 
 // The depths above and below a point of a deck that a view from outside it has come this far into.
@@ -55,7 +97,7 @@ fn cloud_deck_source(solar: vec3<f32>, phases: vec3<f32>, depths: vec2<f32>, gro
     }
     // Each hemisphere's value is half its radiance. The land out to the horizon is not all of the
     // game's one colour.
-    let land = mix(vec3(dot(cloud_ambient[1].rgb, vec3(0.2126, 0.7152, 0.0722))), cloud_ambient[1].rgb, 0.4);
+    let land = mix(vec3(dot(cloud_ambient[1].rgb, REC709)), cloud_ambient[1].rgb, 0.4);
     let sky = 2.0 * cloud_ambient[0].rgb * max(turned.y + 2.0 / 3.0 + up, 0.0) / span;
     let below = 2.0 * ground * land * max(turned.x + 2.0 / 3.0 - up, 0.0) / span;
     // Water takes a little of the red out of light that is scattered often.
@@ -118,7 +160,7 @@ fn cloud_air(world: vec3<f32>, uv: vec2<f32>) -> EnvironmentAerial {
     if !SHARED_LIGHT || environment_light.sky_diffuse[2].w == 0.0 { return environment_aerial(world, uv); }
     let cover = environment_light.sky_diffuse[4].w;
     var air = environment_aerial_to_cloud(world, uv, cover);
-    let under = 0.54 / PI * environment_light.horizontal_irradiance.rgb * (1.0 - air.transmission);
+    let under = UNDER_DECK * environment_light.horizontal_irradiance.rgb * (1.0 - air.transmission);
     air.scatter = mix(air.scatter, under, smoothstep(0.8, 1.0, cover));
     return air;
 }
@@ -135,12 +177,15 @@ fn cloud_far_banks(camera: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
 }
 
 // The world of a march is flat, and a round one brings its deck down to the horizon. A view just
-// above the horizon looks up enough to come through the deck before the march ends.
+// above the horizon looks up enough to come through the deck before the march ends. In an open sky a
+// view under the horizon looks where one at the horizon does, so that nothing marks the horizon.
 fn cloud_march_ray(ray: vec3<f32>, camera: vec3<f32>) -> vec3<f32> {
-    if !SHARED_LIGHT || ray.y < -0.002 || camera.y >= cloud.heights.x { return ray; }
+    if !SHARED_LIGHT || camera.y >= cloud.heights.x { return ray; }
+    let open = cloud_sky_is_open();
+    if ray.y < -0.002 && !open { return ray; }
     let middle = 0.5 * (cloud.heights.x + cloud.heights.y) - camera.y;
     let lowest = middle / (0.7 * cloud.heights.w) * smoothstep(0.5, 1.0, cloud.physical.z);
-    return vec3(ray.x, max(ray.y, lowest), ray.z);
+    return vec3(ray.x, max(ray.y, select(lowest, max(lowest, 0.0001), open)), ray.z);
 }
 
 // The clear sky is drawn brighter than it is, and a cloud in it as much so for its own brightness.

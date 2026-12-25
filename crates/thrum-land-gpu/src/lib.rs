@@ -34,6 +34,7 @@ use thrum_render::{
         SecondaryViewFrame, SecondaryViewSlot, ShadowBounds,
     },
     memory::{MemoryHeld, MemoryTally},
+    pick::{PickPass, Thing},
     runtime::{FrameError, RenderPipeline},
     timing::{ContributedPass, PassOwners},
 };
@@ -53,7 +54,9 @@ const PAINTED: usize = 4 * 272 * 272;
 /// The control over how many blades of grass a picture has, in hundredths of all there may be.
 const BLADES: &str = "grass";
 /// Who the ground's memory and time belong to.
-const OWNER: &str = "ground";
+pub const OWNER: &str = "ground";
+/// What a [pick](thrum_render::pick) calls the blades that stand on it.
+pub const GRASS: &str = "grass";
 
 /// The ground of a scene, drawn from pages.
 pub struct Ground {
@@ -575,13 +578,21 @@ impl SceneContribution for Ground {
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         // Grass first: what it hides of the ground is then never lit.
-        if let (Some(programs), Some(live)) = (&self.programs, &self.live)
-            && let Some(grass) = live.store.grass()
-        {
-            pass.set_bind_group(SHADED, &live.store.whole, &[]);
-            grass.draw(&programs.grass, pass);
-        }
+        self.draw_grass(pass);
         self.draw_seen(pass, |programs| Some(&programs.forward));
+    }
+
+    fn draw_picked(&self, picked: &mut PickPass<'_, '_>) {
+        if self
+            .live
+            .as_ref()
+            .is_some_and(|live| live.store.grass().is_some())
+        {
+            picked.thing(Thing::System(GRASS.into()), |pass| self.draw_grass(pass));
+        }
+        picked.thing(Thing::System(OWNER.into()), |pass| {
+            self.draw_seen(pass, |programs| Some(&programs.forward));
+        });
     }
 
     fn draw_ambient_receivers(&self, pass: &mut wgpu::RenderPass<'_>) {
@@ -653,6 +664,15 @@ impl SceneContribution for Ground {
 }
 
 impl Ground {
+    fn draw_grass(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if let (Some(programs), Some(live)) = (&self.programs, &self.live)
+            && let Some(grass) = live.store.grass()
+        {
+            pass.set_bind_group(SHADED, &live.store.whole, &[]);
+            grass.draw(&programs.grass, pass);
+        }
+    }
+
     fn install(
         &mut self,
         generation: u64,

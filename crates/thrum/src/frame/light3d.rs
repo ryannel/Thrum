@@ -13,7 +13,7 @@ use super::{
     model::Solid,
     standing::Stood,
 };
-use crate::{Angle, Entity, Model, Num, Transform3d, data::Stored};
+use crate::{Angle, Entity, Model, Num, Transform3d, data::Stored, made::Made};
 
 /// The size of a light on an entity that shows no model, in metres.
 const BARE_BULB: f32 = 0.1;
@@ -199,6 +199,8 @@ pub struct LightLook3d {
     pub(crate) surface: f32,
     /// The light and the entity's model are one thing.
     pub(crate) glow: bool,
+    /// The line that drew it, if no entity has it.
+    pub(crate) made: Made,
 }
 
 impl LightLook3d {
@@ -211,6 +213,7 @@ impl LightLook3d {
         let half = BARE_BULB / 2.0;
         Some(Self {
             entity: None,
+            made: Made::default(),
             at,
             color: light.color.unwrap_or(Color::WHITE),
             lumens,
@@ -405,6 +408,7 @@ fn shown(
         .unwrap_or(Color::WHITE);
     Some(LightLook3d {
         entity: Some(entity),
+        made: Made::default(),
         at,
         color,
         lumens: if out { 0.0 } else { lumens },

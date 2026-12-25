@@ -15,7 +15,7 @@ list of nested field names.
 | `picture` | `step?`, `show?`, `fresh?`, `starts?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64), and `physics` if it is shown |
 | `show` | `show` | An empty reply, and every picture from then on has those layers over it. `status` lists under `shows` what the game has |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](sdk/why.md#read-what-a-frame-cost) of one pictured submission. |
-| `pixel` | `x`, `y`, `parts?` | [Why the pixel looks as it does](sdk/why.md#ask-why-a-pixel-looks-as-it-does). A long answer sends `progress` messages first. |
+| `pixel` | `x?`, `y?`, `entity?`, `show?`, `parts?` | [What the pixel is](sdk/why.md#ask-what-a-pixel-is), or without a place what the person points at. `parts` adds [why it looks as it does](sdk/why.md#ask-why-it-looks-as-it-does). A long answer sends `progress` messages first. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
 | `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
 | `reload_engine_shaders` | — | On a Mac, reload the engine's own saved shader files. The reply gives `files` and `outcome`, or null when none changed. An error gives `place`: `file`, `line` and `column`. |
@@ -35,6 +35,7 @@ list of nested field names.
 | `watch_minds` | — | Acknowledgement. The game draws what everybody has in mind over its picture until this is stopped |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |
+| `watch_pointing` | — | Acknowledgement, and the pointer picks things until this watch is stopped. `pointed` events with `chosen` and `answer`, and `pointing` with `on` false when the person ends it |
 | `stop` | `subscription` | Acknowledgement of the retired watch |
 | `set_component` | `entity`, `name`, `field`, `value` | Acknowledgement at the admitting tick |
 | `set_resource` | `name`, `field`, `value` | Acknowledgement at the admitting tick |

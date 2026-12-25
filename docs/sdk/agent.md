@@ -66,7 +66,7 @@ Each tool describes its own arguments, and `docs` with `{"name":"tool:picture"}`
 | Look a model file over | `inspect`, with `picture` for a sheet of it |
 | Read the game's errors | `log` |
 | Play it a thousand times | [`playtest`](testing.md#play-it-a-thousand-times) |
-| Learn why | [`trace_input`](why.md#trace-a-key-press-or-touch) for a tick, [`pixel`](why.md#ask-why-a-pixel-looks-as-it-does) for a place in a 3D picture |
+| Learn why | [`trace_input`](why.md#trace-a-key-press-or-touch) for a tick, [`pixel`](why.md#ask-what-a-pixel-is) for what a place in the picture is, or what the person points at |
 
 Some answers worth knowing beforehand:
 

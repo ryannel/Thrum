@@ -54,8 +54,9 @@ class Mcp:
             return None
         with selectors.DefaultSelector() as ready:
             ready.register(self.process.stdout, selectors.EVENT_READ)
-            # These two compile.
-            end = time.monotonic() + (720 if params and params.get("name") in ("start", "check") else 45)
+            # The first two compile, and the third starts the game a second time.
+            allowed = {"start": 720, "check": 720, "trace_input": 150}
+            end = time.monotonic() + allowed.get((params or {}).get("name"), 45)
             while b"\n" not in self.buffer:
                 remaining = end - time.monotonic()
                 if remaining <= 0 or not ready.select(remaining):

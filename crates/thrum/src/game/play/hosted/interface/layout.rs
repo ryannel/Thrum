@@ -182,19 +182,19 @@ pub(super) struct Type {
 
 /// How large and in which face a text is set.
 #[derive(Clone, Copy)]
-struct Voice {
-    heading: bool,
-    pixels: u32,
+pub(super) struct Voice {
+    pub(super) heading: bool,
+    pub(super) pixels: u32,
 }
 
-struct Set {
+pub(super) struct Set {
     face: usize,
     pixels: u32,
     run: Arc<TextRun>,
 }
 
 impl Set {
-    fn size(&self) -> [f64; 2] {
+    pub(super) fn size(&self) -> [f64; 2] {
         self.run.size().map(f64::from)
     }
 }
@@ -247,7 +247,14 @@ impl Type {
         clippy::cast_sign_loss,
         reason = "a column's width is a small positive number of pixels"
     )]
-    fn set(&mut self, text: &str, voice: Voice, width: f64, align: Align, tabular: bool) -> Set {
+    pub(super) fn set(
+        &mut self,
+        text: &str,
+        voice: Voice,
+        width: f64,
+        align: Align,
+        tabular: bool,
+    ) -> Set {
         let face = self.face(text, voice.heading);
         let pixels = voice.pixels;
         let key = RunKey {
@@ -316,7 +323,7 @@ impl Type {
         self.set(text, voice, widest.ceil(), align, tabular)
     }
 
-    fn marks(&mut self, set: &Set, tint: [f32; 4], shade: bool) -> Marks {
+    pub(super) fn marks(&mut self, set: &Set, tint: [f32; 4], shade: bool) -> Marks {
         let light = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2] > 0.2;
         Marks {
             glyphs: self.atlas.marks(set.face, set.pixels, &set.run, None),
@@ -339,7 +346,7 @@ impl Type {
     }
 
     /// Drop the runs the last layout did not use.
-    fn forget_unused(&mut self) {
+    pub(super) fn forget_unused(&mut self) {
         self.runs.retain(|_, (used, _)| std::mem::take(used));
     }
 }
