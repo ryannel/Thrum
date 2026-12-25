@@ -207,6 +207,10 @@ fn two_labels_over_one_thing_have_a_button_each() {
 
 #[test]
 fn a_reader_finds_every_text_again_when_a_label_goes() {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "frame functions take their parameters by value"
+    )]
     fn names(mut ui: Ui<'_>, npcs: Query<'_, (Entity, &Npc)>, time: Frame) {
         for (npc, it) in &npcs {
             if it.0 > 0 || time.tick.number().0 == 0 {
