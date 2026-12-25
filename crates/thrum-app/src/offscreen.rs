@@ -343,9 +343,12 @@ impl<G: Game> Offscreen<G> {
         }
         self.finish_frames()?;
         let _transition = self.device.transition("offscreen resize");
-        self.host
-            .resize_surface(extent)
-            .map_err(OffscreenError::Frame)?;
+        let resized = self.host.resize_scene_surface(extent);
+        if !resized.map_err(OffscreenError::Frame)? {
+            return Err(OffscreenError::Frame(FrameError::InvalidState(
+                "a frame is still under way at the size before",
+            )));
+        }
         self.output = presenter_output(&self.device, extent, self.format);
         self.view = self
             .output

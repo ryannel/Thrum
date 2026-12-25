@@ -695,6 +695,28 @@ impl Transform3d {
         self
     }
 
+    /// Set a turn about the axis to the right, which tips the front up. A quarter lays a log along `z`.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// let log = Transform3d::ORIGIN.turned_x(Angle::degrees(90));
+    /// assert!(log.rotation.rotate(Vec3::UP).distance(Vec3::Z) < 0.001);
+    /// ```
+    pub fn turned_x(self, angle: Angle) -> Self {
+        self.rotated(Rot3::about(Vec3::X, angle))
+    }
+
+    /// Set a turn about the axis to the back, which tips the thing to its left. A quarter lays a log along `x`.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// let log = Transform3d::ORIGIN.turned_z(Angle::degrees(90));
+    /// assert!(log.rotation.rotate(Vec3::UP).distance(-Vec3::X) < 0.001);
+    /// ```
+    pub fn turned_z(self, angle: Angle) -> Self {
+        self.rotated(Rot3::about(Vec3::Z, angle))
+    }
+
     /// Set the orientation while building a transform.
     ///
     /// ```

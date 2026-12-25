@@ -45,9 +45,10 @@ works in both. In a 3D game it stands before the sky. A game that has a `Camera2
 ## Shapes and materials
 
 `Model::cuboid(width, height, depth)`, `Model::sphere(radius)`, `Model::capsule(radius, height)`,
-`Model::cylinder(radius, height)` and `Model::cone(radius, height)` are centred on their entity.
-`.standing()` puts the entity at the foot instead, so a post at a height of zero stands on the
-ground.
+`Model::cylinder(radius, height)`, `Model::cone(radius, height)` and `Model::ellipsoid(width, height, depth)`
+are centred on their entity. `.standing()` puts the entity at the foot instead, so a post at a height of zero
+stands on the ground. A quarter turn lays one down: `Transform3d::at(0, 0.1, 0).turned_z(Angle::degrees(90))`
+lays a cylinder along `x`, and `.turned_x(..)` along `z`.
 
 ```rust
 use thrum::prelude::*;

@@ -34,7 +34,8 @@ and how rules are ordered.
 
 A rule changes only what it names in its parameters. Data that belongs to one thing, such as a ship's
 fuel, is a component on that thing's entity. Data that belongs to the whole game or scene, such as the
-score, is a resource. Keeping all changing state in components and resources is what lets the SDK rewind,
+score, is a resource. Each derive brings `Clone`, `PartialEq` and `Debug`, and `Component` brings `Copy` too; a
+`Resource` or a [`Data`](errors.md) type says `Copy` itself, because it may hold a list. Keeping all changing state in components and resources is what lets the SDK rewind,
 replay and save a game.
 
 ```rust
