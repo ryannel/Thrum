@@ -78,6 +78,14 @@ pub(super) fn unpack(game: &Path, file: &str) -> Result<Value> {
     let frame: FrameRecord = serde_json::from_value(moment["frame"].clone())?;
     let rules = recording.__rules().to_owned();
     let (tick, digest) = recording.digests().next().ok_or("it holds no tick")?;
+    let last = recording.digests().last().map_or(tick, |(last, _)| last);
+    if !(tick..=last).contains(&frame.newer_tick) {
+        let moment = frame.newer_tick;
+        return Err(format!(
+            "it was sent for tick {moment} and holds ticks {tick} to {last}, so whatever made it went wrong. Have it sent again"
+        )
+        .into());
+    }
     let seconds = moment["seconds_on_screen"].as_f64().unwrap_or_default();
     let (recording_bytes, image) = recording.__receive(seconds)?;
     let pointed: Option<TakeEvent> = serde_json::from_value(moment["pointed"].clone())?;

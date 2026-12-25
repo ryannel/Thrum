@@ -322,9 +322,10 @@ impl TakeStore {
     /// Read a recording from a file outside the store, such as one that somebody sent.
     ///
     /// # Errors
-    /// Returns [`ReviewError::InvalidRecording`] if the file is missing or is no recording.
+    /// Returns [`ReviewError::InvalidData`] if the file is missing or is no recording.
     pub fn read_recording(path: &Path) -> Result<Recording, ReviewError> {
-        Recording::read(path).map_err(|err| ReviewError::InvalidRecording {
+        Recording::read(path).map_err(|err| ReviewError::InvalidData {
+            context: "this file is no play that can be read",
             message: err.to_string(),
         })
     }
