@@ -7956,7 +7956,7 @@ another is still running in the same game.
 
 | Finding | When it is told |
 | --- | --- |
-| panicked, refused, stuck, stopped | A rule broke, or a frame function as it drew the screen, with its words and its line. A tick that never ends and one that ends the whole program are found as well, and the search goes on without them. |
+| panicked, refused, stuck, stopped | A rule broke, or a frame function as it drew the screen, with its words and its line. The recording ends at the last tick that was whole, and whose picture was. A tick that never ends and one that ends the whole program are found as well, and the search goes on without them. |
 | does not repeat | The same input came to another world. A rule reads the clock, a file, or something kept outside the world. |
 | is nowhere | Something stands at a place that is no number, or a million units away. |
 | falls out of the world | The player fell under the level and went on falling. |
