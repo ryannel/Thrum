@@ -137,8 +137,8 @@ it, and when Rust itself changes.
 
 It all lives in `~/.thrum`, or in the folder that `THRUM_HOME` names. You can
 delete it when nothing is building. Thrum itself removes engines that no game has
-used for two weeks, and the oldest ones once the others add up to more than
-10 GiB. If you use a compiler cache such as `sccache`, through `RUSTC_WRAPPER` or
+used for two weeks, and says so. When the disk has less than 20 GiB free, those that
+no game has used for a day go too, the oldest first. If you use a compiler cache such as `sccache`, through `RUSTC_WRAPPER` or
 Cargo's configuration, the engine is compiled through it as well.
 
 ## Use Cargo as you always do
@@ -390,8 +390,8 @@ screen's clock for that long.
 
 An effect starts from an event. A rule sends `Swung` when the hero swings, and the frame function
 keeps when it started in a `Screen` value, which lives on the screen between pictures and starts as
-its `Default`. A frame function reads each event once, in the first picture after the tick that sent
-it. This sweep turns to one of eight headings and fades from opaque to see-through over half a
+its `Default`. A frame function reads each event once, in
+[the picture that shows its moment](rules.md#tell-later-rules-what-happened). This sweep turns to one of eight headings and fades from opaque to see-through over half a
 second; the ring goes under the hero and the mark over it:
 
 ```rust
@@ -975,8 +975,11 @@ fn add_points(scored: Events<'_, Scored>, mut score: ResMut<'_, Score>) {
 ```
 
 `Events` sees only what rules before it sent this tick, so the reader must come after the sender.
-A frame function can read the same events to show or play them. It reads each event once, in the
-first picture after the tick that sent it, so a picture between ticks reads none.
+A frame function can read the same events to show or play them, and it reads each event once. A picture
+stands between two ticks, on the way from one to the next, so what a tick did is told as the picture gets
+there: a blow sounds and sparks in the picture where the hammer lands. What a rule sends because of a button,
+a key or a command it read in that tick is told at once, in the first picture after it, so that a press is
+never answered late.
 
 ## See what nothing reads
 
@@ -1304,14 +1307,16 @@ The sources a binding can name:
 | --- | --- | --- |
 | `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button`, `Pull` | One key. |
 | `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button`, `Pull` | A mouse button. |
+| `Mouse::WHEEL_UP`, `Mouse::WHEEL_DOWN` | `Button` | One press for each notch of the wheel. |
 | `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
-| `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis` | Two keys as an axis; right and up are positive. |
+| `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis`, `Zoom` | Two keys as an axis; right and up are positive. |
 | `Pad::SOUTH`, `Pad::EAST`, `Pad::WEST`, `Pad::NORTH`, the shoulders, `Pad::START`, `Pad::SELECT`, `Pad::DPAD_UP` … `Pad::DPAD_RIGHT` | `Button`, `Pull` | A pad button, named by position. |
 | `Pad::LEFT_TRIGGER`, `Pad::RIGHT_TRIGGER` | `Pull`, `Axis` or `Button` | A trigger's travel, or a press past half its travel. |
 | `Pad::LEFT_STICK`, `Pad::RIGHT_STICK`, `Pad::DPAD` | `Stick` | A stick, or the D-pad as one. |
-| `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis` | One axis of a stick or the D-pad. |
+| `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis`, `Zoom` | One axis of a stick or the D-pad. |
 | `Mouse::look_x()`, `Touch::look_x()`, `Pad::RIGHT_STICK_X` | `Heading` | A turn. See [Aim with the mouse or a stick](#aim-with-the-mouse-or-a-stick). |
 | `Mouse::look()`, `Touch::look()`, `Pad::RIGHT_STICK`, `Pad::LEFT_STICK` | `Aim` | A turn and a lift. See [Look up, down and around](#look-up-down-and-around). |
+| `Mouse::wheel()`, `Touch::pinch()` | `Zoom` | How far in the player has gone. See [Zoom with a wheel, a trackpad or two fingers](#zoom-with-a-wheel-a-trackpad-or-two-fingers). |
 | `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
 
 `Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
@@ -1511,6 +1516,60 @@ Notice:
   each turns with the same mouse. A look in another context starts from its own zero.
 - Leave the look's stick out of a map's other actions. A `Stick` bound to it too compiles, and one push
   then moves both.
+
+## Zoom with a wheel, a trackpad or two fingers
+
+A `Zoom` is how many times larger the player wants things: 1 at the start, 2 for twice as large. The player's
+machine keeps it, as it keeps an `Aim`, and it stays where it was left.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(LocalActions)]
+struct View {
+    #[bind(Mouse::wheel(), Touch::pinch(), Keys::UP_DOWN, Pad::DPAD_Y)]
+    #[zoom(0.5..=4.0)]
+    zoom: Zoom,
+}
+
+fn zoom(view: MyInput<'_, View>, mut camera: Screen<'_, Camera2d>) {
+    camera.rig().zoom = view.zoom.times().f32();
+}
+
+fn map(scene: &mut Scene) {
+    scene.camera(Camera2d::fit_height(20.0));
+    scene.each_frame(zoom);
+}
+
+#[test]
+fn the_wheel_comes_nearer() -> Result {
+    let mut game = Game::new("Map").scene(map).test()?;
+    game.screen().wheel(3.0);
+    assert!(game.screen().zoom(View::ZOOM).times() > num(1.3));
+    game.screen().wheel(-100.0);
+    assert_eq!(game.screen().zoom(View::ZOOM).times(), num(0.5));
+    Ok(())
+}
+```
+
+Notice:
+
+- `Mouse::wheel()` is the wheel, two fingers moving over a trackpad and two fingers closing or opening on one.
+  Away from the player is nearer. Seven notches double the size, and a trackpad gets there by degrees.
+- `Touch::pinch()` is two fingers on a touch screen, where neither is on a button or the stick. As the second one
+  lands, a look or a drag of the first one stops, and it goes on when the second is lifted.
+- A pair of keys or an axis of the pad doubles it, or halves it, for each second it is held all the way.
+- `#[zoom(0.5..=4.0)]` stops it at both ends, and a wheel turned past an end comes back at once. Without the
+  attribute it goes from 0.25 to 4. The limits are written as numbers.
+- In 3D, divide the camera's distance by it: `Camera3d::looking_at(eye, target)` with an `eye` that is
+  `away / view.zoom.times().f32()` metres off. For a scope, divide the field of view.
+- A list or a menu under the pointer that is too tall for the picture scrolls first, and then the game's zoom
+  stays. In Chrome, a wheel that no list, zoom or button of the game reads scrolls the page around it.
+- Rules can read a `Zoom` too, from a map with `#[derive(Actions)]`: a scope that steadies the hand, say.
+  `game.steer(Walk::SCOPE, 2)` sets it in a test.
+- To change weapons with the wheel, bind two buttons to `Mouse::WHEEL_UP` and `Mouse::WHEEL_DOWN`. Each notch is
+  one press, and it is never held.
+- The player can't rebind a zoom in the pause menu.
 
 ## Keep menu keys on the screen
 
@@ -4302,7 +4361,7 @@ thrum view fox.glb --window
 thrum view fox.glb --web
 ```
 
-Drag to turn the model, and press W and S to come nearer and go back. The list at the left sets the hour of the day,
+Drag to turn the model. Turn the wheel, pinch the trackpad or hold W and S to come nearer and go back. The list at the left sets the hour of the day,
 lights a lamp, changes to plain clay, takes the person away and plays each clip at any speed. What was found
 is written at the lower right.
 
@@ -6067,8 +6126,8 @@ fn footsteps(runners: Query<(&Transform3d, &Runner)>, tick: Tick, mut noises: Re
 }
 ```
 
-It is heard within 12 m, and twice as far by one with `.hearing(2)`. Nobody hears a noise made where he stands, so a
-guard may shout. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
+It is heard within 12 m, and twice as far by one with `.hearing(2)`. That is everybody, so name whoever
+listens and makes a noise himself: `noises.make_by(guard, at.position, 6)` is one that this guard does not hear. A cry says more: it carries what the caller noticed. Name this rule beside `guard`, and one who sees a
 thief brings the others within 30 m:
 
 ```rust
@@ -6352,7 +6411,8 @@ thrum run --scene Results
 thrum run --web --scene 'Results(points: 12)'
 ```
 
-A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has. A
+A field the value leaves out is what the scene's own `Default` says. A scene without one takes the default of
+the field's type, if it has one. The tool refuses a name no scene has. A
 scene named without the values it needs is refused with its fields, their types and an example you can
 copy:
 
@@ -8588,7 +8648,7 @@ lasts until a frame function sets it again, and the scene's colour comes back wh
 again.
 
 A flash of lightning starts from an event a rule sends. A frame function reads each event once, in the
-first picture after the tick that sent it, even when several ticks pass before that picture. One
+[picture that shows its moment](rules.md#tell-later-rules-what-happened), even when several ticks pass before it. One
 picture is far too short to see, so the frame function keeps when the strike began in a `Screen`
 value, which lives on this screen between pictures, and sets the colour every picture for as long as
 the flash lasts: up to its height at once, then back down to the night over about a second. It keeps
@@ -10644,7 +10704,7 @@ With a game running, start with `catalog`. It returns the game's own names:
 | `scenes` | Each scene with its phases and the fields that enter it. `scene` beside them is the running one. |
 | `prefabs`, `components` | Each name with how many live entities have it. A component has the type of each field. A prefab with `spawnable` false needs values that only a rule supplies. |
 | `resources` | Each resource with its fields. `read_only` marks the ones an edit cannot change. |
-| `actions` | Each action map with its fields, whether each is a button, axis, stick or heading, the kinds of `edit` it takes and its bindings. |
+| `actions` | Each action map with its fields, whether each is a button, axis, stick, heading, aim or zoom, the kinds of `edit` it takes and its bindings. |
 | `settings` | Each key with its value, `min`, `max` and `step`. A `step` of 0 takes any value between them. |
 
 Call `catalog` with `{"section":"components","name":"Hero"}` to read one entry.
@@ -11461,13 +11521,14 @@ list of nested field names.
 `unassigned` without `name`. Input `edit` uses `kind` of `hold`,
 `release`, `press` or `steer`. Steering takes a numeric `x` and optional
 `y`. A steering value for a heading is in turns, and
-an aim takes its yaw as `x` and its pitch as `y`, both in turns. A timed hold or steer
+an aim takes its yaw as `x` and its pitch as `y`, both in turns. A zoom takes
+how many times larger things are drawn as `x`. A timed hold or steer
 lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
 has no duration. A paused edit does not consume any of those ticks.
 
 While the game is paused, a hold, press or steer without `ticks` is refused with
-an error that names `ticks`, and nothing of it is kept. A heading's steer is the
-exception: it turns the player at the next tick either way. An action whose map
+an error that names `ticks`, and nothing of it is kept. A steer of a
+heading, an aim or a zoom is the exception: it is taken at the next tick either way. An action whose map
 belongs to a context that is not open, such as play under a menu, is ignored as
 a key would be. Release a hold or steer that was ignored before you send it
 again.
@@ -13462,6 +13523,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Know that something came into a zone | A `.sensor()` collider on a fixed body, or `space.touching(zone)` | [Rigid bodies](bodies.md#bodies-in-3d) |
 | Make a car and drive it | `Car` beside a `Body3d`, and `car.drive(gas, brake, steer)` | [Drive a car](cars.md) |
 | Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
+| Zoom with the wheel, a trackpad or two fingers | A `Zoom` field in the action map | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
 | Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
 | Hang a door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
 | Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
@@ -13547,6 +13609,7 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | state machine, game state | Phases | [Write your first rule](rules.md#split-a-scene-into-phases) |
 | delta time, deltatime, frame time | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | quaternion, euler, rotation | `Angle`, `Turn` | [Numbers, time and space](numbers.md#turn-with-angle) |
+| mouse wheel, scroll wheel, mouse scroll delta, pinch, magnify gesture | `Zoom`, `Mouse::wheel()`, `Mouse::WHEEL_UP` | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
 | gamepad, controller, joystick | `Pad` | [Read the player's controls](input.md#support-game-pads) |
 | couch co-op, local multiplayer, drop-in, second controller | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
 | hud, canvas, widget, menu | `Ui` | [Show a game's interface](interface.md) |
@@ -14143,6 +14206,18 @@ each action.
 
 ```rust
 fn add<A: ::thrum::Actions>(sample: &mut A, controls: &A) { sample.combine_controls(controls); }
+```
+
+### `Actions::changed_by_a_press`
+
+```rust
+fn changed_by_a_press(&self) -> bool
+```
+
+Whether one of its buttons went down or up this tick.
+
+```rust
+fn pressed<A: ::thrum::Actions>(value: &A) -> bool { value.changed_by_a_press() }
 ```
 
 ## `thrum::Actions`
@@ -19829,6 +19904,9 @@ pub struct Events<'t, E: Event>(_, _);
 ```
 
 Events sent by rules that finished earlier in this tick.
+
+A frame function reads each one once, in the picture that shows the moment it tells of, and in the first
+one after the tick where a rule sent it because of a button or a command.
 ```rust
 use thrum::{Event, Events};
 #[derive(Event)] struct Scored;
@@ -21939,6 +22017,8 @@ pub enum Key {
     MouseLeft,
     MouseRight,
     MouseMiddle,
+    WheelUp,
+    WheelDown,
     F1,
     F2,
     F3,
@@ -26390,14 +26470,31 @@ Implements `Clone`, `Data`, `Debug`, `Default`, `PartialEq`, `Resource`, `Struct
 pub fn make(&mut self, place: Vec3, carries: impl Into<Num>)
 ```
 
-Make a noise that carries so many metres. Whoever stands where it is made does not hear it, as he
-makes it himself.
+Make a noise that carries so many metres. Everybody within them hears it. For the steps of one who
+listens himself, use [`make_by`](Self::make_by).
 ```rust
 use thrum::prelude::*;
 #[derive(Component)] struct Runs(bool);
 fn footsteps(walkers: Query<(&Transform3d, &Runs)>, tick: Tick, mut noises: ResMut<Noises3d>) {
     for (at, runs) in &walkers {
         if runs.0 && tick.every(seconds(0.3)) { noises.make(at.position, 12); }
+    }
+}
+```
+
+### `Noises3d::make_by`
+
+```rust
+pub fn make_by(&mut self, who: Entity, place: Vec3, carries: impl Into<Num>)
+```
+
+As [`make`](Self::make), for a noise that somebody makes himself and so does not hear.
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Guard;
+fn boots(guards: Query<(Entity, &Transform3d), With<Guard>>, tick: Tick, mut noises: ResMut<Noises3d>) {
+    for (guard, at) in &guards {
+        if tick.every(seconds(0.5)) { noises.make_by(guard, at.position, 6); }
     }
 }
 ```
@@ -37819,6 +37916,58 @@ game.screen().move_pointer(0.0, -100.0);
 assert!(game.screen().look(Walk::LOOK).direction().y > 0);
 ```
 
+### `TestScreen::wheel`
+
+```rust
+pub fn wheel(&mut self, notches: f32)
+```
+
+Turn the wheel of this screen's mouse by so many notches, away from the player for a positive number, or
+move two fingers over its trackpad as far.
+
+```rust
+use thrum::prelude::*;
+#[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+fn read(_: MyInput<'_, View>) {}
+let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+game.screen().wheel(3.0);
+assert!(game.screen().zoom(View::ZOOM).times() > num(1.3));
+```
+
+### `TestScreen::pinch`
+
+```rust
+pub fn pinch(&mut self, times: f32)
+```
+
+Move two fingers on this screen's trackpad apart to so many times as far, or together below 1. For the
+fingers on a touch screen, move two with [`Self::touch_move`].
+
+```rust
+use thrum::prelude::*;
+#[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+fn read(_: MyInput<'_, View>) {}
+let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+game.screen().pinch(0.5);
+assert_eq!(game.screen().zoom(View::ZOOM).times(), num(0.5));
+```
+
+### `TestScreen::zoom`
+
+```rust
+pub fn zoom<A: ScreenActions>(&self, action: Action<A, Zoom>) -> Zoom
+```
+
+Read how far in this screen's player has gone, ahead of the tick that will admit it.
+
+```rust
+use thrum::prelude::*;
+#[derive(LocalActions)] struct View { #[bind(Mouse::wheel())] zoom: Zoom }
+fn read(_: MyInput<'_, View>) {}
+let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.each_frame(read)).test().unwrap();
+assert_eq!(game.screen().zoom(View::ZOOM), Zoom::default());
+```
+
 ### `TestScreen::pointer_capture`
 
 ```rust
@@ -42028,6 +42177,58 @@ fn can_run(query: Query<(), Without<Exhausted>>) -> bool { !query.is_empty() }
 ```
 
 Implements `Filter`.
+
+## `thrum::Zoom`
+
+```rust
+pub struct Zoom(_);
+```
+
+How far in a player has gone, sampled by the player's machine: 1 at the start, 2 for everything twice as large.
+
+The wheel of a mouse, two fingers moving or closing on a trackpad, a pinch on a touch screen, or a key
+or a stick held over all change it, and it stays where it was left. It stops at the limits of the
+field's `#[zoom(..)]`, or at a quarter and at four times without one.
+
+```rust
+use thrum::prelude::*;
+#[derive(LocalActions)]
+struct View {
+    #[bind(Mouse::wheel(), Touch::pinch(), Pad::DPAD_Y)]
+    #[zoom(0.5..=4.0)]
+    zoom: Zoom,
+}
+fn zoom(view: MyInput<View>, mut camera: Screen<Camera2d>) {
+    camera.rig().zoom = view.zoom.times().f32();
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
+
+### `Zoom::times`
+
+```rust
+pub fn times(self) -> Num
+```
+
+How many times larger things are to be drawn.
+
+```rust
+assert_eq!(thrum::Zoom::default().times(), thrum::Num::ONE);
+```
+
+### `Zoom::of`
+
+```rust
+pub fn of(times: impl Into<Num>) -> Self
+```
+
+A zoom of so many times, as a test steers it or a bot's map holds it.
+
+```rust
+assert_eq!(thrum::Zoom::of(3).times(), 3);
+assert!(thrum::Zoom::of(-1).times() > 0);
+```
 
 ## `thrum::ids`
 
