@@ -341,25 +341,52 @@ impl Search<'_> {
         Ok(found)
     }
 
+    /// The last tick on the way to a picture that breaks whose own picture does not, so that a
+    /// recording up to there opens. Gives back how the picture broke this time.
+    fn last_whole_picture(&self, case: &mut Case, hangs: bool) -> Result<(u64, Option<Trouble>)> {
+        // The screen may have been wrong for long before a search drew it.
+        let walked = self.walk(case.way.clone(), None, true, !hangs)?;
+        if walked.trouble.is_some() {
+            let at = walked.looks.last().and_then(|look| look.at);
+            case.trouble.at = at.or(case.trouble.at);
+            return Ok((walked.ticks.saturating_sub(1), walked.trouble));
+        }
+        // Nobody comes back from drawing it. It was whole while the game stood elsewhere.
+        let idle = &self.crew.look().known.idle;
+        let mut states = walked.looks.iter().rev();
+        let mut states = states
+            .by_ref()
+            .map(|look| (look.reading.state(idle), look.tick));
+        let now = states.next().map(|(state, _)| state);
+        let whole = states.find(|(state, _)| Some(*state) != now);
+        let whole = whole.map_or(walked.ticks.saturating_sub(1), |(_, tick)| tick);
+        Ok((whole, None))
+    }
+
     fn finding(&self, name: &str, mut case: Case) -> Result<Finding> {
         let ends = [FailureKind::Stuck, FailureKind::Stopped].map(Fault::Broke);
         let hangs = ends.contains(&case.trouble.fault);
         let drawing = case.trouble.drawing;
         // Making the world is no tick, and it would hang again.
         let unmade = hangs && !drawing && case.way.ticks() == 0;
-        if hangs && !drawing {
+        let mut trouble = None;
+        if drawing {
+            let whole;
+            (whole, trouble) = self.last_whole_picture(&mut case, hangs)?;
+            case.way.hands = super::hands::cut(&case.way.hands, whole);
+        } else if hangs {
             // Nobody comes back from the last of these ticks.
             let ticks = case.way.ticks();
             case.way.hands = super::hands::cut(&case.way.hands, ticks.saturating_sub(1));
         }
         let last = case.way.ticks();
         let file = self.file(name);
-        let draws = drawing && !hangs;
-        let walked = if unmade {
+        let mut walked = if unmade {
             Walked::default()
         } else {
-            self.walk(case.way.clone(), Some(file.clone()), false, draws)?
+            self.walk(case.way.clone(), Some(file.clone()), false, false)?
         };
+        walked.trouble = walked.trouble.or(trouble);
         let broke = matches!(case.trouble.fault, Fault::Broke(_));
         let again = walked.trouble.as_ref().map(|trouble| gist(&trouble.what));
         let problem = match (&again, broke && !hangs) {

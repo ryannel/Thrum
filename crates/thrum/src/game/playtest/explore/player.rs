@@ -655,8 +655,8 @@ impl Player {
     }
 
     /// Play a way from the start of its world in a game that has played nothing else, and say what
-    /// came of it. The recording holds at most the last `last` ticks. `draws` has the screen drawn at
-    /// the end, for a way to where that breaks.
+    /// came of it. The recording holds at most the last `last` ticks. `draws` has the screen drawn
+    /// after every tick, for a way to where that breaks.
     pub(super) fn walk(
         &mut self,
         way: &Way,
@@ -678,6 +678,16 @@ impl Player {
             game.record_to_file(file)?;
         }
         let mut feet = Feet::default();
+        let nothing = Habits::default();
+        let run = Run::new(&Plan::nothing(&nothing));
+        let picture = |player: &Self, game: &mut TestGame| {
+            let drawn = player.may_break(&run, true, || game.offered_labels());
+            drawn.map(drop)
+        };
+        if draws && let Err(trouble) = picture(self, &mut game) {
+            walked.trouble = Some(trouble);
+            return Ok(walked);
+        }
         self.game = Some(game);
         let done = {
             let walked = &mut walked;
@@ -695,24 +705,16 @@ impl Player {
                         walked.looks.push(player.look(game, feet.stands));
                     }
                 }
-                Ok(())
+                if draws { picture(player, game) } else { Ok(()) }
             })
         };
-        // A rule that broke leaves the last whole tick, which the recording ends with.
-        let done = done.and_then(|()| {
-            let Some(mut game) = self.game.take() else {
-                return Ok(());
-            };
-            walked.digest = format!("{:016x}", game.digest());
-            if draws {
-                let run = Run::new(&Plan::nothing(&Habits::default()));
-                self.may_break(&run, true, || game.offered_labels())?;
-            }
-            Ok(())
-        });
         if let Err(mut trouble) = done {
             trouble.after = walked.ticks;
             walked.trouble = Some(trouble);
+        }
+        // A rule that broke leaves the last whole tick, which the recording ends with.
+        if let Some(game) = &self.game {
+            walked.digest = format!("{:016x}", game.digest());
         }
         self.game = None;
         Ok(walked)
