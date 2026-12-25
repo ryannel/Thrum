@@ -5,6 +5,7 @@ use std::sync::Arc;
 use crate::{
     Data, Player, Resource, SaveType, Slot,
     data::{DataReader, DataWriter, InvalidData},
+    player::Seated,
     runtime::State,
     save::SlotBytes,
 };
@@ -12,7 +13,6 @@ use crate::{
 use super::Storage;
 
 const MAX_PROFILE_TRANSFER: usize = 64 * 1024 * 1024;
-const SEATS: usize = crate::player::SEAT_COUNT;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Spec {
@@ -39,7 +39,7 @@ impl Spec {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Intake([Option<Partial>; SEATS]);
+pub(crate) struct Intake(Seated<Partial>);
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Partial {
@@ -51,6 +51,7 @@ struct Partial {
 impl Intake {
     pub(crate) fn offset(&self, seat: usize) -> Option<usize> {
         self.0
+            .0
             .get(seat)?
             .as_ref()
             .map(|partial| partial.received as usize)
@@ -65,7 +66,7 @@ impl Intake {
             .map(|spec| spec.limit.saturating_add(4))
             .fold(0_usize, usize::saturating_add)
             .min(MAX_PROFILE_TRANSFER);
-        for (seat, slot) in self.0.iter_mut().enumerate() {
+        for (seat, slot) in self.0.0.iter_mut().enumerate() {
             let bit = 1 << seat;
             if input.left & bit != 0 {
                 *slot = None;
@@ -77,7 +78,7 @@ impl Intake {
         let mut complete = Vec::new();
         for piece in &input.pieces {
             let index = usize::from(piece.seat);
-            let Some(slot) = self.0.get_mut(index) else {
+            let Some(slot) = self.0.0.get_mut(index) else {
                 continue;
             };
             let Some(partial) = slot else { continue };
@@ -116,8 +117,8 @@ pub(crate) const CHUNK: usize = 240;
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Input {
-    pub(crate) begin: u8,
-    pub(crate) left: u8,
+    pub(crate) begin: u16,
+    pub(crate) left: u16,
     pub(crate) pieces: Vec<Piece>,
 }
 
@@ -185,62 +186,58 @@ pub(in crate::game) fn packed(specs: &[Spec], storage: &Storage) -> Vec<u8> {
 impl Resource for Intake {}
 impl Data for Intake {
     const SCHEMA: &'static str = "thrum::match::ProfileIntake";
-    const MAX_ENCODED_BYTES: usize = SEATS * (MAX_PROFILE_TRANSFER + 16);
+    const MAX_ENCODED_BYTES: usize = <Seated<Partial> as Data>::MAX_ENCODED_BYTES;
 
     fn same_encoding(&self, other: &Self) -> bool {
-        self.0.iter().zip(&other.0).all(|(a, b)| match (a, b) {
-            (None, None) => true,
-            (Some(a), Some(b)) => {
-                a.total == b.total
-                    && a.received == b.received
-                    && a.chunks
-                        .iter()
-                        .flat_map(|chunk| chunk.iter())
-                        .eq(b.chunks.iter().flat_map(|chunk| chunk.iter()))
-            }
-            _ => false,
-        })
+        self.0.same_encoding(&other.0)
     }
 
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
-        for slot in &self.0 {
-            slot.is_some().write(writer);
-            if let Some(partial) = slot {
-                partial.total.write(writer);
-                partial.received.write(writer);
-                for chunk in &partial.chunks {
-                    writer.digest.bytes(chunk);
-                }
-            }
+        self.0.write(writer);
+    }
+
+    fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
+        Data::read(reader).map(Self)
+    }
+}
+
+impl Data for Partial {
+    const SCHEMA: &'static str = "thrum::match::ProfilePart";
+    const MAX_ENCODED_BYTES: usize = MAX_PROFILE_TRANSFER + 15;
+
+    fn same_encoding(&self, other: &Self) -> bool {
+        fn bytes(partial: &Partial) -> impl Iterator<Item = &u8> {
+            partial.chunks.iter().flat_map(|chunk| chunk.iter())
+        }
+        self.total == other.total && self.received == other.received && bytes(self).eq(bytes(other))
+    }
+
+    fn write(&self, writer: &mut DataWriter<'_, '_>) {
+        self.total.write(writer);
+        self.received.write(writer);
+        for chunk in &self.chunks {
+            writer.digest.bytes(chunk);
         }
     }
 
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
-        let mut slots = Self::default();
-        for slot in &mut slots.0 {
-            if !bool::read(reader)? {
-                continue;
-            }
-            let total = u32::read(reader)?;
-            let received = u32::read(reader)?;
-            if total as usize > MAX_PROFILE_TRANSFER || (received != 0 && received >= total) {
-                return Err(InvalidData);
-            }
-            reader
-                .0
-                .charge_allocation(received as usize)
-                .map_err(|_| InvalidData)?;
-            let bytes = reader
-                .0
-                .read_slice(received as usize)
-                .map_err(|_| InvalidData)?;
-            let chunks = bytes.chunks(CHUNK).map(Arc::from).collect();
-            *slot = Some(Partial {
-                total,
-                chunks,
-                received,
-            });
+        let total = u32::read(reader)?;
+        let received = u32::read(reader)?;
+        if total as usize > MAX_PROFILE_TRANSFER || (received != 0 && received >= total) {
+            return Err(InvalidData);
         }
-        Ok(slots)
+        reader
+            .0
+            .charge_allocation(received as usize)
+            .map_err(|_| InvalidData)?;
+        let bytes = reader
+            .0
+            .read_slice(received as usize)
+            .map_err(|_| InvalidData)?;
+        Ok(Self {
+            total,
+            chunks: bytes.chunks(CHUNK).map(Arc::from).collect(),
+            received,
+        })
     }
 }

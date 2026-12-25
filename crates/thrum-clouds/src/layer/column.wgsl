@@ -41,6 +41,16 @@ fn cloud_column(point: vec3<f32>, footprint: f32, detail: f32, full: bool) -> ve
         uv, cloud.bank_noise, cloud.physical.y, detail, cloud.volume.xy, thresholds);
 }
 
+// Whether one sample finds no cloud in a stretch of a ray as wide as its footprint. A plume's skin
+// is crumpled finer than that, so its density before erosion answers, which holds all of the skin.
+fn cloud_leaves_clear(point: vec3<f32>, footprint: f32) -> bool {
+    if !WEATHER_SHARED_KEYS {
+        return cloud_column(point, footprint, cloud.density_profile.x, true).x == 0.0;
+    }
+    return procedural_density(point, footprint, cloud.weather, shape_noise, noise_sampler,
+        cloud_shape_uv(point), cloud.bank_noise, 0.0, 0.0, cloud.volume.xy, vec2(0.0)).x == 0.0;
+}
+
 fn cloud_coarse_column(point: vec3<f32>, footprint: f32) -> vec4<f32> {
     return cloud_column(point, footprint, cloud.density_profile.x, false);
 }

@@ -32,12 +32,28 @@ enum Phase {
         began: bool,
         tick: u64,
         roster: Roster,
-        axes: [[f32; 3]; SLOTS],
+        axes: Box<[[f32; 3]; SLOTS]>,
     },
     CatchingUp,
     Playing,
     FallenBehind,
     Terminal(Option<u8>),
+}
+
+/// Every datagram repeats this many of the newest sets, and more while they are no more than so many bytes: three in a
+/// row are lost once in minutes on a line that loses one in twenty.
+const REPEATS: usize = 3;
+const REPEATED: usize = 400;
+/// A set is missing when its answer is this many ticks later than answers have been.
+const LATE: u64 = 3;
+
+/// A player's order, in the sequence it was given.
+struct Ordered<A> {
+    sequence: u64,
+    /// The tick the player's screen stood at. The order commits after it.
+    by: u64,
+    action: A,
+    bytes: usize,
 }
 
 struct Peer<A> {
@@ -47,7 +63,7 @@ struct Peer<A> {
     slot: Option<usize>,
     phase: Phase,
     deadline: u64,
-    commands: VecDeque<(u64, A, usize)>,
+    commands: VecDeque<Ordered<A>>,
     command_sequence: u64,
     held: u64,
     offered: u64,
@@ -55,6 +71,10 @@ struct Peer<A> {
     reliable: u64,
     packet: u64,
     last_datagram: Option<u64>,
+    /// The sixteenths of a tick that a set takes to be acknowledged, of late.
+    trip: u64,
+    /// The tick at which sets that had gone missing were last sent again.
+    mended: u64,
     margin: i16,
     margin_sequence: u64,
     late: u64,
@@ -218,7 +238,7 @@ pub struct Host<W: World, Codec> {
     disconnects: VecDeque<PeerDisconnect>,
     staging: FutureInputWindow<W::Action>,
     axes: [[f32; 3]; SLOTS],
-    neutral: u8,
+    neutral: u16,
     /// Seats a returning connection took over from a link not yet seen closed, with the
     /// taking connection's epoch; the older link is released at the end of the receive pass.
     superseded: [Option<u64>; SLOTS],
@@ -252,7 +272,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         Self::with_player_limit(world, codec, settings, id, seed, local, now, SLOTS)
     }
 
-    /// Build an authority with an immutable player limit of one to four.
+    /// Build an authority with an immutable player limit, from one to every slot.
     ///
     /// Only the first `player_limit` slots are eligible. On a listen host, the
     /// local player occupies slot zero and counts toward the limit. The limit
@@ -300,7 +320,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             owners,
             roster: Roster::default(),
             events: RosterEvents {
-                joined: u8::from(local),
+                joined: u16::from(local),
                 ..RosterEvents::default()
             },
             history: VecDeque::with_capacity(usize::from(settings.digest_history)),
@@ -439,12 +459,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             Phase::Baseline { bytes, .. } => bytes.len(),
             _ => 0,
         };
-        sets + image
-            + peer
-                .commands
-                .iter()
-                .map(|(_, _, bytes)| *bytes)
-                .sum::<usize>()
+        sets + image + peer.commands.iter().map(|order| order.bytes).sum::<usize>()
     }
 
     /// Begin authoritative pacing. Negotiation can be polled in the lobby.
@@ -511,6 +526,8 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             reliable: 0,
             packet: 0,
             last_datagram: None,
+            trip: 0,
+            mended: 0,
             margin: 0,
             margin_sequence: 0,
             late: 0,
@@ -623,12 +640,12 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
                 && let Some(peer) = self.peers.iter_mut().find(|peer| peer.slot == Some(slot))
             {
                 while admitted.actions.len() < input_batch::MAX_ACTIONS {
-                    let Some((sequence, action, _)) = peer.commands.pop_front() else {
+                    let Some(order) = peer.commands.pop_front_if(|order| order.by < tick) else {
                         break;
                     };
-                    admitted.actions.push(action);
-                    results[slot].last_command = sequence;
-                    peer.last_command_committed = sequence;
+                    admitted.actions.push(order.action);
+                    results[slot].last_command = order.sequence;
+                    peer.last_command_committed = order.sequence;
                     results[slot].commands += 1;
                 }
             }
@@ -903,7 +920,6 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             }
             (Lane::Reliable, Kind::Command)
                 if header.acknowledged_sequence == 0
-                    && header.server_tick == 0
                     && peer.slot.is_some_and(|slot| self.ready(slot)) =>
             {
                 self.command(peer, message)
@@ -1027,7 +1043,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             began: false,
             tick,
             roster: self.roster,
-            axes: self.axes,
+            axes: Box::new(self.axes),
         };
     }
 
@@ -1114,8 +1130,14 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         {
             return None;
         }
-        peer.commands
-            .push_back((sequence, action, message.payload.len()));
+        // Nobody sees further than a screen may play ahead.
+        let furthest = self.world.tick() + self.settings.prediction_ticks() as u64;
+        peer.commands.push_back(Ordered {
+            sequence,
+            by: message.header.server_tick.min(furthest),
+            action,
+            bytes: message.payload.len(),
+        });
         peer.command_sequence = sequence;
         Some(())
     }
@@ -1223,12 +1245,17 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             return Some(());
         }
         peer.progress_sequence = Some(header.message_sequence);
+        if held > peer.held {
+            // A trip gets shorter at once and longer slowly, as one lost set makes one trip long.
+            let trip = committed.saturating_sub(held) * 16;
+            peer.trip = trip.min(peer.trip + trip.saturating_sub(peer.trip) / 8);
+        }
         peer.held = held;
         peer.stepped = stepped;
         let backlog = held - stepped;
         if matches!(peer.phase, Phase::CatchingUp)
             && backlog <= u64::from(self.settings.behind)
-            && self.datagram_fits(held)
+            && (self.datagram_fits(held) || fits(self.newest().1))
         {
             if !self.ready(slot) {
                 let bit = 1 << slot;
@@ -1262,12 +1289,25 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
 
     fn datagram_fits(&self, held: u64) -> bool {
         self.world.tick() - held <= 188
-            && pending(&self.sets, held + 1)
-                .map(|set| set.bytes.len() + 2)
-                .sum::<usize>()
-                + SET_PREFIX
-                + HEADER_BYTES
-                <= DATAGRAM_LIMIT
+            && fits(
+                pending(&self.sets, held + 1)
+                    .map(|set| set.bytes.len() + 2)
+                    .sum::<usize>(),
+            )
+    }
+
+    /// The first of the sets that every datagram repeats, and the bytes of all of them.
+    fn newest(&self) -> (u64, usize) {
+        let mut from = self.world.tick() + 1;
+        let mut bytes = 0;
+        for (count, set) in self.sets.iter().rev().enumerate() {
+            let next = bytes + set.bytes.len() + 2;
+            if count >= REPEATS && next > REPEATED {
+                break;
+            }
+            (from, bytes) = (set.tick, next);
+        }
+        (from, bytes)
     }
 
     fn baselines(&mut self, send_time: u64) {
@@ -1314,10 +1354,11 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
                                 .to_le_bytes(),
                         );
                         self.packet.extend(token.0);
-                        self.packet.extend([roster.occupied, roster.away]);
+                        self.packet.extend(roster.occupied.to_le_bytes());
+                        self.packet.extend(roster.away.to_le_bytes());
                         self.packet
                             .extend(peer.last_command_committed.to_le_bytes());
-                        for axis in *axes {
+                        for axis in **axes {
                             wire::write_axes(&mut self.packet, axis);
                         }
                         wire::write_settings(&mut self.packet, self.settings);
@@ -1383,6 +1424,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
         let tick = self.world.tick();
         let blocked_limit = u64::from(self.settings.join_ms) * 1_000;
         let mut offered = false;
+        let newest = self.newest();
         for peer in &mut self.peers {
             if !matches!(peer.phase, Phase::CatchingUp | Phase::Playing) {
                 continue;
@@ -1394,7 +1436,11 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
                 .map(|set| set.bytes.len() + 2)
                 .take_while(|_| lag <= 188)
                 .sum();
-            if ending.is_some() || lag > 188 || bytes + SET_PREFIX + HEADER_BYTES > DATAGRAM_LIMIT {
+            // A player who keeps up gets every set that is not acknowledged while those are few, and otherwise the
+            // newest in each datagram and what went missing by itself.
+            let whole = lag <= 188 && fits(bytes);
+            let streams = matches!(peer.phase, Phase::Playing) && lag <= 188 && fits(newest.1);
+            if ending.is_some() || !(whole || streams) {
                 lane = Lane::Reliable;
                 next = next.max(peer.reliable + 1);
             } else {
@@ -1408,6 +1454,15 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
                         }))
                 {
                     continue;
+                }
+                if bytes > REPEATED && next < newest.0 {
+                    let trip = peer.trip / 16 + LATE;
+                    let missing = lag > trip + REPEATS as u64 && tick >= peer.mended + trip;
+                    if missing {
+                        peer.mended = tick;
+                    } else {
+                        next = newest.0;
+                    }
                 }
             }
             let count = pack(
@@ -1476,6 +1531,11 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
 /// Whether the player at the other end chose to go.
 fn left(reason: &CloseReason) -> bool {
     matches!(reason, CloseReason::Peer(code) if *code == Close::Left as u32)
+}
+
+/// Whether sets of so many bytes go into one datagram.
+const fn fits(bytes: usize) -> bool {
+    bytes + SET_PREFIX + HEADER_BYTES <= DATAGRAM_LIMIT
 }
 
 fn pending(sets: &VecDeque<StoredSet>, next: u64) -> impl Iterator<Item = &StoredSet> {

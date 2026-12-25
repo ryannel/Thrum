@@ -372,3 +372,35 @@ fn continue_restores_the_host_checkpoint_in_the_starting_scene() {
         "Continue restored 23 from the host checkpoint across the table and Start entered at 1"
     );
 }
+
+/// Sixteen names, the buttons and all fit beside each other in a window, a phone held either way and a small page.
+#[test]
+#[cfg(all(feature = "ui", target_os = "macos"))]
+fn a_lobby_of_sixteen_says_all_of_it_on_every_screen() -> Result {
+    let fair = || {
+        let game = Game::new("Fair").max_entities(32);
+        let game = game.multiplayer(Multiplayer::players(1..=16));
+        let lobby = Lobby::standard().ready_up().starts(RegionA(1));
+        fixture_game(game.lobby(lobby).scene(|_: &mut Scene<RegionA>| {}))
+    };
+    let mut table = TestMatch::setup(fair)
+        .tick_cost(seconds(0.01))
+        .start_match()?;
+    for _ in 1..16 {
+        table.join(Link::default())?;
+    }
+    table.step_for(seconds(0.1))?;
+    let host = table.host();
+    assert!(host.screen().has_text("Seats 16 / 16"));
+    assert!(host.screen().has_text("Player 16 / Here"));
+    for (size, density) in [
+        ([1280, 720], 1.0),
+        ([800, 450], 1.0),
+        ([2532, 1170], 3.0),
+        ([1170, 2532], 3.0),
+    ] {
+        let cut = host.screen().cut_text(size, density)?;
+        assert!(cut.is_empty(), "{size:?}: {cut:?}");
+    }
+    Ok(())
+}

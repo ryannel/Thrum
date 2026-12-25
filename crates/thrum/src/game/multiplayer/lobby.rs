@@ -230,7 +230,7 @@ enum Entry {
 }
 
 #[derive(crate::Resource, Default)]
-struct ReadyMarks([Option<crate::Player>; crate::player::SEAT_COUNT]);
+struct ReadyMarks(crate::player::Seated<crate::Player>);
 
 pub(in crate::game) fn decode_ready(
     name: &str,
@@ -243,7 +243,7 @@ pub(in crate::game) fn decode_ready(
 
 impl ReadyMarks {
     fn ready(&self, player: crate::Player) -> bool {
-        self.0[player.seat()] == Some(player)
+        self.0.0[player.seat()] == Some(player)
     }
 }
 
@@ -613,7 +613,7 @@ impl TestGame {
                 .expect("typed ready marks")
                 .clone();
         }
-        marks.0[player.seat()] = ready.then_some(player);
+        marks.0.0[player.seat()] = ready.then_some(player);
         input.settings.push(Arc::new(marks));
     }
 

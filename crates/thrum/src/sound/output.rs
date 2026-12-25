@@ -5,8 +5,11 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::{Ear, EntityVoice, Said, Unheard, acoustics::Echo};
+use thrum_hearing::{Fact, Kind, Report};
+
+use super::{Ear, EntityVoice, Line, PlayedSound, Said, Unheard, acoustics::Echo};
 use crate::{Entity, data::schema_id};
+use kept::Kept;
 
 /// The most loops that sound together in a scene without depth, and in a 3D one, where a level
 /// holds more of them and each is heard from less far.
@@ -145,6 +148,21 @@ pub(crate) trait Products: Shared {
 /// Products a test gives, all at once.
 pub(crate) struct Given(pub(crate) Vec<Product>);
 
+impl Given {
+    /// Cooked products by catalog name. One whose name ends in `.music` is a track.
+    pub(crate) fn named(products: Vec<(String, Vec<u8>)>) -> Self {
+        let product = |(name, bytes): (String, Vec<u8>)| {
+            let track = name.strip_suffix(".music").map(str::to_owned);
+            Product {
+                music: track.is_some(),
+                name: track.unwrap_or(name),
+                bytes: bytes.into(),
+            }
+        };
+        Self(products.into_iter().map(product).collect())
+    }
+}
+
 impl Products for Given {
     fn poll(&mut self) -> Vec<Product> {
         std::mem::take(&mut self.0)
@@ -185,6 +203,16 @@ pub(crate) trait Backend: Shared {
     fn wants_record(&self) -> bool {
         false
     }
+    /// The mix that is kept for whoever asks what was heard, if this one is.
+    fn kept(&mut self) -> Option<&mut Kept> {
+        None
+    }
+    /// Say what the last play is, in a mix that is kept.
+    fn tell_play(&mut self, _event: u64, _fact: Fact) {}
+    /// Say what an emitter is, in a mix that is kept.
+    fn tell_emitter(&mut self, _emitter: usize, _fact: Fact) {}
+    /// Say what a layer of a track is, in a mix that is kept.
+    fn tell_layer(&mut self, _track: usize, _layer: usize, _fact: Fact) {}
     /// The mix's record as JSON, for a proof outside the process.
     fn set_record(&mut self, _record: String) {}
     /// Pull frames from a mix with no device.
@@ -218,6 +246,8 @@ pub(crate) struct Output {
     answers: Vec<Answer>,
     /// Loops and music whose recording is not loaded, with the second they were first wanted in.
     unloaded: HashMap<u128, f64>,
+    /// The world's tick in the last picture.
+    tick: u64,
     /// Lines for the screen to say, each given once.
     pub(crate) notices: Vec<String>,
     /// The most loops that sound together in this scene.
@@ -361,6 +391,7 @@ impl Output {
             refused: HashMap::new(),
             answers: Vec::new(),
             unloaded: HashMap::new(),
+            tick: 0,
             notices: Vec::new(),
             loop_limit: 0,
             crowded: false,
@@ -447,6 +478,8 @@ impl Output {
                             product.name
                         ));
                         self.refused.insert(id, product);
+                    } else if let Some(kept) = self.backend.kept() {
+                        kept.cooked_music(&product.name, &track.layers, &product.bytes);
                     }
                     continue;
                 }
@@ -465,6 +498,9 @@ impl Output {
                     });
                 match added {
                     Ok(Ok(track)) => {
+                        if let Some(kept) = self.backend.kept() {
+                            kept.cooked_music(&product.name, &track.layers, &product.bytes);
+                        }
                         self.tracks.insert(id, track);
                     }
                     Ok(Err(refusal)) => {
@@ -473,7 +509,12 @@ impl Output {
                     }
                     Err(error) => self.note(format!("music {:?}: {error}", product.name)),
                 }
-            } else if let Some(&sound) = self.sounds.get(&id) {
+                continue;
+            }
+            if let Some(kept) = self.backend.kept() {
+                kept.cooked(&product.name, &product.bytes);
+            }
+            if let Some(&sound) = self.sounds.get(&id) {
                 if let Err(error) = self.backend.replace_sound(sound, &product.bytes) {
                     self.note(format!("sound {:?}: {error}", product.name));
                 }
@@ -516,8 +557,10 @@ impl Output {
             self.backend.echo(said.echo);
         }
         self.volumes = Some(said.volumes);
-        for (event, play) in said.plays {
+        self.tick = said.tick;
+        for (event, play, line) in said.plays {
             let Some(&sound) = self.sounds.get(&play.sound.id) else {
+                self.miss(play, line, Unheard::NotLoaded);
                 self.answers.push((*event, Some(Unheard::NotLoaded)));
                 continue;
             };
@@ -528,6 +571,10 @@ impl Output {
                 muffle: play.muffle,
             };
             self.backend.play(sound, voice, play.limit, *event);
+            if self.keeps() {
+                let fact = self.played(play, line);
+                self.backend.tell_play(*event, fact);
+            }
         }
         self.entities(said.entities);
         self.music(said.music);
@@ -541,6 +588,137 @@ impl Output {
         }
     }
 
+    /// What there is to know of a play.
+    fn played(&self, play: &PlayedSound, line: &Line) -> Fact {
+        let name = self.name(play.sound.id).map(str::to_owned);
+        Fact {
+            line: Some(line.to_string()),
+            on: line.by.map(|entity| entity.0.to_string()),
+            at: play
+                .place()
+                .zip(self.ear)
+                .map(|(at, ear)| kept::place(ear, at, play.radius)),
+            tick: Some(self.tick),
+            volume: play.volume,
+            muffle: play.muffle,
+            ..kept::fact(
+                Kind::Play,
+                name.unwrap_or_else(|| format!("{:?}", play.sound)),
+            )
+        }
+    }
+
+    /// Keep that something was played and not heard.
+    pub(super) fn miss(&mut self, play: &PlayedSound, line: &Line, why: Unheard) {
+        if self.backend.kept().is_none() {
+            return;
+        }
+        let fact = self.played(play, line);
+        if let Some(kept) = self.backend.kept() {
+            kept.miss(fact, why);
+        }
+    }
+
+    /// The name to tell a sound or a track by.
+    fn called(&self, id: u128) -> String {
+        let name = self.names.get(&id);
+        name.map_or_else(|| format!("{id:032x}"), Clone::clone)
+    }
+
+    /// Keep all of the mix from now on, for whoever listens to a whole run.
+    pub(crate) fn keep_all(&mut self) {
+        if let Some(kept) = self.backend.kept() {
+            kept.keep_all();
+        }
+    }
+
+    /// What a player would have heard in the last seconds, if it is kept: the sound, and what there
+    /// is to say of it. `coming` are plays that are still on their way to the listener.
+    pub(super) fn listen<'a>(
+        &mut self,
+        seconds: f64,
+        coming: impl Iterator<Item = (&'a PlayedSound, &'a Line)>,
+    ) -> Option<(Vec<[f32; 2]>, Report)> {
+        self.backend.kept()?;
+        // The mix's last answers, and what each loop and layer is now.
+        self.backend.update();
+        self.tell_layers();
+        for (entity, (emitter, voice)) in &self.emitters {
+            let Some(emitter) = *emitter else { continue };
+            let name = self.names.get(&voice.sound.id).cloned();
+            let fact = Fact {
+                held: voice.held,
+                on: Some(entity.0.to_string()),
+                at: voice
+                    .place
+                    .zip(self.ear)
+                    .map(|((at, radius), ear)| kept::place(ear, at, radius)),
+                volume: voice.volume,
+                muffle: voice.muffle,
+                ..kept::fact(
+                    Kind::Loop,
+                    name.unwrap_or_else(|| format!("{:?}", voice.sound)),
+                )
+            };
+            self.backend.tell_emitter(emitter, fact);
+        }
+        let mut others: Vec<_> = coming
+            .map(|(play, line)| {
+                (
+                    self.played(play, line),
+                    "it was still on its way".to_owned(),
+                )
+            })
+            .collect();
+        for &id in self.unloaded.keys() {
+            let kind = match (self.sounds.contains_key(&id), self.tracks.contains_key(&id)) {
+                (false, false) if self.catalog.contains_key(&id) => Kind::Music,
+                (false, false) => Kind::Loop,
+                _ => continue,
+            };
+            others.push((
+                kept::fact(kind, self.called(id)),
+                Unheard::NotLoaded.to_string(),
+            ));
+        }
+        let (near, voiced) = self.backend.loops();
+        let volumes = self.volumes.unwrap_or([1.0; 3]);
+        let mut listed: Vec<&str> = self.names.values().map(String::as_str).collect();
+        listed.sort_unstable();
+        let kept = self.backend.kept()?;
+        Some(kept.heard(seconds, listed.into_iter(), volumes, near > voiced, others))
+    }
+
+    /// Say what the layers of the track that plays are, and how loud each is asked for.
+    fn tell_layers(&mut self) {
+        let Some((id, gains)) = &self.said_music else {
+            return;
+        };
+        let Some(track) = self.tracks.get(id) else {
+            return;
+        };
+        let name = self.names.get(id).cloned().unwrap_or_default();
+        for (layer, own) in track.layers.iter().enumerate() {
+            let fact = Fact {
+                volume: gains.get(layer).copied().unwrap_or(0.0),
+                ..kept::fact(Kind::Music, kept::layer_name(&name, own))
+            };
+            self.backend.tell_layer(track.id, layer, fact);
+        }
+    }
+
+    /// The screen is at this second when the mix that is kept begins.
+    pub(crate) fn begins(&mut self, seconds: f64) {
+        if let Some(kept) = self.backend.kept() {
+            kept.begins(seconds);
+        }
+    }
+
+    /// Whether what a player would have heard is kept.
+    pub(crate) fn keeps(&mut self) -> bool {
+        self.backend.kept().is_some()
+    }
+
     /// Say once that a loop or the music has been waiting for its recording.
     fn report_unloaded(&mut self, said: &Said<'_>) {
         let track = said.music.0.id;
@@ -551,8 +729,7 @@ impl Output {
             let since = *self.unloaded.entry(id).or_insert(said.seconds);
             if said.seconds - since >= PATIENCE {
                 self.unloaded.insert(id, f64::INFINITY);
-                let name = self.names.get(&id);
-                let name = name.map_or_else(|| format!("{id:032x}"), Clone::clone);
+                let name = self.called(id);
                 self.notices.push(format!(
                     "sound {name} is not heard: its recording is not loaded yet"
                 ));
@@ -669,8 +846,17 @@ impl Output {
                         Some(emitter)
                     });
                     // A sound not yet loaded is tried again in the next picture.
-                    if emitter.is_some() {
+                    if let Some(started) = emitter {
                         self.emitters.insert(entity, (emitter, *voice));
+                        if self.backend.kept().is_some() {
+                            let name = self.names.get(&voice.sound.id).cloned();
+                            let name = name.unwrap_or_else(|| format!("{:?}", voice.sound));
+                            let fact = Fact {
+                                on: Some(entity.0.to_string()),
+                                ..kept::fact(Kind::Loop, name)
+                            };
+                            self.backend.tell_emitter(started, fact);
+                        }
                     }
                 }
             }
@@ -699,6 +885,9 @@ impl Output {
             self.note(format!("music {track:?}: {error}"));
         }
         self.said_music = Some((track.id, gains));
+        if self.backend.kept().is_some() {
+            self.tell_layers();
+        }
     }
 
     pub(crate) fn heard(&mut self) -> Heard {
@@ -741,6 +930,21 @@ pub(crate) enum Hearer {
     Nobody,
 }
 
+/// The mix that a device plays, with one beside it that is kept while the tools are at the game.
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+fn and_kept(device: Box<dyn Backend>, keeps: bool) -> Box<dyn Backend> {
+    #[cfg(feature = "dev")]
+    if keeps && let Ok(kept) = Mixer::unheard() {
+        return Box::new(twin::Twin::new(device, kept));
+    }
+    #[cfg(not(feature = "dev"))]
+    let _: bool = keeps;
+    device
+}
+
 /// Give a live shell's screen its mix: the device its [`Hearer`] needs, and the catalog's products
 /// from the store.
 #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
@@ -750,6 +954,7 @@ pub(crate) fn attach(
     tracks: &[(String, Vec<String>)],
     store: Option<&std::path::Path>,
     deep: bool,
+    keeps: bool,
 ) {
     if sounds.is_empty() && tracks.is_empty() {
         return;
@@ -762,7 +967,7 @@ pub(crate) fn attach(
         Hearer::Tap(tap) => Some(tap.clone()),
         Hearer::Nobody => {
             if let Ok(mixer) = Mixer::unheard() {
-                let products = Box::new(store::Loader::start(store.to_path_buf()));
+                let products = Box::new(store::Loader::ahead(store.to_path_buf()));
                 let output = Output::new(Box::new(mixer), products, sounds, tracks, deep);
                 speaker.output = Some(output);
             }
@@ -774,7 +979,7 @@ pub(crate) fn attach(
     };
     let mixer = Mixer::with(handle, mixer::Sink::Apple(apple::Device::new(mix, tap)));
     speaker.output = Some(Output::new(
-        Box::new(mixer),
+        and_kept(Box::new(mixer), keeps),
         Box::new(store::Loader::start(store.to_path_buf())),
         sounds,
         tracks,
@@ -802,6 +1007,7 @@ pub(crate) fn attach(
     tracks: &[(String, Vec<String>)],
     cooked: Option<&thrum_asset_gpu::CookedSource>,
     deep: bool,
+    keeps: bool,
 ) {
     if sounds.is_empty() && tracks.is_empty() {
         return;
@@ -813,7 +1019,7 @@ pub(crate) fn attach(
         return;
     };
     speaker.output = Some(Output::new(
-        Box::new(mixer),
+        and_kept(Box::new(mixer), keeps),
         Box::new(web::Feed::new(feed.clone())),
         sounds,
         tracks,
@@ -840,24 +1046,21 @@ pub(crate) use mixer::Mixer;
 
 mod mixer {
     use thrum_audio::{
-        Config, EmitterId, Fate, Handle, Listener, Mix, MusicId, Place, Play, SoundId,
-        VoiceSettings, Volumes,
+        Config, EmitterId, Fate, Handle, Listener, MusicId, Place, Play, SoundId, VoiceSettings,
+        Volumes,
     };
 
-    use super::{Answer, Backend, Ear, Heard, LOOPS, Unheard, Voice};
+    use thrum_audio::{PlayNumber, Source};
+    use thrum_hearing::Fact;
+
+    use super::{Answer, Backend, Ear, Heard, Kept, LOOPS, Unheard, Voice};
 
     /// Where the mix's frames go.
     pub(crate) enum Sink {
         /// No device: a test pulls the frames.
-        Buffer(Box<Mix>),
-        /// No device: the frames up to the screen's clock are mixed and dropped.
-        #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
-        Unheard {
-            mix: Box<Mix>,
-            /// The screen's second the mix has reached.
-            reached: f64,
-            frames: Vec<f32>,
-        },
+        Buffer(Box<Kept>),
+        /// No device: the mix runs on the screen's clock.
+        Unheard(Box<Kept>),
         #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
         Apple(super::apple::Device),
     }
@@ -870,6 +1073,8 @@ mod mixer {
         tracks: Vec<MusicId>,
         emitters: Vec<Option<EmitterId>>,
         answers: Vec<Answer>,
+        /// The number of the last play.
+        last: Option<PlayNumber>,
     }
 
     /// The mix of an SDK game: AUDIO's own, with room for the loops of a 3D scene.
@@ -884,24 +1089,14 @@ mod mixer {
     impl Mixer {
         /// A mix rendered to a buffer, pulling from the start.
         pub(crate) fn buffer() -> Result<Self, String> {
-            let (handle, mut mix) = Handle::new(config()).map_err(|e| e.to_string())?;
-            mix.start_pulling();
-            Ok(Self::with(handle, Sink::Buffer(Box::new(mix))))
+            let (handle, mix) = Handle::new(config()).map_err(|e| e.to_string())?;
+            Ok(Self::with(handle, Sink::Buffer(Box::new(Kept::new(mix)))))
         }
 
         /// A mix that keeps up with the screen's clock and that no device plays.
-        #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
-        pub(super) fn unheard() -> Result<Self, String> {
-            let (handle, mut mix) = Handle::new(config()).map_err(|e| e.to_string())?;
-            mix.start_pulling();
-            Ok(Self::with(
-                handle,
-                Sink::Unheard {
-                    mix: Box::new(mix),
-                    reached: 0.0,
-                    frames: Vec::new(),
-                },
-            ))
+        pub(crate) fn unheard() -> Result<Self, String> {
+            let (handle, mix) = Handle::new(config()).map_err(|e| e.to_string())?;
+            Ok(Self::with(handle, Sink::Unheard(Box::new(Kept::new(mix)))))
         }
 
         pub(crate) fn with(handle: Handle, sink: Sink) -> Self {
@@ -912,6 +1107,7 @@ mod mixer {
                 tracks: Vec::new(),
                 emitters: Vec::new(),
                 answers: Vec::new(),
+                last: None,
             }
         }
     }
@@ -968,7 +1164,7 @@ mod mixer {
             let mut play = Play::new(self.sounds[sound], event);
             play.settings = settings(voice);
             play.limit = limit.and_then(|limit| std::num::NonZeroUsize::new(limit.into()));
-            let _number = self.handle.play(play);
+            self.last = Some(self.handle.play(play));
         }
 
         fn start_emitter(&mut self, sound: usize, voice: Voice) -> Option<usize> {
@@ -1002,6 +1198,9 @@ mod mixer {
                 && let Some(id) = slot.take()
             {
                 self.handle.end_emitter(id);
+                if let Some(kept) = self.kept() {
+                    kept.ended(Source::Emitter(id.number()));
+                }
             }
         }
 
@@ -1047,31 +1246,45 @@ mod mixer {
             });
         }
 
-        #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
         fn run_to(&mut self, seconds: f64) {
-            let Sink::Unheard {
-                mix,
-                reached,
-                frames,
-            } = &mut self.sink
-            else {
-                return;
-            };
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "at most a second of frames"
-            )]
-            let count = ((seconds - *reached).clamp(0.0, 1.0) * f64::from(thrum_audio::SAMPLE_RATE))
-                as usize;
-            *reached = seconds;
-            frames.resize(count * 2, 0.0);
-            mix.pull(frames);
+            if let Sink::Unheard(kept) = &mut self.sink {
+                kept.run_to(seconds);
+            }
+        }
+
+        fn kept(&mut self) -> Option<&mut Kept> {
+            match &mut self.sink {
+                Sink::Buffer(kept) | Sink::Unheard(kept) => Some(kept),
+                #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+                Sink::Apple(_) => None,
+            }
+        }
+
+        fn tell_play(&mut self, event: u64, fact: Fact) {
+            let last = self.last;
+            if let (Some(number), Some(kept)) = (last, self.kept()) {
+                kept.played(Source::Play(number), event, fact);
+            }
+        }
+
+        fn tell_emitter(&mut self, emitter: usize, fact: Fact) {
+            let id = self.emitters.get(emitter).copied().flatten();
+            if let (Some(id), Some(kept)) = (id, self.kept()) {
+                kept.tell(Source::Emitter(id.number()), fact);
+            }
+        }
+
+        fn tell_layer(&mut self, track: usize, layer: usize, fact: Fact) {
+            let track = self.tracks[track];
+            if let Some(kept) = self.kept() {
+                kept.tell(Source::Music(track, layer), fact);
+            }
         }
 
         fn update(&mut self) {
             self.handle.update();
             let answers = &mut self.answers;
+            let first = answers.len();
             self.handle.read_outcomes(|outcome| {
                 let why = match outcome.fate {
                     Fate::Started => None,
@@ -1082,6 +1295,14 @@ mod mixer {
                 };
                 answers.push((outcome.event, why));
             });
+            let kept = match &mut self.sink {
+                Sink::Buffer(kept) | Sink::Unheard(kept) => kept,
+                #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+                Sink::Apple(_) => return,
+            };
+            for &(event, why) in &self.answers[first..] {
+                kept.answered(event, why);
+            }
         }
 
         fn answers(&mut self) -> Vec<Answer> {
@@ -1119,14 +1340,12 @@ mod mixer {
             any(target_os = "macos", target_os = "ios")
         ))]
         fn is_unheard(&self) -> bool {
-            matches!(self.sink, Sink::Unheard { .. })
+            matches!(self.sink, Sink::Unheard(_))
         }
 
         fn wants_record(&self) -> bool {
             match &self.sink {
-                Sink::Buffer(_) => false,
-                #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
-                Sink::Unheard { .. } => false,
+                Sink::Buffer(_) | Sink::Unheard(_) => false,
                 #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
                 Sink::Apple(device) => device.tapped,
             }
@@ -1143,17 +1362,22 @@ mod mixer {
 
         fn pull(&mut self, frames: usize) -> Option<Vec<[f32; 2]>> {
             match &mut self.sink {
-                Sink::Buffer(mix) => {
-                    let mut samples = vec![[0.0; 2]; frames];
-                    mix.pull(samples.as_flattened_mut());
-                    Some(samples)
-                }
+                Sink::Buffer(kept) => Some(kept.mix(frames).to_vec()),
+                Sink::Unheard(_) => None,
                 #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
-                Sink::Apple(_) | Sink::Unheard { .. } => None,
+                Sink::Apple(_) => None,
             }
         }
     }
 }
+
+mod kept;
+#[cfg(all(
+    feature = "dev",
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+mod twin;
 
 #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
 pub(crate) mod apple;

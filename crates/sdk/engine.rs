@@ -179,6 +179,11 @@ impl Fit {
     }
 }
 
+/// How everything in a page is compiled: with the browser's SIMD, which each has had since 2023.
+/// It is WebAssembly's fixed SIMD, whose results are the same on every machine, as a game's rules
+/// need. `.cargo/config.toml` says the same for this repository's own pages.
+pub(crate) const PAGE_FLAG: &str = "-Ctarget-feature=+simd128";
+
 /// What a compiler says about itself.
 pub(crate) fn identity(compiler: &OsStr) -> Result<String> {
     let said = Command::new(compiler).arg("-vV").output();
@@ -216,8 +221,9 @@ pub(crate) fn configurations(
     })
 }
 
-/// A string setting in a TOML file: `key` of `table`, each on a line of its own as people write
-/// them, or in a table on one line. Anything unusual reads as absent.
+/// A setting in a TOML file: `key` of `table`, each on a line of its own as people write them, or
+/// in a table on one line. Its value is a string, a number or yes or no. Anything unusual reads as
+/// absent.
 pub(crate) fn setting(text: &str, table: &str, key: &str) -> Option<String> {
     fn read(line: &str, table: &str, wanted: &str) -> Option<String> {
         let (name, value) = line.split_once('=')?;
@@ -226,8 +232,11 @@ pub(crate) fn setting(text: &str, table: &str, key: &str) -> Option<String> {
             let mut parts = inside.trim_end_matches('}').split(',');
             return parts.find_map(|part| read(part, &format!("{name}."), wanted));
         }
-        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
-        let value = value[1..].split(quote).next().unwrap_or_default();
+        let value = match value.chars().next()? {
+            quote @ ('"' | '\'') => value[1..].split(quote).next().unwrap_or_default(),
+            bare if bare.is_ascii_alphanumeric() => value.split([' ', '#']).next()?,
+            _ => return None,
+        };
         (name == wanted).then(|| value.to_owned())
     }
     let (wanted, mut table) = (format!("{table}.{key}"), String::new());
@@ -255,28 +264,39 @@ pub(crate) fn aborts(
     profile: &str,
     variable: impl Fn(&str) -> Option<OsString>,
 ) -> bool {
+    chosen(settings, profile, "panic", variable).is_some_and(|said| said == "abort")
+}
+
+/// What a person chose for `key` of a `profile`, as Cargo reads it.
+pub(crate) fn chosen(
+    settings: &[(PathBuf, String)],
+    profile: &str,
+    key: &str,
+    variable: impl Fn(&str) -> Option<OsString>,
+) -> Option<String> {
     let mut profile = profile.to_owned();
     loop {
-        let named = variable(&panic_variable(&profile)).and_then(|value| value.into_string().ok());
+        let named = variable(&profile_variable(&profile, key));
+        let named = named.and_then(|value| value.into_string().ok());
         let table = format!("profile.{profile}");
         let mut texts = settings.iter().map(|(_, text)| text);
-        if let Some(said) = named.or_else(|| texts.find_map(|text| setting(text, &table, "panic")))
-        {
-            return said == "abort";
+        if let Some(said) = named.or_else(|| texts.find_map(|text| setting(text, &table, key))) {
+            return Some(said);
         }
         // A profile of the maker's own names the one it takes the rest from.
         let mut texts = settings.iter().map(|(_, text)| text);
         match texts.find_map(|text| setting(text, &table, "inherits")) {
             Some(parent) if parent != profile => profile = parent,
-            _ => return false,
+            _ => return None,
         }
     }
 }
 
-/// The variable that tells Cargo how a profile ends a panic.
-pub(crate) fn panic_variable(profile: &str) -> String {
-    let profile = profile.to_uppercase().replace('-', "_");
-    format!("CARGO_PROFILE_{profile}_PANIC")
+/// The variable that tells Cargo a profile's `key`.
+pub(crate) fn profile_variable(profile: &str, key: &str) -> String {
+    format!("CARGO_PROFILE_{profile}_{key}")
+        .to_uppercase()
+        .replace('-', "_")
 }
 
 /// The engine's source, in a checkout of its repository or as a release brought it.
@@ -535,8 +555,11 @@ impl Checkout {
         }
         cargo
             .current_dir(&self.root)
-            // Set and empty, it also turns off what a configuration file says.
-            .env("CARGO_ENCODED_RUSTFLAGS", "")
+            // Set, even to nothing, it also turns off what a configuration file says.
+            .env(
+                "CARGO_ENCODED_RUSTFLAGS",
+                if fit.for_a_page() { PAGE_FLAG } else { "" },
+            )
             .env("RUSTC", &fit.compiler)
             .env("RUSTC_WRAPPER", env::current_exe().map_err(failed)?)
             .env(NEXT_WRAPPER, fit.wrapper.clone().unwrap_or_default())

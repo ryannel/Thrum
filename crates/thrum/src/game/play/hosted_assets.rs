@@ -15,6 +15,9 @@ pub(super) struct AssetReader {
     /// The catalog's models in a 3D game.
     pub(super) props: Option<Solid<Props>>,
     sheets: Vec<CookedSpriteSheet>,
+    /// What lends the sheets, in a game with a cooked store.
+    #[cfg(feature = "ui")]
+    pub(super) lease: Option<std::sync::Arc<dyn thrum_render::sprite::SpriteSheetSource>>,
     pub(super) shader_names: Vec<String>,
     #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
     pub(super) pending_shader: Option<Box<super::hosted::shaders::Promotion>>,
@@ -78,12 +81,27 @@ impl AssetReader {
                 .collect::<Result<Vec<_>, _>>()?;
             scene.set_shaders(shaders);
         }
+        #[cfg(feature = "ui")]
+        #[cfg_attr(
+            target_arch = "wasm32",
+            expect(
+                clippy::arc_with_non_send_sync,
+                reason = "the renderer shares its sheets the same way on every device, and a page has one thread"
+            )
+        )]
+        let lease = assets.as_ref().map(
+            |assets| -> std::sync::Arc<dyn thrum_render::sprite::SpriteSheetSource> {
+                std::sync::Arc::new(assets.lease())
+            },
+        );
         Ok((
             Self {
                 catalog,
                 loading,
                 props,
                 sheets,
+                #[cfg(feature = "ui")]
+                lease,
                 shader_names,
                 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
                 pending_shader: None,

@@ -25,6 +25,7 @@ mod figure;
 mod get;
 mod inspect;
 mod launch;
+mod listen;
 mod mcp;
 mod metadata;
 mod own;
@@ -482,8 +483,10 @@ fn dispatch(
 ) -> Result<()> {
     prepared_game(directory, command, legacy, environment, |cargo, output| {
         if command.mode == Mode::Check {
-            let rules::Checked { digest, notes, .. } =
-                rules::check_saved_identities(cargo, output, None)?;
+            let rules::Checked {
+                digest, mut notes, ..
+            } = rules::check_saved_identities(cargo, output, None)?;
+            notes.extend(cargo.assets.stand_ins());
             if command.json {
                 let response = json!({
                     "digest": digest,

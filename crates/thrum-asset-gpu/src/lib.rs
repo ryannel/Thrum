@@ -24,6 +24,8 @@
 //! contribution starts, and at the next upload after each [`RemoteFeed::publish`]. Products the
 //! drawn set already holds are reused; the rest go through the same staging and swap.
 
+// Whether a list of pipelines may be sent to another thread is asked through every type of a device.
+#![recursion_limit = "256"]
 // WebGPU handles are not Send on wasm32, where these Arcs never cross a thread: the browser
 // prepares on its one thread. The same code shares them with the native loader thread.
 // What only 3D scenes reach is left out of a 2D game's export, and is no fault here.
@@ -130,6 +132,7 @@ pub use material::{
     ReloadTiming,
 };
 mod foliage;
+pub mod wood;
 pub use foliage::{
     CrownDetail, CrownImpostorBatch, CrownView, CrownViewTable, CrownViewTableError,
     DEFAULT_CROSSOVER_FRACTION, DEFAULT_DISPERSION, DerivedPlant, DerivedStand, DetailThresholds,
@@ -2788,9 +2791,10 @@ impl SceneContribution for CookedAssets {
             stats
                 .sun_caster_draws
                 .clone_from(live.sun_caster_draws.get_mut());
+            // A 2D scene draws no mesh, so it has no pipelines and no clock.
             #[cfg(feature = "draw-probe")]
-            {
-                stats.submitted_clock_bits = live.draw_pipelines().clock_bits();
+            if let Some(pipelines) = &live.pipelines {
+                stats.submitted_clock_bits = pipelines.clock_bits();
             }
             stats.secondary_draw_paths.clear();
             if let Some(path) = view_path {

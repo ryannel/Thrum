@@ -289,7 +289,10 @@ fn key_label(key: Key) -> String {
         Key::Right => "→".to_owned(),
         Key::Up => "↑".to_owned(),
         Key::Down => "↓".to_owned(),
-        key => format!("{key:?}"),
+        key => {
+            let name = key.name();
+            name.strip_prefix("Digit").unwrap_or(name).to_owned()
+        }
     }
 }
 

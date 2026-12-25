@@ -89,7 +89,7 @@ match.
 `thrum run --offscreen` runs a solo game on the Mac with no window, drawing its pictures off the
 screen. It prints `THRUM_TOOLS_URL=` and the address of its tools page, and an agent attaches to it
 with `thrum mcp`, as [Look into a running game with an agent](agent.md) shows. Use it for work that
-needs the game running but no one to watch it. It plays no sound and keeps its saves in the project's `target`
+needs the game running but no one to watch it. It plays no sound, but [hears it](sound.md#listen-to-the-game), and keeps its saves in the project's `target`
 folder, [apart from the player's own](agent.md#leave-no-trace-on-the-player).
 
 ```sh
@@ -135,6 +135,12 @@ thrum shot frame.png
 thrum shot results.png --scene Results
 thrum shot phone.png --size 1170x2532 --density 3
 ```
+
+## Hear it with no loudspeaker
+
+`thrum listen` plays the game without a window or a picture and says what a player would have heard: how loud, what
+clips, what was drowned and by what, with the sound as a WAV file. It takes `--scene`, and `--plan`, `--replay` or
+`--take` for what the player does. [Listen to the game](sound.md#listen-to-the-game) explains the answer.
 
 ## Film what a player does
 

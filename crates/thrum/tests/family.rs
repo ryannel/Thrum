@@ -362,5 +362,5 @@ fn the_parent_changes_the_digest_with_identical_components() -> Result {
 
 #[test]
 fn prefab_under_lands_at_the_next_rule() {
-    crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-spawn-under"), &[]);
+    crate::fixture("spawn_under", &[]);
 }

@@ -131,7 +131,7 @@ pub fn supported_sources() -> Vec<SourceSpec> {
         },
         SourceSpec {
             kind: "sound",
-            patterns: &["*.wav", "*.ogg"],
+            patterns: &["*.wav", "*.ogg", "*.standin.ron"],
             produces: vec![product_spec(ProductKind::Sound)],
         },
         SourceSpec {
@@ -186,6 +186,8 @@ pub fn capabilities() -> CookerCapabilities {
 pub fn classify_source(path: &Path) -> Option<SourceSpec> {
     let kind = if audio::is_music_description(path) {
         Some("music")
+    } else if audio::is_stand_in(path) {
+        Some("sound")
     } else if sheet::is_description(path) {
         Some("sprite_sheet")
     } else if font::is_description(path) {
@@ -1168,6 +1170,10 @@ impl Cooker {
             {
                 paths.retain(|(_, _, kind, _)| *kind != ProductKind::Texture);
             }
+            // A recording takes the place of the stand-in with its name.
+            if paths.iter().any(|(path, ..)| !audio::is_stand_in(path)) {
+                paths.retain(|(path, ..)| !audio::is_stand_in(path));
+            }
             let [(path, hash, kind, linear)] = paths.as_slice() else {
                 let list: Vec<String> = paths
                     .iter()
@@ -1774,6 +1780,10 @@ fn classify(path: &Path) -> Option<(String, ProductKind, bool)> {
         return Some((logical_name(path.parent()?), kind, false));
     }
     let name = path.file_name()?.to_str()?;
+    if audio::is_stand_in(path) {
+        let name = logical_name(&path.with_extension("").with_extension(""));
+        return Some((name, ProductKind::Sound, false));
+    }
     if name.ends_with(".map.png") {
         // A map of a ground is compiled into the game.
         return None;

@@ -14,7 +14,7 @@ use crate::{
     Scene, SceneType, Seconds, Spawn,
     frame::events::{EventRing, Keep},
     names::type_name,
-    player::{Roster, RosterChange, SEAT_COUNT, TickInputs},
+    player::{FIRST_SEATS, Roster, RosterChange, SEAT_COUNT, TickInputs},
     prefab::{Authored, Catalog, Fields},
     rule::{
         Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, RuleShape,
@@ -48,7 +48,10 @@ mod wheel_tests;
 pub(crate) use dev::hands::{Hand, Hands};
 mod idle;
 mod input;
+mod labels;
 mod leaving;
+#[cfg(feature = "sound")]
+mod listen;
 mod models;
 #[cfg(feature = "multiplayer")]
 pub(crate) mod multiplayer;
@@ -944,6 +947,10 @@ impl Game {
             #[cfg(feature = "dev")]
             held_before: Vec::new(),
             rules_digest: rules_module.and_then(RulesModule::digest),
+            #[cfg(feature = "sound")]
+            rules_module,
+            #[cfg(feature = "sound")]
+            listening: false,
             initial_entry: if installed_image {
                 None
             } else {
@@ -1002,6 +1009,8 @@ impl Game {
             match_identity,
             #[cfg(feature = "multiplayer")]
             match_screen: None,
+            #[cfg(feature = "multiplayer")]
+            passed: None,
             #[cfg(feature = "multiplayer")]
             lobby_start,
             #[cfg(feature = "multiplayer")]
@@ -1072,6 +1081,7 @@ fn model_columns(deep: bool) -> impl Iterator<Item = Column> {
             Column::of::<crate::Model>(),
             Column::of::<crate::Light3d>(),
             Column::of::<crate::Figure>(),
+            Column::of::<crate::Socket>(),
         ]
     })
     .into_iter()
@@ -1399,6 +1409,13 @@ impl TestSetup {
 }
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
+#[cfg_attr(
+    feature = "sound",
+    expect(
+        clippy::struct_excessive_bools,
+        reason = "facts that do not depend on each other"
+    )
+)]
 pub struct TestGame {
     /// What a loading screen and a match's messages call the game.
     #[cfg(any(feature = "ui", feature = "multiplayer"))]
@@ -1437,6 +1454,12 @@ pub struct TestGame {
     #[cfg(feature = "dev")]
     held_before: Vec<dev::holds::Held>,
     rules_digest: Option<&'static str>,
+    /// Where the game's cooked sounds are found, for a test that listens.
+    #[cfg(feature = "sound")]
+    rules_module: Option<RulesModule>,
+    /// A picture follows each tick, so that its sounds are heard.
+    #[cfg(feature = "sound")]
+    listening: bool,
     initial_entry: Option<recording::Start>,
     #[cfg(all(
         feature = "dev",
@@ -1488,6 +1511,9 @@ pub struct TestGame {
     match_identity: Option<thrum_core::sim::RuleSetIdentity>,
     #[cfg(feature = "multiplayer")]
     match_screen: Option<multiplayer::MatchScreen>,
+    /// Where everything stood a tick before the one a world played ahead is on its way back to.
+    #[cfg(feature = "multiplayer")]
+    passed: Option<multiplayer::ahead::Places>,
     #[cfg(feature = "multiplayer")]
     lobby_start: Option<ValueRef>,
     #[cfg(feature = "multiplayer")]
@@ -1808,6 +1834,8 @@ impl TestGame {
         if let Some(input) = recorded {
             self.record_commit(input);
         }
+        #[cfg(feature = "sound")]
+        self.hear_tick()?;
         Ok(())
     }
 
@@ -1867,13 +1895,11 @@ impl TestGame {
 
     fn reserve_player(&mut self, bot: bool) -> Result<crate::Player> {
         let mut roster = self.input_roster();
+        let limit = self.candidate.seat_limit.unwrap_or(FIRST_SEATS);
         let seat = if bot {
-            roster.bot_seat(
-                [false; SEAT_COUNT],
-                self.candidate.seat_limit.unwrap_or(SEAT_COUNT),
-            )
+            roster.bot_seat([false; SEAT_COUNT], limit)
         } else {
-            roster.person_seat()
+            roster.person_seat(limit)
         }
         .ok_or_else(|| {
             Error::refused(
@@ -2002,6 +2028,14 @@ impl TestGame {
     // A replay, like a replica, steps the input it was given. It must not
     // sample the screen, read the local save slot, or re-admit commands.
     fn step_admitted(&mut self, input: &TickInputs) -> Result {
+        // Several ticks of a world played ahead go by for each picture of it.
+        #[cfg(feature = "multiplayer")]
+        if self.screen.prediction.whole.on() {
+            self.step_unpublished(input)?;
+            self.collect_step_events();
+            self.sync_input_state();
+            return Ok(());
+        }
         self.candidate
             .discard_levels_before(self.history.oldest_tick());
         let result = self.history.step(
@@ -2019,10 +2053,19 @@ impl TestGame {
 
     fn collect_step_events(&mut self) {
         self.record_offer_notices();
-        self.record_pose_cuts();
-        self.sample_figures();
-        self.tell_the_scene_that_was_left();
-        self.collect_frame_events();
+        #[cfg(feature = "multiplayer")]
+        let ahead = self.screen.prediction.whole.on();
+        #[cfg(not(feature = "multiplayer"))]
+        let ahead = false;
+        if ahead {
+            #[cfg(feature = "multiplayer")]
+            self.show_confirmed_tick();
+        } else {
+            self.record_pose_cuts();
+            self.sample_figures();
+            self.tell_the_scene_that_was_left();
+            self.collect_frame_events();
+        }
         // The entry already published these. They return at the head of the
         // first running tick's events so the scene's rules can read them.
         self.candidate
@@ -2064,20 +2107,7 @@ impl TestGame {
                 callback.enter_scene(tick, &before);
             }
         }
-        let skip = |kind| {
-            if entering {
-                // This tick contains outgoing rules as well as scene entry.
-                self.candidate
-                    .outgoing_events
-                    .iter()
-                    .find(|(outgoing, _)| *outgoing == kind)
-                    .map_or(0, |(_, count)| *count)
-            } else if kind == TypeId::of::<crate::CharacterSpawned>() {
-                self.candidate.carried_arrivals
-            } else {
-                0
-            }
-        };
+        let skip = self.candidate.unseen_from();
         let capacity = self.authority.program.rate() as usize;
         let sent = &self.candidate;
         #[cfg(feature = "multiplayer")]
@@ -2093,7 +2123,11 @@ impl TestGame {
                 &sent.departed,
                 Keep::News(&news),
             );
-            self.screen.predicted_events.confirm(tick);
+            let screen = &mut self.screen.predicted_events;
+            screen.confirm(tick);
+            if screen.early {
+                screen.certain(&sent.events, skip);
+            }
             return;
         }
         events.push(

@@ -580,6 +580,12 @@ impl Storage {
         self.undo.clear();
     }
 
+    /// Whether the game keeps something by itself as it is played.
+    #[cfg(feature = "multiplayer")]
+    pub(super) const fn keeps_progress(&self) -> bool {
+        !self.persisted.is_empty()
+    }
+
     pub(super) fn check_rewind(&self) -> Result {
         if self.persisted.is_empty() || matches!(self.backend, Backend::Memory | Backend::Replay) {
             Ok(())

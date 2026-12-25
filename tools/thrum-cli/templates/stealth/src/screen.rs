@@ -75,7 +75,11 @@ fn display(
     }
     let thief = thieves.get(me.character());
     if let Some(door) = thief.and_then(|thief| doors.get(thief.reaches?)) {
-        let word = if door.is_open() { "Shut the door" } else { "Open the door" };
+        let word = if door.is_open() {
+            "Shut the door"
+        } else {
+            "Open the door"
+        };
         ui.bottom_center(|ui| ui.prompt(Sneak::HAND).caption(word));
     } else if frame.in_scene() < 10.0 {
         ui.bottom_center(|ui| {

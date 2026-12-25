@@ -61,7 +61,9 @@ pub(super) fn fit(
             .sum();
         tops.y / legs.len() as f32
     };
-    let idle = used.iter().find(|used| used.kind == Use::Idle);
+    let idle = used
+        .iter()
+        .find(|used| used.set == 0 && used.kind == Use::Idle);
     let Some((stood, floor)) = idle.map(|idle| {
         let low = lowest(&points(&idle.frames)).fold(f32::INFINITY, f32::min);
         (hips(&idle.frames[0]), low)

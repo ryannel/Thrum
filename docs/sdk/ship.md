@@ -24,7 +24,7 @@ out of Git.
 | `thrum export --server` | A `host/` folder with the game's windowless match host for Linux, `host/game`, and the `host/host` a match service starts | Put the `host/` folder in a match service's package |
 
 A player never sees the panel of values you tune, the profiler or the tools page: an export has no way to open
-them. What a player can change is in [the game's options menu](interface.md#give-the-game-its-options-menu).
+them. What a player can change is in [the game's options menu](menus.md#give-the-game-its-options-menu).
 Put it on your scenes before you ship.
 
 The folder also holds `.thrum-export.json`: what was built, by which tool, with which of the SDK's
@@ -70,6 +70,9 @@ first, and one that `thrum run`'s tools stepped or edited along the way is refus
 
 Chrome on a Mac is the browser that Thrum's pages are checked in. Edge and Chrome on other computers share its engine and
 should play them. Nobody has tried Safari or Firefox, and a phone's browser neither, so try yours before you promise it.
+
+The program is optimised as one, your code together with the engine, which makes this build slower than the
+others. To choose otherwise, set `lto` and `codegen-units` under `[profile.release]` in your game's `Cargo.toml`.
 
 Serve the folder compressed. The program, `game_bg.wasm`, is large: a 3D game's was 12.6 MB in
 December 2026, and 4.5 MB as gzip sends it. Many hosts do so by themselves, and the

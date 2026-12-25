@@ -159,6 +159,11 @@ impl Declaration {
         }
     }
 
+    /// The module and the line it stands on.
+    pub(crate) const fn place(&self) -> &'static str {
+        self.block
+    }
+
     /// Attach the readable name of the required component type for diagnostics.
     #[doc(hidden)]
     /// ```
@@ -485,7 +490,7 @@ macro_rules! fields {
         }
     )+};
 }
-fields!((A 0), (A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3), (A 0, B 1, C 2, D 3, E 4), (A 0, B 1, C 2, D 3, E 4, F 5));
+fields!((A 0), (A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3), (A 0, B 1, C 2, D 3, E 4), (A 0, B 1, C 2, D 3, E 4, F 5), (A 0, B 1, C 2, D 3, E 4, F 5, G 6), (A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7));
 
 pub(crate) struct InputType {
     schema: u128,

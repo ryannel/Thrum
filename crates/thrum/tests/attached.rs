@@ -234,7 +234,7 @@ fn a_turret_its_lamp_its_hum_and_its_drawing_stay_on_the_tank_at_every_angle() -
 /// The prefab lives in a fixture, because a `prefabs!` block binds every game of its binary.
 #[test]
 fn the_books_tank_prefab_is_drawn_with_its_turret_on_it() {
-    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-body-prefabs"), &["tank"]);
+    let output = crate::fixture("body_prefabs", &["tank"]);
     let text = String::from_utf8_lossy(&output.stdout);
     let places: Vec<f32> = text
         .split_whitespace()
@@ -538,7 +538,16 @@ mod played_together {
 
     #[test]
     fn a_hat_goes_ahead_with_the_hero_this_screen_predicts() -> Result {
-        let mut table = TestMatch::new(game)?;
+        // With the hero alone in a crowd, and with all of a small world.
+        for cost in [seconds(0.005), Seconds::ZERO] {
+            goes_ahead(cost)?;
+        }
+        Ok(())
+    }
+
+    #[expect(clippy::unwrap_used, reason = "a test's helper")]
+    fn goes_ahead(cost: Seconds) -> Result {
+        let mut table = TestMatch::setup(game).tick_cost(cost).start_match()?;
         let guest = table.join(Link::delayed(seconds(0.1)))?;
         table.step_for(seconds(1))?;
         let peer = table.peer(guest);
@@ -550,8 +559,8 @@ mod played_together {
         let mut ahead = 0.0_f32;
         for _ in 0..30 {
             table.step_for(seconds(1.0 / 60.0))?;
+            let confirmed = table.host().get::<Transform2d>(hero)?.position.x.f32();
             let peer = table.peer(guest);
-            let confirmed = peer.get::<Transform2d>(hero)?.position.x.f32();
             peer.screen().picture(true)?;
             let shown = |peer: &mut thrum::TestGame, entity| {
                 peer.screen().sprite_pose(entity).unwrap().position

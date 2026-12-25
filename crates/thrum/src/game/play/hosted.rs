@@ -63,6 +63,8 @@ mod shapes;
 mod solids;
 #[cfg(feature = "dev")]
 mod tools;
+#[cfg(all(feature = "sound", target_os = "macos"))]
+mod unseen;
 #[cfg(target_os = "macos")]
 mod watched;
 mod wheels;
@@ -168,6 +170,9 @@ pub(super) struct Hosted {
     tools_url: Option<String>,
     #[cfg(feature = "ui")]
     has_interface: bool,
+    /// What the screen says in words, for the shell.
+    #[cfg(feature = "ui")]
+    pub(super) reader: interface::reader::Reader,
     capture: bool,
     raw_pointer: bool,
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
@@ -279,6 +284,10 @@ impl Hosted {
         }
         #[cfg(feature = "sound")]
         let deep = game.is_3d();
+        #[cfg(all(feature = "sound", feature = "dev"))]
+        let keeps = game.dev_link.is_some();
+        #[cfg(all(feature = "sound", not(feature = "dev")))]
+        let keeps = false;
         #[cfg(all(feature = "sound", any(target_os = "macos", target_os = "ios")))]
         {
             game.screen.speaker.get_mut().hearer = assets.hearer.clone();
@@ -288,6 +297,7 @@ impl Hosted {
                 &assets.tracks,
                 assets.store.as_deref(),
                 deep,
+                keeps,
             );
         }
         #[cfg(all(feature = "sound", target_arch = "wasm32"))]
@@ -297,6 +307,7 @@ impl Hosted {
             &assets.tracks,
             cooked.as_ref(),
             deep,
+            keeps,
         );
         #[cfg(feature = "dev")]
         let (controls, settings_count) = Self::makers_controls(&game)?;
@@ -319,6 +330,8 @@ impl Hosted {
             has_interface: assets.has_pictures()
                 || game.frames.iter().flatten().any(|frame| frame.uses_ui)
                 || game.has_touch_bindings(),
+            #[cfg(feature = "ui")]
+            reader: interface::reader::Reader::default(),
             #[cfg(feature = "dev")]
             tools_keys: tools_keys::Keys::of(&game),
             #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -802,6 +815,16 @@ impl Game for Hosted {
         Ok(thrum_app::KeyResponse::Input)
     }
 
+    #[cfg(feature = "ui")]
+    fn spoken(&mut self) -> Option<thrum_ui::Spoken> {
+        self.reader.take()
+    }
+
+    #[cfg(feature = "ui")]
+    fn reader_listens(&mut self, listens: bool) {
+        self.reader.want(listens);
+    }
+
     #[cfg(all(feature = "ui", target_os = "macos"))]
     fn interface_script(&self) -> Option<&thrum_app::InterfaceScript> {
         self.interface_script.as_ref()
@@ -1055,6 +1078,12 @@ impl TestGame {
         }
         self.frozen_trace() || self.watched_to_the_end() || self.authority.state.paused()
     }
+
+    /// Whether the clock stands still. A recording holds the ticks that were committed in a pause
+    /// too, such as those a tool stepped, so its pause does not stop it.
+    fn clock_stands(&self) -> bool {
+        self.playback.is_none() && self.presentation_paused()
+    }
 }
 
 fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Result<(), FrameError> {
@@ -1085,7 +1114,7 @@ fn clock_of(game: &RunningGame) -> Result<TickClock, GameError> {
         max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
     };
     let mut clock = TickClock::new(settings, Duration::ZERO).map_err(rejected)?;
-    if game.presentation_paused() {
+    if game.clock_stands() {
         clock.pause();
     }
     Ok(clock)
@@ -1136,6 +1165,17 @@ impl World {
     pub(super) fn waits(&self) -> bool {
         let waits = |loading: &SceneState<loading::Loading>| loading.borrow_mut().waits();
         self.held || self.loading.as_ref().is_some_and(waits)
+    }
+
+    /// Give the program that took this one's place a clock. It begins with the next picture, since one
+    /// that began with the run would owe every tick from there, and stand still for good.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    fn renew_clock(&mut self) -> Result<(), GameError> {
+        self.clock = clock_of(&self.game.borrow_mut())?;
+        self.clock.pause();
+        self.held = true;
+        self.overload = None;
+        Ok(())
     }
 
     /// The committed world's digest, as a test game's `digest` reads it.
@@ -1318,12 +1358,7 @@ impl World {
             .submitted
             .iter()
             .flat_map(|group| &group.elements)
-            .filter_map(|element| match element {
-                crate::frame::ui::Element::Text(text, ..) => Some(text.as_str()),
-                crate::frame::ui::Element::Control(control) => Some(control.label.as_str()),
-                crate::frame::ui::Element::Prompt(prompt) => Some(prompt.label.as_str()),
-                crate::frame::ui::Element::Bar(_) => None,
-            })
+            .filter_map(crate::frame::ui::Element::words)
             .map(str::to_owned)
             .collect::<Vec<_>>();
         let prompts = shown
@@ -1521,6 +1556,7 @@ impl FrameWorld for World {
                     #[cfg(feature = "multiplayer")]
                     if let thrum_ui::Event::Text(text, thrum_ui::TextSource::Paste) = &event
                         && game.screen.session.enabled
+                        && game.screen.interface.borrow().field().is_none()
                         && (text.trim().starts_with("listen/")
                             || text.trim().starts_with("serve/")
                             || (game.screen.session.service.is_some()
@@ -1668,9 +1704,14 @@ impl FrameWorld for World {
         } else if !self.host_paused
             && (self.held || game.playback.is_none() && paused != was_paused)
         {
-            sync_clock_pause(&mut self.clock, paused, now)?;
+            sync_clock_pause(&mut self.clock, game.clock_stands(), now)?;
         }
         self.held = opens_now;
+        if game.playback.is_some() || game.replay_finished {
+            // The ticks that a tool stepped are heard as they were then.
+            let stepped = game.playback.is_some() && game.screen.tool_hold.is_some();
+            game.screen.speaker.get_mut().stepped = stepped;
+        }
         #[cfg(feature = "dev")]
         let tool_steps = game.hands_step() || game.carry_waits();
         #[cfg(not(feature = "dev"))]
@@ -1801,7 +1842,10 @@ impl InlineWorld for World {
     fn resume(&mut self, now: Duration) -> Result<(), GameError> {
         self.host_paused = false;
         self.overload = None;
-        if !self.held && !self.game.borrow_mut().authority.state.paused() {
+        let game = self.game.borrow_mut();
+        let paused = game.playback.is_none() && game.authority.state.paused();
+        drop(game);
+        if !self.held && !paused {
             self.clock.resume(now).map_err(rejected)?;
         }
         Ok(())
@@ -1833,6 +1877,8 @@ pub(super) struct Source {
     interface_output: Option<thrum_app::OutputMetrics>,
     #[cfg(feature = "ui")]
     interface: Option<SceneState<interface::Display>>,
+    #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+    reader: interface::reader::Reader,
     /// The interface is there for the marks of tools alone: the game has none.
     #[cfg(all(feature = "dev", feature = "ui"))]
     bare: bool,
@@ -1909,10 +1955,10 @@ impl Source {
             }
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
-                let focus = game.screen.interface.borrow().focus;
-                interface
-                    .borrow_mut()
-                    .submitted(focus, game.screen.observed);
+                let mut display = interface.borrow_mut();
+                let shown = game.screen.interface.borrow();
+                display.submitted(shown.focus, game.screen.observed);
+                display.tell(&shown, game.screen.observed);
             }
         }
         submitted
@@ -1931,7 +1977,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     fn interface_config(&self) -> Option<thrum_ui::InterfaceConfig> {
         self.interface
             .as_ref()
-            .map(|_| interface::Display::config())
+            .map(|_| interface::Display::config(&self.assets))
     }
 
     #[cfg(feature = "ui")]

@@ -11,6 +11,7 @@ use thrum_network::{
 };
 
 use super::{ACTION_BYTES, Frame, OfferedFrame};
+use crate::input::offer::CardAt;
 
 const SAMPLE: u32 = 1;
 const PAUSE: u32 = 2;
@@ -157,15 +158,20 @@ impl ActionWire<Sample> for Wire {
 }
 
 impl Sample {
-    pub(crate) fn offer_reply(offer: crate::OfferId, index: u64) -> Self {
+    /// Whether this is how a player's controls stand, and not something they ordered.
+    pub(crate) fn is_a_hand(&self) -> bool {
+        self.schema == SAMPLE
+    }
+
+    pub(crate) fn offer_reply(offer: crate::OfferId, card: CardAt) -> Self {
         Self {
             schema: OFFER_REPLY,
-            bytes: SmallVec::from_slice(&offer.match_bytes(index)),
+            bytes: SmallVec::from_slice(&offer.match_bytes(card)),
             value: None,
         }
     }
 
-    pub(crate) fn admitted_reply(&self) -> Option<(crate::OfferId, usize)> {
+    pub(crate) fn admitted_reply(&self) -> Option<(crate::OfferId, CardAt)> {
         if self.schema != OFFER_REPLY {
             return None;
         }
@@ -559,7 +565,7 @@ mod baseline_tests {
         assert!(host.read::<Buttons>(0).unwrap().jump.pressed);
 
         let mut image = StateBytes::new(1_024);
-        image.record(|digest| host.write_image(digest));
+        image.record(|digest| host.write_image(digest, false));
         let bytes = image.into_bytes().unwrap();
         let mut reader = StateReader::new(&bytes, 1_024).unwrap();
         let mut joined = Maps::read_image(&layout, &roster, &mut reader).unwrap();

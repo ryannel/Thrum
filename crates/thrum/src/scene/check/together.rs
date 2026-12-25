@@ -2,7 +2,7 @@
 use super::{Definition, named, short};
 use crate::{
     Error, LocalPlayers, Result, frame::actions::ActionMap, game::seating::side,
-    input::frame::Maps, player::SEAT_COUNT,
+    input::frame::Maps, player::PLACES,
 };
 
 /// The game and its scenes disagree about who plays at one machine.
@@ -23,12 +23,12 @@ impl Party {
     /// Refuse a number of people that no scene seats.
     pub(crate) fn of(scenes: &[Definition], said: Option<LocalPlayers>) -> Result<Self> {
         if let Some(said) = said {
-            if !(1..=SEAT_COUNT).contains(&said.most) {
+            if !(1..=PLACES).contains(&said.most) {
                 return Err(Error::refused(
                     PEOPLE,
                     "Game::local_players",
                     format!("the game asks to seat {} at one machine", said.most),
-                    format!("Say a number from 1 to {SEAT_COUNT} in LocalPlayers::up_to(..)."),
+                    format!("Say a number from 1 to {PLACES} in LocalPlayers::up_to(..)."),
                 ));
             }
             if said.most > 1 && !scenes.iter().any(|scene| scene.players) {

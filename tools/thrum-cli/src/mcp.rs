@@ -8,6 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 
 use crate::{
@@ -166,7 +167,7 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     .and_then(|picture| picture.remove("png"));
     let mut pictures = Vec::new();
     pictures.extend(png);
-    if matches!(name, "experiment" | "inspect")
+    if matches!(name, "experiment" | "inspect" | "listen")
         && !failed
         && let Some(Value::Array(images)) =
             result.as_object_mut().and_then(|row| row.remove("images"))
@@ -226,6 +227,8 @@ struct Session<'a> {
     /// The folder of its own that this session's game keeps its files in, unless it is the only one
     /// that runs.
     apart: Option<&'static str>,
+    /// The file that `listen` writes to.
+    heard: Option<crate::listen::Own>,
 }
 
 /// What a game is started for, beyond what a call can ask.
@@ -258,6 +261,7 @@ impl<'a> Session<'a> {
             copy: None,
             beside: None,
             apart: None,
+            heard: None,
         }
     }
     fn dispatch(&mut self, message: &Value) -> Option<Value> {
@@ -531,6 +535,7 @@ impl<'a> Session<'a> {
                 })?;
                 return crate::view::document(here, file);
             }
+            "listen" => return self.listen(&input),
             "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
             "log" => {
                 if let Some(Connection::Scene(_)) = &self.running {
@@ -562,8 +567,8 @@ impl<'a> Session<'a> {
         let action = input["operation"].as_str().unwrap_or_default();
         let request = match (name, action) {
             (
-                "status" | "entities" | "entity" | "minds" | "resource" | "input" | "picture"
-                | "watch_entity" | "pixel",
+                "status" | "entities" | "entity" | "minds" | "figure" | "resource" | "input"
+                | "picture" | "watch_entity" | "pixel",
                 _,
             ) => name,
             ("settings", "list" | "") => "settings",
@@ -653,6 +658,42 @@ impl<'a> Session<'a> {
             reply["picture"] = shown["result"].clone();
         }
         Ok(reply)
+    }
+
+    /// What a player would have heard of the running game.
+    fn listen(&mut self, input: &Value) -> Result<Value> {
+        let all = input["all"] == true;
+        let ticks = input["ticks"].as_u64().unwrap_or(0);
+        let mut left = ticks;
+        while left > 0 {
+            let some = left.min(120);
+            let reply = self.wire("step", json!({ "ticks": some }))?;
+            if reply.get("error").is_some() {
+                return Ok(reply);
+            }
+            left -= some;
+        }
+        let mut request = json!({"ticks": ticks});
+        if let Some(seconds) = input["seconds"].as_f64() {
+            request["seconds"] = seconds.into();
+        }
+        let reply = self.wire("listen", request)?;
+        let Some(sound) = reply["result"]["wav"].as_str() else {
+            return Ok(reply);
+        };
+        let sound = STANDARD
+            .decode(sound)
+            .map_err(|error| format!("the game's sound arrived broken: {error}"))?;
+        // Held for the session, so that no other's answer takes its place.
+        let own = match self.heard.take() {
+            Some(own) => own,
+            None => crate::listen::Own::take(self.game, "running")?,
+        };
+        let file = self.heard.insert(own).file("wav");
+        crate::fs::write(&file, &sound)?;
+        let mut told = crate::listen::tell(&file, &sound, all, None)?;
+        told.document["file"] = json!(file);
+        told.answer()
     }
 
     /// A picture that may step the ticks it serves and carry its frame cost report.
@@ -996,7 +1037,8 @@ impl<'a> Session<'a> {
             None,
             self.environment,
             |cargo, output| {
-                let checked = crate::rules::check_saved_identities(cargo, output, None)?;
+                let mut checked = crate::rules::check_saved_identities(cargo, output, None)?;
+                checked.notes.extend(cargo.assets.stand_ins());
                 Ok(json!({
                     "success": true,
                     "digest": checked.digest,

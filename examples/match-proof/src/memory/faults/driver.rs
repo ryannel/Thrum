@@ -9,7 +9,8 @@ use thrum_core::sim::InputFrame;
 use thrum_network::{
     envelope::{self, Kind},
     session::{
-        Client, ClientState, Controls, Host, Input, PlayerToken, ResultEvent, Settings, World,
+        Client, ClientState, Controls, Host, Input, PlayerToken, ResultEvent, SLOTS, Settings,
+        World,
     },
 };
 use thrum_transport::{
@@ -19,7 +20,7 @@ use thrum_transport::{
 
 use super::{
     super::world::{
-        CrowdWorld, Time,
+        CrowdWorld, PLAYERS, Time,
         fault_world::{CrowdController, FaultWire, PlayerRule, Shared, Witness},
     },
     prediction::Trace,
@@ -81,15 +82,17 @@ pub(super) struct Match {
     pub images: Vec<Value>,
     pub diagnostics: Vec<thrum_network::session::Divergence>,
     pub finished: Option<u64>,
-    pub admitted: Option<Vec<[bool; 4]>>,
+    pub admitted: Option<Vec<[bool; SLOTS]>>,
 }
 
 impl Match {
     pub(super) fn new(count: u32, settings: Settings, measured: bool) -> Self {
         let shared = Shared::new(CrowdWorld::new(count, 40, true, measured));
         let world = Rc::clone(&shared.0);
-        let mut host = Host::new(shared, FaultWire, settings, [3; 16], 29_721, false, 0)
-            .expect("valid conditioned match fixture");
+        let mut host = Host::with_player_limit(
+            shared, FaultWire, settings, [3; 16], 29_721, false, 0, PLAYERS,
+        )
+        .expect("valid conditioned match fixture");
         host.start(0);
         Self {
             world,
@@ -488,7 +491,7 @@ impl Match {
         &self,
         player: usize,
         after: u64,
-        event: impl Fn(thrum_network::session::RosterEvents) -> u8,
+        event: impl Fn(thrum_network::session::RosterEvents) -> u16,
     ) -> u64 {
         let mask = 1 << self.players[player].slot();
         let tick = self

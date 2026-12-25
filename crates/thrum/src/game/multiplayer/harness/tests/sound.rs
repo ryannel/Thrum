@@ -50,7 +50,17 @@ fn game() -> Game {
 
 #[test]
 fn a_predicted_hit_sound_plays_once_through_confirmation() -> Result {
-    let mut table = TestMatch::new(|| fixture_game(game()))?;
+    // Alone in a crowd, and with all of a small world.
+    for cost in [seconds(0.005), Seconds::ZERO] {
+        hit_sounds_once(cost)?;
+    }
+    Ok(())
+}
+
+fn hit_sounds_once(cost: Seconds) -> Result {
+    let mut table = TestMatch::setup(|| fixture_game(game()))
+        .tick_cost(cost)
+        .start_match()?;
     table.host().start()?;
     table.step_for(seconds(0.2))?;
     let peer = table.join(Link::delayed(seconds(0.06)))?;
@@ -61,7 +71,7 @@ fn a_predicted_hit_sound_plays_once_through_confirmation() -> Result {
     table.pulse()?;
     let authored = table.peers[peer.0].authored.unwrap();
     assert!(
-        table.peer(peer).committed_tick() < authored,
+        table.peers[peer.0].replica.stepped() < authored,
         "the hit is predicted"
     );
     table.peer(peer).screen().picture(true)?;
@@ -72,7 +82,7 @@ fn a_predicted_hit_sound_plays_once_through_confirmation() -> Result {
     );
     table.step_for(seconds(0.75))?;
     assert!(
-        table.peer(peer).committed_tick() >= authored,
+        table.peers[peer.0].replica.stepped() >= authored,
         "the host confirmed the hit"
     );
     table.peer(peer).screen().picture(true)?;

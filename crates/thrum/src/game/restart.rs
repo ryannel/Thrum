@@ -7,18 +7,52 @@ use super::{Game, TestGame};
 use crate::{
     Data, Result,
     data::DataReader,
+    player::{FIRST_SEATS, SEAT_COUNT},
     runtime::{State, Value, ValueRef},
     scene::SceneNames,
 };
 
 const LIMIT: usize = 64 * 1024;
-type SeatCounts = [u32; crate::player::SEAT_COUNT];
+type SeatCounts = [u32; SEAT_COUNT];
+
+/// Every seat's count in a record: the first four, and the rest once one of them has been used.
+mod seat_counts {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+
+    use super::{FIRST_SEATS, SEAT_COUNT, SeatCounts, used};
+
+    pub(super) fn serialize<S: Serializer>(
+        counts: &SeatCounts,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        counts[..used(counts)].serialize(serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<SeatCounts, D::Error> {
+        let kept = Vec::<u32>::deserialize(deserializer)?;
+        if kept.len() != FIRST_SEATS && kept.len() != SEAT_COUNT {
+            return Err(D::Error::custom("a record counts four seats or all"));
+        }
+        let mut counts = SeatCounts::default();
+        counts[..kept.len()].copy_from_slice(&kept);
+        Ok(counts)
+    }
+}
+
+/// How many seats a record of these counts names.
+fn used(counts: &SeatCounts) -> usize {
+    let further = counts[FIRST_SEATS..].iter().any(|count| *count != 0);
+    if further { SEAT_COUNT } else { FIRST_SEATS }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct EntryCounts {
     entity: u128,
     piece: u64,
     scene: u64,
+    #[serde(with = "seat_counts")]
     stays: SeatCounts,
     /// Pieces of 3D levels. A record made before there were any holds none.
     #[serde(default)]
@@ -36,11 +70,18 @@ impl EntryCounts {
         }
     }
 
+    /// Whether anybody had taken a seat past the first four.
+    pub(crate) fn is_wide(&self) -> bool {
+        used(&self.stays) > FIRST_SEATS
+    }
+
     pub(crate) fn write_image(self, writer: &mut crate::data::DataWriter<'_, '_>, space3d: bool) {
         self.entity.write(writer);
         self.piece.write(writer);
         self.scene.write(writer);
-        self.stays.write(writer);
+        for stay in &self.stays[..used(&self.stays)] {
+            stay.write(writer);
+        }
         if space3d {
             self.piece3d.write(writer);
         }
@@ -49,15 +90,23 @@ impl EntryCounts {
     pub(crate) fn read_image(
         reader: &mut StateReader<'_>,
         space3d: bool,
+        wide: bool,
     ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
         use crate::runtime::image::read_data;
-        Ok(Self {
+        let mut counts = Self {
             entity: read_data(reader)?,
             piece: read_data(reader)?,
             scene: read_data(reader)?,
-            stays: read_data(reader)?,
-            piece3d: if space3d { read_data(reader)? } else { 0 },
-        })
+            ..Self::default()
+        };
+        let seats = if wide { SEAT_COUNT } else { FIRST_SEATS };
+        for stay in &mut counts.stays[..seats] {
+            *stay = read_data(reader)?;
+        }
+        if space3d {
+            counts.piece3d = read_data(reader)?;
+        }
+        Ok(counts)
     }
 
     pub(super) fn restore(self, state: &mut State) {

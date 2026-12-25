@@ -318,7 +318,7 @@ impl Screen {
         }
         game.draw_sample(dt, alpha, Some(self.extent.map(|v| v as f32)))?;
         self.drew = true;
-        self.draft = Some(self.display.draw_layout(game, self.extent, false)?);
+        self.draft = Some(self.display.draw_layout(game, self.extent, false));
         Ok(())
     }
 
@@ -354,7 +354,7 @@ impl Screen {
     ) -> Result {
         for event in events {
             self.now = Duration::try_from_secs_f64(event.time).map_err(|_| probe::bad())?;
-            game.replay_hands_of(event.place.min(crate::player::SEAT_COUNT - 1));
+            game.replay_hands_of(event.place.min(crate::player::PLACES - 1));
             match &event.event {
                 Raw::Draw {
                     dt,
@@ -451,7 +451,7 @@ impl Screen {
             .is_some_and(|paint| paint.list.extent != self.extent)
         {
             self.draft = None;
-            self.submitted = Some(self.display.draw_layout(game, self.extent, true)?);
+            self.submitted = Some(self.display.draw_layout(game, self.extent, true));
             self.display.submit_layout(game, self.now);
         }
         Ok(split)

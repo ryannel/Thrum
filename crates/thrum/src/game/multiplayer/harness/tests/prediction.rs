@@ -149,6 +149,13 @@ fn game() -> Game {
         })
 }
 
+/// A match whose world costs too much to play ahead, so that each player's own character alone is.
+fn crowded() -> Result<TestMatch> {
+    TestMatch::setup(|| fixture_game(game()))
+        .tick_cost(seconds(0.005))
+        .start_match()
+}
+
 fn dust_on(table: &mut TestMatch, peer: Peer) -> Vec<(Player, Vec2, bool)> {
     let game = table.peer(peer);
     game.screen().picture(true).unwrap();
@@ -157,7 +164,7 @@ fn dust_on(table: &mut TestMatch, peer: Peer) -> Vec<(Player, Vec2, bool)> {
 
 #[test]
 fn late_join_uses_host_clocks_and_corrects_held_input_resource_and_same_phase() -> Result {
-    let mut table = TestMatch::new(|| fixture_game(game()))?;
+    let mut table = crowded()?;
     table.step_for(seconds(0.25))?;
     table.host().start()?;
     table.step_for(seconds(0.25))?;
@@ -266,7 +273,7 @@ fn late_join_uses_host_clocks_and_corrects_held_input_resource_and_same_phase() 
                         equal: true,
                         ..
                     } if corrected => equal_after = true,
-                    PredictionEvent::Compared { .. } => {}
+                    PredictionEvent::Compared { .. } | PredictionEvent::Replayed { .. } => {}
                 }
             }
             if equal_after {
@@ -281,7 +288,7 @@ fn late_join_uses_host_clocks_and_corrects_held_input_resource_and_same_phase() 
 
 #[test]
 fn two_players_predict_own_dust_and_only_unseen_emissions_confirm() -> Result {
-    let mut table = TestMatch::new(|| fixture_game(game()))?;
+    let mut table = crowded()?;
     table.host().start()?;
     table.step_for(seconds(0.2))?;
     let a = table.join(Link::delayed(seconds(0.06)))?;

@@ -84,6 +84,20 @@ impl Part {
         Some(format!("{what} is {why}"))
     }
 
+    /// How far over its entity's place the solid reaches, under this pose.
+    fn highest(&self, pose: Transform3d) -> Num {
+        let turn = pose.rotation * self.turn;
+        let size = pose.scale.abs();
+        let up = match self.solid {
+            Solid::Sphere(radius) => radius,
+            Solid::Capsule(radius, half) => radius + turn.rotate(Vec3::UP * half).y.abs(),
+            Solid::Cuboid(half) => edges(half)
+                .into_iter()
+                .fold(Num::ZERO, |sum, edge| sum + turn.rotate(edge).y.abs()),
+        };
+        (self.centre(pose) - pose.position).y + up * size
+    }
+
     fn lowest(&self) -> Num {
         let down = match self.solid {
             Solid::Sphere(radius) => radius,
@@ -363,6 +377,12 @@ impl Collider3d {
 
     pub(crate) const fn layer(&self) -> Layer {
         self.layer
+    }
+
+    /// How far over its entity's place the body reaches, under this pose.
+    pub(crate) fn top(&self, pose: Transform3d) -> Num {
+        let parts = self.parts().iter();
+        parts.fold(Num::ZERO, |top, part| top.max(part.highest(pose)))
     }
 
     pub(crate) const fn is_sensor(&self) -> bool {

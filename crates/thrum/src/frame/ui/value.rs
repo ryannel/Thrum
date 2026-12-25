@@ -4,7 +4,9 @@ use std::{cell::RefCell, ops::RangeInclusive};
 
 use crate::Choice;
 
-use super::{Control, Element, Glyph, Interface, Prompt, Ui, key_id};
+use super::{
+    Control, Element, Glyph, Interface, Prompt, Ui, field::Written, key_id, picture::Cell,
+};
 use crate::frame::pad::{Device, Pad};
 
 /// What a control does when it is worked.
@@ -26,23 +28,39 @@ pub(crate) enum Works {
         asks: String,
         takes_mouse: bool,
     },
+    /// A cell of a hotbar or an inventory, pressed like a button.
+    Slot(Cell),
+    /// What follows it in its box is pressed as one.
+    Tile,
+    /// Text the player writes.
+    Field(Written),
 }
 
 /// A slider's value among those it can have.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Track {
-    low: f32,
-    high: f32,
-    value: f32,
+    pub(crate) low: f32,
+    pub(crate) high: f32,
+    pub(crate) value: f32,
     step: Option<f32>,
     unit: &'static str,
 }
 
 /// One thing a player did to a control that holds a value.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Edit {
     /// Pressed, as a button is.
     Press,
+    /// Pressed to write in it.
+    Take,
+    /// Letters written where the caret is, a backspace among them.
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has a keyboard")
+    )]
+    Typed(String),
+    /// Set to a whole text, with the caret after so many of its letters.
+    Write(String, usize),
     /// Moved so many steps, down below zero.
     Step(i16),
     /// Slid to a share of the way along.
@@ -88,22 +106,24 @@ impl Track {
         }
     }
 
-    fn worked(&self, edit: Edit) -> f32 {
+    fn worked(&self, edit: &Edit) -> f32 {
         let across = self.high - self.low;
         // A press of a key is a step a player sees. A pointer goes where it is put.
         let to =
             |step: f32, value: f32| ((value - self.low) / step).round().mul_add(step, self.low);
         let value = match edit {
-            Edit::Press | Edit::Pick(_) => return self.value,
+            Edit::Press | Edit::Pick(_) | Edit::Take | Edit::Typed(_) | Edit::Write(..) => {
+                return self.value;
+            }
             Edit::Step(steps) => {
                 let step = self.step.unwrap_or(across / 20.0);
-                to(step, f32::from(steps).mul_add(step, self.value))
+                to(step, f32::from(*steps).mul_add(step, self.value))
             }
             Edit::Along(share) => to(
                 self.step.unwrap_or(across / 100.0),
-                across.mul_add(share, self.low),
+                across.mul_add(*share, self.low),
             ),
-            Edit::Value(value) => value,
+            Edit::Value(value) => *value,
         };
         if value.is_finite() && self.low <= self.high {
             value.clamp(self.low, self.high)
@@ -142,13 +162,27 @@ impl Track {
 impl Works {
     /// Whether it holds a value that left and right change.
     pub(crate) fn holds_value(&self) -> bool {
-        !matches!(self, Self::Press | Self::Binding(..) | Self::Waits { .. })
+        !matches!(
+            self,
+            Self::Press | Self::Binding(..) | Self::Waits { .. } | Self::Slot(_) | Self::Tile
+        )
+    }
+
+    /// Whether it is pressed and that is all.
+    #[cfg_attr(
+        not(feature = "ui"),
+        expect(dead_code, reason = "only a laid-out interface has a pointer")
+    )]
+    pub(crate) const fn pressed(&self) -> bool {
+        matches!(self, Self::Press | Self::Slot(_) | Self::Tile)
     }
 
     /// The value as a player reads it.
     pub(crate) fn shown(&self) -> Option<String> {
         match self {
-            Self::Press => None,
+            Self::Press | Self::Tile => None,
+            Self::Slot(cell) => cell.count.map(|count| count.to_string()),
+            Self::Field(written) => Some(written.text.clone()),
             Self::Slider(track) => Some(track.shown()),
             Self::Toggle(on) => Some(if *on { "On" } else { "Off" }.to_owned()),
             Self::Choice(words, at) | Self::Tabs(words, at) => words.get(*at).cloned(),
@@ -176,9 +210,13 @@ impl Works {
     pub(crate) fn set_to(&self, words: &str) -> Result<Edit, String> {
         let words = words.trim();
         match self {
-            Self::Press | Self::Binding(..) | Self::Waits { .. } => {
+            Self::Press | Self::Binding(..) | Self::Waits { .. } | Self::Slot(_) | Self::Tile => {
                 Err("it is pressed and holds no value".to_owned())
             }
+            Self::Field(written) if words.chars().count() > written.most => {
+                Err(format!("it takes {} letters at most", written.most))
+            }
+            Self::Field(_) => Ok(Edit::Write(words.to_owned(), usize::MAX)),
             Self::Toggle(on) => match words.to_ascii_lowercase().as_str() {
                 "on" | "true" | "yes" => Ok(Edit::Step(1)),
                 "off" | "false" | "no" => Ok(Edit::Step(-1)),
@@ -258,7 +296,7 @@ impl Handle<'_> {
     pub(super) fn reachable(&self) -> bool {
         let covered = {
             let state = self.state.borrow();
-            state.modal() && !state.draft[self.group].place.exclusive()
+            state.modal() && !state.draft[self.group].exclusive()
         };
         !covered && self.control(|control| control.enabled)
     }
@@ -279,13 +317,13 @@ impl Handle<'_> {
             && action.target.matches(control)
         {
             action.consumed = true;
-            return vec![action.edit];
+            return vec![action.edit.clone()];
         }
         let mut edits = Vec::new();
         state.edits.retain(|(of, edit)| {
             let own = *of == id;
             if own {
-                edits.push(*edit);
+                edits.push(edit.clone());
             }
             !own
         });
@@ -397,7 +435,7 @@ impl SliderView<'_, '_> {
             return false;
         }
         for edit in self.handle.edits() {
-            self.track.value = self.track.worked(edit);
+            self.track.value = self.track.worked(&edit);
         }
         let changed = self.track.value.to_bits() != self.value.to_bits();
         if changed {
@@ -540,7 +578,7 @@ fn pick(before: usize, count: usize, edits: &[Edit]) -> usize {
             Edit::Press => 1,
             Edit::Step(steps) => i64::from(*steps),
             Edit::Pick(at) => return (*at).min(count.saturating_sub(1)),
-            Edit::Along(_) | Edit::Value(_) => 0,
+            Edit::Along(_) | Edit::Value(_) | Edit::Take | Edit::Typed(_) | Edit::Write(..) => 0,
         };
         let at = i64::try_from(at).unwrap_or(0) + step;
         usize::try_from(at.rem_euclid(round)).unwrap_or(0)
@@ -675,7 +713,7 @@ impl<'a> Ui<'a> {
     }
 
     #[cfg_attr(feature = "dev", track_caller)]
-    fn holding(&mut self, label: String, works: Works) -> Handle<'a> {
+    pub(super) fn holding(&mut self, label: String, works: Works) -> Handle<'a> {
         let handle = self.control(label, None);
         handle.control(|control| control.works = works);
         handle

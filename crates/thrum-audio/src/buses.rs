@@ -75,6 +75,13 @@ pub(crate) struct Sums {
     pub(crate) sent: Option<f32>,
 }
 
+impl Sums {
+    /// Everything but the music so far.
+    pub(crate) fn heard(&self) -> [f32; 2] {
+        std::array::from_fn(|side| self.effects[side] + self.speech[side])
+    }
+}
+
 struct ChannelPair {
     gain: f32,
     history: [f32; 2],

@@ -2,7 +2,11 @@
 
 use super::{App, WindowGame};
 use crate::{KeyCode, PointerEvent};
-use winit::{event::ElementState, window::CursorGrabMode};
+use winit::{
+    event::{ElementState, KeyEvent},
+    keyboard::PhysicalKey,
+    window::CursorGrabMode,
+};
 
 impl<G: WindowGame + 'static> App<G> {
     pub(super) fn apply_pointer_capture(&mut self) {
@@ -53,6 +57,21 @@ impl<G: WindowGame + 'static> App<G> {
         if paces {
             self.ask_for_rate();
         }
+    }
+
+    /// Letters go to the field a player writes in, and the key they are on to the rest.
+    pub(super) fn keyboard(&mut self, event: &KeyEvent) -> Result<(), String> {
+        #[cfg(feature = "interface")]
+        if self.game.wants_interface_input() {
+            self.interface_text(event)?;
+        }
+        let PhysicalKey::Code(code) = event.physical_key else {
+            return Ok(());
+        };
+        let unattended = self.placement.unattended().is_some();
+        KeyCode::from_winit(code).map_or(Ok(()), |code| {
+            self.window_key(code, event.state, event.repeat, unattended)
+        })
     }
 
     pub(super) fn window_key(

@@ -229,7 +229,7 @@ good one there when you have found it. An exported page or app has no
 panel, no profiler and no way to change them. What a player should be able
 to change is an option: `Game::options` and `Game::local_options` take the
 same `#[derive(Settings)]`, keep the player's choice on their machine and put
-it in [the options menu](interface.md#offer-the-games-own-options).
+it in [the options menu](menus.md#offer-the-games-own-options).
 
 ## Draw over the game
 

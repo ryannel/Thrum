@@ -32,11 +32,11 @@ fn long(mut ui: Ui<'_>, mut held: Screen<'_, Held>) {
 }
 
 /// A game on a display, drawn and worked a picture at a time.
-struct Shown {
-    game: TestGame,
-    display: Display,
+pub(super) struct Shown {
+    pub(super) game: TestGame,
+    pub(super) display: Display,
     extent: [u32; 2],
-    now: Duration,
+    pub(super) now: Duration,
 }
 
 impl Shown {
@@ -47,7 +47,7 @@ impl Shown {
         Self::of(game, extent, density)
     }
 
-    fn of(game: Game, extent: [u32; 2], density: f64) -> Self {
+    pub(super) fn of(game: Game, extent: [u32; 2], density: f64) -> Self {
         let mut game = game.test().expect("test fixture");
         game.hosted = true;
         let mut display = Display::new(&game.theme).expect("interface");
@@ -66,21 +66,20 @@ impl Shown {
         shown
     }
 
-    fn pictures(&mut self, count: u32) {
+    pub(super) fn pictures(&mut self, count: u32) {
         for _ in 0..count {
             self.now += Duration::from_millis(16);
             self.display.hold_on(self.now, &mut self.game);
             self.game.screen().picture(true).expect("a picture");
             let interface = self.game.screen.interface.borrow();
             self.display
-                .paint(self.extent, &interface.submitted, None, |_| {})
-                .expect("paint");
+                .paint(self.extent, &interface.submitted, None, |_| {});
             self.display.submitted(interface.focus, self.now);
         }
     }
 
     /// Let what scrolls come to rest.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         let mut before = f64::NAN;
         while self.scrolled().to_bits() != before.to_bits() {
             before = self.scrolled();
@@ -89,12 +88,12 @@ impl Shown {
         }
     }
 
-    fn event(&mut self, event: Event<KeyCode>) {
+    pub(super) fn event(&mut self, event: Event<KeyCode>) {
         self.now += Duration::from_millis(8);
         self.display.route(event, self.now, &mut self.game);
     }
 
-    fn pad(&mut self, intent: PadIntent) {
+    pub(super) fn pad(&mut self, intent: PadIntent) {
         self.display
             .route_pad(intent, true, self.now, &mut self.game);
         self.pictures(1);
@@ -142,7 +141,7 @@ impl Shown {
     }
 
     /// Whether the control that keys work is wholly in sight.
-    fn focus_seen(&self) -> bool {
+    pub(super) fn focus_seen(&self) -> bool {
         let id = self.display.router.focus().expect("a focused control");
         let bounds = self.display.router.bounds(id).expect("its box");
         let [_, y, _, high] = self.display.placed.bands[0].view;
@@ -352,14 +351,14 @@ fn count(inputs: Inputs<'_, Play>, mut thrown: ResMut<'_, Thrown>) {
 }
 
 impl Shown {
-    fn key(&mut self, code: KeyCode) {
+    pub(super) fn key(&mut self, code: KeyCode) {
         for down in [true, false] {
             self.event(thrum_app::interface_key(code, down, false, false));
             self.pictures(1);
         }
     }
 
-    fn middle(&self, label: &str) -> [f64; 2] {
+    pub(super) fn middle(&self, label: &str) -> [f64; 2] {
         let id = {
             let interface = self.game.screen.interface.borrow();
             let mut controls = interface.controls();
@@ -374,11 +373,11 @@ impl Shown {
     }
 
     /// Press a button of the mouse over a control and let it go, as a window or a page reports it.
-    fn click(&mut self, button: u16, label: &str) {
+    pub(super) fn click(&mut self, button: u16, label: &str) {
         self.click_at(button, self.middle(label));
     }
 
-    fn click_at(&mut self, button: u16, at: [f64; 2]) {
+    pub(super) fn click_at(&mut self, button: u16, at: [f64; 2]) {
         let contact = Contact::Pointer(button);
         self.event(Event::Press {
             contact,
@@ -390,7 +389,7 @@ impl Shown {
         self.pictures(2);
     }
 
-    fn reads(&mut self, label: &str) -> String {
+    pub(super) fn reads(&mut self, label: &str) -> String {
         self.game.screen().shown(label).expect("an action")
     }
 }

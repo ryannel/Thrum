@@ -685,6 +685,7 @@ impl TestGame {
             solid_layouts: solid_layouts(&self.authority.state, &self.authority.program),
             input: Some(crate::input::frame::carry::Part::of(
                 &self.authority.state.input,
+                &self.authority.state.roster,
             )),
             #[cfg(feature = "dev")]
             made: {

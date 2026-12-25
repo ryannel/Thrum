@@ -1,8 +1,6 @@
 //! Checks that a prefab whose rigid body cannot be made is refused at startup by name, and that
 //! the book's tank is drawn with its turret on it.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 
 prefabs! {
@@ -81,8 +79,8 @@ fn sound() -> (Body2d, Collider2d) {
     clippy::print_stdout,
     reason = "the integration test reads the fixture output"
 )]
-fn main() {
-    let case = std::env::args().nth(1).unwrap_or_default();
+pub(crate) fn play() {
+    let case = crate::case().unwrap_or_default();
     let ring: Vec<Vec2> = (0..9)
         .map(|k| Angle::turns(Num::from(k) / Num::from(9)).direction())
         .collect();

@@ -53,6 +53,11 @@ fn stop_channel(bytes: &[u8], [width, height]: [u32; 2], x: u32, y: u32, channel
     half::f16::from_le_bytes([bytes[index], bytes[index + 1]]).to_f32()
 }
 
+/// Whether a pixel's block is marked as land with nothing of the trace before it, and has no stops.
+fn nothing_before(fronts: &[u8], extent: [u32; 2], x: u32, y: u32) -> bool {
+    stop_channel(fronts, extent, x / 2 * 2, y / 2 * 2, 0) < 0.0
+}
+
 fn submitted_linear(
     host: &mut fixture::Host,
     device: &wgpu::Device,
@@ -197,7 +202,8 @@ fn prove_surface_stops(worker: bool) {
     let uncovered = submit(&mut host, 25, &view, EXTENT);
     assert!(uncovered.history_valid);
     assert_eq!(uncovered.refresh_stride, 2);
-    assert_eq!(uncovered.trace_stride, 1);
+    // Ground keeps the stride asked for, and the land that came into sight is traced all the same.
+    assert_eq!(uncovered.trace_stride, 2);
     let resolved = read(&uncovered.front);
     let fresh = read(&uncovered.fresh_front);
     let fresh_transport = read(&uncovered.fresh_transport);
@@ -212,6 +218,10 @@ fn prove_surface_stops(worker: bool) {
         for x in 8..16 {
             let pixel = y * EXTENT[0] + x;
             assert!(half(&previous, pixel, 3) < 0.36);
+            if nothing_before(&fresh, EXTENT, x, y) {
+                assert!(half(&resolved, pixel, 0) < 0.0, "a stop at {x},{y}");
+                continue;
+            }
             let distance = half(&fresh, pixel, 3);
             let uv = (glam::Vec2::new(x as f32, y as f32) + 0.5)
                 / glam::Vec2::from_array(EXTENT.map(|side| side as f32));
@@ -234,7 +244,8 @@ fn prove_surface_stops(worker: bool) {
                 "uncovered pixel {x},{y} must compose its own fresh stop"
             );
             let opacity = half(&fresh, pixel, 1);
-            assert_eq!(half(&resolved, pixel, 2), opacity);
+            // The word holds a stop's age in its whole part, so what it says of a pixel stays below one.
+            assert!((half(&resolved, pixel, 2) - opacity.min(0.999)).abs() < 0.001);
             mist_covered += u32::from(opacity > 0.02);
         }
     }
@@ -410,6 +421,7 @@ fn assert_grown_stops(
     let metadata = read(&grown.front);
     let fresh = read(&grown.fresh_front);
     let inverse = glam::Mat4::from_cols_array_2d(&grown.raster_view_projection).inverse();
+    let mut traced = 0;
     for y in 0..GROWN[1] {
         for x in 0..GROWN[0] {
             let plane = if (16..24).contains(&x) { 340.0 } else { 920.0 };
@@ -419,6 +431,10 @@ fn assert_grown_stops(
             let hit = inverse
                 * glam::Vec4::new(uv.x.mul_add(2.0, -1.0), uv.y.mul_add(-2.0, 1.0), depth, 1.0);
             let expected = (hit.truncate() / hit.w - glam::Vec3::from_array(eye)).length() * 0.001;
+            if nothing_before(&fresh, GROWN, x, y) {
+                continue;
+            }
+            traced += 1;
             let distance = stop_channel(&metadata, GROWN, x, y, 3);
             assert_eq!(
                 distance.to_bits(),
@@ -430,6 +446,7 @@ fn assert_grown_stops(
             );
         }
     }
+    assert!(traced > 0, "the bank must lie before some of the land");
 }
 
 #[test]

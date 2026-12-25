@@ -1,7 +1,5 @@
 //! Checks a conflicting query against authored prefab components.
 
-extern crate thrum_engine as thrum;
-
 use thrum::prelude::*;
 #[derive(Component)]
 struct Health(u32);
@@ -24,7 +22,7 @@ fn conflicting(_: Fetch<'_>) {}
     clippy::print_stdout,
     reason = "the integration test reads the fixture output"
 )]
-fn main() {
+pub(crate) fn play() {
     let game = Game::new("query overlap")
         .prefab(BAT, (Left, Right, Health(3)))
         .scene(|scene: &mut Scene| scene.rules(conflicting));
