@@ -34,6 +34,7 @@ mod water;
 pub(crate) use flooded::Flooded;
 #[cfg(feature = "play")]
 pub(crate) use grass::Grown;
+pub(crate) use shapes::Placed;
 pub use soil::{MapAsset, Noise, Soil, SoilAsset};
 pub use terrain::Terrain;
 pub use water::{GroundPoint, Water, WaterAt};
@@ -347,7 +348,7 @@ struct Source {
     /// The recipe entry, or none for the scene's own ground.
     entry: Option<usize>,
     /// The inside of a model, whose triangles say only where its surface is.
-    inside: Option<shapes::Placed>,
+    inside: Option<Placed>,
 }
 
 /// The collision of a level, built from its recipe.
@@ -417,7 +418,7 @@ impl Built {
             }
             let bit = out.bit(layer)?;
             let inside = match &piece.solid {
-                Solid::Model(model, pose, _) => Some(shapes::Placed::new(model, *pose)),
+                Solid::Model(model, pose, _) => Some(Placed::new(model, *pose)),
                 _ => None,
             };
             let solid = match (&piece.solid, &cut) {
@@ -572,7 +573,7 @@ fn flooded(
     flooded::of(terrain, recipe.waters(), earlier).map(Some)
 }
 
-fn build(solid: &Solid, bit: u8, inside: Option<&shapes::Placed>) -> Result<Fixed> {
+fn build(solid: &Solid, bit: u8, inside: Option<&Placed>) -> Result<Fixed> {
     let invalid =
         |object: &'static str| move |error: SourceError| refused(object, error.to_string());
     match solid {
@@ -1570,7 +1571,7 @@ impl LevelMut3d<'_> {
     /// ```
     pub fn place(&mut self, model: Model, pose: impl Into<Transform3d>) -> LevelPiece {
         let pose = pose.into();
-        if let Some(fault) = shapes::Placed::new(&model, pose).fault() {
+        if let Some(fault) = Placed::new(&model, pose).fault() {
             self.refuse(refused("model", fault.to_owned()));
             return LevelPiece(0);
         }
