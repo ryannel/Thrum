@@ -7,6 +7,8 @@
 
 ## Unreleased
 
+- A game that `thrum run --offscreen` plays goes on after a saved rule. It stood still for good once it had played for longer
+  than half a second.
 - Music that goes round no longer clicks where it does, and a sound recorded at another rate than 48 kHz keeps its last
   moment. Both were pulled towards silence there. Every recording is cooked once more.
 - `thrum listen` plays a game without a loudspeaker, faster than it lasts, and says what a player would have heard: how

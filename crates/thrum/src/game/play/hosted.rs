@@ -1167,6 +1167,17 @@ impl World {
         self.held || self.loading.as_ref().is_some_and(waits)
     }
 
+    /// Give the program that took this one's place a clock. It begins with the next picture, since one
+    /// that began with the run would owe every tick from there, and stand still for good.
+    #[cfg(feature = "dev")]
+    fn renew_clock(&mut self) -> Result<(), GameError> {
+        self.clock = clock_of(&self.game.borrow_mut())?;
+        self.clock.pause();
+        self.held = true;
+        self.overload = None;
+        Ok(())
+    }
+
     /// The committed world's digest, as a test game's `digest` reads it.
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     pub(super) fn digest(&self) -> u64 {
