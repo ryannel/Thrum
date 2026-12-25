@@ -225,8 +225,8 @@ fn yard(scene: &mut Scene) {
   and not the limb.
 - **What it held, it still holds.** Detach it in the tick of the fall and give it a `Body3d`, and it drops.
 - It is saved, rewound and replayed with everything else.
-- **Forty can fall at once.** They cost the step 3 milliseconds of an M3 Max while they move, and nothing once they lie
-  still.
+- **Forty can fall at once.** They cost the step 3 to 4 milliseconds of an M3 Max while they move, 7 in the worst tick
+  when they fall in one tight heap, and nothing once they lie still.
 
 ## Hear every step
 
