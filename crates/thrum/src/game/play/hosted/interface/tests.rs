@@ -365,9 +365,9 @@ fn an_unchanged_description_is_not_laid_out_again() {
 #[test]
 fn a_disc_past_the_edge_of_the_picture_stays_round() {
     let mut display = Display::new(&Theme::new()).expect("interface");
-    let overlay = crate::frame::touch::TouchOverlay {
+    let overlay = TouchOverlay {
         stick: None,
-        buttons: vec![crate::frame::touch::TouchButtonDraw {
+        buttons: vec![TouchButtonDraw {
             label: "Jump",
             center: [10.0, 715.0],
             radius: 30.0,
