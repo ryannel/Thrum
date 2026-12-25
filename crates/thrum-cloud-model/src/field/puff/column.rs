@@ -194,14 +194,15 @@ fn evaluate_column(
     let mut heaped_height: f64 = 0.0;
     for cluster in clusters.iter().filter(|c| c.contains_column(air)) {
         let mut coverage: f64 = 0.0;
-        for puff in &cluster.puffs {
+        let lift = cluster.cell.lift(&cluster.shape);
+        for puff in &cluster.shape.spheres {
             let horizontal_squared = puff.horizontal_distance_squared(air);
             let half_squared = puff.radius.powi(2) - horizontal_squared;
             if half_squared <= 0.0 {
                 continue;
             }
             let half = half_squared.sqrt();
-            let centre = puff.centre[1] + cluster.offset;
+            let centre = puff.centre[1] + lift;
             if centre + half <= 0.0 {
                 continue;
             }
@@ -211,7 +212,7 @@ fn evaluate_column(
                 horizontal_squared,
                 half,
                 fade,
-                strength: cluster.strength,
+                strength: cluster.cell.strength,
             };
             let peak = chord.peak_height();
             coverage = coverage.max(chord.at(peak));
@@ -219,7 +220,7 @@ fn evaluate_column(
             chord.bands(peak, &mut bands);
         }
         if coverage > puff_coverage {
-            column.age = cluster.age;
+            column.age = cluster.cell.age;
             puff_coverage = coverage;
         }
     }

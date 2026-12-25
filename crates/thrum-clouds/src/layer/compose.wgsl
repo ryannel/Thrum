@@ -77,14 +77,14 @@ fn surface_transport(pixel: vec2<u32>, uv: vec2<f32>, distance: f32, own: vec4<f
                                       vec2(0.0), vec2<f32>(cloud.active_extent) - 1.0));
     let at = vec2<i32>(select(legacy_texel, pixel / 2u, per_pixel));
     var slot = select(0, cloud_stop_slot(pixel), per_pixel);
-    if cloud.sparse_stops != 0u {
+    if per_pixel {
         let f0 = textureLoad(front, at, 0, 0);
         if !filter_sky && f0.y == 0.0 && f0.w == 0.0 { discard; }
         if f0.w < 0.0 { slot = 0; }
     }
     var front_value = textureLoad(front, at, slot, 0);
     // A mixed block keeps its stop's age in the whole part of the reactive word.
-    if cloud.sparse_stops != 0u && front_value.w >= 0.0 { front_value.z = fract(front_value.z); }
+    if per_pixel && front_value.w >= 0.0 { front_value.z = fract(front_value.z); }
     var layer: vec4<f32>;
     if filter_sky {
         if per_pixel {

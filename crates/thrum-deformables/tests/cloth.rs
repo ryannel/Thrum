@@ -363,3 +363,35 @@ fn parts_that_make_no_net_are_refused() {
         NetError::Number
     );
 }
+
+/// Somebody lies on the back on what he wears: it is spread on the floor under him and beside him,
+/// and stays there.
+#[test]
+fn it_lies_on_the_floor_under_a_wearer_who_lies_on_it() {
+    let net = Net::new(sheet(1), Number::ONE).expect("a net");
+    // From the shoulders to the heels, along the way in which the sheet hangs.
+    let trunk = Limb {
+        ends: [v(0.0, 0.12, 0.0), v(0.0, 0.12, 0.6)],
+        radii: [n(0.13), n(0.12)],
+    };
+    // It lies as it hung, on him instead of behind him.
+    let laid = |at: &Vector3| Vector3::new(at.x, n(0.06), n(1.4) - at.y);
+    let places: Vec<_> = net.rest().iter().map(laid).collect();
+    let held: Vec<_> = net.held().iter().map(|&at| places[at as usize]).collect();
+    let limbs = [trunk];
+    let wearer = Wearer {
+        floor: Some(Number::ZERO),
+        ..standing(&limbs, &held)
+    };
+    let mut cloth = Cloth::new(&net, &places, Vector3::ZERO, &wearer);
+    let mut highest = Number::ZERO;
+    for tick in 0..180 {
+        cloth.step(&net, &Fabric::WOOL, &wearer, dt(), FULL_PACE);
+        if tick > 60 {
+            let up = cloth.places().iter().map(|at| at.y);
+            highest = up.fold(highest, Number::max);
+        }
+    }
+    assert!(highest < n(0.1), "it stands up to {highest:?}");
+    assert!(fastest(&cloth) < n(0.05), "{:?}", fastest(&cloth));
+}

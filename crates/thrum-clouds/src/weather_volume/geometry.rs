@@ -1,3 +1,4 @@
+use super::cell_shapes::{CellShapes, Lattice};
 use crate::{Error, RowStamp};
 use thrum_cloud_model::{
     Field, HEAPED_PLUME_SIDE, HeapedForm, HeapedPlume, HeapedPuff, PLUME_DECK_OPENING,
@@ -48,6 +49,7 @@ pub(crate) fn append(
     words: &mut Vec<Word>,
     capacity: usize,
     field: &Field,
+    shapes: &mut CellShapes,
     region: &Region,
     stamp: RowStamp,
 ) -> Result<Geometry, Error> {
@@ -99,6 +101,10 @@ pub(crate) fn append(
     words.resize(offset + count, [0; 4]);
     let mut bins = vec![Vec::new(); count];
     let mut overflow = false;
+    shapes.begin(sampled_centres.then_some(Lattice {
+        spacing,
+        origin: metres,
+    }));
     // Match the CPU column's site order for equal-strength age ties.
     for x in origin[0]..=limit[0] {
         for z in origin[1]..=limit[1] {
@@ -127,35 +133,37 @@ pub(crate) fn append(
                 );
                 continue;
             }
-            field.visit_heaped_puffs(
+            field.visit_heaped_cells(
                 [x, z],
                 stamp.time,
                 stamp.parameters,
                 stamp.procedural_share,
-                |sphere| {
-                    if sampled_centres {
-                        let delta: [f64; 2] = std::array::from_fn(|axis| {
-                            let local = sphere.centre[2 * axis] - metres[axis];
-                            let nearest = (local / spacing)
-                                .floor()
-                                .clamp(0.0, f64::from(size[axis] - 1));
-                            local - (nearest + 0.5) * spacing
-                        });
-                        if delta[0].hypot(delta[1]) > sphere.radius {
-                            return;
+                |cell| {
+                    for sphere in shapes.of(field, &cell).puffs(&cell) {
+                        if sampled_centres {
+                            let delta: [f64; 2] = std::array::from_fn(|axis| {
+                                let local = sphere.centre[2 * axis] - metres[axis];
+                                let nearest = (local / spacing)
+                                    .floor()
+                                    .clamp(0.0, f64::from(size[axis] - 1));
+                                local - (nearest + 0.5) * spacing
+                            });
+                            if delta[0].hypot(delta[1]) > sphere.radius {
+                                continue;
+                            }
                         }
-                    }
-                    if words.len() + 2 > capacity {
-                        overflow = true;
-                    } else {
-                        append_sphere(
-                            words,
-                            &mut bins,
-                            sides,
-                            [metres[0], height_origin, metres[1]],
-                            bin_width,
-                            sphere,
-                        );
+                        if words.len() + 2 > capacity {
+                            overflow = true;
+                        } else {
+                            append_sphere(
+                                words,
+                                &mut bins,
+                                sides,
+                                [metres[0], height_origin, metres[1]],
+                                bin_width,
+                                sphere,
+                            );
+                        }
                     }
                 },
             );

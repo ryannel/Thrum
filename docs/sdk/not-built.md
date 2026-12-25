@@ -54,7 +54,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 
 | Not built | What there is instead | Chapter |
 |---|---|---|
-| ragdoll, limp body, active ragdoll | Play a clip of falling, or set a `Body3d` loose in the person's place | [Doors, chains and cranes](joints.md#what-is-not-built) |
+| active ragdoll, keep balance after a push, stagger | `Ragdoll` falls limp and gets up again. A blow that fells nobody is `ShownModel::flinch` | [Have people act](acting.md#take-a-blow) |
 | flag, curtain, sail, skirt, cloth on a line | `ClothPart`, for a cloak that a person wears | [Give somebody a cloak](cloth.md) |
 | rope, cable, soft body, jelly, squash physics, spring bones, hair physics | `Tether3d` holds a thing within a length, short links with `Ball3d` make a chain, and a cloak swings | [Doors, chains and cranes](joints.md) |
 | destruction, destructible mesh, fracture, breakable walls, shatter | Joints that break, or a rule that puts pieces in the place of the whole | [Doors, chains and cranes](joints.md) |
@@ -65,9 +65,9 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | buoyancy, floating body, boat, sailing ship | `level.water(point)` gives a rule the height, depth and current to push a body with | [Weather, lakes and rivers](outdoors.md#wade-swim-and-float) |
 | aircraft, airplane, aeroplane, plane physics, aerodynamics, helicopter, hovercraft, drone, flight model | Push a `Body3d` from a rule | [Rigid bodies](bodies.md#move-a-body-from-a-rule) |
 | motorbike, bicycle, tank tracks, train | A `Car` has four wheels | [Drive a car](cars.md) |
-| inverse kinematics, IK, IK chain, two bone IK, look at bone, hand IK, aim offset, eyes that follow, eye tracking, head look, look at the player with the head, aim at a target with the arms, procedural animation, bone attachment, bone socket, socket on a model, sword in the hand, attach to a bone | A `Figure` plants its feet on slopes and steps by itself. Hands, eyes and other limbs follow the clip, and nothing is fixed to one of them | [Make a person walk](figures.md) |
-| animation graph, blend tree, animation layer, upper body mask, animation state machine, additive animation, animator controller | A `Figure` blends standing, walking and running by itself. A rule plays one clip at a time, blended out of the last | [Make a person walk](figures.md) |
-| animation event, animation notify, root motion, motion matching, retargeting editor, animation retargeting | Read `Model::finished` or a `Timer` in a rule, which moves the person. A figure borrows clips from another file with the same bones | [Make a person walk](figures.md#borrow-motion-from-another-file) |
+| IK chain, look at bone, eyes that follow, eye tracking, procedural animation, a hand on a wall, both hands on different things | A `Figure` plants its feet, turns its head and back to what it looks or aims at, and keeps its left hand on what the right one holds. The eyes and the fingers follow the clip | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| animation graph, blend tree, animation state machine, additive animation, animator controller | A `Figure` blends standing, walking and running by itself, with one stance, one clip over it and a pose for each arm. A rule says which | [Have people act](acting.md#wave-crouch-and-roll) |
+| root motion, motion matching, retargeting editor, animation retargeting | A `Timer` in a rule, which moves the person. A figure borrows clips from another file with the same bones | [Make a person walk](figures.md#borrow-motion-from-another-file) |
 | facial animation, lip sync, blend shape, morph target, shape key | Joints in the head | [Show models from files](models.md#what-a-model-may-have) |
 | character creator, body builder, avatar customisation | Models from files | [Get art and sound](art.md) |
 | machine learning, ML agents, neural network, reinforcement learning, language model, LLM, chatbot | A crate of your own, from a frame function | [Pin the SDK in your game](manifest.md#use-cargo-as-you-always-do) |
@@ -76,7 +76,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | ladder for characters, cover system, formation, squad tactics, cover shooter, take cover, snap to cover | Walkers walk, climb steps and go round. They [open doors](doors.md) and use no ladder | [Characters with a mind of their own](minds.md) |
 | slow motion, time scale, bullet time, rewind time, time travel | `HitStop` holds the world for a moment, and rules may scale their own speeds | [Make a 3D game feel good](feel.md#stop-for-a-blow) |
 | fog of war, unit selection, select units, building placement | Components, and rules that ask `Space3d` what is near | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
-| coyote time, jump buffering, double jump, wall jump, dash, crouch, crouching, prone, crawl, dodge, dodge roll, ledge grab, vault, mantle, parkour, wall run, grappling hook, jetpack, glide, aim assist, auto aim, lock onto a target, target lock, combo input, key combo, input buffer, input sequence, fighting game inputs | A rule of your own beside the move, with a `Cooldown` or a count in a component | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
+| coyote time, jump buffering, double jump, wall jump, dash, prone, crawl, ledge grab, vault, mantle, parkour, wall run, grappling hook, jetpack, glide, aim assist, auto aim, lock onto a target, target lock, combo input, key combo, input buffer, input sequence, fighting game inputs | A rule of your own beside the move, with a `Cooldown` or a count in a component | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | inventory, quest system, ability system, crafting, stats system, loot table, skill tree, talent tree, tech tree, experience points, XP, economy, shop, upgrades system, quest, quest log, journal | Components, resources and records in content files, with rules of your own | [Write your first rule](rules.md#read-records-from-content-files) |
 
 ## Words, screens and sound
@@ -107,7 +107,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 |---|---|---|
 | matchmaking, ranked, skill rating, server browser, lobby list, public lobby, LAN discovery, find games nearby | Friends join by an invite code, a link or a ticket | [Invite friends to a match](invites.md) |
 | servers hosted for you, game server hosting, cloud hosting, relay as a service | `thrum export --server` makes a host for a machine of yours | [Ship a game and host its matches](ship.md#host-matches-for-your-players) |
-| host migration, spectator, massively multiplayer, MMO, persistent world, battle royale, eight players, sixteen players, more than four players, large match, hundred players, 100 players, 16 players, 32 players, 64 players, twelve players | A match holds four, lasts as long as its host, and everybody in it plays | [Play the same game alone or together](multiplayer.md) |
+| host migration, spectator, massively multiplayer, MMO, persistent world, battle royale, more than sixteen players, large match, hundred players, 100 players, 32 players, 64 players | A match holds sixteen, lasts as long as its host, and everybody in it plays | [Play the same game alone or together](multiplayer.md) |
 | voice chat, VoIP | Nothing | [Invite friends to a match](invites.md) |
 | Steam, Steamworks, achievements, trophies, Game Center, leaderboard, high score table online, cloud save, friends list, rich presence, login, user account, player account, Discord, Twitch, push notification | Progress in a `Slot` on the player's own machine | [Save progress and replays](saves.md) |
 | in-app purchase, microtransaction, advert, ads, analytics, telemetry | Nothing | [Ship a game and host its matches](ship.md) |
@@ -117,6 +117,7 @@ function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file
 | database, SQL, SQLite, write a file, read a file from disk, file system, file picker, clipboard, copy and paste | A `Slot` keeps what `#[derive(Save)]` names | [Save progress and replays](saves.md) |
 | date and time, wall clock, daily reward | Rules know the game's own ticks and nothing of the day | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | anti cheat, cheat detection, ban a player, kick a player, moderation, report a player | The host runs the rules, so a player sends only what they press | [Play the same game alone or together](multiplayer.md) |
+| hidden information kept from a client, server-side secrets, wallhack protection, interest management | Each machine holds the whole world, and your picture leaves out what a player may not see | [Play the same game alone or together](multiplayer.md#what-every-guest-can-see) |
 | mods, mod support, user scripts, Steam Workshop, DLC, patching, asset bundle | An export is one sealed game | [Ship a game and host its matches](ship.md) |
 
 ## Machines and stores

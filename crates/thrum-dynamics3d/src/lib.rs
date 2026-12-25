@@ -18,6 +18,7 @@ mod car;
 mod contacts;
 mod inertia;
 mod joint;
+pub mod limbs;
 mod step;
 mod turn;
 

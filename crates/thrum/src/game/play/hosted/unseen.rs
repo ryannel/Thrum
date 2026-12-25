@@ -13,7 +13,7 @@ use super::{Hosted, SceneState, World, clock_of, rejected};
 
 /// A game that plays without being drawn.
 pub(in crate::game::play) struct Unseen {
-    world: World,
+    pub(super) world: World,
     /// The screen's clock at the last picture.
     clock: Duration,
     extent: [u32; 2],

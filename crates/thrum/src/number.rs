@@ -446,7 +446,9 @@ impl Data for Num {
 
     #[inline]
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
-        self.0.encode(writer.digest);
+        if !writer.no_measures {
+            self.0.encode(writer.digest);
+        }
     }
 
     #[cfg(feature = "dev")]

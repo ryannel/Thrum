@@ -862,7 +862,7 @@ fn game_binary(
     }
     if mode == Mode::Web {
         build.args(["--target", PAGE]);
-        build.args(["--", "-C", WEB_STACK]);
+        build.args(["--", "-C", WEB_STACK, crate::engine::PAGE_FLAG]);
         if dev {
             // A page puts its stack back after a rule that failed, and counts the rounds of the game's
             // loops (`web/loops.rs`).

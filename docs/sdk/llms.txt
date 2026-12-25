@@ -20,6 +20,7 @@
 - [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
 - [Hills with soils](worlds.md): Ground shaped by a function or a painted map, with grass, rock, mud and snow where you say.
 - [Make a person walk](figures.md): A model with legs that walks, runs, turns and stops as a rule moves it.
+- [Have people wave, carry, aim and fall](acting.md): Clips over the walk, stances, things in a hand, looks, blows, falls and steps that are heard.
 - [Give somebody a cloak](cloth.md): A mesh named Cloak that swings, hangs and stays outside the body.
 - [Put a 3D game together](first3d.md): A small whole 3D game: a level, a walk, a camera, light and a test.
 - [Doors, chains and cranes](joints.md): Hinges, slides, balls, welds and tethers between 3D bodies, and when they break.

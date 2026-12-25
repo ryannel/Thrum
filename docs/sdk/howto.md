@@ -73,6 +73,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
 | Zoom with the wheel, a trackpad or two fingers | A `Zoom` field in the action map | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
 | Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
+| Have somebody flinch, fall or get up | `shown.of(who).flinch(push)`, and `Ragdoll` beside the `Figure` | [Have people act](acting.md#take-a-blow) |
 | Hang a door that people open, lock it, or have a guard kick it in | `Door3d` on the leaf and `doors3d::step` | [A door](doors.md) |
 | Hang a loose door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
 | Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
@@ -101,6 +102,10 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d::burst` with an effect file | [Make a 3D game feel good](feel.md) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
+| Have somebody wave, reload or roll | `figure.play`, `figure.perform` and `figure.stance` | [Have people act](acting.md#wave-crouch-and-roll) |
+| Put a torch or a sword in a hand | A prefab's part with the model's own `Socket`: `PrefabDef::new(hero).part(HAND, RIGHT_HAND)`, and `figure.right_arm` | [Have people act](acting.md#hold-a-torch) |
+| Look at who passes, or aim | `figure.look_at`, `figure.aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| Hear and mark each footstep | `Footsteps` in a frame function | [Have people act](acting.md#hear-every-step) |
 | Give somebody a cloak that swings | A mesh called Cloak in the model's file, which becomes a `ClothPart` | [Give somebody a cloak](cloth.md) |
 | Stop the world for a moment when a blow lands | `HitStop` in the rule | [Make a 3D game feel good](feel.md) |
 | Darken, grain, bend or dazzle the picture | `scene.lens(..)` and `Screen<Lens>` | [Make a 3D game feel good](feel.md) |
@@ -138,7 +143,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 
 | I want to | Do this | Chapter |
 |---|---|---|
-| Let several players play one match | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
+| Let several players play one match, up to sixteen | `Multiplayer::players(1..=4)` on the game | [Play the same game alone or together](multiplayer.md) |
+| Show a goal or a score in a match that is never taken back | `Events::confirmed` for the goal, `Res::confirmed` for the score | [What a wrong guess looks like](multiplayer.md#what-a-wrong-guess-looks-like) |
 | Let a second person join with another pad | `.local_players(LocalPlayers::up_to(2))` | [Play together at one screen](together.md) |
 | Host a match on my Mac | `thrum run --host`, then join with `thrum run --join <ticket>` | [Play the same game alone or together](multiplayer.md) |
 | Invite a friend with a code | `Multiplayer::service` names a match service, and `Session::invite` has the code | [Invite friends to a match](invites.md) |
@@ -252,6 +258,12 @@ shows its section first.
 | ladder, climbing, climb a wall, climbing animation | `Figure`, whose `climbing` your rule sets | [Make a person walk](figures.md#jump-ride-and-climb) |
 | HDR display, extended dynamic range, EDR | `Look::standard()`: highlights go above white on a Mac screen that can, and nowhere else | [Light a 3D scene](light3d.md#the-look) |
 | locomotion, walk cycle, foot placement, foot ik, foot planting, feet on slopes, foot sliding, humanoid, animal, quadruped, horse, walking animation, run animation, idle animation | `Figure` | [Make a person walk](figures.md) |
+| animation layer, avatar mask, upper body animation, upper body mask, emote, montage, reload, crouch, crouching, dodge, dodge roll | `Figure::play`, `Figure::perform`, `Figure::stance` | [Have people act](acting.md#wave-crouch-and-roll) |
+| bone attachment, bone socket, hand socket, socket on a model, attach to a bone, equip, weapon in hand, sword in the hand, hold an item, inverse kinematics, IK, two bone IK, hand IK | `PrefabDef::part(HAND, RIGHT_HAND)`, `Figure::right_arm` | [Have people act](acting.md#hold-a-torch) |
+| head tracking, head look, look at the player with the head, aim at a target with the arms, aim offset, aim constraint | `Figure::look_at`, `Figure::aim_at` | [Have people act](acting.md#look-at-who-passes-and-aim) |
+| hit reaction, flinch | `ShownModel::flinch(push)` | [Have people act](acting.md#take-a-blow) |
+| foot event, animation event, animation notify, footprint, sound of a step | `Footsteps` | [Have people act](acting.md#hear-every-step) |
+| ragdoll, limp body, death animation, knockout, fall over | `Ragdoll::fall(velocity)`, `Ragdoll::rise()` | [Have people act](acting.md#fall-and-get-up-again) |
 | cloth, cloth simulation, cape, cloak | `ClothPart`, a mesh whose name begins with Cloak | [Give somebody a cloak](cloth.md) |
 | navmesh, navigation mesh, NavigationAgent3D, NavMeshAgent, nav agent, pathfinding, crowd, steering, path finding, follow a path, move to a point, follow the player, chase the player, companion, NavigationServer3D, obstacle avoidance, avoidance, navigation obstacle, crowd avoidance | `Walker3d::walk_to`, `Walkable3d::way` | [Characters with a mind of their own](minds.md) |
 | enemy AI, NPC, AI perception, line of sight, vision cone, stealth, patrol, guard, AI, enemy, enemies, monster, boss, hearing, game AI, intelligent enemies, AI partner | `Senses3d::sees` beside a `Walker3d` | [Characters with a mind of their own](minds.md#a-guard-who-looks-and-listens) |
@@ -292,7 +304,7 @@ shows its section first.
 | placeholder sound, generated sound, beep, sfxr | A stand-in, played with `Audio::play` | [Give a game sound](sound.md#start-before-you-have-recordings) |
 | reverb, reverb zone, echo | `Acoustics` | [Give a game sound](sound.md#give-a-place-its-echo) |
 | music, streamed music, adaptive music, soundtrack, crossfade music, background music, dynamic music, interactive music, loop music, fade music | `Music` with a `MusicAsset` | [Give a game sound](sound.md#add-sounds-and-music) |
-| netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable, multiplayer, multiplayer game, online, online play, online game, network, networked game, co-op, PvP, versus, latency, lag, state sync, LAN, LAN game, play over the internet, internet play, how many players, number of players, player count, maximum players | `Multiplayer::players(1..=4)`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
+| netcode, rollback, client prediction, lag compensation, online multiplayer, networking, replication, RPC, NetworkVariable, multiplayer, multiplayer game, online, online play, online game, network, networked game, co-op, PvP, versus, latency, lag, state sync, LAN, LAN game, play over the internet, internet play, how many players, number of players, player count, maximum players, more than four players, eight players, twelve players, sixteen players, 16 players | `Multiplayer::players(1..=16)`, and the rules as they are | [Play the same game alone or together](multiplayer.md) |
 | headless, headless mode, no window, run without a window, offscreen rendering | `thrum run --offscreen`, `thrum shot frame.png` | [Run on the Mac, in Chrome and on the simulator](run.md#run-with-no-window) |
 | dedicated server, headless server, match host, server, run a server | `thrum serve`, `thrum export --server` | [Ship a game and host its matches](ship.md#try-a-host-with-no-window) |
 | join code, party code, invite link, link to join, join by a link | `Session::invite` | [Invite friends to a match](invites.md) |

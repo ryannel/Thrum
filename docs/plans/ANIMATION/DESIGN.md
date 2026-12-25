@@ -227,9 +227,11 @@ and eye meshes first.
 
 A `.thragdoll` gives bones a capsule, box or sphere and a share of the mass, limited joints between them, and pairs that
 don't collide. `RagdollMap` (`animation/ragdoll.rs`) turns a pose into the solids' placements and back, and lists joints
-outside their limits. Bones with no solid keep the pose they are given. The five joint kinds are named to match what
-[DYNAMICS-3D](../DYNAMICS-3D/DESIGN.md) means to simulate. When a fall is built, one side writes the pose on any tick,
-and the change of writer happens at a tick boundary.
+outside their limits. Bones with no solid keep the pose they are given. Nothing simulates one of these. A figure of the
+SDK falls on limbs that the cook finds in its own skeleton
+([how](../DYNAMICS-3D/DESIGN.md#somebody-who-falls-is-twelve-limbs-on-eleven-joints)): the world steps them,
+`animation/fallen.rs` poses the skeleton where they are, `rise.rs` gets it up, and the change from one to the next is
+inertialised like a change of gait.
 
 ## Numbers that must hold
 
@@ -293,10 +295,12 @@ changing one: the tests catch slides and jumps, not stiffness.
 - **Nothing flies.** A body in the air draws up its legs and lands, so a bird's rule names flap and glide itself.
 - **Bounds come from the placement's own clips**, plus 0.42 m at unit scale, and not from the set's. Give the placement
   a clip that reaches as far as the set does.
-- **There is no gesture over a gait, no hand reaching for a handle, and no footfall event.** `thrum-npc` already carries
-  gesture and reach values that nothing here reads. A gesture belongs after the clip and before the lean and feet, so a
-  swing never moves a planted foot. A reach belongs after the fit to the ground, from where the body really stands.
-- **Nothing draws a face's shapes, and nothing simulates a ragdoll.**
+- **An engine scene has no gesture over a gait and no footfall event.** A figure of the SDK has both
+  ([the book](../../sdk/acting.md)): `animation/acts.rs` lays a clip, held arms, a look, an aim and a flinch over the pose
+  that the feet are already fitted to, so a swing never moves a planted foot. `thrum-npc` carries gesture values that
+  nothing here reads.
+- **No hand reaches for a handle.** A reach belongs after the fit to the ground, from where the body really stands.
+- **Nothing draws a face's shapes.**
 - **A crouched stop still looks a little stiff.**
 
 ### Motion matching

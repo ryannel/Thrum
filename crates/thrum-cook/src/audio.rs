@@ -155,7 +155,8 @@ impl MusicSettings {
         for (path, bytes) in layers {
             let source = source::read(bytes).map_err(|reason| refusal(path, &reason))?;
             let channels = source.channels;
-            let pcm = source::at_output_rate(source).map_err(|reason| refusal(path, &reason))?;
+            let pcm = source::at_output_rate(source, self.loop_seconds)
+                .map_err(|reason| refusal(path, &reason))?;
             let frames = pcm.len() / usize::from(channels);
             if let Some((first, expected_channels, expected_frames)) = expected {
                 if channels != expected_channels || frames != expected_frames {
@@ -187,8 +188,9 @@ impl MusicSettings {
         layered_music_header(&mut out, frames, channels, point, &names)
             .ok_or_else(|| refusal(description, "invalid music layer names"))?;
         let width = usize::from(channels);
-        let mut encoders = (0..layers.len())
-            .map(|_| encode::Encoder::new(channels))
+        let mut encoders = recordings
+            .iter()
+            .map(|pcm| encode::Encoder::new(pcm, channels, point == Some(0)))
             .collect::<Vec<_>>();
         let stride = FRAME_SAMPLES as usize * width;
         for start in (0..frames as usize * width).step_by(stride) {
@@ -234,7 +236,14 @@ pub fn cook_audio(path: &Path, bytes: &[u8], kind: AudioKind) -> Result<Vec<u8>,
     } else {
         let source = source::read(bytes).map_err(error)?;
         let channels = source.channels;
-        (channels, source::at_output_rate(source).map_err(error)?)
+        let again = match kind {
+            AudioKind::Sound => None,
+            AudioKind::Music { loop_seconds } => loop_seconds,
+        };
+        (
+            channels,
+            source::at_output_rate(source, again).map_err(error)?,
+        )
     };
     let frames = u32::try_from(samples.len() / usize::from(channels))
         .map_err(|_| error("too many audio frames".into()))?;
@@ -248,7 +257,13 @@ pub fn cook_audio(path: &Path, bytes: &[u8], kind: AudioKind) -> Result<Vec<u8>,
         AudioKind::Music { loop_seconds } => {
             let loop_point = loop_point(path, frames, loop_seconds)?;
             let mut bytes = music_header(frames, channels, loop_point).to_vec();
-            encode::qoa(&mut bytes, &samples, frames, channels);
+            encode::qoa(
+                &mut bytes,
+                &samples,
+                frames,
+                channels,
+                loop_point == Some(0),
+            );
             Ok(bytes)
         }
     }

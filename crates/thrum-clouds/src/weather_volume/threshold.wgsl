@@ -40,28 +40,20 @@ fn plume_threshold(
     // per-pixel angular footprint (Nyquist ~2 fine texels), keeping thin
     // mid-distance wings joined without vertical stipple on un-reconstructed layers.
     let fine_weight = 1.0 - smoothstep(1.5, 3.2, footprint / fine_texel);
-    if cloud_billow_detail {
-        // Reuse the mip-filtered medium and fine Worley octaves already in
-        // `sample` so mid- and far-range banks retain full-contrast isotropic
-        // breakup without an extra read or anisotropic striping.
-        let packed_detail = 1.0 - (0.58 * sample.g + 0.42 * sample.b);
-        var fine = packed_detail;
-        if fine_weight > 0.0 {
-            let detail = 1.0 - textureSampleLevel(shape, noise,
-                stretched + vec3(phase.z, 0.0, phase.w), erosion_mip(footprint, fine_texel)).r;
-            fine = mix(packed_detail, detail, fine_weight);
-        }
-        let edge = 0.56 * coarse + 0.56 * fine - 0.08;
-        return strength * clamp(edge, 0.0, 1.0);
-    }
-    var fine = 0.5;
+    // Reuse the mip-filtered medium and fine Worley octaves already in
+    // `sample` so mid- and far-range banks retain full-contrast isotropic
+    // breakup without an extra read or anisotropic striping.
+    var fine = 1.0 - (0.58 * sample.g + 0.42 * sample.b);
     if fine_weight > 0.0 {
         let detail = 1.0 - textureSampleLevel(shape, noise,
             stretched + vec3(phase.z, 0.0, phase.w), erosion_mip(footprint, fine_texel)).r;
         fine = mix(fine, detail, fine_weight);
     }
-    let edge = 0.49 * coarse + 0.75 * fine - 0.16;
-    return strength * clamp(edge, 0.0, 1.0);
+    return strength * plume_edge_noise(coarse, fine);
+}
+
+fn plume_edge_noise(coarse: f32, fine: f32) -> f32 {
+    return clamp(PLUME_EDGE_NOISE.x * coarse + PLUME_EDGE_NOISE.y * fine - PLUME_EDGE_NOISE.z, 0.0, 1.0);
 }
 
 // Both values are in normalized profile space. Readers need the mean
@@ -84,6 +76,5 @@ fn plume_coarse_thresholds(
     let coarse = 1.0 - textureSampleLevel(shape, noise,
         point * (HEAPED_COARSE_SCALE / HEAPED_PERIOD) + vec3(phase.x, 0.0, phase.y),
         erosion_mip(footprint, HEAPED_TEXEL / HEAPED_COARSE_SCALE)).r;
-    let edge = 0.49 * coarse + 0.215;
-    return vec2(strength * clamp(edge, 0.0, 1.0), PLUME_THRESHOLD_MEAN * strength);
+    return vec2(strength * plume_edge_noise(coarse, 0.5), PLUME_THRESHOLD_MEAN * strength);
 }

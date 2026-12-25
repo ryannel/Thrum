@@ -34,6 +34,29 @@ pub(crate) fn reached(tick: u64, behind: f64) -> u64 {
 /// Some of the events of one tick, in a type and between two places in its buffer.
 pub(crate) type Answer = (std::any::TypeId, std::ops::Range<usize>);
 
+/// When the screen reads this event of a tick.
+pub(crate) fn moment_of(
+    tick: u64,
+    answers: &[Answer],
+    kind: std::any::TypeId,
+    index: usize,
+) -> u64 {
+    let answers = answers
+        .iter()
+        .any(|(answer, within)| *answer == kind && within.contains(&index));
+    if answers {
+        at_once(tick)
+    } else {
+        at_the_end(tick)
+    }
+}
+
+/// Both moments of a tick.
+#[cfg(feature = "multiplayer")]
+pub(crate) const fn moments(tick: u64) -> [u64; 2] {
+    [at_once(tick), at_the_end(tick)]
+}
+
 /// Which of a tick's events the ring keeps.
 #[derive(Clone, Copy)]
 pub(crate) enum Keep<'a> {
@@ -134,11 +157,7 @@ impl EventRing {
                 Keep::News(_) => reusable.events = events.select(kept),
             }
         } else {
-            let answers = |kind, index| {
-                answers
-                    .iter()
-                    .any(|(answer, within)| *answer == kind && within.contains(&index))
-            };
+            let answers = |kind, index| moment_of(tick, answers, kind, index) == at_once(tick);
             self.moments.push_back(EventMoment {
                 moment: at_once(tick),
                 events: events.select(|kind, index| kept(kind, index) && answers(kind, index)),
@@ -150,6 +169,34 @@ impl EventRing {
         }
         self.ticks += 1;
         self.moments.push_back(reusable);
+    }
+
+    /// Note where what went in a tick last stood. The tick may have been played before.
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn note_departed(
+        &mut self,
+        tick: u64,
+        capacity: usize,
+        departed: &[(crate::Entity, crate::Transform3d)],
+    ) {
+        let end = at_the_end(tick);
+        let place = self.moments.partition_point(|known| known.moment < end);
+        if let Some(known) = self.moments.get_mut(place)
+            && known.moment == end
+        {
+            departed.clone_into(&mut known.departed);
+        } else if !departed.is_empty() && place == self.moments.len() {
+            let none = EventBuffers::default();
+            self.push(tick, capacity, &none, &[], departed, Keep::After(&|_| 0));
+        } else if !departed.is_empty() {
+            let went = EventMoment {
+                moment: end,
+                events: EventBuffers::default(),
+                departed: departed.to_vec(),
+            };
+            self.moments.insert(place, went);
+            self.ticks += 1;
+        }
     }
 
     pub(super) fn read<E: Event>(

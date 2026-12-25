@@ -118,7 +118,7 @@ Its hands and feet follow the clip and do not find the rungs. Set your rungs as 
 reaches; the template's person climbs 0.6 metres in one round of hers. For a model on two legs without a
 climb, the tool writes one, hand over hand, that goes up by 0.6 of the leg's length in a round.
 
-While a rule or a frame
+[Waving, crouching, carrying, aiming and falling](acting.md) have a chapter of their own. While a rule or a frame
 function [plays a clip](models.md#play-a-clip) on the model, that clip has the whole body; `model.rest()`
 gives the legs back.
 
@@ -138,6 +138,7 @@ figure walks with by name:
 | Falling | `Fall`, `Falling`, `Jump_Loop`, `Jump_Idle` |
 | Landing | `Land`, `Landing`, `Jump_Land`, `Jump_End` |
 | Climbing | `Climb`, `Climbing` |
+| [A stance](acting.md#wave-crouch-and-roll) | An idle and a gait that share another word: `Crouch_Idle` and `Crouch_Walk` |
 
 `Walking` counts as `Walk`. Capitals, `_Loop`, and an exporter's prefix such as `Armature|` do not
 matter. Of `Walk_A` and `Walk_B` it takes the first by letter. Any other word makes a clip of its own:
@@ -189,10 +190,15 @@ Figure(
     fall: "Airborne",
     land: "Touchdown",
     climb: "Ladder",
+    stances: { "SNEAKING": (idle: "Lurk", gaits: ["Creep"]) },
+    sockets: { "BACK": "spine_03" },
 )
 ```
 
-A name that no clip has is [T0625](errors.md), with its line.
+`stances` name ways to stand and go, and `sockets` name bones that carry things. Both become constants of the model:
+`art::person::SNEAKING` and `art::person::BACK`, for [people who act](acting.md).
+
+A name that no clip or bone has is [T0625](errors.md), with its line.
 
 ## Borrow motion from another file
 
@@ -248,6 +254,12 @@ Call it after each `game.steer(Walk::GO, vec2(0, 1))`, with a few hard turns and
 it came down and the `gap` between it and the ground, in metres.
 
 ## When a step looks wrong
+
+`thrum mcp` finds the bad one. Its `figure` tool with `worst: 5` gives the five worst steps of the last eight seconds of
+play: whose foot, the clip, how far it slid and how far it was off the ground, each with its tick. To see one again,
+[go back](compare.md#go-to-any-tick-of-the-play) to a second before it with `time` and
+`{"operation":"go","tick":1140}`, step 60 ticks and take a `picture`. The figure needs that second to walk into the step
+as it did. Without `worst` the tool tells how the last picture had every figure.
 
 | What you see | Usual cause |
 |---|---|

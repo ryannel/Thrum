@@ -611,7 +611,8 @@ fn tagged_plume_can_cross_its_site_without_leaving_the_search_reach() {
     let across = x + cos * u - sin * v;
     assert!((-pitch..0.0).contains(&across));
     let point = [across, y + 11.0 * near.height / 32.0, z + sin * u + cos * v];
-    assert!(density_at(&field, &at(0.0, weather), point, Density::Coarse) > 0.0);
+    // The search is what is asked about here, and not what erosion leaves of the plume.
+    assert!(density_at(&field, &at(0.0, weather), point, Density::Uneroded) > 0.0);
 }
 
 #[test]

@@ -17,7 +17,7 @@ use thrum_transport::{
     Link, Profile,
     memory::{Conditioner, DatagramEvent, Memory},
 };
-use world::{CrowdWorld, NoActions, Time};
+use world::{CrowdWorld, NoActions, PLAYERS, Time};
 
 /// Parameters shared by the short workspace check and release match command.
 #[derive(Clone, Copy)]
@@ -466,12 +466,12 @@ fn execute(run: MemoryRun<'_>) -> Result<Value, String> {
     };
     let world = memory_world(run, 37, true);
     let baseline_digest = world.digest_value();
-    let mut host = Host::new(
-        world, NoActions, settings, [13; 16], run.seed, run.listen, 0,
+    let mut host = Host::with_player_limit(
+        world, NoActions, settings, [13; 16], run.seed, run.listen, 0, PLAYERS,
     )
     .map_err(|error| error.to_string())?;
     let first = usize::from(run.listen);
-    let mut players = (first..SLOTS)
+    let mut players = (first..PLAYERS)
         .map(|index| {
             Player::new(
                 &mut host,
@@ -507,7 +507,7 @@ fn execute(run: MemoryRun<'_>) -> Result<Value, String> {
                     player.path.observe(direction, event, bytes);
                 });
         }
-        if !state.started && (first..SLOTS).all(|slot| host.ready(slot)) {
+        if !state.started && (first..PLAYERS).all(|slot| host.ready(slot)) {
             state.started = true;
             host.start(time);
         }

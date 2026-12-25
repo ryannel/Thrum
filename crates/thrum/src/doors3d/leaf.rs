@@ -27,6 +27,10 @@ const FLIES: Num = num(0.35);
 const LOOKS: i32 = 8;
 /// How near the free ends of two leaves come that are one door, in metres.
 const MEETS: Num = num(0.12);
+/// The part of a leaf at its hinge that turns inside the frame.
+const IN_FRAME: Num = num(0.3);
+/// How far from the leaf's edge its frame begins, at most.
+const FRAME: Num = num(0.05);
 /// Half the depth of the doorway that somebody stands in, from the leaf.
 const DEEP: Num = num(0.45);
 
@@ -54,8 +58,9 @@ pub(super) fn step(
     if rows.is_empty() {
         return Ok(());
     }
-    // One that is new, or was moved by a rule, may be the other half of another.
-    if rows.iter().any(|row| row.settled) {
+    // One that is new, or was moved by a rule, may be the other half of another, and a pair that comes
+    // from a save has other entities than it had.
+    if rows.iter().any(|row| row.settled || !row.has_twin(&rows)) {
         pair(&mut rows);
     }
     for index in 0..rows.len() {
@@ -176,6 +181,8 @@ struct Near {
     shapes: Vec<Shape>,
     at: Vec3,
     what: What,
+    /// Whether its body is fixed, as that of a wall which is no level piece is.
+    fixed: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -275,6 +282,22 @@ impl Row {
         }
     }
 
+    /// Whether the leaf it has for its other half still is that.
+    fn has_twin(&self, rows: &[Self]) -> bool {
+        self.door.twin.is_none_or(|twin| {
+            let other = rows.binary_search_by_key(&twin, |row| row.entity);
+            other.is_ok_and(|other| self.meets(&rows[other]))
+        })
+    }
+
+    /// Whether another leaf is the other half of this one.
+    fn meets(&self, other: &Self) -> bool {
+        self.entity != other.entity
+            && self.free_end().distance(other.free_end()) < MEETS
+            && self.door.way.along.dot(other.door.way.along).abs() > num(0.99)
+            && self.parent == other.parent
+    }
+
     /// The world's place of the end that is not hung.
     fn free_end(&self) -> Vec3 {
         let way = &self.door.way;
@@ -296,6 +319,7 @@ impl Row {
             Num::ZERO
         };
         let before = self.door.share;
+        let mut stopped = None;
         if before != there {
             if self.door.wanted && before == 0 {
                 self.choose_side(level);
@@ -307,7 +331,6 @@ impl Row {
                 takes
             };
             let most = dt.num() / takes;
-            let mut stopped = None;
             // It comes as near as it can, to an eighth of a step.
             for part in [8, 4, 2, 1] {
                 let next = before + (there - before).clamp(-most, most) * Num::from(part) / 8;
@@ -327,7 +350,10 @@ impl Row {
         }
         let inside = |near: &Near| near.what == What::Person && self.in_doorway(near.at);
         let kept = near.iter().any(inside);
-        if self.door.wanted && self.door.share == 1 && !kept {
+        // As far open as it goes, whether a wall that is a body stops it or one of the level.
+        let held = stopped.is_some_and(|what| what != What::Person);
+        let stays = self.door.share == 1 || held && self.door.is_open();
+        if self.door.wanted && stays && !kept {
             self.door.stood += dt;
             let after = self.door.shuts_after;
             if after.is_some_and(|after| self.door.stood >= after) {
@@ -387,16 +413,28 @@ impl Row {
         let shapes = |share, room| self.shapes(share, room);
         let person = [shapes(before, Num::ZERO), shapes(next, ROOM)];
         let thing = [shapes(before, GIVES), shapes(next, GIVES)];
+        let frame = self.frame();
+        let hung = [before, next].map(|share| self.outer(self.world(self.own(share))));
+        let swings = matches!(self.door.goes, Goes::Swings(_));
         let mut met = None;
         for near in near {
-            let [now, then] = match near.what {
-                What::Person if passes => continue,
-                What::Person => &person,
-                What::Loose | What::Thing => &thing,
+            if near.what == What::Person && passes {
+                continue;
+            }
+            let stops = |part: &Shape| {
+                let part = std::slice::from_ref(part);
+                // What a leaf hangs on, or slides into, is no more in its way than a wall of the level is.
+                let holds = near.what == What::Thing && touch(&frame, part);
+                let [now, then] = match near.what {
+                    What::Person => &person,
+                    What::Thing if !swings && (holds || near.fixed) => return false,
+                    What::Thing if holds => &hung,
+                    What::Loose | What::Thing => &thing,
+                };
+                // It does not wait for whoever is in it already.
+                touch(then, part) && (near.what == What::Loose || !touch(now, part))
             };
-            // It does not wait for whoever is in it already, nor for the frame that holds it.
-            let inside = near.what != What::Loose && touch(now, &near.shapes);
-            if touch(then, &near.shapes) && !inside {
+            if near.shapes.iter().any(stops) {
                 met = Some(match (met, near.what) {
                     (Some(What::Person) | None, what) => what,
                     (Some(met), _) => met,
@@ -451,37 +489,91 @@ impl Row {
         }
     }
 
-    /// How much of the swing no wall is in the way of. The edge at the hinge, the sill and the lintel
-    /// are left out, as they are in the frame.
+    /// How much of the swing no wall is in the way of.
     fn free(&self, level: &Level3d<'_>) -> Num {
-        let [low, high] = self.size;
-        let wide = high.x - low.x;
-        let [left, right] = if self.door.right {
-            [low.x, high.x - wide * num(0.3)]
-        } else {
-            [low.x + wide * num(0.3), high.x]
-        };
-        let (foot, top) = (low.y + num(0.08), high.y - num(0.08));
         let shut = self.own(Num::ZERO);
         for look in 1..=LOOKS {
             let gone = Num::from(look) / LOOKS;
             let pose = self.world(shut.compose(self.door.motion(self.size, gone)));
-            let scale = pose.scale.abs();
-            let thin = Collider3d::cuboid(
-                (right - left) * scale,
-                (top - foot).max(num(0.01)) * scale,
-                (high.z - low.z) / 2 * scale,
-            );
-            let middle = vec3((left + right) / 2, (foot + top) / 2, (low.z + high.z) / 2) * scale;
-            let leaf = thin
-                .offset(middle.x, middle.y, middle.z)
-                .turned(pose.rotation);
-            if level.touching(pose.position, &leaf).any() {
+            let [low, high] = self.outside();
+            if level.touching(pose.position, &part(low, high, pose)).any() {
                 return Num::from(look - 1) / LOOKS;
             }
         }
         Num::ONE
     }
+
+    /// The lowest and highest corner of the part of the leaf that leaves the frame when it swings: all
+    /// but the edge at the hinge, the sill and the lintel, and half as thick.
+    fn outside(&self) -> [Vec3; 2] {
+        let [mut low, mut high] = self.size;
+        let hinge = (high.x - low.x) * IN_FRAME;
+        if self.door.right {
+            high.x -= hinge;
+        } else {
+            low.x += hinge;
+        }
+        let edge = vec3(0, 0.08, (high.z - low.z) / 4);
+        [low + edge, high - edge]
+    }
+
+    /// The same as a solid in the world where the leaf is somewhere.
+    fn outer(&self, pose: Transform3d) -> Vec<Shape> {
+        let [low, high] = self.outside();
+        solid(&part(low, high, pose), pose.position)
+    }
+
+    /// A post beside the edge that the shut leaf is hung on or slides toward. What it touches is the
+    /// frame or the wall that holds the leaf.
+    fn frame(&self) -> Vec<Shape> {
+        let [low, high] = self.size;
+        let deep = (high.z - low.z) / 2;
+        // The corner at the hinge comes out by half the leaf's thickness, and a leaf may hang on the
+        // face of the wall as well as in it.
+        let room = FRAME + deep;
+        let (low, high) = match self.door.goes {
+            Goes::Lifts => (
+                vec3(low.x, high.y - GIVES, low.z),
+                vec3(high.x, high.y + room, high.z),
+            ),
+            Goes::Swings(_) | Goes::Slides => {
+                let around = if matches!(self.door.goes, Goes::Slides) {
+                    GIVES
+                } else {
+                    room
+                };
+                let [from, to] = if self.door.right {
+                    [high.x - GIVES, high.x + room]
+                } else {
+                    [low.x - room, low.x + GIVES]
+                };
+                (
+                    vec3(from, low.y, low.z - around),
+                    vec3(to, high.y, high.z + around),
+                )
+            }
+        };
+        let pose = self.world(self.own(Num::ZERO));
+        solid(&part(low, high, pose), pose.position)
+    }
+}
+
+/// The box between two corners about a leaf's entity, as a collider for where that is in the world.
+fn part(low: Vec3, high: Vec3, pose: Transform3d) -> Collider3d {
+    let scale = pose.scale.abs();
+    let size = (high - low) * scale;
+    let middle = (low + high) / 2 * scale;
+    let least = num(0.01);
+    Collider3d::cuboid(size.x.max(least), size.y.max(least), size.z.max(least))
+        .offset(middle.x, middle.y, middle.z)
+        .turned(pose.rotation)
+}
+
+fn solid(part: &Collider3d, at: Vec3) -> Vec<Shape> {
+    let parts = part.parts().iter();
+    parts
+        .map(|part| part.placed(Transform3d::from(at)))
+        .collect()
 }
 
 impl Door3d {
@@ -600,6 +692,7 @@ fn near(
             shapes,
             at: at.position,
             what,
+            fixed: body.is_some_and(|body| !loose && !body.is_kinematic()),
         });
     }
     near
@@ -607,23 +700,15 @@ fn near(
 
 /// Find the leaves that are one double door.
 fn pair(rows: &mut [Row]) {
-    let ends: Vec<(Vec3, Vec3, Option<Transform3d>)> = rows
+    let twins: Vec<Option<Entity>> = rows
         .iter()
-        .map(|row| (row.free_end(), row.door.way.along, row.parent))
+        .map(|row| {
+            let twin = rows.iter().find(|other| row.meets(other));
+            twin.map(|twin| twin.entity)
+        })
         .collect();
-    let entities: Vec<Entity> = rows.iter().map(|row| row.entity).collect();
-    for (index, row) in rows.iter_mut().enumerate() {
-        let (end, along, parent) = ends[index];
-        let twin = ends
-            .iter()
-            .enumerate()
-            .find(|(other, (theirs, line, whose))| {
-                *other != index
-                    && theirs.distance(end) < MEETS
-                    && line.dot(along).abs() > num(0.99)
-                    && *whose == parent
-            });
-        row.door.twin = twin.map(|(other, _)| entities[other]);
+    for (row, twin) in rows.iter_mut().zip(twins) {
+        row.door.twin = twin;
     }
 }
 

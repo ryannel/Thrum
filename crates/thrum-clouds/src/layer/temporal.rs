@@ -26,45 +26,50 @@ pub(super) struct Temporal {
     pub(super) exposure: [wgpu::Buffer; 2],
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) layout: wgpu::BindGroupLayout,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) land_layout: Option<wgpu::BindGroupLayout>,
 }
 
 pub(super) struct Targets {
     pub(super) textures: [[wgpu::Texture; 2]; 2],
     pub(super) scales: [wgpu::Buffer; 2],
+    kept_views: [[wgpu::TextureView; 2]; 2],
     groups: [[wgpu::BindGroup; 2]; 2],
     compose: [wgpu::BindGroup; 2],
-    /// The retained stops a land block's trace reads, by history side.
-    land: Option<[wgpu::BindGroup; 2]>,
     /// The count and indices of the blocks whose retained stops were rejected,
     /// traced together after the surface pass.
     rejected: Option<wgpu::Buffer>,
 }
 
-/// The layout of the retained stops and their storage scale that the
-/// sparse-stop trace reads to keep a land block's history between refreshes.
 /// The rejected-block list's count word and its first index.
 const REJECTED_HEADER_BYTES: u64 = 8;
 
-pub(super) fn land_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+/// Bindings of [`kept_entries`], beside the trace's own in the surface pass.
+const KEPT: std::ops::RangeInclusive<u32> = 24..=26;
+/// The binding of the list of blocks that could not keep their stops.
+pub(super) const REJECTED: u32 = 27;
+
+/// The list that the surface pass writes and the trace reads.
+pub(super) fn rejected_entry() -> wgpu::BindGroupLayoutEntry {
+    let compute = wgpu::ShaderStages::COMPUTE;
+    binding::storage(REJECTED, compute, false, REJECTED_HEADER_BYTES)
+}
+
+/// What the surface pass reads of the last frame: its stops and their storage scale.
+pub(super) fn kept_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
+    let compute = wgpu::ShaderStages::COMPUTE;
     let texture = |index| {
         binding::texture(
             index,
-            wgpu::ShaderStages::COMPUTE,
+            compute,
             wgpu::TextureSampleType::Float { filterable: false },
             wgpu::TextureViewDimension::D2Array,
         )
     };
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("cloud land history"),
-        entries: &[
-            texture(0),
-            texture(1),
-            binding::storage(2, wgpu::ShaderStages::COMPUTE, true, SCALE_BYTES),
-            binding::storage(3, wgpu::ShaderStages::COMPUTE, false, REJECTED_HEADER_BYTES),
-        ],
-    })
+    let [transport, front, scale] = [0, 1, 2].map(|at| KEPT.start() + at);
+    [
+        texture(transport),
+        texture(front),
+        binding::storage(scale, compute, true, SCALE_BYTES),
+    ]
 }
 
 impl Temporal {
@@ -75,7 +80,7 @@ impl Temporal {
         compose_layout: &wgpu::BindGroupLayout,
         exposure: &[wgpu::Buffer; 2],
         accepted: Option<&Self>,
-        land_layout: Option<&wgpu::BindGroupLayout>,
+        keeps_stops: bool,
     ) -> Self {
         let device = surface.device;
         let mut entries = vec![binding::uniform(
@@ -136,7 +141,7 @@ impl Temporal {
             &layout,
             exposure,
             accepted.map(|temporal| &temporal.targets),
-            land_layout,
+            keeps_stops,
         );
         let mut clock = EffectState::new(2);
         clock.rebuild(surface.generation, 1);
@@ -148,8 +153,6 @@ impl Temporal {
             exposure: exposure.clone(),
             #[cfg(not(target_arch = "wasm32"))]
             layout: layout.into_raw(),
-            #[cfg(not(target_arch = "wasm32"))]
-            land_layout: land_layout.cloned(),
         }
     }
 
@@ -241,11 +244,6 @@ impl Temporal {
         self.clock.produced(0);
         self.clock.produced(1);
     }
-    /// The retained stops for this frame's trace, when it keeps land history.
-    pub(super) fn land_group(&self) -> Option<&wgpu::BindGroup> {
-        let side = self.clock.side(0, HistoryBinding::Previous);
-        self.targets.land.as_ref().map(|groups| &groups[side])
-    }
     /// The rejected-block list, whose count the upload clears each frame.
     pub(super) fn rejected(&self) -> Option<&wgpu::Buffer> {
         self.targets.rejected.as_ref()
@@ -256,6 +254,29 @@ impl Temporal {
 }
 
 impl Targets {
+    /// The entries of [`kept_entries`] for the stops of one history side.
+    pub(super) fn kept(&self, side: usize) -> [wgpu::BindGroupEntry<'_>; 3] {
+        let [transport, front] = &self.kept_views[side];
+        let resources = [
+            wgpu::BindingResource::TextureView(transport),
+            wgpu::BindingResource::TextureView(front),
+            self.scales[side].as_entire_binding(),
+        ];
+        let mut bindings = KEPT.zip(resources);
+        std::array::from_fn(|_| {
+            let (binding, resource) = bindings.next().expect("three bindings");
+            wgpu::BindGroupEntry { binding, resource }
+        })
+    }
+
+    /// The entry of [`rejected_entry`], where the clouds keep stops.
+    pub(super) fn rejected(&self) -> Option<wgpu::BindGroupEntry<'_>> {
+        Some(wgpu::BindGroupEntry {
+            binding: REJECTED,
+            resource: self.rejected.as_ref()?.as_entire_binding(),
+        })
+    }
+
     pub(super) fn new(
         device: &wgpu::Device,
         params: &wgpu::Buffer,
@@ -264,7 +285,7 @@ impl Targets {
         layout: &wgpu::BindGroupLayout,
         exposure: &[wgpu::Buffer; 2],
         accepted: Option<&Self>,
-        land_layout: Option<&wgpu::BindGroupLayout>,
+        keeps_stops: bool,
     ) -> Self {
         let textures = accepted.map_or_else(
             || {
@@ -349,7 +370,7 @@ impl Targets {
         let compose = std::array::from_fn(|side| {
             compose_group(device, params, &textures[side], compose_layout)
         });
-        let rejected = land_layout.map(|_| {
+        let rejected = keeps_stops.then(|| {
             let size = fresh[0].size();
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("cloud rejected land blocks"),
@@ -360,41 +381,14 @@ impl Targets {
                 mapped_at_creation: false,
             })
         });
-        let land = land_layout
-            .zip(rejected.as_ref())
-            .map(|(layout, rejected)| {
-                std::array::from_fn(|side| {
-                    let views = textures[side].each_ref().map(super::stop_view);
-                    device.create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("cloud land history"),
-                        layout,
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(&views[0]),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::TextureView(&views[1]),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 2,
-                                resource: scales[side].as_entire_binding(),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 3,
-                                resource: rejected.as_entire_binding(),
-                            },
-                        ],
-                    })
-                })
-            });
         Self {
+            kept_views: textures
+                .each_ref()
+                .map(|side| side.each_ref().map(super::stop_view)),
             textures,
             scales,
             groups,
             compose,
-            land,
             rejected,
         }
     }

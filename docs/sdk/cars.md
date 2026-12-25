@@ -209,6 +209,6 @@ tick `asked` of it.
 | It is refused with T0252 | It needs a dynamic `Body3d` and a `Collider3d` on its own entity, and sizes above zero. Before a rule makes the body kinematic, it takes the `Car` off |
 
 The step keeps a car upright and fast, and it is an arcade car: there is no clutch, no fuel and no damage. A car costs about
-12 µs a tick on the Mac. In a [match](multiplayer.md) a car is confirmed state, so its driver sees it a round trip late.
+12 µs a tick on the Mac. In a [match](multiplayer.md#what-answers-at-once) it answers its driver at once, on a guest's machine too.
 
 [Doors, chains and cranes](joints.md)

@@ -1,5 +1,6 @@
 use std::{any::TypeId, collections::HashMap, marker::PhantomData, slice, sync::Arc};
 
+use smallvec::SmallVec;
 use thrum_core::{
     Handle,
     profile::StateEncode,
@@ -69,7 +70,7 @@ pub struct Query<'a, D: QueryData, F: Filter = ()> {
     columns: D::Columns,
     executor: Executor,
     filter: PhantomData<F>,
-    characters: [Option<(crate::Player, Entity)>; crate::player::SEAT_COUNT],
+    characters: SmallVec<[(crate::Player, Entity); crate::player::FIRST_SEATS]>,
 }
 
 impl<D: QueryData, F: Filter> Query<'_, D, F> {
@@ -151,12 +152,8 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     /// fn hero(query: Query<'_, Entity>, player: Player) -> Option<Entity> { query.of_player(player) }
     /// ```
     pub fn of_player(&self, player: crate::Player) -> Option<D::Read<'_>> {
-        let (owner, entity) = self.characters.get(player.seat()).copied().flatten()?;
-        if owner == player {
-            self.get(entity)
-        } else {
-            None
-        }
+        let (_, character) = self.characters.iter().find(|(owner, _)| *owner == player)?;
+        self.get(*character)
     }
 
     /// Access the matching item for this entity.
@@ -1136,10 +1133,7 @@ unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Query<'_, D, F> {
             ),
             executor: context.executor,
             filter: PhantomData,
-            characters: std::array::from_fn(|seat| {
-                let occupant = context.candidate.state.roster.occupant(seat)?;
-                Some((occupant.player, occupant.character?))
-            }),
+            characters: context.candidate.state.roster.characters().collect(),
         }
     }
     fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
@@ -1437,10 +1431,7 @@ where
             columns: <D::For<'a> as ReadProjection>::bind_frame(context.page),
             executor: Executor::serial(),
             filter: PhantomData,
-            characters: std::array::from_fn(|seat| {
-                let occupant = context.world.roster.occupant(seat)?;
-                Some((occupant.player, occupant.character?))
-            }),
+            characters: context.world.roster.characters().collect(),
         })
     }
 }

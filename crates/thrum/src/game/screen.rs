@@ -521,6 +521,7 @@ impl TestGame {
     fn tell_of_hit_stop(&mut self) {
         let pause = self.authority.state.pause.as_ref();
         if self.match_screen.is_none()
+            || self.screen.prediction.whole.on()
             || !pause.is_some_and(|pause| pause.still > 0 || pause.stood)
             || !self.screen.told.insert("hit stop")
         {
@@ -642,6 +643,7 @@ impl TestGame {
         };
         let world_is_theirs = self.changes_the_world();
         let world = self.runtime.read();
+        let confirmed = self.screen.confirmed_state(&self.history);
         let screen = &mut self.screen;
         #[cfg(feature = "multiplayer")]
         screen.prediction.draw(dt);
@@ -673,8 +675,7 @@ impl TestGame {
         let rate = self.authority.program.rate();
         let tick = state.shown_tick(committed, rate);
         let adjacent = !state.rules_wait() && page.previous_id().is_some();
-        let alpha =
-            sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
+        let alpha = sample_alpha.unwrap_or_else(|| screen.way_through(tick));
         let alpha = state.way_through(alpha);
         let frame = Frame::sample(tick, alpha, adjacent, screen.seconds, dt);
         // A test's picture stands for all of its tick, whatever time it is given, so it reads what the
@@ -746,6 +747,7 @@ impl TestGame {
             &mut self.frames[frame_scene],
             crate::frame::Picture {
                 world: state,
+                confirmed,
                 names: self.authority.program.names(),
                 events: self.frames_events.as_ref().unwrap_or(&empty),
                 reached: crate::frame::events::reached(committed, behind),
@@ -787,6 +789,9 @@ impl TestGame {
             picture.turn = self.camera_turn(self.screen.value().as_ref());
             super::camera3d::finish_after_frame(settled3d, &mut self.screen, picture);
         }
+        // Before anything that is drawn in a hand or beside one.
+        #[cfg(feature = "play")]
+        self.draw_figures(&page, alpha, tick.dt().float(), effective_viewport);
         let max_particles = self.views[frame_scene].max_particles;
         self.settle_drawn3d(&page, [alpha, dt], effective_viewport, max_particles);
         settle_drawing(
@@ -798,8 +803,6 @@ impl TestGame {
         self.settle_labels(&page, [alpha, dt], effective_viewport);
         report_sprite_limit(&mut self.screen, self.hosted);
         self.screen.drawn_alpha = Some(alpha);
-        #[cfg(feature = "play")]
-        self.draw_figures(&page, alpha, tick.dt().float(), effective_viewport);
         let state = &self.authority.state;
         finish_sound(
             &mut self.screen,

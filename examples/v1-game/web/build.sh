@@ -7,7 +7,9 @@ cd "$repo_root"
 # (`?material=`), which compiles shaders synchronously. The default page cannot start it.
 mode=${1:-}
 case "$mode" in
-  "") web=v1-game-web; set -- --no-default-features ;;
+  "") web=v1-game-web; set -- --no-default-features
+    # The page that players get is optimised as one program.
+    export CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 ;;
   --proving) web=v1-game-web-proving; set -- --features proving ;;
   --dev) web=v1-game-web-dev; set -- --features dev-material ;;
   *) echo "usage: build.sh [--proving|--dev]" >&2; exit 2 ;;
@@ -20,6 +22,7 @@ web_output=${THRUM_V1_WEB_OUTPUT:-"$build_root/$web"}
 # the other page swap in its Wasm: the hook could reach the default page, or leave the dev page.
 cargo_target=$build_root
 case "$mode" in
+  "") cargo_target=$build_root/v1-game-ship ;;
   --proving) cargo_target=$build_root/v1-game-proving ;;
   --dev) cargo_target=$build_root/v1-game-dev-material ;;
 esac

@@ -101,6 +101,10 @@ fn house(scene: &mut Scene) {
 }
 
 fn new_game(walls: &[(Vec3, Vec3)]) -> Game {
+    without_scene(walls).scene(house)
+}
+
+fn without_scene(walls: &[(Vec3, Vec3)]) -> thrum::NewGame {
     let mut built = Walls::default();
     for &wall in walls {
         built.0.push(wall);
@@ -116,7 +120,6 @@ fn new_game(walls: &[(Vec3, Vec3)]) -> Game {
         .resource(built)
         .resource(Hands::default())
         .resource(Heard::default())
-        .scene(house)
 }
 
 fn started(walls: &[(Vec3, Vec3)]) -> TestGame {
@@ -408,6 +411,56 @@ fn a_crate_behind_a_door_keeps_it_shut() -> Result {
     Ok(())
 }
 
+/// Fixed bodies that make a wall let a leaf out of an opening as wide as itself, as level pieces do. What
+/// stands in its way stops it however near the hinge it is.
+#[test]
+fn a_leaf_leaves_a_frame_of_fixed_bodies() -> Result {
+    let solid = |x: f32, y: f32, z: f32, [wide, high, deep]: [f32; 3]| {
+        let solid = Collider3d::cuboid(wide, high, deep).standing().on(GROUND);
+        (Transform3d::at(x, y, z), solid, Body3d::fixed())
+    };
+    let framed = |kind: &Door3d| -> Result<(TestGame, Entity)> {
+        let mut game = started(&[]);
+        for x in [-3.95, 3.95] {
+            game.spawn(solid(x, 0.0, 0.0, [7.0, 3.0, 0.2]))?;
+        }
+        game.spawn(solid(0.0, 2.1, 0.0, [0.9, 0.9, 0.2]))?;
+        let front = hang(&mut game, 0.0, kind);
+        Ok((game, front))
+    };
+    let opens = |(mut game, front): (TestGame, Entity)| -> Result<(bool, Vec3)> {
+        ask(&mut game, front, Asks::Open(SOUTH));
+        game.step_ticks(100)?;
+        Ok((door(&game, front).is_open(), at(&game, front)))
+    };
+    let swings = Door3d::swings();
+    let kinds = [
+        swings,
+        swings.on_the_right(),
+        Door3d::slides(),
+        Door3d::lifts(),
+    ];
+    for kind in kinds {
+        let (open, place) = opens(framed(&kind)?)?;
+        assert!(open, "{kind:?} at {place:?}");
+    }
+    let (mut game, front) = framed(&swings.one_way())?;
+    game.spawn(solid(-0.33, 0.0, -0.17, [0.2, 0.2, 0.2]))?;
+    assert!(!opens((game, front))?.0, "a small crate at the hinge");
+
+    // A wall square to the first, right beside the hinge, stops the leaf at itself. One that shuts by
+    // itself then does.
+    let (mut game, front) = framed(&swings.shuts_after(seconds(1)))?;
+    game.spawn(solid(-0.55, 0.0, -2.1, [0.2, 3.0, 4.0]))?;
+    ask(&mut game, front, Asks::Open(SOUTH));
+    game.step_ticks(50)?;
+    let place = at(&game, front);
+    assert!(door(&game, front).is_open() && place.x > -0.46, "{place:?}");
+    game.step_ticks(120)?;
+    assert!(door(&game, front).is_shut());
+    Ok(())
+}
+
 /// Two leaves are one door. Others slide and lift, and each goes only where the level lets it.
 #[test]
 fn leaves_pair_slide_lift_and_stop_at_walls() -> Result {
@@ -487,6 +540,78 @@ fn a_door_is_part_of_the_world() -> Result {
     Ok(())
 }
 
+#[derive(Scene, Default)]
+struct Hall;
+
+/// The leaves of the hall, as a save has them.
+#[derive(Save)]
+struct Leaves(List<(Transform3d, Door3d), 2>);
+
+/// Hang the double door of the hall anew, or as it was saved, among other entities than it had.
+fn furnish(mut entities: Entities<'_>, saved: Restored<'_, Leaves>) {
+    let Some(saved) = saved.get() else {
+        entities.spawn((Transform3d::ORIGIN, leaf(), Door3d::swings()));
+        let right = Door3d::swings().on_the_right();
+        entities.spawn((Transform3d::at(0.9, 0, 0), leaf(), right));
+        return;
+    };
+    entities.spawn((Transform3d::at(5, 0, 0),));
+    for &(place, door) in saved.0.iter() {
+        entities.spawn((place, leaf(), door));
+    }
+}
+
+fn keep(leaves: Query<'_, (&Transform3d, &Door3d)>) -> Leaves {
+    let mut saved = List::default();
+    for (place, door) in &leaves {
+        saved.push((*place, *door));
+    }
+    Leaves(saved)
+}
+
+fn hall() -> Result<TestGame> {
+    let scene = |scene: &mut Scene<Hall>| {
+        scene.accepts::<Hall>();
+        scene.ground(Ground::flat().on(GROUND));
+        scene.on_enter(furnish);
+        scene.rules((orders, doors3d::step, walkers3d::step, hear));
+    };
+    without_scene(&[]).save(keep).scene(scene).test()
+}
+
+/// The leaves of a double door that comes from a save go on together, though they are other entities.
+#[test]
+fn a_double_door_is_one_door_after_a_load() -> Result {
+    let mut game = hall()?;
+    game.step()?;
+    let before = game.find::<With<Door3d>>();
+    ask(&mut game, before[0], Asks::Open(SOUTH));
+    game.step_ticks(15)?;
+    let save = game.save::<Leaves>()?;
+
+    let mut game = hall()?;
+    game.restore(Hall, save)?;
+    game.step()?;
+    let leaves = game.find::<With<Door3d>>();
+    assert!(leaves != before && leaves.len() == 2, "{leaves:?}");
+    let both = |game: &TestGame, is: fn(&Door3d) -> bool| {
+        let mut leaves = leaves.iter();
+        leaves.all(|&leaf| is(&door(game, leaf)))
+    };
+    game.step_ticks(40)?;
+    assert!(both(&game, Door3d::is_open));
+    ask(&mut game, leaves[0], Asks::Shut);
+    game.step_ticks(60)?;
+    assert!(both(&game, Door3d::is_shut));
+    ask(&mut game, leaves[1], Asks::Lock);
+    game.step_ticks(2)?;
+    assert!(both(&game, Door3d::is_locked));
+    ask(&mut game, leaves[1], Asks::Burst(SOUTH));
+    game.step_ticks(40)?;
+    assert!(both(&game, Door3d::is_open));
+    Ok(())
+}
+
 /// A guard sees nobody through a shut door and hears him half as far.
 #[test]
 fn a_shut_door_hides_and_muffles() -> Result {
@@ -513,6 +638,91 @@ fn a_shut_door_hides_and_muffles() -> Result {
     game.despawn(thief)?;
     game.step_ticks(1200)?;
     assert!(bang(&mut game)?);
+    Ok(())
+}
+
+/// A blow on a shut leaf is heard in full on both sides of it, and so is a noise by whoever stands in the
+/// doorway. It does not come through the next door as well.
+#[test]
+fn a_blow_on_a_door_is_heard_on_both_sides() -> Result {
+    let mut walls = wall(&[0.0]);
+    walls.truncate(4);
+    for z in [-1.0, 1.0] {
+        walls.push((vec3(-4.225, 1.5, z), vec3(7.55, 3, 0.2)));
+        walls.push((vec3(4.225, 1.5, z), vec3(7.55, 3, 0.2)));
+    }
+    let mut game = started(&walls);
+    hang(&mut game, 0.0, &Door3d::swings());
+    hang(&mut game, 0.0, &Door3d::swings());
+    for (door, z) in game.find::<With<Door3d>>().into_iter().zip([-1, 1]) {
+        game.set(door, Transform3d::at(0, 0, z))?;
+    }
+    let senses = Senses3d::of(PEOPLE).sight(1, Angle::degrees(20));
+    let mut ears = Vec::new();
+    for z in [-7.0, 0.0, 5.0] {
+        ears.push(game.spawn((Transform3d::at(0, 0, z), body(), Walker3d::new(), senses))?);
+    }
+    game.step_ticks(60)?;
+    let mut hear = |place: Vec3, carries: i32| -> Result<Vec<bool>> {
+        game.run(move |mut noises: ResMut<'_, Noises3d>| noises.make(place, carries))?;
+        game.step_ticks(2)?;
+        let ears = ears.iter();
+        let heard = ears.map(|&ear| Ok(game.get::<Senses3d>(ear)?.heard().is_some()));
+        let heard = heard.collect::<Result<Vec<_>>>()?;
+        game.step_ticks(1200)?;
+        Ok(heard)
+    };
+    let blow = vec3(0, 1.05, -1);
+    // Six metres off on one side and one on the other. Of the eight the last has two left.
+    assert_eq!(hear(blow, 8)?, [true, true, false]);
+    assert_eq!(hear(blow, 13)?, [true, true, true]);
+    // From the middle room it goes through either door by half.
+    assert_eq!(hear(vec3(0, 0, 0), 8)?, [false, true, false]);
+    Ok(())
+}
+
+/// The terminal says which door keeps somebody out, and says it once.
+#[test]
+fn the_terminal_names_the_door_that_stays_shut() -> Result {
+    const RUNS: &str = "THRUM_TEST_SHUT_OUT";
+    if std::env::var_os(RUNS).is_none() {
+        let this = std::env::current_exe().expect("this program");
+        let name = "doors3d::the_terminal_names_the_door_that_stays_shut";
+        let mut run = std::process::Command::new(this);
+        let run = run.args(["--exact", name, "--nocapture"]).env(RUNS, "1");
+        let run = run.output().expect("it runs again");
+        let said = String::from_utf8_lossy(&run.stderr);
+        assert!(run.status.success(), "{said}");
+        let lines: Vec<&str> = said
+            .lines()
+            .filter(|line| line.starts_with("Entity "))
+            .collect();
+        let [dog, guard] = lines[..] else {
+            panic!("{said}");
+        };
+        assert!(
+            dog.ends_with("(0, 0, -4): door entity 1 on the way there stays shut."),
+            "{dog}"
+        );
+        assert!(guard.ends_with(" on the way there stays shut."), "{guard}");
+        return Ok(());
+    }
+    // One who opens no door, and one who tries seven locked ones and finds that none is left.
+    let mut game = started(&wall(&[0.0]));
+    hang(&mut game, 0.0, &Door3d::swings());
+    send(&mut game, SOUTH, NORTH, &Walker3d::new().leaves_doors());
+    game.step_ticks(600)?;
+    let doors = [-6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0];
+    let mut game = started(&wall(&doors));
+    for x in doors {
+        hang(&mut game, x, &Door3d::swings().locked());
+    }
+    let guard = send(&mut game, vec3(-4, 0, 1), vec3(-4, 0, -1), &Walker3d::new());
+    game.step_until(seconds(30), |game| {
+        Ok(walker(game, guard).going() == Going::NoWay)
+    })?;
+    let tried = |how: &&DoorUse| **how == DoorUse::Locked;
+    assert_eq!(heard(&game).iter().filter(tried).count(), 7);
     Ok(())
 }
 

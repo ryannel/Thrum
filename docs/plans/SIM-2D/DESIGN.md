@@ -162,10 +162,10 @@ second index and a second set of shapes.
 from 2¹²⁷ up, so an entity always comes first in its pair with the level. A one-way ledge is a shelf 0.1 units thick,
 solid from below as well. A body's collider cannot have an offset, because the pose, mass and shape share one centre.
 
-In a match, bodies are confirmed state and are not run ahead, because where one lands depends on all the others. A
-control function that takes `Body2d` is refused until it says `.unpredicted()` (`thrum/src/rule/access.rs`). So a
-character among bodies is either an upright dynamic body (`Body::upright`, which never turns) that answers a round trip
-late, or a kinematic body moved by the character move, which is predicted, pushes, and is never pushed.
+In a match a world of bodies is played ahead whole while it is small, and every body answers at once. In a crowd bodies are
+confirmed state, because where one lands depends on all the others. There a character among bodies is either an upright
+dynamic body (`Body::upright`, which never turns) that answers a round trip late, or a kinematic body moved by the
+character move, which is run ahead alone, pushes, and is never pushed.
 
 ## Numbers that must hold
 

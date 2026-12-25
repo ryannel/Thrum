@@ -133,10 +133,23 @@ fn players_push_crates_in_one_world_and_a_late_guest_joins_a_falling_pile() -> R
     Ok(())
 }
 
+/// A character driven through its body is played ahead with the rest of a small world.
 #[test]
-fn a_character_steered_through_its_body_is_confirmed_state() {
-    let error = TestMatch::new(drivers).err().expect("refused").to_string();
-    for word in ["T0241", "Body3d", "unpredicted"] {
-        assert!(error.contains(word), "{error}");
-    }
+fn a_character_steered_through_its_body_answers_its_player_ahead_of_the_host() -> Result {
+    let mut table = TestMatch::new(drivers)?;
+    table.step_for(seconds(0.1))?;
+    let guest = table.join(Link::delayed(seconds(0.06)))?;
+    table.step_for(seconds(1))?;
+    let hero = table.peer(guest).my_character()?;
+    let start = table.host().get::<Transform3d>(hero)?.position.x;
+    table.peer(guest).steer(Walk::X, 1);
+    // The host has yet to hear of the key.
+    table.step_for(seconds(0.05))?;
+    assert_eq!(table.host().get::<Transform3d>(hero)?.position.x, start);
+    table.peer(guest).screen().picture(true)?;
+    let shown = table.peer(guest).shown::<Pose3d>(hero)?.position[0];
+    assert!(shown > -0.95, "{start:?} {shown}");
+    table.step_for(seconds(1))?;
+    assert!(table.digests_agree());
+    Ok(())
 }
