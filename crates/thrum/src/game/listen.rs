@@ -178,7 +178,8 @@ impl TestGame {
     #[cfg(feature = "play")]
     pub(super) fn hear_only(&mut self, sound: Option<&str>) -> Result {
         let output = self.screen.speaker.get_mut().output.as_mut();
-        output.map_or(Ok(()), |output| output.only(sound))
+        let heard = output.map_or(Ok(()), |output| output.only(sound));
+        heard.map_err(|why| Error::invalid("listen", why))
     }
 
     /// The answer to `thrum mcp`'s `listen_to`, which its `listen` with `only` sends before the ticks.

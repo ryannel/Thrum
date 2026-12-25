@@ -393,7 +393,7 @@ fn offscreen(
     if listen.is_some()
         && let Err(error) = hosted.keep_heard(options.listen_only.as_deref())
     {
-        return ControlFlow::Break(Err(error.to_string()));
+        return ControlFlow::Break(Err(error));
     }
     #[cfg(not(feature = "sound"))]
     let listen = None::<std::path::PathBuf>;
