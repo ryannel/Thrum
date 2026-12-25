@@ -1400,6 +1400,8 @@ impl Program {
                     pause.still = 0;
                     pause.stood = false;
                 }
+                // A blow in the scene that is left does not hold this one.
+                candidate.requests.lock().expect("requests").still = 0;
                 candidate.state.resources.remove_scene();
                 for resource in &self.scenes[*index].resources {
                     candidate.state.resources.install(resource.as_ref(), true);
