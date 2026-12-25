@@ -2603,6 +2603,8 @@ mod hands_tests;
 #[cfg(all(test, feature = "dev"))]
 mod kept_tests;
 #[cfg(test)]
+mod lens_tests;
+#[cfg(test)]
 mod lights_tests;
 #[cfg(test)]
 mod particle_effects_tests;

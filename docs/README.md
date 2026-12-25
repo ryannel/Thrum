@@ -21,7 +21,7 @@ For an engine scene, a tool or a test. A game reaches all of this through the SD
 | Turn ray tracing on, and check that it is | [Ray tracing](RAY-TRACING.md) |
 | Draw sprites, and cook their sheets | [Sprite scenes](SPRITE-SCENES.md), [sprite sheets](SPRITE-SHEETS.md) |
 | Draw an interface with your own font | [The interface](GAME-INTERFACE.md) |
-| Play sound, rooms and layered music | [Sound](SOUND.md) |
+| Play sound, echoes and layered music | [Sound](SOUND.md) |
 | Write rules that agree on every device | [Portable rules](SIM2D-RULES.md) |
 | Put rules in an online match | [Sessions](SESSION.md), over [message links](TRANSPORT.md) |
 

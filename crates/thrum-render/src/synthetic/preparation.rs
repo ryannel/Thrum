@@ -1010,6 +1010,7 @@ impl PreparedSynthetic {
             SdrToneStage::new(
                 device,
                 PipelineRole::Display.pipeline_key(generation, SYNTHETIC_REVISION),
+                scene.lens,
             )
             .with_prepared_draws(prepared_draws)
         };

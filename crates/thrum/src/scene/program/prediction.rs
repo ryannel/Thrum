@@ -89,7 +89,7 @@ impl ControllerRules {
             control_emissions: Some(Vec::new()),
             ..Candidate::default()
         };
-        let result = if candidate.state.paused() {
+        let result = if candidate.state.rules_wait() {
             Ok(())
         } else {
             self.run(snapshot, &mut candidate)
@@ -104,6 +104,12 @@ impl ControllerRules {
             .get_mut()
             .expect("prediction paths")
             .cuts(&mut candidate.state.cuts);
+        let still = candidate
+            .requests
+            .lock()
+            .expect("prediction requests")
+            .still;
+        candidate.state.stand_still(still, snapshot.tick);
         snapshot.state = candidate.state;
         if result.is_ok() {
             snapshot.emissions.record(

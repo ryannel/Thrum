@@ -203,6 +203,19 @@ impl ModelClip {
     pub fn blend(self, time: Seconds) -> Play {
         Play::from(self).blend(time)
     }
+
+    /// Play the clip from this far into it, so that things which play one clip are not in step. At
+    /// a speed of zero it holds the pose it has there.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const PERSON: ModelAsset = ModelAsset::new("person", [-0.4, 0.0, -0.2], [0.4, 1.8, 0.2]);
+    /// const WAVE: ModelClip = ModelClip::new("person", "Wave", 1.5);
+    /// let _statue = Model::new(PERSON).playing(WAVE.starting_at(seconds(0.7)).speed(0));
+    /// ```
+    pub fn starting_at(self, into: Seconds) -> Play {
+        Play::from(self).starting_at(into)
+    }
 }
 
 /// A clip with how to play it: over and over at its own speed, after a blend of a fifth of a
@@ -220,6 +233,7 @@ pub struct Play {
     pub(crate) looping: bool,
     pub(crate) blend: Num,
     pub(crate) restart: bool,
+    begins: Option<Num>,
 }
 
 impl From<ModelClip> for Play {
@@ -230,6 +244,7 @@ impl From<ModelClip> for Play {
             looping: true,
             blend: Num::ratio(1, 5),
             restart: false,
+            begins: None,
         }
     }
 }
@@ -288,9 +303,25 @@ impl Play {
         self
     }
 
+    /// Start this far into the clip, and not at its start. Copies that start apart are not in step,
+    /// and one at a speed of zero holds the pose it starts with.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const SWAY: ModelClip = ModelClip::new("reed", "Sway", 3.0);
+    /// let _reeds = [0, 1, 2].map(|reed| SWAY.speed(0.8).starting_at(seconds(reed)));
+    /// ```
+    #[must_use]
+    pub fn starting_at(mut self, into: Seconds) -> Self {
+        self.begins = Some(into.num());
+        self
+    }
+
     /// Seconds into the clip where playing it starts.
     fn start(&self) -> Num {
-        if self.speed < 0 && !self.looping {
+        if let Some(begins) = self.begins {
+            begins
+        } else if self.speed < 0 && !self.looping {
             self.clip.seconds.num()
         } else {
             Num::ZERO
@@ -558,6 +589,16 @@ mod tests {
         near(pose.from.expect("the run").1, 39.5 / 60.0 - 0.5);
         let first = Played::since_the_start(IDLE.into()).pose(0, 0.5, 60);
         assert_eq!(first.to, (IDLE, 0.0, true));
+    }
+
+    #[test]
+    fn a_clip_can_start_in_its_middle_and_stand_there() {
+        let still = Played::since_the_start(RUN.starting_at(Seconds::lit(0.25)).speed(0));
+        for tick in [0, 40, 4_000] {
+            near(at(Some(still), tick).to.1, 0.25);
+        }
+        let played = Played::since_the_start(RUN.starting_at(Seconds::lit(0.25)));
+        near(at(Some(played), 6).to.1, 0.35);
     }
 
     #[test]

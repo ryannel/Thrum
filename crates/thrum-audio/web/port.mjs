@@ -17,8 +17,7 @@ export function initMix(wasm, worklet, config) {
     const speechPriority = typeof crowd === 'object' && crowd ? (crowd.speechPriority ?? 10) : 10;
     return wasm.audio_web_init(worklet, oneShots, emitters, commands, outcomes, sounds,
         rampFrames, glideStep, knee, emitterMargin, musicLayers,
-        Boolean(config.rooms), config.rooms?.delayFrames ?? 1024,
-        config.rooms?.speed ?? 343, config.rooms?.send ?? 0.5,
+        Boolean(config.echo),
         Boolean(spatial), spatial?.mode === 'headphones', headphonesSupport, dopplerSpeed,
         Boolean(crowd), defaultPriority, speechPriority);
 }

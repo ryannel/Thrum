@@ -12,12 +12,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mode = args.next().ok_or("missing mode")?;
     let mut output = io::BufWriter::new(io::stdout().lock());
     match mode.as_str() {
-        "reference" | "reference-bits" | "turning" | "turning-bits" => {
+        "reference" | "reference-bits" | "turning" | "turning-bits" | "echoing"
+        | "echoing-bits" => {
             let frames = args.next().ok_or("missing pull size")?.parse()?;
             let bits = mode.ends_with("-bits");
             if mode.starts_with("turning") {
                 let mut turning = TurningRun::new()?;
                 fold(frames, bits, &mut output, |samples| turning.pull(samples))?;
+            } else if mode.starts_with("echoing") {
+                let mut echoing = TurningRun::echoing()?;
+                fold(frames, bits, &mut output, |samples| echoing.pull(samples))?;
             } else {
                 let mut reference = ReferenceRun::default();
                 fold(frames, bits, &mut output, |samples| reference.pull(samples))?;
@@ -26,7 +30,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "owner" => {
             owner(&mut output)?;
         }
-        _ => return Err("expected reference, turning, either with -bits, or owner".into()),
+        _ => return Err("expected reference, turning or echoing, any with -bits, or owner".into()),
     }
     output.flush()?;
     Ok(())

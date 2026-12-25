@@ -215,7 +215,7 @@ cannot initiate a code swap through MCP.
 Save an edit and send `experiment` with `{}`. It pictures the paused tick as it
 was, brings the save in, pictures the same tick again and says what differs:
 
-```json
+```text
 {
   "samples": [{
     "offset": 0,
@@ -244,7 +244,7 @@ was, brings the save in, pictures the same tick again and says what differs:
   a world of more than 512 entities the last row says how many were `not_compared`.
 
 A look, a shader or a colour shows at the paused tick. A rule shows after it has
-run, so give the ticks to play: `{"frames":[30]}`, or
+run, so give `experiment` the ticks to play, `{"frames":[30]}`, or
 [a turn with its controls](#repeat-a-turn-from-the-same-tick). The game is back at
 the paused tick afterwards. The next `experiment` `{}` plays the same turn and
 compares with this one. If you have stepped on since, it begins again from

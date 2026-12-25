@@ -121,7 +121,6 @@ mod tests {
             None,
             None,
             Some(EmitterVoice {
-                path: crate::rooms::Path::Dry,
                 identity: 1,
                 sound,
                 settings: VoiceSettings::default(),

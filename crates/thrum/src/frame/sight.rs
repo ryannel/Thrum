@@ -79,6 +79,7 @@ mod tests {
             rotation: Quat::IDENTITY,
             fov: 90.0,
             near: 0.1,
+            bend: 0.0,
         };
         let sight = Sight::new(view, [200.0, 100.0]);
         assert!(sight.sees([0.0, 1.0, -5.0], 0.1));

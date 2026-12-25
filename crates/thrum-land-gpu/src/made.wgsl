@@ -254,7 +254,20 @@ fn varies(uv: vec2<f32>) -> Made {
     let spots = smoothstep(0.10, 0.34, fbm(bent, 24, 5, 0.66, 331u));
     let warm = fbm(bent, 3, 6, 0.62, 341u);
     let lies = light * 1.5 - 0.34 * spots;
-    return Made(lies, vec3(saturate(0.5 + 0.5 * lies), saturate(0.5 + warm), spots), 0.0);
+    return Made(lies, vec3(saturate(0.5 + 0.5 * lies), saturate(0.5 + warm), tufts(bent)), 0.0);
+}
+
+// How a meadow looks from above: tufts lit on their crowns, each as light as it likes, and dark
+// between them. Its mean is a half.
+fn tufts(uv: vec2<f32>) -> f32 {
+    let bent = uv + 0.004 * vec2(noise(uv, 90, 401u), noise(uv, 90, 411u));
+    var light = 0.5;
+    for (var size = 0u; size < 2u; size++) {
+        let tuft = stones(bent, 27 + 36 * i32(size), 421u + size * 7u);
+        let crown = 1.0 - smoothstep(0.05, 0.90, tuft.near);
+        light += (crown * (0.6 + 0.4 * unit(tuft.id >> 4u)) - 0.466) * 0.5;
+    }
+    return saturate(light + 0.34 * fbm(uv, 110, 4, 0.8, 441u));
 }
 
 // Rock breaks into leaning blocks of every size instead, with a dark split between two.

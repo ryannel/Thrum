@@ -126,7 +126,7 @@ A sheet for the rules has 144 points, 12 by 12, and `.points(8, 8)` makes it coa
 pressed and carries what lies on it.
 
 ## Good to know
-- Each player in a match sees folds of their own. In a [hit stop](feel.md#stop-for-a-blow) cloth stands still as in a pause.
+- Each player in a match sees folds of their own. In a [hit stop](../../sdk/feel.md#stop-for-a-blow) cloth stands still as in a pause.
 - For a whip or a comet's tail, `.lively()` lets it feel all of its wearer's starts, stops and turns.
 - **How many.** The four largest in the picture get every point, the next sixteen a third, and the rest follow the
   bones: 3 to 4 milliseconds a tick with all twenty, and half a millisecond for one hero. The game's lower quality
@@ -330,7 +330,7 @@ more. Two sub-steps came to the same rest for half the time: slice 7 tries them.
 ## Slices
 Judged on the Mac and in Chrome, in motion, by somebody who did not build it, the whole look first.
 1. **A cloak on the template's person.** Built, and taught in [the book](../../sdk/cloth.md). It holds still in a pause. A
-   hit stop is the same thing to it, and [feel](feel.md) proves that when it builds one.
+   hit stop is the same thing to it.
 2. **Anybody's clothes, and many of them.** Joint chains, `Cloth` with parts and fabrics, `.cloth.ron`, `_hold`, a
    skirt, hair and a strap; ranks, copies and blends. *Proof:* three models from different tools, one with a skirt and
    one with joints in its cape, need no file beside them, and none loses its hair, strap or clothes; `_hold` painted in

@@ -600,9 +600,24 @@ pub(crate) struct PauseState {
     /// Each player whose pausing modal is open, in the order they took hold.
     pub(crate) holds: Vec<crate::Player>,
     pub(crate) waiting_joins: Vec<crate::Player>,
+    /// The ticks still to stand still for a blow, after this one.
+    pub(crate) still: u16,
+    /// This tick stood still for a blow.
+    pub(crate) stood: bool,
 }
 
 impl PauseState {
+    /// Whether the rules wait in this tick, for a pause or for a blow.
+    pub(crate) fn waits(&self) -> bool {
+        self.on() || self.stood
+    }
+
+    /// Begin a tick that nobody paused: it stands still while any of a blow's ticks are left.
+    pub(crate) fn begin_tick(&mut self) {
+        self.stood = self.still > 0;
+        self.still = self.still.saturating_sub(1);
+    }
+
     /// Whether the switch is on or any player holds.
     pub(crate) fn on(&self) -> bool {
         self.by.is_some() || !self.holds.is_empty()
@@ -745,8 +760,46 @@ impl State {
         self.tree_before.as_ref().unwrap_or(&self.tree)
     }
 
+    /// Whether the switch or a modal holds the game. The game's clock, its devices, its menus and
+    /// the sounds on entities stand still with it.
     pub(crate) fn paused(&self) -> bool {
         self.pause.as_ref().is_some_and(PauseState::on)
+    }
+
+    /// Whether the rules wait in this tick, for a pause or for a blow. What the rules moved, and
+    /// every clock of theirs, stands still.
+    pub(crate) fn rules_wait(&self) -> bool {
+        self.pause.as_ref().is_some_and(PauseState::waits)
+    }
+
+    /// Whether the rules will wait in the next tick, unless somebody asks for something else.
+    pub(crate) fn rules_wait_next(&self) -> bool {
+        self.pause
+            .as_ref()
+            .is_some_and(|pause| pause.on() || pause.still > 0)
+    }
+
+    /// Stand still for a blow, from the next tick on. The longest wins.
+    pub(crate) fn stand_still(&mut self, ticks: u16, committed: u64) {
+        if ticks == 0 {
+            return;
+        }
+        let game_tick = self.tick_number(committed);
+        let pause = self.pause.get_or_insert_with(|| PauseState {
+            game_tick,
+            ..PauseState::default()
+        });
+        pause.still = pause.still.max(ticks);
+    }
+
+    /// How far a picture is on its way through this tick. Nothing moved in one that stood still for
+    /// a blow, so its pictures are all of its end.
+    pub(crate) fn way_through(&self, alpha: f32) -> f32 {
+        if self.pause.as_ref().is_some_and(|pause| pause.stood) {
+            1.0
+        } else {
+            alpha
+        }
     }
 
     /// Whether the game would be paused once these requests are applied.
@@ -872,6 +925,11 @@ impl StateEncode for State {
                     player.write(&mut writer);
                 }
             }
+            if pause.still > 0 || pause.stood {
+                digest.bytes(b"thrum hit stop");
+                pause.still.encode(digest);
+                pause.stood.encode(digest);
+            }
         }
         if !self.commands.is_empty() {
             digest.bytes(b"thrum pending commands");
@@ -940,6 +998,8 @@ pub(crate) struct Requests {
     pub(crate) next: Option<Transition>,
     pub(crate) resume: Option<(usize, PhaseClock)>,
     pub(crate) level_order: u64,
+    /// The ticks a blow asks the world to stand still.
+    pub(crate) still: u16,
     pub(crate) error: Option<crate::Error>,
 }
 

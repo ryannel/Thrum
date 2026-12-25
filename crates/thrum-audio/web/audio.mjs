@@ -61,10 +61,6 @@ export class AudioHandle {
                 throw new AudioHandleError(`invalid ${key} capacity`);
             }
         }
-        if (options.rooms && (!Number.isSafeInteger(options.rooms.delayFrames ?? 1024) ||
-            (options.rooms.delayFrames ?? 1024) < 0 || (options.rooms.delayFrames ?? 1024) > 48000)) {
-            throw new AudioHandleError('invalid room delay');
-        }
         if (['glideStep', 'knee', 'emitterMargin'].some(key => !Number.isFinite(options[key])) ||
             !initMix(wasm, false, options)) {
             throw new AudioHandleError('invalid mix configuration');
@@ -337,10 +333,10 @@ export class AudioHandle {
         this.#wasm.audio_web_teleport_emitter(slot, id);
     }
 
-    // A game running its scene queries in Wasm forwards its RoomPath here.
-    setRoomPath([slot, id], kind, length) {
-        const tag = ['unknown', 'direct', 'opening', 'occluded'].indexOf(kind);
-        this.#wasm.audio_web_room(slot, id, tag, length);
+    /** The echo of the place for every placed voice, or null for open air. Needs `echo: true` in the config. */
+    setEcho(echo) {
+        if (echo) this.#settings(['size', 'answers', 'wash', 'tail', 'treble', 'ragged'].map(key => echo[key]));
+        this.#wasm.audio_web_echo(Boolean(echo));
     }
 
     holdEmitter([slot, id], held) { this.#wasm.audio_web_hold_emitter(slot, id, held); }
