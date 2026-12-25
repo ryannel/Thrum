@@ -668,16 +668,16 @@ thrum playtest --explore
 This is some of what it says of a new [platformer](new.md) in which somebody took three bricks out of the ground:
 
 ```text
-Platformer  1,817,831 ticks in 28.4 s, 8,792 attempts, seed 0, version b5778e2fb7e8
+Platformer  1,949,593 ticks in 17.0 s, 9,560 attempts, seed 0, version b5778e2fb7e8
 It worked Controls.run, Controls.jump, Controls.relight, Controls.restart and watched the player's character
 ...
   2  falls out of the world: the player falls and nothing stops it
-     at (21.4, 0.1), tick 229, 1,027 times, a careful player gets here
+     at (21.4, 0.1), tick 229, 1,106 times, a careful player gets here
      thrum trace "target/explore/finding-2.thrum-rec" --tick 229
 ...
 How far it got, in the game's own words
-  phase: Cleared at tick 332 (attempt 1,487)
-     thrum trace "target/explore/milestone-1.thrum-rec" --tick 332
+  phase: Cleared at tick 252 (attempt 1,487)
+     thrum trace "target/explore/milestone-1.thrum-rec" --tick 252
   Run.coins: 1 at tick 52, 11 more, 128 or more at tick 1604 (attempt 1,407)
      thrum trace "target/explore/milestone-2.thrum-rec" --tick 1604
 ...
