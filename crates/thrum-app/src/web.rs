@@ -658,7 +658,11 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                 resize || self.needs_reconfigure || self.recovery.is_pending(),
             );
         }
-        cadence.work.holds_back(self.host.governor_refreshes())
+        cadence.work.holds_back(
+            now,
+            cadence.callbacks.interval(),
+            self.host.governor_refreshes(),
+        )
     }
 
     fn present_frame(&mut self, now: Duration, extent: [u32; 2]) -> Result<(), WebHostError> {

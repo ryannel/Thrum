@@ -27,14 +27,30 @@ fn page_work(given: f64, began: f64, ended: f64) -> Duration {
 #[derive(Default)]
 pub(crate) struct PageWork {
     pub(crate) since_picture: Duration,
-    /// This callback showed no picture, because each stays for two refreshes.
+    /// This callback showed no picture, because the last one stays for longer.
     held_back: bool,
+    /// The callback that last drew.
+    drew: Option<Duration>,
 }
 
 impl PageWork {
-    /// Whether this callback leaves the last picture up.
-    pub(crate) fn holds_back(&mut self, refreshes: u8) -> bool {
-        self.held_back = refreshes > 1 && !self.held_back;
+    /// Whether this callback leaves the last picture up, when each stays for so many refreshes. The
+    /// time since the last one says so and not the count of callbacks: a page whose work takes
+    /// longer than a refresh gets no callback for the next one.
+    pub(crate) fn holds_back(
+        &mut self,
+        now: Duration,
+        refresh: Option<Duration>,
+        refreshes: u8,
+    ) -> bool {
+        let stayed = self.drew.and_then(|drew| now.checked_sub(drew));
+        self.held_back = refreshes > 1
+            && stayed.zip(refresh).is_some_and(|(stayed, refresh)| {
+                stayed < refresh.mul_f64(f64::from(refreshes) - 0.5)
+            });
+        if !self.held_back {
+            self.drew = Some(now);
+        }
         self.held_back
     }
 
@@ -164,20 +180,47 @@ mod tests {
     fn a_callback_that_draws_nothing_adds_to_the_work_of_the_one_that_drew() {
         let millis = Duration::from_millis;
         let mut work = PageWork::default();
+        let held = |work: &mut PageWork, at: f64, refreshes| {
+            work.holds_back(millis(at as u64), Some(millis(8)), refreshes)
+        };
         for start in [1_000.0, 1_016.0] {
-            assert!(work.holds_back(2));
-            // It began late, behind the callback that drew.
-            work.note(start, start + 6.0, start + 7.0);
-            assert!(!work.holds_back(2));
-            work.note(start + 8.0, start + 8.0, start + 20.0);
+            assert!(!held(&mut work, start, 2));
+            work.note(start, start, start + 12.0);
             assert_eq!(work.since_picture, millis(12));
+            assert!(held(&mut work, start + 8.0, 2));
+            // It began late, behind the callback that drew.
+            work.note(start + 8.0, start + 14.0, start + 15.0);
+            assert_eq!(work.since_picture, millis(13));
         }
-        assert!(work.holds_back(2));
-        work.note(1_032.0, 1_036.0, 1_037.0);
-        assert_eq!(work.since_picture, millis(13));
-        assert!(!work.holds_back(1) && !work.holds_back(1));
+        assert!(!held(&mut work, 1_032.0, 1) && !held(&mut work, 1_040.0, 1));
         work.note(1_040.0, 1_040.0, 1_042.0);
         assert_eq!(work.since_picture, millis(2));
+    }
+
+    /// The browser calls a page at the first refresh after its last callback returned. Whether its
+    /// work fits a refresh or takes longer, a picture that is meant to stay for two stays for two.
+    #[test]
+    fn a_picture_stays_for_two_refreshes_however_long_the_page_works() {
+        let refresh = Duration::from_micros(8_333);
+        for (drawing, updating) in [(3.0, 1.0), (10.0, 1.0), (12.0, 7.0), (15.0, 15.0)] {
+            let mut work = PageWork::default();
+            let (mut tick, mut drew) = (0_u32, Vec::new());
+            for _ in 0..40 {
+                let now = refresh * tick;
+                let held = work.holds_back(now, Some(refresh), 2);
+                if !held {
+                    drew.push(tick);
+                }
+                let took = Duration::from_secs_f64(if held { updating } else { drawing } / 1e3);
+                // A callback asks for the next one, which comes at a refresh after it is over.
+                let over = (took.as_secs_f64() / refresh.as_secs_f64()).ceil() as u32;
+                tick += over.max(1);
+            }
+            assert!(
+                drew.windows(2).all(|pair| pair[1] - pair[0] == 2),
+                "a page that draws for {drawing} ms: {drew:?}"
+            );
+        }
     }
 
     /// Pictures that come on every second refresh because the scene is heavy leave the display's
