@@ -355,7 +355,8 @@ pub mod prelude {
     pub use crate::{
         Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d,
         HitStop, Kick, KickParts, Lens, Level3d, LevelAsset, LevelCamera, LevelFile, LevelMut3d,
-        Limbs, Me, Noise, Physics3d, Ragdoll, Slide3d, Soil, SoilAsset, Space3d, Spot3d, Spring, Terrain, Tether3d, Weld3d, physics3d,
+        Limbs, Me, Noise, Physics3d, Ragdoll, Slide3d, Soil, SoilAsset, Space3d, Spot3d, Spring,
+        Terrain, Tether3d, Weld3d, physics3d,
     };
     pub use crate::{
         Door3d, DoorUse, DoorUsed3d, Doors3d, Goal3d, Going, Noises3d, Noticed3d, Senses3d,

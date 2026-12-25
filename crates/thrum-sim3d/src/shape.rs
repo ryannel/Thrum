@@ -148,6 +148,24 @@ impl Shape {
         heights.reduce(Number::min).unwrap_or(Number::ZERO)
     }
 
+    /// The middle and the half edges of the box round a hull, on the hull's own axes. Another shape
+    /// gives the box round it on the world's.
+    #[must_use]
+    pub fn boxed(self) -> (Vector3, [Vector3; 3]) {
+        let half = Number::ONE / n(2);
+        let (low, high, center, axes) = match self {
+            Self::Hull { hull, center, axes } => (hull.low, hull.high, center, axes),
+            _ => {
+                let (low, high) = self.bounds();
+                (low, high, Vector3::ZERO, Vector3::AXES)
+            }
+        };
+        let [middle, extent] = [(low + high) * half, (high - low) * half];
+        let along = |[x, y, z]: [Vector3; 3]| [x * extent.x, y * extent.y, z * extent.z];
+        let middle = axes[0] * middle.x + axes[1] * middle.y + axes[2] * middle.z;
+        (center + middle, along(axes))
+    }
+
     /// The corner that is farthest along a direction. A round shape gives the middle of its end.
     #[must_use]
     pub fn farthest(self, along: Vector3) -> Vector3 {

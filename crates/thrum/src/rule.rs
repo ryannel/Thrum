@@ -34,6 +34,14 @@ pub struct Invocation<O> {
 #[derive(Clone, Copy)]
 pub(crate) struct RuleIdentity(Option<TypeId>);
 
+impl<O> Invocation<O> {
+    /// Name a rule that the SDK makes for a scene, which `T` stands for.
+    pub(crate) fn is_own<T: 'static>(&mut self, name: &'static str) {
+        self.name = name;
+        self.identity = RuleIdentity(Some(TypeId::of::<T>()));
+    }
+}
+
 impl RuleIdentity {
     pub(crate) fn id(self) -> Option<TypeId> {
         self.0
@@ -420,6 +428,14 @@ struct ConditionState {
 }
 
 impl Condition {
+    /// Name the condition of a rule that the SDK makes for a scene.
+    pub(crate) fn is_own<T: 'static>(&mut self, name: &'static str) {
+        self.name = name;
+        let state = self.state.get_mut();
+        let state = state.unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.invocation.is_own::<T>(name);
+    }
+
     fn new(invocation: Invocation<bool>) -> Self {
         Self {
             name: invocation.name,

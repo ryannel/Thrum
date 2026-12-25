@@ -424,7 +424,9 @@ impl<'t> Move3d<'t> {
 
 fn anchor(shape: Shape) -> Vector3 {
     match shape {
-        Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
+        Shape::Sphere { center, .. }
+        | Shape::Cuboid { center, .. }
+        | Shape::Hull { center, .. } => center,
         Shape::Capsule { ends: [end, _], .. } => end,
         Shape::Triangle { .. } => unreachable!("no collider is a triangle"),
     }

@@ -15,7 +15,7 @@ use std::{
 };
 
 use thrum_scenery::{Level, Scenery, Solids};
-use thrum_sim3d::{MeshShape, MeshSource};
+use thrum_sim3d::{ConvexHull, MeshShape, MeshSource};
 
 use crate::{Error, ModelAsset, Result, Vec3, data::schema_id, space3d::point, vec3};
 
@@ -26,6 +26,7 @@ pub(crate) const FILE: &str = "src/art.world";
 pub(crate) struct Solid {
     pub(crate) from: Solids,
     surface: OnceLock<Option<Arc<MeshShape>>>,
+    hulls: OnceLock<Vec<&'static ConvexHull>>,
 }
 
 impl Solid {
@@ -33,7 +34,36 @@ impl Solid {
         Self {
             from,
             surface: OnceLock::new(),
+            hulls: OnceLock::new(),
         }
+    }
+
+    /// Whether its one hull is the box around the model.
+    pub(crate) fn is_box(&self, asset: ModelAsset) -> bool {
+        let [hull] = &self.from.hulls[..] else {
+            return false;
+        };
+        let near = |at: crate::Num, end: crate::Num| (at - end).abs() < crate::num(0.001);
+        hull.corners.len() == 8
+            && hull.corners.iter().all(|&corner| {
+                let (at, low, high) = (place(corner), asset.low, asset.high);
+                [
+                    (at.x, low.x, high.x),
+                    (at.y, low.y, high.y),
+                    (at.z, low.z, high.z),
+                ]
+                .iter()
+                .all(|&(at, low, high)| near(at, low) || near(at, high))
+            })
+    }
+
+    /// The hulls of a copy that moves. None for a model of which nothing is solid.
+    pub(crate) fn hulls(&self) -> &[&'static ConvexHull] {
+        let build = || {
+            let hulls = self.from.hulls.iter();
+            hulls.filter_map(crate::space3d::HullPart::of).collect()
+        };
+        self.hulls.get_or_init(build)
     }
 
     /// The surface that a copy standing still takes, or none for a model of which nothing is solid.
@@ -82,9 +112,9 @@ macro_rules! __scenery {
     ($bytes:expr) => {
         const _: () = {
             #[cfg_attr(
-                        target_family = "wasm",
-                        unsafe(export_name = concat!("thrum scenery of ", module_path!()))
-                    )]
+                                target_family = "wasm",
+                                unsafe(export_name = concat!("thrum scenery of ", module_path!()))
+                            )]
             extern "C" fn register() {
                 static BYTES: &[u8] = $bytes;
                 $crate::__derive::carry_scenery(BYTES);
@@ -227,6 +257,19 @@ fn unpacked(text: &str) -> Option<Vec<u8>> {
 pub(crate) fn solid(asset: ModelAsset) -> Option<&'static Solid> {
     let id = asset.name.id;
     table(|table| table.solids.get(&id).copied())
+}
+
+/// A hull of one of the game's models, by its number, as a kept world names it.
+pub(crate) fn hull(id: u64) -> Option<&'static ConvexHull> {
+    ConvexHull::find(id).or_else(|| {
+        // Nothing has asked for the hulls of that model yet.
+        table(|table| {
+            for solid in table.solids.values() {
+                solid.hulls();
+            }
+        });
+        ConvexHull::find(id)
+    })
 }
 
 /// What stands in a level.

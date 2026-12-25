@@ -9,8 +9,8 @@ use std::{collections::HashMap, sync::Arc};
 
 use super::{Given, LevelAsset, Objects, Plan, Spawned};
 use crate::{
-    Component, Entities, Entity, Level3d, LevelMut3d, LevelPiece, Mark, Model, Query, Result,
-    Transform3d,
+    Collider3d, Component, Entities, Entity, Level3d, LevelMut3d, LevelPiece, Mark, Model, Query,
+    Result, Transform3d,
     data::Stored,
     entity::{Spawn, SpawnValue},
     level3d::{Feel, Piece, Solid},
@@ -190,8 +190,10 @@ pub(crate) fn bring_in(
     let new = objects.spawned.iter();
     let new = new.filter(|own| was(own.object, true).is_none());
     for own in new.chain(again) {
-        let has_model = entities.gives::<Model>(&own.prefab.spec());
-        entities.spawn(Arrival::of(plan, own, has_model));
+        let spec = own.prefab.spec();
+        let looks = !entities.gives::<Model>(&spec);
+        let stands = looks && !entities.gives::<Collider3d>(&spec);
+        entities.spawn(Arrival::of(plan, own, [looks, stands]));
     }
 }
 
@@ -201,11 +203,13 @@ struct Arrival {
     pose: Stored<Transform3d>,
     standing: Stored<Standing>,
     model: Option<Stored<Model>>,
+    collider: Option<Stored<Collider3d>>,
     given: Vec<Given>,
 }
 
 impl Arrival {
-    fn of(plan: &Plan, own: &Spawned, has_model: bool) -> Self {
+    /// `looks` and `stands` say whether the file gives the model and how solid it is.
+    fn of(plan: &Plan, own: &Spawned, [looks, stands]: [bool; 2]) -> Self {
         let says = plan.says();
         let given = own.values.iter().flat_map(|(name, value)| {
             let takers = says
@@ -218,7 +222,8 @@ impl Arrival {
             spec: own.prefab.spec(),
             pose: Stored(own.pose),
             standing: Stored(Standing { object: own.object }),
-            model: own.model.filter(|_| !has_model).map(Stored),
+            model: own.model.filter(|_| looks).map(Stored),
+            collider: own.collider.filter(|_| stands).map(Stored),
             given: given.collect(),
         }
     }
@@ -239,6 +244,7 @@ impl SpawnValue for Arrival {
         expect(Column::of::<Transform3d>());
         expect(Column::of::<Standing>());
         expect(Column::of::<Model>());
+        expect(Column::of::<Collider3d>());
     }
 
     fn fields(&self, add: &mut dyn FnMut(&dyn Field)) {
@@ -246,6 +252,9 @@ impl SpawnValue for Arrival {
         add(&self.standing);
         if let Some(model) = &self.model {
             add(model);
+        }
+        if let Some(collider) = &self.collider {
+            add(collider);
         }
     }
 
@@ -258,6 +267,9 @@ impl SpawnValue for Arrival {
         builder.set(&self.standing)?;
         if let Some(model) = &self.model {
             builder.set(model)?;
+        }
+        if let Some(collider) = &self.collider {
+            builder.set(collider)?;
         }
         self.given
             .iter()

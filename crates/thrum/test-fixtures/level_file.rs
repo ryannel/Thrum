@@ -5,7 +5,7 @@ use thrum_scenery::{
     By, Kind, Lamp, Level, LevelModel, Place, Scenery, Solids, Surface, Thing, Value, Wish,
 };
 
-const YARD: thrum::LevelAsset = thrum::LevelAsset::new("yard");
+const YARD: LevelAsset = LevelAsset::new("yard");
 const WALLS: Layer = Layer::new("walls");
 const GROUND: Layer = Layer::new("ground");
 const START: Mark = Mark::new("Start");

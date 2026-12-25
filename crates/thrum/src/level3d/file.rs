@@ -15,8 +15,8 @@ use thrum_scenery::{Kind, Lamp, Level, LevelModel, Place, Thing, Value, Wish};
 use super::{Feel, Solid};
 use crate::{
     __derive::{ContentField, ContentInput, WritableComponent},
-    Camera3d, Data, Error, Light3d, Mark, Model, ModelAsset, Prefab, Result, SolidLayer,
-    Transform3d, Vec3,
+    Camera3d, Collider3d, Data, Error, Light3d, Mark, Model, ModelAsset, Prefab, Result,
+    SolidLayer, Transform3d, Vec3,
     data::{DataWriter, names, schema_id},
     frame::model::Name,
     made::Made,
@@ -201,7 +201,9 @@ impl LevelFile<'_> {
     }
 
     /// Spawn this prefab for each object whose name fits, where the object stands and turned as it
-    /// is. An object that is a model becomes the entity's [`Model`], if the prefab has none.
+    /// is. An object that is a model becomes the entity's [`Model`], if the prefab has none, and is
+    /// as solid as it looks by [`Model::collider`], if the prefab has no [`Collider3d`] either. With a
+    /// [`Body3d`](crate::Body3d) in the prefab it falls, rolls and stacks.
     ///
     /// An object with a property `prefab` in Blender is spawned as the prefab of that name.
     ///
@@ -344,6 +346,8 @@ struct Spawned {
     rest: u64,
     pose: Transform3d,
     model: Option<Model>,
+    /// How solid that model is, for a prefab that says nothing of it.
+    collider: Option<Collider3d>,
     prefab: Prefab,
     values: Vec<(String, Value)>,
 }
@@ -406,7 +410,7 @@ impl Plan {
     pub(crate) fn check(&self, prefabs: &prefab::Catalog) -> Result<Vec<String>> {
         let name = self.name();
         let refused = |object: String, why: String, fix: &'static str| {
-            Err(Error::refused("T0623", object, why, fix))
+            Err(Error::refused("T0636", object, why, fix))
         };
         let Some(level) = scenery::level(self.level.name.id) else {
             return refused(
@@ -561,9 +565,15 @@ impl Says {
             if matches!(wish, Some(Wished::LeaveOut)) {
                 continue;
             }
+            let on = match wish {
+                Some(Wished::Layer(layer)) => Some(layer),
+                Some(Wished::LookOnly) => None,
+                _ => Some(layer),
+            };
             // A property that names no prefab is refused before the scene is entered.
             if let Ok(Some(prefab)) = self.prefab(thing) {
-                let spawned = spawned(thing, level, object, prefab, &self.properties);
+                let mut spawned = spawned(thing, level, object, prefab, &self.properties);
+                spawned.stand(&thing.kind, on);
                 for number in [object, spawned.place, spawned.rest] {
                     whole.bytes(&number.to_le_bytes());
                 }
@@ -572,11 +582,6 @@ impl Says {
                     continue;
                 }
             }
-            let on = match wish {
-                Some(Wished::Layer(layer)) => Some(layer),
-                Some(Wished::LookOnly) => None,
-                _ => Some(layer),
-            };
             let solid = match &thing.kind {
                 Kind::Mark => {
                     let mark = plain(&thing.name);
@@ -622,6 +627,26 @@ impl Says {
         }
         objects.print = whole.finish();
         objects
+    }
+}
+
+impl Spawned {
+    /// Make it as solid as its model is, on a layer.
+    fn stand(&mut self, kind: &Kind, on: Option<SolidLayer>) {
+        let (Kind::Model { solid, .. }, Some(on), Some(model)) = (kind, on, self.model) else {
+            return;
+        };
+        let model = match solid {
+            Wish::Nothing => return,
+            Wish::Box => model.as_box(),
+            Wish::AsItLooks | Wish::Unseen => model,
+        };
+        if super::shapes::Placed::is_air(&model) {
+            return;
+        }
+        let collider = model.collider().on(on.layer);
+        self.rest ^= print_of(&collider).rotate_left(1);
+        self.collider = Some(collider);
     }
 }
 
@@ -672,6 +697,7 @@ fn spawned(
         rest,
         pose,
         model,
+        collider: None,
         prefab,
         values,
     }

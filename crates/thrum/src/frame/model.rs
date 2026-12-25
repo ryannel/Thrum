@@ -284,8 +284,13 @@ impl Model {
         self.played.is_some_and(|played| played.finished(tick))
     }
 
-    /// A collider that fits the model where it is drawn, so that rays, moves and queries meet
-    /// it: a ball or capsule for those shapes, and a box around anything else.
+    /// A collider that fits the model where it is drawn, for a body that moves and for the rays,
+    /// moves and queries that meet it. A ball, a capsule and a box have their own shape. A model of a
+    /// file has the hulls that the tool worked out from it, at most eight, so a barrel rolls and a
+    /// chair stands on its legs. [`as_box`](Self::as_box) gives it the box around it, which is also
+    /// what a cylinder, a cone and a model that has no hull take.
+    ///
+    /// What stands still belongs in the level, where a model is solid by its own surface.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -296,6 +301,20 @@ impl Model {
     /// ```
     pub fn collider(&self) -> Collider3d {
         let Vec3 { x, y, z } = self.size;
+        if let Solid::Asset(asset) = self.solid
+            && !self.standing.boxed
+            && let Some(own) = crate::scenery::solid(asset)
+            && !own.is_box(asset)
+            && !own.hulls().is_empty()
+        {
+            let hulls = Collider3d::hulls(own.hulls(), self.stretch(asset)).turned(self.facing());
+            // The middle of its box is where it is drawn, whether or not it is on its foot.
+            let by = self.stretch(asset);
+            let middle = asset.middle();
+            let middle = vec3(middle.x * by.x, middle.y * by.y, middle.z * by.z);
+            let shift = self.centre() - self.facing().rotate(middle);
+            return hulls.offset(shift.x, shift.y, shift.z);
+        }
         let shape = match self.solid {
             Solid::Sphere => Collider3d::sphere(x / 2),
             Solid::Capsule => Collider3d::capsule(x / 2, y),

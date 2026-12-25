@@ -149,6 +149,15 @@ impl Definition {
         let changed = move |level: Level3d<'_>| !level3d::stands(plan, &level);
         let mut entering = self.authored_rules(bring);
         let mut keeping = self.authored_rules(bring.when(changed));
+        for rule in entering.iter_mut().chain(&mut keeping) {
+            rule.invoke
+                .is_own::<level3d::Plan>(crate::physics::BRING_NAME);
+            for condition in &mut rule.conditions {
+                if let Some(condition) = Arc::get_mut(condition) {
+                    condition.is_own::<level3d::Plan>(crate::physics::BRING_NAME);
+                }
+            }
+        }
         self.enter.insert(at, entering.remove(0));
         self.main.insert(at, (None, keeping.remove(0)));
         self.files.push(plan);
