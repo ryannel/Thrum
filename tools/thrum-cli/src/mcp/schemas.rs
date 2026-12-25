@@ -179,7 +179,7 @@ const SELDOM: [&str; 10] = [
 fn more() -> (&'static str, McpEntry) {
     tool(
         "more",
-        "Call a tool that this list leaves out. takes keeps, replays and compares recorded turns. minds says what 3D characters think. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
+        "Call a tool that is not listed. takes keeps, replays and compares recorded turns. minds says what 3D characters think. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
         vec![
             ("tool", choice("Which tool.", &SELDOM), true),
             (
@@ -203,7 +203,7 @@ fn beside() -> Value {
         &json!({
             "set": {"type": "object", "additionalProperties": true, "description": "Other settings, by key."},
             "source": text("The game at a commit, such as HEAD."),
-            "take": text("A take's ID or label, with its own rules, start and inputs."),
+            "take": text("A take's ID or label, played by its own rules."),
         }),
         &[],
     )
@@ -222,7 +222,7 @@ fn inspect() -> (&'static str, McpEntry) {
 }
 
 fn watch() -> Value {
-    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare after each tick, such as {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
+    json!({"type": "array", "maxItems": 4, "description": "With `beside`, what to compare each tick: {\"resource\":\"Climb\"} or {\"component\":\"Hero\"}.",
         "items": {"type": "object", "additionalProperties": true}})
 }
 
@@ -254,7 +254,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "options",
-                    json!({"type": "object", "additionalProperties": true, "description": "An engine scene's launch options, by the THRUM_ names in its README."}),
+                    json!({"type": "object", "additionalProperties": true, "description": "An engine scene's THRUM_ launch options."}),
                     false,
                 ),
                 (
@@ -265,7 +265,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "slots",
                     text(
-                        "The folder for saves and settings. Default: the player's own in a window, else one under target.",
+                        "Where saves and settings go. Default: the player's own in a window, else one under target.",
                     ),
                     false,
                 ),
@@ -288,7 +288,12 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 ("beside", beside(), false),
                 (
                     "take",
-                    text("A take's ID or label, to play by its own rules."),
+                    text("A take's ID or label, for its own rules."),
+                    false,
+                ),
+                (
+                    "marker",
+                    text("Stand at the tick this marker names."),
                     false,
                 ),
                 ("watch", watch(), false),
@@ -317,7 +322,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "reload",
-            "Bring saved Rust, content, shader and art edits into the running solo game. Says what was kept and each step's time.",
+            "Bring saved code, content, shaders and art into the running solo game. Says what was kept and each step's time.",
             vec![],
             &[],
         ),
@@ -329,7 +334,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "experiment",
-            "See what a save changed: brings it in, shows the picture before and after and names the fields that differ. `frames` and `actions` play on from the paused tick, and it goes back. Send {} after each save. Solo games only.",
+            "Bring a save in, show the picture before and after and name the fields that differ. `frames` and `actions` play on from the paused tick, and it goes back. Send {} after each save. Solo games only.",
             vec![
                 (
                     "frames",
@@ -361,7 +366,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "check",
-            "Check the game's rules without running it. A failure lists findings with files, lines and fixes.",
+            "Check the game's rules without running it. A failure lists files, lines and fixes.",
             vec![(
                 "cook",
                 flag("First cook new and changed assets and write their names into src/art.rs."),
@@ -396,7 +401,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "describe",
-            "Whether a game can do something: any words as name, such as split screen, get yes with code, or no with what there is instead. With a section, one of its entries. Default: the index.",
+            "Whether a game can do something: any words as name, such as split screen, get yes with code, or no with what there is instead. With a section, one entry. Default: the index.",
             vec![
                 (
                     "section",
@@ -424,7 +429,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "catalog",
-            "The running game's own names: scenes, phases, prefabs, components with entity counts and fields, actions with their edits, settings with ranges.",
+            "The game's own names: scenes, phases, prefabs, components with entity counts and fields, actions with their edits, settings with ranges.",
             vec![
                 (
                     "section",
@@ -451,7 +456,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "entities",
-            "List entities of a prefab or with a component. Each row names every component the entity has.",
+            "List entities of a prefab or with a component. A row names all its components.",
             vec![
                 (
                     "group",
@@ -529,7 +534,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "settings",
-            "List the game's settings with ranges and owners, or set one. The reply gives what was stored: a value outside the range moves to its end.",
+            "List the game's settings with ranges and owners, or set one. A value outside its range is stored as the range's end.",
             vec![
                 (
                     "operation",
@@ -554,6 +559,54 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
             }],
         ),
     ]
+}
+
+fn time_tool() -> (&'static str, McpEntry) {
+    tool(
+        "time",
+        "Pause, resume, step, or go to any tick of the last minutes. A paused solo game can mark a tick and rewind to it, until a reload.",
+        vec![
+            (
+                "operation",
+                choice(
+                    "After go, step plays what happened then. take_over forgets it.",
+                    &[
+                        "pause",
+                        "resume",
+                        "step",
+                        "go",
+                        "take_over",
+                        "mark",
+                        "rewind",
+                    ],
+                ),
+                true,
+            ),
+            (
+                "ticks",
+                whole("With step, how many ticks.", 1, Some(120)),
+                false,
+            ),
+            ("tick", whole("With go, where to stand.", 0, None), false),
+            (
+                "mark",
+                text("With rewind, the mark to return to. Default: the last one."),
+                false,
+            ),
+        ],
+        &[
+            Need {
+                field: "operation",
+                value: "step",
+                needs: &["ticks"],
+            },
+            Need {
+                field: "operation",
+                value: "go",
+                needs: &["tick"],
+            },
+        ],
+    )
 }
 
 fn change_tools() -> Vec<(&'static str, McpEntry)> {
@@ -612,7 +665,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "input",
-            "Queue one player's input for the next tick. A closed map, such as play under a menu, ignores it.",
+            "Queue a player's input for the next tick. A closed map, such as play under a menu, ignores it.",
             vec![
                 (
                     "seat",
@@ -638,35 +691,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 needs: &["x"],
             }],
         ),
-        tool(
-            "time",
-            "Pause, resume or step the game. In a paused solo game, mark a tick and rewind to it. A reload drops it.",
-            vec![
-                (
-                    "operation",
-                    choice(
-                        "step needs ticks.",
-                        &["pause", "resume", "step", "mark", "rewind"],
-                    ),
-                    true,
-                ),
-                (
-                    "ticks",
-                    whole("With step, how many ticks.", 1, Some(120)),
-                    false,
-                ),
-                (
-                    "mark",
-                    text("With rewind, the mark to return to. Default: the last one."),
-                    false,
-                ),
-            ],
-            &[Need {
-                field: "operation",
-                value: "step",
-                needs: &["ticks"],
-            }],
-        ),
+        time_tool(),
         tool(
             "edit",
             "Change the world: a component's or resource's field, or spawn or despawn an entity.",
@@ -755,7 +780,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "trace_input",
-            "Explain one committed tick: its input, each rule that ran or why it did not, what it matched and changed, and what was drawn. With ticks, only a live game's controls and changes.",
+            "Explain one tick: its input, each rule that ran or why it did not, what it matched and changed, and what was drawn. With ticks, only a live game's controls and changes.",
             vec![
                 ("tick", whole("Which tick.", 1, None), true),
                 ("ticks", whole("How many live ticks.", 1, Some(120)), false),
@@ -777,7 +802,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             "Picture what the game shows.",
             vec![
                 ("step", whole("First step a paused solo game this many ticks.", 0, Some(120)), false),
-                ("show", choices("Draw over a 3D game what its characters have in mind, or joints and wheels.", &["minds", "physics"]), false),
+                ("show", choices("Draw what a 3D game's characters have in mind, or joints and wheels.", &["minds", "physics"]), false),
                 ("small", flag(SMALL), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),

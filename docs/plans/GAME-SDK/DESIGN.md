@@ -394,7 +394,8 @@ refuses a game that turned `dev` on itself. Engine scenes answer the same protoc
 
 The page and the agent are both clients of one broker in the tool (`tools_page.rs`, `tools_page/broker.rs`), so they can
 watch one game at once. The server binds to loopback, checks the `Host` header, and takes requests only from its own
-origin. It writes its address to `target/.thrum-tools` for others to find. The broker allows 8 clients and 32 requests
+origin. It writes its address to `target/.thrum-tools` for others to find, and an agent's own game leaves that file to
+the game that a person has open. The broker allows 8 clients and 32 requests
 in flight, and drops a silent page after 3 seconds.
 
 ### What the tool says about itself

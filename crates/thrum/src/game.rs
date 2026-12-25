@@ -237,6 +237,9 @@ impl Game {
     ///
     /// The default is F1. Choose `None` to leave the page accessible only through the tool.
     ///
+    /// F2, or F1 when the tools are on F2, keeps what was just played and gives its marker. A game
+    /// with an action on that key has it for itself, and `None` leaves both keys to the game.
+    ///
     /// ```
     /// use thrum::prelude::*;
     /// let game = Game::new("Arena").scene(|_: &mut Scene| {}).dev_key(Some(Key::F2));
@@ -939,6 +942,7 @@ impl Game {
             ))]
             recorded_file: None,
             replay_finished: false,
+            audience: recording::Audience::Maker,
             playback: None,
             #[cfg(feature = "dev")]
             carried: None,
@@ -1407,9 +1411,12 @@ impl TestSetup {
 }
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "facts that do not depend on each other"
+#[cfg_attr(
+    feature = "sound",
+    expect(
+        clippy::struct_excessive_bools,
+        reason = "facts that do not depend on each other"
+    )
 )]
 pub struct TestGame {
     /// What a loading screen and a match's messages call the game.
@@ -1435,6 +1442,8 @@ pub struct TestGame {
     ))]
     recorded_file: Option<recording::Stream>,
     replay_finished: bool,
+    /// Who a recorded play is shown to.
+    audience: recording::Audience,
     playback: Option<recording::Playback>,
     #[cfg(feature = "dev")]
     carried: Option<recording::carried::Carried>,

@@ -67,6 +67,8 @@ const [response, handoff, replay] = await Promise.all([
 window.thrumRestartRecord = response.ok ? await response.text() : null;
 window.thrumReloadHandoff = handoff.status === 200 ? await handoff.text() : null;
 window.thrumReplay = replay.status === 200 ? new Uint8Array(await replay.arrayBuffer()) : null;
+// What is in doubt about a play that was sent stands over it from before its first picture.
+window.thrumDoubt = async (words) => { document.querySelector("#error").textContent = words; };
 let entryQueue = Promise.resolve();
 window.thrumReportEntry = (record, warning) => {
     entryQueue = entryQueue.catch(() => {}).then(() => fetch(restartPath, {

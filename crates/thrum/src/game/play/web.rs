@@ -151,6 +151,9 @@ pub(super) fn launch(game: Game) -> Result {
                 game.test().map_err(js)?
             } else if let Some(replay) = replay {
                 let run = crate::Recording::from_bytes(&replay.to_vec()).map_err(js)?;
+                if let Some(doubt) = game.doubt(&run).map_err(js)? {
+                    tell_doubt(&window, &doubt).await?;
+                }
                 game.open_recording(run).map_err(js)?
             } else if let Some(handoff) = Reflect::get(&window, &"thrumReloadHandoff".into())
                 .ok()
@@ -259,6 +262,20 @@ pub(super) fn launch(game: Game) -> Result {
             Err(error) => set(&window, "thrumError", &error),
         }
     });
+    Ok(())
+}
+
+/// Let whoever opened a play that was sent read what is in doubt about it before they see it. A
+/// page with no place to show it goes on, and its console has the words.
+async fn tell_doubt(window: &web_sys::Window, doubt: &str) -> std::result::Result<(), JsValue> {
+    crate::notice::say(doubt);
+    let ask = Reflect::get(window, &"thrumDoubt".into())?;
+    if let Ok(ask) = ask.dyn_into::<js_sys::Function>() {
+        let read: js_sys::Promise = ask
+            .call1(&JsValue::UNDEFINED, &doubt.into())?
+            .unchecked_into();
+        wasm_bindgen_futures::JsFuture::from(read).await?;
+    }
     Ok(())
 }
 
@@ -637,6 +654,7 @@ fn publish(window: &web_sys::Window, canvas: &HtmlCanvasElement, page: PageGame<
     );
     set(&api, "visible", &visible.into_js_value());
     publish_window(&api, &page);
+    publish_sent(&api, &page);
     #[cfg(feature = "dev")]
     publish_controls(&api, &page);
     publish_capture(&api, &page);
@@ -662,6 +680,16 @@ fn publish(window: &web_sys::Window, canvas: &HtmlCanvasElement, page: PageGame<
         set(&api, "exchangeDev", &exchange.into_js_value());
     }
     set(window, "thrum", &api);
+}
+
+/// Whether a play that was sent is shown, and whether it has come to its end.
+fn publish_sent(api: &Object, page: &Rc<RefCell<PageGame<Hosted>>>) {
+    let state = Rc::clone(page);
+    let sent = Closure::<dyn FnMut() -> Option<String>>::new(move || {
+        let page = state.borrow();
+        page.shell.host().world().sent_play().map(str::to_owned)
+    });
+    set(api, "sentPlay", &sent.into_js_value());
 }
 
 /// What the player's menu wants of the page, how the page stands, and the wheel over it.

@@ -4,6 +4,9 @@
 use super::{Error, FILE_LIMIT, FORMAT, RecordedRun, Recording, Result, TestGame};
 use serde_json::{Value, json};
 
+mod history;
+mod moments;
+
 #[cfg(all(
     feature = "play",
     feature = "ui",
@@ -19,15 +22,12 @@ fn invalid_tick(tick: u64) -> Error {
         "Select a committed tick after the most recent launch or reload.",
     )
 }
-const MAX_TICKS: usize = 4096;
-const MAX_OBSERVATIONS: usize = 65_536;
 pub(in crate::game) const MAX_PENDING: usize = 4096;
 const FRAGMENT: usize = 256 * 1024;
 
 #[derive(Default)]
 pub(in crate::game) struct Live {
-    previous: Option<Recording>,
-    observations: usize,
+    history: history::History,
     transfer: Option<(u64, String)>,
     mark: Option<Mark>,
     #[cfg(all(feature = "play", target_os = "macos"))]
@@ -73,7 +73,7 @@ impl TestGame {
         if self.trace_live.is_none() || self.playback.is_some() || self.replay_finished {
             return Err(Error::invalid("rewind", "start a solo development game"));
         }
-        if !self.authority.state.paused() || !self.inputs.pause.is_empty() {
+        if !(self.authority.state.paused() || self.carry_waits()) || !self.inputs.pause.is_empty() {
             return Err(Error::invalid(
                 "rewind",
                 "pause before marking or rewinding",
@@ -120,7 +120,7 @@ impl TestGame {
         live.mark = Some(Mark {
             tick,
             digest,
-            observations: live.observations,
+            observations: live.history.observations,
             tool_hold: self.screen.tool_hold,
             seconds: self.screen.seconds_f64,
             // These observations belong to the approach. The next commit
@@ -177,19 +177,11 @@ impl TestGame {
         let live = self.trace_live.as_mut().expect("checked solo session");
         self.screen_events.clone_from(&mark.pending);
         live.mark = Some(mark);
-        // A step can rotate the live recording across this mark. Restore
-        // the prior segment when it contains ticks on the discarded branch.
-        if live
-            .previous
-            .as_ref()
-            .is_some_and(|run| run.0.ticks.last().is_some_and(|last| last.tick > tick))
-        {
-            self.recording = live.previous.take();
-            if let Some(recording) = &mut self.recording {
-                recording.truncate(tick);
-            }
-        }
-        live.observations = observations;
+        // A step can rotate the live recording across this mark, and the ticks after it are on the
+        // discarded branch.
+        self.rewind_history(tick);
+        let live = self.trace_live.as_mut().expect("checked solo session");
+        live.history.observations = observations;
         live.transfer = None;
         #[cfg(all(feature = "play", target_os = "macos"))]
         {
@@ -211,66 +203,15 @@ impl TestGame {
         if self.recording.is_none() {
             self.start_recording()?;
         }
-        self.trace_live = Some(Box::default());
+        let history = self.begin_history();
+        self.trace_live = Some(Box::new(Live {
+            history,
+            ..Live::default()
+        }));
+        self.know_the_turn();
         #[cfg(all(feature = "play", target_os = "macos"))]
         self.keep_run();
         Ok(())
-    }
-
-    pub(in crate::game) fn rotate_history(&mut self, observations: usize) {
-        let Some(live) = &mut self.trace_live else {
-            return;
-        };
-        live.observations += observations;
-        if live.observations < MAX_OBSERVATIONS
-            && self
-                .recording
-                .as_ref()
-                .is_none_or(|r| r.0.ticks.len() < MAX_TICKS)
-        {
-            return;
-        }
-        // Keep the just-completed segment queryable, including the boundary
-        // tick. A failed image must never turn a successful game tick into an error.
-        let moved = self.moved_settings().ok();
-        let next = self.take_reload_handoff().ok().map(|handoff| {
-            Recording(RecordedRun {
-                format: FORMAT,
-                rules: self.rules_digest.expect("recording has rules").into(),
-                start: None,
-                image: Some(handoff.image),
-                ended_at_reload: false,
-                actions: self.authority.program.input.frame_layout(),
-                restart: None,
-                moved,
-                initial_digest: self.digest(),
-                tool_hold: self.screen.tool_hold,
-                ticks: Vec::new(),
-                cut_off: false,
-            })
-        });
-        let live = self.trace_live.as_mut().expect("retaining");
-        // A second rotation can evict the mark even within 120 ticks
-        // under a flood of screen events. Never rewind into a trace gap.
-        if let Some(mark) = &live.mark
-            && let Some(previous) = &live.previous
-            && previous
-                .0
-                .ticks
-                .last()
-                .is_some_and(|last| last.tick > mark.tick)
-        {
-            live.mark = None;
-        }
-        live.previous = std::mem::replace(&mut self.recording, next);
-        live.observations = 0;
-        // A stream still needs the ordinary capture path even if the image
-        // was too large. Discard its in-memory mirror, never its writer.
-        #[cfg(all(feature = "play", target_os = "macos"))]
-        if self.recording.is_none() && self.recorded_file.is_some() {
-            self.recording = live.previous.take();
-            self.trace_live = None;
-        }
     }
 
     /// Recreate the isolated playback with the *loaded* revision. No live
@@ -297,90 +238,6 @@ impl TestGame {
             report["adapter"] = adapter.clone();
         }
         Ok(report)
-    }
-
-    pub(in crate::game) fn retained_range(&self) -> Option<(u64, u64)> {
-        let live = self.trace_live.as_ref()?;
-        let mut entries = live
-            .previous
-            .iter()
-            .chain(&self.recording)
-            .flat_map(|run| &run.0.ticks);
-        let first = entries.next()?.tick;
-        Some((first, entries.next_back().map_or(first, |last| last.tick)))
-    }
-
-    fn retained_run(&self, tick: u64) -> Result<std::borrow::Cow<'_, RecordedRun>> {
-        use std::borrow::Cow;
-        let live = self.trace_live.as_ref().ok_or_else(unavailable)?;
-        let contains = |run: &&Recording| {
-            run.0.ticks.first().is_some_and(|entry| entry.tick <= tick)
-                && run.0.ticks.last().is_some_and(|entry| entry.tick >= tick)
-        };
-        if let Some(run) = live.previous.as_ref().filter(contains) {
-            return Ok(Cow::Borrowed(&run.0));
-        }
-        let current = self
-            .recording
-            .as_ref()
-            .filter(contains)
-            .ok_or_else(|| invalid_tick(tick))?;
-        // A world image has no local screen. If a retained drawing or
-        // contact preceded rotation, replay that prefix too. Only a query
-        // joins the two segments. Neither live segment is modified.
-        if let Some(prior) = live.previous.as_ref()
-            && prior
-                .0
-                .ticks
-                .iter()
-                .any(|entry| !entry.screen_events.is_empty())
-        {
-            let mut run = prior.0.clone();
-            run.ticks.extend_from_slice(&current.0.ticks);
-            return Ok(Cow::Owned(run));
-        }
-        Ok(Cow::Borrowed(&current.0))
-    }
-
-    /// The retained run that holds the world at `from` and every commit after it through `tick`.
-    /// `from` may be the root of a segment that has no commit yet, as just after a code reload.
-    fn retained_span(&self, from: u64, tick: u64) -> Result<std::borrow::Cow<'_, RecordedRun>> {
-        use std::borrow::Cow;
-        let live = self.trace_live.as_ref().ok_or_else(unavailable)?;
-        let last = |run: &RecordedRun| {
-            run.ticks
-                .last()
-                .map_or(run.initial_tick(), |entry| entry.tick)
-        };
-        let current = self.recording.as_ref().map(|run| &run.0);
-        let previous = live.previous.as_ref().map(|run| &run.0);
-        if from > tick {
-            return Err(invalid_tick(from));
-        }
-        if let Some(run) = [current, previous]
-            .into_iter()
-            .flatten()
-            .find(|run| run.initial_tick() <= from && last(run) >= tick)
-        {
-            return Ok(Cow::Borrowed(run));
-        }
-        // The span crosses a rotation, so neither segment alone can replay it.
-        if let (Some(previous), Some(current)) = (previous, current)
-            && previous.initial_tick() <= from
-            && last(previous) == current.initial_tick()
-            && last(current) >= tick
-        {
-            let mut run = previous.clone();
-            run.ticks.extend_from_slice(&current.ticks);
-            return Ok(Cow::Owned(run));
-        }
-        Err(invalid_tick(
-            if current.is_some_and(|run| last(run) < tick) {
-                tick
-            } else {
-                from
-            },
-        ))
     }
 
     fn segment_text(&self, tick: u64, from: Option<u64>) -> Result<String> {
@@ -520,7 +377,7 @@ mod active_assets {
         let root = game.digest();
         game.hold(Driving::GO);
         game.step()?;
-        game.trace_live.as_mut().unwrap().observations = super::MAX_OBSERVATIONS;
+        game.trace_live.as_mut().unwrap().history.observations = super::history::MOST_OBSERVATIONS;
         game.step_ticks(3)?;
         game.release(Driving::GO);
         game.step_ticks(2)?;
@@ -570,8 +427,8 @@ mod active_assets {
         assert_eq!(long["digests"][119], format!("{:016x}", game.digest()));
         assert!(game.inspect_range(1, 121).is_err());
         let before = game.digest();
-        let segment = game.trace_live.as_mut().unwrap().previous.as_mut().unwrap();
-        segment.0.ticks[0].digest ^= 1;
+        let history = &mut game.trace_live.as_mut().unwrap().history;
+        history.earlier[0].run.0.ticks[0].digest ^= 1;
         assert!(game.inspect_range(2, 6).is_err());
         assert_eq!(game.digest(), before);
         Ok(())
@@ -637,7 +494,7 @@ mod retention {
         live.screen.set_clock(4.5);
         let mark = live.dev_mark()?;
         let before = live.digest();
-        live.trace_live.as_mut().unwrap().observations = super::MAX_OBSERVATIONS;
+        live.trace_live.as_mut().unwrap().history.observations = super::history::MOST_OBSERVATIONS;
         live.step_ticks(3)?;
         let after = live.digest();
         live.screen.set_clock(4.75);
@@ -778,7 +635,11 @@ mod retention {
 
         game.step()?;
         let start = game.__take_reload_handoff()?;
-        game.trace_live.as_mut().expect("retaining").observations = super::MAX_OBSERVATIONS;
+        game.trace_live
+            .as_mut()
+            .expect("retaining")
+            .history
+            .observations = super::history::MOST_OBSERVATIONS;
         game.step_ticks(3)?;
         assert_eq!(game.recording.as_ref().expect("segment").first_tick(), 4);
         let run = export(&mut game, 3, 6)?.__starting_from(&start)?;
@@ -844,7 +705,11 @@ mod retention {
         game.step()?;
         game.screen().picture(true)?;
         // Force the regular rotation at the next commit.
-        game.trace_live.as_mut().expect("retaining").observations = super::MAX_OBSERVATIONS;
+        game.trace_live
+            .as_mut()
+            .expect("retaining")
+            .history
+            .observations = super::history::MOST_OBSERVATIONS;
         game.step()?;
         assert!(
             game.recording

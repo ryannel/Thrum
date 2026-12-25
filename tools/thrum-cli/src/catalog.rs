@@ -50,12 +50,6 @@ pub(crate) struct Assets {
     tracks: Vec<(String, Vec<String>)>,
     /// Whether the catalog has a sound or a track.
     sound: bool,
-    /// Whether a store another live process holds is waited for, as a second trace does,
-    /// rather than refused.
-    wait_for_store: bool,
-    /// The store this process cooked at start and keeps for its watcher, so that a trace holds
-    /// its store from the cook to its end and another trace waits once.
-    held: Option<Arc<std::sync::Mutex<Option<Cooker>>>>,
 }
 
 pub(crate) fn files(root: &Path) -> io::Result<Vec<PathBuf>> {
@@ -74,6 +68,16 @@ pub(crate) fn files(root: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(files)
 }
 
+/// Write a file that several commands of one game make alike, so that none of them reads half of it.
+fn put(file: &Path, contents: &[u8]) -> io::Result<()> {
+    if fs::read(file).is_ok_and(|held| held == contents) {
+        return Ok(());
+    }
+    let staged = file.with_extension(format!("{}-new", std::process::id()));
+    fs::write(&staged, contents)?;
+    fs::rename(staged, file)
+}
+
 impl Assets {
     pub(crate) fn prepare(
         directory: &Path,
@@ -81,7 +85,6 @@ impl Assets {
         check: bool,
         json_mode: bool,
         fixture: Option<OsString>,
-        wait_for_store: bool,
     ) -> crate::Result<Self> {
         let root = if let Some(fixture) = fixture {
             let assets = PathBuf::from(fixture);
@@ -93,8 +96,7 @@ impl Assets {
         } else {
             directory.join("assets")
         };
-        let mut assets = Self::describe(directory, root, output, check, json_mode)?;
-        assets.wait_for_store = wait_for_store;
+        let assets = Self::describe(directory, root, output, check, json_mode)?;
         if assets.cook_at_start {
             let mut cooker = assets.open_cooker()?;
             let report = cooker.cook_all()?;
@@ -102,9 +104,6 @@ impl Assets {
                 return Err(format!("asset cook refused: {:?}", report.failed).into());
             }
             tell_notes(&report)?;
-            if wait_for_store {
-                assets.held = Some(Arc::new(std::sync::Mutex::new(Some(cooker))));
-            }
         }
         Ok(assets)
     }
@@ -121,12 +120,10 @@ impl Assets {
             sheet_groups: Vec::new(),
             tracks: Vec::new(),
             sound: false,
-            wait_for_store: false,
-            held: None,
         }
     }
 
-    /// Bring `src/art.rs` up to date, and leave the store to the running game that holds it.
+    /// Bring `src/art.rs` up to date, and leave the cooking to the running game's own watcher.
     pub(crate) fn name_again(
         directory: &Path,
         output: PathBuf,
@@ -142,7 +139,7 @@ impl Assets {
     }
 
     pub(crate) fn refresh(&self, directory: &Path, json_mode: bool) -> crate::Result<Self> {
-        // The live watcher still owns cooking and publishing this store.
+        // The live watcher cooks and publishes.
         Self::describe(
             directory,
             self.root.clone(),
@@ -201,8 +198,6 @@ impl Assets {
                 sheet_groups: Vec::new(),
                 tracks: Vec::new(),
                 sound: false,
-                wait_for_store: false,
-                held: None,
             });
         }
         let inventory = if has_sheets || has_shader || has_effects || has_maps {
@@ -243,7 +238,7 @@ impl Assets {
                 )
                 .into());
             }
-            fs::write(art, expected)?;
+            put(&art, expected.as_bytes())?;
         }
         fs::create_dir_all(&output)?;
         let mut sheets = Vec::new();
@@ -286,7 +281,7 @@ impl Assets {
             .flatten()
             .any(|record| record.get("sound").is_some() || record.get("music").is_some());
         let inventory = serde_json::to_string(&inventory)?;
-        fs::write(output.join("catalog.json"), &inventory)?;
+        put(&output.join("catalog.json"), inventory.as_bytes())?;
         let cook_at_start = has_sheets || (store.is_dir() && !check);
         Ok(Self {
             root,
@@ -298,8 +293,6 @@ impl Assets {
             sheet_groups,
             tracks,
             sound,
-            wait_for_store: false,
-            held: None,
         })
     }
 
@@ -425,51 +418,13 @@ impl Assets {
         if matches!(cooked.read_head(), Err(AssetError::UnsupportedVersion(_))) {
             fs::remove_dir_all(&store)?;
         }
-        let owner = store.join("OWNER");
-        let mut waited = false;
-        // The holder names itself just after it takes the lock, so a waiter gives it up to a
-        // second to do so before saying whom it waits for.
-        let mut attempts = 0_u32;
-        loop {
-            match Cooker::open(CookConfig {
-                source: self.root.clone(),
-                store: store.clone(),
-                profiles: Profile::ALL.to_vec(),
-                quality: Quality::Fast,
-                durability: Durability::Process,
-            }) {
-                Ok(cooker) => {
-                    // Name this process as the store's holder, for a tool that waits for it. A
-                    // lock is the operating system's and ends with its process, so a store
-                    // whose holder is gone is taken at once whatever this file still says.
-                    let _named = fs::write(&owner, std::process::id().to_string());
-                    return Ok(cooker);
-                }
-                Err(thrum_cook::CookError::Io(error))
-                    if self.wait_for_store && error.kind() == io::ErrorKind::WouldBlock =>
-                {
-                    attempts += 1;
-                    let named = fs::read_to_string(&owner)
-                        .ok()
-                        .map(|pid| pid.trim().to_owned())
-                        .filter(|pid| !pid.is_empty());
-                    if !waited && (named.is_some() || attempts > 20) {
-                        waited = true;
-                        let holder = named.map_or_else(
-                            || "another process".to_owned(),
-                            |pid| format!("process {pid}"),
-                        );
-                        writeln!(
-                            io::stderr().lock(),
-                            "waiting for the cook store {}, which {holder} holds",
-                            store.display()
-                        )?;
-                    }
-                    thread::sleep(std::time::Duration::from_millis(50));
-                }
-                Err(error) => return Err(error.into()),
-            }
-        }
+        Ok(Cooker::open(CookConfig {
+            source: self.root.clone(),
+            store,
+            profiles: Profile::ALL.to_vec(),
+            quality: Quality::Fast,
+            durability: Durability::Process,
+        })?)
     }
 
     pub(crate) fn watch(
@@ -480,14 +435,7 @@ impl Assets {
     ) -> crate::Result<AssetWatch> {
         metadata::admit_cook(directory, legacy)?;
         let publications = Arc::new(Publications::default());
-        let held = self
-            .held
-            .as_ref()
-            .and_then(|held| held.lock().ok().and_then(|mut cooker| cooker.take()));
-        let mut cooker = match held {
-            Some(cooker) => cooker,
-            None => self.open_cooker()?,
-        };
+        let mut cooker = self.open_cooker()?;
         publications.announce(cooker.generation());
         let server = serve
             .then(|| {
@@ -527,7 +475,7 @@ impl Assets {
                     admission.completed(event);
                     match &event.report {
                         Ok(report) => {
-                            if let Some(head) = report.published {
+                            if let Some(head) = report.published.or(report.followed) {
                                 publications.announce(head.generation);
                             }
                             let _reported = report.failed.iter().try_for_each(|(asset, error)| {

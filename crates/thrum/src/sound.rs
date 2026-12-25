@@ -433,6 +433,7 @@ impl Audio<'_> {
         let line = Line {
             function: speaker.speaking,
             at: Location::caller(),
+            #[cfg(feature = "sound")]
             by: None,
         };
         speaker.queued.push(Queued {
@@ -821,6 +822,7 @@ pub(crate) struct Line {
     function: &'static str,
     at: &'static Location<'static>,
     /// The thing nearest to where it was played, for the tools.
+    #[cfg(feature = "sound")]
     by: Option<Entity>,
 }
 

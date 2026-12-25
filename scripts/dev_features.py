@@ -37,30 +37,48 @@ def lines_features(root):
     return named
 
 
-def disagreements(wanted, given, depended_on, packages):
+def disagreements(wanted, given, depended_on, packages, with_lines=None):
     """What to change in the manifest, so that a build with it alone has `wanted`'s features.
 
-    A package of the workspace that no other names is only built when it is selected, always one way.
+    A package of the workspace that no other names is only built when it is selected, always one way, so the
+    manifest may leave it out. One whose features a feature line names is built two ways: `with_lines` holds
+    those, when the build is the one with the lines.
     """
+    place = "[dependencies]" if with_lines is None else "`lines`"
     faults = []
     for crate, sets in sorted(wanted.items()):
         name = crate.split()[0]
         here = given.get(crate, set())
-        if here == sets or name in packages and (name not in depended_on or not any(sets) and not here):
+        one_way = name in packages and name not in (with_lines or ()) and (
+            name not in depended_on or not any(sets))
+        if here == sets or one_way and not here:
             continue
         missing = sorted(frozenset().union(*sets) - frozenset().union(*here))
         extra = sorted(frozenset().union(*here) - frozenset().union(*sets))
         if not here:
-            change = f"add {crate}" + (f" with {', '.join(missing)}" if missing else "")
+            change = f"add {crate} to [dependencies]"
+            if missing:
+                change += f", with {', '.join(missing)} in {place}"
         elif missing:
-            change = f"turn on {', '.join(missing)} of {name}"
+            change = f"turn on {', '.join(missing)} of {name} in {place}"
         elif extra:
             change = f"leave out {', '.join(extra)} of {name}, which nothing else turns on"
+            change += ". A feature of a feature line goes in `lines`" if with_lines is None else ""
         else:
             change = f"name {name} so that it has the feature sets {sorted(map(sorted, sets))}"
-        faults.append(f"{MANIFEST}: {change}. Otherwise the crates above it are compiled again for each "
-                      "selection of packages")
+        faults.append(f"{MANIFEST}: {change}. Then ./dev builds each crate with the features that its users and "
+                      "the feature lines ask for, and with no others")
     return faults
+
+
+def crates_of(root, channel, *selection):
+    """Each crate that `selection` builds, with its sets of features."""
+    asked = subprocess.run(["rustup", "run", channel, "cargo", "tree", "--locked", "--offline", "--color=never",
+                            "--edges", "normal,build,dev", "--prefix", "none", "--format", "{p}\t{f}", *selection],
+                           cwd=root, encoding="utf-8", capture_output=True)
+    if asked.returncode:
+        raise ChildProcessError(asked.stderr)
+    return {crate: sets for crate, sets in features_of(asked.stdout).items() if crate.split()[0] != PACKAGE}
 
 
 def check(root, metadata, channel):
@@ -70,17 +88,17 @@ def check(root, metadata, channel):
         return [f"{MANIFEST} is missing: every command of ./dev selects it"]
     depended_on = {dependency["name"] for package in metadata["packages"] if package["name"] != PACKAGE
                    for dependency in package["dependencies"]}
-    workspace = ["--workspace"]
-    lines = ["--features", ",".join(lines_features(root))]
-    questions = [workspace, ["-p", PACKAGE], workspace + lines, ["-p", PACKAGE, "--features", f"{PACKAGE}/lines"]]
-    asked = [subprocess.Popen(["rustup", "run", channel, "cargo", "tree", "--locked", "--offline", "--color=never",
-                               "--edges", "normal,build,dev", "--prefix", "none", "--format", "{p}\t{f}", *question],
-                              cwd=root, encoding="utf-8", stdout=subprocess.PIPE) for question in questions]
-    answers = [features_of(process.communicate()[0]) for process in asked]
-    if any(process.returncode for process in asked):
-        return [f"{MANIFEST}: cargo tree failed, as printed above"]
-    for answer in answers:
-        answer.pop(next((crate for crate in answer if crate.split()[0] == PACKAGE), None), None)
-    faults = [fault for wanted, given in (answers[:2], answers[2:])
-              for fault in disagreements(wanted, given, depended_on, packages)]
-    return list(dict.fromkeys(faults))
+    # With the package itself among them, a feature that it alone turns on would be on both sides.
+    others = ["--workspace", "--exclude", PACKAGE]
+    lines = lines_features(root)
+    try:
+        faults = disagreements(crates_of(root, channel, *others), crates_of(root, channel, "-p", PACKAGE),
+                               depended_on, packages)
+        # The build with the lines has what the other has, so it would tell each of those faults again.
+        if not faults:
+            faults = disagreements(crates_of(root, channel, *others, "--features", ",".join(lines)),
+                                   crates_of(root, channel, "-p", PACKAGE, "--features", f"{PACKAGE}/lines"),
+                                   depended_on, packages, {feature.split("/")[0] for feature in lines})
+    except ChildProcessError as failed:
+        return [f"{MANIFEST}: cargo tree failed:\n{failed}"]
+    return faults

@@ -545,11 +545,17 @@ pub(super) struct Session(PathBuf);
 
 impl Session {
     pub(super) fn new(output: &Path) -> Result<Self> {
-        let folder = output.join(format!("play-{}", std::process::id()));
         // A game with no art has cooked nothing here yet.
         fs::create_dir_all(output)?;
-        fs::create_dir(&folder)?;
-        Ok(Self(folder))
+        // An agent's session can have several games open, and one that was killed left its folder.
+        for game in 0_u32.. {
+            let folder = output.join(format!("play-{}-{game}", std::process::id()));
+            match fs::create_dir(&folder) {
+                Err(taken) if taken.kind() == io::ErrorKind::AlreadyExists => {}
+                made => return Ok(made.map(|()| Self(folder))?),
+            }
+        }
+        Err("every folder for this process's games is taken".into())
     }
 }
 
