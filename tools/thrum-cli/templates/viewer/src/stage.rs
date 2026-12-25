@@ -55,8 +55,9 @@ struct Hold {
     turn: Button,
     #[bind(Keys::ARROWS, Pad::RIGHT_STICK)]
     round: Stick,
-    #[bind(Keys::W_S, Pad::LEFT_STICK_Y)]
-    nearer: Axis,
+    #[bind(Mouse::wheel(), Touch::pinch(), Keys::W_S, Pad::LEFT_STICK_Y)]
+    #[zoom(0.1..=20.0)]
+    nearer: Zoom,
 }
 
 pub fn screen(scene: &mut Scene) {
@@ -94,7 +95,7 @@ fn look_round(
         view.round += 30.0 * frame.dt();
     }
     view.up = view.up.clamp(-20.0, 89.0);
-    view.away = (view.away * (1.0 - hold.nearer.f32() * frame.dt())).clamp(0.5, 60.0);
+    let away = (view.away / hold.nearer.times().f32()).clamp(0.3, 60.0);
     let size: [f32; 3] = std::array::from_fn(|axis| subject.high[axis] - subject.low[axis]);
     let whole = size
         .iter()
@@ -110,8 +111,7 @@ fn look_round(
     let (round, up) = (view.round.to_radians(), view.up.to_radians());
     // The front of the model is at -z once it is turned.
     let way = [round.sin() * up.cos(), up.sin(), -round.cos() * up.cos()];
-    let mut eye: [f32; 3] =
-        std::array::from_fn(|axis| middle[axis] + way[axis] * whole * view.away);
+    let mut eye: [f32; 3] = std::array::from_fn(|axis| middle[axis] + way[axis] * whole * away);
     eye[1] = eye[1].max(0.02);
     *camera = Camera3d::looking_at(eye, middle).fov(30.0);
     camera.near = (whole * 0.02).clamp(0.005, 0.1);

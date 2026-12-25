@@ -61,9 +61,13 @@ impl Surface {
                 attributes.extend(words(attribute).next().map(str::to_owned));
             }
         }
-        // What `#[bind(..)]` takes for keys and a finger is read by the macro and is no item.
-        for (of, member) in [("Keys", "WASD"), ("Touch", "stick")] {
-            items.insert(of.to_owned(), BTreeSet::from([member.to_owned()]));
+        // These are no items: `#[bind(..)]` reads them, and the chapter on input lists them.
+        let input = book::chapter("input").unwrap_or_default();
+        for path in ["Keys::", "Mouse::", "Touch::"] {
+            let of = path.trim_end_matches(':');
+            let after = input.split(path).skip(1);
+            let members = after.filter_map(|after| words(after).next().map(str::to_owned));
+            items.insert(of.to_owned(), members.collect());
         }
         let table = CommandTable::default_table().unwrap();
         let mut apart = Vec::new();
@@ -200,7 +204,7 @@ impl Surface {
     /// The public name that has all the words of a missing thing in a row, such as `SplitScreen`
     /// or `--split-screen` for split screen.
     fn has(&self, missing: &str) -> Option<String> {
-        let wanted = apart(&book::lettered(missing));
+        let wanted = apart(&book::words::lettered(missing));
         let flat = !wanted.iter().any(|word| word == "2d" || word == "3d");
         // `--windows` exports to Windows.
         let target = missing.strip_prefix("export to ").map(str::to_lowercase);

@@ -40,6 +40,10 @@ struct RayHitRaw {
     sheet: bool,
     distance: f32,
     radiance: vec3<f32>,
+    // The luminance that lamps and glowing things give, and that has bounced before. Neither has the
+    // air in front of it.
+    lamps: f32,
+    bounced: f32,
 }
 
 const RAY_HIT_CAST_SHADOW_MASK: u32 = 1u;
@@ -124,11 +128,11 @@ fn ray_hit_lamp_irradiance(hit_point: vec3<f32>, world_normal: vec3<f32>, patch_
 fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, gather: bool) -> RayHitRaw {
     let met = ray_first(origin, direction, reach);
     if !met.hit {
-        return RayHitRaw(false, true, false, reach, vec3<f32>(0.0));
+        return RayHitRaw(false, true, false, reach, vec3<f32>(0.0), 0.0, 0.0);
     }
     // A gather takes no light from the inside of a solid, so none is worked out.
     if gather && !met.front_face && !met.sheet {
-        return RayHitRaw(true, false, false, met.distance, vec3<f32>(0.0));
+        return RayHitRaw(true, false, false, met.distance, vec3<f32>(0.0), 0.0, 0.0);
     }
     let hit_point = origin + direction * met.distance;
     let world_normal = met.normal;
@@ -142,11 +146,11 @@ fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, gat
         }
     }
     // From the probe volume where the scene has one, and from the open sky elsewhere.
-    let indirect = ray_hit_indirect_irradiance(hit_point, world_normal);
+    let indirect = ray_hit_indirect_irradiance(hit_point, world_normal, origin);
     let patch_radius = select(0.0, met.distance * RAY_HIT_GATHER_SPREAD, gather);
     let lamps = ray_hit_lamp_irradiance(hit_point, world_normal, patch_radius);
-    let surface = met.color * RAY_HIT_INV_PI * (direct + lamps + indirect)
-        + select(met.emission, vec3<f32>(0.0), gather && met.lamp);
+    let glow = select(met.emission, vec3<f32>(0.0), gather && met.lamp);
+    let surface = met.color * RAY_HIT_INV_PI * (direct + lamps + indirect) + glow;
     let clip = ray_hit_config.view_proj * vec4<f32>(hit_point, 1.0);
     let aerial_uv = select(
         vec2<f32>(0.5, 0.5),
@@ -161,7 +165,10 @@ fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, gat
     let hazed = aerial.transmission * surface
         + aerial_radiance(aerial.scatter.rgb)
         + vec3<f32>(aerial.night);
-    return RayHitRaw(true, met.front_face, met.sheet, met.distance, hazed);
+    let reflects = met.color * RAY_HIT_INV_PI;
+    let luminance = vec3<f32>(0.2126, 0.7152, 0.0722);
+    return RayHitRaw(true, met.front_face, met.sheet, met.distance, hazed,
+        dot(reflects * lamps + glow, luminance), dot(reflects * indirect, luminance));
 }
 
 // Trace one closest-hit ray against reflected instances and return the lit

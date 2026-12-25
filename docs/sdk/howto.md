@@ -71,6 +71,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Know that something came into a zone | A `.sensor()` collider on a fixed body, or `space.touching(zone)` | [Rigid bodies](bodies.md#bodies-in-3d) |
 | Make a car and drive it | `Car` beside a `Body3d`, and `car.drive(gas, brake, steer)` | [Drive a car](cars.md) |
 | Follow a car with the camera | `Camera3d::chasing_my_character()` | [Drive a car](cars.md#show-it) |
+| Zoom with the wheel, a trackpad or two fingers | A `Zoom` field in the action map | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
 | Read how far a trigger is pulled | A `Pull` field in the action map | [Read the player's controls](input.md) |
 | Hang a door, a chain or a hook on a line | `Hinge3d`, `Ball3d` or `Tether3d` beside the body | [Doors, chains and cranes](joints.md) |
 | Find what a ray or a line of sight meets | `space.ray(from, to).first_hit()` | [Levels and character moves in 3D](levels3d.md#ask-what-is-near-in-sight-and-underfoot) |
@@ -134,7 +135,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 
 ## Words from other engines
 
-The names that other engines and plain speech have for things. Searching for one, as in `thrum docs --search raycast`, shows its section first.
+The names that other engines and plain speech have for things. Searching for one, as in `thrum docs --search raycast`,
+shows its section first.
 
 | Elsewhere | In Thrum | Chapter |
 |---|---|---|
@@ -170,6 +172,7 @@ The names that other engines and plain speech have for things. Searching for one
 | delta time, deltatime, frame time, time step, elapsed time, timestep | `tick.dt()` | [Numbers, time and space](numbers.md#measure-time-with-tick-and-seconds) |
 | vector, Vector2, Vector3, math, maths, trigonometry, sine, fixed point, determinism, deterministic, lockstep, f32, decimal number, floating point | `Num`, `Vec2`, `Vec3` | [Numbers, time and space](numbers.md#count-with-num) |
 | quaternion, euler, rotation, rotate, turn an object, look at, facing | `Angle`, `Rot3` | [Numbers, time and space](numbers.md#turn-with-angle) |
+| mouse wheel, scroll wheel, mouse scroll delta, pinch, magnify gesture | `Zoom`, `Mouse::wheel()`, `Mouse::WHEEL_UP` | [Read the player's controls](input.md#zoom-with-a-wheel-a-trackpad-or-two-fingers) |
 | input, keyboard, keyboard input, key press, key binding, mouse, mouse input, mouse button, input action, input map, InputMap, Enhanced Input, WASD, arrow keys, Shift, shift key, modifier key, function key, arrow key movement, controls | `#[derive(Actions)]`, with `#[bind(Keys::WASD)]` on a field | [Read the player's controls](input.md#bind-keys-to-an-action) |
 | gamepad, controller, joystick, game pad, Xbox controller, PlayStation controller, DualSense, analog stick, analogue stick, dpad | `Pad` | [Read the player's controls](input.md#support-game-pads) |
 | reconnect, disconnect, rejoin, dropped player | `Away`, `PlayerAway`, `PlayerBack` | [Play the same game alone or together](multiplayer.md) |

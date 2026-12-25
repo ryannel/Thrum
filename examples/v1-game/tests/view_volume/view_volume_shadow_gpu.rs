@@ -61,7 +61,7 @@ fn metal_shadow_and_cloud_dim_only_the_solar_source_and_forward_reads_it_once() 
         fixture::render(&gpu, &mut prepared, &mut target, &scene, light)
     };
     assert!(
-        clear.transmission == terrain.transmission && clear.transmission == cloud.transmission,
+        clear.lets_by() == terrain.lets_by() && clear.lets_by() == cloud.lets_by(),
         "shadow cannot change transmission or absolute night in-scatter"
     );
     let (lit, _) = sample(&clear, 28.0);
@@ -200,7 +200,7 @@ fn metal_sun_path_uses_the_providers_horizon_rule() {
         );
         assert!(terminal_red < 0.0, "terminal shadow at Sun y {sun_y}");
         assert!(
-            lit.transmission == dimmed.transmission,
+            lit.lets_by() == dimmed.lets_by(),
             "transmission and night are unchanged"
         );
     }

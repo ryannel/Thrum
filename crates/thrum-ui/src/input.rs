@@ -79,6 +79,9 @@ pub enum Event<K> {
     /// A wheel turned or two fingers moved over a pad, with the pointer here: how far what is under
     /// it goes right and down, in points.
     Scroll([f64; 2], [f64; 2]),
+    /// Two fingers on a trackpad moved apart, with the pointer here, to so many times as far, or together
+    /// below 1.
+    Pinch([f64; 2], f64),
     /// A contact went up, with its final position when available.
     Release(Contact<K>, Option<[f64; 2]>),
     /// A contact was cancelled by the platform.
@@ -386,7 +389,11 @@ impl<K: Copy + Ord> Router<K> {
             | Event::Move(contact, _)
             | Event::Release(contact, _)
             | Event::Cancel(contact) => Some(contact),
-            Event::Hover(_) | Event::Scroll(..) | Event::Interrupted | Event::Text(_, _) => None,
+            Event::Hover(_)
+            | Event::Scroll(..)
+            | Event::Pinch(..)
+            | Event::Interrupted
+            | Event::Text(_, _) => None,
         };
         if let Some(contact) = contact {
             self.show_focus = !matches!(contact, Contact::Touch(_));
@@ -398,7 +405,9 @@ impl<K: Copy + Ord> Router<K> {
             }
             Event::Text(value, source) => self.text(value, source, now),
             // Whoever laid the interface out knows what of it scrolls.
-            Event::Scroll(..) => (!self.blocks_game()).then_some(Routed::Game(event)),
+            Event::Scroll(..) | Event::Pinch(..) => {
+                (!self.blocks_game()).then_some(Routed::Game(event))
+            }
             Event::Press {
                 contact,
                 position,

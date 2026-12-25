@@ -127,13 +127,20 @@ pub(in crate::game) struct Guest {
     ordered: VecDeque<Sample>,
     returning: Option<thrum_network::session::PlayerToken>,
     retry_at: u64,
-    /// When to stop asking for the seat of a lost link.
-    give_up_at: Option<u64>,
+    /// When the link was lost, and how long the match keeps its seat.
+    lost: Option<(u64, u64)>,
+    /// The questions for that seat which nobody answered, in a row.
+    unanswered: u32,
 }
 
-/// How long a lost player goes on asking after the match has given its seat up: a new one may be free.
+/// How long a lost player goes on asking a host that answers, after the match has given its seat up: a new
+/// one may be free.
 #[cfg(feature = "play")]
 const ASK_ON_US: u64 = 30_000_000;
+
+/// How long it asks one that never answers, unless that one would keep the seat for longer.
+#[cfg(feature = "play")]
+const UNANSWERED_US: u64 = 20_000_000;
 
 impl Deref for RunningGame {
     type Target = TestGame;
@@ -301,7 +308,13 @@ impl RunningGame {
                         "the match socket could not open, or it closed",
                     ));
                 }
-                host.advance(now)?;
+                if let Err(error) = host.advance(now) {
+                    // The window closes with this error, so the guests hear of it first.
+                    if host.windowed {
+                        host.tell_the_guests(now);
+                    }
+                    return Err(error);
+                }
             }
             #[cfg(feature = "play")]
             Self::Guest(peer) => peer.advance(now)?,
@@ -356,7 +369,8 @@ impl Guest {
             ordered: VecDeque::new(),
             returning: None,
             retry_at: 0,
-            give_up_at: None,
+            lost: None,
+            unanswered: 0,
         }
     }
 
@@ -378,7 +392,8 @@ impl Guest {
             ordered: VecDeque::new(),
             returning: None,
             retry_at: 0,
-            give_up_at: None,
+            lost: None,
+            unanswered: 0,
         }
     }
 
@@ -421,14 +436,17 @@ impl Guest {
         if !lost {
             return None;
         }
-        let settings = self.session().settings();
-        let give_up_at = *self.give_up_at.get_or_insert_with(|| {
-            let seat = settings.map_or(0, |settings| {
-                u64::from(settings.grace) * u64::from(settings.tick_us)
-            });
-            now.saturating_add(seat).saturating_add(ASK_ON_US)
+        let seat = self
+            .session()
+            .settings()
+            .map(|settings| u64::from(settings.grace) * u64::from(settings.tick_us));
+        let (lost_at, seat) = *self.lost.get_or_insert((now, seat.unwrap_or(0)));
+        let ask_until = lost_at.saturating_add(if self.unanswered > 0 {
+            seat.max(UNANSWERED_US)
+        } else {
+            seat.saturating_add(ASK_ON_US)
         });
-        (now < give_up_at).then_some(token)
+        (now < ask_until).then_some(token)
     }
 
     pub(super) fn advance_with_link(
@@ -440,6 +458,16 @@ impl Guest {
             && now >= self.retry_at
         {
             self.retry_at = now.saturating_add(500_000);
+            let unheard = matches!(
+                self.session().state(),
+                thrum_network::session::ClientState::Closed(thrum_transport::CloseReason::TimedOut)
+            );
+            // The link that was lost asked nothing. Each one since then did.
+            self.unanswered = if unheard && self.returning.is_some() {
+                self.unanswered + 1
+            } else {
+                0
+            };
             if let Ok(link) = connect(&self.ticket) {
                 let mut world = self.session.take().expect("guest session").into_world();
                 world.relink();
@@ -521,14 +549,18 @@ impl Guest {
         let asking = self.seat_to_ask_for(now).is_some();
         if self.session().token().is_some() && !asking {
             self.returning = None;
-            self.give_up_at = None;
+            self.lost = None;
+            self.unanswered = 0;
         }
         let returning = self.returning.is_some();
+        let progress = if self.unanswered > 1 {
+            super::closing::UNANSWERED
+        } else {
+            super::closing::RETURNING
+        };
         let state = &mut self.session_mut().world_mut().game.screen.session.state;
         if asking || (returning && matches!(state, super::SessionState::Joining { .. })) {
-            *state = super::SessionState::Joining {
-                progress: super::closing::RETURNING,
-            };
+            *state = super::SessionState::Joining { progress };
         }
         Ok(())
     }
@@ -608,6 +640,25 @@ impl Listen {
             *count = players;
         }
         Ok(())
+    }
+
+    /// Give the guests of a match that has ended a moment to hear why.
+    fn tell_the_guests(&mut self, now: u64) {
+        let ended = matches!(
+            self.session.state(),
+            thrum_network::session::HostState::Ended(_)
+        );
+        let since = std::time::Instant::now();
+        while ended && !self.links.is_empty() && since.elapsed() < Duration::from_secs(1) {
+            std::thread::sleep(Duration::from_millis(2));
+            // It steps no rule any more, so nothing here can fail but the words themselves.
+            if self
+                .advance(now.saturating_add(micros(since.elapsed())))
+                .is_err()
+            {
+                return;
+            }
+        }
     }
 
     /// How long a windowless loop may sleep: to just before the next tick, for the sleep may last longer.

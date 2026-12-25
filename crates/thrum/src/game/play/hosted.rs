@@ -1574,6 +1574,9 @@ impl FrameWorld for World {
                     }
                     if let Some(interface) = &self.interface {
                         interface.borrow_mut().route(event, now, game);
+                    } else {
+                        // A game that draws no interface still reads the wheel.
+                        interface::forward_wheel(&event, game);
                     }
                 }
                 #[cfg(all(feature = "dev", target_os = "macos"))]

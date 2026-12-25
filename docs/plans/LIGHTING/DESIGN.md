@@ -124,19 +124,39 @@ from every direction and how far it sees. One probe in eight updates each frame 
 resolution, and about 24 MB. The sizes are in `probe_volume/math.rs`, and its shaders get them from there. The method is
 Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocation and scrolling grids.
 
-- **One storage buffer and one image hold it all**, because a browser's pass reads no more than sixteen images and twelve
-  uniform buffers. The distances of four probes share a tile, one to a channel (`probe_volume/records.wgsl`). A step
+- **One storage buffer and one image hold all that is read**, because a browser's pass reads no more than sixteen images
+  and twelve uniform buffers. A probe's place takes four bytes there. What only its own updates need, 48 bytes, is in a
+  buffer that no drawing pass binds. The distances of four probes share a tile, one to a channel (`probe_volume/records.wgsl`). A step
   updates the four together, so none is written without the others.
 - **Grids move by whole cells**, so a probe stays where it is in the world. Light that slid with the camera would swim.
   Probes that enter are skipped until their first update. Readers use their neighbours, or the next grid out.
-- **A probe must not shine through a wall.** The reader weights each of eight probes by whether the point lies within
-  the distance the probe sees in that direction. Low weights are pushed lower, and the read point is moved off the
-  surface first. A wall much thinner than the spacing can still leak.
-- **A point out of every probe's sight looks for them again half a metre further out**, in the finest grid only. The
-  wall over a stack of crates is lit by the air before it that way. If none sees it there either, it takes the light of
-  the probe that comes nearest to seeing it, and of those as near the dimmest (`probe_unseen`). In a tight corner the
-  nearest probe may be past the wall, and daylight ran along the joints of closed rooms. Further out than that, or in a
-  coarser grid, the second look finds daylight past the wall too.
+- **One rule weighs the eight probes round a place** (`probe_gather` in `probe_volume/read.wgsl`), and each part of it
+  is smooth, because wherever one probe hands over to the next at once, the wall shows an edge:
+  - by how near it is;
+  - by whether it stands in front of the surface, in full from 15% of the spacing outwards;
+  - by whether the place lies within the distance it sees in that direction, or it would shine through a wall. The place
+    is looked for a little nearer to the eye, which is on the lit side of whatever it sees;
+  - by how much open space it has on the side it speaks for. A probe close to a red box holds the light of the box, and
+    painted a stain of it on the wall behind.
+- **What is behind or out of sight keeps a share of a thousandth**, so a tight corner that no probe sees takes the light
+  of the one that comes nearest to seeing it.
+- **A place that is all but out of the sight of its eight is looked for once more, up to one spacing nearer to the eye.**
+  In the corner of a room that stands at 45 degrees to the grid all eight may be outside, in the daylight. Nothing
+  stands between a place and the eye, so that step stays in the room. One straight out from the surface did not: it
+  found daylight past the next wall.
+- **Neighbours share what each has more or less than the other** (`share_with` in `probe_volume/blend.wgsl`). 64 rays
+  seldom meet a small patch of Sun by a door, so every probe had an error of its own, and the ceiling showed each. A new
+  sample takes in the difference between the probe and up to six beside it that it sees and that see it. All probes of a
+  sweep send their rays the same ways, or that difference is mostly noise. Rejected: taking a part of the neighbours'
+  light itself, because light then crept through a room at a fraction of its pace, and each bounce came half as strong.
+- **How far a probe sees is a mean of its samples, and at first the near ones count for most.** A new probe has met
+  few walls, and a plain mean of those would let daylight past the corner of a room for the first pictures. After eight
+  samples the mean is plain, or a probe would go on seeing a door for long after it opened.
+- **Light is stored as its square root.** The fifth root of the paper makes a mean of noisy samples darker than the
+  light is.
+- **A probe beside a wall stands straight out from it**, at 15% of the spacing, or in the middle of a tighter gap. In the
+  paper it moves the way a ray happens to point, and the probes along a wall end up at places of their own. Those inside
+  one wall all come out on the side of the camera.
 - **A probe inside a wall moves or switches off.** It knows because over a quarter of its rays meet the back of a closed
   mesh. The back of a mesh that closes no volume, a wall or ceiling of one plane, counts only when a quarter of the rays
   leave the scene too, as they do under the ground. So a room of single planes keeps its light.
@@ -149,11 +169,14 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
 - **Rest is steady, and a change hurries it.** A probe averages its first 32 updates and then keeps 97% of the old
   value. Each probe also keeps the mean and the spread of the light its rays see. When it and the four beside it have
   together stayed far enough to one side of their means, it takes most of each new sample for some updates. One stray
-  sample is never enough: a ray that chances on a small bright spot looks like a change to its own probe. A room
-  brightens with the door that opens it. One with white walls, which pass light on many times, goes on filling for about
-  two seconds. When the Sun's direction or strength changes enough, or the cloud in the sky
-  (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames. Left to find a closing sky by
-  themselves, neighbours found it at different times and mottled the ground.
+  sample is never enough: a ray that chances on a small bright spot looks like a change to its own probe. Those beside a
+  probe that follows a change follow it too, for one update less each, or patches of the old light stay behind when a
+  door shuts. A room brightens with the door that opens it. When the Sun's direction or strength changes enough, or the
+  cloud in the sky (`AtmosphereFrame::with_overlay_state`), every probe keeps less for some frames.
+- **A mean goes with the sky.** At dusk the light halves in the time a mean takes to turn over, and probes that each
+  found it out by themselves left a lawn in bright and dark patches. So what a probe holds is scaled by what the sky
+  gives now over what it gave at the last update, but for the part that lamps and glowing things give, which each probe
+  measures (`ProbeState::lamplit`).
 - **A probe's ray stands for the patch its share of the sphere covers.** A lamp 10 cm from a wall lights a spot on it
   that one ray in hundreds meets, so the light in a still room jumped whenever one did. The lamp's light on a hit is
   spread over the patch, as if the lamp were further from the wall, and all the rays together bring nearly what they
@@ -161,8 +184,11 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
 - **A new place is lit in its first picture, and settles in the next few.** A new volume, a cut, a live mesh or shader
   edit and a jump start a fill (`FILL` in `probe_volume/math.rs`): six sweeps of the probes, each carrying light one
   bounce further. The first picture takes four of them, three that only pass light on with half the rays and one that
-  starts the means, and comes within an eighth of the light that follows. Six more pictures take the rest. In Chrome on an
+  starts the means, and comes within a quarter of the light that follows in a room as white as they get. Six more pictures take the rest. In Chrome on an
   M3 Max the first picture's four take 7 ms and all six took 12, where a step takes 0.4. A resize keeps the light it has.
+- **A probe in the open air takes one turn in four.** A place on a surface reads the eight probes round it, so one with
+  nothing near it is read by nobody, and out of doors most are such (`PROBE_OPEN_AIR`). It still finds what comes near it
+  within half a second.
 - **A slower device updates fewer probes for each picture**, a half or a quarter, and spreads a fill over more pictures
   (the `light probe updates` setting, which [the governor](../APPLE-PRESENTATION/DESIGN.md#the-governor) steps). A
   still place looks the same, because each probe's mean holds as many rays. A door's light arrives later.

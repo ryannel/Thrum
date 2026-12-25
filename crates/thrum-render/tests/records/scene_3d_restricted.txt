@@ -15,8 +15,8 @@ atmosphere sky view
 atmosphere diffuse irradiance
   buffer 160 bytes, imported, to synthetic forward opaque
 atmosphere aerial perspective
-  texture 32x32 33 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to synthetic forward opaque
-  texture 32x32 33 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to synthetic forward opaque
+  texture 32x32 34 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to synthetic forward opaque
+  texture 32x32 34 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to synthetic forward opaque
 atmosphere DFG integration
   texture 65x65 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
   buffer 94848 bytes, persistent undefined on entry, to atmosphere reflection mip 6

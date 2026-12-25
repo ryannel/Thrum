@@ -9,10 +9,10 @@ thrum describe capabilities water you can swim in
 ```
 
 The answer is *yes*, with what to use and a line of code, or *no*, with a row of this page. A yes *in part* names the
-words that it leaves. A check holds the names on
-this page to those of the SDK, so that what has been built comes off it. A game may [add any crate](manifest.md#use-cargo-as-you-always-do)
-for what the engine leaves out. Call it from a frame function: a [rule](multiplayer.md#what-rules-may-not-use) reads no
-network, file or clock.
+words that it leaves. A check holds the names here to those of the SDK, so that what has been built comes off this page.
+
+A game may [add any crate](manifest.md#use-cargo-as-you-always-do) for what the engine leaves out. Call it from a frame
+function: a [rule](multiplayer.md#what-rules-may-not-use) reads no network, file or clock.
 
 ## Worlds and pictures
 
@@ -101,7 +101,7 @@ network, file or clock.
 | synthesizer, generated sound, audio effect bus, equalizer, compressor, sidechain, FMOD, Wwise, AudioMixer, audio mixer, mixer, audio bus, sound bus, delay effect, ducking, procedural sound, rhythm game, beat detection, BPM, doppler, headphones, HRTF, binaural, surround sound, audio buses, sound buses, audio bus with effects | Recorded sounds, layers of music, a volume each for effects and music, muffling and the echo of a place | [Give a game sound](sound.md) |
 | MP3, FLAC, AAC, MIDI | `.wav` and `.ogg` | [Give a game sound](sound.md#add-sounds-and-music) |
 | microphone, voice input, speech recognition, webcam | Nothing | [Read the player's controls](input.md) |
-| gyro, tilt, motion controls, accelerometer, pinch, swipe, gesture, stylus, mouse wheel, scroll wheel, phone haptics, haptics on a phone, double tap, long press, double click, key chord, number keys, digit keys, punctuation keys, gyroscope | Taps, drags, sticks and buttons on a touch screen, and a pad's rumble | [Read the player's controls](input.md#add-touch-controls) |
+| gyro, tilt, motion controls, accelerometer, swipe, gesture, stylus, phone haptics, haptics on a phone, double tap, long press, double click, key chord, number keys, digit keys, punctuation keys, gyroscope | Taps, drags, sticks and buttons on a touch screen, and a pad's rumble | [Read the player's controls](input.md#add-touch-controls) |
 
 ## Online, shops and players
 

@@ -93,6 +93,8 @@ pub(super) fn replace(
     let _ = assets;
     next.__walk_on_from(current);
     next.dev_link = current.dev_link.take();
+    // It still knows what it holds.
+    next.held_before.clear();
     {
         let earlier = current.candidate.edit_pool.lock();
         let makers = &earlier.expect("structural edit pool").makers;
@@ -107,6 +109,10 @@ pub(super) fn replace(
     }
     next.screen.tool_hold = current.screen.tool_hold;
     next.screen.input.aims.carry_on(&current.screen.input.aims);
+    next.screen
+        .input
+        .zooms
+        .carry_on(&current.screen.input.zooms);
     next.carry_seats(current);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
     next.screen.input.device = current.screen.input.device;
