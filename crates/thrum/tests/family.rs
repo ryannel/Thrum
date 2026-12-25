@@ -1,4 +1,6 @@
-use thrum::prelude::*;
+use std::sync::{Arc, Mutex};
+
+use thrum::{TestGame, prelude::*};
 
 #[derive(Resource, Default)]
 struct Carry(Option<(Entity, Entity)>);
@@ -369,6 +371,82 @@ fn prefab_under_lands_at_the_next_rule() {
 #[test]
 fn a_rule_reads_where_it_has_just_spawned_something() {
     crate::fixture("newborn", &[]);
+}
+
+/// A rope of `links`, each a metre further, and where the rule that spawned it was told that its end is.
+fn rope(links: i32, keep_world: bool) -> Result<(Entity, Vec3, TestGame)> {
+    let mut game = Game::new("rope").scene(|_: &mut Scene| {}).test()?;
+    let end = Arc::new(Mutex::new(None));
+    let told = Arc::clone(&end);
+    game.run(move |mut entities: Entities<'_>| {
+        let mut last = entities.spawn((Transform3d::ORIGIN,));
+        for place in 1..=links {
+            let link = entities.spawn((Transform3d::at(place, 0, 0),));
+            let attached = entities.attach(link).to(last);
+            if keep_world {
+                attached.keep_world();
+            } else {
+                attached.keep_local(Transform3d::at(1, 0, 0));
+            }
+            last = link;
+        }
+        *told.lock().expect("one rule") = Some((last, entities.world3d(last).position));
+    })?;
+    let (end, told) = end.lock().expect("one rule").expect("the rule ran");
+    Ok((end, told, game))
+}
+
+/// Each place is worked out once, or a rope that keeps its place would double its cost with each link.
+#[test]
+fn a_long_chain_that_a_rule_builds_ends_where_the_rule_was_told() -> Result {
+    for keep_world in [false, true] {
+        let (end, told, mut game) = rope(150, keep_world)?;
+        let is = game.run(move |family: Family<'_>| family.world3d(end))?;
+        assert_eq!(told, vec3(150, 0, 0), "keep_world: {keep_world}");
+        assert_eq!(is.position, told, "keep_world: {keep_world}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_place_follows_every_later_move_of_what_carries_it() -> Result {
+    let mut game = Game::new("crane").scene(|_: &mut Scene| {}).test()?;
+    game.run(|mut entities: Entities<'_>| {
+        let spawned = [1, 2, 3].map(|x| entities.spawn((Transform3d::at(x, 0, 0),)));
+        let [mast, arm, hook] = spawned;
+        // From the end to the root, asking on the way.
+        entities.attach(hook).to(arm).keep_world();
+        assert_eq!(entities.world3d(hook).position, vec3(3, 0, 0));
+        entities
+            .attach(arm)
+            .to(mast)
+            .keep_local(Transform3d::at(0, 5, 0));
+        assert_eq!(entities.world3d(hook).position, vec3(2, 5, 0));
+        entities.insert(mast, Transform3d::at(10, 0, 0));
+        assert_eq!(entities.world3d(hook).position, vec3(11, 5, 0));
+        entities.detach(hook).keep_world();
+        entities.insert(mast, Transform3d::at(20, 0, 0));
+        assert_eq!(entities.world3d(hook).position, vec3(11, 5, 0));
+        assert_eq!(entities.world3d(arm).position, vec3(20, 5, 0));
+    })
+}
+
+#[test]
+fn a_ring_of_new_things_moves_nothing_and_is_refused() -> Result {
+    let mut game = Game::new("ring").scene(|_: &mut Scene| {}).test()?;
+    let error = game
+        .run(|mut entities: Entities<'_>| {
+            let spawned = [1, 2, 3].map(|x| entities.spawn((Transform3d::at(x, 0, 0),)));
+            let [first, second, third] = spawned;
+            entities.attach(second).to(first).keep_world();
+            entities.attach(third).to(second).keep_world();
+            entities.attach(first).to(third).keep_world();
+            assert_eq!(entities.world3d(first).position, vec3(1, 0, 0));
+            assert_eq!(entities.world3d(third).position, vec3(3, 0, 0));
+        })
+        .expect_err("a ring has no root");
+    assert_eq!(error.code(), "T0310", "{error}");
+    Ok(())
 }
 
 #[test]

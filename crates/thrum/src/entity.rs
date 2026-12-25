@@ -318,6 +318,8 @@ pub struct Changes {
     family: family::FamilyRows,
     family_edits: Vec<FamilyEdit>,
     has_moves: bool,
+    /// Where the spawns stand, as far as the rule has asked.
+    places: newborn::Places,
     family_retired: Vec<Entity>,
     error: Option<Error>,
     pub(crate) prefabs: Arc<Catalog>,
@@ -391,6 +393,7 @@ impl Changes {
         self.skip_glyphs.clear();
         self.level_order = None;
         self.has_moves = false;
+        self.places.clear();
         self.family_retired.clear();
         self.error = None;
         self.staged_spawns = false;
@@ -1631,8 +1634,9 @@ impl Entities<'_> {
     /// fn place(entities: Entities, entity: Entity) -> Vec2 { entities.world2d(entity).position }
     /// ```
     pub fn world2d(&self, entity: Entity) -> Transform2d {
-        self.0
-            .place_of(entity, &|entity| self.1.world2d(&self.0.family, entity))
+        self.0.place_of(&self.0.places.two, entity, &|entity| {
+            self.1.world2d(&self.0.family, entity)
+        })
     }
 
     /// An entity's composed 3D transform: as the rule began, and for one that this rule spawned, as it
@@ -1642,8 +1646,9 @@ impl Entities<'_> {
     /// fn place(entities: Entities, entity: Entity) -> Vec3 { entities.world3d(entity).position }
     /// ```
     pub fn world3d(&self, entity: Entity) -> Transform3d {
-        self.0
-            .place_of(entity, &|entity| self.1.world3d(&self.0.family, entity))
+        self.0.place_of(&self.0.places.three, entity, &|entity| {
+            self.1.world3d(&self.0.family, entity)
+        })
     }
 
     /// Choose the parent and placement of an attachment.
@@ -1694,12 +1699,14 @@ impl Entities<'_> {
 
 impl Changes {
     /// Where an entity stands, with what this rule asked for the ones it spawned.
-    fn place_of<T: Transform>(&self, entity: Entity, before: &dyn Fn(Entity) -> T) -> T {
-        newborn::Newborns {
-            changes: self,
-            before,
-        }
-        .world(entity)
+    fn place_of<T: Transform>(
+        &self,
+        places: &Mutex<newborn::Births<T>>,
+        entity: Entity,
+        before: &dyn Fn(Entity) -> T,
+    ) -> T {
+        let mut places = places.lock().expect("places of a rule's spawns");
+        places.world(self, entity, before)
     }
 
     /// The part of something that this rule spawned.
