@@ -663,26 +663,62 @@ fn walks(record: &Value) -> bool {
     clips.is_some_and(|clips| clips.iter().any(|clip| clip.get("pace").is_some()))
 }
 
-/// The meshes of a model that swing: the constant that names each in its module, and its name in the
-/// file. Files have clips and meshes of one name, and names that differ only by a dot, so a taken
-/// constant gets a word or a number after it.
-pub(crate) fn cloths(record: &Value) -> impl Iterator<Item = (String, &str)> {
+/// What a model has besides its clips.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PartKind {
+    Stance,
+    Socket,
+    /// What it falls with, all in one constant.
+    Limbs,
+    Cloth,
+}
+
+/// A thing of a model that its module names.
+pub(crate) struct Part<'a> {
+    pub(crate) key: String,
+    pub(crate) kind: PartKind,
+    pub(crate) name: &'a str,
+    record: &'a Value,
+}
+
+/// The stances of a model, the places on its body, the limbs that it falls with and its meshes that
+/// swing: the constant that names each in its module, and its name. Files have clips and meshes of
+/// one name, and names that differ only by a dot, so a taken constant gets a word or a number after
+/// it.
+pub(crate) fn parts(record: &Value) -> impl Iterator<Item = Part<'_>> {
     let clips = record["clips"].as_array().into_iter().flatten();
     let clips = clips.filter_map(|clip| Some(constant(clip["name"].as_str()?)));
     let mut taken: std::collections::BTreeSet<_> = clips.collect();
-    let cloths = record["cloths"].as_array().into_iter().flatten();
-    let swing = cloths.filter(|cloth| cloth.get("left").is_none());
-    swing
-        .filter_map(|cloth| cloth["name"].as_str())
-        .map(move |name| {
-            let own = constant(name);
-            let others = [own.clone(), format!("{own}_CLOTH")];
-            let more = (2..).map(|copy| format!("{own}_CLOTH_{copy}"));
-            let mut free = others.into_iter().chain(more);
-            let key = free.find(|key| !taken.contains(key)).unwrap_or(own);
-            taken.insert(key.clone());
-            (key, name)
+    let of = |key: &str| record[key].as_array().into_iter().flatten();
+    let swing = of("cloths").filter(|cloth| cloth.get("left").is_none());
+    let stances = of("stances").map(|own| (PartKind::Stance, "STANCE", own, own.as_str()));
+    let sockets = of("sockets").map(|own| (PartKind::Socket, "SOCKET", own, own["name"].as_str()));
+    let cloths = swing.map(|own| (PartKind::Cloth, "CLOTH", own, own["name"].as_str()));
+    let limbs = record.get("limbs").into_iter();
+    let limbs = limbs.map(|own| (PartKind::Limbs, "FALLS", own, Some("LIMBS")));
+    let all = stances.chain(sockets).chain(limbs).chain(cloths);
+    all.filter_map(move |(kind, word, record, name)| {
+        let name = name?;
+        let own = constant(name);
+        let others = [own.clone(), format!("{own}_{word}")];
+        let more = (2..).map(|copy| format!("{own}_{word}_{copy}"));
+        let mut free = others.into_iter().chain(more);
+        let key = free.find(|key| !taken.contains(key)).unwrap_or(own);
+        taken.insert(key.clone());
+        Some(Part {
+            key,
+            kind,
+            name,
+            record,
         })
+    })
+}
+
+/// The meshes of a model that swing: the constant that names each, and its name in the file.
+pub(crate) fn cloths(record: &Value) -> impl Iterator<Item = (String, &str)> {
+    parts(record)
+        .filter(|part| part.kind == PartKind::Cloth)
+        .map(|part| (part.key, part.name))
 }
 
 /// Whether a file is a model the catalog lists.
@@ -1100,9 +1136,43 @@ fn insert_model<'a>(root: &mut Module<'a>, record: &'a Value, model: &'a str) ->
             format!("{model:?}, {name:?}, {seconds}{pace}"),
         )?;
     }
-    for (key, name) in cloths(record) {
-        let part = format!("{model:?}, {name:?}");
-        insert(&mut module.constants, &key, "ClothPart", part)?;
+    for Part {
+        key,
+        kind,
+        name,
+        record,
+    } in parts(record)
+    {
+        let own = format!("{model:?}, {name:?}");
+        let numbers = |list: &Value| {
+            let numbers = list.as_array().ok_or("a place on a model is no list")?;
+            let numbers: Vec<String> = numbers.iter().filter_map(float).collect();
+            crate::Result::Ok(format!("[{}]", numbers.join(", ")))
+        };
+        let (kind, arguments) = match kind {
+            PartKind::Stance => ("Stance", own),
+            PartKind::Cloth => ("ClothPart", own),
+            PartKind::Socket => {
+                let (at, turn) = (numbers(&record["at"])?, numbers(&record["turn"])?);
+                ("Socket", format!("{model:?},\n{name:?},\n{at},\n{turn}"))
+            }
+            PartKind::Limbs => {
+                let limbs = record.as_array().ok_or("a model's limbs are no list")?;
+                let limbs: Result<Vec<_>, _> = limbs.iter().map(numbers).collect();
+                // As rustfmt leaves a list of numbers, so that it finds nothing to do here.
+                let rows = limbs?.into_iter().map(|row| {
+                    let own = &row[1..row.len() - 1];
+                    if own.len() > 60 {
+                        format!("[\n        {own},\n    ]")
+                    } else {
+                        row
+                    }
+                });
+                let limbs = rows.collect::<Vec<_>>().join(",\n    ");
+                ("Limbs", format!("{model:?},\n&[\n    {limbs},\n]"))
+            }
+        };
+        insert(&mut module.constants, &key, kind, arguments)?;
     }
     Ok(())
 }
@@ -1182,6 +1252,14 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         } else if *kind == "ClothPart" {
             let cloth = arguments.split(", ").nth(1).unwrap_or_default();
             writeln!(output, "{indent}/// The cloth {cloth} of {asset}.")?;
+        } else if *kind == "Stance" {
+            let stance = arguments.split(", ").nth(1).unwrap_or_default();
+            writeln!(output, "{indent}/// The stance {stance} of {asset}.")?;
+        } else if *kind == "Socket" {
+            let socket = lines.get(1).copied().unwrap_or_default();
+            writeln!(output, "{indent}/// The place {socket} on {asset}.")?;
+        } else if *kind == "Limbs" {
+            writeln!(output, "{indent}/// What {asset} falls with.")?;
         } else {
             writeln!(output, "{indent}/// {asset}.")?;
         }
@@ -1196,8 +1274,9 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         let name = format!("{indent}pub const {key}: ::thrum::{kind} =");
         if lines.len() > 1 {
             writeln!(output, "{name} ::thrum::{constructor}(")?;
-            for line in lines {
-                writeln!(output, "{indent}    {line},")?;
+            for line in lines.iter().flat_map(|line| line.split('\n')) {
+                let comma = if line.ends_with('[') { "" } else { "," };
+                writeln!(output, "{indent}    {line}{comma}")?;
             }
             writeln!(output, "{indent});")?;
             continue;
@@ -1215,10 +1294,9 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         // A figure plays its clips and swings its cloths by itself, so a game that names none leaves
         // none unused.
         for (key, (kind, _)) in &module.constants {
-            if kind.starts_with("ModelClip") {
-                writeln!(output, "{indent}const _: ::thrum::ModelClip = {key};")?;
-            } else if *kind == "ClothPart" {
-                writeln!(output, "{indent}const _: ::thrum::ClothPart = {key};")?;
+            let kind = kind.split("::").next().unwrap_or(kind);
+            if ["ModelClip", "ClothPart", "Stance", "Socket", "Limbs"].contains(&kind) {
+                writeln!(output, "{indent}const _: ::thrum::{kind} = {key};")?;
             }
         }
     }

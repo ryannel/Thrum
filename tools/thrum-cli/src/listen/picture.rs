@@ -39,6 +39,8 @@ const HEAT: [[f32; 3]; 5] = [
 
 struct Page {
     paper: RgbImage,
+    /// The run's second that the page begins at, and how many it shows.
+    from: f32,
     seconds: f32,
 }
 
@@ -53,7 +55,7 @@ fn whole(at: f32) -> u32 {
 
 impl Page {
     fn across(&self, second: f32) -> u32 {
-        LEFT + whole(second / self.seconds.max(0.001) * PLOT as f32).min(PLOT)
+        LEFT + whole((second - self.from) / self.seconds.max(0.001) * PLOT as f32).min(PLOT)
     }
 
     fn fill(&mut self, [left, top]: [u32; 2], [right, foot]: [u32; 2], ink: Rgb<u8>) {
@@ -140,7 +142,7 @@ impl Page {
             let Some(first) = sound.plays.first() else {
                 continue;
             };
-            let words = format!("{number} {}", short(&sound.name));
+            let words = shortened(format!("{number} {}", short(&sound.name)));
             let wide = length(&words) + 8;
             let at = self.across(first.from.max(0.0));
             let left = at.min(LEFT + PLOT - wide);
@@ -161,10 +163,7 @@ impl Page {
     fn lines(&mut self, sounds: &[&Sound], top: u32) {
         for (number, sound) in (1..).zip(sounds) {
             let y = top + (number - 1) * ROW;
-            let mut name = format!("{number} {}", short(&sound.name));
-            while length(&name) > LEFT - 16 {
-                name.pop();
-            }
+            let name = shortened(format!("{number} {}", short(&sound.name)));
             self.words(&name, [8, y - 2], INK);
             self.fill([LEFT, y], [LEFT + PLOT, y + ROW - 4], FIELD);
             for span in &sound.when {
@@ -181,12 +180,13 @@ impl Page {
     }
 
     fn times(&mut self, top: u32) {
-        let steps = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0];
+        let steps = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 60.0, 120.0, 300.0];
         let step = steps.into_iter().find(|step| self.seconds / step <= 14.0);
-        let step = step.unwrap_or(30.0);
-        for nth in 0..=whole(self.seconds / step) {
+        let step = step.unwrap_or(900.0);
+        let first = whole((self.from / step).ceil());
+        for nth in first..=first + whole(self.seconds / step) {
             let second = nth as f32 * step;
-            if second > self.seconds {
+            if second > self.from + self.seconds {
                 break;
             }
             let x = self.across(second);
@@ -208,6 +208,14 @@ fn short(name: &str) -> &str {
     name.strip_prefix("sounds/").unwrap_or(name)
 }
 
+/// A sound's number and name, as much of it as has room beside the plots.
+fn shortened(mut name: String) -> String {
+    while length(&name) > LEFT - 16 {
+        name.pop();
+    }
+    name
+}
+
 /// Draw a sound with what is known of it.
 pub(super) fn draw(name: &str, frames: &[[f32; 2]], report: &Report) -> RgbImage {
     let sounds: Vec<&Sound> = report.sounds.iter().take(MOST).collect();
@@ -215,15 +223,25 @@ pub(super) fn draw(name: &str, frames: &[[f32; 2]], report: &Report) -> RgbImage
     let lines = PITCH[0] + PITCH[1] + 10;
     let mut page = Page {
         paper: RgbImage::from_pixel(WIDE, lines + rows + 58, PAPER),
+        from: report.from,
         seconds: super::seconds(frames),
     };
     let clips = report.limited.as_ref().filter(|own| own.over > 0.0);
     let clips = clips.map_or_else(String::new, |own| {
         format!("   clips by {:.1} dB, marked red", own.over)
     });
+    let long = if report.from > 0.0 {
+        format!(
+            "{:.1} to {:.1} s",
+            report.from,
+            report.from + report.seconds
+        )
+    } else {
+        format!("{:.1} s", report.seconds)
+    };
     let title = format!(
-        "{name}   {:.1} s   {:.1} LUFS   true peak {:.1} dBTP{clips}",
-        report.seconds, report.loudness, report.peak
+        "{name}   {long}   {:.1} LUFS   true peak {:.1} dBTP{clips}",
+        report.loudness, report.peak
     );
     page.words(&title, [8, 5], INK);
     page.loudness(report);

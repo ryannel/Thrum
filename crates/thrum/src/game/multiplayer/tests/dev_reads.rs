@@ -129,6 +129,7 @@ fn live_match_worlds_expose_committed_dev_reads_without_accepting_writes() {
         assert!(reply["error"].is_null(), "{reply}");
     }
     responses(&mut guest_tools, false);
+    client.settle();
     for game in [&host.world().game, &client.world().game] {
         assert_eq!(game.resource::<Feel>().unwrap().speed, 1);
         assert!(game.players().iter().all(|player| {

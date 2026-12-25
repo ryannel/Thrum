@@ -17,8 +17,8 @@ use thrum_cook::{CookConfig, Cooker, Durability, Quality};
 
 const DT: f32 = 1.0 / 60.0;
 
-struct Person {
-    gaits: Locomotion,
+pub(crate) struct Person {
+    pub(crate) gaits: Locomotion,
     skeleton: Skeleton,
     /// The product that has it.
     joints: Vec<u8>,
@@ -26,7 +26,7 @@ struct Person {
     cloak: Arc<Garment>,
 }
 
-static PERSON: LazyLock<Person> = LazyLock::new(|| {
+pub(crate) static PERSON: LazyLock<Person> = LazyLock::new(|| {
     let scratch = std::env::temp_dir().join(format!("thrum-anim-cloak-{}", std::process::id()));
     drop(std::fs::remove_dir_all(&scratch));
     let source = scratch.join("assets");

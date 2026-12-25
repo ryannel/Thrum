@@ -233,6 +233,26 @@ On a ramp only a curve helps: at 83 m/s a radius of 100 m gives 12 g and 400 m 3
   was down, and the car swung from side to side down the straight. Hence the limit on the wheel itself, in each sub-step.
 - **The engine** gives `a × (1 − (v / top)²)`, `a` found from the two settings in 32 steps. Gears shape `revs` alone.
 
+### Somebody who falls is twelve limbs on eleven joints
+
+`limbs.rs` makes bodies and joints of a person's limbs for one step and reads them back after it. The cook finds the
+limbs from the model's own skeleton and skin ([how](../next/people.md)): hips, belly, chest and head, upper arms and
+forearms, thighs and shins. A capsule each is enough. `thrum::Ragdoll` keeps what a limb is from tick to tick, 100 bytes of
+it, and to everything outside the step whoever they are of is one entity: the number of the limb is in bits 96 to 103 of a
+body's identity, and limbs of one person never touch each other.
+
+- **Limbs are balls and hinges with stops, solved with everything they touch as one group,** so a heap holds together. A
+  knee and an elbow are hinges. The rest are balls that lean and twist as far as each does on a person.
+- **Muscles curl it up for half a second** and let go over 0.4 s: a spring on every joint towards a crouch, one side before
+  the other. Without them a body drops like a cloth, and with stiff ones like a plank. The torque is solved for the end of
+  the tick, so no strength makes it shake.
+- **Sliding rubs less than lying.** At a friction of 0.7 somebody pushed at the top of a stair stuck to it, and at 0.25 one
+  who hung over a crate crept off it for five seconds. So a limb has 0.25 while it slides and, once the muscles are done
+  and it goes slower than 0.3 m/s, 1.2.
+- **A joint resists a little for each newton it carries,** so a heap lies still. The same fall from any of the directions
+  tried ends in 2 to 5 seconds.
+- **Getting up is no physics.** `thrum-animation` poses it, and the step only asks the level which way there is room.
+
 ### Spin is kept simple
 
 The term that makes a spinning book tumble is left out, as large game engines do by default. Adding it to a step this
@@ -268,7 +288,8 @@ long makes fast, uneven bodies gain energy.
 
 ## Known limits
 
-- **No ropes, ragdolls or hover craft yet** ([the design](../next/joints.md)), and nothing hands a skeleton to physics.
+- **No ropes or hover craft yet** ([the design](../next/joints.md)).
+- **A limb pushes and a hand does not hold.** Nobody who falls catches a rail or puts a hand out.
 - **No body can be locked about one axis alone.** It is upright, which nothing turns, or it turns freely.
 - **Characters and bodies do not know each other.** A kinematic move does not push a crate, and a crate is not a floor
   that carries a character, unless a rule does the work. A character that is a body itself pushes and stands on others.

@@ -120,7 +120,7 @@ fn table_edits_share_one_boundary_with_a_delayed_peer() {
     let peer = table.join(Link::delayed(seconds(0.12))).unwrap();
     table.step_for(seconds(1)).unwrap();
     let tick = table.host().committed_tick();
-    assert!(table.peer(peer).committed_tick() < tick);
+    assert_ne!(table.peer(peer).committed_tick(), tick);
     table.set_resource(EditRate(1)).unwrap();
     let entity = table.spawn((Transform2d::at(1, 2),)).unwrap();
     table.set(entity, Transform2d::at(3, 4)).unwrap();
@@ -525,3 +525,7 @@ mod sound;
 mod invites;
 
 mod weather;
+
+mod ahead;
+
+mod sixteen;

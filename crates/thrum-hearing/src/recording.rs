@@ -1,5 +1,7 @@
 //! What one recording is like by itself, and what is wrong with it.
 
+use std::fmt::Write as _;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{RATE, SILENCE, meter};
@@ -22,6 +24,9 @@ pub struct Recording {
     pub right: f32,
 }
 
+/// A recording whose loudest moment is under this, in LUFS, is lost under anything else in a game,
+/// whose volumes only turn a sound down.
+const FAINT: f32 = -45.0;
 /// How many samples have to stand at full scale one after another to be heard as a fault.
 const FLAT: usize = 4;
 
@@ -71,13 +76,31 @@ pub fn look(frames: &[[f32; 2]]) -> Recording {
 }
 
 impl Recording {
+    /// A recording whose true peak is under this, in dBTP, is silent.
+    pub const SILENT: f32 = -60.0;
+
     /// What is wrong with it, in words that say what to do.
     #[must_use]
     pub fn faults(&self) -> Vec<String> {
         let mut faults = Vec::new();
-        if self.peak < -60.0 {
+        if self.peak < Self::SILENT {
             faults.push("the recording is silent".to_owned());
             return faults;
+        }
+        if self.loudness < FAINT {
+            let mut fault = format!(
+                "the recording is too quiet, {:.0} LUFS at its loudest, and a volume of 1 plays it no louder",
+                self.loudness
+            );
+            // One decibel is left to the top.
+            let room = -1.0 - self.peak;
+            if room >= 1.0 {
+                let _written = write!(
+                    fault,
+                    ": raise the file itself, which has room for {room:.0} dB"
+                );
+            }
+            faults.push(fault);
         }
         // The top of a slow tone at exactly full scale stands still for a sample or two as well.
         if self.flat > 0.0005 && self.flat > self.seconds * 0.003 {
@@ -124,6 +147,12 @@ mod tests {
         let late = look(&tone(0.5, 9600));
         assert!((late.late - 0.2).abs() < 0.01, "{late:?}");
         assert_eq!(look(&tone(0.0, 0)).faults(), ["the recording is silent"]);
+        let quiet = look(&tone(0.003, 0)).faults();
+        assert_eq!(quiet.len(), 1, "{quiet:?}");
+        assert!(
+            quiet[0].contains("too quiet") && quiet[0].contains("room for 49 dB"),
+            "{quiet:?}"
+        );
         let left: Vec<_> = tone(0.5, 0).iter().map(|[l, _]| [*l, 0.0]).collect();
         assert!(look(&left).faults()[0].contains("left side alone"));
     }

@@ -8,7 +8,9 @@ use thrum_core::{ActorId, Origin, PeerId, sim::InputFrame};
 use thrum_network::{
     envelope::{self, HEADER_BYTES, Header, Kind, MAX_MESSAGE_BYTES},
     input_batch::{self, EncodeRecord},
-    session::{ClientState, Controls, Disposition, Input, Refusal, ResultEvent, Settings, World},
+    session::{
+        ClientState, Controls, Disposition, Input, Refusal, ResultEvent, SLOTS, Settings, World,
+    },
 };
 use thrum_transport::{CloseReason, Lane};
 
@@ -93,8 +95,7 @@ fn to_host(game: &mut Match, lane: Lane, bytes: &[u8], time: u64, through: u64) 
 }
 
 fn command() -> Vec<u8> {
-    let mut body = Vec::from(7_u32.to_le_bytes());
-    body.extend(2_u16.to_le_bytes());
+    let mut body = vec![7, 2];
     body.extend(19_u16.to_le_bytes());
     packet(header(Kind::Command, 0, 0, 1), &body)
 }
@@ -103,19 +104,17 @@ fn sets() -> Vec<u8> {
     let mut body = vec![0; 10];
     // At interval 1 the first set includes a digest. This fixture checks
     // acceptance before enough ordered sets are available to step.
-    body.extend(13_u16.to_le_bytes());
-    body.extend([16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    body.extend(11_u16.to_le_bytes());
+    body.extend([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     packet(header(Kind::AdmittedSets, 1, 1, 1), &body)
 }
 
 fn append_command_set(body: &mut Vec<u8>, sequence: u8) {
-    let mut set = vec![16];
+    // A digest, no frame, and one command of the first slot.
+    let mut set = vec![1, 0, 1];
     set.extend(0_u64.to_le_bytes());
-    set.extend([65, sequence, 1]);
-    set.extend(7_u32.to_le_bytes());
-    set.extend(2_u16.to_le_bytes());
+    set.extend([33, sequence, 1, 7, 2]);
     set.extend(19_u16.to_le_bytes());
-    set.extend([0; 3]);
     body.extend(u16::try_from(set.len()).expect("one set").to_le_bytes());
     body.extend(set);
 }
@@ -402,7 +401,7 @@ fn every_session_decoder_handles_full_frames_all_cuts_bad_lengths_and_random_byt
         let invalid = match message.header.kind {
             Kind::BaselineEnd => vec![1],
             Kind::AdmittedSets => [vec![0; 10], vec![255, 255, 6]].concat(),
-            Kind::Command => [vec![7, 0, 0, 0], vec![255, 255]].concat(),
+            Kind::Command => vec![7, 255, 255],
             Kind::Divergence => [vec![1], vec![0; 11]].concat(),
             Kind::Welcome | Kind::BaselineBegin => {
                 let mut invalid = message.payload.to_vec();
@@ -523,7 +522,7 @@ fn welcomed_peers_cannot_stage_out_of_state_foreign_or_over_rate_input() {
         game.host
             .advance(now + 25 * u64::from(game.settings.tick_us), 25);
         assert_eq!(game.host.world().log(), []);
-        assert_eq!(game.host.admissions(), [false; 4]);
+        assert_eq!(game.host.admissions(), [false; SLOTS]);
     }
 
     // These distinct records each fit the declared repeat limit. They still

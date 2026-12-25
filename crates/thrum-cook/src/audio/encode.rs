@@ -1,9 +1,9 @@
 use thrum_asset::audio::qoa::{self, DEQUANT, FRAME_SAMPLES, Lms, SLICE_SAMPLES};
 
-pub(super) fn qoa(out: &mut Vec<u8>, pcm: &[i16], frames: u32, channels: u8) {
+pub(super) fn qoa(out: &mut Vec<u8>, pcm: &[i16], frames: u32, channels: u8, round: bool) {
     out.extend(b"qoaf");
     out.extend(frames.to_be_bytes());
-    let mut encoder = Encoder::new(channels);
+    let mut encoder = Encoder::new(pcm, channels, round);
     for frame in pcm.chunks(FRAME_SAMPLES as usize * usize::from(channels)) {
         encoder.frame(out, frame);
     }
@@ -15,13 +15,22 @@ pub(super) struct Encoder {
 }
 
 impl Encoder {
-    pub(super) fn new(channels: u8) -> Self {
+    /// An encoder for this track. Its predictor begins as if the track's last frames had just played, where
+    /// it goes round to its first one, and else as if the first had been held. One that begins from
+    /// silence is far off for the first frames of a track that does not begin at zero, and that clicks.
+    pub(super) fn new(pcm: &[i16], channels: u8, round: bool) -> Self {
+        let width = usize::from(channels);
+        let last = (pcm.len() / width).checked_sub(4).filter(|_| round);
+        let state = |channel: usize| Lms {
+            history: std::array::from_fn(|index| {
+                let frame = last.map_or(0, |last| last + index);
+                i32::from(pcm[frame * width + channel])
+            }),
+            weights: [0, 0, -8192, 16384],
+        };
         Self {
             channels,
-            state: [Lms {
-                history: [0; 4],
-                weights: [0, 0, -8192, 16384],
-            }; 2],
+            state: [state(0), state(width - 1)],
         }
     }
 

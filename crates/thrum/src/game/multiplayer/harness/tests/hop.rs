@@ -77,7 +77,8 @@ fn the_late_join_baseline_carries_the_confirmed_hops_height_and_turn() -> Result
     table.host().press(Drive::HOP);
     table.step_for(seconds(0.05))?;
     let peer = table.join(Link::default())?;
-    table.step_for(seconds(0.2))?;
+    // The guest plays a few ticks ahead of the host, and the hop still rises on both.
+    table.step_for(seconds(0.12))?;
     let in_air = table.peer(peer).get::<Transform3d>(ball)?;
     assert!(in_air.position.y > grounded.position.y);
     assert!(in_air.position.z < grounded.position.z);
@@ -102,7 +103,10 @@ fn the_late_join_baseline_carries_the_confirmed_hops_height_and_turn() -> Result
 fn the_delayed_guests_hop_is_shown_before_confirmation_and_eases_correction() -> Result {
     use thrum_network::session::PredictionEvent;
 
-    let mut table = TestMatch::new(|| fixture_game(game()))?;
+    // In a world too dear to play ahead, the guest's own ball is run alone.
+    let mut table = TestMatch::setup(|| fixture_game(game()))
+        .tick_cost(seconds(0.005))
+        .start_match()?;
     table.step_for(seconds(0.3))?;
     let peer = table.join(Link::delayed(seconds(0.06)))?;
     table.step_for(seconds(0.9))?;

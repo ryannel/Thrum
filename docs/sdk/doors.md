@@ -79,7 +79,9 @@ doors, guards who use them and a thief who hides behind them.
 | stands open at first | `.opened()` |
 
 A leaf faces -z before it is turned, and its left is -x. It is as large as its collider. Leave the opening as wide as the
-leaf. A wall beside the door stops the swing, and a door that has no room on one side opens to the other.
+leaf. The walls may be pieces of the level or entities with `Body3d::fixed()`: the frame at the hinge is in no leaf's way,
+and one that slides goes into the wall. A wall beside the door stops the swing, and a door that has no room in the level
+on one side opens to the other.
 
 **A rule** opens a door with `door.open(from)`, away from that place, and has `shut()`, `toggle(from)` and `burst(from)`,
 which forces a locked one too. It asks `is_open()`, which means that somebody can walk through, `is_shut()` and
@@ -101,7 +103,8 @@ His mood may change it: `*walker = walker.forces_doors(seconds(1.5))` while he h
 when he is calm.
 
 `going()` is `AtDoor(door)` while he stands there. When a door stays shut he goes round it for twelve seconds, or until
-it is unlocked. If there is no other way, `going()` is `NoWay` and the terminal says which door it is.
+it is unlocked. If there is no other way, or he has found every one shut, `going()` is `NoWay` and the terminal says which
+door it is: *Entity(3) finds no way to (0, 0, -4): the door Entity(1) on the way there stays shut.*
 
 ## Hear what happens at a door
 
@@ -154,13 +157,12 @@ fn sounds(used: Events<DoorUsed3d>, mut audio: Audio) {
 - **Things stop it.** What has a `Body3d::dynamic()`, a crate or a cupboard that stands there keeps it where it is.
 - **It hides and muffles.** [Senses](minds.md#a-guard-who-looks-and-listens) do not see through it, and
   [`Acoustics`](sound.md) takes 0.7 of what sounds behind it, less as it opens. A guard hears half as far when only shut
-  doors lead from the noise to him.
+  doors lead from the noise to him. A blow on the leaf itself is heard in full on both sides.
 - **Lamps shine through as it opens,** for the leaf is a model like any other, and its shadow turns with it.
 - **A player's own walk** has to meet it: `Space3d::move_shape` does, with the leaf's layer in `.on(..)`, and
   `Level3d::move_shape` knows only the level.
-- **In a match** everybody has the same doors, open at the same tick. A leaf moves as everybody's input comes in, so a
-  player's walk that meets one takes `Space3d` and is
-  [`.unpredicted()`](multiplayer.md#one-controller).
+- **In a match** everybody has the same doors, open at the same tick, and whoever opens one sees it
+  [move at once](multiplayer.md#what-answers-at-once).
 
 A door that hangs loose, creaks in the wind and is pushed by what bumps into it is [a hinge](joints.md#hang-a-door), and
 walkers do not open it. In 2D there are no walkers and no `Door3d`.

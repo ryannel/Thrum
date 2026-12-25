@@ -590,6 +590,12 @@ impl BodyState {
         self.asleep = true;
     }
 
+    /// Go on resting, or being still, from where another step left it.
+    pub(crate) fn resume(&mut self, asleep: bool, stillness: Option<Stillness>) {
+        self.asleep = asleep;
+        self.stillness = stillness;
+    }
+
     pub(crate) fn stillness(&self) -> Option<Stillness> {
         self.stillness
     }

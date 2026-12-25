@@ -423,6 +423,12 @@ impl Cloth {
                     goes: [0, 1].map(|end| (to.ends[end] - from.ends[end]) * part),
                 }),
         );
+        // Where a body lies there is no room under it. What it lies on stays between it and the
+        // floor: pushed down by one and up by the other it would be squeezed out and stand up.
+        let low = wearer.floor.map(|floor| floor + FLOOR_REACH);
+        let into_floor = |place: Vector3, out: Vector3| {
+            out.y < Number::ZERO && low.is_some_and(|low| place.y < low)
+        };
         for &(limb, point) in &self.near {
             let (limb, point) = (limb as usize, point as usize);
             let Moving { cone, goes } = &self.moving[limb];
@@ -432,6 +438,9 @@ impl Cloth {
                 continue;
             }
             let place = self.places[point] + touch.out * deep;
+            if into_floor(place, touch.out) {
+                continue;
+            }
             // Rub: hold back what goes along the limb, by no more than a share of the push.
             let slid = place - self.was[point] - between(goes[0], goes[1], touch.along);
             let slid = slid - touch.out * slid.dot(touch.out);
@@ -450,7 +459,7 @@ impl Cloth {
             let touch = self.moving[limb].cone.touch(middle);
             let room = net.room(limb, a).max(net.room(limb, b));
             let deep = touch.deep - room.max(net.room(limb, c));
-            if deep > Number::ZERO {
+            if deep > Number::ZERO && !into_floor(middle + touch.out * deep, touch.out) {
                 for point in [a, b, c] {
                     if net.free[point] {
                         self.places[point] = self.places[point] + touch.out * deep;
@@ -458,10 +467,9 @@ impl Cloth {
                 }
             }
         }
-        let Some(floor) = wearer.floor else {
+        let Some(low) = low else {
             return;
         };
-        let low = floor + FLOOR_REACH;
         for (point, place) in self.places.iter_mut().enumerate() {
             let deep = low - place.y;
             if deep <= Number::ZERO || !net.free[point] {

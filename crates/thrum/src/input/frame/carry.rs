@@ -252,13 +252,14 @@ pub(crate) struct Part {
 }
 
 impl Part {
-    pub(crate) fn of(maps: &Maps) -> Self {
+    pub(crate) fn of(maps: &Maps, roster: &Roster) -> Self {
+        let wide = roster.is_wide();
         let mut image = StateBytes::new(usize::MAX);
-        image.record(|sink| maps.write_image(sink));
+        image.record(|sink| maps.write_image(sink, wide));
         Self {
             layout: maps.frame_layout(),
             bytes: image.len(),
-            last: (0..SEAT_COUNT)
+            last: (0..super::seats(wide))
                 .map(|seat| OfferedFrame::Sample(maps.last(seat)).record())
                 .collect(),
         }

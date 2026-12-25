@@ -109,7 +109,9 @@ impl PlayerLine<'_> {
         });
     }
 
-    /// Show the confirmed pose in a match without predicting this control line.
+    /// Keep this line's character from being run ahead of the host alone, in a match whose world is too large to
+    /// be played ahead whole. It is shown there where the host has confirmed it. In any other match everything is
+    /// played ahead, and this changes nothing.
     ///
     /// The line still runs in its written order on every copy of the world.
     ///

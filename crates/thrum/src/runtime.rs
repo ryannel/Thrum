@@ -356,6 +356,8 @@ trait EventsBuffer: Send + Sync {
     fn append(&mut self, other: &mut dyn EventsBuffer);
     fn copy_from(&mut self, other: &dyn EventsBuffer, skip: usize);
     fn select(&self, keep: &mut dyn FnMut(usize) -> bool) -> Box<dyn EventsBuffer>;
+    #[cfg(feature = "multiplayer")]
+    fn mark(&self, index: usize) -> u64;
     fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer>;
 }
 
@@ -392,6 +394,14 @@ impl<E: Event> EventsBuffer for Vec<E> {
                 .collect::<Vec<_>>(),
         )
     }
+    #[cfg(feature = "multiplayer")]
+    fn mark(&self, index: usize) -> u64 {
+        let mut digest = Digest::default();
+        let mut writer = DataWriter::new(&mut digest);
+        writer.no_measures = true;
+        self[index].write(&mut writer);
+        digest.finish()
+    }
     fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer> {
         Box::new(self[skip..].to_vec())
     }
@@ -424,6 +434,13 @@ impl EventBuffers {
                 .map(|(kind, events)| (*kind, events.select(&mut |index| keep(*kind, index))))
                 .collect(),
         )
+    }
+
+    /// Who and what one event is of, without its measures: where, how fast, how much.
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn mark(&self, kind: TypeId, index: usize) -> u64 {
+        let events = self.0.iter().find(|(id, _)| *id == kind);
+        events.map_or(0, |(_, events)| events.mark(index))
     }
 
     pub(crate) fn lengths(&self) -> impl Iterator<Item = (TypeId, usize)> + '_ {
@@ -980,11 +997,13 @@ impl StateEncode for State {
             self.level3d.recipe.encode(&mut DataWriter::new(digest));
         }
         self.roster.write(&mut DataWriter::new(digest));
-        self.input.encode(digest);
-        // Preserve the retained encoding for arrivals in seat order, at most one per seat.
-        let mut seats = [None; crate::player::SEAT_COUNT];
+        self.input.encode(digest, self.roster.is_wide());
+        // Preserve the retained encoding for arrivals in seat order, at most one for each of the first seats.
+        let mut seats = [None; crate::player::FIRST_SEATS];
         for &event in &self.entry_characters {
-            seats[event.player.seat()] = Some(event);
+            if let Some(seat) = seats.get_mut(event.player.seat()) {
+                *seat = Some(event);
+            }
         }
         seats.write(&mut DataWriter::new(digest));
         if !self
@@ -1104,6 +1123,25 @@ impl Candidate {
     /// scene that ends are on their way out.
     pub(crate) fn lists_world(&self, world: &WorldRead<'_>) -> bool {
         self.entities_at == Some((world.instance(), world.lives()))
+    }
+
+    /// How many events of each kind at the head of this tick are not for the screen's functions of the scene it
+    /// left the game in: the outgoing scene's, and arrivals its entry has told of.
+    pub(crate) fn unseen_from(&self) -> impl Fn(TypeId) -> usize + '_ {
+        let entering = matches!(self.transition, Some(Transition::Scene(..)));
+        move |kind| {
+            if entering {
+                // This tick contains outgoing rules as well as scene entry.
+                self.outgoing_events
+                    .iter()
+                    .find(|(outgoing, _)| *outgoing == kind)
+                    .map_or(0, |(_, count)| *count)
+            } else if kind == TypeId::of::<crate::CharacterSpawned>() {
+                self.carried_arrivals
+            } else {
+                0
+            }
+        }
     }
 
     pub(crate) fn end_motion(&mut self) {

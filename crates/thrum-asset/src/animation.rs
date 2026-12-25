@@ -1,6 +1,7 @@
 //! Portable C05 skeleton, skin and in-place clip products.
 use std::collections::HashSet;
 use std::ops::Range;
+use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
@@ -413,6 +414,12 @@ impl Clip {
         self.duration
     }
 
+    /// Joints in each frame.
+    #[must_use]
+    pub fn joints(&self) -> usize {
+        self.joints
+    }
+
     /// Pose samples, one complete ordered palette per frame.
     #[must_use]
     pub fn samples(&self) -> &[JointTransform] {
@@ -466,7 +473,7 @@ impl Clip {
 pub struct SkinnedProduct {
     skeleton: Skeleton,
     skin: Skin,
-    clips: Vec<Clip>,
+    clips: Vec<Arc<Clip>>,
     radius: f32,
     root_heading: Quat,
 }
@@ -507,7 +514,7 @@ impl SkinnedProduct {
         Ok(Self {
             skeleton,
             skin,
-            clips,
+            clips: clips.into_iter().map(Arc::new).collect(),
             radius,
             root_heading,
         })
@@ -533,7 +540,7 @@ impl SkinnedProduct {
 
     /// All shared cooked clips bound to this skeleton.
     #[must_use]
-    pub fn clips(&self) -> &[Clip] {
+    pub fn clips(&self) -> &[Arc<Clip>] {
         &self.clips
     }
 
@@ -715,10 +722,10 @@ pub use face::{
 };
 
 pub use locomotion::{
-    ActivityRecord, Bend, Contact, LOCOMOTION_MAGIC, Leg, LocomotionParts, LocomotionSet,
-    LookJoint, LoopLink, LoopRecord, LoopRole, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET,
-    MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, MAX_POSE_ROWS, NAME_BYTES, NO_LOOP, Sole, StanceRecord,
-    pack_name,
+    ActivityRecord, Arm, Bend, Contact, LOCOMOTION_MAGIC, Leg, LimbKind, LimbRecord,
+    LocomotionParts, LocomotionSet, LookJoint, LoopLink, LoopRecord, LoopRole, MATCH_SAMPLES,
+    MAX_BEND_LIMIT, MAX_FEET, MAX_LIMBS, MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, MAX_POSE_ROWS,
+    NAME_BYTES, NO_LOOP, SocketRecord, Sole, StanceRecord, pack_name,
 };
 
 pub use ragdoll::{

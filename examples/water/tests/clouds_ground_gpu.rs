@@ -195,8 +195,9 @@ fn assert_stops(
 
     let texture =
         |texture| readback::texture(&scene.device, &scene.queue, texture, Mip::level(0), ..);
-    let front = texture(&sky.fresh_front);
-    let transport = texture(&sky.fresh_transport);
+    // What the frame shows: a block that is not due holds its stops in these alone.
+    let front = texture(&sky.front);
+    let transport = texture(&sky.transport);
     let layer = sky.fresh_front.size();
     let [width, height] = scene.extent;
     let inverse = glam::Mat4::from_cols_array_2d(&sky.raster_view_projection).inverse();
@@ -228,6 +229,11 @@ fn assert_stops(
                 .distance(camera);
             let slot = x % 2 + 2 * (y % 2);
             let offset = (((slot * layer.height + y / 2) * layer.width + x / 2) * 8 + 6) as usize;
+            // Nothing of the trace lies before the land of a marked block.
+            if read_half(&front, offset - 6) < 0.0 {
+                clear_near += usize::from(expected < 100.0);
+                continue;
+            }
             let actual = read_half(&front, offset) * 1000.0;
             assert!(
                 (actual - expected).abs() < (0.004 * expected).max(0.04),

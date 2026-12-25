@@ -62,7 +62,10 @@ fn windy() -> Game {
 
 #[test]
 fn a_late_joiner_flies_in_the_hosts_wind_through_a_turn_without_a_correction() -> Result {
-    let mut table = TestMatch::new(|| fixture_game(windy()))?;
+    // The kite alone is played ahead, as in a crowd.
+    let mut table = TestMatch::setup(|| fixture_game(windy()))
+        .tick_cost(seconds(0.005))
+        .start_match()?;
     table.host().start()?;
     table.step_for(seconds(1))?;
     let peer = table.join(Link::delayed(seconds(0.06)))?;
@@ -78,7 +81,9 @@ fn a_late_joiner_flies_in_the_hosts_wind_through_a_turn_without_a_correction() -
         for event in &table.peers[peer.0].observations {
             match event {
                 PredictionEvent::Compared { equal: true, .. } => compared += 1,
-                PredictionEvent::Compared { .. } | PredictionEvent::Corrected(_) => corrected += 1,
+                PredictionEvent::Compared { .. }
+                | PredictionEvent::Corrected(_)
+                | PredictionEvent::Replayed { .. } => corrected += 1,
             }
         }
     }

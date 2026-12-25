@@ -6,6 +6,7 @@ mod held_tests;
 pub(super) mod holds;
 mod minds;
 mod moments;
+mod people;
 #[cfg(all(
     feature = "play",
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
@@ -74,6 +75,11 @@ pub(super) struct MatchNetworkState {
     pub(super) loss_rate: f64,
     pub(super) ticks_ahead: u64,
     pub(super) corrections: u64,
+    /// What the screen told of a tick that then came out otherwise.
+    pub(super) taken_back: u64,
+    /// Whether the whole world is played ahead of the host, and the reason in words.
+    pub(super) whole: bool,
+    pub(super) why: String,
     pub(super) peers: Vec<PeerNetworkSnapshot>,
 }
 
@@ -89,6 +95,9 @@ impl Default for MatchNetworkState {
             loss_rate: 0.0,
             ticks_ahead: 0,
             corrections: 0,
+            taken_back: 0,
+            whole: false,
+            why: String::new(),
             peers: Vec::new(),
         }
     }
@@ -998,6 +1007,9 @@ impl TestGame {
                 .dev_named_entity(&entity, &components, &field)
                 .map(Reply::Now),
             Request::Minds { entity } => self.dev_minds(entity.as_deref()).map(Reply::Now),
+            Request::Figure { entity, worst } => {
+                self.dev_figure(entity.as_deref(), worst).map(Reply::Now)
+            }
             #[cfg(all(feature = "sound", feature = "play"))]
             Request::Listen { seconds, ticks } => self.dev_listen(seconds, ticks).map(Reply::Now),
             Request::WatchMinds => Ok(self.watch(|link| &mut link.minds, id)),
@@ -1499,9 +1511,13 @@ impl TestGame {
                     "loss_rate": net.loss_rate,
                     "ticks_ahead": net.ticks_ahead,
                     "corrections": net.corrections,
+                    "taken_back": net.taken_back,
                 },
                 "peers": peers,
             });
+            if !net.why.is_empty() {
+                snapshot["ahead"] = json!({"whole_world": net.whole, "why": net.why});
+            }
             if let Some(ticket) = self.match_ticket() {
                 snapshot["ticket"] = Value::from(ticket);
             }

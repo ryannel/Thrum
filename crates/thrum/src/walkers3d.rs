@@ -19,7 +19,7 @@ use std::panic::Location;
 
 use crate::{
     Body3d, Collider3d, DoorUsed3d, Emit, Entity, Layer, Layers, Num, Params, Players, Query,
-    Result, Seconds, Tick, Transform3d, Vec3, Without, num,
+    Ragdoll, Result, Seconds, Tick, Transform3d, Vec3, Without, num,
 };
 
 mod doors;
@@ -607,7 +607,12 @@ pub fn step(
         family,
         random,
         workers,
+        ragdolls,
     } = footing;
+    // Whoever has fallen goes nowhere, sees nothing and hears nothing until he is up again.
+    let down = ragdolls.iter().filter(|(_, doll)| !doll.is_up());
+    let mut down: Vec<Entity> = down.map(|(who, _)| who).collect();
+    down.sort_unstable();
     let gates = Gates::gather(&doors, &mut ground, &level);
     let world = walk::World {
         level: &level,
@@ -616,6 +621,7 @@ pub fn step(
         random: &random,
         workers,
         tick,
+        down: &down,
         gates: &gates,
     };
     let mut hands = (&mut doors, &mut used);
@@ -628,13 +634,18 @@ pub fn step(
         players,
         &mut hands,
     )?;
-    let rooms = ground.rooms(&gates.shut());
+    // Who is shut off from whom matters only to what is heard.
+    let rooms = if noises.0.is_empty() {
+        None
+    } else {
+        ground.rooms(&gates.shut())
+    };
     notice::step(
         &mut walkers,
         &others,
         &mut watchers,
         &mut noises,
-        (&level, &family, rooms.as_ref()),
+        (&level, &family, &down, rooms.as_ref()),
         tick,
     )
 }
@@ -687,6 +698,7 @@ pub struct Footing<'t> {
     family: crate::Family<'t>,
     random: crate::Random,
     workers: Workers,
+    ragdolls: Query<'t, (Entity, &'t Ragdoll)>,
 }
 
 /// Refuse walkers, or a question about their ground, in a scene that never moves them.

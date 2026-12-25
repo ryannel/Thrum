@@ -14,7 +14,7 @@ mod spectrum;
 pub mod wav;
 mod words;
 
-pub use recorder::{Fact, Kind, Recorder, Told};
+pub use recorder::{Fact, Kind, Recorder, Soundless, Told};
 pub use report::{Limited, Loudest, Missed, Played, Report, Sound, Span, Where};
 pub use spectrum::{Columns, columns};
 

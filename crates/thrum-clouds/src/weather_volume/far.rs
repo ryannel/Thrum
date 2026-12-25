@@ -70,7 +70,17 @@ impl Far {
             offsets[slot] = if slot == 1 && same_weather(stamps[0], stamp) {
                 offsets[0]
             } else {
-                geometry::append(&mut self.words, self.capacity, field, &region, stamp)?.offset
+                // Plumes have no spheres to keep.
+                let shapes = &mut super::CellShapes::default();
+                geometry::append(
+                    &mut self.words,
+                    self.capacity,
+                    field,
+                    shapes,
+                    &region,
+                    stamp,
+                )?
+                .offset
             };
         }
         let mip_offset = u32::try_from(self.words.len())

@@ -246,10 +246,10 @@ fn bodies2d_match_kinematic_characters_push_crates_in_one_world() -> Result {
     let mut ahead = 0;
     for _ in 0..150 {
         agree(&mut table, 1)?;
+        let confirmed = table.host().get::<Transform2d>(hero)?.position;
         let game = table.peer(guest);
         game.screen().picture(true)?;
         let shown: Pose2d = game.shown(hero)?;
-        let confirmed = game.get::<Transform2d>(hero)?.position;
         if num(shown.position[0]) > confirmed.x + num(0.001) {
             ahead += 1;
         }
@@ -381,21 +381,21 @@ fn bodies2d_match_late_joiner_agrees_after_level_piece_replacement() -> Result {
     Ok(())
 }
 
-// (4) A dynamic character steered through its Body2d is refused with multiplayer on, starts
-// when its control line is unpredicted (and is shown at its confirmed place while the
-// worlds agree), and starts alone with no mark.
+// (4) A dynamic character steered through its Body2d plays in a match and alone. In a world too dear to play
+// ahead it is shown at its confirmed place while the worlds agree, with and without the mark that asks for that.
 #[test]
-fn bodies2d_match_a_dynamic_character_is_confirmed_state() -> Result {
-    let error = TestMatch::new(riders_predicted)
-        .err()
-        .expect("refused")
-        .to_string();
-    for word in ["T0241", "Body2d", "unpredicted"] {
-        assert!(error.contains(word), "{error}");
-    }
+fn bodies2d_match_a_dynamic_character_is_confirmed_state_in_a_crowd() -> Result {
     riders(false, false).test()?;
+    for riders in [riders_predicted, riders_unpredicted] {
+        confirmed_riders(riders)?;
+    }
+    Ok(())
+}
 
-    let mut table = TestMatch::new(riders_unpredicted)?;
+fn confirmed_riders(riders: fn() -> Game) -> Result {
+    let mut table = TestMatch::setup(riders)
+        .tick_cost(seconds(0.005))
+        .start_match()?;
     table.step_for(seconds(0.1))?;
     let guest = table.join(Link::delayed(seconds(0.06)))?;
     table.step_for(seconds(1))?;

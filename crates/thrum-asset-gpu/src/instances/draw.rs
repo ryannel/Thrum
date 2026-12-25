@@ -311,6 +311,7 @@ impl Stage for Arc<Opened> {
             Lent {
                 gaits: resident.locomotion.clone(),
                 garments: resident.garments.clone(),
+                clips: resident.product.clips().to_vec(),
             }
         });
         *list
