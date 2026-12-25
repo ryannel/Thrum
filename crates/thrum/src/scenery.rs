@@ -180,6 +180,12 @@ pub static NO_SCENERY: [u8; 16] = *b"THRW\x01\0\0\0\0\0\0\0\0\0\0\0";
 /// ```
 #[doc(hidden)]
 pub fn carry_scenery(bytes: &'static [u8]) {
+    // A page runs what comes before `main` again each time it calls the program, also while
+    // the table is asked.
+    let known = |carried: &Vec<&[u8]>| carried.iter().any(|held| std::ptr::eq(*held, bytes));
+    if known(&CARRIED.read().unwrap_or_else(PoisonError::into_inner)) {
+        return;
+    }
     let mut carried = CARRIED.write().unwrap_or_else(PoisonError::into_inner);
     carried.push(bytes);
 }
@@ -328,4 +334,21 @@ pub(crate) fn level(id: u128) -> Option<Arc<Level>> {
 #[cfg(feature = "multiplayer")]
 pub(crate) fn print() -> Option<u64> {
     table(|table| table.print)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_that_runs_its_startup_again_while_the_table_is_asked_carries_a_file_once() {
+        static FILE: [u8; 16] = NO_SCENERY;
+        carry_scenery(&FILE);
+        table(|_| carry_scenery(&FILE));
+        let carried = CARRIED.read().unwrap_or_else(PoisonError::into_inner);
+        let same = carried
+            .iter()
+            .filter(|held| std::ptr::eq(**held, &FILE[..]));
+        assert_eq!(same.count(), 1);
+    }
 }
