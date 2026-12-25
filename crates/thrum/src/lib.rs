@@ -85,6 +85,7 @@ pub use frame::figure::{Figure, FigureLook, FootLook};
 pub use frame::held::HeldModel;
 pub use frame::input::Key;
 pub use frame::kick::{Kick, KickParts, Spring};
+pub use frame::lens::Lens;
 pub use frame::light::{Light2d, LightCone, LightDraw, LightLook, Lighting2d, ShownLight};
 pub use frame::light3d::{Light3d, LightLook3d, ShownLight3d};
 pub use frame::look::{
@@ -147,7 +148,9 @@ pub use rule::query::{
     Disabled, Filter, Iter, IterMut, Query, QueryData, Single, With, WithDisabled, Without,
 };
 pub use rule::{ConfiguredRules, Rules, Scheduling};
-pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset};
+pub use scene::{
+    HitStop, Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset,
+};
 pub use settings::Settings;
 pub use solid_layer::SolidLayer;
 pub use sound::{
@@ -335,9 +338,9 @@ pub mod prelude {
         physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
-        Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d, Kick,
-        KickParts, Level3d, LevelMut3d, Me, Noise, Physics3d, Slide3d, Soil, SoilAsset, Space3d,
-        Spot3d, Spring, Terrain, Tether3d, Weld3d, physics3d,
+        Axle, Ball3d, Body3d, Bounds3d, Broke3d, Car, Collider3d, Contact3d, Hinge3d, Hit3d,
+        HitStop, Kick, KickParts, Lens, Level3d, LevelMut3d, Me, Noise, Physics3d, Slide3d, Soil,
+        SoilAsset, Space3d, Spot3d, Spring, Terrain, Tether3d, Weld3d, physics3d,
     };
     pub use crate::{
         Goal3d, Going, Noises3d, Noticed3d, Senses3d, Walkable3d, Walker3d, Walkers3d, walkers3d,
@@ -414,7 +417,7 @@ pub mod __derive {
     };
     pub use crate::scene::authored::{AuthoredField, ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
-    pub use crate::scene::{PhaseRequests, SceneRequests};
+    pub use crate::scene::{PhaseRequests, SceneRequests, StillRequests};
     pub use crate::settings::{
         Panel, ReadoutField, SettingFields, SettingValue, SliderField, StoredReadout,
     };

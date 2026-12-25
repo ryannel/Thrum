@@ -149,6 +149,7 @@ pub(super) fn settle_before_frame(
     if let Some(viewport) = picture.viewport {
         camera.observe_viewport(viewport);
     }
+    camera.see_through(screen.value::<crate::Lens>().map_or(0.0, |lens| lens.bow()));
     let before = camera;
     let cut = picture.settle(&mut camera, screen, picture.dt) || picture.cut;
     screen.set_value(camera);
@@ -196,6 +197,10 @@ pub(super) fn finish_after_frame(
     models.settle(Hand { view, sway }, screen.seconds_f64);
     if let Some(near) = models.near(view) {
         view.near = view.near.min(near);
+    }
+    if let Some(mut lens) = screen.value::<crate::Lens>() {
+        lens.settle(screen.seconds_f64, screen.comfort().flashes);
+        screen.set_value(lens);
     }
     screen.view3d = Some(view);
     screen.view3d_cuts += u64::from(cut);

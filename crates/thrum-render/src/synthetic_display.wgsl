@@ -1,5 +1,5 @@
 // The target is Rgba8Unorm: this shader performs the sole sRGB encoding.
-// This pre-AA diagnostic loads one exact fp16 texel, with no filtering/sampler.
+// display/plain.wgsl or display/lens.wgsl says how the scene is read and what film it lands on.
 @group(0) @binding(2) var motion: texture_2d<f32>;
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> exposure: ExposureSample;
@@ -54,8 +54,9 @@ struct EdrVertex {
 
 @fragment fn edr_fragment(in: EdrVertex) -> @location(0) vec4<f32> {
     let size = textureDimensions(scene);
-    let pixel = clamp(vec2<i32>(in.uv * vec2<f32>(size)), vec2<i32>(0), vec2<i32>(size) - 1);
-    let stored = textureLoad(scene, pixel, 0).rgb;
+    let at = in.uv * vec2<f32>(size);
+    let pixel = clamp(vec2<i32>(at), vec2<i32>(0), vec2<i32>(size) - 1);
+    let stored = picture_scene(at, pixel);
     let overlay = exposure.metadata.w >> DISPLAY_OVERLAY_SHIFT;
     if overlay == OVERLAY_MOTION || overlay == OVERLAY_EXPOSURE_ZONES || overlay == OVERLAY_TEMPORAL_INPUTS {
         let encoded = clamp(sdr_pixel(vec4(vec2<f32>(pixel), 0.0, 1.0)).rgb, vec3(0.0), vec3(1.0));
@@ -66,7 +67,7 @@ struct EdrVertex {
     let scale = exposure.values.x * exposure.values.y;
     let tone_map = exposure.metadata.w & TONE_MAP_MASK;
     if tone_map == TONE_MAP_STANDARD {
-        return vec4(min(standard(stored, scale, edr_headroom.x), vec3(edr_headroom.y)), 1.0);
+        return vec4(min(picture_film(standard(stored, scale, edr_headroom.x), at), vec3(edr_headroom.y)), 1.0);
     }
     var mapped = neutral_highlights(stored, scale, edr_headroom.x, true);
     // Match the corresponding SDR image at unity. Keep the existing
@@ -75,7 +76,7 @@ struct EdrVertex {
         mapped = mix(filmic(stored, scale), mapped, smoothstep(1.0, 2.0, edr_headroom.x));
     }
     // A drawable rounded to binary16 must still respect the current f32 limit.
-    return vec4(min(mapped, vec3(edr_headroom.y)), 1.0);
+    return vec4(min(picture_film(mapped, at), vec3(edr_headroom.y)), 1.0);
 }
 // Exposed luminance of an 18% Lambertian card lit at the metered illuminance with zero
 // compensation: 0.18 / (pi * 1.2 * 0.4), from the incident meter's C=250 and e=1/(1.2*2^EV100).
@@ -112,7 +113,7 @@ fn sdr_pixel(position: vec4<f32>) -> vec4<f32> {
         return vec4(clamp(vec2(0.5) + velocity / 16.0, vec2(0.0), vec2(1.0)),
             clamp(length(velocity) / 16.0, 0.0, 1.0), 1.0);
     }
-    let stored = textureLoad(scene,vec2<i32>(position.xy),0).rgb;
+    let stored = picture_scene(position.xy, vec2<i32>(position.xy));
     let selectors = exposure.metadata.w;
     if (selectors >> DISPLAY_OVERLAY_SHIFT) == OVERLAY_TEMPORAL_INPUTS { return vec4(stored, 1.0); }
     // The overlay reads the exposed scene before any tone scale and is written undithered.
@@ -129,7 +130,7 @@ fn sdr_pixel(position: vec4<f32>) -> vec4<f32> {
     } else {
         mapped = reinhard(stored);
     }
-    let encoded = srgb_encode(mapped);
+    let encoded = srgb_encode(picture_film(mapped, position.xy));
     if (selectors >> DISPLAY_OVERLAY_SHIFT) == OVERLAY_UNDITHERED { return vec4(encoded, 1.0); }
     return vec4(dither_unorm8(encoded, vec2<u32>(position.xy)),1.0);
 }

@@ -104,11 +104,12 @@ reading is taken off first, or that sky would darken the ground under it. After 
 
 ## Known limits
 
-- **Bloom and the eye are the only camera effects.** There is no depth of field, motion blur, colour grade, vignette, fringing, lens bend or
-  grain, and a game cannot add a full-screen stage that reads the picture. River Gun patches the display shader for these. If
-  they are built, they go in this order: depth of field, motion blur, bloom, the game's own stage, then lens and grade ahead of
-  the curve. Blur goes before bloom so that a streaked highlight glows. A grade works on scene light in a log encoding,
-  because a grade after the curve has no fixed white on a bright display.
+- **Bloom, the eye and the lens are the only camera effects.** The lens darkens the edges, parts the colours, bends and
+  grains, in the display pass itself (`synthetic/display/lens.rs`). There is no depth of field, motion blur or colour
+  grade, and a game cannot add a full-screen stage that reads the picture. If they are built, they go in this order: depth
+  of field, motion blur, bloom, the game's own stage, then lens and grade ahead of the curve. Blur goes before bloom so
+  that a streaked highlight glows. A grade works on scene light in a log encoding, because a grade after the curve has no
+  fixed white on a bright display.
 - **`Look::standard()` has no eye**, so in an engine scene walking from sunlight into a dark room does not open the exposure.
   The SDK adds it.
 - Bloom costs one of the larger fixed amounts at full screen. Turn it off to compare.

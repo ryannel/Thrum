@@ -3737,8 +3737,6 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "rtrb",
  "thrum-audio-format",
- "thrum-core",
- "thrum-sim3d",
  "thrum-test-support",
 ]
 

@@ -1,6 +1,5 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs,
     path::{Path, PathBuf},
 };
 
@@ -9,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     Description, Frame, PreparedSheet, Sampling, default_page_size, frame_rect, invalid, pages,
 };
-use crate::CookError;
+use crate::{CookError, fs};
 
 mod effect;
 pub(crate) mod model;
@@ -826,7 +825,7 @@ mod sound {
         let mut claimed = BTreeSet::new();
         let mut records = Vec::new();
         for path in paths.iter().filter(|path| is_music(path)) {
-            let text = std::fs::read_to_string(path)?;
+            let text = crate::fs::read_to_string(path)?;
             let music: Music = match ron::from_str(&text) {
                 Ok(music) => music,
                 Err(error) => {

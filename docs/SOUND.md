@@ -3,7 +3,7 @@
 Making your own game? Start with [Make a game with Thrum](sdk/README.md).
 
 This page is for an engine scene, a tool or a page that uses `thrum-audio` itself, or needs what the SDK does not offer
-yet: rooms, headphones, crowds, buses and streamed music. [The design](plans/AUDIO/DESIGN.md) says how the mix works and
+yet: an echo of your own numbers, headphones, crowds, buses and streamed music. [The design](plans/AUDIO/DESIGN.md) says how the mix works and
 what must hold. [The crate's README](../crates/thrum-audio/README.md) covers the mix without a device and the reference
 build.
 
@@ -94,10 +94,10 @@ Each is a part of `Config`, off by default. In Chrome, pass the lower-case name 
 
 - **Buses** need no setting. `play_speech` (`speech: true`) lowers the music while somebody talks. `set_buses` changes the
   gains, the filters and how far the music drops.
-- **Rooms:** `rooms: Some(RoomConfig::default())`. Implement `RoomScene`, which answers whether a straight line is clear and
-  lists openings, and call `update_room` for every placed emitter before `update`. Answer `None` where your scene does not
-  know: that is heard as distance alone, while an empty list says there is no way round. Chrome takes the finished
-  answer: `setRoomPath(emitter, kind, length)`, with `direct`, `opening`, `occluded` or `unknown`.
+- **The echo of a place:** `echo: true`, then `set_echo(Some(Echo { .. }))` with the metres to the nearest wall, how loud
+  the answers and the tail are, how long the tail lasts, the treble it keeps and how ragged the walls are. `None` is open
+  air. Every placed voice sends to it and a voice without a place stays dry. A change takes half a second. Chrome takes
+  the same six numbers: `setEcho({ size, answers, wash, tail, treble, ragged })`, or `setEcho(null)`.
 - **Headphones and Doppler:** `spatial: Some(SpatialConfig::default())`, with `headphones` saying whether they are there.
   `set_spatial_mode` switches between them and stereo. Give the listener a direction with `set_listener_oriented`, call
   `update_with_dt` instead of `update`, and report every jump with `teleport_emitter` or `teleport_listener`, or it is

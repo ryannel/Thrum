@@ -148,6 +148,7 @@ impl Chase {
             rotation,
             fov,
             near,
+            bend: camera.bend,
         }
     }
 }

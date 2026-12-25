@@ -84,6 +84,7 @@ pub(super) struct Solids {
     /// Places for the lights that frame functions draw, which take none from the scene's lamps.
     drawn_lamps: usize,
     look: Look,
+    lens: Option<crate::frame::lens::Glass>,
     reconstruction: Reconstruction,
     retained: RefCell<Retained>,
     clouds_below: CloudSea,
@@ -358,7 +359,9 @@ impl Solids {
     /// Whether `game` asks for the look this scene was prepared with.
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn draws(&self, game: &TestGame) -> bool {
-        self.asked == game.look && self.clouds_below.draws(game)
+        self.asked == game.look
+            && self.lens.is_some() == glass(game).is_some()
+            && self.clouds_below.draws(game)
     }
 
     /// Whether the picture gives way otherwise, or on another display, than at the last call.
@@ -430,6 +433,7 @@ impl Solids {
                 0
             },
             look: game.look.drawn(),
+            lens: glass(game),
             reconstruction,
             clouds_below: CloudSea::of(game),
             #[cfg(feature = "dev")]
@@ -507,6 +511,7 @@ impl Solids {
         let lamps = self.asked.lamps as usize + self.drawn_lamps;
         scene.local_lights = vec![SyntheticPointLight::DARK; lamps];
         scene.star_catalogue = Some(&STARS);
+        scene.lens = self.lens;
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
         // What the camera or a layer of the Sun's shadows cannot see is not drawn, so a picture costs
@@ -857,8 +862,11 @@ impl Solids {
                 .with_value(|picture: Option<&crate::frame::menu::PictureOptions>| {
                     picture.map_or(0.0, crate::frame::menu::PictureOptions::stops)
                 });
-        let exposure = self.asked.exposure + brighter;
-        let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?;
+        let lens = game.screen.value::<crate::Lens>().filter(|_| shown);
+        let lens = lens.unwrap_or_default();
+        let exposure = self.asked.exposure + brighter + lens.stops();
+        let mut seen = device_picture::meter_daylight(&seen, exposure, DARKEST_EV)?
+            .with_lens(lens.picture(view.bend, game.screen.seconds_f64))?;
         // By day the sky outshines every star, and a view with none does not draw their pass.
         if sky.toward_sun()[1] < 0.0 {
             seen = seen
@@ -879,6 +887,11 @@ impl Solids {
             lighting: FrameLighting::Atmosphere(self.look.light(air)?),
         })
     }
+}
+
+/// What draws the lens of a game that has one in some scene.
+fn glass(game: &TestGame) -> Option<crate::frame::lens::Glass> {
+    game.views.iter().find_map(|view| Some(view.lens?.1))
 }
 
 /// What the scene's ground is made of, where it is level to the horizon.

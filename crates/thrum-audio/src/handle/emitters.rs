@@ -13,7 +13,6 @@ pub(super) struct Emitter {
     pub(super) prev_position: Option<[f32; 3]>,
     pub(super) discontinuity: bool,
     pub(super) held: bool,
-    pub(super) path: crate::rooms::Path,
     pub(super) revision: u64,
     slot: Option<usize>,
 }
@@ -121,7 +120,6 @@ impl Emitters {
             prev_position: None,
             discontinuity: false,
             held: false,
-            path: crate::rooms::Path::Dry,
             revision: 1,
             slot: None,
         });

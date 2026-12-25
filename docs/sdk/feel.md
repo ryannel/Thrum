@@ -2,7 +2,8 @@
 
 A rule says what happened with an event. A frame function makes it felt: it kicks the camera, holds the
 gun and draws the flash, the smoke and the hole in the wall. All of that belongs to one screen and never
-changes play, so a match, a replay and a save know nothing of it.
+changes play, so a match, a replay and a save know nothing of it. Only [the hit stop](#stop-for-a-blow) is
+a rule's.
 
 `thrum new cloister --template first-person` starts with a thing in the hand and a kick for each throw.
 
@@ -108,6 +109,99 @@ A `Spring` moves a number of your own to a target without a jump, the same at an
 there after the time you give. Here it turns the rule's steps into a smooth climb. `Spring::at(70.0)`
 starts one elsewhere than at zero, `value()` reads it, and `spring.bounce = 0.2` makes it swing past.
 `lifted` stops short of straight up, as the camera does.
+
+## Stop for a blow
+
+A few still moments make a blow land. The rule that knows it landed asks for them:
+
+```rust
+use thrum::prelude::*;
+
+const SPARKS: EffectAsset = EffectAsset::new("effects/sparks");
+
+#[derive(Component)]
+struct Hammer {
+    landed: bool,
+}
+
+#[derive(Event)]
+struct Struck {
+    at: Vec3,
+}
+
+fn forge(scene: &mut Scene) {
+    scene.rules(strike);
+    scene.each_frame(sparks);
+}
+
+fn strike(hammer: &mut Hammer, at: &Transform3d, mut stop: HitStop, mut struck: Emit<Struck>) {
+    if std::mem::take(&mut hammer.landed) {
+        stop.hold(seconds(0.06));
+        struck.send(Struck { at: at.position });
+    }
+}
+
+fn sparks(struck: Events<Struck>, mut draw: Draw3d, mut camera: Screen<Camera3d>) {
+    for blow in struck.read() {
+        draw.burst(SPARKS, blow.at);
+        camera.shake(0.03);
+    }
+}
+```
+
+From the next tick the scene's rules wait, and everything they move stands still, with `frame.in_scene()`
+and every timer. The camera, the particles, the sound and the interface go on. A button pressed meanwhile
+counts when the rules go on. The longest hold asked for wins, and none lasts more than half a second.
+
+| A blow | Hold for |
+|---|---|
+| A light hit, a parry | 0.03 to 0.05 seconds |
+| A heavy hit, a kill | 0.06 to 0.12 |
+| The last blow of a fight | up to 0.3 |
+
+It is part of the world, so it stops everybody, and a save, a replay and a player who joins in the middle of
+one have it too. That suits one player, or several at one machine. In an online match the others would get it
+a round trip late, as a jerk: there, use `flash` and `kick` on the two who fight. The game says so in the
+terminal if a match holds.
+
+## Look through a lens
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Event)]
+struct Blast;
+
+fn alley(scene: &mut Scene) {
+    scene.camera(Camera3d::eyes_of_my_character().height(1.6));
+    scene.lens(Lens::clean().vignette(0.4).grain(0.4).fringe(0.3).bend(0.4));
+    scene.each_frame(dazzle);
+}
+
+fn dazzle(blasts: Events<Blast>, mut lens: Screen<Lens>) {
+    for _ in blasts.read() {
+        lens.flash(2.0, seconds(0.4));
+    }
+}
+```
+
+| Part | At 1 | What it does |
+|---|---|---|
+| `vignette` | The corners are black | Darkens toward the edges |
+| `grain` | Heavy film grain | New in each picture, and still in one shown again |
+| `fringe` | Colours part by a hundredth at the corners | Red and blue edges |
+| `bend` | A door viewer | Straight lines bow outward, and `camera.ray` bends with them |
+| `exposure` | One stop: twice as bright | −1 is half as bright |
+
+Each is also a field, as `lens.vignette = 0.8`, so a frame function can darken the edges as the player's
+health falls. `lens.flash(stops, time)` is an exposure that dies away, and flashes add up. A player can turn
+flashes down [in the menu](interface.md#give-the-game-its-options-menu). The interface lies in front of the lens and stays straight and clean.
+
+- What the lens bends, a click bends with it: `camera.ray(pointer.position())` finds what is under the pointer.
+- A bent picture brings its middle nearer, by a tenth at 0.4 and a quarter at 1. Widen `camera.fov` if that
+  is too near.
+- A scene without `scene.lens` pays nothing, and a `Screen<Lens>` in one is refused with T0218. Put in
+  `Lens::clean()` for a lens that only a flash or a wound changes. That costs nothing until it does.
 
 ## Hold something in first person
 
@@ -378,8 +472,8 @@ must see, or what must push something, is an entity. Going back in time clears t
 
 ## Check it in a test
 
-`screen().model_pose(gun)`, `spot(..)`, `camera3d()` and `lights3d()` answer as the last picture had
-them, kicks included. `bursts3d()`, `particles3d()`, `lines3d()` and `decals()` list what `Draw3d` drew, each
+`screen().model_pose(gun)`, `spot(..)`, `camera3d()`, `lens()` and `lights3d()` answer as the last picture had
+them, kicks and flashes included: `lens().stops()` is how much brighter the lens made it. `bursts3d()`, `particles3d()`, `lines3d()` and `decals()` list what `Draw3d` drew, each
 as a `DrawnBurst3d`, a `DrawnParticle3d`, a `DrawnLine3d` or a `DrawnDecal`. The `kind` of a line is a
 `DrawnLineKind3d`: a tracer, a trail or a plain line.
 

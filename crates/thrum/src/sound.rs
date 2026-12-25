@@ -931,6 +931,7 @@ pub(crate) struct Said<'a> {
     pub(crate) entities: &'a BTreeMap<Entity, EntityVoice>,
     pub(crate) music: (MusicAsset, [f32; 4], f32),
     pub(crate) ear: Ear,
+    pub(crate) echo: Option<acoustics::Echo>,
     pub(crate) volumes: [f32; 3],
     pub(crate) seconds: f64,
 }
@@ -1219,6 +1220,10 @@ impl Speaker {
                 entities: &self.entities,
                 music: (music.track, gains, music.fade),
                 ear: around.place.ear,
+                echo: around
+                    .place
+                    .level
+                    .and_then(|(_, acoustics)| acoustics.gives_back()),
                 volumes: around.volumes,
                 seconds: around.seconds,
             });

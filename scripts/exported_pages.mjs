@@ -55,6 +55,7 @@ class Page {
     await waitFor(async () => {
       const error = await this.read(`document.querySelector('#error')?.textContent || window.thrumSoundError || ''`);
       if (error) throw new Error(`the page says: ${error}`);
+      if (await this.read('Boolean(window.faults?.length)')) throw new Error('the game did not start');
       return this.read('Boolean(window.thrum)');
     }, 120000, 'the game to start').catch(async error => {
       const told = await this.read(`document.querySelector('#loading')?.innerText ?? ''`);

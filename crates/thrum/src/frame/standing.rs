@@ -208,7 +208,7 @@ impl<'a> Standing<'a> {
         Showing {
             asking: self.kept.ask(),
             standing: self,
-            alpha,
+            alpha: self.state.way_through(alpha),
             looks,
         }
     }

@@ -266,7 +266,7 @@ fn promote_code(
             use std::io::Write as _;
             let _reported = writeln!(
                 std::io::stderr().lock(),
-                "code reload: {why}; the game opens again in a new window"
+                "code reload: {why}; the game opens again"
             );
         }
         json!({"restart":true,"diagnostic":why})

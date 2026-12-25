@@ -1218,7 +1218,7 @@ impl Program {
                     let waiting_joins = state
                         .pause
                         .as_mut()
-                        .filter(|pause| pause.on())
+                        .filter(|pause| pause.waits())
                         .map(|pause| &mut pause.waiting_joins);
                     if let Some(entity) = command.apply(
                         &mut state.roster,
@@ -1396,6 +1396,8 @@ impl Program {
                 if let Some(pause) = &mut candidate.state.pause {
                     pause.by = None;
                     pause.holds.clear();
+                    pause.still = 0;
+                    pause.stood = false;
                 }
                 candidate.state.resources.remove_scene();
                 for resource in &self.scenes[*index].resources {
@@ -1621,7 +1623,7 @@ impl Program {
                     ));
                 }
                 let state = &call.candidate.state;
-                let number = if state.paused() {
+                let number = if state.rules_wait_next() {
                     state.tick_number(call.tick)
                 } else if let Some(pause) = &state.pause {
                     pause.game_tick.saturating_add(1)
@@ -1813,7 +1815,13 @@ impl Program {
             call.candidate.stepped_pause =
                 Some((pause.by.take(), std::mem::take(&mut pause.holds)));
         }
-        let paused = state.paused();
+        if !state.paused()
+            && let Some(pause) = &mut state.pause
+        {
+            pause.begin_tick();
+        }
+        // A tick that stands still for a blow admits what a paused one does.
+        let paused = state.rules_wait();
         call.candidate.admission_paused = Some(paused);
         state.commands.extend(
             authority
@@ -1933,16 +1941,20 @@ impl Program {
             .state
             .offers
             .finish_rules(candidate.admission_paused, &mut candidate.offer_notices);
+        if !candidate.state.paused() {
+            // An answer that waits a moment for a blow needs no word to the maker.
+            candidate
+                .offer_notices
+                .retain(|notice| !matches!(notice, crate::input::offer::OfferNotice::Waiting(_)));
+        }
         if call.candidate.transition.is_some() {
             self.validate_roster_controls(call)?;
         }
-        let held = call
-            .candidate
-            .requests
-            .lock()
-            .expect("requests")
-            .next
-            .take();
+        let (held, still) = {
+            let mut requests = call.candidate.requests.lock().expect("requests");
+            (requests.next.take(), std::mem::take(&mut requests.still))
+        };
+        call.candidate.state.stand_still(still, call.tick);
         if call.candidate.state.held.is_none() {
             call.candidate.state.held = held;
         }
@@ -1999,13 +2011,10 @@ impl Program {
     ) -> Result {
         let scene = call.candidate.state.scene;
         let phase = call.candidate.state.phase;
-        let paused = call.candidate.state.paused();
-        let paused_admits = !authority.inputs.pause.is_empty()
-            || authority.inputs.scene.is_some()
-            || !authority.inputs.commands.is_empty()
-            || !authority.inputs.replies.is_empty()
-            || !authority.inputs.roster.is_empty()
-            || authority.inputs.admits_settings_or_edit();
+        let paused = call.candidate.state.rules_wait();
+        // A rule for a pause does not run while the world stands still for a blow.
+        let paused_rules = call.candidate.state.paused();
+        let paused_admits = authority.inputs.admits_in_a_pause();
         match step {
             Step::Manual => {
                 let mut operation = authority.operation.lock().expect("operation");
@@ -2025,7 +2034,8 @@ impl Program {
                 if matches!(
                     *authority.operation.lock().expect("operation"),
                     Operation::Tick
-                ) && (!paused || (!rule.control && rule.even_when_paused && paused_admits))
+                ) && (!paused
+                    || (!rule.control && rule.even_when_paused && paused_rules && paused_admits))
                 {
                     let elapsed = if rule.cadence.is_none() {
                         0
@@ -2204,7 +2214,7 @@ impl Program {
             SpawnAt::AfterAdmission => {
                 let operation = authority.operation.lock().expect("operation");
                 let active = match &*operation {
-                    Operation::Tick => !candidate.state.paused(),
+                    Operation::Tick => !candidate.state.rules_wait(),
                     Operation::Manual(rule) => crate::player::mutates_roster(&rule.signature),
                     _ => false,
                 };
@@ -2219,7 +2229,7 @@ impl Program {
                     _ => true,
                 };
                 (active
-                    && !candidate.state.paused()
+                    && !candidate.state.rules_wait()
                     && matches!(
                         *authority.operation.lock().expect("operation"),
                         Operation::Tick
@@ -2385,7 +2395,7 @@ impl Call<'_, '_, '_> {
         match self.candidate.admission_paused {
             Some(true) if self.marked_reader => ReadAnswers::AdmittedNow,
             Some(true) => ReadAnswers::None,
-            None if self.candidate.state.paused() => ReadAnswers::None,
+            None if self.candidate.state.rules_wait() => ReadAnswers::None,
             Some(false) | None => ReadAnswers::All,
         }
     }

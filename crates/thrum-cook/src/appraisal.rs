@@ -141,7 +141,7 @@ pub struct Finding {
 /// # Errors
 /// Reports a file that cannot be read as a model, or that has no triangle.
 pub fn appraise(root: &Path, path: &Path) -> Result<Appraisal, CookError> {
-    let bytes = std::fs::read(path)?;
+    let bytes = crate::fs::read(path)?;
     guarded(|| {
         let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
         let (document, buffers) = crate::mesh::open(path)?;

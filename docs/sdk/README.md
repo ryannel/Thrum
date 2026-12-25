@@ -34,14 +34,14 @@ chapter with the SDK reference.
 - [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
 - [Light a 3D scene](light3d.md): The sky, how a picture is exposed, lamps, and the parts of a 3D game's look.
 - [Weather, lakes and rivers](outdoors.md): Clouds, wind and storms that rules set, and water to wade into and drift on.
-- [Make a 3D game feel good](feel.md): Kicks of the camera, a recoil, things the player holds in first person, and smoke, flashes, tracers and bullet holes.
+- [Make a 3D game feel good](feel.md): Kicks of the camera, a recoil, a hit stop, a lens, things the player holds in first person, and smoke, flashes, tracers and bullet holes.
 - [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
 - [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
 - [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
 - [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
 - [Play together at one screen](together.md): Several people at one Mac or page: who holds which pad, the picture they share and a lobby of your own.
 - [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
-- [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
+- [Give a game sound](sound.md): Sounds, the echo of a place, music that follows play, volume and hearing sound in a test.
 - [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
 - [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
 - [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
