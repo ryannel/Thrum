@@ -90,8 +90,8 @@ struct Step {
     smooth: bool,
 }
 
-/// A curve through some points, in `steps` from each to the next. It leaves the ends as they are.
-fn curve(points: &[Vec3], steps: impl Fn(Num) -> i32) -> Vec<Vec3> {
+/// A curve through some points, bent as finely as `sides` turns a round. It leaves the ends as they are.
+fn curve(points: &[Vec3], sides: Sides<'_>) -> Vec<Vec3> {
     let Some((&first, last)) = points.first().zip(points.len().checked_sub(1)) else {
         return Vec::new();
     };
@@ -113,7 +113,7 @@ fn curve(points: &[Vec3], steps: impl Fn(Num) -> i32) -> Vec<Vec3> {
                 * d2
         };
         let [m1, m2] = [lean(before, a, b, d1, d2), lean(a, b, after, d2, d3)];
-        let count = steps(a.distance(b)).max(1);
+        let count = steps([a, m1, b, m2], sides);
         for step in 1..=count {
             if step == count {
                 out.push(b);
@@ -130,6 +130,23 @@ fn curve(points: &[Vec3], steps: impl Fn(Num) -> i32) -> Vec<Vec3> {
         }
     }
     out
+}
+
+/// How many straight pieces one stretch of a curve takes, by its ends and the way it goes at each.
+fn steps([a, m1, b, m2]: [Vec3; 4], sides: Sides<'_>) -> i32 {
+    // How fast its way turns at its two ends. In one piece it would miss itself by an eighth of that.
+    let bend = [(b - a) * 6 - m1 * 4 - m2 * 2, (a - b) * 6 + m1 * 2 + m2 * 4];
+    let miss = (bend[0].length() + bend[1].length()) / 16;
+    if miss <= num(1e-4) {
+        return 1;
+    }
+    // A round of four times that radius lies as near to its own sides with this share of them.
+    let near = (num(0.225) * sides(miss * 4)).ceil().to_i32();
+    // No piece turns farther than a side of the plainest round.
+    let [from, to] = [m1, m2].map(Vec3::normalized_or_zero);
+    let turn = Angle::between(vec2(1, 0), vec2(from.dot(to), from.cross(to).length()));
+    let least = (turn.signed_turns().abs() * 8).ceil().to_i32();
+    near.max(least).clamp(1, 24)
 }
 
 /// A row of corners of something turned: how far out it is, how high, and which way its surface faces.
@@ -225,7 +242,10 @@ struct Plan {
 fn turned(rows: &[Ring], plan: Plan, closed: bool) -> Built {
     let mut built = Built::default();
     let widest = rows.iter().fold(Num::ZERO, |most, row| most.max(row.out));
-    let per_row = index(4 * (plan.quarter.unsigned_abs() as usize + 1)) + 1;
+    // Each quarter of a box has corners of its own at both its ends, and those of a round are one.
+    let own = i32::from(plan.core != Vec2::ZERO || plan.edge != plan.outside);
+    let around = 4 * (plan.quarter + own);
+    let per_row = around.unsigned_abs() + 1;
     let mut along = Num::ZERO;
     let mut last: Option<Vec2> = None;
     let mut ring = |row: &Ring| {
@@ -237,8 +257,8 @@ fn turned(rows: &[Ring], plan: Plan, closed: bool) -> Built {
             .min(plan.edge.min(row.out));
         let first = index(built.corners.len());
         for corner in 0..per_row {
-            let place = i32::try_from(corner).unwrap_or(0) % (4 * (plan.quarter + 1));
-            let (side, part) = (place / (plan.quarter + 1), place % (plan.quarter + 1));
+            let place = i32::try_from(corner).unwrap_or(0) % around;
+            let (side, part) = (place / (plan.quarter + own), place % (plan.quarter + own));
             let turn = side * plan.quarter + part;
             let way =
                 Angle::turns(Num::from(turn % (4 * plan.quarter)) / (4 * plan.quarter)).direction();
@@ -364,15 +384,7 @@ impl Turned<'_> {
                 .collect();
         }
         let points: Vec<_> = self.outline.iter().map(|at| vec3(at.x, at.y, 0)).collect();
-        let tall = points
-            .first()
-            .zip(points.last())
-            .map_or(Num::ONE, |(a, b)| a.distance(*b));
-        let steps = |way: Num| {
-            let share = way / tall.max(num(1e-3)) * sides(tall / 2);
-            share.ceil().to_i32().clamp(2, 24)
-        };
-        let bent = curve(&points, steps);
+        let bent = curve(&points, sides);
         let last = bent.len() - 1;
         let smooth = |place: usize| place != 0 && place != last;
         let steps = bent.iter().enumerate();
@@ -563,11 +575,7 @@ fn path(points: &[Vec3], section: &Section, smooth: bool, sides: Sides<'_>) -> V
     let mut points = points.to_vec();
     points.dedup();
     if smooth {
-        let [low, high] = reach(points.iter().copied());
-        let wide = (high - low).length().max(num(1e-3));
-        return curve(&points, |way| {
-            (way / wide * sides(wide / 2)).ceil().to_i32().clamp(2, 32)
-        });
+        return curve(&points, sides);
     }
     let bend = match *section {
         Section::Round(radius) => radius * 3,

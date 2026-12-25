@@ -273,6 +273,12 @@ impl Shape {
         matches!(self.asked.form, Form::Capsule)
     }
 
+    /// Whether there is nothing of it to draw, as of a pipe through one point.
+    pub(crate) fn is_nothing(&self) -> bool {
+        let size = self.size();
+        size.x <= 0 || size.y <= 0 || size.z <= 0
+    }
+
     /// Whether it is a box, whatever its edges are like.
     pub(crate) fn is_block(&self) -> bool {
         matches!(self.asked.form, Form::Block)
@@ -381,21 +387,7 @@ impl Shape {
                 }
                 all
             }
-            Form::Stairs => {
-                let steps = asked.more.to_i32().clamp(1, 256);
-                let shown = steps.min(8);
-                (0..shown)
-                    .map(|step| {
-                        let [from, to] = [step, step + 1].map(|at| at * steps / shown);
-                        let deep = size.z / steps;
-                        let high = size.y / steps * (from + to + 1) / 2;
-                        cuboid(
-                            vec3(-half.x, -half.y, half.z - deep * to),
-                            vec3(half.x, high.min(size.y) - half.y, half.z - deep * from),
-                        )
-                    })
-                    .collect()
-            }
+            Form::Stairs => climbed(asked.more.to_i32().clamp(1, 256), stretch(size)),
             Form::Capsule => vec![bar(
                 [-1, 1].map(|end| Vec3::UP * ((half.y - half.x).max(0) * end)),
                 half.x,
@@ -469,6 +461,50 @@ impl Shape {
             })
             .collect()
     }
+}
+
+/// What stairs of this size are climbed on: each step as a box. For more steps than a collider has parts it is a
+/// ramp over their edges, with boxes under it, from the first step to the last tread. Nobody walks up a ramp as
+/// steep as a ladder, so such stairs are eight higher steps.
+fn climbed(steps: i32, size: Vec3) -> Vec<Collider3d> {
+    const PARTS: i32 = 8;
+    let half = size / 2;
+    let steps = if size.y > size.z {
+        steps.min(PARTS)
+    } else {
+        steps
+    };
+    let [run, rise] = [size.z / steps, size.y / steps];
+    // From the foot of the stairs ahead, and up.
+    let block = |from: Num, to: Num, high: Num| {
+        Collider3d::cuboid(size.x, high, to - from).offset(
+            0,
+            high / 2 - half.y,
+            half.z - (from + to) / 2,
+        )
+    };
+    if steps <= PARTS {
+        return (0..steps)
+            .map(|step| block(run * step, run * (step + 1), rise * (step + 1)))
+            .collect();
+    }
+    let edge = |step: Num| vec3(0, rise * (step + 1) - half.y, half.z - run * step);
+    let [low, high] = [edge(Num::ZERO), edge(Num::from(steps - 1))];
+    let up = (high - low).normalized_or_zero();
+    // As thick as it can be without coming out at its foot or behind the last tread.
+    let deep = (rise / -up.z).min(run / up.y);
+    let under = vec3(0, up.z, -up.y);
+    let middle = (low + high) / 2 + under * (deep / 2);
+    let ramp = Collider3d::cuboid(size.x, deep, low.distance(high))
+        .turned(Rot3::facing(up))
+        .offset(middle.x, middle.y, middle.z);
+    let filled = PARTS - 2;
+    let blocks = (0..filled).map(|part| {
+        let [from, to] = [part, part + 1].map(|at| Num::from((steps - 1) * at) / filled);
+        block(run * from, run * to, rise * (from + 1))
+    });
+    let top = block(run * (steps - 1), size.z, size.y);
+    blocks.chain([ramp, top]).collect()
 }
 
 /// The turn that takes the upright axis to a direction.
@@ -616,7 +652,7 @@ impl Model {
     /// let _handle = Model::ring(0.06, 0.01).lying();
     /// ```
     pub fn ring(radius: impl Into<Num>, thickness: impl Into<Num>) -> Self {
-        let bar = thickness.into() / 2;
+        let bar = (thickness.into() / 2).max(0);
         let middle = (radius.into() - bar).max(bar);
         Self::of(Asked::new(Form::Ring, Vec::new(), vec3(middle, bar, 0)))
     }
@@ -631,7 +667,13 @@ impl Model {
     /// ```
     pub fn lathe<P: Into<Vec2>>(outline: impl IntoIterator<Item = P>) -> Self {
         let outline = outline.into_iter().map(Into::into);
-        let outline = outline.map(|at: Vec2| vec3(at.x.max(0), at.y, 0)).collect();
+        let mut outline: Vec<_> = outline.map(|at: Vec2| vec3(at.x.max(0), at.y, 0)).collect();
+        // A list that begins at the top is the same shape.
+        if let [first, .., last] = outline[..]
+            && first.y > last.y
+        {
+            outline.reverse();
+        }
         Self::of(Asked::new(Form::Turned, outline, Vec3::ZERO))
     }
 
@@ -681,9 +723,12 @@ impl Model {
         depth: impl Into<Num>,
         side: impl Into<Num>,
     ) -> Self {
+        let size = vec3(width, height, depth);
+        // Some way through is left, and something over it.
+        let most = (size.x / 2).min(size.y) * num(0.98);
         Self::of(Asked {
-            more: side.into(),
-            ..Asked::new(Form::Arch, Vec::new(), vec3(width, height, depth))
+            more: side.into().min(most),
+            ..Asked::new(Form::Arch, Vec::new(), size)
         })
     }
 
@@ -754,7 +799,8 @@ impl Model {
     }
 
     /// Narrow a shape toward its top, which is this share of its foot: 0.8 for a bucket upside down, 0 for a
-    /// pyramid from a box, and more than 1 for a lampshade upside down.
+    /// pyramid from a box, and more than 1 for a lampshade upside down. The collider of a ring, a pipe, a
+    /// band, an arch or stairs stays as wide as before.
     ///
     /// ```
     /// use thrum::prelude::*;

@@ -29,7 +29,7 @@ fn cellar(mut level: LevelMut3d) {
 | Call | What it is for |
 | --- | --- |
 | `Model::ring(radius, thickness)` | A ring that lies flat: a handle, a hoop, a tyre. The radius is to its outside. |
-| `Model::lathe(outline)` | Anything turned: a cup, a vase, a bottle, a lamp, a chess piece. Each point is how far out it is and how high. |
+| `Model::lathe(outline)` | Anything turned: a cup, a vase, a bottle, a lamp, a chess piece. Each point is how far out it is and how high, from one end to the other. |
 | `Model::pipe(points, radius)` | A round bar bent at each point: a pipe, a rail, a hose, a branch. |
 | `Model::band(points, width, thickness)` | A strip that curves through its points: a rag, a banner, a rug, a strap. |
 | `Model::arch(width, height, depth, side)` | A block with a round-headed way through it: a gate, a window, a bridge. |
@@ -88,11 +88,15 @@ fn lantern() -> PrefabDef {
 
 A shape has as many triangles as its size in the picture needs, and nobody has to choose. `.collider()` fits
 the shape with up to eight boxes or bars: somebody can walk through an arch and up the stairs, and drop a
-ball in a hollow box. Make a stair's steps lower than 0.3 m, which is as high as a walk climbs by itself.
+ball in a hollow box. Make a stair's steps lower than 0.3 m, which is as high as a walk climbs by itself. Stairs
+steeper than 45 degrees with more than eight steps are climbed only in a [level](levels3d.md), which is solid as
+it is drawn.
 
-The program keeps each different shape once, for as long as it runs, so make a shape where a scene begins. A
-new one in every tick would fill the memory, and a stretch by `.size(..)` or by the entity's scale does not
-make a new one.
+A scene draws up to 384 different shapes at once. Other numbers make another shape, so a box with rounded edges
+in two sizes is two, while `.size(..)` and an entity's scale stretch one. Beyond that, or with many that are large
+and finely bent, shapes are drawn with fewer sides or as boxes, and the log says so. A scene that ends gives its
+room to the next. The program remembers each different shape for as long as it runs, so make a shape where a
+scene begins and not a new one in every tick.
 
 ## Surfaces
 
