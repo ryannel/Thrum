@@ -104,7 +104,8 @@ def drive(mcp, game, output, target):
     mcp.request("notifications/initialized", notify=True)
     names = {tool["name"] for tool in mcp.request("tools/list")["tools"]}
     assert {"start", "stop", "check", "entities", "resource", "settings", "input",
-            "time", "picture", "profile", "log"} <= names
+            "time", "picture", "more", "log"} <= names
+    assert "profile" not in names, "the list is for the tools used most"
     started = mcp.tool("start", target=target)
     session = started["session"]
     start_status = started["status"]
@@ -183,7 +184,7 @@ def drive(mcp, game, output, target):
     verify(first_picture, first["tick"])
 
     mcp.tool("input", seat=0, map="Pilot", field="steer", edit={"kind": "steer", "x": 1}, ticks=50)
-    profile = mcp.tool("profile", operation="start")["id"]
+    profile = mcp.tool("more", tool="profile", arguments={"operation": "start"})["id"]
     stepped = mcp.tool("time", operation="step", ticks=4)
     second = read()
     assert stepped["tick"] == second["tick"] == first["tick"] + 4

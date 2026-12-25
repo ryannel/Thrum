@@ -28,6 +28,7 @@ mod launch;
 mod mcp;
 mod metadata;
 mod playtest;
+mod reach;
 mod refusal;
 mod review;
 mod rules;

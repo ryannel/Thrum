@@ -340,7 +340,7 @@ fn the_pond_is_two_metres_deep() -> Result {
 
 ## When something goes wrong
 
-`trace` in [`thrum mcp`](agent.md) lists each lake with its brim and each river with its level, slope and speed at the
+`trace_input` in [`thrum mcp`](why.md) lists each lake with its brim and each river with its level, slope and speed at the
 points you gave.
 
 | What you see | Why, and what to do |

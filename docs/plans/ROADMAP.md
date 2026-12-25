@@ -38,8 +38,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
 - **The Sun's shadows cost what moves.** Their maps are kept from picture to picture, in a third of the memory. A new 3D
   scene holds 780 MB of graphics memory where it held 1,236, and is drawn in a millisecond less.
-- **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
-  name or a question, and a wrong request is refused with the field at fault and what it may be.
+- **An agent can ask what Thrum has, and what it has not.** `thrum describe capabilities <any words>` answers yes with what to
+  use and a line of code, or no with what there is instead, and a check holds both answers to the public crate. `thrum docs`
+  answers a name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
   side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
@@ -142,8 +143,8 @@ Known by: through `thrum mcp` alone, an agent names the pass that holds the most
 
 *Ambition 4. Measured on 23 December 2026 with paired runs at 1280 by 720 on an M3 Max. A walk by the river costs 50 to
 60 ms of GPU time, looking up at its sky about 135 ms, and the forest walk about 29 ms. A new 3D game with everything on
-takes 19 ms outdoors by day and 28 to 30 ms among lamps on the Mac's own full screen, drawn at two thirds of its size,
-where 120 pictures a second leave 8.3.*
+took 13 to 20 ms on 24 December, outdoors by day, among lamps and with 5,000 solids, on the Mac's own full screen, drawn at
+two thirds of its size, where 120 pictures a second leave 8.3 ([what each part costs](../sdk/light3d.md#the-look)).*
 
 | Change | What it gives back |
 |---|---|
@@ -196,7 +197,7 @@ In rough order, by what each does for the vision. Take one when the item before 
   nets and things that squash.
 - **Split screen** ([design](next/views.md)): a part of the window for each player, with a camera of its own. People at one Mac
   [share one picture](../sdk/together.md) today, and an agent [plays two versions side by
-  side](../sdk/agent.md#play-two-versions-side-by-side). A person's window with both versions is to come.
+  side](../sdk/compare.md#play-two-versions-side-by-side). A person's window with both versions is to come.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
 - **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and

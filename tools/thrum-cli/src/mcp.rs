@@ -275,7 +275,7 @@ impl<'a> Session<'a> {
                        "capabilities": {"tools": {}}})
             }
             "ping" => json!({}),
-            "tools/list" => json!({"tools": self.table.mcp_tool_schemas()}),
+            "tools/list" => json!({"tools": self.table.listed_tools()}),
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
                 let arguments = params
@@ -343,6 +343,15 @@ impl<'a> Session<'a> {
         }
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
+        if name == "more" {
+            let name = arguments["tool"].take();
+            let name = name.as_str().unwrap_or_default();
+            if arguments["arguments"].is_object() {
+                return self.checked_call(name, arguments["arguments"].take());
+            }
+            let about = crate::describe::document(self.table, Some("tools"), Some(name))?;
+            return Ok(about["tools"][0].clone());
+        }
         match tool.run {
             McpRun::Builtin => self.call_sides(name, arguments),
             McpRun::Module(handler) => {

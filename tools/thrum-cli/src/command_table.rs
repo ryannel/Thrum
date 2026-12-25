@@ -305,6 +305,8 @@ pub struct McpEntry {
     pub(crate) description: &'static str,
     pub(crate) input_schema: Value,
     pub(crate) needs: &'static [Need],
+    /// Whether `tools/list` leaves it out and the tool `more` calls it.
+    pub(crate) seldom: bool,
     pub(crate) run: McpRun,
 }
 
@@ -315,6 +317,7 @@ impl McpEntry {
             description,
             input_schema,
             needs: &[],
+            seldom: false,
             run: McpRun::Module(run),
         }
     }
@@ -326,13 +329,45 @@ impl McpEntry {
         self
     }
 
+    /// Leave it out of the list that every client reads into every conversation. The tool `more`
+    /// names it and calls it.
+    #[must_use]
+    pub fn seldom(mut self) -> Self {
+        self.seldom = true;
+        self
+    }
+
     pub(crate) fn builtin(description: &'static str, input_schema: Value) -> Self {
         Self {
             description,
             input_schema,
             needs: &[],
+            seldom: false,
             run: McpRun::Builtin,
         }
+    }
+}
+
+/// Cut a schema to what helps somebody write a call. A shape with an example needs no more.
+fn brief(schema: &mut Value) {
+    match schema {
+        Value::Object(fields) => {
+            fields.remove("additionalProperties");
+            // The server says so to whoever breaks these.
+            for bound in [0, 1] {
+                if fields.get("minimum") == Some(&bound.into()) {
+                    fields.remove("minimum");
+                }
+            }
+            fields.remove("uniqueItems");
+            if fields.contains_key("examples") {
+                fields.remove("items");
+                fields.remove("properties");
+            }
+            fields.values_mut().for_each(brief);
+        }
+        Value::Array(items) => items.iter_mut().for_each(brief),
+        _ => {}
     }
 }
 
@@ -511,7 +546,24 @@ impl CommandTable {
         out
     }
 
-    /// Produce the `tools/list` schema array from the table's MCP entries.
+    /// What `tools/list` answers. A client reads it into every conversation, so it has the tools
+    /// used most, and of each schema what a caller needs to write a call: the server refuses the
+    /// rest by name, and `describe` has it whole.
+    pub fn listed_tools(&self) -> Vec<Value> {
+        let tools = self.entries.iter().filter_map(|entry| {
+            let mcp = entry.mcp.as_ref().filter(|mcp| !mcp.seldom)?;
+            let mut schema = mcp.input_schema.clone();
+            brief(&mut schema);
+            Some(json!({
+                "name": entry.name,
+                "description": mcp.description,
+                "inputSchema": schema,
+            }))
+        });
+        tools.collect()
+    }
+
+    /// Every tool with its whole schema.
     pub fn mcp_tool_schemas(&self) -> Vec<Value> {
         self.entries
             .iter()

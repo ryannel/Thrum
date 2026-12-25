@@ -50,7 +50,7 @@ Two tools can open one scene from one checkout, each with its own settings and c
 A scene has no entities, rules, players or past, so tools that ask for them are refused with `not-in-a-scene` and the reason.
 A scene without `with_tick_duration` has no clock to step: its picture follows its settings alone.
 
-**What a frame cost** is [the report a game gives](sdk/agent.md#read-what-a-frame-cost), with the sections of a 3D frame:
+**What a frame cost** is [the report a game gives](sdk/why.md#read-what-a-frame-cost), with the sections of a 3D frame:
 GPU time by `systems`, what `culling` kept, `choices` with their reasons, and `memory` by owner. For the greatest pass, sort
 `gpu.passes` by `ns`; for the system that holds most, read the first of `memory.owners`. A number nobody has is missing with
 a `reason`, never zero. Give your own contribution `pass_owners` and `memory`, or its time and bytes count as unowned.
