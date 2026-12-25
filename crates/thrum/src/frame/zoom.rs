@@ -128,7 +128,7 @@ impl Zooms {
 
 impl ScreenInput {
     /// Whether the game reads the wheel where the player is now, to zoom or as a button.
-    #[cfg(any(test, target_arch = "wasm32"))]
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "ui")))]
     pub(crate) fn takes_wheel(&self) -> bool {
         const NOTCHES: [&str; 3] = [WHEEL, "Mouse::WHEEL_UP", "Mouse::WHEEL_DOWN"];
         let remap = self.remap.borrow();

@@ -96,6 +96,8 @@ fn check_or_launch(game: Game, options: LaunchOptions) -> Result {
         return game.checked_start().map(drop);
     }
     game.__require_rules_pass()?;
+    #[cfg(feature = "dev")]
+    options.try_shader_edits()?;
     launch_with_options(game, options)
 }
 
@@ -140,8 +142,6 @@ fn recorded(mut game: Game, options: &mut LaunchOptions) -> Result<crate::TestGa
 }
 
 fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
-    #[cfg(feature = "dev")]
-    options.try_shader_edits()?;
     let name = game.description.name.clone();
     #[cfg_attr(
         not(feature = "sound"),
@@ -495,8 +495,8 @@ struct LaunchOptions {
 impl LaunchOptions {
     /// Draw with the edits of the engine's shaders that the maker asked for, from the first picture on.
     #[cfg(feature = "dev")]
-    fn try_shader_edits(&mut self) -> Result {
-        let Some(file) = self.shader_edits.take() else {
+    fn try_shader_edits(&self) -> Result {
+        let Some(file) = &self.shader_edits else {
             return Ok(());
         };
         std::fs::read_to_string(file)
