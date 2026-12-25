@@ -201,8 +201,8 @@ impl Stage {
         self.host.capture_pixels().expect("picture")
     }
 
-    /// Draw a frame as a game does. What it kept from the last one it keeps for the next, and a
-    /// picture is made with that but leaves nothing kept itself.
+    /// Draw a frame as a game does. What it kept from the last one it keeps for the next. A
+    /// [picture](Self::picture) reads and leaves nothing kept.
     fn frame(&mut self) {
         self.frames += 1;
         let now = Duration::from_millis(16) * self.frames;
@@ -210,6 +210,18 @@ impl Stage {
         while self.host.pending_frames() > 0 {
             self.host.poll_completed().expect("frame");
         }
+    }
+
+    /// The next frame, as a player sees it.
+    fn shown(&mut self) -> Vec<u8> {
+        self.host.enable_submitted_capture(1).expect("tap");
+        self.frame();
+        let image = thrum_test_support::wait::until("the frame", Duration::from_secs(5), || {
+            self.host.poll_completed().expect("frame");
+            self.host.try_submitted_image().expect("image")
+        });
+        self.host.disable_submitted_capture();
+        image.rgba
     }
 }
 
@@ -333,7 +345,8 @@ fn the_ground_keeps_no_shade_from_where_it_lay_before() {
         lived.frame();
     }
     fresh.feed.stand(Some([0.0, -48.0]));
-    let old = changed(&lived.picture(eye, target), &fresh.picture(eye, target), 12);
+    fresh.look(eye, target);
+    let old = changed(&lived.shown(), &fresh.shown(), 12);
     assert!(old <= 40, "{old} pixels of 230,400 after a walk");
 }
 
@@ -356,7 +369,8 @@ fn a_walk_that_only_captures_saw_leaves_no_shade_behind() {
         lived.host.render_once().expect("capture");
     }
     fresh.feed.stand(Some([0.0, 30.0 - 0.5 * f32::from(STEPS)]));
-    let old = changed(&lived.picture(eye, target), &fresh.picture(eye, target), 12);
+    fresh.look(eye, target);
+    let old = changed(&lived.shown(), &fresh.shown(), 12);
     assert!(old <= 20, "{old} pixels of 230,400 after a walk");
 }
 
