@@ -337,7 +337,7 @@ fn a_thin_wall_casts_the_shadow_of_what_it_goes_round() -> Result<(), Box<dyn st
             let [x, y] = [at % 240, at / 240];
             // Beside the things themselves, whose insides are dark too.
             if y.abs_diff(67) > 8 && u32::from(pixel[1]) * 2 < ground {
-                dark[((x + 4) / 32).clamp(1, 5) - 1] += 1;
+                dark[(x.saturating_sub(39) / 32).min(4)] += 1;
             }
         }
     })?;

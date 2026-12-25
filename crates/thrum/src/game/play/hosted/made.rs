@@ -27,9 +27,9 @@ const ROOM: [u32; 2] = [436_906, 2_097_152];
 /// Corners that one mesh may have. A shape with more is drawn a step plainer, so that one coil does not take
 /// the room of everything else.
 const CORNERS: usize = 5_000;
-/// The same for a piece of a level, down to a step under what it asks. All of those are there at once, however
-/// far off.
-const CORNERS_IN_LEVEL: usize = 1_000;
+/// A piece of a level that has more a step plainer than it asks is drawn so. A step makes about three times as
+/// many, and all the pieces are there at once, however far off.
+const CORNERS_IN_LEVEL: usize = 300;
 /// Extractions until a mesh that had no room is tried again.
 const PATIENCE: u64 = 64;
 /// Pixels from the middle of the picture to its top, on a large screen.
@@ -97,6 +97,8 @@ struct Held {
     /// How many corners each mesh has that was ever built, and how wide each shape casts.
     corners: HashMap<(u128, Near), usize>,
     widths: HashMap<u128, f32>,
+    /// The mesh that was built last, which is most often the one to be drawn.
+    last: Option<((u128, Near), SyntheticMesh)>,
     /// The scene's entry, and counts of the extractions and of the times the level was laid.
     entry: Option<u64>,
     tick: u64,
@@ -135,11 +137,21 @@ impl Held {
 
     /// How many corners the mesh of a shape has, seen from so near.
     fn corners(&mut self, made: Made, near: Near) -> usize {
-        let count = || surface(made.0, near).vertices.len();
-        *self
-            .corners
-            .entry((made.0.id(), near))
-            .or_insert_with(count)
+        let key = (made.0.id(), near);
+        if let Some(corners) = self.corners.get(&key) {
+            return *corners;
+        }
+        let mesh = surface(made.0, near);
+        let corners = mesh.vertices.len();
+        self.corners.insert(key, corners);
+        self.last = Some((key, mesh));
+        corners
+    }
+
+    fn built(&mut self, made: Made, near: Near) -> SyntheticMesh {
+        let last = self.last.take();
+        let same = last.filter(|(key, _)| *key == (made.0.id(), near));
+        same.map_or_else(|| surface(made.0, near), |(_, mesh)| mesh)
     }
 
     /// Give up every mesh that is not in use, so that their room is in one piece.
@@ -216,6 +228,7 @@ impl Shelf {
                 short: usize::MAX,
                 corners: HashMap::new(),
                 widths: HashMap::new(),
+                last: None,
                 entry: None,
                 tick: 2,
                 laid: 1,
@@ -235,7 +248,7 @@ impl Shelf {
             held.eased = (0, [0; 2]);
             held.short = usize::MAX;
         }
-        if held.tick % PATIENCE == 0 {
+        if held.tick.is_multiple_of(PATIENCE) {
             held.short = usize::MAX;
         }
     }
@@ -299,13 +312,10 @@ impl Shelf {
 
     /// The finest that a shape is drawn at when it is seen from so near.
     fn light_enough(held: &mut Held, made: Made, Near(near): Near, by: For) -> u8 {
-        let near = if by == For::Level && held.corners(made, Near(near)) > CORNERS_IN_LEVEL {
-            near.saturating_sub(1).max(1)
-        } else {
-            near
-        };
-        let mut plainer = (2..=near).rev();
-        let light = plainer.find(|near| held.corners(made, Near(*near)) <= CORNERS);
+        let plainer = near.saturating_sub(1).max(1);
+        let spare = by == For::Level && held.corners(made, Near(plainer)) > CORNERS_IN_LEVEL;
+        let mut steps = (2..=if spare { plainer } else { near }).rev();
+        let light = steps.find(|near| held.corners(made, Near(*near)) <= CORNERS);
         light.unwrap_or(1)
     }
 
@@ -318,7 +328,7 @@ impl Shelf {
                 *place.insert(plainest.cast_width())
             }
         };
-        MeshRowGeometry::with_cast_width(surface(made.0, near), self.binding, width).ok()
+        MeshRowGeometry::with_cast_width(held.built(made, near), self.binding, width).ok()
     }
 
     fn put(&self, held: &mut Held, made: Made, near: Near, by: For) -> Result<u32, Short> {
@@ -356,7 +366,7 @@ impl Shelf {
         news.then(|| {
             format!(
                 "this scene shows more made shapes than there is room for, so they are drawn with fewer \
-                 sides, or as boxes. There is room for {PLACES} different ones at once, and for fewer that \
+                 sides, or as plain boxes and cylinders. There is room for {PLACES} different ones at once, and for fewer that \
                  are large and finely bent. Give one shape to many entities: another `.size(..)` or scale \
                  is still the same shape, and other numbers in `Model::lathe` or `.rounded` are not."
             )
