@@ -46,8 +46,9 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
   `tools/dev-features`, which turns on what the whole workspace does and has nothing to build. With its feature `lines`
   the features of `.config/long-tests.txt` are on too. `quick`, `gpu-tests` of named packages or cases and `./dev cargo`
   build that way, incrementally. `check` and `slow` build without `lines` and once more with it, not incrementally.
-  Tests, programs and lints share `[profile.dev]`. `scripts/dev_features.py` holds the package to the workspace. Cargo's
-  own setting for this, `resolver.feature-unification`, is unstable in 1.100.
+  Tests, programs and lints share `[profile.dev]`. `scripts/dev_features.py` holds the package to what the rest of
+  the workspace and the feature lines turn on, no less and no more. Cargo's own setting for this,
+  `resolver.feature-unification`, is unstable in 1.100.
 - **Three depths on the CPU.** `quick` lints and tests the changed packages, with the features of the lines on. What only
   a build without them holds is left to `check`. `check` takes the whole branch, lints the
   whole workspace, and adds the browser and Windows builds, doc tests, feature builds and suites. It also steps the

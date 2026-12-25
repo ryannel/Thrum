@@ -180,7 +180,7 @@ const SELDOM: [&str; 11] = [
 fn more() -> (&'static str, McpEntry) {
     tool(
         "more",
-        "Call a tool that this list leaves out. takes keeps, replays and compares recorded turns. minds says what 3D characters think and figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
+        "Call a tool left out of this list. takes keeps, replays and compares recorded turns. minds says what 3D people think, figure how they walk. frame_costs reads a picture's costs again. profile times every rule, watch_entity follows an entity, events drains their rows and unsubscribe ends them. network reads or worsens a match's link. inspect reports on a model's file. scenes lists engine scenes.",
         vec![
             ("tool", choice("Which tool.", &SELDOM), true),
             (
@@ -266,7 +266,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "slots",
                     text(
-                        "The folder for saves and settings. Default: the player's own in a window, else one under target.",
+                        "The folder for saves. Default: the player's own in a window, else one under target.",
                     ),
                     false,
                 ),
@@ -350,11 +350,7 @@ fn session_tools() -> Vec<(&'static str, McpEntry)> {
                     read("One resource or entity to read beside each picture."),
                     false,
                 ),
-                (
-                    "label",
-                    text("A name for this result, up to 128 bytes."),
-                    false,
-                ),
+                ("label", text("A name for this result."), false),
                 (
                     "pairs",
                     flag("Earlier pictures whole, or none. Default: the part that changed."),
@@ -457,7 +453,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "entities",
-            "List entities of a prefab or with a component. Each row names every component the entity has.",
+            "List entities of a prefab or with a component. Each row names all its components.",
             vec![
                 (
                     "group",
@@ -481,7 +477,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
                     texts("Components to read. Default: none."),
                     false,
                 ),
-                ("limit", whole("The most rows to return.", 0, None), true),
+                ("limit", whole("The most rows.", 0, None), true),
             ],
             &[
                 Need {
@@ -728,7 +724,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "value",
-                    anything("The new value, in the shape that `catalog` shows for the field."),
+                    anything("The new value, shaped as in `catalog`."),
                     false,
                 ),
             ],
