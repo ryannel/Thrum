@@ -79,8 +79,6 @@ pub(crate) struct Presentation {
     was_predicted: bool,
     #[cfg(feature = "play")]
     run: Option<Run>,
-    /// The time that went by before the next picture and is counted already.
-    passed: f32,
     /// How the screen shows a world that is all played ahead.
     pub(crate) whole: Whole,
 }
@@ -133,29 +131,17 @@ impl Presentation {
                 corrections: corrections + u64::from(corrected),
             });
         }
-        self.ease(0.0);
+        self.draw(0.0);
     }
 
     /// All of the world is played ahead from this tick on.
-    pub(in crate::game::multiplayer) fn play_whole(&mut self, tick: u64) {
+    pub(in crate::game::multiplayer) fn play_whole(&mut self, tick: u64, rate: u32) {
         self.update(None, false);
-        self.whole.start(tick);
+        self.whole.start(tick, rate);
     }
 
     /// A picture is drawn, `dt` seconds after the last.
     pub(crate) fn draw(&mut self, dt: f32) {
-        let passed = std::mem::take(&mut self.passed);
-        self.whole.draw((dt - passed).max(0.0));
-        self.ease(dt);
-    }
-
-    /// Time goes by in a test's match, where nobody need draw a picture and one takes no time.
-    pub(in crate::game::multiplayer) fn pass(&mut self, dt: f32) {
-        self.passed += dt;
-        self.whole.draw(dt);
-    }
-
-    fn ease(&mut self, dt: f32) {
         self.shown = if let Some((from, elapsed)) = &mut self.easing {
             const SECONDS: f32 = 0.075;
             *elapsed += dt;

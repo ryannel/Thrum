@@ -20,8 +20,8 @@ use crate::{
 };
 
 /// The shares of a tick's time that playing ahead may take: it starts below the first and stops above the second.
-const STARTS_BELOW: f64 = 0.15;
-const STOPS_ABOVE: f64 = 0.3;
+const STARTS_BELOW: f64 = 0.25;
+const STOPS_ABOVE: f64 = 0.5;
 /// How long the world must have cost too much before the client stops, in microseconds.
 const TOO_DEAR_FOR: u64 = 500_000;
 /// How long the client then waits before it plays ahead again. Each further stop doubles it, up to the second.

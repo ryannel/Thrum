@@ -71,6 +71,10 @@ impl Told {
         self.entries.clear();
     }
 
+    #[cfg_attr(
+        not(any(test, feature = "dev")),
+        expect(dead_code, reason = "only a maker is told")
+    )]
     pub(crate) const fn taken_back(&self) -> u64 {
         self.taken_back
     }

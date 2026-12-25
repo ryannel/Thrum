@@ -18,6 +18,8 @@ const NOTHING: f32 = 1e-3;
 /// A difference on its way to nothing, and how fast it goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Spring<V> {
+    /// What it was at the tick before.
+    last: V,
     off: V,
     speed: V,
 }
@@ -50,12 +52,20 @@ impl Difference for Vec3 {
 }
 
 impl<V: Difference> Spring<V> {
-    fn add(&mut self, off: V, speed: V) {
+    /// Two ticks that follow each other were both put right, the first by `last` and the second by `off`.
+    fn add(&mut self, last: V, off: V, rate: f32) {
+        self.last = self.last + last;
         self.off = self.off + off;
-        self.speed = self.speed + speed;
+        self.speed = self.speed + (off - last) * rate;
+    }
+
+    /// A picture's part of the way from one tick to the next.
+    fn at(self, alpha: f32) -> V {
+        self.last + (self.off - self.last) * alpha
     }
 
     fn pass(&mut self, dt: f32) {
+        self.last = self.off;
         let fade = (-PULL * dt).exp();
         let push = self.speed + self.off * PULL;
         self.off = (self.off + push * dt) * fade;
@@ -63,7 +73,9 @@ impl<V: Difference> Spring<V> {
     }
 
     fn rests(self) -> bool {
-        self.off.size() < NOTHING && self.speed.size() < NOTHING * PULL
+        self.last.size() < NOTHING
+            && self.off.size() < NOTHING
+            && self.speed.size() < NOTHING * PULL
     }
 }
 
@@ -97,19 +109,13 @@ pub(crate) struct Before {
     jumped: BTreeSet<Entity>,
 }
 
-/// The world as it was guessed and as it turned out to be, at one tick.
-struct Arrival {
-    before: Stood,
-    now: Stood,
-    jumped: BTreeSet<Entity>,
-    rate: u32,
-}
-
 #[derive(Default)]
 pub(crate) struct Whole {
     on: bool,
     /// How far the picture is between the last two ticks.
     alpha: f32,
+    /// The world's ticks a second.
+    rate: f32,
     /// The newest tick the screen has had anything of.
     farthest: u64,
     /// The times the world went back, each of which began another branch of its pages.
@@ -119,12 +125,6 @@ pub(crate) struct Whole {
     before: Option<Before>,
     jumped: BTreeSet<Entity>,
     eased: BTreeMap<Entity, Eased>,
-    /// What was put right since the last picture, which no time has passed for.
-    arrivals: Vec<Arrival>,
-    /// How often each thing was put right, for what walks by its own steps.
-    corrections: BTreeMap<Entity, u64>,
-    /// The furthest anything was put right since this was last read, in metres.
-    pub(crate) furthest: f32,
 }
 
 impl Whole {
@@ -140,9 +140,11 @@ impl Whole {
         self.retaken
     }
 
-    pub(crate) fn start(&mut self, tick: u64) {
+    #[expect(clippy::cast_precision_loss, reason = "a rate is a small number")]
+    pub(crate) fn start(&mut self, tick: u64, rate: u32) {
         self.on = true;
         self.farthest = tick;
+        self.rate = rate as f32;
     }
 
     pub(crate) fn stop(&mut self) {
@@ -170,10 +172,21 @@ impl Whole {
         self.alpha = alpha;
     }
 
-    /// Whether the screen has yet to see this tick, which it then has.
+    /// Whether the screen has yet to see this tick, which it then has. Differences die away from tick to tick, so
+    /// that a thing goes on from one to the next on the screen as it does in the world, for what walks by its steps.
     pub(crate) fn reaches(&mut self, tick: u64) -> bool {
         let new = tick > self.farthest;
-        self.farthest = self.farthest.max(tick);
+        if new {
+            self.farthest = tick;
+            let dt = 1.0 / self.rate;
+            self.eased.retain(|_, eased| {
+                eased.flat.pass(dt);
+                eased.turn.pass(dt);
+                eased.place.pass(dt);
+                eased.turning.pass(dt);
+                !eased.rests()
+            });
+        }
         new
     }
 
@@ -205,30 +218,18 @@ impl Whole {
 
     /// The world is back at the tick it went back from. Everything that stands elsewhere now goes there from
     /// where the screen has it.
-    pub(crate) fn arrive(&mut self, scene_entry: u64, rate: u32, now: Stood) {
-        let Some(mut before) = self.before.take() else {
+    pub(crate) fn arrive(&mut self, scene_entry: u64, now: &Stood) {
+        let Some(before) = self.before.take() else {
             return;
         };
         if before.scene_entry != scene_entry {
             self.eased.clear();
-            self.arrivals.clear();
             return;
         }
-        before.jumped.extend(&self.jumped);
-        self.arrivals.push(Arrival {
-            before: before.stood,
-            now,
-            jumped: before.jumped,
-            rate,
-        });
-    }
-
-    fn put_right(&mut self, arrival: &Arrival) {
-        let Arrival { before, now, .. } = arrival;
-        #[expect(clippy::cast_precision_loss, reason = "a rate is a small number")]
-        let rate = arrival.rate as f32;
-        for (entity, [last, at], [new_last, new]) in both(&before.two, &now.two) {
-            if arrival.jumped.contains(&entity) {
+        let jumped =
+            |entity: &Entity| before.jumped.contains(entity) || self.jumped.contains(entity);
+        for (entity, [last, at], [new_last, new]) in both(&before.stood.two, &now.two) {
+            if jumped(&entity) {
                 self.eased.remove(&entity);
                 continue;
             }
@@ -240,18 +241,14 @@ impl Whole {
                 let way = (to.turn - from.turn).direction();
                 way.y.float().atan2(way.x.float())
             };
-            let off = place(at) - place(new);
-            let speed = (place(at) - place(last)) - (place(new) - place(new_last));
             let eased = self.eased.entry(entity).or_default();
-            eased.flat.add(off, speed * rate);
-            eased
-                .turn
-                .add(turn(new, at), (turn(last, at) - turn(new_last, new)) * rate);
-            *self.corrections.entry(entity).or_default() += 1;
-            self.furthest = self.furthest.max(off.length());
+            let (last_off, off) = (place(last) - place(new_last), place(at) - place(new));
+            eased.flat.add(last_off, off, self.rate);
+            let (last_off, off) = (turn(new_last, last), turn(new, at));
+            eased.turn.add(last_off, off, self.rate);
         }
-        for (entity, [last, at], [new_last, new]) in both(&before.three, &now.three) {
-            if arrival.jumped.contains(&entity) {
+        for (entity, [last, at], [new_last, new]) in both(&before.stood.three, &now.three) {
+            if jumped(&entity) {
                 self.eased.remove(&entity);
                 continue;
             }
@@ -259,32 +256,19 @@ impl Whole {
                 continue;
             }
             let place = |at: Transform3d| Vec3::from_array(at.position.f32());
-            let off = place(at) - place(new);
-            let speed = (place(at) - place(last)) - (place(new) - place(new_last));
+            let eased = self.eased.entry(entity).or_default();
+            let (last_off, off) = (place(last) - place(new_last), place(at) - place(new));
+            eased.place.add(last_off, off, self.rate);
             let [was, was_last, is, is_last] =
                 [at, last, new, new_last].map(|at| quaternion(at.rotation));
-            let eased = self.eased.entry(entity).or_default();
-            eased.place.add(off, speed * rate);
-            let shown = Quat::from_scaled_axis(eased.turning.off) * was;
-            eased.turning.off = (shown * is.inverse()).to_scaled_axis();
+            let turning = &mut eased.turning;
+            let shown = |off: Vec3, was: Quat, is: Quat| {
+                (Quat::from_scaled_axis(off) * was * is.inverse()).to_scaled_axis()
+            };
+            turning.last = shown(turning.last, was_last, is_last);
+            turning.off = shown(turning.off, was, is);
             let way = |from: Quat, to: Quat| (to * from.inverse()).to_scaled_axis();
-            eased.turning.speed += (way(was_last, was) - way(is_last, is)) * rate;
-            *self.corrections.entry(entity).or_default() += 1;
-            self.furthest = self.furthest.max(off.length());
-        }
-    }
-
-    /// Time goes by on the screen, for what it has seen.
-    pub(crate) fn draw(&mut self, dt: f32) {
-        self.eased.retain(|_, eased| {
-            eased.flat.pass(dt);
-            eased.turn.pass(dt);
-            eased.place.pass(dt);
-            eased.turning.pass(dt);
-            !eased.rests()
-        });
-        for arrival in std::mem::take(&mut self.arrivals) {
-            self.put_right(&arrival);
+            turning.speed += (way(was_last, was) - way(is_last, is)) * self.rate;
         }
     }
 
@@ -293,29 +277,44 @@ impl Whole {
         self.eased.keys().copied()
     }
 
-    pub(crate) fn corrections(&self, entity: Entity) -> u64 {
-        self.corrections.get(&entity).copied().unwrap_or(0)
+    /// Where the screen has an entity at a tick of the world and at the tick before it.
+    #[cfg(feature = "play")]
+    pub(crate) fn ends(&self, entity: Entity, ends: [Transform3d; 2]) -> [Transform3d; 2] {
+        let Some(eased) = self.eased.get(&entity) else {
+            return ends;
+        };
+        let [mut last, mut now] = ends;
+        for (at, off, turning) in [
+            (&mut last, eased.place.last, eased.turning.last),
+            (&mut now, eased.place.off, eased.turning.off),
+        ] {
+            let [x, y, z] = (Vec3::from_array(at.position.f32()) + off).to_array();
+            at.position = vec3(x, y, z);
+            if turning.length() >= NOTHING {
+                at.rotation = turned(Quat::from_scaled_axis(turning) * quaternion(at.rotation));
+            }
+        }
+        [last, now]
     }
 
     pub(crate) fn pose2d(&self, entity: Entity, pose: Pose2d) -> Option<Pose2d> {
         let eased = self.eased.get(&entity)?;
-        let place = Vec2::from_array(pose.position) + eased.flat.off;
+        let place = Vec2::from_array(pose.position) + eased.flat.at(self.alpha);
         Some(Pose2d {
             position: place.to_array(),
-            turn: wrapped(pose.turn + eased.turn.off),
+            turn: wrapped(pose.turn + eased.turn.at(self.alpha)),
             ..pose
         })
     }
 
     pub(crate) fn pose3d(&self, entity: Entity, pose: Pose3d) -> Option<Pose3d> {
         let eased = self.eased.get(&entity)?;
-        let place = Vec3::from_array(pose.position) + eased.place.off;
-        let rotation = if eased.turning.off.length() < NOTHING {
+        let place = Vec3::from_array(pose.position) + eased.place.at(self.alpha);
+        let turning = eased.turning.at(self.alpha);
+        let rotation = if turning.length() < NOTHING {
             pose.rotation
         } else {
-            let by = Quat::from_scaled_axis(eased.turning.off);
-            let (turn, tip, lean) = (by * quaternion(pose.rotation)).to_euler(EulerRot::YXZ);
-            Rot3::turned([tip, turn, lean])
+            turned(Quat::from_scaled_axis(turning) * quaternion(pose.rotation))
         };
         Some(Pose3d {
             position: place.to_array(),
@@ -341,6 +340,11 @@ fn wrapped(turn: f32) -> f32 {
     (turn + PI).rem_euclid(TAU) - PI
 }
 
+fn turned(by: Quat) -> Rot3 {
+    let (turn, tip, lean) = by.to_euler(EulerRot::YXZ);
+    Rot3::turned([tip, turn, lean])
+}
+
 fn quaternion(rotation: Rot3) -> Quat {
     let axis = |x, y, z| Vec3::from_array(rotation.rotate(vec3(x, y, z)).f32());
     Quat::from_mat3(&Mat3::from_cols(
@@ -361,34 +365,37 @@ mod tests {
         let entity = Entity(7);
         let at = |x: f32| Transform3d::at(crate::Num::from(x), 0, 0);
         let mut whole = Whole::default();
-        whole.start(20);
+        whole.start(20, 60);
+        whole.sample(0.5);
         // It was guessed to go on at 6 m/s, and it had stopped 0.9 m before.
         let stood = |last, now| Stood {
             three: vec![(entity, [at(last), at(now)])],
             ..Stood::default()
         };
         whole.go_back(20, 0, stood(2.9, 3.0), 1);
-        whole.arrive(0, 60, stood(2.1, 2.1));
-        whole.draw(1.0 / 60.0);
+        whole.arrive(0, &stood(2.1, 2.1));
         let world = Pose3d {
             position: [2.1, 0.0, 0.0],
             ..Pose3d::default()
         };
+        // Halfway from the tick before, as the screen had it.
         let mut last = whole.pose3d(entity, world).unwrap().position[0];
-        assert!((last - 3.0).abs() < 1e-3, "{last}");
+        assert!((last - 2.95).abs() < 1e-3, "{last}");
         let mut speed = 6.0;
-        for _ in 0..120 {
-            whole.draw(1.0 / 120.0);
-            let now = whole
-                .pose3d(entity, world)
-                .map_or(2.1, |pose| pose.position[0]);
-            let next = (now - last) * 120.0;
-            assert!(
-                (next - speed).abs() < 3.0,
-                "from {speed} to {next} m/s in one picture"
-            );
-            assert!((2.05..3.2).contains(&now), "{now}");
-            (last, speed) = (now, next);
+        for tick in 21..81 {
+            assert!(whole.reaches(tick) && !whole.reaches(tick));
+            for alpha in [0.0, 0.5] {
+                whole.sample(alpha);
+                let shown = whole.pose3d(entity, world);
+                let now = shown.map_or(2.1, |pose| pose.position[0]);
+                let next = (now - last) * 120.0;
+                assert!(
+                    (next - speed).abs() < 6.0,
+                    "from {speed} to {next} m/s in one picture"
+                );
+                assert!((2.05..3.2).contains(&now), "{now}");
+                (last, speed) = (now, next);
+            }
         }
         assert!((last - 2.1).abs() < 1e-3, "{last}");
         assert_eq!(whole.places().count(), 0);

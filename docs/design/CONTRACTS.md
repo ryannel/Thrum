@@ -353,7 +353,7 @@ One tick, in the order it happens:
   is closed as `UnableToKeepUp`. If the host's own step fails, the match ends.
 - **A client plays ahead what it can afford** (`session/client/ahead.rs`). A world that can take its last ticks back is
   stepped whole on the player's own input and on what the others were last known to do, while mending a wrong guess
-  takes a small share of a tick's time. In a dearer one only the player's controller is run ahead
+  takes no more than half of a tick's time. In a dearer one only the player's controller is run ahead
   (`session/prediction.rs`), from a snapshot of everything its step reads. When a confirmed set disagrees in any bit,
   the session goes back to the confirmed state and replays up to 64 ticks. What was guessed may not write a save or
   enter another scene.

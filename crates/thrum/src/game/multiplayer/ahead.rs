@@ -26,14 +26,20 @@ use web_time::Instant;
 
 /// The last ticks whose cost is kept. Their middle one speaks for all, so that a stall of the machine does not.
 const COSTS: usize = 32;
+/// What a tick in a row of ticks costs of one by itself, before any row has been stepped: the caches are warm by
+/// then, and the machine has woken.
+const IN_A_ROW: f64 = 0.5;
 
-/// What a tick of this world costs here.
+/// What a tick of this world costs here, where it is one of the row of ticks that a wrong guess takes back.
 pub(super) enum Cost {
     /// By the machine's clock.
     Measured {
-        last: VecDeque<Duration>,
-        /// Time spent going back, which the next tick pays for.
-        owed: Duration,
+        /// Of ticks stepped one at a time, each a sixtieth of a second after the last.
+        alone: VecDeque<Duration>,
+        /// Of the ticks of each row that was stepped again.
+        again: VecDeque<Duration>,
+        /// Such a row so far, with the time it took to go back.
+        row: Option<(Duration, u32)>,
     },
     /// A test's own word, in microseconds.
     Said(f64),
@@ -42,10 +48,27 @@ pub(super) enum Cost {
 impl Default for Cost {
     fn default() -> Self {
         Self::Measured {
-            last: VecDeque::new(),
-            owed: Duration::ZERO,
+            alone: VecDeque::new(),
+            again: VecDeque::new(),
+            row: None,
         }
     }
+}
+
+fn push(costs: &mut VecDeque<Duration>, cost: Duration) {
+    if costs.len() == COSTS {
+        costs.pop_front();
+    }
+    costs.push_back(cost);
+}
+
+/// The middle one of these, in microseconds.
+fn middle(costs: &VecDeque<Duration>) -> f64 {
+    let mut costs: Vec<_> = costs.iter().copied().collect();
+    costs.sort_unstable();
+    costs
+        .get(costs.len() / 2)
+        .map_or(0.0, |cost| cost.as_secs_f64() * 1e6)
 }
 
 impl Cost {
@@ -57,27 +80,35 @@ impl Cost {
     pub(super) fn micros(&self) -> f64 {
         match self {
             Self::Said(micros) => *micros,
-            Self::Measured { last, .. } => {
-                let mut last: Vec<_> = last.iter().copied().collect();
-                last.sort_unstable();
-                last.get(last.len() / 2)
-                    .map_or(0.0, |cost| cost.as_secs_f64() * 1e6)
+            Self::Measured { alone, again, .. } => {
+                if again.is_empty() {
+                    middle(alone) * IN_A_ROW
+                } else {
+                    middle(again)
+                }
             }
         }
     }
 
-    fn stepped(&mut self, took: Duration) {
-        if let Self::Measured { last, owed } = self {
-            if last.len() == COSTS {
-                last.pop_front();
-            }
-            last.push_back(took + std::mem::take(owed));
+    /// A tick was stepped, and it is one of a row that is stepped `again` or not.
+    fn stepped(&mut self, took: Duration, now_there: bool) {
+        let Self::Measured { alone, again, row } = self else {
+            return;
+        };
+        let Some((time, ticks)) = row else {
+            return push(alone, took);
+        };
+        *time += took;
+        *ticks += 1;
+        if now_there {
+            push(again, *time / *ticks);
+            *row = None;
         }
     }
 
     fn went_back(&mut self, took: Duration) {
-        if let Self::Measured { owed, .. } = self {
-            *owed += took;
+        if let Self::Measured { row, .. } = self {
+            row.get_or_insert((Duration::ZERO, 0)).0 += took;
         }
     }
 }
@@ -104,6 +135,10 @@ pub(super) struct Guesses {
 
 impl Guesses {
     /// What this guest plays ahead of its host, and why no more.
+    #[cfg_attr(
+        not(feature = "dev"),
+        expect(dead_code, reason = "only a maker is told")
+    )]
     pub(super) fn explain(&self, ahead: PlayedAhead, alone: bool) -> String {
         let ms = |micros: f64| format!("{:.2} ms", micros / 1e3);
         let ticks = ahead.ticks + 1;
@@ -150,7 +185,9 @@ impl MatchWorld {
     pub(super) fn timed(&mut self, step: impl FnOnce(&mut Self) -> Result) -> Result {
         let started = Instant::now();
         let stepped = step(self);
-        self.guesses.cost.stepped(started.elapsed());
+        let took = started.elapsed();
+        let there = self.game.screen.prediction.whole.waits_for().is_none();
+        self.guesses.cost.stepped(took, there);
         stepped
     }
 
@@ -164,7 +201,8 @@ impl MatchWorld {
     pub(super) fn guess_once(&mut self, frames: &[InputFrame<Sample>; SLOTS]) -> Result {
         if !self.game.screen.prediction.whole.on() {
             let screen = &mut self.game.screen;
-            screen.prediction.play_whole(self.game.runtime.tick());
+            let rate = self.game.authority.program.rate();
+            screen.prediction.play_whole(self.game.runtime.tick(), rate);
             screen.predicted_events.early = true;
         }
         let input = TickInputs {
@@ -198,10 +236,14 @@ impl MatchWorld {
     }
 
     /// Count the oldest guess as the match's own tick. Not when something waits to read the world as it stood then:
-    /// a save the game keeps by itself, a recording or a tool.
+    /// a save the game keeps by itself, a recording, or a tool that is told of every tick.
     pub(super) fn keep_guess(&mut self, tick: u64) -> bool {
         #[cfg(feature = "dev")]
-        if self.game.dev_link.is_some() {
+        self.game.__dev_pump();
+        #[cfg(feature = "dev")]
+        if let Some(link) = &self.game.dev_link
+            && !(link.watches.is_empty() && link.profiles.is_empty())
+        {
             return false;
         }
         if self.game.storage.keeps_progress() || self.game.recording.is_some() {
@@ -366,8 +408,7 @@ impl TestGame {
                     three: paired(&last.1, &now.1),
                 };
                 let entry = self.authority.state.scene_entry;
-                let rate = self.authority.program.rate();
-                self.screen.prediction.whole.arrive(entry, rate, now);
+                self.screen.prediction.whole.arrive(entry, &now);
             }
         }
         if self.screen.prediction.whole.reaches(tick) {

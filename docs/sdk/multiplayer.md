@@ -162,10 +162,10 @@ On the host, alone and in a rule, `confirmed()` reads what `read()` and the valu
 ### A crowd is too much to play ahead
 
 To mend a wrong guess, a machine steps the last ticks again, some ten of them at 100 ms there and back. A small world
-has time for that many times over: a yard with two cars takes 0.04 ms a tick on a Mac, and one with sixteen cars, their
-balls and their boxes 0.14 ms. A crowd of thousands has not. So each guest's machine measures what a tick costs it, and
-plays the whole world ahead only while mending takes a small part of a tick's time. When it takes more for half a
-second, only the player's own character runs ahead, by its control function alone. The crowd and the other players are
+has time for that many times over: a yard with two cars takes 0.1 ms a tick on a busy Mac, and one with sixteen cars,
+their balls and their boxes 0.3 ms. A crowd of thousands has not. So each guest's machine measures what a tick costs it,
+and plays the whole world ahead only while mending takes no more than half of a tick's time. When it takes more for half
+a second, only the player's own character runs ahead, by its control function alone. The crowd and the other players are
 then shown at a tick the host has confirmed. You choose nothing. Making a tick cheaper is what gets a large world back.
 
 A control function can be run alone when it reads its own character, its player's actions, events, resources and the
@@ -179,7 +179,7 @@ reason, and the [`network` tool](agent.md#the-tools) has the same under `ahead`:
 
 ```text
 Only this player's character is played ahead of the host: a tick of the whole world costs 1.90 ms here, and a wrong
-guess would cost 19.00 ms for its 10 ticks, where 2.50 ms are allowed.
+guess would cost 19.00 ms for its 10 ticks, where 4.17 ms are allowed.
 ```
 
 ## Seats and players

@@ -445,14 +445,16 @@ impl<'a> Standing<'a> {
     ) -> Option<crate::game::multiplayer::prediction::presentation::Run> {
         let whole = &self.prediction.whole;
         if whole.on() {
+            // It is walked as the screen has it, and what was put right is a longer or a shorter way to go.
             let ends = self.ends::<Transform3d>(handle, entity);
+            let [from, to] = whole.ends(entity, [ends.from, ends.now]);
             return Some(crate::game::multiplayer::prediction::presentation::Run {
                 tick: self.tick(),
-                from: ends.from,
-                to: ends.now,
+                from,
+                to,
                 alpha,
                 cut: self.cut(entity),
-                corrections: whole.corrections(entity),
+                corrections: 0,
             });
         }
         let (own, run) = self.prediction.run()?;

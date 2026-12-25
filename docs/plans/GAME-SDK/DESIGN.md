@@ -265,16 +265,20 @@ schedule and its access, action maps, content, prefabs, scenes and save layouts.
 join.
 
 **A small world is played ahead whole.** `multiplayer/ahead.rs` measures what a tick costs this machine and hands it to
-SESSION, which [decides](../SESSION/DESIGN.md#the-world-played-ahead). A guess is an ordinary tick of the running game,
-and the history that rewinds a solo game takes it back, so nothing has to be declared, copied or kept apart. What must
-not be guessed waits: another scene, a save, and an answer to the machine's own tools.
+SESSION, which [decides](../SESSION/DESIGN.md#the-world-played-ahead). It times the rows of ticks that are stepped
+again. A tick by itself costs two to five times as much, because the caches are cold, and taking that for the price kept
+a yard of two cars from being played ahead at all on a busy Mac. Before there has been a row, half of a lone tick stands
+for it. A guess is an ordinary tick of the running game, and the history that rewinds a solo game takes it back, so
+nothing has to be declared, copied or kept apart. What must not be guessed waits: another scene, a save, and an answer
+to the machine's own tools.
 
 **What a wrong guess looks like** is `multiplayer/prediction/`:
 
 - **Where things are** (`whole.rs`). The world is right at once. What the player sees keeps its place and its speed, and
   its difference from the world dies away as a critically damped spring does, to a twentieth in a third of a second.
   Easing the place alone was tried, and a car that braked jerked. A thing that a rule put elsewhere at once is not
-  eased.
+  eased. The difference is kept for the last two ticks and dies away from tick to tick, not from picture to picture, so
+  that a figure walks the way the screen shows and its feet stay where they stand.
 - **What happened** (`told.rs`). An event is told to the screen once, known by its kind and by the entities and players
   in it, and not by its numbers, within an eighth of a second. So a bounce that comes a tick later than guessed is the
   same bounce. One that never came has been heard, which is why `Events::confirmed` and `Res::confirmed` give a frame
