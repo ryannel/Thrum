@@ -134,7 +134,13 @@ fn recorded(mut game: Game, options: &mut LaunchOptions) -> Result<crate::TestGa
         return game.carry(crate::Recording::read(turn)?);
     }
     match options.replay.clone() {
-        Some(replay) => game.open_recording(crate::Recording::read(replay)?),
+        Some(replay) => {
+            let run = crate::Recording::read(replay)?;
+            if let Some(doubt) = game.doubt(&run)? {
+                crate::notice::say(&doubt);
+            }
+            game.open_recording(run)
+        }
         None => game.test(),
     }
 }
@@ -166,7 +172,9 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
     // Only a window is the player's own game. A picture, a capture or an agent's run leaves the
     // player's saves, settings and controls alone, and keeps nothing unless it is given a folder.
     let folder = options.slots.clone().or_else(|| {
-        let home = std::env::home_dir().filter(|_| !options.is_offscreen())?;
+        // Nor does a play that is shown again change them.
+        let own = !options.is_offscreen() && options.replay.is_none();
+        let home = std::env::home_dir().filter(|_| own)?;
         Some(home.join("Library/Application Support/Thrum").join(package))
     });
     let choices = folder.clone();

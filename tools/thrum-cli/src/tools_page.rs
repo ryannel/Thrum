@@ -1,8 +1,10 @@
 //! Loopback tools page and routing between browser clients and the launched game.
 
 mod broker;
+mod keep;
 mod polls;
 pub(crate) use broker::MAX_REQUESTS;
+use keep::Keeper;
 
 use crate::fs::{self, Run as _};
 use std::{
@@ -31,6 +33,7 @@ use broker::Broker;
 
 const PAGE: &str = include_str!("../support/tools.html");
 const SCRIPT: &str = include_str!("../support/tools.js");
+const TIME: &str = include_str!("../support/time.js");
 const STYLE: &str = include_str!("../support/tools.css");
 const TICK: Duration = Duration::from_millis(12);
 const MARKER: &str = "target/.thrum-tools";
@@ -264,7 +267,8 @@ impl Server {
                 let bridge = server.bridge.clone();
                 let stop = Arc::clone(&server.stop);
                 let stage = Stage::new(game, &browser.vars);
-                move || serve(&http, socket, &bridge, &stop, stage)
+                let keeper = Keeper::new(game, &server.address, browser);
+                move || serve(&http, socket, &bridge, &stop, stage, &keeper)
             })?);
         if named {
             fs::create_dir_all(game.join("target"))?;
@@ -488,18 +492,30 @@ fn serve(
     bridge: &Bridge,
     stop: &AtomicBool,
     mut stage: Stage,
+    keeper: &Keeper,
 ) -> io::Result<()> {
     let mut pending = polls::Pending::default();
     while !stop.load(Ordering::Relaxed) {
-        {
+        let keep = {
             let mut broker = bridge.0.lock().expect("tools broker");
             broker.expire();
             broker.expire_game();
+            std::mem::take(&mut broker.keep)
+        };
+        if keep {
+            keeper.by_key();
         }
         pending.respond(bridge);
         match http.accept() {
             Ok((socket, _)) => {
-                drop(respond(socket, address, bridge, &mut pending, &mut stage));
+                drop(respond(
+                    socket,
+                    address,
+                    bridge,
+                    &mut pending,
+                    &mut stage,
+                    keeper,
+                ));
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => pending.wait(bridge),
             Err(error) => return Err(error),
@@ -514,6 +530,7 @@ fn respond(
     bridge: &Bridge,
     pending: &mut polls::Pending,
     stage: &mut Stage,
+    keeper: &Keeper,
 ) -> io::Result<()> {
     socket.set_nonblocking(false)?;
     socket.set_read_timeout(Some(Duration::from_secs(1)))?;
@@ -568,6 +585,12 @@ fn respond(
         stage.ask(serde_json::from_slice(&payload)?);
         return reply(&mut socket, "200 OK", "application/json", "{}");
     }
+    if (&*method, &*path) == ("POST", "/review/keep") && local && length <= 1024 {
+        let mut payload = vec![0; length];
+        reader.read_exact(&mut payload)?;
+        keeper.for_the_page(socket, &serde_json::from_slice(&payload)?);
+        return Ok(());
+    }
     if method == "GET"
         && let Some((mime, body)) = stage
             .get(&path)
@@ -578,6 +601,7 @@ fn respond(
     let (mime, body) = match (&*method, &*path) {
         ("GET", "/") => ("text/html; charset=utf-8", PAGE),
         ("GET", "/tools.js") => ("text/javascript", SCRIPT),
+        ("GET", "/time.js") => ("text/javascript", TIME),
         ("GET", "/tools.css") => ("text/css", STYLE),
         ("GET", "/health") if bridge.0.lock().expect("tools broker").ready() => {
             ("text/plain", HEALTH)

@@ -572,6 +572,7 @@ impl Source {
         let Some(link) = &mut game.dev_link else {
             return Vec::new();
         };
+        link.pointing.forget_words();
         let mut marks = std::mem::take(&mut link.pointing.marks);
         let mut things = Vec::new();
         for mark in &mut marks {

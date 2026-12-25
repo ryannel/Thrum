@@ -26,7 +26,7 @@ mod beside;
 mod brief;
 mod experiment;
 use experiment::small;
-pub(crate) use experiment::{motion, retain};
+pub(crate) use experiment::{moment, motion, retain};
 pub(crate) mod schemas;
 pub(super) mod trace;
 pub(crate) use beside::Stage;
@@ -345,6 +345,14 @@ impl<'a> Session<'a> {
         }
         arguments::settle(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
+        let game = matches!(
+            self.running,
+            Some(Connection::Owned(_) | Connection::Attached { .. })
+        );
+        if game && name == "takes" && arguments["operation"] == "keep" {
+            // The game that this session has, and not the one a person plays in the same folder.
+            return self.keep_moment(&moment::Moment::of(&arguments));
+        }
         match tool.run {
             McpRun::Builtin => self.call_sides(name, arguments),
             McpRun::Module(handler) => {
@@ -542,6 +550,8 @@ impl<'a> Session<'a> {
             ("time", "step") => "step",
             ("time", "mark") => "mark",
             ("time", "rewind") => "rewind",
+            ("time", "go") => "go",
+            ("time", "take_over") => "take_over",
             ("profile", "start") => "watch_profile",
             ("profile", "stop") | ("unsubscribe", _) => "stop",
             ("edit", "component") => "set_component",
@@ -1203,7 +1213,10 @@ impl<'a> Session<'a> {
             .filter(|socket: &std::net::SocketAddr| socket.ip().is_loopback())
             .ok_or("tools_url must be a loopback http:// address")?;
         self.generation += 1;
-        let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
+        // One process can have several: a person's key, the page's button and an agent.
+        static JOINED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let nth = JOINED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let client = format!("mcp-attach-{}-{nth}", std::process::id());
         self.running = Some(Connection::Attached { socket, client });
         match self.first_status(timeout) {
             Ok(status) => {

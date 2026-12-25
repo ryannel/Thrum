@@ -58,6 +58,7 @@ mod pixel;
 mod prepare;
 pub(in crate::game) mod props;
 pub(super) mod scene_state;
+mod sent;
 mod shapes;
 mod solids;
 #[cfg(feature = "dev")]
@@ -89,6 +90,8 @@ mod extraction;
 mod frame_costs;
 #[cfg(feature = "ui")]
 pub(in crate::game) mod interface;
+#[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+mod moments;
 #[cfg(feature = "dev")]
 mod pictures;
 #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -96,6 +99,8 @@ mod reload;
 mod shader_inputs;
 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
 pub(super) mod shaders;
+#[cfg(feature = "dev")]
+mod tools_keys;
 use extraction::Retained;
 
 #[cfg(all(feature = "ui", target_os = "macos"))]
@@ -154,7 +159,7 @@ pub(super) struct Hosted {
     settings_count: usize,
     seen_reload_generation: u64,
     #[cfg(feature = "dev")]
-    tools_key: Option<(Key, bool)>,
+    tools_keys: tools_keys::Keys,
     #[cfg(feature = "dev")]
     dev_frames: Option<Arc<DevFrames>>,
     #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -219,6 +224,8 @@ pub(super) enum DeviceEvent {
     Rewind(usize),
     #[cfg(all(feature = "dev", target_os = "macos"))]
     OpenTools,
+    #[cfg(feature = "dev")]
+    KeepMoment,
 }
 
 impl Hosted {
@@ -313,12 +320,7 @@ impl Hosted {
                 || game.frames.iter().flatten().any(|frame| frame.uses_ui)
                 || game.has_touch_bindings(),
             #[cfg(feature = "dev")]
-            tools_key: game
-                .dev_link
-                .is_some()
-                .then_some(game.dev_key)
-                .flatten()
-                .map(|key| (key, false)),
+            tools_keys: tools_keys::Keys::of(&game),
             #[cfg(all(feature = "dev", target_os = "macos"))]
             dev_front: None,
             #[cfg(all(feature = "dev", target_arch = "wasm32"))]
@@ -394,52 +396,6 @@ impl Hosted {
     #[cfg(all(feature = "dev", target_arch = "wasm32"))]
     pub(super) fn tools_url(&mut self, url: Option<String>) {
         self.tools_url = url;
-    }
-
-    #[cfg(feature = "dev")]
-    pub(super) fn is_tools_key(&self, code: thrum_app::KeyCode) -> bool {
-        self.tools_key
-            .is_some_and(|(binding, _)| key(code) == Some(binding))
-    }
-
-    #[cfg(feature = "dev")]
-    fn tools_key(&mut self, code: thrum_app::KeyCode, pressed: bool) -> bool {
-        key(code).is_some_and(|key| self.tools_press(key, pressed))
-    }
-
-    #[cfg(feature = "dev")]
-    pub(super) fn tools_pointer(&mut self, button: usize, pressed: bool) -> bool {
-        mouse_key(button).is_some_and(|key| self.tools_press(key, pressed))
-    }
-
-    #[cfg(feature = "dev")]
-    fn tools_press(&mut self, key: Key, pressed: bool) -> bool {
-        let Some((binding, held)) = &mut self.tools_key else {
-            return false;
-        };
-        if key != *binding {
-            return false;
-        }
-        let opens = pressed && !*held;
-        *held = pressed;
-        if opens {
-            #[cfg(target_os = "macos")]
-            self.input
-                .lock()
-                .expect("platform input")
-                .push(DeviceEvent::OpenTools);
-            #[cfg(target_arch = "wasm32")]
-            if let Some(window) = web_sys::window()
-                && let Some(url) = &self.tools_url
-            {
-                drop(window.open_with_url_and_target_and_features(
-                    url,
-                    "_blank",
-                    "popup,noopener,width=760,height=760",
-                ));
-            }
-        }
-        true
     }
 
     pub(super) fn report_entries(&mut self, entry: super::scene_entry::Report) {
@@ -665,9 +621,7 @@ impl Game for Hosted {
 
     fn focus_lost(&mut self) -> Result<(), GameError> {
         #[cfg(feature = "dev")]
-        if let Some((_, held)) = &mut self.tools_key {
-            *held = false;
-        }
+        self.tools_keys.let_go();
         self.input
             .lock()
             .expect("platform input")
@@ -832,9 +786,7 @@ impl Game for Hosted {
                     self.tools_pointer(usize::from(*button), false)
                 }
                 Event::Interrupted => {
-                    if let Some((_, held)) = &mut self.tools_key {
-                        *held = false;
-                    }
+                    self.tools_keys.let_go();
                     false
                 }
                 _ => false,
@@ -886,6 +838,8 @@ impl Game for Hosted {
     fn apply(host: &mut FrameHost<World, Source>, edits: ScreenEdits) -> Result<(), GameError> {
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
         content::apply(host);
+        #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+        moments::apply(host);
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
         shaders::apply(host);
         #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -1067,7 +1021,8 @@ fn wants_pointer(game: &TestGame) -> bool {
     if game.points() {
         return false;
     }
-    game.wants_pointer()
+    // Whoever watches a play that was sent has nothing to aim yet.
+    !game.watches && game.wants_pointer()
 }
 
 fn rejected(error: impl std::fmt::Display) -> GameError {
@@ -1098,7 +1053,7 @@ impl TestGame {
         if self.carry_waits() {
             return true;
         }
-        self.frozen_trace() || self.authority.state.paused()
+        self.frozen_trace() || self.watched_to_the_end() || self.authority.state.paused()
     }
 }
 
@@ -1463,6 +1418,9 @@ impl FrameWorld for World {
             if pick::takes(game, &event) {
                 continue;
             }
+            if sent::takes(game, &event)? {
+                continue;
+            }
             let input = &mut game.screen.input;
             match event {
                 DeviceEvent::Key(key, pressed) => {
@@ -1578,6 +1536,8 @@ impl FrameWorld for World {
                 }
                 #[cfg(all(feature = "dev", target_os = "macos"))]
                 DeviceEvent::OpenTools => game.dev_open_tools(),
+                #[cfg(feature = "dev")]
+                DeviceEvent::KeepMoment => game.dev_keep_moment(),
                 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
                 DeviceEvent::Rewind(ticks) => {
                     #[cfg(feature = "multiplayer")]
@@ -1727,6 +1687,10 @@ impl FrameWorld for World {
             }
             completed = report.completed;
             queued = report.queued;
+            if game.watched_to_the_end() {
+                self.clock.pause();
+                crate::notice::say(sent::ENDS);
+            }
         } else if !game.replay_finished
             && !self.host_paused
             && !tool_steps

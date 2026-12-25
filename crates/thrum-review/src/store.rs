@@ -319,6 +319,16 @@ impl TakeStore {
         rooted(validate_recording_bytes(&self.root, recording)?, start)
     }
 
+    /// Read a recording from a file outside the store, such as one that somebody sent.
+    ///
+    /// # Errors
+    /// Returns [`ReviewError::InvalidRecording`] if the file is missing or is no recording.
+    pub fn read_recording(path: &Path) -> Result<Recording, ReviewError> {
+        Recording::read(path).map_err(|err| ReviewError::InvalidRecording {
+            message: err.to_string(),
+        })
+    }
+
     /// Write [`Self::replay_recording`] to `path`, for a replay that reads a file, and return it.
     ///
     /// # Errors

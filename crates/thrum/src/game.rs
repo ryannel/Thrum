@@ -223,6 +223,9 @@ impl Game {
     ///
     /// The default is F1. Choose `None` to leave the page accessible only through the tool.
     ///
+    /// F2, or F1 when the tools are on F2, keeps what was just played and gives its marker. A game
+    /// with an action on that key has it for itself, and `None` leaves both keys to the game.
+    ///
     /// ```
     /// use thrum::prelude::*;
     /// let game = Game::new("Arena").scene(|_: &mut Scene| {}).dev_key(Some(Key::F2));
@@ -920,6 +923,7 @@ impl Game {
             ))]
             recorded_file: None,
             replay_finished: false,
+            watches: false,
             playback: None,
             #[cfg(feature = "dev")]
             carried: None,
@@ -1405,6 +1409,8 @@ pub struct TestGame {
     ))]
     recorded_file: Option<recording::Stream>,
     replay_finished: bool,
+    /// Whether it plays what somebody sent, and then goes on with whoever watched.
+    watches: bool,
     playback: Option<recording::Playback>,
     #[cfg(feature = "dev")]
     carried: Option<recording::carried::Carried>,

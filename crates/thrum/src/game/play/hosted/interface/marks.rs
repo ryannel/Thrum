@@ -19,7 +19,7 @@ const WHITE: [f32; 4] = [0.95, 0.96, 1.0, 1.0];
 const fn colour(by: By) -> [f32; 4] {
     match by {
         By::Hover => [0.3, 0.75, 1.0, 1.0],
-        By::Person => [1.0, 1.0, 1.0, 1.0],
+        By::Person | By::Notice => [1.0, 1.0, 1.0, 1.0],
         By::Agent => [1.0, 0.42, 0.06, 1.0],
     }
 }
@@ -85,7 +85,26 @@ impl Over<'_> {
         }));
     }
 
+    /// A line for whoever plays, in the middle and under the one that says they point.
+    fn notice(&mut self, text: &str) {
+        let voice = Voice {
+            heading: false,
+            pixels: self.pixels,
+        };
+        let set = self
+            .kind
+            .set(text, voice, self.extent[0], Align::Left, false);
+        let at = [
+            (self.extent[0] - set.size()[0]) / 2.0,
+            f64::from(self.pixels) * 2.0,
+        ];
+        self.name(text, at, colour(By::Notice));
+    }
+
     fn mark(&mut self, mark: &Mark) {
+        if mark.by == By::Notice {
+            return self.notice(&mark.label);
+        }
         let tint = colour(mark.by);
         let line = f64::from(self.pixels) / 8.0;
         let tall = f64::from(self.pixels) * 1.8;

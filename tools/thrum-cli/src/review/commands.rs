@@ -1,6 +1,6 @@
 //! `PLAY-REVIEW` entries contributed to the tool's command table.
 
-use std::{error::Error, process::ExitCode};
+use std::process::ExitCode;
 
 use serde_json::{Map, Value, json};
 use thrum_review::{
@@ -12,12 +12,14 @@ use crate::{
     Result,
     command_table::{CliContext, CliEntry, CommandEntry, FORMAT, Flag, McpContext, McpEntry, Need},
     mcp::{
-        arguments, motion,
+        arguments,
+        moment::{self, Moment, thing_at},
+        motion,
         schemas::{actions, choice, flag, reads, text, whole},
     },
 };
 
-use super::replay;
+use super::{replay, sent};
 
 const FLAGS: &[Flag] = &[
     Flag::taking(
@@ -88,6 +90,26 @@ const FLAGS: &[Flag] = &[
         "A resource or entity to read beside the frames. Repeatable",
     ),
     Flag::new("--pin", "Keep the new take when the store is full"),
+    Flag::new(
+        "--keep",
+        "Keep what was just played in the open game, and print its marker",
+    ),
+    Flag::taking(
+        "--seconds",
+        "<1-300>",
+        "With --keep, how much of it (default 30)",
+    ),
+    Flag::taking(
+        "--pack",
+        "<marker>",
+        "Write one small file that plays up to a marked moment",
+    ),
+    Flag::taking("--out", "<file>", "With --pack, the file to write"),
+    Flag::taking(
+        "--unpack",
+        "<file>",
+        "Add a play that somebody sent to this project's takes",
+    ),
     Flag::taking("--compare", "<id|label>", "Compare this take with another"),
     Flag::taking("--with", "<id|label>", "With --compare, the other take"),
     Flag::taking(
@@ -114,7 +136,8 @@ const FLAGS: &[Flag] = &[
 ];
 
 const OPERATIONS: &[&str] = &[
-    "list", "open", "replay", "record", "compare", "mark", "resolve", "restore",
+    "list", "open", "replay", "record", "compare", "mark", "resolve", "restore", "keep", "pack",
+    "unpack",
 ];
 
 /// What the `takes` tool takes, one shape for all its operations.
@@ -122,15 +145,15 @@ fn schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "operation": choice("list is the default. open reads one, replay checks it. record makes one from a fresh game. mark names a frame, resolve finds a marker's, restore replays to it.", OPERATIONS),
-            "take": text("A take's ID, or for compare its label."),
-            "label": text("A take's label. With record, the new take's name."),
+            "operation": choice("Default list. open reads one, replay checks it. record makes one in a fresh game. mark names a frame, resolve reads a marker, restore replays to it. keep takes what was just played. pack writes a file to send, unpack reads one.", OPERATIONS),
+            "take": text("A take's ID or label."),
+            "label": text("A take's label, or the new take's."),
             "target": choice("Default offscreen. attach records a paused `thrum run`, fixed mode only.",
                 &["offscreen", "chrome-webgpu", "attach"]),
             "frame": whole("With mark or restore, the frame's index.", 0, None),
             "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
-                "description": "With mark, a point [x, y] as shares of the picture."},
-            "marker": text("The marker line to resolve or restore."),
+                "description": "With mark, [x, y] as shares of the picture."},
+            "marker": text("The marker to resolve, restore or pack."),
             "mode": choice("fixed pictures every tick, for ticks. realtime films the clock, for frames or duration_ms.",
                 &["fixed", "realtime"]),
             "ticks": whole("With fixed, how many ticks.", 1, Some(motion::MOST_TICKS)),
@@ -138,11 +161,13 @@ fn schema() -> Value {
             "duration_ms": whole("With realtime, how long.", 1, Some(motion::MOST_MS.into())),
             "rate": whole("With realtime offscreen, frames a second. Default 60.", 1, Some(motion::MOST_RATE.into())),
             "settings": {"type": "object", "additionalProperties": true,
-                "description": "With record, setting keys from `catalog` and the values to use."},
+                "description": "With record, settings by key."},
             "actions": actions("With record, input to play."),
-            "read": reads("With record or restore, what to read beside each frame."),
-            "pin": flag("With record, keep the take when the store is full."),
-            "with": text("With compare, the other take's ID or label."),
+            "read": reads("With record or restore, what to read."),
+            "seconds": whole("With keep. Default 30.", 1, Some(moment::MOST_SECONDS)),
+            "file": text("For pack or unpack."),
+            "pin": flag("With record or keep, never drop it."),
+            "with": text("With compare, the other take."),
             "offset": whole("With compare, ticks from each take's start.", 0, None),
             "fraction": {"type": "number", "minimum": 0, "maximum": 1,
                 "description": "With compare, how far to the next tick. Default 1."}
@@ -168,6 +193,16 @@ const NEEDS: &[Need] = &[
         needs: &["marker"],
     },
     Need {
+        field: "operation",
+        value: "pack",
+        needs: &["marker"],
+    },
+    Need {
+        field: "operation",
+        value: "unpack",
+        needs: &["file"],
+    },
+    Need {
         field: "mode",
         value: "fixed",
         needs: &["ticks"],
@@ -185,6 +220,8 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
                 "thrum takes --mark <id|label> [--frame <index>] [--point <x>,<y>] | --resolve <marker>",
                 "thrum takes --record fixed --ticks <1-120> | --record realtime [--frames <1-600>] [--duration-ms <1-10000>] [--rate <1-240>]",
                 "    [--set <key>=<value>]... [--action <json>]... [--read <json>]... [--label <name>] [--pin] [--target offscreen|chrome-webgpu|attach]",
+                "thrum takes --keep [--seconds <1-300>] [--label <name>] [--pin]",
+                "thrum takes --pack <marker> [--out <file>] | --unpack <file>",
                 "thrum takes --compare <id|label> --with <id|label> --offset <ticks> [--fraction <0-1>]",
                 "thrum takes --restore <marker|id|label> [--frame <index>] [--read <json>]... [--target offscreen|chrome-webgpu]",
             ],
@@ -196,7 +233,7 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
 
 fn tool() -> McpEntry {
     McpEntry::new(
-        "Recorded turns kept in this project, to compare, mark at a frame or restore as a paused live world.",
+        "Recorded turns of this project, to compare, mark or restore, and play to keep or send.",
         schema(),
         run_mcp,
     )
@@ -247,8 +284,25 @@ fn run_mcp(context: &McpContext<'_>, arguments: &Value) -> Result<Value> {
                 .as_str()
                 .ok_or("supply the pasted `marker`")?,
         ),
-        "record" => motion::record(context.directory, context.environment, arguments)
-            .map_err(|e| open_elsewhere(e, "record it with target `attach`")),
+        "keep" => moment::keep_from(
+            context.directory,
+            context.environment,
+            None,
+            &Moment::of(arguments),
+            |_| false,
+        ),
+        "pack" => sent::pack(
+            context.directory,
+            arguments["marker"]
+                .as_str()
+                .ok_or("supply the pasted `marker`")?,
+            arguments["file"].as_str(),
+        ),
+        "unpack" => sent::unpack(
+            context.directory,
+            arguments["file"].as_str().ok_or("supply the `file`")?,
+        ),
+        "record" => motion::record(context.directory, context.environment, arguments),
         "compare" => compare_takes(
             context.directory,
             arguments["take"]
@@ -283,10 +337,9 @@ fn run_mcp(context: &McpContext<'_>, arguments: &Value) -> Result<Value> {
                 arguments["target"].as_str().unwrap_or("offscreen"),
                 &motion::reads(&arguments["read"])?,
             )
-            .map_err(|e| open_elsewhere(e, "`resolve` the marker, which needs no game"))
         }
         other => Err(format!(
-            "unknown takes operation `{other}`; choose list, open, record, compare, replay, mark, resolve or restore"
+            "unknown takes operation `{other}`; choose list, open, record, compare, replay, mark, resolve, restore, keep, pack or unpack"
         ).into()),
     }
 }
@@ -341,11 +394,16 @@ impl Asked {
         let mut asked = Self::default();
         let mut args = args.iter();
         let mut label = None;
+        let (mut pins, mut out) = (false, false);
         while let Some(flag) = args.next() {
             let flag = flag.as_str();
             if flag == "--pin" {
                 asked.put("pin", true);
-                asked.motion = Some(flag.to_owned());
+                pins = true;
+                continue;
+            }
+            if flag == "--keep" {
+                asked.operate("keep")?;
                 continue;
             }
             // The tool reads the format itself, so here it is only a value to step over.
@@ -372,6 +430,18 @@ impl Asked {
                     asked.operate(&flag[2..])?;
                     asked.put("marker", value.as_str());
                 }
+                "--pack" => {
+                    asked.operate("pack")?;
+                    asked.put("marker", value.as_str());
+                }
+                "--unpack" => {
+                    asked.operate("unpack")?;
+                    asked.put("file", value.as_str());
+                }
+                "--out" => {
+                    out = true;
+                    asked.put("file", value.as_str());
+                }
                 "--record" => {
                     asked.operate("record")?;
                     asked.put("mode", value.as_str());
@@ -380,6 +450,7 @@ impl Asked {
                     asked.operate("compare")?;
                     asked.put("take", value.as_str());
                 }
+                "--seconds" => asked.motion_flag(flag, value)?,
                 _ => {
                     asked.motion_flag(flag, value)?;
                     asked.motion = Some(flag.to_owned());
@@ -387,10 +458,18 @@ impl Asked {
             }
         }
         if let Some(label) = label {
-            if !matches!(asked.operation(), "list" | "record") {
-                return Err("--label goes with --record, or lists the takes that have it".into());
+            if !matches!(asked.operation(), "list" | "record" | "keep") {
+                return Err(
+                    "--label goes with --record or --keep, or lists the takes that have it".into(),
+                );
             }
             asked.put("label", label);
+        }
+        if pins && !matches!(asked.operation(), "record" | "keep") {
+            return Err("--pin goes with --record or --keep".into());
+        }
+        if out && asked.operation() != "pack" {
+            return Err("--out goes with --pack".into());
         }
         asked.placed()?;
         Ok(asked)
@@ -435,6 +514,9 @@ impl Asked {
         if self.arguments.contains_key("frame") && !matches!(operation, "mark" | "restore") {
             return Err("--frame goes with --mark or --restore".into());
         }
+        if self.arguments.contains_key("seconds") && operation != "keep" {
+            return Err("--seconds goes with --keep".into());
+        }
         match &self.motion {
             Some(flag) if !matches!(operation, "record" | "compare" | "restore") => {
                 Err(format!("{flag} goes with --record, --compare or --restore").into())
@@ -449,7 +531,8 @@ fn run_cli(context: &mut CliContext<'_>, args: &[String]) -> ExitCode {
         Ok(asked) => asked,
         Err(error) => return context.misread(&error.to_string()),
     };
-    let mark = asked.operation() == "mark";
+    let mark = matches!(asked.operation(), "mark" | "keep");
+    let told = asked.operation() == "unpack";
     let asked = Value::Object(asked.arguments);
     if let Err(refusal) = arguments::check("takes", &tool(), &asked) {
         return context.refuse(&refusal.misread());
@@ -462,6 +545,10 @@ fn run_cli(context: &mut CliContext<'_>, args: &[String]) -> ExitCode {
         Ok(value) => {
             let text = if let Some(takes) = value["takes"].as_array() {
                 takes.iter().map(listed).collect()
+            } else if let Some(file) = value["file"].as_str() {
+                format!("{file}\n{}", value["says"].as_str().unwrap_or_default())
+            } else if let (true, Some(says)) = (told, value["says"].as_str()) {
+                format!("{says}\n{}", value["marker"].as_str().unwrap_or_default())
             } else if mark {
                 // The line on its own, ready to copy or pipe.
                 value["marker"].as_str().unwrap_or_default().to_owned()
@@ -632,18 +719,6 @@ pub(crate) fn summary(project_dir: &std::path::Path, id: TakeId) -> Result<Value
     }))
 }
 
-/// Say what to do when this project's game is already open, which leaves no room for a second one.
-fn open_elsewhere(error: Box<dyn Error>, instead: &str) -> Box<dyn Error> {
-    if error.to_string().contains("store is locked") {
-        format!(
-            "this game is already open in this folder, and a recording or a restore opens its own. Stop that game first, or {instead}"
-        )
-        .into()
-    } else {
-        error
-    }
-}
-
 fn fraction(value: &Value) -> Result<f64> {
     match value {
         Value::Null => Ok(1.0),
@@ -794,7 +869,7 @@ fn frame_index(text: &str) -> Result<u32> {
         .map_err(|_| format!("`{text}` is not a frame index").into())
 }
 
-fn point(value: &Value) -> Result<MarkerPoint> {
+pub(super) fn point(value: &Value) -> Result<MarkerPoint> {
     let shares = value.as_array().filter(|pair| pair.len() == 2);
     let at = |index: usize| shares.and_then(|pair| pair[index].as_f64());
     let (Some(x), Some(y)) = (at(0), at(1)) else {
@@ -856,7 +931,8 @@ fn resolve(project_dir: &std::path::Path, text: &str) -> Result<Value> {
         "point": found.point.map(|point| json!({
             "share": point.share,
             "pixel": point.pixel,
-            "object": point.object,
+            "object": thing_at(&found.take.events, marker.point),
         })),
+        "pointed": thing_at(&found.take.events, None),
     }))
 }

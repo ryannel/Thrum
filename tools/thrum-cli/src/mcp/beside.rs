@@ -237,6 +237,14 @@ impl Session<'_> {
                     "`watch` compares two versions. Give `beside` too",
                 ));
             }
+            if let Some(marker) = asked("marker") {
+                let marker = marker.as_str().unwrap_or_default().to_owned();
+                let started = self.start_at(&marker, &input);
+                if started.is_err() {
+                    self.close_running();
+                }
+                return started;
+            }
             return self.start_game(&input, &Purpose::default());
         }
         let alone = [
@@ -246,6 +254,7 @@ impl Session<'_> {
             "auto_reload",
             "options",
             "tools_url",
+            "marker",
         ];
         let alone = alone
             .into_iter()

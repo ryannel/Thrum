@@ -46,6 +46,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
   game and an agent reads what they chose ([ask what a pixel is](../sdk/agent.md#ask-what-a-pixel-is)). An engine scene names
   the part that drew it, and which system holds its graphics memory.
+- **A designer plays and an agent works beside them in the same folder.** Neither locks the other out, and a save is cooked
+  once for both. One key keeps the last half minute as a marker, and the agent stands on that tick with the same digest. The
+  open game goes back to any tick of its last five minutes, and a play goes to another copy, or an exported page, as one
+  small file ([go back](../sdk/tools.md#go-back-and-keep-what-just-happened)).
 - **An agent plays as a player does.** The `screen` tool reads the texts and buttons on the screen and presses them, and keys and
   a pad, with no window, no sound and none of the player's own saves.
 - **A game can be played a thousand times in seconds.** `thrum playtest` compares two values of a setting over seeds with no
@@ -67,7 +71,6 @@ designer, and as a player's machine. Their findings set this order.
 
 | Slice | What they get | Known by |
 |---|---|---|
-| Beside | While a game is open, an agent takes pictures, records and compares in the same folder. Today one of the two is locked out. The last half minute of any play can be kept and handed over as a marker, and a play can be sent to somebody as one small file | A film of both at work at once, and a fault that "just happened" found on its tick |
 | Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
 | Say | A rule can write a line to the log. A panic, a refusal and a loop that never ends name the rule, the file and the line, and the session goes on | An agent finds three planted faults from the answers alone |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |

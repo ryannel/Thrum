@@ -62,7 +62,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 | Tool | What to ask it for |
 |---|---|
-| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`; [what an off-screen run leaves alone](#leave-no-trace-on-the-player) is the player's), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. `beside` [runs a second version](#play-two-versions-side-by-side) with it. Stop releases the game or detaches. |
+| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`; [what an off-screen run leaves alone](#leave-no-trace-on-the-player) is the player's), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. `beside` [runs a second version](#play-two-versions-side-by-side) with it. `marker` [stands at the moment](#point-at-a-moment) that somebody marked. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. `cook` first cooks new and changed assets and writes their names into `src/art.rs`. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device, and what [gave way](light3d.md#when-a-device-cannot-keep-up) to hold the screen's rate. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix (`output` is `muted` in a run without a window), what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
@@ -73,9 +73,9 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. A value outside the range is moved to its end, and the reply gives the `value` it stored. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
 | `screen` | [Play as a player does](#play-as-a-player-does): read the texts and controls on the screen, or click, press keys and a pad, and read the screen that came of it. |
 | `input` | Hold, press, release or steer a registered action on a seat. In a paused game, supply `ticks` and then step the ticks that consume it. A press takes 1. Without `ticks` a paused game refuses the action, and a running one holds it until release. |
-| `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
+| `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. `go` [stands at any tick](#go-to-any-tick-of-the-play) the game remembers, and `take_over` plays on anew from there. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [See what a save changed](#see-what-a-save-changed): the picture before and after, and the fields that differ. It can [play a turn](#repeat-a-turn-from-the-same-tick) first, with the same timed controls each time. |
-| `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
+| `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. `keep` takes [what was just played](#keep-what-was-just-played), and `pack` and `unpack` [send a play](run.md#send-a-play-to-somebody). |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with its capture `session` and `submission` and the `newer_tick` it shows. A running frame can be between two reads, and then also gives its `older_tick` and `fraction`. `small` halves its width and height, for a quarter of what it costs a model to read. A picture waits up to eight seconds for the scene's models, and then lists the files it lacks under `loading`. `step` steps a paused solo game in the frame the picture captures. `show` draws a list of things over a 3D game: `minds` is what its [characters](minds.md) have in mind, which is their ground, their ways, what each one sees and the places it remembers, `physics` its [joints, contacts and wheels](joints.md#see-what-holds-what), which the reply also lists. `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `pixel` | [What a pixel of the picture is](#ask-what-a-pixel-is): its entity, prefab, asset file and mesh, the line of your Rust that made it, what is behind it and which lamps reach it. Without a place, [what the person points at](#ask-what-the-person-points-at). `show` marks a thing in the window. In a paused 3D game off screen, `parts` adds [why it looks as it does](#ask-why-it-looks-as-it-does). |
@@ -318,16 +318,24 @@ thrum takes --replay stock --target offscreen --message-format json
 ### Point at a moment
 
 A **marker** is one line of text that names one frame of a kept take, and
-optionally a point in it. A designer copies it from the **Review** tab of
-the tools page (`thrum tools`), clicking the picture first if they mean a
-spot, and pastes it beside their own words. It looks like this:
+optionally a point in it. A designer gets one by pressing F2 in the game or
+**Keep the last 30 s** on the tools page (`thrum tools`), or copies one from
+its **Review** tab, clicking the picture first if they mean a spot. They paste
+it beside their own words. It looks like this:
 
 ```text
 thrum1:<project>:<take>:f3:t13:1:0.25,0.5
 ```
 
-When you see one, resolve it before anything else. You need the project's
-folder and no running game:
+When you see one, stand there. `start` with `{"marker":"thrum1:..."}` opens a
+game of your own, paused at that tick, and never touches the one the designer
+plays. `stands` in the reply says whether its `digest` is the recorded one
+and what the person had `pointed` at. If the rules were edited since, `stands.says`
+tells you so, and `status` gives the tick where the two worlds parted. Look about with
+the ordinary tools, `go` back a few ticks to see how it came about, and `trace_input`
+any tick on the way.
+
+To read what a marker names without a game, resolve it:
 
 ```sh
 thrum takes --resolve "thrum1:..." --message-format json
@@ -337,7 +345,9 @@ or `takes` `{"operation":"resolve","marker":"thrum1:..."}`. The reply gives
 the take, and under `frame` the capture session, submission, tick pair,
 fraction, drawn publication, view and extent, with the path of the picture
 while it is kept. `point` has the share of the frame and the pixel. Its
-`object` is `null` when nothing is known to be there. A marker
+`object` is what the person clicked there in the game, with its entity and
+the line that made it, and `null` when they clicked nothing. `pointed` is the
+last thing they pointed at in the turn, wherever it was. A marker
 that can't be resolved exactly is refused with the reason, such as a take
 that is no longer kept or another project's marker. No other frame is
 offered in its place. Pin a take whose marker has to last.
@@ -352,7 +362,24 @@ thrum takes --mark stock --frame 3 --point 0.25,0.5
 
 or `takes` `{"operation":"mark","label":"stock","frame":3,"point":[0.25,0.5]}`.
 Commit `.thrum/project-id`, so that every clone of the project is known as
-the same one. The takes themselves stay on the machine that made them.
+the same one. The takes themselves stay on the machine that made them, until
+you [send one](run.md#send-a-play-to-somebody).
+
+### Keep what was just played
+
+`takes` `{"operation":"keep"}` keeps the last 30 seconds of your game, or of the one you attached to, and
+answers with a `marker` of the tick it pictured. `seconds` takes up to 300, and `label` and `pin` are as in
+`experiment`. The game doesn't stop for it. In a shell, `thrum takes --keep` keeps the open game's and prints
+the marker alone.
+
+### Go to any tick of the play
+
+`time` `{"operation":"go","tick":1200}` stands at a tick from `recording.first_tick` to `recording.latest_tick`
+of `status`, back or forward. The world is the one that was there, with the same digest, whatever you did
+since. From there `step` and `resume` play what happened then, and `status` tells under `turn` how much of
+it is left. An input or an edit of yours parts from it. `take_over` forgets what came after, so that the next step is a
+new one. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
+started with `--record` can't go.
 
 ### Record a turn as motion
 
@@ -877,6 +904,10 @@ list of nested field names.
 | `trace_range` | `tick`, `ticks` | Return the initial controls, changes and verified digests for 1 to 120 consecutive retained ticks when `recording.inspect` is true. |
 | `trace_recording` | `tick`, `offset`, `from?` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. With `from`, the recording also holds the world at that tick, which can be a reload's own tick. |
 | `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
+| `moment` | `tick?`, `seconds?` | The world at least `seconds` (30) before `tick`, for a tool that keeps the play from there: `from`, `to`, `digest`, `seed`, `tick_rate` and `handoff` |
+| `go` | `tick` | Stand at a tick that was played: `tick`, `digest`, `first_tick`, `latest_tick` |
+| `take_over` | — | Forget what was played after this tick. The same fields as `go` |
+| `say` | `text` | Show the person a line over the game for five seconds |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
 | `catalog` | — | `scene`, `scenes`, `prefabs`, `unassigned`, `components`, `resources`, `actions`, `settings`, as [the tool](#find-your-way-around) returns them |
 | `world` | — | `digest`, `resources` by name, and `entities` by ID, each with its `prefab` and `components`. After 512 entities `unread` counts the rest. `experiment` compares two of them. |
