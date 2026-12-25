@@ -208,12 +208,12 @@ impl Broker {
         let watch = match request {
             Some("watch_entity" | "watch_profile" | "watch_minds") => true,
             Some(
-                "catalog" | "census" | "entities" | "entity" | "minds" | "settings" | "set_setting"
-                | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
-                | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording" | "input"
-                | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn"
-                | "despawn" | "network" | "set_network" | "frame_costs" | "pixel" | "saves"
-                | "screen" | "show" | "world",
+                "catalog" | "census" | "entities" | "entity" | "minds" | "figure" | "settings"
+                | "set_setting" | "set_component" | "status" | "resource" | "picture"
+                | "trace_prepare" | "trace_commit" | "trace_inspect" | "trace_range"
+                | "trace_recording" | "input" | "pause" | "resume" | "step" | "mark" | "rewind"
+                | "set_resource" | "spawn" | "despawn" | "network" | "set_network" | "frame_costs"
+                | "pixel" | "saves" | "screen" | "show" | "world",
             ) => false,
             // An experiment keeps the world its turn starts from. Reading it changes nothing.
             Some("take_reload_handoff")

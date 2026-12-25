@@ -485,6 +485,27 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
             &[],
         ),
         tool(
+            "figure",
+            "How the last picture had the people and animals that walk by a Figure: the clip, and how far each planted foot slid or is off the ground. `worst` adds the worst steps of the last eight seconds, each with its tick.",
+            vec![
+                (
+                    "entity",
+                    text("One entity's ID. Default: everybody."),
+                    false,
+                ),
+                (
+                    "worst",
+                    whole(
+                        "How many of the worst steps to give, the worst first.",
+                        0,
+                        Some(50),
+                    ),
+                    false,
+                ),
+            ],
+            &[],
+        ),
+        tool(
             "resource",
             "Read one resource.",
             vec![
