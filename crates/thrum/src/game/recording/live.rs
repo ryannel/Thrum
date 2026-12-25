@@ -77,13 +77,6 @@ impl TestGame {
                 "pause before marking or rewinding",
             ));
         }
-        self.storage.check_rewind()?;
-        if !self.captures.is_empty() {
-            return Err(Error::invalid(
-                "rewind",
-                "a game with save callbacks cannot rewind through the dev link",
-            ));
-        }
         Ok(self.history_ticks.get().min(120))
     }
 
@@ -127,7 +120,8 @@ impl TestGame {
             bodies,
         });
         Ok(
-            json!({"mark":format!("{tick}-{digest:016x}"),"digest":format!("{digest:016x}"),"limit":limit}),
+            json!({"mark":format!("{tick}-{digest:016x}"),"digest":format!("{digest:016x}"),"limit":limit,
+                "writes_slots": self.storage.writes_slots() || !self.captures.is_empty()}),
         )
     }
 
