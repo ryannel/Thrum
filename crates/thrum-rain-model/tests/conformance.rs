@@ -7,10 +7,8 @@
 //! roof where rings stand and by the differences there.
 use crate::support;
 use std::sync::Arc;
-use support::{mm_h, pair, prepare};
-use thrum_rain_model::{
-    Canopy, GroundClass, Rain, RainState, RingProfile, Shelter, TickReport, Tree,
-};
+use support::{mm_h, pair, prepare, rings};
+use thrum_rain_model::{Canopy, GroundClass, Rain, RainState, Shelter, TickReport, Tree};
 use thrum_sea_model::LongWaves;
 use thrum_water_model::{
     Bed, Body, BodyKind, Exposure, Field, Map, OpenSky, Profile, RainBands, RainBandsProfile,
@@ -171,7 +169,7 @@ fn the_harness_passes_rain_bands_against_themselves_and_reports_ignored_exposure
     let levels = state.levels(&tree);
     let ticks: Vec<u64> = (600..606).collect();
     let canopy = Arc::new(roofed());
-    let table = Arc::new(RingProfile::default().table());
+    let table = rings();
     let model: Vec<Map> = ticks
         .iter()
         .map(|&t| rained(&tree, &levels, t, Arc::<Canopy>::clone(&canopy), &table))

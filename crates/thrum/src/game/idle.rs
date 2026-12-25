@@ -10,8 +10,8 @@ use thrum_core::{
 
 use super::TestGame;
 use crate::{
-    Body2d, Body3d, Collider2d, Collider3d, Component, Entity, Light2d, Light3d, Model, ModelClip,
-    Shape2d, Sound, Sprite, Transform2d, Transform3d,
+    Body2d, Body3d, Collider2d, Collider3d, Component, Entity, Ground, Light2d, Light3d, Model,
+    ModelClip, Shape2d, Sound, Sprite, Transform2d, Transform3d,
     data::Stored,
     frame::model::Solid,
     rule::access::{Bindings, Column},
@@ -24,6 +24,9 @@ use crate::{
 
 /// The line that shows a 3D world.
 const CAMERA: &str = "Say scene.camera(Camera3d::looking_at([0.0, 8.0, 12.0], [0.0, 0.0, 0.0])) in the scene, in place of any Camera2d.";
+
+/// How many metres under a ground that is only drawn a solid thing is when it fell through it.
+const FALLEN: i32 = 3;
 
 /// What the maker was told, and the page the world was last looked at.
 #[derive(Default)]
@@ -247,6 +250,37 @@ impl<'a> Watch<'a> {
         }));
     }
 
+    /// Say that something solid fell through a ground that is only drawn.
+    fn fallen(
+        &self,
+        handle: Handle,
+        ground: &Ground,
+        idle: &mut Idle,
+        lines: &mut Vec<String>,
+    ) -> bool {
+        let place = self.bindings.try_read::<Transform3d>().and_then(|read| {
+            self.world
+                .with(read, handle, |stored: &Stored<Transform3d>| {
+                    stored.0.position
+                })
+                .ok()
+        });
+        let under = place
+            .and_then(|at| Some(at.y < ground.height_at(at)? - FALLEN))
+            .unwrap_or(false);
+        if !under || !self.has::<Collider3d>(handle) {
+            return false;
+        }
+        lines.extend(idle.once("Ground", self.scene, || {
+            format!(
+                "Ground: {} fell through the ground of {}, which is only drawn. Make it solid with .on(layer): scene.ground(Ground::flat().on(GROUND)).",
+                self.who(handle),
+                named(self.label)
+            )
+        }));
+        true
+    }
+
     /// Whether an entity has a body that a step would move.
     fn moves<T: Component>(&self, handle: Handle, moves: impl Fn(&T) -> bool) -> bool {
         self.has::<T>(handle)
@@ -334,6 +368,17 @@ impl TestGame {
             }
         } else {
             page.visit(|handle, _| look(handle));
+        }
+        // A ground without a layer is only drawn. Whatever moved below it since the last page fell.
+        let drawn = self.views.get(scene).and_then(|view| view.ground.as_ref());
+        if let Some(ground) = drawn.filter(|ground| ground.layer.is_none())
+            && !idle.told.contains(&("Ground", scene))
+        {
+            let moved = page.dirty().component::<Stored<Transform3d>>();
+            let _told = moved
+                .iter()
+                .filter_map(|&slot| page.handle(slot))
+                .any(|handle| watch.fallen(handle, ground, idle, &mut lines));
         }
         self.idle.seen = Some(endpoint);
         lines

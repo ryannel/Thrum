@@ -2,7 +2,7 @@
 
 use std::{
     borrow::Cow,
-    collections::{BTreeSet, HashSet},
+    collections::BTreeSet,
     fs,
     path::Path,
     sync::atomic::{AtomicUsize, Ordering},
@@ -12,7 +12,7 @@ use thrum_render::{
     RecordLayout,
     synthetic::{SyntheticScene, SyntheticView},
 };
-use thrum_test_support::records;
+use thrum_test_support::{composed, records};
 use wgpu::naga::{
     front::wgsl::Frontend,
     valid::{Capabilities, ValidationFlags, Validator},
@@ -32,19 +32,15 @@ fn check<'a>(source: &str, name: &str, layouts: &'a [RecordLayout]) -> BTreeSet<
     records
 }
 
-/// Deduplicate byte-for-byte identical composed shaders and run bound-record reflection plus full Naga
-/// validation on every distinct whole shader across at most [`VALIDATION_WORKERS`] threads.
+/// Run bound-record reflection and full Naga validation on every whole shader that holds something the ones
+/// before it do not, across at most [`VALIDATION_WORKERS`] threads.
 fn check_sources<'a>(
     sources: &[(&'a str, Cow<'a, str>)],
     layouts: &'a [RecordLayout],
 ) -> BTreeSet<&'a str> {
-    let mut seen = HashSet::with_capacity(sources.len());
-    let mut distinct: Vec<(&str, &str)> = Vec::with_capacity(sources.len());
-    for (name, source) in sources {
-        if seen.insert(source.as_ref()) {
-            distinct.push((*name, source.as_ref()));
-        }
-    }
+    let texts: Vec<&str> = sources.iter().map(|(_, source)| source.as_ref()).collect();
+    let covering = composed::covering(&texts).into_iter();
+    let distinct: Vec<(&str, &str)> = covering.map(|at| (sources[at].0, texts[at])).collect();
 
     let worker_count = VALIDATION_WORKERS.min(distinct.len().max(1));
     let next = AtomicUsize::new(0);
@@ -140,10 +136,7 @@ fn a_new_bound_struct_requires_a_host_record() {
 #[test]
 #[should_panic(expected = "ViewRecord.padding scalar kind")]
 fn a_same_size_type_change_fails() {
-    let (_, source) = thrum_render::composed_sources()
-        .into_iter()
-        .find(|(name, _)| *name == "Scene")
-        .expect("production scene source");
+    let source = thrum_render::composed_source("Scene");
     let changed = source.replace("padding: vec2<u32>", "padding: vec2<i32>");
     assert_ne!(source, changed, "mutated the bound view declaration");
     check(&changed, "mutated scene", &thrum_render::record_layouts());
@@ -178,10 +171,7 @@ fn synthetic_view_record_matches_scene_wgsl_layout_and_offsets() {
         .expect("packed instance record");
 
     let layouts = thrum_render::record_layouts();
-    let (_, source) = thrum_render::composed_sources()
-        .into_iter()
-        .find(|(name, _)| *name == "Scene")
-        .expect("production scene source");
+    let source = thrum_render::composed_source("Scene");
     let checked = check(&source, "Scene", &layouts);
     assert!(checked.contains("ViewRecord"));
     assert!(checked.contains("ViewAuxRecord"));
@@ -238,10 +228,7 @@ fn synthetic_view_record_matches_scene_wgsl_layout_and_offsets() {
 #[test]
 #[should_panic(expected = "ViewRecord.jitter_phase offset")]
 fn a_changed_view_record_field_offset_fails() {
-    let (_, source) = thrum_render::composed_sources()
-        .into_iter()
-        .find(|(name, _)| *name == "Scene")
-        .expect("production scene source");
+    let source = thrum_render::composed_source("Scene");
     let changed = source.replace(
         "jitter_phase: u32,\n    padding: vec2<u32>,",
         "@align(8) jitter_phase: u32,\n    padding: u32,",

@@ -2,7 +2,8 @@
 //! any path: the page, the bound game, the sound mix's module when the game has sound, and the
 //! cooked store as static files.
 
-use std::{fs, io::Write as _, path::Path};
+use crate::fs::{self, Run as _};
+use std::{io::Write as _, path::Path};
 
 use serde_json::{Value, json};
 
@@ -36,7 +37,7 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Val
         ])
         .arg(folder)
         .arg(&wasm)
-        .status()?;
+        .run()?;
     if !status.success() {
         return Err("wasm-bindgen refused the game. See its error above".into());
     }
@@ -51,13 +52,13 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Val
     }
     let store = match cargo.assets.cooked_store() {
         Some(cooked) => store::copy(cooked, &folder.join("store"), store::Layout::Static)?,
-        None => store::Copied::default(),
+        None => 0,
     };
     let size = |name: &str| fs::metadata(folder.join(name)).map_or(0, |file| file.len());
     let files = json!({
         "game_bg.wasm": size("game_bg.wasm"),
         "sound/mix.wasm": size("sound/mix.wasm"),
-        "store": store.fetched,
+        "store": store,
     });
     let page = page(face, &files)?;
     fs::write(folder.join("index.html"), page)?;
@@ -67,7 +68,7 @@ pub(super) fn export(plan: &Plan<'_>, folder: &Path, face: &Value) -> Result<Val
             "game_bg.wasm": size("game_bg.wasm"),
             "game.js": size("game.js"),
             "sound/mix.wasm": size("sound/mix.wasm"),
-            "store": store.bytes,
+            "store": store,
         },
         "sound": sound.is_some(),
         "advice": advice(program.len(), packed(&program)?),

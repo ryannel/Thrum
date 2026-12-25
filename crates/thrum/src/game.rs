@@ -893,6 +893,7 @@ impl Game {
             sampler.resume(&authority.state.input);
         }
         let mut game = TestGame {
+            #[cfg(any(feature = "ui", feature = "multiplayer"))]
             name,
             restart_warning: if installed_image {
                 None
@@ -1379,6 +1380,8 @@ impl TestSetup {
 
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
 pub struct TestGame {
+    /// What a loading screen and a match's messages call the game.
+    #[cfg(any(feature = "ui", feature = "multiplayer"))]
     name: String,
     pub(crate) restart_warning: Option<String>,
     #[cfg(feature = "dev")]

@@ -6,9 +6,9 @@
 //! on either side, and then the layer is not told of. A layer whose name is worked out while the game
 //! runs may be any layer, and then nothing is said to be missing from the side it is on.
 
+use crate::fs;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs,
     path::Path,
 };
 

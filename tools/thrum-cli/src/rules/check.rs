@@ -7,10 +7,10 @@ use super::{
     write_changed,
 };
 use crate::engine::{self, Stage};
+use crate::fs;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
-    fs,
     path::{Path, PathBuf},
 };
 

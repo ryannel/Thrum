@@ -103,7 +103,7 @@ pub(super) fn wasm_bindgen_version(info: &Value, game: &Value) -> Result<String,
     let locked = manifest
         .ancestors()
         .nth(3)
-        .and_then(|root| std::fs::read_to_string(root.join("Cargo.lock")).ok());
+        .and_then(|root| crate::fs::read_to_string(root.join("Cargo.lock")).ok());
     locked
         .as_deref()
         .and_then(|lock| lock.split_once("\nname = \"wasm-bindgen\"\nversion = \""))

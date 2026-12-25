@@ -60,6 +60,6 @@ pub use mesh::MeshProduct;
 pub use profile::{ProductKind, Profile, ProfileChoice, preferred_profiles};
 #[cfg(target_arch = "wasm32")]
 pub use remote::BrowserFetch;
-pub use remote::{DevClient, Fetch, FetchReply, RemoteGeneration, portable_download};
+pub use remote::{DevClient, Fetch, FetchReply, RemoteGeneration, portable_products};
 pub use sheet::{SheetKind, SheetProduct};
 pub use store::{AssetStore, HeadWatcher};

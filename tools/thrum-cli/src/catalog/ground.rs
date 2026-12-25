@@ -3,7 +3,8 @@
 //!
 //! A soil is cooked like a model. A map is compiled into the game, because a rule asks which soil
 //! lies where: its hash is in the catalog, and a saved map is a changed program.
-use std::{collections::BTreeMap, fs, path::Path};
+use crate::fs;
+use std::{collections::BTreeMap, path::Path};
 
 use serde_json::{Value, json};
 use thrum_asset::ContentHash;

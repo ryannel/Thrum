@@ -8,9 +8,9 @@
 //! The command's output goes to a folder of the tool's own. Cargo's files keep describing Cargo's
 //! last build, so the next one still sees every save made in between.
 
+use crate::fs::{self, Run as _};
 use std::{
     ffi::{OsStr, OsString},
-    fs,
     io::{BufRead as _, BufReader},
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -120,7 +120,7 @@ impl Kept {
 
     /// Whether this compiles the package in `project`, and not the one a folder was copied from.
     fn compiles(&self, project: &Path) -> bool {
-        let same = |folder: &Path| folder.canonicalize().ok();
+        let same = |folder: &Path| fs::canonicalize(folder).ok();
         same(project).is_some_and(|project| same(&self.folder) == Some(project))
     }
 
@@ -227,7 +227,7 @@ pub(crate) fn run(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
-        .spawn()?;
+        .start()?;
     let mut answer = Answer {
         success: false,
         messages: Vec::new(),
