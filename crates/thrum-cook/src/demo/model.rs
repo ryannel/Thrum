@@ -95,6 +95,23 @@ impl Part {
         part
     }
 
+    /// The same rectangle laid with tiles, so many along `right` and `up`, each with corners of
+    /// its own and the texture whole on it.
+    #[must_use]
+    pub fn tiles(centre: [f32; 3], right: [f32; 3], up: [f32; 3], counts: [u16; 2]) -> Self {
+        let mut part = Self::default();
+        let [across, along] = [(right, counts[0]), (up, counts[1])]
+            .map(|(side, count)| glam::Vec3::from(side) / f32::from(count.max(1)));
+        let place = |index: u16, count: u16| f32::from(index) * 2.0 + 1.0 - f32::from(count);
+        for row in 0..counts[1] {
+            for column in 0..counts[0] {
+                let aside = across * place(column, counts[0]) + along * place(row, counts[1]);
+                part.add_panel(glam::Vec3::from(centre) + aside, across, along);
+            }
+        }
+        part
+    }
+
     /// An upright box, its texture whole on each side.
     #[must_use]
     pub fn cuboid(centre: [f32; 3], half: [f32; 3]) -> Self {

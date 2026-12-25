@@ -51,7 +51,7 @@ Checked against the code on 25 December 2026.
 | [9](https://github.com/ryannel/Thrum/issues/9) Skin, eyes, hair, wrinkles | A blend is cut at half alpha, a clear coat is left out with a note | Four slices, eyes first |
 | [10](https://github.com/ryannel/Thrum/issues/10) Clothes in layers | One layer, cloaks and capes only | [Cloth](cloth.md#slices), slices 2 and 10 |
 | [11](https://github.com/ryannel/Thrum/issues/11) Read a pose, cameras of one's own | `rig::posed` has joints and vertices of any clip on the processor, and no command writes them | `thrum inspect --clip --time`, then `thrum view --cameras` |
-| [12](https://github.com/ryannel/Thrum/issues/12) Bounds and large meshes | Both hold: a copy's box covers every clip and joint turn in every pass, and indices have 32 bits from the cook to the picture | Two tests that keep it so, and shapes in the box |
+| [12](https://github.com/ryannel/Thrum/issues/12) Bounds and large meshes | Both hold: a copy's box covers every clip and joint turn in every pass, and indices have 32 bits from the cook to the picture. A test holds both | Shapes in the box |
 
 ## Decisions
 - **Offsets are gathered by vertex, not scattered by shape.** The cook sorts them so that a compute pass adds up what
@@ -92,9 +92,6 @@ Judged on the Mac and in Chrome, in motion, by somebody who did not build it.
    first, noon, low Sun and a lamp, what it costs one person who fills the picture, and a copy on a device that lacks it.
 6. **Cameras of one's own.** `thrum view person.glb --cameras cameras.json` draws a picture for each, with its lens in the
    middle. *Proof:* the corners of a known box within half a pixel of the numbers.
-
-Two tests come first and alone: a figure sent to a far pose is drawn in its first picture and casts its shadow, and a skin
-of 70,000 triangles is drawn whole.
 
 ## What it must not break
 - **What a crowd costs.** Two hundred people who act take 6.2 ms of the processor and 7.0 of graphics in a picture of an
