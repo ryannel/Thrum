@@ -284,6 +284,7 @@ pub(super) fn declaration(live_forcing: bool) -> EffectGraph {
     EffectGraph {
         tick_passes: Vec::new(),
         view_volume_media: Vec::new(),
+        chained: Vec::new(),
         sky_overlays: Vec::new(),
         sun_paths: Vec::new(),
         passes: passes(live_forcing)

@@ -65,14 +65,16 @@ The sources a binding can name:
 | --- | --- | --- |
 | `Key::A` … `Key::Z`, `Key::Space`, `Key::Enter`, `Key::Escape`, `Key::Tab`, `Key::Shift` (either one), `Key::Left` … `Key::Down`, `Key::F1` … `Key::F12` | `Button`, `Pull` | One key. |
 | `Mouse::LEFT`, `Mouse::RIGHT`, `Mouse::MIDDLE` (or `Key::MouseLeft` and its neighbours) | `Button`, `Pull` | A mouse button. |
+| `Mouse::WHEEL_UP`, `Mouse::WHEEL_DOWN` | `Button` | One press for each notch of the wheel. |
 | `Keys::WASD`, `Keys::ARROWS` | `Stick` | Four keys as a stick. |
-| `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis` | Two keys as an axis; right and up are positive. |
+| `Keys::A_D`, `Keys::LEFT_RIGHT`, `Keys::W_S`, `Keys::UP_DOWN` | `Axis`, `Zoom` | Two keys as an axis; right and up are positive. |
 | `Pad::SOUTH`, `Pad::EAST`, `Pad::WEST`, `Pad::NORTH`, the shoulders, `Pad::START`, `Pad::SELECT`, `Pad::DPAD_UP` … `Pad::DPAD_RIGHT` | `Button`, `Pull` | A pad button, named by position. |
 | `Pad::LEFT_TRIGGER`, `Pad::RIGHT_TRIGGER` | `Pull`, `Axis` or `Button` | A trigger's travel, or a press past half its travel. |
 | `Pad::LEFT_STICK`, `Pad::RIGHT_STICK`, `Pad::DPAD` | `Stick` | A stick, or the D-pad as one. |
-| `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis` | One axis of a stick or the D-pad. |
+| `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis`, `Zoom` | One axis of a stick or the D-pad. |
 | `Mouse::look_x()`, `Touch::look_x()`, `Pad::RIGHT_STICK_X` | `Heading` | A turn. See [Aim with the mouse or a stick](#aim-with-the-mouse-or-a-stick). |
 | `Mouse::look()`, `Touch::look()`, `Pad::RIGHT_STICK`, `Pad::LEFT_STICK` | `Aim` | A turn and a lift. See [Look up, down and around](#look-up-down-and-around). |
+| `Mouse::wheel()`, `Touch::pinch()` | `Zoom` | How far in the player has gone. See [Zoom with a wheel, a trackpad or two fingers](#zoom-with-a-wheel-a-trackpad-or-two-fingers). |
 | `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
 
 `Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
@@ -272,6 +274,60 @@ Notice:
   each turns with the same mouse. A look in another context starts from its own zero.
 - Leave the look's stick out of a map's other actions. A `Stick` bound to it too compiles, and one push
   then moves both.
+
+## Zoom with a wheel, a trackpad or two fingers
+
+A `Zoom` is how many times larger the player wants things: 1 at the start, 2 for twice as large. The player's
+machine keeps it, as it keeps an `Aim`, and it stays where it was left.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(LocalActions)]
+struct View {
+    #[bind(Mouse::wheel(), Touch::pinch(), Keys::UP_DOWN, Pad::DPAD_Y)]
+    #[zoom(0.5..=4.0)]
+    zoom: Zoom,
+}
+
+fn zoom(view: MyInput<'_, View>, mut camera: Screen<'_, Camera2d>) {
+    camera.rig().zoom = view.zoom.times().f32();
+}
+
+fn map(scene: &mut Scene) {
+    scene.camera(Camera2d::fit_height(20.0));
+    scene.each_frame(zoom);
+}
+
+#[test]
+fn the_wheel_comes_nearer() -> Result {
+    let mut game = Game::new("Map").scene(map).test()?;
+    game.screen().wheel(3.0);
+    assert!(game.screen().zoom(View::ZOOM).times() > num(1.3));
+    game.screen().wheel(-100.0);
+    assert_eq!(game.screen().zoom(View::ZOOM).times(), num(0.5));
+    Ok(())
+}
+```
+
+Notice:
+
+- `Mouse::wheel()` is the wheel, two fingers moving over a trackpad and two fingers closing or opening on one.
+  Away from the player is nearer. Seven notches double the size, and a trackpad gets there by degrees.
+- `Touch::pinch()` is two fingers on a touch screen, where neither is on a button or the stick. As the second one
+  lands, a look or a drag of the first one stops, and it goes on when the second is lifted.
+- A pair of keys or an axis of the pad doubles it, or halves it, for each second it is held all the way.
+- `#[zoom(0.5..=4.0)]` stops it at both ends, and a wheel turned past an end comes back at once. Without the
+  attribute it goes from 0.25 to 4. The limits are written as numbers.
+- In 3D, divide the camera's distance by it: `Camera3d::looking_at(eye, target)` with an `eye` that is
+  `away / view.zoom.times().f32()` metres off. For a scope, divide the field of view.
+- A list or a menu under the pointer that is too tall for the picture scrolls first, and then the game's zoom
+  stays. In Chrome, a wheel that no list, zoom or button of the game reads scrolls the page around it.
+- Rules can read a `Zoom` too, from a map with `#[derive(Actions)]`: a scope that steadies the hand, say.
+  `game.steer(Walk::SCOPE, 2)` sets it in a test.
+- To change weapons with the wheel, bind two buttons to `Mouse::WHEEL_UP` and `Mouse::WHEEL_DOWN`. Each notch is
+  one press, and it is never held.
+- The player can't rebind a zoom in the pause menu.
 
 ## Keep menu keys on the screen
 

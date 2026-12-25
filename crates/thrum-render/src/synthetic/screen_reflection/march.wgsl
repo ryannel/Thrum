@@ -25,7 +25,6 @@ struct ScreenReflectionFrame {
 // eight bits how far the surface moved. From that row on: each tile's nearest and
 // farthest depth.
 @group(1) @binding(41) var reflection_image: texture_2d<f32>;
-@group(1) @binding(42) var<uniform> reflection_exposure: vec4<f32>;
 
 // What the surface's own motion adds to its place in the kept frame, in clip
 // space: zero where nothing but the camera moved. The light step sets it.

@@ -362,3 +362,82 @@ fn connected_front_fits_the_same_layout_on_wet_dry_and_mirror_draws() {
         }
     }
 }
+
+/// A page has WebGPU's least limits. With the whole look, under clouds and beside a sunlit lake, they
+/// leave room for the ground and for what else a game stands on it.
+#[test]
+fn a_page_has_room_for_its_ground_whatever_the_weather() {
+    use crate::{
+        binding::{self, StageBindings},
+        shaders::CloudVariant,
+        synthetic::{CullMode, forward},
+    };
+    use wgpu::ShaderStages as Stages;
+    let page = wgpu::Limits::default();
+    let view = forward::view_entries(false, CullMode::Direct, Some(Stages::FRAGMENT), true);
+    let mut mirror = view.clone();
+    mirror.push(binding::uniform(6, Stages::FRAGMENT, 16));
+    let mut material = binding::scene_material_entries().to_vec();
+    material.push(binding::uniform(8, Stages::FRAGMENT, 16));
+    for case in 0..16 {
+        let [probes, sun_path, wetness, ground] = [1, 2, 4, 8].map(|bit| case & bit != 0);
+        if probes && sun_path && wetness {
+            // Seventeen images: a page has no wet ground beside a lake where probes light it.
+            continue;
+        }
+        let mut features = super::LightFeatures {
+            atmosphere: true,
+            overlay: true,
+            cloud: if ground {
+                CloudVariant::GpuGround
+            } else {
+                CloudVariant::Gpu
+            },
+            sun_path,
+            wetness,
+            trace_lights: false,
+            ambient_enabled: true,
+            soft_sun: false,
+            lamp_shadows: Some(LampShadowMethod::Drawn),
+            bounce: Some(false),
+            probes,
+            reflections: true,
+        };
+        let (weather, light, cut) =
+            super::fit_lights(&page, true, true, &mut features).expect("a page");
+        if !sun_path && !wetness {
+            assert!(features.reflections, "a dry place keeps its reflections");
+        }
+        for (lights, camera) in [(light.as_slice(), &view), (&light[..cut], &mirror)] {
+            let groups = [camera.as_slice(), lights, material.as_slice()];
+            let counts = StageBindings::count(groups, Stages::FRAGMENT);
+            assert!(counts.fits(&page), "{case}: {counts:?}");
+        }
+        let mut scene = shaders::light_variants()[4];
+        scene.cloud = weather.cloud;
+        scene.charts = weather.charts;
+        let whole = shaders::SceneVariant {
+            occlusion: Some(crate::capabilities::AmbientOcclusionMethod::ScreenSpace),
+            reflections: features.reflections,
+            probes,
+            ..scene
+        };
+        for shader in [Shader::Scene(whole), Shader::SecondaryScene(scene)] {
+            let source = shader.source();
+            let module = wgpu::naga::front::wgsl::parse_str(&source)
+                .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
+            for (_, var) in module.global_variables.iter() {
+                let Some(slot) = var.binding.as_ref().filter(|slot| slot.group == 1) else {
+                    continue;
+                };
+                // A shader that reads a record from another place than the layout has it draws nothing.
+                let entry = light.iter().find(|entry| entry.binding == slot.binding);
+                if let Some(wgpu::BindingType::Buffer { ty, .. }) = entry.map(|entry| entry.ty) {
+                    let uniform = var.space == wgpu::naga::AddressSpace::Uniform;
+                    let name = &var.name;
+                    assert_eq!(uniform, ty == wgpu::BufferBindingType::Uniform, "{name:?}");
+                }
+            }
+        }
+    }
+}

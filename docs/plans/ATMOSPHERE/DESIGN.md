@@ -23,8 +23,9 @@ camera altitude from 0 to 100 km, simulation time, and an optional `Aerosol`. No
   and the graph barriers are built from that list;
 - **diffuse sky light**: nine spherical-harmonic coefficients and a horizontal irradiance, which also feeds the meter;
 - the **reflection cube**: 64 texels a side, seven roughness levels, and a split-sum table (`atmosphere/reflection.rs`);
-- the **aerial product**: transmittance and in-scatter from the camera to any distance up to 32 km. It is a 32 × 32 × 33
-  volume, or the [view volume](#the-view-volume-haze-fog-and-light-near-the-camera) where a scene asks for one.
+- the **aerial product**: transmittance and in-scatter from the camera to any distance. It is a 32 × 32 volume of 33
+  layers to 32 km, or the [view volume](#the-view-volume-haze-fog-and-light-near-the-camera) where a scene asks for one,
+  and a layer for [the air past them](#haze-out-to-the-horizon).
 
 **One frame.** The charts and light products that are due are rebuilt first. The Sun cascades and the caster height map
 are drawn. The view volume then samples those shadows, if the scene has one. Exposure is metered. The forward pass
@@ -53,8 +54,8 @@ A contribution calls `SceneSurface::environment_products` and gets a layout, a b
 (`atmosphere/products.rs`, `products*.wgsl`). They return physical, scene-linear values. The rules:
 
 - Multiply the finished colour by `environment_storage_scale()` once, when writing the scene target.
-- Every product belongs to the active camera. Sky, diffuse and reflection do not vary with world position. Without a
-  cloud provider a distance past 32 km reads as 32 km. With one, a sky ray continues to the top of the air.
+- Every product belongs to the active camera. Sky, diffuse and reflection do not vary with world position. A distance
+  past 32 km has the air of all the way to it. With a cloud provider, a sky ray continues to the top of the air.
 - For a point known to be ground or water, call `environment_aerial_volume`. A flat sea mesh can rise above the curved
   horizon, and the general call would then add bright sky behind it and draw a line.
 - Reflection takes a roughness and blends two levels. Never name a level.
@@ -175,28 +176,46 @@ therefore carries on below ground in `atmosphere/aerial.wgsl`: density follows i
 depth of air above. Stopping each line at the ground lost up to 92% of the haze just above a sea horizon, and holding
 the surface values left a kink in low sunsets. `atmosphere/gpu/tests/aerial_ground.rs` guards the rule.
 
+### Haze out to the horizon
+
+Land goes on past the 32 km of a volume. From 11 km up the air there is thin at the volume's end and thick below it, so
+land that got only the volume's air was bluest at 25 to 32 km and green again out to the horizon. One more layer of each
+volume holds the light of all the air past its end along each line of sight (`aerial_light_beyond` in
+`atmosphere/aerial.wgsl`, eight steps). Every reader adds the part of it that lies before the land it draws, as large as
+the part of that air's opacity (`atmosphere/aerial_beyond.wgsl`), so haze only grows with distance.
+
+- **The air on the way comes from the transmittance chart**: between two heights along a straight, level world it is the
+  air of a vertical column, to the power of how much longer the way is.
+- **Level ground goes on past the round Earth's horizon**, where the line of sight leaves the air again. All of that
+  air's light then lies before the ground, so the ground ends in the colour of the sky behind it.
+- **The layer holds light, not light for each part of the opacity.** That share is many times as large for a line of
+  sight just above the horizon as for one just below, and blending the two drew a warm band along a low Sun's horizon.
+- **Shadows reach no further than the volume.** Cloud shades the light past it as it does the light at the end.
+
+### Shade in the air
+
 Without a view volume, terrain shades the air through `synthetic/air_shadow.wgsl`: for each 64 m column, the height
 below which the Sun is hidden. Only light scattered once is shadowed.
 
 ## The view volume: haze, fog and light near the camera
 
-A scene that declares it swaps the 32³ aerial product for a grid of 160 × 90 columns and 80 intervals: 40 within 500 m,
+A scene that declares it swaps the clear aerial product for a grid of 160 × 90 columns and 80 intervals: 40 within 500 m,
 the rest to 32 km (`atmosphere/gpu/view_volume.rs`, `atmosphere/view_volume.wgsl`). The grid integrates air, haze and a
 provider's fog **together**, lit through the cascades and the cloud path. Every reader of the lent aerial product gets
 fog with no change of its own. Rejected: a separate height fog, because it cannot make shafts, and fog marched per pixel
 after the opaque pass, because water could not read it at its own depth.
 
 A game gets the volume from `SkyGame::with_shadowed_sky_overlay` (air and cloud shafts, no fog) or
-`with_sky_overlay(Some(aerosol))` (a fog provider too). `with_sky_overlay(None)` keeps the 32³ product.
+`with_sky_overlay(Some(aerosol))` (a fog provider too). `with_sky_overlay(None)` keeps the clear product.
 
 - **A provider's fog ends at 500 m.** Only the 40 near intervals read its coefficients (`volume_medium.wgsl`). Fog and
   cloud beyond that are [CLOUDS](../CLOUDS/DESIGN.md)' own trace.
 - **Fog is counted once.** A provider writes extinction, a solar kernel and an ambient source at the points that
   `medium_sample_point` names. Its kernel already holds its own path to the Sun, so the volume applies only geometric
   shadow.
-- **The sky takes a terminal pair once.** The last layer holds the medium's transmittance `R` and a scatter difference
-  `ΔS`. The background becomes `R·L + ΔS`. Stars take `R` only. `ΔS` is negative where the near air is shaded, which is
-  how a shaft shows against the sky.
+- **The sky takes a terminal pair once.** The layer past the grid holds the medium's transmittance `R` and a scatter
+  difference `ΔS`, beside the light past 32 km. The background becomes `R·L + ΔS`. Stars take `R` only. `ΔS` is negative
+  where the near air is shaded, which is how a shaft shows against the sky.
 - **History is short.** It keeps 40% of the old value, and only for the air's shadow, clamped to the sunlight the cell has
   now, and the fog's extinction. Fog's light is always this frame's, or a falling Sun leaves bright mist in a shaded
   hollow. Cuts, new epochs, new providers and, with fog, a 2° Sun step near twilight reset it (`ViewVolume::update`).
@@ -253,7 +272,10 @@ rules:
 3. **Near and far blockers are searched apart.** Contact shadows come from the receiver's own map. A blocker whose
    penumbra is wider than eight texels is searched for in a coarser map. The darker answer wins; they are never summed.
    In the last cascade the penumbra may span 64 texels (`synthetic/forward/wide_mapped_sun.wgsl`).
-4. **The filter is at least 2.5 texels wide**, and every depth offset scales with the texel.
+4. **The filter is at least 2.5 texels wide**, and every depth offset scales with the texel. What rises near a place is
+   excused as a bend of its own surface, by more the lower the Sun stands over it. It is not where all four texels round
+   the place rise: that is a solid of its own, such as the roof over a wall that the Sun grazes, and daylight stood along
+   the joints of closed rooms while it was excused (`under_a_roof` in `synthetic.wgsl`).
 5. **A caster must be 1.5 texels thick to enter a map**, by its [cast width](../GLOSSARY.md#cast-width) and not its
    bounds. Bounds made a cactus's shadow blink, because its arms are wide and its trunk thin.
 6. **The maps of radius 16 m and less are drawn four times**, shifted by parts of a texel. A turning Sun slides the grid
@@ -304,13 +326,24 @@ at preparation, to one method (`capabilities.rs`). Rays that cannot run fall bac
 with the reason reported. A radius never resolves to nothing, and the two methods never multiply.
 
 The screen-space pass (`synthetic/screen_occlusion.wgsl`) runs at half extent. It marks covered directions in a bitmask,
-with a thickness of at most 0.2 m, so a thin post does not darken everything behind it. Its strength is tuned by eye.
+with a thickness of at most 0.2 m, so a thin post does not darken everything behind it. On exact depths it comes within
+a few hundredths of a path tracer's open sky by a standing figure, a box and a wall. Three things make that so:
+
+- **The samples take every distance in turn**, from one frame to the next. At fixed distances the ground a few
+  centimetres from a round foot was as light as a hand's breadth away, and people in the shade seemed to hover.
+- **A slice counts for as much of the normal as lies in it**, and what a sample covers is weighed at its middle.
+- **Only what rises less than 1.5% of the radius is ignored**, 3 cm, as unevenness of the surface itself.
+
+What else it keeps to:
+
 
 - **It is one frame late.** The forward pass reads the last result at the surface's previous position, checked by depth.
   A depth prepass would draw every mesh twice.
 - **Convert between extents.** The history record holds the extent it was written at. When the render scale steps,
   convert the position first, or contacts jump to open ground for a frame.
 - **It dims indirect light only**, never the Sun, a lamp or emission.
+- **A pixel with no tap on its own surface takes the nearest that has one**, among sixteen. Just under a foot there is
+  often none among the four, and a light spot stood there.
 - **It sees only the screen**, and a mirror view reads no occlusion.
 - **[LIGHTING's bounce](../LIGHTING/DESIGN.md) shares this gather** and must leave the occlusion value alone.
 - **The environment is evaluated once per surface.** `ambient_indirect` returns the open light and the part lost to
@@ -331,9 +364,6 @@ with a thickness of at most 0.2 m, so a thin post does not darken everything beh
 ## Known limits
 
 - Night has one scattering order, no city glow and no Moon. Far terrain shadows can show the height map's 32 m steps.
-- The Sun's maps let a thread of light in at the joints of a closed room. Where a wall takes the Sun at a slant, the
-  filter reaches round 15 cm of the wall in front from 8 m off, so the far corner shows a hairline and the jamb of a shut
-  door 5 cm thick is lit. It is a thousandth of the Sun in the corner, which shows because the room is dark.
 - Sky light is the same across the land, so a deep valley is lit as if it saw the whole sky. Estimating the visible sky
   from the caster height map was tried, and moved shaded valley ground by only 1 to 4 display codes.
 - The view volume knows nothing of rooms, so mist indoors is lit by the outdoor sky. Lamps do not light the air.

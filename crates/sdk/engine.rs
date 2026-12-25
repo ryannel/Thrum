@@ -29,8 +29,12 @@ const OPTIONS: &str = "THRUM_ENGINE_OPTIONS";
 /// The person's own compiler wrapper, for a program that stands in its place.
 pub(crate) const NEXT_WRAPPER: &str = "THRUM_NEXT_WRAPPER";
 
-/// What the sets of other checkouts and compilers may add up to. The ones used longest ago go first.
-const LIMIT: u64 = 10 << 30;
+/// What the disk is to have free. Below it, the engines of other checkouts and compilers go, the ones
+/// used longest ago first.
+const ROOM: u64 = 20 << 30;
+/// An engine used so lately stays whatever the disk has free: compiling it again takes minutes, and those who
+/// take turns would each delete another's.
+const LATELY: Duration = Duration::from_hours(24);
 const UNUSED: Duration = Duration::from_hours(14 * 24);
 
 /// Compile one crate of the engine, when Cargo runs this program in place of the compiler.
@@ -364,6 +368,10 @@ impl Checkout {
         // What is saved from here on may not be in it.
         let started = SystemTime::now();
         let folder = own.join(fit.work());
+        if let Ok(why) = fs::read_to_string(removed(&own)) {
+            say(format_args!("thrum: {why}"));
+            let _told = fs::remove_file(removed(&own));
+        }
         if fit.shows {
             say(format_args!(
                 "thrum: compiling the engine, once for every game on this computer"
@@ -381,7 +389,7 @@ impl Checkout {
             let _deleted = fs::remove_dir_all(folder.join(&fit.target).join(fit.profile()));
         }
         if self.release.is_none() {
-            tidy(&fit.home.join("checkouts"), &own, &sets, &set);
+            tidy(&fit.home.join("checkouts"), &own, &sets, &set, free);
         }
         Ok(set)
     }
@@ -946,7 +954,7 @@ const SOURCE: &str = "source";
 /// Say that a file was used, on another day than the one it says now.
 fn used(file: &Path) {
     let said = fs::metadata(file).and_then(|file| file.modified());
-    if said.is_ok_and(|said| said.elapsed().is_ok_and(|age| age > UNUSED / 14)) {
+    if said.is_ok_and(|said| said.elapsed().is_ok_and(|age| age > LATELY / 24)) {
         let file = File::options().append(true).open(file);
         let _dated = file.and_then(|file| file.set_modified(SystemTime::now()));
     }
@@ -977,9 +985,15 @@ pub(crate) fn link(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 /// Delete what nobody will ask for: old sets of the engine that was just compiled, and all that is
-/// kept for another checkout or compiler and is unused for two weeks or more than the limit, or whose
-/// checkout is gone.
-fn tidy(checkouts: &Path, own: &Path, sets: &Path, set: &Set) {
+/// kept for another checkout or compiler and is unused for two weeks, or whose checkout is gone. When the
+/// disk is short, what nobody used lately goes too. `free` says how much the disk has left.
+pub(super) fn tidy(
+    checkouts: &Path,
+    own: &Path,
+    sets: &Path,
+    set: &Set,
+    free: impl Fn(&Path) -> Option<u64>,
+) {
     let mut old = by_age(sets);
     old.retain(|folder| *folder != set.folder);
     // Another game may still be compiling with the last one.
@@ -997,42 +1011,54 @@ fn tidy(checkouts: &Path, own: &Path, sets: &Path, set: &Set) {
         })
         .collect();
     others.sort();
-    let mut total = 0;
-    for (used, folder) in others.into_iter().rev() {
+    for (used, folder) in others {
         let source = fs::read_to_string(folder.join(SOURCE)).unwrap_or_default();
+        let idle = used.elapsed().unwrap_or_default();
+        let days = idle.as_secs() / (24 * 60 * 60);
         let gone = !Path::new(&source).is_dir();
-        let unused = used.elapsed().is_ok_and(|age| age > UNUSED);
-        total += size(&folder);
-        if gone || unused || total > LIMIT {
-            // One that is being compiled holds its lock.
-            let lock = File::create(folder.join("lock"));
-            if lock.is_ok_and(|lock| lock.try_lock().is_ok()) {
-                let _deleted = fs::remove_dir_all(folder);
+        let why = if gone {
+            "that folder is gone".to_owned()
+        } else if idle > UNUSED {
+            format!("no game has used it for {days} days")
+        } else if idle > LATELY
+            && let Some(left) = free(checkouts).filter(|left| *left < ROOM)
+        {
+            let left = left >> 30;
+            format!(
+                "the disk has only {left} GiB free and no game has used it for {days} days or so"
+            )
+        } else {
+            continue;
+        };
+        // One that is being compiled holds its lock.
+        let lock = File::create(folder.join("lock"));
+        if lock.is_ok_and(|lock| lock.try_lock().is_ok()) && fs::remove_dir_all(&folder).is_ok() {
+            let what = format!("removed the engine compiled for {source}, as {why}");
+            say(format_args!("thrum: {what}"));
+            if !gone {
+                // Whoever comes back to that checkout reads why it compiles again.
+                let _told = fs::write(removed(&folder), what);
             }
         }
     }
 }
 
-/// How much a folder holds. A set shares its files with the build that made it.
-fn size(folder: &Path) -> u64 {
-    fn add(folder: &Path, seen: &mut BTreeSet<u64>) -> u64 {
-        let mut total = 0;
-        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
-            let Ok(data) = entry.metadata() else { continue };
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::MetadataExt as _;
-                if data.nlink() > 1 && !data.is_dir() && !seen.insert(data.ino()) {
-                    continue;
-                }
-            }
-            total += if data.is_dir() {
-                add(&entry.path(), seen)
-            } else {
-                data.len()
-            };
-        }
-        total
-    }
-    add(folder, &mut BTreeSet::new())
+/// Where it is said that the engine kept in a folder was removed, for whoever asks for it next.
+fn removed(folder: &Path) -> PathBuf {
+    folder.with_added_extension("removed")
+}
+
+/// How many bytes the disk that holds a folder has left.
+fn free(folder: &Path) -> Option<u64> {
+    let said = Command::new("df").arg("-Pk").arg(folder).output().ok()?;
+    let said = String::from_utf8(said.stdout).ok()?;
+    // Filesystem, 1024-blocks, Used, Available, Capacity, Mounted on.
+    let line = said.lines().nth(1)?;
+    let fields: Vec<_> = line.split_whitespace().collect();
+    let used = fields.iter().position(|field| field.ends_with('%'))?;
+    fields
+        .get(used.checked_sub(1)?)?
+        .parse::<u64>()
+        .ok()?
+        .checked_mul(1024)
 }

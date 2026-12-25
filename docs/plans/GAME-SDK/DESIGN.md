@@ -271,6 +271,10 @@ across a teleport. A control function may use its character, its input, `Random`
 and events it sends. Queries, `Space2d`, spawns, rigid bodies and writes to a resource are refused at startup (`T0241`)
 unless the line says `.unpredicted()`, because a copy of one character cannot answer a question about the others.
 
+**An event is shown at its moment.** A tick has two (`frame/events.rs`): what a rule sent because of a button or a
+command it read is shown in the first picture after the tick, and everything else as the picture reaches the tick's end,
+where what moved is drawn. A blow is so seen and heard in one picture at any rate, and no button answers late.
+
 **A predicted event is shown once.** It is keyed by tick, player, rule and position (`prediction/emissions.rs`), so the
 confirmed one does not sound again.
 
@@ -396,11 +400,27 @@ in flight, and drops a silent page after 3 seconds.
 ### What the tool says about itself
 
 Everything an agent asks the tool about itself comes from one table of commands (`command_table.rs`): `thrum <command>
---help`, `thrum describe`, the names `thrum docs` looks up, MCP's `tools/list`, and the check that a call fits its schema
+--help`, `thrum describe`, the names `thrum docs` looks up, MCP's tools, and the check that a call fits its schema
 before it runs. So an entry gives each flag and argument a description, its choices and its shape, and the tool's tests
-refuse one that does not. A name taken twice is refused when the tool starts. `thrum describe` adds the capabilities of
-[the maturity ledger](../../design/MATURITY.md), whose `reach` says how a game gets to each one. A refusal has one shape
+refuse one that does not. A name taken twice is refused when the tool starts. A refusal has one shape
 and a code from one list (`refusal.rs`), whether a command or an MCP tool gives it.
+
+**Whether a game can do something** is answered from the book, in anybody's words (`reach.rs`). The tables of
+[How do I](../../sdk/howto.md) say what to use for a task and for a word from another engine, and
+[What is not built](../../sdk/not-built.md) says what is missing and what there is instead. The line of code beside a yes
+is the example in the item's own documentation, which the SDK's tests compile. Words are compared by their
+root, and a question that no row speaks for is held against the public items. A yes that leaves words of the question says
+`partly` and names them, and rows that only share words are `nearest` and answer nothing.
+
+The tests in `reach/` fail when a row names something the SDK lacks, a member of the wrong type included, and when it calls
+something missing that has a public item, a command or a flag. A word that an item only shares, as `Weather::rain` is a
+number that nothing draws, is excused for that item by name (`SHARED`). So whoever builds split screen moves its row. The
+tests compare names: what is built under an unrelated name still needs somebody to read the page. What each capability has proved is [another page](../../design/MATURITY.md), for the engine's
+own people.
+
+**A client reads `tools/list` into every conversation,** so it is kept short: the tools used most, without what the server
+checks anyway, and with an example in place of a deep shape (`CommandTable::listed_tools`). The tool `more` names the rest
+and calls them.
 
 ### The agent link
 

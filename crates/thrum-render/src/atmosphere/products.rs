@@ -355,6 +355,7 @@ fn library_with_volume(
         concat!(
             wgsl!(@bytes "synthetic_aerial.wgsl"),
             wgsl!(@bytes "atmosphere/volume_sample.wgsl"),
+            wgsl!(@bytes "atmosphere/aerial_beyond.wgsl"),
             wgsl!(@bytes "atmosphere/volume_aerial_decode.wgsl"),
         )
     } else {
@@ -380,7 +381,7 @@ fn library_with_volume(
         wgsl!("atmosphere/irradiance.wgsl"),
         products,
         sun,
-        sample,
+        renamed(sample),
         renamed(decode),
         grid
     );

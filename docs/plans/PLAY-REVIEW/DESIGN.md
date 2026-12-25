@@ -6,7 +6,7 @@ line into a game that stands on that very tick, looks at how it came about, fixe
 before and after. The designer can pause and go back through the last minutes themselves. For a question no single turn answers, such as whether a gentler rudder
 makes more players miss the mark, the same rules run thousands of times with no window.
 
-[The agent guide](../../sdk/agent.md#record-a-turn-as-motion) teaches the commands. This page is for changing what is
+[The agent guide](../../sdk/compare.md#record-a-turn-as-motion) teaches the commands. This page is for changing what is
 behind them.
 
 ## Shape

@@ -26,9 +26,11 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   dark. It holds an even rate by itself, and says which part of the picture gave way.
 - **A 3D game can have a lake and a river.** Two calls pour them. The river cuts its own bed in the scene's hills, and a rule asks
   how high and deep the water is and where it runs ([weather, lakes and rivers](../sdk/outdoors.md)).
-- **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
-  installed tool and its book, went from an empty folder to a finished marble course in 36 minutes: rigid bodies, sound,
-  checkpoints, a saved best time and seven tests, on a Mac that other builds kept busy.
+- **Somebody new can make a 3D game in an hour or two.** Two agents that had never seen Thrum, with only the installed tool
+  and its book, each went from an empty folder to a finished game on a Mac that other builds kept busy. The first made a
+  marble course in 36 minutes, with rigid bodies, sound, checkpoints and a saved best time. The second made a
+  first-person night in a dark house in 102, playable after 16: a lantern, three keys, doors, and a thing that hears, sees,
+  hunts and loses you.
 - **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
   glTF model is drawn with its own materials.
 - **A game names one crate, and the engine is compiled once for every game on a Mac.** One line in `Cargo.toml` names a
@@ -38,13 +40,14 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
 - **The Sun's shadows cost what moves.** Their maps are kept from picture to picture, in a third of the memory. A new 3D
   scene holds 780 MB of graphics memory where it held 1,236, and is drawn in a millisecond less.
-- **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
-  name or a question, and a wrong request is refused with the field at fault and what it may be.
+- **An agent can ask what Thrum has, and what it has not.** `thrum describe capabilities <any words>` answers yes with what to
+  use and a line of code, or no with what there is instead, and a check holds the names in both to the public crate. `thrum docs`
+  answers a name or a question, and a wrong request is refused with the field at fault and what it may be.
 - **A model is seen before it is used.** `thrum view fox.glb` draws it as a game will, at four hours of the day, from every
   side and in every clip, and says in words what is wrong with it ([look at a model](../sdk/view.md)).
 - **Point at a thing in a picture and know what it is.** `pixel` names the entity, its prefab, file and mesh and the line of
   Rust that made it, in 2D and 3D, on the Mac and in Chrome, in about a tenth of a second. A person points in the running
-  game and an agent reads what they chose ([ask what a pixel is](../sdk/agent.md#ask-what-a-pixel-is)). An engine scene names
+  game and an agent reads what they chose ([ask what a pixel is](../sdk/why.md#ask-what-a-pixel-is)). An engine scene names
   the part that drew it, and which system holds its graphics memory.
 - **A designer plays and an agent works beside them in the same folder.** Neither locks the other out, and a save is cooked
   once for both. One key keeps the last half minute as a marker, and the agent stands on that tick with the same digest. The
@@ -74,7 +77,8 @@ designer, and as a player's machine. Their findings set this order.
 | Keep | What is tuned by hand is listed, undone, or written into the source. A changed number shows in a tenth of a second with no compile | Five things tuned on the page, two undone and three kept, with the diff |
 | Say | A rule can write a line to the log. A panic, a refusal and a loop that never ends name the rule, the file and the line, and the session goes on | An agent finds three planted faults from the answers alone |
 | See | What is solid is drawn over the picture, in 2D and 3D. A late picture is remembered with its cause | A collider half a metre too wide found from one picture, and planted hitches named afterwards |
-| True | What the tool says of itself is held to the public crate, and what is missing is said plainly | Sixty questions, sixty right answers |
+| Listen | An agent hears: any stretch of play as a sound file, with its loudness, what clips, what played when and what drowned what. Today it sees everything and hears nothing | Four planted faults in a mix found from the answers alone |
+| First hour | The small stones two newcomers wrote down are gone: templates that name themselves, one kind of parameter in rules and frame functions, a place that is never answered wrongly | The second newcomer's game, shorter, with its tests passing |
 
 ### 2. What an ambitious 3D game misses
 
@@ -86,6 +90,8 @@ designer, and as a player's machine. Their findings set this order.
 | Village | A model as solid as it looks, and a whole place from one Blender file | A guard walks through a modelled gate; a house moved in the file moves in the running game |
 | Online | Play that answers at once for a car, a ball or a shot, and room for more than four | A car shown within two pictures of the key at 100 ms there and back |
 | People | Waving, holding, looking, aiming, flinching and falling ([design](next/people.md)) | A person takes a torch, looks at who passes, is hit and falls down a stair, in one take |
+| Doors | A door in one line. People and guards open it, it hides and muffles, and nobody is stuck in one | Six guards walk a house of fourteen doors for ten minutes, and none waits longer than a door takes |
+| Made in code | Rings, tapers, shapes turned and swept, and brick, boards, tiles and paper on any shape, with no file | The second newcomer's house again, in fewer lines, looking papered and boarded |
 | Outdoors | Woods, rain that falls and wets, boats and crates that float ([design](next/world.md)) | A shed in a storm: dry floor, wet yard; a boat on a lake that climbs two metres |
 | Surfaces | A maker's own surface and picture shaders in 3D, textures on built-in shapes, and glass | A dissolve, an outline and a window at dusk, each in under thirty lines |
 
@@ -103,8 +109,7 @@ Chrome beside it (8.9, 12.1 and 13.5 ms against 7.1, 9.1 and 11.0), which nobody
 | Change | What it gives |
 |---|---|
 | Bounced light is read for fewer pixels, half precision where it does, one pass where there are several | The yard, the street, the room and the town at 120 over the whole screen |
-| Opaque Metal surfaces stop writing a sample mask, which switches off hidden-surface removal | 3.8 ms on the river |
-| A lake and a river cost what they show | They add 16 to 26 ms at 960 by 540 on a busy Mac |
+| A lake's surface is found without a search in each pixel, which takes a third of its time | 2 ms of the 9.5 that a lake and a river add at 1920 by 1080 ([costs](next/world.md)) |
 | The cloud trace keeps its refresh stride when there is ground mist, and cloud shapes are kept between frames | About 70 ms when the river looks up, and half its processor time |
 | Plant shadows use cheaper distant shapes and solid trunks | 5 ms or more in the forest |
 | [Rules beside the picture](next/lane.md) | A heavy tick, a save or a level load never drops a picture |
@@ -163,14 +168,15 @@ Known by: `scripts/iteration_bench.py` and `scripts/agent_bench.py` on a quiet a
 setting with its interval, and keeps the seeds worth opening ([play it a thousand times](../sdk/testing.md#play-it-a-thousand-times)).
 Still to come: a player that needs no scenario and explores by itself, and a scenario with several players.
 
-Known by: with nothing written for it, it finishes two templates and finds a hole cut in a level. A second newcomer makes
-another game and meets none of the faults that the first wrote down.
+Known by: with nothing written for it, it finishes two templates and finds a hole cut in a level. A third newcomer makes
+another game and meets none of the faults that the first two wrote down.
 
 ### 7. Good to look at with nothing set
 
 *Ambition 7.* `Look::standard()` gives reconstruction, contact shading, bounced light, reflections, gentle bloom and one tone
-curve. What is left is faults a player would notice in motion, and templates that look like prototypes: flat blocks, and
-cones for trees, though a line of hills and grass makes a far better picture.
+curve. What is left is faults a player would notice in motion, a dark house lit by one lamp in the player's hand (dark
+fringes along every frame, a burnt hand and a white disc on the nearest wall), and templates that look like prototypes: flat
+blocks, and cones for trees, though a line of hills and grass makes a far better picture.
 
 Known by: every template, built only on defaults, passes a look review at noon, low Sun and night on the Mac and in Chrome,
 and nobody who is shown its first picture calls it a prototype.
@@ -214,7 +220,7 @@ In rough order, by what each does for the vision. Take one when the item before 
   nets and things that squash.
 - **Split screen** ([design](next/views.md)): a part of the window for each player, with a camera of its own. People at one Mac
   [share one picture](../sdk/together.md) today, and an agent [plays two versions side by
-  side](../sdk/agent.md#play-two-versions-side-by-side). A person's window with both versions is to come.
+  side](../sdk/compare.md#play-two-versions-side-by-side). A person's window with both versions is to come.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
 - **Streamed worlds** ([design](next/worlds.md)) for places larger than one valley: kilometres, roads, places that wake and

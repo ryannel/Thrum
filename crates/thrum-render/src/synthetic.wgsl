@@ -239,7 +239,42 @@ struct CascadeReceiver {
     metres_to_depth: f32,
     texel_metres: f32,
     tolerance_per_uv: f32,
+    // How much higher than the receiver its own surface may go within a filter's footprint.
+    highest: f32,
 };
+
+// Bending explains neighbours that rise, never all four texels round the receiver at once: one of them is on
+// its own side of a crease. Where all four rise, the caster is a solid of its own that stands clear of the
+// receiver, such as the roof over a wall that the Sun grazes. Then nothing near the receiver is excused as
+// bending, and its surface ends short of that caster: the plane of a wall goes on through a thin roof, and
+// would come out in the sunlight above it.
+const ROOFED_BEND: f32 = 0.3;
+fn under_a_roof(index: u32, receiver: CascadeReceiver, size: f32) -> CascadeReceiver {
+    let pixel = receiver.uv * size - 0.5;
+    let first = floor(pixel);
+    if any(first < vec2(0.0)) || any(first > vec2(size - 2.0)) { return receiver; }
+    let depths = textureGather(shadow_maps, shadow_filter_sampler, (first + 1.0) / size, i32(index)).wzxy;
+    // Most places have nothing over them.
+    if all(depths <= vec4(receiver.depth + receiver.epsilon)) { return receiver; }
+    let part = pixel - first;
+    var under = 0.0;
+    var clear = 0.0;
+    for (var corner = 0u; corner < 4u; corner++) {
+        let at = vec2(f32(corner & 1u), f32(corner >> 1u));
+        let delta = (first + at - pixel) / size;
+        let rise = depths[corner] - receiver.depth - dot(receiver.gradient, delta);
+        let bends = max(receiver.bias, receiver.epsilon + ROOFED_BEND * receiver.tolerance_per_uv * length(delta));
+        let share = mix(1.0 - part, part, at);
+        let weight = select(0.0, share.x * share.y, rise > bends);
+        under += weight;
+        clear += weight * rise;
+    }
+    let roofed = smoothstep(0.75, 1.0, under);
+    var found = receiver;
+    found.tolerance_per_uv *= 1.0 - roofed;
+    if roofed > 0.0 { found.highest = 0.5 * clear / (under * roofed); }
+    return found;
+}
 
 fn cascade_receiver(index: u32, receiver: ShadowReceiver, size: f32) -> CascadeReceiver {
     let matrix = shadows.light_view_proj[index];
@@ -258,7 +293,8 @@ fn cascade_receiver(index: u32, receiver: ShadowReceiver, size: f32) -> CascadeR
     let bias = clamp(footprint, metrics.w, 8.0 * metrics.w) + 0.25 * metrics.w * normal_bias;
     let epsilon = max(0.06 * metrics.y * metrics.z, shadows.height_support.w);
     let tolerance = surface_tolerance_per_uv(gradient, 1.0 / (size * metrics.y * metrics.z));
-    return CascadeReceiver(uv, p.z, gradient, bias, epsilon, metrics.z, metrics.y, tolerance);
+    return under_a_roof(index,
+        CascadeReceiver(uv, p.z, gradient, bias, epsilon, metrics.z, metrics.y, tolerance, 1e30), size);
 }
 
 fn receiver_gap(receiver: CascadeReceiver, texel: vec2<f32>, size: f32,
@@ -266,7 +302,7 @@ fn receiver_gap(receiver: CascadeReceiver, texel: vec2<f32>, size: f32,
     if depth <= 0.0 || depth <= receiver.depth + receiver.epsilon { return 0.0; }
     let uv = (texel + 0.5 + phase) / size;
     let delta = uv - receiver.uv;
-    let gap = depth - receiver.depth - dot(receiver.gradient, delta);
+    let gap = depth - receiver.depth - min(dot(receiver.gradient, delta), receiver.highest);
     let tolerance = receiver.epsilon + receiver.tolerance_per_uv * length(delta);
     if gap <= max(receiver.bias, tolerance) { return 0.0; }
     return gap / receiver.metres_to_depth;

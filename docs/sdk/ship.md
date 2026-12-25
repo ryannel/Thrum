@@ -68,8 +68,11 @@ The page also opens [a play that somebody sent](run.md#send-a-play-to-somebody):
 lies in the folder with `?play=<file>`. A play that was made with other rules than the page has is announced in words
 first, and one that `thrum run`'s tools stepped or edited along the way is refused at that tick.
 
-Serve the folder compressed. The program, `game_bg.wasm`, is several megabytes, six for a 2D game and ten for
-a 3D one, and gzip or brotli make it less than half of that. Many hosts do so by themselves, and the
+Chrome on a Mac is the browser that Thrum's pages are checked in. Edge and Chrome on other computers share its engine and
+should play them. Nobody has tried Safari or Firefox, and a phone's browser neither, so try yours before you promise it.
+
+Serve the folder compressed. The program, `game_bg.wasm`, is large: a 3D game's was 12.6 MB in
+December 2026, and 4.5 MB as gzip sends it. Many hosts do so by themselves, and the
 export's last line says what to ask of one that does not and how to see whether it works.
 
 ## The Xcode project

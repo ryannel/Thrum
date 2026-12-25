@@ -2069,6 +2069,7 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                     | WindowEvent::CursorLeft { .. }
                     | WindowEvent::MouseInput { .. }
                     | WindowEvent::MouseWheel { .. }
+                    | WindowEvent::PinchGesture { .. }
                     | WindowEvent::Touch(_)
             )
         {
@@ -2127,9 +2128,9 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                 self.interface_mouse(button, state)
             }
             #[cfg(feature = "interface")]
-            WindowEvent::MouseWheel { delta, .. } if self.game.wants_interface_input() => {
-                self.interface_wheel(delta)
-            }
+            WindowEvent::MouseWheel { delta, .. } => self.interface_wheel(delta),
+            #[cfg(feature = "interface")]
+            WindowEvent::PinchGesture { delta, .. } => self.interface_pinch(delta),
             #[cfg(feature = "interface")]
             WindowEvent::Touch(touch) if self.game.wants_interface_input() => {
                 self.interface_touch(touch)

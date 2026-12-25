@@ -238,6 +238,7 @@ fn tool() -> McpEntry {
         run_mcp,
     )
     .with_needs(NEEDS)
+    .seldom()
 }
 
 fn run_mcp(context: &McpContext<'_>, arguments: &Value) -> Result<Value> {

@@ -24,6 +24,30 @@ fn aerial_sun_pair(h: f32, mu: f32) -> array<vec4<f32>,2> {
     return array(surface[0]*pow(lo,depth),surface[1]*pow(hi,depth));
 }
 
+const AERIAL_BEYOND_STEPS: u32 = 8u;
+// The light that the air past the end of the volume sends back to that end: from there to the ground or
+// out of the air.
+fn aerial_light_beyond(origin: vec3<f32>, direction: vec3<f32>, sun: vec3<f32>, phase: vec2<f32>) -> vec3<f32> {
+    let falls = blocked(origin.y, direction.y);
+    let end = select(top_distance(origin.y, direction.y), ground_distance(origin.y, direction.y), falls);
+    if end <= 32000.0 { return vec3(0.0); }
+    var ray = empty_ray();
+    var before = 0.0;
+    for (var step = 1u; step <= AERIAL_BEYOND_STEPS; step++) {
+        let part = f32(step) / f32(AERIAL_BEYOND_STEPS);
+        // What is far along a level ray hides behind the air before it, and a ray that climbs soon leaves
+        // the air. So the steps are short at first.
+        let after = (end - 32000.0) * part * part;
+        let p = origin + direction * (32000.0 + 0.5 * (before + after));
+        let ah = altitude(p);
+        let mu = local_sun_mu(p, sun);
+        ray = lit_step(ray, medium_densities(ah), ah, mu, phase, after - before, aerial_sun_pair(ah, mu),
+            multiple_scattering, lut_sampler);
+        before = after;
+    }
+    return project_spectrum(ray.lo.radiance, ray.hi.radiance) * SKY_LUT_GAIN;
+}
+
 // The Sun's single-scattered part of lit_step: its multiple-scattering source is zero.
 // Consumers that know terrain visibility along the ray attenuate only this part.
 fn single_step(

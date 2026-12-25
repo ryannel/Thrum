@@ -628,6 +628,13 @@ fn reply_bytes(socket: &mut TcpStream, status: &str, mime: &str, body: &[u8]) ->
 mod tests {
     use super::*;
 
+    impl Bridge {
+        /// Whether a tool outside this program has asked anything since then.
+        pub(crate) fn asked_since(&self, then: std::time::Instant) -> bool {
+            self.0.lock().expect("tools broker").asked_since(then)
+        }
+    }
+
     #[test]
     fn the_page_of_an_agents_game_builds_with_what_the_tool_was_started_with() {
         let owner = Browser {

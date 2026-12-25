@@ -83,7 +83,7 @@ thrum view fox.glb --window
 thrum view fox.glb --web
 ```
 
-Drag to turn the model, and press W and S to come nearer and go back. The list at the left sets the hour of the day,
+Drag to turn the model. Turn the wheel, pinch the trackpad or hold W and S to come nearer and go back. The list at the left sets the hour of the day,
 lights a lamp, changes to plain clay, takes the person away and plays each clip at any speed. What was found
 is written at the lower right.
 

@@ -34,7 +34,7 @@ pub fn game() -> Game {
 ## Go back, and keep what just happened
 
 Something odd happened, and it is over. Press **F2** in the game, or **Keep the last 30 s** on the tools page.
-The last half minute is kept as a [take](agent.md#point-at-a-moment) and the game goes on. What you get is one line,
+The last half minute is kept as a [take](compare.md#point-at-a-moment) and the game goes on. What you get is one line,
 a **marker** of that very tick:
 
 ```text
@@ -194,7 +194,7 @@ chosen. What is no entity has no fields, and says where it was made.
 
 Press **Esc** in the game, or **Stop pointing** in the page, to play on.
 
-An [agent beside you](agent.md#ask-what-the-person-points-at) can read what you
+An [agent beside you](why.md#ask-what-the-person-points-at) can read what you
 chose, so you can say "make this one taller". It can also point back: a frame
 with a different colour is the agent's.
 

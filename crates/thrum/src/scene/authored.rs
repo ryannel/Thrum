@@ -24,22 +24,22 @@ impl<T> Default for SceneField<T> {
 /// ```
 /// use thrum::__derive::{ReadSceneField, SceneField};
 /// fn read(fields: &thrum::__derive::ContentFields<'_>) -> thrum::Result<u32> {
-///     (&&SceneField::<u32>::default()).named(fields, "score")
+///     (&&SceneField::<u32>::default()).named(fields, "score", None)
 /// }
 /// ```
 #[doc(hidden)]
 pub trait ReadSceneField<T> {
-    /// Read the named field or its default when available.
+    /// Read the named field. Left out, it is what the scene's own default says, or else its type's.
     ///
     /// ```
     /// use thrum::__derive::{ContentInput, ContentShape, ReadSceneField, SceneField};
     /// let fields = ContentInput::new("(score: 3)").fields("Play", ContentShape::Named(&["score"])).unwrap();
-    /// assert_eq!((&&SceneField::<u32>::default()).named(&fields, "score").unwrap(), 3);
+    /// assert_eq!((&&SceneField::<u32>::default()).named(&fields, "score", None).unwrap(), 3);
     /// ```
     ///
     /// # Errors
     /// The field is required or cannot be decoded.
-    fn named(self, fields: &ContentFields<'_>, name: &str) -> Result<T>;
+    fn named(self, fields: &ContentFields<'_>, name: &str, own: Option<T>) -> Result<T>;
 
     /// Read the positional field of a tuple scene.
     ///
@@ -99,6 +99,53 @@ pub struct AuthoredField {
     pub optional: bool,
 }
 
+impl AuthoredField {
+    /// It may be left out as well where the scene itself has a default.
+    ///
+    /// ```
+    /// use thrum::__derive::{ReadSceneField, SceneField};
+    /// let field = (&&SceneField::<thrum::Side>::default()).describe(Some("side"), "Side");
+    /// assert!(!field.optional && field.or(true).optional);
+    /// ```
+    #[must_use]
+    pub fn or(self, scene_has_a_default: bool) -> Self {
+        Self {
+            optional: self.optional || scene_has_a_default,
+            ..self
+        }
+    }
+}
+
+/// What a scene's own `Default` says, or nothing for a scene without one.
+///
+/// ```
+/// use thrum::__derive::{OwnDefault, SceneField};
+/// assert_eq!((&SceneField::<u32>::default()).own(), Some(0));
+/// ```
+#[doc(hidden)]
+pub trait OwnDefault<T> {
+    /// Make the scene's default.
+    ///
+    /// ```
+    /// use thrum::__derive::{OwnDefault, SceneField};
+    /// struct Unsaid;
+    /// assert!((&SceneField::<Unsaid>::default()).own().is_none());
+    /// ```
+    fn own(self) -> Option<T>;
+}
+
+impl<T: Default> OwnDefault<T> for &SceneField<T> {
+    fn own(self) -> Option<T> {
+        Some(T::default())
+    }
+}
+
+impl<T> OwnDefault<T> for SceneField<T> {
+    fn own(self) -> Option<T> {
+        None
+    }
+}
+
 /// Say what a scene's value was refused for, which fields it has and how one is written.
 pub(crate) fn refused(label: &str, text: &str, fields: &[AuthoredField], why: &Error) -> Error {
     if fields.is_empty() {
@@ -156,8 +203,9 @@ impl<T: ContentField + Default> ReadSceneField<T> for &&SceneField<T> {
         }
     }
 
-    fn named(self, fields: &ContentFields<'_>, name: &str) -> Result<T> {
-        fields.optional(name).map(Option::unwrap_or_default)
+    fn named(self, fields: &ContentFields<'_>, name: &str, own: Option<T>) -> Result<T> {
+        let read = fields.optional(name)?;
+        Ok(read.or(own).unwrap_or_default())
     }
 
     fn indexed(self, fields: &ContentFields<'_>, index: usize) -> Result<T> {
@@ -175,8 +223,11 @@ impl<T: ContentField> ReadSceneField<T> for &SceneField<T> {
         }
     }
 
-    fn named(self, fields: &ContentFields<'_>, name: &str) -> Result<T> {
-        fields.named(name)
+    fn named(self, fields: &ContentFields<'_>, name: &str, own: Option<T>) -> Result<T> {
+        match own {
+            Some(own) => Ok(fields.optional(name)?.unwrap_or(own)),
+            None => fields.named(name),
+        }
     }
 
     fn indexed(self, fields: &ContentFields<'_>, index: usize) -> Result<T> {
@@ -194,8 +245,9 @@ impl<T> ReadSceneField<T> for SceneField<T> {
         }
     }
 
-    fn named(self, _: &ContentFields<'_>, name: &str) -> Result<T> {
-        Err(not_authored(name))
+    fn named(self, fields: &ContentFields<'_>, name: &str, own: Option<T>) -> Result<T> {
+        own.filter(|_| !fields.has(name))
+            .ok_or_else(|| not_authored(name))
     }
 
     fn indexed(self, _: &ContentFields<'_>, index: usize) -> Result<T> {

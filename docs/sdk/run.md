@@ -72,7 +72,8 @@ thrum run --scene Results
 thrum run --web --scene 'Results(points: 12)'
 ```
 
-A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has. A
+A field the value leaves out is what the scene's own `Default` says. A scene without one takes the default of
+the field's type, if it has one. The tool refuses a name no scene has. A
 scene named without the values it needs is refused with its fields, their types and an example you can
 copy:
 
@@ -104,7 +105,7 @@ first tick and stays there until an agent steps or resumes it with `thrum mcp`'s
 
 Leave your game open. Any other command works in the same folder meanwhile: `thrum shot frame.png`,
 `thrum takes --record fixed`, `thrum playtest`, `thrum view`, a second `thrum run`, and every agent's own
-`thrum mcp`, with a game of its own or two [side by side](agent.md#play-two-versions-side-by-side). They share what is
+`thrum mcp`, with a game of its own or two [side by side](compare.md#play-two-versions-side-by-side). They share what is
 already compiled and cooked, so a file you save is cooked once however many of them are running. None of
 them stops your game or moves it.
 
@@ -124,7 +125,7 @@ or a recording three quarters of a second in. A recording a test saved replays t
 `--record` made, so a test that walks the player somewhere and saves its run sets up the picture:
 `thrum shot frame.png --replay target/walk.run`. Like `thrum run`, it cooks new or changed art first. To picture a later tick of a recording, such as one a
 test saved, use `thrum trace target/survival.run --tick 150 --pictures target/trace`, which
-[Look into a running game with an agent](agent.md) explains.
+[Find out why it did that](why.md) explains.
 
 ```sh
 thrum shot frame.png

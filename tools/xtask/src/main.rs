@@ -132,6 +132,13 @@ const WEB_LINT: &[WebLint] = &[
         features: Some("multiplayer,dev"),
         default_features: true,
     },
+    // The page of a game with a sky, which plays alone.
+    WebLint {
+        packages: &["thrum-engine"],
+        targets: "--lib",
+        features: Some("dev,outdoors"),
+        default_features: true,
+    },
     WebLint {
         packages: &["thrum-audio"],
         targets: "--lib",

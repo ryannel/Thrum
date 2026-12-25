@@ -19,7 +19,7 @@ use thrum_water_model::{
     Map, River, Stage,
 };
 
-use crate::{TestGame, Weather, level3d::Flooded};
+use crate::{TestGame, WaterDetail, Weather, level3d::Flooded};
 
 /// The wind that the waves are made for. A calmer one is a share of them, so that a turn of the
 /// weather makes no new waves.
@@ -31,12 +31,15 @@ const MANNING: f64 = 0.04;
 /// What a river's fall must pass before its water turns white, over the distance.
 const WHITE: f64 = 1.0 / 25.0;
 
-/// What the water of a level is drawn at when nothing is said: less where a page or a phone draws it.
-const QUALITY: Preset = if cfg!(target_os = "macos") {
-    Preset::Medium
-} else {
-    Preset::Low
-};
+/// The renderer's settings for the detail a game asks for. They are the same on every device, and a
+/// device that is late with its pictures gives way from there.
+const fn quality(detail: WaterDetail) -> Preset {
+    match detail {
+        WaterDetail::Simple => Preset::Low,
+        WaterDetail::Standard => Preset::Medium,
+        WaterDetail::Fine => Preset::High,
+    }
+}
 
 /// The water that a picture shows, and where the next is put.
 pub(in super::super) struct Lakes {
@@ -71,7 +74,9 @@ pub(super) fn prepare(
     };
     if let Some(land) = game.authority.state.level3d.flooded() {
         let mut shown = lakes.shown.lock().unwrap_or_else(PoisonError::into_inner);
-        let water = shown.pour(land, wind(game)).map_err(FrameError::Scene)?;
+        let water = shown
+            .pour(land, wind(game), game.look.water)
+            .map_err(FrameError::Scene)?;
         scene.sun_path = water.sun_path_provider().or(scene.sun_path);
         drop(shown);
         lakes.place.put(Some(Box::new(water)));
@@ -108,13 +113,14 @@ impl Lakes {
             self.place.put(None);
             return;
         };
-        let water: Option<Box<dyn SceneContribution>> = match shown.pour(land, wind(game)) {
-            Ok(water) => Some(Box::new(water)),
-            Err(why) => {
-                shown.notice = Some(format!("the level's water cannot be drawn: {why}"));
-                None
-            }
-        };
+        let water: Option<Box<dyn SceneContribution>> =
+            match shown.pour(land, wind(game), game.look.water) {
+                Ok(water) => Some(Box::new(water)),
+                Err(why) => {
+                    shown.notice = Some(format!("the level's water cannot be drawn: {why}"));
+                    None
+                }
+            };
         self.place.put(water);
     }
 
@@ -128,7 +134,12 @@ impl Lakes {
 }
 
 impl Shown {
-    fn pour(&mut self, land: &Arc<Flooded>, wind: [f64; 2]) -> Result<thrum_water::Water, String> {
+    fn pour(
+        &mut self,
+        land: &Arc<Flooded>,
+        wind: [f64; 2],
+        detail: WaterDetail,
+    ) -> Result<thrum_water::Water, String> {
         // Whatever comes of it, this land is not tried again.
         *self = Self {
             land: Some(Arc::clone(land)),
@@ -164,7 +175,7 @@ impl Shown {
         profile.waves.choppiness = (0.85 / steepness).min(4.0);
         let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)
             .map_err(|error| error.to_string())?
-            .with_quality(QUALITY);
+            .with_quality(quality(detail));
         #[expect(clippy::cast_possible_truncation, reason = "a wind is a few metres")]
         let drift = wind.map(|axis| axis as f32);
         water.enable_foam(drift)?;
