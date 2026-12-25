@@ -27,6 +27,8 @@ pub(super) struct Moment<'a> {
 
 /// The cloths of one body.
 pub(super) trait Clothes: Send {
+    /// The same cloths in the same folds.
+    fn copy(&self) -> Box<dyn Clothes>;
     /// Whether they swing. Until they start they follow the bones.
     fn swing(&self) -> bool;
     /// Start them on a body in the clip `gait`, at this share of its pace, which stood as
@@ -68,10 +70,21 @@ pub(super) fn dress(garments: &[Arc<Garment>], size: f32) -> Option<Box<dyn Clot
     make(garments, size)
 }
 
+impl Clone for Box<dyn Clothes> {
+    fn clone(&self) -> Self {
+        self.as_ref().copy()
+    }
+}
+
 /// The cloths, and room for the frames of one picture.
+#[derive(Clone)]
 struct Wardrobe(Vec<Worn>, Vec<Mat4>);
 
 impl Clothes for Wardrobe {
+    fn copy(&self) -> Box<dyn Clothes> {
+        Box::new(self.clone())
+    }
+
     fn swing(&self) -> bool {
         self.0.iter().all(Worn::swings)
     }

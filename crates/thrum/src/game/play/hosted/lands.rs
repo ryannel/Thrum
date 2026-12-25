@@ -8,9 +8,9 @@ use thrum_render::extract::SourceTick;
 
 use super::solids::Solids;
 use crate::{
-    Entity, Model, Terrain,
+    Entity, Model, Terrain, Transform3d,
     game::TestGame,
-    level3d::{Held, Soil, SoilAsset},
+    level3d::{Held, Recipe, Soil, SoilAsset},
 };
 
 mod meadow;
@@ -26,6 +26,8 @@ pub(super) struct Lands {
     shown: Option<Shown>,
     cooked: Cooked,
     trodden: Trodden,
+    /// The level whose pieces the grass keeps clear of.
+    clear_of: Option<Arc<Recipe>>,
 }
 
 /// The soils that Thrum makes, in the order `SoilAsset::MADE` has them.
@@ -47,6 +49,7 @@ impl Lands {
                 shown: None,
                 cooked: Cooked::new(cooked),
                 trodden: Trodden::default(),
+                clear_of: None,
             };
             lands.follow(&game.authority.state.level3d);
             lands
@@ -97,21 +100,41 @@ impl Lands {
         }
         // Another build of the game may have shown its own since.
         self.feed.show(self.shown.clone());
+        let known = |clear_of: &Arc<Recipe>| Arc::ptr_eq(clear_of, &level.recipe);
+        if self.has_grass() && !self.clear_of.as_ref().is_some_and(known) {
+            self.clear_of = Some(Arc::clone(&level.recipe));
+            self.feed.build(level.shapes().map(meadow::piece).collect());
+        }
     }
 
-    /// Note who moved in a tick, for the grass they may stand in.
-    pub(super) fn moved(&mut self, entity: Entity, model: &Model) {
-        if self.has_grass() {
-            self.trodden.note(entity, model);
-        }
+    /// Ask anew who stands in the grass near an eye, or anywhere while nobody has looked yet.
+    pub(super) fn ask_who_stands(&mut self, eye: Option<[f32; 3]>) {
+        let grass = self.has_grass();
+        self.trodden.ask(grass, eye);
+    }
+
+    /// Somebody stands here in a tick, and may have moved in it.
+    pub(super) fn stands(&mut self, entity: Entity, model: &Model, at: Transform3d, moved: bool) {
+        self.trodden.stands(entity, model, at, moved);
     }
 
     /// Tell the grass of a picture what blows over it and who walks through it.
     pub(super) fn show_grass(&mut self, game: &TestGame, source: SourceTick, alpha: f32) {
         if self.has_grass() {
             self.feed.blow(air(game, source, alpha));
-            self.feed.part(self.trodden.walkers(game, source, alpha));
+            let walkers = self.parted(game, source, alpha);
+            self.feed.part(walkers);
         }
+    }
+
+    /// Round whom the grass of a picture parts.
+    pub(super) fn parted(
+        &mut self,
+        game: &TestGame,
+        source: SourceTick,
+        alpha: f32,
+    ) -> Vec<thrum_land_gpu::Walker> {
+        self.trodden.walkers(game, source, alpha)
     }
 
     fn has_grass(&self) -> bool {

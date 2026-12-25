@@ -124,6 +124,44 @@ async fn broad_cover_changes_only_display_gain(gpu: &thrum_test_support::Opened)
     );
 }
 
+// The light under clouds is eased from picture to picture. A flash or a blink is not.
+async fn stops_asked_for_under_cloud_show_at_once(gpu: &thrum_test_support::Opened) {
+    let frame =
+        AtmosphereFrame::new([0.0, 1.0, 0.0], 70_000.0, [1.0; 3], 40.0, 1).expect("overcast noon");
+    let extent = [8, 8];
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let surface = Some(SurfaceProfile { format, extent });
+    let output = support::drawable(&gpu.device, format, extent);
+    let (mut host, _) = prepare_host(gpu, frame, Some(overlay), surface).await;
+    host.enable_submitted_capture(1).expect("open capture");
+    let mut first = None;
+    for (step, asked) in [(0, 0.0), (1, 2.0), (2, 0.5), (3, -4.0), (4, -4.0), (5, 0.0)] {
+        let source = host.source_mut();
+        source.view = source
+            .view
+            .with_incident_exposure(asked, -12.0 - asked, 18.0 - asked)
+            .and_then(thrum_render::synthetic::SyntheticView::with_overcast_adaptation)
+            .expect("overcast meter");
+        let time = Duration::from_millis(step * 16);
+        let view = SurfaceOutput {
+            view: &output,
+            extent,
+        };
+        assert!(host.drive(time, Some(&view)).expect("a frame").submitted);
+        let sample = thrum_test_support::wait::until("a picture", Duration::from_secs(5), || {
+            gpu.device.poll(wgpu::PollType::Poll).expect("poll Metal");
+            host.try_submitted_image().expect("overcast readback")
+        });
+        let words = sample.exposure_gpu_words.expect("incident meter");
+        let ev = f32::from_bits(words[2]);
+        let first = *first.get_or_insert(ev);
+        assert!(
+            (first - ev - asked).abs() < 0.001,
+            "{asked} stops: {first} to {ev}"
+        );
+    }
+}
+
 #[test]
 fn sky_overlay_with_sun_path() {
     if let Some(gpu) = metal() {
@@ -176,6 +214,7 @@ fn metal_clear_is_identity_and_clouds_scale_only_solar_scatter() {
     pollster::block_on(async {
         clear_exposure_follows_falling_sun(&gpu).await;
         broad_cover_changes_only_display_gain(&gpu).await;
+        stops_asked_for_under_cloud_show_at_once(&gpu).await;
         for night in [false, true] {
             let frame = AtmosphereFrame::new([0.0, -0.2, 0.979_795_9], 70_000.0, [1.0; 3], 40.0, 1)
                 .expect("twilight");

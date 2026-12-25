@@ -83,10 +83,11 @@ pub(super) fn parts(sheet: &Sheet) -> Vec<[u32; 2]> {
     parts
 }
 
-/// Rings with the numbers of what was found.
+/// Rings with the numbers of what was found, each number where no other one is.
 fn mark(shown: &mut RgbImage, panel: &Panel, marks: &[(usize, [f32; 2])]) {
     let [wide, high] = [shown.width(), shown.height()];
     let share = wide as f32 / panel.cut[0] as f32;
+    let mut taken = Vec::<[u32; 2]>::new();
     for (number, at) in marks {
         let at = [
             (wide as f32 / 2.0 + at[0] * share).clamp(16.0, wide as f32 - 16.0),
@@ -101,7 +102,29 @@ fn mark(shown: &mut RgbImage, panel: &Panel, marks: &[(usize, [f32; 2])]) {
             }
         }
         let words = number.to_string();
-        let corner = [pixel(at[0]) + 14, pixel(at[1]).saturating_sub(24)];
+        // To the right of its ring and over it, or else further round.
+        let places = (0..16).map(|nth: u32| {
+            let down = pixel(at[1]).saturating_sub(24) + nth / 2 * 22;
+            let left = pixel(at[0]).saturating_sub(14 + length(&words));
+            [
+                if nth.is_multiple_of(2) {
+                    pixel(at[0]) + 14
+                } else {
+                    left
+                },
+                down,
+            ]
+        });
+        let free = |corner: &[u32; 2]| {
+            let over = |other: &[u32; 2]| {
+                corner[0].abs_diff(other[0]) < 24 && corner[1].abs_diff(other[1]) < 20
+            };
+            corner[1] + CELL[1] <= high && !taken.iter().any(over)
+        };
+        let mut places = places.peekable();
+        let first = places.peek().copied().unwrap_or_default();
+        let corner = places.find(free).unwrap_or(first);
+        taken.push(corner);
         for [x, y] in [[0, 1], [2, 1], [1, 0], [1, 2]] {
             write(
                 shown,

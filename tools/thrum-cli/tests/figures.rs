@@ -9,6 +9,8 @@ use thrum_test_support::Scratch;
 
 use rules::{Walk, Walker, yard};
 
+#[cfg(debug_assertions)]
+mod kept;
 mod people;
 mod rides;
 mod turns;
@@ -97,7 +99,7 @@ pub(super) mod rules {
 }
 
 /// The person that the third-person template brings and those of `tests/fixtures/people`, cooked
-/// once for every test.
+/// once for each test's process. Nothing drops a static, so the folder has an owner that outlives it.
 struct Cooked {
     catalog: &'static str,
     store: &'static str,
@@ -105,7 +107,7 @@ struct Cooked {
 }
 
 static COOKED: LazyLock<Cooked> = LazyLock::new(|| {
-    let scratch = Scratch::new("figures");
+    let scratch = Scratch::with_runner_cleanup("figures");
     let source = scratch.join("assets");
     std::fs::create_dir_all(&source).expect("an asset folder");
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));

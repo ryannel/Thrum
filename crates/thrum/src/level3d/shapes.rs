@@ -15,11 +15,12 @@ const MOST_SIDES: i32 = 64;
 
 /// A solid model where a level holds it.
 #[derive(Clone, Copy)]
-pub(super) struct Placed {
-    solid: Solid,
+pub(crate) struct Placed {
+    pub(crate) solid: Solid,
     /// Half the width, height and depth, scaled.
-    half: Vec3,
-    pose: Transform3d,
+    pub(crate) half: Vec3,
+    /// Where its middle is, and how its own axes are turned.
+    pub(crate) pose: Transform3d,
 }
 
 impl Placed {

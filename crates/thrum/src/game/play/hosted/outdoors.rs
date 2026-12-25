@@ -23,15 +23,14 @@ pub(super) use drawn::{Outdoors, Parts, prepare};
 pub(super) use missing::{Outdoors, Parts, prepare};
 
 /// Attach what is drawn beside the rows of a scene: the game's model files, the hills it stands on, its
-/// woods, its water, the clouds over that, what `Draw3d` drew, which hangs before all of them, and over the whole
-/// picture what the tools show.
+/// woods, its water, the clouds over that, and what is drawn `late`: a sea of cloud below it all, then
+/// what `Draw3d` drew, which hangs before all of them, and over the whole picture what the tools show.
 pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     host: &mut FrameHost<W, V>,
     models: Option<thrum_asset_gpu::CookedAssets>,
     hills: Option<thrum_land_gpu::Ground>,
     parts: Option<Parts>,
-    drawn: Option<Box<dyn SceneContribution>>,
-    over: Option<Box<dyn SceneContribution>>,
+    late: [Option<Box<dyn SceneContribution>>; 3],
 ) -> Result<(), GameError> {
     let beside = models.map(member).into_iter().chain(hills.map(member));
     let mut members: Vec<_> = beside.collect();
@@ -44,7 +43,11 @@ pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
             list.push(part);
         }
         list.push_place(water);
-        for part in sky.map(member).into_iter().chain(drawn).chain(over) {
+        for part in sky
+            .map(member)
+            .into_iter()
+            .chain(late.into_iter().flatten())
+        {
             list.push(part);
         }
         return Ok(host.set_scene_contribution(Box::new(list))?);
@@ -53,7 +56,7 @@ pub(super) fn attach<W: FrameWorld, V: SceneSource<W::Page>>(
     if let Some(none) = parts {
         match none {}
     }
-    members.extend(drawn.into_iter().chain(over));
+    members.extend(late.into_iter().flatten());
     match members.len() {
         0 => {}
         1 => host.set_scene_contribution(members.remove(0))?,

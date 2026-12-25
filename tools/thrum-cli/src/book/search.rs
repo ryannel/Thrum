@@ -227,7 +227,7 @@ mod tests {
     fn a_word_from_another_engine_finds_its_section_first() {
         let table = CommandTable::default_table().unwrap();
         for (words, section) in [
-            ("restitution", "bodies#give-a-prefab-a-body"),
+            ("restitution", "bodies#ice-rubber-and-a-moving-deck"),
             ("torque", "bodies#move-a-body-from-a-rule"),
             ("rigidbody", "bodies#give-a-prefab-a-body"),
             ("trigger", "bodies#bodies-in-3d"),

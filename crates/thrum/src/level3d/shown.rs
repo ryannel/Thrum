@@ -30,6 +30,19 @@ impl Held {
         self.built.woods.iter().map(|(_, wood)| wood)
     }
 
+    /// Every shape that the level shows, solid or not. A model from a file is none of them: what fills
+    /// the box around it is not known.
+    #[cfg(feature = "play")]
+    pub(crate) fn shapes(&self) -> impl Iterator<Item = super::Placed> {
+        use crate::frame::model::Solid::Asset;
+        self.drawn().filter_map(|(_, drawn)| match drawn {
+            Drawn::Model(model, pose) if !matches!(model.solid, Asset(_)) => {
+                Some(super::Placed::new(model, pose))
+            }
+            _ => None,
+        })
+    }
+
     #[cfg(feature = "dev")]
     pub(crate) fn trace_pieces(&self) -> serde_json::Value {
         use crate::Data;
@@ -47,7 +60,7 @@ impl Held {
             .pieces
             .iter()
             .map(|piece| {
-                let value = match &piece.solid {
+                let mut value = match &piece.solid {
                     Solid::Terrain(terrain, layer) => json!({
                         "terrain": format!("{terrain:?}"),
                         "soils": terrain.soils().iter().map(|soil| format!("{soil:?}")).collect::<Vec<_>>(),
@@ -62,6 +75,10 @@ impl Held {
                     Solid::Water(_) => waters.next().unwrap_or_default(),
                     Solid::Plants(_) => woods.next().unwrap_or_default(),
                 };
+                if piece.solid.layer().is_some() {
+                    value["friction"] = piece.feel.friction.dev_read();
+                    value["bounce"] = piece.feel.bounce.dev_read();
+                }
                 (piece.id.0.to_string(), value)
             })
             .chain(recipe.marks.iter().enumerate().map(|(index, (mark, at))| {

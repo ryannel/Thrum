@@ -46,6 +46,7 @@ mod save;
 pub use save::{Keep, Kept, Loaded, Restored, SaveStatus, SaveType, Saves, Saving, Slot};
 mod scene;
 mod settings;
+mod solid_layer;
 mod sound;
 /// What one submitted frame cost, for the dev link's `frame_costs` request.
 #[cfg(feature = "dev")]
@@ -99,7 +100,7 @@ pub use frame::particle::{DrawnParticle, EmitDraw};
 pub use frame::rendering::{Contact, Edges, GivesWay, Look};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
-pub use frame::sky::{Ground, Sky};
+pub use frame::sky::{Below, Ground, Sky};
 pub use frame::spot::Spot3d;
 pub use frame::{
     Accessibility, Binding, Bindings, ButtonView, ChoiceView, Device, Frame, Holding, InputContext,
@@ -153,6 +154,7 @@ pub use scene::{
     HitStop, Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset,
 };
 pub use settings::Settings;
+pub use solid_layer::SolidLayer;
 pub use sound::{
     Acoustics, Audio, HEARD_WITHIN, Mix, Music, MusicAsset, MusicLayer, PlaySound, PlayedSound,
     PlayingMusic, ShownSound, Sound, SoundAsset, SoundSpot, SoundingEntity, Unheard, UnheardSound,
@@ -318,7 +320,7 @@ pub mod prelude {
     pub use crate::rule::Scheduling as _;
     pub use crate::{
         Accessibility, Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away,
-        Axis, Binding, Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d,
+        Axis, Below, Binding, Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d,
         CharacterSpawned, ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d,
         ContactKind, Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, Draw3d,
         EffectAsset, Emit, Entities, Entity, Error, Event, Events, Family, Figure, Frame, Game,
@@ -331,10 +333,10 @@ pub mod prelude {
         PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d,
         Prefab, PrefabDef, Pull, Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource,
         Result, Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset,
-        ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, Sound, SoundAsset,
-        Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme, Tick,
-        TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui,
-        Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, ids, num,
+        ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, SolidLayer, Sound,
+        SoundAsset, Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme,
+        Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d,
+        Ui, Unheard, Vec2, Vec3, Water, WaterAt, Weather, With, WithDisabled, Without, ids, num,
         physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{

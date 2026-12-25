@@ -33,9 +33,12 @@ fn vertex(@builtin(vertex_index) index: u32, @builtin(instance_index) star: u32)
     if clip.w <= 0.0 { return rejected(); }
     let centre_ndc = clip.xy / clip.w;
     if any(abs(centre_ndc) > vec2(MAX_CENTRE_NDC)) { return rejected(); }
-    let mu = dot(source.xyz, view.catalogue_zenith_and_strength.xyz);
+    let height = dot(source.xyz, view.catalogue_zenith_and_strength.xyz);
     let altitude_m = observer.camera_altitude.w;
-    if blocked(altitude_m, mu) { return rejected(); }
+    // An open sky has no planet to hide the stars below, and its air there is that above.
+    let open = observer.ground.w < 0.0 && all(observer.ground.rgb == vec3(0.0));
+    if !open && blocked(altitude_m, height) { return rejected(); }
+    let mu = select(height, abs(height), open);
     let extent = view.extent_and_tan_half_fov.xy;
     let tan_half_fov = view.extent_and_tan_half_fov.zw;
     let centre = (centre_ndc * vec2(0.5, -0.5) + 0.5) * extent + view.jitter.xy;

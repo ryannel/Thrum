@@ -130,7 +130,7 @@ pub(crate) struct AtmospherePrepared {
     pub(crate) view_volume: Option<Box<view_volume::ViewVolume>>,
     pub(super) reflection: ReflectionPrepared,
     validity: u8,
-    sky_dependencies: [u32; 7],
+    sky_dependencies: [u32; 8],
     diffuse_dependencies: [u32; 4],
     aerial_dependencies: [[u32; 4]; 5],
     resident_aerial_sun: [f32; 3],
@@ -489,7 +489,7 @@ impl AtmospherePrepared {
             view_volume: None,
             reflection,
             validity: 0,
-            sky_dependencies: [0; 7],
+            sky_dependencies: [0; 8],
             diffuse_dependencies: [0; 4],
             aerial_dependencies: [[0; 4]; 5],
             resident_aerial_sun: frame.toward_sun,
@@ -625,14 +625,16 @@ impl AtmospherePrepared {
             self.validity &= DFG_VALID;
             self.epoch = frame.profile_epoch;
         }
+        let ground = frame.ground_record().map(f32::to_bits);
         let dependencies = [
             frame.toward_sun[0].to_bits(),
             frame.toward_sun[1].to_bits(),
             frame.toward_sun[2].to_bits(),
             frame.camera_altitude_m.to_bits(),
-            frame.ground_colour()[0].to_bits(),
-            frame.ground_colour()[1].to_bits(),
-            frame.ground_colour()[2].to_bits(),
+            ground[0],
+            ground[1],
+            ground[2],
+            ground[3],
         ];
         let night_changed =
             self.night

@@ -14,21 +14,21 @@ const LONGEST: Seconds = Seconds::lit(0.5);
 ///
 /// From the next tick the scene's rules wait, and everything they move stands still with every
 /// timer. The camera, particles, sound and interface go on. A button pressed meanwhile counts when
-/// the rules go on.
+/// the rules go on, up to three times.
 ///
 /// ```
 /// use thrum::prelude::*;
 /// #[derive(Component)] struct Hammer { landed: bool }
-/// fn strike(hammers: Query<&Hammer>, mut stop: HitStop) {
-///     if hammers.iter().any(|hammer| hammer.landed) { stop.hold(seconds(0.06)); }
+/// fn strike(hammer: &mut Hammer, mut stop: HitStop) {
+///     if std::mem::take(&mut hammer.landed) { stop.hold(seconds(0.06)); }
 /// }
 /// ```
 pub struct HitStop<'t>(&'t mut StillRequests);
 
 impl HitStop<'_> {
     /// Hold the world still for this long, from the next tick on. The longest hold that anybody
-    /// asks for wins, and none lasts more than half a second. A scene that is entered meanwhile
-    /// begins at once.
+    /// asks for wins, and none lasts more than half a second. A scene that is entered meanwhile,
+    /// or in the tick that asks, begins at once.
     ///
     /// ```
     /// fn thud(mut stop: thrum::HitStop) { stop.hold(thrum::seconds(0.1)); }

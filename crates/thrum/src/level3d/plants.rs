@@ -11,9 +11,9 @@ use std::sync::Arc;
 use thrum_core::profile::{StateDecodeError, StateEncode};
 use thrum_sim3d::{MeshPlacement, MeshSource, Piece, PieceBuilder, SourceError, Vector3};
 
-use super::{Flooded, GroundPoint, Level3d, LevelMut3d, Recipe, Solid, Terrain, shapes};
+use super::{Feel, Flooded, GroundPoint, Level3d, LevelMut3d, Recipe, Solid, Terrain, shapes};
 use crate::{
-    Angle, Data, Error, Layer, LevelPiece, Model, Num, Result, Transform3d, Vec3,
+    Angle, Data, Error, Layer, LevelPiece, Model, Num, Result, SolidLayer, Transform3d, Vec3,
     data::{DataReader, DataWriter, schema_hash, schema_id},
     frame::{model, particle::mix64},
     num,
@@ -63,6 +63,8 @@ pub struct Plants {
     more: Arc<[(Model, Transform3d)]>,
     apart: Num,
     trunk: Option<(Num, Layer)>,
+    /// What a trunk is to a body, until the piece they are planted as says it.
+    feel: Feel,
     seed: u64,
     clear: Arc<[(GroundPoint, Num)]>,
     /// What stood when they were planted.
@@ -85,6 +87,7 @@ impl Plants {
             more: Arc::default(),
             apart: Num::from(6),
             trunk: None,
+            feel: Feel::default(),
             seed: 0,
             clear: Arc::default(),
             off: Arc::default(),
@@ -141,8 +144,9 @@ impl Plants {
     /// let _wood = Plants::of(Model::cone(1.6, 7)).solid(0.3, TREES);
     /// ```
     #[must_use]
-    pub fn solid(mut self, radius: impl Into<Num>, layer: Layer) -> Self {
-        self.trunk = Some((radius.into(), layer));
+    pub fn solid(mut self, radius: impl Into<Num>, layer: impl Into<SolidLayer>) -> Self {
+        let SolidLayer { layer, feel } = layer.into();
+        (self.trunk, self.feel) = (Some((radius.into(), layer)), feel);
         self
     }
 
@@ -287,6 +291,7 @@ impl Plants {
             more,
             apart,
             trunk,
+            feel: Feel::default(),
             seed,
             clear,
             off,
@@ -884,11 +889,12 @@ impl LevelMut3d<'_> {
     /// }
     /// ```
     pub fn plant(&mut self, plants: Plants) -> LevelPiece {
-        let plants = plants.keeping_off(self.recipe());
+        let mut plants = plants.keeping_off(self.recipe());
+        let feel = std::mem::take(&mut plants.feel);
         if let Some(fault) = plants.fault() {
             self.refuse(super::refused("plants", fault));
             return LevelPiece(0);
         }
-        self.push(Solid::Plants(plants))
+        self.push(Solid::Plants(plants), feel)
     }
 }

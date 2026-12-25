@@ -96,7 +96,7 @@ An outside valley (the owner's `valley-showcase`) wrote 1,730 lines to reach the
 
 What slices 2 and 3 built, and what the next need:
 
-- **The recipe** is the only state: the grid as given, then `Solid::Water` (code 5) and `Solid::Plants` (6). A lake's present height goes beside `pieces`, as marks do, because `Cache::build` compares pieces only: then `set_height` every tick builds nothing.
+- **The recipe** is the only state: the grid as given, then `Solid::Water` (code 5) and `Solid::Plants` (7). A lake's present height goes beside `pieces`, as marks do, because `Cache::build` compares pieces only: then `set_height` every tick builds nothing.
 - **`Built.flooded`** holds the cut terrain, with its own id, and the water survey. It is kept while the raw terrain and every `Water` stay the same, so opening a gate surveys nothing. A planting keeps its places in the same way (`level3d/plants.rs`).
 - **What is solid and what is drawn** both read the cut terrain, the scene's own ground too. The ground a rule gave is never changed, so a removed river leaves no trench.
 - **The shore** is a map of one pixel a cell that the survey paints, and `.shore` is a soil painted with it. It replaced two weights in the mesh's texture coordinate: soils, drawn by the ground's own shader, came first.

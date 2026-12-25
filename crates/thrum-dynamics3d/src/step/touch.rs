@@ -36,6 +36,8 @@ struct Touch {
     key: ContactKey,
     ranks: (usize, usize),
     shapes: (Shape, Shape),
+    /// The level's piece, in a contact with the level.
+    piece: usize,
     /// Measured from where the tick starts, with its points where the two meet.
     manifold: ContactManifold,
     /// How far each side has moved when they meet, as the other sees it.
@@ -67,6 +69,7 @@ impl BodyStep {
                     key: self.slot_key(a, b),
                     ranks,
                     shapes,
+                    piece: 0,
                     manifold: meeting.at_start(),
                     shifts: (meeting.shift, Vector3::ZERO),
                 };
@@ -113,6 +116,7 @@ impl BodyStep {
                         near.push(Surface {
                             id: SurfaceId::Body { slot: support },
                             shape: self.placement.colliders[support].shape,
+                            piece: 0,
                         });
                     }
                     next_support += 1;
@@ -161,6 +165,7 @@ impl BodyStep {
                     ),
                     ranks: (rank, self.order.len()),
                     shapes: (part, surface.shape),
+                    piece: surface.piece,
                     manifold,
                     shifts: (shift, Vector3::ZERO),
                 }
@@ -169,6 +174,7 @@ impl BodyStep {
                 key: self.slot_key(slot, support),
                 ranks: (rank, self.placement.slot_ranks[support]),
                 shapes: (part, surface.shape),
+                piece: 0,
                 manifold,
                 shifts: (shift, Vector3::ZERO),
             },
@@ -176,6 +182,7 @@ impl BodyStep {
                 key: self.slot_key(support, slot),
                 ranks: (self.placement.slot_ranks[support], rank),
                 shapes: (surface.shape, part),
+                piece: 0,
                 manifold: manifold.flipped(),
                 shifts: (Vector3::ZERO, shift),
             },
@@ -209,11 +216,12 @@ impl BodyStep {
         let side = |rank: usize| {
             let Some(&index) = self.order.get(rank) else {
                 let level = given.level.expect("a level contact comes from the level");
+                let made = level.material(touch.piece);
                 return (
                     Vector3::ZERO,
                     Vector3::ZERO,
-                    level.friction,
-                    level.restitution,
+                    made.friction,
+                    made.restitution,
                 );
             };
             let body = &given.bodies[index].body;
@@ -301,6 +309,7 @@ pub(super) fn surfaces_along(
                 near.push(Surface {
                     id: SurfaceId::Level { piece, primitive },
                     shape,
+                    piece: id.piece,
                 });
             };
             match primitive {

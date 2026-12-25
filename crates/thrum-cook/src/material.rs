@@ -355,6 +355,15 @@ impl Model {
         Ok(model)
     }
 
+    /// Every file it is read from besides its own, once each.
+    pub(crate) fn files(&self) -> Vec<&PathBuf> {
+        let images = self.maps.iter().flat_map(Map::files);
+        let mut files: Vec<_> = self.buffers.iter().chain(images).collect();
+        files.sort_unstable();
+        files.dedup();
+        files
+    }
+
     /// The names of its clips.
     pub(crate) fn clip_names(&self) -> Vec<&str> {
         self.clips.iter().map(|clip| &*clip.name).collect()
@@ -765,7 +774,9 @@ impl Reader<'_> {
             gltf::image::Source::Uri { uri, .. } if !uri.starts_with("data:") => {
                 beside(self.directory, uri)
                     .map(Encoded::File)
-                    .ok_or_else(|| format!("{uri} is outside the source tree"))
+                    .ok_or_else(|| {
+                        format!("{uri} is outside the source tree; put it in the game's `assets`")
+                    })
             }
             gltf::image::Source::View { view, .. }
                 if let gltf::buffer::Source::Uri(uri) = view.buffer().source()
@@ -774,7 +785,9 @@ impl Reader<'_> {
                 let range = [view.offset() as u64, view.length() as u64];
                 beside(self.directory, uri)
                     .map(|path| Encoded::Buffer(path, range))
-                    .ok_or_else(|| format!("{uri} is outside the source tree"))
+                    .ok_or_else(|| {
+                        format!("{uri} is outside the source tree; put it in the game's `assets`")
+                    })
             }
             source => {
                 let bytes = image_bytes(self.document, image.index(), Some(&self.base))
