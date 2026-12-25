@@ -417,7 +417,7 @@ pub mod __derive {
         Function, Group, Invocation, ReadFunction, Rule, RuleFunction, RuleOutput,
         ScheduledFunction,
     };
-    pub use crate::scene::authored::{AuthoredField, ReadSceneField, SceneField};
+    pub use crate::scene::authored::{AuthoredField, OwnDefault, ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests, StillRequests};
     pub use crate::settings::{

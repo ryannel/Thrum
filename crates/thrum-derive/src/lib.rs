@@ -521,20 +521,25 @@ fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
     let members = members(&shape.fields);
     let types = types(&shape.fields);
     let form = content::shape(&shape.fields);
-    let read = members
-        .iter()
-        .zip(types)
-        .enumerate()
-        .map(|(index, (member, ty))| {
-            let field = quote!((&&::thrum::__derive::SceneField::<#ty>::default()));
-            match member {
-                Member::Named(name) => {
-                    let name = name.unraw().to_string();
-                    quote!(#field.named(&fields, #name)?)
+    let owns: Vec<_> = (0..members.len())
+        .map(|index| format_ident!("own_{index}"))
+        .collect();
+    let read =
+        members
+            .iter()
+            .zip(&types)
+            .zip(&owns)
+            .enumerate()
+            .map(|(index, ((member, ty), own))| {
+                let field = quote!((&&::thrum::__derive::SceneField::<#ty>::default()));
+                match member {
+                    Member::Named(name) => {
+                        let name = name.unraw().to_string();
+                        quote!(#field.named(&fields, #name, #own)?)
+                    }
+                    Member::Unnamed(_) => quote!(#field.indexed(&fields, #index)?),
                 }
-                Member::Unnamed(_) => quote!(#field.indexed(&fields, #index)?),
-            }
-        });
+            });
     let value = construct(quote!(Self), &shape.fields, &members, read);
     let fields = shape.fields.iter().map(|field| {
         let ty = &field.ty;
@@ -542,15 +547,42 @@ fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
         let written = quote!(#ty).to_string().replace(' ', "");
         quote!((&&::thrum::__derive::SceneField::<#ty>::default()).describe(#name, #written))
     });
+    // What the scene itself says a field is when nobody does, which a type's own default may not be.
+    let own = quote!((&::thrum::__derive::SceneField::<Self>::default()).own());
+    let taken =
+        matches!(&shape.fields, Fields::Named(fields) if !fields.named.is_empty()).then(|| {
+            let whole = construct(
+                quote!(Self),
+                &shape.fields,
+                &members,
+                owns.iter().map(|own| quote!(#own)),
+            );
+            quote! {
+                let (#(#owns,)*) = match own {
+                    ::core::option::Option::Some(#whole) => {
+                        (#(::core::option::Option::Some(#owns),)*)
+                    }
+                    ::core::option::Option::None => {
+                        (#(::core::option::Option::None::<#types>,)*)
+                    }
+                };
+            }
+        });
     Some(quote! {
         fn __fields() -> ::std::vec::Vec<::thrum::__derive::AuthoredField> {
-            use ::thrum::__derive::ReadSceneField as _;
-            ::std::vec![#(#fields),*]
+            use ::thrum::__derive::{OwnDefault as _, ReadSceneField as _};
+            let own = #own.is_some();
+            ::std::vec![#(#fields.or(own)),*]
         }
 
 
         fn __authored(text: &str) -> ::thrum::Result<Self> {
-            use ::thrum::__derive::ReadSceneField as _;
+            use ::thrum::__derive::{OwnDefault as _, ReadSceneField as _};
+            let own: ::core::option::Option<Self> = #own;
+            if own.is_some() && !text.contains('(') {
+                return Ok(own.expect("a value"));
+            }
+            #taken
             let fields = ::thrum::__derive::ContentInput::new(text).fields(stringify!(#type_name), #form)?;
             fields.check(#form)?;
             Ok(#value)
