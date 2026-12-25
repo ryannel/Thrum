@@ -907,6 +907,7 @@ pub async fn create_route_game(
             #[cfg(feature = "proving")]
             diagnostic_clouds: diagnostic_clouds.unwrap_or(false),
             clouds: selection,
+            #[cfg(feature = "proving")]
             forest_fauna_day: weather.forest_fauna,
             #[cfg(feature = "proving")]
             cloud_weather,

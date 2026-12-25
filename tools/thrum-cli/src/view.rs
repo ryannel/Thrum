@@ -2,7 +2,6 @@
 //! follows its file.
 
 use std::{
-    fs,
     path::{Path, PathBuf},
     process::ExitCode,
     sync::atomic::{AtomicBool, Ordering},
@@ -22,6 +21,7 @@ use crate::{
     ProcessEnvironment, Result,
     args::{self, Action},
     command_table::{CliContext, CliEntry, CommandTable, FORMAT, Flag},
+    fs,
     refusal::Refusal,
     stages,
 };

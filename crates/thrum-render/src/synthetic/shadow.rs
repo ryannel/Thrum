@@ -790,14 +790,15 @@ impl ShadowPrepared {
         cascades: bool,
     ) -> Recording {
         let inputs = self.inputs();
-        let contributed = contribution
-            .and_then(SceneContribution::shadow_bounds)
-            .and_then(|bounds| inputs.fit(Some(bounds)).ok());
+        let bounds = contribution.and_then(SceneContribution::shadow_bounds);
+        let contributed = bounds.and_then(|bounds| inputs.fit(Some(bounds)).ok());
         let contributes = contributed.is_some();
+        let left_out = bounds.is_some() && !contributes;
         let fit = contributed
             .or_else(|| inputs.fit(None).ok())
             .unwrap_or_else(|| FittedShadow::clone(&self.fitted));
-        let changes = contribution.map(|contribution| {
+        // Maps that leave its casters out hold none of them, whatever it says of them.
+        let changes = contribution.filter(|_| !left_out).map(|contribution| {
             let mut changes = CasterChanges::default();
             contribution.caster_changes(&mut changes);
             changes

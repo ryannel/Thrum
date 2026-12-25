@@ -2,7 +2,6 @@
 """Drive the installed Thrum authoring tool by MCP stdio on each real target."""
 import argparse
 import base64
-from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -16,8 +15,7 @@ import time
 import background_launch
 import lease_build
 from run_v1_showcase import read_png
-from sdk_outside_game import ROOT, installed, process, run
-from sdk_tools_page import wake_display
+from sdk_outside_game import ROOT, installed, run
 from transport_link import stop
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP32"
@@ -56,7 +54,8 @@ class Mcp:
             return None
         with selectors.DefaultSelector() as ready:
             ready.register(self.process.stdout, selectors.EVENT_READ)
-            end = time.monotonic() + (720 if params and params.get("name") == "start" else 45)
+            # These two compile.
+            end = time.monotonic() + (720 if params and params.get("name") in ("start", "check") else 45)
             while b"\n" not in self.buffer:
                 remaining = end - time.monotonic()
                 if remaining <= 0 or not ready.select(remaining):
@@ -155,7 +154,9 @@ def drive(mcp, game, output, target):
     def verify(record, at_least):
         nonlocal baseline
         frame = record["reply"]["result"]
-        newer, older, fraction = frame["newer_tick"], frame["older_tick"], frame["fraction"]
+        newer = frame["newer_tick"]
+        # A picture of one tick names no other.
+        older, fraction = frame.get("older_tick", newer), frame.get("fraction", 1)
         assert newer >= at_least, (frame, at_least)
         assert newer in reads and older in reads, (frame, sorted(reads))
         new = position(reads[newer])
@@ -231,7 +232,7 @@ def drive(mcp, game, output, target):
             drain()
             frame = candidate["reply"]["result"]
             verify(candidate, setting_reply["tick"])
-            if frame["fraction"] < 1 and frame["older_tick"] < frame["newer_tick"]:
+            if frame.get("fraction", 1) < 1 and frame["older_tick"] < frame["newer_tick"]:
                 if position(reads[frame["older_tick"]]) != position(reads[frame["newer_tick"]]):
                     resumed = True
                     break
@@ -299,13 +300,6 @@ def run_target(target, output):
         run(build_log, [tool, "new", game, "--template", "2d"], work, env)
         for stem in ("lib", "rules"):
             shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")
-        display = nullcontext()
-        if target != "offscreen":
-            console = work / "console"
-            run(build_log, ["/usr/bin/swiftc", ROOT / "scripts/sdk_tools_page_key.swift",
-                            "-o", console], work)
-            wake_display(build_log, console)
-            display = process(build_log, ["/usr/bin/caffeinate", "-di", "-w", str(os.getpid())], work, env)
         native = target == "mac-metal"
         builds = output / "lease-builds.jsonl"
         builds.unlink(missing_ok=True)
@@ -315,9 +309,9 @@ def run_target(target, output):
             lease_build.prebuild([tool, "run"], game, env, builds)
         # Native MCP launches are always accessory windows in the installed SDK.
         # An inherited attended override must not leave those windows without a lease.
-        # The lease starts after the tool, game and console helper are built.
+        # The lease starts after the tool and game are built, and wakes the display if it sleeps. Chrome has no window.
         with background_launch.native_entry(existing=not native, force_background=native), \
-                display, (output / "tool-stderr.log").open("w") as stderr, \
+                (output / "tool-stderr.log").open("w") as stderr, \
                 (output / "transcript.jsonl").open("w") as transcript:
             env = background_launch.with_lease(env)
             if native:

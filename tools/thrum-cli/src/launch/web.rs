@@ -1,6 +1,6 @@
+use crate::fs::{self, Run as _};
 use std::{
     fmt::Write as _,
-    fs,
     io::{self, BufRead, BufReader, Read, Write},
     net::{Shutdown, TcpListener, TcpStream},
     path::{Path, PathBuf},
@@ -9,7 +9,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde_json::Value;
@@ -155,9 +155,7 @@ impl GamePage {
 fn read_replay(path: &Path) -> Result<Arc<[u8]>> {
     const LIMIT: u64 = 128 * 1024 * 1024;
     let mut bytes = Vec::new();
-    fs::File::open(path)?
-        .take(LIMIT + 1)
-        .read_to_end(&mut bytes)?;
+    fs::open(path)?.take(LIMIT + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > LIMIT {
         return Err("recording exceeds the file limit".into());
     }
@@ -286,7 +284,7 @@ fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool) -> Result<()
         .args(["--target", "web", "--out-name", "game", "--out-dir"])
         .arg(root)
         .arg(wasm)
-        .status()?;
+        .run()?;
     if !status.success() {
         return Err("wasm-bindgen refused the game. See its error above".into());
     }
@@ -352,9 +350,11 @@ impl Server {
         let thread = thread::Builder::new()
             .name("game web server".into())
             .spawn(move || {
+                let mut served = Instant::now();
                 while !stopping.load(Ordering::Relaxed) {
                     match listener.accept() {
                         Ok((socket, _)) => {
+                            served = Instant::now();
                             if let Err(error) = respond(socket, &current, &address, tools.as_ref())
                                 && !matches!(
                                     error.kind(),
@@ -365,7 +365,9 @@ impl Server {
                             }
                         }
                         Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                            thread::sleep(Duration::from_millis(5));
+                            // One request seldom comes alone, and a tool waits for each of them.
+                            let busy = served.elapsed() < Duration::from_millis(100);
+                            thread::sleep(Duration::from_millis(if busy { 2 } else { 5 }));
                         }
                         Err(error) => return Err(error),
                     }

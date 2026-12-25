@@ -1,5 +1,6 @@
 //! Use the binding generator for the game's resolved SDK, including when
 //! two games need different versions on the same development machine.
+use crate::fs::Run as _;
 use crate::{Result, refusal::Refusal};
 use std::{
     ffi::OsStr,
@@ -15,7 +16,7 @@ pub(crate) struct Tool {
 }
 
 fn installed(program: &Path) -> Option<String> {
-    let output = Command::new(program).arg("--version").output().ok()?;
+    let output = Command::new(program).arg("--version").run_and_read().ok()?;
     output
         .status
         .success()
@@ -31,7 +32,7 @@ impl Tool {
                 "--target",
                 "wasm32-unknown-unknown",
             ])
-            .output()?;
+            .run_and_read()?;
         let library = String::from_utf8_lossy(&target.stdout);
         if !target.status.success() || !Path::new(library.trim()).is_dir() {
             return Err(Refusal::new("missing-tool", "missing the wasm32-unknown-unknown Rust target. Install it with rustup target add wasm32-unknown-unknown").into());

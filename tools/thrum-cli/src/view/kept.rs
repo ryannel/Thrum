@@ -2,7 +2,6 @@
 //! with it. Every model has a folder there, with its files cooked beside a link to the program.
 
 use std::{
-    fs::{self, File},
     path::{Component, Path, PathBuf},
     process::Command,
 };
@@ -13,6 +12,7 @@ use thrum_cook::Appraisal;
 use crate::{
     Result,
     args::{GameCommand, Mode},
+    fs::{self, File, Run as _},
     source, stages,
 };
 
@@ -116,7 +116,7 @@ fn compile_in(folder: &Path, told: &str) -> Result<()> {
 /// Holds a folder for itself until it is dropped.
 fn hold(folder: &Path) -> Result<File> {
     fs::create_dir_all(folder)?;
-    let lock = File::create(folder.join("lock"))?;
+    let lock = fs::create(folder.join("lock"))?;
     lock.lock()?;
     Ok(lock)
 }
@@ -153,7 +153,7 @@ pub(super) struct Model {
 
 impl Model {
     pub(super) fn new(path: &Path) -> Result<Self> {
-        let path = path.canonicalize()?;
+        let path = fs::canonicalize(path)?;
         let mut above = path.ancestors().skip(1);
         let assets = above.find(|folder| folder.file_name().is_some_and(|name| name == "assets"));
         let root = assets.or(path.parent()).unwrap_or(&path).to_owned();
@@ -161,7 +161,7 @@ impl Model {
     }
 
     fn within(&self, file: &Path) -> Option<PathBuf> {
-        let file = file.canonicalize().ok()?;
+        let file = fs::canonicalize(file).ok()?;
         file.strip_prefix(&self.root).ok().map(Path::to_owned)
     }
 
@@ -216,9 +216,7 @@ impl Model {
             }
             let staged = to.with_extension("thrum-new");
             fs::copy(&from, &staged)?;
-            File::options()
-                .write(true)
-                .open(&staged)?
+            fs::open_as(&staged, File::options().write(true))?
                 .set_modified(fs::metadata(&from)?.modified()?)?;
             fs::rename(staged, to)?;
         }
@@ -268,7 +266,7 @@ impl Model {
             .arg("--thrum-capture-plan")
             .arg(folder.join("plan.json"))
             .args(["--thrum-shot-size", &format!("{wide}x{high}")]);
-        let drawn = stages::time("draw_ms", || command.output())?;
+        let drawn = stages::time("draw_ms", || command.run_and_read())?;
         if !drawn.status.success() {
             let told = String::from_utf8_lossy(&drawn.stderr);
             return Err(
@@ -297,7 +295,7 @@ impl Model {
     ) -> Result<(PathBuf, File)> {
         let held = self.folder(here, "windows")?;
         fs::create_dir_all(&held)?;
-        let lock = File::create(held.join("lock"))?;
+        let lock = fs::create(held.join("lock"))?;
         lock.try_lock()
             .map_err(|_| format!("{} is open in a window already", self.path.display()))?;
         tidy(&held);
@@ -345,7 +343,7 @@ fn tidy(folder: &Path) {
     let many = old.len().saturating_sub(MOST);
     for (_, folder) in old.into_iter().take(many) {
         // One that is in use is left for another time.
-        let lock = File::open(folder.join("lock"));
+        let lock = fs::open(folder.join("lock"));
         if lock.is_ok_and(|lock| lock.try_lock().is_ok()) {
             let _removed = fs::remove_dir_all(folder);
         }

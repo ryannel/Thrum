@@ -409,3 +409,152 @@ fn sun_maps_kept_a_patch_is_whole_texels_from_the_top_left() {
     assert_eq!(patch.to_texels(1024), patch);
     assert_eq!(Patch::WHOLE.texels(2304), [0, 0, 2304, 2304]);
 }
+
+#[test]
+fn sun_maps_kept_a_row_that_stops_and_starts_is_followed_once() {
+    let at = |x: f32| body(0, Vec3::X * x, 1.0);
+    let mut world = World::new(vec![at(0.0)]);
+    world.picture();
+    for step in 1..5 {
+        let mut row = at(step as f32);
+        row.previous = at(step as f32 - 1.0).current;
+        world.change(0, row);
+        world.change(0, at(step as f32));
+        assert_eq!(world.kept.moving, [0], "nothing was drawn between them");
+    }
+    world.picture();
+    assert!(world.kept.moving.is_empty(), "it stands");
+}
+
+/// The same numbers in every run, spread evenly from zero to one.
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 40) as f32 / (1_u64 << 24) as f32
+    }
+
+    fn one_in(&mut self, times: f32) -> bool {
+        self.roll() * times < 1.0
+    }
+
+    fn within(&mut self, [x, y, z]: [f32; 3]) -> Vec3 {
+        Vec3::from([x, y, z].map(|reach| (self.roll() * 2.0 - 1.0) * reach))
+    }
+
+    fn body(&mut self, slot: u32) -> InstanceRecord {
+        let at = self.within([30.0, 10.0, 30.0]);
+        body(slot, at, 0.1 + self.roll().powi(4) * 8.0)
+    }
+
+    /// What a tick does to a body: often nothing, a step of any length from a tenth of a
+    /// millimetre up, now and then a jump, and at times it goes or comes back.
+    fn tick(&mut self, slot: u32, row: &InstanceRecord) -> InstanceRecord {
+        let mut next = *row;
+        next.previous = next.current;
+        let what = self.roll();
+        let mut step = Vec3::ZERO;
+        if what < 0.3 {
+            let far = 10.0_f32.powf(self.roll() * 5.0 - 3.5);
+            step = self.within([far; 3]);
+        } else if what < 0.32 {
+            return self.body(slot);
+        } else if what < 0.36 {
+            if !row.is_active() {
+                return self.body(slot);
+            }
+            next.deactivate();
+        }
+        for (axis, by) in step.to_array().into_iter().enumerate() {
+            next.current[3][axis] += by;
+        }
+        next
+    }
+}
+
+/// Where a picture shows a body and how far it reaches to each side, or that it shows none.
+type Shown = Option<(Vec3, f32)>;
+
+fn shown(row: &InstanceRecord, alpha: f32) -> Shown {
+    row.is_active().then(|| {
+        let model = Mat4::from_cols_array_2d(&row.presented(alpha));
+        (model.w_axis.truncate(), model.x_axis.truncate().length())
+    })
+}
+
+/// Bodies of all sizes creep, jump, stop, come and go under a camera that walks and cuts and a Sun
+/// that turns, and one recording in twenty is lost. Whatever a map was last drawn with is what the
+/// scene shows now, to a quarter of the map's texel.
+#[test]
+fn sun_maps_kept_every_map_shows_every_body_where_it_is() {
+    const BODIES: u32 = 12;
+    for seed in 1..9_u64 {
+        let mut dice = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let mut world = World::new((0..BODIES).map(|slot| dice.body(slot)).collect());
+        // The bodies that each map holds. A map nobody drew holds nothing that is known.
+        let mut held: [Option<Vec<Shown>>; SHEETS] = std::array::from_fn(|_| None);
+        let mut alpha = 1.0;
+        for step in 0..300 {
+            if dice.one_in(2.5) {
+                alpha = dice.roll();
+                for slot in 0..BODIES {
+                    let row = world.rows[slot as usize];
+                    world.change(slot, dice.tick(slot, &row));
+                }
+            } else {
+                alpha = (alpha + dice.roll() * 0.3).min(1.0);
+            }
+            world.kept.present(alpha);
+            world.eye += dice.within([0.1, 0.03, 0.1]);
+            if dice.one_in(100.0) {
+                world.eye = dice.within([60.0, 2.0, 60.0]);
+            }
+            if dice.one_in(20.0) {
+                world.sun = (world.sun + dice.within([3e-4, 0.0, 3e-4])).normalize();
+            }
+            let redraws = world.record(Some(&CasterChanges::default()));
+            let lost = dice.one_in(20.0);
+            let now: Vec<_> = world.rows.iter().map(|row| shown(row, alpha)).collect();
+            for (sheet, redraw) in redraws.into_iter().enumerate().take(DRAWN) {
+                let at = format!("seed {seed}, step {step}, sheet {sheet}, {redraw:?}");
+                let raster = world.wanted[sheet].unwrap();
+                let place = |body: Shown| {
+                    body.filter(|(_, half)| half * 2.0 >= raster.least_width)
+                        .map_or(Patch::EMPTY, |(at, half)| {
+                            raster.patch_of(at - half, at + half)
+                        })
+                };
+                match redraw {
+                    Redraw::Keep => {}
+                    Redraw::Whole | Redraw::Passing(_) => held[sheet] = Some(now.clone()),
+                    Redraw::Part(patch) => {
+                        for (was, now) in held[sheet].iter_mut().flatten().zip(&now) {
+                            let needed = place(*was).union(place(*now));
+                            if patch.union(needed).share() - patch.share() < 1e-6 {
+                                *was = *now;
+                            }
+                        }
+                    }
+                }
+                let map = held[sheet].as_ref().expect("a map that was drawn is read");
+                for (slot, (was, now)) in map.iter().zip(&now).enumerate() {
+                    let off = match (*was, *now) {
+                        _ if place(*was).union(place(*now)).is_empty() => 0.0,
+                        (Some((was, _)), Some((now, _))) => was.distance(now) / raster.texel,
+                        _ => f32::INFINITY,
+                    };
+                    assert!(off < 0.25, "body {slot} is {off} texels off: {at}");
+                }
+                if lost && redraw != Redraw::Keep {
+                    held[sheet] = None;
+                }
+            }
+            if !lost {
+                world.kept.submitted();
+            }
+        }
+    }
+}

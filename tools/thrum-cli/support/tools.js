@@ -13,7 +13,7 @@ const layerBoxes = [...document.querySelectorAll("#layers input")];
 const client = crypto.randomUUID();
 const replies = new Map(), subscriptions = new Map(), networkReplies = new Set();
 let serial = 0, outbox = [], connected = false, view = "entities";
-let catalog, rows = [], fields = [], ordered = [], sort, selection, entityWatch, profileWatch;
+let catalog, rows = [], fields = [], ordered = [], sort, selection, entityWatch, profileWatch, mindsWatch, mindsPending = false;
 const historyLimit = 120;
 let history = [], review, entityDirty = false;
 let entityShape, generation = 0, reading = false, refreshDue = 0, settingsNodes = new Map();
@@ -63,15 +63,16 @@ function reset() {
     networkHistory = [];
     networkSynced = false;
     reading = false;
-    entityWatch = profileWatch = null;
+    entityWatch = profileWatch = mindsWatch = null;
+    mindsPending = false;
     replies.clear();
     subscriptions.clear();
     networkReplies.clear();
     outbox = [];
     settingsNodes.clear();
     $("controls").replaceChildren();
-    $("nav-network").hidden = true;
-    if (view === "network") switchView("entities");
+    $("nav-network").hidden = $("nav-minds").hidden = true;
+    if (view === "network" || view === "minds") switchView("entities");
     clearDetail();
 }
 async function pump() {
@@ -97,10 +98,11 @@ async function pump() {
         $("connection").classList.toggle("live", connected);
         $("connection").lastElementChild.textContent = connectionLabel();
         if (connected && performance.now() >= refreshDue) {
-            refreshDue = performance.now() + (view === "network" ? 250 : 850);
+            refreshDue = performance.now() + (view === "network" || view === "minds" ? 250 : 850);
             readStatus();
             if (view === "entities") readTable();
             if (view === "settings") readSettings();
+            if (view === "minds") readMinds();
             if (view === "network" && gameStatus?.in_match) readNetwork();
         }
     } catch (failure) {
@@ -129,6 +131,7 @@ function readStatus() {
         const wasInMatch = Boolean(prev?.in_match);
         const inMatch = Boolean(gameStatus.in_match);
         $("nav-network").hidden = !inMatch;
+        $("nav-minds").hidden = !("minds" in (gameStatus.shows || {}));
         if (wasInMatch !== inMatch) {
             networkHistory = [];
             networkSynced = false;
@@ -168,7 +171,8 @@ function switchView(next) {
     if (next === view) return;
     stop(entityWatch);
     stop(profileWatch);
-    entityWatch = profileWatch = null;
+    stop(mindsWatch);
+    entityWatch = profileWatch = mindsWatch = null;
     $(view).hidden = true;
     document.querySelector("nav [aria-current]")?.removeAttribute("aria-current");
     const button = buttons.find(b => b.dataset.view === next);
@@ -205,6 +209,9 @@ function activate() {
         }
     } else if (view === "profile") {
         profileWatch = send("watch_profile", {}, undefined, profile);
+    } else if (view === "minds") {
+        mindsWatch = send("watch_minds", {}, undefined, () => {});
+        readMinds();
     } else if (view === "network") {
         readNetwork();
     } else {
@@ -502,6 +509,29 @@ function profile(message) {
         $("frame-id").textContent = `Submission ${frame.submission} · ${tick(frame.tick)}`;
         $("passes").replaceChildren(...frame.rows.map(([name, time]) => row(name, time)));
     }
+}
+function readMinds() {
+    if (mindsPending) return;
+    mindsPending = true;
+    send("minds", {}, message => {
+        mindsPending = false;
+        if (!message.result || view !== "minds") return;
+        $("minds-tick").textContent = tick(message.tick);
+        const { minds, of } = message.result;
+        const lines = (...texts) => {
+            const cell = el("td");
+            cell.append(...texts.flat().filter(Boolean).map(text => el("div", text)));
+            return cell;
+        };
+        $("mind-rows").replaceChildren(...minds.map(mind => {
+            const tr = el("tr");
+            const knows = mind.knows?.length === 0 ? "Nobody and no noise" : mind.knows;
+            tr.append(lines(mind.name), lines(mind.order, mind.going), lines(knows), lines(mind.looks), lines(mind.before));
+            return tr;
+        }));
+        if (minds.length < of) $("mind-rows").append(row(`and ${of - minds.length} more`));
+        if (of === 0) $("mind-rows").append(row("Nobody in this scene walks or has senses"));
+    });
 }
 function row(...values) {
     const tr = el("tr");

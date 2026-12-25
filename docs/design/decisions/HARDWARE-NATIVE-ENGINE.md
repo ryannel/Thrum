@@ -23,8 +23,8 @@ Desktop Vulkan would be a third recipe over the same graph. Quality settings sca
 - **Ask the device once.** `DeviceCapabilities` is fixed for a device's life, and a pass never probes for itself, or two
   passes could disagree about one device ([C04](../CONTRACTS.md#c04-feature-composition-and-quality--f2)).
 - **Every faster path has a fallback that is prepared before play,** and the scene reports which one it got and why. Most
-  fallbacks draw the same picture another way. A few look plainer: without ray queries, light probes give way to the
-  screen-space bounce. What a contact, a query or a digest says never depends on the path.
+  fallbacks draw the same picture another way, as a shader traces the light probes' rays where the hardware traces none. A
+  few look plainer: the Sun's shadows come from maps. What a contact, a query or a digest says never depends on the path.
 - **A faster path becomes the default only after it wins a [paired timing](../../PAIRED-TIMING.md)** of a whole frame on that
   device. Until then a scene or a launch asks for it. A gain in one pass can be lost elsewhere in the frame.
 - **Hardware that wgpu calls experimental is opted into at launch** (`HardwareFeature` in `capabilities/hardware.rs`).

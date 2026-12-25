@@ -943,14 +943,17 @@ fn prepare(
         });
     }
     for (build, cases) in &manifest.other {
-        let run = build.run(root, graph, cases)?;
-        if cases.iter().any(|case| case.package() == "thrum-engine") {
+        runs.push(build.run(root, graph, cases)?);
+    }
+    for run in &runs {
+        if run
+            .expected
+            .iter()
+            .any(|case| case.package() == "thrum-engine")
+        {
             // crates/thrum/tests/cook_sprite_looks.py builds it, and by then the run holds the GPU.
             run.with(|_| short::build_sdk_cooker("test"))?;
         }
-        runs.push(run);
-    }
-    for run in &runs {
         run.with(nextest::build)?;
     }
     Ok(runs)

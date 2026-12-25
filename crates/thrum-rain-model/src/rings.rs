@@ -482,7 +482,7 @@ impl RingProfile {
                 let mut variance = vec![0.0; ages];
                 let mut sin = vec![0.0; ks.len()];
                 let mut dsin = vec![0.0; ks.len()];
-                for a in 0..ages {
+                for (a, variance) in variance.iter_mut().enumerate() {
                     let t = a as f64 * self.age_step;
                     let mut var = 0.0;
                     for (i, &k) in ks.iter().enumerate() {
@@ -495,19 +495,33 @@ impl RingProfile {
                         var += k * (amp[i] * e).powi(2) * 0.5 * dk / (2.0 * PI);
                     }
                     let (f, fd) = (fade(t), fade_dt(t));
-                    for (j, &r) in radii.iter().enumerate() {
-                        let (mut h, mut s, mut ht) = (0.0, 0.0, 0.0);
-                        for i in 0..ks.len() {
-                            h += sin[i] * b0[i * nr + j];
-                            s += sin[i] * b1[i * nr + j];
-                            ht += dsin[i] * b0[i * nr + j];
+                    let at = a * nr..(a + 1) * nr;
+                    let height = &mut height[at.clone()];
+                    let slope = &mut slope[at.clone()];
+                    let rate = &mut rate[at];
+                    // Each wavenumber is added to every radius in turn, so that a processor adds
+                    // several radii at once.
+                    for i in 0..ks.len() {
+                        let row = i * nr..(i + 1) * nr;
+                        let (sin, dsin) = (sin[i], dsin[i]);
+                        for (h, b0) in height.iter_mut().zip(&b0[row.clone()]) {
+                            *h += sin * b0;
                         }
-                        let (tp, tpd) = (taper(r), taper_dr(r));
-                        height[a * nr + j] = h * tp * f;
-                        slope[a * nr + j] = (s * tp + h * tpd) * f;
-                        rate[a * nr + j] = (ht * f + h * fd) * tp;
+                        for (s, b1) in slope.iter_mut().zip(&b1[row.clone()]) {
+                            *s += sin * b1;
+                        }
+                        for (ht, b0) in rate.iter_mut().zip(&b0[row]) {
+                            *ht += dsin * b0;
+                        }
                     }
-                    variance[a] = var * f * f;
+                    for (j, &r) in radii.iter().enumerate() {
+                        let (h, s, ht) = (height[j], slope[j], rate[j]);
+                        let (tp, tpd) = (taper(r), taper_dr(r));
+                        height[j] = h * tp * f;
+                        slope[j] = (s * tp + h * tpd) * f;
+                        rate[j] = (ht * f + h * fd) * tp;
+                    }
+                    *variance = var * f * f;
                 }
                 RingClass {
                     diameter: d / 1000.0,

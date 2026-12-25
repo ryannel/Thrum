@@ -1,8 +1,9 @@
 //! The cooked store an export carries: the current publication only, with nothing older.
 
-use std::{fs, path::Path};
+use crate::fs;
+use std::path::Path;
 
-use thrum_asset::{AssetStore, ContentHash, portable_download};
+use thrum_asset::{AssetStore, ContentHash, portable_products};
 
 use crate::Result;
 
@@ -16,53 +17,39 @@ pub(super) enum Layout {
     Static,
 }
 
-/// How large a copied store is.
-#[derive(Default)]
-pub(super) struct Copied {
-    /// The bytes written.
-    pub(super) bytes: u64,
-    /// Those that a page fetches before its game starts. A store may hold a product in several
-    /// forms, and a page takes the one that every device reads.
-    pub(super) fetched: u64,
-}
-
-/// Copy the current publication of `from` to the new folder `to`.
-pub(super) fn copy(from: &Path, to: &Path, layout: Layout) -> Result<Copied> {
+/// Copy the current publication of `from` to the new folder `to`, and return its bytes. A device's
+/// store holds every form of an asset. A page's holds the one form that it fetches.
+pub(super) fn copy(from: &Path, to: &Path, layout: Layout) -> Result<u64> {
     let source = AssetStore::new(from);
     let head = source
         .read_head()?
         .ok_or("the cooked store has no publication; run thrum run to cook the assets")?;
     let manifest = source.load_manifest(&head)?;
-    let mut products: Vec<ContentHash> = manifest
-        .entries()
-        .map(|entry| entry.product)
-        .chain([head.manifest])
-        .collect();
+    let mut products: Vec<ContentHash> = match layout {
+        Layout::Native => manifest.entries().map(|entry| entry.product).collect(),
+        Layout::Static => portable_products(&manifest).into_keys().collect(),
+    };
+    products.push(head.manifest);
     products.sort_unstable_by_key(|hash| hash.to_hex());
     products.dedup();
     let record = head.encode();
-    let mut fetched = record.len() as u64 + portable_download(&manifest);
     let target = AssetStore::new(to);
-    let (head_path, mut bytes) = match layout {
-        Layout::Native => (target.head_path(), 0),
-        Layout::Static => (to.join("head"), 0),
+    let head_path = match layout {
+        Layout::Native => target.head_path(),
+        Layout::Static => to.join("head"),
     };
     fs::create_dir_all(to)?;
     fs::write(&head_path, record)?;
-    bytes += record.len() as u64;
+    let mut bytes = record.len() as u64;
     for product in products {
         let destination = match layout {
             Layout::Native => target.product_path(&product),
             Layout::Static => to.join("cas").join(product.to_hex()),
         };
         fs::create_dir_all(destination.parent().ok_or("a product folder")?)?;
-        let size = fs::copy(source.product_path(&product), &destination)?;
-        bytes += size;
-        if product == head.manifest {
-            fetched += size;
-        }
+        bytes += fs::copy(source.product_path(&product), &destination)?;
     }
-    Ok(Copied { bytes, fetched })
+    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -127,11 +114,12 @@ mod tests {
         let mut client = DevClient::new(&folder, "http://page").expect("a client");
         let read = pin!(client.poll()).poll(&mut Context::from_waker(Waker::noop()));
         assert!(matches!(read, Poll::Ready(Ok(Some(_)))), "the game's store");
-        assert_eq!(copied.fetched, folder.1.get());
-        assert!(copied.fetched > 16_000, "the picture is in it");
+        assert_eq!(copied, folder.1.get());
+        assert!(copied > 16_000, "the picture is in it");
+        let whole = copy(&root.join("cooked"), &root.join("device"), Layout::Native);
         assert!(
-            copied.fetched < copied.bytes,
-            "other devices' forms are not"
+            whole.expect("an app's store") > copied,
+            "other devices' forms are left out"
         );
         fs::remove_dir_all(&root).expect("clean up");
     }

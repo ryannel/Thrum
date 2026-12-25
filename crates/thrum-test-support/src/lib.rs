@@ -6,6 +6,7 @@ use std::io::Write as _;
 pub mod allocations;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod clock;
+pub mod composed;
 #[cfg(feature = "creation-trace")]
 pub mod creation_trace;
 #[cfg(feature = "no-gpu")]

@@ -11,10 +11,15 @@ pub(crate) const PASS: &str = "cloud sky overlay";
 pub(crate) const DEFAULT_OVERLAY_SLICES: u32 = 8;
 // A step of this many degrees distinguishes normal solar motion from a fast scrub.
 const FAST_SUN_STEP: f32 = 0.1;
+/// A change of coverage or type that the overlay follows at once. A scene without bounced light reads
+/// the sky's from here, and when a turning sky waited for the next interval the light fell in steps.
+const CLOUD_STEP: f64 = 0.003;
 
 #[derive(Clone, Copy, PartialEq)]
 struct OverlayInput {
     tick: u64,
+    /// The coverage and the type of the clouds.
+    clouds: [f64; 2],
     camera: [f32; 3],
     epoch: EnvironmentEpoch,
     sun: TrueSun,
@@ -28,7 +33,8 @@ impl OverlayInput {
     }
 
     fn steady_matches(self, other: Self) -> bool {
-        if self.tick != other.tick {
+        let turned = |i: usize| (self.clouds[i] - other.clouds[i]).abs() > CLOUD_STEP;
+        if self.tick != other.tick || turned(0) || turned(1) {
             return false;
         }
         let cam_d2 = (0..3)
@@ -243,9 +249,11 @@ impl Overlay {
         queue: &wgpu::Queue,
         frame: &ContributionFrame,
         environment: EnvironmentFrame,
+        clouds: [f64; 2],
         reset: bool,
     ) {
         let input = OverlayInput {
+            clouds,
             tick: if frame.time.capture {
                 frame.time.tick
             } else {

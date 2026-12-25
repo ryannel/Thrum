@@ -19,6 +19,8 @@ use std::{
 
 pub(super) struct Live {
     base: PathBuf,
+    /// The checkout whose own example this is.
+    legacy: Option<PathBuf>,
     command: GameCommand,
     compiler: OsString,
     web: Option<crate::web_tool::Tool>,
@@ -52,6 +54,7 @@ impl Live {
         let drawn = cargo.assets.head()?.map_or(0, |head| head.generation);
         Ok(Self {
             base: cargo.directory.into(),
+            legacy: cargo.legacy.map(Into::into),
             command: command.clone(),
             compiler: cargo.compiler.clone(),
             web: cargo.web.clone(),
@@ -76,16 +79,17 @@ impl Live {
     fn promote(&mut self, host: &mut AgentGame) -> Result<Value> {
         let started = Instant::now();
         let watch = &host.watch;
+        let legacy = self.legacy.clone();
         let graph = {
             let _gate = watch.admission();
-            metadata::matched(&self.base, None)?
+            metadata::matched(&self.base, legacy.as_deref())?
         };
         let project = Cargo {
             directory: &self.base,
             game: metadata::package(&graph, &self.base)?,
             metadata: &graph,
             assets: &self.assets,
-            legacy: None,
+            legacy: legacy.as_deref(),
             structured_findings: true,
             launch_jobs: None,
             web: self.web.clone(),
@@ -212,15 +216,16 @@ fn promote_code(
     })?;
     live.changes.verify(edition, changes::Check::Candidate)?;
     let handoff = Instant::now();
-    let reply = if host
+    let library = host
         .native
         .as_ref()
-        .is_some_and(|active| active.host == built.built.host)
-    {
+        .filter(|active| active.host == built.built.host)
+        .and(built.built.game_dylib.as_ref());
+    let reply = if let Some(library) = library {
         // dyld can take seconds on a busy Mac. Keep the same request
         // pending, leaving time in the watcher wait for the build.
         let answer = host.tools.bridge.reload_request(
-            json!({"request":"code_reload","library":built.built.game_dylib,"pass":built.pass}),
+            json!({"request":"code_reload","library":library,"pass":built.pass}),
             Duration::from_secs(90),
         );
         if let Ok(refused) = &answer
@@ -239,23 +244,32 @@ fn promote_code(
         host.code_unconfirmed = true;
         host.native = None;
         drop(host.child.take());
+        let entry = host.session.0.join("entry");
+        let resume = host.session.0.join("resume");
+        let whole = mac_reload::is_whole(cargo);
+        let resumes = whole && crate::fs::copy(&entry, &resume).is_ok();
         host.child = Some(Running(native_two_part(
             cargo.directory,
             cargo.assets,
             command,
             &built.built,
-            &host.session.0.join("entry"),
+            (&entry, resumes.then_some(resume.as_path())),
             host.tools.link.as_ref(),
         )?));
         connected(&host.tools.bridge)?;
+        let why = if whole {
+            "an example of the repository compiles the engine with itself"
+        } else {
+            "the engine, Cargo features or toolchain changed"
+        };
         {
             use std::io::Write as _;
             let _reported = writeln!(
                 std::io::stderr().lock(),
-                "code reload: the engine, Cargo features or toolchain changed; the game opens again in a new window"
+                "code reload: {why}; the game opens again in a new window"
             );
         }
-        json!({"restart":true,"diagnostic":"the engine, Cargo features or toolchain changed"})
+        json!({"restart":true,"diagnostic":why})
     };
     if reply["restart"] != true {
         built.accepted(cargo)?;
@@ -370,10 +384,12 @@ impl Promotion {
             "kept"
         };
         let mut reply = json!({"reloaded":reloaded,"world":world,"tick":status["tick"],"digest":status["result"]["digest"],
-            "adapter":status["result"]["adapter"],"assets":status["result"]["assets"],"recording":status["result"]["recording"],
-            "compiled_units":self.units.len(),"units":self.units,"rules_clippy_runs":u32::from(self.checked_by.is_some()),
+            "compiled_units":self.units.len(),"rules_clippy_runs":u32::from(self.checked_by.is_some()),
             "step_ms":{"cook_ms":cook_ms,"check_ms":self.check_ms,"compile_ms":self.compile_ms,
             "handoff_ms":elapsed(self.handoff),"total_ms":elapsed(started)}});
+        if reloaded.contains(&"assets") {
+            reply["assets"] = status["result"]["assets"].clone();
+        }
         if !self.units.is_empty() {
             reply["compiled_by"] = if self.direct.is_some() {
                 "rustc"
@@ -393,8 +409,22 @@ impl Promotion {
         if let Some(message) = said.into_iter().find_map(Value::as_str) {
             reply["reason"] = message.into();
         }
-        if !outcome.is_null() {
-            reply["handoff"] = outcome.clone();
+        // The rest of what the game said is in the fields above, or in `status`.
+        for (name, usual) in [
+            ("loaded_by", json!("memory")),
+            ("setting_clamps", json!([])),
+        ] {
+            let said = &outcome[name];
+            let way = said.get("way").unwrap_or(said);
+            if !said.is_null() && *way != usual {
+                reply["handoff"][name] = said.clone();
+            }
+        }
+        for time in reply["step_ms"].as_object_mut().into_iter().flatten() {
+            // A tenth of a millisecond is as well as anybody can compare two saves.
+            if let Some(ms) = time.1.as_f64() {
+                *time.1 = ((ms * 10.).round() / 10.).into();
+            }
         }
         reply
     }
@@ -455,6 +485,14 @@ impl AgentGame {
         self.live
             .as_ref()
             .map(|live| (std::sync::Arc::clone(&self.watch), live.drawn))
+    }
+
+    /// Whether a save waits that a reload would bring in. Pictures and models show by themselves.
+    pub(crate) fn save_waits(&self) -> bool {
+        self.live.as_ref().is_some_and(|live| {
+            let published = changes::Check::Published;
+            live.changes.verify(&live.accepted, published).is_err()
+        })
     }
 
     pub(crate) fn reload(&mut self) -> Value {

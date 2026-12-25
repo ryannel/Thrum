@@ -58,6 +58,7 @@ pub(crate) const SOURCES: &[(&str, &[&str])] = &[
             "F10",
             "F11",
             "F12",
+            "Shift",
         ],
     ),
     (

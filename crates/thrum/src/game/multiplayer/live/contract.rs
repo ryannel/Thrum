@@ -5,7 +5,7 @@
 //! and an exported host's launcher passes on from theirs as launch options, the host binds what it was
 //! given, reports its ticket and rule-set identity as its first line, keeps its saves in its own
 //! memory, and ends itself on closed input, the empty time or the longest time. Run by hand
-//! without them it watches nothing here.
+//! without them it ends when somebody asks its process to.
 
 use std::{
     io::{self, Write as _},
@@ -73,30 +73,38 @@ impl LaunchContract {
     }
 }
 
-/// Watches a contract host's input and clocks, and decides when it stops and exits.
+/// Decides when a windowless match stops and its process exits: when somebody asks the process to end, and for a
+/// contract's host also by its input and clocks.
 pub(super) struct Watch {
-    contract: LaunchContract,
+    contract: Option<LaunchContract>,
     input_closed: Arc<AtomicBool>,
     empty_since: Option<Duration>,
     stopped_at: Option<Duration>,
 }
 
 impl Watch {
-    /// Begin watching standard input, which the service holds open and never writes.
-    pub(super) fn start(contract: LaunchContract) -> Self {
+    /// Begin watching. A match service holds a contract host's standard input open and never writes to it.
+    pub(super) fn start(contract: Option<LaunchContract>) -> Self {
+        asked::listen();
         let input_closed = Arc::new(AtomicBool::new(false));
-        let observed = Arc::clone(&input_closed);
-        std::thread::spawn(move || {
-            // Whatever arrives is ignored; the end of input, or a read error, is the stop.
-            drop(io::copy(&mut io::stdin().lock(), &mut io::sink()));
-            observed.store(true, Ordering::Relaxed);
-        });
+        if contract.is_some() {
+            let observed = Arc::clone(&input_closed);
+            std::thread::spawn(move || {
+                // Whatever arrives is ignored; the end of input, or a read error, is the stop.
+                drop(io::copy(&mut io::stdin().lock(), &mut io::sink()));
+                observed.store(true, Ordering::Relaxed);
+            });
+        }
         Self {
             contract,
             input_closed,
             empty_since: None,
             stopped_at: None,
         }
+    }
+
+    pub(super) const fn serves_a_contract(&self) -> bool {
+        self.contract.is_some()
     }
 
     /// Observe the host after an advance. True when the host has stopped its match and every
@@ -110,11 +118,15 @@ impl Watch {
             self.empty_since.get_or_insert(elapsed);
         }
         if self.stopped_at.is_none() {
-            let stop = self.input_closed.load(Ordering::Relaxed)
-                || elapsed >= self.contract.longest
-                || self
-                    .empty_since
-                    .is_some_and(|since| elapsed.saturating_sub(since) >= self.contract.empty)
+            let spent = self.contract.as_ref().is_some_and(|contract| {
+                elapsed >= contract.longest
+                    || self
+                        .empty_since
+                        .is_some_and(|since| elapsed.saturating_sub(since) >= contract.empty)
+            });
+            let stop = spent
+                || self.input_closed.load(Ordering::Relaxed)
+                || asked::to_end()
                 || matches!(host.session.state(), HostState::Ended(_));
             if stop {
                 // Ends with SESSION's stopped reason, unless the match already ended.
@@ -125,9 +137,43 @@ impl Watch {
         let Some(stopped_at) = self.stopped_at else {
             return false;
         };
-        host.links
-            .retain(|link| host.session.stream(*link).is_some());
         host.links.is_empty() || elapsed.saturating_sub(stopped_at) >= DRAIN
+    }
+}
+
+/// Ctrl-C, and the signal that asks a process to end.
+mod asked {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    const INTERRUPT: i32 = 2;
+    const TERMINATE: i32 = 15;
+    const DEFAULT: usize = 0;
+    static ASKED: AtomicBool = AtomicBool::new(false);
+
+    #[expect(unsafe_code, reason = "only C's signal hears Ctrl-C")]
+    unsafe extern "C" {
+        fn signal(signal: i32, handler: usize) -> usize;
+    }
+
+    pub(super) fn to_end() -> bool {
+        ASKED.load(Ordering::Relaxed)
+    }
+
+    #[expect(unsafe_code, reason = "only C's signal hears Ctrl-C")]
+    pub(super) fn listen() {
+        let hear: extern "C" fn(i32) = hear;
+        for number in [INTERRUPT, TERMINATE] {
+            // SAFETY: both numbers are the same on macOS and Linux, and `hear` has C's calling convention.
+            unsafe { signal(number, hear as usize) };
+        }
+    }
+
+    /// The first one ends the match, and the next ends the process as it would any other.
+    #[expect(unsafe_code, reason = "only C's signal hears Ctrl-C")]
+    extern "C" fn hear(number: i32) {
+        ASKED.store(true, Ordering::Relaxed);
+        // SAFETY: a handler may store to a lock-free atomic and may call `signal`.
+        unsafe { signal(number, DEFAULT) };
     }
 }
 

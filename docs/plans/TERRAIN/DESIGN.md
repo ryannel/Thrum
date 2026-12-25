@@ -55,6 +55,10 @@ somebody needs it. A scene can stand on it (`scene.ground`), and it can be loade
   would be made again in every frame.
 - **Soils** are two pictures each (`soils.wgsl`): Thrum makes six on the GPU (`made.wgsl`), and `thrum-cook` cooks a game's
   own from a folder under `soils/`.
+- **Rays of light meet one coarse mesh of the whole land** (`rays.rs`), closed below so that a place under the ground
+  takes no light. It has at most 512 squares a side for the hardware, and 256 where
+  [a shader traces them](../RAY-TRACING/DESIGN.md#without-the-hardware-two-trees-in-a-shader), because a page of the web
+  makes that tree within one frame.
 - **One uniform buffer in the fragment.** A page in Chrome gives a stage twelve, and a scene with water and clouds has
   eleven before its ground. A thirteenth leaves the page black, and a Mac says nothing.
 
@@ -160,5 +164,6 @@ to a level of its own (`examples/v1-game/src/navigation.rs`).
   river and tile layout. Layered ground does not draw it.
 - **There is no digging or overhang, and no more than 2,048 cells a side.** A `Terrain` has one height at a point, and
   every machine makes all of it. [Large worlds](../next/worlds.md) holds what comes next.
-- **Layered ground is not in secondary views.** A mirror and water show the sky over it, and light that comes back from it
-  has the first soil's colour.
+- **Light that comes back from layered ground has the first soil's colour.** So does a reflection of ground outside the
+  picture, but for a view that the scene draws again, such as a lake's mirror on a Mac: the ground is in those with all its
+  soils.

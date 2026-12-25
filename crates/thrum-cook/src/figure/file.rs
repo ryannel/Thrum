@@ -103,8 +103,10 @@ pub(crate) fn motions<'p>(
             continue;
         };
         let folder = path.parent().unwrap_or(Path::new(""));
-        let beside = |motion: &String| crate::material::beside(folder, motion);
-        found.extend(figure.motion.iter().filter_map(beside));
+        let lent = figure.motion.iter();
+        let lent = lent.filter_map(|motion| crate::material::beside(folder, motion));
+        // A model that names itself is refused as it is read, and not left out.
+        found.extend(lent.filter(|lent| self::path(lent) != path));
     }
     found
 }

@@ -117,7 +117,7 @@ impl Memory {
         ];
         self.pairs.push(Pair {
             datagram_cap: self.profile.datagram_bytes,
-            ends: ends.clone(),
+            ends: ends.each_ref().map(Link::io),
             created: self.now,
             heard: self.now,
             reliable_due: [self.now; 2],
@@ -223,7 +223,7 @@ impl Memory {
                 }
             }
             for direction in 0..2 {
-                let end = pair.ends[direction].clone();
+                let end = pair.ends[direction].io();
                 let mut lost = Vec::new();
                 let mut state = end.state.lock().expect("link state poisoned");
                 state.expire(now);

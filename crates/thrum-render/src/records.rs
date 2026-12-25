@@ -73,7 +73,13 @@ scalar!(f32, Float);
 impl RecordField for Segment {
     const KIND: Option<RecordScalar> = None;
 }
+impl RecordField for RayBranch {
+    const KIND: Option<RecordScalar> = None;
+}
 impl RecordField for crate::synthetic::probe_volume::math::CascadeGpu {
+    const KIND: Option<RecordScalar> = None;
+}
+impl RecordField for crate::synthetic::probe_volume::math::ProbeState {
     const KIND: Option<RecordScalar> = None;
 }
 impl<T: RecordField, const N: usize> RecordField for [T; N] {
@@ -263,10 +269,24 @@ records! {
     // `count.x` maps, each a place and reach, then the three axes of the lamp's own body, the first
     // with the map's layer beside it.
     LampMapRefresh { count: [u32; 4], maps: [[[f32; 4]; 4]; 32] }
-    RayHitRecord { color: [f32; 3], normal_offset: u32, emission: [f32; 3], sheet: u32 }
+    RayHitRecord { color: [f32; 3], normal_offset: u32, emission: [f32; 3], flags: u32 }
     // `flags.y` counts the lamps, each the three lanes of a `LocalSource` and the three axes of its
     // body.
     RayHitConfig { view_proj: Matrix, flags: [u32; 4], lamps: [[f32; 4]; 96] }
+    // One way on from a node of a tree that a shader takes rays down: a box, and what is in it.
+    RayBranch { low: [f32; 3], leads_to: u32, high: [f32; 3], padding: u32 }
+    RayNode { branches: [RayBranch; 2] }
+    // One thing that such a ray may meet. The rows take a place in the world to the shape's own
+    // space. `profile` is a turned solid's, `triangles` the first of a mesh's.
+    RayThing {
+        to_shape: [[f32; 4]; 3],
+        color: [f32; 3],
+        shape: u32,
+        emission: [f32; 3],
+        flags: u32,
+        profile: [f32; 3],
+        triangles: u32,
+    }
     SpriteView {
         clip_per_world: [f32; 2],
         centre_high: [f32; 2],
@@ -317,8 +337,10 @@ pub fn layouts() -> Vec<RecordLayout> {
         layout!(crate::atmosphere::overlay::ChartLighting, "ChartLighting", mode, cloudy, haze, classifications),
         layout!(crate::atmosphere::overlay::ReflectionTags, "ReflectionTags", tags),
         layout!(crate::synthetic::probe_volume::math::CascadeGpu, "ProbeCascade", origin_cell, spacing, prev_origin_cell, reset),
-        layout!(crate::synthetic::probe_volume::math::ProbeVolumeConfig, "ProbeVolumeConfig", cascades, dims_frame, schedule, params, ray_rot_x, ray_rot_y, ray_rot_z),
+        layout!(crate::synthetic::probe_volume::math::ProbeVolumeConfig, "ProbeVolumeConfig", cascades, schedule, filling, anew_from, rays, hysteresis, ray_rot_x, ray_rot_y, ray_rot_z),
+        layout!(crate::synthetic::probe_volume::math::ProbeVolumeRecord, "ProbeVolume", cascades, padding, states),
         layout!(crate::synthetic::probe_volume::math::ProbeState, "ProbeState", offset, state, seen),
+        layout!(crate::synthetic::raytrace::batch::RayBatchConfig, "RayBatchConfig", ray_count, padding0 as "_pad0", padding1 as "_pad1", padding2 as "_pad2"),
         layout!(crate::synthetic::raytrace::batch::RayBatchRequest, "RayBatchRequest", origin, reach, direction, flags),
         layout!(crate::synthetic::raytrace::batch::RayBatchResult, "RayBatchResult", radiance, distance, hit_kind, padding0 as "_pad0", padding1 as "_pad1", padding2 as "_pad2"),
         layout!(crate::synthetic::screen_reflection::ScreenReflectionFrame, "ScreenReflectionFrame", kept_view_proj, kept_inv_view_proj, current_to_previous, extent_phase_valid, drawn_tile_row, params, pixel),

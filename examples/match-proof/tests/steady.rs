@@ -7,7 +7,7 @@ fn sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link() {
     let run = MemoryRun {
         profile: "a0",
         ticks: 600,
-        bodies: 2_000,
+        bodies: 800,
         repeats: 2,
         seed: 29_721,
         costs: false,

@@ -2,7 +2,7 @@
 use std::borrow::Cow;
 
 use crate::{
-    capabilities::{LampShadowMethod, SunShadowMethod},
+    capabilities::{LampShadowMethod, RayProvider, SunShadowMethod},
     runtime::PipelineInput,
     synthetic::scene_source::SunShadows,
 };
@@ -650,9 +650,8 @@ macro_rules! shader_catalog {
             }
         }
 
-        fn fixed_sources() -> impl Iterator<Item = (&'static str, Cow<'static, str>)> {
-            [$(Shader::$name,)*].into_iter().zip([$(stringify!($name),)*])
-                .map(|(shader, name)| (name, shader.source()))
+        fn fixed_shaders() -> impl Iterator<Item = (&'static str, Shader)> {
+            [$(stringify!($name),)*].into_iter().zip([$(Shader::$name,)*])
         }
     };
 }
@@ -824,25 +823,19 @@ shader_catalog! {
     AtmosphereReflectionFilter => crate::atmosphere::reflection::chain::filter_source(false);
     AtmosphereOverlayReflectionFilter => crate::atmosphere::reflection::chain::filter_source(true);
     AtmosphereDfg => crate::atmosphere::reflection::dfg_source();
-    ProbeVolumeGenerate => concat!(
-        wgsl!("synthetic/probe_volume/records.wgsl"),
-        "\n",
+    ProbeVolumeGenerate => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
-        "\n",
-        wgsl!("synthetic/probe_volume/generate.wgsl")
-    );
-    ProbeVolumeBlend => concat!(
-        wgsl!("synthetic/probe_volume/records.wgsl"),
-        "\n",
+        wgsl!("synthetic/probe_volume/generate.wgsl"),
+    ]);
+    ProbeRays => probe_rays(RayProvider::Hardware);
+    ProbeRaysInCompute => probe_rays(RayProvider::Compute);
+    ProbeVolumeBlend => crate::synthetic::probe_volume::step_wgsl(&[
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
-        "\n",
-        wgsl!("synthetic/probe_volume/blend.wgsl")
-    );
-    ProbeVolumeWrite => concat!(
-        wgsl!("synthetic/probe_volume/records.wgsl"),
-        "\n",
-        wgsl!("synthetic/probe_volume/write.wgsl")
-    );
+        wgsl!("synthetic/probe_volume/blend.wgsl"),
+    ]);
+    ProbeVolumeWrite => crate::synthetic::probe_volume::step_wgsl(&[
+        wgsl!("synthetic/probe_volume/write.wgsl"),
+    ]);
 }
 
 impl Shader {
@@ -939,19 +932,45 @@ pub(crate) fn compile_ray_reflection_view(
     compile(device, "traced reflection view", source.into())
 }
 
-pub(crate) fn compile_ray_batch(
-    device: &impl ShaderDevice,
+fn ray_batch_source(
+    provider: RayProvider,
     environment_source: &str,
     hit_radiance_source: &str,
-) -> PipelineInput<wgpu::ShaderModule> {
-    let source = format!(
+) -> String {
+    format!(
         "{}\n{}\n{}\n{}\n{}",
-        crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+        match provider {
+            RayProvider::Hardware => crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+            RayProvider::Compute => "",
+        },
         environment_source,
         hit_radiance_source,
         wgsl!("synthetic/raytrace/batch_records.wgsl"),
         wgsl!("synthetic/raytrace/batch.wgsl"),
-    );
+    )
+}
+
+/// The probe volume's rays as `provider` traces them, in a scene without clouds.
+fn probe_rays(provider: RayProvider) -> String {
+    ray_batch_source(
+        provider,
+        &crate::atmosphere::products::library(false),
+        &crate::synthetic::HitRadianceProducts::shader_source_with_indirect(
+            provider,
+            1,
+            false,
+            &crate::synthetic::probe_volume::hit_indirect_wgsl(3),
+        ),
+    )
+}
+
+pub(crate) fn compile_ray_batch(
+    device: &impl ShaderDevice,
+    provider: RayProvider,
+    environment_source: &str,
+    hit_radiance_source: &str,
+) -> PipelineInput<wgpu::ShaderModule> {
+    let source = ray_batch_source(provider, environment_source, hit_radiance_source);
     compile(device, "ray batch compute", source.into())
 }
 
@@ -1033,24 +1052,53 @@ fn secondary_visibility_source() -> String {
 /// Composed renderer WGSL for ABI reflection tooling.
 #[doc(hidden)]
 pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
-    let mut sources: Vec<_> = fixed_sources().collect();
+    let composed = recipes().into_iter();
+    composed.map(|(name, recipe)| (name, recipe())).collect()
+}
+
+/// The first of [`composed_sources`] with this name, and none of the others.
+///
+/// # Panics
+/// Fails when no source has the name.
+#[doc(hidden)]
+pub fn composed_source(wanted: &str) -> Cow<'static, str> {
+    let found = recipes().into_iter().find(|(name, _)| *name == wanted);
+    found.expect("a composed source of that name").1()
+}
+
+type Recipe = Box<dyn FnOnce() -> Cow<'static, str>>;
+
+fn recipes() -> Vec<(&'static str, Recipe)> {
+    fn of(shader: Shader) -> Recipe {
+        Box::new(move || shader.source())
+    }
+    let mut sources: Vec<(&'static str, Recipe)> = fixed_shaders()
+        .map(|(name, shader)| (name, of(shader)))
+        .collect();
     sources.push((
         "SpriteHook",
-        crate::sprite::SpriteShader::compose(
-            "fn shade_sprite(sample: SpriteSample) -> vec4<f32> { return sample.color; }",
-        )
-        .into(),
+        Box::new(|| {
+            crate::sprite::SpriteShader::compose(
+                "fn shade_sprite(sample: SpriteSample) -> vec4<f32> { return sample.color; }",
+            )
+            .into()
+        }),
     ));
     sources.push((
         "SpriteHookLit",
-        crate::sprite::SpriteShader::compose_lit(
-            "fn shade_sprite(sample: SpriteSample) -> vec4<f32> { return sample.color; }",
-        )
-        .into(),
+        Box::new(|| {
+            crate::sprite::SpriteShader::compose_lit(
+                "fn shade_sprite(sample: SpriteSample) -> vec4<f32> { return sample.color; }",
+            )
+            .into()
+        }),
     ));
     sources.push((
         "AtmosphereOverlayDiffuse",
-        Shader::AtmosphereOverlayDiffuse(false, CloudVariant::Absent).source(),
+        of(Shader::AtmosphereOverlayDiffuse(
+            false,
+            CloudVariant::Absent,
+        )),
     ));
     for cloud in [
         CloudVariant::Absent,
@@ -1061,17 +1109,14 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
     ] {
         sources.push((
             "AtmosphereOverlayDiffuse",
-            Shader::AtmosphereOverlayDiffuse(true, cloud).source(),
+            of(Shader::AtmosphereOverlayDiffuse(true, cloud)),
         ));
-        sources.push((
-            "WorldLightExposure",
-            Shader::WorldLightExposure(cloud).source(),
-        ));
+        sources.push(("WorldLightExposure", of(Shader::WorldLightExposure(cloud))));
     }
     for variant in [CloudVariant::SampledGround, CloudVariant::GpuGround] {
         sources.push((
             "GroundBandExposure",
-            Shader::GroundBandExposure(variant).source(),
+            of(Shader::GroundBandExposure(variant)),
         ));
     }
     for cascades in [false, true] {
@@ -1090,13 +1135,12 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
             ] {
                 sources.push((
                     "ViewVolume",
-                    Shader::ViewVolume(
+                    of(Shader::ViewVolume(
                         cascades,
                         cloud,
                         medium,
                         crate::atmosphere::gpu::view_volume::NEAR_INTERVALS,
-                    )
-                    .source(),
+                    )),
                 ));
             }
         }
@@ -1137,7 +1181,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     translucent: false,
                     reflections: false,
                 };
-                sources.push(("SecondaryScene", Shader::SecondaryScene(variant).source()));
+                sources.push(("SecondaryScene", of(Shader::SecondaryScene(variant))));
                 for sun in [SunShadowMethod::Maps, SunShadowMethod::Traced] {
                     if sun == SunShadowMethod::Traced && shadows == SunShadows::Disabled {
                         continue;
@@ -1161,24 +1205,22 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                                 occlusion,
                                 ..variant
                             };
-                            sources.push(("Scene", Shader::Scene(variant).source()));
+                            sources.push(("Scene", of(Shader::Scene(variant))));
                             sources.push((
                                 "Scene bounce",
-                                Shader::Scene(SceneVariant {
+                                of(Shader::Scene(SceneVariant {
                                     bounce: true,
                                     ..variant
-                                })
-                                .source(),
+                                })),
                             ));
                             if atmosphere.present() {
                                 sources.push((
                                     "Scene probes",
-                                    Shader::Scene(SceneVariant {
+                                    of(Shader::Scene(SceneVariant {
                                         bounce: true,
                                         probes: true,
                                         ..variant
-                                    })
-                                    .source(),
+                                    })),
                                 ));
                             }
                             if sun == SunShadowMethod::Traced {
@@ -1186,7 +1228,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                                     soft_sun: true,
                                     ..variant
                                 };
-                                sources.push(("Scene soft Sun", Shader::Scene(soft).source()));
+                                sources.push(("Scene soft Sun", of(Shader::Scene(soft))));
                             }
                         }
                     }
@@ -1195,8 +1237,8 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
         }
     }
     for variant in light_variants() {
-        sources.push(("Scene", Shader::Scene(variant).source()));
-        sources.push(("SecondaryScene", Shader::SecondaryScene(variant).source()));
+        sources.push(("Scene", of(Shader::Scene(variant))));
+        sources.push(("SecondaryScene", of(Shader::SecondaryScene(variant))));
     }
     sources
 }

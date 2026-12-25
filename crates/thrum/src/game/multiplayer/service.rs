@@ -16,8 +16,9 @@ pub(crate) const PROTOCOL_MISMATCH: &str =
     "This match uses a different network protocol. Update the game to join.";
 
 const TOO_LARGE: &str =
-    "The game could not ask the match service (too_large). Update the game, or tell its makers.";
-const NOT_UNDERSTOOD: &str = "The game could not ask the match service (not_understood). Update the game, or tell its makers.";
+    "This game asked too much of the match service at once. Update the game, or tell its makers.";
+const NOT_UNDERSTOOD: &str =
+    "The match service did not understand this game. Update the game, or tell its makers.";
 
 /// Whether asking again can change a closed lobby's outcome: not for another build of the game,
 /// nor for a request the service cannot read, which this build will send again unchanged.
@@ -249,10 +250,10 @@ impl Word {
             Self::OtherBuild => BUILD_MISMATCH,
             Self::NoSuchMatch => "No match has that code. Check the code and try again.",
             Self::TooLarge => TOO_LARGE,
+            Self::NotUnderstood => NOT_UNDERSTOOD,
             Self::TooSlow => {
                 "The request was too slow to reach the match service. Try again shortly."
             }
-            Self::NotUnderstood => NOT_UNDERSTOOD,
             Self::Busy => "The match service is busy. Try again shortly.",
         }
     }

@@ -6,6 +6,8 @@ use thrum_core::profile::{Number, StateEncode, Vector};
 pub mod bodies;
 mod fixed;
 pub use fixed::FixedCollision;
+mod moving;
+pub use moving::MovingCircles;
 mod shape;
 mod sweep;
 pub use shape::Shape;
@@ -121,6 +123,12 @@ impl CircleIndex {
                 return Err(QueryError::Body(circle.slot));
             }
         }
+        self.fill(circles);
+        Ok(())
+    }
+
+    /// Replace the grid from valid circles, which each cell keeps in the order given.
+    fn fill(&mut self, circles: &[Circle]) {
         self.cells.resize(
             (circles.len() * 2).max(1).next_power_of_two(),
             Cell::default(),
@@ -188,7 +196,16 @@ impl CircleIndex {
             }
             std::mem::swap(&mut self.ordered_cells, &mut self.ordering_scratch);
         }
-        Ok(())
+    }
+
+    /// Visit every circle that is not oversize.
+    fn each(&self, mut visit: impl FnMut(&Circle)) {
+        for &(_, bucket) in &self.ordered_cells {
+            let cell = &self.cells[bucket];
+            self.sorted[cell.start..cell.start + cell.count]
+                .iter()
+                .for_each(&mut visit);
+        }
     }
 
     /// Visit every touching circle in oversize then cell row, column, slot order.
@@ -204,11 +221,8 @@ impl CircleIndex {
         radius: Number,
         visit: impl FnMut(&Circle),
     ) -> Result<(), QueryError> {
-        self.query_matching(
-            Shape::Circle { centre, radius },
-            |circle| shape::circle_intersects(centre, radius, circle),
-            visit,
-        )
+        self.query_counted(Shape::Circle { centre, radius }, visit)
+            .map(drop)
     }
 
     /// Visit overlaps in oversize-slot then cell-row, column, slot order.
@@ -220,8 +234,14 @@ impl CircleIndex {
     /// # Panics
     /// If the caller's visitor panics or the body count exceeds i64.
     pub fn query(&self, shape: Shape, visit: impl FnMut(&Circle)) -> Result<(), QueryError> {
+        self.query_counted(shape, visit).map(drop)
+    }
+
+    /// [`query`](Self::query), and how many circles it looked at.
+    fn query_counted(&self, shape: Shape, visit: impl FnMut(&Circle)) -> Result<usize, QueryError> {
         if let Shape::Circle { centre, radius } = shape {
-            return self.overlap(centre, radius, visit);
+            let touches = |circle: &Circle| shape::circle_intersects(centre, radius, circle);
+            return self.query_matching(shape, touches, visit);
         }
         self.query_matching(shape, |circle| shape.intersects(circle), visit)
     }
@@ -239,18 +259,20 @@ impl CircleIndex {
         shape: Shape,
         visit: impl FnMut(&Circle),
     ) -> Result<(), QueryError> {
-        self.query_matching(shape, |_| true, visit)
+        self.query_matching(shape, |_| true, visit).map(drop)
     }
 
+    /// Visit the circles that `accepts` takes, and answer how many it was asked about.
     fn query_matching(
         &self,
         shape: Shape,
         accepts: impl Fn(&Circle) -> bool,
         mut visit: impl FnMut(&Circle),
-    ) -> Result<(), QueryError> {
+    ) -> Result<usize, QueryError> {
         if !shape.valid() {
             return Err(QueryError::Query);
         }
+        let mut looked = self.oversize.len();
         for circle in &self.oversize {
             if accepts(circle) {
                 visit(circle);
@@ -282,6 +304,7 @@ impl CircleIndex {
         if area > i64::try_from(count).expect("body count fits") {
             for &(_, bucket) in &self.ordered_cells {
                 let cell = &self.cells[bucket];
+                looked += cell.count;
                 for circle in &self.sorted[cell.start..cell.start + cell.count] {
                     if accepts(circle) {
                         visit(circle);
@@ -295,6 +318,7 @@ impl CircleIndex {
                     if cell.key != Some((x, y)) {
                         continue;
                     }
+                    looked += cell.count;
                     for circle in &self.sorted[cell.start..cell.start + cell.count] {
                         if accepts(circle) {
                             visit(circle);
@@ -303,7 +327,7 @@ impl CircleIndex {
                 }
             }
         }
-        Ok(())
+        Ok(looked)
     }
 
     /// Up to k nearest centres, with logical slot breaking distance ties.

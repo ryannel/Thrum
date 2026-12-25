@@ -28,7 +28,7 @@ pub use agent::{
     AgentError, BORDER_CELLS, CELL_DIVISIONS, HEIGHT_DIVISIONS, MAX_AREA, NavAgent, TILE_CELLS,
 };
 pub use filter::NavFilter;
-pub use ground::{Ground, MadeTile, Spot};
+pub use ground::{Around, Ground, MadeTile, Spot};
 pub use input::{
     AreaBox, NavBox, NavGate, NavLevel, NavLink, NavSolid, TileId, TilePrice, tile_price,
     tile_price_for_version,

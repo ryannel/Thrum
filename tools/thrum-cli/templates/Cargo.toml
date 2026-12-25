@@ -34,6 +34,11 @@ path = "viewer.rs"
 
 # Apart: a whole game too, with its own `crate::rules`.
 [[test]]
+name = "stealth"
+path = "stealth.rs"
+
+# Apart: a whole game too, with its own `crate::rules`.
+[[test]]
 name = "flat"
 path = "flat.rs"
 

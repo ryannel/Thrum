@@ -349,11 +349,31 @@ fn a_figure_s_file_that_cannot_be_followed_is_refused_where_it_says_it() {
             "Figure(motion: [\"nowhere.glb\"])",
             ["Brawler.figure.ron:1:17:", "nowhere.glb"],
         ),
+        (
+            "Figure(motion: [\"Brawler.glb\"])",
+            ["Brawler.figure.ron:1:17:", "this model itself"],
+        ),
     ] {
         let error = refused(figure);
         assert!(error.contains("T0625"), "{error}");
         assert!(told.iter().all(|told| error.contains(told)), "{error}");
     }
+}
+
+/// A pack's file of motion, before any character is told to move by it.
+#[test]
+fn a_file_with_motion_alone_says_where_to_name_it() {
+    let (root, _) = borrower("Figure()");
+    let (told, whole) = crate::sdk_catalog(root.as_ref()).expect("a catalog");
+    assert!(!whole && told.contains("Rig_Medium_General.glb"), "{told}");
+    assert!(told.contains("under `motion`"), "{told}");
+    // One that names itself stays a model, to be told so.
+    let (root, _) = borrower("Figure(motion: [\"Brawler.glb\"])");
+    for name in ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb"] {
+        std::fs::remove_file(root.join(name)).expect(name);
+    }
+    let (told, whole) = crate::sdk_catalog(root.as_ref()).expect("a catalog");
+    assert!(!whole && told.contains("T0625"), "{told}");
 }
 
 /// The two skeletons share some bones' names, and rest in poses that a turn does not carry over.

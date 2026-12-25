@@ -429,13 +429,13 @@ pub(super) fn restore(
         .ok_or("the restored picture has no PNG")?;
     let sha256 = format!("{:x}", Sha256::digest(&png));
     let restored = store.root().with_file_name("restored");
-    std::fs::create_dir_all(&restored)?;
+    crate::fs::create_dir_all(&restored)?;
     let file = restored.join(format!(
         "{}-f{}-{target}.png",
         &take.id.to_hex()[..12],
         frame.frame_index
     ));
-    std::fs::write(&file, &png)?;
+    crate::fs::write(&file, &png)?;
     let readings: Vec<Value> = asked
         .into_iter()
         .zip(read)
@@ -519,7 +519,7 @@ struct Submitted(PathBuf);
 impl Submitted {
     fn in_project(project_dir: &Path) -> Result<Self> {
         let directory = project_dir.join("target");
-        std::fs::create_dir_all(&directory)?;
+        crate::fs::create_dir_all(&directory)?;
         Ok(Self(
             directory.join(format!(".take-{}.thrum-rec", std::process::id())),
         ))
@@ -528,7 +528,7 @@ impl Submitted {
 
 impl Drop for Submitted {
     fn drop(&mut self) {
-        let _removed = std::fs::remove_file(&self.0);
+        let _removed = crate::fs::remove_file(&self.0);
     }
 }
 

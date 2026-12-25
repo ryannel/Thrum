@@ -317,6 +317,7 @@ impl Place {
     /// The same place, as a body is told it.
     fn published(self, heading: f32) -> Published {
         let at = Published::new(self.at, heading).supported(self.support);
+        let at = at.turning(wrapped(self.heading - heading));
         at.doing(self.climbs.then_some(CLIMB))
     }
 

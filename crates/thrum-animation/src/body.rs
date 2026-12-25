@@ -1116,7 +1116,9 @@ impl Body {
                 _ => self.offset,
             };
             let phase = if grounded && (role.goes() || role == LoopRole::Turn) {
-                self.stop.phase(locomotion, playing).unwrap_or(phase)
+                let settling = self.stop.phase(locomotion, playing);
+                let sets_off = || settle::sets_off(locomotion, &now, playing, step.with_y(0.0));
+                settling.or_else(sets_off).unwrap_or(phase)
             } else {
                 phase
             };
@@ -1239,6 +1241,7 @@ impl Body {
         stride::Way {
             angle: (step.length() > 1e-3 * self.scale * self.dt && (!slow || haste.is_none()))
                 .then_some(angle),
+            turning: next.turning,
             haste,
             slow,
         }
@@ -1662,7 +1665,9 @@ impl Body {
                 (Some((position, rotation)), true) => {
                     let (_, reach) = hangs;
                     if self.stop.step.is_none()
-                        && (!reaches(hangs, position, clip_position) || aside > reach * ASIDE_SHARE)
+                        && (!reaches(hangs, position, clip_position)
+                            || aside > reach * ASIDE_SHARE
+                            || self.digs(state.plant.as_ref(), (position, rotation), &rolled[i]))
                     {
                         // Out of reach on the ground, or splayed: step under the leg rather than
                         // slide.

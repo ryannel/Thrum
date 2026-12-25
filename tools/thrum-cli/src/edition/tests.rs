@@ -1,4 +1,4 @@
-use std::{fs, path::Path, process::Command};
+use std::{path::Path, process::Command};
 
 use thrum_test_support::Scratch;
 
@@ -48,7 +48,7 @@ fn a_kept_edition_becomes_a_game_that_leads_to_the_same_engine_and_goes_away() {
     let scratch = Scratch::new("edition");
     let now = scratch.join("climb");
     game(&now);
-    let now = now.canonicalize().expect("a folder");
+    let now = fs::canonicalize(now).expect("a folder");
     let kept = as_built(&now, &rule_set(&now)).expect("its files");
     let names: Vec<_> = kept.keys().map(String::as_str).collect();
     assert_eq!(
@@ -116,7 +116,7 @@ fn a_commit_becomes_a_game_with_the_engine_of_today() {
             .arg(scratch.join("games"))
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
             .args(arguments)
-            .output()
+            .run_and_read()
             .expect("git");
         assert!(
             done.status.success(),
@@ -137,7 +137,7 @@ fn a_commit_becomes_a_game_with_the_engine_of_today() {
     let moved = text(&now.join("Cargo.toml")).replace("../engine", "../../engine-2");
     write(&now, "Cargo.toml", &moved);
 
-    let now = now.canonicalize().expect("a folder");
+    let now = fs::canonicalize(now).expect("a folder");
     let (copy, named) = Copy::at_revision(&now, "HEAD").expect("the commit");
     assert!(named.ends_with(" Jump twice"), "{named}");
     assert_eq!(text(&copy.game().join("src/rules.rs")), RULES);
@@ -178,7 +178,7 @@ fn a_member_of_a_workspace_is_copied_with_what_it_inherits() {
     );
     write(&now, "src/lib.rs", "pub mod rules;\n");
     write(&now, "src/rules.rs", RULES);
-    let now = now.canonicalize().expect("a folder");
+    let now = fs::canonicalize(now).expect("a folder");
     let kept = as_built(&now, &rule_set(&now)).expect("its files");
     let copy = Copy::of_files(&now, &kept).expect("a copy");
     let workspace = text(&copy.folder.join("Cargo.toml"));

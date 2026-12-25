@@ -61,7 +61,7 @@ def native_window(stack, tool, log, game, env, trace, *action):
 def browser(stack, url, work, output):
     for name in ('chrome-match-trace.json', 'chrome-defeat.json', 'chrome-in-lobby', 'chrome-in-play', 'start-game'):
         (output / name).unlink(missing_ok=True)
-    return stack.enter_context(process(output / "browser-driver.log", ["/usr/bin/caffeinate", "-di", "node",
+    return stack.enter_context(process(output / "browser-driver.log", ["node",
         ROOT / "scripts/sdk_recording_browser.mjs", "match", url, output, work / "chrome"], ROOT, None))
 
 

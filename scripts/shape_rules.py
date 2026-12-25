@@ -22,6 +22,9 @@ from shape_matchers import (CODE, NEXTEST, RULES, SOURCE_SUFFIXES, dependency_si
 BASELINE = ".config/shape-baseline.json"
 PATTERNS = ".agents/skills/thrum-engineering/references/patterns.md"
 ROOT = Path(__file__).resolve().parents[1]
+# The one script that may wake the display or hold it awake, and what does so when it is started.
+LEASES = "scripts/background_launch.py"
+WAKES = re.compile(r"""["'](?:/usr/bin/)?caffeinate["']""")
 
 
 def git(root, *args):
@@ -102,6 +105,10 @@ def inventory(root, only=None):
                 sites[rule].append((relative, text.count("\n", 0, offset) + 1))
         if any(CODE.search(part) for part in path.parts):
             sites["history-names"].append((relative, 1))
+        if path.parts[0] == "scripts" and path.suffix != ".md" and not path.stem.startswith("test_") and relative != LEASES:
+            sites["display-wake"] += [(relative, line_of(source, match.start()))
+                                      for source in [read(root, relative)]
+                                      for match in WAKES.finditer(source)]
         if path.suffix in {".rs", ".py", ".mjs", ".js", ".sh", ".ps1", ".toml", ".html", ".wgsl", ".metal",
                            ".swift", ".c", ".h", ".cpp", ".mm", ".ts", ".tsx", ".jsx", ".kt"}:
             if path.suffix != ".rs":

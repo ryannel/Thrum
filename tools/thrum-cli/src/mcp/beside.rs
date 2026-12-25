@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use thrum_review::Take;
 
 use super::{Connection, Purpose, Session};
-use crate::{Result, catalog, edition, refusal::Refusal, review};
+use crate::{Result, catalog, edition, fs, refusal::Refusal, review};
 
 use compare::{MOST_WATCHED, Watch, asked};
 pub(crate) use page::Stage;
@@ -80,7 +80,7 @@ struct Turn {
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        let _removed = std::fs::remove_file(&self.recording);
+        let _removed = fs::remove_file(&self.recording);
     }
 }
 
@@ -103,7 +103,7 @@ impl Side {
             "target/.turn-{}-{nth}.thrum-rec",
             std::process::id()
         ));
-        std::fs::create_dir_all(game.join("target"))?;
+        fs::create_dir_all(game.join("target"))?;
         store.write_replay(&take, &recording)?;
         let files = store.read_source(&take)?;
         // The page asks by the whole ID, which nobody reads.
@@ -183,7 +183,7 @@ fn sides(game: &Path, own: Option<&str>, beside: Option<&Value>) -> Result<(Side
         && let Some(turn) = &second.turn
     {
         let recording = turn.recording.with_extension("first");
-        std::fs::copy(&turn.recording, &recording)?;
+        fs::copy(&turn.recording, &recording)?;
         first.turn = Some(Turn {
             take: turn.take.clone(),
             recording,
@@ -435,12 +435,12 @@ impl Session<'_> {
             from = self.game.join(folder);
         }
         if to.exists() {
-            std::fs::remove_dir_all(&to)?;
+            fs::remove_dir_all(&to)?;
         }
         for file in catalog::files(&from)? {
             let copy = to.join(file.strip_prefix(&from)?);
-            std::fs::create_dir_all(copy.parent().ok_or("a save has no folder")?)?;
-            std::fs::copy(&file, copy)?;
+            fs::create_dir_all(copy.parent().ok_or("a save has no folder")?)?;
+            fs::copy(&file, copy)?;
         }
         Ok(Some(to))
     }

@@ -18,6 +18,31 @@
       "files": {
       }
     },
+    "display-wake": {
+      "version": 1,
+      "files": {
+        "scripts/apple_display_proof.py": 2,
+        "scripts/apple_governor_proof.py": 2,
+        "scripts/apple_presentation.py": 2,
+        "scripts/check_background_windows.py": 8,
+        "scripts/check_water_browser.mjs": 1,
+        "scripts/cloud_cadence_capture.py": 2,
+        "scripts/game_sdk_proof.py": 1,
+        "scripts/game_ui_crowd.py": 1,
+        "scripts/game_ui_menu.py": 1,
+        "scripts/game_ui_status.py": 3,
+        "scripts/host_lifecycle.py": 3,
+        "scripts/ray_tracing_proof.py": 2,
+        "scripts/render2d_crisp.py": 1,
+        "scripts/render2d_edr.py": 1,
+        "scripts/sdk_crowd_match.py": 1,
+        "scripts/sdk_export.py": 2,
+        "scripts/sdk_invite_match.py": 1,
+        "scripts/sdk_outside_game.py": 3,
+        "scripts/sdk_tools_page.py": 3,
+        "scripts/session_windowed.py": 2
+      }
+    },
     "doc-example": {
       "version": 1,
       "files": {
@@ -33,7 +58,6 @@
       "files": {
         "crates/thrum-asset-gpu/Cargo.toml": 1,
         "crates/thrum-asset/tests/dev_server_wasm.rs": 1,
-        "crates/thrum-cook/tests/edit_to_visible/bench.rs": 1,
         "crates/thrum-cook/tests/edit_to_visible/mod.rs": 2,
         "crates/thrum-core/tests/a1_schedule.rs": 1,
         "crates/thrum-core/tests/g2_edit_ownership.rs": 1,
@@ -41,16 +65,14 @@
         "crates/thrum-core/tests/g2s_chunked_kernel.rs": 1,
         "crates/thrum-render/src/atmosphere/gpu/tests/multiple_interpolation.rs": 1,
         "crates/thrum-render/src/atmosphere/tests.rs": 1,
-        "examples/v1-game/benches/cooked_edit.rs": 2,
+        "examples/v1-game/benches/cooked_edit.rs": 1,
         "examples/v1-game/src/host/scene_source.rs": 2,
         "examples/v1-game/src/main.rs": 2,
         "examples/v1-game/tests/cooked_assets_gpu.rs": 2,
         "examples/v1-game/tests/cooked_material_gpu.rs": 1,
         "examples/v1-game/tests/temporal_volume_gpu.rs": 1,
         "scripts/check_g5_browser_dev_client.sh": 1,
-        "scripts/check_g5_tripwires.sh": 1,
         "scripts/check_g5_wasm_dev_client.sh": 1,
-        "scripts/g5_shipping_links.py": 1,
         "scripts/mac_m2_presented.py": 1,
         "scripts/package_mac_m2_window.py": 1,
         "scripts/qualify_mac_m2.py": 1,

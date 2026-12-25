@@ -2,10 +2,7 @@ use std::collections::VecDeque;
 
 use thrum_core::sim::InputFrame;
 
-use super::{World, wire::SlotResult};
-
-/// Maximum unconfirmed span of a predicted controller, in ticks.
-pub const PREDICTION_TICKS: usize = 64;
+use super::{Settings, World, wire::SlotResult};
 
 /// The input available to a controller rule. Axes have passed wire conversion.
 pub struct ControllerInput<'a, A> {
@@ -129,6 +126,8 @@ pub(super) struct Prediction<W: World, P: PredictedController<W>> {
     confirmed: Option<ControllerView<P::State>>,
     confirmed_axes: [f32; 3],
     recover_through: u64,
+    /// The most entries kept, from the match's settings.
+    span: usize,
     live: bool,
 }
 
@@ -136,12 +135,17 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
     pub(super) fn new(rules: P::Rules) -> Self {
         Self {
             rules,
-            entries: VecDeque::with_capacity(PREDICTION_TICKS),
+            entries: VecDeque::new(),
             confirmed: None,
             confirmed_axes: [0.0; 3],
             recover_through: 0,
+            span: Settings::default().prediction_ticks(),
             live: false,
         }
+    }
+
+    pub(super) fn follow(&mut self, settings: Settings) {
+        self.span = settings.prediction_ticks();
     }
 
     pub(super) fn suspend(&mut self, discard: bool) {
@@ -213,7 +217,7 @@ impl<W: World, P: PredictedController<W>> Prediction<W, P> {
         if target <= last {
             return;
         }
-        let first_retained = target.saturating_sub(PREDICTION_TICKS as u64 - 1);
+        let first_retained = target.saturating_sub(self.span as u64 - 1);
         if first_retained > self.entries.front().map_or(last + 1, |entry| entry.tick) {
             self.live = false;
             if stalled {

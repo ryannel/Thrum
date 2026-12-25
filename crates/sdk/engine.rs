@@ -125,6 +125,15 @@ impl Fit {
         format!("{}-{kind}{abort}", self.target)
     }
 
+    /// The folder Cargo compiles in. An engine without the 3D renderer has one to itself: the option that
+    /// leaves it out goes to the compiler and not to Cargo, which would take a crate of one for the other's.
+    pub(crate) fn work(&self) -> &'static str {
+        match self.stage {
+            Stage::Making | Stage::Shipping => "cargo",
+            Stage::ShippingFlat => "cargo-flat",
+        }
+    }
+
     /// Compiled to be sent to players, rather than for a game that is being made.
     pub(crate) fn ships(&self) -> bool {
         self.stage != Stage::Making
@@ -354,7 +363,7 @@ impl Checkout {
         }
         // What is saved from here on may not be in it.
         let started = SystemTime::now();
-        let folder = own.join("cargo");
+        let folder = own.join(fit.work());
         if fit.shows {
             say(format_args!(
                 "thrum: compiling the engine, once for every game on this computer"

@@ -1,5 +1,6 @@
 //! The windowless program that plays a game's trials.
 
+use crate::fs::Run as _;
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -22,7 +23,7 @@ const MAIN: &str = include_str!("../../support/playtest-entry.rs.in");
 /// Build the game's worker from its checked rules, with the SDK's development parts in it.
 pub(super) fn worker(cargo: &Cargo<'_>, output: &Path) -> Result<PathBuf> {
     let work = output.join("playtest");
-    std::fs::create_dir_all(&work)?;
+    crate::fs::create_dir_all(&work)?;
     // A trial runs the game's rules far more often than they are compiled. Debug assertions and
     // overflow checks stay, so a play breaks where the running game would.
     let rules = cargo.rules_package()?.map(|(_, package)| package);
@@ -116,7 +117,7 @@ fn ask(cargo: &Cargo<'_>, worker: &Path, part: &str, input: &str) -> Result<Stri
     let output = command
         .current_dir(cargo.directory)
         .args([part, input])
-        .output()?;
+        .run_and_read()?;
     if !output.status.success() {
         let why = String::from_utf8_lossy(&output.stderr).trim().to_owned();
         return Err(if why.is_empty() {

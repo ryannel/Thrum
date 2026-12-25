@@ -2,7 +2,10 @@
 use std::time::Duration;
 
 use thrum_app::offscreen::Offscreen;
-use thrum_render::runtime::SubmittedImage;
+use thrum_render::{
+    capabilities::{DeviceRecipe, metal_instance},
+    runtime::SubmittedImage,
+};
 
 use super::{
     super::{super::super::assets::Assets, Hosted, sprite_looks_tests::readback},
@@ -30,11 +33,28 @@ struct Seen {
     line: f32,
 }
 
+/// How the light in a picture bounces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Bounce {
+    /// It does not, and the sky overlay lights the shade.
+    Off,
+    /// By this device's own rays.
+    Hardware,
+    /// By rays that a shader traces, as on a device that has none.
+    Shader,
+}
+
+impl Bounce {
+    fn look(self) -> Look {
+        Look::standard().gives_way(&[]).bounce(self != Self::Off)
+    }
+}
+
 fn luminance([red, green, blue]: [f32; 3]) -> f32 {
     0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
-fn field(weather: Weather, sun: f32, bounce: bool) -> Game {
+fn field(weather: Weather, sun: f32, bounce: Bounce) -> Game {
     let views = [
         Camera3d::looking_at([0.0, 2.0, 12.0], [0.0, 30.0, 11.0]).fov(130.0),
         Camera3d::looking_at([0.0, 3.0, 0.0], [0.0, 0.0, -4.0]).fov(40.0),
@@ -43,7 +63,7 @@ fn field(weather: Weather, sun: f32, bounce: bool) -> Game {
         Camera3d::looking_at([-20.0, 2.0, 0.0], [-20.0, 2.0, -5.0]).fov(3.0),
     ];
     Game::new("Cards")
-        .look(Look::standard().gives_way(&[]).bounce(bounce))
+        .look(bounce.look())
         .scene(move |scene: &mut Scene| {
             scene.sky(Sky::clear().sun(sun, 160.0));
             scene.ground(Ground::flat().material(Color::hex(0x006f_8f4a)));
@@ -76,9 +96,18 @@ fn field(weather: Weather, sun: f32, bounce: bool) -> Game {
 }
 
 /// Draw this many pictures of a game, and look at each in the light that it holds.
-fn pictures(game: Game, count: u32, mut look: impl FnMut(u32, &SubmittedImage)) -> Outcome {
+fn pictures(
+    game: Game,
+    bounce: Bounce,
+    count: u32,
+    mut look: impl FnMut(u32, &SubmittedImage),
+) -> Outcome {
     let hosted = Hosted::new(game.test()?, Assets::default(), None)?;
-    let device = pollster::block_on(thrum_app::offscreen::open_device(&hosted))?;
+    let device = if bounce == Bounce::Shader {
+        pollster::block_on(DeviceRecipe::default().open(&metal_instance(), None))?
+    } else {
+        pollster::block_on(thrum_app::offscreen::open_device(&hosted))?
+    };
     let (caps, queue) = (&device.capabilities, &device.queue);
     let mut host = Offscreen::new(hosted, &device.device, caps, queue, [SIDE; 2])?;
     host.enable_capture_from(
@@ -91,13 +120,17 @@ fn pictures(game: Game, count: u32, mut look: impl FnMut(u32, &SubmittedImage)) 
         assert!(host.step_at(at)?.submitted);
         look(frame, &readback(&mut host)?);
     }
+    let drawn = host.host().resolved_look().to_string();
+    let shader = drawn.contains("traced in a shader");
+    assert_eq!(shader, bounce == Bounce::Shader, "{drawn}");
     Ok(())
 }
 
-fn seen(weather: Weather, sun: f32, bounce: bool) -> Outcome<Seen> {
+fn seen(weather: Weather, sun: f32, bounce: Bounce) -> Outcome<Seen> {
     let mut seen = [[0.0; 3]; 5];
     let mut rows = [0.0; SIDE as usize];
-    pictures(field(weather, sun, bounce), 5 * FRAMES, |frame, image| {
+    let game = field(weather, sun, bounce);
+    pictures(game, bounce, 5 * FRAMES, |frame, image| {
         if frame % FRAMES != FRAMES - 1 {
             return;
         }
@@ -142,7 +175,7 @@ fn seen(weather: Weather, sun: f32, bounce: bool) -> Outcome<Seen> {
 /// sets behind loses its light evenly.
 fn dusk_falls_evenly() -> Outcome {
     let game = Game::new("Dusk")
-        .look(Look::standard().gives_way(&[]).bounce(false))
+        .look(Bounce::Off.look())
         .scene(|scene: &mut Scene| {
             scene.sky(Sky::clear().sun(0.0, 160.0));
             scene.ground(Ground::flat());
@@ -154,7 +187,7 @@ fn dusk_falls_evenly() -> Outcome {
         });
     let mut before = 0.0_f32;
     let mut first = 0.0;
-    pictures(game, 150, |frame, image| {
+    pictures(game, Bounce::Off, 150, |frame, image| {
         let light: f32 = (0..SIDE * SIDE)
             .step_by(7)
             .map(|at| luminance(image.light_at([at % SIDE, at / SIDE]).expect("light")))
@@ -176,12 +209,54 @@ fn dusk_falls_evenly() -> Outcome {
     Ok(())
 }
 
+/// The light on the ground follows a deck as it thickens. Without bounced light it comes from the sky
+/// overlay, which does not wait for its next steady refresh, and with it from probes that follow the
+/// overlay.
+pub(super) fn check_a_turn() -> Outcome {
+    closes_evenly(Bounce::Off)?;
+    closes_evenly(Bounce::Shader)
+}
+
+fn closes_evenly(bounce: Bounce) -> Outcome {
+    let game = Game::new("Closing")
+        .look(bounce.look())
+        .scene(|scene: &mut Scene| {
+            scene.sky(Sky::clear().sun(35.0, 160.0));
+            scene.ground(Ground::flat().material(Material::matte(Color::hex(0x00c0_c0c0))));
+            scene.camera(Camera3d::looking_at([0.0, 3.0, 0.0], [0.0, 0.0, -4.0]).fov(20.0));
+            scene.weather(Weather::overcast());
+            scene.rules(|mut weather: ResMut<'_, Weather>| {
+                weather.turn_to(Weather::storm(), seconds(3));
+            });
+        });
+    let [mut first, mut before, mut least] = [0.0, 0.0, 1.0_f32];
+    pictures(game, bounce, 190, |frame, image| {
+        let light = luminance(image.light_at([SIDE / 2; 2]).expect("light"));
+        // The light settles over the first pictures.
+        if frame == 40 {
+            first = light;
+        } else if frame > 40 {
+            least = least.min(light / before);
+        }
+        before = light;
+    })?;
+    assert!(
+        before < 0.8 * first,
+        "{bounce:?}: the sky closed: {first} became {before}"
+    );
+    assert!(
+        least > 0.93,
+        "{bounce:?}: picture after picture, one has {least} of the light of the one before"
+    );
+    Ok(())
+}
+
 /// A closed sky is one large lamp. A white card that lies under it is nearly as bright as the sky,
 /// one that stands is about half as bright, and what the grass bounces is only what this sky gives it.
 pub(super) fn check() -> Outcome {
     for (name, weather, sun, bounce) in [
-        ("overcast with rays", Weather::overcast(), 20.0, true),
-        ("a storm without rays", Weather::storm(), 50.0, false),
+        ("overcast", Weather::overcast(), 20.0, Bounce::Hardware),
+        ("a storm", Weather::storm(), 50.0, Bounce::Off),
     ] {
         let seen = seen(weather, sun, bounce)?;
         let sky = luminance(seen.sky);
@@ -193,7 +268,8 @@ pub(super) fn check() -> Outcome {
             "{name}: standing {standing}"
         );
         // Only a ray finds the roof.
-        assert!(!bounce || roofed < 0.25, "{name}: roofed {roofed}");
+        let found = bounce != Bounce::Off;
+        assert!(!found || roofed < 0.25, "{name}: roofed {roofed}");
         // The land goes into the haze under the deck, with no bright line between them.
         assert!(seen.line < 1.06, "{name}: a line of {}", seen.line);
         // Half of what a standing card sees is grass, which gives it a little green.

@@ -13,10 +13,7 @@ pub(super) struct DisplayAttachment<'a> {
 
 impl<'a> DisplayAttachment<'a> {
     pub(super) fn new(device: &'a wgpu::Device, queue: &'a wgpu::Queue) -> Self {
-        let (_, source) = thrum_render::composed_sources()
-            .into_iter()
-            .find(|(name, _)| *name == "Display")
-            .expect("composed present shader");
+        let source = thrum_render::composed_source("Display");
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("production display transform"),
             source: wgpu::ShaderSource::Wgsl(source),

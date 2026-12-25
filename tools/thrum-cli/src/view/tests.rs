@@ -199,9 +199,9 @@ fn words_are_written_on_a_picture() {
 fn a_model_brings_its_own_files_and_the_last_ones_go() {
     let game = thrum_test_support::Scratch::new("view-files");
     let assets = game.join("assets/people");
-    std::fs::create_dir_all(assets.join("maps")).expect("a folder");
+    crate::fs::create_dir_all(assets.join("maps")).expect("a folder");
     for name in ["fox.gltf", "fox.bin", "maps/coat.png", "wolf.glb"] {
-        std::fs::write(assets.join(name), name).expect("write");
+        crate::fs::write(assets.join(name), name).expect("write");
     }
     let model = kept::Model::new(&assets.join("fox.gltf")).expect("a model");
     assert_eq!(model.name(), "people/fox");
@@ -231,10 +231,10 @@ fn a_model_brings_its_own_files_and_the_last_ones_go() {
     );
     // The next save has no picture, and other bytes.
     own.files.pop();
-    std::fs::write(assets.join("fox.bin"), "longer than before").expect("write");
+    crate::fs::write(assets.join("fox.bin"), "longer than before").expect("write");
     model.copy_to(&to, &own).expect("copied");
     assert_eq!(there(), ["people/fox.bin", "people/fox.gltf"]);
-    let bytes = std::fs::read_to_string(to.join("people/fox.bin")).expect("read");
+    let bytes = crate::fs::read_to_string(to.join("people/fox.bin")).expect("read");
     assert_eq!(bytes, "longer than before");
 }
 
@@ -242,7 +242,7 @@ fn a_model_brings_its_own_files_and_the_last_ones_go() {
 fn a_page_is_told_with_any_words() {
     let folder = thrum_test_support::Scratch::new("view-told");
     kept::tell(folder.path(), "note \"#quoted\"# \"###", true).expect("told");
-    let code = std::fs::read_to_string(folder.join("src/told.rs")).expect("read");
+    let code = crate::fs::read_to_string(folder.join("src/told.rs")).expect("read");
     assert!(
         code.contains("r####\"note \"#quoted\"# \"###\"####;"),
         "{code}"

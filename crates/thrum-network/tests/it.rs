@@ -8,6 +8,7 @@ mod envelope;
 mod error_types;
 mod future_input;
 mod input_batch;
+mod match_life;
 mod negotiation;
 mod playout_position;
 mod reliable_delivery;

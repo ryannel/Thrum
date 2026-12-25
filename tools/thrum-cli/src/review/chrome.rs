@@ -3,6 +3,7 @@
 //! The pipe needs no port and no `WebSocket`: Chrome reads commands on descriptor 3 and answers on
 //! descriptor 4, each message a line of JSON that ends in a zero byte.
 
+use crate::fs::Run as _;
 use std::{
     io::{BufRead as _, BufReader, Write as _},
     path::Path,
@@ -52,7 +53,7 @@ impl Chrome {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .spawn()?;
+            .start()?;
         let commands = child.stdin.take();
         let mut output = BufReader::new(child.stdout.take().expect("piped output"));
         let (send, replies) = mpsc::channel();

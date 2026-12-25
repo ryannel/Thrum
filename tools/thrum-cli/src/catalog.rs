@@ -1,7 +1,7 @@
+use crate::fs;
 use std::{
     collections::BTreeMap,
     ffi::{OsStr, OsString},
-    fs,
     io::{self, Write},
     path::{Path, PathBuf},
     sync::{
@@ -1273,6 +1273,7 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
 
 #[cfg(test)]
 mod tests {
+    use crate::fs::Run as _;
     use thrum_test_support::Scratch;
 
     use super::*;
@@ -1397,7 +1398,7 @@ pub mod r#props {
 
     fn rustfmt(file: &Path) -> String {
         let mut rustfmt = std::process::Command::new("rustfmt");
-        let status = rustfmt.args(["--edition", "2024"]).arg(file).status();
+        let status = rustfmt.args(["--edition", "2024"]).arg(file).run();
         assert!(status.expect("the toolchain's rustfmt").success());
         fs::read_to_string(file).expect("a catalog")
     }

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"strings"
 	"sync"
@@ -121,6 +122,16 @@ func (w gateWriter) WriteHeader(status int) {
 		<-w.allow
 	}
 	w.ResponseWriter.WriteHeader(status)
+}
+
+func TestAHomeNetworkIsOneClient(t *testing.T) {
+	at := func(text string) netip.Addr { return network(netip.MustParseAddr(text)) }
+	if at("2001:db8:0:1::1") != at("2001:db8:0:1:9:8:7:6") || at("2001:db8:0:1::1") == at("2001:db8:0:2::1") {
+		t.Fatal("an IPv6 /64 must count as one client")
+	}
+	if at("192.0.2.1") == at("192.0.2.2") {
+		t.Fatal("each IPv4 address counts by itself")
+	}
 }
 
 func TestProxyAdmission(t *testing.T) {

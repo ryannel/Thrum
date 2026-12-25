@@ -401,7 +401,6 @@ fn read_motion(
 
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "device: cooks a sheet and reads submitted Metal pixels"]
 fn sprite_looks_on_metal() -> Outcome {
     let output = std::env::var_os("THRUM_SPRITE_LOOKS_OUTPUT").map_or_else(
         || std::env::temp_dir().join(format!("thrum-sprite-looks-{}", std::process::id())),
@@ -429,6 +428,7 @@ fn sprite_looks_on_metal() -> Outcome {
         &queue,
         EXTENT,
     )?;
+    super::super::mac::settle(&mut host, Duration::ZERO)?;
     for frame in 0..10 {
         host.step_at(Duration::from_millis(100 * frame))?;
         super::super::mac::wait_frames(&mut host)?;

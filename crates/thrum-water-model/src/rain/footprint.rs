@@ -21,10 +21,12 @@ pub(super) struct Footprints {
 
 impl Footprints {
     pub(super) fn new(table: &RingTable) -> Self {
+        let turned = Turned::all(table);
         let mut means = vec![Vec::new(); table.classes.len()];
-        convolve(table, &kernel(table, 0.0, table.reach(), 1.0), &mut means);
+        let whole = kernel(table, 0.0, table.reach(), 1.0);
+        convolve(&turned, table.ages, &whole, &mut means);
         let rungs = RADII
-            .map(|fraction| Rung::new(table, fraction * table.reach()))
+            .map(|fraction| Rung::new(table, &turned, fraction * table.reach()))
             .into();
         Self { means, rungs }
     }
@@ -38,7 +40,7 @@ struct Rung {
 }
 
 impl Rung {
-    fn new(table: &RingTable, radius: f64) -> Self {
+    fn new(table: &RingTable, turned: &[Turned], radius: f64) -> Self {
         let support = table.reach() + radius;
         // The disc smooths the ring, but its remaining curvature still
         // matters when the height errors of many overlapping drops add up.
@@ -58,7 +60,7 @@ impl Rung {
                 radius,
                 1.0 / (PI * radius * radius),
             );
-            convolve(table, &weights, &mut classes);
+            convolve(turned, table.ages, &weights, &mut classes);
         }
         for class in &mut classes {
             class.resize(distances * table.ages, [0.0; 3]);
@@ -152,23 +154,55 @@ fn kernel(table: &RingTable, distance: f64, radius: f64, normalization: f64) -> 
     weights
 }
 
-fn convolve(table: &RingTable, weights: &[[f64; 2]], classes: &mut [Vec<Ring>]) {
+/// A class's rings with all ages of a radius side by side, as [`convolve`] adds them up.
+struct Turned([Vec<f64>; 3]);
+
+impl Turned {
+    fn all(table: &RingTable) -> Vec<Self> {
+        let turn = |rows: &[f64]| {
+            (0..table.radii)
+                .flat_map(|radius| rows[radius..].iter().step_by(table.radii))
+                .copied()
+                .collect()
+        };
+        let classes = table.classes.iter();
+        classes
+            .map(|class| Self([&class.height, &class.slope, &class.rate].map(|rows| turn(rows))))
+            .collect()
+    }
+}
+
+fn convolve(turned: &[Turned], ages: usize, weights: &[[f64; 2]], classes: &mut [Vec<Ring>]) {
     let first = weights.iter().position(|w| w[0] > 0.0).unwrap_or(0);
     let last = weights
         .iter()
         .rposition(|w| w[0] > 0.0)
         .map_or(first, |i| i + 1);
-    for (class, samples) in table.classes.iter().zip(classes) {
-        samples.extend((0..table.ages).map(|age| {
-            let start = age * table.radii;
-            let mut ring = [0.0; 3];
-            for (i, &[mean, slope]) in (start + first..start + last).zip(&weights[first..last]) {
-                ring[0] += mean * class.height[i];
-                ring[1] += slope * class.slope[i];
-                ring[2] += mean * class.rate[i];
+    let mut sums = [0; 3].map(|_| vec![0.0; ages]);
+    for (Turned(rows), samples) in turned.iter().zip(classes) {
+        for ((rows, sums), part) in rows.iter().zip(&mut sums).zip([0, 1, 0]) {
+            sums.fill(0.0);
+            let weights = &weights[first..last];
+            let rows = &rows[first * ages..last * ages];
+            // Four radii to a pass over the ages, added in their order all the same.
+            let (fours, rest) = weights.as_chunks::<4>();
+            let (whole, over) = rows.split_at(fours.len() * 4 * ages);
+            for (rows, weights) in whole.chunks_exact(4 * ages).zip(fours) {
+                let [a, b, c, d] = weights.map(|weight| weight[part]);
+                let (near, far) = rows.split_at(2 * ages);
+                let ((one, two), (three, four)) = (near.split_at(ages), far.split_at(ages));
+                let rows = one.iter().zip(two).zip(three.iter().zip(four));
+                for (sum, ((one, two), (three, four))) in sums.iter_mut().zip(rows) {
+                    *sum = *sum + a * one + b * two + c * three + d * four;
+                }
             }
-            ring
-        }));
+            for (row, weight) in over.chunks_exact(ages).zip(rest) {
+                for (sum, value) in sums.iter_mut().zip(row) {
+                    *sum += weight[part] * value;
+                }
+            }
+        }
+        samples.extend((0..ages).map(|age| [sums[0][age], sums[1][age], sums[2][age]]));
     }
 }
 

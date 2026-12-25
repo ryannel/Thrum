@@ -19,8 +19,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   finger, levels, [hills with soils](../sdk/worlds.md), characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
   Bursts, streams, flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art.
-  It is drawn with the standard look, with lamps that stop at walls on every device and a sky that can be hazy, dusk or
-  night ([light a 3D scene](../sdk/light3d.md)). It holds an even rate by itself, and says which part of the picture gave way.
+  It is drawn with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On
+  every device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, and a closed room is
+  dark. It holds an even rate by itself, and says which part of the picture gave way.
 - **A 3D game can have a lake and a river.** Two calls pour them. The river cuts its own bed in the scene's hills, and a rule asks
   how high and deep the water is and where it runs ([weather, lakes and rivers](../sdk/outdoors.md)).
 - **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
@@ -55,10 +56,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Light | Bounced light on devices without rays. In Chrome a person in front of a lamp is nearly black, and a sealed room still takes the sky's light | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
 | Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Waving, holding and looking ([design](next/people.md)), beside the walking, jumping, riding and climbing that are there | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Rain, woods, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) that are there | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Rain, woods, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) that are there. And a first start with weather in under 5 seconds: on 24 December it took 5 to 6 on a busy Mac and 4.5 to 5 in Chrome, where one without takes 4.7 and 1.8, because a scene is prepared twice when it has weather and Chrome stops for half a second after | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 
@@ -76,7 +76,13 @@ engine, `./dev quick` takes 26 to 52 s after a one-function renderer edit at a l
 took 45.*
 
 - **A game:** done for the Mac. New games share one engine build, and a saved rule goes straight to the compiler and loads
-  from memory. Chrome still takes the slower path.
+  from memory.
+- **An agent's 3D game** (`scripts/agent_bench.py`, at a load of 40): a picture, a step or a read takes 0.02 s, where a
+  picture took half a second or more, and a picture after a jump 0.1 s, where it took two. One call shows a save before
+  and after and names what changed, in 0.8 to 1.3 s. A saved rule shows in 0.7 to 1.8 s: the compiler needs 0.3 s of the
+  processor for it and waits for the rest, so half a second needs a quieter Mac.
+- **Chrome** takes 2 to 6 s for a saved rule. `wasm-bindgen` rewrites the whole engine at each save, which is 1.5 s of the
+  processor's time, and the page starts anew.
 - **An engine shader:** done for a Mac scene or game that runs from a checkout. A save shows in 0.2 to 0.7 s beside other
   builds, an error names its line and the last picture stays
   ([how](CONTENT-LOOP/DESIGN.md#saved-engine-shaders)). The two largest shaders, the starter's lit surfaces and the sea under
@@ -84,7 +90,8 @@ took 45.*
 - **An engine change:** done for the processor's tests ([what their time goes on](GATE-TIME/DESIGN.md)). The graphics tests a
   renderer change needs take five to seven minutes beside other builds, where they took over ten.
 
-Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step times that `./dev check` prints.
+Known by: `scripts/iteration_bench.py` and `scripts/agent_bench.py` on a quiet and a busy Mac, and the step times that
+`./dev check` prints.
 
 ### 3. Hand the engine over ready to use
 
@@ -172,8 +179,8 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **Craft, ropes and falls** ([design](next/joints.md)): ropes, ragdolls and a hover craft that is good to fly, as steady
   in a replay as the bodies are. [Doors, chains and cranes](../sdk/joints.md) and [cars](../sdk/cars.md) are built. Nobody
   who did not build the car has driven it yet.
-- **Characters with a mind** ([design](next/minds.md)): a guard who looks and listens, a herd that weighs what it wants,
-  cover, doors and ladders, in 2D too. In 3D they already [find their own way](../sdk/minds.md), hundreds at once.
+- **Characters with a mind** ([design](next/minds.md)): a herd that weighs what it wants, cover, doors and ladders, in 2D
+  too. In 3D hundreds already [find their own way](../sdk/minds.md), and guards look, listen, remember and search.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
 - **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.
