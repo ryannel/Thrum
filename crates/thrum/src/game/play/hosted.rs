@@ -1169,7 +1169,7 @@ impl World {
 
     /// Give the program that took this one's place a clock. It begins with the next picture, since one
     /// that began with the run would owe every tick from there, and stand still for good.
-    #[cfg(feature = "dev")]
+    #[cfg(all(feature = "dev", target_os = "macos"))]
     fn renew_clock(&mut self) -> Result<(), GameError> {
         self.clock = clock_of(&self.game.borrow_mut())?;
         self.clock.pause();
