@@ -7,6 +7,14 @@
 
 ## Unreleased
 
+- `thrum listen` plays a game without a loudspeaker, faster than it lasts, and says what a player would have heard: how
+  loud, what clips, what hid what, and what was asked for and not heard with the reason. It writes the sound and a picture.
+  `listen` in `thrum mcp` does it for the running game, `TestGame::listen` and `TestGame::heard` in a test, and
+  `Playtest::listens` in a playtest. `thrum listen knock.wav` tells of one recording. See
+  [listen to the game](../../docs/sdk/sound.md#listen-to-the-game).
+- A game without recordings has its first sounds from files such as `knock.standin.ron`, which holds `Knock(weight: 0.8)`: a
+  knock, step, creak, click, chime, hum or gust. A recording saved beside one takes its place. See
+  [start before you have recordings](../../docs/sdk/sound.md#start-before-you-have-recordings).
 - `thrum describe capabilities <any words>` says whether a game can do something: yes with what to use and a line of code, or
   no with what there is instead, from [How do I](../../docs/sdk/howto.md) and [What is not built](../../docs/sdk/not-built.md).
   The document's `schema_version` is 2: the capabilities have `answer`, `use`, `not_built` and `instead`, and no levels of
