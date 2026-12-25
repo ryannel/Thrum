@@ -29,8 +29,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Run rules only in one part of a round | Declare phases with the `Phase` derive | [Write your first rule](rules.md) |
 | Roll dice the same way on every machine | Take `Random` in a named rule | [Write your first rule](rules.md) |
 | Read keys, the mouse, a pad or touch | An action map with `#[derive(Actions)]` and `#[bind(..)]` | [Read the player's controls](input.md) |
-| Give the game a pause and an options menu | `Scene::pause_menu` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| Offer the player a difficulty or another choice of the game's own | `Game::options`, `#[choice]` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| Give the game a pause and an options menu | `Scene::pause_menu` | [Make menus and pages](menus.md#give-the-game-its-options-menu) |
+| Offer the player a difficulty or another choice of the game's own | `Game::options`, `#[choice]` | [Make menus and pages](menus.md#offer-the-games-own-options) |
 | Let the player remap a key | `Scene::pause_menu`, or `Bindings` in a menu of your own | [Read the player's controls](input.md#let-the-player-remap-controls) |
 | Send a choice from a menu to the rules | `#[derive(Command)]`, `Outbox` on the screen and `Commands` in a rule | [Read the player's controls](input.md) |
 | Make many things of one kind | A `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md) |
@@ -78,12 +78,19 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | I want to | Do this | Chapter |
 |---|---|---|
 | Show health or a score | A frame function with `Ui` | [Show a game's interface](interface.md) |
-| Pause with a menu | A local action and a modal | [Show a game's interface](interface.md) |
-| Offer the player a choice of cards | An offer | [Show a game's interface](interface.md) |
+| Show the items a player carries | A row or a grid of `ui.slot` | [Show a game's interface](interface.md#show-what-the-player-carries) |
+| Put a name or a bar of health over a head | `ui.over(entity, ..)` | [Show a game's interface](interface.md#put-names-over-heads) |
+| Show a map in the corner | `ui.map` | [Show a game's interface](interface.md#put-a-map-in-the-corner) |
+| Set pictures and words side by side | `ui.row`, `ui.column`, `ui.image` | [Show a game's interface](interface.md#show-pictures-beside-words) |
+| Slide, fade or pop something in | `ui.ease`, `ui.arriving` and a box's `.offset`, `.alpha`, `.grown` | [Show a game's interface](interface.md#let-things-move-fade-and-answer) |
+| Pause with a menu | A local action and a modal | [Make menus and pages](menus.md#make-a-menu-of-your-own) |
+| Let the player write a name | `ui.field` | [Make menus and pages](menus.md#let-the-player-write-a-name) |
+| Show a shop or a long list | `ui.list` with a `ui.tile` for each thing | [Make menus and pages](menus.md#make-a-list-that-scrolls) |
+| Offer the player a choice of cards | An offer | [Make menus and pages](menus.md#let-the-player-choose-an-upgrade) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
 | See a model as the game will show it, and what is wrong with it | `thrum view fox.glb` | [Look at a model](view.md) |
 | Show a person who walks, runs and jumps | A `Figure` beside a rigged `Model` | [Make a person walk](figures.md) |
-| Give the interface a font and colours | `Game::theme` with a `Theme` | [Show a game's interface](interface.md) |
+| Give the interface a font, colours and drawn frames | `Game::theme` with a `Theme` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
 | Hang a course or an island in the sky | `Sky::clear().open()`, or `.over_clouds(-40.0)` for a sea of cloud | [Light a 3D scene](light3d.md#what-is-below) |
@@ -157,9 +164,18 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | gamepad, controller, joystick | `Pad` | [Read the player's controls](input.md#support-game-pads) |
 | couch co-op, local multiplayer, drop-in, second controller | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
 | hud, canvas, widget, menu | `Ui` | [Show a game's interface](interface.md) |
-| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility | `PauseMenu`, `Options` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| checkbox, switch, dropdown, combo box, spinner, volume slider | `ui.toggle`, `ui.choice`, `ui.slider` | [Show a game's interface](interface.md#offer-the-games-own-options) |
-| scroll view, scroll rect, list view | A menu too tall for the picture scrolls by itself | [Show a game's interface](interface.md#say-what-is-there-and-where) |
+| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility | `PauseMenu`, `Options` | [Make menus and pages](menus.md#give-the-game-its-options-menu) |
+| checkbox, switch, dropdown, combo box, spinner, volume slider | `ui.toggle`, `ui.choice`, `ui.slider` | [Make menus and pages](menus.md#offer-the-games-own-options) |
+| scroll view, scroll rect, list view | `ui.list`; a menu too tall for the picture scrolls by itself | [Make menus and pages](menus.md#make-a-list-that-scrolls) |
+| text input, input field, line edit, on-screen keyboard, virtual keyboard | `ui.field` | [Make menus and pages](menus.md#let-the-player-write-a-name) |
+| hbox, vbox, stack, grid container, layout group, anchor | `ui.row`, `ui.column`, `ui.grid`, `ui.at` | [Show a game's interface](interface.md#show-pictures-beside-words) |
+| hotbar, inventory slot, item slot, cooldown | `ui.slot` | [Show a game's interface](interface.md#show-what-the-player-carries) |
+| nameplate, billboard, world space canvas, label3d, floating text, damage number | `ui.over` | [Show a game's interface](interface.md#put-names-over-heads) |
+| minimap, radar, waypoint | `ui.map`, `.kept_on_map()`, `.kept_on_screen()` | [Show a game's interface](interface.md#put-a-map-in-the-corner) |
+| nine slice, nine patch, 9-slice, stylebox | `Skin` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
+| rich text, bbcode, markup | `Words` | [Show a game's interface](interface.md#show-pictures-beside-words) |
+| tween, transition, tweening | `ui.ease`, `ui.arriving` | [Show a game's interface](interface.md#let-things-move-fade-and-answer) |
+| screen reader, voiceover, alt text | Words you already wrote, and `.called(..)` for a picture | [Make menus and pages](menus.md#know-what-a-player-who-cant-see-it-hears) |
 | directional light, skybox, ambient | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
 | point light, spot light, spotlight | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
 | mesh, material, primitive | `Model` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |

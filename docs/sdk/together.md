@@ -64,7 +64,7 @@ yet is **free**.
 | Anything else is pressed on a free pad | Whoever was at the keyboard has changed to that pad |
 | A second has joined | Each has the devices they used last. Keyboard and mouse stay together |
 | A pad is unplugged, or its battery dies | Its player keeps the seat and the game pauses. The next free pad that is pressed is theirs |
-| Somebody goes home | They choose **Player 2 goes home** in [the pause menu](interface.md#give-the-game-its-options-menu), and the seat is free. In a menu of your own it is `LocalPlayer::leave` |
+| Somebody goes home | They choose **Player 2 goes home** in [the pause menu](menus.md#give-the-game-its-options-menu), and the seat is free. In a menu of your own it is `LocalPlayer::leave` |
 
 A saved edit changes none of this: everybody plays on with the device they have. When you rewind to before somebody went
 home, the next pad that joins takes up their character.

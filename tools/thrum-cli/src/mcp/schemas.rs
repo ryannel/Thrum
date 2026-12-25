@@ -531,7 +531,9 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 ("click", text("A button's label."), false),
                 (
                     "choose",
-                    text("A control's `key`, as the screen lists it."),
+                    text(
+                        "A control's `key`, as the screen lists it, or its label and a value: Music volume=40%, Your name=Ada.",
+                    ),
                     false,
                 ),
                 (

@@ -508,7 +508,7 @@ Notice:
 
 ## Let the player remap controls
 
-[The options menu](interface.md#give-the-game-its-options-menu) has a page for this. One line on the scene lists
+[The options menu](menus.md#give-the-game-its-options-menu) has a page for this. One line on the scene lists
 every look and action of the game with its key and button, takes the new one the player presses, and names a clash:
 
 ```rust

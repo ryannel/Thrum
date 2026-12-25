@@ -1747,7 +1747,7 @@ Notice:
 
 ## Let the player remap controls
 
-[The options menu](interface.md#give-the-game-its-options-menu) has a page for this. One line on the scene lists
+[The options menu](menus.md#give-the-game-its-options-menu) has a page for this. One line on the scene lists
 every look and action of the game with its key and button, takes the new one the player presses, and names a clash:
 
 ```rust
@@ -6834,7 +6834,7 @@ fn the_menu_resumes() -> Result {
 Notice that `click` names the button by its label and refuses one that is missing, disabled or behind
 a modal, just as a player couldn't press it. `set("Music volume", "40%")` gives a slider, a toggle or a choice a value by
 the words a player reads, and `shown("Music volume")` reads them back, so a test can open
-[the options menu](interface.md#give-the-game-its-options-menu) with `key(Key::Escape, true)` and change what a
+[the options menu](menus.md#give-the-game-its-options-menu) with `key(Key::Escape, true)` and change what a
 player would. `choose` picks a card by its key. `key` offers a raw key
 press, `pad` a pad button and `touch_down` a touch. `sounds`, `sounding` and `music` report what the
 picture played ([Give a game sound](sound.md)), `bursts` the effects it drew
@@ -7163,6 +7163,9 @@ A rule changes the world. A frame function reads the latest world and describes 
 Put the frame function on the scene with `scene.each_frame`. Its `Ui` is drawn on the Mac, in Chrome
 and on the iPhone. The same description runs without a window in tests.
 
+This chapter is about what is on the screen during play: health, a hotbar, names over heads and a map.
+[Make menus and pages](menus.md) goes on with what stops play: options, an inventory, a shop, a title page.
+
 Start with a crowd and status display, or add the following functions to a game you already have.
 
 ```sh
@@ -7209,12 +7212,11 @@ A frame function describes groups in nine places: `ui.top_left`, `ui.top_center`
 - Groups make room for each other. Two in one place stand one under the other, one that would cover
   another moves up or down past it, and status that is too much for the screen is set smaller, to about
   half size. Text that is still cut or covered then is named on the console and
-  [in your tests](#style-a-line-and-fade-it-in).
-- A menu, a page or a list of buttons too tall for the picture keeps its size and scrolls: by a wheel, a
-  finger, the keys and a pad. Its title stays, and the control with the focus is always in sight.
+  [in your tests](#check-it-on-every-screen).
 - Text keeps its share of the picture: 16 points of a wide picture's 720 from top to bottom, or of a
   tall one's 420 across. It never falls below what reads on the display in hand.
 - Letters are drawn at the size they are shown, so a banner on a 4K screen is as sharp as a caption.
+- Everything keeps clear of a phone's rounded corners and its camera.
 
 `ui.text`, `ui.title` and `ui.banner` say how much a line matters. A `Style` can name a size from the
 same scale:
@@ -7231,12 +7233,238 @@ same scale:
 A group with a banner stands on the scene with no panel, and its letters cast a soft shadow. A banner
 too wide for a phone is drawn smaller before it wraps.
 
-To see a screen as another display shows it, ask for the picture:
+For a place of your own there is `ui.at([across, down], |ui| ..)`: from `[0.0, 0.0]`, the top left, to
+`[1.0, 1.0]`, the bottom right. What is at `[1.0, 1.0]` ends in that corner, so it is never over the edge.
+Nothing moves it aside and it moves nothing, so keep it for a logo, a vignette's words or a version number.
 
-```sh
-thrum shot target/wide.png --size 1920x1080
-thrum shot target/phone.png --size 1170x2532 --density 3
+## Show pictures beside words
+
+`ui.image` shows a frame of a [sprite sheet](sprites.md), 48 points along its longer side unless `.size(points)`
+says otherwise. `ui.row` sets things side by side, `ui.column` under one another, and they go inside each other.
+This is a portrait, a name with a bar of health under it, and a purse:
+
+```rust
+use thrum::prelude::*;
+
+const FACE: SpriteAsset = SpriteAsset::new("hud/face");
+const COIN: SpriteAsset = SpriteAsset::new("items/coin");
+
+#[derive(Resource)]
+struct Hero { health: Num, coins: u32 }
+
+fn status(mut ui: Ui<'_>, hero: Res<'_, Hero>) {
+    ui.top_left(|ui| {
+        ui.row(|ui| {
+            ui.image(FACE).size(44.0);
+            ui.column(|ui| {
+                ui.text("Ada");
+                ui.bar(hero.health.f32()).width(150.0).color(Color::hex(0xff6b7e));
+            });
+            ui.image(COIN).size(26.0).called("Coins");
+            ui.title(hero.coins.to_string());
+        });
+    });
+}
 ```
+
+- A row sets everything on one middle line. Where the screen is too narrow, its parts give way and then go on
+  to a second line. A `BoxView` says more: `.gap(points)` between things, `.width(points)`, `.height(points)`,
+  `.align(Align::Left)` for what is narrower than the box, and `.panel(Panel::Theme)` for a panel of its own.
+- `ui.space()` in a row takes the room left over, so that what follows stands at the far end.
+- A picture is known by its name to tests, agents and a player who can't see it: `hud/face` is "Face". `.called("Coins")`
+  gives it other words. An `ImageView` also takes `.tint(color)`, `.alpha(a)` and `.turned(angle)`.
+- A `BarView` is `.width(points)` long, `.height(points)` thick and of a `.color(c)`. `.called("Health")` says what it
+  measures to those who can't see it.
+
+A line can have its own strong words, colours and pictures. Build it as `Words`, and give it to anything that
+takes a text:
+
+```rust
+use thrum::prelude::*;
+
+const KEY: SpriteAsset = SpriteAsset::new("items/key");
+
+fn found(mut ui: Ui<'_>) {
+    ui.bottom_center(|ui| {
+        ui.text(Words::new().plain("You found ").picture(KEY).strong(" the moon key").color(Color::GOLD));
+    });
+}
+```
+
+`.color(c)` paints the part before it.
+
+## Show what the player carries
+
+A slot is a square with a picture in it, or empty. A hotbar is a row of them:
+
+```rust
+use thrum::prelude::*;
+
+const ITEMS: [(SpriteAsset, &str); 3] = [
+    (SpriteAsset::new("items/lantern"), "Lantern"),
+    (SpriteAsset::new("items/potion"), "Red potion"),
+    (SpriteAsset::new("items/sword"), "Short sword"),
+];
+
+#[derive(LocalActions)]
+struct Hands {
+    #[bind(Key::R, Pad::EAST)]
+    drink: Button,
+}
+
+#[derive(Resource)]
+struct Bag { counts: [u32; 3], strike: Cooldown }
+
+fn hotbar(mut ui: Ui<'_>, bag: Res<'_, Bag>, mut held: Screen<'_, usize>, frame: Frame) {
+    ui.bottom_center(|ui| {
+        ui.row(|ui| {
+            for at in 0..8 {
+                let item = ITEMS.get(at).filter(|_| bag.counts[at] > 0);
+                let slot = ui.slot(item.map(|(picture, _)| *picture)).key(at).selected(at == *held);
+                let slot = match item {
+                    Some((_, name)) => slot.called(*name).count(bag.counts[at]),
+                    None => slot,
+                };
+                let slot = match at {
+                    1 => slot.prompt(Hands::DRINK),
+                    2 => slot.cooling(1.0 - frame.fraction(&bag.strike)),
+                    _ => slot,
+                };
+                if slot.clicked() {
+                    *held = at;
+                }
+            }
+        }).gap(5.0);
+    });
+}
+```
+
+- `.count(n)` writes the number in the corner when there is more than one, and greys the picture at none.
+  `.selected(true)` marks the one in hand, `.cooling(left)` shades the part that is still to wait, and
+  `.prompt(action)` shows the key or button that uses it, on whatever the player holds. Add `.pressed_by(action)` and
+  that key presses the slot as a finger does.
+- A `SlotView` is a control like a button: a finger or a pointer presses it with `.clicked()`. During play the
+  keys and the pad stay with the hero, so give them actions of their own, as `drink` is. In a menu they go from
+  slot to slot by themselves.
+- On a phone held upright the slots get smaller, and more than eight break into two even lines.
+
+## Put names over heads
+
+`ui.over` shows something over a thing in the world. Name the thing, and it stays there:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Moth { name: Text<16>, health: Num }
+
+fn names(mut ui: Ui<'_>, moths: Query<'_, (Entity, &Moth)>) {
+    for (moth, it) in &moths {
+        ui.over(moth, |ui| {
+            ui.text(it.name.as_str());
+            ui.bar(it.health.f32());
+        })
+        .hidden_by_walls()
+        .within(30.0);
+    }
+}
+```
+
+- The label is where its thing is in the same picture, between two ticks too, whatever the camera does.
+- It stands just above the thing's collider or shape. `.raised(units)` lifts it further.
+- `.hidden_by_walls()` lets the solid parts of a 3D level hide it, and it fades rather than blinks.
+  `.within(distance)` fades it away in the distance. Without them it shows through everything.
+- `.kept_on_screen()` holds it at the screen's edge while its thing is off it, for a goal or a friend.
+- Two names over each other read as neither, so the farther one goes faint.
+- Two hundred names, each with a bar, take 0.2 ms of a picture on an M3 Max, and 0.6 ms if all of them ask about walls.
+- Over a place in the world, write `ui.over([4.0, 2.0, -1.0], ..)`, or two numbers in a 2D scene. An `OverView`
+  also takes `.panel(..)`, `.alpha(..)`, `.offset(..)` and `.grown(..)`. What a label can stand over is an `Anchor`.
+
+Damage that floats up is a label that a frame function lifts and fades:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Hurt { amount: u32, since: Timer }
+
+fn numbers(mut ui: Ui<'_>, hurts: Query<'_, (Entity, &Hurt)>, frame: Frame) {
+    for (hurt, it) in &hurts {
+        let gone = frame.fraction(&it.since);
+        ui.over(hurt, |ui| ui.title(it.amount.to_string()))
+            .offset([0.0, -40.0 * gone])
+            .alpha(1.0 - gone);
+    }
+}
+```
+
+## Put a map in the corner
+
+`ui.map(middle, across, ..)` shows a piece of the world from above, so many of its units across. Say what is on
+it, the lowest first, in the world's own places:
+
+```rust
+use thrum::prelude::*;
+
+const ARROW: SpriteAsset = SpriteAsset::new("map/arrow");
+const SHOP: SpriteAsset = SpriteAsset::new("map/shop");
+
+#[derive(Component)]
+struct Hero;
+#[derive(Component)]
+struct Moth;
+
+fn corner(mut ui: Ui<'_>, heroes: Query<'_, &Pose3d, With<Hero>>, moths: Query<'_, &Pose3d, With<Moth>>) {
+    let Some(me) = heroes.iter().next() else { return };
+    ui.top_right(|ui| {
+        ui.map(me.position, 40.0, |map| {
+            map.area([-20.0, 0.0, -20.0], [20.0, 0.0, -18.0], Color::rgb(0.4, 0.36, 0.3));
+            map.mark(SHOP, [6.0, 0.0, 3.0]).kept_on_map().called("Oda's shop");
+            for moth in &moths {
+                map.dot(moth.position, Color::RED);
+            }
+            map.mark(ARROW, me.position).facing(me.rotation.forward()).called("You");
+        })
+        .round();
+    });
+}
+```
+
+- In a 3D scene north is away from the camera's start, toward smaller `z`. In a 2D scene it is up.
+- `map.picture(asset, from, to)` lays a drawn map between two corners of the world. `map.area` fills a box.
+- A `MarkView` takes `.size(points)`, `.tint(color)`, `.facing(way)` for a picture whose top is its front, and
+  `.kept_on_map()` to wait at the edge. A `MapView` takes `.round()`, `.size(points)`, `.alpha(a)` and
+  `.facing(way)`, which turns the map so that `way` is up.
+- `Map` is what the closure is given, and `MapPlace` any place it takes: a `Vec3`, a `Vec2` or an array.
+
+## Let things move, fade and answer
+
+A button lights up under the pointer, gives way under a finger and springs back, and so do slots, cards and
+tiles. You write nothing for it. For movement of your own, `ui.ease` follows a number instead of jumping to it,
+and `ui.arriving` counts from 0 to 1 when something is new:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+struct Purse { coins: u32, streak: u32 }
+
+fn purse(mut ui: Ui<'_>, purse: Res<'_, Purse>) {
+    let coins = ui.ease("coins", purse.coins as f32);
+    ui.top_right(|ui| ui.title(format!("{coins:.0}")));
+
+    if purse.streak > 2 {
+        // A new number starts again, larger, and settles.
+        let new = ui.arriving(purse.streak);
+        ui.at([0.5, 0.25], |ui| ui.banner(format!("{} in a row", purse.streak)))
+            .grown(1.6 - 0.6 * new)
+            .alpha(new);
+    }
+}
+```
+
+Every box takes `.offset([across, down])` in points, `.alpha(a)` and `.grown(times)`. They change only the drawing: a box
+that slides or grows keeps its room, so nothing beside it moves. A finger presses it where it is seen.
 
 ## Choose how it all looks
 
@@ -7246,6 +7474,9 @@ differ from the SDK's own look and leave the rest:
 ```rust
 use thrum::prelude::*;
 
+const WOOD: Skin = Skin::new(SpriteAsset::new("frames/wood"), 24.0).wide(16.0);
+const PLANK: Skin = Skin::new(SpriteAsset::new("frames/plank"), 24.0).wide(12.0);
+
 fn game() -> Game {
     Game::new("Lanterns")
         .theme(
@@ -7254,7 +7485,9 @@ fn game() -> Game {
                 .accent(Color::hex(0xffb347))
                 .panel(Color::hex(0x24160f))
                 .border(2.0, Color::hex(0x8a5a34))
-                .corner(4.0),
+                .corner(4.0)
+                .panel_skin(WOOD)
+                .button_skin(PLANK),
         )
         .scene(|scene: &mut Scene| { scene.each_frame(status); })
 }
@@ -7264,8 +7497,13 @@ fn status(mut ui: Ui<'_>) {
 }
 ```
 
+A `Skin` is a picture drawn as a frame. Its outer 24 texels keep their shape and are drawn 16 points wide, and
+what is between them stretches to fit. `.panel_skin`, `.button_skin` and `.slot_skin` say where it goes, and
+`Panel::Skin(skin)` gives one to a single box or line. The colours still matter: they stand in until the
+pictures have arrived.
+
 `.padding(points)` sets the space inside a panel and `.scale(1.25)` draws the whole interface larger.
-A player who needs larger words has [their own option](#give-the-game-its-options-menu) for it.
+A player who needs larger words has [their own option](menus.md#give-the-game-its-options-menu) for it.
 `.font(include_bytes!("../assets/Nunito.ttf"))` sets every text in your own TrueType or OpenType file,
 and `.heading_font(..)` gives titles, buttons and keys another. A picture drawn while you edit the
 theme takes it at the next reload.
@@ -7330,11 +7568,30 @@ fn story(mut ui: Ui<'_>, story: Res<'_, Story>, frame: Frame) {
   script brings a font that has it.
 - `screen.texts()` in a test lists each text in the picture as a `ShownText`, with its colour,
   opacity, alignment, size, digits and panel; [Test a game](testing.md) shows the test screen.
-- `screen.cut_text([1170, 2532], 3.0)?` names each text that is cut or covered in a picture of that
-  size on a display of that density, the numbers a shot's `--size` and `--density` give. This only
-  happens when a screen says far too much at once. A game that runs says the same on the console.
-  Hold every screen to it on the displays you ship to, with a phone's own density, since a phone sets
-  text larger for its size:
+
+## Show which button does what
+
+A prompt shows the key or pad button for an action on the device the player last used.
+`ui.prompt(Walk::JUMP)` draws one, where `Walk::JUMP` is the typed name of the `jump` field of the
+`Walk` action map. It returns a `PromptView`; call `.caption("Jump")` on it to name what the action
+does. The prompt shows `Space` until the player touches the pad, then the pad's face glyph, and it
+follows the player's own bindings after a remap. See
+[Show which button does what](input.md#show-which-button-does-what) for an example.
+
+## Check it on every screen
+
+To see a screen as another display shows it, ask for the picture:
+
+```sh
+thrum shot target/wide.png --size 1920x1080
+thrum shot target/phone.png --size 1170x2532 --density 3
+```
+
+`screen.cut_text([1170, 2532], 3.0)?` names each text that is cut or covered in a picture of that
+size on a display of that density, the numbers a shot's `--size` and `--density` give. This only
+happens when a screen says far too much at once. A game that runs says the same on the console.
+Hold every screen to it on the displays you ship to, with a phone's own density, since a phone sets
+text larger for its size:
 
 ```rust
 use thrum::prelude::*;
@@ -7356,6 +7613,21 @@ fn nothing_is_cut_on_any_screen() {
     }
 }
 ```
+
+# Make menus and pages
+
+[Show a game's interface](interface.md) is about what is on the screen during play. This chapter is about what
+stops it: the options menu, an inventory, a shop, a name to write, an upgrade to choose, and the pages before
+and after a game.
+
+A menu takes the keys and the pad for itself. You need to say nothing for these to hold:
+
+- The focus begins on the first control and goes where an eye would go: up, down, left and right to the nearest
+  one that way. `Pad::SOUTH` and Enter press it, `Pad::EAST` and Escape cancel.
+- A direction that is held goes on. What is cut off or greyed out is never chosen.
+- A menu, a page or a list of buttons too tall for the picture keeps its size and scrolls: by a wheel, a
+  finger, the keys and a pad. Its title stays, and the control with the focus is always in sight.
+- A finger, a pointer, the keys and a pad may be used in turn. The marks on prompts follow the last one.
 
 ## Give the game its options menu
 
@@ -7561,6 +7833,139 @@ fn menu(mut ui: Ui<'_>, input: MyInput<'_, Local>, mut open: Screen<'_, bool>) {
 }
 ```
 
+## Show an inventory
+
+Slots in a grid, and beside them what the chosen one is. `.focused()` says which slot the player is on, with any
+device:
+
+```rust
+use thrum::prelude::*;
+
+struct Item { picture: SpriteAsset, name: &'static str, says: &'static str }
+
+const ITEMS: [Item; 2] = [
+    Item { picture: SpriteAsset::new("items/lantern"), name: "Lantern", says: "Burns all night." },
+    Item { picture: SpriteAsset::new("items/potion"), name: "Red potion", says: "Gives back a third of your health." },
+];
+
+#[derive(Resource)]
+struct Bag { counts: [u32; 2] }
+
+#[derive(Command)]
+enum Wish { Use(u8) }
+
+fn bag(mut ui: Ui<'_>, bag: Res<'_, Bag>, mut chosen: Screen<'_, usize>, mut outbox: Outbox<'_>) {
+    ui.modal("Your bag", |ui| {
+        ui.row(|ui| {
+            ui.grid(4, |ui| {
+                for at in 0..12 {
+                    let item = ITEMS.get(at).filter(|_| bag.counts[at] > 0);
+                    let slot = ui.slot(item.map(|item| item.picture)).key(at);
+                    let slot = match item {
+                        Some(item) => slot.called(item.name).count(bag.counts[at]),
+                        None => slot,
+                    };
+                    if slot.focused() {
+                        *chosen = at;
+                    }
+                    if slot.clicked() && item.is_some() {
+                        let _ = outbox.send(Wish::Use(at as u8));
+                    }
+                }
+            });
+            ui.column(|ui| {
+                if let Some(item) = ITEMS.get(*chosen) {
+                    ui.image(item.picture).size(84.0);
+                    ui.text(Words::new().strong(item.name));
+                    ui.text(item.says);
+                }
+            })
+            .width(190.0)
+            .align(Align::Center);
+        })
+        .gap(20.0);
+    });
+}
+```
+
+- `ui.grid(4, ..)` stands four across, and three where that is all a phone has room for. Every cell is as wide as the
+  widest.
+- What the player does goes to a rule as [a command](multiplayer.md), so that the same bag works in a match.
+
+## Make a list that scrolls
+
+`ui.list(height, ..)` sets things under one another in no more height than that, and scrolls when there are more.
+A tile is a button with whatever you like on it:
+
+```rust
+use thrum::prelude::*;
+
+const COIN: SpriteAsset = SpriteAsset::new("items/coin");
+const WARES: [(SpriteAsset, &str, u32); 3] = [
+    (SpriteAsset::new("items/lantern"), "Lantern", 12),
+    (SpriteAsset::new("items/potion"), "Red potion", 6),
+    (SpriteAsset::new("items/sword"), "Short sword", 25),
+];
+
+#[derive(Command)]
+enum Wish { Buy(u8) }
+
+fn shop(mut ui: Ui<'_>, coins: Screen<'_, u32>, mut outbox: Outbox<'_>) {
+    ui.modal("Oda's counter", |ui| {
+        ui.list(300.0, |ui| {
+            for (at, (picture, name, price)) in WARES.into_iter().enumerate() {
+                let tile = ui.tile(name, |ui| {
+                    ui.row(|ui| {
+                        ui.image(picture).size(40.0);
+                        ui.text(Words::new().strong(name));
+                        ui.space();
+                        ui.text(Words::new().strong(price.to_string()).picture(COIN));
+                    });
+                });
+                if tile.key(name).enabled(*coins >= price).clicked() {
+                    let _ = outbox.send(Wish::Buy(at as u8));
+                }
+            }
+        })
+        .width(400.0);
+        if ui.button("Leave").clicked() { /* close the shop */ }
+    });
+}
+```
+
+The first words of `ui.tile` are what the button is called to tests, agents and a player who can't see it.
+A button takes a picture before its words with `.icon(picture)`.
+
+## Let the player write a name
+
+`ui.field` is a line to write in. It changes a `String` that you keep:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Command)]
+enum Wish { Call(Text<16>) }
+
+fn who(mut ui: Ui<'_>, mut name: Screen<'_, String>, mut outbox: Outbox<'_>) {
+    ui.modal("Who are you?", |ui| {
+        let done = ui.field("Your name", &mut name).hint("Captain").most(16).entered();
+        if ui.button("Begin").enabled(!name.is_empty()).clicked() || done {
+            let _ = outbox.send(Wish::Call(Text::from(name.as_str())));
+        }
+    });
+}
+```
+
+- With a keyboard the player types as soon as the field has the focus. The arrows, Home, End, backspace and
+  pasting work, and none of it reaches the hero.
+- On a phone the system's own keyboard comes up when the field is touched, and the menu moves up so that the field stays
+  in sight above it.
+- With a pad, `Pad::SOUTH` opens a sheet of letters.
+- `.entered()` says that the player is done: Enter, or Done on a phone or on the sheet. A `FieldView` also has
+  `.changed()`, `.enabled(false)` and `.key(..)`. `.most(letters)` is 32 unless it says so, and `.hint(words)` stands
+  there faintly while nothing is written.
+- During play, press the field to write in it. Escape gives the keys back.
+
 ## Let the player choose an upgrade
 
 Open offers in rules. The player chooses one of the offered values, and a rule awards only the
@@ -7637,15 +8042,6 @@ Notice:
   `Taken`. `ui.status` shows it.
 - To deal each player a different hand when their question comes up, use `choices_with` and a
   dealing function that takes `Asked`. [Read the player's controls](input.md) shows it with a vote.
-
-## Show which button does what
-
-A prompt shows the key or pad button for an action on the device the player last used.
-`ui.prompt(Walk::JUMP)` draws one, where `Walk::JUMP` is the typed name of the `jump` field of the
-`Walk` action map. It returns a `PromptView`; call `.caption("Jump")` on it to name what the action
-does. The prompt shows `Space` until the player touches the pad, then the pad's face glyph, and it
-follows the player's own bindings after a remap. See
-[Show which button does what](input.md#show-which-button-does-what) for an example.
 
 ## Make a title page and result page
 
@@ -7750,6 +8146,40 @@ fn build(mut entities: Entities<'_>) {
 Put named rules such as `ask`, `award`, `finish` and `build` inside your declared rules module when
 running the game from the tool. See [Write your first rule](rules.md) for the module declaration.
 Use [Run on the Mac and in Chrome](run.md) to play both versions.
+
+```sh
+thrum run --web
+```
+
+For a drawn logo in place of the written title, start the page with a picture and say what it is called. Pictures
+and fields stand among the buttons, and `ui.at` puts a line in a corner of the page:
+
+```rust
+use thrum::prelude::*;
+
+const LOGO: SpriteAsset = SpriteAsset::new("title/beacon");
+
+fn front(mut ui: Ui<'_>, mut name: Screen<'_, String>) {
+    let new = ui.arriving("logo");
+    ui.page("", |ui| {
+        ui.image(LOGO).size(560.0).alpha(new).called("Beacon");
+        ui.field("Your name", &mut name).hint("Ada").most(14);
+        if ui.button("Play").icon(SpriteAsset::new("hud/play")).clicked() { /* go to the play scene */ }
+        ui.at([1.0, 1.0], |ui| ui.text("Version 0.3").style(Style::new().size(Size::Small)));
+    });
+}
+```
+
+## Know what a player who can't see it hears
+
+VoiceOver on the Mac and the iPhone, and a screen reader in Chrome, read every menu, page and status of a game and
+press its controls. You write nothing for it. What they say is what you wrote: a text's words, a button's label, a
+slider and its value, and a picture by its name or by what `.called(..)` says. An agent reads the same words with the
+[`screen` tool](agent.md), and a test with `screen.texts()`, so a picture with no good name is hard for all of them.
+
+- Call an image by what it means, `.called("Three lives left")`, and not by what it looks like.
+- An image that only decorates has `.called("")` and is left out.
+- During play the status, the slots and the names over heads are there to be read too, and nothing speaks by itself.
 
 ```sh
 thrum run --web
@@ -9590,7 +10020,7 @@ fn dazzle(blasts: Events<Blast>, mut lens: Screen<Lens>) {
 
 Each is also a field, as `lens.vignette = 0.8`, so a frame function can darken the edges as the player's
 health falls. `lens.flash(stops, time)` is an exposure that dies away, and flashes add up. A player can turn
-flashes down [in the menu](interface.md#give-the-game-its-options-menu). The interface lies in front of the lens and stays straight and clean.
+flashes down [in the menu](menus.md#give-the-game-its-options-menu). The interface lies in front of the lens and stays straight and clean.
 
 - What the lens bends, a click bends with it: `camera.ray(pointer.position())` finds what is under the pointer.
 - A bent picture brings its middle nearer, by a tenth at 0.4 and a quarter at 1. Widen `camera.fov` if that
@@ -10596,7 +11026,7 @@ good one there when you have found it. An exported page or app has no
 panel, no profiler and no way to change them. What a player should be able
 to change is an option: `Game::options` and `Game::local_options` take the
 same `#[derive(Settings)]`, keep the player's choice on their machine and put
-it in [the options menu](interface.md#offer-the-games-own-options).
+it in [the options menu](menus.md#offer-the-games-own-options).
 
 ## Draw over the game
 
@@ -10701,10 +11131,10 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 
 ## Play as a player does
 
-`screen` with `{}` reads what the screen says. Each row is a text, a `button`, a `card`, a `prompt`, a `bar`, or a
-`slider`, a `toggle` or a `choice` with the `value` it shows, with
-the group it is `in`, its box `at` left, top, width and height in the picture's pixels, and for a control whether it is
-`enabled` and `focused`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
+`screen` with `{}` reads what the screen says. Each row is a text, a `picture` by its words, a `button`, a `card`, a
+`slot`, a `tile`, a `prompt`, a `bar`, a `map` and what is `on the map`, or a `slider`, a `toggle`, a `choice` or a
+`field` with the `value` it shows, with the group it is `in`, its box `at` left, top, width and height in the picture's
+pixels, and for a control whether it is `enabled` and `focused`. A name over a head says what it is `over`. `modal` is the title of the menu that is open, and `paused` says whether the game itself is
 paused. So a menu can be checked without a picture.
 
 Give it something to do and it answers with the screen that came of it:
@@ -10714,6 +11144,7 @@ Give it something to do and it answers with the screen that came of it:
 | Click a button by its label | `{"click":"Roll again"}` |
 | Pick a card by the `key` it lists | `{"choose":"high"}` |
 | Set a slider, a toggle or a choice by its words | `{"choose":"Music volume=40%"}`, `{"choose":"Subtitles=Off"}` |
+| Write in a field | `{"choose":"Your name=Ada"}` |
 | Turn to a page of the options menu | `{"click":"Controls"}` |
 | Press a key, or hold it for a second at 60 ticks | `{"key":["Escape"]}`, `{"key":["W"],"ticks":60}` |
 | Press a pad's button, push its stick or pull a trigger | `{"pad":["START"]}`, `{"left_stick":[0,1],"triggers":[0,0.5],"ticks":30}` |
@@ -11968,7 +12399,7 @@ it do not play together.
   who the match is waiting for.
 - **A modal shown because the game is paused must not be `.pausing()`.** It would hold the pause it
   shows, on every screen, and the match could never resume. Keep whether your pause menu is open in a
-  `Screen<bool>`, as [the interface chapter's](interface.md#make-a-menu-of-your-own) does, or show an ordinary
+  `Screen<bool>`, as [the menu chapter's](menus.md#make-a-menu-of-your-own) does, or show an ordinary
   modal while `pause.is_on()`.
 
 ## What rules may not use
@@ -12133,7 +12564,7 @@ yet is **free**.
 | Anything else is pressed on a free pad | Whoever was at the keyboard has changed to that pad |
 | A second has joined | Each has the devices they used last. Keyboard and mouse stay together |
 | A pad is unplugged, or its battery dies | Its player keeps the seat and the game pauses. The next free pad that is pressed is theirs |
-| Somebody goes home | They choose **Player 2 goes home** in [the pause menu](interface.md#give-the-game-its-options-menu), and the seat is free. In a menu of your own it is `LocalPlayer::leave` |
+| Somebody goes home | They choose **Player 2 goes home** in [the pause menu](menus.md#give-the-game-its-options-menu), and the seat is free. In a menu of your own it is `LocalPlayer::leave` |
 
 A saved edit changes none of this: everybody plays on with the device they have. When you rewind to before somebody went
 home, the next pad that joins takes up their character.
@@ -12754,7 +13185,7 @@ Say `music.track = MusicAsset::SILENCE` to fade the music out.
 
 The volumes are an option of the player's, `Mix`, kept on this machine across a restart and never part of the
 world. It has `master`, `music` and `effects`, from 0 to 1, and starts at 1, 0.8 and 1.
-[The options menu](interface.md#give-the-game-its-options-menu) has a page for it, and it is on the tools page.
+[The options menu](menus.md#give-the-game-its-options-menu) has a page for it, and it is on the tools page.
 A menu of your own draws the page with `options.sound(ui)` or sets a volume through `Screen<Mix>`. A change is
 heard in the same picture.
 
@@ -12913,7 +13344,7 @@ out of Git.
 | `thrum export --server` | A `host/` folder with the game's windowless match host for Linux, `host/game`, and the `host/host` a match service starts | Put the `host/` folder in a match service's package |
 
 A player never sees the panel of values you tune, the profiler or the tools page: an export has no way to open
-them. What a player can change is in [the game's options menu](interface.md#give-the-game-its-options-menu).
+them. What a player can change is in [the game's options menu](menus.md#give-the-game-its-options-menu).
 Put it on your scenes before you ship.
 
 The folder also holds `.thrum-export.json`: what was built, by which tool, with which of the SDK's
@@ -13429,8 +13860,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Run rules only in one part of a round | Declare phases with the `Phase` derive | [Write your first rule](rules.md) |
 | Roll dice the same way on every machine | Take `Random` in a named rule | [Write your first rule](rules.md) |
 | Read keys, the mouse, a pad or touch | An action map with `#[derive(Actions)]` and `#[bind(..)]` | [Read the player's controls](input.md) |
-| Give the game a pause and an options menu | `Scene::pause_menu` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| Offer the player a difficulty or another choice of the game's own | `Game::options`, `#[choice]` | [Show a game's interface](interface.md#offer-the-games-own-options) |
+| Give the game a pause and an options menu | `Scene::pause_menu` | [Make menus and pages](menus.md#give-the-game-its-options-menu) |
+| Offer the player a difficulty or another choice of the game's own | `Game::options`, `#[choice]` | [Make menus and pages](menus.md#offer-the-games-own-options) |
 | Let the player remap a key | `Scene::pause_menu`, or `Bindings` in a menu of your own | [Read the player's controls](input.md#let-the-player-remap-controls) |
 | Send a choice from a menu to the rules | `#[derive(Command)]`, `Outbox` on the screen and `Commands` in a rule | [Read the player's controls](input.md) |
 | Make many things of one kind | A `Prefab`, spawned with `Spawn` | [Make things from prefabs](prefabs.md) |
@@ -13478,12 +13909,19 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | I want to | Do this | Chapter |
 |---|---|---|
 | Show health or a score | A frame function with `Ui` | [Show a game's interface](interface.md) |
-| Pause with a menu | A local action and a modal | [Show a game's interface](interface.md) |
-| Offer the player a choice of cards | An offer | [Show a game's interface](interface.md) |
+| Show the items a player carries | A row or a grid of `ui.slot` | [Show a game's interface](interface.md#show-what-the-player-carries) |
+| Put a name or a bar of health over a head | `ui.over(entity, ..)` | [Show a game's interface](interface.md#put-names-over-heads) |
+| Show a map in the corner | `ui.map` | [Show a game's interface](interface.md#put-a-map-in-the-corner) |
+| Set pictures and words side by side | `ui.row`, `ui.column`, `ui.image` | [Show a game's interface](interface.md#show-pictures-beside-words) |
+| Slide, fade or pop something in | `ui.ease`, `ui.arriving` and a box's `.offset`, `.alpha`, `.grown` | [Show a game's interface](interface.md#let-things-move-fade-and-answer) |
+| Pause with a menu | A local action and a modal | [Make menus and pages](menus.md#make-a-menu-of-your-own) |
+| Let the player write a name | `ui.field` | [Make menus and pages](menus.md#let-the-player-write-a-name) |
+| Show a shop or a long list | `ui.list` with a `ui.tile` for each thing | [Make menus and pages](menus.md#make-a-list-that-scrolls) |
+| Offer the player a choice of cards | An offer | [Make menus and pages](menus.md#let-the-player-choose-an-upgrade) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
 | See a model as the game will show it, and what is wrong with it | `thrum view fox.glb` | [Look at a model](view.md) |
 | Show a person who walks, runs and jumps | A `Figure` beside a rigged `Model` | [Make a person walk](figures.md) |
-| Give the interface a font and colours | `Game::theme` with a `Theme` | [Show a game's interface](interface.md) |
+| Give the interface a font, colours and drawn frames | `Game::theme` with a `Theme` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
 | Hang a course or an island in the sky | `Sky::clear().open()`, or `.over_clouds(-40.0)` for a sea of cloud | [Light a 3D scene](light3d.md#what-is-below) |
@@ -13557,9 +13995,18 @@ Searching for one, as in `thrum docs --search raycast`, shows its section first.
 | gamepad, controller, joystick | `Pad` | [Read the player's controls](input.md#support-game-pads) |
 | couch co-op, local multiplayer, drop-in, second controller | `LocalPlayers`, `LocalSeats` | [Play together at one screen](together.md) |
 | hud, canvas, widget, menu | `Ui` | [Show a game's interface](interface.md) |
-| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility | `PauseMenu`, `Options` | [Show a game's interface](interface.md#give-the-game-its-options-menu) |
-| checkbox, switch, dropdown, combo box, spinner, volume slider | `ui.toggle`, `ui.choice`, `ui.slider` | [Show a game's interface](interface.md#offer-the-games-own-options) |
-| scroll view, scroll rect, list view | A menu too tall for the picture scrolls by itself | [Show a game's interface](interface.md#say-what-is-there-and-where) |
+| pause menu, settings menu, options screen, preferences, key bindings screen, accessibility | `PauseMenu`, `Options` | [Make menus and pages](menus.md#give-the-game-its-options-menu) |
+| checkbox, switch, dropdown, combo box, spinner, volume slider | `ui.toggle`, `ui.choice`, `ui.slider` | [Make menus and pages](menus.md#offer-the-games-own-options) |
+| scroll view, scroll rect, list view | `ui.list`; a menu too tall for the picture scrolls by itself | [Make menus and pages](menus.md#make-a-list-that-scrolls) |
+| text input, input field, line edit, on-screen keyboard, virtual keyboard | `ui.field` | [Make menus and pages](menus.md#let-the-player-write-a-name) |
+| hbox, vbox, stack, grid container, layout group, anchor | `ui.row`, `ui.column`, `ui.grid`, `ui.at` | [Show a game's interface](interface.md#show-pictures-beside-words) |
+| hotbar, inventory slot, item slot, cooldown | `ui.slot` | [Show a game's interface](interface.md#show-what-the-player-carries) |
+| nameplate, billboard, world space canvas, label3d, floating text, damage number | `ui.over` | [Show a game's interface](interface.md#put-names-over-heads) |
+| minimap, radar, waypoint | `ui.map`, `.kept_on_map()`, `.kept_on_screen()` | [Show a game's interface](interface.md#put-a-map-in-the-corner) |
+| nine slice, nine patch, 9-slice, stylebox | `Skin` | [Show a game's interface](interface.md#choose-how-it-all-looks) |
+| rich text, bbcode, markup | `Words` | [Show a game's interface](interface.md#show-pictures-beside-words) |
+| tween, transition, tweening | `ui.ease`, `ui.arriving` | [Show a game's interface](interface.md#let-things-move-fade-and-answer) |
+| screen reader, voiceover, alt text | Words you already wrote, and `.called(..)` for a picture | [Make menus and pages](menus.md#know-what-a-player-who-cant-see-it-hears) |
 | directional light, skybox, ambient | `Sky`, whose Sun lights the scene | [Light a 3D scene](light3d.md#the-sky) |
 | point light, spot light, spotlight | `Light3d` | [Light a 3D scene](light3d.md#lamps) |
 | mesh, material, primitive | `Model` | [Make a 3D scene](scenes3d.md#shapes-and-materials) |
@@ -14308,6 +14755,22 @@ let centred = thrum::Style::new().align(thrum::Align::Center);
 
 Implements `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `Hash`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
+## `thrum::Anchor`
+
+```rust
+pub struct Anchor(_);
+```
+
+What something is shown over: an [`Entity`], a [`Spot3d`], a [`Vec3`] or `[f32; 3]` of a 3D scene,
+or a [`Vec2`] or `[f32; 2]` of a 2D one. Over an entity it stands just above it.
+
+```rust
+use thrum::prelude::*;
+fn both(hero: Entity) -> [thrum::Anchor; 2] { [hero.into(), vec2(3, 4).into()] }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `From<Entity>`, `From<Spot3d>`, `From<Vec2>`, `From<Vec3>`, `From<[f32; 2]>`, `From<[f32; 3]>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Angle`
 
 ```rust
@@ -14829,6 +15292,68 @@ Let it twist at most this far each way about its axis.
 ```rust
 use thrum::prelude::*;
 let _ = Ball3d::new(Vec3::ZERO).twists(Angle::degrees(20));
+```
+
+## `thrum::BarView`
+
+```rust
+pub struct BarView<'a> {
+    /* private fields */
+}
+```
+
+A bar just described, which may say more about itself.
+
+```rust
+fn health(mut ui: thrum::Ui) { let bar: thrum::BarView<'_> = ui.bar(0.5); bar.color(thrum::Color::RED); }
+```
+
+### `BarView::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Fill it with this colour in place of the theme's accent.
+
+```rust
+fn health(mut ui: thrum::Ui) { ui.bar(0.5).color(thrum::Color::RED); }
+```
+
+### `BarView::width`
+
+```rust
+pub fn width(self, points: f32) -> Self
+```
+
+How long it is, in points. Without this it is as long as what it stands with, and 168 alone.
+
+```rust
+fn health(mut ui: thrum::Ui) { ui.bar(0.5).width(64.0); }
+```
+
+### `BarView::height`
+
+```rust
+pub fn height(self, points: f32) -> Self
+```
+
+How high it is, in points. It is 9 unless it says so.
+
+```rust
+fn health(mut ui: thrum::Ui) { ui.bar(0.5).height(5.0); }
+```
+
+### `BarView::called`
+
+```rust
+pub fn called(self, words: impl Into<String>) -> Self
+```
+
+Say what it measures, for a player who cannot see it and for the tools. Nothing is drawn.
+
+```rust
+fn health(mut ui: thrum::Ui) { ui.bar(0.5).called("Health"); }
 ```
 
 ## `thrum::Below`
@@ -15871,6 +16396,153 @@ use thrum::prelude::*;
 assert!(!Bounds3d::new(Vec3::ZERO, vec3(2, 2, 2)).contains(vec3(1, 3, 1)));
 ```
 
+## `thrum::BoxView`
+
+```rust
+pub struct BoxView<'a> {
+    /* private fields */
+}
+```
+
+A row, a column, a grid, a list or a place just described, which may say more about itself.
+
+```rust
+use thrum::prelude::*;
+fn wallet(mut ui: Ui) {
+    ui.top_right(|ui| {
+        let row: thrum::BoxView<'_> = ui.row(|ui| { ui.text("Coins"); ui.text("12"); });
+        row.gap(4.0);
+    });
+}
+```
+
+### `BoxView::gap`
+
+```rust
+pub fn gap(self, points: f32) -> Self
+```
+
+The space between two things in it, in points. A row, a grid and a list leave 8 unless it says
+so, and a column what the page leaves between its lines.
+
+```rust
+use thrum::prelude::*;
+fn hearts(mut ui: Ui) {
+    ui.top_left(|ui| ui.row(|ui| for _ in 0..3 { ui.image(SpriteAsset::new("hud/heart")); }).gap(2.0));
+}
+```
+
+### `BoxView::align`
+
+```rust
+pub fn align(self, align: Align) -> Self
+```
+
+Where things stand in it that are narrower than it is: at its left, in its centre or at its
+right. Without it they stand as the texts of that part of the screen do.
+
+```rust
+use thrum::prelude::*;
+fn card(mut ui: Ui) {
+    ui.left(|ui| ui.column(|ui| { ui.title("Ada"); ui.text("Captain"); }).align(Align::Center));
+}
+```
+
+### `BoxView::width`
+
+```rust
+pub fn width(self, points: f32) -> Self
+```
+
+How wide it is, in points, whatever is in it. It gives way to a screen that is narrower.
+
+```rust
+use thrum::prelude::*;
+fn party(mut ui: Ui) {
+    ui.left(|ui| ui.column(|ui| { ui.text("Ada"); ui.bar(0.7); }).width(160.0));
+}
+```
+
+### `BoxView::height`
+
+```rust
+pub fn height(self, points: f32) -> Self
+```
+
+How tall it is at least, in points.
+
+```rust
+use thrum::prelude::*;
+fn note(mut ui: Ui) { ui.right(|ui| ui.column(|ui| ui.text("Nothing yet")).height(120.0)); }
+```
+
+### `BoxView::panel`
+
+```rust
+pub fn panel(self, panel: Panel) -> Self
+```
+
+Draw this behind it: the theme's panel, a colour or a picture, or nothing where the group it
+is in would have a panel.
+
+```rust
+use thrum::prelude::*;
+fn free(mut ui: Ui) {
+    ui.at([0.5, 0.3], |ui| ui.text("Stand here")).panel(Panel::Theme);
+}
+```
+
+### `BoxView::alpha`
+
+```rust
+pub fn alpha(self, alpha: f32) -> Self
+```
+
+Draw it and all that is in it at this opacity, from 0 to 1. At 0 it still has its room, and
+what is in it can be pressed.
+
+```rust
+use thrum::prelude::*;
+fn hint(mut ui: Ui) {
+    let shown = ui.arriving("hint");
+    ui.at([0.5, 0.7], |ui| ui.text("Press on")).alpha(shown);
+}
+```
+
+### `BoxView::offset`
+
+```rust
+pub fn offset(self, points: [f32; 2]) -> Self
+```
+
+Draw it this many points to the right and down of where it stands. Nothing else moves.
+
+```rust
+use thrum::prelude::*;
+fn bag(mut ui: Ui, open: Screen<bool>) {
+    let out = ui.ease("bag", if *open { 1.0 } else { 0.0 });
+    if out > 0.0 {
+        ui.at([1.0, 0.5], |ui| ui.text("Bag")).offset([260.0 * (1.0 - out), 0.0]);
+    }
+}
+```
+
+### `BoxView::grown`
+
+```rust
+pub fn grown(self, times: f32) -> Self
+```
+
+Draw it this many times as large about its middle. Nothing else moves.
+
+```rust
+use thrum::prelude::*;
+fn gold(mut ui: Ui) {
+    let new = ui.arriving("gold");
+    ui.at([0.5, 0.4], |ui| ui.title("+100")).grown(2.0 - new);
+}
+```
+
 ## `thrum::Broke3d`
 
 ```rust
@@ -16133,6 +16805,35 @@ Configure a button or card before checking whether it was activated.
 
 ```rust
 fn show(mut ui: thrum::Ui) { let _ = ui.button("Buy").enabled(false).clicked(); }
+```
+
+### `ButtonView::icon`
+
+```rust
+pub fn icon(self, picture: SpriteAsset) -> Self
+```
+
+Show a picture before its words.
+
+```rust
+use thrum::prelude::*;
+fn title(mut ui: Ui) {
+    ui.page("Rollaway", |ui| { if ui.button("Play").icon(SpriteAsset::new("hud/play")).clicked() {} });
+}
+```
+
+### `ButtonView::focused`
+
+```rust
+pub fn focused(&self) -> bool
+```
+
+Whether the player's focus or pointer is on it now, to say more about it elsewhere.
+
+```rust
+fn menu(mut ui: thrum::Ui) {
+    ui.modal("Shop", |ui| { let rope = ui.button("Rope"); if rope.focused() { ui.text("Twelve metres of it"); } });
+}
 ```
 
 ### `ButtonView::key`
@@ -19956,6 +20657,103 @@ use thrum::prelude::*;
 fn place(family: Family, entity: Entity) -> Vec3 { family.world3d(entity).position }
 ```
 
+## `thrum::FieldView`
+
+```rust
+pub struct FieldView<'a, 'v> {
+    /* private fields */
+}
+```
+
+A field just described. It changes its text when it is dropped, at the end of the statement.
+
+```rust
+fn show(mut ui: thrum::Ui, mut name: thrum::Screen<String>) {
+    let field: thrum::FieldView<'_, '_> = ui.field("Name", &mut name);
+    drop(field);
+}
+```
+
+Implements `Drop`.
+
+### `FieldView::most`
+
+```rust
+pub fn most(self, letters: usize) -> Self
+```
+
+The most letters it takes. It takes 32 unless it says so.
+
+```rust
+fn show(mut ui: thrum::Ui, mut name: thrum::Screen<String>) { ui.field("Name", &mut name).most(12); }
+```
+
+### `FieldView::hint`
+
+```rust
+pub fn hint(self, words: impl Into<String>) -> Self
+```
+
+What it says, faintly, while nothing is written in it.
+
+```rust
+fn show(mut ui: thrum::Ui, mut name: thrum::Screen<String>) { ui.field("Name", &mut name).hint("Captain"); }
+```
+
+### `FieldView::key`
+
+```rust
+pub fn key(self, key: impl Debug) -> Self
+```
+
+Give it a stable identity within its group.
+
+```rust
+fn show(mut ui: thrum::Ui, mut name: thrum::Screen<String>) { ui.field("Name", &mut name).key("name"); }
+```
+
+### `FieldView::enabled`
+
+```rust
+pub fn enabled(self, enabled: bool) -> Self
+```
+
+Set whether it can be written in.
+
+```rust
+fn show(mut ui: thrum::Ui, mut name: thrum::Screen<String>) { ui.field("Name", &mut name).enabled(false); }
+```
+
+### `FieldView::changed`
+
+```rust
+pub fn changed(self) -> bool
+```
+
+Take what the player wrote and say whether the text is another one now.
+
+```rust
+fn show(mut ui: thrum::Ui, mut name: thrum::Screen<String>) {
+    if ui.field("Name", &mut name).changed() { /* look it up */ }
+}
+```
+
+### `FieldView::entered`
+
+```rust
+pub fn entered(self) -> bool
+```
+
+Take what the player wrote and say whether they are done with it: they pressed Enter, or
+"Done" on a phone's keyboard or on a pad's sheet of letters.
+
+```rust
+use thrum::prelude::*;
+fn show(mut ui: Ui, mut name: Screen<String>) {
+    ui.modal("Who are you?", |ui| if ui.field("Name", &mut name).entered() { /* begin */ });
+}
+```
+
 ## `thrum::Figure`
 
 ```rust
@@ -21624,6 +22422,97 @@ let _id = test_id::<Enemy>("bat");
 ```
 
 Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
+
+## `thrum::ImageView`
+
+```rust
+pub struct ImageView<'a> {
+    /* private fields */
+}
+```
+
+A picture just described, which may say more about itself.
+
+```rust
+use thrum::prelude::*;
+fn heart(mut ui: Ui) {
+    let view: thrum::ImageView<'_> = ui.image(SpriteAsset::new("hud/heart"));
+    view.size(20.0);
+}
+```
+
+### `ImageView::size`
+
+```rust
+pub fn size(self, points: f32) -> Self
+```
+
+How long its longer side is, in points, of which the height of ordinary text is sixteen. It is
+48 unless it says so, and smaller where there is less room.
+
+```rust
+use thrum::prelude::*;
+fn title(mut ui: Ui) { ui.at([0.5, 0.2], |ui| ui.image(SpriteAsset::new("title/logo")).size(480.0)); }
+```
+
+### `ImageView::tint`
+
+```rust
+pub fn tint(self, tint: Color) -> Self
+```
+
+Multiply its colours by this one, as a sprite's tint does.
+
+```rust
+use thrum::prelude::*;
+fn lost(mut ui: Ui) { ui.top_left(|ui| ui.image(SpriteAsset::new("hud/heart")).tint(Color::rgb(0.2, 0.2, 0.2))); }
+```
+
+### `ImageView::alpha`
+
+```rust
+pub fn alpha(self, alpha: f32) -> Self
+```
+
+Draw it at this opacity, from 0 to 1.
+
+```rust
+use thrum::prelude::*;
+fn ghost(mut ui: Ui) { ui.top_left(|ui| ui.image(SpriteAsset::new("hud/key")).alpha(0.4)); }
+```
+
+### `ImageView::turned`
+
+```rust
+pub fn turned(self, angle: Angle) -> Self
+```
+
+Turn it this far anticlockwise about its middle, as a compass needle is. It keeps the room it
+has upright.
+
+```rust
+use thrum::prelude::*;
+fn compass(mut ui: Ui, heading: Screen<Angle>) {
+    ui.top_center(|ui| ui.image(SpriteAsset::new("hud/needle")).turned(-*heading));
+}
+```
+
+### `ImageView::called`
+
+```rust
+pub fn called(self, words: impl Into<String>) -> Self
+```
+
+Say what it shows, for a player who cannot see it and for the tools. Without this a picture
+is known by its name: `items/rusty_sword` is "Rusty sword". Say nothing, `""`, of one that
+only decorates.
+
+```rust
+use thrum::prelude::*;
+fn title(mut ui: Ui) {
+    ui.at([0.5, 0.2], |ui| ui.image(SpriteAsset::new("title/logo")).called("Rollaway"));
+}
+```
 
 ## `thrum::InputContext`
 
@@ -24418,6 +25307,74 @@ either way. One stop up is twice the light.
 let _gloomy = thrum::Look::standard().exposure(-1.0);
 ```
 
+## `thrum::Map`
+
+```rust
+pub struct Map<'u, 'a> {
+    /* private fields */
+}
+```
+
+What a map shows, given to the function that describes it.
+
+```rust
+use thrum::prelude::*;
+fn walls(map: &mut Map<'_, '_>) { map.area([0.0, 0.0], [8.0, 1.0], Color::WHITE); }
+```
+
+### `Map::dot`
+
+```rust
+pub fn dot(&mut self, place: impl Into<MapPlace>, color: Color) -> MarkView<'a>
+```
+
+Show a dot of this colour at a place in the world.
+
+```rust
+use thrum::prelude::*;
+fn coin(map: &mut Map<'_, '_>, at: Vec2) { map.dot(at, Color::GOLD); }
+```
+
+### `Map::mark`
+
+```rust
+pub fn mark(&mut self, picture: SpriteAsset, place: impl Into<MapPlace>) -> MarkView<'a>
+```
+
+Show a picture of the game's art with its middle at a place in the world. It is known by its
+name, as other pictures are.
+
+```rust
+use thrum::prelude::*;
+fn home(map: &mut Map<'_, '_>) { map.mark(SpriteAsset::new("map/house"), [0.0, 0.0]); }
+```
+
+### `Map::area`
+
+```rust
+pub fn area(&mut self, from: impl Into<MapPlace>, to: impl Into<MapPlace>, color: Color) -> MarkView<'a>
+```
+
+Fill the world between two corners with a colour: a wall, a lake, a room.
+
+```rust
+use thrum::prelude::*;
+fn lake(map: &mut Map<'_, '_>) { map.area([4.0, 4.0], [9.0, 7.0], Color::BLUE); }
+```
+
+### `Map::picture`
+
+```rust
+pub fn picture(&mut self, picture: SpriteAsset, from: impl Into<MapPlace>, to: impl Into<MapPlace>) -> MarkView<'a>
+```
+
+Show a picture of the world between two corners, drawn from above with its top to the north.
+
+```rust
+use thrum::prelude::*;
+fn ground(map: &mut Map<'_, '_>) { map.picture(SpriteAsset::new("map/valley"), [-64.0, -64.0], [64.0, 64.0]); }
+```
+
 ## `thrum::MapAsset`
 
 ```rust
@@ -24449,6 +25406,97 @@ catalog writes this.
 const PATH: thrum::MapAsset = thrum::MapAsset::new("path", 0x1c5e, b"the bytes of path.map.png");
 ```
 
+## `thrum::MapPlace`
+
+```rust
+pub struct MapPlace(_);
+```
+
+A place on a map: a [`Vec2`] or `[f32; 2]` of a 2D scene, or a [`Vec3`] or `[f32; 3]` of a 3D one
+from above, where north, `-z`, is up.
+
+```rust
+let [flat, deep] = [thrum::MapPlace::from([3.0, 4.0]), thrum::MapPlace::from([3.0, 9.0, -4.0])];
+assert_eq!(flat, deep);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `From<Vec2>`, `From<Vec3>`, `From<[f32; 2]>`, `From<[f32; 3]>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::MapView`
+
+```rust
+pub struct MapView<'a>(_);
+```
+
+A map just described, which may say more about itself.
+
+```rust
+use thrum::prelude::*;
+fn corner(mut ui: Ui) {
+    ui.top_right(|ui| {
+        let map: thrum::MapView<'_> = ui.map([0.0, 0.0], 40.0, |map| { map.dot([0.0, 0.0], Color::WHITE); });
+        map.round();
+    });
+}
+```
+
+### `MapView::round`
+
+```rust
+pub fn round(self) -> Self
+```
+
+Show it in a disc instead of a square.
+
+```rust
+use thrum::prelude::*;
+fn corner(mut ui: Ui) { ui.top_right(|ui| ui.map([0.0, 0.0], 40.0, |_| {}).round()); }
+```
+
+### `MapView::size`
+
+```rust
+pub fn size(self, points: f32) -> Self
+```
+
+How long its sides are, in points. They are 148 unless it says so.
+
+```rust
+use thrum::prelude::*;
+fn large(mut ui: Ui) { ui.modal("Map", |ui| ui.map([0.0, 0.0], 200.0, |_| {}).size(420.0)); }
+```
+
+### `MapView::facing`
+
+```rust
+pub fn facing(self, way: impl Into<MapPlace>) -> Self
+```
+
+Turn the world on it so that this way is up, as the way a player looks. North is up unless it
+says so.
+
+```rust
+use thrum::prelude::*;
+fn ahead_is_up(mut ui: Ui, me: Query<&Pose3d, With<Player>>) {
+    for at in &me {
+        ui.top_right(|ui| ui.map(at.position, 40.0, |_| {}).facing(at.rotation.forward()));
+    }
+}
+```
+
+### `MapView::alpha`
+
+```rust
+pub fn alpha(self, alpha: f32) -> Self
+```
+
+Draw it and all that is on it at this opacity, from 0 to 1.
+
+```rust
+use thrum::prelude::*;
+fn faint(mut ui: Ui) { ui.top_right(|ui| ui.map([0.0, 0.0], 40.0, |_| {}).alpha(0.7)); }
+```
+
 ## `thrum::Mark`
 
 ```rust
@@ -24478,6 +25526,93 @@ Name a place used by a tileset.
 ```rust
 use thrum::prelude::*;
 let _start = Mark::new("start");
+```
+
+## `thrum::MarkView`
+
+```rust
+pub struct MarkView<'a> {
+    /* private fields */
+}
+```
+
+Something on a map just described, which may say more about itself.
+
+```rust
+use thrum::prelude::*;
+fn me(map: &mut Map<'_, '_>) {
+    let view: thrum::MarkView<'_> = map.mark(SpriteAsset::new("map/arrow"), [0.0, 0.0]);
+    view.called("You");
+}
+```
+
+### `MarkView::size`
+
+```rust
+pub fn size(self, points: f32) -> Self
+```
+
+How large it is, in points, however much of the world the map shows. A dot is 8 and a picture
+18 unless they say so.
+
+```rust
+use thrum::prelude::*;
+fn town(map: &mut Map<'_, '_>) { map.dot([0.0, 0.0], Color::WHITE).size(12.0); }
+```
+
+### `MarkView::tint`
+
+```rust
+pub fn tint(self, tint: Color) -> Self
+```
+
+Multiply its colours by this one.
+
+```rust
+use thrum::prelude::*;
+fn foe(map: &mut Map<'_, '_>) { map.mark(SpriteAsset::new("map/arrow"), [2.0, 2.0]).tint(Color::RED); }
+```
+
+### `MarkView::facing`
+
+```rust
+pub fn facing(self, way: impl Into<MapPlace>) -> Self
+```
+
+Turn it so that what is drawn pointing up points this way in the world, as an arrow for the
+way a player looks.
+
+```rust
+use thrum::prelude::*;
+fn me(map: &mut Map<'_, '_>, at: &Pose3d) {
+    map.mark(SpriteAsset::new("map/arrow"), at.position).facing(at.rotation.forward());
+}
+```
+
+### `MarkView::kept_on_map`
+
+```rust
+pub fn kept_on_map(self) -> Self
+```
+
+Have it wait at the edge of the map, in its direction, while it is off the map.
+
+```rust
+use thrum::prelude::*;
+fn goal(map: &mut Map<'_, '_>) { map.mark(SpriteAsset::new("map/flag"), [90.0, 0.0]).kept_on_map(); }
+```
+
+### `MarkView::called`
+
+```rust
+pub fn called(self, words: impl Into<String>) -> Self
+```
+
+Say what it is, for a player who cannot see it and for the tools.
+
+```rust
+use thrum::prelude::*;
+fn camp(map: &mut Map<'_, '_>) { map.dot([3.0, 1.0], Color::RED).called("Camp"); }
 ```
 
 ## `thrum::MatchPose`
@@ -27067,6 +28202,135 @@ Queue a value after this player's earlier commands.
 fn send(mut outbox: thrum::Outbox) { let _ = outbox.send(Buy(12)); }
 ```
 
+## `thrum::OverView`
+
+```rust
+pub struct OverView<'a>(_);
+```
+
+Something over a thing in the world, which may say when it shows.
+
+```rust
+use thrum::prelude::*;
+fn name(mut ui: Ui, hero: Screen<Option<Entity>>) {
+    if let Some(hero) = *hero {
+        let label: thrum::OverView<'_> = ui.over(hero, |ui| ui.text("Ada"));
+        label.hidden_by_walls();
+    }
+}
+```
+
+### `OverView::hidden_by_walls`
+
+```rust
+pub fn hidden_by_walls(self) -> Self
+```
+
+Hide it while a wall of a 3D scene's level, or its ground, is between the camera and the
+thing. Nothing is between them in a 2D scene.
+
+```rust
+use thrum::prelude::*;
+fn rival(mut ui: Ui) { ui.over([4.0, 2.0, -9.0], |ui| ui.text("Rival")).hidden_by_walls(); }
+```
+
+### `OverView::within`
+
+```rust
+pub fn within(self, distance: f32) -> Self
+```
+
+Show it only this close to the camera in a 3D scene, or to the middle of the picture in a 2D
+one, in the world's units. It fades over the last fifth of the way.
+
+```rust
+use thrum::prelude::*;
+fn sign(mut ui: Ui) { ui.over([4.0, 2.0, -9.0], |ui| ui.text("Bakery")).within(12.0); }
+```
+
+### `OverView::kept_on_screen`
+
+```rust
+pub fn kept_on_screen(self) -> Self
+```
+
+Keep it on the screen while its thing is off it, at the edge in the thing's direction: the way
+to a goal.
+
+```rust
+use thrum::prelude::*;
+fn goal(mut ui: Ui) { ui.over([0.0, 3.0, -80.0], |ui| ui.text("Finish")).kept_on_screen(); }
+```
+
+### `OverView::raised`
+
+```rust
+pub fn raised(self, units: f32) -> Self
+```
+
+Stand this much higher over the thing, in the world's units, or lower where it is negative.
+
+```rust
+use thrum::prelude::*;
+fn name(mut ui: Ui, bird: Screen<Option<Entity>>) {
+    if let Some(bird) = *bird { ui.over(bird, |ui| ui.text("Wren")).raised(0.4); }
+}
+```
+
+### `OverView::panel`
+
+```rust
+pub fn panel(self, panel: Panel) -> Self
+```
+
+Draw this behind it: the theme's panel, a colour or a picture. Without it the words stand on
+the scene with a soft shadow.
+
+```rust
+use thrum::prelude::*;
+fn says(mut ui: Ui) { ui.over(vec2(3, 4), |ui| ui.text("Hello!")).panel(Panel::Theme); }
+```
+
+### `OverView::alpha`
+
+```rust
+pub fn alpha(self, alpha: f32) -> Self
+```
+
+Draw it at this opacity, from 0 to 1.
+
+```rust
+use thrum::prelude::*;
+fn faint(mut ui: Ui) { ui.over(vec2(3, 4), |ui| ui.text("...")).alpha(0.5); }
+```
+
+### `OverView::offset`
+
+```rust
+pub fn offset(self, points: [f32; 2]) -> Self
+```
+
+Draw it this many points to the right and down of where it stands, as a number that floats
+away does.
+
+```rust
+use thrum::prelude::*;
+fn hit(mut ui: Ui, since: Screen<f32>) { ui.over(vec2(3, 4), |ui| ui.text("-12")).offset([0.0, -40.0 * *since]); }
+```
+
+### `OverView::grown`
+
+```rust
+pub fn grown(self, times: f32) -> Self
+```
+
+Draw it this many times as large.
+
+```rust
+use thrum::prelude::*;
+fn crit(mut ui: Ui) { ui.over(vec2(3, 4), |ui| ui.text("CRIT")).grown(1.5); }
+```
+
 ## `thrum::Pad`
 
 ```rust
@@ -27404,6 +28668,8 @@ fn asks(pad: thrum::PadId) -> &'static str { if pad.is_keys() { "Enter" } else {
 pub enum Panel {
     None,
     Color(Color),
+    Theme,
+    Skin(Skin),
 }
 ```
 
@@ -33260,6 +34526,53 @@ let heading = thrum::Style::new().size(thrum::Size::Title);
 
 Implements `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
+## `thrum::Skin`
+
+```rust
+pub struct Skin {
+    /* private fields */
+}
+```
+
+A picture drawn as a frame: whatever it goes round, its outer edges keep their width and only
+what is between them stretches.
+
+```rust
+use thrum::prelude::*;
+const WOOD: Skin = Skin::new(SpriteAsset::new("frames/wood"), 12.0);
+const PLANK: Skin = Skin::new(SpriteAsset::new("frames/plank"), 8.0);
+let game = Game::new("Rollaway")
+    .theme(Theme::new().panel_skin(WOOD).button_skin(PLANK))
+    .scene(|_: &mut Scene| {});
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Skin::new`
+
+```rust
+pub const fn new(picture: SpriteAsset, edge: f32) -> Self
+```
+
+A frame of this picture, so many of whose texels from each side are its edge. The edge is
+drawn as many points wide.
+
+```rust
+const PAPER: thrum::Skin = thrum::Skin::new(thrum::SpriteAsset::new("frames/paper"), 12.0);
+```
+
+### `Skin::wide`
+
+```rust
+pub const fn wide(self, points: f32) -> Self
+```
+
+Draw the edge this many points wide, for a picture finer or coarser than a texel a point.
+
+```rust
+const PIXELS: thrum::Skin = thrum::Skin::new(thrum::SpriteAsset::new("frames/pixel"), 4.0).wide(12.0);
+```
+
 ## `thrum::Sky`
 
 ```rust
@@ -33757,6 +35070,193 @@ Name a slot using one portable file-name segment.
 
 ```rust
 let _slot = thrum::Slot::new("progress");
+```
+
+## `thrum::SlotView`
+
+```rust
+pub struct SlotView<'a>(_);
+```
+
+A slot just described. Say what is in it, then check whether it was clicked.
+
+```rust
+use thrum::prelude::*;
+fn potion(mut ui: Ui) {
+    let slot: thrum::SlotView<'_> = ui.slot(SpriteAsset::new("items/potion"));
+    if slot.count(3).clicked() { /* drink one */ }
+}
+```
+
+### `SlotView::count`
+
+```rust
+pub fn count(self, count: u32) -> Self
+```
+
+How many there are, written in its corner. One is not written, and none is drawn faint.
+
+```rust
+fn arrows(mut ui: thrum::Ui) { ui.slot(thrum::SpriteAsset::new("items/arrow")).count(12); }
+```
+
+### `SlotView::selected`
+
+```rust
+pub fn selected(self, selected: bool) -> Self
+```
+
+Whether it is the one in the player's hand, which has a bright edge.
+
+```rust
+use thrum::prelude::*;
+const TOOLS: [SpriteAsset; 2] = [SpriteAsset::new("items/axe"), SpriteAsset::new("items/rod")];
+fn hotbar(mut ui: Ui, mut held: Screen<usize>) {
+    ui.bottom_center(|ui| ui.row(|ui| {
+        for (at, tool) in TOOLS.into_iter().enumerate() {
+            if ui.slot(tool).selected(*held == at).clicked() { *held = at; }
+        }
+    }));
+}
+```
+
+### `SlotView::cooling`
+
+```rust
+pub fn cooling(self, left: f32) -> Self
+```
+
+How much of a wait is left, from 1 when it has just begun to 0 when it is ready again. A
+shade goes round it like a clock's hand.
+
+```rust
+use thrum::prelude::*;
+fn dash(mut ui: Ui, left: Screen<f32>) { ui.slot(SpriteAsset::new("skills/dash")).cooling(*left / 4.0); }
+```
+
+### `SlotView::prompt`
+
+```rust
+pub fn prompt<A: ScreenActions, T>(self, action: Action<A, T>) -> Self
+```
+
+Show in its corner what works it: the key or the button an action is bound to now, on the
+device the player last used. A finger presses the slot itself, so on a touch screen there is
+nothing to show.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)] pub struct Play { #[bind(Key::Digit1, Pad::WEST)] pub drink: Button }
+fn potion(mut ui: Ui) { ui.slot(SpriteAsset::new("items/potion")).prompt(Play::DRINK); }
+```
+
+### `SlotView::size`
+
+```rust
+pub fn size(self, points: f32) -> Self
+```
+
+How long its sides are, in points. They are 52 unless it says so, which a finger can press.
+
+```rust
+fn small(mut ui: thrum::Ui) { ui.slot(thrum::SpriteAsset::new("items/ring")).size(44.0); }
+```
+
+### `SlotView::tint`
+
+```rust
+pub fn tint(self, tint: Color) -> Self
+```
+
+Multiply its picture's colours by this one.
+
+```rust
+use thrum::prelude::*;
+fn rare(mut ui: Ui) { ui.slot(SpriteAsset::new("items/gem")).tint(Color::BLUE); }
+```
+
+### `SlotView::called`
+
+```rust
+pub fn called(self, words: impl Into<String>) -> Self
+```
+
+Say what is in it, for a player who cannot see it, for the tools and for the test screen.
+Without this it is its picture's name, or "Empty".
+
+```rust
+use thrum::prelude::*;
+fn sword(mut ui: Ui) { ui.slot(SpriteAsset::new("items/sword_03")).called("Moonlight sword"); }
+```
+
+### `SlotView::key`
+
+```rust
+pub fn key(self, key: impl Debug) -> Self
+```
+
+Give it a stable identity within its group, so that the focus stays with the thing in it when
+the others move.
+
+```rust
+fn bag(mut ui: thrum::Ui) { ui.slot(thrum::SpriteAsset::new("items/ring")).key(7); }
+```
+
+### `SlotView::enabled`
+
+```rust
+pub fn enabled(self, enabled: bool) -> Self
+```
+
+Set whether it can be pressed. One that cannot is faint.
+
+```rust
+fn locked(mut ui: thrum::Ui) { ui.slot(None).enabled(false); }
+```
+
+### `SlotView::focused`
+
+```rust
+pub fn focused(&self) -> bool
+```
+
+Whether the player's focus or pointer is on it now, to say more about it elsewhere.
+
+```rust
+use thrum::prelude::*;
+fn bag(mut ui: Ui) {
+    ui.modal("Bag", |ui| {
+        let ring = ui.slot(SpriteAsset::new("items/ring"));
+        if ring.focused() { ui.text("A plain ring. It hums."); }
+    });
+}
+```
+
+### `SlotView::pressed_by`
+
+```rust
+pub fn pressed_by<A: ScreenActions>(self, action: Action<A, Button>) -> Self
+```
+
+Also press it with a screen-only action, as a button's `pressed_by` does.
+
+```rust
+use thrum::prelude::*;
+#[derive(LocalActions)] struct Menu { #[bind(Key::E)] take: Button }
+fn slot(mut ui: Ui) { if ui.slot(SpriteAsset::new("items/key")).pressed_by(Menu::TAKE).clicked() {} }
+```
+
+### `SlotView::clicked`
+
+```rust
+pub fn clicked(self) -> bool
+```
+
+Read and consume a press of it.
+
+```rust
+use thrum::prelude::*;
+fn drink(mut ui: Ui) { if ui.slot(SpriteAsset::new("items/potion")).clicked() { /* ask for it */ } }
 ```
 
 ## `thrum::Soil`
@@ -39131,6 +40631,51 @@ that is nearly opaque to read against a bright sky.
 let theme = thrum::Theme::new().panel(thrum::Color::hex(0x10233f));
 ```
 
+### `Theme::panel_skin`
+
+```rust
+pub const fn panel_skin(self, skin: Skin) -> Self
+```
+
+Draw panels with this picture, whose edges keep their width, in place of a plain colour, a
+line and round corners. It is drawn as it was painted. Leave room for its edge with
+[`Theme::padding`]. Until the game's art has arrived the plain panel stands in for it.
+
+```rust
+use thrum::prelude::*;
+const WOOD: Skin = Skin::new(SpriteAsset::new("frames/wood"), 12.0);
+let theme = Theme::new().panel_skin(WOOD).padding(18.0);
+```
+
+### `Theme::button_skin`
+
+```rust
+pub const fn button_skin(self, skin: Skin) -> Self
+```
+
+Draw buttons, cards and tiles with this picture. One that is chosen has a line of the accent
+round it.
+
+```rust
+use thrum::prelude::*;
+const PLANK: Skin = Skin::new(SpriteAsset::new("frames/plank"), 8.0);
+let theme = Theme::new().button_skin(PLANK);
+```
+
+### `Theme::slot_skin`
+
+```rust
+pub const fn slot_skin(self, skin: Skin) -> Self
+```
+
+Draw the slots of a hotbar or an inventory with this picture.
+
+```rust
+use thrum::prelude::*;
+const WELL: Skin = Skin::new(SpriteAsset::new("frames/well"), 6.0);
+let theme = Theme::new().slot_skin(WELL);
+```
+
 ### `Theme::border`
 
 ```rust
@@ -40304,6 +41849,284 @@ fn menu(mut ui: Ui, mut subtitles: Screen<Subtitles>) {
 }
 ```
 
+### `Ui::bar`
+
+```rust
+pub fn bar(&mut self, fraction: f32) -> BarView<'a>
+```
+
+Place a progress bar in the current group.
+
+```rust
+fn show(mut ui: thrum::Ui) { ui.bar(0.5); }
+```
+
+### `Ui::ease`
+
+```rust
+pub fn ease(&mut self, name: impl Debug, to: f32) -> f32
+```
+
+A number on its way to `to`, for something that slides, fades or grows: it starts there and,
+when `to` is another, takes about a third of a second to follow, quick at first. The name
+tells it from others. It is only for the picture, so the rules never wait for it.
+
+```rust
+use thrum::prelude::*;
+fn bag(mut ui: Ui, open: Screen<bool>) {
+    let out = ui.ease("bag", if *open { 1.0 } else { 0.0 });
+    if out > 0.0 {
+        ui.at([1.0, 0.5], |ui| ui.text("Bag")).alpha(out).offset([80.0 * (1.0 - out), 0.0]);
+    }
+}
+```
+
+### `Ui::arriving`
+
+```rust
+pub fn arriving(&mut self, name: impl Debug) -> f32
+```
+
+How far something new has come in: 0 in the first picture that asks, and 1 about a third of a
+second later. It starts again when a picture has not asked.
+
+```rust
+use thrum::prelude::*;
+fn title(mut ui: Ui) {
+    let new = ui.arriving("title");
+    ui.at([0.5, 0.2], |ui| ui.banner("Rollaway")).alpha(new).offset([0.0, 24.0 * (new - 1.0)]);
+}
+```
+
+### `Ui::field`
+
+```rust
+pub fn field<'v>(&mut self, label: impl Into<String>, text: &'v mut String) -> FieldView<'a, 'v>
+```
+
+Describe a line for the player to write in: a name, a code, what to say. With a keyboard they
+type, on a phone its own keyboard comes up, and with a pad they choose from a sheet of
+letters.
+
+```rust
+use thrum::prelude::*;
+fn who(mut ui: Ui, mut name: Screen<String>) {
+    ui.modal("Who are you?", |ui| {
+        let done = ui.field("Name", &mut name).hint("Captain").entered();
+        if ui.button("Begin").enabled(!name.is_empty()).clicked() || done { /* begin */ }
+    });
+}
+```
+
+### `Ui::map`
+
+```rust
+pub fn map<R>(&mut self, middle: impl Into<MapPlace>, across: f32, content: impl FnOnce(&mut Map<'_, 'a>) -> R) -> MapView<'a>
+```
+
+Show a map: the piece of the world round `middle`, so many of its units across, from above.
+`content` says what is on it, the lowest first. What is past its edge is not drawn.
+
+```rust
+use thrum::prelude::*;
+fn corner(mut ui: Ui, me: Screen<[f32; 2]>) {
+    ui.top_right(|ui| ui.map(*me, 40.0, |map| {
+        map.area([-20.0, -20.0], [20.0, -18.0], Color::rgb(0.4, 0.4, 0.4));
+        map.mark(SpriteAsset::new("map/arrow"), *me).called("You");
+    }).round());
+}
+```
+
+### `Ui::row`
+
+```rust
+pub fn row<R>(&mut self, content: impl FnOnce(&mut Self) -> R) -> BoxView<'a>
+```
+
+Set what `content` describes side by side, each as high as it is and all on one middle line.
+Rows, columns and grids go inside one another.
+
+```rust
+use thrum::prelude::*;
+fn purse(mut ui: Ui) {
+    ui.top_right(|ui| ui.row(|ui| { ui.image(COIN).size(20.0); ui.text("120"); }));
+}
+```
+
+### `Ui::column`
+
+```rust
+pub fn column<R>(&mut self, content: impl FnOnce(&mut Self) -> R) -> BoxView<'a>
+```
+
+Set what `content` describes under one another, as a part of the screen does by itself.
+
+```rust
+use thrum::prelude::*;
+fn who(mut ui: Ui) {
+    ui.bottom_left(|ui| ui.row(|ui| {
+        ui.image(FACE);
+        ui.column(|ui| { ui.text("Ada"); ui.bar(0.8); });
+    }));
+}
+```
+
+### `Ui::grid`
+
+```rust
+pub fn grid<R>(&mut self, across: u16, content: impl FnOnce(&mut Self) -> R) -> BoxView<'a>
+```
+
+Set what `content` describes in cells of one size, this many across. A screen too narrow for
+them has fewer.
+
+```rust
+use thrum::prelude::*;
+fn bag(mut ui: Ui, items: Screen<Vec<SpriteAsset>>) {
+    ui.modal("Bag", |ui| ui.grid(5, |ui| for item in items.iter() { ui.slot(*item); }));
+}
+```
+
+### `Ui::list`
+
+```rust
+pub fn list<R>(&mut self, height: f32, content: impl FnOnce(&mut Self) -> R) -> BoxView<'a>
+```
+
+Set what `content` describes under one another in no more height than this many points. Longer,
+it scrolls: under a wheel, a finger, and the focus of keys and a pad.
+
+```rust
+use thrum::prelude::*;
+fn quests(mut ui: Ui, open: Screen<Vec<String>>) {
+    ui.modal("Quests", |ui| {
+        ui.list(260.0, |ui| for quest in open.iter() { let _ = ui.button(quest).clicked(); });
+        let _ = ui.button("Close").clicked();
+    });
+}
+```
+
+### `Ui::space`
+
+```rust
+pub fn space(&mut self)
+```
+
+Take the room that is left over in a row or in a column with a height, so that what comes
+before stands at one end and what comes after at the other.
+
+```rust
+use thrum::prelude::*;
+fn price(mut ui: Ui) {
+    ui.modal("Shop", |ui| ui.row(|ui| { ui.text("Rope"); ui.space(); ui.text("12"); }));
+}
+```
+
+### `Ui::at`
+
+```rust
+pub fn at<R>(&mut self, place: [f32; 2], content: impl FnOnce(&mut Self) -> R) -> BoxView<'a>
+```
+
+Describe something at a place of your own: across and down, from `[0.0, 0.0]` at the top left
+to `[1.0, 1.0]` at the bottom right of the part of the screen that is never hidden. A thing at
+`[0.0, 0.0]` has its own top left there, and one at `[0.5, 0.5]` its middle, so it is never
+over the edge. It stays where it is put: nothing moves it aside, and it moves nothing.
+
+```rust
+use thrum::prelude::*;
+fn title(mut ui: Ui) {
+    ui.at([0.5, 0.2], |ui| ui.image(LOGO).size(420.0));
+    ui.at([1.0, 1.0], |ui| ui.text("v1.2").style(Style::new().size(Size::Small)));
+}
+```
+
+### `Ui::over`
+
+```rust
+pub fn over<R>(&mut self, thing: impl Into<Anchor>, content: impl FnOnce(&mut Self) -> R) -> OverView<'a>
+```
+
+Describe something that stands over a thing in the world and follows it: a name, a bar of
+health, the way to a goal. It is centred there with its foot on the thing, it keeps its size
+however far away the thing is, and it stands under the rest of the interface. It is not there
+while its thing is off the screen or gone.
+
+```rust
+use thrum::prelude::*;
+fn names(mut ui: Ui, heroes: Query<(Entity, &Health)>) {
+    for (hero, health) in heroes.iter() {
+        ui.over(hero, |ui| {
+            ui.text("Ada");
+            ui.bar(health.left);
+        });
+    }
+}
+```
+
+### `Ui::image`
+
+```rust
+pub fn image(&mut self, picture: SpriteAsset) -> ImageView<'a>
+```
+
+Show a picture of the game's art.
+
+```rust
+use thrum::prelude::*;
+fn lives(mut ui: Ui) {
+    ui.top_left(|ui| ui.row(|ui| for _ in 0..3 { ui.image(SpriteAsset::new("hud/heart")).size(24.0); }));
+}
+```
+
+### `Ui::slot`
+
+```rust
+pub fn slot(&mut self, picture: impl Into<Option<SpriteAsset>>) -> SlotView<'a>
+```
+
+Describe a cell of a hotbar or an inventory with this picture in it, or an empty one: `None`.
+Slots stand side by side in a row or in cells in a grid, and are pressed like buttons.
+
+```rust
+use thrum::prelude::*;
+#[derive(Default)] struct Bag { items: Vec<Option<SpriteAsset>>, held: usize }
+fn bag(mut ui: Ui, mut bag: Screen<Bag>) {
+    ui.modal("Bag", |ui| ui.grid(4, |ui| {
+        for at in 0..12 {
+            let item = bag.items.get(at).copied().flatten();
+            if ui.slot(item).key(at).selected(bag.held == at).clicked() { bag.held = at; }
+        }
+    }));
+}
+```
+
+### `Ui::tile`
+
+```rust
+pub fn tile<R>(&mut self, words: impl Into<String>, content: impl FnOnce(&mut Self) -> R) -> ButtonView<'a>
+```
+
+Describe one thing to press that holds whatever `content` describes: a picture, a name and a
+price. The words are what it is called, for a player who cannot see it, for the tools and for
+the test screen. They are not drawn. What is inside is not pressed by itself.
+
+```rust
+use thrum::prelude::*;
+fn shop(mut ui: Ui) {
+    ui.modal("Shop", |ui| ui.row(|ui| {
+        for (name, price) in [("Rope", 12), ("Lamp", 30)] {
+            let tile = ui.tile(name, |ui| {
+                ui.image(SpriteAsset::new("items/crate"));
+                ui.text(name);
+                ui.text(format!("{price} gold"));
+            });
+            if tile.key(name).clicked() { /* buy it */ }
+        }
+    }));
+}
+```
+
 ### `Ui::slider`
 
 ```rust
@@ -40452,7 +42275,7 @@ fn show(mut ui: thrum::Ui) { ui.bottom_right(|ui| ui.text("Ready")); }
 ### `Ui::modal`
 
 ```rust
-pub fn modal<R>(&mut self, title: impl Into<String>, content: impl FnOnce(&mut Ui<'a>) -> R) -> Modal<'_>
+pub fn modal<R>(&mut self, title: impl Into<Words>, content: impl FnOnce(&mut Ui<'a>) -> R) -> Modal<'_>
 ```
 
 Describe an exclusive interface over play.
@@ -40464,7 +42287,7 @@ fn show(mut ui: thrum::Ui) { ui.modal("Pause", |ui| ui.text("Paused")).pausing()
 ### `Ui::page`
 
 ```rust
-pub fn page<R>(&mut self, title: impl Into<String>, content: impl FnOnce(&mut Ui<'a>) -> R) -> Modal<'_>
+pub fn page<R>(&mut self, title: impl Into<Words>, content: impl FnOnce(&mut Ui<'a>) -> R) -> Modal<'_>
 ```
 
 Describe a whole screen over play: a title page, a result page, an ending. The title is a
@@ -40506,7 +42329,7 @@ fn credits(mut ui: Ui) {
 ### `Ui::text`
 
 ```rust
-pub fn text(&mut self, text: impl Into<String>) -> TextView<'a>
+pub fn text(&mut self, text: impl Into<Words>) -> TextView<'a>
 ```
 
 Place text in the current group.
@@ -40518,7 +42341,7 @@ fn show(mut ui: thrum::Ui) { ui.text("Ready"); }
 ### `Ui::title`
 
 ```rust
-pub fn title(&mut self, text: impl Into<String>) -> TextView<'a>
+pub fn title(&mut self, text: impl Into<Words>) -> TextView<'a>
 ```
 
 Place a heading in the current group.
@@ -40530,7 +42353,7 @@ fn show(mut ui: thrum::Ui) { ui.title("Results"); }
 ### `Ui::banner`
 
 ```rust
-pub fn banner(&mut self, text: impl Into<String>) -> TextView<'a>
+pub fn banner(&mut self, text: impl Into<Words>) -> TextView<'a>
 ```
 
 Place words to read from across the room in the current group: a level's name, a win. A
@@ -40543,18 +42366,6 @@ fn show(mut ui: thrum::Ui) {
         ui.text("Every ember found");
     });
 }
-```
-
-### `Ui::bar`
-
-```rust
-pub fn bar(&mut self, fraction: f32)
-```
-
-Place a progress bar in the current group.
-
-```rust
-fn show(mut ui: thrum::Ui) { ui.bar(0.5); }
 ```
 
 ### `Ui::status`
@@ -40598,7 +42409,7 @@ fn hint(mut ui: Ui) { ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Jump"
 ### `Ui::button`
 
 ```rust
-pub fn button(&mut self, label: impl Into<String>) -> ButtonView<'_>
+pub fn button(&mut self, label: impl Into<String>) -> ButtonView<'a>
 ```
 
 Describe a button and check whether it was clicked.
@@ -40610,7 +42421,7 @@ fn show(mut ui: thrum::Ui) { let _ = ui.button("Resume").clicked(); }
 ### `Ui::card`
 
 ```rust
-pub fn card(&mut self, title: impl Into<String>, detail: impl Into<String>) -> ButtonView<'_>
+pub fn card(&mut self, title: impl Into<String>, detail: impl Into<String>) -> ButtonView<'a>
 ```
 
 Describe a card and check whether it was chosen.
@@ -42035,6 +43846,90 @@ fn can_run(query: Query<(), Without<Exhausted>>) -> bool { !query.is_empty() }
 ```
 
 Implements `Filter`.
+
+## `thrum::Words`
+
+```rust
+pub struct Words {
+    /* private fields */
+}
+```
+
+What a text says, where a part of it stands out: stronger, in a colour, or a picture among the
+letters. Whatever takes words takes a plain string too.
+
+```rust
+use thrum::prelude::*;
+fn found(mut ui: Ui) {
+    ui.bottom_center(|ui| {
+        ui.text(Words::new().plain("You found ").picture(KEY).strong(" the moon key").color(Color::GOLD));
+    });
+}
+```
+
+Implements `Clone`, `Debug`, `Default`, `From<T>`, `PartialEq`, `StructuralPartialEq`.
+
+### `Words::new`
+
+```rust
+pub const fn new() -> Self
+```
+
+No words yet.
+
+```rust
+let words = thrum::Words::new().plain("Ready");
+```
+
+### `Words::plain`
+
+```rust
+pub fn plain(self, text: impl AsRef<str>) -> Self
+```
+
+Go on in the text's own weight and colour.
+
+```rust
+let words = thrum::Words::new().strong("Ada").plain(" joined");
+```
+
+### `Words::strong`
+
+```rust
+pub fn strong(self, text: impl AsRef<str>) -> Self
+```
+
+Go on in the heavier letters of a title.
+
+```rust
+let words = thrum::Words::new().plain("Press ").strong("Start");
+```
+
+### `Words::picture`
+
+```rust
+pub fn picture(self, picture: SpriteAsset) -> Self
+```
+
+Go on with a picture as tall as a capital letter and a little more. A reader has it by its
+words.
+
+```rust
+const COIN: thrum::SpriteAsset = thrum::SpriteAsset::new("items/coin");
+let price = thrum::Words::new().plain("12 ").picture(COIN);
+```
+
+### `Words::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Give the last part a colour, a picture's too.
+
+```rust
+let words = thrum::Words::new().plain("The ").strong("lava").color(thrum::Color::RED);
+```
 
 ## `thrum::ids`
 
