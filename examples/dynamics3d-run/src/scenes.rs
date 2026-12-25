@@ -1,6 +1,7 @@
 //! Worlds that every device must step alike: each runs 600 ticks straight, from saves in the
 //! middle of the action and over a rewind, and says what it costs.
 
+mod decks;
 mod driven;
 mod joined;
 
@@ -19,8 +20,8 @@ use thrum_core::{
 };
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyShape, BodyStep, Car, CarEntry, ContactEvent, Contacts, FixedLevel,
-    Heightfield, Joined, Joint, JointEntry, LevelInput, Mass, PieceBuilder, Settings, Turn,
-    Vector3,
+    Heightfield, Joined, Joint, JointEntry, LevelInput, Mass, Material, PieceBuilder, Settings,
+    Turn, Vector3,
 };
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
@@ -37,6 +38,8 @@ const REPEATS: usize = 7;
 struct Scene {
     name: &'static str,
     level: fn() -> FixedLevel,
+    /// What each piece of the level is made of, or none if it is all of the usual sort.
+    materials: &'static [Material],
     build: fn(&mut World),
     /// What happens before a tick, from 1.
     act: fn(u32, &mut World),
@@ -46,10 +49,11 @@ struct Scene {
     saves: [u32; 3],
 }
 
-const SCENES: [Scene; 6] = [
+const SCENES: [Scene; 7] = [
     Scene {
         name: "land",
         level: land_level,
+        materials: &[],
         build: |world| land_bodies().into_iter().for_each(|body| world.add(body)),
         act: land_act,
         holds: |world| world.bodies.iter().all(|car| car.body.position.y > n(-1.0)),
@@ -58,6 +62,7 @@ const SCENES: [Scene; 6] = [
     Scene {
         name: "room",
         level: room_level,
+        materials: &[],
         build: |world| room_bodies().into_iter().for_each(|body| world.add(body)),
         act: |_, _| {},
         holds: room_holds,
@@ -67,6 +72,7 @@ const SCENES: [Scene; 6] = [
     joined::CHAINS,
     joined::CRANE,
     driven::CARS,
+    decks::DECKS,
 ];
 
 #[derive(Default)]
@@ -171,6 +177,7 @@ impl<'a> Run<'a> {
             friction: n(0.6),
             restitution: N::ZERO,
             piece_ids: None,
+            materials: (!self.scene.materials.is_empty()).then_some(self.scene.materials),
         };
         let world = Joined {
             bodies: &mut self.world.bodies,

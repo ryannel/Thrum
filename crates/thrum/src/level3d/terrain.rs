@@ -11,7 +11,7 @@ use thrum_sim3d::{HeightTiles, Heightfield, SourceError};
 
 use super::soil::{Soil, SoilAsset, name};
 use crate::{
-    Error, Ground, Layer, Material, Num, Result, Vec3,
+    Error, Ground, Material, Num, Result, SolidLayer, Vec3,
     content::{ContentField, ContentInput, ContentShape},
     data::schema_hash,
     vec3,
@@ -335,7 +335,7 @@ impl Terrain {
     /// }
     /// ```
     #[must_use]
-    pub fn on(self, layer: Layer) -> Ground {
+    pub fn on(self, layer: impl Into<SolidLayer>) -> Ground {
         Ground::from(self).on(layer)
     }
 

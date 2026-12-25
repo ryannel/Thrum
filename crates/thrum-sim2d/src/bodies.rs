@@ -25,6 +25,7 @@ use thrum_core::{
 mod collide;
 mod contacts;
 mod fixed;
+mod floor;
 mod math;
 mod shape;
 mod solver;
@@ -150,6 +151,16 @@ pub struct Body {
     pub force: Vector,
     /// Torque to apply in the next step, cleared by it.
     pub torque: N,
+    /// Whether only friction takes a round body along on a kinematic one, so that a ball is left
+    /// behind as a real one is.
+    pub rolls_free: bool,
+    /// The velocity of the moving floor that a dynamic body stood on in the last step, where it
+    /// stood. The step writes it, and starts from it.
+    pub rides: Vector,
+    /// The velocity and the spin at which a kinematic body went in the last step, where that was by
+    /// its place and not by its own. The step reads nothing of it: a caller that moves bodies so
+    /// keeps it here.
+    pub went: Option<(Vector, N)>,
     /// Whether the body sleeps: the step skips it until something wakes its island.
     asleep: bool,
     /// Seconds the body has moved slowly enough to sleep.
@@ -180,6 +191,9 @@ impl Body {
             gravity_scale: N::ONE,
             force: Vector::default(),
             torque: N::ZERO,
+            rolls_free: false,
+            rides: Vector::default(),
+            went: None,
             asleep: false,
             still_for: N::ZERO,
         }
@@ -300,6 +314,7 @@ impl Body {
     }
     pub(crate) fn fall_asleep(&mut self) {
         self.asleep = true;
+        self.rides = Vector::default();
         self.linear = Vector::default();
         self.angular = N::ZERO;
     }
@@ -418,9 +433,18 @@ fn kind_code(kind: BodyKind) -> u8 {
     }
 }
 
+/// What a body's first byte says beside its kind, all of it of moving floors. A body that has none
+/// of them is written as before there were any.
+const ROLLS_FREE: u8 = 4;
+const RIDES: u8 = 8;
+const WENT: u8 = 16;
+
 impl StateEncode for Body {
     fn encode(&self, digest: &mut Digest<'_>) {
-        kind_code(self.kind).encode(digest);
+        let marks = (u8::from(self.rolls_free) * ROLLS_FREE)
+            | (u8::from(self.rides != Vector::default()) * RIDES)
+            | (u8::from(self.went.is_some()) * WENT);
+        (kind_code(self.kind) | marks).encode(digest);
         self.shape.encode(digest);
         self.inverse_mass.encode(digest);
         self.inverse_inertia.encode(digest);
@@ -438,12 +462,23 @@ impl StateEncode for Body {
         self.torque.encode(digest);
         self.asleep.encode(digest);
         self.still_for.encode(digest);
+        if self.rides != Vector::default() {
+            self.rides.encode(digest);
+        }
+        if let Some((linear, angular)) = self.went {
+            linear.encode(digest);
+            angular.encode(digest);
+        }
     }
 }
 
 impl StateDecode for Body {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
-        let kind = match u8::decode(reader)? {
+        let marks = u8::decode(reader)?;
+        if marks >= WENT * 2 {
+            return Err(StateDecodeError::Invalid);
+        }
+        let kind = match marks & (ROLLS_FREE - 1) {
             0 => BodyKind::Static,
             1 => BodyKind::Kinematic,
             2 => BodyKind::Dynamic,
@@ -471,12 +506,26 @@ impl StateDecode for Body {
             torque: N::decode(reader)?,
             asleep: bool::decode(reader)?,
             still_for: N::decode(reader)?,
+            rolls_free: marks & ROLLS_FREE != 0,
+            rides: if marks & RIDES == 0 {
+                Vector::default()
+            } else {
+                Vector::decode(reader)?
+            },
+            went: if marks & WENT == 0 {
+                None
+            } else {
+                Some((Vector::decode(reader)?, N::decode(reader)?))
+            },
         };
         let turn = body.rotation.cos * body.rotation.cos + body.rotation.sin * body.rotation.sin;
         let moving = kind == BodyKind::Dynamic;
         if !body.is_finite()
             || (body.asleep && !moving)
             || body.still_for < N::ZERO
+            || (body.rides != Vector::default()) != (marks & RIDES != 0)
+            || (marks & RIDES != 0 && !moving)
+            || (body.went.is_some() && kind != BodyKind::Kinematic)
             || (turn - N::ONE).abs() > N::ONE / N::from_i32(1024)
             || (moving != (body.inverse_mass > N::ZERO))
             || body.inverse_mass < N::ZERO

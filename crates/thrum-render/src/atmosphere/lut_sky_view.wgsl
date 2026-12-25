@@ -8,6 +8,12 @@ fn sky_main(@builtin(global_invocation_id) id: vec3<u32>) {
     let direction=ray.direction;
     let h=atmosphere.camera_altitude.w;
     let distance=ray.distance;
+    let ground=ground_share(ray.terminal_ground!=0u,direction.y);
+    var open=vec4(0.0);
+    if ground<1.0 {
+        open=vec4(open_sky(h,direction,sun),night_terminal(h,open_mu(direction.y),atmosphere.sky_mapping.x,false,lut_sampler));
+        if ground==0.0 { textureStore(output_lut,vec2<i32>(id.xy),open); return; }
+    }
     let transport=sky_transport(h,direction,sun,distance);
     var lo=transport.lo.radiance;
     var hi=transport.hi.radiance;
@@ -24,5 +30,7 @@ fn sky_main(@builtin(global_invocation_id) id: vec3<u32>) {
     let night = night_terminal(h, direction.y, atmosphere.sky_mapping.x, ray.terminal_ground != 0u, lut_sampler);
     var sky=project_spectrum(lo,hi)*SKY_LUT_GAIN;
     if any(tint!=vec3(0.0)) { sky+=tint; }
-    textureStore(output_lut,vec2<i32>(id.xy),vec4(sky,night));
+    var seen=vec4(sky,night);
+    if ground<1.0 { seen=mix(open,seen,ground); }
+    textureStore(output_lut,vec2<i32>(id.xy),seen);
 }

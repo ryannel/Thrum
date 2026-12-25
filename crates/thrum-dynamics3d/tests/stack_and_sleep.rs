@@ -97,12 +97,14 @@ fn over<'a>(level: &'a FixedLevel, piece_ids: &'a [u64]) -> LevelInput<'a> {
         friction: n(0.6),
         restitution: N::ZERO,
         piece_ids: Some(piece_ids),
+        materials: None,
     }
 }
 
 fn unnamed(level: &FixedLevel) -> LevelInput<'_> {
     LevelInput {
         piece_ids: None,
+        materials: None,
         ..over(level, &[])
     }
 }
@@ -885,12 +887,12 @@ fn bad_settings_piece_identities_and_saved_sleep_are_refused() {
     let decodes =
         |bytes: &[u8]| Body::decode(&mut StateReader::new(bytes, 1 << 16).expect("reader")).is_ok();
     assert!(decodes(&good));
-    // Last comes whether it has been still, after its force and torque. Its marks, three bits of a
+    // Last comes whether it has been still, after its force and torque. Its marks, six bits of a
     // byte, go before those.
     let still = good.len() - 1;
     let marks = still - 2 * 3 * size_of::<f32>() - 1;
     assert_eq!(good[marks], 4, "asleep, and nothing else");
-    for (at, value) in [(marks, 8), (still, 1)] {
+    for (at, value) in [(marks, 64), (still, 1)] {
         let mut broken = good.clone();
         broken[at] = value;
         assert!(!decodes(&broken), "byte {at} as {value}");

@@ -29,6 +29,8 @@ pub struct Witnesses {
     pub push_ticks: u32,
     /// Ticks the lift held its load off the ground.
     pub lift_ticks: u32,
+    /// Ticks the ball was where it stood on the ferry.
+    pub ride_ticks: u32,
     /// Times a stacked crate fell asleep.
     pub slept: u32,
     /// Times a stacked crate was woken.
@@ -109,6 +111,7 @@ pub fn trace(loose: u32, ticks: u32, straight: bool) -> Result<Trace> {
             entered: run.entered,
             push_ticks: run.pushed,
             lift_ticks: run.carried,
+            ride_ticks: run.rode,
             slept: run.slept,
             woken: run.woken,
         },

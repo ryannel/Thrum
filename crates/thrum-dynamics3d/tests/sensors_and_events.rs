@@ -532,6 +532,7 @@ fn rolling_across_mesh_heightfield_and_separate_piece_seams() {
             friction: n(0.5),
             restitution: N::ZERO,
             piece_ids: Some(&[42]),
+            materials: None,
         };
         let mut begins = 0;
         let mut ends = 0;
@@ -619,6 +620,7 @@ fn rolling_across_mesh_heightfield_and_separate_piece_seams() {
         friction: n(0.5),
         restitution: N::ZERO,
         piece_ids: Some(&[100, 200]),
+        materials: None,
     };
     let mut ev_log = Vec::new();
     for tick in 0..70_u64 {
@@ -689,6 +691,7 @@ fn split_landings_aggregate_impulse_while_contacts_retain_subshapes() {
             friction: N::ZERO,
             restitution: N::ZERO,
             piece_ids: Some(&[7]),
+            materials: None,
         };
         let mut evs = Vec::new();
         step.step_with_level(0, &settings, &mut bodies, Some(lv), &mut contacts, &mut evs)
@@ -835,6 +838,7 @@ fn floor_into_wall_separate_pieces() {
             friction: N::ZERO,
             restitution: N::ZERO,
             piece_ids: Some(&[10, 20]),
+            materials: None,
         };
 
         let mut init_evs = Vec::new();
@@ -963,6 +967,7 @@ fn floor_into_wall_single_mesh_and_l_compound() {
                     friction: N::ZERO,
                     restitution: N::ZERO,
                     piece_ids: Some(&[99]),
+                    materials: None,
                 })
             } else {
                 let mut l_body = Body::fixed(
@@ -1308,6 +1313,7 @@ fn mixed_scene_order_independence_rewind_and_mid_contact_sensor_restore() {
         friction: n(0.4),
         restitution: n(0.2),
         piece_ids: Some(&[FLOOR, SLOPE, TERRAIN, WALL, ROOM]),
+        materials: None,
     };
 
     let mut bodies_fwd = build_mixed_bodies(false);

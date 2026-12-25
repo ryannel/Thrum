@@ -1,5 +1,5 @@
 //! What surrounds a 3D scene: the Sun and the air, and the ground.
-use crate::{Color, Layer, Terrain};
+use crate::{Color, SolidLayer, Terrain};
 
 use super::model::Material;
 
@@ -54,6 +54,34 @@ pub struct Sky {
     /// fn snow(mut sky: thrum::Screen<thrum::Sky>) { sky.land = Some(thrum::Color::WHITE); }
     /// ```
     pub land: Option<Color>,
+    /// What is below the horizon: the land, or nothing but air or cloud for a place that hangs in the
+    /// sky.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn rises(mut sky: Screen<Sky>, frame: Frame) { sky.below = Below::Clouds(-40.0 + frame.in_scene()); }
+    /// ```
+    pub below: Below,
+}
+
+/// What a [`Sky`] has below the horizon.
+///
+/// ```
+/// use thrum::prelude::*;
+/// let floating = Sky::clear().over_clouds(-40.0);
+/// assert_eq!(floating.below, Below::Clouds(-40.0));
+/// assert_eq!(Sky::clear().open().below, Below::Air);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Below {
+    /// Land of the sky's `land` colour, out to the horizon.
+    #[default]
+    Land,
+    /// Air alone: the sky goes on below and pales with depth.
+    Air,
+    /// A sea of cloud whose highest billows stand at this height, in metres. What goes under them is
+    /// lost in it.
+    Clouds(f32),
 }
 
 /// The Sun's height at which the night begins: the Moon takes over from the last of the dusk.
@@ -72,6 +100,7 @@ impl Sky {
             haze: 0.15,
             moon: 1.0,
             land: None,
+            below: Below::Land,
         }
     }
 
@@ -129,6 +158,30 @@ impl Sky {
     #[must_use]
     pub const fn land(mut self, color: Color) -> Self {
         self.land = Some(color);
+        self
+    }
+
+    /// Let the sky go on below the horizon, with no land in it, for a place that hangs in the air. It
+    /// pales toward the depth, and lights the scene from below as it looks.
+    ///
+    /// ```
+    /// fn islands(scene: &mut thrum::Scene) { scene.sky(thrum::Sky::clear().open()); }
+    /// ```
+    #[must_use]
+    pub const fn open(mut self) -> Self {
+        self.below = Below::Air;
+        self
+    }
+
+    /// Hang the scene over a sea of cloud whose highest billows stand at this height in metres. What
+    /// falls into it is lost to sight, and what stands over it lays its shadow on it.
+    ///
+    /// ```
+    /// fn summit(scene: &mut thrum::Scene) { scene.sky(thrum::Sky::dusk().over_clouds(-40.0)); }
+    /// ```
+    #[must_use]
+    pub const fn over_clouds(mut self, height: f32) -> Self {
+        self.below = Below::Clouds(height);
         self
     }
 
@@ -201,7 +254,7 @@ impl Default for Sky {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ground {
     pub(crate) shape: GroundShape,
-    pub(crate) layer: Option<Layer>,
+    pub(crate) layer: Option<SolidLayer>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -247,7 +300,8 @@ impl Ground {
         }
     }
 
-    /// Make the ground solid on this layer. Without a layer it is only drawn.
+    /// Make the ground solid on this layer. Without a layer it is only drawn. The layer says how
+    /// slippery it is, as `LAND.friction(0.02)`.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -255,8 +309,8 @@ impl Ground {
     /// let _solid = Ground::flat().on(LAND);
     /// ```
     #[must_use]
-    pub fn on(mut self, layer: Layer) -> Self {
-        self.layer = Some(layer);
+    pub fn on(mut self, layer: impl Into<SolidLayer>) -> Self {
+        self.layer = Some(layer.into());
         self
     }
 
