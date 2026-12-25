@@ -825,6 +825,16 @@ impl State {
             .map_or(committed, |pause| pause.game_tick)
     }
 
+    /// The game's clock as a picture of this committed tick shows it.
+    pub(crate) fn shown_tick(&self, committed: u64, rate: u32) -> Tick {
+        Tick {
+            number: crate::TickNumber(self.tick_number(committed)),
+            rate,
+            scene_entered: crate::TickNumber(self.scene_entered),
+            phase_time: self.phase_clock.time(rate),
+        }
+    }
+
     pub(crate) fn resource<T: Data>(&self) -> Option<&T> {
         self.scene_value
             .as_ref()

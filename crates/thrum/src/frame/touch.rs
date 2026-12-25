@@ -545,6 +545,16 @@ impl TouchState {
         self.tap.held = false;
     }
 
+    /// The buttons and the tap, with what went down or up since the last picture.
+    pub(super) fn pressed(&self) -> (Vec<TouchButtonState>, TouchButtonState) {
+        (self.buttons.clone(), self.tap)
+    }
+
+    pub(super) fn take_back(&mut self, (buttons, tap): (Vec<TouchButtonState>, TouchButtonState)) {
+        self.buttons = buttons;
+        self.tap = tap;
+    }
+
     pub(crate) fn finish_frame(&mut self) {
         for button in &mut self.buttons {
             button.frames = 0;

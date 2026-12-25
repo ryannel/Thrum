@@ -48,6 +48,7 @@ mod wheel_tests;
 pub(crate) use dev::hands::{Hand, Hands};
 mod idle;
 mod input;
+mod leaving;
 mod models;
 #[cfg(feature = "multiplayer")]
 pub(crate) mod multiplayer;
@@ -2014,6 +2015,7 @@ impl TestGame {
         self.record_offer_notices();
         self.record_pose_cuts();
         self.sample_figures();
+        self.tell_the_scene_that_was_left();
         self.collect_frame_events();
         // The entry already published these. They return at the head of the
         // first running tick's events so the scene's rules can read them.
@@ -2553,6 +2555,7 @@ impl TestGame {
             *self.screen.requested_scene.get_mut() = None;
             self.screen.requested_pause.set(None);
             self.inputs.pause.clear();
+            self.tell_the_scene_that_was_left();
             self.collect_frame_events();
         }
         self.authority.events.collect(&mut self.candidate.events);
