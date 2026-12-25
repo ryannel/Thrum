@@ -111,6 +111,11 @@ var<workgroup> shared_young: bool;
 var<workgroup> shared_gain: f32;
 var<workgroup> shared_evens: f32;
 var<workgroup> shared_beside: array<Beside, 6>;
+// What the rays met that moves: the bits that say something does, how many met a thing that passes by, and how
+// many of those met it from within.
+var<workgroup> shared_stirs: atomic<u32>;
+var<workgroup> shared_passing: atomic<u32>;
+var<workgroup> shared_within: atomic<u32>;
 
 fn oct_decode(oct: vec2<f32>) -> vec3<f32> {
     var v = vec3<f32>(oct.x, oct.y, 1.0 - abs(oct.x) - abs(oct.y));
@@ -253,6 +258,7 @@ fn main(
     // Where rays aim at bright places there are more of them, and each counts for less.
     let aimed = ray_requests[base_ray + 1u].flags;
     let all_round = rays - AIMED_RAYS * aimed;
+    var passes = false;
     if tid < rays {
         let req = ray_requests[base_ray + tid];
         let even = f32(all_round) / (4.0 * PI);
@@ -268,28 +274,25 @@ fn main(
         shared_rad[tid] = res.radiance;
         shared_dist[tid] = res.distance;
         shared_met[tid] = res.hit_kind;
-        shared_kind[tid] = res.hit_kind & 0xffu;
+        let kind = res.hit_kind & 0xffu;
+        shared_kind[tid] = kind;
+        let motion = res.hit_kind >> RAY_MET_MOTION_SHIFT;
+        if motion != 0u {
+            passes = f32(motion & 0xffu) > 100.0 * PASSING * spacing / f32(probe_config.schedule.y);
+            atomicOr(&shared_stirs, motion & RAY_STIRS);
+            atomicAdd(&shared_passing, u32(passes));
+            atomicAdd(&shared_within, u32(passes && kind == 2u));
+        }
     }
     workgroupBarrier();
-    var stirs = 0u;
-    var beside = false;
+    let stirs = atomicLoad(&shared_stirs);
+    let passing = atomicLoad(&shared_passing);
+    let within = atomicLoad(&shared_within);
+    let beside = 8u * passing > rays && 2u * passing < rays;
+    if passes && 2u * passing < rays {
+        shared_kind[tid] = PASSES;
+    }
     if tid == 0u {
-        let fast = 100.0 * PASSING * spacing / f32(probe_config.schedule.y);
-        var within = 0u;
-        var passing = 0u;
-        for (var r = 0u; r < rays; r = r + 1u) {
-            let motion = shared_met[r] >> RAY_MET_MOTION_SHIFT;
-            let passes = f32(motion & 0xffu) > fast;
-            stirs |= motion & RAY_STIRS;
-            within += u32(passes && shared_kind[r] == 2u);
-            passing += u32(passes);
-        }
-        for (var r = 0u; r < rays && 2u * passing < rays; r = r + 1u) {
-            if f32((shared_met[r] >> RAY_MET_MOTION_SHIFT) & 0xffu) > fast {
-                shared_kind[r] = PASSES;
-            }
-        }
-        beside = 8u * passing > rays && 2u * passing < rays;
         let asked = req0.reach > 0.0;
         let covered = asked && 4u * within > rays;
         shared_skip = u32(!asked || covered);
