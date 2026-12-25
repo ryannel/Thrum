@@ -1117,7 +1117,7 @@ impl Body {
             };
             let phase = if grounded && (role.goes() || role == LoopRole::Turn) {
                 let settling = self.stop.phase(locomotion, playing);
-                let sets_off = || self.sets_off(locomotion, &now, playing, step.with_y(0.0));
+                let sets_off = || settle::sets_off(locomotion, &now, playing, step.with_y(0.0));
                 settling.or_else(sets_off).unwrap_or(phase)
             } else {
                 phase
@@ -1664,13 +1664,10 @@ impl Body {
             match (state.held, down) {
                 (Some((position, rotation)), true) => {
                     let (_, reach) = hangs;
-                    let held = state.plant.as_ref();
                     if self.stop.step.is_none()
                         && (!reaches(hangs, position, clip_position)
                             || aside > reach * ASIDE_SHARE
-                            || held.is_some_and(|plant| {
-                                self.digs(plant, (position, rotation), &rolled[i])
-                            }))
+                            || self.digs(state.plant.as_ref(), (position, rotation), &rolled[i]))
                     {
                         // Out of reach on the ground, or splayed: step under the leg rather than
                         // slide.

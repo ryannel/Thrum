@@ -207,12 +207,13 @@ impl Body {
 impl Body {
     /// Whether the point of a held foot that is over an edge has swung down and back into the side of
     /// what the other one stands on, as it does behind a body that goes over the edge at a run.
-    pub(super) fn digs(&self, plant: &Plant, ankle: (Vec3, Quat), rolled: &Rolled) -> bool {
-        let over = || {
-            let at = rolled.points[1 - plant.point] * self.scale;
-            self.clearance(ankle.0 + ankle.1 * at)
+    pub(super) fn digs(&self, plant: Option<&Plant>, ankle: (Vec3, Quat), rolled: &Rolled) -> bool {
+        let Some(plant) = plant.filter(|plant| !plant.bears[1 - plant.point]) else {
+            return false;
         };
-        !plant.bears[1 - plant.point] && over().is_some_and(|over| over < -MEETS * self.scale)
+        let at = rolled.points[1 - plant.point] * self.scale;
+        let over = self.clearance(ankle.0 + ankle.1 * at);
+        over.is_some_and(|over| over < -MEETS * self.scale)
     }
 }
 

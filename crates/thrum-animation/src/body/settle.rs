@@ -180,6 +180,29 @@ fn swinging(loc: &Locomotion, playing: usize, leg: usize) -> Option<f32> {
     phase
 }
 
+/// Where gait `playing` starts for a figure that stands and takes a `step`: the foot that is up
+/// already swings, or else the hinder one, and the other bears it. At another moment of the gait
+/// both could leave the ground at once, and the figure would leap.
+pub(super) fn sets_off(
+    loc: &Locomotion,
+    now: &Snapshot,
+    playing: usize,
+    step: Vec3,
+) -> Option<f32> {
+    let set = loc.set();
+    let stood = now.at.support == Support::Ground && !set.loops()[now.playing].role().goes();
+    if !stood || set.legs().len() != 2 || set.soles().is_empty() {
+        return None;
+    }
+    let leg = match [now.feet[0].held, now.feet[1].held] {
+        [Some((left, _)), Some((right, _))] => usize::from((right - left).dot(step) < 0.0),
+        [None, Some(_)] => 0,
+        [Some(_), None] => 1,
+        [None, None] => return None,
+    };
+    swinging(loc, playing, leg)
+}
+
 fn further(held: [Plant; 2], target: [Plant; 2], pelvis: Vec3, reach: f32) -> Option<usize> {
     let horizontal = |a: Vec3, b: Vec3| (a - b).with_y(0.0).length();
     let errors = [0, 1].map(|i| {
@@ -215,30 +238,6 @@ impl Body {
             / self.dt;
         let edge = (gait.band_low * self.scale * super::START_SHARE).max(f32::EPSILON);
         smooth(1.0 - speed / edge) * smooth(2.0 * (at.pace.value - speed) / edge)
-    }
-
-    /// Where gait `playing` starts for a figure that stands and takes a `step`: the foot that is up
-    /// already swings, or else the hinder one, and the other bears it. At another moment of the gait
-    /// both could leave the ground at once, and the figure would leap.
-    pub(super) fn sets_off(
-        &self,
-        loc: &Locomotion,
-        now: &Snapshot,
-        playing: usize,
-        step: Vec3,
-    ) -> Option<f32> {
-        let set = loc.set();
-        let stood = now.at.support == Support::Ground && !set.loops()[now.playing].role().goes();
-        if !stood || set.legs().len() != 2 || set.soles().is_empty() {
-            return None;
-        }
-        let leg = match [now.feet[0].held, now.feet[1].held] {
-            [Some((left, _)), Some((right, _))] => usize::from((right - left).dot(step) < 0.0),
-            [None, Some(_)] => 0,
-            [Some(_), None] => 1,
-            [None, None] => return None,
-        };
-        swinging(loc, playing, leg)
     }
 
     /// The clip positions here have no decaying transition, lean, ground fit or IK.
