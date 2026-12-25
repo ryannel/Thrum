@@ -37,7 +37,8 @@ list of nested field names.
 | `resource` | `name`, `field?` | Resource fields, or a requested field |
 | `minds` | `entity?` | `minds`, each with `entity`, `name` and, as far as it has them, `order`, `going`, `knows`, `looks` and `before`, and `of`, how many there are |
 | `figure` | `entity?`, `worst?` | `figures`, each with `entity`, `name` and `picture`: `clip`, `act`, `speed`, `facing`, `in_air` and `feet`, or null while it is not drawn; `of`, how many there are; and with `worst` as many steps, the worst first, each with `foot`, `clip`, `act`, the ticks it was down `from` and `to`, and its `slide` and `gap` in metres with their `tick` |
-| `listen` | `seconds?`, `ticks?` | `wav`, what was heard as a WAV file in base64, with the report inside it. Without `seconds` it is of the last `ticks` stepped, or of ten seconds |
+| `listen` | `seconds?`, `ticks?`, `only?` | `wav`, what was heard as a WAV file in base64, with the report inside it. Without `seconds` it is of the last `ticks` stepped, or of ten seconds. With `only`, of the sound that `listen_to` named |
+| `listen_to` | `sound` | Acknowledgement. This sound is heard by itself from now on, until the next `listen` |
 | `watch_minds` | — | Acknowledgement. The game draws what everybody has in mind over its picture until this is stopped |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |

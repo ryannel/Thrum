@@ -70,7 +70,7 @@ fn an_agents_game_has_slots_of_its_own_unless_it_names_some() {
     }
     let of = |command: &GameCommand| slots_of(command, &package, output, &sessions[0]);
     let players = GameCommand {
-        players_slots: true,
+        saves: crate::args::Saves::Player,
         ..agent(Mode::Offscreen)
     };
     assert!(of(&players).is_some_and(|slots| slots.ends_with("Thrum/marble")));

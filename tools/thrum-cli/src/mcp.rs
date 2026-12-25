@@ -1076,7 +1076,9 @@ impl<'a> Session<'a> {
         command
             .game_args
             .extend(self.environment.sound_tap.iter().cloned());
-        command.players_slots = plays_with_the_players(input);
+        if plays_with_the_players(input) {
+            command.saves = crate::args::Saves::Player;
+        }
         command.game_args.extend(self.players_things(input));
     }
 

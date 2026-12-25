@@ -38,7 +38,7 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|3d|3d-empty|first-p
        thrum editor [<package>]
        thrum view <model.glb|model.gltf> [<picture.png>] [--message-format text|json]
        thrum view <model.glb|model.gltf> --window|--web|--offscreen
-       thrum listen [--for <seconds>|--plan <file.json>|--replay <file>|--take <take>] [--scene <name>] [--out <file.wav>] [--all]
+       thrum listen [--for <seconds>|--plan <file.json>|--replay <file>|--take <take>] [--scene <name>] [--only <sound>] [--out <file.wav>] [--all]
        thrum listen <file.wav|file.ogg> [--all]
 ";
 

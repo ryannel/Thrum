@@ -152,9 +152,6 @@ fn a_player_gives_a_zoom_other_keys_in_the_pause_menu() -> Result {
         #[bind(Mouse::wheel(), Touch::pinch(), Keys::UP_DOWN, Pad::DPAD_Y)]
         zoom: Zoom,
     }
-    fn look(mut camera: Screen<'_, Camera2d>, view: MyInput<'_, Map>) {
-        camera.rig().zoom = view.zoom.times().f32();
-    }
     fn picture(game: &mut TestGame) -> Result {
         game.screen().picture(true)
     }
@@ -170,7 +167,9 @@ fn a_player_gives_a_zoom_other_keys_in_the_pause_menu() -> Result {
     }
     let mut game = Game::new("Map")
         .scene(|scene: &mut Scene| {
-            scene.each_frame(look);
+            scene.each_frame(|mut camera: Screen<'_, Camera2d>, view: MyInput<'_, Map>| {
+                camera.rig().zoom = view.zoom.times().f32();
+            });
             scene.pause_menu(PauseMenu::new());
         })
         .test()?;

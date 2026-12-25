@@ -215,8 +215,7 @@ pub(crate) enum Mode {
 pub(crate) struct GameCommand {
     pub(crate) mode: Mode,
     pub(crate) mcp: bool,
-    /// An agent's game that plays with the player's own saves, settings and controls.
-    pub(crate) players_slots: bool,
+    pub(crate) saves: Saves,
     pub(crate) web_debug_names: bool,
     pub(crate) trace_size: Option<[u32; 2]>,
     pub(crate) json: bool,
@@ -235,6 +234,14 @@ pub(crate) struct GameCommand {
     pub(crate) shot: Option<PathBuf>,
     /// The folder of its own that a game keeps its files in, while another runs from the same place.
     pub(crate) apart: Option<&'static str>,
+}
+
+/// Whose saves, settings and controls an agent's game plays with.
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Saves {
+    #[default]
+    Own,
+    Player,
 }
 
 /// What a check does about assets that changed since they were cooked.

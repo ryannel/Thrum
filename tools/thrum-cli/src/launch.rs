@@ -435,7 +435,7 @@ fn slots_of(
     }
     match command.mode {
         // Where a window's game keeps them (`saves_of` in crates/thrum/src/game/play/mac.rs).
-        Mode::Offscreen | Mode::Mac if command.players_slots => {
+        Mode::Offscreen | Mode::Mac if command.saves == crate::args::Saves::Player => {
             let home = std::env::home_dir()?;
             let games = home.join("Library/Application Support/Thrum");
             Some(games.join(package.as_str()?))

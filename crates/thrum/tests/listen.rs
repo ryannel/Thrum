@@ -294,7 +294,11 @@ fn happenings(
     mut opened: Emit<'_, Opened>,
     mut spilled: Emit<'_, Spilled>,
 ) {
-    let now = |ticks: &[u64]| ticks.iter().any(|&at| tick.number() == Tick::test(at).number());
+    let now = |ticks: &[u64]| {
+        ticks
+            .iter()
+            .any(|&at| tick.number() == Tick::test(at).number())
+    };
     if now(&[10, 20]) {
         landed.send(Landed);
     }
@@ -371,7 +375,10 @@ fn one_sound_is_heard_by_itself_with_what_takes_from_it() -> Result {
         told.contains("its volume takes 6 dB, its distance takes 12 dB, the walls between take"),
         "{told}"
     );
-    assert!(told.contains("Silent from"), "the rain is not in it: {told}");
+    assert!(
+        told.contains("Silent from"),
+        "the rain is not in it: {told}"
+    );
     let answer = link.request(serde_json::json!({"request": "listen", "ticks": 60, "only": true}));
     assert!(answer["result"]["wav"].is_string(), "{answer}");
     // And after that all of them again, from the beginning.
