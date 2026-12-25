@@ -24,7 +24,7 @@ use super::{
     },
     Image, Outcome,
 };
-use crate::{TestGame, prelude::*};
+use crate::{TestGame, game::play::mac::settle, prelude::*};
 
 const EXTENT: [u32; 2] = [320, 180];
 
@@ -134,6 +134,9 @@ pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut S
     crate::__derive::link_models();
     let mut host = open(game(&play, 64).test()?, cooked()?, device)?;
     assert_eq!(pictures(), 0, "preparing a window draws no picture");
+    // A card stands before the scene until its model file is here.
+    settle(&mut host, Duration::ZERO)?;
+    play.pictures.store(0, Relaxed);
     host.enable_capture(1)?;
     let at_post = |image: &Image| image.px(POST[0], POST[1]);
 
@@ -189,7 +192,13 @@ pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut S
     run(&mut host, |mut level| {
         level.place(Model::new(POST_FILE), vec3(0, 0, 3));
     })?;
-    let model = picture(&mut host, 500, output, "level_model")?;
+    let mut model = picture(&mut host, 500, output, "level_model")?;
+    // It is missing until its file has loaded.
+    let mut waited = 0;
+    while host.host().world().waits() {
+        waited += 1;
+        model = picture(&mut host, 500, output, "level_model")?;
+    }
     let halves = |image: &Image| [142, 88].map(|y| hue(image.px(POST[0], y)));
     assert_eq!(halves(&model), ["blue", "red"], "the model file's colours");
     run(&mut host, |mut level| level.clear())?;
@@ -214,17 +223,17 @@ pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut S
     let part = picture(&mut host, 700, output, "part")?;
     assert_eq!(hue(at_post(&part)), "red", "{:?}", at_post(&part));
     host.host().source().game.borrow_mut().despawn(parent)?;
-    assert_eq!(pictures(), 10);
+    assert_eq!(pictures(), 10 + waited);
 
     #[cfg(feature = "dev")]
     {
         let reloaded = game(&play, 128).test()?;
         install_program(host.host_mut(), reloaded, cooked()?, false)?;
-        assert_eq!(pictures(), 10, "a reload draws no picture of its own");
+        assert_eq!(pictures(), 10 + waited, "a reload draws no picture");
         spawn(&mut host, (Transform3d::ORIGIN, Post, post))?;
         let after = picture(&mut host, 800, output, "reloaded")?;
         assert_eq!(hue(at_post(&after)), "blue", "{:?}", at_post(&after));
-        assert_eq!(pictures(), 11);
+        assert_eq!(pictures(), 11 + waited);
     }
     writeln!(
         log,

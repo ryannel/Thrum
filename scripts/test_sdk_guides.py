@@ -320,19 +320,19 @@ def mcp_errors(calls, tools):
 
 
 def engine_crates():
+    """The crates a game never names. An example is no part of the engine, and has a word for its name."""
     metadata = json.loads(subprocess.run(
         ["cargo", "metadata", "--locked", "--offline", "--no-deps", "--format-version", "1"],
         cwd=ROOT, text=True, check=True, stdout=subprocess.PIPE).stdout)
     allowed = {sdk_package_name(), "thrum-cli"}
-    names = {package["name"] for package in metadata["packages"]} - allowed
+    names = {package["name"] for package in metadata["packages"]
+             if "examples" not in Path(package["manifest_path"]).relative_to(ROOT).parts} - allowed
     return sorted(names | {name.replace("-", "_") for name in names})
 
 
 def crate_errors(name, text, crates):
-    """An example can be called by a plain word, such as "town", which names it only as code."""
-    code = code_text(text)
     return [f"docs/sdk/{name} names the engine crate {crate}: a chapter names only the SDK and the tool"
-            for crate in crates if taught(code if crate.isalnum() else text, crate)]
+            for crate in crates if taught(text, crate)]
 
 
 class Coverage(unittest.TestCase):
@@ -424,8 +424,7 @@ class Coverage(unittest.TestCase):
                          ['docs/sdk/planted.md: `{"target":"offscreen","planted":1}`: start has unknown argument planted'])
         # An engine crate named in a chapter.
         self.assertTrue(crate_errors("planted.md", "use thrum_sim2d::Body;", engine_crates()))
-        self.assertTrue(crate_errors("planted.md", "Read `town` first.", ["town"]))
-        self.assertFalse(crate_errors("planted.md", "They walk through a town.", ["town"]))
+        self.assertFalse(crate_errors("planted.md", "They walk through a town.", engine_crates()))
 
 
 # ---------------------------------------------------------------------------

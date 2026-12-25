@@ -227,10 +227,19 @@ impl Car {
         self.reading
     }
 
-    /// Set its wheels turning as if it had been going this fast.
+    /// Set its wheels turning as if it had been going this fast, and have them push at nothing yet:
+    /// it was put where it is.
     pub fn roll(&mut self, speed: N) {
         for wheel in &mut self.wheels {
             wheel.spin = speed / self.radius;
+            for push in [
+                &mut wheel.press,
+                &mut wheel.stop,
+                &mut wheel.side,
+                &mut wheel.along,
+            ] {
+                *push = N::ZERO;
+            }
         }
     }
 

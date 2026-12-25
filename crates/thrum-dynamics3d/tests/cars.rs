@@ -144,7 +144,7 @@ impl World {
     /// The car of the book: 1.2 tonnes on four wheels.
     fn drive(&mut self, car: &Car, mass: f32, at: Vector3, turn: Turn, speed: f32) -> usize {
         let mut body = weighing(mass, cuboid(1.7, 0.7, 4.0), at, turn);
-        body.linear = turn.rotate(v(0.0, 0.0, -speed));
+        body.linear = turn.rotate(Vector3::new(N::ZERO, N::ZERO, -n(speed)));
         let id = self.add(body);
         let mut car = *car;
         car.roll(n(speed));
@@ -602,6 +602,23 @@ fn no_pedal_spins_up_or_locks_the_wheels_of_a_steady_car() {
     assert!(worst_slip(&world) > n(4.0), "{:?}", worst_slip(&world));
 }
 
+/// It gets past it down a cliff, off a boost, or as a rule lowers it. The air slows it then, and its
+/// gas does not, and nothing presses it onto the ends of its springs.
+#[test]
+fn a_car_past_its_top_speed_comes_down_to_it_gently() {
+    let mut car = four_wheels();
+    car.top_speed = n(20.0);
+    let mut world = on_a_floor(&car, 1200.0, 60.0);
+    let mut heaviest = N::ZERO;
+    for _ in 0..40 {
+        go(&mut world, GAS);
+        let loads = world.cars[0].car.wheels().iter().map(|wheel| wheel.load);
+        heaviest = loads.fold(heaviest, most);
+    }
+    assert!(heaviest < n(9000.0), "{heaviest:?} N on a wheel");
+    assert!(world.speed() > n(45.0), "{:?} m/s are left", world.speed());
+}
+
 /// It leans enough to see, and neither a tall van nor one on racing tyres falls over.
 #[test]
 fn a_car_leans_out_of_a_bend_and_a_tall_one_stays_up() {
@@ -770,12 +787,13 @@ fn floor_with(ahead: f32, high: f32, deep: f32) -> FixedLevel {
     let mut pieces = PieceBuilder::default();
     let half = [v(400.0, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 400.0)];
     let ground = pieces.solid_box(0, v(0.0, -0.5, 0.0), half);
+    let (up, along) = (n(high) * n(0.5), n(deep) * n(0.5));
     let half = [
         v(20.0, 0.0, 0.0),
-        v(0.0, high / 2.0, 0.0),
-        v(0.0, 0.0, deep / 2.0),
+        Vector3::new(N::ZERO, up, N::ZERO),
+        Vector3::new(N::ZERO, N::ZERO, along),
     ];
-    let kerb = pieces.solid_box(0, v(0.0, high / 2.0, -ahead), half);
+    let kerb = pieces.solid_box(0, Vector3::new(N::ZERO, up, -n(ahead)), half);
     FixedLevel::assemble(&[ground.expect("ground"), kerb.expect("a kerb")])
 }
 
@@ -790,8 +808,8 @@ fn a_kerb_shakes_a_car_and_does_not_throw_it() {
         (60.0, 40, 4.5),
     ] {
         // Where in a tick a wheel comes to the kerb decides how it takes it.
-        for shift in [0.0, 0.05, 0.1] {
-            let mut world = World::new(floor_with(20.0 + shift, 0.12, 0.3));
+        for ahead in [20.0, 20.05, 20.1] {
+            let mut world = World::new(floor_with(ahead, 0.12, 0.3));
             let at = v(0.0, 0.55, 0.0);
             world.drive(&four_wheels(), 1200.0, at, Turn::IDENTITY, speed);
             let (mut peak, mut rose) = (N::ZERO, N::ZERO);

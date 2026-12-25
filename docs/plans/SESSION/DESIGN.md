@@ -51,7 +51,7 @@ in virtual time and it repeats exactly.
 
 `Host::advance` does this on the host's own clock, whatever any client does:
 
-1. Read each link: hellos, input, commands, reports and goodbyes. Input is staged for the tick it names.
+1. Read each link: hellos, input, commands, reports and closes. Input is staged for the tick it names.
 2. For each slot take the frame due, add waiting commands until it holds eight actions, and step the world.
 3. If the tick is a multiple of the digest interval, take the digest.
 4. Encode the set once, keep it, and send each client one datagram with every set it has not acknowledged.
@@ -77,8 +77,13 @@ A lost link puts "away" in a set, and the slot waits for the grace period. A ret
 the same slot, ending in "back". If the host still thinks the old link is alive, as after a page reload, the token takes
 the slot from it at once. A new link always has a new epoch, and nothing sent under an old epoch is admitted.
 
+A player who leaves closes the link as `Close::Left`, at any stage, and the host frees the seat at once. Every other
+close may be an accident, so the seat waits.
+
 The session never dials again by itself. In an SDK game `Guest::advance_with_link` (`game/multiplayer/live.rs`) does,
-every half second, after a timeout, a transport failure, `Absent` or `Synchronization`. Any other close is final.
+every half second, after a timeout, a transport failure, `Absent`, `Silent` or `Synchronization`. While it is returning
+it also asks again after being told the match is full, because the host may still count its old link. It stops 30
+seconds after the grace period, and the player reads why. Any other close is final.
 
 ## Rules that must hold
 
@@ -96,15 +101,18 @@ every half second, after a timeout, a transport failure, `Absent` or `Synchroniz
 - **A whole packet is decoded and checked before any of it is used,** on both sides. One that breaks the protocol closes
   the link.
 - **Every store has a limit, and each limit has one outcome.** The limits are `Settings`, which the host chooses and
-  sends in the welcome. `Settings::valid` holds their ranges. Most count ticks, so the times on this page hold at 60
-  ticks a second. An SDK game sets only its tick rate, grace and seats (`game/multiplayer/world.rs`, `host`). Its
-  clients take `image_limit` and `catch_up` from `Settings::default()` and not from the welcome, so changing either for
-  a host alone leaves the two sides unequal.
+  sends in the welcome. `Settings::valid` holds their ranges. Most count ticks. `Settings::at` makes each last as long
+  at one tick rate as at another, and the counts on this page are the ones at 60 ticks a second. An SDK game sets only
+  its tick rate, grace and seats (`game/multiplayer/world.rs`, `host`). Its clients take `image_limit` from
+  `Settings::default()` and not from the welcome, so changing it for a host alone leaves the two sides unequal.
 - **Raise `PROTOCOL` in `session.rs` when any message changes.** Two builds that disagree about bytes must be refused at
   the hello. That includes a new `Refusal` or `EndReason`, since `client.rs` closes the link on a number it does not
-  know. Their words for a player are in the SDK's `lobby.rs` and `drive.rs`.
-- **After `Host::stop`, keep advancing until `Host::stream` has let every link go.** The host sends the missing sets
-  first and the end of the match on a later call. One that is dropped too soon looks to its players like a lost link.
+  know. Their words for a player, and those for each `Close`, are in the SDK's `closing.rs`.
+- **A match that ends tells everybody.** After `Host::stop`, keep advancing until `Host::stream` has let every link go:
+  the host sends the missing sets first and the end of the match on a later call. A host dropped sooner closes each link
+  as `Close::Ended`, which also tells its players, though they miss the last ticks.
+- **A link the host does not take is told why.** `Host::connect` closes one too many as `Close::Full` and one too late
+  as `Close::Ended`. The client reports those as the `Refusal` a hello would have got.
 - **Results must be drained.** Unread results count towards the 8,192 inputs a client may have open, and at the limit it
   stops writing input.
 
@@ -120,8 +128,8 @@ with 2% loss, a client could step a tick 76 ms after the host committed it with 
 stream (M3 Max, 13 November 2026).
 
 The host keeps one list of encoded sets for everybody, up to 3,600 (`backlog`). A client that falls off the end is given
-a new image when it next answers, or closed if it was still joining. At 60 ticks a second the list lasts exactly as long
-as the 60-second join deadline, so a longer `join_ms` needs a longer list too.
+a new image when it next answers, or closed if it was still joining. The list lasts exactly as long as the
+60-second join deadline, at every tick rate, so a longer `join_ms` needs a longer list too.
 
 ## Timed frames and commands
 
@@ -171,7 +179,8 @@ and gets a new image on the same link. Its player stays in the match, moving fro
 
 A difference the rules overwrite before the next digest tick goes unseen. Set `digest_interval` to 1 to look at every
 tick when hunting one. A connection that needs a fourth repair is closed, because an image does not cure a machine whose
-rules differ. The count never goes back down, however long the match.
+rules differ. The count starts again after a minute without one (`steady`), so repairs hours apart never end a long
+match for a player.
 
 ## Slow and hostile players
 
@@ -195,7 +204,7 @@ answer a key about 150 ms late at a 100 ms round trip.
 
 The game supplies `PredictedController`: an owned snapshot of everything its character's rule reads, one step function,
 and an exact comparison. The host's rule must call the same step function. The client keeps up to 64 ticks of input and
-predicted states. At each confirmed tick it compares the two bit for bit, and if they differ it restores the confirmed
+predicted states (`Settings::prediction_ticks`). At each confirmed tick it compares the two bit for bit, and if they differ it restores the confirmed
 state and runs the later input again.
 
 - **No tolerance.** The rules are exact, so any difference is real. A tolerance would hide drift.
@@ -242,17 +251,14 @@ joining, going away and leaving mean, and whether play pauses. The session's tic
 
 ## Known limits
 
-- **Four players.** Changing `SLOTS` is not enough: `wire.rs` and `client.rs` keep the roster in four bits, the SDK has
-  its own `SEAT_COUNT` (`thrum/src/player.rs`), and the transport takes
-  [four links](../TRANSPORT/DESIGN.md#known-limits).
+- **Four players.** Changing `SLOTS` is not enough: `wire.rs` and `client.rs` keep the roster in four bits, and the SDK
+  has its own `SEAT_COUNT` (`thrum/src/player.rs`).
 - **Every machine steps and holds the whole world,** so the slowest device a game supports sets the size of its crowd.
 - **The match ends with its host.** There is no host migration, spectating or whole-world rollback.
 - **A modified client can read the whole world.** It cannot change it: only the host admits input.
-- **An image is at most 4 MiB by default** and is written in one pass on the host's tick. Two joins on one tick write it
-  twice.
-- **A player connected but not yet greeted when the match ends is told `Full`.** There is no other word for it.
+- **An image is at most 4 MiB by default** and is written in one pass on the host's tick, once for everybody who joins on
+  that tick.
 - **Every message has a 64-byte header,** close to half of an input datagram.
-- `ContentReady`, `BaselineAck`, `Clock` and `BaselineChunkAck` in `envelope.rs` are registered and never sent.
 
 ## Proving a change
 

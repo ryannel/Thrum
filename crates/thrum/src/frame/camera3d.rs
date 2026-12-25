@@ -264,6 +264,11 @@ pub(crate) struct Followed {
     pub(crate) reach: [f32; 3],
     /// Land on it with no ease: it was teleported, or it is a new character.
     pub(crate) snap: bool,
+    /// Its velocity in the last tick, for a camera that lands behind it on its way.
+    pub(crate) velocity: [f32; 3],
+    /// How long it has moved since the last picture, in seconds: not at all while the world stands
+    /// still, however many pictures show it. `None` when the last picture does not lead up to this.
+    pub(crate) moved: Option<f32>,
 }
 
 /// What stands about a camera in the scene.
@@ -909,9 +914,11 @@ impl Camera3d {
         }
         if self.rig == Rig::Chase {
             let turns = self.damping.num().float();
-            let chase = match (&followed, chase.filter(|_| !(snap || jumped))) {
-                (Some(followed), chase) => Some(Chase::go_on(chase, followed, turns, dt)),
-                (None, chase) => chase,
+            // What moves it is the world's own time, so a picture that shows a tick again keeps it.
+            let last = chase.filter(|_| !jumped);
+            let chase = match &followed {
+                Some(followed) => Some(Chase::go_on(last, followed, turns)),
+                None => last,
             };
             if let Some(mut chase) = chase {
                 view = chase.view(self, track.middle.map(Point::from_array), room);

@@ -529,6 +529,9 @@ class RepositoryChecks(unittest.TestCase):
             (game / "tests" / "stage" / "gated.rs").write_text("#[test]\nfn gated() {}\n")
             fault = game / "tests" / "fault.rs"
             fault.write_text("#[test]\nfn fault() {}\n")
+            # Every test build has this helper, so its features gate no test.
+            helper = render / "src" / "tests" / "helper.rs"
+            helper.write_text("#[cfg(any(\n    all(feature = \"unlisted\", unix),\n    test\n))]\nfn helper() {}\n")
             plain = game / "tests" / "plain.rs"
             plain.write_text("#[test]\nfn plain() { assert!(cfg!(test)); }\n")
             on = game / "tests" / "on.rs"

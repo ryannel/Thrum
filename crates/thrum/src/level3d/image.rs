@@ -288,6 +288,26 @@ mod tests {
     }
 
     #[test]
+    fn a_level_image_refuses_a_river_that_goes_on_for_ever() {
+        let read = |far: Num| {
+            let level = Recipe {
+                next: 1,
+                pieces: vec![Piece {
+                    id: LevelPiece(1),
+                    solid: Solid::Water(Water::river([(Num::ZERO, Num::ZERO), (far, far)])),
+                }],
+                marks: Vec::new(),
+            };
+            let mut bytes = StateBytes::new(4_096);
+            bytes.record(|digest| level.write_image(&mut DataWriter::new(digest)));
+            let bytes = bytes.into_bytes().unwrap();
+            Recipe::read_image(&mut StateReader::new(&bytes, 4_096).unwrap(), 1).map(|_| ())
+        };
+        assert_eq!(read(Num::from(32_768)), Ok(()));
+        assert_eq!(read(Num::from(1e30)), Err(StateDecodeError::Invalid));
+    }
+
+    #[test]
     fn a_level_image_carries_the_soils_and_the_map_one_is_painted_by() {
         use crate::MapAsset;
 

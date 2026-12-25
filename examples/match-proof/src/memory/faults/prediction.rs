@@ -5,10 +5,7 @@ use serde_json::{Value, json};
 use thrum_network::{
     envelope::{self, Kind},
     input_batch,
-    session::{
-        ClientState, Correction, CorrectionCause, PREDICTION_TICKS, PredictionEvent, Settings,
-        World,
-    },
+    session::{ClientState, Correction, CorrectionCause, PredictionEvent, Settings, World},
 };
 use thrum_transport::{CloseReason, Lane, Profile, memory::DatagramEvent};
 
@@ -105,7 +102,7 @@ impl Trace {
         let span = target.saturating_sub(confirmed);
         if view.predicted {
             assert_eq!(view.tick, target);
-            assert!(span <= PREDICTION_TICKS as u64);
+            assert!(span <= Settings::default().prediction_ticks() as u64);
             self.lead.add(span);
         } else {
             assert_eq!(
@@ -636,7 +633,10 @@ fn long(profile: &str, ticks: u64, count: u32, seed: u64, costs: bool) -> Value 
             .expect("controller endpoint available");
         assert!(!view.predicted);
         assert_eq!(view.tick, player.client.world().tick());
-        assert!(player.client.last_frame().0 - view.tick > PREDICTION_TICKS as u64);
+        assert!(
+            player.client.last_frame().0 - view.tick
+                > Settings::default().prediction_ticks() as u64
+        );
     }
     let stall = recover_stall(&mut game, hero, stall_at, release_at);
     let repair_at = ticks / 2;

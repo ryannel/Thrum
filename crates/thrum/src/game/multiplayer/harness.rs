@@ -245,17 +245,17 @@ impl TestMatchSetup {
         if let Some(service) = &self.service {
             served::open(service, identity);
         }
-        let settings = Settings::default();
         let world = MatchWorld::new(
             game,
             identity,
-            settings.image_limit as usize,
+            Settings::default().image_limit as usize,
             if headless {
                 Role::Headless
             } else {
                 Role::Listen
             },
         );
+        let settings = world.settings()?;
         let mut host = world.host(settings, [1; 16], 0)?;
         host.start(0);
         Ok(TestMatch {
@@ -359,6 +359,7 @@ impl TestMatch {
     /// fn digest(table: &mut thrum::TestMatch) -> u64 { table.host().digest() }
     /// ```
     pub fn host(&mut self) -> &mut TestGame {
+        self.host.world_changed();
         &mut self.host.world_mut().game
     }
 
@@ -725,6 +726,7 @@ fn session_error(error: impl std::fmt::Display) -> Error {
 fn refusal(reason: Refusal) -> Error {
     let (code, cause) = match reason {
         Refusal::Full => ("T0801", "the match is full"),
+        Refusal::Ended => ("T0805", "the match has ended"),
         Refusal::RuleSet => ("T0802", "the game uses a different rule set"),
         Refusal::Protocol => ("T0803", "the match uses a different protocol"),
     };

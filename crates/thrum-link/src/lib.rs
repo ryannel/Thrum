@@ -8,7 +8,7 @@ use std::{
     collections::VecDeque,
     io::{self, ErrorKind, Read as _, Write as _},
     net::{SocketAddr, TcpStream},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde::{Deserialize, de::DeserializeOwned};
@@ -29,6 +29,9 @@ pub const ADDRESS_VARIABLE: &str = "THRUM_DEV_LINK";
 const MAX_REQUEST: usize = 64 * 1024;
 const MAX_TURN_REQUESTS: usize = 64;
 const MAX_IO_PER_TURN: usize = 64 * 1024;
+/// A turn writes at most this much, which is a picture. The socket takes what it has room for, so a
+/// smaller bound would only make the reader wait for more turns.
+const MAX_OUTPUT_PER_TURN: usize = 4 * 1024 * 1024;
 const MAX_OUTPUT: usize = 64 * 1024 * 1024;
 
 /// One request, under the id its answer repeats.
@@ -93,26 +96,31 @@ impl Link {
         self.closed
     }
 
-    /// Wait at most `interval` for something to read.
+    /// Wait at most `interval` for something to read, and say whether there is.
     ///
     /// Only a paused program with no frame to pace it calls this. A nonblocking peek cannot sleep
     /// until the next request, so it is a blocking peek bounded by the interval; only
-    /// [`Self::receive`] consumes or parses bytes.
+    /// [`Self::receive`] consumes or parses bytes. The end of the stream is something to read too.
     ///
     /// # Errors
     /// Returns the socket's refusal to change its blocking mode.
-    pub fn wait_for_input(&self, interval: Duration) -> io::Result<()> {
+    pub fn wait_for_input(&self, interval: Duration) -> io::Result<bool> {
         let Some(stream) = &self.stream else {
-            return Ok(());
+            return Ok(false);
         };
         if self.closed || self.input.contains(&b'\n') {
-            return Ok(());
+            return Ok(true);
         }
-        stream.set_read_timeout(Some(interval))?;
+        // The socket takes no timeout of zero.
+        stream.set_read_timeout(Some(interval.max(Duration::from_micros(100))))?;
         stream.set_nonblocking(false)?;
         // The normal receive path handles EOF, partial frames and errors.
-        let _readiness = stream.peek(&mut [0]);
-        stream.set_nonblocking(true)
+        let ready = stream.peek(&mut [0]);
+        stream.set_nonblocking(true)?;
+        Ok(!matches!(&ready, Err(error) if matches!(
+            error.kind(),
+            ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
+        )))
     }
 
     /// Take the whole requests that have arrived. A malformed one is answered here.
@@ -171,7 +179,7 @@ impl Link {
         if self.output.len() + bytes.len() + 1 > MAX_OUTPUT {
             self.closed = true;
         } else {
-            self.output.extend(bytes.bytes());
+            self.output.extend(bytes.as_bytes());
             self.output.push_back(b'\n');
         }
     }
@@ -197,12 +205,26 @@ impl Link {
         !self.output.is_empty()
     }
 
+    /// Write everything that is queued, for at most `limit`.
+    ///
+    /// Only a program with no display to keep up calls this: its reader waits for the reply, and
+    /// what is left over would wait for the program's next frame.
+    pub fn flush_all(&mut self, limit: Duration) {
+        let started = Instant::now();
+        self.flush();
+        while !self.closed && !self.output.is_empty() && started.elapsed() < limit {
+            // The reader empties the socket on a thread of its own, within microseconds.
+            std::thread::sleep(Duration::from_micros(100));
+            self.flush();
+        }
+    }
+
     /// Write what the socket takes without waiting, within one turn's bound.
     pub fn flush(&mut self) {
         let Some(stream) = &mut self.stream else {
             return;
         };
-        let mut quota = MAX_IO_PER_TURN;
+        let mut quota = MAX_OUTPUT_PER_TURN;
         while !self.closed && !self.output.is_empty() && quota != 0 {
             let bytes = self.output.as_slices().0;
             match stream.write(&bytes[..bytes.len().min(quota)]) {

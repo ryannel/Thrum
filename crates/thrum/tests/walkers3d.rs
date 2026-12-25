@@ -164,6 +164,22 @@ fn a_walker_goes_round_a_wall_and_stands() -> Result {
 }
 
 /// A wall raised across the way sends him round it, and one dropped lets him through again.
+/// A lantern that hangs over his head is not in his way, however near he passes.
+#[test]
+fn he_walks_on_under_what_hangs_above_him() -> Result {
+    let mut ticks = Vec::new();
+    for lantern in [false, true] {
+        let mut game = started(&[]);
+        if lantern {
+            game.spawn((Transform3d::at(0.2, 2.5, 0.2), Collider3d::sphere(0.55)))?;
+        }
+        let guard = send(&mut game, vec3(-3, 0, 0), vec3(0.8, 0, 0));
+        ticks.push(arrives(&mut game, guard, 400));
+    }
+    assert_eq!(ticks[0], ticks[1]);
+    Ok(())
+}
+
 #[test]
 fn a_wall_raised_and_dropped_changes_the_way() {
     let mut game = started(&[]);

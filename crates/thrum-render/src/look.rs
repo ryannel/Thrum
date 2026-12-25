@@ -30,7 +30,8 @@ use crate::{
         CameraChainRequest, CameraChainSelection, CameraEffects, DeviceCapabilities,
         GlobalIlluminationFallback, GlobalIlluminationMethod, GlobalIlluminationRequest,
         GlobalIlluminationSelection, HardwareFeature, HardwareRequest, LampShadowMethod,
-        RayStructureSelection, Recipe, ReflectionsRequest, ReflectionsSelection, ShadowSelection,
+        RayProvider, RayStructureSelection, Recipe, ReflectionsRequest, ReflectionsSelection,
+        ShadowSelection,
     },
     error::RenderError,
     governor::Order,
@@ -81,8 +82,8 @@ pub struct Look {
     pub gives_way: Order,
     /// Darkening where surfaces meet and light cannot reach.
     pub ambient_occlusion: AmbientOcclusionRequest,
-    /// Light bounced from lit surfaces. Probes resolve to the screen-space bounce where the
-    /// device has no hardware rays.
+    /// Light bounced from lit surfaces. A shader traces the probes' rays where the device has no
+    /// hardware rays.
     pub global_illumination: GlobalIlluminationRequest,
     /// Reflections of what the camera sees in smooth surfaces.
     pub reflections: ReflectionsRequest,
@@ -405,10 +406,17 @@ impl ResolvedLook {
                 chosen: match bounce.method {
                     None => OFF,
                     Some(GlobalIlluminationMethod::Screen) => "from what the camera sees",
-                    Some(GlobalIlluminationMethod::Probes) => "from the whole scene, by rays",
+                    Some(GlobalIlluminationMethod::Probes) => match bounce.ray_provider {
+                        Some(RayProvider::Compute) => "from the whole scene, by rays in a shader",
+                        _ => "from the whole scene, by rays",
+                    },
                 },
                 why: bounce.fallback.map(|reason| match reason {
                     GlobalIlluminationFallback::RayStructure(reason) => ray_reason(reason),
+                    GlobalIlluminationFallback::NoSky => "the scene has no sky".to_owned(),
+                    GlobalIlluminationFallback::NotMade => {
+                        "this device could not make the probes".to_owned()
+                    }
                     GlobalIlluminationFallback::NoImageLeft => NO_IMAGE_LEFT.to_owned(),
                 }),
             },
@@ -493,13 +501,16 @@ impl fmt::Display for ResolvedLook {
                 write!(f, ", bounced light off ({NO_IMAGE_LEFT})")?;
             }
             None => f.write_str(", bounced light off")?,
-            Some(method) => {
-                f.write_str(match method {
-                    GlobalIlluminationMethod::Screen => ", bounced light screen-space",
-                    GlobalIlluminationMethod::Probes => ", bounced light probes",
-                })?;
+            Some(GlobalIlluminationMethod::Screen) => {
+                f.write_str(", bounced light screen-space")?;
                 if let Some(reason) = bounce.fallback {
                     write!(f, " (no probes: {reason:?})")?;
+                }
+            }
+            Some(GlobalIlluminationMethod::Probes) => {
+                f.write_str(", bounced light probes")?;
+                if let Some(GlobalIlluminationFallback::RayStructure(reason)) = bounce.fallback {
+                    write!(f, " traced in a shader (no hardware rays: {reason:?})")?;
                 }
             }
         }
@@ -610,6 +621,7 @@ mod tests {
             global_illumination: GlobalIlluminationSelection::resolve(
                 look.global_illumination,
                 RayStructureSelection::MissingRayQuery,
+                None,
             )
             .expect("bounce"),
             reflections: ReflectionsSelection::resolve(look.reflections),
@@ -623,8 +635,8 @@ mod tests {
         };
         assert_eq!(
             resolved.to_string(),
-            "reconstruction TAAU, occlusion screen-space, bounced light screen-space (no \
-             probes: RayStructure(MissingRayQuery)), reflections screen-space, bloom on, lamp \
+            "reconstruction TAAU, occlusion screen-space, bounced light probes traced in a \
+             shader (no hardware rays: MissingRayQuery), reflections screen-space, bloom on, lamp \
              shadows drawn; Portable recipe"
         );
         let parts = resolved.parts(&look);
@@ -643,6 +655,9 @@ mod tests {
                 || part.why.is_some()
                 || part.part == "edges")
         );
+        resolved.global_illumination.give_way();
+        assert!(resolved.to_string().contains("bounced light probes"));
+        resolved.global_illumination.method = Some(GlobalIlluminationMethod::Screen);
         resolved.global_illumination.give_way();
         resolved.reflections.method = None;
         for part in ["bounced light", "reflections"] {

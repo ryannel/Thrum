@@ -125,7 +125,8 @@ One tick, in the order it happens:
   which runs everywhere, and `AppleTile`, which needs Metal, unified memory and transient storage.
 - **Every method records what was asked, what was chosen and why.** Ray structures, ambient occlusion, Sun shadow and
   bounced light each have one selection, made when the scene is prepared: asking for `Probes` without ray queries gives
-  `Screen` and the reason. Only one ambient occlusion method runs, because two would darken a surface twice.
+  probes whose rays a shader traces, and the reason. Only one ambient occlusion method runs, because two would darken a
+  surface twice.
 - **Hardware that is experimental in wgpu is opt-in at launch** (`capabilities/hardware.rs`): mesh stages, ray queries,
   Metal shader libraries and pipeline archives. A path earns a default by a paired measurement ([the hardware-native
   decision](decisions/HARDWARE-NATIVE-ENGINE.md)).
@@ -340,8 +341,8 @@ One tick, in the order it happens:
 - **Joining needs the same rules.** A peer whose protocol or rule set differs is refused before it plays. A joiner gets
   a world image, then the sets since.
 - **A mismatch is repaired whole.** Every 30 ticks, by default, a peer reports its world digest. If it differs, the host
-  records which parts did and sends a new image. After three repairs the peer is closed, because an image will not cure
-  its fault.
+  records which parts did and sends a new image. After three repairs with no steady minute between them the peer is
+  closed, because an image will not cure its fault. Limits counted in ticks last as long at every tick rate.
 - **What the host does with an input.** The binding of peer, connection and actor is checked before anything else.
   Frames for a tick that has passed are lost. When a frame is missing, axes hold for up to 30 ticks by default and then
   go neutral, and no action is invented. Ordered commands arrive exactly once and in order. The sender learns whether
