@@ -235,16 +235,25 @@ impl LongWaves {
             .iter()
             .map(|c| c.anchored_phase(point, time))
             .collect();
+        // How far each wave pushes the water sideways, which no step of the inversion changes.
+        let pushes: Vec<[f64; 2]> = self
+            .components
+            .iter()
+            .map(|c| {
+                let k = c.wavenumber();
+                c.wave_vector
+                    .map(|along| self.choppiness * c.amplitude * along / k)
+            })
+            .collect();
         let mut offset = [0.0; 2];
         for _ in 0..4096 {
             let mut next = [0.0; 2];
-            for (c, phase) in self.components.iter().zip(&phases) {
+            for ((c, phase), push) in self.components.iter().zip(&phases).zip(&pushes) {
                 let theta =
                     c.wave_vector[0].mul_add(offset[0], c.wave_vector[1] * offset[1]) + phase;
-                for (axis, value) in next.iter_mut().enumerate() {
-                    *value += self.choppiness * c.amplitude * c.wave_vector[axis] / c.wavenumber()
-                        * theta.sin();
-                }
+                let sin = theta.sin();
+                next[0] += push[0] * sin;
+                next[1] += push[1] * sin;
             }
             let error = (next[0] - offset[0]).abs().max((next[1] - offset[1]).abs());
             offset = next;

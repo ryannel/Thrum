@@ -66,6 +66,13 @@ pub(crate) struct Stood<T: Placed> {
     pub(crate) held: Option<f32>,
 }
 
+/// A place and a turn that a screen works out for itself, beside the world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Carried {
+    pub(crate) at: glam::Vec3,
+    pub(crate) turn: glam::Quat,
+}
+
 /// What one picture has of an entity.
 #[derive(Clone, Copy)]
 struct Pictured<T: Placed> {
@@ -166,6 +173,10 @@ pub(crate) trait Placed: Transform {
         parent: Option<&Stood<Self>>,
         own: Self::Pose,
     ) -> Option<Stood<Self>>;
+    /// Whether this screen eases the entity to what it is attached to now by itself.
+    fn eases(_: Showing<'_>, _: Entity) -> bool {
+        false
+    }
 }
 
 /// The world a picture is drawn from, for asking where things in it stand.
@@ -350,7 +361,7 @@ impl<'a> Standing<'a> {
 
     /// Where the world had the entity one tick ago, through the last tick's tree alone. Two
     /// entities can change places in one tick, so a walk up both trees would go round for ever.
-    fn last<T: Placed>(self, entity: Entity) -> Option<T> {
+    pub(crate) fn last<T: Placed>(self, entity: Entity) -> Option<T> {
         let Source::Page(page) = self.source else {
             return None;
         };
@@ -374,6 +385,23 @@ impl<'a> Standing<'a> {
             .borrow_mut()
             .by(self.asking)
             .answer(self.state.tree_before(), entity, work)
+    }
+
+    /// What is attached to what at this tick, and one tick ago.
+    #[cfg(feature = "play")]
+    pub(crate) fn trees(self) -> [&'a Tree; 2] {
+        [self.state.tree.as_ref(), self.state.tree_before()]
+    }
+
+    /// An entity's own transform one tick ago, on what it was attached to then.
+    #[cfg(feature = "play")]
+    pub(crate) fn own_before<T: Placed>(self, entity: Entity) -> T {
+        let Source::Page(page) = self.source else {
+            return T::ORIGIN;
+        };
+        let handle = self.runtime.handle(entity.stable());
+        let own = handle.and_then(|handle| page.previous_component::<Stored<T>>(handle));
+        own.map_or(T::ORIGIN, |own| own.0)
     }
 
     /// Whether the entity, or anything it is or was attached to, jumped at this tick.
@@ -556,6 +584,9 @@ impl Showing<'_> {
             let (own, origin) = standing.origin::<T>(entity, handle);
             match origin {
                 Origin::OnParent(from) => T::sample(own, from, self.alpha),
+                Origin::Elsewhere(_) if on.is_some() && T::eases(self, entity) => {
+                    T::sample(own, own, self.alpha)
+                }
                 Origin::Elsewhere(from) if carries => {
                     // It comes on to its parent as the screen shows that, from the same place there.
                     let from = standing
@@ -747,14 +778,30 @@ impl Placed for Transform3d {
     ) -> Option<Stood<Self>> {
         let looks = showing.looks?;
         let turning = looks.turning.get(&entity).copied();
+        let socket = looks.sockets.get(&entity).filter(|_| parent.is_some());
+        let eased = looks.eased.get(&entity);
         let dressing = looks.models.get(entity);
         let dressing = dressing.filter(|dressing| dressing.moves() || dressing.hides());
-        let own = turning.map_or(own, |turn| Pose3d {
+        let mut own = turning.map_or(own, |turn| Pose3d {
             rotation: Rot3::turned([0.0, turn, 0.0]) * own.rotation,
             ..own
         });
+        if let Some(socket) = socket {
+            own.position = socket.at.to_array();
+            own.rotation = turned(socket.turn);
+        }
+        let ease = |mut stood: Stood<Self>| {
+            if let Some(eased) = eased {
+                for (own, more) in stood.pose.position.iter_mut().zip(eased.at.to_array()) {
+                    *own += more;
+                }
+                stood.pose.rotation = turned(eased.turn) * stood.pose.rotation;
+            }
+            stood
+        };
         let Some(dressing) = dressing else {
-            return turning.map(|_| Self::stand(parent, own));
+            let moved = turning.is_some() || socket.is_some() || eased.is_some();
+            return moved.then(|| ease(Self::stand(parent, own)));
         };
         let hand = looks.models.hand();
         let held = hand.and_then(|hand| dressing.held(hand, own.scale));
@@ -764,12 +811,23 @@ impl Placed for Transform3d {
                 ..Self::stand(None, pose)
             }
         } else {
-            Self::stand(parent, dressing.posed(own))
+            ease(Self::stand(parent, dressing.posed(own)))
         };
         dressing.lay_on(&mut stood.pose.position, &mut stood.scale);
         stood.hidden |= dressing.hides();
         Some(stood)
     }
+
+    fn eases(showing: Showing<'_>, entity: Entity) -> bool {
+        showing
+            .looks
+            .is_some_and(|looks| looks.eased.contains_key(&entity))
+    }
+}
+
+fn turned(turn: glam::Quat) -> Rot3 {
+    let [x, y, z, real] = turn.to_array();
+    Rot3::from_quaternion(vec3(x, y, z), crate::num(real))
 }
 
 /// How much larger a part that is turned so within its parent is on each of its own axes. A part

@@ -3,6 +3,7 @@
 
 mod decks;
 mod driven;
+mod fallen;
 mod joined;
 
 use std::fmt::Write;
@@ -21,7 +22,7 @@ use thrum_core::{
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyShape, BodyStep, Car, CarEntry, ContactEvent, Contacts, FixedLevel,
     Heightfield, Joined, Joint, JointEntry, LevelInput, Mass, Material, PieceBuilder, Settings,
-    Turn, Vector3,
+    Turn, Vector3, limbs::LimbState,
 };
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
@@ -49,7 +50,7 @@ struct Scene {
     saves: [u32; 3],
 }
 
-const SCENES: [Scene; 7] = [
+const SCENES: [Scene; 8] = [
     Scene {
         name: "land",
         level: land_level,
@@ -73,6 +74,7 @@ const SCENES: [Scene; 7] = [
     joined::CRANE,
     driven::CARS,
     decks::DECKS,
+    fallen::FALLS,
 ];
 
 #[derive(Default)]
@@ -80,6 +82,9 @@ struct World {
     bodies: Vec<BodyEntry>,
     joints: Vec<JointEntry>,
     cars: Vec<CarEntry>,
+    people: Vec<fallen::Person>,
+    /// How far a limb was from its socket at most in the last tick, in metres.
+    gap: N,
     contacts: Contacts,
 }
 
@@ -100,6 +105,10 @@ impl World {
         }
         for entry in &self.cars {
             entry.car.encode(digest);
+        }
+        for person in &self.people {
+            person.age.encode(digest);
+            person.states.iter().for_each(|limb| limb.encode(digest));
         }
     }
 
@@ -129,10 +138,18 @@ impl World {
             ..*entry
         };
         let cars = self.cars.iter().map(car).collect();
+        let person = |was: &fallen::Person| fallen::Person {
+            age: u32::decode(&mut reader).expect("an age"),
+            states: std::array::from_fn(|_| LimbState::decode(&mut reader).expect("a limb")),
+            ..*was
+        };
+        let people = self.people.iter().map(person).collect();
         Self {
             bodies,
             joints,
             cars,
+            people,
+            gap: self.gap,
             contacts,
         }
     }
@@ -179,6 +196,7 @@ impl<'a> Run<'a> {
             piece_ids: None,
             materials: (!self.scene.materials.is_empty()).then_some(self.scene.materials),
         };
+        let own = self.world.give(&self.settings);
         let world = Joined {
             bodies: &mut self.world.bodies,
             joints: &mut self.world.joints,
@@ -194,6 +212,7 @@ impl<'a> Run<'a> {
                 &mut self.events,
             )
             .expect("a scene's step");
+        self.world.take(own);
     }
 
     /// Advance one tick and return the digests of the world and of its events.
@@ -271,7 +290,10 @@ fn measure(scene: Scene) -> Value {
             black_box(&run.world.bodies);
         }
         let world = &run.world;
-        (bodies, joints, cars) = (world.bodies.len(), world.joints.len(), world.cars.len());
+        let limbs = world.people.len() * fallen::COUNT;
+        bodies = world.bodies.len() + limbs;
+        joints = world.joints.len() + limbs - world.people.len();
+        cars = world.cars.len();
     }
     let worst = (1..)
         .zip(&fastest)

@@ -4,9 +4,10 @@ mod puff;
 pub use plume::{HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedPlume};
 
 pub use puff::{
-    HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, HeapedPuff, PLUME_COHERENCE_RANGE,
-    PLUME_EDGE_FLOOR, PLUME_EDGE_POWER, PLUME_EXPOSED_RANGE, PLUME_EXPOSURE, PLUME_FINE_STRETCH,
-    PLUME_SHELTERED_RANGE, PLUME_THRESHOLD_MEAN, PUFF_FINE_STRETCH, ProceduralColumn,
+    HEAPED_COARSE_SCALE, HEAPED_FINE_OFFSET, HEAPED_FIRM_POWER, HeapedCell, HeapedPuff,
+    HeapedShape, HeapedSphere, PLUME_COHERENCE_RANGE, PLUME_EDGE_NOISE, PLUME_EDGE_POWER,
+    PLUME_EXPOSED_RANGE, PLUME_EXPOSURE, PLUME_FINE_STRETCH, PLUME_SHELTERED_RANGE,
+    PLUME_THRESHOLD_MEAN, PLUME_WISP_RANGE, PUFF_FINE_STRETCH, ProceduralColumn,
     plume_edge_density,
 };
 
@@ -21,7 +22,7 @@ pub const PLUME_DECK_OPENING: f64 = 0.34;
 pub const PLUME_DECK_RETREAT: f64 = 0.88;
 
 /// Game-supplied row of the type axis. No engine presets exist.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Type {
     /// Shared condensation height, metres.
     pub base: f64,
@@ -45,7 +46,7 @@ impl Type {
 }
 
 /// Structural constants; a control change never moves the lattice.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Profile {
     /// Horizontal lattice pitch, metres.
     pub pitch: f64,
@@ -128,6 +129,19 @@ pub struct Field {
 }
 
 impl Field {
+    /// The first thing in which `other` holds different clouds, or none.
+    #[must_use]
+    pub fn difference(&self, other: &Self) -> Option<&'static str> {
+        [
+            (self.seed == other.seed, "seed"),
+            (self.profile == other.profile, "model"),
+            (self.types == other.types, "list of cloud types"),
+            (self.heaped_form == other.heaped_form, "heaped form"),
+        ]
+        .into_iter()
+        .find_map(|(same, what)| (!same).then_some(what))
+    }
+
     /// Create a stateless field with at least two type rows.
     /// # Errors
     /// Rejects invalid dimensions, water content, radii or shares.

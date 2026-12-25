@@ -319,6 +319,7 @@ impl Stage for Arc<Opened> {
                 still,
                 gaits: resident.locomotion.clone(),
                 garments: resident.garments.clone(),
+                clips: resident.product.clips().to_vec(),
             }
         });
         *list

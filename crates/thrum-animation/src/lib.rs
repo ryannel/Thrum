@@ -21,14 +21,17 @@
 //! another draw cadence shows the same pose at the same tick and fraction. Nothing here writes or
 //! offsets the entity's committed transform.
 
+pub mod acts;
 mod body;
 pub mod cloth;
 mod face;
+pub mod fallen;
 mod ground;
 mod inertial;
 mod leg;
 mod look;
 mod ragdoll;
+pub mod rise;
 mod sample;
 mod tiers;
 pub use face::{Face, FaceError, FacePose, FaceSurface};
@@ -231,6 +234,8 @@ pub struct Locomotion {
     lasts: Vec<usize>,
     stances: Vec<Label>,
     activities: Vec<Label>,
+    /// What a body does over its walk is done by these.
+    acts: acts::Parts,
 }
 
 /// Phases each loop is sampled at to find where its feet meet the ground.
@@ -275,6 +280,7 @@ impl Locomotion {
             lasts: Vec::new(),
             stances: Vec::new(),
             activities: Vec::new(),
+            acts: acts::Parts::default(),
         };
         locomotion.lasts = lasts(&locomotion.parents);
         locomotion.stances = locomotion
@@ -295,6 +301,7 @@ impl Locomotion {
         locomotion.hinges = locomotion.find_hinges();
         locomotion.stance = locomotion.find_stance();
         (locomotion.landings, locomotion.strikes) = locomotion.find_landings();
+        locomotion.acts = acts::Parts::new(&locomotion);
         Ok(locomotion)
     }
 
@@ -336,6 +343,11 @@ impl Locomotion {
                     })
             })
             .collect()
+    }
+
+    /// The joints that what a body does over its walk is done by.
+    pub(crate) fn acts(&self) -> &acts::Parts {
+        &self.acts
     }
 
     /// Each leg's knee hinge in its top joint's frame, in leg order.

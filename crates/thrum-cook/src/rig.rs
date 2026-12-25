@@ -554,7 +554,7 @@ fn figure(
     model: &Model,
     sampled: &[(f32, Vec<JointTransform>)],
 ) -> Option<Gaits> {
-    use crate::figure::{Motion, Use, chosen, find, standing, title};
+    use crate::figure::{Motion, Use, chosen, find, stances, standing, title};
     let clips = &model.clips;
     // A name that nobody has was refused as the model was read.
     let chosen = chosen(&model.clip_names(), model.figure.as_ref()).ok()??;
@@ -571,7 +571,9 @@ fn figure(
             poses,
         })
         .collect();
-    match find(&skeleton, vertices, &motions, &chosen) {
+    let file = model.figure.as_ref();
+    let stances = stances(&model.clip_names(), file);
+    match find(&skeleton, vertices, &motions, (&chosen, &stances), file) {
         Ok(crate::figure::Found { set, slides, notes }) => {
             let pace = |&(clip, _): &(usize, Use)| {
                 let name = &clips[clip].name;

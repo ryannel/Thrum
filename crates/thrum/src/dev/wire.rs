@@ -194,6 +194,13 @@ pub(crate) enum Request {
         #[serde(default)]
         entity: Option<String>,
     },
+    /// How the last picture had one figure or every figure, and the worst steps of late.
+    Figure {
+        #[serde(default)]
+        entity: Option<String>,
+        #[serde(default)]
+        worst: usize,
+    },
     /// What a player would have heard in the last seconds, as a WAV file with the report in it.
     #[cfg(all(feature = "sound", feature = "play"))]
     Listen {

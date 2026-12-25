@@ -275,6 +275,21 @@ pub struct Joints<'t> {
     welds: Query<'t, (Entity, &'t mut Weld3d)>,
     tethers: Query<'t, (Entity, &'t mut Tether3d)>,
     pub(super) cars: Query<'t, (Entity, &'t mut super::Car)>,
+    pub(super) limp: Query<
+        't,
+        (
+            Entity,
+            &'t mut super::Ragdoll,
+            &'t mut crate::Transform3d,
+            Option<&'t crate::Model>,
+        ),
+        crate::Without<super::Body3d>,
+    >,
+    pub(super) bodied: Query<
+        't,
+        (Entity, &'t mut super::Ragdoll, Option<&'t crate::Model>),
+        crate::With<super::Body3d>,
+    >,
     broken: Emit<'t, Broke3d>,
 }
 

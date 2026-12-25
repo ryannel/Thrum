@@ -135,7 +135,8 @@ mod drawn {
         }
 
         pub(in super::super) fn take_notice(&self) -> Option<String> {
-            self.lakes.take_notice()
+            let clouds = self.clouds.as_ref().and_then(Clouds::take_notice);
+            clouds.or_else(|| self.lakes.take_notice())
         }
     }
 }

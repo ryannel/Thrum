@@ -48,7 +48,12 @@ impl Report {
                 missed.why
             )?;
             if let Some(at) = &missed.at {
-                write!(out, ". It was {}", at.words())?;
+                let which = if missed.times > 1 {
+                    "The nearest"
+                } else {
+                    "It"
+                };
+                write!(out, ". {which} was {}", at.words())?;
                 if let Some(radius) = at.radius {
                     write!(out, ", and it carries {}", length(radius))?;
                 }
@@ -75,6 +80,18 @@ impl Report {
 
     /// The first lines: how long, how loud, limited where and silent when.
     fn whole(&self, out: &mut String) -> fmt::Result {
+        if self.from > 0.0 || self.left_out > 0.0 {
+            let to = self.from + self.seconds;
+            write!(out, "From second {:.1} to {to:.1} of the run", self.from)?;
+            if self.left_out > 0.0 {
+                write!(
+                    out,
+                    ", without the {:.1} s before that, which are no longer kept",
+                    self.left_out
+                )?;
+            }
+            out.push_str(": ");
+        }
         if self.loudest.loudness <= SILENCE {
             return writeln!(out, "{:.1} s of silence.", self.seconds);
         }

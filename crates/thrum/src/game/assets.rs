@@ -81,6 +81,18 @@ struct ModelRecord {
     no_figure: Option<String>,
     #[serde(default)]
     cloths: Vec<ClothRecord>,
+    #[serde(default)]
+    stances: Vec<String>,
+    #[serde(default)]
+    sockets: Vec<SocketRecord>,
+    /// What it falls with, which only its constant reads.
+    #[serde(default)]
+    limbs: Vec<[f32; 9]>,
+}
+
+#[derive(Deserialize)]
+struct SocketRecord {
+    name: String,
 }
 
 #[derive(Deserialize)]
@@ -110,6 +122,8 @@ pub(super) struct CatalogModel {
     pub(super) no_figure: Option<String>,
     /// The names of its meshes that swing.
     pub(super) cloths: Vec<String>,
+    /// The identities of its stances and of the places on its body.
+    pub(super) parts: Vec<CatalogClip>,
 }
 
 pub(super) struct CatalogClip {
@@ -139,6 +153,7 @@ impl CatalogModel {
             }),
             clips: clips.into_iter().map(clip).collect(),
             cloths: Vec::new(),
+            parts: Vec::new(),
         }
     }
 }
@@ -367,8 +382,16 @@ impl Assets {
                         .into_iter()
                         .filter(|cloth| cloth.left.is_none());
                     read.cloths = swing.map(|cloth| cloth.name).collect();
+                    let sockets = model.sockets.into_iter().map(|own| own.name);
+                    let limbs = (!model.limbs.is_empty()).then(|| "LIMBS".to_owned());
+                    let parts = model.stances.into_iter().chain(sockets).chain(limbs);
+                    let part = |name: String| CatalogClip {
+                        id: ModelClip::id(read.id, &name),
+                        name,
+                    };
+                    read.parts = parts.map(part).collect();
                     names::keep(read.id, &read.name);
-                    for clip in &read.clips {
+                    for clip in read.clips.iter().chain(&read.parts) {
                         names::keep(clip.id, &clip.name);
                     }
                     assets.models.push(read);

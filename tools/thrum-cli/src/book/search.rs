@@ -164,6 +164,8 @@ mod tests {
             ("CharacterBody3D", "levels3d#move-a-character"),
             ("OnTriggerEnter", "bodies#bodies-in-3d"),
             ("joint", "joints"),
+            ("ragdoll", "acting#fall-and-get-up-again"),
+            ("animation layer", "acting#wave-crouch-and-roll"),
             (
                 "raycast",
                 "levels3d#ask-what-is-near-in-sight-and-underfoot",
