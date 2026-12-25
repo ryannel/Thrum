@@ -38,7 +38,7 @@
 - [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
 - [Play together at one screen](together.md): Several people at one Mac or page: who holds which pad, the picture they share and a lobby of your own.
 - [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
-- [Give a game sound](sound.md): Sounds, the echo of a place, music that follows play, volume and hearing sound in a test.
+- [Give a game sound](sound.md): Sounds, the echo of a place, music that follows play, volume, stand-ins for recordings, and hearing what a player hears.
 - [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
 - [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
 - [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.

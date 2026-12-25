@@ -44,6 +44,26 @@ properties. Blender MCP servers need the open window, so don't plan an unattende
 **glTF tools** (`gltf-transform`, `gltfpack` from meshoptimizer, Khronos's `glTF-Validator`) inspect, simplify and check a
 file from the command line.
 
+## Recordings of sounds
+
+A game starts with [stand-ins](../sdk/sound.md#start-before-you-have-recordings) and ends with recordings. Synthesis and
+sound generators do for menus and machines, and are heard at once in a step, a shot, an animal or a voice.
+
+**This was written from memory on 25 December 2026 and no page was read.** Read the licence on the page of each sound.
+
+- **Freesound** has the most. Every sound has its own licence: filter for Creative Commons 0. Attribution (CC BY) needs a
+  credit in the game, and NonCommercial can't ship in anything sold.
+- **Sonniss** gives away a large library from game sound designers each year, for commercial use without credit, under
+  its own licence. It doesn't let you pass the files on by themselves, so keep them out of a public repository.
+- **Kenney** and the CC0 part of **OpenGameArt** are small, clean and free of conditions. OpenGameArt also holds
+  share-alike work, which this project doesn't take.
+- **The BBC's sound effects** are free for personal and research use only. Shipping one needs a paid licence.
+- **Your own phone** in a quiet room is enough for doors, steps, cloth and switches. Record close, and more takes than you
+  need.
+
+Take several takes of a thing that repeats, from the same recording, so that they belong together. Then
+`thrum listen <file>` says whether it clips, starts late or leans to one side.
+
 ## A route that people report working
 
 Make a reference picture. Generate the mesh from it and treat the result as a sculpt. Remesh it, unwrap it again, and bake
