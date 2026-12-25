@@ -122,10 +122,9 @@ fn the_cloak_holds_still_while_the_rules_do() -> Result {
     for _ in 0..30 {
         assert_eq!(look(&mut game, hero)?, ran);
     }
-    // It goes on from there.
+    // It goes on from there as if nobody had waited.
     let on = go(&mut game, 1, vec2(1, 0))?;
-    let [before, after] = [hem(&game, &ran)?[1], hem(&game, &on)?[1]];
-    assert!((before - after).abs() < 0.03, "{ran:?}, then {on:?}");
+    assert_eq!(on, go(&mut self::game().test()?, 71, vec2(1, 0))?);
     Ok(())
 }
 

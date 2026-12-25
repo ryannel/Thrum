@@ -102,6 +102,9 @@ pub struct Published {
     pub position: Vec3,
     /// Heading about world up, in radians. Zero faces the skeleton's rest forward.
     pub yaw: f32,
+    /// How much further it is still turning, in radians, to face the way it is told to. A body goes
+    /// forwards or backwards by the way it is told to face, and not by how far round it is.
+    pub turning: f32,
     /// What the entity watches, in world space, if anything: its look target.
     pub look: Option<Vec3>,
     /// What the body is doing, if anything: its activity.
@@ -119,6 +122,7 @@ impl Published {
         Self {
             position,
             yaw,
+            turning: 0.0,
             look: None,
             activity: None,
             stance: None,
@@ -144,6 +148,13 @@ impl Published {
     #[must_use]
     pub const fn supported(mut self, support: Support) -> Self {
         self.support = support;
+        self
+    }
+
+    /// The same transform, still turning `rest` radians further.
+    #[must_use]
+    pub const fn turning(mut self, rest: f32) -> Self {
+        self.turning = rest;
         self
     }
 
