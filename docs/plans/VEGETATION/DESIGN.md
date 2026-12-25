@@ -4,10 +4,10 @@ VEGETATION draws forests, bushes and grass that stand on the ground, bend in one
 with distance without popping. A near plant is a mesh. A far tree is a flat picture of itself, a **crown impostor**, lit
 by the current scene.
 
-**What you can use.** The plant renderer is part of the engine crate `thrum-asset-gpu`, and any host that builds a
-`CookedConfig` can use it. **The game SDK has no plant call.** `crates/thrum` offers no way to plant anything, so a game
-written on the SDK alone cannot draw a forest. The forests in `examples/v1-game` are the engine's **proving ground**:
-fixed stands for tests and captures, not something to import.
+**What you can use.** A game plants [a wood](../../sdk/worlds.md#plant-a-wood) of its own models with one call, and
+[another renderer](#a-wood-of-any-model) draws it. What the rest of this page describes is for a host that builds a
+`CookedConfig` and brings tiers and impostors that somebody made. The forests in `examples/v1-game` are its **proving
+ground**: fixed stands for tests and captures, not something to import.
 
 General terms are in [the glossary](../GLOSSARY.md). Paths are inside `crates/thrum-asset-gpu/src/` unless they start
 with a folder from the repository root. [COOKED-DRAW](../COOKED-DRAW/DESIGN.md) owns the cooked meshes, textures and
@@ -175,6 +175,33 @@ walking stand (`src/vegetation.rs`), a forest from bank to ridge with a mirror p
 [the provenance record](../../provenance/VEGETATION.md) where the art came from. Plant selection is tested on the CPU in
 the crate, and pictures on the GPU in `crates/thrum-asset-gpu/tests/cooked_view_gpu/` (`foliage_casters`, `tier_dissolve`,
 `foliage_material`, `two_sided` and `translucent_closure`).
+
+## A wood of any model
+
+`wood.rs` and the files beside it draw what `level.plant` stood on the ground. Nobody makes a tier or an atlas for it: it
+takes the model as it is, or a few shapes, and a list of places.
+
+- **A card is made on the device.** When a sort of plant is first held, `Resident` draws it from 36 directions of the upper
+  half of the sky into one atlas: colour and cover, then normal, leaf, and depth. A direction is a cell of a square folded
+  into a half octahedron, so three neighbours always surround the eye's own. A card mixes those three, and each looks up its
+  own texel by where the ray meets the depth it stored, so the pictures agree on where a branch is. Smaller sizes keep their
+  cover: a far tree does not thin out as its leaves fall under a texel.
+- **A plant changes hands pixel by pixel**, by the same noise that dissolves tiers above, over a band of distance. Where that
+  lies follows from the model: at the height on the screen where its triangles are about as large as pixels, between 20 and
+  150 of them (`Kind::takes_over`). A model of 200 triangles is therefore itself for much farther than one of 20,000.
+- **What is near is chosen for each picture** on the processor: squares of 32 m, and in the near ones each plant. A far square
+  is a run of cards in a buffer that never changes, so 10,000 plants cost the processor what the hundred near ones do.
+- **The lean** is worked out for each near plant from the wind that rules read at its foot, and grows with the square of the
+  height, so a root is still and a tall tree sways slower than a small one. It is held for the last picture too, for motion.
+  Far away it is less than a pixel and is let go of little by little.
+- **What has holes is drawn twice**: its depth, then its light where the depth is equal. A canopy is ten leaves deep, and
+  only the nearest is worth lighting.
+- **Shadows** come from the model in the maps that lie near the eye and from its card in the wider ones, turned to the Sun.
+  What leaned is told to the kept maps as `swayed`, so only their near squares are drawn again.
+- **It gives way** by one control, `wood-detail-percent`: how large a plant is on the screen when the card takes over.
+
+What it does not do: a card in the reflection of a lake is a card for a near tree too, a lamp's shadow leaves out models of
+more than 24,000 triangles, and rays do not meet a plant, so where lamps or bounced light are traced a tree is not in them.
 
 ## Known limits
 

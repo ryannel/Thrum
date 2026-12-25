@@ -97,6 +97,7 @@ mod move3d;
 mod one_way_platform;
 mod outside_rules;
 mod placed_glyphs;
+mod plants3d;
 mod refused_glyph;
 mod tiled_geometry;
 mod water3d;

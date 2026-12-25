@@ -53,8 +53,8 @@ fn seconds(game: &TestGame, source: SourceTick, alpha: f32) -> f64 {
     (ticks + f64::from(alpha)) / rate
 }
 
-/// The air over the grass in a picture, by the scene's weather.
-pub(super) fn air(game: &TestGame, source: SourceTick, alpha: f32) -> Air {
+/// The air over the ground in a picture, by the scene's weather.
+pub(in super::super) fn air(game: &TestGame, source: SourceTick, alpha: f32) -> Air {
     let seconds = seconds(game, source, alpha);
     let weather = game.authority.state.resources.get::<Weather>();
     let (wind, travel) = weather.map_or_else(

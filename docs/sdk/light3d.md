@@ -198,7 +198,7 @@ and come back when there is room.
 | `GivesWay` | What a player sees |
 | --- | --- |
 | `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
-| `Outdoors` | Grass has fewer and wider blades. The edge of a cloud is a little softer while the camera turns. |
+| `Outdoors` | Grass has fewer and wider blades. A tree shows by its picture a little nearer. The edge of a cloud is a little softer while the camera turns. |
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
 | `BouncedLight` | A room takes longer to fill with light when its door opens. |

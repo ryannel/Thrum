@@ -16,6 +16,7 @@ use crate::{
 mod meadow;
 mod pictures;
 use meadow::Trodden;
+pub(super) use meadow::air;
 use pictures::Cooked;
 
 /// What a scene's ground is made of, kept while it is shown.
@@ -108,7 +109,7 @@ impl Lands {
     /// Tell the grass of a picture what blows over it and who walks through it.
     pub(super) fn show_grass(&mut self, game: &TestGame, source: SourceTick, alpha: f32) {
         if self.has_grass() {
-            self.feed.blow(meadow::air(game, source, alpha));
+            self.feed.blow(air(game, source, alpha));
             self.feed.part(self.trodden.walkers(game, source, alpha));
         }
     }

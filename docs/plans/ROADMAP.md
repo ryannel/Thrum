@@ -16,9 +16,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in
   shapes and materials, [glTF models](../sdk/models.md) with their materials and clips, [people who
   walk](../sdk/figures.md) with planted feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that
-  turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself,
-  characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are knocked over as in 2D. A
-  first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick. Bursts, streams,
+  turns with the mouse, a stick or a finger, levels, [hills with soils](../sdk/worlds.md) where grass stands by itself and
+  [a wood](../sdk/worlds.md#plant-a-wood) by one call, characters that walk, climb steps and ride lifts, and rigid bodies
+  that stack, rest and are knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick. Bursts, streams,
   flashes of light, tracers, trails and decals are calls a 2D maker knows, and effect files need no art. It is drawn
   with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On every
   device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, and a closed room is
@@ -61,7 +61,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 |---|---|---|
 | Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Waving, holding and looking ([design](next/people.md)), beside the walking, jumping, riding and climbing that are there | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
-| World | Rain, woods, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) that are there. And a first start with weather in under 5 seconds: on 24 December it took 5 to 6 on a busy Mac and 4.5 to 5 in Chrome, where one without takes 4.7 and 1.8, because a scene is prepared twice when it has weather and Chrome stops for half a second after | `examples/starter` and the river valley are ported and lose their engine code |
+| World | Rain, a lake that rises and boats that ride its waves as SDK calls ([design](next/world.md)), beside the [weather, lakes and rivers](../sdk/outdoors.md) and the [woods](../sdk/worlds.md#plant-a-wood) that are there. And a first start with weather in under 5 seconds: on 24 December it took 5 to 6 on a busy Mac and 4.5 to 5 in Chrome, where one without takes 4.7 and 1.8, because a scene is prepared twice when it has weather and Chrome stops for half a second after | `examples/starter` and the river valley are ported and lose their engine code |
 
 River Gun, which patches the engine today, then builds without its patches.
 

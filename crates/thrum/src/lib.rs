@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
+// Whether what draws may be sent to another thread is asked through every type of a device.
+#![recursion_limit = "256"]
 // What only 3D scenes reach is left out of a 2D game's export, and is no fault here.
 #![cfg_attr(thrum_flat, allow(dead_code, unused_imports, unused_variables))]
 #![cfg_attr(
@@ -127,8 +129,8 @@ pub use level::{
     Tileset,
 };
 pub use level3d::{
-    Bounds3d, FoundPieces3d, GroundPoint, Level3d, LevelMut3d, MapAsset, Noise, Soil, SoilAsset,
-    Terrain, Touched3d, Water, WaterAt,
+    Bounds3d, FoundPieces3d, GroundPoint, Level3d, LevelMut3d, MapAsset, Noise, Plants, Soil,
+    SoilAsset, Terrain, Touched3d, Water, WaterAt,
 };
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
@@ -325,7 +327,7 @@ pub mod prelude {
         LocalSeats, Look, Mark, Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset,
         MusicLayer, MyInput, MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Options,
         OptionsPart, Outbox, Pad, PadId, Panel, Params, Part, Pause, PauseMenu, Pending, PerPlayer,
-        Phase, PhaseClock, PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack,
+        Phase, PhaseClock, PhaseMut, Physics2d, Placed, Plants, Player, PlayerAway, PlayerBack,
         PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d,
         Prefab, PrefabDef, Pull, Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource,
         Result, Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset,

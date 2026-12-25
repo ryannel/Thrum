@@ -52,17 +52,20 @@ impl Placed {
         }
     }
 
+    /// Its middle, and from there to the middle of three of its sides.
+    pub(super) fn reach(&self) -> (Vec3, [Vec3; 3]) {
+        let Vec3 { x, y, z } = self.half;
+        let sides = [vec3(x, 0, 0), vec3(0, y, 0), vec3(0, 0, z)];
+        let sides = sides.map(|side| self.pose.rotation.rotate(side));
+        (self.pose.position, sides)
+    }
+
     pub(super) fn piece(&self, layer: u8) -> Result<Piece, SourceError> {
         let mut builder = PieceBuilder::default();
         let axis = |along: Vec3| point(self.pose.rotation.rotate(along));
         if self.solid == Solid::Cuboid {
-            let Vec3 { x, y, z } = self.half;
-            let edges = [
-                axis(vec3(x, 0, 0)),
-                axis(vec3(0, y, 0)),
-                axis(vec3(0, 0, z)),
-            ];
-            return builder.solid_box(layer, point(self.pose.position), edges);
+            let (middle, sides) = self.reach();
+            return builder.solid_box(layer, point(middle), sides.map(point));
         }
         let placement = MeshPlacement {
             origin: point(self.pose.position),

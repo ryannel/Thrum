@@ -260,7 +260,8 @@ impl Source {
         #[cfg(feature = "dev")]
         self.show_overlay(source, alpha, extent);
         if let Some(outdoors) = &self.outdoors {
-            outdoors.show(&self.game.borrow_mut(), source.tick)?;
+            let moment = (source, alpha);
+            outdoors.show(&self.game.borrow_mut(), &self.assets, moment)?;
         }
         solids.show_grass(&self.game.borrow_mut(), source, alpha);
         let mut frame = solids.frame(&self.game.borrow_mut(), extent)?;
