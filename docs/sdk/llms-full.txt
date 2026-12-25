@@ -6751,8 +6751,11 @@ first tick and stays there until an agent steps or resumes it with `thrum mcp`'s
 Leave your game open. Any other command works in the same folder meanwhile: `thrum shot frame.png`,
 `thrum takes --record fixed`, `thrum playtest`, `thrum view`, a second `thrum run`, and every agent's own
 `thrum mcp`, with a game of its own or two [side by side](compare.md#play-two-versions-side-by-side). They share what is
-already compiled and cooked, so a file you save is cooked once however many of them are running. None of
+already compiled and cooked, so a file you save is cooked once however many of them are running. Those that start
+together after a save compile it in turn, and each runs what it compiled. None of
 them stops your game or moves it.
+
+`thrum takes --record` refuses a game that uses save slots, whether one is open or not. `takes --keep` keeps a play of any.
 
 `thrum tools`, `thrum trace --live --tick 42` and an agent's `start` with `target` of `attach` mean the game in your window. They
 mean an agent's own game only while you have none open.
@@ -10811,6 +10814,14 @@ the old contents move to a name beside it: `best.save` becomes `best.unreadable.
 and the name, and in a test the line is in `diagnostics`. To try the old save again, quit the game and
 give the file its first name back.
 
+## Saves of a game that went back
+
+On the tools page you can [send the open game back](tools.md#go-back-and-keep-what-just-happened) to a tick it has played.
+Going there, looking about and playing the same ticks again writes nothing: the slots keep what the later ticks saved.
+Once you play on another way the game saves from there, as ever. A slot that held something from a later tick then keeps it
+beside the new one, so `best.save` becomes `best.later.save`, or `best.later-2.save` if that is taken, and the game prints a line with
+the name. To have that progress back, quit the game and give the file its first name.
+
 ## Test a save
 
 A test keeps its slots in memory. `test_setup` puts a value in a slot before the game starts:
@@ -10988,7 +10999,7 @@ pub fn game() -> Game {
 
 Something odd happened, and it is over. Press **F2** in the game, or **Keep the last 30 s** on the tools page.
 The last half minute is kept as a [take](compare.md#point-at-a-moment) and the game goes on. What you get is one line,
-a **marker** of that very tick:
+a **marker** of the tick in the picture that is taken then, a few ticks after the key:
 
 ```text
 thrum1:7a7a16af…:07e1253a…:f0:t1870:0.4
@@ -11001,7 +11012,8 @@ game of its own, in the same world, with everything you did before it. If you
 You can also go back yourself. **Pause** the game on the page and drag the strip: the game stands at any tick of the
 last five minutes, as it was. **Play** shows what you did from there again and then hands the game back. **Play on
 from here** forgets what came after and lets you try something else. A match can't go back, because its ticks are made
-by every machine in it.
+by every machine in it. What your game saved stays as it was until you play on another way
+([its slots then](saves.md#saves-of-a-game-that-went-back)).
 
 Your own agent, or `thrum takes --keep` in the game's folder, keeps the same thing. `--seconds` takes up to 300. To
 give a play to somebody else, [send it](run.md#send-a-play-to-somebody).
@@ -11352,7 +11364,7 @@ an action by its name past the screen, on any seat, and `time` to step even a ga
 An `offscreen` run opens no window, no sound output and no game pad. Its saves, settings and changed controls go
 in `target/sdk/<game>/slots` inside the project, where the next run finds them, and never among the player's own. Give
 `start` `"slots":"fresh"` for another folder of the game, such as an empty one to play as a new player, and
-`"sound":true` to hear it. The mix runs all the same, so `status` counts what a player would have heard. A shot
+`"sound":true` to hear it. Games that agents play at the same time share that folder, so give each one its own. The mix runs all the same, so `status` counts what a player would have heard. A shot
 and a trace keep their saves in memory.
 
 ## See a save in the running game
@@ -11569,7 +11581,7 @@ the marker alone.
 of `status`, back or forward. The world is the one that was there, with the same digest, whatever you did
 since. From there `step` and `resume` play what happened then, and `status` tells under `turn` how much of
 it is left. An input or an edit of yours parts from it. `take_over` forgets what came after, so that the next step is a
-new one. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
+new one. [Save slots](saves.md#saves-of-a-game-that-went-back) keep what they hold until then. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
 started with `--record` can't go.
 
 Remembering costs a copy of the world every ten seconds, less often where the copy takes longer than 4 ms. On an M3 Max a

@@ -428,6 +428,27 @@ pub enum SaveStatus {
     ),
 }
 
+/// Why what a file holds is kept beside what is written next.
+#[derive(Clone, Copy)]
+pub(crate) enum Aside {
+    /// The game can't read it.
+    Unreadable,
+    /// It is from later ticks of a play that went back and on another way.
+    #[cfg(feature = "dev")]
+    Later,
+}
+
+impl Aside {
+    /// The word its other name has.
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Unreadable => "unreadable",
+            #[cfg(feature = "dev")]
+            Self::Later => "later",
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub(crate) enum Backend {
     #[default]
@@ -475,15 +496,15 @@ impl Backend {
 
     /// Keep what the slot holds now under another name when it is next written, and say which. A game with no
     /// storage of its own keeps nothing.
-    pub(crate) fn keep_aside(&self, slot: Slot) -> Option<String> {
-        let _ = slot;
+    pub(crate) fn keep_aside(&self, slot: Slot, why: Aside) -> Option<String> {
+        let _ = (slot, why);
         match self {
             Self::Memory | Self::Replay => None,
             #[cfg(all(feature = "play", target_arch = "wasm32"))]
-            Self::Browser(browser) => Some(browser.keep_aside(slot)),
+            Self::Browser(browser) => Some(browser.keep_aside(slot, why)),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Native(folder, disk) => Some(
-                disk.keep_aside(&file_of(folder, slot))
+                disk.keep_aside(&file_of(folder, slot), why)
                     .display()
                     .to_string(),
             ),

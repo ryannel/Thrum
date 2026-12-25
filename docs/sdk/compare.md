@@ -176,7 +176,7 @@ the marker alone.
 of `status`, back or forward. The world is the one that was there, with the same digest, whatever you did
 since. From there `step` and `resume` play what happened then, and `status` tells under `turn` how much of
 it is left. An input or an edit of yours parts from it. `take_over` forgets what came after, so that the next step is a
-new one. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
+new one. [Save slots](saves.md#saves-of-a-game-that-went-back) keep what they hold until then. A solo game remembers its last five minutes, or less when its world is very large. A match, a replay and a game
 started with `--record` can't go.
 
 Remembering costs a copy of the world every ten seconds, less often where the copy takes longer than 4 ms. On an M3 Max a
